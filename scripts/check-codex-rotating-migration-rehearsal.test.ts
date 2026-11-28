@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   assertRehearsalRoleObservation,
   provisionAndAssertRehearsalRoles,
@@ -2252,9 +2252,9 @@ describe("Codex rotating PostgreSQL 17 rehearsal contract", () => {
   it("requires Prisma retention failures to identify the expected guard or constraint", () => {
     expect(prismaRetentionProofSource).not.toContain("catch {");
     expect(prismaRetentionProofSource).toContain(
-      "attempt.expectedReasons.some",
+      "isExpectedRetentionError(error, attempt.expectedReasons)",
     );
-    expect(prismaRetentionProofSource).toContain(
+    expect(prismaRetentionProofSource).not.toContain(
       "message.includes(expectedReason)",
     );
     for (const expectedReason of [
@@ -2277,6 +2277,226 @@ describe("Codex rotating PostgreSQL 17 rehearsal contract", () => {
     expect(
       source.match(/codex_oauth_setup_manifest_delete_forbidden/gu),
     ).toHaveLength(4);
+  });
+
+  describe("Prisma retention database-error evidence", () => {
+    const reasons = [
+      "codex_oauth_setup_attempt_delete_forbidden",
+      "codex_oauth_setup_claim_delete_forbidden",
+      "codex_oauth_secret_namespace_delete_forbidden",
+      "codex_oauth_setup_manifest_delete_forbidden",
+      "codex_oauth_setup_manifest_delete_forbidden",
+      "codex_oauth_setup_manifest_delete_forbidden",
+    ];
+    const identities = {
+      claimId: "claim",
+      attemptId: "attempt",
+      namespaceId: "namespace",
+      providerId: "provider",
+      repositoryId: "repository",
+      workspaceId: "workspace",
+    };
+    const renderedFrame = [
+      "Invalid prisma delete invocation; source frame:",
+      ...reasons,
+      "CodexOAuthSetupPayloadClaim_provider_fkey",
+      "CodexOAuthSetupPayloadClaim_repository_fkey",
+      "CodexOAuthSetupPayloadClaim_workspace_fkey",
+      "CodexOAuthSecretNamespace_provider_fkey",
+    ].join("\n");
+
+    function prismaError(code: string, cause: Record<string, unknown>) {
+      return Object.assign(new Error(renderedFrame), {
+        name: "PrismaClientKnownRequestError",
+        code,
+        meta: {
+          driverAdapterError: { name: "DriverAdapterError", cause },
+        },
+      });
+    }
+
+    function raisedGuard(message: string) {
+      return prismaError("P2039", {
+        kind: "postgres",
+        originalCode: "P0001",
+        code: "P0001",
+        severity: "ERROR",
+        originalMessage: message,
+        message,
+      });
+    }
+
+    function foreignKey(constraint: string, table: string) {
+      return prismaError("P2003", {
+        kind: "ForeignKeyConstraintViolation",
+        originalCode: "23503",
+        constraint: { index: constraint },
+        originalMessage:
+          `update or delete on table "${table}" violates foreign key constraint ` +
+          `"${constraint}" on table "CodexOAuthSetupPayloadClaim"`,
+      });
+    }
+
+    async function runProof(errors: readonly Error[]) {
+      const deletes = errors.map((error) => vi.fn().mockRejectedValue(error));
+      const query = vi
+        .fn()
+        .mockResolvedValue([{ claims: 1n, attempts: 1n, namespaces: 1n }]);
+      const disconnect = vi.fn().mockResolvedValue(undefined);
+      const prisma = {
+        codexOAuthSetupDispatchAttempt: { delete: deletes[0] },
+        codexOAuthSetupPayloadClaim: { delete: deletes[1] },
+        codexOAuthSecretNamespace: { delete: deletes[2] },
+        codexOAuthProviderInstance: { delete: deletes[3] },
+        repositoryConnection: { delete: deletes[4] },
+        workspace: { delete: deletes[5] },
+        $queryRaw: query,
+        $disconnect: disconnect,
+      };
+      vi.resetModules();
+      vi.doMock("../packages/platform/db/src/index", () => ({
+        createPrismaClient: () => prisma,
+      }));
+      vi.stubEnv("REVIEW_ROUTER_PRISMA_EVIDENCE_DATABASE_URL_FILE", undefined);
+      vi.stubEnv(
+        "REVIEW_ROUTER_PRISMA_EVIDENCE_DATABASE_URL",
+        "postgresql://unused.invalid/retention",
+      );
+      vi.stubEnv(
+        "REVIEW_ROUTER_PRISMA_EVIDENCE_IDENTITIES",
+        JSON.stringify(identities),
+      );
+      let failure: unknown;
+      let completed = false;
+      try {
+        await import("./prove-codex-rotating-evidence-prisma");
+        completed = true;
+      } catch (error) {
+        failure = error;
+      } finally {
+        vi.doUnmock("../packages/platform/db/src/index");
+        vi.unstubAllEnvs();
+        vi.resetModules();
+      }
+      return { completed, failure, deletes, query, disconnect };
+    }
+
+    it("checks all six original identities with historical id projections and exact raised guards", async () => {
+      const result = await runProof(reasons.map(raisedGuard));
+      expect(result.failure).toBeUndefined();
+      expect(result.completed).toBe(true);
+      const ids = [
+        "attempt",
+        "claim",
+        "namespace",
+        "provider",
+        "repository",
+        "workspace",
+      ];
+      for (const [index, id] of ids.entries()) {
+        expect(result.deletes[index]).toHaveBeenCalledTimes(1);
+        expect(result.deletes[index]).toHaveBeenCalledWith({
+          where: { id },
+          select: { id: true },
+        });
+      }
+      expect(result.query).toHaveBeenCalledTimes(1);
+      expect(result.disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it("accepts only the allowed foreign-key identities from matching database metadata", async () => {
+      const errors = reasons.map(raisedGuard);
+      errors[3] = foreignKey(
+        "CodexOAuthSetupPayloadClaim_provider_fkey",
+        "CodexOAuthProviderInstance",
+      );
+      errors[4] = foreignKey(
+        "CodexOAuthSetupPayloadClaim_repository_fkey",
+        "RepositoryConnection",
+      );
+      errors[5] = foreignKey(
+        "CodexOAuthSetupPayloadClaim_workspace_fkey",
+        "Workspace",
+      );
+      const result = await runProof(errors);
+      expect(result.failure).toBeUndefined();
+      expect(result.completed).toBe(true);
+      expect(result.query).toHaveBeenCalledTimes(1);
+      expect(result.disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      {
+        label: "guard names present only in a rendered source frame",
+        index: 4,
+        error: raisedGuard("unrelated database error"),
+      },
+      {
+        label: "the historical repository missing-column failure",
+        index: 4,
+        error: prismaError("P2022", {
+          kind: "ColumnNotFound",
+          originalCode: "42703",
+          originalMessage:
+            "column RepositoryConnection.lifecycleResolutionMode does not exist",
+        }),
+      },
+      {
+        label: "the historical workspace missing-column failure",
+        index: 5,
+        error: prismaError("P2022", {
+          kind: "ColumnNotFound",
+          originalCode: "42703",
+          originalMessage:
+            "column Workspace.reviewDraftPullRequests does not exist",
+        }),
+      },
+      {
+        label: "contradictory PostgreSQL codes despite a matching guard",
+        index: 0,
+        error: prismaError("P2039", {
+          kind: "postgres",
+          originalCode: "P0001",
+          code: "42501",
+          severity: "ERROR",
+          originalMessage: reasons[0],
+          message: reasons[0],
+        }),
+      },
+      {
+        label:
+          "a different foreign key despite allowed names in the source frame",
+        index: 4,
+        error: foreignKey("unrelated_fkey", "RepositoryConnection"),
+      },
+      {
+        label: "a foreign-key name absent from its database message",
+        index: 4,
+        error: prismaError("P2003", {
+          kind: "ForeignKeyConstraintViolation",
+          originalCode: "23503",
+          constraint: { index: "CodexOAuthSetupPayloadClaim_repository_fkey" },
+          originalMessage:
+            'update or delete on table "RepositoryConnection" violates foreign key constraint "unrelated_fkey" on table "CodexOAuthSetupPayloadClaim"',
+        }),
+      },
+    ])(
+      "rejects $label without claiming retention",
+      async ({ index, error }) => {
+        const errors = reasons.map(raisedGuard);
+        errors[index] = error;
+        const result = await runProof(errors);
+        expect(result.completed).toBe(false);
+        expect(result.failure).toMatchObject({
+          message: expect.stringContaining(
+            "Prisma cleanup failed for the wrong reason",
+          ),
+          cause: error,
+        });
+        expect(result.query).not.toHaveBeenCalled();
+        expect(result.disconnect).toHaveBeenCalledTimes(1);
+      },
+    );
   });
 
   it("proves terminal legacy recovery evidence and the database-owned effect fingerprint exactly", () => {
