@@ -16,6 +16,9 @@ are in [PR #1003](https://github.com/777genius/review-router-ai/pull/1003) under
 qualification, including precise database-time publication expiry; ordinary API
 rollout pending, with no migration or configuration change.
 
+Identity R1: [existing SCM authority independent of the last sign-in provider](2026-11-28-identity-scm-separation.md)
+tracks PR #1033 ordinary Web rollout; staging and production remain pending.
+
 PR #1028: [review failure fixes, accepted-source recovery and attested request retry](2026-11-27-production-review-failure-fixes.md)
 are under qualification. The current cold recovery correction preserves
 completed-plus-exhausted progress separately for required and optional work
