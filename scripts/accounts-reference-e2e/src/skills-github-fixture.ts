@@ -3,7 +3,16 @@ import { generateKeyPairSync, randomBytes, verify } from "node:crypto";
 import { once } from "node:events";
 export const SKILLS_MANAGER_EXTERNAL_ID = "910000000003";
 export const SKILLS_AUTHORIZATION_APP_SLUG = "rr-e2e-skills-app";
-export async function startSkillsGitHubFixture() {
+export async function startSkillsGitHubFixture(
+  options: {
+    readonly read?: (path: string) => Promise<{
+      readonly status: number;
+      readonly body: unknown;
+      readonly headers?: Readonly<Record<string, string>>;
+    } | null>;
+    readonly readPermissions?: Readonly<Record<string, "read">>;
+  } = {},
+) {
   const pair = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const privateKey = pair.privateKey
     .export({ type: "pkcs8", format: "pem" })
@@ -13,8 +22,15 @@ export async function startSkillsGitHubFixture() {
   const server = createServer(async (request, response) => {
     const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
     requests.push({ method: request.method ?? "", path });
-    const json = (status: number, value: unknown) => {
-      response.writeHead(status, { "content-type": "application/json" });
+    const json = (
+      status: number,
+      value: unknown,
+      headers: Readonly<Record<string, string>> = {},
+    ) => {
+      response.writeHead(status, {
+        ...headers,
+        "content-type": "application/json",
+      });
       response.end(JSON.stringify(value));
     };
     if (
@@ -48,7 +64,10 @@ export async function startSkillsGitHubFixture() {
       return json(201, {
         token,
         expires_at: new Date(Date.now() + 3600000).toISOString(),
-        permissions: { metadata: "read", contents: "read" },
+        permissions: options.readPermissions ?? {
+          metadata: "read",
+          contents: "read",
+        },
         repository_selection: "selected",
       });
     }
@@ -71,6 +90,19 @@ export async function startSkillsGitHubFixture() {
           login: "rr-e2e-foreign-person",
         },
       });
+    }
+    if (request.method === "GET" && options.read) {
+      if (
+        request.headers.authorization !== `token ${token}` &&
+        request.headers.authorization !== `Bearer ${token}`
+      )
+        return json(401, { message: "Wrong fixture installation token" });
+      try {
+        const result = await options.read(request.url ?? "/");
+        if (result) return json(result.status, result.body, result.headers);
+      } catch {
+        return json(500, { message: "Read fixture unavailable" });
+      }
     }
     json(404, { message: "No fixture permission" });
   });

@@ -901,7 +901,11 @@ export async function DashboardSectionContent({
       );
     }
   }
-  if (selectedSection === "reviews" || selectedSection === "statistics" || selectedSection === "pull-requests") {
+  if (
+    selectedSection === "reviews" ||
+    selectedSection === "statistics" ||
+    selectedSection === "pull-requests"
+  ) {
     return (
       <DashboardActivitySection
         section={selectedSection}

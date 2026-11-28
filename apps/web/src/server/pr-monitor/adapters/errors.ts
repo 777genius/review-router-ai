@@ -10,11 +10,16 @@ export function prMonitorErrorStatus(error: unknown): 400 | 401 | 403 | 503 {
 }
 
 export function requireMonitorId(value: string): void {
-  if (!/^[A-Za-z0-9_-]{1,128}$/.test(value)) throw new PrMonitorAccessError(400);
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(value))
+    throw new PrMonitorAccessError(400);
 }
 
-export function monitorInteger(value: string | null, fallback?: number): number {
+export function monitorInteger(
+  value: string | null,
+  fallback?: number,
+): number {
   if (value === null && fallback !== undefined) return fallback;
-  if (value === null || !/^[1-9]\d{0,8}$/.test(value)) throw new PrMonitorAccessError(400);
+  if (value === null || !/^[1-9]\d{0,8}$/.test(value))
+    throw new PrMonitorAccessError(400);
   return Number(value);
 }

@@ -119,9 +119,13 @@ export async function registerGitHubWebhookRoutes(
         return reply.code(401).send({ error: "invalid_signature" });
       }
       if (!isSupportedGitHubInstallationWebhookEvent(eventName)) {
-        const additional = await dependencies.additionalEvents?.handleVerifiedEvent({
-          deliveryId, eventName, payloadHash: hashGitHubWebhookPayload(rawPayload), payload: request.body,
-        });
+        const additional =
+          await dependencies.additionalEvents?.handleVerifiedEvent({
+            deliveryId,
+            eventName,
+            payloadHash: hashGitHubWebhookPayload(rawPayload),
+            payload: request.body,
+          });
         if (additional?.status === "invalid")
           return reply.code(400).send({ error: "invalid_webhook_payload" });
         if (additional?.status === "processed")

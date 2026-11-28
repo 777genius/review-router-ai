@@ -7,10 +7,30 @@ import { createPrismaClient } from "@reviewrouter/platform-db";
 /** Real maintained migrations for the tables this read-only feature uses; no production database. */
 export async function createPrMonitorDatabase() {
   const database = new PGlite();
-  const server = new PGLiteSocketServer({ db: database, host: "127.0.0.1", port: 0, maxConnections: 4 });
+  const server = new PGLiteSocketServer({
+    db: database,
+    host: "127.0.0.1",
+    port: 0,
+    maxConnections: 4,
+  });
   try {
-    for (const name of ["000001_init", "000022_gitlab_source_connections", "000117_provider_accounts", "000127_owner_workspace_deletion"]) {
-      await database.exec(await readFile(resolve(process.cwd(), "packages/platform/db/prisma/migrations", name, "migration.sql"), "utf8"));
+    for (const name of [
+      "000001_init",
+      "000022_gitlab_source_connections",
+      "000117_provider_accounts",
+      "000127_owner_workspace_deletion",
+    ]) {
+      await database.exec(
+        await readFile(
+          resolve(
+            process.cwd(),
+            "packages/platform/db/prisma/migrations",
+            name,
+            "migration.sql",
+          ),
+          "utf8",
+        ),
+      );
     }
     await database.exec(`
       CREATE ROLE monitor_fixture LOGIN PASSWORD 'disposable-fixture-only';
@@ -38,10 +58,18 @@ export async function createPrMonitorDatabase() {
         ('foreign_installation', 'team_a', '21', 'installation_b', 21, 'other', 'foreign', 'other/foreign', 'main', 'private', NOW());
     `);
     await server.start();
-    const prisma = createPrismaClient({ databaseUrl: `postgres://monitor_fixture:disposable-fixture-only@${server.getServerConn()}/postgres`, poolMax: 2 });
+    const prisma = createPrismaClient({
+      databaseUrl: `postgres://monitor_fixture:disposable-fixture-only@${server.getServerConn()}/postgres`,
+      poolMax: 2,
+    });
     return {
-      database, prisma,
-      async close() { await prisma.$disconnect(); await server.stop(); await database.close(); },
+      database,
+      prisma,
+      async close() {
+        await prisma.$disconnect();
+        await server.stop();
+        await database.close();
+      },
     };
   } catch (error) {
     await server.stop();

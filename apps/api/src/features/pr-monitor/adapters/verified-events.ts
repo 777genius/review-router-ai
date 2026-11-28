@@ -5,14 +5,22 @@ import type {
 } from "@reviewrouter/features-github-installations";
 
 const monitorEventNames = new Set([
-  "check_run", "check_suite", "status", "workflow_run", "workflow_job", "pull_request_review",
+  "check_run",
+  "check_suite",
+  "status",
+  "workflow_run",
+  "workflow_job",
+  "pull_request_review",
 ]);
 const positiveId = z.number().int().positive().safe();
 const eventScope = z.object({
   installation: z.object({ id: positiveId }),
   repository: z.object({
     id: positiveId,
-    full_name: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/).max(300),
+    full_name: z
+      .string()
+      .regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/)
+      .max(300),
   }),
   action: z.string().min(1).max(80).optional(),
 });
@@ -34,7 +42,8 @@ export function createPrMonitorVerifiedEvents(
         installationId: String(value.installation.id),
         payloadHash: event.payloadHash,
         normalizedEvent: {
-          type: "github.pr_monitor.invalidated", version: 1,
+          type: "github.pr_monitor.invalidated",
+          version: 1,
           installationId: String(value.installation.id),
           repositoryId: String(value.repository.id),
         },

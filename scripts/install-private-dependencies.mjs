@@ -123,8 +123,8 @@ function validateDeployKeyInstallConfiguration() {
     }
     if (section === "overrides") {
       const vendor = /^ {2}"([^"]+)": "([^"]+)"\s*$/u.exec(line);
-      const reviewedVendor = vendor !== null &&
-        reviewedVendorOverrides.get(vendor[1]) === vendor[2];
+      const reviewedVendor =
+        vendor !== null && reviewedVendorOverrides.get(vendor[1]) === vendor[2];
       if (
         !reviewedVendor &&
         !/^ {2}"[A-Za-z0-9@._/ >=<*-]+": "[0-9]+\.[0-9]+\.[0-9]+"\s*$/u.test(

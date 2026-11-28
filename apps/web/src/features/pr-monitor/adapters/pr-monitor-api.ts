@@ -19,19 +19,34 @@ export interface PrMonitorRepository {
 }
 
 export const prMonitorRepositoryKey = (scope: PrMonitorScope, seedId: string) =>
-  ["pr-monitor", scope.actorId, scope.workspaceId, seedId, scope.repositoryId] as const;
+  [
+    "pr-monitor",
+    scope.actorId,
+    scope.workspaceId,
+    seedId,
+    scope.repositoryId,
+  ] as const;
 export const prMonitorListKey = (scope: PrMonitorScope, seedId: string) =>
   [...prMonitorRepositoryKey(scope, seedId), "list"] as const;
-export const prMonitorSnapshotKey = (scope: PrMonitorScope, seedId: string, number: number | null) =>
-  [...prMonitorRepositoryKey(scope, seedId), "snapshot", number] as const;
+export const prMonitorSnapshotKey = (
+  scope: PrMonitorScope,
+  seedId: string,
+  number: number | null,
+) => [...prMonitorRepositoryKey(scope, seedId), "snapshot", number] as const;
 
 const messages: Record<ReaderErrorKind, string> = {
-  unauthorized: "GitHub could not authenticate this connection. Check the GitHub App installation.",
-  forbidden: "The GitHub App cannot read this repository. Check its installation and permissions.",
-  not_found: "This pull request or repository is no longer available to the GitHub App.",
-  rate_limited: "GitHub has temporarily limited requests. Updates will resume after the retry time.",
-  offline: "GitHub could not be reached. Your last successful observations are retained.",
-  invalid_response: "GitHub returned incomplete data. Try refreshing in a moment.",
+  unauthorized:
+    "GitHub could not authenticate this connection. Check the GitHub App installation.",
+  forbidden:
+    "The GitHub App cannot read this repository. Check its installation and permissions.",
+  not_found:
+    "This pull request or repository is no longer available to the GitHub App.",
+  rate_limited:
+    "GitHub has temporarily limited requests. Updates will resume after the retry time.",
+  offline:
+    "GitHub could not be reached. Your last successful observations are retained.",
+  invalid_response:
+    "GitHub returned incomplete data. Try refreshing in a moment.",
   invalid_request: "Choose a repository and a valid pull request.",
   aborted: "The request was cancelled.",
   unknown: "Pull requests could not be loaded. Try refreshing in a moment.",
@@ -39,13 +54,17 @@ const messages: Record<ReaderErrorKind, string> = {
 
 /** Carries only approved public copy, never a response body or provider diagnostic. */
 export class PrMonitorRequestError extends Error {
-  constructor(readonly status: number, readonly readerError: ReaderError | null = null) {
+  constructor(
+    readonly status: number,
+    readonly readerError: ReaderError | null = null,
+  ) {
     super("Pull requests are unavailable");
     this.name = "PrMonitorRequestError";
   }
 }
 export const isPrMonitorAccessFailure = (error: unknown): boolean =>
-  error instanceof PrMonitorRequestError && [401, 403, 409].includes(error.status);
+  error instanceof PrMonitorRequestError &&
+  [401, 403, 409].includes(error.status);
 export const isPrMonitorScopeMismatch = (error: unknown): boolean =>
   error instanceof PrMonitorRequestError && error.status === 409;
 
@@ -54,8 +73,13 @@ export function safePrMonitorError(error: unknown): ReaderError {
     const { kind, retryAt } = error.readerError;
     return {
       kind: Object.hasOwn(messages, kind) ? kind : "unknown",
-      message: Object.hasOwn(messages, kind) ? messages[kind] : messages.unknown,
-      retryAt: typeof retryAt === "string" && Number.isFinite(Date.parse(retryAt)) ? retryAt : null,
+      message: Object.hasOwn(messages, kind)
+        ? messages[kind]
+        : messages.unknown,
+      retryAt:
+        typeof retryAt === "string" && Number.isFinite(Date.parse(retryAt))
+          ? retryAt
+          : null,
     };
   }
   return { kind: "unknown", message: messages.unknown, retryAt: null };
@@ -73,7 +97,9 @@ function readerFailure(error: ReaderError): PrMonitorRequestError {
   return new PrMonitorRequestError(accessWasLost(safe.kind) ? 403 : 502, safe);
 }
 
-const accessWasLost = (kind: string): kind is "unauthorized" | "forbidden" | "not_found" =>
+const accessWasLost = (
+  kind: string,
+): kind is "unauthorized" | "forbidden" | "not_found" =>
   kind === "unauthorized" || kind === "forbidden" || kind === "not_found";
 
 export function prMonitorRetryDelay(error: unknown, now = Date.now()): number {
@@ -81,32 +107,69 @@ export function prMonitorRetryDelay(error: unknown, now = Date.now()): number {
   return deadline ? Math.max(0, Date.parse(deadline) - now) : 0;
 }
 export function prMonitorPollDelay(error: unknown, now = Date.now()): number {
-  return Math.min(2_147_483_647, Math.max(30_000, prMonitorRetryDelay(error, now)));
+  return Math.min(
+    2_147_483_647,
+    Math.max(30_000, prMonitorRetryDelay(error, now)),
+  );
 }
 
-async function read<T>(path: string, scope: PrMonitorScope, parameters: Record<string, string>, signal: AbortSignal): Promise<T> {
-  const query = new URLSearchParams({ workspaceId: scope.workspaceId, repositoryId: scope.repositoryId, ...parameters });
-  const response = await fetch(`${path}?${query}`, { signal, cache: "no-store", credentials: "same-origin" });
+async function read<T>(
+  path: string,
+  scope: PrMonitorScope,
+  parameters: Record<string, string>,
+  signal: AbortSignal,
+): Promise<T> {
+  const query = new URLSearchParams({
+    workspaceId: scope.workspaceId,
+    repositoryId: scope.repositoryId,
+    ...parameters,
+  });
+  const response = await fetch(`${path}?${query}`, {
+    signal,
+    cache: "no-store",
+    credentials: "same-origin",
+  });
   if (!response.ok) throw new PrMonitorRequestError(response.status);
-  const payload = await response.json() as {
+  const payload = (await response.json()) as {
     scope?: Partial<PrMonitorScope>;
     result: ReaderResult<T>;
   } | null;
-  if (!payload?.scope || payload.scope.actorId !== scope.actorId ||
-    payload.scope.workspaceId !== scope.workspaceId || payload.scope.repositoryId !== scope.repositoryId)
+  if (
+    !payload?.scope ||
+    payload.scope.actorId !== scope.actorId ||
+    payload.scope.workspaceId !== scope.workspaceId ||
+    payload.scope.repositoryId !== scope.repositoryId
+  )
     throw new PrMonitorRequestError(409);
   return unwrapPrMonitorResult(payload.result);
 }
 
-export const fetchPrMonitorList = (scope: PrMonitorScope, page: number, signal: AbortSignal): Promise<PullRequestPage> =>
+export const fetchPrMonitorList = (
+  scope: PrMonitorScope,
+  page: number,
+  signal: AbortSignal,
+): Promise<PullRequestPage> =>
   read("/api/dashboard/pr-monitor", scope, { page: String(page) }, signal);
-export async function fetchPrMonitorSnapshot(scope: PrMonitorScope, number: number, signal: AbortSignal): Promise<PullRequestSnapshot> {
-  const snapshot = await read<PullRequestSnapshot>("/api/dashboard/pr-monitor/snapshot", scope, { number: String(number) }, signal);
+export async function fetchPrMonitorSnapshot(
+  scope: PrMonitorScope,
+  number: number,
+  signal: AbortSignal,
+): Promise<PullRequestSnapshot> {
+  const snapshot = await read<PullRequestSnapshot>(
+    "/api/dashboard/pr-monitor/snapshot",
+    scope,
+    { number: String(number) },
+    signal,
+  );
   for (const issue of snapshot.issues) {
     // Missing historical attempts/jobs are partial observations, not evidence
     // that the currently authorized pull request lost access.
     if (issue.code === "unauthorized" || issue.code === "forbidden")
-      throw readerFailure({ kind: issue.code, message: issue.message, retryAt: issue.retryAt });
+      throw readerFailure({
+        kind: issue.code,
+        message: issue.message,
+        retryAt: issue.retryAt,
+      });
   }
   return snapshot;
 }

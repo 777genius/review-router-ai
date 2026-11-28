@@ -104,7 +104,8 @@ export const dashboardSectionMeta: Record<
   "pull-requests": {
     eyebrow: "GitHub activity",
     title: "Pull requests",
-    description: "Live checks, workflow attempts and reviews for your repositories.",
+    description:
+      "Live checks, workflow attempts and reviews for your repositories.",
     navDescription: "Checks, workflows and reviews",
   },
   statistics: {

@@ -3,7 +3,11 @@
 import { useEffect, useState } from "react";
 import { prMonitorEventsUrl, type PrMonitorScope } from "./pr-monitor-api";
 
-export type PrMonitorLiveState = "connecting" | "connected" | "reconnecting" | "paused";
+export type PrMonitorLiveState =
+  | "connecting"
+  | "connected"
+  | "reconnecting"
+  | "paused";
 
 /** Events are invalidation hints. Authorized HTTP reads remain the only data source. */
 export function usePrMonitorEvents(
@@ -22,26 +26,53 @@ export function usePrMonitorEvents(
     let revision: string | null = null;
     const reconcile = () => {
       clearTimeout(pending);
-      pending = setTimeout(() => { if (!stopped) onInvalidate(); }, 120);
+      pending = setTimeout(() => {
+        if (!stopped) onInvalidate();
+      }, 120);
     };
     const connect = () => {
       stream?.close();
       stream = null;
-      if (document.hidden) { setState("paused"); return; }
-      if (typeof EventSource === "undefined") { setState("reconnecting"); return; }
+      if (document.hidden) {
+        setState("paused");
+        return;
+      }
+      if (typeof EventSource === "undefined") {
+        setState("reconnecting");
+        return;
+      }
       setState("connecting");
-      const source = new EventSource(prMonitorEventsUrl({ actorId, workspaceId, repositoryId }));
+      const source = new EventSource(
+        prMonitorEventsUrl({ actorId, workspaceId, repositoryId }),
+      );
       stream = source;
       const current = () => !stopped && stream === source;
-      source.addEventListener("open", () => { if (!current()) return; setState("connected"); reconcile(); });
+      source.addEventListener("open", () => {
+        if (!current()) return;
+        setState("connected");
+        reconcile();
+      });
       source.addEventListener("invalidate", (event) => {
-        if (!current() || !(event instanceof MessageEvent) || typeof event.data !== "string" || event.data.length > 1024) return;
+        if (
+          !current() ||
+          !(event instanceof MessageEvent) ||
+          typeof event.data !== "string" ||
+          event.data.length > 1024
+        )
+          return;
         try {
           const value = JSON.parse(event.data) as { revision?: unknown } | null;
-          if (typeof value?.revision !== "string" || value.revision.length > 256 || value.revision === revision) return;
+          if (
+            typeof value?.revision !== "string" ||
+            value.revision.length > 256 ||
+            value.revision === revision
+          )
+            return;
           revision = value.revision;
           reconcile();
-        } catch { /* Ignore malformed hints; periodic reads still reconcile. */ }
+        } catch {
+          /* Ignore malformed hints; periodic reads still reconcile. */
+        }
       });
       source.addEventListener("denied", () => {
         if (!current()) return;
@@ -51,8 +82,14 @@ export function usePrMonitorEvents(
         stream = null;
         onDenied();
       });
-      source.addEventListener("unavailable", () => { if (current()) setState("reconnecting"); });
-      source.addEventListener("error", () => { if (!current()) return; setState("reconnecting"); reconcile(); });
+      source.addEventListener("unavailable", () => {
+        if (current()) setState("reconnecting");
+      });
+      source.addEventListener("error", () => {
+        if (!current()) return;
+        setState("reconnecting");
+        reconcile();
+      });
     };
     const visibility = () => {
       clearTimeout(pending);

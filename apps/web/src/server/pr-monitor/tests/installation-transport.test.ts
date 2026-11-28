@@ -1,54 +1,91 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrMonitorScope } from "../adapters/access";
 
-const host = vi.hoisted(() => ({ octokit: vi.fn(), request: vi.fn() }));
-vi.mock("../../dashboard-mutations", () => ({ createGitHubAppInstallationOctokit: host.octokit }));
+const host = { createInstallationOctokit: vi.fn(), request: vi.fn() };
 import { createInstallationTransport } from "../adapters/installation-transport";
 
 const scope = {
-  repository: { owner: "example", name: "project", installation: { githubInstallationId: 7n } },
+  repository: {
+    owner: "example",
+    name: "project",
+    installation: { githubInstallationId: 7n },
+  },
 } as PrMonitorScope;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  host.octokit.mockResolvedValue({ request: host.request });
+  host.createInstallationOctokit.mockResolvedValue({ request: host.request });
 });
 
 describe("PR Monitor existing GitHub App transport", () => {
   it("keeps reads on the existing installation Octokit and preserves cancellation and response metadata", async () => {
-    host.request.mockResolvedValue({ status: 200, headers: { etag: "version-1", "set-cookie": "PRIVATE" }, data: [] });
-    const transport = await createInstallationTransport(scope);
+    host.request.mockResolvedValue({
+      status: 200,
+      headers: { etag: "version-1", "set-cookie": "PRIVATE" },
+      data: [],
+    });
+    const transport = await createInstallationTransport(host, scope);
     const controller = new AbortController();
-    expect(await transport({ path: "/repos/example/project/pulls?page=1&per_page=100", headers: { accept: "application/vnd.github+json" }, signal: controller.signal }))
-      .toEqual({ status: 200, headers: { etag: "version-1" }, body: [] });
-    expect(host.octokit).toHaveBeenCalledWith("7");
-    expect(host.request.mock.calls[0]?.[0]).toBe("GET /repos/example/project/pulls?page=1&per_page=100");
-    const options = host.request.mock.calls[0]?.[1] as { request: { signal: AbortSignal; redirect: string } };
+    expect(
+      await transport({
+        path: "/repos/example/project/pulls?page=1&per_page=100",
+        headers: { accept: "application/vnd.github+json" },
+        signal: controller.signal,
+      }),
+    ).toEqual({ status: 200, headers: { etag: "version-1" }, body: [] });
+    expect(host.createInstallationOctokit).toHaveBeenCalledWith("7");
+    expect(host.request.mock.calls[0]?.[0]).toBe(
+      "GET /repos/example/project/pulls?page=1&per_page=100",
+    );
+    const options = host.request.mock.calls[0]?.[1] as {
+      request: { signal: AbortSignal; redirect: string };
+    };
     expect(options.request.redirect).toBe("error");
     expect(options.request.signal.aborted).toBe(false);
     controller.abort();
     expect(options.request.signal.aborted).toBe(true);
   });
 
-  it.each(["https://api.github.com/repos/example/project/pulls", "/repos/other/private/pulls", "/repos/example/project/issues", "/repos/example/project/../private/pulls"])(
-    "refuses paths outside the selected repository read capability: %s", async (path) => {
-      const transport = await createInstallationTransport(scope);
-      await expect(transport({ path, headers: {} })).rejects.toThrow("boundary violated");
+  it.each([
+    "https://api.github.com/repos/example/project/pulls",
+    "/repos/other/private/pulls",
+    "/repos/example/project/issues",
+    "/repos/example/project/../private/pulls",
+  ])(
+    "refuses paths outside the selected repository read capability: %s",
+    async (path) => {
+      const transport = await createInstallationTransport(host, scope);
+      await expect(transport({ path, headers: {} })).rejects.toThrow(
+        "boundary violated",
+      );
       expect(host.request).not.toHaveBeenCalled();
     },
   );
 
-  it.each([304, 401, 403, 404, 429, 503])("preserves provider status %i without reflecting response bodies", async (status) => {
-    host.request.mockRejectedValue({ status, message: "PRIVATE_TOKEN", response: { headers: { "retry-after": "60", authorization: "PRIVATE" }, data: "PRIVATE_BODY" } });
-    const transport = await createInstallationTransport(scope);
-    expect(await transport({ path: "/repos/example/project/pulls", headers: {} }))
-      .toEqual({ status, headers: { "retry-after": "60" }, body: null });
-  });
+  it.each([304, 401, 403, 404, 429, 503])(
+    "preserves provider status %i without reflecting response bodies",
+    async (status) => {
+      host.request.mockRejectedValue({
+        status,
+        message: "PRIVATE_TOKEN",
+        response: {
+          headers: { "retry-after": "60", authorization: "PRIVATE" },
+          data: "PRIVATE_BODY",
+        },
+      });
+      const transport = await createInstallationTransport(host, scope);
+      expect(
+        await transport({ path: "/repos/example/project/pulls", headers: {} }),
+      ).toEqual({ status, headers: { "retry-after": "60" }, body: null });
+    },
+  );
 
   it("does not mistake transport or abort failures for successful HTTP responses", async () => {
     const error = new DOMException("cancelled", "AbortError");
     host.request.mockRejectedValue(error);
-    const transport = await createInstallationTransport(scope);
-    await expect(transport({ path: "/repos/example/project/pulls", headers: {} })).rejects.toBe(error);
+    const transport = await createInstallationTransport(host, scope);
+    await expect(
+      transport({ path: "/repos/example/project/pulls", headers: {} }),
+    ).rejects.toBe(error);
   });
 });

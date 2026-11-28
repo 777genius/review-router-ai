@@ -1,20 +1,25 @@
-import { getDashboardSignedInActor } from "../../dashboard-mutations";
-import { loadDashboardRepository } from "../../dashboard-repository-guards";
-import { getPrisma } from "../../prisma";
+import type { PrMonitorAccessHost } from "./host";
 import { PrMonitorAccessError, requireMonitorId } from "./errors";
 
 /** Fresh local identity and workspace authority on every read and stream tick. */
-export async function authorizePrMonitorWorkspace(workspaceId: string) {
+export async function authorizePrMonitorWorkspace(
+  host: PrMonitorAccessHost,
+  workspaceId: string,
+) {
   requireMonitorId(workspaceId);
-  const prisma = getPrisma();
-  const actor = await getDashboardSignedInActor({ readOnly: true, prisma });
+  const prisma = host.getPrisma();
+  const actor = await host.getSignedInActor({ readOnly: true, prisma });
   if (actor === null) throw new PrMonitorAccessError(401);
   const workspace = await prisma.workspace.findFirst({
     where: {
-      id: workspaceId, deletionState: "active",
+      id: workspaceId,
+      deletionState: "active",
       OR: [
         { personalOwnerUserId: actor.userId },
-        { personalOwnerUserId: null, members: { some: { userId: actor.userId } } },
+        {
+          personalOwnerUserId: null,
+          members: { some: { userId: actor.userId } },
+        },
       ],
     },
     select: { id: true },
@@ -23,23 +28,36 @@ export async function authorizePrMonitorWorkspace(workspaceId: string) {
   return { actor, prisma, workspaceId };
 }
 
-export async function authorizePrMonitorRepository(workspaceId: string, repositoryId: string) {
+export async function authorizePrMonitorRepository(
+  host: PrMonitorAccessHost,
+  workspaceId: string,
+  repositoryId: string,
+) {
   requireMonitorId(repositoryId);
-  const authorized = await authorizePrMonitorWorkspace(workspaceId);
+  const authorized = await authorizePrMonitorWorkspace(host, workspaceId);
   let repository;
   try {
-    repository = await loadDashboardRepository({ prisma: authorized.prisma, workspaceId, repositoryId });
+    repository = await host.loadRepository({
+      prisma: authorized.prisma,
+      workspaceId,
+      repositoryId,
+    });
   } catch (error) {
     if (error instanceof Error && error.message === "repository_not_found")
       throw new PrMonitorAccessError(403);
     throw error;
   }
-  if (!repository.selected || repository.archived || repository.installation.status !== "active")
+  if (
+    !repository.selected ||
+    repository.archived ||
+    repository.installation.status !== "active"
+  )
     throw new PrMonitorAccessError(403);
   const installation = await authorized.prisma.gitHubInstallation.findFirst({
     where: {
       githubInstallationId: repository.installation.githubInstallationId,
-      workspaceId, status: "active",
+      workspaceId,
+      status: "active",
     },
     select: { id: true },
   });
@@ -47,21 +65,38 @@ export async function authorizePrMonitorRepository(workspaceId: string, reposito
   return { ...authorized, repository };
 }
 
-export type PrMonitorScope = Awaited<ReturnType<typeof authorizePrMonitorRepository>>;
+export type PrMonitorScope = Awaited<
+  ReturnType<typeof authorizePrMonitorRepository>
+>;
 
-export async function revalidatePrMonitorScope(original: PrMonitorScope): Promise<void> {
-  const current = await authorizePrMonitorRepository(original.workspaceId, original.repository.id);
+export async function revalidatePrMonitorScope(
+  host: PrMonitorAccessHost,
+  original: PrMonitorScope,
+): Promise<void> {
+  const current = await authorizePrMonitorRepository(
+    host,
+    original.workspaceId,
+    original.repository.id,
+  );
   if (
     current.actor.userId !== original.actor.userId ||
     current.actor.sourceProvider !== original.actor.sourceProvider ||
     current.actor.externalUserId !== original.actor.externalUserId ||
     current.actor.githubUserId !== original.actor.githubUserId ||
-    current.repository.githubRepositoryId !== original.repository.githubRepositoryId ||
-    current.repository.installation.githubInstallationId !== original.repository.installation.githubInstallationId ||
-    current.repository.owner !== original.repository.owner || current.repository.name !== original.repository.name
-  ) throw new PrMonitorAccessError(403);
+    current.repository.githubRepositoryId !==
+      original.repository.githubRepositoryId ||
+    current.repository.installation.githubInstallationId !==
+      original.repository.installation.githubInstallationId ||
+    current.repository.owner !== original.repository.owner ||
+    current.repository.name !== original.repository.name
+  )
+    throw new PrMonitorAccessError(403);
 }
 
 export function publicPrMonitorScope(scope: PrMonitorScope) {
-  return { actorId: scope.actor.userId, workspaceId: scope.workspaceId, repositoryId: scope.repository.id };
+  return {
+    actorId: scope.actor.userId,
+    workspaceId: scope.workspaceId,
+    repositoryId: scope.repository.id,
+  };
 }

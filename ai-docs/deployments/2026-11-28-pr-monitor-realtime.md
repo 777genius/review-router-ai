@@ -7,7 +7,7 @@
 - Implementation: branch `feat/pr-monitor-app-realtime-20261128`; publication and
   final qualification are recorded with the implementation PR.
 - Library source: `777genius/pr-monitor` commit
-  `27ab8924c7e0163404a48a3b687fb44d08ebe5fc`, packages `0.1.0`.
+  `6aeb6a479be4c7ed7dd10b7d51886a24e5c3567b`, packages `0.1.0`.
   Exact archive hashes and tested tree are in `vendor/pr-monitor/provenance.json`.
 - Dependencies: existing signed-in dashboard identity, an active workspace,
   selected GitHub repositories, the existing configured GitHub App installation,
@@ -16,10 +16,10 @@
 
 ## Environment status
 
-| Environment / target | Status | Actual deployed version / image | Last verified (UTC) | Next step |
-| --- | --- | --- | --- | --- |
-| staging / API and Web | `pending` | Not verified | Not verified | Complete the implementation gates, then include this change in an authorized coherent release. |
-| production / API and Web | `pending` | Not verified | Not verified | Reconcile the actual fleet and follow the existing release process after staging qualification. |
+| Environment / target     | Status    | Actual deployed version / image | Last verified (UTC) | Next step                                                                                       |
+| ------------------------ | --------- | ------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------- |
+| staging / API and Web    | `pending` | Not verified                    | Not verified        | Complete the implementation gates, then include this change in an authorized coherent release.  |
+| production / API and Web | `pending` | Not verified                    | Not verified        | Reconcile the actual fleet and follow the existing release process after staging qualification. |
 
 No deployment, GitHub App registration, App permission change, production secret
 change, migration, or feature flag is authorized by this record.
@@ -108,6 +108,6 @@ side effects to repair the dashboard.
 
 ## Execution log
 
-| Time (UTC) | Environment | Operator | Actual version / image | Observed result | Evidence | Next action |
-| --- | --- | --- | --- | --- | --- | --- |
-| Not executed | staging / production | Unassigned | Not verified | Implementation and local qualification only; no rollout attempted. | Implementation PR and final check receipts will identify tested source. | Finish required checks and include in an authorized release. |
+| Time (UTC)   | Environment          | Operator   | Actual version / image | Observed result                                                    | Evidence                                                                | Next action                                                  |
+| ------------ | -------------------- | ---------- | ---------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Not executed | staging / production | Unassigned | Not verified           | Implementation and local qualification only; no rollout attempted. | Implementation PR and final check receipts will identify tested source. | Finish required checks and include in an authorized release. |

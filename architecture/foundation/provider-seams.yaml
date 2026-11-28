@@ -6,7 +6,7 @@ governedRoots:
   - apps/api/src/features/pr-monitor
   - apps/web/src/server/pr-monitor
   - apps/web/src/features/pr-monitor
-  - apps/web/app/api/dashboard/pr-monitor
+  - apps/web/src/private-query-scope
   - packages/features/provider-accounts/src/account-metadata
   - apps/web/src/server/account-metadata
   - packages/features/review-history/src
@@ -939,6 +939,7 @@ boundaries:
     roots:
       - apps/web/src/server/pr-monitor/adapters
     entrypoints:
+      - apps/web/src/server/pr-monitor/adapters/host.ts
       - apps/web/src/server/pr-monitor/adapters/access.ts
       - apps/web/src/server/pr-monitor/adapters/errors.ts
       - apps/web/src/server/pr-monitor/adapters/event-cursor.ts
@@ -949,6 +950,8 @@ boundaries:
       boundaries: []
       packages:
         - "@pr-monitor/github"
+        - "@prisma/client"
+        - "@octokit/app"
         - "next"
       builtins:
         - "node:timers/promises"
@@ -958,7 +961,9 @@ boundaries:
       - apps/web/src/server/pr-monitor/composition
     entrypoints:
       - apps/web/src/server/pr-monitor/composition/root.ts
+      - apps/web/src/server/pr-monitor/composition/http-handlers.ts
       - apps/web/src/server/pr-monitor/composition/pr-monitor-reader.root.ts
+      - apps/web/src/server/pr-monitor/composition/pr-monitor-host.inputs.ts
     allow:
       boundaries:
         - "pr-monitor.server-adapters"
@@ -966,6 +971,7 @@ boundaries:
         - "@pr-monitor/core"
         - "@pr-monitor/github"
         - "@get-modular/assembly"
+        - "next"
       builtins: []
       runtimeReferences: []
   - id: pr-monitor.server-tests
@@ -976,7 +982,6 @@ boundaries:
       boundaries:
         - "pr-monitor.server-adapters"
         - "pr-monitor.server-composition"
-        - "pr-monitor.routes"
       packages:
         - "vitest"
         - "@get-modular/assembly"
@@ -994,17 +999,16 @@ boundaries:
         - "node:path"
       runtimeReferences: []
     dependencyMode: development
-  - id: pr-monitor.routes
+  - id: private-query-scope.public
     roots:
-      - apps/web/app/api/dashboard/pr-monitor
+      - apps/web/src/private-query-scope/index.ts
     entrypoints:
-      - apps/web/app/api/dashboard/pr-monitor/events/route.ts
+      - apps/web/src/private-query-scope/index.ts
     allow:
-      boundaries:
-        - "pr-monitor.server-adapters"
-        - "pr-monitor.server-composition"
+      boundaries: []
       packages:
-        - "next"
+        - "react"
+        - "@tanstack/react-query"
       builtins: []
       runtimeReferences: []
   - id: pr-monitor.client-adapters
@@ -1014,7 +1018,8 @@ boundaries:
       - apps/web/src/features/pr-monitor/adapters/pr-monitor-api.ts
       - apps/web/src/features/pr-monitor/adapters/use-pr-monitor-queries.ts
     allow:
-      boundaries: []
+      boundaries:
+        - "private-query-scope.public"
       packages:
         - "@pr-monitor/core"
         - "react"
@@ -1030,6 +1035,7 @@ boundaries:
     allow:
       boundaries:
         - "pr-monitor.client-adapters"
+        - "private-query-scope.public"
       packages:
         - "@pr-monitor/core"
         - "@pr-monitor/react"

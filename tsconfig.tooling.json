@@ -5,6 +5,10 @@
     "allowImportingTsExtensions": true
   },
   "include": [
+    "scripts/pr-monitor-vendor.test.ts",
+    "scripts/pr-monitor-e2e/**/*.ts",
+    "scripts/pr-monitor-e2e/**/*.tsx",
+    "scripts/install-private-dependencies.test.ts",
     "scripts/ci-browser-routing.test.ts",
     "scripts/accounts-reference-next-app.test.ts",
     "scripts/accounts-reference-low-memory-webpack.test.ts",

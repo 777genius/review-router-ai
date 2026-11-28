@@ -1,50 +1,124 @@
 /** GitHub is the only provider fixture; responses pass through the shipped SDK. */
-export function createGitHubFixture() {
+export function createGitHubFixture(
+  repository = { owner: "fixture", repo: "sample" },
+) {
   let phase = "queued";
   let calls = 0;
+  const fullName = `${repository.owner}/${repository.repo}`;
+  const githubUrl = `https://github.com/${fullName}`;
   const transport = async (request) => {
     calls++;
     const url = new URL(request.path, "https://api.github.com");
-    if (!url.pathname.startsWith("/repos/fixture/sample/")) throw new Error("Wrong fixture repository");
-    if (phase === "limited") return { status: 429, headers: { "retry-after": "120" }, body: null };
+    if (!url.pathname.startsWith(`/repos/${fullName}/`))
+      throw new Error("Wrong fixture repository");
+    if (phase === "limited")
+      return { status: 429, headers: { "retry-after": "120" }, body: null };
     const queued = phase === "queued" || phase === "pushed";
     const head = (phase === "pushed" ? "b" : "a").repeat(40);
     const now = new Date().toISOString();
     const pull = {
-      number: 3, title: 'TEST pull request with a deliberately long title <img src=x onerror="alert(1)">',
-      state: "open", draft: false, merged_at: null, user: { login: "contributor", token: "TEST_SECRET_PROVIDER_PAYLOAD" },
-      head: { sha: head, ref: "feature/scoped-pr-monitor-and-long-workflow-name" },
-      base: { ref: "main", repo: { owner: { login: "fixture" }, name: "sample" } },
-      created_at: "2026-11-28T12:00:00.000Z", updated_at: now,
-      mergeable: true, mergeable_state: "clean",
+      number: 3,
+      title:
+        'TEST pull request with a deliberately long title <img src=x onerror="alert(1)">',
+      state: "open",
+      draft: false,
+      merged_at: null,
+      user: { login: "contributor", token: "TEST_SECRET_PROVIDER_PAYLOAD" },
+      head: {
+        sha: head,
+        ref: "feature/scoped-pr-monitor-and-long-workflow-name",
+      },
+      base: {
+        ref: "main",
+        repo: { owner: { login: repository.owner }, name: repository.repo },
+      },
+      created_at: "2026-11-28T12:00:00.000Z",
+      updated_at: now,
+      mergeable: true,
+      mergeable_state: "clean",
     };
-    const run = { id: 50, workflow_id: 6, run_attempt: 2, name: "TEST verify (Linux / Node 26)",
-      head_sha: head, status: queued ? "queued" : "completed", conclusion: queued ? null : "success",
-      created_at: "2026-11-28T12:00:00.000Z", run_started_at: queued ? null : "2026-11-28T12:01:00.000Z", updated_at: now };
+    const run = {
+      id: 50,
+      workflow_id: 6,
+      run_attempt: 2,
+      name: "TEST verify (Linux / Node 26)",
+      head_sha: head,
+      status: queued ? "queued" : "completed",
+      conclusion: queued ? null : "success",
+      created_at: "2026-11-28T12:00:00.000Z",
+      run_started_at: queued ? null : "2026-11-28T12:01:00.000Z",
+      updated_at: now,
+    };
     const endpoint = url.pathname;
     let body;
     if (endpoint.endsWith("/pulls")) body = [pull];
     else if (endpoint.endsWith("/pulls/3")) body = pull;
-    else if (endpoint.endsWith("/check-runs")) body = { total_count: 1, check_runs: [{
-      id: 7, name: "Build", app: { id: 1 }, head_sha: head,
-      status: queued ? "queued" : "completed", conclusion: queued ? null : "success",
-      started_at: queued ? null : "2026-11-28T12:01:00.000Z", completed_at: queued ? null : "2026-11-28T12:03:00.000Z",
-      html_url: "https://github.com/fixture/sample/actions/runs/50", secret: "TEST_SECRET_PROVIDER_PAYLOAD",
-    }] };
+    else if (endpoint.endsWith("/check-runs"))
+      body = {
+        total_count: 1,
+        check_runs: [
+          {
+            id: 7,
+            name: "Build",
+            app: { id: 1 },
+            head_sha: head,
+            status: queued ? "queued" : "completed",
+            conclusion: queued ? null : "success",
+            started_at: queued ? null : "2026-11-28T12:01:00.000Z",
+            completed_at: queued ? null : "2026-11-28T12:03:00.000Z",
+            html_url: `${githubUrl}/actions/runs/50`,
+            secret: "TEST_SECRET_PROVIDER_PAYLOAD",
+          },
+        ],
+      };
     else if (endpoint.endsWith("/statuses")) body = [];
-    else if (endpoint.endsWith("/reviews")) body = [{ id: 8, user: { login: "reviewer" }, state: "APPROVED",
-      commit_id: "c".repeat(40), submitted_at: "2026-11-28T12:05:00.000Z", html_url: "https://github.com/fixture/sample/pull/3#review-8" }];
-    else if (endpoint.endsWith("/actions/runs")) body = { total_count: 1, workflow_runs: [run] };
-    else if (endpoint.endsWith("/attempts/1")) body = { ...run, run_attempt: 1, status: "completed", conclusion: "failure", run_started_at: "2026-11-28T12:00:20.000Z" };
+    else if (endpoint.endsWith("/reviews"))
+      body = [
+        {
+          id: 8,
+          user: { login: "reviewer" },
+          state: "APPROVED",
+          commit_id: "c".repeat(40),
+          submitted_at: "2026-11-28T12:05:00.000Z",
+          html_url: `${githubUrl}/pull/3#review-8`,
+        },
+      ];
+    else if (endpoint.endsWith("/actions/runs"))
+      body = { total_count: 1, workflow_runs: [run] };
+    else if (endpoint.endsWith("/attempts/1"))
+      body = {
+        ...run,
+        run_attempt: 1,
+        status: "completed",
+        conclusion: "failure",
+        run_started_at: "2026-11-28T12:00:20.000Z",
+      };
     else if (endpoint.endsWith("/jobs")) {
       const previous = endpoint.includes("/attempts/1/");
-      body = { total_count: 1, jobs: [{ id: previous ? 91 : 92, name: "TEST matrix / Linux / Node 26",
-        status: previous || !queued ? "completed" : "queued", conclusion: previous ? "failure" : queued ? null : "success",
-        created_at: "2026-11-28T12:00:00.000Z", started_at: previous || !queued ? "2026-11-28T12:00:20.000Z" : null,
-        completed_at: previous || !queued ? "2026-11-28T12:03:00.000Z" : null,
-        html_url: "https://github.com/fixture/sample/actions/runs/50/job/92" }] };
+      body = {
+        total_count: 1,
+        jobs: [
+          {
+            id: previous ? 91 : 92,
+            name: "TEST matrix / Linux / Node 26",
+            status: previous || !queued ? "completed" : "queued",
+            conclusion: previous ? "failure" : queued ? null : "success",
+            created_at: "2026-11-28T12:00:00.000Z",
+            started_at: previous || !queued ? "2026-11-28T12:00:20.000Z" : null,
+            completed_at:
+              previous || !queued ? "2026-11-28T12:03:00.000Z" : null,
+            html_url: `${githubUrl}/actions/runs/50/job/92`,
+          },
+        ],
+      };
     } else throw new Error("Unexpected fixture endpoint: " + endpoint);
     return { status: 200, headers: {}, body };
   };
-  return { transport, setPhase(value) { phase = value; }, calls: () => calls };
+  return {
+    transport,
+    setPhase(value) {
+      phase = value;
+    },
+    calls: () => calls,
+  };
 }

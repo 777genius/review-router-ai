@@ -11,7 +11,9 @@ export interface PrMonitorStreamPorts {
 }
 
 /** SSE is browser push; its host observes existing durable delivery rows every two seconds. */
-export function createPrMonitorEventStream(ports: PrMonitorStreamPorts): ReadableStream<Uint8Array> {
+export function createPrMonitorEventStream(
+  ports: PrMonitorStreamPorts,
+): ReadableStream<Uint8Array> {
   const lifetime = new AbortController();
   const signal = AbortSignal.any([ports.signal, lifetime.signal]);
   const encoder = new TextEncoder();
@@ -20,13 +22,23 @@ export function createPrMonitorEventStream(ports: PrMonitorStreamPorts): Readabl
     start(controller) {
       const send = (event: string, data: unknown) => {
         if (!cancelled && !signal.aborted)
-          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+          controller.enqueue(
+            encoder.encode(
+              `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
+            ),
+          );
       };
       void pump(ports, signal, send).finally(() => {
-        if (!cancelled) { cancelled = true; controller.close(); }
+        if (!cancelled) {
+          cancelled = true;
+          controller.close();
+        }
       });
     },
-    cancel() { cancelled = true; lifetime.abort(); },
+    cancel() {
+      cancelled = true;
+      lifetime.abort();
+    },
   });
 }
 

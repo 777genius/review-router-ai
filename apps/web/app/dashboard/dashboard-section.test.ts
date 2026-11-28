@@ -14,7 +14,9 @@ describe("dashboard section routing", () => {
     );
     expect(resolveDashboardSection({ section: "skills" })).toBe("skills");
     expect(resolveDashboardSection({ section: "other" })).toBe("other");
-    expect(resolveDashboardSection({ section: "pull-requests" })).toBe("pull-requests");
+    expect(resolveDashboardSection({ section: "pull-requests" })).toBe(
+      "pull-requests",
+    );
     expect(dashboardSectionHref("pull-requests", "acme")).toBe(
       "/dashboard?section=pull-requests&workspace=acme#dashboard-section-content",
     );

@@ -22,17 +22,20 @@ around every delivery cursor read. Read endpoints use private, no-store response
 
 ## HTTP contract
 
-| Endpoint | Parameters | Result |
-| --- | --- | --- |
-| `GET /api/dashboard/pr-monitor` | `workspaceId`, `repositoryId`, optional positive `page` | Scoped `ReaderResult<PullRequestPage>` |
-| `GET /api/dashboard/pr-monitor/snapshot` | `workspaceId`, `repositoryId`, positive `number` | Scoped `ReaderResult<PullRequestSnapshot>` |
-| `GET /api/dashboard/pr-monitor/events` | `workspaceId`, `repositoryId` | Authorized SSE invalidation hints |
+| Endpoint                                 | Parameters                                              | Result                                     |
+| ---------------------------------------- | ------------------------------------------------------- | ------------------------------------------ |
+| `GET /api/dashboard/pr-monitor`          | `workspaceId`, `repositoryId`, optional positive `page` | Scoped `ReaderResult<PullRequestPage>`     |
+| `GET /api/dashboard/pr-monitor/snapshot` | `workspaceId`, `repositoryId`, positive `number`        | Scoped `ReaderResult<PullRequestSnapshot>` |
+| `GET /api/dashboard/pr-monitor/events`   | `workspaceId`, `repositoryId`                           | Authorized SSE invalidation hints          |
 
 Successful reads return `{ scope: { actorId, workspaceId, repositoryId }, result }`.
 The identity comes exclusively from the host session and database. The browser
 rejects a result whose scope differs from its current private query scope.
-HTTP 400, 401, 403 and 503 expose fixed error codes. SDK provider errors stay
-inside `ReaderResult`; they are distinct from a lost host authorization.
+JSON readers use HTTP 400, 401, 403 and 503 with fixed error codes. The SSE
+handshake communicates an initial 401/403 denial with HTTP 200 and one empty
+`denied` event, then closes; EventSource does not expose HTTP denial status.
+Validation and infrastructure errors still use HTTP 400/503. SDK provider errors
+stay inside `ReaderResult`; they are distinct from a lost host authorization.
 
 The server-rendered bootstrap supplies up to 100 selected active repositories and
 the first list page. React Query owns subsequent list, page and snapshot reads.
@@ -68,7 +71,27 @@ uses the real UI, SDK composition, signature verifier and SSE over loopback HTTP
 Its receipt explicitly records the injected host ports and does not claim a
 production App, hosted Next.js or deployment qualification.
 
-The existing Foundation source-dependency gate governs the entire new API,
-server, client and route roots. Runtime and test dependencies are distinct; Get
-Modular imports stay in the outer composition. Existing architecture gates and
-baseline ownership remain intact.
+`scripts/pr-monitor-e2e/host-browser.mjs` separately starts the actual Next
+dashboard and routes with real signed session cookies, a fresh maintained test
+database, the existing guarded GitHub App transport, and the real Prisma delivery
+owner behind raw-body HMAC verification. CI gives this fixture its own immutable
+PostgreSQL 17 service and exact empty test database; a loopback provider fixture
+validates App JWTs and installation tokens. This qualifies the host boundary
+without a production App, deployment, external repository or user credentials.
+
+The existing Foundation source-dependency gate governs the complete new API
+feature, Web server feature, Web client feature, and the reused private query
+scope helper. This includes authorization, provider transport, HTTP parsing and
+SSE policy in `composition/http-handlers.ts`; runtime and test dependencies are
+distinct. Get Modular stays in the outer feature composition.
+
+The bounded v1 Foundation profile resolves only governed JS/TS sources. Following
+the existing account-metadata adoption, `../pr-monitor-host.ts` only wires the
+existing session, Prisma, repository and Octokit callbacks into typed feature
+ports. Thin Next route exports and the dashboard wrapper perform this framework
+wiring outside the source-dependency profile; canonical Web native TypeScript 7,
+host architecture/lint, host integration tests and real Next browser tests cover
+them. No authorization or provider policy is placed in those wiring files. The
+host database integration test sits next to that wiring and consumes its real
+repository callback. Existing architecture gates and baseline ownership remain
+intact; this profile does not claim all-workspace boundary conformance.
