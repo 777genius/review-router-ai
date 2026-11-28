@@ -616,8 +616,12 @@ test("full migration webhook fencing compatibility", () => {
             // Root buffer counters already include the child plans.
             const sharedBufferAccesses =
               plan["Shared Hit Blocks"] + plan["Shared Read Blocks"];
-            expect(sharedBufferAccesses, JSON.stringify(plan)).toBeGreaterThan(0);
-            expect(sharedBufferAccesses, JSON.stringify(plan)).toBeLessThan(128);
+            expect(sharedBufferAccesses, JSON.stringify(plan)).toBeGreaterThan(
+              0,
+            );
+            expect(sharedBufferAccesses, JSON.stringify(plan)).toBeLessThan(
+              128,
+            );
             console.info(
               "webhook_receipt_floor_plan",
               JSON.stringify({
