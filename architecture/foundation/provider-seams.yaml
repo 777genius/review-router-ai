@@ -3,6 +3,10 @@ workspace:
   kind: pnpm
   manifest: pnpm-workspace.yaml
 governedRoots:
+  - apps/api/src/features/pr-monitor
+  - apps/web/src/server/pr-monitor
+  - apps/web/src/features/pr-monitor
+  - apps/web/app/api/dashboard/pr-monitor
   - packages/features/provider-accounts/src/account-metadata
   - apps/web/src/server/account-metadata
   - packages/features/review-history/src
@@ -902,5 +906,164 @@ boundaries:
         - "node:path"
         - "node:url"
         - "node:perf_hooks"
+      runtimeReferences: []
+    dependencyMode: development
+  - id: pr-monitor.api-invalidation
+    roots:
+      - apps/api/src/features/pr-monitor/adapters
+    entrypoints:
+      - apps/api/src/features/pr-monitor/adapters/verified-events.ts
+    allow:
+      boundaries: []
+      packages:
+        - "zod"
+        - "@reviewrouter/features-github-installations"
+      builtins: []
+      runtimeReferences: []
+  - id: pr-monitor.api-tests
+    roots:
+      - apps/api/src/features/pr-monitor/tests
+    entrypoints: []
+    allow:
+      boundaries:
+        - "pr-monitor.api-invalidation"
+      packages:
+        - "vitest"
+        - "fastify"
+        - "@reviewrouter/features-github-installations"
+      builtins:
+        - "node:crypto"
+      runtimeReferences: []
+    dependencyMode: development
+  - id: pr-monitor.server-adapters
+    roots:
+      - apps/web/src/server/pr-monitor/adapters
+    entrypoints:
+      - apps/web/src/server/pr-monitor/adapters/access.ts
+      - apps/web/src/server/pr-monitor/adapters/errors.ts
+      - apps/web/src/server/pr-monitor/adapters/event-cursor.ts
+      - apps/web/src/server/pr-monitor/adapters/event-stream.ts
+      - apps/web/src/server/pr-monitor/adapters/http.ts
+      - apps/web/src/server/pr-monitor/adapters/installation-transport.ts
+    allow:
+      boundaries: []
+      packages:
+        - "@pr-monitor/github"
+        - "next"
+      builtins:
+        - "node:timers/promises"
+      runtimeReferences: []
+  - id: pr-monitor.server-composition
+    roots:
+      - apps/web/src/server/pr-monitor/composition
+    entrypoints:
+      - apps/web/src/server/pr-monitor/composition/root.ts
+      - apps/web/src/server/pr-monitor/composition/pr-monitor-reader.root.ts
+    allow:
+      boundaries:
+        - "pr-monitor.server-adapters"
+      packages:
+        - "@pr-monitor/core"
+        - "@pr-monitor/github"
+        - "@get-modular/assembly"
+      builtins: []
+      runtimeReferences: []
+  - id: pr-monitor.server-tests
+    roots:
+      - apps/web/src/server/pr-monitor/tests
+    entrypoints: []
+    allow:
+      boundaries:
+        - "pr-monitor.server-adapters"
+        - "pr-monitor.server-composition"
+        - "pr-monitor.routes"
+      packages:
+        - "vitest"
+        - "@get-modular/assembly"
+        - "@get-modular/conformance"
+        - "@pr-monitor/core"
+        - "@pr-monitor/github"
+        - "@reviewrouter/platform-db"
+        - "@reviewrouter/features-github-installations"
+        - "@electric-sql/pglite"
+        - "@electric-sql/pglite-socket"
+        - "next"
+      builtins:
+        - "node:crypto"
+        - "node:fs/promises"
+        - "node:path"
+      runtimeReferences: []
+    dependencyMode: development
+  - id: pr-monitor.routes
+    roots:
+      - apps/web/app/api/dashboard/pr-monitor
+    entrypoints:
+      - apps/web/app/api/dashboard/pr-monitor/events/route.ts
+    allow:
+      boundaries:
+        - "pr-monitor.server-adapters"
+        - "pr-monitor.server-composition"
+      packages:
+        - "next"
+      builtins: []
+      runtimeReferences: []
+  - id: pr-monitor.client-adapters
+    roots:
+      - apps/web/src/features/pr-monitor/adapters
+    entrypoints:
+      - apps/web/src/features/pr-monitor/adapters/pr-monitor-api.ts
+      - apps/web/src/features/pr-monitor/adapters/use-pr-monitor-queries.ts
+    allow:
+      boundaries: []
+      packages:
+        - "@pr-monitor/core"
+        - "react"
+        - "@tanstack/react-query"
+      builtins: []
+      runtimeReferences: []
+  - id: pr-monitor.client-interface
+    roots:
+      - apps/web/src/features/pr-monitor/interface
+    entrypoints:
+      - apps/web/src/features/pr-monitor/interface/pr-monitor-view.tsx
+      - apps/web/src/features/pr-monitor/interface/pr-monitor-retry.tsx
+    allow:
+      boundaries:
+        - "pr-monitor.client-adapters"
+      packages:
+        - "@pr-monitor/core"
+        - "@pr-monitor/react"
+        - "@reviewrouter/ui"
+        - "react"
+        - "next"
+      builtins: []
+      runtimeReferences: []
+  - id: pr-monitor.client-public
+    roots:
+      - apps/web/src/features/pr-monitor/index.ts
+    entrypoints:
+      - apps/web/src/features/pr-monitor/index.ts
+    allow:
+      boundaries:
+        - "pr-monitor.client-interface"
+        - "pr-monitor.client-adapters"
+      packages: []
+      builtins: []
+      runtimeReferences: []
+  - id: pr-monitor.client-tests
+    roots:
+      - apps/web/src/features/pr-monitor/adapters/pr-monitor-api.test.ts
+      - apps/web/src/features/pr-monitor/interface/pr-monitor-view.test.tsx
+    entrypoints: []
+    allow:
+      boundaries:
+        - "pr-monitor.client-adapters"
+        - "pr-monitor.client-interface"
+      packages:
+        - "vitest"
+        - "@testing-library/react"
+        - "@tanstack/react-query"
+        - "@pr-monitor/core"
+      builtins: []
       runtimeReferences: []
     dependencyMode: development

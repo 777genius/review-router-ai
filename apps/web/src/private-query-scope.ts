@@ -4,7 +4,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 type Identity = {
-  namespace: "review-statistics" | "provider-usage";
+  namespace: "review-statistics" | "provider-usage" | "pr-monitor";
   actorId: string;
   workspaceId: string;
   seedId: string;

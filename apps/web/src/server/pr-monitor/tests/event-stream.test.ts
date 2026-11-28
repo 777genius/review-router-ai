@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { createPrMonitorEventStream } from "../adapters/event-stream";
+import { PrMonitorAccessError } from "../adapters/errors";
+
+describe("PR Monitor scoped event stream", () => {
+  it("pushes initial/revised invalidation and closes on fresh authorization revocation", async () => {
+    let revision: string | null = null;
+    let allowed = true;
+    const stream = createPrMonitorEventStream({
+      authorize: async () => { if (!allowed) throw new PrMonitorAccessError(403); },
+      readRevision: async () => revision, signal: new AbortController().signal,
+      intervalMs: 5, maxDurationMs: 500,
+    }).getReader();
+    const decoder = new TextDecoder();
+    expect(decoder.decode((await stream.read()).value)).toContain('"revision":"initial"');
+    revision = "changed:delivery-2";
+    expect(decoder.decode((await stream.read()).value)).toContain('"revision":"changed:delivery-2"');
+    allowed = false;
+    expect(decoder.decode((await stream.read()).value)).toContain("event: denied");
+    expect((await stream.read()).done).toBe(true);
+  });
+
+  it("rechecks scope after reading the cursor so a race cannot publish an invalidation", async () => {
+    let allowed = true;
+    const stream = createPrMonitorEventStream({
+      authorize: async () => { if (!allowed) throw new PrMonitorAccessError(403); },
+      readRevision: async () => { allowed = false; return "wrong-scope"; },
+      signal: new AbortController().signal, intervalMs: 5,
+    }).getReader();
+    const output = new TextDecoder().decode((await stream.read()).value);
+    expect(output).toContain("event: denied");
+    expect(output).not.toContain("wrong-scope");
+    expect((await stream.read()).done).toBe(true);
+  });
+
+  it("stops work when the client disconnects and never exposes a thrown provider message", async () => {
+    let reads = 0;
+    const stream = createPrMonitorEventStream({ authorize: async () => {}, readRevision: async () => { reads++; return null; },
+      signal: new AbortController().signal, intervalMs: 100,
+    }).getReader();
+    await stream.read();
+    await stream.cancel();
+    expect(reads).toBe(1);
+    const failed = createPrMonitorEventStream({ authorize: async () => {},
+      readRevision: async () => { throw new Error("SECRET_PROVIDER_BODY"); }, signal: new AbortController().signal,
+    }).getReader();
+    const output = new TextDecoder().decode((await failed.read()).value);
+    expect(output).toContain("event: unavailable");
+    expect(output).not.toContain("SECRET_PROVIDER_BODY");
+    expect((await failed.read()).done).toBe(true);
+  });
+});

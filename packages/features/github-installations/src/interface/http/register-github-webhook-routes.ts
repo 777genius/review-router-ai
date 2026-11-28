@@ -16,6 +16,7 @@ import {
   type GitHubPullRequestWebhookHandlerPort,
   type GitHubPushWebhookHandlerPort,
   type GitHubRepositoryWebhookHandlerPort,
+  type VerifiedGitHubWebhookEventHandlerPort,
 } from "../../domain/github-webhook";
 import { hashGitHubWebhookPayload } from "../../domain/github-webhook-normalization";
 import { handleGitHubInstallationWebhook } from "../../application/use-cases/handle-github-installation-webhook";
@@ -38,6 +39,7 @@ export type RegisterGitHubWebhookRoutesDependencies = {
   readonly pullRequests?: GitHubPullRequestWebhookHandlerPort;
   readonly pushes?: GitHubPushWebhookHandlerPort;
   readonly repositories?: GitHubRepositoryWebhookHandlerPort;
+  readonly additionalEvents?: VerifiedGitHubWebhookEventHandlerPort;
   readonly clock: Clock;
   /** Operational logging is supplied by the API composition, never raw webhook data. */
   readonly onProcessingError?: () => void;
@@ -117,6 +119,13 @@ export async function registerGitHubWebhookRoutes(
         return reply.code(401).send({ error: "invalid_signature" });
       }
       if (!isSupportedGitHubInstallationWebhookEvent(eventName)) {
+        const additional = await dependencies.additionalEvents?.handleVerifiedEvent({
+          deliveryId, eventName, payloadHash: hashGitHubWebhookPayload(rawPayload), payload: request.body,
+        });
+        if (additional?.status === "invalid")
+          return reply.code(400).send({ error: "invalid_webhook_payload" });
+        if (additional?.status === "processed")
+          return reply.send({ processed: additional.processed });
         return reply
           .code(202)
           .send({ processed: false, ignored: true, eventName });

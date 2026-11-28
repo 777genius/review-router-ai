@@ -257,6 +257,20 @@ export const supportedGitHubInstallationWebhookEvents = [
   "repository",
 ] as const;
 
+/** Additional consumers receive this envelope only after raw-body signature verification. */
+export interface VerifiedGitHubWebhookEventHandlerPort {
+  readonly handleVerifiedEvent: (event: {
+    readonly deliveryId: string;
+    readonly eventName: string;
+    readonly payloadHash: string;
+    readonly payload: unknown;
+  }) => Promise<
+    | { readonly status: "ignored" }
+    | { readonly status: "invalid" }
+    | { readonly status: "processed"; readonly processed: boolean }
+  >;
+}
+
 export function isSupportedGitHubInstallationWebhookEvent(
   eventName: string,
 ): eventName is (typeof supportedGitHubInstallationWebhookEvents)[number] {

@@ -848,6 +848,18 @@ jobs:
       - name: Real landing browser E2E (desktop, tablet, mobile, both themes)
         run: node scripts/landing-browser-e2e.mjs
 
+      - name: PR Monitor verified webhook to browser timeline
+        run: pnpm pr-monitor:e2e
+
+      - name: Preserve PR Monitor browser evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pr-monitor-browser-${{ github.sha }}-${{ github.run_attempt }}
+          path: tmp/pr-monitor-e2e/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Upload landing browser QA screenshots
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

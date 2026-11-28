@@ -1401,7 +1401,10 @@ describe("dashboard server loading boundaries", () => {
     expect(spies.outbox).not.toHaveBeenCalled();
     expect(spies.audit).not.toHaveBeenCalled();
   });
-  it("returns the isolated Statistics section before unrelated section IO", async () => {
+  it.each([
+    { section: "statistics" as const, params: { statisticsDays: ["7", "30"], statisticsSeverity: "major" } },
+    { section: "pull-requests" as const, params: { repositoryId: "repo-a", prNumber: "3" } },
+  ])("returns the isolated $section section before unrelated section IO", async ({ section, params }) => {
     const content = await DashboardSectionContent({
       context: {
         mutationStatus: {
@@ -1425,13 +1428,14 @@ describe("dashboard server loading boundaries", () => {
         workspaces: [workspace],
       },
       selectedWorkspace: workspace,
-      selectedSection: "statistics",
-      params: { statisticsDays: ["7", "30"], statisticsSeverity: "major" },
+      selectedSection: section,
+      params,
       workspaceKey: "acme",
     });
     expect(content.props).toEqual({
+      section,
       workspaceId: "workspace-a",
-      params: { statisticsDays: ["7", "30"], statisticsSeverity: "major" },
+      params,
     });
     for (const spy of Object.values(spies)) expect(spy).not.toHaveBeenCalled();
   });

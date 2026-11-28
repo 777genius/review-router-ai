@@ -36,6 +36,8 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
+PR Monitor: [shared lifecycle timeline and scoped signed App event invalidation](2026-11-28-pr-monitor-realtime.md) — API and Web integration under qualification; exact vendored package provenance is recorded. Existing delivery rows feed SSE through two-second database observation, with 30-second API reconciliation. No schema, App registration, credential or feature-flag change. Staging and production `pending`; no rollout attempted.
+
 [Landing walkthrough update](2026-11-28-landing-video-update.md) — new Mux asset, Web rollout and production playback verification pending.
 
 [Gateway management ingress](2026-11-27-gateway-management-ingress.md): production `installed`; native V2/V3 routes restored and read-only account metadata verified. Browser enrollment and connection mutations remain unverified.

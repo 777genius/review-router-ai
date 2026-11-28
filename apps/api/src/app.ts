@@ -163,6 +163,7 @@ import {
   CompositePullRequestWebhookHandler,
   CompositePushWebhookHandler,
 } from "./github/composite-github-webhook-handlers.js";
+import { createPrMonitorVerifiedEvents } from "./features/pr-monitor/adapters/verified-events.js";
 import { OctokitConflictReviewPostingGateway } from "./github/octokit-conflict-review-posting-gateway.js";
 import { OctokitCodexRotatingGitHubSecretGateway } from "./github/octokit-codex-rotating-github-secret-gateway.js";
 import { OctokitGitHubAppCommentTokenIssuer } from "./github/octokit-github-app-comment-token-issuer.js";
@@ -1384,11 +1385,13 @@ function createDefaultGitHubWebhookDependencies(input: {
   };
   const outbox = new PrismaOutboxEventRepository(input.prisma);
   const reviewV2IntentHandler = createReviewV2IntentWebhookHandler(input);
+  const deliveries = new PrismaWebhookDeliveryRepository(input.prisma);
   return {
     webhookSecret: input.webhookSecret,
     installations: new PrismaGitHubInstallationRepository(input.prisma),
     ownerGrants: new PrismaInstallationWorkspaceOwnerGrant(input.prisma),
-    deliveries: new PrismaWebhookDeliveryRepository(input.prisma),
+    deliveries,
+    additionalEvents: createPrMonitorVerifiedEvents(deliveries),
     syncRequests: new OutboxInstallationSyncRequester(outbox),
     appAuthorizations: new PrismaGitHubAppAuthorizationWebhookHandler(
       input.prisma,

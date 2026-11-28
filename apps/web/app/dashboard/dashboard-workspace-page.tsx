@@ -7,8 +7,7 @@ import {
   type DashboardRuntimeReleases,
 } from "../../src/server/review-runtime-readiness";
 import { createPrismaReviewRunControlRepositories } from "@reviewrouter/features-review-run-control/composition";
-import { ReviewStatisticsSection } from "./review-statistics-section";
-import { ReviewHistorySection } from "./review-history-section";
+import { DashboardActivitySection } from "./dashboard-activity-section";
 import { ReviewSkillsSection } from "./review-skills-section";
 import { RepositorySkillsDialog } from "./repository-skills-dialog";
 import { listDashboardContextConnections } from "../../src/server/context-tools";
@@ -902,17 +901,10 @@ export async function DashboardSectionContent({
       );
     }
   }
-  if (selectedSection === "reviews") {
+  if (selectedSection === "reviews" || selectedSection === "statistics" || selectedSection === "pull-requests") {
     return (
-      <ReviewHistorySection
-        workspaceId={selectedWorkspace.workspace.id}
-        params={params}
-      />
-    );
-  }
-  if (selectedSection === "statistics") {
-    return (
-      <ReviewStatisticsSection
+      <DashboardActivitySection
+        section={selectedSection}
         workspaceId={selectedWorkspace.workspace.id}
         params={params}
       />
