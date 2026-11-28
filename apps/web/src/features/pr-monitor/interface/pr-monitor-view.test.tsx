@@ -11,6 +11,10 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PullRequestPage, PullRequestSnapshot } from "@pr-monitor/core";
+import {
+  prMonitorListKey,
+  prMonitorSnapshotKey,
+} from "../adapters/pr-monitor-api";
 import { PrMonitorView, type PrMonitorViewProps } from "./pr-monitor-view";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
@@ -39,6 +43,20 @@ const scope = {
   workspaceId: "workspace-a",
   repositoryId: "repository-a",
 };
+const repositories = [
+  {
+    id: scope.repositoryId,
+    owner: "fixture",
+    name: "sample",
+    fullName: "fixture/sample",
+  },
+  {
+    id: "repository-b",
+    owner: "fixture",
+    name: "other",
+    fullName: "fixture/other",
+  },
+];
 let passed: boolean;
 let now: string;
 let fetcher: ReturnType<typeof vi.fn>;
@@ -94,6 +112,44 @@ function response(value: unknown, responseScope = scope): Response {
     JSON.stringify({ scope: responseScope, result: { ok: true, value } }),
   );
 }
+function repositoryResponse(url: string, title?: string): Response {
+  const request = new URL(url, window.location.origin);
+  const repository = repositories.find(
+    (entry) => entry.id === request.searchParams.get("repositoryId"),
+  )!;
+  const value = snapshot(
+    Number(
+      request.searchParams.get("number") ??
+        (repository.id === scope.repositoryId ? 3 : 4),
+    ),
+  );
+  const pullRequest = {
+    ...value.pullRequest,
+    title: title ?? value.pullRequest.title,
+    repository: {
+      provider: "github" as const,
+      owner: repository.owner,
+      repo: repository.name,
+    },
+    url: `https://github.com/${repository.fullName}/pull/${value.pullRequest.number}`,
+  };
+  return response(
+    request.pathname.endsWith("/snapshot")
+      ? { ...value, pullRequest }
+      : { items: [pullRequest], nextPage: null, fetchedAt: now },
+    { ...scope, repositoryId: repository.id },
+  );
+}
+async function chooseRepository(name: string) {
+  fireEvent.click(screen.getByRole("combobox", { name: "Repository" }));
+  const option = await screen.findByRole("option", { name });
+  fireEvent.mouseMove(option);
+  fireEvent.click(option);
+  // Allow the inactive repository's scheduled query garbage collection to run.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
 function setup(changes: Partial<PrMonitorViewProps> = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
@@ -103,14 +159,7 @@ function setup(changes: Partial<PrMonitorViewProps> = {}) {
     actorId: scope.actorId,
     workspaceId: scope.workspaceId,
     seedId: "seed-a",
-    repositories: [
-      {
-        id: scope.repositoryId,
-        owner: "fixture",
-        name: "sample",
-        fullName: "fixture/sample",
-      },
-    ],
+    repositories: repositories.slice(0, 1),
     initialRepositoryId: scope.repositoryId,
     initialPage: { ok: true, value: page() },
     now,
@@ -139,17 +188,7 @@ beforeEach(() => {
     value: false,
   });
   window.history.replaceState(null, "", "/dashboard?section=pull-requests");
-  fetcher = vi.fn(async (url: string) =>
-    response(
-      url.includes("/snapshot?")
-        ? snapshot(
-            Number(
-              new URL(url, window.location.origin).searchParams.get("number"),
-            ),
-          )
-        : page(),
-    ),
-  );
+  fetcher = vi.fn(async (url: string) => repositoryResponse(url));
   vi.stubGlobal("fetch", fetcher);
   vi.stubGlobal("EventSource", FixtureEvents);
 });
@@ -160,6 +199,116 @@ afterEach(() => {
 });
 
 describe("PR Monitor interactions", () => {
+  it("retains the latest list and snapshot when returning to a repository after a failed refresh", async () => {
+    const view = setup({ repositories, initialNumber: 3 });
+    await screen.findByRole("region", { name: "CI lane" });
+    passed = true;
+    fetcher.mockImplementation(async (url: string) =>
+      repositoryResponse(url, "Latest repository A observation"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    const latestName =
+      "Open pull request #3: Latest repository A observation (Open)";
+    await screen.findByRole("button", { name: latestName });
+    await waitFor(() => expect(view.client.isFetching()).toBe(0));
+    await chooseRepository("fixture/other");
+    await screen.findByRole("button", { name: /Open pull request #4:/ });
+
+    const failedReads = { list: 0, snapshot: 0 };
+    fetcher.mockImplementation(async (url: string) => {
+      failedReads[url.includes("/snapshot?") ? "snapshot" : "list"]++;
+      return new Response(null, { status: 503 });
+    });
+    const clock = vi
+      .spyOn(Date, "now")
+      .mockReturnValue(Date.parse(now) + 31_000);
+    try {
+      await chooseRepository("fixture/sample");
+      await waitFor(() => expect(failedReads.list).toBeGreaterThan(0));
+      await waitFor(() => expect(view.client.isFetching()).toBe(0));
+      fireEvent.click(screen.getByRole("button", { name: latestName }));
+      await waitFor(() => expect(failedReads.snapshot).toBeGreaterThan(0));
+      await waitFor(() => expect(view.client.isFetching()).toBe(0));
+      expect(
+        screen.getByRole("heading", {
+          name: "Latest repository A observation",
+        }),
+      ).toBeTruthy();
+      expect(
+        within(screen.getByRole("region", { name: "CI lane" })).getByText(
+          "Passed",
+        ),
+      ).toBeTruthy();
+      expect(screen.getByText(/Showing a saved snapshot/)).toBeTruthy();
+      expect(screen.queryByText("TEST pull request 3")).toBeNull();
+    } finally {
+      clock.mockRestore();
+    }
+  });
+  it.each(["denial", "unmount", "actor-change", "workspace-change"])(
+    "clears active and retained repository observations on %s",
+    async (ending) => {
+      const view = setup({ repositories, initialNumber: 3 });
+      await screen.findByRole("region", {
+        name: "Timeline for pull request #3",
+      });
+      await chooseRepository("fixture/other");
+      fireEvent.click(
+        await screen.findByRole("button", { name: /Open pull request #4:/ }),
+      );
+      await screen.findByRole("region", {
+        name: "Timeline for pull request #4",
+      });
+      const other = { ...scope, repositoryId: "repository-b" };
+      for (const [repository, number] of [
+        [scope, 3],
+        [other, 4],
+      ] as const) {
+        expect(
+          view.client.getQueryData(prMonitorListKey(repository, "seed-a")),
+        ).toBeTruthy();
+        expect(
+          view.client.getQueryData(
+            prMonitorSnapshotKey(repository, "seed-a", number),
+          ),
+        ).toBeTruthy();
+      }
+      if (ending === "denial") {
+        act(() => FixtureEvents.instances.at(-1)!.emit("denied"));
+        await screen.findByRole("button", { name: "Reload access" });
+      } else if (ending === "unmount") view.unmount();
+      else {
+        fetcher.mockImplementation(
+          async () => new Response(null, { status: 503 }),
+        );
+        view.rerenderProps({
+          initialPage: null,
+          ...(ending === "actor-change"
+            ? { actorId: "actor-b" }
+            : { workspaceId: "workspace-b" }),
+        });
+      }
+      await waitFor(() =>
+        expect(
+          view.client
+            .getQueryCache()
+            .findAll({
+              queryKey: [
+                "pr-monitor",
+                scope.actorId,
+                scope.workspaceId,
+                "seed-a",
+              ],
+            })
+            .map((query) => ({ key: query.queryKey, data: query.state.data })),
+        ).toEqual([]),
+      );
+      expect(screen.queryByRole("region", { name: "CI lane" })).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: /Open pull request/ }),
+      ).toBeNull();
+    },
+  );
   it("reconciles an SSE invalidation into the real shared CI/review/merge lanes", async () => {
     setup();
     fireEvent.click(

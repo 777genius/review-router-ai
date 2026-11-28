@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 type Identity = {
@@ -79,6 +85,29 @@ export function usePrivateQueryScope(
       });
     };
   }, [namespace, actorId, workspaceId, seedId, effectiveAccess, client]);
+  useEffect(() => {
+    if (!denied) return;
+    // Observers may rebuild empty entries while denial unmounts their children.
+    // The synchronous rejection already cancelled reads and removed private data.
+    client.removeQueries({
+      queryKey: privateSeedKey({
+        namespace,
+        actorId,
+        workspaceId,
+        seedId,
+        effectiveAccess,
+      }),
+      type: "inactive",
+    });
+  }, [
+    denied,
+    namespace,
+    actorId,
+    workspaceId,
+    seedId,
+    effectiveAccess,
+    client,
+  ]);
   const rejectAccess = useCallback(() => {
     if (!active.current || rejected.current) return false;
     rejected.current = true;

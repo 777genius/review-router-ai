@@ -86,7 +86,8 @@ export function usePrMonitorQueries(options: {
       : {}),
     enabled: !access.denied,
     staleTime: 30_000,
-    gcTime: 0,
+    // The parent private scope removes this seed on unmount or access loss.
+    gcTime: Infinity,
     retry: false,
     refetchOnWindowFocus: () => !blockedError(),
     refetchInterval: (query) =>
@@ -114,7 +115,7 @@ export function usePrMonitorQueries(options: {
     },
     enabled: !access.denied && selectedNumber !== null,
     staleTime: 30_000,
-    gcTime: 0,
+    gcTime: Infinity,
     retry: false,
     refetchOnWindowFocus: () => !blockedError(),
     refetchInterval: (query) =>
