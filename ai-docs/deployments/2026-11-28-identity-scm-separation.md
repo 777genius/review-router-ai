@@ -38,9 +38,12 @@ Those keep their own qualification and release prerequisites in the
 2. Deploy the Web service through that release procedure. Record its actual
    source/image, environment and operator evidence; no schema or activation
    operation is needed for this task.
-3. With an authorized test account already linked to both source identities,
-   verify GitLab sign-in can use its existing GitHub grant only when the current
-   token, repository permission and installation checks allow the operation.
+3. Use an authorized test account already linked to both source identities that
+   has no owner or administrator role in the target workspace. Confirm the
+   workspace mutation gate denies this account, then verify GitLab sign-in can
+   use its existing GitHub grant only when the current token, repository
+   permission and installation checks allow the operation. This exercises the
+   linked GitHub permission path without the workspace administrator allowance.
 4. Verify a GitLab-only local account cannot obtain GitHub repository authority
    from supplemental session fields or another user's grant. Verify the legacy
    GitHub-login administrator override does not apply to GitLab authentication.
