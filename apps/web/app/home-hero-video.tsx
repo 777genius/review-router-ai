@@ -13,7 +13,7 @@ export const homeHeroVideo: {
   muxPlaybackId: string | null;
   title: string;
 } = {
-  muxPlaybackId: "cInQk9msunWb1D1avM2hQXO8sl6fYUFHYKI01NOetlWI",
+  muxPlaybackId: "tOiEMS00iLuVtkCfCSgmtjYw00NCQYXh3QmdHJdnVuV3w",
   title: "ReviewRouter product walkthrough",
 };
 
