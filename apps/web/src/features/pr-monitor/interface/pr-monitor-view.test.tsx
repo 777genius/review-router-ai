@@ -17,7 +17,9 @@ const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 class FixtureEvents extends EventTarget {
+  static readonly CLOSED = 2;
   static instances: FixtureEvents[] = [];
+  readyState = 0;
   closed = false;
   constructor(readonly url: string) {
     super();
@@ -25,6 +27,7 @@ class FixtureEvents extends EventTarget {
   }
   close() {
     this.closed = true;
+    this.readyState = FixtureEvents.CLOSED;
   }
   emit(name: string, data: unknown = {}) {
     this.dispatchEvent(new MessageEvent(name, { data: JSON.stringify(data) }));
@@ -161,7 +164,7 @@ describe("PR Monitor interactions", () => {
     setup();
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Open pull request #3: TEST pull request 3",
+        name: "Open pull request #3: TEST pull request 3 (Open)",
       }),
     );
     await waitFor(() =>
@@ -206,7 +209,7 @@ describe("PR Monitor interactions", () => {
     const view = setup();
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Open pull request #3: TEST pull request 3",
+        name: "Open pull request #3: TEST pull request 3 (Open)",
       }),
     );
     await waitFor(() => expect(fetcher).toHaveBeenCalledOnce());
@@ -231,7 +234,7 @@ describe("PR Monitor interactions", () => {
     setup();
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Open pull request #3: TEST pull request 3",
+        name: "Open pull request #3: TEST pull request 3 (Open)",
       }),
     );
     await waitFor(() =>
@@ -286,7 +289,7 @@ describe("PR Monitor interactions", () => {
       const view = setup();
       fireEvent.click(
         screen.getByRole("button", {
-          name: "Open pull request #3: TEST pull request 3",
+          name: "Open pull request #3: TEST pull request 3 (Open)",
         }),
       );
       await waitFor(() =>
@@ -368,7 +371,7 @@ describe("PR Monitor interactions", () => {
     );
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Open pull request #3: TEST pull request 3",
+        name: "Open pull request #3: TEST pull request 3 (Open)",
       }),
     );
     await waitFor(() =>

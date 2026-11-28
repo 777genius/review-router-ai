@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { PrMonitorRetry, PrMonitorView } from "../../src/features/pr-monitor";
 import { prMonitorHost } from "../../src/server/pr-monitor-host";
@@ -6,6 +7,10 @@ import {
   loadPrMonitorBootstrap,
   prMonitorErrorStatus,
 } from "../../src/server/pr-monitor/composition/root";
+import {
+  dashboardPathFromSearchParams,
+  readDashboardSearchParam,
+} from "./dashboard-section";
 
 export async function PrMonitorSection({
   workspaceId,
@@ -44,16 +49,37 @@ export async function PrMonitorSection({
     return (
       <section id="dashboard-section-content" aria-label="Pull requests">
         <h1 className="text-2xl font-semibold">Pull requests</h1>
-        <p role="alert" className="my-6 text-sm leading-7 text-slate-400">
+        <p
+          role="alert"
+          className="my-6 text-sm leading-7 text-[color:var(--rr-color-text-muted)]"
+        >
           {status === 401
             ? "Sign in to view your pull requests."
             : status === 403
-              ? "You do not have access to pull requests in this workspace."
+              ? "The selected repository or workspace is no longer available to this connection."
               : status === 400
                 ? "Choose an available GitHub repository in this workspace."
                 : "Pull requests could not be loaded. Try again in a moment."}
         </p>
-        {status !== 401 ? <PrMonitorRetry /> : null}
+        {status === 400 || status === 403 ? (
+          <Link
+            href={dashboardPathFromSearchParams(
+              {
+                ...params,
+                workspace:
+                  readDashboardSearchParam(params.workspace) || workspaceId,
+                repositoryId: undefined,
+                prNumber: undefined,
+              },
+              "pull-requests",
+            )}
+            className="text-sm font-medium text-[color:var(--rr-color-text)] underline underline-offset-4"
+          >
+            Choose another repository
+          </Link>
+        ) : status !== 401 ? (
+          <PrMonitorRetry />
+        ) : null}
       </section>
     );
   }

@@ -1,11 +1,13 @@
 import { createHmac } from "node:crypto";
 import Fastify from "fastify";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  githubObservationWebhookEvents,
+  githubObservationWebhookRecordType,
+  githubObservationWebhookRecordVersion,
   registerGitHubWebhookRoutes,
-  type RegisterGitHubWebhookRoutesDependencies,
+  type GitHubInstallationRepositoryPort,
   type WebhookDeliveryRecord,
-  type WebhookDeliveryRepositoryPort,
 } from "@reviewrouter/features-github-installations";
 import { createPrMonitorVerifiedEvents } from "../adapters/verified-events";
 
@@ -14,57 +16,45 @@ const scope = {
   installation: { id: 7 },
   repository: { id: 19, full_name: "example/project" },
 };
-
-function deliveryOwner() {
-  const rows = new Map<
-    string,
-    WebhookDeliveryRecord & {
-      status: "processing" | "processed" | "failed";
-      errorSummary?: string;
-    }
-  >();
-  const port: WebhookDeliveryRepositoryPort = {
-    async tryStartProcessing(event) {
-      const prior = rows.get(event.deliveryId);
-      if (prior) {
-        if (
-          prior.payloadHash !== event.payloadHash ||
-          prior.status === "processing"
-        )
-          throw new Error("delivery_unconfirmed");
-        if (prior.status === "failed") {
-          prior.status = "processing";
-          return true;
-        }
-        return false;
-      }
-      rows.set(event.deliveryId, { ...event, status: "processing" });
-      return true;
-    },
-    async markProcessed(id) {
-      const row = rows.get(id);
-      if (row) row.status = "processed";
-    },
-    async markFailed(input) {
-      const row = rows.get(input.deliveryId);
-      if (row) {
-        row.status = "failed";
-        row.errorSummary = input.errorSummary;
-      }
-    },
-  };
-  return { rows, port };
-}
+const families = {
+  check_run: { check_run: { id: 1 } },
+  check_suite: { check_suite: { id: 2 } },
+  workflow_run: { workflow_run: { id: 3 } },
+  workflow_job: { workflow_job: { id: 4 } },
+  pull_request_review: { review: { id: 5 }, pull_request: { number: 3 } },
+  status: { sha: "a".repeat(40), context: "build", state: "success" },
+};
 
 async function fixture() {
-  const owner = deliveryOwner();
+  const rows = new Map<string, WebhookDeliveryRecord>();
   const app = Fastify();
   await registerGitHubWebhookRoutes(app, {
     webhookSecret: secret,
-    deliveries: owner.port,
-    additionalEvents: createPrMonitorVerifiedEvents(owner.port),
-    installations:
-      {} as RegisterGitHubWebhookRoutesDependencies["installations"],
+    // Only the explicitly injected legacy test adapter is used here. Actual
+    // production processor/fence behavior is qualified on migrated PostgreSQL.
+    deliveries: {
+      async tryStartProcessing() {
+        throw new Error("unexpected business event");
+      },
+      async markProcessed() {
+        throw new Error("unexpected business event");
+      },
+      async markFailed() {
+        throw new Error("unexpected business event");
+      },
+    },
+    additionalEvents: createPrMonitorVerifiedEvents(async (record) => {
+      const previous = rows.get(record.deliveryId);
+      if (
+        previous?.payloadHash !== undefined &&
+        previous.payloadHash !== record.payloadHash
+      )
+        throw new Error("delivery_identity_mismatch");
+      if (previous) return false;
+      rows.set(record.deliveryId, record);
+      return true;
+    }),
+    installations: {} as GitHubInstallationRepositoryPort,
     clock: { now: () => new Date("2026-11-28T00:00:00Z") },
   });
   async function deliver(
@@ -88,7 +78,7 @@ async function fixture() {
       },
     });
   }
-  return { ...owner, app, deliver };
+  return { rows, app, deliver };
 }
 
 describe("verified PR Monitor event extension", () => {
@@ -99,7 +89,7 @@ describe("verified PR Monitor event extension", () => {
         (
           await host.deliver(
             "check_run",
-            scope,
+            { ...scope, ...families.check_run },
             "bad",
             "sha256=" + "0".repeat(64),
           )
@@ -111,43 +101,44 @@ describe("verified PR Monitor event extension", () => {
     }
   });
 
-  it("records minimal exact scope and idempotently acknowledges the same signed delivery", async () => {
-    const host = await fixture();
-    try {
-      const payload = {
-        ...scope,
-        action: "completed",
-        check_run: { output: { text: "PRIVATE_PROVIDER_PAYLOAD" } },
-      };
-      expect((await host.deliver("check_run", payload)).json()).toEqual({
-        processed: true,
-      });
-      expect((await host.deliver("check_run", payload)).json()).toEqual({
-        processed: false,
-      });
-      expect(host.rows.size).toBe(1);
-      const row = host.rows.get("delivery-1");
-      expect(row?.status).toBe("processed");
-      expect(row?.normalizedEvent).toEqual({
-        type: "github.pr_monitor.invalidated",
-        version: 1,
-        installationId: "7",
-        repositoryId: "19",
-      });
-      expect(JSON.stringify(row)).not.toContain("PRIVATE_PROVIDER_PAYLOAD");
-      expect(
-        (
-          await host.deliver("check_run", {
-            ...payload,
-            repository: { id: 20, full_name: "other/private" },
-          })
-        ).statusCode,
-      ).toBe(500);
-      expect(host.rows.size).toBe(1);
-    } finally {
-      await host.app.close();
-    }
-  });
+  it.each(githubObservationWebhookEvents)(
+    "normalizes the signed %s family to exact identity only",
+    async (eventName) => {
+      const host = await fixture();
+      try {
+        const payload = {
+          ...scope,
+          ...families[eventName],
+          secret: "PRIVATE_PROVIDER_PAYLOAD",
+        };
+        expect((await host.deliver(eventName, payload)).json()).toEqual({
+          processed: true,
+        });
+        expect((await host.deliver(eventName, payload)).json()).toEqual({
+          processed: false,
+        });
+        const row = host.rows.get("delivery-1");
+        expect(row?.normalizedEvent).toEqual({
+          type: githubObservationWebhookRecordType,
+          version: githubObservationWebhookRecordVersion,
+          installationId: "7",
+          repositoryId: "19",
+        });
+        expect(JSON.stringify(row)).not.toContain("PRIVATE_PROVIDER_PAYLOAD");
+        expect(
+          (
+            await host.deliver(eventName, {
+              ...payload,
+              repository: { id: 20, full_name: "other/private" },
+            })
+          ).statusCode,
+        ).toBe(500);
+        expect(host.rows.size).toBe(1);
+      } finally {
+        await host.app.close();
+      }
+    },
+  );
 
   it("rejects malformed scope and leaves unknown events unsupported", async () => {
     const host = await fixture();
@@ -156,6 +147,7 @@ describe("verified PR Monitor event extension", () => {
         (
           await host.deliver("workflow_run", {
             ...scope,
+            ...families.workflow_run,
             installation: { id: -1 },
           })
         ).statusCode,
@@ -167,64 +159,44 @@ describe("verified PR Monitor event extension", () => {
     }
   });
 
-  it("fails closed on a transient commit failure and retries through the existing delivery owner", async () => {
-    const owner = deliveryOwner();
-    let attempts = 0;
-    const handler = createPrMonitorVerifiedEvents({
-      ...owner.port,
-      markProcessed: async (id) => {
-        if (attempts++ === 0) throw new Error("PRIVATE_DATABASE_FAILURE");
-        await owner.port.markProcessed(id);
-      },
-    });
-    const event = {
-      eventName: "status",
-      deliveryId: "failed",
-      payloadHash: "hash",
-      payload: scope,
-    };
-    await expect(handler.handleVerifiedEvent(event)).rejects.toThrow(
-      "PRIVATE_DATABASE_FAILURE",
-    );
-    expect(owner.rows.get("failed")?.status).toBe("failed");
-    expect(owner.rows.get("failed")?.errorSummary).toBe(
-      "pr_monitor_delivery_failed",
-    );
-    expect(await handler.handleVerifiedEvent(event)).toEqual({
-      status: "processed",
-      processed: true,
-    });
-    expect(await handler.handleVerifiedEvent(event)).toEqual({
-      status: "processed",
-      processed: false,
-    });
-    expect(attempts).toBe(2);
-    expect(owner.rows.size).toBe(1);
-  });
+  it.each(githubObservationWebhookEvents)(
+    "does not relabel a signed lifecycle body as %s",
+    async (eventName) => {
+      const host = await fixture();
+      try {
+        expect(
+          (
+            await host.deliver(eventName, {
+              ...scope,
+              action: "deleted",
+              installation: {
+                id: 7,
+                account: { login: "example", type: "Organization" },
+                repository_selection: "selected",
+              },
+            })
+          ).statusCode,
+        ).toBe(400);
+        expect(host.rows.size).toBe(0);
+      } finally {
+        await host.app.close();
+      }
+    },
+  );
 
-  it("never acknowledges a delivery when both commit and failure recording are unavailable", async () => {
-    const owner = deliveryOwner();
-    const handler = createPrMonitorVerifiedEvents({
-      ...owner.port,
-      markProcessed: async () => {
-        throw new Error("commit failed");
-      },
-      markFailed: async () => {
-        throw new Error("failure record unavailable");
-      },
+  it("propagates a durable owner failure without acknowledging an invalidation", async () => {
+    const record = vi.fn(async () => {
+      throw new Error("durable owner unavailable");
     });
-    const event = {
-      eventName: "workflow_run",
-      deliveryId: "uncertain",
-      payloadHash: "hash",
-      payload: scope,
-    };
-    await expect(handler.handleVerifiedEvent(event)).rejects.toThrow(
-      "failure record unavailable",
-    );
-    await expect(handler.handleVerifiedEvent(event)).rejects.toThrow(
-      "delivery_unconfirmed",
-    );
-    expect(owner.rows.get("uncertain")?.status).toBe("processing");
+    const handler = createPrMonitorVerifiedEvents(record);
+    await expect(
+      handler.handleVerifiedEvent({
+        eventName: "status",
+        deliveryId: "uncertain",
+        payloadHash: "verified-hash",
+        payload: { ...scope, ...families.status },
+      }),
+    ).rejects.toThrow("durable owner unavailable");
+    expect(record).toHaveBeenCalledOnce();
   });
 });

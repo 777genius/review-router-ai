@@ -1,7 +1,7 @@
 {
   "sourceRepository": "https://github.com/777genius/pr-monitor",
-  "sourceCommit": "6aeb6a479be4c7ed7dd10b7d51886a24e5c3567b",
-  "sourceTree": "2b9a0c3244fb7c4a74d052b08365407a374988f6",
+  "sourceCommit": "f70e9f3227b59594ccb430af2c2f4999c4f32b6a",
+  "sourceTree": "d6cf83924f84af48eda6c335c894657cd6b849c8",
   "packageVersion": "0.1.0",
   "reactCohort": "19.2.5",
   "artifacts": [
@@ -15,7 +15,7 @@
     },
     {
       "file": "pr-monitor-react-0.1.0.tgz",
-      "sha256": "dd2f3f9f7376a44ff58c5fd1ccbe78d5c8c5da970aadbe64fbc394722af932d1"
+      "sha256": "ceb9faa55fffff1c3a65b685aed1419759b9861dec9d5019a82713555f3cacf0"
     }
   ]
 }

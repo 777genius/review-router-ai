@@ -1,20 +1,29 @@
 /** GitHub is the only provider fixture; responses pass through the shipped SDK. */
+import type { createPrMonitorReader } from "../../apps/web/src/server/pr-monitor/composition/pr-monitor-reader.root.ts";
+
+type FixturePhase = "queued" | "passed" | "pushed" | "limited";
+
 export function createGitHubFixture(
   repository = { owner: "fixture", repo: "sample" },
 ) {
-  let phase = "queued";
+  let phase: FixturePhase = "queued";
   let calls = 0;
   const fullName = `${repository.owner}/${repository.repo}`;
   const githubUrl = `https://github.com/${fullName}`;
-  const transport = async (request) => {
+  const current = () => ({
+    queued: phase === "queued" || phase === "pushed",
+    head: (phase === "pushed" ? "b" : "a").repeat(40),
+  });
+  const transport: Parameters<typeof createPrMonitorReader>[0] = async (
+    request,
+  ) => {
     calls++;
     const url = new URL(request.path, "https://api.github.com");
     if (!url.pathname.startsWith(`/repos/${fullName}/`))
       throw new Error("Wrong fixture repository");
     if (phase === "limited")
       return { status: 429, headers: { "retry-after": "120" }, body: null };
-    const queued = phase === "queued" || phase === "pushed";
-    const head = (phase === "pushed" ? "b" : "a").repeat(40);
+    const { queued, head } = current();
     const now = new Date().toISOString();
     const pull = {
       number: 3,
@@ -50,7 +59,8 @@ export function createGitHubFixture(
       updated_at: now,
     };
     const endpoint = url.pathname;
-    let body;
+    // Keep the provider boundary unknown; the packaged SDK validates its shape.
+    let body: unknown;
     if (endpoint.endsWith("/pulls")) body = [pull];
     else if (endpoint.endsWith("/pulls/3")) body = pull;
     else if (endpoint.endsWith("/check-runs"))
@@ -116,7 +126,23 @@ export function createGitHubFixture(
   };
   return {
     transport,
-    setPhase(value) {
+    checkRunEvent(scope: { installationId: number; repositoryId: number }) {
+      const { queued, head } = current();
+      return {
+        action: queued ? "created" : "completed",
+        installation: { id: scope.installationId },
+        repository: { id: scope.repositoryId, full_name: fullName },
+        check_run: {
+          id: 7,
+          name: "Build",
+          head_sha: head,
+          status: queued ? "queued" : "completed",
+          conclusion: queued ? null : "success",
+          secret: "TEST_SECRET_PROVIDER_PAYLOAD",
+        },
+      };
+    },
+    setPhase(value: FixturePhase) {
       phase = value;
     },
     calls: () => calls,

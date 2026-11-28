@@ -78,13 +78,12 @@ export function usePrMonitorQueries(options: {
       read(() => fetchPrMonitorList(scope, pageParam, signal)),
     initialPageParam: 1,
     getNextPageParam: (page) => page.nextPage ?? undefined,
-    initialData:
-      access.seedTrusted && initialPage?.ok
-        ? { pages: [initialPage.value], pageParams: [1] }
-        : undefined,
-    initialDataUpdatedAt: initialPage?.ok
-      ? Date.parse(initialPage.value.fetchedAt)
-      : undefined,
+    ...(access.seedTrusted && initialPage?.ok
+      ? {
+          initialData: { pages: [initialPage.value], pageParams: [1] },
+          initialDataUpdatedAt: Date.parse(initialPage.value.fetchedAt),
+        }
+      : {}),
     enabled: !access.denied,
     staleTime: 30_000,
     gcTime: 0,

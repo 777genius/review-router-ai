@@ -22,6 +22,8 @@ export function usePrMonitorEvents(
     if (!enabled) return;
     let stream: EventSource | null = null;
     let pending: ReturnType<typeof setTimeout> | undefined;
+    let reconnect: ReturnType<typeof setTimeout> | undefined;
+    let failures = 0;
     let stopped = false;
     let revision: string | null = null;
     const reconcile = () => {
@@ -31,6 +33,7 @@ export function usePrMonitorEvents(
       }, 120);
     };
     const connect = () => {
+      clearTimeout(reconnect);
       stream?.close();
       stream = null;
       if (document.hidden) {
@@ -49,6 +52,7 @@ export function usePrMonitorEvents(
       const current = () => !stopped && stream === source;
       source.addEventListener("open", () => {
         if (!current()) return;
+        failures = 0;
         setState("connected");
         reconcile();
       });
@@ -78,6 +82,7 @@ export function usePrMonitorEvents(
         if (!current()) return;
         stopped = true;
         clearTimeout(pending);
+        clearTimeout(reconnect);
         source.close();
         stream = null;
         onDenied();
@@ -89,6 +94,18 @@ export function usePrMonitorEvents(
         if (!current()) return;
         setState("reconnecting");
         reconcile();
+        // CONNECTING already retries natively; terminal HTTP failures such as
+        // 503 leave CLOSED streams that need a bounded replacement.
+        if (source.readyState === EventSource.CLOSED) {
+          stream = null;
+          source.close();
+          reconnect = setTimeout(
+            () => {
+              if (!stopped) connect();
+            },
+            Math.min(30_000, 1000 * 2 ** Math.min(failures++, 5)),
+          );
+        }
       });
     };
     const visibility = () => {
@@ -100,6 +117,7 @@ export function usePrMonitorEvents(
     return () => {
       stopped = true;
       clearTimeout(pending);
+      clearTimeout(reconnect);
       stream?.close();
       document.removeEventListener("visibilitychange", visibility);
     };

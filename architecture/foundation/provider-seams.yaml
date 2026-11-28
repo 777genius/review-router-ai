@@ -913,12 +913,15 @@ boundaries:
       - apps/api/src/features/pr-monitor/adapters
     entrypoints:
       - apps/api/src/features/pr-monitor/adapters/verified-events.ts
+      - apps/api/src/features/pr-monitor/adapters/record-fenced-event.ts
     allow:
       boundaries: []
       packages:
         - "zod"
         - "@reviewrouter/features-github-installations"
-      builtins: []
+        - "@reviewrouter/platform-db"
+      builtins:
+        - "node:crypto"
       runtimeReferences: []
   - id: pr-monitor.api-tests
     roots:
@@ -1016,6 +1019,7 @@ boundaries:
       - apps/web/src/features/pr-monitor/adapters
     entrypoints:
       - apps/web/src/features/pr-monitor/adapters/pr-monitor-api.ts
+      - apps/web/src/features/pr-monitor/adapters/use-pr-monitor-events.ts
       - apps/web/src/features/pr-monitor/adapters/use-pr-monitor-queries.ts
     allow:
       boundaries:
@@ -1059,6 +1063,7 @@ boundaries:
   - id: pr-monitor.client-tests
     roots:
       - apps/web/src/features/pr-monitor/adapters/pr-monitor-api.test.ts
+      - apps/web/src/features/pr-monitor/adapters/use-pr-monitor-events.test.tsx
       - apps/web/src/features/pr-monitor/interface/pr-monitor-view.test.tsx
     entrypoints: []
     allow:

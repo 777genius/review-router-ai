@@ -16,6 +16,9 @@ are in [PR #1003](https://github.com/777genius/review-router-ai/pull/1003) under
 qualification, including precise database-time publication expiry; ordinary API
 rollout pending, with no migration or configuration change.
 
+Identity R1: [existing SCM authority independent of the last sign-in provider](2026-11-28-identity-scm-separation.md)
+tracks PR #1033 ordinary Web rollout; staging and production remain pending.
+
 <a id="current-coordinated-rollout-reconciliation-2026-11-14"></a>
 
 ## Current coordinated rollout reconciliation (2026-11-15)
@@ -36,7 +39,7 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
-PR Monitor: [shared lifecycle timeline and scoped signed App event invalidation](2026-11-28-pr-monitor-realtime.md) — API and Web integration under qualification; exact vendored package provenance is recorded. Existing delivery rows feed SSE through two-second database observation, with 30-second API reconciliation. No schema, App registration, credential or feature-flag change. Staging and production `pending`; no rollout attempted.
+PR Monitor: [shared lifecycle timeline and scoped signed App event invalidation](2026-11-28-pr-monitor-realtime.md) — API and Web integration under qualification; exact vendored package provenance is recorded. Existing delivery rows feed SSE through two-second database observation, with 30-second API reconciliation. A read-only audit of existing App 3599233 at 2026-11-28 20:16 UTC confirmed its active webhook, configured secret, SSL verification and existing read-capable permissions; The formerly missing `check_suite` and `pull_request_review` subscriptions were enabled and their saved state verified during the authorized configuration step recorded at 22:02 UTC, with the same App, webhook and permission counts. The monitor adds no schema, App registration, credential or feature flag; rollout depends on the upstream webhook fence migrations, grants and controlled writer drain. Staging and production remain `pending`; the App configuration step is complete, while rollout and live delivery/browser evidence remain pending.
 
 [Landing walkthrough update](2026-11-28-landing-video-update.md) — new Mux asset, Web rollout and production playback verification pending.
 
@@ -108,6 +111,7 @@ Repositories page without a reload after setup confirmations: [the repository ro
 
 - [Relay stale close capability recovery](2026-11-27-relay-stale-close-capability.md): exact pre-expiry retry after a definite 401; production installed on `6271ebe1`, live recovery verification and staging pending.
 - [PostgreSQL automatic restart deferral](2026-11-27-postgresql-maintenance-deferral.md): production override installed; actual unattended-upgrade observation and staging pending.
+- [Durable GitHub webhook delivery](2026-11-27-webhook-effect-fence.md): all six production paths and bounded known-delivery recovery implemented; recorded checkpoint `7bb2a59d` passed PostgreSQL 160/160 and matched the 127-test unit inputs. The final-source follow-up preserves live lease duration, rejects malformed pagination relations and qualifies exact race/rollback and pre-admission query work; native and current-head CI gates remain required. The catalog has 173 migrations. Staging and production remain `pending`; controlled writer drain includes index construction, with no operational rollout or replay performed.
 - [Unconfirmed webhook acknowledgement](2026-11-27-webhook-unconfirmed-delivery.md): do not acknowledge an unfinished delivery as successfully processed; staging and production pending.
 - [Relay close and pressure-batch diagnostics](2026-11-22-relay-close-diagnostics.md): #962 preparation observations plus an aggregate continuation; API observability is pending staging and production rollout.
 

@@ -1,3 +1,4 @@
+import { join, relative } from "node:path";
 import { installLowMemoryNextConfig } from "../../lib/next-browser-test-compiler.ts";
 import { assertExplicitTestDatabaseUrl } from "./cli.ts";
 
@@ -9,6 +10,10 @@ if (process.env.NODE_ENV !== "development") {
 assertExplicitTestDatabaseUrl(process.env.DATABASE_URL ?? "");
 
 installLowMemoryNextConfig({
+  // startNextApp supplies a private per-run directory for every fixture.
+  ...(process.env.TMPDIR
+    ? { distDir: relative(process.cwd(), join(process.env.TMPDIR, "next")) }
+    : {}),
   onApplied(isServer) {
     console.log(
       "Accounts E2E compiler profile applied",

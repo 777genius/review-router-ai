@@ -133,12 +133,28 @@ export async function startNextApp(input: {
   child.stdout?.pipe(logStream);
   child.stderr?.pipe(logStream);
   let stopped = false;
-  child.once("exit", () => {
+  let stopRequested = false;
+  child.once("exit", (code, signal) => {
     stopped = true;
+    try {
+      process.stderr.write(
+        JSON.stringify({
+          event: "accounts_reference_e2e_next_exit",
+          at: new Date().toISOString(),
+          port,
+          code,
+          signal,
+          stopRequested,
+        }) + "\n",
+      );
+    } catch {
+      // Best-effort diagnostics must never prevent fixture cleanup.
+    }
   });
   try {
     await waitForHealth(appUrl);
   } catch (error) {
+    stopRequested = true;
     await stopChild(child);
     await log.close();
     throw error;
@@ -147,7 +163,10 @@ export async function startNextApp(input: {
     url: appUrl,
     port,
     async stop() {
-      if (!stopped) await stopChild(child);
+      if (!stopped) {
+        stopRequested = true;
+        await stopChild(child);
+      }
       await log.close();
     },
   };

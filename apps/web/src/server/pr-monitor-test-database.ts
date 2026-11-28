@@ -4,7 +4,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { createPrismaClient } from "@reviewrouter/platform-db";
 
-/** Real maintained migrations for the tables this read-only feature uses; no production database. */
+/** Maintained migration closure, including deletion-trigger prerequisites; no production database. */
 export async function createPrMonitorDatabase() {
   const database = new PGlite();
   const server = new PGLiteSocketServer({
@@ -16,9 +16,19 @@ export async function createPrMonitorDatabase() {
   try {
     for (const name of [
       "000001_init",
+      "000019_codex_oauth_rotating",
       "000022_gitlab_source_connections",
+      "000025_incremental_review_snapshots",
+      "000029_revision_aware_review_v2_expand",
       "000117_provider_accounts",
+      "000118_workspace_binding_fences",
+      "000120_review_run_runtime_snapshot",
+      "000121_review_run_gateway_execution_binding",
+      "000124_personal_account_operations",
       "000127_owner_workspace_deletion",
+      "000165_webhook_effect_fence",
+      "000167_webhook_recovery_intent",
+      "000168_webhook_receipt_order_indexes",
     ]) {
       await database.exec(
         await readFile(
@@ -43,12 +53,13 @@ export async function createPrMonitorDatabase() {
         ('team_b', 'team-b', 'Team B', NULL, 'active', NOW()),
         ('personal_a', 'personal-a', 'Personal A', 'actor_a', 'active', NOW()),
         ('personal_b', 'personal-b', 'Personal B', 'actor_b', 'active', NOW()),
-        ('deleted_team', 'deleted-team', 'Deleted', NULL, 'deleted', NOW());
+        ('deleted_team', 'deleted-team', 'Deleted', NULL, 'active', NOW());
       INSERT INTO "WorkspaceMember" (id, "workspaceId", "userId", role, "updatedAt") VALUES
         ('member_a', 'team_a', 'actor_a', 'member', NOW()),
         ('member_b', 'team_b', 'actor_b', 'owner', NOW()),
         ('member_personal', 'personal_b', 'actor_a', 'owner', NOW()),
         ('member_deleted', 'deleted_team', 'actor_a', 'owner', NOW());
+      UPDATE "Workspace" SET "deletionState"='deleted' WHERE id='deleted_team';
       INSERT INTO "GitHubInstallation" (id, "workspaceId", "githubInstallationId", "accountLogin", "accountType", "repositorySelection", "updatedAt") VALUES
         ('installation_a', 'team_a', 7, 'example', 'Organization', 'selected', NOW()),
         ('installation_b', 'team_b', 8, 'other', 'Organization', 'selected', NOW());

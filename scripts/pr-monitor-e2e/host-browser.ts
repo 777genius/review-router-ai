@@ -3,30 +3,70 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify from "fastify";
-import { chromium } from "playwright-core";
-import { createPrismaClient } from "@reviewrouter/platform-db";
-import { PrismaWebhookDeliveryRepository } from "@reviewrouter/features-github-installations";
+import { fileURLToPath, URLSearchParams } from "node:url";
+import Fastify, { type FastifyInstance } from "fastify";
+import { chromium, type Browser } from "playwright-core";
+import { createPrismaClient } from "../../packages/platform/db/src/index.ts";
+import {
+  githubAppIdentityHash,
+  githubObservationWebhookRecordType,
+  githubObservationWebhookRecordVersion,
+} from "../../packages/features/github-installations/src/index.ts";
 import { registerGitHubWebhookRoutes } from "../../packages/features/github-installations/src/interface/http/register-github-webhook-routes.ts";
-import { createPrMonitorVerifiedEvents } from "../../apps/api/src/features/pr-monitor/adapters/verified-events.ts";
+import { createDefaultGitHubWebhookDependencies } from "../../apps/api/src/github/github-webhook-composition.ts";
 import {
   createDatabaseFixture,
   withDatabase,
+  type DatabaseFixture,
 } from "../accounts-reference-e2e/src/database.ts";
-import { startNextApp } from "../accounts-reference-e2e/src/app.ts";
-import { startGatewayFixture } from "../accounts-reference-e2e/src/gateway-fixture.ts";
+import {
+  startNextApp,
+  type AppFixture,
+} from "../accounts-reference-e2e/src/app.ts";
+import {
+  startGatewayFixture,
+  type GatewayFixture,
+} from "../accounts-reference-e2e/src/gateway-fixture.ts";
 import { startSkillsGitHubFixture } from "../accounts-reference-e2e/src/skills-github-fixture.ts";
 import {
   createSessionCookie,
   viewerIdentity,
 } from "../accounts-reference-e2e/src/auth.ts";
 import { assertExplicitTestDatabaseUrl } from "../accounts-reference-e2e/src/cli.ts";
-import { FIXTURES } from "../accounts-reference-e2e/src/contracts.ts";
+import {
+  FIXTURES,
+  type FixtureSecrets,
+} from "../accounts-reference-e2e/src/contracts.ts";
 import { readSourceRevision } from "../accounts-reference-e2e/src/source-revision.ts";
-import { createGitHubFixture } from "./github-fixture.mjs";
+import { restoreOwnedNextEnv } from "../lib/next-generated-env.ts";
+import { createGitHubFixture } from "./github-fixture.ts";
+
+type GitHubFixture = Awaited<ReturnType<typeof startSkillsGitHubFixture>>;
+type Receipt = {
+  readonly head: string;
+  passed: boolean;
+  readonly output: string;
+  readonly checks: string[];
+  readonly databaseMode:
+    | "explicit-test-postgresql"
+    | "isolated-pglite-development";
+  readonly compilerProfile: "low-memory-webpack" | "default";
+  readonly scope: string;
+  browserVersion?: string;
+  error?: string;
+  cleanupFailure?: boolean;
+  worktreeDeltaSha256?: string;
+  githubRequests?: GitHubFixture["requests"];
+  externalRequests?: readonly string[];
+  failedNavigations?: readonly string[];
+  pageErrors?: readonly string[];
+  browserConnectedOnFailure?: boolean;
+  failedAt?: string;
+  pageCrashedAt?: string;
+  failureScreenshotError?: string;
+};
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const databaseUrl = process.env.PR_MONITOR_E2E_DATABASE_URL ?? null;
@@ -41,6 +81,8 @@ const output = path.join(
   randomUUID(),
 );
 await mkdir(output, { recursive: true, mode: 0o700 });
+const nextEnvPath = path.join(root, "apps/web/next-env.d.ts");
+const originalNextEnv = await readFile(nextEnvPath, "utf8");
 const executablePath =
   process.env.PR_MONITOR_E2E_BROWSER ||
   ["/usr/bin/chromium", "/usr/bin/google-chrome"].find((candidate) =>
@@ -57,17 +99,16 @@ const installationId = 920000000001;
 const repositoryId = 930000000001;
 const provider = createGitHubFixture(repository);
 const webhookSecret = randomBytes(32).toString("base64url");
-const secrets = Object.fromEntries(
-  [
-    "authSecret",
-    "gatewayAccountsContextSecret",
-    "githubClientId",
-    "githubClientSecret",
-    "managementToken",
-    "personalControlToken",
-  ].map((name) => [name, randomBytes(32).toString("base64url")]),
-);
-const receipt = {
+const appIdentity = { appId: "990001", apiBaseUrl: "https://api.github.com" };
+const secrets: FixtureSecrets = {
+  authSecret: randomBytes(32).toString("base64url"),
+  gatewayAccountsContextSecret: randomBytes(32).toString("base64url"),
+  githubClientId: randomBytes(32).toString("base64url"),
+  githubClientSecret: randomBytes(32).toString("base64url"),
+  managementToken: randomBytes(32).toString("base64url"),
+  personalControlToken: randomBytes(32).toString("base64url"),
+};
+const receipt: Receipt = {
   head,
   passed: false,
   output,
@@ -80,13 +121,21 @@ const receipt = {
       ? "low-memory-webpack"
       : "default",
   scope:
-    "Real Next dashboard/API/SSE, genuine signed synthetic NextAuth session, maintained migrations and Prisma delivery owner, verified HMAC webhook and authenticated GitHub App HTTP fixture. No live SCM, live user credential, deployment or production release claim.",
+    "Real Next dashboard/API/SSE, genuine signed synthetic NextAuth session, maintained migrations and Prisma delivery owner, production App-bound fenced webhook composition and authenticated GitHub App HTTP fixture. No live SCM, live user credential, deployment or production release claim.",
 };
-let database, prisma, github, gateway, app, browser, hooks;
-const pageErrors = [];
-const externalRequests = [];
+let database: DatabaseFixture | undefined;
+let prisma: ReturnType<typeof createPrismaClient> | undefined;
+let github: GitHubFixture | undefined;
+let gateway: GatewayFixture | undefined;
+let app: AppFixture | undefined;
+let browser: Browser | undefined;
+let hooks: FastifyInstance | undefined;
+const pageErrors: string[] = [];
+const externalRequests: string[] = [];
+const failedNavigations: string[] = [];
 
 async function seedRepository() {
+  assert(database, "Database fixture must be started before repository seed");
   await withDatabase(database.databaseUrl, async (client) => {
     await client.query(
       'UPDATE "GitHubInstallation" SET status=\'active\' WHERE "githubInstallationId"=$1 AND "workspaceId"=$2',
@@ -110,40 +159,31 @@ async function seedRepository() {
 }
 
 async function startWebhook() {
+  assert(prisma, "Prisma client must be ready before webhook registration");
   hooks = Fastify({ logger: false });
-  const deliveries = new PrismaWebhookDeliveryRepository(prisma);
-  await registerGitHubWebhookRoutes(hooks, {
-    webhookSecret,
-    deliveries,
-    additionalEvents: createPrMonitorVerifiedEvents(deliveries),
-    installations: {
-      async upsertInstallation() {
-        throw new Error("Unexpected installation fixture event");
+  await registerGitHubWebhookRoutes(
+    hooks,
+    createDefaultGitHubWebhookDependencies({
+      webhookSecret,
+      prisma,
+      env: {
+        GITHUB_APP_ID: appIdentity.appId,
+        GITHUB_API_BASE_URL: appIdentity.apiBaseUrl,
       },
-      async markInstallationRemoved() {
-        throw new Error("Unexpected installation fixture event");
-      },
-    },
-    clock: { now: () => new Date() },
-  });
+    }),
+  );
   return hooks.listen({ host: "127.0.0.1", port: 0 });
 }
 
-async function webhook(origin, { valid = true, foreign = false } = {}) {
+async function webhook(origin: string, { valid = true, foreign = false } = {}) {
   const deliveryId = randomUUID();
-  const body = JSON.stringify({
-    action: "completed",
-    installation: { id: installationId },
-    repository: {
-      id: foreign ? repositoryId + 1 : repositoryId,
-      full_name: `${repository.owner}/${repository.repo}`,
-    },
-    check_run: {
-      conclusion: "success",
-      raw_provider_diagnostic: "TEST_SECRET_PROVIDER_PAYLOAD",
-    },
-  });
-  const response = await fetch(`${origin}/webhooks/github`, {
+  const body = JSON.stringify(
+    provider.checkRunEvent({
+      installationId,
+      repositoryId: foreign ? repositoryId + 1 : repositoryId,
+    }),
+  );
+  const response = await globalThis.fetch(`${origin}/webhooks/github`, {
     method: "POST",
     body,
     headers: {
@@ -157,6 +197,8 @@ async function webhook(origin, { valid = true, foreign = false } = {}) {
 }
 
 async function authorizedRoutes() {
+  assert(app, "Next fixture must be started before route qualification");
+  assert(github, "GitHub fixture must be started before route qualification");
   const viewer = await createSessionCookie(viewerIdentity(), secrets, app.url);
   const foreign = await createSessionCookie(
     {
@@ -177,31 +219,42 @@ async function authorizedRoutes() {
   const before = provider.calls();
   assert.equal(
     (
-      await fetch(
+      await globalThis.fetch(
         `${github.origin}/repos/${repository.owner}/${repository.repo}/pulls`,
       )
     ).status,
     401,
   );
-  assert.equal((await fetch(endpoint)).status, 401);
+  assert.equal((await globalThis.fetch(endpoint)).status, 401);
   assert.equal(
-    (await fetch(endpoint, { headers: { cookie: foreign.header } })).status,
+    (await globalThis.fetch(endpoint, { headers: { cookie: foreign.header } }))
+      .status,
     403,
   );
-  const deniedStream = await fetch(
+  const deniedStream = await globalThis.fetch(
     `${app.url}/api/dashboard/pr-monitor/events?${query}`,
   );
   assert.equal(deniedStream.status, 200);
   assert.equal(await deniedStream.text(), "event: denied\ndata: {}\n\n");
   assert.equal(provider.calls(), before);
-  const permitted = await fetch(endpoint, {
+  const permitted = await globalThis.fetch(endpoint, {
     headers: { cookie: viewer.header },
   });
   assert.equal(permitted.status, 200);
-  const payload = await permitted.json();
+  const payload: unknown = await permitted.json();
+  assert(typeof payload === "object" && payload !== null);
+  assert("scope" in payload && "result" in payload);
   assert.deepEqual(payload.scope, scope);
-  assert.equal(payload.result.ok, true);
-  assert.equal(payload.result.value.items[0].number, 3);
+  const result = payload.result;
+  assert(typeof result === "object" && result !== null);
+  assert("ok" in result && "value" in result);
+  assert.equal(result.ok, true);
+  const value = result.value;
+  assert(typeof value === "object" && value !== null && "items" in value);
+  assert(Array.isArray(value.items));
+  const first: unknown = value.items[0];
+  assert(typeof first === "object" && first !== null && "number" in first);
+  assert.equal(first.number, 3);
   assert(
     github.requests.some(
       (request) =>
@@ -214,12 +267,22 @@ async function authorizedRoutes() {
   return viewer;
 }
 
-async function browserFlow(viewer, webhookOrigin) {
+async function browserFlow(
+  viewer: Awaited<ReturnType<typeof createSessionCookie>>,
+  webhookOrigin: string,
+) {
+  assert(app, "Next fixture must be started before browser qualification");
+  assert(prisma, "Prisma client must be ready before browser qualification");
+  assert(
+    database,
+    "Database fixture must be started before browser qualification",
+  );
   browser = await chromium.launch({
     executablePath,
     headless: true,
     args: ["--no-sandbox", "--disable-dev-shm-usage"],
   });
+  receipt.browserVersion = browser.version();
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
   });
@@ -247,17 +310,29 @@ async function browserFlow(viewer, webhookOrigin) {
   const page = await context.newPage();
   page.setDefaultTimeout(30_000);
   page.setDefaultNavigationTimeout(120_000);
+  page.on("crash", () => {
+    receipt.pageCrashedAt = new Date().toISOString();
+  });
   page.on("pageerror", (error) => pageErrors.push(error.message));
-  const initialRead = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === "/api/dashboard/pr-monitor",
-    { timeout: 120_000 },
-  );
-  await page.goto(
-    `${app.url}/dashboard?${new URLSearchParams({ workspace: scope.workspaceId, section: "pull-requests", repositoryId: scope.repositoryId })}`,
-    { waitUntil: "domcontentloaded" },
-  );
-  await initialRead;
+  page.on("requestfailed", (request) => {
+    if (!request.isNavigationRequest() || failedNavigations.length >= 10)
+      return;
+    const url = new URL(request.url());
+    failedNavigations.push(
+      `${request.method()} ${url.origin}${url.pathname}: ${request.failure()?.errorText ?? "unknown"}`,
+    );
+  });
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/dashboard/pr-monitor",
+      { timeout: 120_000 },
+    ),
+    page.goto(
+      `${app.url}/dashboard?${new URLSearchParams({ workspace: scope.workspaceId, section: "pull-requests", repositoryId: scope.repositoryId })}`,
+      { waitUntil: "domcontentloaded" },
+    ),
+  ]);
   await page
     .getByRole("heading", { name: "Pull requests", exact: true, level: 1 })
     .waitFor();
@@ -265,6 +340,23 @@ async function browserFlow(viewer, webhookOrigin) {
   const ci = page.getByRole("region", { name: "CI lane", exact: true });
   await ci.getByText("Queued", { exact: true }).waitFor();
   await page.getByText("Live updates connected", { exact: true }).waitFor();
+  // Cold Next compilation can consume part of the 30-second reconciliation
+  // interval. Finish one explicit refresh so the following update must come
+  // from the signed event within 15 seconds, before periodic reconciliation.
+  await Promise.all([
+    ...["/api/dashboard/pr-monitor", "/api/dashboard/pr-monitor/snapshot"].map(
+      (pathname) =>
+        page.waitForResponse(
+          (response) => new URL(response.url()).pathname === pathname,
+        ),
+    ),
+    page.getByRole("button", { name: "Refresh", exact: true }).click(),
+  ]);
+  await page.waitForFunction(() =>
+    Array.from(document.querySelectorAll("button")).some(
+      (button) => button.textContent?.trim() === "Refresh" && !button.disabled,
+    ),
+  );
   provider.setPhase("passed");
   const invalid = await webhook(webhookOrigin, { valid: false });
   assert.equal(invalid.status, 401);
@@ -281,16 +373,27 @@ async function browserFlow(viewer, webhookOrigin) {
   assert.equal(verified.status, 200);
   const stored = await prisma.gitHubWebhookDelivery.findUniqueOrThrow({
     where: { deliveryId: verified.deliveryId },
+    include: { fence: true },
   });
   assert.equal(stored.status, "processed");
   assert.equal(typeof stored.payloadHash, "string");
+  assert(
+    stored.fence,
+    "Production webhook must commit through its App-bound fence",
+  );
+  assert.equal(
+    stored.fence.appIdentityHash,
+    githubAppIdentityHash(appIdentity),
+  );
+  assert.equal(stored.fence.generation, 1n);
+  assert.notEqual(stored.fence.effectTransactionId, null);
   assert.deepEqual(stored.normalizedEvent, {
-    type: "github.pr_monitor.invalidated",
-    version: 1,
+    type: githubObservationWebhookRecordType,
+    version: githubObservationWebhookRecordVersion,
     installationId: String(installationId),
     repositoryId: String(repositoryId),
   });
-  await ci.getByText("Passed", { exact: true }).waitFor();
+  await ci.getByText("Passed", { exact: true }).waitFor({ timeout: 15_000 });
   await page
     .getByRole("region", { name: "Workflow run 50 attempt 1", exact: true })
     .getByText("Failure", { exact: true })
@@ -316,8 +419,9 @@ async function browserFlow(viewer, webhookOrigin) {
   for (const theme of ["dark", "light"])
     for (const [name, width] of [
       ["desktop", 1440],
+      ["intermediate", 900],
       ["mobile", 390],
-    ]) {
+    ] as const) {
       await page.setViewportSize({ width, height: 1000 });
       await page.evaluate((value) => {
         document.documentElement.dataset.theme = value;
@@ -325,12 +429,21 @@ async function browserFlow(viewer, webhookOrigin) {
       await page.screenshot({
         path: path.join(output, `${name}-${theme}.png`),
         fullPage: true,
+        animations: "disabled",
       });
       assert(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= window.innerWidth,
         ),
         `Viewport overflow at ${name}-${theme}`,
+      );
+      assert(
+        await page.evaluate(() =>
+          Array.from(document.querySelectorAll('[aria-label$=" lane"]')).every(
+            (lane) => lane.scrollWidth <= lane.clientWidth,
+          ),
+        ),
+        `Status lane content overflow at ${name}-${theme}`,
       );
     }
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -396,6 +509,7 @@ async function run() {
       contents: "read",
       checks: "read",
       actions: "read",
+      statuses: "read",
       pull_requests: "read",
     },
     read: async (requestPath) =>
@@ -410,6 +524,24 @@ async function run() {
     databaseUrl: database.databaseUrl,
     secrets,
   });
+  if (receipt.compilerProfile === "low-memory-webpack") {
+    const appTemp = path.join(output, "app-tmp");
+    await mkdir(appTemp, { recursive: true, mode: 0o700 });
+    // Preserve the actual app-then-workspace dependency lookup for external
+    // temporary output. Fresh owned links never replace an existing path.
+    for (const [target, link] of [
+      [
+        path.join(root, "apps/web/node_modules"),
+        path.join(appTemp, "node_modules"),
+      ],
+      [path.join(root, "node_modules"), path.join(output, "node_modules")],
+    ] as const)
+      await symlink(
+        target,
+        link,
+        process.platform === "win32" ? "junction" : "dir",
+      );
+  }
   app = await startNextApp({
     repoRoot: root,
     workDir: output,
@@ -425,10 +557,9 @@ async function run() {
   receipt.passed = true;
 }
 
-try {
-  await run();
-} catch (error) {
-  let message = String(error?.stack ?? error);
+function redactFixtureError(error: unknown): string {
+  let message =
+    error instanceof Error ? (error.stack ?? error.message) : String(error);
   for (const secret of [
     ...Object.values(secrets),
     webhookSecret,
@@ -437,12 +568,42 @@ try {
   ])
     if (typeof secret === "string" && secret.length >= 8)
       message = message.replaceAll(secret, "<fixture-secret>");
-  receipt.error = message;
+  return message.slice(0, 16_384);
+}
+
+try {
+  await run();
+} catch (error) {
+  receipt.failedAt = new Date().toISOString();
+  receipt.error = redactFixtureError(error);
+  receipt.browserConnectedOnFailure = browser?.isConnected() ?? false;
+  const page = browser?.contexts()[0]?.pages()[0];
+  if (page && !page.isClosed())
+    await page
+      .screenshot({ path: path.join(output, "failure.png"), timeout: 5_000 })
+      .catch((screenshotError: unknown) => {
+        receipt.failureScreenshotError = redactFixtureError(
+          screenshotError,
+        ).slice(0, 2_048);
+      });
   process.exitCode = 1;
 } finally {
   for (const close of [
     () => browser?.close(),
     () => app?.stop(),
+    async () => {
+      const current = await readFile(nextEnvPath, "utf8");
+      if (current === originalNextEnv) return;
+      const types =
+        receipt.compilerProfile === "low-memory-webpack"
+          ? path.join(output, "app-tmp/next/types")
+          : path.join(root, "apps/web/.next/dev/types");
+      const owned = `./${path.relative(path.dirname(nextEnvPath), types).replaceAll("\\", "/")}`;
+      await writeFile(
+        nextEnvPath,
+        restoreOwnedNextEnv(originalNextEnv, current, owned),
+      );
+    },
     () => hooks?.close(),
     () => github?.stop(),
     () => gateway?.stop(),
@@ -473,6 +634,9 @@ try {
     delta.update(file + "\0").update(await readFile(path.join(root, file)));
   receipt.worktreeDeltaSha256 = delta.digest("hex");
   receipt.githubRequests = github?.requests ?? [];
+  receipt.externalRequests = externalRequests;
+  receipt.failedNavigations = failedNavigations;
+  receipt.pageErrors = pageErrors;
   await writeFile(
     path.join(output, "receipt.json"),
     JSON.stringify(receipt, null, 2),

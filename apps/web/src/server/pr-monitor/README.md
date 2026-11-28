@@ -37,16 +37,23 @@ handshake communicates an initial 401/403 denial with HTTP 200 and one empty
 Validation and infrastructure errors still use HTTP 400/503. SDK provider errors
 stay inside `ReaderResult`; they are distinct from a lost host authorization.
 
-The server-rendered bootstrap supplies up to 100 selected active repositories and
-the first list page. React Query owns subsequent list, page and snapshot reads.
+The server-rendered bootstrap supplies the first 100 selected active repositories
+plus an explicitly requested authorized repository if it falls beyond that bound,
+and the first list page. It refreshes the entire returned chooser after provider
+reads so changed installation bindings cannot leave stale repository metadata.
+React Query owns subsequent list, page and snapshot reads.
 
 ## Realtime behavior
 
-The existing API webhook route verifies the raw-body signature before calling the
-optional verified-event port. `apps/api/src/features/pr-monitor` recognizes only
-the additional check, status, workflow and review events and persists normalized
-installation/repository identity using the existing delivery owner. There is no
-new table, broker, in-memory event bus or payload relay to the browser.
+The existing API webhook processor binds the raw-body signature to its trusted
+GitHub App configuration before calling the optional verified-event port.
+`apps/api/src/features/pr-monitor` accepts only family-shaped check, status,
+workflow and review bodies, then persists normalized installation/repository
+identity through the same verified claim and fenced database transaction as the
+existing production handlers. A failed write uses that owner's failure and retry
+protocol; an observation retry also requires the exact normalized contract version
+and scope. Existing business-event admission and replay rules remain unchanged.
+There is no monitor-owned table, broker, event bus or payload relay to the browser.
 
 Each SSE connection reads the latest processed, signed delivery for its exact
 installation and immutable repository every two seconds. `invalidate` contains
@@ -65,19 +72,30 @@ permission from green checks alone.
 
 Run the feature's API/server/client Vitest suites together with the existing
 webhook and dashboard-loading regression suites. The database suite runs real
-Prisma access and cursor queries against disposable PGlite PostgreSQL using four
-maintained migrations. The browser harness at `scripts/pr-monitor-e2e/browser.mjs`
+Prisma access and cursor queries against disposable PGlite PostgreSQL using the
+maintained migration closure, including deletion-trigger prerequisites. The
+browser harness at `scripts/pr-monitor-e2e/browser.ts`
 uses the real UI, SDK composition, signature verifier and SSE over loopback HTTP.
 Its receipt explicitly records the injected host ports and does not claim a
-production App, hosted Next.js or deployment qualification.
+production App, hosted Next.js or deployment qualification. The native webhook
+PostgreSQL suite separately exercises the production observation processor,
+failed-write retry, duplicate custody and rejection of foreign App or changed body
+identity, legacy receipt conversion and relabeled lifecycle bodies.
 
-`scripts/pr-monitor-e2e/host-browser.mjs` separately starts the actual Next
+`scripts/pr-monitor-e2e/host-browser.ts` separately starts the actual Next
 dashboard and routes with real signed session cookies, a fresh maintained test
 database, the existing guarded GitHub App transport, and the real Prisma delivery
-owner behind raw-body HMAC verification. CI gives this fixture its own immutable
+owner through `createDefaultGitHubWebhookDependencies`. It asserts the committed
+fence, App identity and transaction as well as raw-body HMAC verification. CI gives
+this fixture its own immutable
 PostgreSQL 17 service and exact empty test database; a loopback provider fixture
 validates App JWTs and installation tokens. This qualifies the host boundary
 without a production App, deployment, external repository or user credentials.
+
+Production rollout first satisfies the existing
+[webhook fence deployment prerequisites](../../../../../ai-docs/deployments/2026-11-27-webhook-effect-fence.md),
+including schema, grants and the controlled writer drain. The monitor introduces
+no additional migration, and does not authorize replay of retained receipts.
 
 The existing Foundation source-dependency gate governs the complete new API
 feature, Web server feature, Web client feature, and the reused private query

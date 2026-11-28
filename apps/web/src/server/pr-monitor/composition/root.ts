@@ -6,7 +6,7 @@ import {
   publicPrMonitorScope,
   revalidatePrMonitorScope,
 } from "../adapters/access";
-import { PrMonitorAccessError } from "../adapters/errors";
+import { PrMonitorAccessError, requireMonitorId } from "../adapters/errors";
 import { createInstallationTransport } from "../adapters/installation-transport";
 import { createPrMonitorReader } from "./pr-monitor-reader.root.js";
 export { prMonitorErrorStatus } from "../adapters/errors";
@@ -82,39 +82,71 @@ export async function loadPrMonitorSnapshot(
   return { scope: publicPrMonitorScope(scope), result };
 }
 
+async function bootstrapRepositories(
+  prisma: ReturnType<PrMonitorHost["getPrisma"]>,
+  workspaceId: string,
+  requestedRepositoryId?: string,
+) {
+  const where = {
+    workspaceId,
+    provider: "github",
+    selected: true,
+    archived: false,
+    installation: { workspaceId, status: "active" },
+    githubRepositoryId: { not: null },
+  } as const;
+  const select = { id: true, owner: true, name: true, fullName: true } as const;
+  const repositories = await prisma.repositoryConnection.findMany({
+    where,
+    orderBy: { fullName: "asc" },
+    take: 100,
+    select,
+  });
+  if (
+    requestedRepositoryId &&
+    !repositories.some((item) => item.id === requestedRepositoryId)
+  ) {
+    const requested = await prisma.repositoryConnection.findFirst({
+      where: { ...where, id: requestedRepositoryId },
+      select,
+    });
+    if (requested === null) throw new PrMonitorAccessError(403);
+    repositories.push(requested);
+  }
+  return repositories;
+}
+
 export async function loadPrMonitorBootstrap(
   host: PrMonitorHost,
   workspaceId: string,
   requestedRepositoryId?: string,
 ): Promise<PrMonitorBootstrap> {
+  if (requestedRepositoryId) requireMonitorId(requestedRepositoryId);
   const authorized = await authorizePrMonitorWorkspace(host, workspaceId);
-  const repositories = await authorized.prisma.repositoryConnection.findMany({
-    where: {
-      workspaceId,
-      provider: "github",
-      selected: true,
-      archived: false,
-      installation: { workspaceId, status: "active" },
-      githubRepositoryId: { not: null },
-    },
-    orderBy: { fullName: "asc" },
-    take: 100,
-    select: { id: true, owner: true, name: true, fullName: true },
-  });
+  const candidates = await bootstrapRepositories(
+    authorized.prisma,
+    workspaceId,
+    requestedRepositoryId,
+  );
   const initialRepositoryId =
-    requestedRepositoryId || repositories[0]?.id || null;
-  if (
-    initialRepositoryId !== null &&
-    !repositories.some((item) => item.id === initialRepositoryId)
-  )
-    throw new PrMonitorAccessError(403);
+    requestedRepositoryId || candidates[0]?.id || null;
   const initial =
     initialRepositoryId === null
       ? null
       : await loadPrMonitorList(host, workspaceId, initialRepositoryId);
+  // Refresh every returned row after the provider await, including an explicit
+  // selection beyond the bounded chooser, before checking the final actor.
+  const repositories = await bootstrapRepositories(
+    authorized.prisma,
+    workspaceId,
+    initialRepositoryId ?? undefined,
+  );
   const current = await authorizePrMonitorWorkspace(host, workspaceId);
   if (
     current.actor.userId !== authorized.actor.userId ||
+    current.actor.sourceProvider !== authorized.actor.sourceProvider ||
+    current.actor.externalUserId !== authorized.actor.externalUserId ||
+    current.actor.githubUserId !== authorized.actor.githubUserId ||
     (initial !== null && initial.scope.actorId !== authorized.actor.userId)
   )
     throw new PrMonitorAccessError(403);

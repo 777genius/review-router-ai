@@ -10,10 +10,14 @@ import {
 import { PrismaWebhookDeliveryRepository } from "@reviewrouter/features-github-installations";
 import { createPrMonitorDatabase } from "./pr-monitor-test-database";
 
-const identity = vi.hoisted(() => ({ actor: vi.fn(), prisma: vi.fn() }));
+const identity = vi.hoisted(() => ({
+  actor: vi.fn(),
+  prisma: vi.fn(),
+  octokit: vi.fn(),
+}));
 vi.mock("./dashboard-mutations", () => ({
   getDashboardSignedInActor: identity.actor,
-  createGitHubAppInstallationOctokit: vi.fn(),
+  createGitHubAppInstallationOctokit: identity.octokit,
 }));
 vi.mock("./prisma", () => ({ getPrisma: identity.prisma }));
 import {
@@ -23,6 +27,7 @@ import {
 } from "./pr-monitor/adapters/access";
 import { prMonitorHost } from "./pr-monitor-host";
 import { readPrMonitorRevision } from "./pr-monitor/adapters/event-cursor";
+import { loadPrMonitorBootstrap } from "./pr-monitor/composition/root";
 
 const actor = {
   userId: "actor_a",
@@ -44,8 +49,13 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   identity.actor.mockReset().mockResolvedValue(actor);
+  identity.octokit.mockReset().mockResolvedValue({
+    request: vi.fn().mockResolvedValue({ status: 200, headers: {}, data: [] }),
+  });
   await fixture.database.exec(`
     DELETE FROM "GitHubWebhookDelivery";
+    DELETE FROM "RepositoryConnection" WHERE id LIKE 'bootstrap_%';
+    DELETE FROM "GitHubInstallation" WHERE id='bootstrap_installation';
     UPDATE "Workspace" SET "deletionState"='active' WHERE id='team_a';
     UPDATE "GitHubInstallation" SET status='active' WHERE id='installation_a';
     UPDATE "RepositoryConnection" SET selected=true, archived=false, owner='example', name='project' WHERE id='repository_a';
@@ -54,16 +64,23 @@ beforeEach(async () => {
   `);
 });
 
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 describe("PR Monitor live workspace and repository authority on PostgreSQL", () => {
   it("matches the existing active-team/personal-owner read policy and ignores unrelated memberships", async () => {
-    await expect(
-      authorizePrMonitorWorkspace(prMonitorHost, "team_a"),
-    ).resolves.toMatchObject({
-      workspaceId: "team_a",
-    });
-    await expect(
-      authorizePrMonitorWorkspace(prMonitorHost, "personal_a"),
-    ).resolves.toMatchObject({ workspaceId: "personal_a" });
+    const team = await authorizePrMonitorWorkspace(prMonitorHost, "team_a");
+    const personal = await authorizePrMonitorWorkspace(
+      prMonitorHost,
+      "personal_a",
+    );
+    expect(team.workspaceId).toBe("team_a");
+    expect(personal.workspaceId).toBe("personal_a");
     for (const workspaceId of [
       "team_b",
       "personal_b",
@@ -73,10 +90,10 @@ describe("PR Monitor live workspace and repository authority on PostgreSQL", () 
       await expect(
         authorizePrMonitorWorkspace(prMonitorHost, workspaceId),
       ).rejects.toMatchObject({ status: 403 });
-    expect(identity.actor).toHaveBeenCalledWith({
-      readOnly: true,
-      prisma: fixture.prisma,
-    });
+    for (const [options] of identity.actor.mock.calls) {
+      expect(options.readOnly).toBe(true);
+      expect(options.prisma).toBe(fixture.prisma);
+    }
   });
 
   it("rejects unauthenticated reads, invalid IDs, a different repository, and a foreign installation", async () => {
@@ -153,6 +170,105 @@ describe("PR Monitor live workspace and repository authority on PostgreSQL", () 
     ).rejects.toMatchObject({
       status: 403,
     });
+  });
+});
+
+describe("PR Monitor bounded bootstrap authority on PostgreSQL", () => {
+  it("includes and reads an explicitly authorized 101st repository", async () => {
+    await fixture.database.exec(`
+      INSERT INTO "RepositoryConnection" (id, "workspaceId", "externalRepositoryId", "installationId", "githubRepositoryId", owner, name, "fullName", "defaultBranch", visibility, "updatedAt")
+      SELECT 'bootstrap_' || lpad(sequence::text, 3, '0'), 'team_a', (1000 + sequence)::text,
+        'installation_a', 1000 + sequence, 'example', 'zz-' || lpad(sequence::text, 3, '0'),
+        'example/zz-' || lpad(sequence::text, 3, '0'), 'main', 'private', NOW()
+      FROM generate_series(1, 100) AS sequence;
+    `);
+    const result = await loadPrMonitorBootstrap(
+      prMonitorHost,
+      "team_a",
+      "bootstrap_100",
+    );
+    expect(result.initialRepositoryId).toBe("bootstrap_100");
+    expect(result.initialPage).toMatchObject({
+      ok: true,
+      value: { items: [] },
+    });
+    expect(result.repositories).toHaveLength(101);
+    expect(result.repositories.at(-1)).toMatchObject({ id: "bootstrap_100" });
+    expect(identity.octokit).toHaveBeenCalledWith("7");
+  });
+
+  it("refreshes other chooser rows when an installation moves during the provider read", async () => {
+    await fixture.database.exec(`
+      INSERT INTO "GitHubInstallation" (id, "workspaceId", "githubInstallationId", "accountLogin", "accountType", "repositorySelection", "updatedAt") VALUES
+        ('bootstrap_installation', 'team_a', 9, 'example', 'Organization', 'selected', NOW());
+      INSERT INTO "RepositoryConnection" (id, "workspaceId", "externalRepositoryId", "installationId", "githubRepositoryId", owner, name, "fullName", "defaultBranch", visibility, "updatedAt") VALUES
+        ('bootstrap_other', 'team_a', '29', 'bootstrap_installation', 29, 'example', 'other', 'example/other', 'main', 'private', NOW());
+    `);
+    const started = deferred();
+    const release = deferred();
+    identity.octokit.mockResolvedValue({
+      request: vi.fn(async () => {
+        started.resolve();
+        await release.promise;
+        return { status: 200, headers: {}, data: [] };
+      }),
+    });
+    const pending = loadPrMonitorBootstrap(
+      prMonitorHost,
+      "team_a",
+      "repository_a",
+    );
+    await started.promise;
+    try {
+      await fixture.database.exec(
+        `UPDATE "GitHubInstallation" SET "workspaceId"='team_b' WHERE id='bootstrap_installation'`,
+      );
+    } finally {
+      release.resolve();
+    }
+    const result = await pending;
+    expect(result.repositories.map((repository) => repository.id)).toEqual([
+      "repository_a",
+    ]);
+    expect(result.initialRepositoryId).toBe("repository_a");
+  });
+
+  it("denies a selected repository revoked while its first page is in flight", async () => {
+    const started = deferred();
+    const release = deferred();
+    identity.octokit.mockResolvedValue({
+      request: vi.fn(async () => {
+        started.resolve();
+        await release.promise;
+        return { status: 200, headers: {}, data: [] };
+      }),
+    });
+    const pending = loadPrMonitorBootstrap(
+      prMonitorHost,
+      "team_a",
+      "repository_a",
+    );
+    const denied = expect(pending).rejects.toMatchObject({ status: 403 });
+    await started.promise;
+    try {
+      await fixture.database.exec(
+        `UPDATE "RepositoryConnection" SET selected=false WHERE id='repository_a'`,
+      );
+    } finally {
+      release.resolve();
+    }
+    await denied;
+  });
+
+  it("checks the full signed-in identity again after refreshing the chooser", async () => {
+    identity.actor
+      .mockResolvedValueOnce(actor)
+      .mockResolvedValueOnce(actor)
+      .mockResolvedValueOnce(actor)
+      .mockResolvedValueOnce({ ...actor, externalUserId: "changed-session" });
+    await expect(
+      loadPrMonitorBootstrap(prMonitorHost, "team_a", "repository_a"),
+    ).rejects.toMatchObject({ status: 403 });
   });
 });
 
