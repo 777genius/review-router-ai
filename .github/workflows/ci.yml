@@ -1561,7 +1561,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agent-teams-ai/account-gateway
-          ref: 7eafc45da664445fd1f92f5b700e951dd303fc4e
+          ref: c0bd71fbc420f77ed6a409bea1d5febc284033d9
           path: .paired/gateway-request-retry
           persist-credentials: false
 
@@ -1576,7 +1576,7 @@ jobs:
           test "$(node --version)" = v26.11.1
           echo "REVIEW_ROUTER_NATIVE_RETRY_NODE26=$(node -p 'process.execPath')" >> "$GITHUB_ENV"
           test "$(git -C .paired/native-request-retry rev-parse HEAD)" = 8397de16d73de5f150ad484fde0b654bdcccb74c
-          test "$(git -C .paired/gateway-request-retry rev-parse HEAD)" = 7eafc45da664445fd1f92f5b700e951dd303fc4e
+          test "$(git -C .paired/gateway-request-retry rev-parse HEAD)" = c0bd71fbc420f77ed6a409bea1d5febc284033d9
           test "$(go env GOVERSION)" = go1.27.4
           npm install --prefix "$RUNNER_TEMP/native-retry-pnpm" --ignore-scripts pnpm@11.28.2
           export PATH="$RUNNER_TEMP/native-retry-pnpm/node_modules/.bin:$PATH"

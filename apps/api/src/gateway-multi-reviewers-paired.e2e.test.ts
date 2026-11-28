@@ -1340,7 +1340,7 @@ if (
     );
     const runnerDigest = sha256(await readFile(joinedRunner));
     expect(runnerDigest).toBe(
-      "8d376d35b78b41d91b8ff754f0da698339f36ca9b8b838ce443d103cd36d98d5",
+      "5f32434b9fb57c478b1e42acf9801a83300b05db7197767699bdedd272980396",
     );
     const authority = z.strictObject({
       gatewayOrigin: z.url(),
