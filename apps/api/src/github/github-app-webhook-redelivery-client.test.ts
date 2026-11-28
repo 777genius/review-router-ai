@@ -263,6 +263,9 @@ describe("GitHub App redelivery client with synthetic local server", () => {
   });
 
   it.each([
+    "<?cursor=page2>; rel=next",
+    "</app/hook/deliveries?cursor=page2>; rel=next",
+    "<deliveries?cursor=page2>; rel=next",
     '<https://api.github.com/app/hook/deliveries?cursor=page2>; type="application/json"; rel="next"',
     '<https://api.github.com/app/hook/deliveries?cursor=page2>; type="application/json"; rel=next',
     '<https://api.github.com/app/hook/deliveries?cursor=page2>; title="a,b; rel=prev"; rel="last next"',
@@ -287,6 +290,15 @@ describe("GitHub App redelivery client with synthetic local server", () => {
   });
 
   it.each([
+    "<https://api.github.com/app/hook/deliveries?cursor=page2>",
+    "<https://api.github.com/app/hook/deliveries?cursor=page2>; rel",
+    '<https://api.github.com/app/hook/deliveries?cursor=page2>; rel=""',
+    '<https://api.github.com/app/hook/deliveries?cursor=page2>; rel="   "',
+    '<https://api.github.com/app/hook/deliveries?cursor=page2>; rel=""; rel=next',
+    "<//attacker.invalid/app/hook/deliveries?cursor=page2>; rel=next",
+    "</app/hook/deliveries/42?cursor=page2>; rel=next",
+    "<?cursor=page2#fragment>; rel=next",
+    "<?cursor=page2&cursor=page3>; rel=next",
     '<https://api.github.com/app/hook/deliveries?cursor=page2>; title="x; rel=next',
     '<https://attacker.invalid/app/hook/deliveries?cursor=page2>; type="application/json"; rel="next"',
     '<https://api.github.com/app/hook/deliveries?cursor=page2>; rel="next"; anchor="https://attacker.invalid"',

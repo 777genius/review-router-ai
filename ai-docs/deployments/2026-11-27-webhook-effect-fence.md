@@ -13,7 +13,7 @@
   checks pass; a local checkpoint alone is not release authorization.
 - Dependencies: existing release/migration authority and configuration; no new
   service, queue, dependency or activation flag.
-- Last updated: `2026-11-27`.
+- Last updated: `2026-11-28`.
 
 ## Environment status
 
@@ -59,6 +59,34 @@ historical; they do not certify later changes. Interrupted compiler attempts
 No deployment status changed. The current PR validation and its exact-head checks
 record the final implementation qualification; select that reviewed source before
 an operational rollout.
+
+### Review follow-up on 2026-11-28
+
+Renewal retains the later of the current live lease and the requested deadline;
+it still requires the exact owner, App, generation and processing receipt.
+A shorter renewal request cannot remove time already granted to that owner.
+
+The bounded GitHub delivery scan treats a missing or empty first Link relation
+as incomplete. Relative pagination targets resolve against the actual request URL
+before the existing origin, path, fragment and cursor checks. A valid previous
+link without a next link still completes the scan; recovery never adds a POST.
+
+The owning tests now require the intended rollback and stale-owner errors, the
+actual old-handler lock wait behind its authority writer, and a delivered 401
+before the unchanged request deadline. Stale failure and renewal are exercised
+while the replacement receipt is still processing with a live lease. Concurrent
+confirmation results require matching confirmed custody. Owned connections and
+participants settle even when fixture cleanup or setup fails.
+
+The native admission SQL plan is replayed after rolling back its claim to the
+pre-admission savepoint. The existing row-work bound remains, with an additional
+shared-buffer bound to detect work hidden inside a B-tree scan. The original
+100,000-row fixture, three scenarios and transaction/test deadlines remain.
+
+These changes add one real PostgreSQL renewal regression and twelve parser cases.
+Their exact-source native formatting, strict types, unit/HTTP/PostgreSQL suites
+and ordinary PR gates remain required. Existing migration SQL, grants, rollout
+procedure and environment status are unchanged.
 
 ## Applicability and prerequisites
 

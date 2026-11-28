@@ -241,10 +241,12 @@ test("full migration webhook fencing compatibility", () => {
         ),
       ).rejects.toMatchObject({ code: "23514" });
     } finally {
+      let resetRoleSucceeded = false;
       try {
         await connection.query("RESET ROLE");
+        resetRoleSucceeded = true;
       } finally {
-        connection.release();
+        connection.release(!resetRoleSucceeded);
       }
     }
   });
@@ -257,6 +259,8 @@ test("full migration webhook fencing compatibility", () => {
       "Actual Loops": number;
       "Rows Removed by Filter"?: number;
       "Rows Removed by Index Recheck"?: number;
+      "Shared Hit Blocks": number;
+      "Shared Read Blocks": number;
       Plans?: PlanNode[];
     };
     const prefix = `receipt-plan-${randomBytes(6).toString("hex")}`;
@@ -539,6 +543,7 @@ test("full migration webhook fencing compatibility", () => {
             });
             if (!context) throw new Error("receipt_plan_signature_invalid");
             const before = floorQueries.length;
+            await transaction.$executeRaw`SAVEPOINT receipt_floor_before_claim`;
             const claim = await claimVerifiedFencedWebhookDeliveryInTransaction(
               transaction,
               context,
@@ -567,6 +572,14 @@ test("full migration webhook fencing compatibility", () => {
             expect(floorQueries).toHaveLength(before + 1);
             const captured = floorQueries[before];
             if (!captured) throw new Error("receipt_plan_query_missing");
+            // Explain the actual lookup against its original pre-claim inputs.
+            await transaction.$executeRaw`ROLLBACK TO SAVEPOINT receipt_floor_before_claim`;
+            await transaction.$executeRaw`RELEASE SAVEPOINT receipt_floor_before_claim`;
+            expect(
+              await transaction.gitHubWebhookDelivery.count({
+                where: { deliveryId },
+              }),
+            ).toBe(0);
             const explained = await transaction.$queryRawUnsafe<
               Array<{ "QUERY PLAN": Array<{ Plan: PlanNode }> }>
             >(
@@ -599,6 +612,12 @@ test("full migration webhook fencing compatibility", () => {
             // Count index work too: BitmapOr/MAX over thousands of matching history
             // must not pass merely because the final aggregate emits one row.
             expect(scanned, JSON.stringify(plan)).toBeLessThan(1_000);
+            // Row counters omit B-tree entries rejected by non-leading keys.
+            // Root buffer counters already include the child plans.
+            const sharedBufferAccesses =
+              plan["Shared Hit Blocks"] + plan["Shared Read Blocks"];
+            expect(sharedBufferAccesses, JSON.stringify(plan)).toBeGreaterThan(0);
+            expect(sharedBufferAccesses, JSON.stringify(plan)).toBeLessThan(128);
             console.info(
               "webhook_receipt_floor_plan",
               JSON.stringify({
@@ -606,6 +625,7 @@ test("full migration webhook fencing compatibility", () => {
                 repositoryId: scenario.repositoryId,
                 retainedNoiseRows: 100_000,
                 scannedRows: scanned,
+                sharedBufferAccesses,
                 plan,
               }),
             );
