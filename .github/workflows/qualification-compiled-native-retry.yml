@@ -205,7 +205,9 @@ jobs:
           test "$(go env GOVERSION)" = go1.27.4
           npm install --prefix "$RUNNER_TEMP/native-retry-pnpm" --ignore-scripts pnpm@11.28.2
           export PATH="$RUNNER_TEMP/native-retry-pnpm/node_modules/.bin:$PATH"
-          test "$(pnpm --version)" = 11.28.2
+          gateway_pnpm_version="$(node "$RUNNER_TEMP/native-retry-pnpm/node_modules/pnpm/bin/pnpm.cjs" --dir .paired/gateway-request-retry --version)"
+          echo "Gateway pnpm version: $gateway_pnpm_version"
+          test "$gateway_pnpm_version" = 11.28.2
           node "$RUNNER_TEMP/native-retry-pnpm/node_modules/pnpm/bin/pnpm.cjs" --dir .paired/gateway-request-retry install --frozen-lockfile
           node "$RUNNER_TEMP/native-retry-pnpm/node_modules/pnpm/bin/pnpm.cjs" --dir .paired/gateway-request-retry run build
 
