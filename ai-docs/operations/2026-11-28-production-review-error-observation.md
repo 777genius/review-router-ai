@@ -55,4 +55,10 @@ An approximately 19:28 snapshot for the preceding 24 hours contained 27 review i
 
 ## Continued observation
 
-A read-only production observation was started at approximately 20:01 UTC. It samples dead-letter transitions after the deployment, current retry-wait error codes and review execution states. Results and the actual observation interval will be added after the run completes. No review requests, retries, deployments, or production data modifications were initiated by this observation.
+Sixteen read-only samples were collected from 20:01:55 through 20:17:55 UTC, approximately one minute apart. Each sample queried dead-letter transitions after 19:21:10, current retry-wait error codes, and execution states for reviews created after 19:21:10. These are cumulative or point-in-time queries, not counts of new failures during the observation interval.
+
+- All 16 samples showed six ingress events dead-lettered since the switch with `review_request_repository_projection_unavailable`, and three events currently waiting to retry with that code. The aggregate did not increase during this interval; it does not prove that retries succeeded or that the three retry-wait records remained the same events.
+- At the final sample, six executions created after the switch were present: three `completed` and three `running`. No `partial` or `failed` state was returned for this cohort at the sampling times. This does not establish their future outcomes or cover requests that failed before execution creation.
+- A separate scan of the new worker's logs since the switch found one retention-maintenance failure containing `dossier_digest_invalid`; it found no occurrences of `relay_saturated` or `provider_invocation_failed` in that worker log. This is a limited log search, not proof that those errors could not occur in another component or later.
+
+The observation process exited successfully. No review requests, retries, deployments, or production data modifications were initiated by this observation.
