@@ -1524,6 +1524,39 @@ test("webhook database-effect fencing in isolated PostgreSQL", () => {
     ).toBe(1);
   });
 
+  it("never shortens a live lease when renewal requests a shorter duration", async () => {
+    const delivery = {
+      deliveryId: "renew-with-shorter-duration",
+      eventName: "push",
+    };
+    const claim = await beginFencedWebhookDelivery(
+      realPrisma,
+      delivery,
+      a,
+      30000,
+      "d".repeat(64),
+    );
+    const initial = await realPrisma.gitHubWebhookFence.findUniqueOrThrow({
+      where: { deliveryId: delivery.deliveryId },
+    });
+
+    expect(await renewWebhookFence(realPrisma, claim, 5000)).toBe(true);
+    const retained = await realPrisma.gitHubWebhookFence.findUniqueOrThrow({
+      where: { deliveryId: delivery.deliveryId },
+    });
+    expect(retained.leaseUntil.getTime()).toBe(initial.leaseUntil.getTime());
+    expect(retained.ownerHash).toBe(claim.ownerHash);
+    expect(retained.generation).toBe(claim.generation);
+
+    expect(await renewWebhookFence(realPrisma, claim, 60000)).toBe(true);
+    const extended = await realPrisma.gitHubWebhookFence.findUniqueOrThrow({
+      where: { deliveryId: delivery.deliveryId },
+    });
+    expect(extended.leaseUntil.getTime()).toBeGreaterThan(
+      initial.leaseUntil.getTime(),
+    );
+  });
+
   it("does not renew a delivery that became terminal while renewal waited", async () => {
     const identity = {
       deliveryId: "renew-after-terminal-wait",

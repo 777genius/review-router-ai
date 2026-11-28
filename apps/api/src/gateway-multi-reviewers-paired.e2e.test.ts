@@ -660,9 +660,9 @@ const profileId = "openrouter-openai-responses-apikey-v1";
       let output: { stdout: string; stderr: string };
       let expectedCoverageFailure = false;
       try {
-        const actionFixture = fixture;
         const originalDeadline = String(Date.now() + 300_000);
         const coldRepository = path.join(root, "cold-repository");
+        const actionFixture = fixture;
         const runAction = (cold = false) =>
           exec(process.execPath, [artifact], {
             cwd: cold ? coldRepository : repository.directory,
@@ -1307,7 +1307,10 @@ if (
       | Promise<{ stdout: string; stderr: string } | { error: unknown }>
       | undefined;
     let startAction: (() => void) | undefined;
+    const logicalAuthorityHorizonMs = 190 * 60_000;
+    const observationWindowMs = 120_000;
     let originalDeadline = "";
+    let observationDeadline = "";
     let originalAuthorization: string | undefined;
     let originalExecution: string | undefined;
     let originalBinding: string | null | undefined;
@@ -1337,7 +1340,7 @@ if (
     );
     const runnerDigest = sha256(await readFile(joinedRunner));
     expect(runnerDigest).toBe(
-      "3f765e60a2953b419ae6d7f7653cb98f82027cb4c58a9ccac9fa9f55986feaa9",
+      "5f32434b9fb57c478b1e42acf9801a83300b05db7197767699bdedd272980396",
     );
     const authority = z.strictObject({
       gatewayOrigin: z.url(),
@@ -1348,6 +1351,7 @@ if (
       profileId: gateway.reference,
       model: z.string().min(1),
       deadline: z.iso.datetime(),
+      observationDeadline: z.iso.datetime(),
     });
     const waitForPhase = async (phase: Promise<void>) => {
       if (!actionOutcome) throw new Error("native_retry_action_not_started");
@@ -1418,6 +1422,14 @@ if (
         expect(input.profileId).toBe("openai-responses-apikey-v1");
         expect(input.model).toBe("synthetic-model");
         originalDeadline = input.deadline;
+        observationDeadline = input.observationDeadline;
+        expect(Date.parse(observationDeadline) - Date.now()).toBeGreaterThan(0);
+        expect(
+          Date.parse(observationDeadline) - Date.now(),
+        ).toBeLessThanOrEqual(observationWindowMs);
+        expect(
+          Date.parse(originalDeadline) - Date.parse(observationDeadline),
+        ).toBe(logicalAuthorityHorizonMs - observationWindowMs);
         expect(Date.parse(originalDeadline) - Date.now()).toBeGreaterThan(
           60_000,
         );
@@ -1426,7 +1438,7 @@ if (
           syntheticOcr(childLog, approved.packageVersion, "complete", {
             origin: brokerOrigin,
             token: brokerToken,
-            deadline: originalDeadline,
+            deadline: observationDeadline,
           }),
           { mode: 0o700 },
         );
@@ -1511,7 +1523,8 @@ if (
                 providerVoteIdentityHash: sha256("paired-native-retry-ocr"),
               },
             ]),
-            // Native's original two-minute cutoff bounds the whole fixture.
+            // Native's original logical cutoff bounds authority; the separate
+            // observation deadline bounds every process and fixture handshake.
             // Prepare and prior are each bounded to 15s by the producer broker.
             // RR captures an earlier whole-second cutoff once and retains it.
             REVIEW_ROUTER_REVIEW_V2_MAX_AUTHORIZATION_LIFETIME_MS: String(
@@ -1583,7 +1596,7 @@ if (
               model: input.model,
               agentProfileRef: approved.profileRef,
               reasoningEffort: "low",
-              agenticContext: false,
+              agenticContext: true,
               fastMode: false,
               requiredHealthy: true,
               gatewayBindingId: binding.id,
@@ -1676,7 +1689,10 @@ if (
               read.method === "POST" &&
               url.pathname.endsWith("/access_tokens")
             ) {
-              const body = (await read.clone().json()) as {
+              const payload = await read.clone().text();
+              const body = (
+                payload.trim().length === 0 ? {} : JSON.parse(payload)
+              ) as {
                 permissions?: Record<string, string>;
               };
               if (
@@ -1809,7 +1825,7 @@ if (
         startAction = () => {
           action = exec(process.execPath, [artifact], {
             cwd: repository.directory,
-            timeout: Math.max(1, Date.parse(originalDeadline) - Date.now()),
+            timeout: Math.max(1, Date.parse(observationDeadline) - Date.now()),
             maxBuffer: 4 * 1024 * 1024,
             env: {
               PATH: bin + ":/usr/bin:/bin",
@@ -2098,6 +2114,7 @@ if (
       ).toHaveLength(1);
       expect(native.stdout).not.toContain("--- SKIP:");
       expect(verified).toBe(true);
+      expect(Date.now()).toBeLessThanOrEqual(Date.parse(observationDeadline));
       await writeFile(
         path.resolve("tmp/native-retry-paired/" + mode + ".json"),
         JSON.stringify(
@@ -2115,6 +2132,7 @@ if (
             oneIdenticalSuccessor: true,
             publications: fixture!.fakeGitHub.comments.length,
             originalDeadline,
+            observationDeadline,
             serverDeadline: originalCutoff!.toISOString(),
           },
           null,
@@ -2144,6 +2162,14 @@ if (
   },
   300_000,
 );
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
 
 async function makeRepository(root: string) {
   const directory = path.join(root, "repository");
@@ -2183,14 +2209,6 @@ async function makeRepository(root: string) {
     headTreeSha: await git("rev-parse", "HEAD^{tree}"),
     patch: await git("diff", baseSha, headSha, "--", "tax.js"),
   };
-}
-
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
 }
 
 async function nativeGateway() {

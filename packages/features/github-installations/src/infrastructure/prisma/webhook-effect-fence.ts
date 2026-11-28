@@ -372,7 +372,9 @@ export async function renewWebhookFence(
         Array<{ generation: bigint }>
       >(Prisma.sql`
       UPDATE "GitHubWebhookFence"
-      SET "leaseUntil" = clock_timestamp() + ${leaseMs} * interval '1 millisecond'
+      SET "leaseUntil" = GREATEST(
+        "leaseUntil", clock_timestamp() + ${leaseMs} * interval '1 millisecond'
+      )
       WHERE "deliveryId" = ${claim.deliveryId} AND "ownerHash" = ${claim.ownerHash}
         AND "appIdentityHash" = ${claim.appIdentityHash} AND "generation" = ${claim.generation}
         AND "leaseUntil" > clock_timestamp()

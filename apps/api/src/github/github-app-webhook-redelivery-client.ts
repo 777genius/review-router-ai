@@ -181,28 +181,26 @@ export class GitHubAppWebhookRedeliveryClient implements AppWebhookRedeliveryCli
         per_page: "100",
         ...(cursor ? { cursor } : {}),
       });
+      const requestUrl = `${apiOrigin}/app/hook/deliveries?${query}`;
       let response: Response;
       try {
         const token = await this.jwt();
         if (typeof token !== "string" || !token || /[\r\n]/.test(token))
           throw new Error("invalid_auth");
         signal?.throwIfAborted();
-        response = await this.send(
-          `${apiOrigin}/app/hook/deliveries?${query}`,
-          {
-            method: "GET",
-            redirect: "error",
-            cache: "no-store",
-            signal: signal
-              ? AbortSignal.any([signal, AbortSignal.timeout(15_000)])
-              : AbortSignal.timeout(15_000),
-            headers: {
-              Accept: "application/vnd.github+json",
-              Authorization: `Bearer ${token}`,
-              "X-GitHub-Api-Version": "2022-11-28",
-            },
+        response = await this.send(requestUrl, {
+          method: "GET",
+          redirect: "error",
+          cache: "no-store",
+          signal: signal
+            ? AbortSignal.any([signal, AbortSignal.timeout(15_000)])
+            : AbortSignal.timeout(15_000),
+          headers: {
+            Accept: "application/vnd.github+json",
+            Authorization: `Bearer ${token}`,
+            "X-GitHub-Api-Version": "2022-11-28",
           },
-        );
+        });
       } catch {
         return { state: "incomplete", pages, matchingAttempts };
       }
@@ -261,7 +259,7 @@ export class GitHubAppWebhookRedeliveryClient implements AppWebhookRedeliveryCli
           return { state: "incomplete", pages, matchingAttempts };
         matchingAttempts++;
       }
-      const next = nextDeliveryCursor(response.headers.get("link"));
+      const next = nextDeliveryCursor(response.headers.get("link"), requestUrl);
       if (next === null)
         return {
           state: matchingAttempts ? "observed" : "not_observed",
@@ -305,7 +303,10 @@ async function readBoundedText(
   }
 }
 
-function nextDeliveryCursor(link: string | null): string | null | false {
+function nextDeliveryCursor(
+  link: string | null,
+  requestUrl: string,
+): string | null | false {
   if (!link) return null;
   let remaining = link.trim();
   let nextUrl: string | undefined;
@@ -336,7 +337,8 @@ function nextDeliveryCursor(link: string | null): string | null | false {
         relation = (parameter[2] ?? parameter[3] ?? "").replace(/\\(.)/g, "$1");
       if (name === "anchor") anchored = true;
     }
-    if (relation?.toLowerCase().split(/\s+/).includes("next")) {
+    if (relation === undefined || relation.trim() === "") return false;
+    if (relation.toLowerCase().split(/\s+/).includes("next")) {
       // A pagination cursor is unambiguous and belongs to this response context.
       if (anchored || nextUrl !== undefined) return false;
       nextUrl = target[1]!;
@@ -347,7 +349,7 @@ function nextDeliveryCursor(link: string | null): string | null | false {
   }
   if (nextUrl === undefined) return null;
   try {
-    const url = new URL(nextUrl);
+    const url = new URL(nextUrl, requestUrl);
     if (
       url.origin !== apiOrigin ||
       url.pathname !== "/app/hook/deliveries" ||

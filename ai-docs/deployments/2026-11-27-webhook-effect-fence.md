@@ -13,7 +13,7 @@
   checks pass; a local checkpoint alone is not release authorization.
 - Dependencies: existing release/migration authority and configuration; no new
   service, queue, dependency or activation flag.
-- Last updated: `2026-11-27`.
+- Last updated: `2026-11-28`.
 
 ## Environment status
 
@@ -37,8 +37,8 @@ been removed; existing authority owners and scope/row locks remain.
 | Evidence                                                          | Observed result / required gate                                                                                                                                                      |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Default route wiring, claim/failure protocol and operator command | Implemented and exercised by the recorded native matrix                                                                                                                              |
-| Full migration catalog                                            | 173 directories; three additive webhook migrations, including two receipt-order indexes in `000168`; existing SQL checksums retained                                                 |
-| Signed HTTP/Prisma/PostgreSQL/outbox and recovery matrix          | **160/160 tests in 13 suites, zero skips**, on `7bb2a59d`; recorded 170 → 172 rehearsal. Subsequent changes require the current 170 → 173 gate                                       |
+| Full migration catalog                                            | 174 directories; three additive webhook migrations, including two receipt-order indexes in `000168`, plus the checksum-bound attested request retry migration; existing SQL checksums retained                                                 |
+| Signed HTTP/Prisma/PostgreSQL/outbox and recovery matrix          | **160/160 tests in 13 suites, zero skips**, on `7bb2a59d`; recorded 170 → 172 rehearsal. Subsequent changes require the current 170 → 174 gate                                       |
 | Focused units and harness                                         | **127/127 in 15 files**, zero skips, on `10b0e513`; its only later change before `7bb2a59d` was a PostgreSQL-only seed correction                                                    |
 | Format / lint / architecture / scoped types                       | The 11-file follow-up and fixture corrections passed native format/lint; 705-file boundary check passed on `27933d3b`; feature/tooling types passed before the final seed correction |
 | Exact runbook SQL                                                 | Disposable PostgreSQL 17.10 proof passed for the unchanged documented SQL after 172 migrations: CAS, refresh/stale denial, cache isolation, UTC and repeat checks                    |
@@ -59,6 +59,34 @@ historical; they do not certify later changes. Interrupted compiler attempts
 No deployment status changed. The current PR validation and its exact-head checks
 record the final implementation qualification; select that reviewed source before
 an operational rollout.
+
+### Review follow-up on 2026-11-28
+
+Renewal retains the later of the current live lease and the requested deadline;
+it still requires the exact owner, App, generation and processing receipt.
+A shorter renewal request cannot remove time already granted to that owner.
+
+The bounded GitHub delivery scan treats a missing or empty first Link relation
+as incomplete. Relative pagination targets resolve against the actual request URL
+before the existing origin, path, fragment and cursor checks. A valid previous
+link without a next link still completes the scan; recovery never adds a POST.
+
+The owning tests now require the intended rollback and stale-owner errors, the
+actual old-handler lock wait behind its authority writer, and a delivered 401
+before the unchanged request deadline. Stale failure and renewal are exercised
+while the replacement receipt is still processing with a live lease. Concurrent
+confirmation results require matching confirmed custody. Owned connections and
+participants settle even when fixture cleanup or setup fails.
+
+The native admission SQL plan is replayed after rolling back its claim to the
+pre-admission savepoint. The existing row-work bound remains, with an additional
+shared-buffer bound to detect work hidden inside a B-tree scan. The original
+100,000-row fixture, three scenarios and transaction/test deadlines remain.
+
+These changes add one real PostgreSQL renewal regression and twelve parser cases.
+Their exact-source native formatting, strict types, unit/HTTP/PostgreSQL suites
+and ordinary PR gates remain required. Existing migration SQL, grants, rollout
+procedure and environment status are unchanged.
 
 ## Applicability and prerequisites
 
