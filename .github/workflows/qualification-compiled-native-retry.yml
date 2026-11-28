@@ -85,7 +85,7 @@ jobs:
       - name: Checkout immutable current aggregate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 5bfaa4ad35cbad0bd334ab0451b6d33f2abbd4c2
+          ref: 3e5962cd47497099fe6fd7c3a05ba81d7770a974
           fetch-depth: 0
           persist-credentials: false
 
@@ -99,13 +99,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 5bfaa4ad35cbad0bd334ab0451b6d33f2abbd4c2
-          test "$(git rev-parse HEAD^{tree})" = 5e9b72f1b3320b95f367465d32c590579fe7b6a8
-          test "$(git hash-object apps/api/src/gateway-multi-reviewers-paired.e2e.test.ts)" = fdc087ae0597b898360f8e278be32f17580e5c0a
+          test "$(git rev-parse HEAD)" = 3e5962cd47497099fe6fd7c3a05ba81d7770a974
+          test "$(git rev-parse HEAD^{tree})" = e822ae1dbd3ad25c32cc3e712f5725c01afd16d2
+          test "$(git hash-object apps/api/src/gateway-multi-reviewers-paired.e2e.test.ts)" = 0ffbe935f0e9fda5dca725b1287b506a30b21527
           test "$(git hash-object packages/features/review-progress/src/domain/review-progress.ts)" = 221ffcd2e5af465767745a3ef628c568c9c7bee5
           test "$(git hash-object packages/features/review-progress/src/domain/review-progress.test.ts)" = 32d4374087f626de4f52ef3d4af165930679ddc3
           test "$(git hash-object scripts/review-action-v2-production-e2e/review-action-v2-production.e2e.test.ts)" = 5825f3be89b9126f0fe654c2f5ef64dcb7b63ad8
-          test "$(git hash-object .github/workflows/ci.yml)" = 6db91a72f667cfda74034bb52d3a2afec73d9750
+          test "$(git hash-object .github/workflows/ci.yml)" = 250d51dfd75dffef9ac69fea7288d81ce766d3ce
           test "$(git hash-object pnpm-lock.yaml)" = d7fca2ff60cb5e9a6de06cc775ab4dfbf535f20a
           test "$(git hash-object package.json)" = 6f9bc20944432a7dd714ae48232fe79921eafbf1
           test "$(git hash-object scripts/paired-action-qualification/check-cold-recovery-results.ts)" = c0165ea886bc818a0e8b1cbe268856e610a699d3
@@ -177,7 +177,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agent-teams-ai/sub2api-standalone
-          ref: f6e05bf458fc447fb641b786d3ec911c592a18ec
+          ref: 8397de16d73de5f150ad484fde0b654bdcccb74c
           path: .paired/native-request-retry
           persist-credentials: false
 
@@ -185,7 +185,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agent-teams-ai/account-gateway
-          ref: 90739814c9e85fcf3ac9e9e6a0b2ea68b3131d28
+          ref: c0bd71fbc420f77ed6a409bea1d5febc284033d9
           path: .paired/gateway-request-retry
           persist-credentials: false
 
@@ -200,8 +200,8 @@ jobs:
         run: |
           test "$(node --version)" = v26.11.1
           echo "REVIEW_ROUTER_NATIVE_RETRY_NODE26=$(node -p 'process.execPath')" >> "$GITHUB_ENV"
-          test "$(git -C .paired/native-request-retry rev-parse HEAD)" = f6e05bf458fc447fb641b786d3ec911c592a18ec
-          test "$(git -C .paired/gateway-request-retry rev-parse HEAD)" = 90739814c9e85fcf3ac9e9e6a0b2ea68b3131d28
+          test "$(git -C .paired/native-request-retry rev-parse HEAD)" = 8397de16d73de5f150ad484fde0b654bdcccb74c
+          test "$(git -C .paired/gateway-request-retry rev-parse HEAD)" = c0bd71fbc420f77ed6a409bea1d5febc284033d9
           test "$(go env GOVERSION)" = go1.27.4
           npm install --prefix "$RUNNER_TEMP/native-retry-pnpm" --ignore-scripts pnpm@11.28.2
           export PATH="$RUNNER_TEMP/native-retry-pnpm/node_modules/.bin:$PATH"
@@ -333,15 +333,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 5bfaa4ad35cbad0bd334ab0451b6d33f2abbd4c2
-          test "$(git rev-parse HEAD^{tree})" = 5e9b72f1b3320b95f367465d32c590579fe7b6a8
+          test "$(git rev-parse HEAD)" = 3e5962cd47497099fe6fd7c3a05ba81d7770a974
+          test "$(git rev-parse HEAD^{tree})" = e822ae1dbd3ad25c32cc3e712f5725c01afd16d2
           git diff --exit-code
           git diff --cached --exit-code
-          test "$(git hash-object apps/api/src/gateway-multi-reviewers-paired.e2e.test.ts)" = fdc087ae0597b898360f8e278be32f17580e5c0a
+          test "$(git hash-object apps/api/src/gateway-multi-reviewers-paired.e2e.test.ts)" = 0ffbe935f0e9fda5dca725b1287b506a30b21527
           test "$(git hash-object packages/features/review-progress/src/domain/review-progress.ts)" = 221ffcd2e5af465767745a3ef628c568c9c7bee5
           test "$(git hash-object packages/features/review-progress/src/domain/review-progress.test.ts)" = 32d4374087f626de4f52ef3d4af165930679ddc3
           test "$(git hash-object scripts/review-action-v2-production-e2e/review-action-v2-production.e2e.test.ts)" = 5825f3be89b9126f0fe654c2f5ef64dcb7b63ad8
-          test "$(git hash-object .github/workflows/ci.yml)" = 6db91a72f667cfda74034bb52d3a2afec73d9750
+          test "$(git hash-object .github/workflows/ci.yml)" = 250d51dfd75dffef9ac69fea7288d81ce766d3ce
           test "$(git hash-object pnpm-lock.yaml)" = d7fca2ff60cb5e9a6de06cc775ab4dfbf535f20a
           test "$(git hash-object package.json)" = 6f9bc20944432a7dd714ae48232fe79921eafbf1
           test "$(git hash-object scripts/paired-action-qualification/check-cold-recovery-results.ts)" = c0165ea886bc818a0e8b1cbe268856e610a699d3
