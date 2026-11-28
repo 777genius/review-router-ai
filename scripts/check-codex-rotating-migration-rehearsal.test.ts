@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 import {
   assertRehearsalRoleObservation,
   provisionAndAssertRehearsalRoles,
@@ -39,8 +39,8 @@ function prismaMigrationFailureResult({
   sqlState: string;
   message: string;
   routine: string;
-  lineEnding?: string;
-  stdout?: string;
+  lineEnding?: string | undefined;
+  stdout?: string | undefined;
 }) {
   const dbError = `DbError { severity: "ERROR", parsed_severity: Some(Error), code: SqlState(E${sqlState}), message: ${JSON.stringify(message)}, detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some("postgres.c"), line: Some(1234), routine: Some("${routine}") }`;
   return {
@@ -980,7 +980,7 @@ describe("Codex rotating PostgreSQL 17 rehearsal contract", () => {
       /function prepareCanonicalReleaseRoles\(url, installHistoricalSchema\) \{([\s\S]+?)\n\}/u.exec(
         source,
       )?.[1];
-    expect(provisioning).toBeDefined();
+    assert.isDefined(provisioning);
     expect(provisioning).toContain("const targetDatabaseName");
     expect(provisioning).toContain("databaseUrl(url, targetDatabaseName)");
     expect(provisioning).not.toContain("databaseUrl(url, databaseName)");
@@ -1254,7 +1254,7 @@ describe("Codex rotating PostgreSQL 17 rehearsal contract", () => {
       /function prepareCanonicalReleaseRoles\(url, installHistoricalSchema\) \{([\s\S]+?)\n\}/u.exec(
         source,
       )?.[1];
-    expect(provisioning).toBeDefined();
+    assert.isDefined(provisioning);
     expect(provisioning).toContain("reviewrouter_role_bootstrap");
     expect(provisioning).toContain(
       "CREATE ROLE reviewrouter_role_bootstrap LOGIN SUPERUSER NOCREATEDB CREATEROLE",
@@ -2577,7 +2577,7 @@ describe("Codex rotating PostgreSQL 17 rehearsal contract", () => {
       /function proveSequentialFabricationDeniedForEveryRuntimeRole\(clients\) \{([\s\S]+?)\n\}/u.exec(
         source,
       )?.[1];
-    expect(attack).toBeDefined();
+    assert.isDefined(attack);
     for (const role of [
       "reviewrouter_api",
       "reviewrouter_web",
