@@ -5,6 +5,7 @@ import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { performance } from "node:perf_hooks";
 import { fileURLToPath, URLSearchParams } from "node:url";
 import Fastify, { type FastifyInstance } from "fastify";
 import { chromium, type Browser } from "playwright-core";
@@ -66,6 +67,7 @@ type Receipt = {
   failedAt?: string;
   pageCrashedAt?: string;
   failureScreenshotError?: string;
+  signedUpdateElapsedMs?: number;
 };
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -340,9 +342,10 @@ async function browserFlow(
   const ci = page.getByRole("region", { name: "CI lane", exact: true });
   await ci.getByText("Queued", { exact: true }).waitFor();
   await page.getByText("Live updates connected", { exact: true }).waitFor();
-  // Cold Next compilation can consume part of the 30-second reconciliation
-  // interval. Finish one explicit refresh so the following update must come
-  // from the signed event within 15 seconds, before periodic reconciliation.
+  // Query updates reset reconciliation timers. Bound the entire refresh/event
+  // phase below 30 seconds, including all HTTP and DB awaits, so a fallback
+  // poll cannot satisfy the signed-update assertion on a slow runner.
+  const signedUpdateStartedAt = performance.now();
   await Promise.all([
     ...["/api/dashboard/pr-monitor", "/api/dashboard/pr-monitor/snapshot"].map(
       (pathname) =>
@@ -394,6 +397,11 @@ async function browserFlow(
     repositoryId: String(repositoryId),
   });
   await ci.getByText("Passed", { exact: true }).waitFor({ timeout: 15_000 });
+  receipt.signedUpdateElapsedMs = performance.now() - signedUpdateStartedAt;
+  assert(
+    receipt.signedUpdateElapsedMs < 25_000,
+    `Signed update took ${Math.round(receipt.signedUpdateElapsedMs)}ms; it must finish before periodic reconciliation`,
+  );
   await page
     .getByRole("region", { name: "Workflow run 50 attempt 1", exact: true })
     .getByText("Failure", { exact: true })
