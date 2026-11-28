@@ -36,6 +36,8 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
+[Landing walkthrough update](2026-11-28-landing-video-update.md) — new Mux asset, Web rollout and production playback verification pending.
+
 [Gateway management ingress](2026-11-27-gateway-management-ingress.md): production `installed`; native V2/V3 routes restored and read-only account metadata verified. Browser enrollment and connection mutations remain unverified.
 
 [Provider and repository UI](2026-11-27-provider-and-repository-ui.md) — production `installed` on RR `5ab12e2d`; public readiness passed, authenticated UI verification remains pending.
