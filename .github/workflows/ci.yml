@@ -1553,7 +1553,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agent-teams-ai/sub2api-standalone
-          ref: f6e05bf458fc447fb641b786d3ec911c592a18ec
+          ref: 8397de16d73de5f150ad484fde0b654bdcccb74c
           path: .paired/native-request-retry
           persist-credentials: false
 
@@ -1561,7 +1561,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agent-teams-ai/account-gateway
-          ref: 90739814c9e85fcf3ac9e9e6a0b2ea68b3131d28
+          ref: 7eafc45da664445fd1f92f5b700e951dd303fc4e
           path: .paired/gateway-request-retry
           persist-credentials: false
 
@@ -1575,8 +1575,8 @@ jobs:
         run: |
           test "$(node --version)" = v26.11.1
           echo "REVIEW_ROUTER_NATIVE_RETRY_NODE26=$(node -p 'process.execPath')" >> "$GITHUB_ENV"
-          test "$(git -C .paired/native-request-retry rev-parse HEAD)" = f6e05bf458fc447fb641b786d3ec911c592a18ec
-          test "$(git -C .paired/gateway-request-retry rev-parse HEAD)" = 90739814c9e85fcf3ac9e9e6a0b2ea68b3131d28
+          test "$(git -C .paired/native-request-retry rev-parse HEAD)" = 8397de16d73de5f150ad484fde0b654bdcccb74c
+          test "$(git -C .paired/gateway-request-retry rev-parse HEAD)" = 7eafc45da664445fd1f92f5b700e951dd303fc4e
           test "$(go env GOVERSION)" = go1.27.4
           npm install --prefix "$RUNNER_TEMP/native-retry-pnpm" --ignore-scripts pnpm@11.28.2
           export PATH="$RUNNER_TEMP/native-retry-pnpm/node_modules/.bin:$PATH"

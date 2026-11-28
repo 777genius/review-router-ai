@@ -1307,7 +1307,10 @@ if (
       | Promise<{ stdout: string; stderr: string } | { error: unknown }>
       | undefined;
     let startAction: (() => void) | undefined;
+    const logicalAuthorityHorizonMs = 190 * 60_000;
+    const observationWindowMs = 120_000;
     let originalDeadline = "";
+    let observationDeadline = "";
     let originalAuthorization: string | undefined;
     let originalExecution: string | undefined;
     let originalBinding: string | null | undefined;
@@ -1337,7 +1340,7 @@ if (
     );
     const runnerDigest = sha256(await readFile(joinedRunner));
     expect(runnerDigest).toBe(
-      "3f765e60a2953b419ae6d7f7653cb98f82027cb4c58a9ccac9fa9f55986feaa9",
+      "8d376d35b78b41d91b8ff754f0da698339f36ca9b8b838ce443d103cd36d98d5",
     );
     const authority = z.strictObject({
       gatewayOrigin: z.url(),
@@ -1348,6 +1351,7 @@ if (
       profileId: gateway.reference,
       model: z.string().min(1),
       deadline: z.iso.datetime(),
+      observationDeadline: z.iso.datetime(),
     });
     const waitForPhase = async (phase: Promise<void>) => {
       if (!actionOutcome) throw new Error("native_retry_action_not_started");
@@ -1418,6 +1422,14 @@ if (
         expect(input.profileId).toBe("openai-responses-apikey-v1");
         expect(input.model).toBe("synthetic-model");
         originalDeadline = input.deadline;
+        observationDeadline = input.observationDeadline;
+        expect(Date.parse(observationDeadline) - Date.now()).toBeGreaterThan(0);
+        expect(
+          Date.parse(observationDeadline) - Date.now(),
+        ).toBeLessThanOrEqual(observationWindowMs);
+        expect(
+          Date.parse(originalDeadline) - Date.parse(observationDeadline),
+        ).toBe(logicalAuthorityHorizonMs - observationWindowMs);
         expect(Date.parse(originalDeadline) - Date.now()).toBeGreaterThan(
           60_000,
         );
@@ -1426,7 +1438,7 @@ if (
           syntheticOcr(childLog, approved.packageVersion, "complete", {
             origin: brokerOrigin,
             token: brokerToken,
-            deadline: originalDeadline,
+            deadline: observationDeadline,
           }),
           { mode: 0o700 },
         );
@@ -1511,7 +1523,8 @@ if (
                 providerVoteIdentityHash: sha256("paired-native-retry-ocr"),
               },
             ]),
-            // Native's original two-minute cutoff bounds the whole fixture.
+            // Native's original logical cutoff bounds authority; the separate
+            // observation deadline bounds every process and fixture handshake.
             // Prepare and prior are each bounded to 15s by the producer broker.
             // RR captures an earlier whole-second cutoff once and retains it.
             REVIEW_ROUTER_REVIEW_V2_MAX_AUTHORIZATION_LIFETIME_MS: String(
@@ -1812,7 +1825,7 @@ if (
         startAction = () => {
           action = exec(process.execPath, [artifact], {
             cwd: repository.directory,
-            timeout: Math.max(1, Date.parse(originalDeadline) - Date.now()),
+            timeout: Math.max(1, Date.parse(observationDeadline) - Date.now()),
             maxBuffer: 4 * 1024 * 1024,
             env: {
               PATH: bin + ":/usr/bin:/bin",
@@ -2101,6 +2114,7 @@ if (
       ).toHaveLength(1);
       expect(native.stdout).not.toContain("--- SKIP:");
       expect(verified).toBe(true);
+      expect(Date.now()).toBeLessThanOrEqual(Date.parse(observationDeadline));
       await writeFile(
         path.resolve("tmp/native-retry-paired/" + mode + ".json"),
         JSON.stringify(
@@ -2118,6 +2132,7 @@ if (
             oneIdenticalSuccessor: true,
             publications: fixture!.fakeGitHub.comments.length,
             originalDeadline,
+            observationDeadline,
             serverDeadline: originalCutoff!.toISOString(),
           },
           null,
