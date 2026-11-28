@@ -23,6 +23,15 @@ test("fenced repository webhook on isolated PostgreSQL", () => {
     options: `-c search_path=${schema}`,
   });
   const prisma = new PrismaClient({ adapter: new PrismaPg(pool, { schema }) });
+  const oldHandlerPool = new Pool({
+    ...webhookFencePostgres.connection,
+    options: `-c search_path=${schema}`,
+    max: 1,
+    idleTimeoutMillis: 0,
+  });
+  const oldHandlerPrisma = new PrismaClient({
+    adapter: new PrismaPg(oldHandlerPool, { schema }),
+  });
   const owner = "a".repeat(64);
   const envelope = (deliveryId: string) => ({
     deliveryId,
@@ -74,9 +83,32 @@ test("fenced repository webhook on isolated PostgreSQL", () => {
     );
   });
   afterAll(async () => {
-    await prisma.$disconnect();
-    await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
-    await pool.end();
+    const failures: unknown[] = [];
+    try {
+      const disconnected = await Promise.allSettled([
+        prisma.$disconnect(),
+        oldHandlerPrisma.$disconnect(),
+      ]);
+      for (const result of disconnected) {
+        if (result.status === "rejected") failures.push(result.reason);
+      }
+      try {
+        await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      } catch (error) {
+        failures.push(error);
+      }
+    } finally {
+      const closed = await Promise.allSettled([
+        pool.end(),
+        oldHandlerPool.end(),
+      ]);
+      for (const result of closed) {
+        if (result.status === "rejected") failures.push(result.reason);
+      }
+    }
+    if (failures.length === 1) throw failures[0];
+    if (failures.length > 1)
+      throw new AggregateError(failures, "webhook_repository_cleanup_failed");
   });
   it("commits repository mutation and delivery completion together", async () => {
     const e = envelope("repo-success");
@@ -134,11 +166,19 @@ test("fenced repository webhook on isolated PostgreSQL", () => {
       new PrismaRepositoryWebhookHandler(
         prisma,
       ).handleFencedGitHubRepositoryWebhook(e, claim),
-    ).rejects.toThrow();
+    ).rejects.toThrow("synthetic_repo_failure");
     expect(
       (await pool.query('SELECT selected FROM "RepositoryConnection"')).rows[0]
         .selected,
     ).toBe(true);
+    expect(
+      (
+        await pool.query(
+          'SELECT status::text FROM "GitHubWebhookDelivery" WHERE "deliveryId"=$1',
+          [e.deliveryId],
+        )
+      ).rows[0].status,
+    ).toBe("processing");
   });
   it("does not mutate repository with a stale generation", async () => {
     const e = envelope("repo-stale");
@@ -184,6 +224,13 @@ test("fenced repository webhook on isolated PostgreSQL", () => {
     ).toBe(true);
   });
   it("does not use stale authority when a scope change and takeover race", async () => {
+    // A single connection identifies this handler without instrumenting Prisma.
+    const handlerBackend = await oldHandlerPool.query<{ pid: number }>(
+      "SELECT pg_backend_pid() AS pid",
+    );
+    const handlerPid = handlerBackend.rows[0]?.pid;
+    if (handlerPid === undefined)
+      throw new Error("repository_handler_backend_missing");
     const e = envelope("repo-scope-race");
     const previous = await beginFencedWebhookDelivery(
       prisma,
@@ -209,9 +256,9 @@ test("fenced repository webhook on isolated PostgreSQL", () => {
       10000,
       "d".repeat(64),
     );
-    let entered!: () => void;
+    let entered!: (pid: number) => void;
     let release!: () => void;
-    const enteredPromise = new Promise<void>((resolve) => {
+    const enteredPromise = new Promise<number>((resolve) => {
       entered = resolve;
     });
     const gate = new Promise<void>((resolve) => {
@@ -219,33 +266,51 @@ test("fenced repository webhook on isolated PostgreSQL", () => {
     });
     const authorityWriter = prisma.$transaction(
       async (tx) => {
+        const [writerBackend] = await tx.$queryRaw<{ pid: number }[]>(
+          Prisma.sql`SELECT pg_backend_pid() AS pid`,
+        );
+        if (!writerBackend)
+          throw new Error("repository_writer_backend_missing");
         await acquireCurrentScopeGuards(tx, [
           { scope: "global", mode: "exclusive" },
         ]);
         await tx.$executeRaw(
           Prisma.sql`UPDATE "RepositoryConnection" SET "fullName" = 'test/new' WHERE id = 'repo'`,
         );
-        entered();
+        entered(writerBackend.pid);
         await gate;
       },
       { isolationLevel: "ReadCommitted" },
     );
-    await enteredPromise;
-    const oldHandler = new PrismaRepositoryWebhookHandler(prisma)
-      .handleFencedGitHubRepositoryWebhook(e, previous)
-      .then(
-        () => null,
-        (error: unknown) => error,
-      );
+    let oldHandler: Promise<unknown> | undefined = undefined;
     try {
+      const writerPid = await Promise.race([
+        enteredPromise,
+        authorityWriter.then(() => {
+          throw new Error("repository_writer_ended_before_entry");
+        }),
+      ]);
+      oldHandler = new PrismaRepositoryWebhookHandler(oldHandlerPrisma)
+        .handleFencedGitHubRepositoryWebhook(e, previous)
+        .then(
+          () => null,
+          (error: unknown) => error,
+        );
       let waiting = false;
       for (let i = 0; i < 80 && !waiting; i++) {
         waiting =
           (
-            await pool.query(
-              "SELECT count(*)::int AS n FROM pg_locks WHERE locktype='advisory' AND NOT granted",
+            await pool.query<{ waiting: boolean }>(
+              `SELECT EXISTS (
+                SELECT 1 FROM pg_locks
+                WHERE pid = $1
+                  AND locktype = 'advisory'
+                  AND NOT granted
+                  AND $2::int = ANY(pg_blocking_pids(pid))
+              ) AS waiting`,
+              [handlerPid, writerPid],
             )
-          ).rows[0].n > 0;
+          ).rows[0]?.waiting === true;
         if (!waiting) await new Promise((resolve) => setTimeout(resolve, 25));
       }
       expect(waiting).toBe(true);
@@ -258,9 +323,12 @@ test("fenced repository webhook on isolated PostgreSQL", () => {
       ).not.toBeNull();
     } finally {
       release();
+      await Promise.allSettled([authorityWriter, oldHandler]);
     }
     await authorityWriter;
-    expect(await oldHandler).toBeInstanceOf(Error);
+    const oldResult = await oldHandler;
+    expect(oldResult).toBeInstanceOf(Error);
+    expect(oldResult).toMatchObject({ message: "webhook_fence_stale" });
     expect(
       (
         await pool.query(
