@@ -788,8 +788,9 @@ test("known delivery recovery through the production receiver and migrated Postg
     ).toBe(true);
     expect(outcomes.some((result) => result.state === "confirmed")).toBe(true);
     for (const outcome of outcomes) {
-      if (outcome.recoveryState === "confirmed")
-        expect(outcome.state).toBe("confirmed");
+      expect(outcome.state === "confirmed").toBe(
+        outcome.recoveryState === "confirmed",
+      );
     }
     expect(await run(delivery, "reconcile")).toMatchObject({
       state: "confirmed",

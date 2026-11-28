@@ -70,6 +70,11 @@ test("production signed GitHub HTTP with the complete migrated schema", () => {
     requests: number;
     disconnect?: boolean;
     beforeResponse?: () => Promise<void>;
+    response?: Readonly<{
+      status: number;
+      elapsedMs: number;
+      beforeAbort: boolean;
+    }>;
   };
   const tokenProbes = new Map<string, TokenProbe>();
   const processingErrors = new Map<string, unknown>();
@@ -94,7 +99,18 @@ test("production signed GitHub HTTP with the complete migrated schema", () => {
       githubUserAuthorizationFetch: async (resource, options) => {
         expect(String(resource)).toBe("https://api.github.com/user");
         expect(options?.method).toBe("GET");
-        return fetch(githubOrigin + "/user", options);
+        const startedAt = performance.now();
+        const response = await fetch(githubOrigin + "/user", options);
+        const probe = tokenProbes.get(
+          new Headers(options?.headers).get("authorization") ?? "",
+        );
+        if (probe)
+          probe.response = {
+            status: response.status,
+            elapsedMs: performance.now() - startedAt,
+            beforeAbort: options?.signal?.aborted === false,
+          };
+        return response;
       },
     });
     if (!dependencies.processor)
@@ -782,6 +798,9 @@ test("production signed GitHub HTTP with the complete migrated schema", () => {
       status: 500,
       body: { error: "github_webhook_processing_failed" },
     });
+    expect(String(processingErrors.get(deliveryId))).toContain(
+      "invalid_env:REVIEW_ROUTER_CONFLICT_REVIEW_FALLBACK_REPOSITORIES",
+    );
     expect(await receipt(deliveryId)).toMatchObject({ status: "failed" });
     expect(await outbox(ingressKey(deliveryId))).toMatchObject({
       payload: { commandKind: "request" },
@@ -995,6 +1014,12 @@ test("production signed GitHub HTTP with the complete migrated schema", () => {
         }),
       ).toEqual(cache);
       expect(f.probe.requests).toBe(1);
+      // The real fetch must return the 401 while the handler's signal is live.
+      expect(f.probe.response).toMatchObject({
+        status: 401,
+        beforeAbort: true,
+      });
+      expect(f.probe.response?.elapsedMs).toBeLessThan(5_000);
       expect(await receipt(deliveryId)).toMatchObject({ status: "failed" });
     },
   );
@@ -1856,12 +1881,63 @@ test("production signed GitHub HTTP with the complete migrated schema", () => {
         '"deliveryId"=$1',
       [deliveryId],
     );
-    expect((await post("push", deliveryId, payload)).status).toBe(200);
-    expect(
-      await prisma.gitHubWebhookFence.findUniqueOrThrow({
+    const claimed = deferred();
+    const resume = deferred();
+    let completedTransactions = 0;
+    // Pause only after the replacement claim has really committed.
+    const transaction = new Proxy(prisma.$transaction, {
+      async apply(target, _receiver, args) {
+        const result: unknown = await Reflect.apply(target, prisma, args);
+        if (++completedTransactions === 1) {
+          claimed.resolve();
+          await resume.promise;
+        }
+        return result;
+      },
+    });
+    const paused = new Proxy(prisma, {
+      get(target, key, receiver) {
+        return key === "$transaction"
+          ? transaction
+          : Reflect.get(target, key, receiver);
+      },
+    });
+    const pausedAddress = await startServer({}, paused);
+    const replacement = post("push", deliveryId, payload, {
+      address: pausedAddress,
+    });
+    void replacement.catch(() => undefined);
+    onTestFinished(async () => {
+      resume.resolve();
+      await replacement;
+    });
+    await Promise.race([
+      claimed.promise,
+      replacement.then(() => {
+        throw new Error("webhook_takeover_settled_before_claim_barrier");
+      }),
+    ]);
+    const state = async () => ({
+      receipt: await receipt(deliveryId),
+      fence: await prisma.gitHubWebhookFence.findUniqueOrThrow({
         where: { deliveryId },
       }),
-    ).toMatchObject({ generation: 2n });
+    });
+    const processing = await state();
+    expect(processing).toMatchObject({
+      receipt: { status: "processing", errorSummary: null },
+      fence: { generation: 2n },
+    });
+    expect(processing.fence.ownerHash).not.toBe(acquired.claim.ownerHash);
+    expect(
+      (
+        await pool.query<{ live: boolean }>(
+          'SELECT "leaseUntil" > clock_timestamp() AS live FROM "GitHubWebhookFence" WHERE "deliveryId"=$1',
+          [deliveryId],
+        )
+      ).rows,
+    ).toEqual([{ live: true }]);
+    expect(await outbox(conflictKey(deliveryId))).toBeNull();
     expect(
       await failWebhookFencedDelivery(
         prisma,
@@ -1869,7 +1945,17 @@ test("production signed GitHub HTTP with the complete migrated schema", () => {
         "synthetic_stale_failure",
       ),
     ).toBe(false);
+    expect(await state()).toEqual(processing);
     expect(await renewWebhookFence(prisma, acquired.claim, 30_000)).toBe(false);
+    expect(await state()).toEqual(processing);
+    expect(await outbox(conflictKey(deliveryId))).toBeNull();
+    resume.resolve();
+    expect((await replacement).status).toBe(200);
+    expect(
+      await prisma.gitHubWebhookFence.findUniqueOrThrow({
+        where: { deliveryId },
+      }),
+    ).toMatchObject({ generation: 2n });
     expect(await receipt(deliveryId)).toMatchObject({
       status: "processed",
       errorSummary: null,
@@ -1930,6 +2016,9 @@ test("production signed GitHub HTTP with the complete migrated schema", () => {
     expect(
       (await post("pull_request", deliveryId, withoutHeadRevision)).status,
     ).toBe(500);
+    expect(String(processingErrors.get(deliveryId))).toContain(
+      "review_v2_webhook_revision_missing",
+    );
     expect(await receipt(deliveryId)).toBeNull();
     expect(
       await prisma.gitHubWebhookFence.findUnique({ where: { deliveryId } }),
