@@ -2242,7 +2242,7 @@ describe("canonical exclusive release migration caller", () => {
     try {
       writeFileSync(
         join(directory, "psql"),
-        '#!/bin/sh\nprintf \'%s|%s\' "$PGTZ" "${PGOPTIONS-unset}"\n',
+        '#!/bin/sh\n[ "$(cat)" = "SELECT 1" ] || exit 19\nprintf \'%s|%s\' "$PGTZ" "${PGOPTIONS-unset}"\n',
         { mode: 0o700 },
       );
       vi.stubEnv("PATH", `${directory}:${process.env.PATH ?? "/usr/bin:/bin"}`);

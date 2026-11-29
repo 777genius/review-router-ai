@@ -74,6 +74,10 @@ secret-safe PostgreSQL children. Only the exact owned UTC option is consumed;
 caller, duplicate and noncanonical options remain rejected, and PostgreSQL
 children keep the owned UTC environment without forwarding startup options.
 
+The same task aligns two owning unit fixtures with their execution contracts:
+the Prisma-envelope VM receives the real diagnostic helper and requires
+assertion errors; the UTC PostgreSQL child consumes and checks its stdin SQL.
+
 The same task includes the account lifecycle cache-subscription correction and
 its original-operation regression. Final-source checks, browser qualification
 and the merged paired Action cold/joined executions remain required.

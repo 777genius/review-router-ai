@@ -251,6 +251,20 @@ Review v2 interrupted-backfill rehearsal without changing its expected exit
 code, migration assertions or sanitized diagnostics. Current-source CI and
 ordinary rollout remain required.
 
+## Original unit-fixture composition corrections (2026-11-29)
+
+The Prisma-envelope VM fixture now receives the real rehearsal diagnostic helper
+used by its extracted assertion body. Existing negative proof checks require an
+`AssertionError`, so a missing VM dependency cannot satisfy them accidentally.
+The canonical UTC fixture's PostgreSQL child now consumes and verifies the SQL
+sent through stdin before reporting its environment. Its original UTC and
+absent-`PGOPTIONS` assertions remain intact. The observed status-zero spawn
+error is consistent with an early-closed input pipe; its raw errno was not
+exposed by the sanitized diagnostic. Both changes repair fixture composition
+without changing production subprocess failure handling, SQL or time budgets.
+The original full CI exposed both failures on `c3ada8fa`; identical test and
+owner bytes were present on `6833b73b`. Fresh current-source CI remains required.
+
 ## Environment status
 
 | Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                                     |
