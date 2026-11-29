@@ -227,6 +227,30 @@ browser/PG gates on the final source. Verify installed dependency identities in
 the selected image, and preserve earlier source-bound evidence when recording
 rollout or rollback.
 
+## Alternate-checkout source closure correction (2026-11-29)
+
+The Historical89 coordinator's executable source list now includes
+`packages/platform/db/src/canonical-prisma-database-url.ts`, already imported
+by its secret-safe command boundary. The missing transitive file prevented an
+isolated checkout from loading and omitted its bytes from source-integrity
+validation. The existing alternate-checkout regression checks both the clean
+execution and rejection of a modified helper. This adds one source-owned path;
+it does not relax executable-source, registry, artifact or credential guards.
+
+## Canonical UTC credential round-trip correction (2026-11-29)
+
+The secret-safe PostgreSQL command boundary now consumes the single exact
+`options=-c timezone=UTC` value written by the existing canonical credential
+file boundary. PostgreSQL children still receive the owned `PGTZ=UTC` setting;
+URL startup options are never forwarded to their arguments or environment.
+Credential creation continues to reject caller startup options, including UTC.
+Duplicate, empty, appended, differently spaced and non-UTC options remain
+rejected. The regression uses the actual credential-file round trip and checks
+that password and startup-option canaries do not escape. This repairs the
+Review v2 interrupted-backfill rehearsal without changing its expected exit
+code, migration assertions or sanitized diagnostics. Current-source CI and
+ordinary rollout remain required.
+
 ## Environment status
 
 | Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                                     |

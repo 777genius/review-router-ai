@@ -65,6 +65,15 @@ PostCSS 8.5.23 required by the existing Next version. SDK source pins and the
 separate upstream prepack warning remain unchanged; current-source CI and
 ordinary image rollout remain pending.
 
+The same task corrects the Historical89 alternate-checkout executable list:
+the canonical Prisma URL helper is included in source-integrity validation and
+the existing regression rejects a modified helper.
+
+The same task repairs the canonical UTC credential-file round trip into
+secret-safe PostgreSQL children. Only the exact owned UTC option is consumed;
+caller, duplicate and noncanonical options remain rejected, and PostgreSQL
+children keep the owned UTC environment without forwarding startup options.
+
 The same task includes the account lifecycle cache-subscription correction and
 its original-operation regression. Final-source checks, browser qualification
 and the merged paired Action cold/joined executions remain required.
