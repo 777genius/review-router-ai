@@ -16,6 +16,9 @@ are in [PR #1003](https://github.com/777genius/review-router-ai/pull/1003) under
 qualification, including precise database-time publication expiry; ordinary API
 rollout pending, with no migration or configuration change.
 
+Identity R1: [existing SCM authority independent of the last sign-in provider](2026-11-28-identity-scm-separation.md)
+tracks PR #1033 ordinary Web rollout; staging and production remain pending.
+
 PR #1028: [review failure fixes, accepted-source recovery and attested request retry](2026-11-27-production-review-failure-fixes.md)
 are under qualification. The current cold recovery correction preserves
 completed-plus-exhausted progress separately for required and optional work
@@ -29,9 +32,6 @@ executions remain required. Staging and production remain `pending`.
 The bounded retry consumer requires additive migration `000165`, compatible
 readers and the new immutable producer policy in the recorded order; legacy
 and capacity128 producer identities retain their meanings.
-
-Identity R1: [existing SCM authority independent of the last sign-in provider](2026-11-28-identity-scm-separation.md)
-tracks PR #1033 ordinary Web rollout; staging and production remain pending.
 
 Identity R2: [auth-owned local session and binding persistence](2026-11-28-identity-r2-persistence.md)
 tracks additive migration `000169` and the public auth transaction port. Native
@@ -197,14 +197,27 @@ reports only `repair-required` and introduces no production terminal worker.
 [Scale and recovery](2026-11-27-scale-and-recovery.md), [PR #1021](https://github.com/777genius/review-router-ai/pull/1021) — worker/database and Accounts checkpoints published; the integration keeps the fenced webhook default from PR #1027 and ports the distinct failure cases. Combined-source qualification is in progress. Additive indexes 165/166, ordinary API/Web/worker rollout pending; no environment deployment claimed.
 
 The [bounded dependency follow-up](2026-11-27-scale-and-recovery.md#bounded-dependency-security-follow-up-2026-11-29)
-selects source-map-js 1.2.2, Vitest/mocker 4.1.12, Vite 8.1.7 and the shared
-PostCSS 8.5.23 required by the existing Next version. SDK source pins and the
-separate upstream prepack warning remain unchanged; current-source CI and
-ordinary image rollout remain pending.
+selects source-map-js 1.2.2, Vitest/mocker 4.1.12 and Vite 8.1.7 with its patched
+Rolldown 1.1.8 dependency. Shared PostCSS 8.5.23 fixes the affected map-loading
+line and matches Next 16.4.6's exact contract; the old Vite-specific override
+is removed. SDK source pins and the separate upstream prepack warning remain
+unchanged; current-source CI and ordinary image rollout remain pending.
 
 The same task corrects the Historical89 alternate-checkout executable list:
 the canonical Prisma URL helper is included in source-integrity validation and
-the existing regression rejects a modified helper.
+the existing regression rejects a modified helper. A complete local PostgreSQL
+17.12 migration/retention rehearsal passed with cleanup; hosted checks and the
+real encrypted archive remain separately unqualified.
+On published `c3ada8fa`, the unchanged original coordinator suite passed all
+12 cases on Node `24.22.3`; full strict tooling, hosted checks, the real
+encrypted archive and rollout remain pending.
+
+Subsequent [CI on `c3ada8fa`](https://api.github.com/repos/777genius/review-router-ai/git/blobs/ed8dcca7a531aa322b3aef3141d42f29c5322222)
+passed full Static, all 12 coordinator cases and the real encrypted PG/GPG
+case (1/1). The full Vitest run still had two fixture failures, and the Review v2
+credential round trip failed. Reviewed corrections in `ebdb8bec` and `047bd975`
+require fresh aggregate CI on the integrated source; no full qualification or
+staging/production deployment is claimed.
 
 The same task repairs the canonical UTC credential-file round trip into
 secret-safe PostgreSQL children. Only the exact owned UTC option is consumed;
@@ -218,6 +231,11 @@ assertion errors; the UTC PostgreSQL child consumes and checks its stdin SQL.
 The same task integrates the accepted worker failure diagnostics from main
 while preserving retained processor ownership and shutdown admission. The logger
 uses the existing shared package; combined-source qualification remains required.
+
+The same task refreshes the deterministic conflict runtime bundle after that
+source integration. The original parity gate failed before rebuilding and passed
+afterward; an independent rebuild matched, and all eleven original bundle/sync
+tests passed. Current-source full CI and ordinary runtime release remain required.
 
 The same task includes the account lifecycle cache-subscription correction and
 its original-operation regression. Final-source checks, browser qualification
