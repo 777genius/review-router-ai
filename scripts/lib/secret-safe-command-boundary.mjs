@@ -14,7 +14,7 @@ const allowedSslModes = new Set([
   "verify-full",
 ]);
 
-function parseDatabaseUrl(value) {
+function parseDatabaseUrl(value, { allowCanonicalUtcOptions = false } = {}) {
   let url;
   try {
     url = value instanceof URL ? new URL(value) : new URL(value);
@@ -28,9 +28,16 @@ function parseDatabaseUrl(value) {
     !url.username
   )
     throw new Error("secret_safe_database_url_invalid");
-  for (const key of url.searchParams.keys())
+  for (const key of url.searchParams.keys()) {
+    // Credential files carry one owned Prisma UTC option. PostgreSQL children
+    // express the same setting through PGTZ, never by forwarding URL options.
+    if (key === "options" && allowCanonicalUtcOptions) {
+      const values = url.searchParams.getAll(key);
+      if (values.length === 1 && values[0] === "-c timezone=UTC") continue;
+    }
     if (!["sslmode", "application_name", "connect_timeout"].includes(key))
       throw new Error("secret_safe_database_url_parameter_unsupported");
+  }
   const sslmode = url.searchParams.get("sslmode") ?? "prefer";
   if (!allowedSslModes.has(sslmode))
     throw new Error("secret_safe_database_sslmode_invalid");
@@ -156,7 +163,9 @@ export function createSecretSafePostgresInvocation({
   environment = process.env,
   pgHostAddress,
 }) {
-  const connection = parseDatabaseUrl(databaseUrl);
+  const connection = parseDatabaseUrl(databaseUrl, {
+    allowCanonicalUtcOptions: true,
+  });
   const normalized = normalizeSqlArguments(args, input);
   if (
     pgHostAddress !== undefined &&

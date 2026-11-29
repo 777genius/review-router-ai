@@ -212,6 +212,40 @@ focused unit checks must be recorded separately from required current-source CI.
 Existing unrelated peer/dependency-contract deviations retain their previous
 scope; this change does not claim a clean peer graph or deployed qualification.
 
+### Earlier #1021 dependency qualification
+
+#### Source `69670f28`: earlier dependency graph
+
+The initial dependency update from `f371700e37def37db9c140c57fbe3a07917e10c4`
+was published as `311650d8af3c31136e1a78a22101c37fe48fa772`. The following
+qualification belongs to its Vite/PostCSS successor
+`69670f28f7f08754fbc77671015f6f5cc2f81e76`, before the Foundation and
+Historical89 aggregate integration. Its original dependency closure and
+execution scope remain distinct from the later aggregate qualification.
+
+The preceding `311650d8` alignment selected Vite `8.1.6` with a scoped
+PostCSS `8.5.17` override. The four-file `69670f28` successor selected
+Vite `8.1.7`, removed that scoped override and selected shared PostCSS
+`8.5.23`; the source-map-js and Vitest/mocker pins stayed unchanged.
+The [Next 16.4.6](https://github.com/vercel/next.js/blob/v16.4.6/packages/next/package.json)
+contract requires PostCSS `8.5.23`, while
+[Vite 8.1.7](https://github.com/vitejs/vite/blob/v8.1.7/packages/vite/package.json)
+declares `^8.5.17`. Vite's `rolldown ~1.1.7` and
+[PostCSS's `nanoid ^3.3.16`](https://github.com/postcss/postcss/blob/8.5.23/package.json)
+resolve through the same generated dependency closure without additional
+workspace overrides. Earlier qualification remains bound to its recorded graph.
+
+The alignment was locally qualified on Node `24.22.3` with pnpm `11.28.7`.
+The stock frozen lock-only check covered all 57 workspace projects and left
+the generated lock unchanged. An exact 408-record dependency projection from
+that lock supplied the existing checks; it was installed frozen with lifecycle
+scripts disabled. The unmodified `pnpm lint:qualify` entrypoint passed its
+original strict TypeScript `7.0.2` project, all 47 native formatter goldens and
+all 90 safety/qualification cases, with input custody and cleanup confirmed.
+The six owning unit files passed all 180 cases with no skips. This is scoped
+local evidence; current-source CI, whole-workspace build and final image/browser/
+PG qualification remain separate requirements.
+
 Ordinary application image rollout through the existing release process is
 sufficient; no migration, secret or activation is added. Both environment
 statuses below remain pending. Before selecting a release, require the normal
@@ -250,10 +284,116 @@ cases without skips. The corrected coordinator file subsequently passed all
 own separately recorded qualification; no earlier whole-tree result is
 rebound to the final source.
 
+The unchanged original coordinator file on published source
+`c3ada8facea7d0890cebedabb7b3f471e6fba70a` subsequently passed all 12 cases on
+Node `24.22.3` with zero failures, skips, pending or todo cases in 11.52 seconds.
+Its 52 source/config/data inputs matched that source before and after execution;
+the 159-record dependency projection was installed with the stock frozen
+pnpm `11.28.7` command. The original 30-second child and 120-second case limits,
+assertions and source/credential guards were preserved. The
+[complete immutable receipt](https://api.github.com/repos/777genius/review-router-ai/git/blobs/2818cf7fdc5b64d44619bb99b1b9e725ac566942)
+retains the first missing-fixture setup failure and earlier Node26 attempts.
+This closes the component unit qualification on the PostCSS-aligned graph;
+full strict tooling, real encrypted archive and required CI remain separate.
+
 Current-source hosted checks and the real encrypted-archive case still require
 their own successful execution. The local stock GPG agent cannot create its
 Unix socket in this environment; no archive success is inferred from unit
 fixtures. No staging or production rollout was performed.
+
+### Source `c3ada8fa`: subsequent CI
+
+Subsequent [CI on `c3ada8fa`](https://api.github.com/repos/777genius/review-router-ai/git/blobs/ed8dcca7a531aa322b3aef3141d42f29c5322222)
+passed full Static, all 12 coordinator unit cases and the real PostgreSQL/GPG
+encrypted-archive case (1/1). The full Vitest run still failed two fixture
+cases, and the Review v2 database-contract rehearsal failed the canonical
+credential round trip. Reviewed corrections in `ebdb8bec` and `047bd975`
+require fresh aggregate CI on the integrated source. The archive case verifies
+its catalogue; it does not prove a full restore. No final qualification or
+staging/production deployment is claimed.
+
+## Canonical UTC credential round-trip correction (2026-11-29)
+
+The secret-safe PostgreSQL command boundary now consumes the single exact
+`options=-c timezone=UTC` value written by the existing canonical credential
+file boundary. PostgreSQL children still receive the owned `PGTZ=UTC` setting;
+URL startup options are never forwarded to their arguments or environment.
+Credential creation continues to reject caller startup options, including UTC.
+Duplicate, empty, appended, differently spaced and non-UTC options remain
+rejected. The regression uses the actual credential-file round trip and checks
+that password and startup-option canaries do not escape. This repairs the
+Review v2 interrupted-backfill rehearsal without changing its expected exit
+code, migration assertions or sanitized diagnostics. Current-source CI and
+ordinary rollout remain required.
+
+## Original unit-fixture composition corrections (2026-11-29)
+
+The Prisma-envelope VM fixture now receives the real rehearsal diagnostic helper
+used by its extracted assertion body. Existing negative proof checks require an
+`AssertionError`, so a missing VM dependency cannot satisfy them accidentally.
+The canonical UTC fixture's PostgreSQL child now consumes and verifies the SQL
+sent through stdin before reporting its environment. Its original UTC and
+absent-`PGOPTIONS` assertions remain intact. The observed status-zero spawn
+error is consistent with an early-closed input pipe; its raw errno was not
+exposed by the sanitized diagnostic. Both changes repair fixture composition
+without changing production subprocess failure handling, SQL or time budgets.
+The original full CI exposed both failures on `c3ada8fa`; identical test and
+owner bytes were present on `6833b73b`. Fresh current-source CI remains required.
+
+## Accepted worker diagnostics integration (2026-11-29)
+
+The ordinary main synchronization combines recovery checkpoint `047bd975` with
+accepted main `6dcf6e1c`. Failure observers are wired into the existing outbox
+and conflict-review processing paths. Retained processor ownership,
+database-operation budgets, shutdown disposal and stop-before-admission checks
+remain intact. The observer port stays optional, and a diagnostic failure cannot
+replace the processing outcome. The logger's shared-package dependency is
+reflected in the frozen lock; all other selected dependency versions remain
+unchanged.
+
+The composition regression requests shutdown from a throwing diagnostic sink:
+the failing owned claim must settle to retry, while the next claim remains
+untouched. Existing diagnostic, abort and retained-claim contracts remain
+required. Earlier source-bound E2E results do not qualify this combined tree;
+its ordinary CI and environment rollout remain pending.
+
+## Conflict runtime artifact parity correction (2026-11-29)
+
+The original [Source/Certification job](https://github.com/777genius/review-router-ai/actions/runs/46271893692/job/141377780849)
+on `c30515271e8f90c29a26489ff3c4b7df815d5fdc` passed native Action build
+typechecking and the Codex artifact smoke, then rejected the retained conflict
+bundle with `conflict_runtime_bundle_stale`. The accepted diagnostic integration
+changed the shared source graph while retaining the earlier generated artifact.
+The [failure receipt](https://api.github.com/repos/777genius/review-router-ai/git/blobs/d9dcfd56b705f8970698e31210f57efc6734a05d)
+keeps the real failure and its unexecuted downstream qualification stages.
+
+The unchanged `scripts/build-conflict-runtime.ts` rebuilt the conflict bundle
+with Node `26.11.1`, pinned esbuild `0.28.1` and the existing Node24 target.
+Its original `--check` rejected the old bytes before rebuilding and accepted
+the fresh output afterward. The generated Git blob is
+`ee8eec07de32d24413060dae281696b08877cdaa`, SHA256
+`5d361a02c9388c41ef313f67a75387121363cbbea49ed53d0200f5f93c479a57`.
+Both versions contain 657,171 bytes. An
+[independent original rebuild and review](https://api.github.com/repos/777genius/review-router-ai/git/blobs/a79515d72d7285734c3d68da7d00a8c101853cfb)
+reproduced the candidate exactly. Native OXC parsing found 70 identifier-name
+changes and no other AST changes, supporting generated name-allocation drift.
+
+The [original build and runtime qualification](https://api.github.com/repos/777genius/review-router-ai/git/blobs/1736bda8e8cc8d3086435e951b03c7232add0857)
+also passed both complete owning files: one bundle/preflight case and ten public
+runtime-sync cases, zero skips. Their original stale-source rejection,
+destination-byte preservation and dependency-free CLI checks remain required.
+Only the generated conflict bundle and this task's documentation change;
+the builder, parity gate, production source, dependencies and workflow stay intact.
+Fresh full CI on the published correction and the existing release process
+remain required. This qualification does not publish an Action or deploy an
+environment.
+
+Separate scoped checks on the preceding `c3051527` source passed all seven
+[worker/outbox files, 106/106](https://api.github.com/repos/777genius/review-router-ai/git/blobs/d72ee52d0c68d9ba2a2b6e3868f71e569b0b2c84),
+including the real shutdown signals and diagnostic composition regression,
+and the whole [native eval-risk file, 47/47](https://api.github.com/repos/777genius/review-router-ai/git/blobs/524da8fbef840c0e400104d2b313af165143f69b).
+Both retained zero skips and unchanged source inputs. They remain distinct
+from the full corrected-source CI and migration qualification.
 
 ## Environment status
 

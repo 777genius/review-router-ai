@@ -1,4 +1,12 @@
-import type { Clock } from "@reviewrouter/shared";
+import {
+  bestEffortDiagnostic,
+  ownErrorData,
+  type Clock,
+} from "@reviewrouter/shared";
+import type {
+  OutboxFailureObservation,
+  OutboxFailureObserverPort,
+} from "../ports/outbox-failure-observer-port";
 import {
   nextOutboxRetryAt,
   safeOutboxErrorSummary,
@@ -32,6 +40,7 @@ export async function executeClaimedOutboxEvent(
   dependencies: {
     readonly outbox: ClaimRepository;
     readonly clock: Clock;
+    readonly failureObserver?: OutboxFailureObserverPort;
   },
 ): Promise<ExecutionResult> {
   const { event, handler } = input;
@@ -74,21 +83,37 @@ export async function executeClaimedOutboxEvent(
     if (heartbeat.isStale()) return "stale_claim";
     const safeError = safeOutboxErrorSummary(error);
     const preserveReconciliation =
-      error !== null &&
-      typeof error === "object" &&
-      (error as { readonly preserveReconciliation?: unknown })
-        .preserveReconciliation === true;
-    if (
+      ownErrorData(error, "preserveReconciliation") === true;
+    const deadLetter =
       (event.attempts >= event.maxAttempts && !preserveReconciliation) ||
-      !safeError.retryable
-    ) {
+      !safeError.retryable;
+    const failedAt = dependencies.clock.now();
+    const observation: OutboxFailureObservation = {
+      eventId: event.id,
+      attempts: event.attempts,
+      maxAttempts: event.maxAttempts,
+      observedAt: failedAt,
+      error,
+      retryable: safeError.retryable,
+      intendedDisposition: deadLetter ? "dead_letter" : "retry",
+    };
+    const observe = (settlement?: OutboxFailureObservation["settlement"]) =>
+      bestEffortDiagnostic(() =>
+        dependencies.failureObserver?.observeFailure({
+          ...observation,
+          ...(settlement === undefined ? {} : { settlement }),
+        }),
+      );
+    observe();
+    if (deadLetter) {
       const result = await dependencies.outbox.markDeadLetter({
         id: event.id,
         ...claim,
-        deadLetteredAt: dependencies.clock.now(),
+        deadLetteredAt: failedAt,
         errorCode: safeError.code,
         safeErrorSummary: safeError.summary,
       });
+      observe(result.status === "applied" ? "dead_letter" : "stale_claim");
       return result.status === "applied" ? "dead_lettered" : "stale_claim";
     }
     const result = await dependencies.outbox.markRetry({
@@ -96,11 +121,12 @@ export async function executeClaimedOutboxEvent(
       ...claim,
       nextAttemptAt: nextOutboxRetryAt({
         attempts: event.attempts,
-        now: dependencies.clock.now(),
+        now: failedAt,
       }),
       errorCode: safeError.code,
       safeErrorSummary: safeError.summary,
     });
+    observe(result.status === "applied" ? "retry_wait" : "stale_claim");
     return result.status === "applied" ? "retried" : "stale_claim";
   }
 

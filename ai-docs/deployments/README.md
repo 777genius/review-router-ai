@@ -53,6 +53,8 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
+[Production incident diagnostics](2026-11-29-production-incident-diagnostics.md) — worker, Gateway and native diagnostics published on main; Gateway/native profile CI passed. The dependent verifier and ReviewRouter full CI remain in progress; staging and production `pending`. Gateway reader precedes native emitter; verifier adoption follows separate #1040 migration/ACL delivery.
+
 [Identity R0 compatibility](2026-11-28-identity-r0-compatibility.md) — isolated NextAuth/Keycloak/PostgreSQL/Connect/Chromium qualification passed all nine native cases, strict TypeScript before/after Next and owned-process cleanup. The permanent consumer workflow uses checked-in source and its native frozen lock; ordinary PR/main qualification remains pending. Repository CI only, with no application rollout or production policy selection.
 
 [Landing walkthrough update](2026-11-28-landing-video-update.md) — new Mux asset, Web rollout and production playback verification pending.
@@ -71,6 +73,34 @@ the canonical Prisma URL helper is included in source-integrity validation and
 the existing regression rejects a modified helper. A complete local PostgreSQL
 17.12 migration/retention rehearsal passed with cleanup; hosted checks and the
 real encrypted archive remain separately unqualified.
+On published `c3ada8fa`, the unchanged original coordinator suite passed all
+12 cases on Node `24.22.3`; full strict tooling, hosted checks, the real
+encrypted archive and rollout remain pending.
+
+Subsequent [CI on `c3ada8fa`](https://api.github.com/repos/777genius/review-router-ai/git/blobs/ed8dcca7a531aa322b3aef3141d42f29c5322222)
+passed full Static, all 12 coordinator cases and the real encrypted PG/GPG
+case (1/1). The full Vitest run still had two fixture failures, and the Review v2
+credential round trip failed. Reviewed corrections in `ebdb8bec` and `047bd975`
+require fresh aggregate CI on the integrated source; no full qualification or
+staging/production deployment is claimed.
+
+The same task repairs the canonical UTC credential-file round trip into
+secret-safe PostgreSQL children. Only the exact owned UTC option is consumed;
+caller, duplicate and noncanonical options remain rejected, and PostgreSQL
+children keep the owned UTC environment without forwarding startup options.
+
+The same task aligns two owning unit fixtures with their execution contracts:
+the Prisma-envelope VM receives the real diagnostic helper and requires
+assertion errors; the UTC PostgreSQL child consumes and checks its stdin SQL.
+
+The same task integrates the accepted worker failure diagnostics from main
+while preserving retained processor ownership and shutdown admission. The logger
+uses the existing shared package; combined-source qualification remains required.
+
+The same task refreshes the deterministic conflict runtime bundle after that
+source integration. The original parity gate failed before rebuilding and passed
+afterward; an independent rebuild matched, and all eleven original bundle/sync
+tests passed. Current-source full CI and ordinary runtime release remain required.
 
 The same task includes the account lifecycle cache-subscription correction and
 its original-operation regression. Final-source checks, browser qualification

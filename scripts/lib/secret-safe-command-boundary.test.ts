@@ -137,13 +137,62 @@ describe("secret-safe script command boundary", () => {
     }
   });
 
-  it("rejects caller startup options before creating a canonical credential", () => {
+  it("consumes a credential file's canonical UTC option at the PostgreSQL boundary", () => {
+    const boundary = createDatabaseCredentialBoundary(
+      "postgresql://owner:round-trip-canary@db.invalid/app?sslmode=require",
+    );
+    try {
+      const invocation = createSecretSafePostgresInvocation({
+        databaseUrl: readFileSync(
+          boundary.environment.REVIEW_ROUTER_DATABASE_URL_FILE,
+          "utf8",
+        ),
+        environment: {
+          PGTZ: "Europe/Chisinau",
+          PGOPTIONS: "-c search_path=attacker",
+        },
+      });
+      try {
+        expect(invocation.environment.PGTZ).toBe("UTC");
+        expect(invocation.environment.PGSSLMODE).toBe("require");
+        expect(invocation.environment).not.toHaveProperty("PGOPTIONS");
+        expect(JSON.stringify(invocation)).not.toMatch(
+          /round-trip-canary|timezone=|search_path=|postgresql:\/\//u,
+        );
+      } finally {
+        invocation.cleanup();
+      }
+    } finally {
+      boundary.cleanup();
+    }
+  });
+
+  it.each([
+    "options=",
+    "options=-c%20timezone%3DEurope%2FParis",
+    "options=-c%20%20timezone%3DUTC",
+    "options=-c%20timezone%3DUTC%20",
+    "options=-c%20timezone%3DUTC%20-c%20search_path%3Dattacker",
+    "options=-c%20timezone%3DUTC&options=-c%20timezone%3DUTC",
+    "options=-c%20timezone%3DUTC&options=-c%20search_path%3Dattacker",
+  ])("rejects noncanonical PostgreSQL startup options: %s", (parameters) => {
     expect(() =>
-      createDatabaseCredentialBoundary(
-        "postgresql://owner@db.invalid/app?options=-c%20timezone%3DEurope%2FParis",
-      ),
+      createSecretSafePostgresInvocation({
+        databaseUrl: `postgresql://owner@db.invalid/app?${parameters}`,
+      }),
     ).toThrow("secret_safe_database_url_parameter_unsupported");
   });
+
+  it.each(["Europe/Paris", "UTC"])(
+    "rejects caller startup options before creating a canonical credential: %s",
+    (timezone) => {
+      const databaseUrl = new URL("postgresql://owner@db.invalid/app");
+      databaseUrl.searchParams.set("options", `-c timezone=${timezone}`);
+      expect(() => createDatabaseCredentialBoundary(databaseUrl)).toThrow(
+        "secret_safe_database_url_parameter_unsupported",
+      );
+    },
+  );
 
   it("moves SQL out of argv and keeps the password out of argv and env", () => {
     const invocation = createSecretSafePostgresInvocation({
