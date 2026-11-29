@@ -1,4 +1,10 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -104,6 +110,8 @@ describe("secret-safe script command boundary", () => {
         PATH: "/usr/local/bin:/usr/bin:/bin",
         DATABASE_URL: "ambient-database-canary",
         GITHUB_TOKEN: "ambient-token-canary",
+        PGTZ: "Europe/Chisinau",
+        PGOPTIONS: "-c timezone=Europe/Paris",
       },
     );
     try {
@@ -114,9 +122,27 @@ describe("secret-safe script command boundary", () => {
       );
       expect(boundary.environment).not.toHaveProperty("DATABASE_URL");
       expect(boundary.environment).not.toHaveProperty("GITHUB_TOKEN");
+      expect(boundary.environment).not.toHaveProperty("PGTZ");
+      expect(boundary.environment).not.toHaveProperty("PGOPTIONS");
+      const credentialUrl = new URL(
+        readFileSync(
+          boundary.environment.REVIEW_ROUTER_DATABASE_URL_FILE,
+          "utf8",
+        ),
+      );
+      expect(credentialUrl.searchParams.get("options")).toBe("-c timezone=UTC");
+      expect(credentialUrl.password).toBe("credential-file-canary");
     } finally {
       boundary.cleanup();
     }
+  });
+
+  it("rejects caller startup options before creating a canonical credential", () => {
+    expect(() =>
+      createDatabaseCredentialBoundary(
+        "postgresql://owner@db.invalid/app?options=-c%20timezone%3DEurope%2FParis",
+      ),
+    ).toThrow("secret_safe_database_url_parameter_unsupported");
   });
 
   it("moves SQL out of argv and keeps the password out of argv and env", () => {

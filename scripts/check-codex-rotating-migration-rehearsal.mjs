@@ -363,6 +363,49 @@ try {
             ),
         "canonical replay did not return the immutable original receipt",
       );
+      // Internal attribute versions must not hide real column option drift.
+      const observeCatalogDigest = () =>
+        psql(rehearsalAuthority.releaseMigration, [
+          "-Atc",
+          "SELECT reviewrouter_activation.observe_live_migration_catalog_digest()",
+        ]).stdout.trim();
+      const catalogBeforeColumnOptions = observeCatalogDigest();
+      assert(
+        catalogBeforeColumnOptions ===
+          canonicalReleaseMigrationArtifact.postCatalogDigest,
+        "column option proof must start from the trusted catalog",
+      );
+      try {
+        psql(providerAdmin, [
+          "-c",
+          `ALTER TABLE public."CodexOAuthSecretNamespace"
+             ALTER COLUMN id SET (n_distinct=-0.25, n_distinct_inherited=-0.5)`,
+        ]);
+        const columnOptions = JSON.parse(
+          psql(providerAdmin, [
+            "-Atc",
+            `SELECT to_json(attoptions) FROM pg_catalog.pg_attribute
+             WHERE attrelid='public."CodexOAuthSecretNamespace"'::regclass
+               AND attname='id'`,
+          ]).stdout.trim(),
+        );
+        assert(
+          columnOptions.includes("n_distinct=-0.25") &&
+            columnOptions.includes("n_distinct_inherited=-0.5") &&
+            observeCatalogDigest() !== catalogBeforeColumnOptions,
+          "live catalog digest must retain user column options",
+        );
+      } finally {
+        psql(providerAdmin, [
+          "-c",
+          `ALTER TABLE public."CodexOAuthSecretNamespace"
+             ALTER COLUMN id RESET (n_distinct, n_distinct_inherited)`,
+        ]);
+      }
+      assert(
+        observeCatalogDigest() === catalogBeforeColumnOptions,
+        "resetting user column options must restore the trusted catalog digest",
+      );
       // The trusted post-migration digest is the production pre-activation state.
       // Reopen only after receipt replay so the remaining runtime behavior proofs
       // can exercise the activated ACL without changing completion authority.

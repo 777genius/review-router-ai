@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import { canonicalPrismaDatabaseUrl } from "../packages/platform/db/src/canonical-prisma-database-url.ts";
 import {
   isSanitizedDiagnosticError,
   sanitizedDiagnosticError,
@@ -1782,7 +1783,9 @@ export async function executeDisposableRehearsal(
     const sourceDatabaseCredential = join(directory, "source-database-url");
     writeFileSync(
       sourceDatabaseCredential,
-      `postgresql://postgres:${password}@127.0.0.1:${sourcePort}/review_router?sslmode=disable`,
+      canonicalPrismaDatabaseUrl(
+        `postgresql://postgres:${password}@127.0.0.1:${sourcePort}/review_router?sslmode=disable`,
+      ),
       { mode: 0o600, flag: "wx" },
     );
     writeFileSync(
