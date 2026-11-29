@@ -612,6 +612,7 @@ async function run() {
       statuses: "read",
       pull_requests: "read",
     },
+    readRepositoryIds: [repositoryId],
     read: async (requestPath) =>
       requestPath.startsWith(`/repos/${repository.owner}/${repository.repo}/`)
         ? provider.transport({ path: requestPath, headers: {} })

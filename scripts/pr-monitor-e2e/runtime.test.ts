@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { performance } from "node:perf_hooks";
+import { setImmediate } from "node:timers/promises";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanupFixture, withDeadline } from "./runtime.ts";
 
 describe("PR Monitor fixture phase deadline", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("rejects a pending HTTP/DB await and aborts its signal before later actions", async () => {
     let signal: AbortSignal | undefined;
     let nextAction = false;
@@ -18,8 +22,52 @@ describe("PR Monitor fixture phase deadline", () => {
     ).rejects.toThrow("fixture phase deadline exceeded");
     expect(signal?.aborted).toBe(true);
     complete?.();
-    await Promise.resolve();
+    await setImmediate();
     expect(nextAction).toBe(false);
+  });
+
+  it("observes abort rejection when an action checks an expired deadline synchronously", async () => {
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const unhandled: unknown[] = [];
+    const recordUnhandled = (error: unknown) => {
+      unhandled.push(error);
+    };
+    process.on("unhandledRejection", recordUnhandled);
+    try {
+      await expect(
+        withDeadline(1_000, (deadline) => {
+          now = 1_001;
+          deadline.remaining();
+          return Promise.resolve();
+        }),
+      ).rejects.toThrow("fixture phase deadline exceeded");
+      await setImmediate();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", recordUnhandled);
+    }
+  });
+
+  it("rejects a fulfilled result after monotonic expiry before the timer runs", async () => {
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    await expect(
+      withDeadline(1_000, () => {
+        now = 1_001;
+        return Promise.resolve("late result");
+      }),
+    ).rejects.toThrow("fixture phase deadline exceeded");
+  });
+
+  it("does not start queued work after its monotonic budget expires", async () => {
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const action = vi.fn(async () => "result");
+    const result = withDeadline(1_000, action);
+    now = 1_001;
+    await expect(result).rejects.toThrow("fixture phase deadline exceeded");
+    expect(action).not.toHaveBeenCalled();
   });
 
   it("caps visible waits and prevents starting work after the deadline", async () => {
@@ -41,10 +89,13 @@ describe("PR Monitor fixture phase deadline", () => {
 
   it("preserves an earlier operation error and cancels its deadline timer", async () => {
     const original = new Error("signed delivery failed");
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
     let signal: AbortSignal | undefined;
     await expect(
       withDeadline(25, async (deadline) => {
         signal = deadline.signal;
+        now = 26;
         throw original;
       }),
     ).rejects.toBe(original);

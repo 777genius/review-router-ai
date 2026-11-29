@@ -35,7 +35,13 @@ export async function withDeadline<T>(
         });
       });
       try {
-        return await Promise.race([action(), aborted]);
+        const pending = Promise.resolve().then(() => {
+          deadline.remaining();
+          return action();
+        });
+        const result = await Promise.race([pending, aborted]);
+        deadline.remaining();
+        return result;
       } finally {
         controller.signal.removeEventListener("abort", rejectAborted);
       }

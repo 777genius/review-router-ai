@@ -6,6 +6,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import Fastify, { type FastifyRequest } from "fastify";
 import { build } from "esbuild";
@@ -23,7 +24,7 @@ import { createPrMonitorReader } from "../../apps/web/src/server/pr-monitor/comp
 import type { PrMonitorViewProps } from "../../apps/web/src/features/pr-monitor/index.ts";
 import { createGitHubFixture } from "./github-fixture.ts";
 import { observeMonitor } from "./browser-observation.ts";
-import { cleanupFixture } from "./runtime.ts";
+import { cleanupFixture, withDeadline } from "./runtime.ts";
 
 type Receipt = {
   readonly scope: string;
@@ -34,6 +35,7 @@ type Receipt = {
   error?: string;
   head?: string;
   worktreeDeltaSha256?: string;
+  signedUpdateElapsedMs?: number;
   cleanupFailures?: string[];
 };
 type MonitorQuery = {
@@ -77,6 +79,26 @@ const receipt: Receipt = {
   checks: [],
   output,
 };
+
+async function sourceIdentity() {
+  const head = execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: root,
+    encoding: "utf8",
+  }).trim();
+  const hash = createHash("sha256");
+  hash.update(execFileSync("git", ["diff", "--binary", head], { cwd: root }));
+  const files = execFileSync(
+    "git",
+    ["ls-files", "--others", "--exclude-standard", "-z"],
+    { cwd: root, encoding: "utf8" },
+  )
+    .split("\0")
+    .filter(Boolean)
+    .sort();
+  for (const file of files)
+    hash.update(file + "\0").update(await readFile(path.join(root, file)));
+  return { head, worktreeDeltaSha256: hash.digest("hex") };
+}
 
 async function bundle() {
   await build({
@@ -255,7 +277,15 @@ async function routes() {
       );
   });
 }
-async function webhook(base: string, { valid = true, repositoryId = 2 } = {}) {
+async function webhook(
+  base: string,
+  {
+    valid = true,
+    repositoryId = 2,
+    signal,
+  }: { valid?: boolean; repositoryId?: number; signal?: AbortSignal } = {},
+) {
+  const deliveryId = randomUUID();
   const body = JSON.stringify(
     fixture.checkRunEvent({ installationId: 1, repositoryId }),
   );
@@ -264,16 +294,21 @@ async function webhook(base: string, { valid = true, repositoryId = 2 } = {}) {
     headers: {
       "content-type": "application/json",
       "x-github-event": "check_run",
-      "x-github-delivery": randomUUID(),
+      "x-github-delivery": deliveryId,
       "x-hub-signature-256": `sha256=${valid ? createHmac("sha256", webhookSecret).update(body).digest("hex") : "0".repeat(64)}`,
     },
     body,
-    signal: globalThis.AbortSignal.timeout(15_000),
+    signal: globalThis.AbortSignal.any([
+      ...(signal ? [signal] : []),
+      globalThis.AbortSignal.timeout(15_000),
+    ]),
   });
   await response.body?.cancel().catch(() => {});
-  return { status: response.status };
+  return { status: response.status, deliveryId };
 }
 async function run() {
+  // Bind the build and all observations to the source that actually began this run.
+  Object.assign(receipt, await sourceIdentity());
   await bundle();
   await routes();
   const base = await app.listen({ host: "127.0.0.1", port: 0 });
@@ -316,15 +351,87 @@ async function run() {
   await ci.getByText("Queued", { exact: true }).waitFor();
   await page.getByText("Live updates connected", { exact: true }).waitFor();
   await observed.after(undefined);
-  fixture.setPhase("passed");
-  assert.equal((await webhook(base, { valid: false })).status, 401);
-  assert.equal(revision, null);
-  assert.equal((await webhook(base, { repositoryId: 99 })).status, 200);
-  assert.equal(revision, null);
-  await page.waitForTimeout(250);
-  assert.equal(await ci.getByText("Queued", { exact: true }).count(), 1);
-  assert.equal((await webhook(base)).status, 200);
-  await ci.getByText("Passed", { exact: true }).waitFor({ timeout: 15_000 });
+  // Reset both 30-second poll timers, then bound the entire signed-update proof.
+  const signedUpdateStartedAt = performance.now();
+  await withDeadline(25_000, async (deadline) => {
+    const beforeRevision = await deadline.wait(() => observed.revision());
+    await deadline.wait(() =>
+      Promise.all([
+        ...[
+          "/api/dashboard/pr-monitor",
+          "/api/dashboard/pr-monitor/snapshot",
+        ].map((pathname) =>
+          page.waitForResponse(
+            (response) => new URL(response.url()).pathname === pathname,
+            { timeout: deadline.remaining() },
+          ),
+        ),
+        page
+          .getByRole("button", { name: "Refresh", exact: true })
+          .click({ timeout: deadline.remaining() }),
+      ]),
+    );
+    await deadline.wait(() =>
+      page.waitForFunction(
+        () =>
+          Array.from(document.querySelectorAll("button")).some(
+            (button) =>
+              button.textContent?.trim() === "Refresh" && !button.disabled,
+          ),
+        undefined,
+        { timeout: deadline.remaining() },
+      ),
+    );
+    fixture.setPhase("passed");
+    assert.equal(
+      (
+        await deadline.wait(() =>
+          webhook(base, { valid: false, signal: deadline.signal }),
+        )
+      ).status,
+      401,
+    );
+    assert.equal(revision, null);
+    assert.equal(
+      (
+        await deadline.wait(() =>
+          webhook(base, { repositoryId: 99, signal: deadline.signal }),
+        )
+      ).status,
+      200,
+    );
+    assert.equal(revision, null);
+    await deadline.wait(() => page.waitForTimeout(250));
+    assert.equal(
+      await deadline.wait(() =>
+        ci.getByText("Queued", { exact: true }).count(),
+      ),
+      1,
+    );
+    assert.equal(
+      await deadline.wait(() => observed.revision()),
+      beforeRevision,
+    );
+    const verified = await deadline.wait(() =>
+      webhook(base, { signal: deadline.signal }),
+    );
+    assert.equal(verified.status, 200);
+    assert.equal(revision, verified.deliveryId);
+    await deadline.wait(() =>
+      observed.after(beforeRevision, deadline.remaining(15_000)),
+    );
+    assert.equal(
+      await deadline.wait(() => observed.revision()),
+      verified.deliveryId,
+    );
+    await deadline.wait(() =>
+      ci
+        .getByText("Passed", { exact: true })
+        .waitFor({ timeout: deadline.remaining(15_000) }),
+    );
+  });
+  receipt.signedUpdateElapsedMs = performance.now() - signedUpdateStartedAt;
+  assert(receipt.signedUpdateElapsedMs < 25_000);
   await page
     .getByRole("region", { name: "Workflow run 50 attempt 2", exact: true })
     .getByText("Success", { exact: true })
@@ -350,7 +457,7 @@ async function run() {
     ),
   );
   receipt.checks.push(
-    "Invalid signature and foreign repository cannot invalidate; verified scoped webhook changes visible queued CI to passed while earlier failed attempts and review/merge remain independent",
+    "Invalid signature and foreign repository cannot invalidate; the browser observes the exact verified delivery revision and queued CI becomes passed before the 30-second fallback poll; earlier failed attempts and review/merge remain independent",
   );
   for (const theme of ["dark", "light"])
     for (const [name, width] of [
@@ -457,27 +564,17 @@ try {
       [
         "source evidence",
         async () => {
-          receipt.head = execFileSync("git", ["rev-parse", "HEAD"], {
-            cwd: root,
-            encoding: "utf8",
-          }).trim();
-          const hash = createHash("sha256");
-          hash.update(
-            execFileSync("git", ["diff", "--binary", "HEAD"], { cwd: root }),
+          assert.deepEqual(
+            await sourceIdentity(),
+            {
+              head: receipt.head,
+              worktreeDeltaSha256: receipt.worktreeDeltaSha256,
+            },
+            "Source changed during PR Monitor browser qualification",
           );
-          const files = execFileSync(
-            "git",
-            ["ls-files", "--others", "--exclude-standard", "-z"],
-            { cwd: root, encoding: "utf8" },
-          )
-            .split("\0")
-            .filter(Boolean)
-            .sort();
-          for (const file of files)
-            hash
-              .update(file + "\0")
-              .update(await readFile(path.join(root, file)));
-          receipt.worktreeDeltaSha256 = hash.digest("hex");
+          receipt.checks.push(
+            "HEAD and worktree source match the pre-bundle identity",
+          );
         },
       ],
       [

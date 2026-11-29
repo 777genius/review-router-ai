@@ -11,6 +11,7 @@ export async function startSkillsGitHubFixture(
       readonly headers?: Readonly<Record<string, string>>;
     } | null>;
     readonly readPermissions?: Readonly<Record<string, "read">>;
+    readonly readRepositoryIds?: readonly number[];
   } = {},
 ) {
   const pair = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -60,14 +61,61 @@ export async function startSkillsGitHubFixture(
         )
       )
         return json(401, { message: "Invalid fixture App JWT" });
-      for await (const chunk of request) void chunk;
+      let body = "";
+      for await (const chunk of request) {
+        body += String(chunk);
+        if (body.length > 4096)
+          return json(422, { message: "Fixture token request too large" });
+      }
+      let requested: Record<string, unknown>;
+      try {
+        const parsed: unknown = body ? JSON.parse(body) : {};
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+          throw new Error("shape");
+        requested = parsed as Record<string, unknown>;
+      } catch {
+        return json(422, { message: "Invalid fixture token request" });
+      }
+      const allowedPermissions: Readonly<Record<string, "read">> =
+        options.readPermissions ?? { metadata: "read", contents: "read" };
+      const repositoryIds = requested.repository_ids;
+      const permissions = requested.permissions;
+      if (
+        repositoryIds !== undefined &&
+        (!Array.isArray(repositoryIds) ||
+          repositoryIds.length === 0 ||
+          !repositoryIds.every(
+            (id: unknown) =>
+              typeof id === "number" &&
+              Number.isSafeInteger(id) &&
+              id > 0 &&
+              options.readRepositoryIds?.includes(id),
+          ))
+      ) {
+        return json(422, { message: "Wrong fixture repository scope" });
+      }
+      if (
+        permissions !== undefined &&
+        (!permissions ||
+          typeof permissions !== "object" ||
+          Array.isArray(permissions) ||
+          Object.entries(permissions).some(
+            ([name, access]) =>
+              access !== "read" || allowedPermissions[name] !== "read",
+          ))
+      ) {
+        return json(422, { message: "Wrong fixture permission scope" });
+      }
       return json(201, {
         token,
         expires_at: new Date(Date.now() + 3600000).toISOString(),
-        permissions: options.readPermissions ?? {
-          metadata: "read",
-          contents: "read",
-        },
+        permissions:
+          permissions === undefined
+            ? allowedPermissions
+            : { ...permissions, metadata: "read" },
+        ...(Array.isArray(repositoryIds)
+          ? { repositories: repositoryIds.map((id: number) => ({ id })) }
+          : {}),
         repository_selection: "selected",
       });
     }

@@ -765,10 +765,14 @@ describe("PR Monitor interactions", () => {
       original.emit("error");
       original.emit("invalidate", { revision: "stale-stream" });
     });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 180));
+    });
+    expect(fetcher).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Reload access" })).toBeNull();
     expect(resumed.closed).toBe(false);
     act(() => resumed.emit("open"));
-    await waitFor(() => expect(fetcher).toHaveBeenCalled());
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
     view.unmount();
     expect(resumed.closed).toBe(true);
   });

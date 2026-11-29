@@ -31,6 +31,10 @@ export interface PrMonitorHost {
   >;
   createInstallationOctokit(
     installationId: string,
+    repositoryRead: {
+      readonly repositoryId: string;
+      readonly signal: AbortSignal;
+    },
   ): Promise<
     Pick<Awaited<ReturnType<App["getInstallationOctokit"]>>, "request">
   >;

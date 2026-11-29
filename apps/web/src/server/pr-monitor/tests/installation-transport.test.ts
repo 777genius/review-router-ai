@@ -8,6 +8,7 @@ const scope = {
   repository: {
     owner: "example",
     name: "project",
+    githubRepositoryId: 19n,
     installation: { githubInstallationId: 7n },
   },
 } as PrMonitorScope;
@@ -33,7 +34,10 @@ describe("PR Monitor existing GitHub App transport", () => {
         signal: controller.signal,
       }),
     ).toEqual({ status: 200, headers: { etag: "version-1" }, body: [] });
-    expect(host.createInstallationOctokit).toHaveBeenCalledWith("7");
+    expect(host.createInstallationOctokit).toHaveBeenCalledWith("7", {
+      repositoryId: "19",
+      signal: expect.any(AbortSignal),
+    });
     expect(host.request.mock.calls[0]?.[0]).toBe(
       "GET /repos/example/project/pulls?page=1&per_page=100",
     );

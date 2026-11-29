@@ -194,7 +194,10 @@ describe("PR Monitor bounded bootstrap authority on PostgreSQL", () => {
     });
     expect(result.repositories).toHaveLength(101);
     expect(result.repositories.at(-1)).toMatchObject({ id: "bootstrap_100" });
-    expect(identity.octokit).toHaveBeenCalledWith("7");
+    expect(identity.octokit).toHaveBeenCalledWith("7", {
+      repositoryId: "1100",
+      signal: expect.any(AbortSignal),
+    });
   });
 
   it("refreshes other chooser rows when an installation moves during the provider read", async () => {

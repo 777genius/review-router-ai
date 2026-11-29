@@ -45,11 +45,11 @@ function providerFailure(error: unknown): GitHubResponse {
 /** Reuse the host App's authentication and guarded transport; credentials never cross this port. */
 export async function createInstallationTransport(
   host: Pick<PrMonitorHost, "createInstallationOctokit">,
-  scope: PrMonitorScope,
+  scope: Pick<PrMonitorScope, "repository">,
 ): Promise<GitHubTransport> {
-  const octokit = await host.createInstallationOctokit(
-    scope.repository.installation.githubInstallationId.toString(),
-  );
+  let client:
+    | ReturnType<PrMonitorHost["createInstallationOctokit"]>
+    | undefined;
   const prefix = `/repos/${scope.repository.owner}/${scope.repository.name}/`;
   return async (request) => {
     if (!request.path.startsWith(prefix) || !isGitHubReadPath(request.path))
@@ -58,17 +58,56 @@ export async function createInstallationTransport(
       ? AbortSignal.any([request.signal, AbortSignal.timeout(20_000)])
       : AbortSignal.timeout(20_000);
     try {
-      const response = await octokit.request(`GET ${request.path}`, {
-        headers: request.headers,
-        request: { signal, redirect: "error" },
+      return await withAbort(signal, async () => {
+        client ??= host.createInstallationOctokit(
+          scope.repository.installation.githubInstallationId.toString(),
+          {
+            repositoryId: scope.repository.githubRepositoryId.toString(),
+            signal,
+          },
+        );
+        const octokit = await client;
+        signal.throwIfAborted();
+        const response = await octokit.request(`GET ${request.path}`, {
+          headers: request.headers,
+          request: { signal, redirect: "error" },
+        });
+        signal.throwIfAborted();
+        return {
+          status: response.status,
+          headers: providerHeaders(response.headers),
+          body: response.data,
+        };
       });
-      return {
-        status: response.status,
-        headers: providerHeaders(response.headers),
-        body: response.data,
-      };
     } catch (error) {
+      signal.throwIfAborted();
       return providerFailure(error);
     }
   };
+}
+
+/** Bound the whole await, including an SDK token promise shared with another caller. */
+async function withAbort<T>(
+  signal: AbortSignal,
+  operation: () => Promise<T>,
+): Promise<T> {
+  signal.throwIfAborted();
+  let onAbort: () => void = () => undefined;
+  const aborted = new Promise<never>((_, reject) => {
+    onAbort = () => reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+  try {
+    const result = await Promise.race([
+      aborted,
+      Promise.resolve().then(() => {
+        signal.throwIfAborted();
+        return operation();
+      }),
+    ]);
+    signal.throwIfAborted();
+    return result;
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+  }
 }
