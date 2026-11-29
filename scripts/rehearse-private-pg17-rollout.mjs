@@ -2674,6 +2674,7 @@ async function verifyProductionPathRehearsal(facts) {
           PATH: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
           LANG: "C.UTF-8",
           LC_ALL: "C.UTF-8",
+          PGTZ: "UTC",
           PGHOSTADDR: "127.0.0.1",
           PGSSLMODE: "disable",
         },

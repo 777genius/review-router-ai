@@ -109,7 +109,7 @@ export class RedactedProcessCommandAdapter implements CommandExecutor {
     assertSafeProcessBoundary(command, args, env);
     const result = spawnSync(command, [...args], {
       encoding: "utf8",
-      env,
+      env: command === "psql" ? { ...env, PGTZ: "UTC" } : env,
       input: options.input,
       maxBuffer: Math.min(
         options.maxBuffer ?? 8 * 1024 * 1024,
@@ -143,7 +143,7 @@ export class RedactedProcessCommandAdapter implements CommandExecutor {
       let sawBytes = false;
       let lastByte = 10;
       const child = spawn(command, [...args], {
-        env,
+        env: command === "psql" ? { ...env, PGTZ: "UTC" } : env,
         stdio: [
           options.input === undefined ? "ignore" : "pipe",
           "pipe",
@@ -201,7 +201,7 @@ export class RedactedProcessCommandAdapter implements CommandExecutor {
     assertSafeProcessBoundary(command, args, env);
     const result = spawnSync(command, [...args], {
       encoding: "utf8",
-      env,
+      env: command === "psql" ? { ...env, PGTZ: "UTC" } : env,
       input: options.input,
       maxBuffer: 256 * 1024,
       timeout: boundedTimeout(options.timeoutMs),

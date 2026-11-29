@@ -9,6 +9,31 @@ import {
 } from "./secret-safe-command-boundary.mjs";
 
 describe("secret-safe script command boundary", () => {
+  it("starts PostgreSQL children in UTC without forwarding caller session options", () => {
+    const directory = mkdtempSync(join(tmpdir(), "rr-command-timezone-"));
+    try {
+      const binary = join(directory, "psql");
+      writeFileSync(
+        binary,
+        '#!/bin/sh\nprintf \'%s|%s\' "$PGTZ" "${PGOPTIONS-unset}"\n',
+        { mode: 0o700 },
+      );
+      const result = runSecretSafePostgresCommand({
+        databaseUrl: "postgresql://owner:password-canary@db.invalid/app",
+        binary,
+        environment: {
+          PATH: process.env.PATH,
+          PGTZ: "Europe/Chisinau",
+          PGOPTIONS: "-c timezone=Europe/Paris",
+        },
+      });
+
+      expect(result.stdout).toBe("UTC|unset");
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it("returns only structured evidence for an expected PostgreSQL failure", () => {
     const directory = mkdtempSync(join(tmpdir(), "rr-command-test-"));
     try {

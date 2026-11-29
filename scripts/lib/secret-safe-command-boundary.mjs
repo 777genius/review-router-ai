@@ -186,6 +186,7 @@ export function createSecretSafePostgresInvocation({
       PATH: environment.PATH ?? "/usr/local/bin:/usr/bin:/bin",
       LANG: "C.UTF-8",
       LC_ALL: "C.UTF-8",
+      PGTZ: "UTC",
       PGPASSFILE: passfile,
       PGSSLMODE: connection.sslmode,
       PGCHANNELBINDING: "disable",
