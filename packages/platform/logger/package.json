@@ -13,5 +13,8 @@
   "scripts": {
     "build": "node ../../../scripts/local-checks/compiler-cli.ts --native -p tsconfig.build.json",
     "typecheck": "node ../../../scripts/local-checks/compiler-cli.ts --native --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@reviewrouter/shared": "workspace:*"
   }
 }

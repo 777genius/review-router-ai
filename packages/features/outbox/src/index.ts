@@ -8,3 +8,4 @@ export * from "./application/use-cases/retry-dead-letter-outbox-event";
 export * from "./infrastructure/prisma/prisma-outbox-event-repository";
 export * from "./infrastructure/prisma/write-prisma-outbox-event";
 export * from "./infrastructure/memory/in-memory-outbox-event-repository";
+export * from "./application/ports/outbox-failure-observer-port";
