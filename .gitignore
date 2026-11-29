@@ -26,3 +26,7 @@ packages/features/hosted-account-pool/src/**/*.js
 /goal-*.js
 /playwright-report/
 /test-results/
+
+# Identity R0 native compiler outputs; the fixture lock stays tracked.
+/scripts/identity-r0-e2e/next-env.d.ts
+/scripts/identity-r0-e2e/tsconfig.tsbuildinfo
