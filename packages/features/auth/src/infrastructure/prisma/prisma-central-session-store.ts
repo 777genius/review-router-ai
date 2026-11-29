@@ -28,7 +28,7 @@ class DeclinedTransaction extends Error {}
 
 /** Borrows Prisma from the outer owner; it owns no token, clock origin or network client. */
 export class PrismaCentralSessionStore implements CentralSessionStorePort {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: Pick<PrismaClient, "$transaction">) {}
 
   async hasBinding(input: CentralAccountReference): Promise<boolean> {
     const reference = copyCentralReference(input);

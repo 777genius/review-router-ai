@@ -54,8 +54,11 @@ the existing GitLab connection path is unchanged by this increment.
 [Identity R3 TEST live proof](2026-11-29-identity-r3-live-proof.md)
 adds the accepted public P5 pin to the existing isolated Next host and requires
 actual process-restart denial while original facts remain live, followed by a
-new genuine login. The new native package lock, 15 browser cases and ordinary
-repository gates remain pending; no production auth activation is included.
+new genuine login. The native lock is committed; predecessor `fad4e23b`
+passed all 15 browser, 27 PostgreSQL and eight application cases in run
+`46219450725`. Review corrections and the added 28th PostgreSQL case require
+their own exact-source qualification and ordinary gates; no production auth
+activation is included.
 
 [Identity R5 terminal participation](2026-11-29-identity-r5-terminal-closure.md)
 adds a bounded auth-owned closure use case and TEST loss/reconciliation cases;

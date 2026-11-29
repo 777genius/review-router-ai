@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { CentralLoginTransactionPort } from "../application/ports/central-session-store-port";
+import { PrismaCentralSessionStore } from "../infrastructure/prisma/prisma-central-session-store";
 import {
   CentralSessionFailure,
   type CentralAdmissionFacts,
@@ -71,21 +72,25 @@ describe.skipIf(!adminUrl)("central auth persistence on PostgreSQL", () => {
     };
   }
 
-  async function waitForAccountLock(): Promise<void> {
+  async function waitForAccountLock(deadline?: Date): Promise<void> {
     await expect
       .poll(
         async () => {
-          const result = await database.sql.query<{ waiting: boolean }>(
+          const result = await database.sql.query<{
+            waiting: boolean;
+            live: boolean;
+          }>(
             `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
           WHERE datname=$1 AND wait_event_type='Lock'
-            AND query LIKE '%pg_advisory_xact_lock%') AS waiting`,
-            [database.name],
+            AND query LIKE '%pg_advisory_xact_lock%') AS waiting,
+          ($2::timestamptz IS NULL OR clock_timestamp() < $2::timestamptz) AS live`,
+            [database.name, deadline ?? null],
           );
-          return result.rows[0]?.waiting === true;
+          return result.rows[0];
         },
         { timeout: 2_000, interval: 10 },
       )
-      .toBe(true);
+      .toEqual({ waiting: true, live: true });
   }
 
   it("concurrent explicit first logins commit one stable owner and personal workspace", async () => {
@@ -365,6 +370,80 @@ describe.skipIf(!adminUrl)("central auth persistence on PostgreSQL", () => {
     });
   });
 
+  it("rolls back a successful adapter operation completed during final verification", async () => {
+    const admission = await centralAdmission(database.sql);
+    let observe: () => void = () => {
+      throw new Error("verification_observer_required");
+    };
+    let release: () => void = () => {
+      throw new Error("verification_release_required");
+    };
+    const entered = new Promise<void>((resolve) => {
+      observe = resolve;
+    });
+    const continueVerification = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let holdVerification = false;
+    const extended = database.prisma.$extends({
+      query: {
+        centralClosedAccountFence: {
+          async findUnique({ args, query }) {
+            const result = await query(args);
+            if (holdVerification) {
+              holdVerification = false;
+              observe();
+              await continueVerification;
+            }
+            return result;
+          },
+        },
+      },
+    });
+    const state: {
+      transaction?: CentralLoginTransactionPort;
+      facts?: CentralSessionFacts;
+    } = {};
+    const pending = new PrismaCentralSessionStore(extended).withLogin(
+      admission,
+      "explicit-new",
+      async (transaction) => {
+        state.transaction = transaction;
+        state.facts = await issued(transaction);
+        holdVerification = true;
+        return true;
+      },
+    );
+    try {
+      await Promise.race([
+        entered,
+        pending.then(() => {
+          throw new Error("login_completed_before_verification_barrier");
+        }),
+      ]);
+      if (state.transaction === undefined || state.facts === undefined)
+        throw new Error("issued_session_required");
+      // The real verification read has already observed the unrevoked row.
+      // Only its completed fence lookup is held; no SQL result is replaced.
+      await state.transaction.revokeSession(state.facts.tokenDigest);
+      expect(
+        await state.transaction.findSession(state.facts.tokenDigest),
+      ).toBeNull();
+      release();
+      expect(await pending).toBe(false);
+    } finally {
+      release();
+      await Promise.allSettled([pending]);
+    }
+    expect(await counts()).toEqual({
+      users: 0,
+      bindings: 0,
+      sessions: 0,
+      workspaces: 0,
+      members: 0,
+    });
+  });
+
   it("keeps first local revocation and refuses restoring an old session", async () => {
     const session = await login(await centralAdmission(database.sql));
     const revoke = () =>
@@ -397,34 +476,40 @@ describe.skipIf(!adminUrl)("central auth persistence on PostgreSQL", () => {
 
   it("checks the original deadline after a real account lock wait", async () => {
     const admission = await centralAdmission(database.sql);
-    const result = await database.sql.query<{ deadline: Date }>(
-      "SELECT clock_timestamp() + interval '500 milliseconds' AS deadline",
-    );
-    const deadline = result.rows[0]?.deadline;
-    if (!(deadline instanceof Date)) throw new Error("deadline_required");
-    const input = {
-      ...admission,
-      sessionDeadline: new Date(deadline.getTime()),
-    };
     const blocker = await database.sql.connect();
-    await blocker.query("BEGIN");
-    await blocker.query(
-      "SELECT pg_advisory_xact_lock(hashtextextended($1,0))",
-      [
-        JSON.stringify([
-          "auth-central-account-v1",
-          admission.authorityId,
-          admission.authorityIncarnation,
-          admission.accountId,
-        ]),
-      ],
-    );
-    const pending = login(input).then(
-      () => ({ accepted: true as const }),
-      (error: unknown) => ({ accepted: false as const, error }),
-    );
+    let pending:
+      | Promise<
+          | { readonly accepted: true }
+          | { readonly accepted: false; readonly error: unknown }
+        >
+      | undefined;
     try {
-      await waitForAccountLock();
+      await blocker.query("BEGIN");
+      await blocker.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1,0))",
+        [
+          JSON.stringify([
+            "auth-central-account-v1",
+            admission.authorityId,
+            admission.authorityIncarnation,
+            admission.accountId,
+          ]),
+        ],
+      );
+      const result = await blocker.query<{ deadline: Date }>(
+        "SELECT clock_timestamp() + interval '2 seconds' AS deadline",
+      );
+      const deadline = result.rows[0]?.deadline;
+      if (!(deadline instanceof Date)) throw new Error("deadline_required");
+      const input = {
+        ...admission,
+        sessionDeadline: new Date(deadline.getTime()),
+      };
+      pending = login(input).then(
+        () => ({ accepted: true as const }),
+        (error: unknown) => ({ accepted: false as const, error }),
+      );
+      await waitForAccountLock(deadline);
       // Mutating the caller's Date cannot reset the captured original ceiling.
       input.sessionDeadline.setTime(admission.sessionDeadline.getTime());
       await blocker.query(
@@ -432,10 +517,16 @@ describe.skipIf(!adminUrl)("central auth persistence on PostgreSQL", () => {
         [deadline],
       );
     } finally {
-      await blocker.query("ROLLBACK");
-      blocker.release();
-      await pending;
+      let rollbackFailed = true;
+      try {
+        await blocker.query("ROLLBACK");
+        rollbackFailed = false;
+      } finally {
+        blocker.release(rollbackFailed);
+        if (pending !== undefined) await pending;
+      }
     }
+    if (pending === undefined) throw new Error("lock_wait_attempt_required");
     const outcome = await pending;
     expect(outcome.accepted).toBe(false);
     if (!outcome.accepted) {
@@ -454,7 +545,7 @@ describe.skipIf(!adminUrl)("central auth persistence on PostgreSQL", () => {
   it("checks expiry again after local framework response preparation before commit", async () => {
     const admission = await centralAdmission(database.sql);
     const result = await database.sql.query<{ deadline: Date }>(
-      "SELECT clock_timestamp() + interval '500 milliseconds' AS deadline",
+      "SELECT clock_timestamp() + interval '2 seconds' AS deadline",
     );
     const deadline = result.rows[0]?.deadline;
     if (!(deadline instanceof Date)) throw new Error("deadline_required");
@@ -463,7 +554,16 @@ describe.skipIf(!adminUrl)("central auth persistence on PostgreSQL", () => {
         { ...admission, sessionDeadline: deadline },
         "explicit-new",
         async (transaction) => {
-          await issued(transaction);
+          const facts = await issued(transaction);
+          expect(facts.expiresAt).toEqual(deadline);
+          expect(
+            (
+              await database.sql.query<{ live: boolean }>(
+                "SELECT clock_timestamp() < $1::timestamptz AS live",
+                [deadline],
+              )
+            ).rows,
+          ).toEqual([{ live: true }]);
           await database.sql.query(
             "SELECT pg_sleep(GREATEST(0, EXTRACT(EPOCH FROM ($1::timestamptz + interval '1 millisecond' - clock_timestamp()))))",
             [deadline],

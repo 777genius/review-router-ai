@@ -18,11 +18,13 @@ import {
 } from "./browser.ts";
 import { TestCentralClosureAuthority } from "./closure-authority.ts";
 import { loseClosureResponse } from "./closure-response-loss.ts";
+import { originalReceipt } from "./live-proof-restart.ts";
 import {
   authorityId,
   databaseUrl,
   identityOrigin,
   incarnation,
+  localSessionMilliseconds,
 } from "./config.ts";
 import { command } from "./process.ts";
 
@@ -143,8 +145,9 @@ export async function exerciseClosure(
   let relay: Awaited<ReturnType<typeof loseClosureResponse>> | undefined;
   const failures: unknown[] = [];
   try {
-    // The earlier nine cases finish with logout. A new empty browser context
-    // must establish a new real login and a still-live session before closure.
+    // Retained cases include logout and process restart. This empty context
+    // establishes a separate real login and original live window before closure.
+    const observerDeadline = performance.now() + localSessionMilliseconds;
     const page = await signIn(context, "none");
     assert.equal(new URL(page.url()).pathname, "/");
     const originalToken = await token(context);
@@ -153,6 +156,19 @@ export async function exerciseClosure(
     assert.equal(original.authority_id, authorityId);
     assert.equal(original.authority_incarnation, incarnation);
     missingEmail(await publicSession(context), original.expires_at);
+    const receipt = await originalReceipt(identityDatabase, original);
+    const originalWindowLive = async (): Promise<void> => {
+      assert.deepEqual(
+        await originalReceipt(identityDatabase, original, receipt.key),
+        receipt,
+      );
+      // The observer starts before ResolveSelf. This bounds the original
+      // process-local window without reconstructing that process's clock.
+      assert.ok(
+        performance.now() < observerDeadline,
+        "Closure denial must precede the original live-proof deadline",
+      );
+    };
     const existingAssets = await assets(database);
     const earlierRevocations = await database.query<{
       id: string;
@@ -265,7 +281,9 @@ export async function exerciseClosure(
       original.expires_at.getTime() > Date.now(),
       "The original live deadline must not cause closure denial",
     );
+    await originalWindowLive();
     assert.deepEqual(await publicSession(context, originalToken), {});
+    await originalWindowLive();
     const snapshot = await localSessionState(database);
     complete("closure-lost-report-fenced");
 
@@ -319,7 +337,9 @@ export async function exerciseClosure(
       original.expires_at.getTime() > Date.now(),
       "Reconciliation and replay must preserve a still-live original deadline",
     );
+    await originalWindowLive();
     assert.deepEqual(await publicSession(context, originalToken), {});
+    await originalWindowLive();
     complete("closure-replay-stable");
 
     const retry = await browser.newContext();

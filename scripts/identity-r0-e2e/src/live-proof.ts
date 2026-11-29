@@ -133,7 +133,8 @@ export class LiveProofs {
 
   private sweep(): void {
     for (const [digest, entry] of this.sessions) {
-      if (!this.live(entry.proof)) this.sessions.delete(digest);
+      if (!this.live(entry.proof) || entry.facts.expiresAt <= Date.now())
+        this.sessions.delete(digest);
     }
   }
 
@@ -177,7 +178,10 @@ export class LiveProofs {
       if (this.sessions.get(digest) === entry) this.sessions.delete(digest);
     };
     const valid = (): boolean => {
-      const current = this.sessions.get(digest) === entry && this.live(proof);
+      const current =
+        this.sessions.get(digest) === entry &&
+        this.live(proof) &&
+        entry.facts.expiresAt > Date.now();
       if (!current) discard();
       return current;
     };
@@ -207,7 +211,8 @@ export class LiveProofs {
       valid: () =>
         this.sessions.get(digest) === entry &&
         entry.active &&
-        this.live(entry.proof),
+        this.live(entry.proof) &&
+        entry.facts.expiresAt > Date.now(),
     };
   }
 

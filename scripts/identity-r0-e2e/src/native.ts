@@ -475,9 +475,14 @@ async function runNative(): Promise<void> {
         }),
       ]);
     } finally {
-      await browser.close();
-      browser = undefined;
-      await executing.catch(() => undefined);
+      try {
+        await browser.close();
+        browser = undefined;
+      } finally {
+        // A failed close must still join a restart before the outer owner takes
+        // its process snapshot. Every replacement is then present for cleanup.
+        await executing.catch(() => undefined);
+      }
     }
     assert.deepEqual(completed, [
       "nonce-rejected",
@@ -547,6 +552,7 @@ async function runNative(): Promise<void> {
       }
     }
   }
+  interruption.signal.throwIfAborted();
   if (failures.length > 0)
     throw new AggregateError(
       failures,

@@ -22,7 +22,7 @@ interface Receipt {
   readonly snapshot: string;
 }
 
-async function originalReceipt(
+export async function originalReceipt(
   database: Pool,
   original: SessionRow,
   key?: string,

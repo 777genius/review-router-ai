@@ -51,11 +51,21 @@ export async function verifyReviewedSource(root: string): Promise<string> {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       // These exact native outputs have separate artifact hashes. Authored
       // tsconfig.json is deliberately not exempted from byte equality.
-      if (["node_modules", ".next"].includes(entry.name) && entry.isDirectory())
-        continue;
-      if (entry.name === "node_modules" && entry.isSymbolicLink()) continue;
       const path = join(directory, entry.name);
       const scoped = relative(root, path);
+      if (
+        [
+          "scripts/identity-r0-e2e/node_modules",
+          "scripts/identity-r0-e2e/.next",
+        ].includes(scoped) &&
+        entry.isDirectory()
+      )
+        continue;
+      if (
+        scoped === "scripts/identity-r0-e2e/node_modules" &&
+        entry.isSymbolicLink()
+      )
+        continue;
       if (
         [
           "scripts/identity-r0-e2e/pnpm-lock.yaml",

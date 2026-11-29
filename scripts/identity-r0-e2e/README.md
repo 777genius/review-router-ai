@@ -8,8 +8,9 @@ remain unchanged. It uses the public NextAuth 4.24.15 API,
 the existing Next 16.4.6 runtime, real Keycloak, real PostgreSQL and the exact
 Identity candidate `5d8a3e627780b0495a0d79952c728e2775fccd99`.
 The current R3 TEST extension retains the public P5 live proof in the owned
-Next process. This source still requires its newly materialized native package
-lock and all current-source checks; earlier R0/R2/R5 results remain historical.
+Next process. Its native package lock is committed. The R3 predecessor receipt
+below qualifies its own source; the review corrections require all current-source
+checks again, and earlier R0/R2/R5 results remain historical.
 
 ## Questions this fixture answers
 
@@ -83,7 +84,8 @@ updates. The migration and package are separately tracked in the
 [R2 rollout record](../../ai-docs/deployments/2026-11-28-identity-r2-persistence.md).
 
 The real PostgreSQL suite exercises competing first logins, caught adapter
-errors, overlapping session issuance, original expiry after an actual advisory
+errors, overlapping session issuance, a successful retained-context operation
+completed during final verification, original expiry after an actual advisory
 lock wait and after response preparation, local revocation, closure competing
 with login, exact fence replay and additive compatibility with a native owner.
 Those tests start at the already verified application boundary. They do not
@@ -136,9 +138,15 @@ bound never compares absolute clocks from different processes.
 | `process-restart-lost-origin`       | A positive original cookie is refused after an actual Next OS-process restart while its local row, source receipt and original bounded window remain live.                    |
 | `fresh-login-after-process-restart` | A new genuine browser login obtains a distinct session and logical resolution for the same owner; replaying the captured old cookie still fails before its original deadline. |
 
-These two cases are pending current-source native execution. They preserve all
-13 earlier browser cases, 27 PostgreSQL cases and eight closure application
-cases. This is one TEST host's loss of a live clock, not cross-replica freshness,
+These two cases passed on the exact R3 predecessor
+`fad4e23bdd7e77f926557fa7b27a03cf892f4238` in
+[run 46219450725](https://github.com/agent-teams-ai/identity/actions/runs/46219450725/job/141210713639),
+alongside the 13 earlier browser cases, 27 PostgreSQL cases and eight closure
+application cases. The committed fixture lock has Git blob
+`f5c39d0ddfb809b3bfccf546825be3a71ec71ca3` and SHA-256
+`d215c9d28831b5851e515811ede883fd4d3834dd98d4d5455cfd9f2a4f3d9030`.
+The new review corrections require a separate exact-source result with all
+15 browser, 28 PostgreSQL and eight application cases. This is one TEST host's loss of a live clock, not cross-replica freshness,
 central-status polling, token refresh or production authentication activation.
 The [R3 rollout record](../../ai-docs/deployments/2026-11-29-identity-r3-live-proof.md)
 tracks the new packed candidate, native lock and remaining acceptance gates.
@@ -206,8 +214,8 @@ local session without issuing a new one fails closed in this fixture. The auth
 store preserves that measured transaction boundary; production login policy
 and owner intent admission remain separate integration work. The current TEST
 composition adopts the public P5 helper, but persisted dates still cannot
-reconstruct its origin after a process restart. Native acceptance of this new
-composition and its exact package lock remains pending. D3-A is selected; D3 proof scope/age, D4 retention/restore,
+reconstruct its origin after a process restart. The predecessor qualification
+does not certify the current review corrections. D3-A is selected; D3 proof scope/age, D4 retention/restore,
 D6 legacy ownership and D8 native-session enforcement remain separate owner
 decisions. Published P5 packages and complete RR qualification remain R6 gates.
 
@@ -320,8 +328,9 @@ and records all tracked inputs from both repositories before native execution.
 The workflow installs the selected auth/DB workspace dependencies from the root
 frozen lock, generates Prisma through the existing offline entry, builds shared,
 auth and platform-db with the pinned native compiler, and checks the auth layer.
-It requires all 12 named central PostgreSQL cases plus the existing affected
-auth tests to pass with no skipped or pending tests. The fixture's two local
+It requires all 13 named central PostgreSQL cases plus the 12 existing user
+repository and three workspace membership cases: 28 total, with no skipped or
+pending tests. The fixture's two local
 package links must resolve to the exact checked-in auth and platform-db paths.
 
 It then runs strict compilation before and after the browser exercise,

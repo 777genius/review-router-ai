@@ -73,6 +73,7 @@ async function handler(
     cleanupFailed = cleanup.some((result) => result.status === "rejected");
   }
   if (cleanupFailed) {
+    owner.discardUndeliveredReservation();
     throw new Error("R0 database cleanup incomplete");
   }
   if (response === undefined || (committed && !owner.canDeliver())) {

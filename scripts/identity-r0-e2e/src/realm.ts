@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile, writeFile } from "node:fs/promises";
+import { open, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { clientId, origin, terminalClientId } from "./config.ts";
 
@@ -56,47 +56,64 @@ export async function writeRealm(
       terminal.directAccessGrantsEnabled === false,
   );
   assert.notEqual(terminalSecret, clientSecret);
-  await writeFile(
-    destination,
-    JSON.stringify(
-      {
-        ...realm,
-        realm: "identity-r0-test",
-        clients: [
-          {
-            ...template,
-            clientId,
-            secret: clientSecret,
-            redirectUris: [`${origin}/api/auth/callback/keycloak`],
-            defaultClientScopes: ["basic", "profile", "identity.resolve:self"],
-            optionalClientScopes: [],
-          },
-          {
-            ...terminal,
-            clientId: terminalClientId,
-            secret: terminalSecret,
-            defaultClientScopes: ["basic", "identity.closure:participate"],
-            optionalClientScopes: [],
-          },
-        ],
-        users: [
-          {
-            username: "fixture-r0",
-            enabled: true,
-            email: "fixture-r0@example.invalid",
-            emailVerified: true,
-            firstName: "Fixture",
-            lastName: "R0",
-            requiredActions: [],
-            credentials: [
-              { type: "password", value: password, temporary: false },
-            ],
-          },
-        ],
-      },
-      null,
-      2,
-    ),
-    { flag: "wx", mode: 0o600 },
+  const content = JSON.stringify(
+    {
+      ...realm,
+      realm: "identity-r0-test",
+      clients: [
+        {
+          ...template,
+          clientId,
+          secret: clientSecret,
+          redirectUris: [`${origin}/api/auth/callback/keycloak`],
+          defaultClientScopes: ["basic", "profile", "identity.resolve:self"],
+          optionalClientScopes: [],
+        },
+        {
+          ...terminal,
+          clientId: terminalClientId,
+          secret: terminalSecret,
+          defaultClientScopes: ["basic", "identity.closure:participate"],
+          optionalClientScopes: [],
+        },
+      ],
+      users: [
+        {
+          username: "fixture-r0",
+          enabled: true,
+          email: "fixture-r0@example.invalid",
+          emailVerified: true,
+          firstName: "Fixture",
+          lastName: "R0",
+          requiredActions: [],
+          credentials: [
+            { type: "password", value: password, temporary: false },
+          ],
+        },
+      ],
+    },
+    null,
+    2,
   );
+  const file = await open(destination, "wx", 0o600);
+  let failure: { readonly error: unknown } | undefined;
+  try {
+    await file.writeFile(content);
+  } catch (error) {
+    failure = { error };
+  }
+  const closed = await Promise.allSettled([file.close()]);
+  const closeResult = closed[0];
+  assert.ok(closeResult !== undefined);
+  if (failure !== undefined || closeResult.status === "rejected") {
+    const removed = await Promise.allSettled([rm(destination)]);
+    const errors = [
+      ...(failure === undefined ? [] : [failure.error]),
+      ...(closeResult.status === "rejected" ? [closeResult.reason] : []),
+      ...removed.flatMap((result) =>
+        result.status === "rejected" ? [result.reason] : [],
+      ),
+    ];
+    throw new AggregateError(errors, "R0 realm import was not completed");
+  }
 }

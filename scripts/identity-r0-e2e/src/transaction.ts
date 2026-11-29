@@ -252,6 +252,11 @@ export class CallbackTransaction {
     return true;
   }
 
+  /** Withholding a new cookie releases only this request's live reservation. */
+  discardUndeliveredReservation(): void {
+    this.reservation?.discard();
+  }
+
   /** Recheck after request-resource cleanup, immediately before response delivery. */
   canDeliver(): boolean {
     assert.ok(this.finished);

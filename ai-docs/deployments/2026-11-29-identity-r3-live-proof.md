@@ -7,9 +7,10 @@
 - Affected target: repository native qualification in
   `scripts/identity-r0-e2e`. Production Web authentication is unchanged.
 - Implementation PR: [existing R2/R5 PR #1039](https://github.com/777genius/review-router-ai/pull/1039).
-- Implementation reference: authored candidate on
-  `38b4c6bd8d58dab7bda2349f0d5788071f03d7e2`; record the final reviewed commit
-  and native-generated lock before qualification or merge.
+- Implementation reference: reviewed source
+  `a7a64ea1eb0f1cc8b4e3f85aafa4da40da9bb6be`; its tree is identical to
+  `459903062f0a30829953c10d51184894b8d39909`. The native fixture lock is committed.
+  The review corrections below still require their own final-source qualification.
 - Producer: accepted Identity commit
   `5d8a3e627780b0495a0d79952c728e2775fccd99`, built and packed through its
   declared native route. This private TEST artifact is not a published SDK.
@@ -20,11 +21,11 @@
 
 ## Environment status
 
-| Target        | Status    | Actual deployed version | Evidence or next step                                                                                                                                                |
-| ------------- | --------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Repository CI | `pending` | Not deployed            | Materialize and review the exact native lock; require strict checks, 27 PostgreSQL cases, eight application cases, all 15 browser cases, cleanup and source custody. |
-| staging       | `pending` | Not verified            | Excluded from this TEST-only increment; no product authentication rollout or configuration change is selected.                                                       |
-| production    | `pending` | Not verified            | Existing authentication remains unchanged. Published SDK adoption, policy and production integration remain separate gates.                                          |
+| Target        | Status    | Actual deployed version | Evidence or next step                                                                                                                                                                                  |
+| ------------- | --------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Repository CI | `pending` | Not deployed            | The committed lock and predecessor receipt are recorded below. Require the new source's strict checks, 28 PostgreSQL cases, eight application cases, all 15 browser cases, cleanup and source custody. |
+| staging       | `pending` | Not verified            | Excluded from this TEST-only increment; no product authentication rollout or configuration change is selected.                                                                                         |
+| production    | `pending` | Not verified            | Existing authentication remains unchanged. Published SDK adoption, policy and production integration remain separate gates.                                                                            |
 
 The [status contract](README.md#status-contract) applies. Pending records do not
 assert that an environment was inspected or changed. Source review, a packed
@@ -44,9 +45,17 @@ Callback reservations count toward that bound and activate only after the outer
 R2 login transaction reports commit. Exhaustion or missing/expired live state
 fails closed. Reads also require current local R2 facts and fences. Failed
 logout preserves its live entry; a successful committed logout removes it.
-The same original deadline is rechecked after adapter awaits, commit and
-request-resource cleanup before response delivery. A late expiry can withhold
-success after SQL committed; that does not undo or relabel the committed facts.
+The same original monotonic deadline and the unchanged persisted `expiresAt`
+ceiling are rechecked after adapter awaits, commit and request-resource cleanup
+before response delivery. A failed request cleanup discards only that request's
+undelivered reservation. A late expiry can withhold success after SQL committed;
+that does not undo or relabel the committed facts.
+
+The R2 store's final verification records whether any caller operation started
+during its own read. A completed successful overlap poisons adoption just as an
+in-flight or failed operation does. The new real PostgreSQL witness holds the
+completed verification lookup, finishes a retained-context revocation, then
+requires rollback of the original owner, binding, workspace and session.
 
 The fixed cache is private to the owning process. It stores no provider token
 and offers no persistence, row-to-pin reconstruction, clock injection or refresh
@@ -67,12 +76,13 @@ central-status poller or new application authentication framework.
 3. Review the generated lock and pack/provenance, adopt those exact bytes in the
    existing PR, and run its permanent current-source workflow. Keep the ordinary
    frozen-install gate unchanged.
-4. Require the existing 27 PostgreSQL and eight application cases, all original
-   13 browser cases and the two new cases below, strict checks before/after Next,
-   owned-process cleanup and complete source custody. Then satisfy the ordinary
-   repository gates on the same final commit before merge.
-5. This code changes only the repository TEST target. It does not deploy a Web
-   authentication provider. Any later product activation must separately meet
+4. Require 28 PostgreSQL cases (the retained 27 and the successful-overlap
+   regression), eight application cases and all 15 browser cases, strict checks
+   before/after Next, owned-process cleanup and complete source custody. Then
+   satisfy the ordinary repository gates on the same final commit before merge.
+5. The fixture changes only the repository TEST target. The accompanying R2 auth
+   store correction follows the existing R2 ordinary package rollout record and
+   does not activate a Web authentication provider. Later product activation must meet
    the accepted R3/R6 plan and the existing release procedure, with published
    consumer artifacts and actual environment evidence.
 
@@ -99,8 +109,22 @@ live without comparing absolute monotonic clocks from separate processes.
 NextAuth's later cookie clearing cannot supply the negative witness because
 the test explicitly replays the saved cookie.
 
-Current R3 native execution, generated lock and ordinary repository gates are
-pending. The earlier R5 source 38b4 reported success in
+The [native fixture lock](../../scripts/identity-r0-e2e/pnpm-lock.yaml) is committed:
+Git blob `f5c39d0ddfb809b3bfccf546825be3a71ec71ca3`, SHA-256
+`d215c9d28831b5851e515811ede883fd4d3834dd98d4d5455cfd9f2a4f3d9030`.
+The actual checked-in predecessor
+`fad4e23bdd7e77f926557fa7b27a03cf892f4238` passed all 15 browser cases,
+27 PostgreSQL cases and eight application cases in
+[native run 46219450725](https://github.com/agent-teams-ai/identity/actions/runs/46219450725/job/141210713639),
+using Identity `5d8a3e627780b0495a0d79952c728e2775fccd99`.
+Its [artifact 15292619033](https://github.com/agent-teams-ai/identity/actions/runs/46219450725/artifacts/15292619033)
+retains strict checks, owned cleanup and source custody. The caller
+`068571a771cea0381233201a06d9191660e44a71` pins that same RR source in both
+the reusable workflow reference and `source-sha`.
+
+The new review corrections, added 28th PostgreSQL case and ordinary repository
+gates remain pending on their own final commit. That predecessor receipt is not
+relabeled as qualification of these changes. The earlier R5 source 38b4 passed in
 [native run 46211890074](https://github.com/agent-teams-ai/identity/actions/runs/46211890074)
 with historical producer `a5cb13ddcf8208aba4aafea4cb5e42aa7fff70e6`.
 Its 13 browser cases do not qualify the new pin/cache/process-restart behavior
@@ -129,7 +153,8 @@ introduces no database migration or product rollback command.
 
 ## Execution log
 
-| Time (UTC)   | Target                  | Actual source              | Step and observed result                                                     | Next action                                                                  |
-| ------------ | ----------------------- | -------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Not executed | R3 native qualification | Authored candidate on 38b4 | No R3 native or formatter result claimed; prior R5 success remains separate. | Review source, materialize exact native lock, then qualify the final commit. |
-| Not executed | staging / production    | Not selected               | TEST-only increment; no environment mutation.                                | Retain existing authentication and independent release prerequisites.        |
+| Time (UTC)           | Target                              | Actual source                              | Step and observed result                                                                                                                               | Next action                                                                                          |
+| -------------------- | ----------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| 2026-11-29 03:18 UTC | R3 predecessor native qualification | `fad4e23bdd7e77f926557fa7b27a03cf892f4238` | Run `46219450725`, job `141210713639`, artifact `15292619033`: 15 browser / 27 PostgreSQL / eight application cases, strict checks and cleanup passed. | Preserve this receipt; qualify the review corrections and 28-case suite on the final current source. |
+| Pending              | R3 review corrections               | Final reviewed follow-up                   | No runtime success claimed for the overlap, deadline, cleanup or stronger closure-window corrections.                                                  | Require the exact-source native workflow and ordinary repository gates.                              |
+| Not executed         | staging / production                | Not selected                               | TEST-only increment; no environment mutation.                                                                                                          | Retain existing authentication and independent release prerequisites.                                |

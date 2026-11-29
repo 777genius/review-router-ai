@@ -24,12 +24,14 @@ export class PrismaLocalSessionTransaction implements CentralSessionTransactionP
   private open = true;
   private failed = false;
   private operations = 0;
+  private verificationStarted = false;
 
   constructor(protected readonly transaction: Prisma.TransactionClient) {}
 
   protected async operation<T>(work: () => Promise<T>): Promise<T> {
     if (!this.open) throw new CentralSessionFailure("transaction-finished");
     this.operations += 1;
+    if (this.verificationStarted) this.failed = true;
     try {
       return await work();
     } catch (error) {
@@ -49,34 +51,44 @@ export class PrismaLocalSessionTransaction implements CentralSessionTransactionP
   }
 
   async findSession(tokenDigest: string): Promise<CentralSessionRead | null> {
-    return this.operation(async () => {
-      assertSessionDigest(tokenDigest);
-      const row = await this.transaction.authSession.findUnique({
-        where: { tokenDigest },
-        include: { binding: { include: { user: true } } },
-      });
-      if (
-        row === null ||
-        row.revokedAt !== null ||
-        row.binding.closedAt !== null ||
-        row.issuedBindingRevision !== row.binding.bindingRevision ||
-        row.issuedSecurityEpoch !== row.binding.observedSecurityEpoch ||
-        row.issuedAttachmentGeneration !==
-          row.binding.observedAttachmentGeneration
-      ) {
-        return null;
-      }
-      const fence = await this.transaction.centralClosedAccountFence.findUnique(
-        {
-          where: accountWhere(row.binding),
-        },
-      );
-      // Observe time after all reads/possible waits. These are only local
-      // negative gates; a returned record is not fresh central evidence.
-      const now = await databaseTime(this.transaction);
-      if (fence !== null || row.expiresAt <= now) return null;
-      return { session: sessionFacts(row), user: userFacts(row.binding.user) };
+    return this.operation(() => this.readSession(tokenDigest));
+  }
+
+  /** Final verification owns its read; every later caller operation poisons adoption. */
+  protected async readForVerification(
+    tokenDigest: string,
+  ): Promise<CentralSessionRead | null> {
+    this.verificationStarted = true;
+    return this.readSession(tokenDigest);
+  }
+
+  private async readSession(
+    tokenDigest: string,
+  ): Promise<CentralSessionRead | null> {
+    assertSessionDigest(tokenDigest);
+    const row = await this.transaction.authSession.findUnique({
+      where: { tokenDigest },
+      include: { binding: { include: { user: true } } },
     });
+    if (
+      row === null ||
+      row.revokedAt !== null ||
+      row.binding.closedAt !== null ||
+      row.issuedBindingRevision !== row.binding.bindingRevision ||
+      row.issuedSecurityEpoch !== row.binding.observedSecurityEpoch ||
+      row.issuedAttachmentGeneration !==
+        row.binding.observedAttachmentGeneration
+    ) {
+      return null;
+    }
+    const fence = await this.transaction.centralClosedAccountFence.findUnique({
+      where: accountWhere(row.binding),
+    });
+    // Observe time after all reads/possible waits. These are only local
+    // negative gates; a returned record is not fresh central evidence.
+    const now = await databaseTime(this.transaction);
+    if (fence !== null || row.expiresAt <= now) return null;
+    return { session: sessionFacts(row), user: userFacts(row.binding.user) };
   }
 
   async revokeSession(tokenDigest: string): Promise<void> {
@@ -266,14 +278,14 @@ export class PrismaCentralLoginTransaction
 
   async verifyAdoptionBeforeCommit(): Promise<void> {
     const issued = this.issued;
+    if (!this.canCommit() || issued === undefined) {
+      throw new CentralSessionFailure("session-not-adopted");
+    }
+    const read = await this.readForVerification(issued.tokenDigest);
     if (
-      !this.canCommit() ||
-      issued === undefined ||
-      !(await this.isIssuedSession({
-        tokenDigest: issued.tokenDigest,
-        userId: issued.userId,
-        expiresAt: new Date(issued.expiresAtMilliseconds),
-      }))
+      read === null ||
+      read.session.sessionId !== issued.sessionId ||
+      read.session.expiresAt.getTime() !== issued.expiresAtMilliseconds
     ) {
       throw new CentralSessionFailure("session-not-adopted");
     }
