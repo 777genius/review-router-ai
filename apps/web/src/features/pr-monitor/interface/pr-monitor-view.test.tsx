@@ -587,6 +587,93 @@ describe("PR Monitor interactions", () => {
       screen.queryByText("No open pull requests in this repository."),
     ).toBeNull();
   });
+  it("preserves partial-snapshot cooldowns across repository changes without blocking another repository", async () => {
+    const deadline = new Date(Date.now() + 300_000).toISOString();
+    const shorterDeadline = new Date(Date.now() + 10_000).toISOString();
+    fetcher.mockImplementation(async (url: string) => {
+      const request = new URL(url, window.location.origin);
+      if (
+        request.pathname.endsWith("/snapshot") &&
+        request.searchParams.get("repositoryId") === scope.repositoryId
+      )
+        return response({
+          ...snapshot(),
+          coverage: { ...snapshot().coverage, jobs: "partial" },
+          issues: [shorterDeadline, deadline].map((retryAt) => ({
+            section: "workflows",
+            code: "rate_limited",
+            message: "GitHub rate limit reached. Wait before refreshing.",
+            retryAt,
+          })),
+        });
+      return repositoryResponse(url);
+    });
+    const view = setup({ repositories, initialNumber: 3 });
+    await screen.findByRole("complementary", { name: "Incomplete data" });
+    await waitFor(() => expect(view.client.isFetching()).toBe(0));
+    const repositoryReads = () =>
+      fetcher.mock.calls.filter(
+        ([url]) =>
+          new URL(String(url), window.location.origin).searchParams.get(
+            "repositoryId",
+          ) === scope.repositoryId,
+      ).length;
+    const before = repositoryReads();
+    await chooseRepository("fixture/other");
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Open pull request #4:/ }),
+    );
+    await screen.findByRole("region", { name: "Timeline for pull request #4" });
+    expect(
+      screen.getByRole("button", { name: "Refresh" }).hasAttribute("disabled"),
+    ).toBe(false);
+    const clock = vi
+      .spyOn(Date, "now")
+      .mockReturnValue(Date.parse(now) + 31_000);
+    try {
+      await chooseRepository("fixture/sample");
+      fireEvent.click(
+        await screen.findByRole("button", { name: /Open pull request #3:/ }),
+      );
+      await screen.findByRole("region", {
+        name: "Timeline for pull request #3",
+      });
+      act(() =>
+        FixtureEvents.instances.at(-1)!.emit("invalidate", {
+          revision: "returned-during-limit",
+        }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 180));
+      });
+      expect(repositoryReads()).toBe(before);
+      expect(
+        screen
+          .getByRole("button", { name: "Refresh" })
+          .hasAttribute("disabled"),
+      ).toBe(true);
+
+      fetcher.mockImplementation(async (url: string) =>
+        repositoryResponse(url),
+      );
+      clock.mockReturnValue(Date.parse(deadline) + 1);
+      act(() =>
+        FixtureEvents.instances.at(-1)!.emit("invalidate", {
+          revision: "after-repository-limit",
+        }),
+      );
+      await waitFor(() => expect(repositoryReads()).toBeGreaterThan(before));
+      await waitFor(() => expect(view.client.isFetching()).toBe(0));
+      expect(
+        screen
+          .getByRole("button", { name: "Refresh" })
+          .hasAttribute("disabled"),
+      ).toBe(false);
+    } finally {
+      clock.mockRestore();
+    }
+  });
   it("preserves a longer partial-snapshot cooldown when an older list read returns a shorter limit", async () => {
     const longDeadline = new Date(Date.now() + 300_000).toISOString();
     let finishList!: (value: Response) => void;

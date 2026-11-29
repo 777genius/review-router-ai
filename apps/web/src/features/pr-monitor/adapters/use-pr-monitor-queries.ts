@@ -6,7 +6,11 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import type { PullRequestPage, ReaderResult } from "@pr-monitor/core";
+import type {
+  PullRequestPage,
+  PullRequestSnapshot,
+  ReaderResult,
+} from "@pr-monitor/core";
 import type { usePrivateQueryScope } from "../../../private-query-scope";
 import {
   fetchPrMonitorList,
@@ -48,15 +52,24 @@ export function usePrMonitorQueries(options: {
   );
   const cooldown = useRef<unknown>(null);
   const blockedError = useCallback(() => {
-    if (prMonitorRetryDelay(cooldown.current) > 0) return cooldown.current;
-    const query = client
-      .getQueryCache()
-      .findAll({ queryKey: repositoryKey })
-      .find((entry) => prMonitorRetryDelay(entry.state.error) > 0);
-    return (
-      query?.state.error ??
-      (prMonitorRetryDelay(initialError) > 0 ? initialError : null)
-    );
+    const candidates = [
+      cooldown.current,
+      initialError,
+      ...client
+        .getQueryCache()
+        .findAll({ queryKey: repositoryKey })
+        .map((entry) => entry.state.error),
+      ...client
+        .getQueriesData<PullRequestSnapshot>({
+          queryKey: [...repositoryKey, "snapshot"],
+        })
+        .flatMap(([, value]) => partialRateLimitErrors(value)),
+    ];
+    let blocked: unknown = null;
+    for (const error of candidates)
+      if (prMonitorRetryDelay(error) > prMonitorRetryDelay(blocked))
+        blocked = error;
+    return blocked;
   }, [client, repositoryKey, initialError]);
   const read = useCallback(
     async <T>(operation: () => Promise<T>): Promise<T> => {
@@ -101,13 +114,7 @@ export function usePrMonitorQueries(options: {
       const value = await read(() =>
         fetchPrMonitorSnapshot(scope, selectedNumber, signal),
       );
-      for (const issue of value.issues) {
-        if (issue.code !== "rate_limited") continue;
-        const error = new PrMonitorRequestError(502, {
-          kind: issue.code,
-          message: "",
-          retryAt: issue.retryAt,
-        });
+      for (const error of partialRateLimitErrors(value)) {
         if (prMonitorRetryDelay(error) > prMonitorRetryDelay(cooldown.current))
           cooldown.current = error;
       }
@@ -158,4 +165,17 @@ export function usePrMonitorQueries(options: {
         void list.fetchNextPage();
     },
   };
+}
+
+function partialRateLimitErrors(snapshot: PullRequestSnapshot | undefined) {
+  return (snapshot?.issues ?? [])
+    .filter((issue) => issue.code === "rate_limited")
+    .map(
+      (issue) =>
+        new PrMonitorRequestError(502, {
+          kind: "rate_limited",
+          message: "",
+          retryAt: issue.retryAt,
+        }),
+    );
 }

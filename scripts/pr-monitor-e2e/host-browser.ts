@@ -43,6 +43,8 @@ import {
 import { readSourceRevision } from "../accounts-reference-e2e/src/source-revision.ts";
 import { restoreOwnedNextEnv } from "../lib/next-generated-env.ts";
 import { createGitHubFixture } from "./github-fixture.ts";
+import { observeMonitor } from "./browser-observation.ts";
+import { cleanupFixture, withDeadline } from "./runtime.ts";
 
 type GitHubFixture = Awaited<ReturnType<typeof startSkillsGitHubFixture>>;
 type Receipt = {
@@ -177,7 +179,18 @@ async function startWebhook() {
   return hooks.listen({ host: "127.0.0.1", port: 0 });
 }
 
-async function webhook(origin: string, { valid = true, foreign = false } = {}) {
+async function webhook(
+  origin: string,
+  {
+    valid = true,
+    foreign = false,
+    signal,
+  }: {
+    valid?: boolean;
+    foreign?: boolean;
+    signal?: AbortSignal;
+  } = {},
+) {
   const deliveryId = randomUUID();
   const body = JSON.stringify(
     provider.checkRunEvent({
@@ -194,7 +207,9 @@ async function webhook(origin: string, { valid = true, foreign = false } = {}) {
       "x-github-delivery": deliveryId,
       "x-hub-signature-256": `sha256=${valid ? createHmac("sha256", webhookSecret).update(body).digest("hex") : "0".repeat(64)}`,
     },
+    signal: signal ?? globalThis.AbortSignal.timeout(15_000),
   });
+  await response.body?.cancel().catch(() => {});
   return { status: response.status, deliveryId };
 }
 
@@ -275,6 +290,7 @@ async function browserFlow(
 ) {
   assert(app, "Next fixture must be started before browser qualification");
   assert(prisma, "Prisma client must be ready before browser qualification");
+  const deliveryClient = prisma;
   assert(
     database,
     "Database fixture must be started before browser qualification",
@@ -310,6 +326,7 @@ async function browserFlow(
     } else await route.continue();
   });
   const page = await context.newPage();
+  const observed = await observeMonitor(page, scope);
   page.setDefaultTimeout(30_000);
   page.setDefaultNavigationTimeout(120_000);
   page.on("crash", () => {
@@ -342,61 +359,114 @@ async function browserFlow(
   const ci = page.getByRole("region", { name: "CI lane", exact: true });
   await ci.getByText("Queued", { exact: true }).waitFor();
   await page.getByText("Live updates connected", { exact: true }).waitFor();
+  await observed.after(undefined);
   // Query updates reset reconciliation timers. Bound the entire refresh/event
   // phase below 30 seconds, including all HTTP and DB awaits, so a fallback
   // poll cannot satisfy the signed-update assertion on a slow runner.
   const signedUpdateStartedAt = performance.now();
-  await Promise.all([
-    ...["/api/dashboard/pr-monitor", "/api/dashboard/pr-monitor/snapshot"].map(
-      (pathname) =>
-        page.waitForResponse(
-          (response) => new URL(response.url()).pathname === pathname,
+  await withDeadline(25_000, async (deadline) => {
+    const beforeRevision = await deadline.wait(() => observed.revision());
+    await deadline.wait(() =>
+      Promise.all([
+        ...[
+          "/api/dashboard/pr-monitor",
+          "/api/dashboard/pr-monitor/snapshot",
+        ].map((pathname) =>
+          page.waitForResponse(
+            (response) => new URL(response.url()).pathname === pathname,
+            { timeout: deadline.remaining() },
+          ),
         ),
-    ),
-    page.getByRole("button", { name: "Refresh", exact: true }).click(),
-  ]);
-  await page.waitForFunction(() =>
-    Array.from(document.querySelectorAll("button")).some(
-      (button) => button.textContent?.trim() === "Refresh" && !button.disabled,
-    ),
-  );
-  provider.setPhase("passed");
-  const invalid = await webhook(webhookOrigin, { valid: false });
-  assert.equal(invalid.status, 401);
-  assert.equal(
-    await prisma.gitHubWebhookDelivery.count({
-      where: { deliveryId: invalid.deliveryId },
-    }),
-    0,
-  );
-  assert.equal((await webhook(webhookOrigin, { foreign: true })).status, 200);
-  await page.waitForTimeout(2_250);
-  assert.equal(await ci.getByText("Queued", { exact: true }).count(), 1);
-  const verified = await webhook(webhookOrigin);
-  assert.equal(verified.status, 200);
-  const stored = await prisma.gitHubWebhookDelivery.findUniqueOrThrow({
-    where: { deliveryId: verified.deliveryId },
-    include: { fence: true },
+        page
+          .getByRole("button", { name: "Refresh", exact: true })
+          .click({ timeout: deadline.remaining() }),
+      ]),
+    );
+    await deadline.wait(() =>
+      page.waitForFunction(
+        () =>
+          Array.from(document.querySelectorAll("button")).some(
+            (button) =>
+              button.textContent?.trim() === "Refresh" && !button.disabled,
+          ),
+        undefined,
+        { timeout: deadline.remaining() },
+      ),
+    );
+    provider.setPhase("passed");
+    const invalid = await deadline.wait(() =>
+      webhook(webhookOrigin, { valid: false, signal: deadline.signal }),
+    );
+    assert.equal(invalid.status, 401);
+    assert.equal(
+      (
+        await deadline.wait(() =>
+          webhook(webhookOrigin, { foreign: true, signal: deadline.signal }),
+        )
+      ).status,
+      200,
+    );
+    await deadline.wait(() => page.waitForTimeout(2_250));
+    assert.equal(
+      await deadline.wait(() =>
+        ci.getByText("Queued", { exact: true }).count(),
+      ),
+      1,
+    );
+    assert.equal(
+      await deadline.wait(() => observed.revision()),
+      beforeRevision,
+    );
+    const verified = await deadline.wait(() =>
+      webhook(webhookOrigin, { signal: deadline.signal }),
+    );
+    assert.equal(verified.status, 200);
+    const budget = deadline.remaining(5_000);
+    const { invalidCount, stored } = await deadline.wait(() =>
+      deliveryClient.$transaction(
+        async (transaction) => {
+          await transaction.$queryRaw`SELECT set_config('statement_timeout', ${String(budget)}, true)`;
+          const invalidCount = await transaction.gitHubWebhookDelivery.count({
+            where: { deliveryId: invalid.deliveryId },
+          });
+          const stored =
+            await transaction.gitHubWebhookDelivery.findUniqueOrThrow({
+              where: { deliveryId: verified.deliveryId },
+              include: { fence: true },
+            });
+          return { invalidCount, stored };
+        },
+        { maxWait: budget, timeout: budget },
+      ),
+    );
+    assert.equal(invalidCount, 0);
+    assert.equal(stored.status, "processed");
+    assert.equal(typeof stored.payloadHash, "string");
+    assert(
+      stored.fence,
+      "Production webhook must commit through its App-bound fence",
+    );
+    assert.equal(
+      stored.fence.appIdentityHash,
+      githubAppIdentityHash(appIdentity),
+    );
+    assert.equal(stored.fence.generation, 1n);
+    assert.notEqual(stored.fence.effectTransactionId, null);
+    assert.deepEqual(stored.normalizedEvent, {
+      type: githubObservationWebhookRecordType,
+      version: githubObservationWebhookRecordVersion,
+      installationId: String(installationId),
+      repositoryId: String(repositoryId),
+    });
+    await deadline.wait(() =>
+      observed.after(beforeRevision, deadline.remaining(15_000)),
+    );
+    await deadline.wait(() =>
+      ci
+        .getByText("Passed", { exact: true })
+        .waitFor({ timeout: deadline.remaining(15_000) }),
+    );
   });
-  assert.equal(stored.status, "processed");
-  assert.equal(typeof stored.payloadHash, "string");
-  assert(
-    stored.fence,
-    "Production webhook must commit through its App-bound fence",
-  );
-  assert.equal(
-    stored.fence.appIdentityHash,
-    githubAppIdentityHash(appIdentity),
-  );
-  assert.equal(stored.fence.generation, 1n);
-  assert.notEqual(stored.fence.effectTransactionId, null);
-  assert.deepEqual(stored.normalizedEvent, {
-    type: githubObservationWebhookRecordType,
-    version: githubObservationWebhookRecordVersion,
-    installationId: String(installationId),
-    repositoryId: String(repositoryId),
-  });
-  await ci.getByText("Passed", { exact: true }).waitFor({ timeout: 15_000 });
   receipt.signedUpdateElapsedMs = performance.now() - signedUpdateStartedAt;
   assert(
     receipt.signedUpdateElapsedMs < 25_000,
@@ -456,7 +526,9 @@ async function browserFlow(
     }
   await page.setViewportSize({ width: 1440, height: 1000 });
   provider.setPhase("pushed");
-  await webhook(webhookOrigin);
+  const beforePush = await observed.revision();
+  assert.equal((await webhook(webhookOrigin)).status, 200);
+  await observed.after(beforePush);
   await ci.getByText("Queued", { exact: true }).waitFor();
   await page
     .getByLabel(`Head commit ${"b".repeat(40)}`)
@@ -468,10 +540,22 @@ async function browserFlow(
     .getByText(/GitHub has temporarily limited requests/)
     .first()
     .waitFor();
+  await observed.settled();
+  await page.getByText(/Showing a saved snapshot/).waitFor();
   const before = provider.calls();
-  await webhook(webhookOrigin);
-  await page.waitForTimeout(2_250);
+  const beforeReads = observed.reads();
+  const beforeRevision = await observed.revision();
+  assert.equal((await webhook(webhookOrigin)).status, 200);
+  await observed.after(beforeRevision);
   assert.equal(provider.calls(), before);
+  assert.equal(observed.reads(), beforeReads);
+  assert(await page.getByText(/Showing a saved snapshot/).isVisible());
+  assert(
+    await page
+      .getByLabel(`Head commit ${"b".repeat(40)}`)
+      .first()
+      .isVisible(),
+  );
   assert(
     await page
       .getByRole("button", { name: "Refresh", exact: true })
@@ -495,7 +579,7 @@ async function browserFlow(
   assert.deepEqual(pageErrors, []);
   assert.deepEqual(externalRequests, []);
   receipt.checks.push(
-    "New SHA invalidates prior success; Retry-After blocks more provider reads while fresh DB membership revocation still clears private UI immediately; responsive host screenshots and no renderer/external-request errors",
+    "New SHA invalidates prior success; successful cooldown webhook is observed by real EventSource, then Retry-After blocks browser/provider reads while retaining the saved snapshot; DB membership revocation still clears private UI; responsive screenshots and no renderer/external-request errors",
   );
 }
 
@@ -507,9 +591,17 @@ async function run() {
     isolatedPglite: databaseUrl === null,
   });
   await seedRepository();
+  const boundedDatabaseUrl = new URL(database.databaseUrl);
+  boundedDatabaseUrl.searchParams.set(
+    "options",
+    `${boundedDatabaseUrl.searchParams.get("options") ?? ""} -c statement_timeout=5000 -c lock_timeout=5000`,
+  );
   prisma = createPrismaClient({
-    databaseUrl: database.databaseUrl,
+    databaseUrl: boundedDatabaseUrl.toString(),
     poolMax: 2,
+    poolConnectionTimeoutMs: 5_000,
+    transactionMaxWaitMs: 5_000,
+    transactionTimeoutMs: 5_000,
   });
   github = await startSkillsGitHubFixture({
     readPermissions: {
@@ -596,58 +688,77 @@ try {
       });
   process.exitCode = 1;
 } finally {
-  for (const close of [
-    () => browser?.close(),
-    () => app?.stop(),
-    async () => {
-      const current = await readFile(nextEnvPath, "utf8");
-      if (current === originalNextEnv) return;
-      const types =
-        receipt.compilerProfile === "low-memory-webpack"
-          ? path.join(output, "app-tmp/next/types")
-          : path.join(root, "apps/web/.next/dev/types");
-      const owned = `./${path.relative(path.dirname(nextEnvPath), types).replaceAll("\\", "/")}`;
-      await writeFile(
-        nextEnvPath,
-        restoreOwnedNextEnv(originalNextEnv, current, owned),
-      );
-    },
-    () => hooks?.close(),
-    () => github?.stop(),
-    () => gateway?.stop(),
-    () => prisma?.$disconnect(),
-    () => database?.close(),
-  ]) {
-    try {
-      await close();
-    } catch {
+  await cleanupFixture(
+    [
+      ["browser", () => browser?.close()],
+      ["Next", () => app?.stop()],
+      [
+        "Next generated metadata",
+        async () => {
+          const current = await readFile(nextEnvPath, "utf8");
+          if (current === originalNextEnv) return;
+          // The low-memory wrapper overrides distDir after Next appends /dev;
+          // captured generated imports therefore use app-tmp/next/types exactly.
+          const types =
+            receipt.compilerProfile === "low-memory-webpack"
+              ? path.join(output, "app-tmp/next/types")
+              : path.join(root, "apps/web/.next/dev/types");
+          const owned = `./${path.relative(path.dirname(nextEnvPath), types).replaceAll("\\", "/")}`;
+          await writeFile(
+            nextEnvPath,
+            restoreOwnedNextEnv(originalNextEnv, current, owned),
+          );
+        },
+      ],
+      ["webhooks", () => hooks?.close()],
+      ["GitHub", () => github?.stop()],
+      ["gateway", () => gateway?.stop()],
+      ["Prisma", () => prisma?.$disconnect()],
+      ["database", () => database?.close()],
+      [
+        "source evidence",
+        async () => {
+          const delta = createHash("sha256");
+          delta.update(
+            execFileSync("git", ["diff", "--binary", "HEAD"], { cwd: root }),
+          );
+          const files = execFileSync(
+            "git",
+            ["ls-files", "--others", "--exclude-standard", "-z"],
+            { cwd: root, encoding: "utf8" },
+          )
+            .split("\0")
+            .filter(Boolean)
+            .sort();
+          for (const file of files)
+            delta
+              .update(file + "\0")
+              .update(await readFile(path.join(root, file)));
+          receipt.worktreeDeltaSha256 = delta.digest("hex");
+        },
+      ],
+      [
+        "receipt",
+        async () => {
+          receipt.githubRequests = github?.requests ?? [];
+          receipt.externalRequests = externalRequests;
+          receipt.failedNavigations = failedNavigations;
+          receipt.pageErrors = pageErrors;
+          await writeFile(
+            path.join(output, "receipt.json"),
+            JSON.stringify(receipt, null, 2),
+          );
+        },
+      ],
+      [
+        "stdout receipt",
+        () => process.stdout.write(JSON.stringify(receipt, null, 2) + "\n"),
+      ],
+    ],
+    () => {
       receipt.cleanupFailure = true;
       process.exitCode = 1;
       receipt.passed = false;
-    }
-  }
-  const delta = createHash("sha256");
-  delta.update(
-    execFileSync("git", ["diff", "--binary", "HEAD"], { cwd: root }),
+    },
   );
-  const files = execFileSync(
-    "git",
-    ["ls-files", "--others", "--exclude-standard", "-z"],
-    { cwd: root, encoding: "utf8" },
-  )
-    .split("\0")
-    .filter(Boolean)
-    .sort();
-  for (const file of files)
-    delta.update(file + "\0").update(await readFile(path.join(root, file)));
-  receipt.worktreeDeltaSha256 = delta.digest("hex");
-  receipt.githubRequests = github?.requests ?? [];
-  receipt.externalRequests = externalRequests;
-  receipt.failedNavigations = failedNavigations;
-  receipt.pageErrors = pageErrors;
-  await writeFile(
-    path.join(output, "receipt.json"),
-    JSON.stringify(receipt, null, 2),
-  );
-  process.stdout.write(JSON.stringify(receipt, null, 2) + "\n");
 }

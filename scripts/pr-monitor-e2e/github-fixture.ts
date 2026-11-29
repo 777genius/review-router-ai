@@ -105,11 +105,12 @@ export function createGitHubFixture(
       };
     else if (endpoint.endsWith("/jobs")) {
       const previous = endpoint.includes("/attempts/1/");
+      const jobId = previous ? 91 : 92;
       body = {
         total_count: 1,
         jobs: [
           {
-            id: previous ? 91 : 92,
+            id: jobId,
             name: "TEST matrix / Linux / Node 26",
             status: previous || !queued ? "completed" : "queued",
             conclusion: previous ? "failure" : queued ? null : "success",
@@ -117,7 +118,7 @@ export function createGitHubFixture(
             started_at: previous || !queued ? "2026-11-28T12:00:20.000Z" : null,
             completed_at:
               previous || !queued ? "2026-11-28T12:03:00.000Z" : null,
-            html_url: `${githubUrl}/actions/runs/50/job/92`,
+            html_url: `${githubUrl}/actions/runs/50/job/${jobId}`,
           },
         ],
       };

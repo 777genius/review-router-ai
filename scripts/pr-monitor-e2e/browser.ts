@@ -22,6 +22,8 @@ import { PrMonitorAccessError } from "../../apps/web/src/server/pr-monitor/adapt
 import { createPrMonitorReader } from "../../apps/web/src/server/pr-monitor/composition/pr-monitor-reader.root.ts";
 import type { PrMonitorViewProps } from "../../apps/web/src/features/pr-monitor/index.ts";
 import { createGitHubFixture } from "./github-fixture.ts";
+import { observeMonitor } from "./browser-observation.ts";
+import { cleanupFixture } from "./runtime.ts";
 
 type Receipt = {
   readonly scope: string;
@@ -32,6 +34,7 @@ type Receipt = {
   error?: string;
   head?: string;
   worktreeDeltaSha256?: string;
+  cleanupFailures?: string[];
 };
 type MonitorQuery = {
   workspaceId?: string;
@@ -256,7 +259,7 @@ async function webhook(base: string, { valid = true, repositoryId = 2 } = {}) {
   const body = JSON.stringify(
     fixture.checkRunEvent({ installationId: 1, repositoryId }),
   );
-  return globalThis.fetch(`${base}/webhooks/github`, {
+  const response = await globalThis.fetch(`${base}/webhooks/github`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -265,7 +268,10 @@ async function webhook(base: string, { valid = true, repositoryId = 2 } = {}) {
       "x-hub-signature-256": `sha256=${valid ? createHmac("sha256", webhookSecret).update(body).digest("hex") : "0".repeat(64)}`,
     },
     body,
+    signal: globalThis.AbortSignal.timeout(15_000),
   });
+  await response.body?.cancel().catch(() => {});
+  return { status: response.status };
 }
 async function run() {
   await bundle();
@@ -296,6 +302,7 @@ async function run() {
     },
   ]);
   const page = await context.newPage();
+  const observed = await observeMonitor(page, scope);
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await Promise.all([
     page.waitForResponse(
@@ -308,6 +315,7 @@ async function run() {
   const ci = page.getByRole("region", { name: "CI lane", exact: true });
   await ci.getByText("Queued", { exact: true }).waitFor();
   await page.getByText("Live updates connected", { exact: true }).waitFor();
+  await observed.after(undefined);
   fixture.setPhase("passed");
   assert.equal((await webhook(base, { valid: false })).status, 401);
   assert.equal(revision, null);
@@ -376,7 +384,9 @@ async function run() {
     }
   await page.setViewportSize({ width: 1440, height: 1000 });
   fixture.setPhase("pushed");
-  await webhook(base);
+  const beforePush = await observed.revision();
+  assert.equal((await webhook(base)).status, 200);
+  await observed.after(beforePush);
   await ci.getByText("Queued", { exact: true }).waitFor({ timeout: 15_000 });
   await page
     .getByLabel(`Head commit ${"b".repeat(40)}`)
@@ -391,17 +401,29 @@ async function run() {
     .getByText(/GitHub has temporarily limited requests/)
     .first()
     .waitFor();
+  await observed.settled();
+  await page.getByText(/Showing a saved snapshot/).waitFor();
   const before = fixture.calls();
-  await webhook(base);
-  await page.waitForTimeout(400);
+  const beforeReads = observed.reads();
+  const beforeRevision = await observed.revision();
+  assert.equal((await webhook(base)).status, 200);
+  await observed.after(beforeRevision);
   assert.equal(fixture.calls(), before);
+  assert.equal(observed.reads(), beforeReads);
+  assert(await page.getByText(/Showing a saved snapshot/).isVisible());
+  assert(
+    await page
+      .getByLabel(`Head commit ${"b".repeat(40)}`)
+      .first()
+      .isVisible(),
+  );
   assert(
     await page
       .getByRole("button", { name: "Refresh", exact: true })
       .isDisabled(),
   );
   receipt.checks.push(
-    "Rate-limit retry deadline blocks SSE and manual refetch without discarding the prior snapshot",
+    "Successful webhook is observed by the browser's real EventSource; after reconciliation debounce, rate-limit retry deadline blocks browser/provider reads and manual refresh while the saved previous-head snapshot remains visible",
   );
   allowed = false;
   await page
@@ -428,28 +450,53 @@ try {
     error instanceof Error ? (error.stack ?? error.message) : String(error);
   process.exitCode = 1;
 } finally {
-  await browser?.close();
-  await app.close();
-  receipt.head = execFileSync("git", ["rev-parse", "HEAD"], {
-    cwd: root,
-    encoding: "utf8",
-  }).trim();
-  const hash = createHash("sha256");
-  hash.update(execFileSync("git", ["diff", "--binary", "HEAD"], { cwd: root }));
-  const files = execFileSync(
-    "git",
-    ["ls-files", "--others", "--exclude-standard", "-z"],
-    { cwd: root, encoding: "utf8" },
-  )
-    .split("\0")
-    .filter(Boolean)
-    .sort();
-  for (const file of files)
-    hash.update(file + "\0").update(await readFile(path.join(root, file)));
-  receipt.worktreeDeltaSha256 = hash.digest("hex");
-  await writeFile(
-    path.join(output, "receipt.json"),
-    JSON.stringify(receipt, null, 2),
+  await cleanupFixture(
+    [
+      ["browser", () => browser?.close()],
+      ["server", () => app.close()],
+      [
+        "source evidence",
+        async () => {
+          receipt.head = execFileSync("git", ["rev-parse", "HEAD"], {
+            cwd: root,
+            encoding: "utf8",
+          }).trim();
+          const hash = createHash("sha256");
+          hash.update(
+            execFileSync("git", ["diff", "--binary", "HEAD"], { cwd: root }),
+          );
+          const files = execFileSync(
+            "git",
+            ["ls-files", "--others", "--exclude-standard", "-z"],
+            { cwd: root, encoding: "utf8" },
+          )
+            .split("\0")
+            .filter(Boolean)
+            .sort();
+          for (const file of files)
+            hash
+              .update(file + "\0")
+              .update(await readFile(path.join(root, file)));
+          receipt.worktreeDeltaSha256 = hash.digest("hex");
+        },
+      ],
+      [
+        "receipt",
+        () =>
+          writeFile(
+            path.join(output, "receipt.json"),
+            JSON.stringify(receipt, null, 2),
+          ),
+      ],
+      [
+        "stdout receipt",
+        () => process.stdout.write(JSON.stringify(receipt, null, 2) + "\n"),
+      ],
+    ],
+    (step) => {
+      (receipt.cleanupFailures ??= []).push(step);
+      receipt.passed = false;
+      process.exitCode = 1;
+    },
   );
-  process.stdout.write(JSON.stringify(receipt, null, 2) + "\n");
 }

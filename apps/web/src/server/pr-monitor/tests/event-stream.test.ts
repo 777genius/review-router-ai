@@ -49,6 +49,47 @@ describe("PR Monitor scoped event stream", () => {
     expect((await stream.read()).done).toBe(true);
   });
 
+  it.each(["authorization", "cursor"])(
+    "stops following operations when the client disconnects during %s",
+    async (pendingOperation) => {
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let entered!: () => void;
+      const started = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      let authorizations = 0;
+      let reads = 0;
+      const stream = createPrMonitorEventStream({
+        authorize: async () => {
+          authorizations++;
+          if (pendingOperation === "authorization") {
+            entered();
+            await pending;
+          }
+        },
+        readRevision: async () => {
+          reads++;
+          if (pendingOperation === "cursor") {
+            entered();
+            await pending;
+          }
+          return "after-disconnect";
+        },
+        signal: new AbortController().signal,
+      }).getReader();
+      await started;
+      await stream.cancel();
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(authorizations).toBe(1);
+      expect(reads).toBe(pendingOperation === "authorization" ? 0 : 1);
+      expect((await stream.read()).done).toBe(true);
+    },
+  );
+
   it("stops work when the client disconnects and never exposes a thrown provider message", async () => {
     let reads = 0;
     const stream = createPrMonitorEventStream({
