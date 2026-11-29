@@ -3303,7 +3303,7 @@ async function fixture(
           executionRef,
           accountRef: "account-1",
           authorizationEpoch: 1,
-          deadline,
+          deadline: intent.deadline,
           state: "active",
         },
       });
@@ -3323,7 +3323,7 @@ async function fixture(
               executionRef,
               accountRef: "account-1",
               authorizationEpoch: 1,
-              deadline,
+              deadline: intent.deadline,
               state: "active",
             },
           },
@@ -3338,7 +3338,7 @@ async function fixture(
             bindingRevision: intent.bindingRevision,
             profileId: intent.profileId,
             limits: intent.limits,
-            expiresAt: deadline,
+            expiresAt: intent.deadline,
           },
         }),
       );
