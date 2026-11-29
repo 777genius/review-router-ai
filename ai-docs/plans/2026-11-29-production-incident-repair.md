@@ -1,6 +1,6 @@
 # Production incident repair and bounded diagnostics
 
-Status: approved after two independent critique rounds. Implementation has not started.
+Status: approved after two independent critique rounds. Implementation is in progress.
 Owner task: 2026-11-29 continuation of [investigation #1037](https://github.com/777genius/review-router-ai/pull/1037).
 
 ## Outcome and ownership
@@ -180,8 +180,8 @@ current main and existing changes before choosing an exact delivery base.
 - Carry the already validated transport request reference through native request
   context to failure emission. Do not accept it from provider content or headers.
 - Cover both responses.go failure emission and the legacy/chat failure emitter
-  in native*gateway_legacy_validation.go; NVIDIA chat uses the latter. Validate
-  exactly the existing identifier contract: /^[A-Za-z0-9*.:-]{1,128}$/.
+  in `native_gateway_legacy_validation.go`; NVIDIA chat uses the latter. Validate
+  exactly the existing identifier contract: `/^[A-Za-z0-9_.:-]{1,128}$/`.
 - Extend the Gateway closed parser for this field, preserving older records and
   rejection of malformed/extra fields, bounds and backpressure behavior.
 - Qualify and deliver the Gateway optional-field reader before the native emitter:
@@ -284,6 +284,11 @@ retention or query requirement cannot be met by the existing operator path.
   and recovery reviewer, and the native/Gateway reviewer. No remaining critical
   or major plan findings. Review identities refer to this task's independent
   agent workstreams; they are not GitHub user approvals or CI results.
-- Implementation and tests: not started.
-- Publication: not started.
+- Plan publication: `3eb4b06774cc5a64c71a543bb69e7d2bb651a281`, on main.
+- Implementation: parallel work branches for diagnostics, the privilege verifier,
+  and native/Gateway correlation. No implementation test result is claimed yet.
+- Execution constraint: the local executor disconnected after plan publication.
+  Continue source preparation and independent review through GitHub; compiler,
+  PostgreSQL and native subprocess results require actual CI execution.
+- Publication of implementation: pending exact-source verification.
 - Production: unchanged; no mutation or replay authorized by this source-only step.
