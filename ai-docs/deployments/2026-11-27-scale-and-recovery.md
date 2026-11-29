@@ -162,8 +162,10 @@ production rollout was performed by this merge task.
 
 ## Bounded dependency security follow-up (2026-11-29)
 
-Prepared from source `f371700e37def37db9c140c57fbe3a07917e10c4`, this follow-up
-updates four affected dependency entries and the required Vite child dependency:
+The initial update, prepared from `f371700e37def37db9c140c57fbe3a07917e10c4`,
+was published as `311650d8af3c31136e1a78a22101c37fe48fa772`. The subsequent
+four-file alignment starts from that source and updates the Vite/PostCSS
+resolution while retaining the source-map-js and Vitest/mocker pins:
 
 - `source-map-js` resolves to the first patched `1.2.2` for
   [GHSA-68fv-2mgg-jv7q](https://github.com/advisories/GHSA-68fv-2mgg-jv7q),
@@ -174,11 +176,21 @@ updates four affected dependency entries and the required Vite child dependency:
   [GHSA-qxg6-89mg-rqv8](https://github.com/advisories/GHSA-qxg6-89mg-rqv8).
   The current lint/format fixture admission pin follows the same version;
   historical `4.1.10` receipts retain their original source bindings.
-- Vite resolves to `8.1.6`, the patched release for the five reported
-  `8.1.5` advisories. Its parent-specific PostCSS override selects `8.5.17`,
-  satisfying Vite's declared range. The pre-existing global override and
-  Next-resolved PostCSS `8.5.14` remain unchanged; that resolved version does
-  not match Next's upstream manifest requirement and is not newly qualified here.
+- Vite resolves to `8.1.7`. The shared PostCSS override selects `8.5.23`,
+  matching the exact dependency declared by the existing
+  [Next 16.4.6](https://registry.npmjs.org/next/16.4.6) and satisfying
+  [Vite 8.1.7](https://registry.npmjs.org/vite/8.1.7)'s `^8.5.17` range.
+  The separate Vite-specific PostCSS override is removed. This alignment
+  follows the `8.1.6`/`8.5.17` update in `311650d8`; its earlier qualification
+  remains bound to that original dependency graph.
+
+Vite `8.1.7` is the patched 8.x release for
+[GHSA-p4f5-76q4-ffq7](https://github.com/vitejs/vite/security/advisories/GHSA-p4f5-76q4-ffq7).
+Its declared `rolldown ~1.1.7` resolves to `1.1.8`, with matching platform
+bindings. PostCSS `8.5.23` is outside the affected `<=8.5.17` range of
+[GHSA-r28c-9q8g-f849](https://github.com/postcss/postcss/security/advisories/GHSA-r28c-9q8g-f849);
+its declared `nanoid ^3.3.16` resolves to `3.3.20`. These child updates are
+part of the generated dependency closure, not additional workspace overrides.
 
 The immutable subscription-runtime source remains
 `c7543bc716411a5f899a790a735d09ed2530f779`, and the Gateway archive retains
@@ -195,6 +207,17 @@ pnpm `11.28.7` and lifecycle scripts disabled. Local graph, formatting and
 focused unit checks must be recorded separately from required current-source CI.
 Existing unrelated peer/dependency-contract deviations retain their previous
 scope; this change does not claim a clean peer graph or deployed qualification.
+
+The alignment was locally qualified on Node `24.22.3` with pnpm `11.28.7`.
+The stock frozen lock-only check covered all 57 workspace projects and left
+the generated lock unchanged. An exact 408-record dependency projection from
+that lock supplied the existing checks; it was installed frozen with lifecycle
+scripts disabled. The unmodified `pnpm lint:qualify` entrypoint passed its
+original strict TypeScript `7.0.2` project, all 47 native formatter goldens and
+all 90 safety/qualification cases, with input custody and cleanup confirmed.
+The six owning unit files passed all 180 cases with no skips. This is scoped
+local evidence; current-source CI, whole-workspace build and final image/browser/
+PG qualification remain separate requirements.
 
 Ordinary application image rollout through the existing release process is
 sufficient; no migration, secret or activation is added. Both environment
