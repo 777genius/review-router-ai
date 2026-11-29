@@ -25,7 +25,14 @@ const webhookDeliveryMigrationNames = [
   "000167_webhook_recovery_intent",
 ];
 const webhookReceiptOrderMigrationName = "000168_webhook_receipt_order_indexes";
-const checkout172 = currentFull.filter(
+const identityCheckoutMigrationNames = [
+  "000169_central_identity_sessions",
+  "000170_github_connection_consent",
+];
+const checkout173 = currentFull.filter(
+  (row) => !identityCheckoutMigrationNames.includes(row.migrationName),
+);
+const checkout172 = checkout173.filter(
   (row) => row.migrationName !== webhookReceiptOrderMigrationName,
 );
 const predecessorFull = checkout172.filter(
@@ -193,8 +200,12 @@ describe("trusted historical96 checkout reader", () => {
     expect(full[96]?.migrationName).toBe(
       "000098_certified_fork_effect_archive",
     );
-    expect(currentFull).toHaveLength(173);
-    expect(currentFull.at(-1)?.migrationName).toBe(
+    expect(currentFull).toHaveLength(175);
+    expect(currentFull.slice(-2).map((row) => row.migrationName)).toEqual(
+      identityCheckoutMigrationNames,
+    );
+    expect(checkout173).toHaveLength(173);
+    expect(checkout173.at(-1)?.migrationName).toBe(
       webhookReceiptOrderMigrationName,
     );
     expect(checkout172).toHaveLength(172);
@@ -218,15 +229,19 @@ describe("trusted historical96 checkout reader", () => {
     expect(reader).toHaveBeenCalledWith();
     reader.mockReturnValue([
       ...currentFull,
-      { migrationName: "000169_unknown", checksum: "0".repeat(64) },
+      { migrationName: "000171_unknown", checksum: "0".repeat(64) },
     ]);
     expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
       "render_historical96_checkout_rejected:count",
     );
   });
 
-  it.each([...webhookDeliveryMigrationNames, webhookReceiptOrderMigrationName])(
-    "rejects altered checkout-only webhook migration %s before returning historical96",
+  it.each([
+    ...webhookDeliveryMigrationNames,
+    webhookReceiptOrderMigrationName,
+    ...identityCheckoutMigrationNames,
+  ])(
+    "rejects altered checkout-only migration %s before returning historical96",
     (migrationName) => {
       reader.mockReturnValueOnce(
         currentFull.map((row) =>
@@ -243,6 +258,7 @@ describe("trusted historical96 checkout reader", () => {
 
   it.each([
     { checkout: currentFull },
+    { checkout: checkout173 },
     { checkout: checkout172 },
     { checkout: predecessorFull },
     {

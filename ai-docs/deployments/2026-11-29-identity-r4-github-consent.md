@@ -202,6 +202,89 @@ Their targeted validation and ordinary final-head/resulting-main CI remain
 separate requirements. No unexecuted local PostgreSQL check, later-tree native
 pass, merge completion or environment rollout is inferred from these receipts.
 
+### Current catalog admission and generated-runtime follow-up
+
+The three test-harness changes above were qualified on consumer
+`a518fed7009a104412586434f81c4e7bd143bb9e` by
+[run 46284600066](https://github.com/agent-teams-ai/identity/actions/runs/46284600066),
+using immutable helper `3a9417b9fb1057668188498400f6910144f61905`.
+Provider Accounts C1 passed all 48 unit and 27 PostgreSQL cases, its native
+typechecks/build, schema validation and architecture checks. Operator S applied
+all 175 migrations and passed both owning gateway-grant and policy/CAS cases.
+Its separate H-mode case retained the owning workflow's existing skip; this is
+not a three-case pass. Both jobs verified the exact source before and after
+execution and completed disposable PostgreSQL cleanup.
+
+Ordinary [CI 46282770319](https://github.com/777genius/review-router-ai/actions/runs/46282770319)
+then exposed two independent integration blockers on the same tree. The database
+contract job and both historical89 recovery jobs rejected the 175-entry checkout
+with `render_schema_handoff_rejected:checkout_extension`; their blocked cases
+did not execute. The managed prerequisites job reached the same admission error.
+The dedicated authority contract also rejected the two unclassified migrations
+through `resolvePreReleaseMigrationExclusions`. This contract runs on full-tier
+pull requests; only its later activation-adversarial/evidence steps and the
+separate full PG16-to-PG17 rehearsal retain their PR-specific skip conditions.
+Source/certification separately reported `conflict_runtime_bundle_stale` after
+the rotating-action smoke passed. Neither failure changes the earlier R3/R4
+receipt scope, and successful browser tests do not replace these ordinary gates.
+
+The checkout-catalog correction admits exactly the two ordered Identity tail
+migrations, with SHA-256 values
+`e91efe3edd03346fe3ddbc928a69550308a217990f549ea4f0a1688fe5ed726d`
+for `000169_central_identity_sessions` and
+`d9dbf5ad0335fb258d303fcd233081006108a3ae4a0188d81ce4a05307dec001`
+for `000170_github_connection_consent`. It then delegates the preceding 173
+entries to the unchanged earlier validator. Historical96 and pre-release fixture
+classification exclude just those two additional checkout migrations. Frozen
+92/96/160/161/173 histories and all SQL files remain unchanged. The three owning
+suites retain previous-catalog cases and reject changed checksums, missing,
+renamed, reordered or unknown future entries.
+
+[Native qualification 46289892447](https://github.com/agent-teams-ai/identity/actions/runs/46289892447)
+on helper `389e329ebfdda624986c1bb182f7561c1d7b92c1` applied exactly the six-file
+overlay to the complete `a518fed7` checkout and passed all 342 cases: 126 policy,
+82 historical96, 133 rollout-unit and one standalone runtime case. There were
+zero failures, skips or todos. Native Oxc formatting, offline Prisma generation,
+the owning runtime generator, source-parity check and full existing Action
+artifact smoke also passed with the unchanged toolchain.
+
+The generated `action-dist/conflict-runtime.cjs` is Git blob
+`f511c673e6c894141873766a2aadbb3c4919c35c`, 656,979 bytes, SHA-256
+`04d565e986a329672528eb8448624fea5bc2040bf67fbb5a83be11dc53050489`.
+The complete catalog-plus-artifact tree is
+`6d76cbc5b246bf59b1d5d7200fe79ed4989f31e6`, with 5,180 files and 5,173
+unchanged. Independent readers verified the actual job, all 14 successful
+steps, exact producer/lock inputs and all 214 output chunks. The
+[retained evidence packet](https://api.github.com/repos/777genius/review-router-ai/git/blobs/8f09df78e869a97d7b8939f9cfab10c6f72e994b)
+contains the full actual log and bounded receipt. Artifact `15321895922` was
+retained; this review does not claim an independent ZIP-member inspection.
+
+The ordinary unit run also exposed six stale TEST fixtures. Three whole-module
+auth mocks need the existing configured App-slug resolver. The sign-in test
+now requires exactly `read:user user:email`; repository permission remains a
+separate consent concern. A historical projection excludes just migrations
+169/170 while keeping its 161-entry/hash oracles, and the full-checkout custody
+test explicitly expects 175 entries ending at migration 170. Actor, live
+permission, authorization-order, cache-write, role and credential-redaction
+assertions remain intact. These six files contain 84 existing cases and change
+no product auth implementation.
+
+The first targeted fixture attempt,
+[run 46291348167](https://github.com/agent-teams-ai/identity/actions/runs/46291348167)
+on helper `d77c94a30d6e5d6fec2a91ca4cb7b2d9d9316f5c`, passed 83 of 84 cases.
+A second independent historical160 comparison still included migrations
+169/170. The test-only follow-up excludes exactly those two rows there as well;
+the 160-entry, checksum and complete ordered-array assertions remain unchanged.
+No successful fixture result or completed documentation export is claimed for
+that first attempt.
+
+Targeted [fixture qualification](https://github.com/agent-teams-ai/identity/actions/runs/46291971079) on helper `ccf924b1b7b86d1b6924e677860b7cdc19d89b0a` passed all 84 existing cases across the six owning suites, with zero failures, skips or todos. Native formatting and source closure were also verified. These results retain their exact fixture input scope; ordinary final-head and resulting-main gates remain separate.
+
+The earlier incomplete-donor local attempt is not acceptance; the full hosted
+342-case result above supplies the catalog qualification. Ordinary final-head
+and resulting-main gates remain required. No release, environment rollout,
+installed catalog or production authority change is inferred.
+
 ### Historical R4 preparation
 
 [Native run 46234674625](https://github.com/agent-teams-ai/identity/actions/runs/46234674625/job/141257956048)

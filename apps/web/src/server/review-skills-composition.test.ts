@@ -22,6 +22,7 @@ vi.mock("./prisma", () => ({
 }));
 vi.mock("next-auth", () => ({ getServerSession: h.session }));
 vi.mock("@reviewrouter/features-auth", () => ({
+  resolveGitHubUserAuthorizationAppSlug: () => "reviewrouter-test",
   readGitHubUserAuthorizationAuthority: async () => ({
     appSlug: "reviewrouter-test",
     revision: 0,

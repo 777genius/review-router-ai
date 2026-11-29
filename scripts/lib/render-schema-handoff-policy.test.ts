@@ -62,8 +62,16 @@ const webhookDeliveryMigrationNames = [
   "000167_webhook_recovery_intent",
 ];
 const webhookReceiptOrderMigrationName = "000168_webhook_receipt_order_indexes";
-const readPreReceiptOrderCheckoutInventory = () =>
+const identityCheckoutMigrationNames = [
+  "000169_central_identity_sessions",
+  "000170_github_connection_consent",
+];
+const readPreIdentityCheckoutInventory = () =>
   readRenderManagedCheckoutInventory().filter(
+    (row) => !identityCheckoutMigrationNames.includes(row.migrationName),
+  );
+const readPreReceiptOrderCheckoutInventory = () =>
+  readPreIdentityCheckoutInventory().filter(
     (row) => row.migrationName !== webhookReceiptOrderMigrationName,
   );
 const readPreWebhookCheckoutInventory = () =>
@@ -242,6 +250,7 @@ const canonicalPrismaMigrationNames =
       !reliabilityMigrationNames.includes(name) &&
       !webhookDeliveryMigrationNames.includes(name) &&
       name !== webhookReceiptOrderMigrationName &&
+      !identityCheckoutMigrationNames.includes(name) &&
       name !== usageMemberReportIndexName &&
       name !== verifiedReplyMigrationName &&
       name !== gatewayAllocationsMigrationName &&
@@ -629,8 +638,66 @@ const canonicalPrefix = (count: number) =>
   canonicalPrismaMigrationNames.slice(0, count);
 
 describe("explicit checkout partition with an unchanged managed92 validator", () => {
-  it("admits only the exact receipt-order checkout173 and retains checkout172", () => {
+  it("admits only the exact identity checkout175 and retains checkout173", () => {
     const current = readRenderManagedCheckoutInventory();
+    expect(current).toHaveLength(175);
+    expect(current.slice(-2)).toEqual([
+      {
+        migrationName: "000169_central_identity_sessions",
+        checksum:
+          "e91efe3edd03346fe3ddbc928a69550308a217990f549ea4f0a1688fe5ed726d",
+      },
+      {
+        migrationName: "000170_github_connection_consent",
+        checksum:
+          "d9dbf5ad0335fb258d303fcd233081006108a3ae4a0188d81ce4a05307dec001",
+      },
+    ]);
+    expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(catalog);
+    const predecessor = readPreIdentityCheckoutInventory();
+    expect(predecessor).toHaveLength(173);
+    expect(partitionRenderSchemaHandoffCheckout(predecessor)).toEqual(catalog);
+    for (const changed of [
+      ...identityCheckoutMigrationNames.map((migrationName) =>
+        current.map((row) =>
+          row.migrationName === migrationName
+            ? { ...row, checksum: "0".repeat(64) }
+            : row,
+        ),
+      ),
+      ...identityCheckoutMigrationNames.map((migrationName) =>
+        current.filter((row) => row.migrationName !== migrationName),
+      ),
+      ...identityCheckoutMigrationNames.map((migrationName) =>
+        current.map((row) =>
+          row.migrationName === migrationName
+            ? { ...row, migrationName: `${migrationName.slice(0, 6)}_unknown` }
+            : row,
+        ),
+      ),
+      current.map((row) =>
+        row.migrationName === webhookReceiptOrderMigrationName
+          ? { ...row, checksum: "0".repeat(64) }
+          : row,
+      ),
+      [
+        ...current,
+        { migrationName: "000171_unknown", checksum: "0".repeat(64) },
+      ],
+    ])
+      expect(() => partitionRenderSchemaHandoffCheckout(changed)).toThrow(
+        "checkout_extension",
+      );
+    expect(() =>
+      partitionRenderSchemaHandoffCheckout([
+        ...predecessor,
+        ...current.slice(-2).reverse(),
+      ]),
+    ).toThrow("checkout_catalog");
+  });
+
+  it("admits only the exact receipt-order checkout173 and retains checkout172", () => {
+    const current = readPreIdentityCheckoutInventory();
     expect(current).toHaveLength(173);
     expect(current.at(-1)).toEqual({
       migrationName: webhookReceiptOrderMigrationName,
@@ -3139,6 +3206,8 @@ describe("complete filesystem checkout inventory", () => {
       { recursive: true },
     );
     if (count !== undefined) {
+      for (const name of identityCheckoutMigrationNames)
+        rmSync(join(migrations, name), { recursive: true });
       rmSync(join(migrations, webhookReceiptOrderMigrationName), {
         recursive: true,
       });
@@ -3255,11 +3324,15 @@ describe("complete filesystem checkout inventory", () => {
     };
   }
 
-  it("reads merged checkout173 and every previous checkout as identical frozen92 rows", async () => {
+  it("reads merged checkout175 and every previous checkout as identical frozen92 rows", async () => {
     const fixture = await checkout();
     const inventory = readdirSync(fixture.migrations).sort();
     expect(inventory).toEqual(fixture.canonical.canonicalPrismaMigrationNames);
-    expect(inventory).toHaveLength(173);
+    expect(inventory).toHaveLength(175);
+    expect(fixture.read()).toEqual(catalog);
+    for (const name of identityCheckoutMigrationNames)
+      rmSync(join(fixture.migrations, name), { recursive: true });
+    expect(readdirSync(fixture.migrations)).toHaveLength(173);
     expect(fixture.read()).toEqual(catalog);
     rmSync(join(fixture.migrations, webhookReceiptOrderMigrationName), {
       recursive: true,
@@ -3755,24 +3828,33 @@ describe("complete filesystem checkout inventory", () => {
       if (
         name === usageMemberReportIndexName ||
         name === credentialImportMigrationName ||
-        name === nativeConnectionMigrationName
+        name === nativeConnectionMigrationName ||
+        name === webhookReceiptOrderMigrationName
       ) {
         expect(() => fixture.read()).toThrow("checkout_extension");
         const extensions = [
-          webhookReceiptOrderMigrationName,
-          ...webhookDeliveryMigrationNames,
-          ...(name === nativeConnectionMigrationName
+          ...identityCheckoutMigrationNames,
+          ...(name === webhookReceiptOrderMigrationName
             ? []
-            : [nativeConnectionMigrationName, ...reliabilityMigrationNames]),
-          ...(name === usageMemberReportIndexName
-            ? [
-                credentialImportMigrationName,
-                reviewerPlanV2MigrationName,
-                providerQuotaMigrationName,
-                claudeApiKeyMigrationName,
-                verifiedReplyMigrationName,
-              ]
-            : []),
+            : [
+                webhookReceiptOrderMigrationName,
+                ...webhookDeliveryMigrationNames,
+                ...(name === nativeConnectionMigrationName
+                  ? []
+                  : [
+                      nativeConnectionMigrationName,
+                      ...reliabilityMigrationNames,
+                    ]),
+                ...(name === usageMemberReportIndexName
+                  ? [
+                      credentialImportMigrationName,
+                      reviewerPlanV2MigrationName,
+                      providerQuotaMigrationName,
+                      claudeApiKeyMigrationName,
+                      verifiedReplyMigrationName,
+                    ]
+                  : []),
+              ]),
         ];
         const saved = extensions.map((migrationName) => {
           const extensionDirectory = join(fixture.migrations, migrationName);
@@ -3790,9 +3872,6 @@ describe("complete filesystem checkout inventory", () => {
             extensionBytes,
           );
         }
-      } else if (name === webhookReceiptOrderMigrationName) {
-        // Removing only this additive tail restores the exact checkout172.
-        expect(fixture.read()).toEqual(catalog);
       } else expect(() => fixture.read()).toThrow();
       mkdirSync(directory);
       writeFileSync(sql, bytes);

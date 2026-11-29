@@ -350,6 +350,21 @@ const webhookDeliveryCheckoutExtension = Object.freeze([
   }),
 ]);
 
+// Identity sessions and GitHub consent use ordinary Prisma deployment. Bind both
+// checkout175 additions before applying the unchanged checkout173 validator.
+const identityCheckoutExtension = Object.freeze([
+  Object.freeze({
+    migrationName: "000169_central_identity_sessions",
+    checksum:
+      "e91efe3edd03346fe3ddbc928a69550308a217990f549ea4f0a1688fe5ed726d",
+  }),
+  Object.freeze({
+    migrationName: "000170_github_connection_consent",
+    checksum:
+      "d9dbf5ad0335fb258d303fcd233081006108a3ae4a0188d81ce4a05307dec001",
+  }),
+]);
+
 export function partitionRenderSchemaHandoffCheckout(catalog) {
   if (
     !Array.isArray(catalog) ||
@@ -362,6 +377,29 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
+  if (
+    catalog.some((row) =>
+      identityCheckoutExtension.some(
+        (extension) => extension.migrationName === row.migrationName,
+      ),
+    )
+  ) {
+    const tail = catalog.slice(-identityCheckoutExtension.length);
+    if (
+      catalog.length !== 175 ||
+      identityCheckoutExtension.some((extension, index) => {
+        const row = tail[index];
+        return (
+          row.migrationName !== extension.migrationName ||
+          row.checksum !== extension.checksum
+        );
+      })
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(
+      catalog.slice(0, -identityCheckoutExtension.length),
+    );
+  }
   // Admit the exact additive receipt-order index after checkout172. The existing
   // validator still binds every predecessor and the frozen managed92 inventory.
   const webhookReceiptOrderMigration = catalog.find(

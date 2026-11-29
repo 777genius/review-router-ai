@@ -55,7 +55,7 @@ describe("auth env", () => {
     });
   });
 
-  it("requests repository OAuth scope for review thread resolution", async () => {
+  it("requests only identity OAuth scopes for sign-in", async () => {
     vi.stubEnv("GITHUB_APP_CLIENT_ID", "client");
     vi.stubEnv("GITHUB_APP_CLIENT_SECRET", "client-secret");
     vi.resetModules();
@@ -75,7 +75,7 @@ describe("auth env", () => {
 
     expect(provider).toBeDefined();
     expect(provider?.options?.authorization?.params?.scope?.split(" ")).toEqual(
-      expect.arrayContaining(["read:user", "user:email", "repo"]),
+      ["read:user", "user:email"],
     );
   });
 

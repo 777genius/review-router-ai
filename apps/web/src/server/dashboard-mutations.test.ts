@@ -32,6 +32,7 @@ vi.mock("next-auth", () => ({
 }));
 
 vi.mock("@reviewrouter/features-auth", () => ({
+  resolveGitHubUserAuthorizationAppSlug: () => "reviewrouter-test",
   assertWorkspaceMutationAllowed: mocks.assertWorkspaceMutationAllowed,
   listVisibleWorkspaceScope: vi.fn(),
   PrismaWorkspaceAccessRepository: class PrismaWorkspaceAccessRepository {},

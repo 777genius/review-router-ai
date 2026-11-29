@@ -128,6 +128,19 @@ auth bridge and strict 175-entry migration inventory. Product code and the six
 UI blobs stay exact; these later test inputs require separate validation and
 ordinary final-head/resulting-main CI.
 
+The later [catalog and runtime follow-up](2026-11-29-identity-r4-github-consent.md#current-catalog-admission-and-generated-runtime-follow-up)
+records actual C1 qualification (48 unit / 27 PostgreSQL cases) and both Operator S
+cases on `a518fed7` in run `46284600066`; the separate existing H-mode skip
+remains explicit. Ordinary CI then exposed checkout admission limited to 173
+migrations and a stale generated conflict runtime. The checksum-bound correction
+preserves historical catalogs, and native run `46289892447` passed all 342
+targeted cases, owning formatting, runtime generation/parity and Action smoke.
+
+The six later TEST fixture corrections passed all 84 existing cases in [native qualification](https://github.com/agent-teams-ai/identity/actions/runs/46291971079) on helper `ccf924b1b7b86d1b6924e677860b7cdc19d89b0a`, with zero failures, skips or todos. Native formatting and source closure were also verified; product auth code remains unchanged.
+
+The ordinary final-head and resulting-main checks retain their own scope.
+Staging and production remain pending.
+
 [Identity R3 TEST live proof](2026-11-29-identity-r3-live-proof.md)
 now has fresh qualification on joined consumer `840212f1` and producer
 `5b51856e`. Run `46279056085`, job `141396835011`, through Identity caller

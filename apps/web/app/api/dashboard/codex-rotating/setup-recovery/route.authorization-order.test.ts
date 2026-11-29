@@ -20,6 +20,7 @@ vi.mock("next-auth", () => ({
     }),
 }));
 vi.mock("@reviewrouter/features-auth", () => ({
+  resolveGitHubUserAuthorizationAppSlug: () => "reviewrouter-test",
   assertWorkspaceMutationAllowed: () =>
     Promise.reject(new Error("workspace_mutation_forbidden:missing_role")),
   listVisibleWorkspaceScope: vi.fn(),
