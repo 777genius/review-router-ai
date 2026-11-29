@@ -36,7 +36,7 @@ END $$;
 RESET ROLE;
 SQL
 docker_run exec -i "$name" psql -v ON_ERROR_STOP=1 -U postgres < "$repo_root/packages/platform/db/prisma/migrations/000169_review_resolution_repository_lock/migration.sql"
-node --import tsx "$repo_root/scripts/write-installation-acl-test-fragment.mjs" --resolution-lock |
+node --import tsx "$repo_root/scripts/write-installation-acl-test-fragment.ts" --resolution-lock |
   docker_run exec -i "$name" psql -v ON_ERROR_STOP=1 -U postgres
 docker_run exec -i "$name" psql -v ON_ERROR_STOP=1 -U postgres <<'SQL'
 DO $$

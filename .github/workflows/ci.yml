@@ -199,8 +199,8 @@ jobs:
             sleep 1
           done
           [ "$ready" = true ] || { docker logs "$container_id"; exit 1; }
-          node --import tsx scripts/write-installation-acl-test-fragment.mjs > "$acl_fragment"
-          node --import tsx scripts/write-installation-acl-test-fragment.mjs --closed-gate > "$gate_fragment"
+          node --import tsx scripts/write-installation-acl-test-fragment.ts > "$acl_fragment"
+          node --import tsx scripts/write-installation-acl-test-fragment.ts --closed-gate > "$gate_fragment"
           RR_INSTALLATION_GATE_SQL="$gate_fragment" RR_INSTALLATION_ACL_FRAGMENT_SQL="$acl_fragment" bash deploy/hetzner/db-grants/worker-repository-sync.test.sh \
             docker exec -i "$container_id" psql -h 127.0.0.1 -U postgres
       - name: Run digest-pinned activation adversarial proof

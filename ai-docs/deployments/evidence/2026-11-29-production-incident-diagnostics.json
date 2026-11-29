@@ -4,7 +4,9 @@
     "reviewRouterCommit": "2d724b407ceefd6f8ea043b3c49ac536eb4e3e8f",
     "reviewRouterTree": "71c2c6816ddc936b6a7e0d2f97d6dfe390992ebe",
     "gatewayCommit": "d685b131ab83383b23408612ab085d6a977c48a7",
-    "nativeCommit": "0744b4aeb66675f7e45fb58757dded80696c1c26"
+    "nativeCommit": "8f47de2ca2b7d1ab7e596188869c8521526dd241",
+    "reviewRouterWorkerMain": "6dcf6e1c924f0d6bfcf152f9830a0537987e3663",
+    "dependencyQualificationCommit": "6ca9af0f68721f771723532017dbd8911497022b"
   },
   "localQualification": {
     "reviewRouter": {
@@ -16,7 +18,17 @@
       "existingBehaviorTests": 90,
       "scopedStrictTypes": "passed",
       "lintFormatArchitecture": "passed",
-      "fullTooling": "memory_limit_before_completion"
+      "fullTooling": "passed",
+      "fullToolingEvidence": {
+        "commit": "8d4854432c806ddc511a3d065aaf032f5f8aa1c8",
+        "tree": "4161aa83ec13db2f5314bfae8255aa08569909c8",
+        "node": "24.21.0",
+        "typescript": "7.0.2",
+        "sharedBuildExitCode": 0,
+        "compilerExitCode": 0,
+        "sourceTreeUnchanged": true,
+        "previousAttempts": "Earlier local memory-limit attempts and missing shared-build prerequisites are superseded by this actual full tooling PASS."
+      }
     },
     "postgresql": {
       "version": "17.12",
@@ -29,13 +41,11 @@
       "artifactSha256": "019d07c699c61188efadcf8eaf83c27c78ffdb2b8a9270fd9a299f47e23c20c9",
       "testExitCode": 0,
       "clusterStopped": true,
-      "clusterRemoved": true
+      "clusterRemoved": true,
+      "scope": "Helper migrations and open-role contract unchanged in dependency 6ca9af0; new closed-gate lifecycle requires the dependency owner's separate pinned PG17 qualification."
     },
     "gateway": {
-      "node": [
-        "26.11.1",
-        "24.21.0"
-      ],
+      "node": ["26.11.1", "24.21.0"],
       "typescript": "7.0.2",
       "pnpm": "11.28.2",
       "domainTestsPerLane": 163,
@@ -53,14 +63,191 @@
     "P2Final": "approved",
     "P3": "approved"
   },
-  "requiredCi": "pending",
+  "requiredCi": "reviewRouter_pending_gateway_and_native_passed",
   "staging": "not_executed",
   "production": "not_executed",
   "historicalDossierRepair": "not_performed_missing_writer_preimage_and_version",
   "sourceDelivery": {
-    "worker": "included_in_this_delivery",
+    "workerMain": "6dcf6e1c924f0d6bfcf152f9830a0537987e3663",
     "verifier": "pending_actual_pr1040_integration",
     "gatewayMain": "d685b131ab83383b23408612ab085d6a977c48a7",
-    "nativeCandidate": "8f47de2ca2b7d1ab7e596188869c8521526dd241"
+    "nativeMain": "8f47de2ca2b7d1ab7e596188869c8521526dd241",
+    "sourceOrder": "gateway_reader_then_native_emitter"
+  },
+  "ciQualification": {
+    "gateway": {
+      "head": "d685b131ab83383b23408612ab085d6a977c48a7",
+      "conclusion": "success",
+      "runIds": [46265005208, 46265005183, 46265005187, 46265005616],
+      "nodeLanes": ["26.11.1", "24.21.0"],
+      "kernelTestsPerLane": 163
+    },
+    "native": {
+      "head": "8f47de2ca2b7d1ab7e596188869c8521526dd241",
+      "conclusion": "success",
+      "runIds": [46265842338, 46265842343, 46265842328],
+      "qualificationJobId": 141355494934,
+      "go": "1.27.4",
+      "httpRaceTest": "passed",
+      "nvidiaServiceTest": "passed"
+    },
+    "crossRepository": {
+      "actualNativeRecords": 3,
+      "gatewayFixtureAllFields": "exact_semantic_match",
+      "capturedBytesToParserRuntime": "passed",
+      "proof": {
+        "result": "PASS",
+        "nativeRevision": "8f47de2ca2b7d1ab7e596188869c8521526dd241",
+        "nativeCIJob": "https://github.com/agent-teams-ai/sub2api-standalone/actions/runs/46265842343/job/141355494934",
+        "gatewayRevision": "d685b131ab83383b23408612ab085d6a977c48a7",
+        "gatewayParserBlob": "f3e4c8e1356ed23b63b4876f8aa2148f56e0a311",
+        "node": "v24.21.0",
+        "contractDependencyPreparation": "Node24.21.0 built-in stripTypeScriptTypes; 9 exact source modules, no bundling or code edits",
+        "zod": "4.6.7",
+        "verifiedSourceBlobs": 16,
+        "nativeCIJSONFraming": "Exact JSON substrings captured by real HTTP subprocess test; LF framing added after extraction from timestamped CI logs",
+        "inputSHA256": "10bd0fea0517af36ccbe4e508720ac832520e7504bcf7c55c9addb424973217c",
+        "modes": [
+          {
+            "chunkBytes": 391,
+            "records": 3,
+            "allFieldsPreserved": true
+          },
+          {
+            "chunkBytes": 7,
+            "records": 3,
+            "allFieldsPreserved": true
+          },
+          {
+            "chunkBytes": 1,
+            "records": 3,
+            "allFieldsPreserved": true
+          }
+        ],
+        "forwarded": [
+          {
+            "event": "gateway_native_response_failure",
+            "phase": "http_status",
+            "request_ref": "_request:502.2",
+            "http_status": 502
+          },
+          {
+            "event": "gateway_native_response_failure",
+            "phase": "http_status",
+            "request_ref": "request-429",
+            "http_status": 429,
+            "rate_limit": {
+              "headers": {
+                "Retry-After": "7"
+              }
+            }
+          },
+          {
+            "event": "gateway_native_response_failure",
+            "phase": "http_status",
+            "request_ref": "nvidia-request-429",
+            "http_status": 429
+          }
+        ],
+        "boundary": "Recorded native HTTP subprocess bytes executed through exact Gateway parser; this is not a live deployment or simultaneous cross-process E2E run"
+      },
+      "sourceManifest": [
+        {
+          "path": "services/account-gateway/src/native-response-diagnostics.ts",
+          "git_blob_sha": "f3e4c8e1356ed23b63b4876f8aa2148f56e0a311",
+          "sha256": "d7c730c419dfe784859eddaf349fa105469f102ac57e47ce7565a2552b1e54d5"
+        },
+        {
+          "path": "services/account-gateway/src/facade-ingress.ts",
+          "git_blob_sha": "07912e4af6b6b7ba1a0d1970ad4cf1c19dd0b906",
+          "sha256": "435b643084b78b867d4fcedc82e8af8d0c9af1b1de025b0863d0bb17f299abf1"
+        },
+        {
+          "path": "services/account-gateway/src/native-wire.ts",
+          "git_blob_sha": "2592076ef8244c63fa5c05c90bf0f37a306145ea",
+          "sha256": "fabb0b8e0641bc47f3aaeed9f8b6ca67febdc3ee52621adb9e2d8b4c16f14447"
+        },
+        {
+          "path": "services/account-gateway/src/domain.ts",
+          "git_blob_sha": "6f36183b4695ed64a62be0891d629d8e48183c7f",
+          "sha256": "a536a72a483ce4f4e3460ff7541738fe9baeb7d4e551cd403da25159b05a9e6f"
+        },
+        {
+          "path": "services/account-gateway/src/usage.ts",
+          "git_blob_sha": "e71a2271b8c66a9c16a6489bb6881e5d8aa7bf13",
+          "sha256": "575360a2d2e5b876f03f50f77a616233e93bc03ecd9069fb7b3c7c314a789aee"
+        },
+        {
+          "path": "services/account-gateway/src/service-admission.ts",
+          "git_blob_sha": "72dd1e275bf617a74e7928faa65ae55ed65ba929",
+          "sha256": "e98c36131b04cf1e79eba5882efaa0fb297fcfa13992de4ad3bb33535258cf2d"
+        },
+        {
+          "path": "packages/account-gateway/src/contracts/index.ts",
+          "git_blob_sha": "a3a7fdf04f6a1e6b854256c6fb5aad9b772896b9",
+          "sha256": "da4edcd1a9dccebd623154e998834d6437de4bb65167639600775265688649d0"
+        },
+        {
+          "path": "packages/account-gateway/package.json",
+          "git_blob_sha": "a41ced6e39519d392a457078f721ce35cfb86782",
+          "sha256": "f6d8a4ce3ad01fc251af7ae611c680c203024955990f28e73abf3973426a8cae"
+        },
+        {
+          "path": "packages/account-gateway/src/features/facade-client/contracts/account-info.ts",
+          "git_blob_sha": "88f93f3e22e28ab2234f4df04e1d36184b4cd03f",
+          "sha256": "bccb92a4a04f9d8eafbb49ce1b28a1c2f55d59d725d1a47417505debe16411fb"
+        },
+        {
+          "path": "packages/account-gateway/src/features/facade-client/contracts/connections-v3.ts",
+          "git_blob_sha": "04053bcbecbc8636df3214e755ca44faa3379b1e",
+          "sha256": "f24ced80ef28ab0e9b5482e01e48fd8cda4031ff65ced754656a19a6a87b8bee"
+        },
+        {
+          "path": "packages/account-gateway/src/features/facade-client/contracts/core.ts",
+          "git_blob_sha": "8d1f34a3fd925eddd3a47b26140071d4c188c3e9",
+          "sha256": "7be5019dc2a624cd9f8fa1f93f96342f3cc40c8658cbe05decd423e232f2e158"
+        },
+        {
+          "path": "packages/account-gateway/src/features/facade-client/contracts/index.ts",
+          "git_blob_sha": "bc50bf6e5140cca59950c92f75df3e9ee95b734c",
+          "sha256": "219675efbe54dbef576582fc93ccccd918f1baf7e105537fcff36e7c735b6130"
+        },
+        {
+          "path": "packages/account-gateway/src/features/facade-client/contracts/lifecycle-v3.ts",
+          "git_blob_sha": "d147b78891b38e35af92c2fdb8373df3c05b907d",
+          "sha256": "2aa478d55871a6efa5d2a4d38eab6b3134abb7249bac96270f13bc44e403224a"
+        },
+        {
+          "path": "packages/account-gateway/src/features/facade-client/contracts/limits-window.ts",
+          "git_blob_sha": "0f072ff30e42b02d7fe3a1e0c2785dfe4d979d9b",
+          "sha256": "93fea92d6380ae0e03bbde7138f7a7789314f9fc917c79923aeec205f1ebab77"
+        },
+        {
+          "path": "packages/account-gateway/src/features/facade-client/contracts/native-observations.ts",
+          "git_blob_sha": "9e5f402034f4f42468f0a9ce61a777603d4e8dc8",
+          "sha256": "9563a673105597af7b1d797ee4911ad73d45c53de208e2f4dac69e2d56c2b483"
+        },
+        {
+          "path": "packages/account-gateway/src/features/facade-client/contracts/primitives.ts",
+          "git_blob_sha": "5e976542f1c3725e0dc7d6e243a4ffacfb12b5ff",
+          "sha256": "1d5ca55b2e324d4f60b9d196d73658abb4e11153633a9348f8ad19db4153cb63"
+        }
+      ]
+    }
+  },
+  "postPublication": {
+    "native": {
+      "commit": "8f47de2ca2b7d1ab7e596188869c8521526dd241",
+      "pushMainRuns": [46267813336, 46267813315, 46267813375],
+      "codeqlRun": 46267813469,
+      "conclusion": "success"
+    },
+    "gateway": {
+      "commit": "d685b131ab83383b23408612ab085d6a977c48a7",
+      "codeqlRun": 46266518095,
+      "conclusion": "success",
+      "runtimeQualification": "Exact-source PR workflows passed; no push trigger configured for runtime qualification."
+    },
+    "reviewRouter": "pending"
   }
 }
