@@ -7,7 +7,7 @@ import {
 } from "./github-user-authorization-authority";
 
 export { resolveGitHubUserAuthorizationAppSlug } from "./github-user-authorization-authority";
-import type { AuthenticatedPrincipal } from "../../domain/authenticated-principal";
+import type { NativeIdentityLinkResult } from "../../domain/authenticated-principal";
 import {
   decryptServerToken,
   encryptServerToken,
@@ -53,7 +53,7 @@ type FetchLike = typeof fetch;
 
 export async function saveGitHubUserAuthorizationFromAccount(input: {
   readonly prisma: PrismaClient;
-  readonly principal: AuthenticatedPrincipal;
+  readonly principal: NativeIdentityLinkResult;
   readonly account: GitHubOAuthAccountTokenInput;
   readonly env?: GitHubUserAuthorizationEnvironment;
   readonly now?: Date;

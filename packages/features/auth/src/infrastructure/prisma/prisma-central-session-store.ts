@@ -27,6 +27,13 @@ import {
   PrismaLocalSessionTransaction,
 } from "./prisma-central-session-transaction";
 
+import { copyCentralLifecycleConsumerId } from "../../domain/central-lifecycle";
+import {
+  assertAdmissionFloor,
+  assertLifecycleConsumer,
+  recordAdmissionFloor,
+} from "./central-lifecycle-records";
+
 class DeclinedTransaction extends Error {}
 
 /** Borrows Prisma from the outer owner; it owns no token, clock origin or network client. */
@@ -36,7 +43,13 @@ export class PrismaCentralSessionStore implements CentralSessionStorePort {
     "$transaction"
   >;
 
-  constructor(prisma: PrismaCentralSessionClientSource) {
+  private readonly consumerId: string;
+
+  constructor(
+    prisma: PrismaCentralSessionClientSource,
+    configuration: { readonly consumerId: string },
+  ) {
+    this.consumerId = copyCentralLifecycleConsumerId(configuration.consumerId);
     this.prisma = createCentralSessionQueryClient(prisma);
   }
 
@@ -72,6 +85,7 @@ export class PrismaCentralSessionStore implements CentralSessionStorePort {
           transaction,
           admission,
           choice,
+          this.consumerId,
         );
       },
       work,
@@ -83,7 +97,7 @@ export class PrismaCentralSessionStore implements CentralSessionStorePort {
     work: (transaction: CentralSessionTransactionPort) => Promise<boolean>,
   ): Promise<boolean> {
     return this.run(
-      async (transaction) => new PrismaLocalSessionTransaction(transaction),
+      async (transaction) => new PrismaLocalSessionTransaction(transaction, this.consumerId),
       work,
     );
   }
@@ -126,6 +140,10 @@ export class PrismaCentralSessionStore implements CentralSessionStorePort {
     choice: CentralLoginChoice,
   ): Promise<void> {
     await lockAccount(transaction, admission);
+    const floor = await transaction.centralLifecycleFloor.findUnique({
+      where: accountWhere(admission),
+    });
+    assertAdmissionFloor(floor, this.consumerId, admission);
     const fence = await transaction.centralClosedAccountFence.findUnique({
       where: accountWhere(admission),
     });
@@ -143,6 +161,7 @@ export class PrismaCentralSessionStore implements CentralSessionStorePort {
       if (choice === "existing-bound") {
         throw new CentralSessionFailure("migration-required");
       }
+      await recordAdmissionFloor(transaction, this.consumerId, admission, now);
       return;
     }
     if (choice === "explicit-new") {
@@ -159,6 +178,7 @@ export class PrismaCentralSessionStore implements CentralSessionStorePort {
     ) {
       throw new CentralSessionFailure("stale-admission");
     }
+    await recordAdmissionFloor(transaction, this.consumerId, admission, now);
     if (admission.accountRevision === binding.observedAccountRevision) return;
     await transaction.centralAccountBinding.update({
       where: { id: binding.id },
@@ -189,6 +209,15 @@ export class PrismaCentralSessionStore implements CentralSessionStorePort {
         await transaction.$executeRaw`SET LOCAL statement_timeout = '5s'`;
         await transaction.$executeRaw`SET LOCAL lock_timeout = '5s'`;
         await lockAccount(transaction, reference);
+        const floor = await transaction.centralLifecycleFloor.findUnique({
+          where: accountWhere(reference),
+        });
+        assertLifecycleConsumer(floor, this.consumerId);
+        if (
+          floor !== null &&
+          (reference.closureRevision < floor.accountRevision ||
+            reference.participantGeneration < floor.attachmentGeneration)
+        ) throw new CentralSessionFailure("stale-admission");
         const existing = await transaction.centralClosedAccountFence.findUnique(
           {
             where: accountWhere(reference),

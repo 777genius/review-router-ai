@@ -6,6 +6,8 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaCentralSessionStore } from "../infrastructure/prisma/prisma-central-session-store";
 import type { CentralAdmissionFacts } from "../domain/central-session";
 
+export const centralTestConsumerId = "TEST_central_auth_consumer";
+
 export interface CentralSessionTestDatabase {
   readonly name: string;
   readonly sql: Pool;
@@ -83,11 +85,20 @@ export async function createCentralSessionTestDatabase(
         "utf8",
       ),
     );
+    await sql.query(
+      await readFile(
+        new URL(
+          "../../../../platform/db/prisma/migrations/000172_central_identity_lifecycle_inbox/migration.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
     return {
       name,
       sql,
       prisma,
-      store: new PrismaCentralSessionStore(prisma),
+      store: new PrismaCentralSessionStore(prisma, { consumerId: centralTestConsumerId }),
       close,
     };
   } catch (error) {

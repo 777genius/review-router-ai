@@ -46,6 +46,7 @@ export type CentralSessionFailureReason =
   | "migration-required"
   | "repair-required"
   | "owner-conflict"
+  | "consumer-scope-conflict"
   | "stale-admission"
   | "expired-admission"
   | "session-not-adopted"

@@ -393,6 +393,21 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
+  // Ordinary lifecycle receipts are a checkout-only exact tail over namespace179.
+  // Reuse the whole predecessor validator; no managed deployment catalog is extended.
+  const centralLifecycleInbox = catalog.find(
+    (row) => row.migrationName === "000172_central_identity_lifecycle_inbox",
+  );
+  if (centralLifecycleInbox) {
+    if (
+      catalog.length !== 180 ||
+      catalog.at(-1) !== centralLifecycleInbox ||
+      centralLifecycleInbox.checksum !==
+        "3dec8270d46d6bbb2cda45d1499031393fc12409ffee630209109eb56ccb9113"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
   // Namespace expansion is admitted only on the complete joined Identity checkout.
   // Its predecessor keeps the existing migration and frozen-history validation.
   const gitlabInstanceExpansion = catalog.find(

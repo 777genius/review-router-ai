@@ -15,10 +15,8 @@ import {
 import { LogoMark } from "../../logo-mark";
 import { SourceProviderLogo } from "../../source-provider-logo";
 import { createNoIndexPageMetadata } from "../../seo";
-import {
-  isGitHubAuthConfigured,
-  isGitLabAuthConfigured,
-} from "../../../src/auth/auth-env";
+import { webAuth } from "../../../src/auth/auth-deployment";
+import { CentralSignIn } from "./central-sign-in";
 
 export const dynamic = "force-dynamic";
 
@@ -77,11 +75,15 @@ export default async function SignInPage({
   const params = searchParams ? await searchParams : {};
   const callbackUrl = readSafeCallbackUrl(readParam(params.callbackUrl));
   const error = readParam(params.error);
+  const configuration = webAuth.publicConfiguration();
+  if (configuration.kind === "central") return (
+    <CentralSignIn callbackUrl={callbackUrl} brokerHints={configuration.brokerHints} failed={error !== null && error !== ""} />
+  );
   const issue = error
-    ? (signInIssues[error] ?? signInIssues.Configuration)
+    ? (Object.hasOwn(signInIssues, error) ? signInIssues[error] : signInIssues.Configuration)
     : null;
-  const githubConfigured = isGitHubAuthConfigured();
-  const gitlabConfigured = isGitLabAuthConfigured();
+  const githubConfigured = configuration.github;
+  const gitlabConfigured = configuration.gitlab;
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:py-14">

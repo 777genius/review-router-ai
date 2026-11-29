@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AuthenticatedPrincipal } from "../domain/authenticated-principal";
+import type { NativeIdentityLinkResult } from "../domain/authenticated-principal";
 import type { ExternalIdentity } from "../domain/external-identity";
 import type { GitHubExternalIdentity } from "../domain/github-external-identity";
 import type { UserRepositoryPort } from "../application/ports/user-repository-port";
@@ -11,11 +11,11 @@ import { linkGitHubIdentity } from "../application/use-cases/link-github-identit
 import { linkExternalIdentity } from "../application/use-cases/link-external-identity";
 
 class InMemoryUserRepository implements UserRepositoryPort {
-  private readonly users = new Map<string, AuthenticatedPrincipal>();
+  private readonly users = new Map<string, NativeIdentityLinkResult>();
 
   async upsertGitHubUser(
     identity: GitHubExternalIdentity,
-  ): Promise<AuthenticatedPrincipal> {
+  ): Promise<NativeIdentityLinkResult> {
     return this.upsertExternalIdentity({
       provider: "github",
       externalUserId: identity.githubUserId,
@@ -27,7 +27,7 @@ class InMemoryUserRepository implements UserRepositoryPort {
 
   async upsertExternalIdentity(
     identity: ExternalIdentity,
-  ): Promise<AuthenticatedPrincipal> {
+  ): Promise<NativeIdentityLinkResult> {
     const identityKey = `${identity.provider}:${identity.externalUserId}`;
     const existing = this.users.get(identityKey);
     const principal = {
@@ -45,7 +45,7 @@ class InMemoryUserRepository implements UserRepositoryPort {
       githubLogin: identity.provider === "github" ? identity.login : null,
       primaryEmail: identity.primaryEmail ?? null,
       avatarUrl: identity.avatarUrl ?? null,
-    } satisfies AuthenticatedPrincipal;
+    } satisfies NativeIdentityLinkResult;
     this.users.set(identityKey, principal);
     return principal;
   }
@@ -56,7 +56,7 @@ class InMemoryMembershipRepository implements WorkspaceMembershipRepositoryPort 
   public installationWorkspaceOwnerCalls = 0;
 
   async ensurePersonalWorkspaceOwner(
-    principal: AuthenticatedPrincipal,
+    principal: NativeIdentityLinkResult,
   ): Promise<WorkspaceMembership> {
     this.personalWorkspaceOwnerCalls += 1;
     return {
@@ -67,7 +67,7 @@ class InMemoryMembershipRepository implements WorkspaceMembershipRepositoryPort 
   }
 
   async ensureGitHubUserInstallationWorkspaceOwners(
-    principal: AuthenticatedPrincipal,
+    principal: NativeIdentityLinkResult,
   ): Promise<readonly WorkspaceMembership[]> {
     this.installationWorkspaceOwnerCalls += 1;
     return [

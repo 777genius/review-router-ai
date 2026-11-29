@@ -6,6 +6,7 @@ import {
 } from "@reviewrouter/features-entitlements";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import type { DashboardMutationActor } from "./dashboard-mutations";
+import { sameLocalPrincipal } from "./dashboard-principal";
 
 /** A GitHub repository of the workspace as dashboard mutations read it. */
 export type DashboardRepository = Readonly<{
@@ -116,7 +117,11 @@ export function assertGatewayReviewActorUnchanged(
     original.userId !== current.userId ||
     original.sourceProvider !== current.sourceProvider ||
     original.externalUserId !== current.externalUserId ||
-    original.githubUserId !== current.githubUserId
+    original.githubUserId !== current.githubUserId ||
+    (original.localPrincipal !== undefined &&
+      (current.localPrincipal === undefined ||
+        !sameLocalPrincipal(original.localPrincipal, current.localPrincipal))) ||
+    (original.localPrincipal === undefined && current.localPrincipal !== undefined)
   )
     throw new Error("gateway_review_config_denied");
 }

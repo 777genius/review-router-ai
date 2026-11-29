@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@prisma/client";
-import type { AuthenticatedPrincipal } from "../domain/authenticated-principal";
+import type { NativeIdentityLinkResult } from "../domain/authenticated-principal";
 import { PrismaWorkspaceMembershipRepository } from "../infrastructure/prisma/prisma-workspace-membership-repository";
 
 function createPrismaMock() {
@@ -27,8 +27,8 @@ function createPrismaMock() {
 }
 
 function principal(
-  overrides: Partial<AuthenticatedPrincipal>,
-): AuthenticatedPrincipal {
+  overrides: Partial<NativeIdentityLinkResult>,
+): NativeIdentityLinkResult {
   return {
     provider: "github",
     userId: "user_1",
