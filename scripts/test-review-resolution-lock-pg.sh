@@ -24,6 +24,15 @@ CREATE TABLE public."RepositoryConnection" (
 INSERT INTO public."RepositoryConnection" ("id", "workspaceId") VALUES ('repo-a','workspace-a'),('repo-b','workspace-b');
 GRANT SELECT, UPDATE("id") ON public."RepositoryConnection" TO reviewrouter_release_schema_owner;
 GRANT SELECT ON public."RepositoryConnection" TO test_api, test_worker;
+SET ROLE test_api;
+DO $$ BEGIN
+  BEGIN
+    PERFORM 1 FROM public."RepositoryConnection" WHERE id='repo-a' FOR UPDATE;
+    RAISE EXCEPTION 'unfixed query unexpectedly allowed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
 SQL
 docker_run exec -i "$name" psql -v ON_ERROR_STOP=1 -U postgres < "$repo_root/packages/platform/db/prisma/migrations/000169_review_resolution_repository_lock/migration.sql"
 docker_run exec -i "$name" psql -v ON_ERROR_STOP=1 -U postgres <<'SQL'
