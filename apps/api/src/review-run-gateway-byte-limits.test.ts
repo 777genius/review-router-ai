@@ -4325,6 +4325,119 @@ it("retains an unknown native close and denies the old run without replay", asyn
   }
 });
 
+it("diagnoses six failed closes at 16 retained sessions and recovers only with confirmed cleanup", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  const base = await fixture(MiB, 0, 16);
+  const f = { ...base, relay: base.restartRelay(16, 6) };
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const sentinel = "SECRET_SENTINEL_DO_NOT_LOG";
+  try {
+    for (let i = 1; i <= 16; i++) {
+      const id = `authorization-${i}`;
+      expect(await streamRun(f, id)).toBe("stream");
+      f.revoke(id);
+    }
+    f.setCloseResponseOverride((operationId) => ({
+      status: 503,
+      body: {
+        code: "upstream_failure",
+        traceRef: sentinel,
+        operationRef: operationId,
+        effect: "effect_unknown",
+        retry: { kind: "never" },
+      },
+    }));
+
+    await expect(streamRun(f, "authorization-17")).rejects.toMatchObject({
+      code: "relay_saturated",
+      effect: "not_dispatched",
+    });
+    expect(f.nativeCloses).toHaveLength(6);
+    expect(f.intents).toHaveLength(16);
+    expect(f.requestRefs).toHaveLength(16);
+    expect([...f.nativeExecutions.values()]).toEqual(Array(16).fill("active"));
+    const firstClose = f.nativeCloseOperationIds[0];
+    const batches = warn.mock.calls.filter(
+      ([event]) => event === reclaimBatchEvent,
+    );
+    expect(batches).toEqual([
+      [
+        reclaimBatchEvent,
+        expect.objectContaining({
+          retainedBefore: 16,
+          retainedAfter: 16,
+          budget: 6,
+          visited: 6,
+          closeStarted: 6,
+          closeFailedCauseUnknown: 6,
+          closeReturnedOutcomeUnknown: 0,
+        }),
+      ],
+    ]);
+    const failures = warn.mock.calls
+      .filter(([event]) => event === "review_run_gateway_close_failure")
+      .map(([, data]) => data);
+    const refs = Array.from({ length: 6 }, (_, index) => {
+      const id = `authorization-${index + 1}`;
+      return {
+        authorizationRef: createHash("sha256")
+          .update(JSON.stringify(["rr-relay-authorization/v1", id]))
+          .digest("hex"),
+        sessionRef: createHash("sha256")
+          .update(JSON.stringify(["rr-relay-session/v1", id, null]))
+          .digest("hex"),
+      };
+    });
+    expect(failures).toEqual(
+      refs.flatMap((ref) =>
+        ["remote_close", "cleanup_preparation", "reclaim_close"].map((phase) =>
+          expect.objectContaining({
+            ...ref,
+            phase,
+            errorKind: "gateway",
+            sdkCode: "safe_error",
+            diagnosticCode: "upstream_failure",
+            httpStatus: 503,
+            effect: "effect_unknown",
+          }),
+        ),
+      ),
+    );
+    expect(new Set(refs.map(({ sessionRef }) => sessionRef)).size).toBe(6);
+    for (const secret of [
+      sentinel,
+      "authorization-1",
+      "local-control-token",
+      "local-execution-token",
+      "rr-close-",
+    ])
+      expect(JSON.stringify(failures)).not.toContain(secret);
+
+    // The next pressure batch may reclaim a different owner. The original
+    // failed close must independently retain its operation identity on retry.
+    f.setCloseResponseOverride();
+    expect(await streamRun(f, "authorization-17")).toBe("stream");
+    expect(f.nativeCloses).toHaveLength(7);
+    expect(f.intents).toHaveLength(17);
+    expect(f.requestRefs).toHaveLength(17);
+    await expect(
+      f.relay.closeRun("authorization-1", "cancelled"),
+    ).resolves.toMatchObject({ state: "applied" });
+    expect(f.nativeCloseOperationIds.at(-1)).toBe(firstClose);
+    expect(f.intents).toHaveLength(17);
+    expect(f.requestRefs).toHaveLength(17);
+  } finally {
+    f.setCloseResponseOverride();
+    try {
+      await f.relay.shutdown();
+      await base.relay.shutdown();
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
+  }
+}, 20000);
+
 it("shares one close under concurrent capacity pressure and admits at most one new run", async () => {
   const f = await fixture(MiB, 0, 1);
   const log = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -4439,6 +4552,26 @@ it.each([
       expect(write).toHaveBeenCalledTimes(
         mode === "parent_write_failure" ? 1 : 0,
       );
+      if (mode === "parent_write_failure") {
+        const entries = log.mock.calls
+          .filter(([event]) => event === "review_run_gateway_close_failure")
+          .map(([, data]) => data);
+        expect(entries).toEqual([
+          expect.objectContaining({
+            phase: "termination_write",
+            authorizationRef: expect.stringMatching(/^[a-f0-9]{64}$/),
+            errorKind: "Error",
+          }),
+          expect.objectContaining({
+            phase: "reclaim_close",
+            authorizationRef: expect.stringMatching(/^[a-f0-9]{64}$/),
+            sessionRef: expect.stringMatching(/^[a-f0-9]{64}$/),
+          }),
+        ]);
+        expect(JSON.stringify(entries)).not.toContain(
+          "synthetic_secret_parent_write_failure",
+        );
+      }
       expect(f.nativeCloses).toEqual([]);
       expect([...f.nativeExecutions.values()]).toEqual(["active"]);
       expect(f.intents).toHaveLength(1);
@@ -6647,6 +6780,24 @@ it.each(["unknown", "http503", "timeout", "binding_failure"] as const)(
         binding_failure: { phase: "binding_cleanup", category: "other" },
       } as const;
       expect(diagnostics).toEqual([expected[mode]]);
+      if (mode === "binding_failure") {
+        const failures = warn.mock.calls
+          .filter(([event]) => event === "review_run_gateway_close_failure")
+          .map(([, data]) => data);
+        expect(failures).toEqual([
+          expect.objectContaining({
+            phase: "binding_cleanup",
+            authorizationRef: expect.stringMatching(/^[a-f0-9]{64}$/),
+            sessionRef: expect.stringMatching(/^[a-f0-9]{64}$/),
+            errorKind: "Error",
+          }),
+          expect.objectContaining({ phase: "cleanup_preparation" }),
+          expect.objectContaining({ phase: "reclaim_close" }),
+        ]);
+        expect(JSON.stringify(failures)).not.toContain(
+          "SECRET_SENTINEL_DO_NOT_LOG",
+        );
+      }
       const log = JSON.stringify(diagnostics);
       for (const value of [
         "SECRET_SENTINEL_DO_NOT_LOG",

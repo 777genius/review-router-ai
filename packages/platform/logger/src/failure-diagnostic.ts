@@ -188,3 +188,5 @@ function allowed(
     ? value
     : undefined;
 }
+
+export { classifyFailure };

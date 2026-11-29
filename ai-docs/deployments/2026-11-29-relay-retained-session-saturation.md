@@ -1,0 +1,56 @@
+# Relay close exception diagnostics: deployment
+
+- Task ID: `2026-11-29-relay-retained-session-saturation`
+- Goal: expose the exact safe cause of retained-session close exceptions; then
+  repair and verify the root availability defect without discarding custody.
+- Affected target: ReviewRouter API, existing Gateway and Native boundaries.
+- Implementation: [plan and incident evidence](../plans/2026-11-29-relay-retained-session-saturation.md).
+- Related: [#1002](https://github.com/777genius/review-router-ai/pull/1002),
+  [#1028](https://github.com/777genius/review-router-ai/pull/1028),
+  [#1041](https://github.com/777genius/review-router-ai/pull/1041).
+- Last updated: 2026-11-29.
+
+## Environment status
+
+| Environment / target | Status | Actual deployed version / image | Last verified (UTC) | Evidence / next step |
+| --- | --- | --- | --- | --- |
+| staging | pending | Not verified | Not verified | Qualify exact release and repeat pressure/recovery. |
+| production | pending | Operator reported RR 909b7470, Gateway a3dafad6, Native 9fc45a44 | 2026-11-29 20:29 | 16/16 retained slots, six close exceptions, zero releases; underlying exception unknown. |
+
+No deployment, migration, capacity adjustment or production replay was performed
+by this task. The production observation is historical and supplied by the
+operator; confirm current state before rollout.
+
+## Applicability and prerequisites
+
+Use the ordinary [release process](../operations/07-environments-and-release-management.md)
+and exact qualified sources. The diagnostic stage introduces no migration,
+configuration, flags, timeout, capacity or policy changes. Reconcile applicable
+Gateway/Native and ReviewRouter release dependencies; do not assume main is
+installed. Preserve active capabilities and rollback.
+
+## Ordered rollout and verification
+
+1. Obtain ordinary CI and independent review for the diagnostics; preserve
+   existing aggregate counters, exact closure identity and fail-closed release.
+2. In an authorized isolated environment, qualify 16 retained sessions / six
+   exceptional closes, no model replay, no release on uncertainty and successful
+   ordinary cleanup after a restored dependency.
+3. Through the existing approved rollout procedure, install the qualified API.
+   Record actual version and verify health without assuming review success.
+4. Collect `review_run_gateway_close_failure` and matching existing
+   `review_run_gateway_relay_reclaim_batch` events. Correlate by UTC and
+   authorization/session hashes from internal IDs; retain only sanitized
+   evidence. Distinguish authority, transport and durable binding phases.
+5. Reproduce the captured exception, apply the minimal root fix in the owning
+   component, qualify the corresponding real PostgreSQL and joined E2E, and
+   verify safe reclamation and successful ordinary review cycles. Do not mark
+   this incident resolved merely because new logs exist or CI is green.
+
+## Retry and rollback
+
+Follow the release runbook; preserve exact source and immutable close operation
+identities, active work, backups and all original retry bounds. Never force-delete
+unknown retained slots, raise limits, restart services or replay customer work
+to hide saturation. If no exact historical cause is recovered, record that gap
+and capture new evidence through the authorized path before a behavioral fix.

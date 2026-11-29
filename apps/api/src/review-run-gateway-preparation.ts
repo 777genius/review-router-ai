@@ -10,6 +10,7 @@ import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
+import { observeRelayCloseFailure } from "./review-run-gateway-close-diagnostic";
 import { z } from "zod";
 import {
   canonicalJson,
@@ -804,6 +805,12 @@ export function createReviewRunGatewayPreparation(input: {
           kind: "exception",
           value: error,
         });
+        observeRelayCloseFailure(
+          closePhase,
+          error,
+          authorizationId,
+          allocationId ?? null,
+        );
         throw error;
       }
     },

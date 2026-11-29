@@ -75,3 +75,5 @@ export {
   type FailureDiagnosticContext,
   type FailureDiagnosticStage,
 } from "./failure-diagnostic";
+
+export { classifyFailure } from "./failure-diagnostic";
