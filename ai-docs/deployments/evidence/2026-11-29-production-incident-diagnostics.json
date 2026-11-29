@@ -1,0 +1,66 @@
+{
+  "task": "2026-11-29-production-incident-diagnostics",
+  "source": {
+    "reviewRouterCommit": "2d724b407ceefd6f8ea043b3c49ac536eb4e3e8f",
+    "reviewRouterTree": "71c2c6816ddc936b6a7e0d2f97d6dfe390992ebe",
+    "gatewayCommit": "d685b131ab83383b23408612ab085d6a977c48a7",
+    "nativeCommit": "0744b4aeb66675f7e45fb58757dded80696c1c26"
+  },
+  "localQualification": {
+    "reviewRouter": {
+      "node": "26.11.1",
+      "typescript": "7.0.2",
+      "vitest": "4.1.10",
+      "diagnosticTests": 93,
+      "privilegeCliTests": 34,
+      "existingBehaviorTests": 90,
+      "scopedStrictTypes": "passed",
+      "lintFormatArchitecture": "passed",
+      "fullTooling": "memory_limit_before_completion"
+    },
+    "postgresql": {
+      "version": "17.12",
+      "assertionsPassed": 16,
+      "backend": "native PostgreSQL 17, Docker orchestration not executed",
+      "sqlSourceCommit": "1a80dd0a29d010af010d403e91acfb3e512300c1",
+      "maintainedTestSha256": "28e8e139b9aa99ec0d9879e695e472913b796dc4944cc8664e5c3ae4df63ef49",
+      "nativeTestSha256": "8aca479c29628bde30685663f04f4040a742614da0bc97143f75b26ee5e120d0",
+      "sourceSha256": "9658029e8f176c51b3b5768344b9e1d77e70b1db781f95810af344021f4802de",
+      "artifactSha256": "019d07c699c61188efadcf8eaf83c27c78ffdb2b8a9270fd9a299f47e23c20c9",
+      "testExitCode": 0,
+      "clusterStopped": true,
+      "clusterRemoved": true
+    },
+    "gateway": {
+      "node": [
+        "26.11.1",
+        "24.21.0"
+      ],
+      "typescript": "7.0.2",
+      "pnpm": "11.28.2",
+      "domainTestsPerLane": 163,
+      "diagnosticTests": 24,
+      "buildTypesLintFormat": "passed"
+    },
+    "native": {
+      "go": "1.27.4",
+      "gofmt": "passed",
+      "localTests": "not_executed_compilation_memory_limit"
+    }
+  },
+  "independentSourceReview": {
+    "P1": "approved",
+    "P2Final": "approved",
+    "P3": "approved"
+  },
+  "requiredCi": "pending",
+  "staging": "not_executed",
+  "production": "not_executed",
+  "historicalDossierRepair": "not_performed_missing_writer_preimage_and_version",
+  "sourceDelivery": {
+    "worker": "included_in_this_delivery",
+    "verifier": "pending_actual_pr1040_integration",
+    "gatewayMain": "d685b131ab83383b23408612ab085d6a977c48a7",
+    "nativeCandidate": "8f47de2ca2b7d1ab7e596188869c8521526dd241"
+  }
+}

@@ -30,6 +30,7 @@ import {
   rotatingEvidenceTables,
   runReleaseMigrationSubprocess,
   runtimeAuthorityReadOnlyTables,
+  runtimeAclGateStatements,
   runtimeGrantSql,
   stripAtomicMigrationEnvelope,
   workerOwnedMaintenanceCheckpointTable,
@@ -509,6 +510,49 @@ describe("application database release-authority isolation", () => {
 });
 
 describe("canonical exclusive release migration caller", () => {
+  it("denies installation helper execution in every closed gate path", () => {
+    const configuration = resolveReleaseMigrationConfiguration(environment());
+    const gate = runtimeAclGateStatements(configuration);
+    const boundary = gate.match(
+      /DO \$installation_runtime_gate_acl\$[\s\S]*?\$installation_runtime_gate_acl\$;/u,
+    )?.[0];
+    expect(boundary).toBeDefined();
+    expect(
+      boundary?.match(/pg_catalog\.to_regprocedure\('([^']+)'\)/gu),
+    ).toEqual([
+      "pg_catalog.to_regprocedure('public.rr_installation_inventory_advance(text,text,bigint)')",
+      "pg_catalog.to_regprocedure('public.rr_removed_installation_unselect_repositories(text)')",
+    ]);
+    expect(boundary).toContain("helper.proowner = current_user::regrole");
+    expect(boundary).toContain(
+      "pg_catalog.pg_has_role(current_user, helper.proowner, 'USAGE')",
+    );
+    expect(boundary).toContain("rolname = current_user AND rolsuper");
+    expect(boundary).toContain("REVOKE ALL ON FUNCTION %s FROM PUBLIC");
+    expect(boundary).toContain("REVOKE ALL ON FUNCTION %s FROM %I");
+    for (const { username } of configuration.roles)
+      expect(boundary).toContain(`'${username}'`);
+    expect(boundary).toContain("END IF;\n    -- A transferred legacy owner");
+    expect(boundary).toContain(
+      "pg_catalog.has_function_privilege('public', helper.oid, 'EXECUTE')",
+    );
+    expect(boundary).toContain(
+      "pg_catalog.has_function_privilege(runtime.role_name, helper.oid, 'EXECUTE')",
+    );
+    expect(boundary).toContain(
+      "installation runtime ACL gate requires owner-controlled EXECUTE revocation",
+    );
+    const closed = runtimeGrantSql(configuration, { gateClosed: true });
+    expect(closed).toContain(gate);
+    expect(closed.indexOf(gate)).toBeGreaterThan(
+      closed.indexOf("DO $installation_runtime_acl$"),
+    );
+    expect(runtimeGrantSql(configuration)).not.toContain(
+      "DO $installation_runtime_gate_acl$",
+    );
+    expect(roleProvisioningSql(configuration)).toContain(boundary);
+  });
+
   it("rejects role-attribute drift and non-canonical bootstrap topology", () => {
     const names = [
       "reviewrouter_api",

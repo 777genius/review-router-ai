@@ -1,3 +1,4 @@
+import type { OutboxFailureObserverPort } from "../ports/outbox-failure-observer-port";
 import type { Clock } from "@reviewrouter/shared";
 import {
   defaultOutboxProcessingStaleAfterMs,
@@ -32,6 +33,7 @@ export async function processOutboxBatch(
   dependencies: {
     readonly outbox: OutboxEventRepositoryPort;
     readonly clock: Clock;
+    readonly failureObserver?: OutboxFailureObserverPort;
   },
 ): Promise<ProcessOutboxBatchResult> {
   if (!Number.isSafeInteger(input.limit) || input.limit < 0) {
