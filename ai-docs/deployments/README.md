@@ -48,6 +48,24 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 [Production incident diagnostics](2026-11-29-production-incident-diagnostics.md) — worker, Gateway and native diagnostics published on main; Gateway/native profile CI passed. The dependent verifier and ReviewRouter full CI remain in progress; staging and production `pending`. Gateway reader precedes native emitter; verifier adoption follows separate #1040 migration/ACL delivery.
 
 [Identity R4 explicit GitHub consent](2026-11-29-identity-r4-github-consent.md)
+has a complete fresh source/UI qualification on joined consumer `840212f1`
+(main `661c8dd3`, native merged lock `df33cc52`, shared toast-title correction)
+plus six-file fixture `c6d559a4`. Run `46277398834`, job `141391623600`,
+passed all 45 phases and all 52 PostgreSQL / 40 unit cases, full migrations,
+six viewport/theme contexts, 200% text witness and cleanup. All 18 actual PNGs
+were inspected: light/dark error titles are legible, the long account label
+wraps, controls and focus stay visible. Artifact `15316259841` has SHA-256
+`a01062fdb0b2d6f22921bbd91cd6821f113308bb6c18c305ed9ad54791e1b474`.
+The exact fixed homepage poster was locally fulfilled six times, once per
+context; unexpected external requests and runtime errors were zero. The
+executed six-file fixture is preserved byte-for-byte; the four later doc
+updates do not change its executed source scope. Separate fresh R3 on the same
+consumer also passed, as recorded below. Final ordinary
+[PR #1039 checks](https://github.com/777genius/review-router-ai/pull/1039/checks)
+remain separately owned. Staging/production and real provider registration
+remain pending; hosted Actions now execute and the billing interruption is historical.
+
+The following R4 history retains each original source boundary. The increment
 separates sign-in from repository grants and adds migration `000170`, revision-fenced
 reconnect/disconnect and consent-only logout generations. Historical R4
 `f7ce5f86` passed 30 preparation phases and 50 PostgreSQL / 29 unit cases in
@@ -89,21 +107,34 @@ Separate visual run `46273210651` completed six progress contexts and all 18
 images, but its final assertion failed on six unexpected external requests.
 Those URLs were not retained. Actual light-theme error images exposed a pale
 notification title; the follow-up adopts the body's existing theme-aware text
-class. The new source and exact local poster fixture still require complete
-qualification; no full UI pass is claimed for the earlier candidate.
-Earlier transport causes remain unknown. The published join `65ec60fa` with main
-`661c8dd3` changes shared runtime and the
-root lock, requiring fresh R3, ordinary CI and all 45 R4/UI phases, including
-52 PostgreSQL and 40 unit cases. The exact-`43463c0c` proof `14c74682`
-cannot qualify that new baseline. No six-file UI overlay is checked in by this
-documentation integration. Prior RR59 and `43463c0c` passes retain their scope.
+class. That new source and the local poster fixture were subsequently qualified
+by the exact `840212f1` run recorded above; no full UI pass is claimed for the
+earlier candidate. Earlier transport causes and unrecorded external destinations
+remain unknown. The published join `65ec60fa` with main `661c8dd3` changed
+shared runtime and the root lock, requiring fresh R3, ordinary CI and all
+45 R4/UI phases including 52 PostgreSQL and 40 unit cases. The current R4
+run satisfies its fresh qualification requirement. Exact-`43463c0c` proof
+`14c74682` cannot qualify that new baseline and was not substituted for
+the fresh reports. Prior RR59 and `43463c0c` passes retain their scope.
 Callback registration, ordinary rollout and environment evidence remain pending;
 the existing GitLab connection path is unchanged by this increment.
 
 [Identity R3 TEST live proof](2026-11-29-identity-r3-live-proof.md)
+now has fresh qualification on joined consumer `840212f1` and producer
+`5b51856e`. Run `46279056085`, job `141396835011`, through Identity caller
+`1898c00b` passed all 20 phases, 28 auth cases (25 real PostgreSQL plus three
+workspace unit), eight closure application and 15 actual browser cases,
+strict, mandatory cleanup and complete source custody. Artifact `15316714180`
+is 463,650 bytes, SHA-256
+`192741dbeb5b4a01a4819f7d414dc50b35880178262126bf8f57bd772714d279`;
+the closed 12 files/all 11 outputs and full consumer/producer trees were verified.
+The running host is the checked-in isolated TEST composition; this does not
+enable central authentication in product Web or publish its TEST SDK.
+
+The fixture
 retains the public P5 pin in the isolated Next host and qualifies process-restart
 denial while original facts remain live, followed by a new genuine login.
-Qualified R3 consumer `59ee5bfa` with Identity `5b51856e` passed all 20 phases in
+Historically qualified R3 consumer `59ee5bfa` with Identity `5b51856e` passed all 20 phases in
 the R3 job of run `46245053148`: 28 mandatory auth cases (25 real PostgreSQL and three mocked
 workspace unit cases), eight closure application cases, 15 browser cases,
 strict, mandatory cleanup and source custody. Its SDK and frozen lock reproduce
@@ -111,10 +142,12 @@ preparation run `46242751556` on `25d62051`.
 Predecessor `fad4e23b`, using Identity `5d8a3e62`, passed 15 browser,
 27 auth cases (24 real PostgreSQL and three workspace unit) and eight application
 cases in run `46219450725`; that remains historical evidence.
-The pending `43463c0c` + main `661c8dd3` baseline changes shared runtime
-and the root lock; it requires fresh owning R3 qualification and ordinary
-repository gates, alongside the full fresh R4/UI qualification. No production
-authentication activation or deployment is included.
+The published `43463c0c` + main `661c8dd3` join is now consumer `840212f1`
+with changed shared runtime and root lock. The fresh owning R3 result above
+fulfills its original case, strict, cleanup and source-custody requirements.
+The fresh R4/UI run is a separate result and did not run R3. Final ordinary
+PR gates remain distinct. No production authentication activation or
+deployment is included.
 
 [Identity R5 terminal participation](2026-11-29-identity-r5-terminal-closure.md)
 adds a bounded auth-owned closure use case and TEST loss/reconciliation cases;

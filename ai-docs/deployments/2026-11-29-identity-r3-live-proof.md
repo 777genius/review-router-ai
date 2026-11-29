@@ -7,7 +7,7 @@
 - Affected target: repository native qualification in
   `scripts/identity-r0-e2e`. Production Web authentication is unchanged.
 - Implementation PR: [existing R2/R5 PR #1039](https://github.com/777genius/review-router-ai/pull/1039).
-- Implementation reference: qualified consumer
+- Historical implementation reference: qualified consumer
   `59ee5bfa3b2c9701ccc2e873aa24722577752266`, tree
   `0e5cd84bc8f8423586d187895b04b27857bf35f4`. Its R3 review corrections and
   SDK update passed the exact-source native qualification recorded below.
@@ -19,39 +19,84 @@
 - Dependencies: the [R0 compatibility fixture](2026-11-28-identity-r0-compatibility.md),
   [R2 persistence](2026-11-28-identity-r2-persistence.md), and unchanged
   [R5 terminal participation](2026-11-29-identity-r5-terminal-closure.md).
+- Current joined-source qualification: consumer `840212f103fc304d18f84493fcf0416a6cbd118e`
+  with the same producer `5b51856e`; run `46279056085` passed all 20 phases,
+  28 auth, eight application and 15 browser cases, strict, mandatory cleanup
+  and complete source custody. Its separate fresh receipt is recorded below.
 - Last updated: `2026-11-29`.
 
 ## Environment status
 
-| Target        | Status    | Actual deployed version | Evidence or next step                                                                                                                                                                                                                                                                |
-| ------------- | --------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Repository CI | `pending` | Not deployed            | R3 native qualification passed on `59ee5bfa`: 28 auth cases (25 real PostgreSQL + three workspace unit), eight closure application cases, 15 browser cases, strict, cleanup and source custody. Ordinary repository gates and the separate R4 browser qualification remain required. |
-| staging       | `pending` | Not verified            | Excluded from this TEST-only increment; no product authentication rollout or configuration change is selected.                                                                                                                                                                       |
-| production    | `pending` | Not verified            | Existing authentication remains unchanged. Published SDK adoption, policy and production integration remain separate gates.                                                                                                                                                          |
+| Target     | Status    | Actual deployed version | Evidence or next step                                                                                                       |
+| ---------- | --------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| staging    | `pending` | Not verified            | Excluded from this TEST-only increment; no product authentication rollout or configuration change is selected.              |
+| production | `pending` | Not verified            | Existing authentication remains unchanged. Published SDK adoption, policy and production integration remain separate gates. |
 
 The [status contract](README.md#status-contract) applies. Pending records do not
 assert that an environment was inspected or changed. Source review, a packed
 artifact, native qualification and deployment are distinct evidence.
 
-## Pending qualification on the joined main source
+## Joined-main source qualification
 
 The recorded RR59 R3 pass below retains its exact consumer/producer and lock
-scope. The next baseline joins `43463c0c` with main
+scope. The published baseline joins `43463c0c` with main
 `661c8dd335893024ef21944442ca2c7f95b7c7cb`. Its source-only three-way donor
 tree is `fb0944cb2934969ed0ed0ade8012cafee52b43c7` (5,173 files), before
-these four documentation updates. The shared safe-error/logger/outbox changes
+the earlier four documentation updates. The shared safe-error/logger/outbox changes
 and native merged root lock `df33cc52bbde361129f7b5fce2119314903795b9`
-require a fresh owning R3 run: 28 auth cases (25 real PostgreSQL and three
-workspace unit), eight closure application cases, 15 browser cases, strict,
-cleanup and source custody. Ordinary exact-head CI remains required.
+required a fresh owning R3 run. That qualification has now passed on the
+joined source, as recorded below. Ordinary checks for the final integration
+commit remain separately owned by live PR #1039.
 
-The joined source also needs the full fresh 45-phase R4/UI qualification,
-including 52 PostgreSQL and 40 unit cases and the complete browser matrix.
-The exact-`43463c0c` proof `14c74682` cannot qualify a different source or
-root lock. These four documentation files do not check in the six UI files,
-run tests or activate production authentication. The
-[R4 integration record](2026-11-29-identity-r4-github-consent.md#pending-qualification-after-current-main-integration)
-records the source merge and remaining gates.
+The joined consumer is now `840212f103fc304d18f84493fcf0416a6cbd118e`, tree
+`ac89cd4a85a6687e00900303c01525d4c551b227`. Its fresh owning
+[run 46279056085 / job 141396835011](https://github.com/agent-teams-ai/identity/actions/runs/46279056085/job/141396835011)
+passed through Identity caller `1898c00bae42ac034aaa7c9b30851425cfab2926`.
+
+| Boundary                        | Fresh joined-source evidence                                                                                                                                                                        |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Consumer inventory              | 5,173 files, tree `ac89cd4a85a6687e00900303c01525d4c551b227`                                                                                                                                        |
+| Producer                        | `5b51856e8936d2f345ff1219cfde548162c8208d`, 210 files, tree `05c6233e6c8890dc1b8868c95735ac55772578d6`                                                                                              |
+| Reviewed inputs / source inputs | SHA-256 `b33e303f932e2a6a07800c7954d9323d1bcc23a75aeb496f10ac4a3a94a00ca4` / `7253d4391444080543b0079066c2810db73291ac36e8dbfe7e12c321910da9d2`                                                     |
+| Packed TEST SDK                 | 17,211 bytes, SHA-256 `54461bc6c81fe4ecfdcaf608054edfe1cb64d035e171d167f93ca829b80e392a`                                                                                                            |
+| Native fixture lock             | SHA-256 `38aeda97e7986843ed66ab4522ee5eff6f205a64120f41f518bd24a5c661cf85`                                                                                                                          |
+| Artifact                        | [15316714180](https://github.com/agent-teams-ai/identity/actions/runs/46279056085/artifacts/15316714180), 463,650 bytes; SHA-256 `192741dbeb5b4a01a4819f7d414dc50b35880178262126bf8f57bd772714d279` |
+
+All 20 native phases exited zero. All 28 auth cases passed: 13 central-session
+persistence and 12 native-owner cases use real PostgreSQL; the remaining three
+workspace membership cases use mocked delegates. All eight closure application
+cases and all 15 actual NextAuth/Keycloak/PostgreSQL/Connect/Chromium browser
+cases passed, including process restart, new login and closure reconciliation.
+Strict checks before runtime and after Next-generated types passed. Independent
+review verified all 12 archive members, all 11 output hashes and the complete
+consumer/producer Git trees. The successful owning browser gate includes its
+mandatory cleanup; its sanitized `identityR0: passed` status is not a separate
+per-child teardown ledger. The detailed cleanup authority boundary described
+below remains unchanged.
+
+This freshly executes the checked-in isolated Next host on the joined source
+and native merged root lock. It does not activate central sign-in in production
+Web or publish the packed TEST SDK. Earlier RR59 and predecessor receipts
+remain historical evidence for their exact original inputs.
+
+The separate [R4 run 46277398834](https://github.com/agent-teams-ai/identity/actions/runs/46277398834/job/141391623600)
+passed all 45 fresh phases on exact `840212f1` plus the frozen six-file UI
+input `c6d559a4`: 52 PostgreSQL / 40 unit cases, the full six-context browser
+matrix, 200% text witness, 18 inspected PNGs, full migrations and cleanup.
+Artifact `15316259841` has SHA-256
+`a01062fdb0b2d6f22921bbd91cd6821f113308bb6c18c305ed9ad54791e1b474`.
+It observed six locally fulfilled fixed-poster requests, with zero unexpected
+external requests and runtime errors. That workflow did not run R3. The
+exact-`43463c0c` proof `14c74682` remains historical; fresh joined-source
+reports, rather than the old retained proof, establish the R4 result.
+
+The executed six-file fixture is preserved byte-for-byte in this integration.
+Ordinary checks for the final commit are owned by the live
+[PR #1039 checks](https://github.com/777genius/review-router-ai/pull/1039/checks).
+The [R4 integration record](2026-11-29-identity-r4-github-consent.md#current-main-integration-and-remaining-gates)
+preserves merge/lock coordinates and scope. Hosted execution has resumed; the
+earlier billing interruption is historical. No product central-auth activation
+or environment deployment is included.
 
 ## Applicability and authority boundary
 
@@ -280,8 +325,9 @@ out waiting for the page heading while the reopened signout menu was active,
 before the error-state screenshot. Its 38 fresh phases include 37 passes and
 a 58,541 ms `actual-ui` failure; the closed 14/all 13 archive, source custody,
 retained 92 cases, migrations and cleanup were verified. Two PNGs and zero
-completed contexts still leave the full UI matrix unqualified. The R3 fixture
-and SDK preparation do not execute or rerun that product UI matrix.
+completed contexts did not qualify the full UI matrix in that attempt. The
+later current-source pass is recorded separately above. The R3 fixture and
+SDK preparation do not execute or rerun that product UI matrix.
 
 ### Historical predecessor qualification
 
@@ -334,9 +380,10 @@ introduces no database migration or product rollback command.
 
 ## Execution log
 
-| Time (UTC)           | Target                              | Actual source                              | Step and observed result                                                                                                                                                                                                          | Next action                                                                                        |
-| -------------------- | ----------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| 2026-11-29 03:18 UTC | R3 predecessor native qualification | `fad4e23bdd7e77f926557fa7b27a03cf892f4238` | Run `46219450725`, job `141210713639`, artifact `15292619033`: 15 browser / 27 auth cases (24 real PostgreSQL + three workspace unit) / eight application cases, strict and cleanup passed.                                       | Preserve this historical receipt and its original source scope.                                    |
-| 2026-11-29 08:29 UTC | SDK preparation                     | Consumer `25d62051`; Identity `5b51856e`   | Run `46242751556`, job `141283032097`, artifact `15302353607`: 20 phases, full auth/fixture strict and thirteen-file lint passed; package, native lock and source custody independently verified.                                 | Exact outputs were adopted in `59ee5bfa`; retain the preparation receipt separately.               |
-| 2026-11-29 09:01 UTC | Current R3 native qualification     | `59ee5bfa3b2c9701ccc2e873aa24722577752266` | Run `46245053148`, job `141290213755`, artifact `15303543517`: 20 phases; 28 auth cases (25 real PostgreSQL + three workspace unit), eight application and 15 browser cases; strict, mandatory cleanup and source custody passed. | Preserve exact evidence; complete ordinary repository gates and separate R4 browser qualification. |
-| Not executed         | staging / production                | Not selected                               | TEST-only increment; no environment mutation.                                                                                                                                                                                     | Retain existing authentication and independent release prerequisites.                              |
+| Time (UTC)           | Target                                        | Actual source                                        | Step and observed result                                                                                                                                                                                                                                         | Next action                                                                                        |
+| -------------------- | --------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 2026-11-29 03:18 UTC | R3 predecessor native qualification           | `fad4e23bdd7e77f926557fa7b27a03cf892f4238`           | Run `46219450725`, job `141210713639`, artifact `15292619033`: 15 browser / 27 auth cases (24 real PostgreSQL + three workspace unit) / eight application cases, strict and cleanup passed.                                                                      | Preserve this historical receipt and its original source scope.                                    |
+| 2026-11-29 08:29 UTC | SDK preparation                               | Consumer `25d62051`; Identity `5b51856e`             | Run `46242751556`, job `141283032097`, artifact `15302353607`: 20 phases, full auth/fixture strict and thirteen-file lint passed; package, native lock and source custody independently verified.                                                                | Exact outputs were adopted in `59ee5bfa`; retain the preparation receipt separately.               |
+| 2026-11-29 09:01 UTC | Historical RR59 R3 native qualification       | `59ee5bfa3b2c9701ccc2e873aa24722577752266`           | Run `46245053148`, job `141290213755`, artifact `15303543517`: 20 phases; 28 auth cases (25 real PostgreSQL + three workspace unit), eight application and 15 browser cases; strict, mandatory cleanup and source custody passed.                                | Preserve exact evidence; complete ordinary repository gates and separate R4 browser qualification. |
+| Not executed         | staging / production                          | Not selected                                         | TEST-only increment; no environment mutation.                                                                                                                                                                                                                    | Retain existing authentication and independent release prerequisites.                              |
+| 2026-11-29           | Current joined-source R3 native qualification | `840212f1` / Identity `5b51856e` / caller `1898c00b` | Run `46279056085`, job `141396835011`, artifact `15316714180`: all 20 phases, 28 auth cases (25 real PostgreSQL + three workspace unit), eight application and 15 browser cases, strict, mandatory cleanup and complete consumer/producer source custody passed. | Preserve this exact receipt; ordinary final PR checks and deployment remain separate.              |

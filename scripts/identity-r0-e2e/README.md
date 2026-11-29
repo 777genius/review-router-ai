@@ -80,25 +80,48 @@ original source scope.
 
 ## Qualification after current-main integration
 
-The next source baseline combines `43463c0c` with actual main
-`661c8dd335893024ef21944442ca2c7f95b7c7cb`. Before the four documentation
+The published source baseline combines `43463c0c` with actual main
+`661c8dd335893024ef21944442ca2c7f95b7c7cb`. Before the earlier four documentation
 updates, the three-way donor is tree
 `fb0944cb2934969ed0ed0ade8012cafee52b43c7` with 5,173 files.
 The incoming shared safe-error/logger/outbox source and native merged root
 lock `df33cc52bbde361129f7b5fce2119314903795b9` change the previously
-qualified inputs. Run the owning R3 workflow on the final joined commit and
-its exact source/lock: 28 auth cases (25 real PostgreSQL plus three workspace
-unit), eight closure application cases, 15 browser cases, strict checks,
-cleanup and complete source custody. Ordinary repository CI is a separate gate.
+qualified inputs. The owning R3 workflow has now passed on the joined commit
+and its exact source/lock. Ordinary repository CI is a separate gate.
 
-The final R4/UI overlay also needs all 45 fresh phases, including 52 PostgreSQL
-and 40 unit cases, full owning migrations, six viewport/theme contexts,
-the 200% text witness, 18 actual PNGs and cleanup. The retained proof
-`14c74682` applies only to exact source `43463c0c` and its original root lock;
-it must not replace tests for this joined baseline. No six-file UI source
-overlay is checked in by this documentation integration. The
-[R4 record](../../ai-docs/deployments/2026-11-29-identity-r4-github-consent.md#pending-qualification-after-current-main-integration)
-retains exact merge coordinates and historical failure evidence.
+The current joined consumer is `840212f103fc304d18f84493fcf0416a6cbd118e`,
+tree `ac89cd4a85a6687e00900303c01525d4c551b227`. Its separate fresh
+[R3 run 46279056085 / job 141396835011](https://github.com/agent-teams-ai/identity/actions/runs/46279056085/job/141396835011),
+Identity caller `1898c00bae42ac034aaa7c9b30851425cfab2926` and producer
+`5b51856e8936d2f345ff1219cfde548162c8208d`, passed all 20 native phases,
+28 auth cases (25 real PostgreSQL plus three workspace unit), eight closure
+application cases and 15 browser cases, strict before/after Next and mandatory
+cleanup. Artifact `15316714180` is 463,650 bytes, SHA-256
+`192741dbeb5b4a01a4819f7d414dc50b35880178262126bf8f57bd772714d279`.
+All 12 members/all 11 outputs and the complete 5,173-file consumer and 210-file
+producer source trees were verified. This proves the isolated actual Next host,
+not central product Web login or a published SDK. The sanitized runtime status
+does not replace the owning cleanup contract with a per-child receipt.
+
+The current R4/UI [run 46277398834](https://github.com/agent-teams-ai/identity/actions/runs/46277398834/job/141391623600)
+passed all 45 fresh phases on exact `840212f1` plus input `c6d559a4`,
+including 52 PostgreSQL / 40 unit cases, full owning migrations, all six
+viewport/theme contexts, the 200% text witness, 18 inspected actual PNGs and
+cleanup. Its closed artifact `15316259841`, SHA-256
+`a01062fdb0b2d6f22921bbd91cd6821f113308bb6c18c305ed9ad54791e1b474`,
+binds all six source files and complete 5,179-file source snapshots. The fixed
+homepage poster was locally fulfilled once per context; zero unexpected external
+requests or runtime errors occurred. The executed six-file fixture is preserved
+byte-for-byte. Retained proof `14c74682` remains exact-`43463c0c` history and
+was not substituted for the fresh reports on the joined baseline.
+
+The [R4 record](../../ai-docs/deployments/2026-11-29-identity-r4-github-consent.md#current-main-integration-and-remaining-gates)
+retains merge coordinates, actual evidence and historical failures. Ordinary
+checks for the final integration commit remain owned by live
+[PR #1039](https://github.com/777genius/review-router-ai/pull/1039/checks).
+The successful hosted run clears the earlier billing interruption as a current
+blocker. External provider, central product login and deployment qualification
+remain outside this TEST result.
 
 ## Questions this fixture answers
 
