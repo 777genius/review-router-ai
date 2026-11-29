@@ -228,3 +228,14 @@ For the 8-second window 23:54:00–23:54:08 UTC around the first failure, the ga
 A further bounded ledger check included calls started in the preceding 30 minutes whose recorded closure acknowledgement had not occurred by each 429 timestamp (or is absent). At 23:54:06.846 UTC, one retained observation matched: an OpenRouter-profile request. At 00:38:26.134 UTC, two matched: one NVIDIA Build and one OpenRouter request. These are aggregate candidates, not proof of active network execution: the query uses recorded start and closure times, and cannot account for missing or retired records or requests started more than 30 minutes earlier. In particular, the second 429 cannot be uniquely assigned from concurrency alone. The directly joined 502/request/run association above remains valid independently of this count.
 
 The overlapping OpenRouter request in the second window started at 00:36:57.215 UTC and later reached `completed`, with closure acknowledged at 00:39:57.976 UTC. The NVIDIA request started at 00:38:24.368 UTC, ended with `effect_unknown`, and its closure was acknowledged at 00:38:31.174 UTC. This confirms a real overlap in retained gateway records and strengthens the reason not to assign the uncorrelated 00:38:26.134 429 solely by timing. Completion of the OpenRouter request does not by itself prove which request produced the 429 or what happened inside the provider.
+
+### Post-deployment execution states by selected route
+
+At 2026-11-29 01:09:27.921 UTC, a read-only join of executions created since 2026-11-28 19:21:10 to their saved authorization snapshots grouped their configured gateway profiles as follows:
+
+| Selected profile | Completed | Partial | Failed | Running | Superseded |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `nvidia-build-chat-apikey-v1` | 4 | 8 | 0 | 2 | 2 |
+| `openrouter-openai-responses-apikey-v1` | 10 | 13 | 4 | 4 | 3 |
+
+These are execution rows with a joinable authorization, grouped by configuration snapshot, not a controlled head-to-head experiment. Traffic, models, inputs and retries may differ; running and superseded executions are not failures and the cohorts can include retries. The counts establish that partial executions occurred on both routes during this interval, but do not establish which error or quota caused each partial execution. They do not establish which provider has better limits or justify a configuration change on their own.
