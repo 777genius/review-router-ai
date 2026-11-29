@@ -2318,8 +2318,8 @@ describe("Codex rotating PostgreSQL 17 rehearsal contract", () => {
     function raisedGuard(message: string) {
       return prismaError("P2039", {
         kind: "postgres",
-        originalCode: "P0001",
-        code: "P0001",
+        originalCode: "23514",
+        code: "23514",
         severity: "ERROR",
         originalMessage: message,
         message,
@@ -2382,6 +2382,22 @@ describe("Codex rotating PostgreSQL 17 rehearsal contract", () => {
     }
 
     it("checks all six original identities with historical id projections and exact raised guards", async () => {
+      const migrationSource = readFileSync(
+        resolve(
+          import.meta.dirname,
+          "../packages/platform/db/prisma/migrations/000064_codex_oauth_versioned_secret_namespaces/migration.sql",
+        ),
+        "utf8",
+      );
+      for (const reason of new Set(reasons)) {
+        const sqlState = migrationSource.match(
+          new RegExp(
+            `RAISE\\s+EXCEPTION\\s+'${reason}'\\s+USING\\s+ERRCODE\\s*=\\s*'([^']+)'`,
+            "u",
+          ),
+        )?.[1];
+        expect(sqlState).toBe("23514");
+      }
       const result = await runProof(reasons.map(raisedGuard));
       expect(result.failure).toBeUndefined();
       expect(result.completed).toBe(true);
@@ -2452,11 +2468,23 @@ describe("Codex rotating PostgreSQL 17 rehearsal contract", () => {
         }),
       },
       {
-        label: "contradictory PostgreSQL codes despite a matching guard",
+        label: "a matching guard with the wrong raised-exception SQLSTATE",
         index: 0,
         error: prismaError("P2039", {
           kind: "postgres",
           originalCode: "P0001",
+          code: "P0001",
+          severity: "ERROR",
+          originalMessage: reasons[0],
+          message: reasons[0],
+        }),
+      },
+      {
+        label: "contradictory PostgreSQL codes despite a matching guard",
+        index: 0,
+        error: prismaError("P2039", {
+          kind: "postgres",
+          originalCode: "23514",
           code: "42501",
           severity: "ERROR",
           originalMessage: reasons[0],
