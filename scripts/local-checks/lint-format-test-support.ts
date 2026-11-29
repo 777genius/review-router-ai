@@ -20,7 +20,7 @@ export const toolVersions = {
   "@eslint/js": "10.0.1",
   "@prettier/plugin-oxc": "0.2.4",
   esbuild: "0.28.1",
-  vitest: "4.1.10",
+  vitest: "4.1.12",
 } as const;
 
 function admitPackage(path: string, name: string, version: string): void {

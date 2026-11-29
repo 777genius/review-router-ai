@@ -105,9 +105,9 @@ describe.skipIf(!enabled)(
           .filter((name) => /^\d{6}_/.test(name))
           .sort();
         // Replay all current migrations, including credential import and the
-        // native connection intent, multi-tenant recovery and webhook migrations.
-        expect(names).toHaveLength(175);
-        expect(names.slice(-36)).toEqual([
+        // native connection, reliability, webhook and central identity additions.
+        expect(names).toHaveLength(178);
+        expect(names.slice(-39)).toEqual([
           "000138_pr_description",
           "000139_review_context_tools",
           "000140_personal_oauth_method",
@@ -139,7 +139,10 @@ describe.skipIf(!enabled)(
           "000162_inventory_ruleset_revisions",
           "000163_usage_retention_index",
           "000164_ruleset_create_uncertainty",
+          "000165_attested_model_request_retry",
+          "000165_installation_sync_latest_index",
           "000165_webhook_effect_fence",
+          "000166_repository_health_latest_index",
           "000167_webhook_recovery_intent",
           "000168_webhook_receipt_order_indexes",
           "000169_central_identity_sessions",

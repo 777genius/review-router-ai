@@ -45,7 +45,10 @@ const originalHistory = readRenderManagedCheckoutInventory()
       row.migrationName !== "000162_inventory_ruleset_revisions" &&
       row.migrationName !== "000163_usage_retention_index" &&
       row.migrationName !== "000164_ruleset_create_uncertainty" &&
+      row.migrationName !== "000165_attested_model_request_retry" &&
+      row.migrationName !== "000165_installation_sync_latest_index" &&
       row.migrationName !== "000165_webhook_effect_fence" &&
+      row.migrationName !== "000166_repository_health_latest_index" &&
       row.migrationName !== "000167_webhook_recovery_intent" &&
       row.migrationName !== "000168_webhook_receipt_order_indexes" &&
       row.migrationName !== "000152_review_run_gateway_allocations" &&

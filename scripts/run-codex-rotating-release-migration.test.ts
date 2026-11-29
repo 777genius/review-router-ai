@@ -1,6 +1,8 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
 import {
   fencedLiveV70V72CatalogDigestSql,
   liveV70V73CatalogDigestSha256,
@@ -2232,6 +2234,33 @@ describe("canonical exclusive release migration caller", () => {
       throw new Error("expected failure");
     } catch (error) {
       expect(String(error)).not.toContain(secret);
+    }
+  });
+
+  it("pins canonical psql children to UTC despite ambient session options", () => {
+    const directory = mkdtempSync(join(tmpdir(), "rr-release-timezone-"));
+    try {
+      writeFileSync(
+        join(directory, "psql"),
+        '#!/bin/sh\n[ "$(cat)" = "SELECT 1" ] || exit 19\nprintf \'%s|%s\' "$PGTZ" "${PGOPTIONS-unset}"\n',
+        { mode: 0o700 },
+      );
+      vi.stubEnv("PATH", `${directory}:${process.env.PATH ?? "/usr/bin:/bin"}`);
+      vi.stubEnv("PGTZ", "Europe/Chisinau");
+      vi.stubEnv("PGOPTIONS", "-c timezone=Europe/Paris");
+      const databaseUrl = "postgresql://owner:password-canary@db.invalid/app";
+
+      expect(
+        runReleaseMigrationSubprocess(
+          "canonical_timezone",
+          "psql",
+          [databaseUrl, "-X", "-Atc", "SELECT 1"],
+          { env: { ...process.env, DATABASE_URL: databaseUrl } },
+        ),
+      ).toBe("UTC|unset");
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(directory, { recursive: true, force: true });
     }
   });
 

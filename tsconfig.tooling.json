@@ -5,6 +5,8 @@
     "allowImportingTsExtensions": true
   },
   "include": [
+    "scripts/prove-codex-rotating-evidence-prisma.ts",
+    "scripts/check-codex-rotating-migration-rehearsal.test.ts",
     "scripts/ci-browser-routing.test.ts",
     "scripts/webhook-fencing/**/*.ts",
     "scripts/accounts-reference-next-app.test.ts",
