@@ -306,8 +306,10 @@ retention or query requirement cannot be met by the existing operator path.
   qualification and security workflows passed. Go 1.27.4 executed the real private
   HTTP/race and NVIDIA legacy/chat tests. Earlier local compilation memory failures
   remain recorded and are not test results. Three actual emitted JSON records match
-  the Gateway fixtures across every field; a separate captured-byte parser run was
-  not performed. See the deployment task for exact run links and proof boundaries.
+  the Gateway fixtures across every field. After executor recovery, those captured
+  bytes passed the exact Gateway parser as one chunk, seven-byte chunks and
+  one-byte chunks, preserving all three records and every field. See the deployment
+  task for exact run links and proof boundaries.
 - Independent source reviews: P1, final P2 and P3 APPROVED. These do not replace
   exact-source CI or a GitHub reviewer submission.
 - The local executor was restored after the initial disconnection. Full tooling
@@ -319,7 +321,10 @@ retention or query requirement cannot be met by the existing operator path.
   claimed from scoped local tests.
 - P2 main adoption still waits for actual #1040 integration, with no weaker runtime
   fallback. The combined qualification branch includes main's worker source and
-  #1040 `3df3f21edf3e9d9dca31cb36f2d9d58c2cc4dec4`. Its two stale SQL-shape
-  tests were corrected by that owner and independently reviewed; the qualified
-  `1a80dd0` runtime SQL and helper contract are unchanged.
+  #1040 `6ca9af0f68721f771723532017dbd8911497022b`. That owner corrected two
+  stale SQL-shape tests and added explicit installation-helper revocation to the
+  closed ACL gate. The helper migrations, normal grants and P2 role matrix remain
+  unchanged from the qualified `1a80dd0` contract. This task's sixteen PostgreSQL
+  assertions do not qualify the new closed-gate lifecycle; its pinned PG17 CI
+  remains the dependency owner's required proof.
 - Production: unchanged; no mutation or replay authorized by this source-only step.

@@ -1,19 +1,22 @@
-// Exercise the actual generated function revokes and scoped grants as the
-// restricted schema owner in the disposable worker ACL PostgreSQL fixture.
-import { runtimeGrantStatements } from "./run-codex-rotating-release-migration.mjs";
+// Exercise the actual generated runtime ACL in disposable PostgreSQL fixtures.
+import {
+  runtimeGrantStatements,
+  runtimeAclGateStatements,
+} from "./run-codex-rotating-release-migration.mjs";
 
-const sql = runtimeGrantStatements(
-  {
-    roles: [
-      { role: "api", username: "reviewrouter_api" },
-      { role: "web", username: "reviewrouter_web" },
-      { role: "worker", username: "reviewrouter_worker" },
-    ],
-  },
-  ':"DBNAME"',
-  { skipDatabaseAcl: true },
-);
-if (process.argv[2] === "--resolution-lock") {
+const configuration = {
+  roles: [
+    { role: "api", username: "reviewrouter_api" },
+    { role: "web", username: "reviewrouter_web" },
+    { role: "worker", username: "reviewrouter_worker" },
+  ],
+};
+const sql = runtimeGrantStatements(configuration, ':"DBNAME"', {
+  skipDatabaseAcl: true,
+});
+if (process.argv[2] === "--closed-gate") {
+  process.stdout.write(runtimeAclGateStatements(configuration));
+} else if (process.argv[2] === "--resolution-lock") {
   const resolution = sql.match(
     /DO \$resolution_repository_lock_acl\$[\s\S]*?\$resolution_repository_lock_acl\$;/gu,
   );

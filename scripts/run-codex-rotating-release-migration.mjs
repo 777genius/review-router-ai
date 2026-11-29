@@ -5527,6 +5527,9 @@ export function runtimeAclGateStatements(
     if (skipDatabaseAcl) return "";
     return statement.replaceAll("__DATABASE_TARGET__", databaseTarget);
   };
+  const runtimeRoleLiterals = configuration.roles
+    .map(({ username }) => quoted(username))
+    .join(",");
   return `${configuration.roles
     .map(
       ({
@@ -5536,7 +5539,40 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA public FROM ${us
 REVOKE USAGE, UPDATE ON ALL SEQUENCES IN SCHEMA public FROM ${username};`,
     )
     .join("\n")}
-${reviewSkillsRuntimeGateStatements(configuration.roles)}`;
+${reviewSkillsRuntimeGateStatements(configuration.roles)}
+DO $installation_runtime_gate_acl$
+DECLARE helper record;
+DECLARE runtime_role text;
+BEGIN
+  FOR helper IN
+    SELECT routine.oid, routine.proowner FROM pg_catalog.pg_proc routine
+    WHERE routine.oid IN (
+      pg_catalog.to_regprocedure('public.rr_installation_inventory_advance(text,text,bigint)'),
+      pg_catalog.to_regprocedure('public.rr_removed_installation_unselect_repositories(text)')
+    )
+  LOOP
+    -- Revoke only with existing owner authority; never acquire new privileges.
+    IF helper.proowner = current_user::regrole
+       OR pg_catalog.pg_has_role(current_user, helper.proowner, 'USAGE')
+       OR EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = current_user AND rolsuper) THEN
+      EXECUTE pg_catalog.format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', helper.oid::regprocedure);
+      FOREACH runtime_role IN ARRAY ARRAY[${runtimeRoleLiterals}]::text[] LOOP
+        EXECUTE pg_catalog.format('REVOKE ALL ON FUNCTION %s FROM %I', helper.oid::regprocedure, runtime_role);
+      END LOOP;
+    END IF;
+    -- A transferred legacy owner may require the approved owner-controlled
+    -- denial first. Never report a closed gate while effective access remains.
+    IF pg_catalog.has_function_privilege('public', helper.oid, 'EXECUTE')
+       OR EXISTS (
+         SELECT 1 FROM pg_catalog.unnest(ARRAY[${runtimeRoleLiterals}]::text[]) AS runtime(role_name)
+         WHERE pg_catalog.has_function_privilege(runtime.role_name, helper.oid, 'EXECUTE')
+       ) THEN
+      RAISE EXCEPTION 'installation runtime ACL gate requires owner-controlled EXECUTE revocation for %',
+        helper.oid::regprocedure;
+    END IF;
+  END LOOP;
+END
+$installation_runtime_gate_acl$;`;
 }
 
 /**

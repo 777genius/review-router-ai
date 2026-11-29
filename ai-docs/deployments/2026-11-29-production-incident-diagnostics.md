@@ -18,8 +18,10 @@
   [PR #10](https://github.com/agent-teams-ai/sub2api-standalone/pull/10).
 - Verifier contract dependency: #1040 `1a80dd0a29d010af010d403e91acfb3e512300c1`.
   Worker and API require resolution-lock EXECUTE; removal remains API-only.
-- Dependency qualification source: #1040 `3df3f21edf3e9d9dca31cb36f2d9d58c2cc4dec4`;
-  its test-only correction preserves the qualified runtime SQL and helper contract.
+- Dependency qualification source: #1040 `6ca9af0f68721f771723532017dbd8911497022b`.
+  Its helper migrations, normal grants and role matrix preserve the qualified
+  contract. The new closed ACL gate is covered by its owner's separate PG17 gate;
+  the sixteen P2 assertions here are not evidence for that new lifecycle.
 - Main integration is recorded below; none of these identities asserts installation.
 - Last updated: `2026-11-29`.
 
@@ -29,8 +31,9 @@ Worker diagnostics were published in main commit
 `6dcf6e1c924f0d6bfcf152f9830a0537987e3663`. The new privilege verifier remains
 the qualification candidate in [PR #1041](https://github.com/777genius/review-router-ai/pull/1041)
 until #1040 is actually integrated; it was not part of that worker delivery.
-The qualification branch now integrates that main source and the reviewed #1040
-test correction without modifying the dependency branch.
+The qualification branch now integrates that main source and the current #1040
+candidate without modifying the dependency branch. Its closed-gate correction is
+preserved and remains subject to that owner's exact-source PG17 qualification.
 
 Gateway main is `d685b131ab83383b23408612ab085d6a977c48a7`; native main is
 `8f47de2ca2b7d1ab7e596188869c8521526dd241`. Source publication followed the
@@ -171,7 +174,17 @@ Native `8f47de2ca2b7d1ab7e596188869c8521526dd241` passed:
 
 Three actual native JSON records from that job match the Gateway fixtures across
 all fields: `_request:502.2`/502, `request-429`/429 with allowlisted Retry-After 7,
-and `nvidia-request-429`/429. The first two requests overlap. A separate run piping
-those captured CI bytes through the Gateway parser was not executed while the
-local executor was unavailable. Component runtime tests and semantic fixture
-matching are the demonstrated boundary; no joined runtime proof is claimed.
+and `nvidia-request-429`/429. The first two requests overlap. After executor
+recovery, the captured JSON substrings passed the unchanged Gateway parser under
+verified Node 24.21.0 and zod 4.6.7 as one 391-byte chunk, seven-byte chunks and
+one-byte chunks. Each mode preserved exactly three records, their order and every
+field. Sixteen Git source blobs were verified; nine imported contract modules used
+Node's built-in type stripping without runtime edits.
+
+Input NDJSON SHA-256:
+`10bd0fea0517af36ccbe4e508720ac832520e7504bcf7c55c9addb424973217c`.
+Parser blob: `f3e4c8e1356ed23b63b4876f8aa2148f56e0a311`.
+The evidence JSON contains the input records, source manifest and mode results.
+LF framing was restored after extracting JSON from timestamped CI logs. This proves
+recorded native output through the running Gateway parser; it is not an installed
+environment observation or a simultaneous cross-process end-to-end test.

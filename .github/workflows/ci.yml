@@ -179,10 +179,11 @@ jobs:
           set -euo pipefail
           container_id=""
           acl_fragment="$RUNNER_TEMP/reviewrouter-installation-acl-$$.sql"
+          gate_fragment="$RUNNER_TEMP/reviewrouter-installation-gate-$$.sql"
           cleanup() {
             local status=$?
             if [ -n "$container_id" ]; then docker rm -f "$container_id" >/dev/null 2>&1 || true; fi
-            rm -f "$acl_fragment"
+            rm -f "$acl_fragment" "$gate_fragment"
             exit "$status"
           }
           trap cleanup EXIT
@@ -199,7 +200,8 @@ jobs:
           done
           [ "$ready" = true ] || { docker logs "$container_id"; exit 1; }
           node --import tsx scripts/write-installation-acl-test-fragment.mjs > "$acl_fragment"
-          RR_INSTALLATION_ACL_FRAGMENT_SQL="$acl_fragment" bash deploy/hetzner/db-grants/worker-repository-sync.test.sh \
+          node --import tsx scripts/write-installation-acl-test-fragment.mjs --closed-gate > "$gate_fragment"
+          RR_INSTALLATION_GATE_SQL="$gate_fragment" RR_INSTALLATION_ACL_FRAGMENT_SQL="$acl_fragment" bash deploy/hetzner/db-grants/worker-repository-sync.test.sh \
             docker exec -i "$container_id" psql -h 127.0.0.1 -U postgres
       - name: Run digest-pinned activation adversarial proof
         if: ${{ github.event_name != 'pull_request' }}
