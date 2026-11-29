@@ -2961,6 +2961,7 @@ BEGIN
          WHEN role_kind='web' AND proname='codex_oauth_provider_identity_repair_challenge' THEN argument_types='text, text, text, text, text, text, text, bigint, text, text, text, text, text, text, bigint'
          WHEN role_kind='web' AND proname='codex_oauth_repair_quarantined_provider' THEN argument_types='text, text, text, text, text, text, text, bigint, text, text, text, text, text, text, bigint, text'
          WHEN role_kind='web' AND proname='codex_oauth_reattest_active_namespace_v4_to_v5' THEN argument_types='text, text, text, text, bigint, text, text, text, text, text, integer, integer, text, text, text, text, text, text, text, text, integer'
+         WHEN proname='rr_review_resolution_repository_lock' THEN role_kind='api' AND argument_types='text, text'
          WHEN proname='rr_review_skills_repository_lock' THEN role_kind='web' AND argument_types='text, text[]'
          ELSE false END)
        OR has_database_privilege('public',current_database(),'CONNECT')
@@ -5212,7 +5213,24 @@ BEGIN
     EXECUTE pg_catalog.format('GRANT EXECUTE ON FUNCTION public.rr_review_run_checkout_repository_lock(text,text) TO %I', '${username}');
   END IF;
 END
-$checkout_repository_lock_acl$;`
+$checkout_repository_lock_acl$;
+DO $resolution_repository_lock_acl$
+BEGIN
+  IF pg_catalog.to_regprocedure('public.rr_review_resolution_repository_lock(text,text)') IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_proc routine
+      JOIN pg_catalog.pg_roles owner ON owner.oid = routine.proowner
+      WHERE routine.oid = 'public.rr_review_resolution_repository_lock(text,text)'::regprocedure
+        AND routine.prosecdef AND routine.proconfig = ARRAY['search_path=pg_catalog']::text[]
+        AND owner.rolname = 'reviewrouter_release_schema_owner' AND NOT owner.rolcanlogin
+    ) OR pg_catalog.pg_has_role('${username}', 'reviewrouter_release_schema_owner', 'SET') THEN
+      RAISE EXCEPTION 'review resolution repository lock authority incompatible';
+    END IF;
+    REVOKE ALL ON FUNCTION public.rr_review_resolution_repository_lock(text,text) FROM PUBLIC;
+    EXECUTE pg_catalog.format('GRANT EXECUTE ON FUNCTION public.rr_review_resolution_repository_lock(text,text) TO %I', '${username}');
+  END IF;
+END
+$resolution_repository_lock_acl$;`
     : ""
 }
 DO $historical_function_acl$
