@@ -19,7 +19,11 @@ vi.mock("./render-schema-handoff-policy.mjs", async (importOriginal) => {
 const reader = vi.mocked(readRenderManagedCheckoutInventory);
 // Preserve old immutable-prefix fixtures through 000124 explicitly.
 // The complete current checkout is exercised separately.
-const currentFull = readRenderManagedCheckoutInventory();
+const currentFull = readRenderManagedCheckoutInventory().filter(
+  (row) =>
+    row.migrationName !== "000169_review_resolution_repository_lock" &&
+    row.migrationName !== "000170_installation_runtime_authority",
+);
 const webhookDeliveryMigrationNames = [
   "000165_webhook_effect_fence",
   "000167_webhook_recovery_intent",
@@ -214,14 +218,16 @@ describe("trusted historical96 checkout reader", () => {
     );
     expect(Object.isFrozen(result)).toBe(true);
     expect(result.every(Object.isFrozen)).toBe(true);
-    expect(readRenderManagedCheckoutInventory()).toEqual(currentFull);
+    expect(readRenderManagedCheckoutInventory().slice(0, -2)).toEqual(
+      currentFull,
+    );
     expect(reader).toHaveBeenCalledWith();
     reader.mockReturnValue([
       ...currentFull,
       { migrationName: "000169_unknown", checksum: "0".repeat(64) },
     ]);
     expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
-      "render_historical96_checkout_rejected:count",
+      "render_schema_handoff_rejected:checkout_extension",
     );
   });
 

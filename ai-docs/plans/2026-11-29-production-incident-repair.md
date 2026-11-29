@@ -1,6 +1,6 @@
 # Production incident repair and bounded diagnostics
 
-Status: implementation prepared and independently reviewed; qualification and publication are in progress.
+Status: worker, Gateway and native diagnostics published; dependent verifier qualification remains in progress.
 Owner task: 2026-11-29 continuation of [investigation #1037](https://github.com/777genius/review-router-ai/pull/1037).
 
 ## Outcome and ownership
@@ -300,16 +300,26 @@ retention or query requirement cannot be met by the existing operator path.
   deadlines/cancellation/unknown outcomes, quota coverage and relay closure.
   Historical invalid dossier records were not repaired; their writer preimage
   and version remain the specific missing evidence.
-- P3: Gateway build, service/test types, diagnostics, domain suites, lint and
-  formatting passed on the required Node lanes. Native local compilation exceeded
-  available memory before test execution; the actual native CI run is required.
-  Gateway source is `d685b131ab83383b23408612ab085d6a977c48a7`, native source is
-  `0744b4aeb66675f7e45fb58757dded80696c1c26`.
+- P3: Gateway main is `d685b131ab83383b23408612ab085d6a977c48a7`; all four
+  exact-source qualification workflows passed, including both required Node lanes.
+  Native main is `8f47de2ca2b7d1ab7e596188869c8521526dd241`; CI, native
+  qualification and security workflows passed. Go 1.27.4 executed the real private
+  HTTP/race and NVIDIA legacy/chat tests. Earlier local compilation memory failures
+  remain recorded and are not test results. Three actual emitted JSON records match
+  the Gateway fixtures across every field; a separate captured-byte parser run was
+  not performed. See the deployment task for exact run links and proof boundaries.
 - Independent source reviews: P1, final P2 and P3 APPROVED. These do not replace
   exact-source CI or a GitHub reviewer submission.
 - The local executor was restored after the initial disconnection. Full tooling
   compilation hit a memory limit; scoped strict verification passed and the full
   exact-source CI result remains required. No skipped or killed run is PASS.
-- Implementation publication and required CI are in progress. P2 main adoption
-  still waits for actual #1040 integration, with no weaker runtime fallback.
+- Worker diagnostics were published at `6dcf6e1c924f0d6bfcf152f9830a0537987e3663`
+  through the user-authorized normal direct-main route. Gateway then native source
+  publication is complete. ReviewRouter full CI continues; its outcome is not
+  claimed from scoped local tests.
+- P2 main adoption still waits for actual #1040 integration, with no weaker runtime
+  fallback. The combined qualification branch includes main's worker source and
+  #1040 `3df3f21edf3e9d9dca31cb36f2d9d58c2cc4dec4`. Its two stale SQL-shape
+  tests were corrected by that owner and independently reviewed; the qualified
+  `1a80dd0` runtime SQL and helper contract are unchanged.
 - Production: unchanged; no mutation or replay authorized by this source-only step.

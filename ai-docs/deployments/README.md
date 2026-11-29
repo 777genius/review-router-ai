@@ -39,7 +39,7 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
-[Production incident diagnostics](2026-11-29-production-incident-diagnostics.md) — bounded worker failure stages, native/Gateway request correlation and the runtime privilege verifier; source implemented with scoped local qualification; required CI and main publication in progress, staging and production `pending`. Gateway reader precedes native emitter; verifier adoption follows separate #1040 migration/ACL delivery.
+[Production incident diagnostics](2026-11-29-production-incident-diagnostics.md) — worker, Gateway and native diagnostics published on main; Gateway/native profile CI passed. The dependent verifier and ReviewRouter full CI remain in progress; staging and production `pending`. Gateway reader precedes native emitter; verifier adoption follows separate #1040 migration/ACL delivery.
 
 [Identity R0 compatibility](2026-11-28-identity-r0-compatibility.md) — isolated NextAuth/Keycloak/PostgreSQL/Connect/Chromium qualification passed all nine native cases, strict TypeScript before/after Next and owned-process cleanup. The permanent consumer workflow uses checked-in source and its native frozen lock; ordinary PR/main qualification remains pending. Repository CI only, with no application rollout or production policy selection.
 
@@ -408,3 +408,5 @@ Later bounded retirement removed exactly 20 obsolete 233/234 containers and 2 lo
 Production NVIDIA connection availability is now **enabled**: normal authenticated Gateway catalog/capabilities expose the old seven profiles plus `nvidia-build-chat-apikey-v1`, and API relay policy retains its old three entries/defaults plus the qualified NVIDIA entry. This is configuration availability, with **zero production NVIDIA accounts and zero production NVIDIA model calls**. The immutable synthetic-only trial/export fence remains unchanged; bounded fixture semantic qualification does not authorize customer-source export or establish broad model quality.
 
 Final availability receipt: `/srv/platform/projects/review-router/releases/nvidia-profile-activation-20261115-v3/final-availability-receipt.json`, SHA256 `d4e4ccedb36ba117ead9e94fa14ae8fb36a66a53365c32066ebe9bc8f3c4e3bc`. Final measured free space was **2,426,544,128 bytes**; it is a point observation, not net reclaimed space. Native origin is ready with 65 receipts retained.
+
+Pending: [Review runtime database permission repair](2026-11-29-review-runtime-acl-repair.md) — API/worker/PostgreSQL; candidate tested in disposable PostgreSQL, production rollout pending; webhook migrations and writer-drain prerequisites reconciled in the task record.

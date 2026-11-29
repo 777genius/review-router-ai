@@ -722,7 +722,15 @@ describe("target-local PG17 activation permit", () => {
     expect(provisioning).toContain(
       "runtime ACL routine integrity binding invalid",
     );
-    expect(provisioning).not.toContain("DECLARE routine record;");
+    for (const boundaryPattern of [
+      /DO \$runtime_acl_routine_boundary\$[\s\S]*?\$runtime_acl_routine_boundary\$;/u,
+      /DO \$runtime_database_acl_routine_boundary\$[\s\S]*?\$runtime_database_acl_routine_boundary\$;/u,
+    ]) {
+      const routineBoundary = provisioning.match(boundaryPattern)?.[0];
+      expect(routineBoundary).toBeDefined();
+      expect(routineBoundary).toContain("DECLARE routine_fact record;");
+      expect(routineBoundary).not.toContain("DECLARE routine record;");
+    }
     expect(provisioning).toContain("runtime ACL routine execute ACL invalid");
     expect(provisioning).toContain(
       "REVOKE CREATE ON SCHEMA reviewrouter_activation",

@@ -362,6 +362,34 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
+  // Admit the exact installation authority migration after checkout174.
+  const installationAuthorityMigration = catalog.find(
+    (row) => row.migrationName === "000170_installation_runtime_authority",
+  );
+  if (installationAuthorityMigration) {
+    if (
+      catalog.length !== 175 ||
+      catalog.at(-1) !== installationAuthorityMigration ||
+      installationAuthorityMigration.checksum !==
+        "e3c97510a47608888643f068733e1b0aff4fb55a9a358e7bf0c913370eae8620"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
+  // Admit only the exact additive resolution-lock migration after checkout173.
+  const resolutionLockMigration = catalog.find(
+    (row) => row.migrationName === "000169_review_resolution_repository_lock",
+  );
+  if (resolutionLockMigration) {
+    if (
+      catalog.length !== 174 ||
+      catalog.at(-1) !== resolutionLockMigration ||
+      resolutionLockMigration.checksum !==
+        "e485a42c7060276b6b8c303cc274370cef6a76c5fe68e5829f8286eae221c585"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
   // Admit the exact additive receipt-order index after checkout172. The existing
   // validator still binds every predecessor and the frozen managed92 inventory.
   const webhookReceiptOrderMigration = catalog.find(

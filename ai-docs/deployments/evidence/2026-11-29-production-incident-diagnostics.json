@@ -4,7 +4,9 @@
     "reviewRouterCommit": "2d724b407ceefd6f8ea043b3c49ac536eb4e3e8f",
     "reviewRouterTree": "71c2c6816ddc936b6a7e0d2f97d6dfe390992ebe",
     "gatewayCommit": "d685b131ab83383b23408612ab085d6a977c48a7",
-    "nativeCommit": "0744b4aeb66675f7e45fb58757dded80696c1c26"
+    "nativeCommit": "8f47de2ca2b7d1ab7e596188869c8521526dd241",
+    "reviewRouterWorkerMain": "6dcf6e1c924f0d6bfcf152f9830a0537987e3663",
+    "dependencyQualificationCommit": "3df3f21edf3e9d9dca31cb36f2d9d58c2cc4dec4"
   },
   "localQualification": {
     "reviewRouter": {
@@ -32,7 +34,10 @@
       "clusterRemoved": true
     },
     "gateway": {
-      "node": ["26.11.1", "24.21.0"],
+      "node": [
+        "26.11.1",
+        "24.21.0"
+      ],
       "typescript": "7.0.2",
       "pnpm": "11.28.2",
       "domainTestsPerLane": 163,
@@ -50,8 +55,50 @@
     "P2Final": "approved",
     "P3": "approved"
   },
-  "requiredCi": "pending",
+  "requiredCi": "reviewRouter_pending_gateway_and_native_passed",
   "staging": "not_executed",
   "production": "not_executed",
-  "historicalDossierRepair": "not_performed_missing_writer_preimage_and_version"
+  "historicalDossierRepair": "not_performed_missing_writer_preimage_and_version",
+  "sourceDelivery": {
+    "workerMain": "6dcf6e1c924f0d6bfcf152f9830a0537987e3663",
+    "verifier": "pending_actual_pr1040_integration",
+    "gatewayMain": "d685b131ab83383b23408612ab085d6a977c48a7",
+    "nativeMain": "8f47de2ca2b7d1ab7e596188869c8521526dd241",
+    "sourceOrder": "gateway_reader_then_native_emitter"
+  },
+  "ciQualification": {
+    "gateway": {
+      "head": "d685b131ab83383b23408612ab085d6a977c48a7",
+      "conclusion": "success",
+      "runIds": [
+        46265005208,
+        46265005183,
+        46265005187,
+        46265005616
+      ],
+      "nodeLanes": [
+        "26.11.1",
+        "24.21.0"
+      ],
+      "kernelTestsPerLane": 163
+    },
+    "native": {
+      "head": "8f47de2ca2b7d1ab7e596188869c8521526dd241",
+      "conclusion": "success",
+      "runIds": [
+        46265842338,
+        46265842343,
+        46265842328
+      ],
+      "qualificationJobId": 141355494934,
+      "go": "1.27.4",
+      "httpRaceTest": "passed",
+      "nvidiaServiceTest": "passed"
+    },
+    "crossRepository": {
+      "actualNativeRecords": 3,
+      "gatewayFixtureAllFields": "exact_semantic_match",
+      "capturedBytesToParserRuntime": "not_executed_executor_unavailable"
+    }
+  }
 }

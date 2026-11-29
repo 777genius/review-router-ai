@@ -113,7 +113,9 @@ describe("canonical release migration transition", () => {
         name !== "000164_ruleset_create_uncertainty" &&
         name !== "000165_webhook_effect_fence" &&
         name !== "000167_webhook_recovery_intent" &&
-        name !== "000168_webhook_receipt_order_indexes",
+        name !== "000168_webhook_receipt_order_indexes" &&
+        name !== "000169_review_resolution_repository_lock" &&
+        name !== "000170_installation_runtime_authority",
     );
     const checkout161 = names.map((migrationName) => ({
       migrationName,
@@ -464,6 +466,8 @@ describe("canonical release migration transition", () => {
           row.migrationName !== "000165_webhook_effect_fence" &&
           row.migrationName !== "000167_webhook_recovery_intent" &&
           row.migrationName !== "000168_webhook_receipt_order_indexes" &&
+          row.migrationName !== "000169_review_resolution_repository_lock" &&
+          row.migrationName !== "000170_installation_runtime_authority" &&
           row.migrationName !== "000156_verified_thread_reply",
       ),
     );

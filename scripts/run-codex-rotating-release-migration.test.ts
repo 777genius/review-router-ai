@@ -798,6 +798,27 @@ describe("canonical exclusive release migration caller", () => {
     expect(grants).toContain(
       "IF pg_catalog.to_regprocedure('public.rr_review_run_checkout_repository_lock(text,text)') IS NOT NULL THEN",
     );
+    expect(
+      [
+        ...grants.matchAll(
+          /GRANT EXECUTE ON FUNCTION public\.rr_review_resolution_repository_lock\(text,text\) TO %I', '([^']+)'/gu,
+        ),
+      ].map((match) => match[1]),
+    ).toEqual(["reviewrouter_api", "reviewrouter_worker"]);
+    expect(grants).toContain(
+      "IF pg_catalog.to_regprocedure('public.rr_review_resolution_repository_lock(text,text)') IS NOT NULL THEN",
+    );
+    expect(activationAuthorityProvisioningSql()).toContain(
+      "WHEN proname='rr_review_resolution_repository_lock' THEN role_kind IN ('api','worker') AND argument_types='text, text'",
+    );
+    expect(grants).toContain(
+      "DECLARE target regprocedure := pg_catalog.to_regprocedure('public.rr_installation_inventory_advance(text,text,bigint)');",
+    );
+    expect(grants).toContain(
+      "DECLARE target regprocedure := pg_catalog.to_regprocedure('public.rr_removed_installation_unselect_repositories(text)');",
+    );
+    expect(grants).toContain("target, 'reviewrouter_worker'");
+    expect(grants).toContain("target, 'reviewrouter_api'");
     const activationAuthority = activationAuthorityProvisioningSql();
     const atomicMigration = atomicMigrationAndGrantSql(configuration, {
       migrationPermit: migrationPermit(),
@@ -1656,9 +1677,7 @@ describe("canonical exclusive release migration caller", () => {
     );
     // Three runtime table grants/defaults plus the explicit WEB-only MCP table grant.
     expect(grants.match(/SELECT, INSERT, UPDATE, DELETE/g)).toHaveLength(7);
-    expect(grants).toContain(
-      "REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC",
-    );
+    expect(grants).toContain("REVOKE ALL ON FUNCTION %s FROM PUBLIC");
     expect(grants).not.toContain("GRANT reviewrouter_release_migration");
     expect(grants).not.toContain("GRANT EXECUTE ON FUNCTION public.digest");
     expect(grants).toContain("runtime CONNECT state mismatch for %");
@@ -1810,7 +1829,7 @@ describe("canonical exclusive release migration caller", () => {
     );
     expect(
       grants.indexOf(
-        "REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM reviewrouter_codex_effect_authority",
+        'REVOKE ALL ON FUNCTION %s FROM "reviewrouter_codex_effect_authority"',
       ),
     ).toBeLessThan(
       grants.indexOf(
