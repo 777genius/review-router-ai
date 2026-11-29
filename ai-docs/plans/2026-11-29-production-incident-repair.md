@@ -457,3 +457,47 @@ preserving its normal ubuntu-slim default and all gate semantics. Forty CI impac
 and three routing tests, scoped strict types, lint and native formatting passed.
 These are local source-bound results. Complete the ordinary PR checks and main
 integration; none of these records asserts a production deployment.
+
+### Joined qualification after the recovery main update
+
+Main advanced to `ef1d8be52b7a52ba9aef342e390a55620b8ab7df` through #1021.
+The #1040 owner independently integrated it in
+`f8670ac56be099f79feabc533c653de0209c7485`; this task preserves that resolution
+and combines it with published follow-up `7828774e20ac513e6056500681e786f6d4a4668c`.
+Every one of the owner's 178 migration SQL blobs is unchanged. Migration 171 is
+the only addition, giving 179. Its exact checksum and immediate 170 predecessor
+extend the unchanged owner chain 170/169/168 and complete-group validation.
+
+The combined schema changes four Prisma blocks. A new Prisma 7.9.0 client was
+generated and matched all 284 normalized blocks. Node 26.11.1, pnpm 11.28.7,
+Vitest 4.1.12 and Vite 8.1.7 match the current lock. The installed Gateway SDK 90739814c9e8
+matched all 66 files and the vendored lock integrity. The previous cache and
+frozen 782 source remained intact.
+
+Fresh qualification on 29 November 2026, 18:34–18:38 UTC:
+
+| Scope                          | Executed result               | Boundary                                                                                |
+| ------------------------------ | ----------------------------- | --------------------------------------------------------------------------------------- |
+| Repository HTTP/fenced/handler | 110 PASS, zero failed/skipped | All 179 migrations on new PostgreSQL 17.12; 55 signed HTTP, 26 fenced PG, 29 unit       |
+| API/privacy/relay              | 249 PASS                      | API 13, privacy 9, relay 226, ingress loopback 1; 38 additional cases were not executed |
+| Release/catalog                | 518 PASS, zero failed/skipped | Eight focused files; complete-group and predecessor negatives retained                  |
+| Runtime grants                 | PASS, 50 checkpoints          | Separate real LOGIN modern/legacy/closed-gate/tamper fixture; disposable trust auth     |
+| CI impact/routing              | 43 PASS                       | Impact 40, routing 3; scoped strict also passed                                         |
+
+Of 55 HTTP cases, nine use the canonical restricted API LOGIN and 46 use owner
+composition. Worker denial in that suite is catalog-only; the separate grants
+fixture uses actual worker LOGIN sessions. Both disposable PostgreSQL clusters
+stopped. Neither grant-fixture execution nor the earlier 18 native verifier cases
+is relabelled as a complete 179-migration Docker qualification.
+
+Strict TS7 passed for six explicit API/handler/relay/test roots with transitive
+imports, retaining strict, noUncheckedIndexedAccess and exactOptionalPropertyTypes.
+The release-rollout, review-config and hosted-pool-operations projects also passed.
+Scoped lint/native formatting and canonical conflict-artifact parity passed.
+Full API strict and the ordinary current-head CI remain independent gates.
+
+Earlier 176/106, 102 and 370 results stay as dated source-bound evidence. The old
+e04 main CI was automatically cancelled when 782 superseded it. Dependency 338's
+PG17 rerun completed successfully; it does not qualify new owner f867. Current
+source publication, subsequent CI and main adoption are tracked on PR #1041.
+Staging/production remain pending their separately authorized rollout.

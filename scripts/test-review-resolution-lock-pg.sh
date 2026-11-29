@@ -9,6 +9,7 @@ trap cleanup EXIT
 docker_run run -d --rm --network none --name "$name" -e POSTGRES_PASSWORD=fixture-only "${REVIEW_ROUTER_PG17_ADVERSARIAL_IMAGE:-postgres:17}" >/dev/null
 started=1
 ready=0
+# The image's temporary initialization server listens only on the Unix socket.
 for i in $(seq 1 40); do if docker_run exec "$name" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then ready=1; break; fi; sleep 0.5; done
 [ "$ready" = 1 ] || exit 1
 docker_run exec -i "$name" psql -v ON_ERROR_STOP=1 -U postgres <<'SQL'

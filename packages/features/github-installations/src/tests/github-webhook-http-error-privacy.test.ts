@@ -180,9 +180,7 @@ describe("signed GitHub webhook HTTP failure privacy", () => {
     const app = Fastify({ logger: false });
     const deliveries = new PrismaWebhookDeliveryRepository({
       gitHubWebhookDelivery: {
-        create: vi.fn(async () => {
-          throw { code: "P2002" };
-        }),
+        createMany: vi.fn(async () => ({ count: 0 })),
         updateMany: vi.fn(async () => ({ count: 0 })),
         findFirst: vi.fn(async () => ({ status: "processing" })),
       },
@@ -240,9 +238,7 @@ describe("signed GitHub webhook HTTP failure privacy", () => {
     const app = Fastify({ logger: false });
     const deliveries = new PrismaWebhookDeliveryRepository({
       gitHubWebhookDelivery: {
-        create: vi.fn(async () => {
-          throw { code: "P2002" };
-        }),
+        createMany: vi.fn(async () => ({ count: 0 })),
         updateMany: vi.fn(async () => ({ count: 0 })),
         findFirst: vi.fn(async () => ({ status: "processing" })),
       },

@@ -13,7 +13,11 @@
     "verifier171RecoveryTree": "f52610467137b7613156a8da0b7250bd24630ac0",
     "repositoryWebhookRecoveryTree": "a3d79a931702b14fa7bcb6b467a1f8eb048a42c8",
     "apiDiagnosticRecoveryTree": "3448e1dc7d4d388ec6d2bc38c1c5bcc4d6f0e9d4",
-    "canonicalGrantRecoveryTree": "3bff670374e9bf2bddaf227e02e660489460eb76"
+    "canonicalGrantRecoveryTree": "3bff670374e9bf2bddaf227e02e660489460eb76",
+    "qualifiedFollowupCommit": "7828774e20ac513e6056500681e786f6d4a4668c",
+    "qualifiedFollowupTree": "71d633629f1c1655c5c3a47163d6f8e194958f81",
+    "joinedDependencyCommit": "f8670ac56be099f79feabc533c653de0209c7485",
+    "joinedMainCommit": "ef1d8be52b7a52ba9aef342e390a55620b8ab7df"
   },
   "localQualification": {
     "reviewRouter": {
@@ -942,6 +946,266 @@
       "eslint": "pass_routing_test",
       "strictTypes": "pass_inherited_tooling_scope_for_routing_test",
       "independentReview": "approved_verifier_e2e_source_not_GitHub_review"
+    },
+    "joinedMain179": {
+      "recordedAt": "2026-11-29T18:43:07.920201+00:00",
+      "inputCommits": {
+        "followup": "7828774e20ac513e6056500681e786f6d4a4668c",
+        "dependency": "f8670ac56be099f79feabc533c653de0209c7485",
+        "main": "ef1d8be52b7a52ba9aef342e390a55620b8ab7df"
+      },
+      "migrationUnion": {
+        "ownerMigrationCount": 178,
+        "candidateMigrationCount": 179,
+        "ownerSqlDrift": [],
+        "added171Blob": "11489e0a979fc268266d980914421627282b0b50",
+        "added171Sha256": "9d6efe05155843520a4cad347e0827f65f76b9adcbb07965e6803fef7bb47ae2"
+      },
+      "migrationSqlSha256": "3f94e0518981d73d84c56dec26883e73c29086362a3cb0d536b7932f1226b977",
+      "toolchain": {
+        "node": "26.11.1",
+        "pnpm": "11.28.7",
+        "vitest": "4.1.12",
+        "vite": "8.1.7",
+        "typescript": "7.0.2",
+        "frozenLockfile": true,
+        "lockSha256": "8007041dc4be91f4fd75cf108b615d66470c82251b9a34c6a137bf714155ddff",
+        "prisma": {
+          "version": "7.9.0",
+          "schemaSha256": "33bf23199de1e3ffb003b2567c6f828058f3fd79e77c6c1e2afa94a28801be9e",
+          "normalizedBlocks": 284,
+          "matchesGeneratedClient": true,
+          "previousCachedSchemaUnchanged": true
+        },
+        "gatewaySdk": {
+          "sourcePin": "90739814c9e8",
+          "lockIntegrity": "sha512-YE23syJCQGpnPPsfHp3ho3m/tQMQQPvxGBkgCMFsBQLS/euRluKh1PAljKT1+MMDgOSlKkAXOiRGEBMasHGdyg==",
+          "matchesLockIntegrity": true,
+          "installedFilesCompared": 66,
+          "mismatches": []
+        }
+      },
+      "repositoryWebhooks": {
+        "startedAt": "2026-11-29T18:34:51.359968+00:00",
+        "finishedAt": "2026-11-29T18:35:12.223224+00:00",
+        "postgres": "17.12",
+        "authentication": "scram-sha-256; actual distinct API LOGIN",
+        "migrationCount": 179,
+        "passed": 110,
+        "failed": 0,
+        "skipped": 0,
+        "signedHttp": {
+          "passed": 55,
+          "restrictedApiLogin": 9,
+          "ownerComposition": 46
+        },
+        "fencedPostgresql": {
+          "passed": 26,
+          "boundary": "Private owner schema; distinct API LOGIN is exercised by the HTTP group."
+        },
+        "handlerUnit": 29,
+        "workerBoundary": "Worker EXECUTE denial in the HTTP suite is catalog-only; distinct worker sessions are exercised by the separate ACL contract.",
+        "source": {
+          "apps/api/src/github/github-webhook-production.postgres.test.ts": "7621c5a600b469e85a7f12f5829c866fd5bd0375",
+          "apps/api/src/github/fenced-repository-webhook.postgres.test.ts": "79f57099ef07f09fb826224e7575c214f16b9284",
+          "apps/api/src/github/prisma-repository-webhook-handler.test.ts": "4e09651ec3bce9150bf38e6dab3bef2ffc4d6ffb",
+          "apps/api/src/github/fenced-repository-webhook-handler.test.ts": "9cd6cd0be130562d8e20eb0937416f1112a15791",
+          "apps/api/src/github/prisma-repository-webhook-handler.ts": "d06945bd4558b779e278726f1ec81eb223447b7a",
+          "scripts/run-codex-rotating-release-migration.mjs": "317389140b22e0e14b05b0c4beec1cf8480fd59c",
+          "packages/platform/db/prisma/migrations/000171_repository_webhook_mutation_authority/migration.sql": "11489e0a979fc268266d980914421627282b0b50",
+          "packages/platform/logger/src/failure-diagnostic.ts": "6914fe90198cfc1c26474897923356fcb10a3a1f",
+          "packages/features/github-installations/src/interface/http/register-github-webhook-routes.ts": "d88626ff10f96b5738e346c2983134fbfd80fadb"
+        },
+        "sourceUnchangedAfterRun": true,
+        "clusterStopped": true
+      },
+      "apiPrivacyRelay": {
+        "startedAt": "2026-11-29T18:34:45.722861+00:00",
+        "finishedAt": "2026-11-29T18:35:22.375340+00:00",
+        "passed": 249,
+        "failed": 0,
+        "notExecuted": 38,
+        "selection": {
+          "api": {
+            "executed": 13,
+            "notExecuted": 34,
+            "reason": "Maintained test name filter webhook|signed processor; Vitest serializes deselected assertions as skipped."
+          },
+          "privacy": {
+            "executed": 9,
+            "notExecuted": 0
+          },
+          "relay": {
+            "executed": 226,
+            "notExecuted": 0
+          },
+          "ingress": {
+            "executed": 1,
+            "notExecuted": 4,
+            "reason": "Only the named pure loopback case selected. PostgreSQL group stays disabled (RR_C2C_PG_TEST=0); these four assertions did not execute."
+          }
+        },
+        "source": {
+          "apps/api/src/app.ts": "de734bb88e92607ba94becb99d7f252ad585853b",
+          "apps/api/src/app.test.ts": "e90d05135ad51e001da0df187d2e7336fd254e2a",
+          "packages/platform/logger/src/failure-diagnostic.ts": "6914fe90198cfc1c26474897923356fcb10a3a1f",
+          "packages/platform/logger/src/failure-diagnostic.test.ts": "fc703eace3bb5372ff97523e26fdb96a0939f62f",
+          "packages/platform/logger/src/index.ts": "8239765f203e0c721c2d3165d11a8a2d963f0563",
+          "packages/features/github-installations/src/interface/http/register-github-webhook-routes.ts": "d88626ff10f96b5738e346c2983134fbfd80fadb",
+          "packages/features/github-installations/src/tests/github-webhook-http-error-privacy.test.ts": "c3f366e8a213a7fe13857793c48adecd2f5b477f",
+          "apps/api/src/review-run-gateway-relay.ts": "04628aa367e3e537b0e8b207a06908b320bdaa93",
+          "apps/api/src/review-run-gateway-byte-limits.test.ts": "d6ff351b666d59b1cd3aa86657433e501192868c",
+          "apps/api/src/review-run-runtime-snapshot.postgres.test.ts": "6aa79de170402391049da56fc6aa172bc932a396",
+          "apps/api/src/review-run-gateway-preparation.ts": "00a4fc30963f3c8c18447dc0a60b37aaf4210b36",
+          "apps/api/src/native-gateway-relay-policy.ts": "883ff8f19cf4e509ebc201c06385ad1f1ef92edd",
+          "packages/platform/db/prisma/schema.prisma": "e5f0e3a411b9b87f84a30c0095287d8a7beec123",
+          "vitest.config.ts": "fdec4bc7df32c636395385422c12d0c6c1e761ca",
+          "pnpm-lock.yaml": "b3ba9167822b2aaf25e33df77eef092fd17d13e5",
+          "scripts/local-checks/lint-format-native-load-guard.ts": "69c0cf5f23c9d8b238b85f6eb2428dd497885be8",
+          "packages/platform/db/src/index.ts": "6390cf4c38ded0cacd536d21291dcc7a7ff03919",
+          "packages/platform/db/src/database-availability.ts": "7f2226ac24b8764c65b4a150856c9412d087ac39",
+          "packages/features/github-installations/src/infrastructure/prisma/prisma-webhook-delivery-repository.ts": "1a12148f8d7d724bc1fc39d6af64a8eeb47e2c8d",
+          "node_modules/.prisma/client/schema.prisma": "3e3bf58fe51bde9b460a562ce5c5dd986ac79f93"
+        },
+        "sourceUnchangedAfterRun": true,
+        "boundary": "249 executed assertions passed on the joined candidate; no claim for 38 unexecuted assertions, PostgreSQL, Docker, full API strict typecheck, or protected CI."
+      },
+      "releaseCatalog": {
+        "passed": 518,
+        "failed": 0,
+        "skipped": 0,
+        "files": 8,
+        "vitest": "4.1.12",
+        "source": {
+          ".github/workflows/ci.yml": "089541acda528bec0d7451ad9a6369ea665b64a6",
+          "action-dist/conflict-runtime.cjs": "ee8eec07de32d24413060dae281696b08877cdaa",
+          "packages/features/release-rollout/src/domain/release-migration-transition.test.ts": "849a4560663b2d6675de8ddca63cdbfb46ad1d3c",
+          "packages/features/repositories/src/tests/prisma-installation-current-scope.test.ts": "a200950c5c35954f698f160b91ef7f55a54771f7",
+          "packages/features/review-config/src/tests/gateway-configuration.postgres.test.ts": "319be7a6aa163fb87eec7000c9752da41320e4b9",
+          "scripts/codex-rotating-release-migration-workflow.test.ts": "92f04af107122165cecad26f45884883c1dbda34",
+          "scripts/lib/provider-key-checkout-admission.test.ts": "4ff7f2a5595bf07bc0889119f8d7fbf3464962d7",
+          "scripts/lib/render-historical96-checkout.mjs": "c9c5a130d66e523526291bff250e1a4d07101ca0",
+          "scripts/lib/render-historical96-checkout.test.ts": "a6fc9877237745a647a6cc27069ffdde68d917c6",
+          "scripts/lib/render-schema-handoff-policy.mjs": "28eae60477bda941798fd871c6ccf0ec3c0eaf36",
+          "scripts/lib/render-schema-handoff-policy.test.ts": "1ab493eaf6caf3aed62f69b45cd0951ea155f907",
+          "scripts/lib/render-schema-handoff-transaction.test.ts": "d63a360687984c989d5dded776c6389cb7e5ba5e",
+          "scripts/rehearse-private-pg17-rollout.mjs": "e766221eb109dab36d4119063e37fabf2a67bcb4",
+          "scripts/rehearse-private-pg17-rollout.test.ts": "0c446cfcb93b57e375ddd6959fbdf49ef0bc4313",
+          "scripts/run-codex-rotating-release-migration.mjs": "317389140b22e0e14b05b0c4beec1cf8480fd59c",
+          "scripts/run-codex-rotating-release-migration.test.ts": "37e88029e268b66761d692df92b103478920d0c7"
+        },
+        "ownerSqlBlocksUnchangedFrom782": {
+          "resolution_repository_lock_acl": "268fd317cc3d768e48244e4641aae1ac3af7e544f1b1427faed257bb8acf733e",
+          "installation_runtime_acl": "726d6163441ed98d7fad453f059608b6b22ac5ac016cb0e7d48455dd5f60772f",
+          "repository_webhook_runtime_acl": "cc0d3230224d35ee4f6f90f11d6fae6a34c3362a1ac0327ed2eeba7ae63d257f",
+          "installation_runtime_gate_acl": "2319b609d19bc2d21d025d4e8b3c99f87cda9060ef05c53c332a4d0f48aa4958"
+        },
+        "conflictArtifact": {
+          "result": "PASS",
+          "matchesOwnerMain": true,
+          "method": "assertConflictRuntimeBundleMatchesSource current combined checkout/dependencies"
+        }
+      },
+      "runtimeAcl": {
+        "startedAt": "2026-11-29T18:35:38.981472+00:00",
+        "finishedAt": "2026-11-29T18:35:49.925330+00:00",
+        "profile": "maintained isolated ACL fixture against combined source; full 179-schema HTTP qualification separate",
+        "postgres": "17.12",
+        "authentication": "fresh disposable trust; distinct actual LOGIN sessions",
+        "transport": "loopback TCP",
+        "checkpoints": 50,
+        "result": "pass",
+        "source": {
+          "scripts/run-codex-rotating-release-migration.mjs": {
+            "sha256": "455762ae5478222b0462a672b6628dad12566d56039b9a055b3972a0e77a1655",
+            "gitBlob": "317389140b22e0e14b05b0c4beec1cf8480fd59c"
+          },
+          "scripts/write-installation-acl-test-fragment.ts": {
+            "sha256": "0ce59563d7f21e6d6663d8f1b443addf5e1f7e78d0f437f0da5258f9bf14be71",
+            "gitBlob": "c70176db29aa8994adc1cdfd96357cb499400921"
+          },
+          "deploy/hetzner/db-grants/worker-repository-sync.sql": {
+            "sha256": "8607512660c56081e356f4d75a01517fcb2a74762e4cbe9a57c7a8eb7904dd0c",
+            "gitBlob": "7fccc26d80aa18219c9c3a0d348d33c998529ed9"
+          },
+          "deploy/hetzner/db-grants/worker-repository-sync.test.sh": {
+            "sha256": "7abdc2fffe688a8a357aa8e08b78ee6b655e56be56240c7a8f6870f5ca2d569f",
+            "gitBlob": "749995aee527f7e77aaebfea9252860de8d9a625"
+          },
+          "packages/platform/db/prisma/migrations/000171_repository_webhook_mutation_authority/migration.sql": {
+            "sha256": "9d6efe05155843520a4cad347e0827f65f76b9adcbb07965e6803fef7bb47ae2",
+            "gitBlob": "11489e0a979fc268266d980914421627282b0b50"
+          }
+        },
+        "clusterStopped": true,
+        "boundary": "Maintained modern/legacy/closed-gate/tamper fixture with actual distinct LOGIN sessions. Full 179 migration/HTTP proof is the separate repositoryWebhooks group."
+      },
+      "staticChecks": {
+        "apiStrict": {
+          "outcome": "pass",
+          "exitCode": 0,
+          "startedAt": "2026-11-29T18:37:25.156500+00:00",
+          "finishedAt": "2026-11-29T18:37:58.600429+00:00",
+          "typescript": "7.0.2",
+          "strict": true,
+          "exactOptionalPropertyTypes": true,
+          "noUncheckedIndexedAccess": true,
+          "files": [
+            "apps/api/src/github/prisma-repository-webhook-handler.ts",
+            "apps/api/src/github/fenced-repository-webhook.postgres.test.ts",
+            "apps/api/src/github/github-webhook-production.postgres.test.ts",
+            "apps/api/src/app.ts",
+            "apps/api/src/review-run-gateway-relay.ts",
+            "packages/features/github-installations/src/tests/github-webhook-http-error-privacy.test.ts"
+          ],
+          "source": {
+            "apps/api/src/github/prisma-repository-webhook-handler.ts": "d06945bd4558b779e278726f1ec81eb223447b7a",
+            "apps/api/src/github/fenced-repository-webhook.postgres.test.ts": "79f57099ef07f09fb826224e7575c214f16b9284",
+            "apps/api/src/github/github-webhook-production.postgres.test.ts": "7621c5a600b469e85a7f12f5829c866fd5bd0375",
+            "apps/api/src/app.ts": "de734bb88e92607ba94becb99d7f252ad585853b",
+            "apps/api/src/review-run-gateway-relay.ts": "04628aa367e3e537b0e8b207a06908b320bdaa93",
+            "packages/features/github-installations/src/tests/github-webhook-http-error-privacy.test.ts": "c3f366e8a213a7fe13857793c48adecd2f5b477f"
+          }
+        },
+        "owningStrictProjects": [
+          {
+            "project": "packages/features/release-rollout/tsconfig.json",
+            "typescript": "7.0.2",
+            "exitCode": 0
+          },
+          {
+            "project": "packages/features/review-config/tsconfig.json",
+            "typescript": "7.0.2",
+            "exitCode": 0
+          },
+          {
+            "project": "scripts/tsconfig/tsconfig.hosted-pool-operations.json",
+            "typescript": "7.0.2",
+            "exitCode": 0
+          }
+        ],
+        "apiEslintFiles": 6,
+        "apiNativeFormatFiles": 7,
+        "sharedEslintFiles": 14,
+        "sharedNativeFormatFiles": 16,
+        "fullApiStrict": "Pending authoritative CI; the successful local scope has six explicit roots and all transitive imports."
+      },
+      "ciRouting": {
+        "impactPassed": 40,
+        "routingPassed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "scopedStrict": "pass",
+        "source": {
+          ".github/workflows/ci.yml": "089541acda528bec0d7451ad9a6369ea665b64a6",
+          "scripts/ci-browser-routing.test.ts": "3ce612d476e1f02f50e1d4af8361efd8051bb865",
+          "scripts/ci-impact.test.mjs": "43d9bd25bea5fa1b74aa00683202d4b4d5d13d8a",
+          "scripts/ci-impact.mjs": "44489848f35b0734b30a6f26ea4beae69be4dd60",
+          "tsconfig.tooling.json": "8c12763bdc29fb9178d63cfdf8df7a3450b27778"
+        }
+      },
+      "review": "Independent owner f867-to171/179 source review APPROVED; final documentation and publication review remains separate.",
+      "deliveryBoundary": "Local qualification of the joined source. Required current-head CI and actual main adoption remain separate; staging and production are pending."
     }
   },
   "independentSourceReview": {
@@ -958,7 +1222,7 @@
     },
     "recoveryDocuments": "approved_after_three_provenance_login_scope_adoption_corrections"
   },
-  "requiredCi": "Authoritative checks on the published PR1041 head; local snapshot precedes that run. Gateway/native prior exact-source workflows passed.",
+  "requiredCi": "Authoritative workflows for the newly published joined PR #1041 head, followed by actual main integration and post-main checks. Earlier 176/782/e04 results do not certify the joined 179 source.",
   "staging": "not_executed",
   "production": "not_executed",
   "historicalDossierRepair": "not_performed_legacy_schema_and_custody_resolution_required",
@@ -1191,6 +1455,30 @@
         }
       ],
       "boundary": "These workflow results qualify e04, not the additive171/API diagnostic follow-up or a deployed environment."
+    },
+    "reviewRouterFollowup": {
+      "commit": "7828774e20ac513e6056500681e786f6d4a4668c",
+      "tree": "71d633629f1c1655c5c3a47163d6f8e194958f81",
+      "mainCiRun": 46293220299,
+      "eventBase": "33879a45a3afa244fe12b8d6a43e23b0e73180f9",
+      "statusAtObservation": "queued",
+      "observedAt": "2026-11-29T18:21:47Z",
+      "boundary": "This predecessor run cannot qualify the joined f867 source."
+    },
+    "previousReviewRouterMainCi": {
+      "commit": "e04a8306a37e91a48615da7e2eb4f7b223468bcd",
+      "run": 46282889541,
+      "conclusion": "cancelled",
+      "updatedAt": "2026-11-29T18:05:23Z",
+      "reason": "Automatically superseded by the authorized 782 follow-up; not a new product failure."
+    },
+    "previousDependencyCi": {
+      "commit": "33879a45a3afa244fe12b8d6a43e23b0e73180f9",
+      "run": 46279075561,
+      "attempt": 2,
+      "conclusion": "success",
+      "updatedAt": "2026-11-29T18:10:43Z",
+      "boundary": "The PostgreSQL bootstrap-race rerun passed on338; this is not qualification of f867."
     }
   },
   "executorRecovery": {

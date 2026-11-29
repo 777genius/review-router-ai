@@ -51,12 +51,13 @@ const baseEnvironment = {
 test("production signed GitHub HTTP with the complete migrated schema", () => {
   // The qualification runner supplies a dedicated local disposable database.
   // No model, foreign key, migration trigger, parser, claim or effect is replaced.
+  const applicationName = "webhook_http_" + randomBytes(6).toString("hex");
   const pool = new Pool({
     ...webhookFencePostgres.connection,
     max: 8,
     // Prisma timestamps carry UTC values even when the DB session is not UTC.
     options: "-c search_path=public -c timezone=Asia/Tokyo",
-    application_name: "webhook_http_" + randomBytes(6).toString("hex"),
+    application_name: applicationName,
   });
   const prisma = new PrismaClient({
     adapter: new PrismaPg(pool, { schema: "public" }),
@@ -109,6 +110,7 @@ test("production signed GitHub HTTP with the complete migrated schema", () => {
   let runtimeRolesCreated = false;
   const createdSupportRoles: string[] = [];
   let apiAddress: string;
+  const responseGates = new Map<string, () => Promise<void>>();
   let githubOrigin = "";
   let address: string;
   let otherAppAddress: string;
@@ -162,7 +164,9 @@ test("production signed GitHub HTTP with the complete migrated schema", () => {
         ...processor,
         async process(envelope, verification) {
           try {
-            return await processor.process(envelope, verification);
+            const result = await processor.process(envelope, verification);
+            await responseGates.get(envelope.deliveryId)?.();
+            return result;
           } catch (error) {
             // Observe the real cause before the HTTP adapter makes it opaque.
             processingErrors.set(envelope.deliveryId, error);
@@ -636,7 +640,11 @@ END $webhook_fixture_owner$;`);
     eventName: string,
     deliveryId: string,
     payload: unknown,
-    options: Readonly<{ address?: string; signature?: string }> = {},
+    options: Readonly<{
+      address?: string;
+      signature?: string;
+      signal?: AbortSignal;
+    }> = {},
   ): Promise<{ status: number; body: unknown }> {
     const body = JSON.stringify(payload);
     const response = await fetch(
@@ -650,7 +658,9 @@ END $webhook_fixture_owner$;`);
           "x-hub-signature-256": options.signature ?? signature(body),
         },
         body,
-        signal: AbortSignal.timeout(15_000),
+        signal: options.signal
+          ? AbortSignal.any([options.signal, AbortSignal.timeout(15_000)])
+          : AbortSignal.timeout(15_000),
       },
     );
     return { status: response.status, body: await response.json() };
@@ -684,6 +694,29 @@ END $webhook_fixture_owner$;`);
       resolve = done;
     });
     return { promise, resolve };
+  }
+
+  async function waitForBlockedQuery(
+    pattern: string,
+    advisoryKey?: number,
+  ): Promise<number> {
+    for (let attempt = 0; attempt < 150; attempt++) {
+      const result = await pool.query<{ pid: number }>(
+        "SELECT DISTINCT a.pid FROM pg_stat_activity a " +
+          "JOIN pg_locks l ON l.pid = a.pid " +
+          "WHERE a.datname = current_database() " +
+          "AND a.application_name = $1 AND a.wait_event_type = 'Lock' " +
+          "AND NOT l.granted AND a.query LIKE $2 " +
+          "AND ($3::bigint IS NULL OR (l.locktype = 'advisory' " +
+          "AND l.classid = 0 AND l.objid = $3::oid AND l.objsubid = 1))",
+        [applicationName, pattern, advisoryKey ?? null],
+      );
+      if (result.rows.length === 1) return result.rows[0]!.pid;
+      if (result.rows.length > 1)
+        throw new Error("webhook_fixture_multiple_waiters");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error("webhook_fixture_lock_wait_missing");
   }
 
   async function rejectTerminal(deliveryId: string) {
@@ -1774,6 +1807,382 @@ END $webhook_fixture_owner$;`);
     ).toBe(1);
     expect(await outbox(ingressKey(deliveryId))).toBeNull();
   }, 15_000);
+
+  it("preserves one committed effect when the client loses the HTTP response", async () => {
+    const value = await fixture();
+    const deliveryId = randomUUID();
+    const payload = pushPayload(value);
+    const committed = deferred();
+    const releaseResponse = deferred();
+    const controller = new AbortController();
+    responseGates.set(deliveryId, async () => {
+      committed.resolve();
+      await releaseResponse.promise;
+    });
+    const lost = post("push", deliveryId, payload, {
+      signal: controller.signal,
+    }).catch((error: unknown) => error);
+    onTestFinished(async () => {
+      controller.abort();
+      releaseResponse.resolve();
+      responseGates.delete(deliveryId);
+      await lost;
+    });
+
+    await Promise.race([
+      committed.promise,
+      lost.then(() => {
+        throw new Error("webhook_response_settled_before_commit_barrier");
+      }),
+    ]);
+    expect(await receipt(deliveryId)).toMatchObject({ status: "processed" });
+    expect(
+      await prisma.outboxEvent.count({
+        where: { idempotencyKey: conflictKey(deliveryId) },
+      }),
+    ).toBe(1);
+    controller.abort();
+    expect(await lost).toBeInstanceOf(Error);
+    releaseResponse.resolve();
+    responseGates.delete(deliveryId);
+
+    expect(await post("push", deliveryId, payload)).toEqual({
+      status: 200,
+      body: { processed: false },
+    });
+    expect(await receipt(deliveryId)).toMatchObject({ status: "processed" });
+    expect(
+      await prisma.gitHubWebhookFence.findUniqueOrThrow({
+        where: { deliveryId },
+      }),
+    ).toMatchObject({ generation: 1n });
+    expect(
+      await prisma.outboxEvent.count({
+        where: { idempotencyKey: conflictKey(deliveryId) },
+      }),
+    ).toBe(1);
+  });
+
+  it("recovers after PostgreSQL cancels an initial claim waiting for the scope guard", async () => {
+    const value = await fixture();
+    const deliveryId = randomUUID();
+    const payload = installationPayload(value, "suspend");
+    const boundedPool = new Pool({
+      ...webhookFencePostgres.connection,
+      max: 2,
+      options:
+        "-c search_path=public -c timezone=Asia/Tokyo " +
+        "-c statement_timeout=1000 -c lock_timeout=100",
+    });
+    const bounded = new PrismaClient({
+      adapter: new PrismaPg(boundedPool, { schema: "public" }),
+    });
+    const held = deferred();
+    const release = deferred();
+    const writer = prisma.$transaction(
+      async (transaction) => {
+        await acquireCurrentScopeGuards(transaction, [
+          { scope: "global", mode: "exclusive" },
+        ]);
+        held.resolve();
+        await release.promise;
+      },
+      { isolationLevel: "ReadCommitted", timeout: 10_000 },
+    );
+    void writer.catch(() => undefined);
+    let request: ReturnType<typeof post> | undefined;
+    onTestFinished(async () => {
+      release.resolve();
+      const settled = await Promise.allSettled([
+        writer,
+        ...(request ? [request] : []),
+      ]);
+      const closed = await Promise.allSettled([
+        bounded.$disconnect(),
+        boundedPool.end(),
+      ]);
+      const errors = [...settled, ...closed].flatMap((result) =>
+        result.status === "rejected" ? [result.reason] : [],
+      );
+      if (errors.length)
+        throw new AggregateError(errors, "webhook_lock_timeout_cleanup_failed");
+    });
+    await Promise.race([
+      held.promise,
+      writer.then(() => {
+        throw new Error("webhook_lock_writer_settled_before_barrier");
+      }),
+    ]);
+    const boundedAddress = await startServer({}, bounded);
+    request = post("installation", deliveryId, payload, {
+      address: boundedAddress,
+    });
+    expect(await request).toEqual({
+      status: 500,
+      body: { error: "github_webhook_processing_failed" },
+    });
+    expect(String(processingErrors.get(deliveryId))).toContain("lock timeout");
+    expect(await receipt(deliveryId)).toBeNull();
+    expect(
+      await prisma.gitHubWebhookFence.findUnique({ where: { deliveryId } }),
+    ).toBeNull();
+    expect(
+      await prisma.gitHubInstallation.findUniqueOrThrow({
+        where: { id: value.installation.id },
+      }),
+    ).toMatchObject({ status: "active" });
+
+    release.resolve();
+    await writer;
+    request = post("installation", deliveryId, payload, {
+      address: boundedAddress,
+    });
+    expect(await request).toEqual({
+      status: 200,
+      body: { processed: true, status: "suspended" },
+    });
+    expect(await receipt(deliveryId)).toMatchObject({ status: "processed" });
+    expect(
+      await prisma.gitHubInstallation.findUniqueOrThrow({
+        where: { id: value.installation.id },
+      }),
+    ).toMatchObject({ status: "suspended" });
+  });
+
+  it("rolls back a new installation after backend termination and retries in the same receiver", async () => {
+    const suffix = randomBytes(6).toString("hex");
+    const githubInstallationId = Number.parseInt(suffix, 16) + 1;
+    const actorId = Number.parseInt(randomBytes(6).toString("hex"), 16) + 1;
+    const account = "terminated-" + suffix;
+    const actorLogin = "actor-" + suffix;
+    const deliveryId = randomUUID();
+    const payload = {
+      action: "created",
+      installation: {
+        id: githubInstallationId,
+        account: { login: account, type: "User" },
+        repository_selection: "selected",
+      },
+      sender: { id: actorId, login: actorLogin },
+    };
+    const syncKey =
+      "installation:" + githubInstallationId + ":sync:" + deliveryId;
+    const localState = async () => ({
+      workspaces: await prisma.workspace.count({
+        where: { slug: "gh-user-" + account },
+      }),
+      installations: await prisma.gitHubInstallation.count({
+        where: { githubInstallationId: BigInt(githubInstallationId) },
+      }),
+      actors: await prisma.user.count({
+        where: { githubUserId: BigInt(actorId) },
+      }),
+      owners: await prisma.workspaceMember.count({
+        where: { githubLogin: actorLogin, role: "owner" },
+      }),
+      outbox: await prisma.outboxEvent.count({
+        where: { idempotencyKey: syncKey },
+      }),
+    });
+    const gateName = "webhook_backend_gate_" + randomBytes(6).toString("hex");
+    const advisoryKey = Number.parseInt(randomBytes(3).toString("hex"), 16) + 1;
+    const blocker = await pool.connect();
+    let request: ReturnType<typeof post> | undefined = undefined;
+    let restored: Promise<void> | undefined;
+    const restore = () =>
+      (restored ??= (async () => {
+        const errors: unknown[] = [];
+        await blocker
+          .query("SELECT pg_advisory_unlock($1::bigint)", [advisoryKey])
+          .catch((error: unknown) => errors.push(error));
+        if (request)
+          await request.catch((error: unknown) => errors.push(error));
+        await pool
+          .query(
+            'DROP TRIGGER IF EXISTS "' +
+              gateName +
+              '" ON "GitHubWebhookDelivery"',
+          )
+          .catch((error: unknown) => errors.push(error));
+        await pool
+          .query('DROP FUNCTION IF EXISTS "' + gateName + '"()')
+          .catch((error: unknown) => errors.push(error));
+        blocker.release();
+        if (errors.length)
+          throw new AggregateError(
+            errors,
+            "webhook_backend_gate_cleanup_failed",
+          );
+      })());
+    onTestFinished(restore);
+
+    // Only the synthetic receipt blocks, after all real local effects and
+    // before its terminal write. Existing guards, constraints and triggers stay.
+    await pool.query(
+      'CREATE FUNCTION "' +
+        gateName +
+        '"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN ' +
+        'IF NEW."deliveryId" = \'' +
+        deliveryId +
+        "' AND NEW.status = 'processed' THEN " +
+        "PERFORM pg_advisory_xact_lock(" +
+        advisoryKey +
+        "::bigint); END IF; RETURN NEW; END $$",
+    );
+    await pool.query(
+      'CREATE TRIGGER "' +
+        gateName +
+        '" BEFORE UPDATE ON "GitHubWebhookDelivery" ' +
+        'FOR EACH ROW EXECUTE FUNCTION "' +
+        gateName +
+        '"()',
+    );
+    await blocker.query("SELECT pg_advisory_lock($1::bigint)", [advisoryKey]);
+    request = post("installation", deliveryId, payload);
+    void request.catch(() => undefined);
+    const pid = await waitForBlockedQuery(
+      "%GitHubWebhookDelivery%",
+      advisoryKey,
+    );
+    expect(await localState()).toEqual({
+      workspaces: 0,
+      installations: 0,
+      actors: 0,
+      owners: 0,
+      outbox: 0,
+    });
+    expect(
+      (await pool.query("SELECT pg_terminate_backend($1) AS terminated", [pid]))
+        .rows,
+    ).toEqual([{ terminated: true }]);
+    expect(await request).toEqual({
+      status: 500,
+      body: { error: "github_webhook_processing_failed" },
+    });
+    expect(await receipt(deliveryId)).toMatchObject({ status: "failed" });
+    expect(await localState()).toEqual({
+      workspaces: 0,
+      installations: 0,
+      actors: 0,
+      owners: 0,
+      outbox: 0,
+    });
+    await restore();
+
+    expect(await post("installation", deliveryId, payload)).toEqual({
+      status: 200,
+      body: { processed: true, status: "active" },
+    });
+    expect(await receipt(deliveryId)).toMatchObject({ status: "processed" });
+    expect(
+      await prisma.gitHubWebhookFence.findUniqueOrThrow({
+        where: { deliveryId },
+      }),
+    ).toMatchObject({ generation: 2n });
+    expect(await localState()).toEqual({
+      workspaces: 1,
+      installations: 1,
+      actors: 1,
+      owners: 1,
+      outbox: 1,
+    });
+    expect(await post("installation", deliveryId, payload)).toEqual({
+      status: 200,
+      body: { processed: false },
+    });
+    expect(
+      await prisma.outboxEvent.count({ where: { idempotencyKey: syncKey } }),
+    ).toBe(1);
+  });
+
+  it("deletes an installation created while its signed delivery waits for the scope guard", async () => {
+    const suffix = randomBytes(6).toString("hex");
+    const githubInstallationId = Number.parseInt(suffix, 16) + 1;
+    const account = "created-under-lock-" + suffix;
+    const deliveryId = randomUUID();
+    const held = deferred();
+    const release = deferred();
+    const writer = prisma.$transaction(
+      async (transaction) => {
+        await acquireCurrentScopeGuards(transaction, [
+          { scope: "global", mode: "exclusive" },
+        ]);
+        const workspace = await transaction.workspace.create({
+          data: { slug: "gh-user-" + account, name: account },
+        });
+        await transaction.gitHubInstallation.create({
+          data: {
+            workspaceId: workspace.id,
+            githubInstallationId: BigInt(githubInstallationId),
+            accountLogin: account,
+            accountType: "User",
+            repositorySelection: "selected",
+          },
+        });
+        held.resolve();
+        await release.promise;
+      },
+      { isolationLevel: "ReadCommitted", timeout: 10_000 },
+    );
+    void writer.catch(() => undefined);
+    let request: ReturnType<typeof post> | undefined = undefined;
+    onTestFinished(async () => {
+      release.resolve();
+      const settled = await Promise.allSettled([
+        writer,
+        ...(request ? [request] : []),
+      ]);
+      const errors = settled.flatMap((result) =>
+        result.status === "rejected" ? [result.reason] : [],
+      );
+      if (errors.length)
+        throw new AggregateError(
+          errors,
+          "webhook_creation_race_cleanup_failed",
+        );
+    });
+    await Promise.race([
+      held.promise,
+      writer.then(() => {
+        throw new Error("webhook_creation_settled_before_scope_barrier");
+      }),
+    ]);
+    request = post("installation", deliveryId, {
+      action: "deleted",
+      installation: {
+        id: githubInstallationId,
+        account: { login: account, type: "User" },
+        repository_selection: "selected",
+      },
+    });
+    void request.catch(() => undefined);
+    await waitForBlockedQuery("%pg_advisory_xact_lock%");
+    expect(
+      await prisma.gitHubInstallation.findUnique({
+        where: { githubInstallationId: BigInt(githubInstallationId) },
+      }),
+    ).toBeNull();
+    release.resolve();
+    await writer;
+    expect(await request).toEqual({
+      status: 200,
+      body: { processed: true, status: "removed" },
+    });
+    expect(
+      await prisma.gitHubInstallation.findUniqueOrThrow({
+        where: { githubInstallationId: BigInt(githubInstallationId) },
+      }),
+    ).toMatchObject({ status: "removed" });
+    expect(await receipt(deliveryId)).toMatchObject({
+      status: "processed",
+      action: "deleted",
+    });
+    expect(
+      await outbox(
+        "installation:" + githubInstallationId + ":sync:" + deliveryId,
+      ),
+    ).toBeNull();
+  });
 
   it("does not apply an initial installation creation after a newer signed deletion completes", async () => {
     const suffix = randomBytes(6).toString("hex");

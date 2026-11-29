@@ -1,4 +1,4 @@
-import { strict as assert } from "node:assert";
+import { AssertionError, strict as assert } from "node:assert";
 import * as fs from "node:fs";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -14,6 +14,8 @@ import {
   isExpectedPrismaLockTimeoutFailure,
   prismaLockTimeoutFailureMarkers,
 } from "./codex-rotating-lock-timeout-proof.mjs";
+
+import { rehearsalProcessDiagnostic } from "./codex-rotating-rehearsal-process-result.mjs";
 
 // Verbatim r82 runtime capture, including both final newlines.
 const captured = `Loaded Prisma config from ../../../../../../../tmp/rr-historical96-deploy-X7BYk0/prisma.config.mjs.
@@ -244,6 +246,7 @@ describe("exact invocation Prisma config envelope", () => {
         assert,
         isExpectedPrismaLockTimeoutFailure,
         prismaLockTimeoutFailureMarkers,
+        rehearsalProcessDiagnostic,
       },
     );
     expect(() =>
@@ -269,14 +272,14 @@ describe("exact invocation Prisma config envelope", () => {
           "lock failure",
           directLockTimeoutProof,
         ),
-      ).toThrow();
+      ).toThrow(AssertionError);
     }
     expect(() =>
       lockAssertion(result, historyEvidence, migrationName, "lock failure", {
         ...directLockTimeoutProof,
         observed: false,
       }),
-    ).toThrow();
+    ).toThrow(AssertionError);
     expect(() =>
       lockAssertion(
         { ...result, prismaInvocation: undefined },
@@ -285,7 +288,7 @@ describe("exact invocation Prisma config envelope", () => {
         "lock failure",
         directLockTimeoutProof,
       ),
-    ).toThrow();
+    ).toThrow(AssertionError);
     const migrationAssertion = runInNewContext(
       `(${body("assertPrismaMigrationFailureEnvelope")})`,
       {
@@ -318,7 +321,7 @@ describe("exact invocation Prisma config envelope", () => {
         ...independentProof,
         rollbackUnchanged: false,
       }),
-    ).toThrow();
+    ).toThrow(AssertionError);
     expect(
       runner(
         "unused-test-url",

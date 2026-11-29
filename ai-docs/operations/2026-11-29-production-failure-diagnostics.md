@@ -275,3 +275,23 @@ event/request reference, safe stage/category and actual durable state. These
 bounded fields improve diagnosis without a new collector, dashboard or tracing
 service. Add such infrastructure only when a demonstrated collection/retention
 requirement exceeds the existing operator path.
+
+## Qualification after the recovery-main integration
+
+The joined candidate combines #1040 owner `f8670ac5`, main `ef1d8be5` and diagnostic
+follow-up `7828774e`. Its catalog contains 179 migrations, including three
+recovery-main migrations and this task's 171. Earlier 176-migration evidence remains
+valid only for its original source. All 178 owner SQL blobs are preserved.
+
+Fresh local qualification includes 55 signed HTTP cases (nine restricted API LOGIN,
+46 owner), 26 fenced PostgreSQL cases, 29 handler unit cases, 249 executed API/relay
+assertions, 518 release/catalog assertions and a separate 50-checkpoint grants
+lifecycle with actual API/worker LOGIN sessions. 38 deselected/disabled cases in
+the API/relay selection are not included in PASS. The generated Prisma client
+matches the combined schema. Consult the deployment record and evidence JSON
+for exact source hashes, toolchain and role/fixture boundaries.
+
+Required current-head CI and actual installation remain independent. Use the
+installed source and its recorded migration/grant state when debugging a real
+failure; the presence of a fix in a qualified source snapshot does not establish
+that a running environment has adopted it.

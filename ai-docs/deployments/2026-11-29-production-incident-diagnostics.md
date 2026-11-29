@@ -391,3 +391,41 @@ correction does not change protected checks or certify an older queued run.
 See PR #1041 for the subsequently published head, final CI and main integration.
 The evidence JSON preserves exact source blobs and qualification boundaries.
 Staging and production remain pending until their separate authorized rollout.
+
+## Joined 179-migration qualification
+
+The #1040 owner integrated recovery main `ef1d8be5` in `f8670ac5`. This task adopts
+that exact owner resolution alongside follow-up `7828774e`; it preserves all 178
+owner SQL migrations and adds only immutable 171. All main-side interruption
+scenarios, database execution budgets, relay policy and fixture corrections
+remain present. Owner predecessor and whole-application-group checks are retained.
+
+On 29 November 2026, 18:34–18:38 UTC the combined source passed:
+
+- Fresh PostgreSQL 17.12 SCRAM and all 179 migrations: 110 assertions, comprising 55 genuine
+  signed HTTP, 26 owner-schema fenced PostgreSQL and 29 handler unit cases.
+  Nine HTTP cases use an actual restricted API LOGIN; 46 retain owner composition.
+  Worker denial there is catalog-only.
+- API/privacy/relay: 249 executed assertions: 13 selected API, 9 privacy, 226 owning
+  relay and one ingress loopback case. 34 API and four PostgreSQL cases were not
+  executed and do not count as PASS.
+- Release/catalog: 518 assertions across eight files, with no skipped cases.
+- The separate maintained runtime ACL fixture: 50 checkpoints on PostgreSQL 17.12 with
+  actual distinct LOGINs and disposable trust authentication. Modern/legacy
+  ownership, repeat grants, preconnected closed gates, reopen and durable tamper
+  denial passed. This fixture does not claim full 179-schema coverage.
+- CI impact 40 and routing 3; strict API scope of six roots plus transitive imports;
+  three owning release/config/tooling projects; scoped native format/lint; and
+  canonical conflict runtime generation parity.
+
+Both PostgreSQL clusters stopped. The pinned Vitest 4.1.12/Vite 8.1.7 installation
+used the current frozen lock. A freshly generated Prisma 7.9.0 client matches the
+combined schema across 284 normalized blocks; the installed Gateway SDK 90739814c9e8
+matches its 66 vendored files and lock integrity.
+
+The evidence JSON binds these results to exact sources and both input commits.
+Full API strict, current-head PR CI and normal main adoption remain separate.
+The previous e04 CI was superseded; 338's successful rerun and 782's base 338 run
+are predecessor evidence. See PR #1041 for subsequent source and CI results.
+Staging and production remain pending; apply 169/170, then 171 and canonical grants
+before adopting the new consumers/verifier.

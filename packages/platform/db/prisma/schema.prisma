@@ -1051,6 +1051,7 @@ model ActionRunHealthReport {
 
   @@unique([repositoryId, githubRunId, githubRunAttempt])
   @@index([workspaceId, receivedAt])
+  @@index([workspaceId, repositoryId, receivedAt(sort: Desc), id(sort: Desc)], map: "ActionRunHealthReport_workspace_repository_latest_idx")
 }
 
 model ReviewSnapshot {
@@ -3347,6 +3348,8 @@ model OutboxEvent {
   @@index([workspaceId, status])
   @@index([repositoryId, status])
   @@index([type, version, status])
+  // 000165: partial latest-request index for installation.sync_requested v1:
+  // (aggregateId, createdAt DESC, id DESC). Other event types are not indexed.
 }
 
 model OutboxFencingControl {
@@ -5067,6 +5070,8 @@ model ReviewRunCompanionDispatchV1 {
   receiptTokenHash String? @unique(map: "ReviewRunModelDispatch_receipt_token_key")
   forwardedAt DateTime?
   nativeEffectState String?
+  nativeRetryProofJson Json?
+  retryOfDispatchId String?
   nativeRequestRef String
   state String
   usageHash String?
@@ -5079,6 +5084,7 @@ model ReviewRunCompanionDispatchV1 {
 
   @@id([authorizationId, dispatchId])
   @@unique([authorizationId, workSlotId, attemptOrdinal, requestOrdinal], map: "ReviewRunModelDispatch_scope_ordinal_key")
+  @@unique([authorizationId, retryOfDispatchId], map: "ReviewRunModelDispatch_retry_predecessor_key")
   @@index([retainUntil])
 }
 
