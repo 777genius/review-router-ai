@@ -407,4 +407,4 @@ Production NVIDIA connection availability is now **enabled**: normal authenticat
 
 Final availability receipt: `/srv/platform/projects/review-router/releases/nvidia-profile-activation-20261115-v3/final-availability-receipt.json`, SHA256 `d4e4ccedb36ba117ead9e94fa14ae8fb36a66a53365c32066ebe9bc8f3c4e3bc`. Final measured free space was **2,426,544,128 bytes**; it is a point observation, not net reclaimed space. Native origin is ready with 65 receipts retained.
 
-Pending: [Review runtime database permission repair](2026-11-29-review-runtime-acl-repair.md) — API/worker/PostgreSQL; implementation and rollout unverified.
+Pending: [Review runtime database permission repair](2026-11-29-review-runtime-acl-repair.md) — API/worker/PostgreSQL; candidate tested in disposable PostgreSQL, production rollout pending; webhook migrations and writer-drain prerequisites reconciled in the task record.
