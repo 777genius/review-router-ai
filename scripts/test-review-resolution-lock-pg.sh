@@ -62,14 +62,20 @@ DO $$ BEGIN
 END $$;
 SQL
 docker_run exec -i "$name" psql -v ON_ERROR_STOP=1 -U postgres <<'SQL' >/dev/null &
+SET application_name='rr-resolution-lock-fixture';
 BEGIN;
 SET ROLE test_api;
 SELECT * FROM public.rr_review_resolution_repository_lock('workspace-a','repo-a');
-SELECT pg_sleep(5);
+SELECT pg_sleep(8);
 COMMIT;
 SQL
 locker=$!
-sleep 1
+locked=0
+for i in $(seq 1 60); do
+  if [ "$(docker_run exec "$name" psql -U postgres -Atqc "SELECT count(*) FROM pg_stat_activity WHERE application_name='rr-resolution-lock-fixture' AND wait_event='PgSleep'")" = 1 ]; then locked=1; break; fi
+  sleep 0.1
+done
+[ "$locked" = 1 ] || { printf '%s\n' 'locker did not acquire its row lock'; exit 1; }
 set +e
 result=$(docker_run exec -i "$name" psql -v ON_ERROR_STOP=1 -U postgres 2>&1 <<'SQL'
 SET lock_timeout = '1s';

@@ -106,8 +106,8 @@ describe.skipIf(!enabled)(
           .sort();
         // Replay all current migrations, including credential import and the
         // native connection intent, multi-tenant recovery and webhook migrations.
-        expect(names).toHaveLength(173);
-        expect(names.slice(-34)).toEqual([
+        expect(names).toHaveLength(175);
+        expect(names.slice(-36)).toEqual([
           "000138_pr_description",
           "000139_review_context_tools",
           "000140_personal_oauth_method",
@@ -143,6 +143,7 @@ describe.skipIf(!enabled)(
           "000167_webhook_recovery_intent",
           "000168_webhook_receipt_order_indexes",
           "000169_review_resolution_repository_lock",
+          "000170_installation_runtime_authority",
         ]);
         let legacyBefore: unknown;
         let legacyBefore146: unknown;

@@ -1,7 +1,8 @@
 # Review runtime database permission repair
 
 - Task: repair restricted-role failures in review thread resolution, installation inventory sync, and authorized repository selection without weakening tenant or identity fences.
-- Scope: API, worker and PostgreSQL privileges/functions; investigation evidence in PR #1037. Implementation and exact commit are in progress.
+- Scope: API, worker and PostgreSQL privileges/functions; [implementation PR #1040](https://github.com/777genius/review-router-ai/pull/1040), [investigation PR #1037](https://github.com/777genius/review-router-ai/pull/1037).
+- Rollout sources: [resolution migration](../../packages/platform/db/prisma/migrations/000169_review_resolution_repository_lock/migration.sql), [installation migration](../../packages/platform/db/prisma/migrations/000170_installation_runtime_authority/migration.sql), and [owner-controlled post-ACL step](../../deploy/hetzner/db-grants/worker-repository-sync.sql).
 
 | Environment | Status  | Actual version | Evidence            |
 | ----------- | ------- | -------------- | ------------------- |
@@ -32,10 +33,14 @@ On the production owner topology, the existing owner-controlled post-ACL worker 
 
 A disposable PostgreSQL 17 fixture passed scoped invocation, wrong-workspace and unissued/stale generation rejection, direct-write denial, API/worker EXECUTE separation, installation-removal transaction rollback, and unaffected other installation. The actual owner-controlled worker script fixture passed owner handoff, unchanged column ACLs, repeat application and tamper rejection. The application-level webhook removal suite (7 tests) and inventory suite (3 tests) passed on disposable PostgreSQL; the latter used a privately generated client matching the current schema. Exact release qualification and production verification are still outstanding; no production mutation has been attempted.
 
-The production manual ACL step is executed by `reviewrouter_pg` (superuser) and has been separately exercised in the disposable fixture, including the full function revoke and owner-operated post-ACL step on both first and repeated application. Do not treat this as qualification of the protected activation topology: an independent fixture showed the schema-owner executor cannot perform blanket function revocation against the pre-existing `reviewrouter`-owned worker guard (SQLSTATE 42501). That separate compatibility finding is recorded in PR #1037; no protected activation was attempted in production.
+The production manual ACL step is executed by `reviewrouter_pg` (superuser). A disposable PostgreSQL fixture also reproduced a schema-owner bulk-revoke failure against the pre-existing `reviewrouter`-owned worker guard (SQLSTATE 42501). The candidate replaces blanket revokes with scoped revokes and leaves the three qualified owner-controlled routines to the post-ACL step. The focused fixture passed first and repeated restricted-owner execution, ACL drift removal and fail-closed tamper/unexpected-grantee checks. This does not qualify the complete protected activation topology on the legacy production database; no protected activation was attempted in production.
 
 ## Production prerequisite reconciliation — 2026-11-29
 
 Read-only inspection found all four application containers on image source `909b747082812d8854e74ad9c9aeb5bc569cb591` and no unfinished Prisma migration. Migrations `000165`, `000167`, and `000168` are pending before this task's `000169` and `000170`. The three extra historical ledger entries `000116_hosted_v4_fenced_dispatch`, `000117_hosted_v4_one_shot_dispatch`, and `000118_exclusive_test_publication` are known retained history (see `2026-10-28-review-history.md`), not a new drift diagnosis.
 
 The [webhook effect-fence rollout](2026-11-27-webhook-effect-fence.md) applies to the same release: qualify the exact source and required checks, drain old webhook writers, expand schema and verify index readiness, and grant fence SELECT to all relevant legacy and rollback writers before resuming them. The plain `deploy/hetzner/release.sh migrate` command does not itself establish those additional prerequisites. No production change or release attempt has been made.
+
+The same target includes [identity and SCM authority separation](2026-11-28-identity-scm-separation.md), whose merged commit `9362999df2b89cd8863144b5fbf4a5ae7244fa6b` is absent from the installed image's ancestry. Its authorized linked-identity verification remains required before marking that task deployed. Observation recovery PR #1003 and the legacy webhook acknowledgement PR #1026 are ancestors of the installed image source; that is code-presence evidence, not a substitute for their outstanding live behavior checks.
+
+A disposable stock PostgreSQL 17.10 cluster also replayed all 175 migrations successfully without pre-created SaaS roles. Migration 000110 creates the inert owner required by migration 000135; the earlier source-only missing-role suspicion was incorrect. This is migration replay evidence, not a complete standalone application installation.

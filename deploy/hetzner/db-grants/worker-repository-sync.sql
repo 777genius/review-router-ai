@@ -286,18 +286,42 @@ BEGIN
   END IF;
   -- Reconcile the complete helper ACL under its actual owner on every release.
   REVOKE ALL ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint)
-    FROM PUBLIC, reviewrouter_api, reviewrouter_web, reviewrouter_worker;
+    FROM PUBLIC, reviewrouter_api, reviewrouter_web, reviewrouter_worker,
+      reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
   REVOKE ALL ON FUNCTION public.rr_removed_installation_unselect_repositories(text)
-    FROM PUBLIC, reviewrouter_api, reviewrouter_web, reviewrouter_worker;
+    FROM PUBLIC, reviewrouter_api, reviewrouter_web, reviewrouter_worker,
+      reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
   GRANT EXECUTE ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint)
     TO reviewrouter_worker;
   GRANT EXECUTE ON FUNCTION public.rr_removed_installation_unselect_repositories(text)
     TO reviewrouter_api;
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc routine,
+      LATERAL pg_catalog.aclexplode(routine.proacl) acl
+    WHERE routine.oid IN (inventory, removal)
+      AND (acl.grantor <> 'reviewrouter'::regrole OR acl.is_grantable
+        OR (acl.grantee <> 'reviewrouter'::regrole AND NOT (
+          (routine.oid = inventory AND acl.grantee = 'reviewrouter_worker'::regrole)
+          OR (routine.oid = removal AND acl.grantee = 'reviewrouter_api'::regrole)
+        )))
+  ) THEN RAISE EXCEPTION 'installation runtime execute ACL incompatible'; END IF;
 END
 $installation_runtime_owner_handoff$;
 REVOKE ALL ON FUNCTION
   public.reviewrouter_worker_repository_insert_guard()
-  FROM PUBLIC, reviewrouter_worker;
+  FROM PUBLIC, reviewrouter_worker, reviewrouter_api, reviewrouter_web,
+    reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
+DO $worker_guard_acl$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc routine,
+      LATERAL pg_catalog.aclexplode(routine.proacl) acl
+    WHERE routine.oid = 'public.reviewrouter_worker_repository_insert_guard()'::regprocedure
+      AND (acl.grantee <> 'reviewrouter'::regrole
+        OR acl.grantor <> 'reviewrouter'::regrole OR acl.is_grantable)
+  ) THEN RAISE EXCEPTION 'worker repository insert guard execute ACL incompatible'; END IF;
+END
+$worker_guard_acl$;
 GRANT INSERT ("id","workspaceId","provider","sourceBaseUrl","externalRepositoryId","installationId","githubRepositoryId","owner","name","fullName","defaultBranch","visibility","selected","archived","stargazersCount","setupStatus","inventoryGeneration","lifecycleResolutionMode","lifecycleResolutionActivationVersion","lastSyncedAt","createdAt","updatedAt")
   ON TABLE public."RepositoryConnection" TO reviewrouter_worker;
 GRANT UPDATE ("workspaceId","provider","sourceBaseUrl","externalRepositoryId","installationId","owner","name","fullName","defaultBranch","visibility","archived","stargazersCount","selected","lastSyncedAt","inventoryGeneration","updatedAt","scmRepositoryIdentityId")

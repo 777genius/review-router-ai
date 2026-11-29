@@ -5149,6 +5149,35 @@ END
 $account_admission_api_acl$;`;
 }
 
+// Preserve bulk-revoke semantics for all public routines, except the three
+// owner-operated routines that a restricted schema owner cannot revoke from.
+// Their owner-controlled post-ACL step reconciles their runtime grants.
+function revokeRuntimeFunctionPrivileges(grantee) {
+  const granteeSql = grantee === "PUBLIC" ? "PUBLIC" : `"${grantee}"`;
+  return `DO $revoke_runtime_functions$
+DECLARE routine record;
+BEGIN
+  FOR routine IN
+    SELECT p.oid, p.proowner
+    FROM pg_catalog.pg_proc p
+    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.prokind <> 'p'
+  LOOP
+    IF routine.proowner = pg_catalog.to_regrole('reviewrouter')
+       AND routine.oid IN (
+         pg_catalog.to_regprocedure('public.reviewrouter_worker_repository_insert_guard()'),
+         pg_catalog.to_regprocedure('public.rr_installation_inventory_advance(text,text,bigint)'),
+         pg_catalog.to_regprocedure('public.rr_removed_installation_unselect_repositories(text)')
+       )
+       AND NOT pg_catalog.pg_has_role(current_user, routine.proowner, 'USAGE')
+       AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = current_user AND rolsuper)
+    THEN CONTINUE; END IF;
+    EXECUTE pg_catalog.format('REVOKE ALL ON FUNCTION %s FROM ${granteeSql}', routine.oid::regprocedure);
+  END LOOP;
+END
+$revoke_runtime_functions$;`;
+}
+
 export function runtimeGrantStatements(
   configuration,
   databaseTarget = ':"DBNAME"',
@@ -5197,7 +5226,7 @@ ${configuration.roles
       username,
     }) => `${databaseAclStatement(`GRANT CONNECT ON DATABASE __DATABASE_TARGET__ TO ${username};`)}
 GRANT USAGE ON SCHEMA public TO ${username};
-REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM ${username};
+${revokeRuntimeFunctionPrivileges(username)}
 -- SQL127's invoker triggers use this gate for workspace-bound writes,
 -- including ReviewRunAuthorization INSERT. Older catalogs omit the helper.
 DO $workspace_delete_admission_acl$
@@ -5434,14 +5463,14 @@ GRANT USAGE ON SCHEMA public TO reviewrouter_codex_effect_authority;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM reviewrouter_codex_effect_authority;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM reviewrouter_codex_effect_authority;
 REVOKE CREATE ON SCHEMA public FROM reviewrouter_codex_effect_authority;
-REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM reviewrouter_codex_effect_authority;
+${revokeRuntimeFunctionPrivileges("reviewrouter_codex_effect_authority")}
 GRANT EXECUTE ON FUNCTION public."codex_oauth_sign_database_authority"(text) TO reviewrouter_codex_effect_authority;
 ${databaseAclStatement("GRANT CONNECT ON DATABASE __DATABASE_TARGET__ TO reviewrouter_comment_token_custody;")}
 GRANT USAGE ON SCHEMA public TO reviewrouter_comment_token_custody;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM reviewrouter_comment_token_custody;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM reviewrouter_comment_token_custody;
 REVOKE CREATE ON SCHEMA public FROM reviewrouter_comment_token_custody;
-REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM reviewrouter_comment_token_custody;
+${revokeRuntimeFunctionPrivileges("reviewrouter_comment_token_custody")}
 GRANT SELECT ON TABLE public."HostedCodexRuntimeGate", public."GitHubInstallation",
   public."RepositoryConnection", public."HostedCodexPool",
   public."HostedCodexRepositoryBinding", public."HostedCodexInvocationGrant",
@@ -5480,7 +5509,7 @@ GRANT EXECUTE ON FUNCTION public.hosted_codex_mutate_comment_token_mint(text,jso
   public.hosted_codex_comment_token_authority_snapshot(text),
   public.hosted_codex_claim_comment_token_delivery(text,text,text)
   TO reviewrouter_comment_token_custody;
-REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC;
+${revokeRuntimeFunctionPrivileges("PUBLIC")}
 ${reviewSkillsRuntimeGrantStatements(configuration.roles)}
 `;
 }

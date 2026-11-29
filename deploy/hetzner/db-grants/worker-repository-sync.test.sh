@@ -120,6 +120,10 @@ DO $$ BEGIN
 END $$;
 CREATE ROLE reviewrouter LOGIN;
 CREATE ROLE reviewrouter_worker LOGIN;
+CREATE ROLE reviewrouter_api LOGIN;
+CREATE ROLE reviewrouter_web LOGIN;
+CREATE ROLE reviewrouter_codex_effect_authority LOGIN;
+CREATE ROLE reviewrouter_comment_token_custody LOGIN;
 COMMIT;
 CREATE DATABASE review_router_dimy OWNER reviewrouter;
 SQL
@@ -393,8 +397,6 @@ echo "ok - canonical activation fence contention times out before grant and reco
 schema_unchanged
 admin > /dev/null <<'SQL'
 CREATE ROLE reviewrouter_release_schema_owner NOLOGIN;
-CREATE ROLE reviewrouter_api LOGIN;
-CREATE ROLE reviewrouter_web LOGIN;
 SQL
 owner > /dev/null <<'SQL'
 ALTER TABLE public."GitHubInstallation" ADD COLUMN "inventoryGeneration" bigint NOT NULL DEFAULT 0,
@@ -404,7 +406,7 @@ GRANT UPDATE ("status", "updatedAt") ON public."GitHubInstallation" TO reviewrou
 SQL
 database < "$MIGRATIONS/000170_installation_runtime_authority/migration.sql" > "$WORK/installation-migration.log" 2>&1 || fail "installation migration failed"
 if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
-  { echo 'REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM reviewrouter_api,reviewrouter_web,reviewrouter_worker;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; } | database > "$WORK/installation-acl.log" 2>&1 || { cat "$WORK/installation-acl.log" >&2; fail "canonical installation ACL failed before handoff"; }
+  { echo 'SET ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'RESET ROLE;'; } | database > "$WORK/installation-acl.log" 2>&1 || { cat "$WORK/installation-acl.log" >&2; fail "canonical installation ACL failed before handoff"; }
 else
 database > /dev/null <<'SQL'
 GRANT EXECUTE ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint) TO reviewrouter_worker;
@@ -418,8 +420,18 @@ acl_after="$(database -qAt -c "SELECT coalesce(string_agg(coalesce(a.attacl::tex
 [ "$(database -qAt -c "SELECT count(*) FROM pg_proc WHERE oid IN ('public.rr_installation_inventory_advance(text,text,bigint)'::regprocedure,'public.rr_removed_installation_unselect_repositories(text)'::regprocedure) AND proowner='reviewrouter'::regrole")" = 2 ] || fail "functions not transferred to actual table owner"
 apply_grant || fail "installation owner handoff was not idempotent"
 if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
-  { echo 'REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM reviewrouter_api,reviewrouter_web,reviewrouter_worker;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; } | database > "$WORK/installation-acl.log" 2>&1 || { cat "$WORK/installation-acl.log" >&2; fail "canonical installation ACL failed after handoff"; }
+  owner > /dev/null <<'SQL'
+GRANT EXECUTE ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint)
+ TO PUBLIC, reviewrouter_api, reviewrouter_web, reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
+GRANT EXECUTE ON FUNCTION public.rr_removed_installation_unselect_repositories(text)
+ TO PUBLIC, reviewrouter_worker, reviewrouter_web, reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
+GRANT EXECUTE ON FUNCTION public.reviewrouter_worker_repository_insert_guard()
+ TO PUBLIC, reviewrouter_api, reviewrouter_web, reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
+SQL
+  { echo 'SET ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'RESET ROLE;'; } | database > "$WORK/installation-acl.log" 2>&1 || { cat "$WORK/installation-acl.log" >&2; fail "canonical installation ACL failed after handoff"; }
   apply_grant || fail "post-ACL helper reconciliation failed on repeated release"
+  [ "$(database -qAt -c "SELECT has_function_privilege('public','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE') OR has_function_privilege('reviewrouter_api','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE') OR has_function_privilege('reviewrouter_codex_effect_authority','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE') OR has_function_privilege('reviewrouter_worker','public.rr_removed_installation_unselect_repositories(text)','EXECUTE') OR has_function_privilege('reviewrouter_comment_token_custody','public.rr_removed_installation_unselect_repositories(text)','EXECUTE')")" = f ] || fail "unexpected runtime execute retained"
+  [ "$(database -qAt -c "SELECT has_function_privilege('public','public.reviewrouter_worker_repository_insert_guard()','EXECUTE') OR has_function_privilege('reviewrouter_api','public.reviewrouter_worker_repository_insert_guard()','EXECUTE') OR has_function_privilege('reviewrouter_codex_effect_authority','public.reviewrouter_worker_repository_insert_guard()','EXECUTE')")" = f ] || fail "unexpected insert guard execute retained"
 fi
 worker > /dev/null <<'SQL'
 SELECT nextval('public."RepositoryInventoryGeneration"');
@@ -433,6 +445,15 @@ UPDATE public."GitHubInstallation" SET status='removed' WHERE id='installation-1
 SELECT public.rr_removed_installation_unselect_repositories('installation-1');
 ROLLBACK;
 SQL
+admin > /dev/null <<'SQL'
+CREATE ROLE rr_unexpected LOGIN;
+SQL
+owner -c 'GRANT EXECUTE ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint) TO rr_unexpected' > /dev/null
+if apply_grant; then fail "unexpected installation helper grant accepted"; fi
+grep -q 'installation runtime execute ACL incompatible' "$WORK/grant.log" || fail "unexpected grantee did not produce expected refusal"
+worker_write_absent unexpected_installation_grantee
+owner -c 'REVOKE ALL ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint) FROM rr_unexpected' > /dev/null
+apply_grant || fail "grant did not recover after removing unexpected grantee"
 database -c "CREATE OR REPLACE FUNCTION public.rr_installation_inventory_advance(p_installation_id text,p_workspace_id text,p_generation bigint) RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS 'SELECT true'" > /dev/null
 if apply_grant; then fail "tampered installation helper unexpectedly accepted"; fi
 grep -q 'installation runtime owner authority incompatible' "$WORK/grant.log" || fail "tampered helper did not produce expected refusal"

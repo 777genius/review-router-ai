@@ -1674,9 +1674,7 @@ describe("canonical exclusive release migration caller", () => {
     );
     // Three runtime table grants/defaults plus the explicit WEB-only MCP table grant.
     expect(grants.match(/SELECT, INSERT, UPDATE, DELETE/g)).toHaveLength(7);
-    expect(grants).toContain(
-      "REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC",
-    );
+    expect(grants).toContain("REVOKE ALL ON FUNCTION %s FROM PUBLIC");
     expect(grants).not.toContain("GRANT reviewrouter_release_migration");
     expect(grants).not.toContain("GRANT EXECUTE ON FUNCTION public.digest");
     expect(grants).toContain("runtime CONNECT state mismatch for %");
@@ -1828,7 +1826,7 @@ describe("canonical exclusive release migration caller", () => {
     );
     expect(
       grants.indexOf(
-        "REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM reviewrouter_codex_effect_authority",
+        'REVOKE ALL ON FUNCTION %s FROM "reviewrouter_codex_effect_authority"',
       ),
     ).toBeLessThan(
       grants.indexOf(
