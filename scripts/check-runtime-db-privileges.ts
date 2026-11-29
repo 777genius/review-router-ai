@@ -1,0 +1,166 @@
+// Maintained source for the self-contained check-runtime-db-privileges.mjs transport.
+// Required source contract: migrations 000169 and 000170 have been adopted.
+import pg from "pg";
+
+export type RuntimeRole = "reviewrouter_api" | "reviewrouter_worker" | "reviewrouter";
+type Capability = Readonly<{
+  kind: "table" | "column" | "sequence" | "function";
+  name: string;
+  privilege: "INSERT" | "UPDATE" | "USAGE" | "EXECUTE";
+  column?: string;
+  forbidden?: true;
+}>;
+type CapabilityFailure = {
+  code: "missing_capability" | "permission_missing" | "unexpected_authority";
+  capability: string;
+  privilege: Capability["privilege"];
+};
+type HistoricalFailure = { type: string; count: number; latest: string };
+type CheckFailure = "database_url_required" | "connection_failed" | "role_mismatch" |
+  "unknown_role" | "query_failed" | "cleanup_failed";
+export type PrivilegeReport = {
+  contract: "review-runtime-acl-v1";
+  role: RuntimeRole | null;
+  currentPrivileges: { status: "pass" | "fail" | "not_checked"; checked: number; failures: CapabilityFailure[] };
+  historicalPermissionFailures: { status: "clear" | "unresolved" | "not_checked"; groups: HistoricalFailure[] };
+  failure?: CheckFailure;
+};
+type Client = Pick<pg.Client, "connect" | "query" | "end">;
+
+const inventory: Capability = { kind: "function", name: "public.rr_installation_inventory_advance(text,text,bigint)", privilege: "EXECUTE" };
+const resolution: Capability = { kind: "function", name: "public.rr_review_resolution_repository_lock(text,text)", privilege: "EXECUTE" };
+const removal: Capability = { kind: "function", name: "public.rr_removed_installation_unselect_repositories(text)", privilege: "EXECUTE" };
+const worker: readonly Capability[] = [
+  { kind: "table", name: 'public."RepositoryConnection"', privilege: "INSERT" },
+  { kind: "table", name: 'public."RepositoryConnection"', privilege: "UPDATE" },
+  { kind: "column", name: 'public."RepositoryConnection"', column: "scmRepositoryIdentityId", privilege: "UPDATE" },
+  { kind: "sequence", name: 'public."RepositoryInventoryGeneration"', privilege: "USAGE" },
+  { kind: "table", name: 'public."OutboxEvent"', privilege: "UPDATE" },
+  { kind: "table", name: 'public."ReviewStatisticsReviewFact"', privilege: "INSERT" },
+  { kind: "table", name: 'public."ReviewStatisticsIssueFact"', privilege: "INSERT" },
+  inventory,
+];
+export const requiredPrivileges: Readonly<Record<RuntimeRole, readonly Capability[]>> = Object.freeze({
+  reviewrouter_worker: [...worker, { ...resolution, forbidden: true }, { ...removal, forbidden: true }, { kind: "table", name: 'public."GitHubInstallation"', privilege: "UPDATE", forbidden: true }],
+  reviewrouter_api: [resolution, removal, { ...inventory, forbidden: true }, { kind: "table", name: 'public."RepositoryConnection"', privilege: "UPDATE", forbidden: true }],
+  // A standalone owner legitimately retains direct writes. All application paths
+  // still need the adopted helper signatures and effective EXECUTE.
+  reviewrouter: [...worker, resolution, removal],
+});
+
+// Historical evidence stays red even after a later processed sync. Only fixed
+// event categories are projected; arbitrary persisted type/message text is not.
+export const permissionDeadLetterQuery = `select
+  case when type in ('installation.sync_requested',
+    'github.pull_request.review_request_ingress', 'conflict_review.detection_requested')
+    then type else 'other' end as type,
+  count(*)::int as count,
+  to_char(max("deadLetteredAt"), 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as latest
+  from "OutboxEvent"
+  where status = 'dead_letter'
+    and "deadLetteredAt" > (now() at time zone 'UTC') - interval '7 days'
+    and ("lastErrorCode" = 'db_permission_denied'
+      or "safeLastErrorSummary" ilike '%permission denied%'
+      or "safeLastErrorSummary" ilike '%42501%')
+  group by 1 order by 1`;
+
+function emptyReport(): PrivilegeReport {
+  return {
+    contract: "review-runtime-acl-v1", role: null,
+    currentPrivileges: { status: "not_checked", checked: 0, failures: [] },
+    historicalPermissionFailures: { status: "not_checked", groups: [] },
+  };
+}
+
+async function probe(client: Client, item: Capability): Promise<CapabilityFailure | null> {
+  // SQL fragments come only from the fixed capability kind, never caller data.
+  const resolver = item.kind === "function" ? "to_regprocedure" : "to_regclass";
+  const predicate = item.kind === "function" ? "has_function_privilege"
+    : item.kind === "sequence" ? "has_sequence_privilege" : "has_any_column_privilege";
+  const result = item.kind === "column"
+    ? await client.query<{ present: boolean; allowed: boolean }>(`
+      select a.attnum is not null as present,
+        case when a.attnum is null then false
+          else pg_catalog.has_column_privilege(current_user, a.attrelid, a.attnum, $3) end as allowed
+      from (select pg_catalog.to_regclass($1) as target) p
+      left join pg_catalog.pg_attribute a on a.attrelid = p.target
+        and a.attname = $2 and a.attnum > 0 and not a.attisdropped`,
+      [item.name, item.column, item.privilege])
+    : await client.query<{ present: boolean; allowed: boolean }>(`
+      select target is not null as present,
+        case when target is null then false
+          else pg_catalog.${predicate}(current_user, target, $2) end as allowed
+      from (select pg_catalog.${resolver}($1) as target) p`, [item.name, item.privilege]);
+  const row = result.rows[0];
+  if (!row || typeof row.present !== "boolean" || typeof row.allowed !== "boolean") throw new Error("invalid_probe");
+  const code = !row.present ? "missing_capability"
+    : item.forbidden ? (row.allowed ? "unexpected_authority" : null)
+    : row.allowed ? null : "permission_missing";
+  return code ? { code, capability: item.name + (item.column ? "." + item.column : ""), privilege: item.privilege } : null;
+}
+
+export function reportPassed(report: PrivilegeReport): boolean {
+  return !report.failure && report.currentPrivileges.status === "pass" &&
+    report.historicalPermissionFailures.status === "clear";
+}
+
+export async function checkRuntimePrivileges(client: Client, expectedRole?: string): Promise<PrivilegeReport> {
+  const report = emptyReport();
+  let phase: CheckFailure = "connection_failed";
+  try {
+    await client.connect();
+    phase = "query_failed";
+    const current = (await client.query<{ role: string }>("select current_user as role")).rows[0]?.role;
+    if (typeof current !== "string" || !Object.hasOwn(requiredPrivileges, current)) {
+      report.failure = "unknown_role";
+      return report;
+    }
+    report.role = current as RuntimeRole;
+    if (expectedRole && current !== expectedRole) {
+      report.failure = "role_mismatch";
+      return report;
+    }
+    for (const requirement of requiredPrivileges[report.role]) {
+      const failure = await probe(client, requirement);
+      report.currentPrivileges.checked++;
+      if (failure) report.currentPrivileges.failures.push(failure);
+    }
+    report.currentPrivileges.status = report.currentPrivileges.failures.length ? "fail" : "pass";
+    const historical = await client.query<HistoricalFailure>(permissionDeadLetterQuery);
+    for (const row of historical.rows) {
+      if (!["installation.sync_requested", "github.pull_request.review_request_ingress", "conflict_review.detection_requested", "other"].includes(row.type) ||
+          !Number.isSafeInteger(row.count) || row.count < 1 ||
+          !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(row.latest)) throw new Error("invalid_history");
+    }
+    report.historicalPermissionFailures = {
+      status: historical.rows.length ? "unresolved" : "clear",
+      groups: historical.rows.map(({ type, count, latest }) => ({ type, count, latest })),
+    };
+  } catch {
+    // pg messages can contain connection details, SQL and server/private text.
+    report.failure = phase;
+  } finally {
+    try { await client.end(); } catch { report.failure ??= "cleanup_failed"; }
+  }
+  return report;
+}
+
+async function main(): Promise<void> {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    console.error(JSON.stringify({ ...emptyReport(), failure: "database_url_required" }));
+    process.exitCode = 2;
+    return;
+  }
+  let report: PrivilegeReport;
+  try {
+    const client = new pg.Client({ connectionString, connectionTimeoutMillis: 10_000, query_timeout: 15_000 });
+    report = await checkRuntimePrivileges(client, process.env.REVIEW_ROUTER_EXPECT_DB_ROLE);
+  } catch {
+    report = { ...emptyReport(), failure: "connection_failed" };
+  }
+  console.log(JSON.stringify(report));
+  process.exitCode = reportPassed(report) ? 0 : 1;
+}
+
+if (process.argv[1] === "-" || import.meta.url === `file://${process.argv[1]}`) await main();
