@@ -23,12 +23,10 @@ export async function PrMonitorSection({
     const initial = await loadPrMonitorBootstrap(
       prMonitorHost,
       workspaceId,
-      typeof params.repositoryId === "string" ? params.repositoryId : undefined,
+      readDashboardSearchParam(params.repositoryId) || undefined,
     );
-    const number =
-      typeof params.prNumber === "string" && /^[1-9]\d*$/.test(params.prNumber)
-        ? Number(params.prNumber)
-        : null;
+    const rawNumber = readDashboardSearchParam(params.prNumber);
+    const number = /^[1-9]\d*$/.test(rawNumber) ? Number(rawNumber) : null;
     return (
       <PrMonitorView
         {...initial}

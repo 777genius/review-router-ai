@@ -77,3 +77,50 @@ it("keeps signed-out content free of a private repository recovery route", async
   expect(screen.queryByRole("link")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
 });
+
+it.each([
+  {
+    label: "uses the first repository and pull request",
+    repositoryId: ["TEST-first-repository", "TEST-second-repository"],
+    prNumber: ["42", "99"],
+    expectedRepository: "TEST-first-repository",
+    expectedNumber: 42,
+  },
+  {
+    label: "keeps an invalid first pull request unselected",
+    repositoryId: ["TEST-first-repository", "TEST-second-repository"],
+    prNumber: ["invalid", "42"],
+    expectedRepository: "TEST-first-repository",
+    expectedNumber: null,
+  },
+  {
+    label: "treats empty repeated parameters as absent",
+    repositoryId: [],
+    prNumber: [],
+    expectedRepository: undefined,
+    expectedNumber: null,
+  },
+])("$label", async (testCase) => {
+  fixture.load.mockResolvedValue({
+    actorId: "TEST-actor",
+    workspaceId: "TEST-workspace",
+    repositories: [],
+    initialRepositoryId: null,
+    initialPage: null,
+  });
+  const view = await PrMonitorSection({
+    workspaceId: "TEST-workspace",
+    params: {
+      repositoryId: testCase.repositoryId,
+      prNumber: testCase.prNumber,
+    },
+  });
+  expect(fixture.load).toHaveBeenLastCalledWith(
+    expect.any(Object),
+    "TEST-workspace",
+    testCase.expectedRepository,
+  );
+  expect(view).toMatchObject({
+    props: { initialNumber: testCase.expectedNumber },
+  });
+});

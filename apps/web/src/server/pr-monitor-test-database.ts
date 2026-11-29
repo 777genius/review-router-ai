@@ -77,14 +77,31 @@ export async function createPrMonitorDatabase() {
       database,
       prisma,
       async close() {
-        await prisma.$disconnect();
-        await server.stop();
-        await database.close();
+        const failure = await closeResources([
+          () => prisma.$disconnect(),
+          () => server.stop(),
+          () => database.close(),
+        ]);
+        if (failure !== undefined) throw failure.error;
       },
     };
   } catch (error) {
-    await server.stop();
-    await database.close();
+    await closeResources([() => server.stop(), () => database.close()]);
     throw error;
   }
+}
+
+/** Attempt every owned resource in order, preserving the first close failure. */
+async function closeResources(
+  disposers: readonly (() => Promise<unknown>)[],
+): Promise<{ error: unknown } | undefined> {
+  let failure: { error: unknown } | undefined;
+  for (const dispose of disposers) {
+    try {
+      await dispose();
+    } catch (error) {
+      failure ??= { error };
+    }
+  }
+  return failure;
 }
