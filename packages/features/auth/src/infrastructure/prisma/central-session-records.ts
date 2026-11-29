@@ -1,10 +1,26 @@
-import type { Prisma, User } from "@prisma/client";
+import type { Prisma, PrismaClient, User } from "@prisma/client";
 import {
   CentralSessionFailure,
   type CentralAccountReference,
   type CentralSessionFacts,
   type CentralUserFacts,
 } from "../../domain/central-session";
+
+export type PrismaCentralSessionClientSource = Pick<PrismaClient, "$extends">;
+
+/** The empty public extension preserves query hooks and borrows the same pool. */
+export function createCentralSessionQueryClient(
+  prisma: PrismaCentralSessionClientSource,
+) {
+  return prisma.$extends({});
+}
+
+export type PrismaCentralSessionQueryClient = ReturnType<
+  typeof createCentralSessionQueryClient
+>;
+export type PrismaCentralSessionTransaction = Parameters<
+  Parameters<PrismaCentralSessionQueryClient["$transaction"]>[0]
+>[0];
 
 export type SessionRecord = Prisma.AuthSessionGetPayload<{
   include: { binding: { include: { user: true } } };
@@ -55,7 +71,7 @@ export function accountWhere(reference: CentralAccountReference) {
 }
 
 export async function lockAccount(
-  transaction: Prisma.TransactionClient,
+  transaction: Pick<Prisma.TransactionClient, "$queryRaw">,
   reference: CentralAccountReference,
 ): Promise<void> {
   const key = JSON.stringify([
@@ -70,7 +86,7 @@ export async function lockAccount(
 }
 
 export async function databaseTime(
-  transaction: Prisma.TransactionClient,
+  transaction: Pick<Prisma.TransactionClient, "$queryRaw">,
 ): Promise<Date> {
   const rows = await transaction.$queryRaw<{ now: Date }[]>`
     SELECT clock_timestamp() AS "now"

@@ -1,4 +1,3 @@
-import type { Prisma } from "@prisma/client";
 import type {
   CentralLoginTransactionPort,
   CentralSessionRead,
@@ -17,6 +16,7 @@ import {
   databaseTime,
   sessionFacts,
   userFacts,
+  type PrismaCentralSessionTransaction,
 } from "./central-session-records";
 import { ensurePersonalWorkspaceOwner } from "./personal-workspace";
 
@@ -26,7 +26,9 @@ export class PrismaLocalSessionTransaction implements CentralSessionTransactionP
   private operations = 0;
   private verificationStarted = false;
 
-  constructor(protected readonly transaction: Prisma.TransactionClient) {}
+  constructor(
+    protected readonly transaction: PrismaCentralSessionTransaction,
+  ) {}
 
   protected async operation<T>(work: () => Promise<T>): Promise<T> {
     if (!this.open) throw new CentralSessionFailure("transaction-finished");
@@ -124,7 +126,7 @@ export class PrismaCentralLoginTransaction
     | undefined;
 
   constructor(
-    transaction: Prisma.TransactionClient,
+    transaction: PrismaCentralSessionTransaction,
     private readonly admission: CentralAdmissionFacts,
     private readonly choice: CentralLoginChoice,
   ) {

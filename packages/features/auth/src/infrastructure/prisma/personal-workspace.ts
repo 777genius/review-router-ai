@@ -1,10 +1,33 @@
 import { randomUUID } from "node:crypto";
-import type { Prisma } from "@prisma/client";
+import type { Prisma, Workspace, WorkspaceMember } from "@prisma/client";
 import type { WorkspaceMembership } from "../../application/ports/workspace-membership-repository-port";
+
+interface PersonalWorkspaceTransaction {
+  $queryRaw: Prisma.TransactionClient["$queryRaw"];
+  workspace: {
+    findUnique(
+      args: Pick<Prisma.WorkspaceFindUniqueArgs, "where">,
+    ): Promise<Pick<Workspace, "id" | "slug"> | null>;
+    create(
+      args: Pick<Prisma.WorkspaceCreateArgs, "data">,
+    ): Promise<Pick<Workspace, "id" | "slug">>;
+    update(
+      args: Pick<Prisma.WorkspaceUpdateArgs, "where" | "data">,
+    ): Promise<Pick<Workspace, "id" | "slug">>;
+  };
+  workspaceMember: {
+    upsert(
+      args: Pick<
+        Prisma.WorkspaceMemberUpsertArgs,
+        "where" | "create" | "update"
+      >,
+    ): Promise<Pick<WorkspaceMember, "role">>;
+  };
+}
 
 /** Called inside the owning login transaction; never grants installation access. */
 export async function ensurePersonalWorkspaceOwner(
-  transaction: Prisma.TransactionClient,
+  transaction: PersonalWorkspaceTransaction,
   owner: {
     readonly userId: string;
     readonly githubLogin: string | null;

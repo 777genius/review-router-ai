@@ -1,4 +1,3 @@
-import type { Prisma, PrismaClient } from "@prisma/client";
 import type {
   CentralLoginTransactionPort,
   CentralSessionStorePort,
@@ -16,8 +15,12 @@ import {
 } from "../../domain/central-session";
 import {
   accountWhere,
+  createCentralSessionQueryClient,
   databaseTime,
   lockAccount,
+  type PrismaCentralSessionClientSource,
+  type PrismaCentralSessionQueryClient,
+  type PrismaCentralSessionTransaction,
 } from "./central-session-records";
 import {
   PrismaCentralLoginTransaction,
@@ -28,7 +31,14 @@ class DeclinedTransaction extends Error {}
 
 /** Borrows Prisma from the outer owner; it owns no token, clock origin or network client. */
 export class PrismaCentralSessionStore implements CentralSessionStorePort {
-  constructor(private readonly prisma: Pick<PrismaClient, "$transaction">) {}
+  private readonly prisma: Pick<
+    PrismaCentralSessionQueryClient,
+    "$transaction"
+  >;
+
+  constructor(prisma: PrismaCentralSessionClientSource) {
+    this.prisma = createCentralSessionQueryClient(prisma);
+  }
 
   async hasBinding(input: CentralAccountReference): Promise<boolean> {
     const reference = copyCentralReference(input);
@@ -79,7 +89,7 @@ export class PrismaCentralSessionStore implements CentralSessionStorePort {
   }
 
   private async run<T extends PrismaLocalSessionTransaction>(
-    prepare: (transaction: Prisma.TransactionClient) => Promise<T>,
+    prepare: (transaction: PrismaCentralSessionTransaction) => Promise<T>,
     work: (transaction: T) => Promise<boolean>,
     verify?: (transaction: T) => Promise<void>,
   ): Promise<boolean> {
@@ -111,7 +121,7 @@ export class PrismaCentralSessionStore implements CentralSessionStorePort {
   }
 
   private async prepareLogin(
-    transaction: Prisma.TransactionClient,
+    transaction: PrismaCentralSessionTransaction,
     admission: CentralAdmissionFacts,
     choice: CentralLoginChoice,
   ): Promise<void> {
