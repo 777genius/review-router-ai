@@ -10,25 +10,38 @@
   owned and delivered by another agent.
 - Plan: [production incident repair](../plans/2026-11-29-production-incident-repair.md),
   published on main at `3eb4b06774cc5a64c71a543bb69e7d2bb651a281`.
-- ReviewRouter source: `2d724b407ceefd6f8ea043b3c49ac536eb4e3e8f`.
+- ReviewRouter implementation qualification source: `2d724b407ceefd6f8ea043b3c49ac536eb4e3e8f`.
+- ReviewRouter worker main delivery: `6dcf6e1c924f0d6bfcf152f9830a0537987e3663`.
 - Gateway source: `d685b131ab83383b23408612ab085d6a977c48a7`,
   [PR #128](https://github.com/agent-teams-ai/account-gateway/pull/128).
-- Native source: `0744b4aeb66675f7e45fb58757dded80696c1c26`,
+- Native source: `8f47de2ca2b7d1ab7e596188869c8521526dd241`,
   [PR #10](https://github.com/agent-teams-ai/sub2api-standalone/pull/10).
 - Verifier contract dependency: #1040 `1a80dd0a29d010af010d403e91acfb3e512300c1`.
   Worker and API require resolution-lock EXECUTE; removal remains API-only.
-- These source identities do not assert main integration or installation.
+- Dependency qualification source: #1040 `6ca9af0f68721f771723532017dbd8911497022b`.
+  Its helper migrations, normal grants and role matrix preserve the qualified
+  contract. The new closed ACL gate is covered by its owner's separate PG17 gate;
+  the sixteen P2 assertions here are not evidence for that new lifecycle.
+- Main integration is recorded below; none of these identities asserts installation.
 - Last updated: `2026-11-29`.
 
 ## Source delivery stages
 
-Worker diagnostics are published in this first delivery. The new privilege verifier
-remains the qualification candidate in [PR #1041](https://github.com/777genius/review-router-ai/pull/1041)
-until #1040 is actually integrated. It is not part of this worker-only publication.
-Gateway main is `d685b131ab83383b23408612ab085d6a977c48a7`; native candidate
-`8f47de2ca2b7d1ab7e596188869c8521526dd241` is still under CI qualification.
-The user authorized normal direct-main publication and corrective follow-ups;
-scoped local qualification is recorded below, while full CI remains in progress.
+Worker diagnostics were published in main commit
+`6dcf6e1c924f0d6bfcf152f9830a0537987e3663`. The new privilege verifier remains
+the qualification candidate in [PR #1041](https://github.com/777genius/review-router-ai/pull/1041)
+until #1040 is actually integrated; it was not part of that worker delivery.
+The qualification branch now integrates that main source and the current #1040
+candidate without modifying the dependency branch. Its closed-gate correction is
+preserved and remains subject to that owner's exact-source PG17 qualification.
+
+Gateway main is `d685b131ab83383b23408612ab085d6a977c48a7`; native main is
+`8f47de2ca2b7d1ab7e596188869c8521526dd241`. Source publication followed the
+reader-before-emitter order, and all seven profile qualification workflows passed.
+Actual environment rollout must still follow that order.
+
+The user authorized normal direct-main publication and corrective follow-ups.
+ReviewRouter full CI remains in progress; scoped local results do not replace it.
 No protection rule or required check was changed or reported as passed prematurely.
 
 ## Environment status
@@ -128,12 +141,68 @@ and stored digests are preserved.
   TypeScript 7.0.2, 163-test domain suites, 24 diagnostic tests, lint and formatter
   passed. Two CI lint findings in new tests were corrected in the listed head.
 - Native local gofmt passed. Two compilation attempts exceeded local memory before
-  tests ran. Use the actual native CI result; do not reinterpret these attempts
-  as test execution.
-- Full ReviewRouter tooling compilation also exceeded local memory. Scoped strict
-  checks passed; full exact-source CI remains required.
-- Final independent source reviews: P1, final P2 and P3 APPROVED. Required CI and
-  main publication are in progress. #1040 is independently owned and must actually
-  merge before this verifier is adopted on main.
+  tests ran; these attempts are not test execution. The final candidate's actual
+  Go 1.27.4 CI passed both `TestGatewayNativeRequestDiagnosticHTTP` under the race
+  detector and `TestGatewayNativeNVIDIABuildChatUpstreamStatusDiagnostic`.
+  One provider entry per request, original effect/closure/no-ACK outcomes and
+  whole-stderr privacy assertions remain enforced.
+- Earlier full ReviewRouter tooling attempts exceeded local memory. After executor
+  recovery, the full `tsconfig.tooling.json` check passed on exact integration
+  source `8d4854432c806ddc511a3d065aaf032f5f8aa1c8`, tree
+  `4161aa83ec13db2f5314bfae8255aa08569909c8`, with Node 24.21.0 and TypeScript
+  7.0.2. The normal shared-package build and compiler each exited zero; the source
+  tree stayed unchanged. Four updated documents passed Prettier 3.8.3.
+  Full exact-source CI remains a separate pending gate.
+- Final independent source reviews: P1, final P2 and P3 APPROVED. Worker, Gateway
+  and native main publication is complete. ReviewRouter full CI and dependent
+  verifier publication remain in progress. #1040 is independently owned and must
+  actually merge before this verifier is adopted on main.
 - Evidence: [qualification record](evidence/2026-11-29-production-incident-diagnostics.json).
 - Staging and production: not executed by this task.
+
+## Exact-source Gateway and native CI
+
+Gateway `d685b131ab83383b23408612ab085d6a977c48a7` passed:
+
+- [Checkpoint A](https://github.com/agent-teams-ai/account-gateway/actions/runs/46265005208).
+- [Checkpoint B](https://github.com/agent-teams-ai/account-gateway/actions/runs/46265005183),
+  with 163/163 tests on Node 26.11.1 and 24.21.0, including all three new parser/sink cases.
+- [Full-stack and bounded load](https://github.com/agent-teams-ai/account-gateway/actions/runs/46265005187).
+- [Pinned native clients and public ingress](https://github.com/agent-teams-ai/account-gateway/actions/runs/46265005616).
+
+Native `8f47de2ca2b7d1ab7e596188869c8521526dd241` passed:
+
+- [CI](https://github.com/agent-teams-ai/sub2api-standalone/actions/runs/46265842338).
+- [Native qualification](https://github.com/agent-teams-ai/sub2api-standalone/actions/runs/46265842343),
+  with explicit HTTP/race and NVIDIA test PASS in [job 141355494934](https://github.com/agent-teams-ai/sub2api-standalone/actions/runs/46265842343/job/141355494934).
+- [Security](https://github.com/agent-teams-ai/sub2api-standalone/actions/runs/46265842328).
+
+Three actual native JSON records from that job match the Gateway fixtures across
+all fields: `_request:502.2`/502, `request-429`/429 with allowlisted Retry-After 7,
+and `nvidia-request-429`/429. The first two requests overlap. After executor
+recovery, the captured JSON substrings passed the unchanged Gateway parser under
+verified Node 24.21.0 and zod 4.6.7 as one 391-byte chunk, seven-byte chunks and
+one-byte chunks. Each mode preserved exactly three records, their order and every
+field. Sixteen Git source blobs were verified; nine imported contract modules used
+Node's built-in type stripping without runtime edits.
+
+Input NDJSON SHA-256:
+`10bd0fea0517af36ccbe4e508720ac832520e7504bcf7c55c9addb424973217c`.
+Parser blob: `f3e4c8e1356ed23b63b4876f8aa2148f56e0a311`.
+The evidence JSON contains the input records, source manifest and mode results.
+LF framing was restored after extracting JSON from timestamped CI logs. This proves
+recorded native output through the running Gateway parser; it is not an installed
+environment observation or a simultaneous cross-process end-to-end test.
+
+## Post-publication checks
+
+Native `8f47de2` passed the actual push-on-main
+[CI](https://github.com/agent-teams-ai/sub2api-standalone/actions/runs/46267813336),
+[native qualification and rollback reader](https://github.com/agent-teams-ai/sub2api-standalone/actions/runs/46267813315),
+[security](https://github.com/agent-teams-ai/sub2api-standalone/actions/runs/46267813375)
+and [CodeQL](https://github.com/agent-teams-ai/sub2api-standalone/actions/runs/46267813469).
+Gateway `d685b13` passed post-main
+[CodeQL](https://github.com/agent-teams-ai/account-gateway/actions/runs/46266518095).
+Its four runtime qualification workflows run on pull requests or dispatch, not
+push; their exact-source PR successes above are the runtime evidence. No extra
+post-push runtime run is asserted. ReviewRouter CI remains in progress.
