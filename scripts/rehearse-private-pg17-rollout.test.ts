@@ -1295,13 +1295,16 @@ describe("disposable dual-version rehearsal", () => {
         name !== "000162_inventory_ruleset_revisions" &&
         name !== "000163_usage_retention_index" &&
         name !== "000164_ruleset_create_uncertainty" &&
+        name !== "000165_attested_model_request_retry" &&
+        name !== "000165_installation_sync_latest_index" &&
         name !== "000165_webhook_effect_fence" &&
+        name !== "000166_repository_health_latest_index" &&
         name !== "000167_webhook_recovery_intent" &&
         name !== "000168_webhook_receipt_order_indexes" &&
         name !== "000169_review_resolution_repository_lock" &&
         name !== "000170_installation_runtime_authority",
     );
-    expect(migrationNames).toHaveLength(175);
+    expect(migrationNames).toHaveLength(178);
     const legacyMigrationNames = currentMigrationNames.filter(
       (name) =>
         name !== "000155_usage_member_report_index" &&
@@ -1678,7 +1681,10 @@ describe("disposable dual-version rehearsal", () => {
       "000162_inventory_ruleset_revisions",
       "000163_usage_retention_index",
       "000164_ruleset_create_uncertainty",
+      "000165_attested_model_request_retry",
+      "000165_installation_sync_latest_index",
       "000165_webhook_effect_fence",
+      "000166_repository_health_latest_index",
       "000167_webhook_recovery_intent",
       "000168_webhook_receipt_order_indexes",
       "000169_review_resolution_repository_lock",
@@ -1973,7 +1979,10 @@ describe("disposable dual-version rehearsal", () => {
     "000162_inventory_ruleset_revisions",
     "000163_usage_retention_index",
     "000164_ruleset_create_uncertainty",
+    "000165_attested_model_request_retry",
+    "000165_installation_sync_latest_index",
     "000165_webhook_effect_fence",
+    "000166_repository_health_latest_index",
     "000167_webhook_recovery_intent",
     "000168_webhook_receipt_order_indexes",
     "000169_review_resolution_repository_lock",
@@ -2064,7 +2073,10 @@ describe("disposable dual-version rehearsal", () => {
                 name !== "000162_inventory_ruleset_revisions" &&
                 name !== "000163_usage_retention_index" &&
                 name !== "000164_ruleset_create_uncertainty" &&
+                name !== "000165_attested_model_request_retry" &&
+                name !== "000165_installation_sync_latest_index" &&
                 name !== "000165_webhook_effect_fence" &&
+                name !== "000166_repository_health_latest_index" &&
                 name !== "000167_webhook_recovery_intent" &&
                 name !== "000168_webhook_receipt_order_indexes" &&
                 name !== "000169_review_resolution_repository_lock" &&

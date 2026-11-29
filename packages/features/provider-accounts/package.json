@@ -47,7 +47,7 @@
     "@reviewrouter/features-auth": "workspace:*"
   },
   "devDependencies": {
-    "vitest": "4.1.10",
+    "vitest": "4.1.12",
     "@prisma/adapter-pg": "7.9.0",
     "@types/pg": "8.23.1",
     "pg": "8.23.0",

@@ -257,7 +257,7 @@ describe("Codex rotating release migration workflow", () => {
     );
     expect(workflow).toContain("canonicalPrismaMigrationCatalog");
     expect(canonicalPrismaMigrationCatalog).toEqual({
-      appliedMigrationCount: 175,
+      appliedMigrationCount: 178,
       latestMigration: "000170_installation_runtime_authority",
     });
     expect(workflow).toContain(".runtimeRoleCount == 5");

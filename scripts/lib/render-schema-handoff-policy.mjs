@@ -334,6 +334,22 @@ const reliabilityCheckoutExtension = Object.freeze([
   }),
 ]);
 
+// Concurrent read indexes belong to ordinary Prisma deploy. Admit only this
+// exact application checkout tail before retaining the unchanged checkout170
+// validator; neither index enters managed92 or historical96 transaction SQL.
+const readScalingCheckoutExtension = Object.freeze([
+  Object.freeze({
+    migrationName: "000165_installation_sync_latest_index",
+    checksum:
+      "ca7d7762d40f5a9b019ddc09c69811d1d3bb8ffaaa3386db9fe375dd0c47c509",
+  }),
+  Object.freeze({
+    migrationName: "000166_repository_health_latest_index",
+    checksum:
+      "30846a3fc568e650c1ab1f295691ebe084f875090b5cd0f444dc46997d575f41",
+  }),
+]);
+
 // Webhook delivery migrations belong to ordinary Prisma deploy. Admit only this
 // exact application checkout tail before retaining the unchanged checkout170
 // validator; neither migration enters managed92 or historical96 transaction SQL.
@@ -362,70 +378,106 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
-  // Admit the exact installation authority migration after checkout174.
+  // Admit the exact installation authority tail in checkout175 and merged178.
   const installationAuthorityMigration = catalog.find(
     (row) => row.migrationName === "000170_installation_runtime_authority",
   );
   if (installationAuthorityMigration) {
     if (
-      catalog.length !== 175 ||
+      ![175, 178].includes(catalog.length) ||
       catalog.at(-1) !== installationAuthorityMigration ||
+      catalog.at(-2)?.migrationName !==
+        "000169_review_resolution_repository_lock" ||
       installationAuthorityMigration.checksum !==
         "e3c97510a47608888643f068733e1b0aff4fb55a9a358e7bf0c913370eae8620"
     )
       fail("checkout_extension");
     return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
   }
-  // Admit only the exact additive resolution-lock migration after checkout173.
+  // Keep the complete receipt-order predecessor for both reviewed helper tails.
   const resolutionLockMigration = catalog.find(
     (row) => row.migrationName === "000169_review_resolution_repository_lock",
   );
   if (resolutionLockMigration) {
     if (
-      catalog.length !== 174 ||
+      ![174, 177].includes(catalog.length) ||
       catalog.at(-1) !== resolutionLockMigration ||
+      catalog.at(-2)?.migrationName !==
+        "000168_webhook_receipt_order_indexes" ||
       resolutionLockMigration.checksum !==
         "e485a42c7060276b6b8c303cc274370cef6a76c5fe68e5829f8286eae221c585"
     )
       fail("checkout_extension");
     return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
   }
-  // Admit the exact additive receipt-order index after checkout172. The existing
-  // validator still binds every predecessor and the frozen managed92 inventory.
+  // Native request retry is an independent, checksum-bound application tail.
+  // Validate it before reusing the exact prior checkout and historical gates.
+  const nativeRetryMigration = catalog.find(
+    (row) => row.migrationName === "000165_attested_model_request_retry",
+  );
+  if (nativeRetryMigration) {
+    if (
+      ![171, 173, 174, 175, 176].includes(catalog.length) ||
+      nativeRetryMigration.checksum !==
+        "9cff45bd76d02ae28d0936a9160c5ae4c6c0d155cbcf51d900e3e7569fe2f58a"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(
+      catalog.filter((row) => row !== nativeRetryMigration),
+    );
+  }
+  // The exact optional receipt-order tail requires the complete webhook pair.
+  // Retain both checkout172 groups and their checkout174 union below.
   const webhookReceiptOrderMigration = catalog.find(
     (row) => row.migrationName === "000168_webhook_receipt_order_indexes",
   );
   if (webhookReceiptOrderMigration) {
     if (
-      catalog.length !== 173 ||
+      ![173, 175].includes(catalog.length) ||
       catalog.at(-1) !== webhookReceiptOrderMigration ||
       webhookReceiptOrderMigration.checksum !==
-        "4fe16668e4bc946a9f26f59835f3e7c6072b8ce4cc4ffcd39d667c5faa68c68b"
+        "4fe16668e4bc946a9f26f59835f3e7c6072b8ce4cc4ffcd39d667c5faa68c68b" ||
+      webhookDeliveryCheckoutExtension.some(
+        (extension) =>
+          !catalog.some((row) => row.migrationName === extension.migrationName),
+      )
     )
       fail("checkout_extension");
     return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
   }
-  if (
-    catalog.some((row) =>
-      webhookDeliveryCheckoutExtension.some(
-        (extension) => extension.migrationName === row.migrationName,
-      ),
-    )
-  ) {
-    const tail = catalog.slice(-webhookDeliveryCheckoutExtension.length);
+  const hasReadScaling = catalog.some((row) =>
+    readScalingCheckoutExtension.some(
+      (extension) => extension.migrationName === row.migrationName,
+    ),
+  );
+  const hasWebhookDelivery = catalog.some((row) =>
+    webhookDeliveryCheckoutExtension.some(
+      (extension) => extension.migrationName === row.migrationName,
+    ),
+  );
+  if (hasReadScaling || hasWebhookDelivery) {
+    // Each complete group admits checkout172; their exact union admits174.
+    // A single member still selects its entire group, so partial tails fail.
+    const extension = [
+      ...(hasReadScaling ? readScalingCheckoutExtension : []),
+      ...(hasWebhookDelivery ? webhookDeliveryCheckoutExtension : []),
+    ].sort((left, right) =>
+      left.migrationName < right.migrationName ? -1 : 1,
+    );
+    const tail = catalog.slice(-extension.length);
     if (
-      catalog.length !== 172 ||
-      webhookDeliveryCheckoutExtension.some((extension, index) => {
+      catalog.length !== 170 + extension.length ||
+      extension.some((expected, index) => {
         const row = tail[index];
         return (
-          row.migrationName !== extension.migrationName ||
-          row.checksum !== extension.checksum
+          row.migrationName !== expected.migrationName ||
+          row.checksum !== expected.checksum
         );
       })
     )
       fail("checkout_extension");
     return partitionRenderSchemaHandoffCheckout(
-      catalog.slice(0, -webhookDeliveryCheckoutExtension.length),
+      catalog.slice(0, -extension.length),
     );
   }
   if (

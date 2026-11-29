@@ -16,6 +16,20 @@ are in [PR #1003](https://github.com/777genius/review-router-ai/pull/1003) under
 qualification, including precise database-time publication expiry; ordinary API
 rollout pending, with no migration or configuration change.
 
+PR #1028: [review failure fixes, accepted-source recovery and attested request retry](2026-11-27-production-review-failure-fixes.md)
+are under qualification. The current cold recovery correction preserves
+completed-plus-exhausted progress separately for required and optional work
+during accepted observation adoption. Native progress/API types, all 34
+domain regressions and all 19 production PostgreSQL cases passed on the
+recorded candidate; the formatter's exact canonical output is applied.
+The cold fixture now distinguishes two public-process catalog-read pairs
+while preserving identical selection custody and every no-replay assertion.
+Its corrected cold run, current-head CI and all four joined Node/mode
+executions remain required. Staging and production remain `pending`.
+The bounded retry consumer requires additive migration `000165`, compatible
+readers and the new immutable producer policy in the recorded order; legacy
+and capacity128 producer identities retain their meanings.
+
 Identity R1: [existing SCM authority independent of the last sign-in provider](2026-11-28-identity-scm-separation.md)
 tracks PR #1033 ordinary Web rollout; staging and production remain pending.
 
@@ -44,6 +58,39 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 [Identity R0 compatibility](2026-11-28-identity-r0-compatibility.md) — isolated NextAuth/Keycloak/PostgreSQL/Connect/Chromium qualification passed all nine native cases, strict TypeScript before/after Next and owned-process cleanup. The permanent consumer workflow uses checked-in source and its native frozen lock; ordinary PR/main qualification remains pending. Repository CI only, with no application rollout or production policy selection.
 
 [Landing walkthrough update](2026-11-28-landing-video-update.md) — new Mux asset, Web rollout and production playback verification pending.
+
+[Scale and recovery](2026-11-27-scale-and-recovery.md), [PR #1021](https://github.com/777genius/review-router-ai/pull/1021) — worker/database and Accounts checkpoints published; the integration keeps the fenced webhook default from PR #1027 and ports the distinct failure cases. Combined-source qualification is in progress. Additive indexes 165/166, ordinary API/Web/worker rollout pending; no environment deployment claimed.
+
+The [bounded dependency follow-up](2026-11-27-scale-and-recovery.md#bounded-dependency-security-follow-up-2026-11-29)
+selects source-map-js 1.2.2, Vitest/mocker 4.1.12, Vite 8.1.7 and the shared
+PostCSS 8.5.23 required by the existing Next version. SDK source pins and the
+separate upstream prepack warning remain unchanged; current-source CI and
+ordinary image rollout remain pending.
+
+The same task corrects the Historical89 alternate-checkout executable list:
+the canonical Prisma URL helper is included in source-integrity validation and
+the existing regression rejects a modified helper.
+
+The same task repairs the canonical UTC credential-file round trip into
+secret-safe PostgreSQL children. Only the exact owned UTC option is consumed;
+caller, duplicate and noncanonical options remain rejected, and PostgreSQL
+children keep the owned UTC environment without forwarding startup options.
+
+The same task aligns two owning unit fixtures with their execution contracts:
+the Prisma-envelope VM receives the real diagnostic helper and requires
+assertion errors; the UTC PostgreSQL child consumes and checks its stdin SQL.
+
+The same task integrates the accepted worker failure diagnostics from main
+while preserving retained processor ownership and shutdown admission. The logger
+uses the existing shared package; combined-source qualification remains required.
+
+The same task includes the account lifecycle cache-subscription correction and
+its original-operation regression. Final-source checks, browser qualification
+and the merged paired Action cold/joined executions remain required.
+
+The captured v4 assignment-v1 restore correction and retained legacy-response
+regression are included in the same task. The failed cold recovery run remains
+recorded; final-source runtime qualification and rollout remain pending.
 
 [Gateway management ingress](2026-11-27-gateway-management-ingress.md): production `installed`; native V2/V3 routes restored and read-only account metadata verified. Browser enrollment and connection mutations remain unverified.
 
@@ -113,7 +160,7 @@ Repositories page without a reload after setup confirmations: [the repository ro
 
 - [Relay stale close capability recovery](2026-11-27-relay-stale-close-capability.md): exact pre-expiry retry after a definite 401; production installed on `6271ebe1`, live recovery verification and staging pending.
 - [PostgreSQL automatic restart deferral](2026-11-27-postgresql-maintenance-deferral.md): production override installed; actual unattended-upgrade observation and staging pending.
-- [Durable GitHub webhook delivery](2026-11-27-webhook-effect-fence.md): all six production paths and bounded known-delivery recovery implemented; recorded checkpoint `7bb2a59d` passed PostgreSQL 160/160 and matched the 127-test unit inputs. The final-source follow-up preserves live lease duration, rejects malformed pagination relations and qualifies exact race/rollback and pre-admission query work; native and current-head CI gates remain required. The catalog has 173 migrations. Staging and production remain `pending`; controlled writer drain includes index construction, with no operational rollout or replay performed.
+- [Durable GitHub webhook delivery](2026-11-27-webhook-effect-fence.md): all six production paths and bounded known-delivery recovery implemented; recorded checkpoint `7bb2a59d` passed PostgreSQL 160/160 and matched the 127-test unit inputs. The final-source follow-up preserves live lease duration, rejects malformed pagination relations and qualifies exact race/rollback and pre-admission query work; native and current-head CI gates remain required. The combined catalog has 176 migrations. Staging and production remain `pending`; controlled writer drain includes index construction, with no operational rollout or replay performed.
 - [Unconfirmed webhook acknowledgement](2026-11-27-webhook-unconfirmed-delivery.md): do not acknowledge an unfinished delivery as successfully processed; staging and production pending.
 - [Relay close and pressure-batch diagnostics](2026-11-22-relay-close-diagnostics.md): #962 preparation observations plus an aggregate continuation; API observability is pending staging and production rollout.
 

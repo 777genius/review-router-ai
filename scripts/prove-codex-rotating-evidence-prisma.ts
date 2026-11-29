@@ -40,6 +40,60 @@ const exact = identities as Record<
 
 const prisma = createPrismaClient({ databaseUrl, poolMax: 1 });
 
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isExpectedRetentionError(
+  error: unknown,
+  expectedReasons: readonly string[],
+): boolean {
+  if (!record(error) || error.name !== "PrismaClientKnownRequestError") {
+    return false;
+  }
+  const meta = error.meta;
+  if (!record(meta)) return false;
+  const adapter = meta.driverAdapterError;
+  if (!record(adapter) || adapter.name !== "DriverAdapterError") return false;
+  const cause = adapter.cause;
+  if (!record(cause)) return false;
+
+  if (error.code === "P2039") {
+    return (
+      cause.kind === "postgres" &&
+      cause.originalCode === "23514" &&
+      cause.code === cause.originalCode &&
+      cause.severity === "ERROR" &&
+      typeof cause.originalMessage === "string" &&
+      cause.message === cause.originalMessage &&
+      expectedReasons.includes(cause.originalMessage)
+    );
+  }
+
+  if (
+    error.code !== "P2003" ||
+    cause.kind !== "ForeignKeyConstraintViolation" ||
+    cause.originalCode !== "23503" ||
+    typeof cause.originalMessage !== "string"
+  ) {
+    return false;
+  }
+  const constraint =
+    typeof cause.constraint === "string"
+      ? cause.constraint
+      : record(cause.constraint)
+        ? cause.constraint.index
+        : undefined;
+  const message = cause.originalMessage.match(
+    /^update or delete on table "[^"\r\n]+" violates foreign key constraint "([^"\r\n]+)" on table "[^"\r\n]+"$/u,
+  );
+  return (
+    typeof constraint === "string" &&
+    expectedReasons.includes(constraint) &&
+    message?.[1] === constraint
+  );
+}
+
 try {
   const destructiveCleanupAttempts = [
     {
@@ -47,6 +101,7 @@ try {
       run: () =>
         prisma.codexOAuthSetupDispatchAttempt.delete({
           where: { id: exact.attemptId },
+          select: { id: true },
         }),
     },
     {
@@ -54,6 +109,7 @@ try {
       run: () =>
         prisma.codexOAuthSetupPayloadClaim.delete({
           where: { id: exact.claimId },
+          select: { id: true },
         }),
     },
     {
@@ -61,6 +117,7 @@ try {
       run: () =>
         prisma.codexOAuthSecretNamespace.delete({
           where: { id: exact.namespaceId },
+          select: { id: true },
         }),
     },
     {
@@ -72,6 +129,7 @@ try {
       run: () =>
         prisma.codexOAuthProviderInstance.delete({
           where: { id: exact.providerId },
+          select: { id: true },
         }),
     },
     {
@@ -84,6 +142,7 @@ try {
       run: () =>
         prisma.repositoryConnection.delete({
           where: { id: exact.repositoryId },
+          select: { id: true },
         }),
     },
     {
@@ -94,7 +153,11 @@ try {
         "CodexOAuthSetupPayloadClaim_provider_fkey",
         "CodexOAuthSecretNamespace_provider_fkey",
       ],
-      run: () => prisma.workspace.delete({ where: { id: exact.workspaceId } }),
+      run: () =>
+        prisma.workspace.delete({
+          where: { id: exact.workspaceId },
+          select: { id: true },
+        }),
     },
   ];
 
@@ -103,10 +166,7 @@ try {
     try {
       await attempt.run();
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      rejected = attempt.expectedReasons.some((expectedReason) =>
-        message.includes(expectedReason),
-      );
+      rejected = isExpectedRetentionError(error, attempt.expectedReasons);
       if (!rejected) {
         throw new Error(
           `Prisma cleanup failed for the wrong reason; expected one of ${attempt.expectedReasons.join(",")}`,

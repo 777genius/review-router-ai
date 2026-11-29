@@ -19,21 +19,36 @@ vi.mock("./render-schema-handoff-policy.mjs", async (importOriginal) => {
 const reader = vi.mocked(readRenderManagedCheckoutInventory);
 // Preserve old immutable-prefix fixtures through 000124 explicitly.
 // The complete current checkout is exercised separately.
-const currentFull = readRenderManagedCheckoutInventory().filter(
+const currentCheckout = readRenderManagedCheckoutInventory();
+const currentFull = currentCheckout.filter(
   (row) =>
     row.migrationName !== "000169_review_resolution_repository_lock" &&
     row.migrationName !== "000170_installation_runtime_authority",
 );
+const nativeRetryMigrationName = "000165_attested_model_request_retry";
+const readScalingMigrationNames = [
+  "000165_installation_sync_latest_index",
+  "000166_repository_health_latest_index",
+];
 const webhookDeliveryMigrationNames = [
   "000165_webhook_effect_fence",
   "000167_webhook_recovery_intent",
 ];
 const webhookReceiptOrderMigrationName = "000168_webhook_receipt_order_indexes";
-const checkout172 = currentFull.filter(
+const applicationTailMigrationNames = [
+  nativeRetryMigrationName,
+  ...readScalingMigrationNames,
+  ...webhookDeliveryMigrationNames,
+  webhookReceiptOrderMigrationName,
+].sort();
+const checkout175 = currentFull.filter(
+  (row) => row.migrationName !== nativeRetryMigrationName,
+);
+const checkout174 = checkout175.filter(
   (row) => row.migrationName !== webhookReceiptOrderMigrationName,
 );
-const predecessorFull = checkout172.filter(
-  (row) => !webhookDeliveryMigrationNames.includes(row.migrationName),
+const predecessorFull = checkout174.filter(
+  (row) => !applicationTailMigrationNames.includes(row.migrationName),
 );
 const previousFull = predecessorFull.filter(
   (row) =>
@@ -197,13 +212,16 @@ describe("trusted historical96 checkout reader", () => {
     expect(full[96]?.migrationName).toBe(
       "000098_certified_fork_effect_archive",
     );
-    expect(currentFull).toHaveLength(173);
-    expect(currentFull.at(-1)?.migrationName).toBe(
-      webhookReceiptOrderMigrationName,
-    );
-    expect(checkout172).toHaveLength(172);
-    expect(checkout172.slice(-2).map((row) => row.migrationName)).toEqual(
-      webhookDeliveryMigrationNames,
+    expect(currentCheckout).toHaveLength(178);
+    expect(currentCheckout.slice(-2).map((row) => row.migrationName)).toEqual([
+      "000169_review_resolution_repository_lock",
+      "000170_installation_runtime_authority",
+    ]);
+    expect(currentFull).toHaveLength(176);
+    expect(checkout175).toHaveLength(175);
+    expect(checkout174).toHaveLength(174);
+    expect(currentFull.slice(-6).map((row) => row.migrationName)).toEqual(
+      applicationTailMigrationNames,
     );
     const result = readRenderHistorical96CheckoutInventory();
     expect(result).toEqual(historical);
@@ -231,8 +249,8 @@ describe("trusted historical96 checkout reader", () => {
     );
   });
 
-  it.each([...webhookDeliveryMigrationNames, webhookReceiptOrderMigrationName])(
-    "rejects altered checkout-only webhook migration %s before returning historical96",
+  it.each(applicationTailMigrationNames)(
+    "rejects altered checkout-only migration %s before returning historical96",
     (migrationName) => {
       reader.mockReturnValueOnce(
         currentFull.map((row) =>
@@ -247,10 +265,36 @@ describe("trusted historical96 checkout reader", () => {
     },
   );
 
+  it.each([...readScalingMigrationNames, ...webhookDeliveryMigrationNames])(
+    "rejects partial checkout176 after removing %s",
+    (migrationName) => {
+      reader.mockReturnValueOnce(
+        currentFull.filter((row) => row.migrationName !== migrationName),
+      );
+      expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+        "render_schema_handoff_rejected:checkout_extension",
+      );
+    },
+  );
+
+  it("rejects receipt-order indexes without the complete webhook group", () => {
+    reader.mockReturnValueOnce(
+      currentFull.filter(
+        (row) => !webhookDeliveryMigrationNames.includes(row.migrationName),
+      ),
+    );
+    expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+      "render_schema_handoff_rejected:checkout_extension",
+    );
+  });
+
   it.each([
-    { checkout: currentFull },
-    { checkout: checkout172 },
-    { checkout: predecessorFull },
+    ...[0, 1, 10, 11, 20, 21, 30, 31, 52, 53, 62, 63].map((mask) => ({
+      checkout: currentFull.filter((row) => {
+        const index = applicationTailMigrationNames.indexOf(row.migrationName);
+        return index < 0 || (mask & (1 << index)) !== 0;
+      }),
+    })),
     {
       checkout: predecessorFull.filter(
         (row) => row.migrationName !== "000161_native_connection_intent",

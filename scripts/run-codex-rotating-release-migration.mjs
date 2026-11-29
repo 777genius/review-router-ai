@@ -5894,6 +5894,7 @@ export function runReleaseMigrationSubprocess(
       childEnv = {
         PATH: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
         LANG: "C.UTF-8",
+        PGTZ: "UTC",
         PGPASSFILE: passfile,
         REVIEW_ROUTER_DATABASE_URL_FILE: credentialPath,
         ...(url.searchParams.get("sslmode")

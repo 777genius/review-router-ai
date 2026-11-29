@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-// The production entrypoint remains plain ESM so migrations do not depend on a
-// TypeScript runtime in deploy images.
+// The entrypoint uses the pinned Node runtime's built-in type stripping for its
+// shared connection policy; deploy images do not need tsx or a compiler loader.
 import {
   assertSupportedPostgresVersion,
   MIGRATION_PREFLIGHT_TIMEOUT_MS,
@@ -64,16 +64,20 @@ describe("migration deploy PostgreSQL preflight", () => {
   });
 
   it("runs Prisma only after a supported server is proven", async () => {
+    const inspectVersion = vi.fn().mockResolvedValue("170010");
     const runMigration = vi.fn().mockResolvedValue(undefined);
 
     await migrateDeploy({
       databaseUrl: "postgresql://example.invalid/reviewrouter",
-      inspectVersion: vi.fn().mockResolvedValue("170010"),
+      inspectVersion,
       runMigration,
     });
 
+    expect(inspectVersion).toHaveBeenCalledExactlyOnceWith(
+      "postgresql://example.invalid/reviewrouter?options=-c+timezone%3DUTC",
+    );
     expect(runMigration).toHaveBeenCalledExactlyOnceWith(
-      "postgresql://example.invalid/reviewrouter",
+      "postgresql://example.invalid/reviewrouter?options=-c+timezone%3DUTC",
     );
   });
 });
