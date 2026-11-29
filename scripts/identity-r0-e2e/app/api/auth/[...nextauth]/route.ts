@@ -43,6 +43,7 @@ async function handler(
   );
   let response: Response | undefined;
   let committed = false;
+  let cleanupFailed = false;
   try {
     // The public library declares an untyped return. Narrow its actual runtime
     // boundary without importing its private core or asserting a fake Response.
@@ -69,9 +70,10 @@ async function handler(
       database.$disconnect(),
       pool.end(),
     ]);
-    if (cleanup.some((result) => result.status === "rejected")) {
-      throw new Error("R0 database cleanup incomplete");
-    }
+    cleanupFailed = cleanup.some((result) => result.status === "rejected");
+  }
+  if (cleanupFailed) {
+    throw new Error("R0 database cleanup incomplete");
   }
   if (response === undefined || (committed && !owner.canDeliver())) {
     return new Response("R0 authentication unavailable", { status: 503 });

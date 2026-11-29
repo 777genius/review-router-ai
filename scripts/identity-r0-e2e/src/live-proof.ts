@@ -37,9 +37,36 @@ export interface LiveReservation extends LiveUse {
   discard(): void;
 }
 
+type SessionFactsSnapshot = {
+  readonly [Field in keyof CentralSessionFacts]: CentralSessionFacts[Field] extends Date
+    ? number
+    : CentralSessionFacts[Field] extends Date | null
+      ? number | null
+      : CentralSessionFacts[Field];
+};
+
+function factTime(value: Date): number {
+  const time = value.getTime();
+  assert.ok(Number.isSafeInteger(time) && time > 0);
+  return time;
+}
+
+/** Compare immutable values across the framework realm, including every local denial fact. */
+function snapshotFacts(facts: CentralSessionFacts): SessionFactsSnapshot {
+  return Object.freeze({
+    ...facts,
+    authenticatedAt: factTime(facts.authenticatedAt),
+    admissionExpiresAt: factTime(facts.admissionExpiresAt),
+    sessionDeadline: factTime(facts.sessionDeadline),
+    createdAt: factTime(facts.createdAt),
+    expiresAt: factTime(facts.expiresAt),
+    revokedAt: facts.revokedAt === null ? null : factTime(facts.revokedAt),
+  });
+}
+
 interface Entry {
   readonly proof: LiveProof;
-  readonly facts: CentralSessionFacts;
+  readonly facts: SessionFactsSnapshot;
   active: boolean;
 }
 
@@ -142,7 +169,7 @@ export class LiveProofs {
     );
     const entry: Entry = {
       proof,
-      facts: structuredClone(facts),
+      facts: snapshotFacts(facts),
       active: false,
     };
     this.sessions.set(digest, entry);
@@ -171,7 +198,7 @@ export class LiveProofs {
     if (
       entry === undefined ||
       !entry.active ||
-      !isDeepStrictEqual(entry.facts, facts)
+      !isDeepStrictEqual(entry.facts, snapshotFacts(facts))
     ) {
       if (entry !== undefined && entry.active) this.sessions.delete(digest);
       return undefined;
