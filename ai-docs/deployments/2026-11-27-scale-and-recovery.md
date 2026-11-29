@@ -162,10 +162,11 @@ production rollout was performed by this merge task.
 
 ## Bounded dependency security follow-up (2026-11-29)
 
-The initial update, prepared from `f371700e37def37db9c140c57fbe3a07917e10c4`,
-was published as `311650d8af3c31136e1a78a22101c37fe48fa772`. The subsequent
-four-file alignment starts from that source and updates the Vite/PostCSS
-resolution while retaining the source-map-js and Vitest/mocker pins:
+The corrections from helper sources
+`311650d8af3c31136e1a78a22101c37fe48fa772` and
+`69670f28f7f08754fbc77671015f6f5cc2f81e76` are reconciled with the Foundation
+4.1 aggregate `230741c966ad76d7ca6b5cc503efd769732dee59`. They update the
+affected dependency entries and required child dependencies:
 
 - `source-map-js` resolves to the first patched `1.2.2` for
   [GHSA-68fv-2mgg-jv7q](https://github.com/advisories/GHSA-68fv-2mgg-jv7q),
@@ -176,21 +177,24 @@ resolution while retaining the source-map-js and Vitest/mocker pins:
   [GHSA-qxg6-89mg-rqv8](https://github.com/advisories/GHSA-qxg6-89mg-rqv8).
   The current lint/format fixture admission pin follows the same version;
   historical `4.1.10` receipts retain their original source bindings.
-- Vite resolves to `8.1.7`. The shared PostCSS override selects `8.5.23`,
-  matching the exact dependency declared by the existing
-  [Next 16.4.6](https://registry.npmjs.org/next/16.4.6) and satisfying
-  [Vite 8.1.7](https://registry.npmjs.org/vite/8.1.7)'s `^8.5.17` range.
-  The separate Vite-specific PostCSS override is removed. This alignment
-  follows the `8.1.6`/`8.5.17` update in `311650d8`; its earlier qualification
-  remains bound to that original dependency graph.
-
-Vite `8.1.7` is the patched 8.x release for
-[GHSA-p4f5-76q4-ffq7](https://github.com/vitejs/vite/security/advisories/GHSA-p4f5-76q4-ffq7).
-Its declared `rolldown ~1.1.7` resolves to `1.1.8`, with matching platform
-bindings. PostCSS `8.5.23` is outside the affected `<=8.5.17` range of
-[GHSA-r28c-9q8g-f849](https://github.com/postcss/postcss/security/advisories/GHSA-r28c-9q8g-f849);
-its declared `nanoid ^3.3.16` resolves to `3.3.20`. These child updates are
-part of the generated dependency closure, not additional workspace overrides.
+- Vite resolves to `8.1.7`, covering the five previously reported `8.1.5`
+  advisories and the newer critical
+  [GHSA-p4f5-76q4-ffq7](https://github.com/vitejs/vite/security/advisories/GHSA-p4f5-76q4-ffq7).
+  This fix requires the patched Rolldown 1.1 dependency line, starting at
+  `1.1.7`; the generated lock selects `1.1.8` and matching native bindings.
+  The advisory concerns an explicitly network-exposed Vite dev server;
+  the bounded inspection of this repository's Node test configurations does
+  not establish production exposure.
+- The shared PostCSS override selects `8.5.23`, matching Next `16.4.6`'s
+  exact dependency and Vite `8.1.7`'s compatible range. The Vite-specific
+  PostCSS override is removed. Both previous `8.5.14` and `8.5.17` resolutions
+  fall within
+  [GHSA-r28c-9q8g-f849](https://github.com/postcss/postcss/security/advisories/GHSA-r28c-9q8g-f849);
+  the first patched version is `8.5.18`. Selecting `8.5.23` also restores
+  Next's existing package contract. The advisory concerns processing
+  untrusted CSS with automatic previous-source-map loading; repository or
+  production exposure is not established here. The generated dependency
+  closure also selects compatible Nanoid `3.3.20`.
 
 The immutable subscription-runtime source remains
 `c7543bc716411a5f899a790a735d09ed2530f779`, and the Gateway archive retains
@@ -207,6 +211,29 @@ pnpm `11.28.7` and lifecycle scripts disabled. Local graph, formatting and
 focused unit checks must be recorded separately from required current-source CI.
 Existing unrelated peer/dependency-contract deviations retain their previous
 scope; this change does not claim a clean peer graph or deployed qualification.
+
+### Earlier #1021 dependency qualification
+
+#### Source `69670f28`: earlier dependency graph
+
+The initial dependency update from `f371700e37def37db9c140c57fbe3a07917e10c4`
+was published as `311650d8af3c31136e1a78a22101c37fe48fa772`. The following
+qualification belongs to its Vite/PostCSS successor
+`69670f28f7f08754fbc77671015f6f5cc2f81e76`, before the Foundation and
+Historical89 aggregate integration. Its original dependency closure and
+execution scope remain distinct from the later aggregate qualification.
+
+The preceding `311650d8` alignment selected Vite `8.1.6` with a scoped
+PostCSS `8.5.17` override. The four-file `69670f28` successor selected
+Vite `8.1.7`, removed that scoped override and selected shared PostCSS
+`8.5.23`; the source-map-js and Vitest/mocker pins stayed unchanged.
+The [Next 16.4.6](https://github.com/vercel/next.js/blob/v16.4.6/packages/next/package.json)
+contract requires PostCSS `8.5.23`, while
+[Vite 8.1.7](https://github.com/vitejs/vite/blob/v8.1.7/packages/vite/package.json)
+declares `^8.5.17`. Vite's `rolldown ~1.1.7` and
+[PostCSS's `nanoid ^3.3.16`](https://github.com/postcss/postcss/blob/8.5.23/package.json)
+resolve through the same generated dependency closure without additional
+workspace overrides. Earlier qualification remains bound to its recorded graph.
 
 The alignment was locally qualified on Node `24.22.3` with pnpm `11.28.7`.
 The stock frozen lock-only check covered all 57 workspace projects and left
@@ -236,6 +263,54 @@ isolated checkout from loading and omitted its bytes from source-integrity
 validation. The existing alternate-checkout regression checks both the clean
 execution and rejection of a modified helper. This adds one source-owned path;
 it does not relax executable-source, registry, artifact or credential guards.
+
+Before the PostCSS alignment, the actual candidate runtime inputs passed the
+complete original combined rehearsal on disposable PostgreSQL `17.12`,
+Node `26.11.1` and pnpm `11.28.7` in
+174.97 seconds. The full completion marker appeared once, with no early pending
+boundary. The trusted catalog digest, real user-option SET/drift/RESET and all
+six Prisma retention attempts completed; no user databases or roles remained,
+and the server and owned credential files were cleaned up. This is a local
+`17.12` result, not execution of the separate hosted `17.5` pin.
+The pre/post source maps match exactly for 4,411 files and bind to candidate
+tree `f780948372e42640c2bee252e70340710ddf024f`. The immutable local lifecycle
+receipt is Git blob `f18e4c54ecbe33b863da380c44e4c5f8042209e0`; its SHA-256 is
+`f0e762856fc0a50fef88d3cde68181805d37beff42babbf9a767d99877dbd8e9`.
+
+Earlier focused suites on that dependency graph passed 14 critical cases,
+125 retention regressions, 43 native formatter cases and 10 harness-safety
+cases without skips. The corrected coordinator file subsequently passed all
+12 cases. The PostCSS-aligned graph and full native tooling project have their
+own separately recorded qualification; no earlier whole-tree result is
+rebound to the final source.
+
+The unchanged original coordinator file on published source
+`c3ada8facea7d0890cebedabb7b3f471e6fba70a` subsequently passed all 12 cases on
+Node `24.22.3` with zero failures, skips, pending or todo cases in 11.52 seconds.
+Its 52 source/config/data inputs matched that source before and after execution;
+the 159-record dependency projection was installed with the stock frozen
+pnpm `11.28.7` command. The original 30-second child and 120-second case limits,
+assertions and source/credential guards were preserved. The
+[complete immutable receipt](https://api.github.com/repos/777genius/review-router-ai/git/blobs/2818cf7fdc5b64d44619bb99b1b9e725ac566942)
+retains the first missing-fixture setup failure and earlier Node26 attempts.
+This closes the component unit qualification on the PostCSS-aligned graph;
+full strict tooling, real encrypted archive and required CI remain separate.
+
+Current-source hosted checks and the real encrypted-archive case still require
+their own successful execution. The local stock GPG agent cannot create its
+Unix socket in this environment; no archive success is inferred from unit
+fixtures. No staging or production rollout was performed.
+
+### Source `c3ada8fa`: subsequent CI
+
+Subsequent [CI on `c3ada8fa`](https://api.github.com/repos/777genius/review-router-ai/git/blobs/ed8dcca7a531aa322b3aef3141d42f29c5322222)
+passed full Static, all 12 coordinator unit cases and the real PostgreSQL/GPG
+encrypted-archive case (1/1). The full Vitest run still failed two fixture
+cases, and the Review v2 database-contract rehearsal failed the canonical
+credential round trip. Reviewed corrections in `ebdb8bec` and `047bd975`
+require fresh aggregate CI on the integrated source. The archive case verifies
+its catalogue; it does not prove a full restore. No final qualification or
+staging/production deployment is claimed.
 
 ## Canonical UTC credential round-trip correction (2026-11-29)
 
@@ -281,6 +356,44 @@ the failing owned claim must settle to retry, while the next claim remains
 untouched. Existing diagnostic, abort and retained-claim contracts remain
 required. Earlier source-bound E2E results do not qualify this combined tree;
 its ordinary CI and environment rollout remain pending.
+
+## Conflict runtime artifact parity correction (2026-11-29)
+
+The original [Source/Certification job](https://github.com/777genius/review-router-ai/actions/runs/46271893692/job/141377780849)
+on `c30515271e8f90c29a26489ff3c4b7df815d5fdc` passed native Action build
+typechecking and the Codex artifact smoke, then rejected the retained conflict
+bundle with `conflict_runtime_bundle_stale`. The accepted diagnostic integration
+changed the shared source graph while retaining the earlier generated artifact.
+The [failure receipt](https://api.github.com/repos/777genius/review-router-ai/git/blobs/d9dcfd56b705f8970698e31210f57efc6734a05d)
+keeps the real failure and its unexecuted downstream qualification stages.
+
+The unchanged `scripts/build-conflict-runtime.ts` rebuilt the conflict bundle
+with Node `26.11.1`, pinned esbuild `0.28.1` and the existing Node24 target.
+Its original `--check` rejected the old bytes before rebuilding and accepted
+the fresh output afterward. The generated Git blob is
+`ee8eec07de32d24413060dae281696b08877cdaa`, SHA256
+`5d361a02c9388c41ef313f67a75387121363cbbea49ed53d0200f5f93c479a57`.
+Both versions contain 657,171 bytes. An
+[independent original rebuild and review](https://api.github.com/repos/777genius/review-router-ai/git/blobs/a79515d72d7285734c3d68da7d00a8c101853cfb)
+reproduced the candidate exactly. Native OXC parsing found 70 identifier-name
+changes and no other AST changes, supporting generated name-allocation drift.
+
+The [original build and runtime qualification](https://api.github.com/repos/777genius/review-router-ai/git/blobs/1736bda8e8cc8d3086435e951b03c7232add0857)
+also passed both complete owning files: one bundle/preflight case and ten public
+runtime-sync cases, zero skips. Their original stale-source rejection,
+destination-byte preservation and dependency-free CLI checks remain required.
+Only the generated conflict bundle and this task's documentation change;
+the builder, parity gate, production source, dependencies and workflow stay intact.
+Fresh full CI on the published correction and the existing release process
+remain required. This qualification does not publish an Action or deploy an
+environment.
+
+Separate scoped checks on the preceding `c3051527` source passed all seven
+[worker/outbox files, 106/106](https://api.github.com/repos/777genius/review-router-ai/git/blobs/d72ee52d0c68d9ba2a2b6e3868f71e569b0b2c84),
+including the real shutdown signals and diagnostic composition regression,
+and the whole [native eval-risk file, 47/47](https://api.github.com/repos/777genius/review-router-ai/git/blobs/524da8fbef840c0e400104d2b313af165143f69b).
+Both retained zero skips and unchanged source inputs. They remain distinct
+from the full corrected-source CI and migration qualification.
 
 ## Environment status
 
