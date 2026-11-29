@@ -94,6 +94,14 @@ continue to use actual provider authentication and the public Identity service.
 
 ### R3 TEST live proof and process restart
 
+The TEST host completes public `next build --webpack` before any admission and
+runs public `next start`, including after the real process restart. The pinned
+Next development server invalidates server entry modules when another page is
+compiled, so a route-owned proof cache cannot survive that development lifecycle.
+The production server keeps the explicit process owner without a global registry
+or persisted proof. Build and browser checks still use the unchanged frozen
+dependencies and strict TypeScript configuration.
+
 The outer Next host creates one explicit `LiveProofs` owner with a fresh,
 nonpersisted clock-instance identifier. A real authenticated `ResolveSelf`
 response goes through the public `pinConsumerSession` export from the exact

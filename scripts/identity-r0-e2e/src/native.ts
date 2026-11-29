@@ -376,14 +376,26 @@ async function runNative(): Promise<void> {
       authority,
       interruption.signal,
     );
+    stage = "next-build";
+    // Build before any admission: dev HMR discards route modules and their live
+    // proof owner when another page compiles. The public production server keeps
+    // that owner until the actual process restart exercised below.
+    await command(
+      process.execPath,
+      ["node_modules/next/dist/bin/next", "build", "--webpack"],
+      fixture,
+      join(logs, "next-build.log"),
+      environment,
+      180_000,
+      interruption.signal,
+    );
     stage = "next-start";
     const launchWeb = (log: "next.log" | "next-restarted.log") =>
       start(
         process.execPath,
         [
           "node_modules/next/dist/bin/next",
-          "dev",
-          "--webpack",
+          "start",
           "--hostname",
           "127.0.0.1",
           "--port",
