@@ -22,7 +22,11 @@ export function createGitHubFixture(
     if (!url.pathname.startsWith(`/repos/${fullName}/`))
       throw new Error("Wrong fixture repository");
     if (phase === "limited")
-      return { status: 429, headers: { "retry-after": "120" }, body: null };
+      return {
+        status: 429,
+        headers: { "retry-after": "120" },
+        body: { message: "API rate limit exceeded" },
+      };
     const { queued, head } = current();
     const now = new Date().toISOString();
     const pull = {
