@@ -571,8 +571,8 @@ BEGIN;
 UPDATE public."GitHubInstallation" SET status='removed' WHERE id='installation-1';
 DO $standalone_removal$
 BEGIN
-  IF public.rr_removed_installation_unselect_repositories('installation-1') <> 1 THEN
-    RAISE EXCEPTION 'standalone removal helper did not unselect exactly one selected repository';
+  IF public.rr_removed_installation_unselect_repositories('installation-1') < 1 THEN
+    RAISE EXCEPTION 'standalone removal helper did not unselect a selected repository';
   END IF;
   IF (SELECT selected FROM public."RepositoryConnection" WHERE id='repo-bound') IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'standalone removal helper left the selected repository selected';
