@@ -214,3 +214,9 @@ A later read-only check of the two exact `ag_kernel.requests` rows found `effect
 ### Native operations log check
 
 A read-only query of the native database `ops_error_logs` for the bounded 23:53–23:55 UTC and 00:37:30–00:39:30 UTC windows returned no rows. This means that table supplies no additional correlation for these examples; it does not prove that no other diagnostic or external provider record exists. The systemd journal's native 429 records remain uncorrelated by request ID. No provider request was issued during this check.
+
+### Additional checks and related work
+
+The native `gateway_account_limits_v2_snapshots` and legacy `gateway_account_limits_snapshots` tables had no rows with `observed_at` between 2026-11-28 23:53 and 2026-11-29 00:40 UTC, so those snapshots cannot establish the source or request identity of either 429. This is a check of those two tables only, not proof that no provider-side account evidence exists.
+
+[ReviewRouter PR #1028](https://github.com/777genius/review-router-ai/pull/1028) describes related retry/relay settlement and accepted-result recovery work; its description also points to integrated delivery through [PR #1021](https://github.com/777genius/review-router-ai/pull/1021). At the time of this check #1028 remained open and described qualification/delivery as pending. Compare those changes before designing another recovery mechanism, but do not assume they fix the two observed quota/unknown-effect cases or are deployed without source-pinned tests and rollout evidence.
