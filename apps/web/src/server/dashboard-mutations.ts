@@ -25,7 +25,7 @@ import {
 import { readDashboardRepositoryPermissionFacts } from "./dashboard-repository-permission-facts";
 import { updateRepositoryPermissionCacheFromLiveCheck } from "./github-user-repository-access";
 import { getPrisma } from "./prisma";
-import { readDashboardUserBySource } from "./dashboard-user-source";
+import { readDashboardUserBySourceIdentity as findUserForSourceIdentity } from "./dashboard-user-source";
 import {
   localIdentityMatchesSession,
   readSessionSourceIdentity,
@@ -40,7 +40,6 @@ export { repositoryAccessRefreshErrorCode } from "./dashboard-mutation-errors";
 // request. React's request-scoped cache avoids repeating the session and
 // identity database reads without sharing authorization state across users.
 const getDashboardServerSession = cache(() => getServerSession(authOptions));
-const findDashboardUserBySource = cache(readDashboardUserBySource);
 
 export type DashboardMutationActor = {
   readonly userId: string;
@@ -952,22 +951,6 @@ class GitHubUserTokenRequestError extends Error {
   ) {
     super(`github_user_token_request_failed:${status}`);
   }
-}
-
-async function findUserForSourceIdentity(
-  input: {
-    readonly sourceProvider: "github" | "gitlab";
-    readonly externalUserId: string;
-  },
-  prisma?: Pick<PrismaClient, "userExternalIdentity">,
-): ReturnType<typeof readDashboardUserBySource> {
-  return prisma
-    ? readDashboardUserBySource(
-        input.sourceProvider,
-        input.externalUserId,
-        prisma,
-      )
-    : findDashboardUserBySource(input.sourceProvider, input.externalUserId);
 }
 
 function dashboardMutationsEnabled(): boolean {

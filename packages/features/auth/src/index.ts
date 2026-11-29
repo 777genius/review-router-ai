@@ -1,6 +1,7 @@
 export * from "./domain/authenticated-principal";
 export * from "./central-session";
 export * from "./domain/external-identity";
+export * from "./domain/gitlab-provider-instance";
 export * from "./domain/github-external-identity";
 export * from "./domain/workspace-access";
 export * from "./application/ports/user-repository-port";

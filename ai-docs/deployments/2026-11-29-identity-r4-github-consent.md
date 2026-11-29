@@ -20,7 +20,7 @@
   The subsequent run `46271696443` passed that focus stage and the synthetic
   signout-failure checks, then timed out waiting for the page heading before its
   error-state screenshot while the menu was open. Neither attempt completed the
-  UI matrix. The joined source is now consumer `840212f103fc304d18f84493fcf0416a6cbd118e`,
+  UI matrix. The earlier joined source was consumer `840212f103fc304d18f84493fcf0416a6cbd118e`,
   including main `661c8dd3`, the native merged root lock and the shared toast
   title correction. Run `46277398834` passed all 45 fresh phases, all 52
   PostgreSQL / 40 unit cases and the complete six-context UI matrix with
@@ -28,6 +28,12 @@
   fresh R3 run `46279056085` passed on the same consumer. Ordinary final PR
   gates remain separately owned; earlier receipts retain their exact source
   scope and environments remain pending.
+- Latest executed source: consumer `2365b0d69b8e58afc6213ba306fe0eb76121397d`,
+  tree `bd88ed2d4c0accdf8ca6ded2da427ce2b8954cb3`. Run `46297964828` passed
+  all 45 phases, 52 PostgreSQL / 40 unit cases, 178 migrations and the complete
+  six-context UI matrix. All 18 PNGs were inspected. Separate ordinary R3 run
+  `46297744909` also passed. These exact-source results do not predeclare any
+  later source, protected merge, resulting-main run or deployment successful.
 - Dependencies: existing GitHub grant custody/revision fencing, the ordinary
   application schema including migration `000169`, and the configured public
   Web origin. No central-auth cutover or new feature flag is included.
@@ -90,7 +96,48 @@ qualified by the controlled OAuth fixture alone.
 
 ## Source qualification
 
-### Current joined-source native and UI qualification
+### Latest executed source: consumer 2365
+
+[Run 46297964828 / job 141456143455](https://github.com/agent-teams-ai/identity/actions/runs/46297964828/job/141456143455),
+attempt 1, passed on exact consumer `2365b0d69b8e58afc6213ba306fe0eb76121397d`,
+tree `bd88ed2d4c0accdf8ca6ded2da427ce2b8954cb3` (5,230 tracked files).
+Identity qualification helper `3d9025e8e295c35704adaf00ef2184f1e17a315c`
+uses the already checked-in fixture. All 45 fresh phases passed, including
+52 real PostgreSQL and 40 unit cases, frozen native installation, auth, installation, Web and tooling strict checks,
+architecture checks, all 178 application migrations and owned cleanup.
+The complete source census changed only the declared `apps/web/next-env.d.ts`
+output, yielding observed tree `c69bd4fcf538e21737cf9a2f20205a8e6b7c401e`.
+The root lock and all 178 SQL files remained exact.
+
+[Artifact 15324659541](https://github.com/agent-teams-ai/identity/actions/runs/46297964828/artifacts/15324659541)
+is 4,968,648 bytes, SHA-256
+`6787b3bec0aaf029d9edbc8786c9aab00b18538dd030b9542a648902358621a4`.
+Independent reviewers reused the existing archive and verified its closed
+31-member inventory, all 30 output digests, all named test cases with zero
+failures/skips/todos, the full source trees, migration census and resource cleanup.
+All six viewport/theme contexts passed the five required interactions. The
+200% text-size witness passed. All 18 original PNGs were visually inspected:
+12 at 390/900 pixels and six at 1440, across both themes and all three states.
+Long labels wrap, controls stay usable and the signout error/retry text is legible.
+All six fixed poster requests were locally fulfilled; unexpected external
+requests and browser runtime errors were zero.
+
+The [durable independent review bundle](https://api.github.com/repos/777genius/review-router-ai/git/blobs/496ce46530954cfaac7a37bac403c8e8b318b393)
+is Git blob `496ce46530954cfaac7a37bac403c8e8b318b393`, 44,345 bytes,
+SHA-256 `b5c960106c835342e4eb4e990f07baa2b6947bea577ba66f22cad91495741b36`.
+It includes archive/source reviews and the separately attributed 12-image and
+six-image visual reviews. The original automated artifact is not rewritten.
+
+This qualifies actual `apps/web` connection pages/handlers, PostgreSQL and
+Chromium with declared TEST JWT/grant seeds, controlled decline, first-signout
+HTTP 503 and local poster bytes. It does not qualify upstream GitHub/GitLab
+credentials or central login in actual Web. The separate [ordinary R3 receipt](2026-11-29-identity-r3-live-proof.md#latest-executed-source-consumer-2365)
+passed on the same source in run `46297744909`. Protected merge, natural main
+checks and any later changed auth/schema source retain their own required gates.
+Staging, production and provider registration remain pending. The earlier
+joined-source and failed-attempt records below preserve their exact scope.
+
+### Historical joined-source native and UI qualification
 
 [Run 46277398834 / job 141391623600](https://github.com/agent-teams-ai/identity/actions/runs/46277398834/job/141391623600)
 completed successfully on `2026-11-29 15:22:49 UTC`. Its exact source includes the
@@ -846,6 +893,12 @@ provider route or logout navigation is changed.
 
 ## Current-main integration and remaining gates
 
+The latest executed consumer is `2365b0d6`, with main parent
+`ef1d8be52b7a52ba9aef342e390a55620b8ab7df`, 5,230 files and 178 migrations.
+The source-bound R3 and R4 receipts above qualify this join. The following
+paragraphs preserve the earlier `840212f1` integration; their source/lock and
+artifact coordinates are historical, not substitutes for current evidence.
+
 The published source baseline joins consumer
 `43463c0c1fad3f4435fb5df777f8e27146f65081` with actual main
 `661c8dd335893024ef21944442ca2c7f95b7c7cb`, through common base
@@ -865,7 +918,7 @@ logger-to-shared dependency. No dependency graph or integrity value was
 hand-edited. Those shared source and lock changes prevent transferring the
 exact-`43463c0c` retained proof `14c74682` to the joined source.
 
-The joined source is now consumer `840212f1`, tree
+The earlier joined source is consumer `840212f1`, tree
 `ac89cd4a85a6687e00900303c01525d4c551b227`, including the shared-title correction.
 Its full fresh R4/UI qualification completed in run `46277398834`: all 45
 phases, 52 PostgreSQL / 40 unit cases, owning migrations, six viewport/theme

@@ -8,23 +8,24 @@
 - Implementation scope: the independent persistence increment in R2 of the
   [Identity and SCM plan](../plans/2026-11-26-unified-identity-and-scm-connections.md).
   It does not switch the Web authentication default or adopt legacy ownership.
-- Implementation reference: a stacked R2 candidate on the existing
-  [R0 PR #1038](https://github.com/777genius/review-router-ai/pull/1038), branch
-  `test/identity-r0-native-20261128`, parent
-  `c76351b71cfa011f8a0720974b99e8ee8d3d715d`. R0 is unmerged at preparation;
-  this is not an accepted-main or deployed implementation claim. Record the
-  eventual R2 PR/merge and exact-head ordinary checks before release selection.
+- Implementation reference: continued in the existing
+  [PR #1039](https://github.com/777genius/review-router-ai/pull/1039), with latest
+  executed source `2365b0d69b8e58afc6213ba306fe0eb76121397d`. The original
+  stacked R0 preparation used branch `test/identity-r0-native-20261128`, parent
+  `c76351b71cfa011f8a0720974b99e8ee8d3d715d`; its receipt remains historical.
+  Ordinary protected merge and resulting-main checks are separate from the
+  source qualification below and from application rollout.
 - Dependencies: the existing migration/release path, accepted R0 fixture,
   Prisma 7.9.0 generation, and ordinary required repository checks.
 - Last updated: `2026-11-29`.
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                                                                           |
-| -------------------- | --------- | ------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Repository CI        | `pending` | Stacked candidate; not on main  | 2026-11-29 00:23Z   | Native helper passed Prisma/strict, PG27, browser9 and source custody; ordinary PR/main gates remain pending.  |
-| staging              | `pending` | Not verified                    | Not verified        | Reconcile the installed schema/fleet and select this additive migration through the release process.           |
-| production           | `pending` | Not verified                    | Not verified        | No rollout or central-login activation is claimed. Inspect the actual installed release before selecting work. |
+| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                                                                                                             |
+| -------------------- | --------- | ------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Repository CI        | `pending` | No resulting-main claim         | 2026-11-29 19:27Z   | Consumer `2365b0d6` ordinary R3 passed 25 PG + 3 workspace unit + 8 closure unit + 15 browser cases; protected merge/main gates remain required. |
+| staging              | `pending` | Not verified                    | Not verified        | Reconcile the installed schema/fleet and select this additive migration through the release process.                                             |
+| production           | `pending` | Not verified                    | Not verified        | No rollout or central-login activation is claimed. Inspect the actual installed release before selecting work.                                   |
 
 `pending` follows the [status contract](README.md#status-contract). A passing
 repository test is implementation evidence, not an application deployment.
@@ -32,13 +33,29 @@ The [R0 CI-only record](2026-11-28-identity-r0-compatibility.md) remains a separ
 task: its original fixture introduced no application migration. This record
 owns the newly added migration and auth persistence behavior.
 
-## Qualified TEST evidence
+## Latest executed source
+
+The [current R3 receipt](2026-11-29-identity-r3-live-proof.md#latest-executed-source-consumer-2365)
+qualifies consumer `2365b0d69b8e58afc6213ba306fe0eb76121397d` and the unchanged
+producer `5b51856e8936d2f345ff1219cfde548162c8208d` in ordinary run
+`46297744909`, job `141455455089`. All 20 phases, 25 real PostgreSQL cases,
+three workspace unit cases, eight closure unit cases and 15 browser cases passed,
+including successful-overlap rollback and lost proof after process restart.
+Artifact `15325679462` and durable verification blob
+`d86517413a6718feaec2004d02c46993878b3166` bind the full exact inputs and outputs.
+The separate current [R4 qualification](2026-11-29-identity-r4-github-consent.md#latest-executed-source-consumer-2365)
+also passed the full 178-migration disposable chain and actual connection UI.
+These are TEST/source results; production migration and fleet readiness are
+still environment-owned. Later auth/schema changes require their own checks.
+
+## Historical qualified TEST evidence
 
 [Native run 46205846901](https://github.com/agent-teams-ai/identity/actions/runs/46205846901)
 passed on helper `df53799424fb89e052093b7f6e8e0a9e0dcef1f2` with the exact
 Identity producer `a5cb13ddcf8208aba4aafea4cb5e42aa7fff70e6`. Actual Prisma
 generation, auth/shared/DB native builds, strict checks, architecture boundaries,
-all 27 PostgreSQL tests and all nine joined browser cases passed. No tests were
+all 27 auth cases (24 real PostgreSQL and three workspace unit) and all nine
+joined browser cases passed. No tests were
 pending or skipped. Strict compilation after Next generation and source/process
 custody passed. RR PostgreSQL 17.5 and producer PostgreSQL 18.7 remained separate.
 
@@ -90,8 +107,8 @@ or role limitation must be resolved in the ordinary release rehearsal.
 ## Ordered rollout
 
 1. Require source review, native Prisma 7.9.0 generation, strict TypeScript 7.0.2,
-   the real PostgreSQL auth suite and all nine R0 browser cases on the exact
-   candidate. Preserve ordinary CI, architecture and repository admission gates.
+   the real PostgreSQL auth suite and all 15 current R0/R3/R5 browser cases on
+   the exact candidate. Preserve ordinary CI, architecture and repository admission gates.
    Commit only the fixture lock generated by the native package manager.
 2. Select the exact merged implementation in an authorized release and inspect
    the installed fleet/schema. Use the existing `pnpm db:migrate:deploy` release

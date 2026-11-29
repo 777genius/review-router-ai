@@ -35,9 +35,11 @@ and capacity128 producer identities retain their meanings.
 
 Identity R2: [auth-owned local session and binding persistence](2026-11-28-identity-r2-persistence.md)
 tracks additive migration `000169` and the public auth transaction port. Native
-qualification passed 27 PostgreSQL cases, all nine joined browser cases, strict
-compilation and source custody on the reviewed candidate. The R2 publication is
-stacked on R0; ordinary repository gates, staging and production remain pending.
+qualification on consumer `2365b0d6` passed 25 real PostgreSQL cases, three
+workspace unit cases, eight closure unit cases and 15 browser cases in ordinary
+run `46297744909`, with strict and source custody. The original 27-auth/nine-browser
+receipt remains historical. Protected merge, natural main checks, staging and
+production remain separately required.
 
 <a id="current-coordinated-rollout-reconciliation-2026-11-14"></a>
 
@@ -61,8 +63,33 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 [Production incident diagnostics](2026-11-29-production-incident-diagnostics.md) — worker, Gateway and native diagnostics published on main; Gateway/native profile CI passed. The dependent verifier and ReviewRouter full CI remain in progress; staging and production `pending`. Gateway reader precedes native emitter; verifier adoption follows separate #1040 migration/ACL delivery.
 
+[Identity R2 GitLab instance expansion](2026-11-29-identity-r2-gitlab-instance-expansion.md)
+adds nullable migration `000171`, trusted instance propagation and explicit
+legacy/foreign-instance refusal while retaining both global unique constraints.
+Native formatter, Prisma, strict/unit, 179-migration and affected R3/R4 runtime
+checks are pending on this new source. The current R3 acceptance grows to
+33 auth cases (30 real PostgreSQL plus three workspace unit); historical passes
+below keep their original counts. Production attribution, compatible fleet and
+later multi-instance contract remain separate environment-owned gates.
+
+The latest executed Identity consumer is `2365b0d69b8e58afc6213ba306fe0eb76121397d`,
+tree `bd88ed2d4c0accdf8ca6ded2da427ce2b8954cb3` (5,230 files, 178 migrations).
+Its [R3 ordinary receipt](2026-11-29-identity-r3-live-proof.md#latest-executed-source-consumer-2365)
+in run `46297744909` passed all 20 phases, 25 real PostgreSQL, three workspace
+unit, eight closure unit and 15 browser cases. Its [R4 native/UI receipt](2026-11-29-identity-r4-github-consent.md#latest-executed-source-consumer-2365)
+in run `46297964828` passed all 45 phases, 52 PostgreSQL / 40 unit cases,
+the full migration chain, six viewport/theme contexts, 200% text witness,
+18 inspected images and cleanup. Independent durable verification bundles are
+`d86517413a6718feaec2004d02c46993878b3166` (R3) and
+`496ce46530954cfaac7a37bac403c8e8b318b393` (R4).
+These receipts remain exact-source evidence as further implementation proceeds.
+Actual-Web central authentication, GitLab instance/consent, ongoing lifecycle
+delivery, selected legacy-owner proof and R6 production readiness retain their
+own accepted-plan gates. Protected merge and natural main checks remain separate
+from TEST qualification and application deployment. Earlier records follow.
+
 [Identity R4 explicit GitHub consent](2026-11-29-identity-r4-github-consent.md)
-has a complete fresh source/UI qualification on joined consumer `840212f1`
+has an earlier complete source/UI qualification on joined consumer `840212f1`
 (main `661c8dd3`, native merged lock `df33cc52`, shared toast-title correction)
 plus six-file fixture `c6d559a4`. Run `46277398834`, job `141391623600`,
 passed all 45 phases and all 52 PostgreSQL / 40 unit cases, full migrations,
@@ -156,7 +183,7 @@ The ordinary final-head and resulting-main checks retain their own scope.
 Staging and production remain pending.
 
 [Identity R3 TEST live proof](2026-11-29-identity-r3-live-proof.md)
-now has fresh qualification on joined consumer `840212f1` and producer
+retains the earlier qualification on joined consumer `840212f1` and producer
 `5b51856e`. Run `46279056085`, job `141396835011`, through Identity caller
 `1898c00b` passed all 20 phases, 28 auth cases (25 real PostgreSQL plus three
 workspace unit), eight closure application and 15 actual browser cases,
@@ -178,7 +205,7 @@ preparation run `46242751556` on `25d62051`.
 Predecessor `fad4e23b`, using Identity `5d8a3e62`, passed 15 browser,
 27 auth cases (24 real PostgreSQL and three workspace unit) and eight application
 cases in run `46219450725`; that remains historical evidence.
-The published `43463c0c` + main `661c8dd3` join is now consumer `840212f1`
+The earlier `43463c0c` + main `661c8dd3` join is consumer `840212f1`
 with changed shared runtime and root lock. The fresh owning R3 result above
 fulfills its original case, strict, cleanup and source-custody requirements.
 The fresh R4/UI run is a separate result and did not run R3. Final ordinary
@@ -186,11 +213,13 @@ PR gates remain distinct. No production authentication activation or
 deployment is included.
 
 [Identity R5 terminal participation](2026-11-29-identity-r5-terminal-closure.md)
-adds a bounded auth-owned closure use case and TEST loss/reconciliation cases;
-current-source native qualification and ordinary rollout are pending. It
-reports only `repair-required` and introduces no production terminal worker.
+adds a bounded auth-owned closure use case and TEST loss/reconciliation cases.
+Exact consumer `2365b0d6` passed the ordinary R3 suite above. Protected merge,
+natural main checks and ordinary application rollout remain separate. It reports
+only `repair-required`; ongoing product lifecycle delivery and physical erasure
+are not established by this terminal-participant receipt.
 
-[Identity R0 compatibility](2026-11-28-identity-r0-compatibility.md) — isolated NextAuth/Keycloak/PostgreSQL/Connect/Chromium qualification passed all nine native cases, strict TypeScript before/after Next and owned-process cleanup. The permanent consumer workflow uses checked-in source and its native frozen lock; ordinary PR/main qualification remains pending. Repository CI only, with no application rollout or production policy selection.
+[Identity R0 compatibility](2026-11-28-identity-r0-compatibility.md) — the original nine-case qualification remains historical. Ordinary run `46297744909` on consumer `2365b0d6` passed the current 15-browser, 25-PostgreSQL, three-workspace-unit and eight-closure-unit contract, strict before/after Next, owned cleanup and full source custody using checked-in source and the frozen lock. Natural resulting-main verification remains required. This task installs repository CI; it does not select production policy or activate application authentication.
 
 [Landing walkthrough update](2026-11-28-landing-video-update.md) — new Mux asset, Web rollout and production playback verification pending.
 

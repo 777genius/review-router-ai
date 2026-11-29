@@ -44,9 +44,9 @@ const input = () => ({
 });
 
 describe("bounded managed89-to92 transaction construction", () => {
-  it("keeps the reader-to-builder boundary at92 for checkout178 and excludes application-only migrations", () => {
+  it("keeps the reader-to-builder boundary at92 for checkout179 and excludes application-only migrations", () => {
     expect(readdirSync("packages/platform/db/prisma/migrations")).toHaveLength(
-      178,
+      179,
     );
     expect(catalog).toHaveLength(92);
     const sql = renderSchemaHandoffTransaction(input());
@@ -249,6 +249,7 @@ describe("bounded managed89-to92 transaction construction", () => {
         "000168_webhook_receipt_order_indexes",
         "000169_central_identity_sessions",
         "000170_github_connection_consent",
+        "000171_gitlab_identity_instance_expand",
       ].map((migrationName) => ({
         migrationName,
         checksum: createHash("sha256")

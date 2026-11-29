@@ -1,6 +1,10 @@
 import type { PrismaClient } from "@prisma/client";
 import type { AuthenticatedPrincipal } from "../../domain/authenticated-principal";
 import type { ExternalIdentity } from "../../domain/external-identity";
+import {
+  assertGitLabProviderInstance,
+  normalizeGitLabProviderInstance,
+} from "../../domain/gitlab-provider-instance";
 import type { GitHubExternalIdentity } from "../../domain/github-external-identity";
 import { gitHubIdentityToExternalIdentity } from "../../domain/github-external-identity";
 import type { UserRepositoryPort } from "../../application/ports/user-repository-port";
@@ -16,16 +20,26 @@ export class PrismaUserRepository implements UserRepositoryPort {
     identity: ExternalIdentity,
   ): Promise<AuthenticatedPrincipal> {
     // Keep one immutable request across the lock wait and all persistence reads.
-    const snapshot: ExternalIdentity = {
-      provider: identity.provider,
-      externalUserId:
-        identity.provider === "github"
-          ? BigInt(identity.externalUserId).toString()
-          : identity.externalUserId,
+    const metadataSnapshot = {
       login: identity.login,
       primaryEmail: identity.primaryEmail ?? null,
       avatarUrl: identity.avatarUrl ?? null,
     };
+    const snapshot: ExternalIdentity =
+      identity.provider === "github"
+        ? {
+            ...metadataSnapshot,
+            provider: "github",
+            externalUserId: BigInt(identity.externalUserId).toString(),
+          }
+        : {
+            ...metadataSnapshot,
+            provider: "gitlab",
+            externalUserId: identity.externalUserId,
+            providerInstance: normalizeGitLabProviderInstance(
+              identity.providerInstance,
+            ),
+          };
     const key = {
       provider: snapshot.provider,
       externalUserId: snapshot.externalUserId,
@@ -38,8 +52,20 @@ export class PrismaUserRepository implements UserRepositoryPort {
         await lockExternalIdentityOwner(tx, key.provider, key.externalUserId);
         const existingIdentity = await tx.userExternalIdentity.findUnique({
           where: { provider_externalUserId: key },
-          select: { userId: true, user: { select: { githubUserId: true } } },
+          select: {
+            userId: true,
+            providerInstance: snapshot.provider === "gitlab",
+            user: { select: { githubUserId: true } },
+          },
         });
+        // The global key remains in this expansion. A known instance mismatch
+        // cannot reuse its owner, and an unscoped legacy row needs attribution.
+        if (snapshot.provider === "gitlab" && existingIdentity !== null) {
+          assertGitLabProviderInstance(
+            snapshot.providerInstance,
+            existingIdentity.providerInstance,
+          );
+        }
         if (
           snapshot.provider === "github" &&
           existingIdentity?.user.githubUserId != null &&
@@ -86,13 +112,29 @@ export class PrismaUserRepository implements UserRepositoryPort {
         const persistedIdentity = await tx.userExternalIdentity.upsert({
           where: { provider_externalUserId: key },
           update: metadata,
-          create: { ...key, ...metadata, userId: user.id },
-          select: { user: true },
+          create: {
+            ...key,
+            ...metadata,
+            userId: user.id,
+            ...(snapshot.provider === "gitlab"
+              ? { providerInstance: snapshot.providerInstance }
+              : {}),
+          },
+          select: {
+            user: true,
+            providerInstance: snapshot.provider === "gitlab",
+          },
         });
         // An external identity can never adopt a different User through retry
         // or metadata refresh, including a conflicting noncooperating writer.
         if (persistedIdentity.user.id !== user.id) {
           throw new Error("external_identity_owner_conflict");
+        }
+        if (snapshot.provider === "gitlab") {
+          assertGitLabProviderInstance(
+            snapshot.providerInstance,
+            persistedIdentity.providerInstance,
+          );
         }
         return principalFromIdentity(persistedIdentity.user, snapshot);
       },
@@ -137,6 +179,9 @@ function principalFromIdentity(
   return {
     userId: user.id,
     provider: identity.provider,
+    ...(identity.provider === "gitlab"
+      ? { providerInstance: identity.providerInstance }
+      : {}),
     externalUserId: identity.externalUserId,
     login: identity.login,
     githubUserId: user.githubUserId?.toString() ?? null,

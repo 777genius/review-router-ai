@@ -45,6 +45,7 @@ export const FIXTURES = Object.freeze({
     },
     other: {
       provider: "gitlab",
+      providerInstance: "https://gitlab.accounts-reference.test",
       externalUserId: "rr-e2e-gitlab-other-0001",
       login: "rr-e2e-other-person",
     },

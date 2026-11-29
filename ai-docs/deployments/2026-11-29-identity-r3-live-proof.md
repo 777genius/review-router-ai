@@ -19,10 +19,11 @@
 - Dependencies: the [R0 compatibility fixture](2026-11-28-identity-r0-compatibility.md),
   [R2 persistence](2026-11-28-identity-r2-persistence.md), and unchanged
   [R5 terminal participation](2026-11-29-identity-r5-terminal-closure.md).
-- Current joined-source qualification: consumer `840212f103fc304d18f84493fcf0416a6cbd118e`
-  with the same producer `5b51856e`; run `46279056085` passed all 20 phases,
-  28 auth, eight application and 15 browser cases, strict, mandatory cleanup
-  and complete source custody. Its separate fresh receipt is recorded below.
+- Latest executed source: consumer `2365b0d69b8e58afc6213ba306fe0eb76121397d`
+  with the same producer `5b51856e`; ordinary run `46297744909` passed all
+  20 phases, 25 real PostgreSQL, three workspace unit, eight closure unit and
+  15 browser cases, strict, mandatory cleanup and complete source custody.
+  Earlier joined consumer `840212f1` retains its separate historical receipt.
 - Last updated: `2026-11-29`.
 
 ## Environment status
@@ -36,7 +37,53 @@ The [status contract](README.md#status-contract) applies. Pending records do not
 assert that an environment was inspected or changed. Source review, a packed
 artifact, native qualification and deployment are distinct evidence.
 
+## Latest executed source: consumer 2365
+
+The ordinary [R3 run 46297744909 / job 141455455089](https://github.com/777genius/review-router-ai/actions/runs/46297744909/job/141455455089)
+passed on `2026-11-29 19:27:01 UTC`, attempt 1. It qualifies consumer
+`2365b0d69b8e58afc6213ba306fe0eb76121397d`, tree
+`bd88ed2d4c0accdf8ca6ded2da427ce2b8954cb3` (5,230 files), and the unchanged
+explicit producer `5b51856e8936d2f345ff1219cfde548162c8208d`, tree
+`05c6233e6c8890dc1b8868c95735ac55772578d6` (210 files). The pull-request event
+merge `7754fa282e73aa0b20911c848c05f4b5bfcf6b63` has the same consumer tree;
+its parents are main `ef1d8be52b7a52ba9aef342e390a55620b8ab7df` and this
+consumer. It is not a resulting-main or application-deployment receipt.
+
+All 20 owning phases passed. The auth report contains 25 real PostgreSQL
+cases (13 central-session and 12 native-owner) plus three mocked workspace
+unit cases. All eight closure application unit cases and all 15 browser cases
+passed, including the successful-overlap rollback witness, lost process-local
+proof after restart, fresh login, terminal closure, lost report and repair
+reconciliation. The overlap witness is one of the PostgreSQL cases. No case
+was failed, pending, skipped or todo. Strict checks and mandatory owned-process
+cleanup passed. The eight closure cases are supported by the source-validated
+owning phase and summary; their raw report is not an exported artifact member.
+
+[Artifact 15325679462](https://github.com/777genius/review-router-ai/actions/runs/46297744909/artifacts/15325679462)
+is 468,184 bytes, SHA-256
+`961cdad396226dc8abe7f41356eceaf8f4baed6d67c80ffafa15546672b5cc30`.
+Independent verification checked the closed 12-member archive, all 11 output
+digests, the complete consumer and producer trees, all 24 authored fixture
+inputs, the private packed TEST SDK and the frozen native lock. Its SHA-256
+remains `38aeda97e7986843ed66ab4522ee5eff6f205a64120f41f518bd24a5c661cf85`.
+The [durable verification bundle](https://api.github.com/repos/777genius/review-router-ai/git/blobs/d86517413a6718feaec2004d02c46993878b3166)
+is Git blob `d86517413a6718feaec2004d02c46993878b3166`, 62,895 bytes,
+SHA-256 `6c0123ef2415f4d256b0242093f4903c725fad9571e163ac68f915a7cd7ceac7`.
+Private authentication logs and raw provider credentials are not published.
+
+This receipt executes the checked-in isolated Next host. The separate
+[R4 receipt for the same source](2026-11-29-identity-r4-github-consent.md#latest-executed-source-consumer-2365)
+qualifies actual Web connection UI with its declared native TEST session inputs.
+Neither receipt proves central authentication in actual `apps/web`, a released
+SDK, upstream social-provider registration or production activation. Changes
+to those paths require their own source-bound qualification. Ordinary protected
+merge and natural resulting-main gates remain separately required. Earlier
+receipts below retain their original source and execution boundaries.
+
 ## Joined-main source qualification
+
+This section retains the earlier `840212f1` join. The later `2365b0d6` receipt
+above supersedes its applicability to current source without replacing history.
 
 The recorded RR59 R3 pass below retains its exact consumer/producer and lock
 scope. The published baseline joins `43463c0c` with main
@@ -48,7 +95,7 @@ required a fresh owning R3 run. That qualification has now passed on the
 joined source, as recorded below. Ordinary checks for the final integration
 commit remain separately owned by live PR #1039.
 
-The joined consumer is now `840212f103fc304d18f84493fcf0416a6cbd118e`, tree
+That earlier joined consumer is `840212f103fc304d18f84493fcf0416a6cbd118e`, tree
 `ac89cd4a85a6687e00900303c01525d4c551b227`. Its fresh owning
 [run 46279056085 / job 141396835011](https://github.com/agent-teams-ai/identity/actions/runs/46279056085/job/141396835011)
 passed through Identity caller `1898c00bae42ac034aaa7c9b30851425cfab2926`.
@@ -156,12 +203,15 @@ central-status poller or new application authentication framework.
 3. Review the generated lock and pack/provenance, adopt those exact bytes in the
    existing PR, and run its permanent current-source workflow. Keep the ordinary
    frozen-install gate unchanged.
-4. Require all 28 auth cases: 13 central persistence and 12 native-owner cases
-   use real PostgreSQL; three workspace cases use mocked delegates. Retain the
+4. Require all 33 auth cases after the GitLab namespace expansion: 13 central
+   persistence and 17 native-owner cases use real PostgreSQL; three workspace
+   cases use mocked delegates. The five added cases need their own execution;
+   the earlier consumer `2365b0d6` receipt remains a 28-auth-case result. Retain the
    eight closure application cases and all 15 browser cases, strict checks
-   before/after Next, owned-process cleanup and complete source custody. This
-   gate passed on the source recorded below. Ordinary repository gates remain
-   separate requirements before merge.
+   before/after Next, owned-process cleanup and complete source custody. The
+   earlier 28-auth-case gate passed on the source recorded below; the expanded
+   gate remains pending. Ordinary repository gates remain separate requirements
+   before merge.
 5. The fixture changes only the repository TEST target. The accompanying R2 auth
    store correction follows the existing R2 ordinary package rollout record and
    does not activate a Web authentication provider. Later product activation must meet

@@ -54,11 +54,13 @@ evidence recorded below; they do not replace the current acceptance contract.
    Run the existing static/architecture gates and the new native workflow on the
    exact PR head. Preserve every required check and protection.
 2. Require the current workflow's exact inputs and complete named acceptance
-   set: strict TypeScript 7.0.2, all 15 browser cases, 28 PostgreSQL cases and eight
-   application cases, owned-process cleanup, strict checking after Next generates
-   types, and source custody. The added successful-overlap PostgreSQL witness is
-   pending execution on the new source; older 27-case receipts remain historical.
-   Inspect the bounded artifact before accepting success.
+   set: strict TypeScript 7.0.2, all 15 browser cases, 30 real PostgreSQL cases,
+   three workspace unit cases and eight closure application unit cases, owned-process
+   cleanup, strict checking after Next generates types, and source custody. The
+   GitLab namespace expansion adds five owner/migration cases to the earlier
+   25-PostgreSQL suite. That earlier suite, including successful-overlap rollback,
+   passed on consumer `2365b0d6` in ordinary run `46297744909`; the expanded
+   33-auth-case source requires its own executed receipt.
 3. Merge through the ordinary protected path. Observe the natural main run and
    record its exact commit, job, artifact and outcome. Do not dispatch another
    copy of an already successful exact-source run.
@@ -69,6 +71,18 @@ evidence recorded below; they do not replace the current acceptance contract.
 See the [fixture runbook](../../scripts/identity-r0-e2e/README.md) for setup,
 ownership and the named checks. Existing
 [quality gates](../operations/03-quality-gates.md) remain authoritative.
+
+## Latest executed source
+
+The [current R3 record](2026-11-29-identity-r3-live-proof.md#latest-executed-source-consumer-2365)
+records ordinary run `46297744909`, job `141455455089`, artifact `15325679462`
+and durable verification blob `d86517413a6718feaec2004d02c46993878b3166`.
+Consumer `2365b0d69b8e58afc6213ba306fe0eb76121397d` passed all 20 phases:
+25 real PostgreSQL, three workspace unit, eight closure unit and 15 browser
+cases, strict checks, mandatory cleanup and full source custody. The successful
+overlap regression has executed. The original nine-case result below remains
+historical; it does not replace this current receipt or a later changed source's
+required checks. Natural resulting-main verification remains a separate gate.
 
 ## Verification and completion
 
@@ -140,8 +154,10 @@ The original R0 receipt above used Identity
 `a5cb13ddcf8208aba4aafea4cb5e42aa7fff70e6`, nine browser cases and native lock
 SHA-256 `13e254ab3ee73956052142d3056feee0a82527173e4de224bd6e9746b8d94d24`.
 The later [R3 predecessor receipt](2026-11-29-identity-r3-live-proof.md#execution-log)
-records 15 browser, 27 PostgreSQL and eight application cases on its own exact
-producer and committed lock. Neither receipt qualifies the new 28-case source.
+records 15 browser, 27 auth cases (24 real PostgreSQL and three workspace unit)
+and eight application cases on its own exact producer and committed lock. Those
+receipts do not qualify later source; the 28-auth-case consumer `2365b0d6` has
+the independent ordinary receipt above.
 
 The pre-publication run used a sealed source overlay for qualification. The
 permanent consumer workflow uses only its checked-in source and frozen lock.

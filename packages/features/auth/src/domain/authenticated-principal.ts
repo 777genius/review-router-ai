@@ -1,6 +1,7 @@
 export type AuthenticatedPrincipal = {
   readonly userId: string;
   readonly provider: "github" | "gitlab";
+  readonly providerInstance?: string;
   readonly externalUserId: string;
   readonly login: string;
   readonly githubUserId?: string | null;

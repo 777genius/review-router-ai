@@ -399,7 +399,7 @@ jobs:
               assert all(case["status"] == "passed" for case in assertions)
               required_files = {
                   "packages/features/auth/src/tests/prisma-central-session-store.postgres.test.ts": 13,
-                  "packages/features/auth/src/tests/prisma-user-repository.postgres.test.ts": 12,
+                  "packages/features/auth/src/tests/prisma-user-repository.postgres.test.ts": 17,
                   "packages/features/auth/src/tests/prisma-workspace-membership-repository.test.ts": 3,
               }
               observed_files = {}
@@ -407,7 +407,7 @@ jobs:
                   path = str(Path(suite["name"]).relative_to(root))
                   assert path in required_files and path not in observed_files and suite["status"] == "passed"
                   observed_files[path] = len(suite["assertionResults"])
-              assert observed_files == required_files and len(assertions) == 28
+              assert observed_files == required_files and len(assertions) == 33
               central = [case["title"] for case in assertions if case["fullName"].startswith("central auth persistence on PostgreSQL ")]
               assert sorted(central) == sorted(expected_postgres_cases)
               (artifact / "auth-postgres.json").write_bytes(postgres_report.read_bytes())
