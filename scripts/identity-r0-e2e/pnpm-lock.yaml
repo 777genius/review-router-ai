@@ -20,6 +20,12 @@ importers:
       '@connectrpc/connect-node':
         specifier: 2.3.0
         version: 2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))
+      '@reviewrouter/features-auth':
+        specifier: link:../../packages/features/auth
+        version: link:../../packages/features/auth
+      '@reviewrouter/platform-db':
+        specifier: link:../../packages/platform/db
+        version: link:../../packages/platform/db
       next:
         specifier: 16.4.6
         version: 16.4.6(@types/node@22.19.17)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)

@@ -8,6 +8,11 @@
       "types": "./src/index.ts",
       "production": "./dist/index.js",
       "default": "./src/index.ts"
+    },
+    "./central-session": {
+      "types": "./src/central-session.ts",
+      "production": "./dist/central-session.js",
+      "default": "./src/central-session.ts"
     }
   },
   "dependencies": {

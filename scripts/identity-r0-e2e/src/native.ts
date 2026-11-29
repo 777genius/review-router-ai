@@ -256,6 +256,12 @@ async function runNative(): Promise<void> {
       );
     }
     stage = "isolated-schema";
+    for (const path of [
+      "packages/features/auth/src/tests/fixtures/central-session-base.sql",
+      "packages/platform/db/prisma/migrations/000169_central_identity_sessions/migration.sql",
+    ]) {
+      await database.query(await readFile(join(root, path), "utf8"));
+    }
     await database.query(
       await readFile(join(fixture, "src/schema.sql"), "utf8"),
     );
@@ -480,6 +486,7 @@ async function runNative(): Promise<void> {
     next: "16.4.6",
     rrPostgresql: "17.5",
     fixture: "actual-nextauth-keycloak-postgresql-connect-and-chromium",
+    localPersistence: "reviewrouter-auth-prisma",
     cases: completed,
     upstreamBrokers: "not-qualified",
     productionPolicy: "not-selected",

@@ -19,6 +19,12 @@ rollout pending, with no migration or configuration change.
 Identity R1: [existing SCM authority independent of the last sign-in provider](2026-11-28-identity-scm-separation.md)
 tracks PR #1033 ordinary Web rollout; staging and production remain pending.
 
+Identity R2: [auth-owned local session and binding persistence](2026-11-28-identity-r2-persistence.md)
+tracks additive migration `000169` and the public auth transaction port. Native
+qualification passed 27 PostgreSQL cases, all nine joined browser cases, strict
+compilation and source custody on the reviewed candidate. The R2 publication is
+stacked on R0; ordinary repository gates, staging and production remain pending.
+
 <a id="current-coordinated-rollout-reconciliation-2026-11-14"></a>
 
 ## Current coordinated rollout reconciliation (2026-11-15)

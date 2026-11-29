@@ -77,6 +77,48 @@ interface/authjs adapter -> application ports -> domain
 
 Never reverse it.
 
+## Central identity persistence: R2
+
+The [accepted Identity and SCM plan](../plans/2026-11-26-unified-identity-and-scm-connections.md)
+adds central login alongside the existing ownership model. The public
+`@reviewrouter/features-auth/central-session` export exposes repository-owned
+facts and a transaction port; its Prisma implementation remains in auth
+infrastructure. Auth.js objects stay in the outer adapter.
+
+`CentralAccountBinding` binds an exact authority/incarnation/account reference
+to an existing `User` model. Only a verified explicit-new flow may create a new
+User for an absent binding. Existing-bound login resolves that exact retained
+binding; it cannot adopt a native owner by email, provider login or request
+UserId. Restrictive foreign keys and immutable ownership history prevent a
+deleted relation from silently making an old owner appear unbound.
+
+`AuthSession` is the local human session store. It retains only the opaque token
+digest, original admission/session deadlines, issued authority counters and
+binding revision. The first local revocation is irreversible through the
+ordinary port. PostgreSQL time is observed after lock acquisition and again
+after local framework response preparation. A positive callback commits User,
+binding, personal workspace/member and session together; a caught adapter error,
+unfinished operation or expiry rolls the transaction back. The caller releases
+its prepared response only after the store confirms commit.
+
+`CentralClosedAccountFence` retains the exact authenticated terminal tuple even
+if no local User was provisioned. The same account lock serializes new admission
+with closure. Recording the fence closes the retained binding and revokes its
+sessions atomically; exact replay preserves the original recording time, while
+a conflicting tuple fails. This operation neither erases product data nor
+reports an upstream outcome. A future terminal consumer must commit the local
+fence before reporting through its separately authorized transport.
+
+The [real R0 fixture](../../scripts/identity-r0-e2e/README.md) consumes this public
+port using actual NextAuth, Identity, Keycloak and PostgreSQL. The application
+login default is unchanged. Local facts do not become `AuthenticatedPrincipal`
+or fresh central evidence, and stored dates cannot recreate P5's original
+monotonic clock origin. Production proof policy, cross-process freshness,
+legacy reconciliation, native-session enforcement and retention/restore remain
+under their owning decisions in the plan. See the
+[R2 migration and rollout record](../deployments/2026-11-28-identity-r2-persistence.md)
+for this additive increment's exact delivery boundary.
+
 ## GitHub OAuth Identity Rules
 
 Use immutable GitHub ids for account linking:

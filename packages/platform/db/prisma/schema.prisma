@@ -106,6 +106,7 @@ model User {
 
   memberships                WorkspaceMember[]
   externalIdentities         UserExternalIdentity[]
+  centralAccountBindings     CentralAccountBinding[]
   githubAuthorizations       GitHubUserAuthorization[]
   gitLabInstallations        GitLabInstallation[]
   repositoryPermissionCaches RepositoryPermissionCache[]
@@ -302,6 +303,68 @@ enum WorkspaceDeletionFactKind {
   generation_erasure
   inert_readback
   final_scope
+}
+
+
+// Central ownership is separate from native SCM identity and keeps the existing User.id.
+model CentralAccountBinding {
+  id                           String   @id @default(cuid())
+  authorityId                  String   @db.VarChar(128)
+  authorityIncarnation         String   @db.VarChar(128)
+  accountId                    String   @db.VarChar(128)
+  userId                       String
+  bindingRevision              BigInt   @default(1)
+  observedAccountRevision      BigInt
+  observedSecurityEpoch        BigInt
+  observedAttachmentGeneration BigInt
+  createdAt                    DateTime @db.Timestamptz(3)
+  factsRecordedAt              DateTime @db.Timestamptz(3)
+  closedAt                     DateTime? @db.Timestamptz(3)
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sessions AuthSession[]
+
+  @@unique([authorityId, authorityIncarnation, accountId], map: "central_binding_account_key")
+  // Ordinary login cannot replace even a retired owner's binding.
+  @@unique([authorityId, userId])
+  @@unique([id, userId])
+  @@index([userId])
+}
+
+// The standard session adapter projects these records; no parallel human session ledger.
+model AuthSession {
+  id                         String   @id @default(cuid())
+  tokenDigest                String   @unique @db.Char(64)
+  bindingId                  String
+  userId                     String
+  issuedBindingRevision      BigInt
+  issuedAccountRevision      BigInt
+  issuedSecurityEpoch        BigInt
+  issuedAttachmentGeneration BigInt
+  authoritySessionId         String   @db.VarChar(256)
+  authenticatedAt            DateTime @db.Timestamptz(3)
+  admissionExpiresAt         DateTime @db.Timestamptz(3)
+  sessionDeadline            DateTime @db.Timestamptz(3)
+  createdAt                  DateTime @db.Timestamptz(3)
+  expiresAt                  DateTime @db.Timestamptz(3)
+  revokedAt                  DateTime? @db.Timestamptz(3)
+
+  binding CentralAccountBinding @relation(fields: [bindingId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([bindingId, expiresAt])
+}
+
+// No User FK: cleanup membership remains fenced even when no local user was provisioned.
+model CentralClosedAccountFence {
+  authorityId           String   @db.VarChar(128)
+  authorityIncarnation  String   @db.VarChar(128)
+  accountId             String   @db.VarChar(128)
+  closureRevision       BigInt
+  participantGeneration BigInt
+  manifestVersion       Int
+  recordedAt            DateTime @db.Timestamptz(3)
+
+  @@id([authorityId, authorityIncarnation, accountId])
 }
 
 model UserExternalIdentity {

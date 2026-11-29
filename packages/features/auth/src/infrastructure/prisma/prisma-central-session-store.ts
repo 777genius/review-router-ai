@@ -1,0 +1,236 @@
+import type { Prisma, PrismaClient } from "@prisma/client";
+import type {
+  CentralLoginTransactionPort,
+  CentralSessionStorePort,
+  CentralSessionTransactionPort,
+} from "../../application/ports/central-session-store-port";
+import {
+  CentralSessionFailure,
+  copyCentralAdmission,
+  copyCentralClosure,
+  copyCentralReference,
+  type CentralAccountReference,
+  type CentralAdmissionFacts,
+  type CentralClosureReference,
+  type CentralLoginChoice,
+} from "../../domain/central-session";
+import {
+  accountWhere,
+  databaseTime,
+  lockAccount,
+} from "./central-session-records";
+import {
+  PrismaCentralLoginTransaction,
+  PrismaLocalSessionTransaction,
+} from "./prisma-central-session-transaction";
+
+class DeclinedTransaction extends Error {}
+
+/** Borrows Prisma from the outer owner; it owns no token, clock origin or network client. */
+export class PrismaCentralSessionStore implements CentralSessionStorePort {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  async hasBinding(input: CentralAccountReference): Promise<boolean> {
+    const reference = copyCentralReference(input);
+    return this.prisma.$transaction(
+      async (transaction) => {
+        await transaction.$executeRaw`SET LOCAL statement_timeout = '5s'`;
+        return (
+          (await transaction.centralAccountBinding.findUnique({
+            where: accountWhere(reference),
+            select: { id: true },
+          })) !== null
+        );
+      },
+      { maxWait: 5_000, timeout: 5_000, isolationLevel: "ReadCommitted" },
+    );
+  }
+
+  async withLogin(
+    input: CentralAdmissionFacts,
+    choice: CentralLoginChoice,
+    work: (transaction: CentralLoginTransactionPort) => Promise<boolean>,
+  ): Promise<boolean> {
+    const admission = copyCentralAdmission(input);
+    if (choice !== "existing-bound" && choice !== "explicit-new") {
+      throw new CentralSessionFailure("invalid-input");
+    }
+    return this.run<PrismaCentralLoginTransaction>(
+      async (transaction) => {
+        await this.prepareLogin(transaction, admission, choice);
+        return new PrismaCentralLoginTransaction(
+          transaction,
+          admission,
+          choice,
+        );
+      },
+      work,
+      (transaction) => transaction.verifyAdoptionBeforeCommit(),
+    );
+  }
+
+  async withSession(
+    work: (transaction: CentralSessionTransactionPort) => Promise<boolean>,
+  ): Promise<boolean> {
+    return this.run(
+      async (transaction) => new PrismaLocalSessionTransaction(transaction),
+      work,
+    );
+  }
+
+  private async run<T extends PrismaLocalSessionTransaction>(
+    prepare: (transaction: Prisma.TransactionClient) => Promise<T>,
+    work: (transaction: T) => Promise<boolean>,
+    verify?: (transaction: T) => Promise<void>,
+  ): Promise<boolean> {
+    try {
+      return await this.prisma.$transaction(
+        async (transaction) => {
+          await transaction.$executeRaw`SET LOCAL statement_timeout = '5s'`;
+          await transaction.$executeRaw`SET LOCAL lock_timeout = '5s'`;
+          const context = await prepare(transaction);
+          try {
+            if (!(await work(context)) || !context.canCommit()) {
+              throw new DeclinedTransaction();
+            }
+            await verify?.(context);
+            // Verification itself awaits SQL. A caught or overlapping adapter
+            // operation during that wait must poison this same transaction.
+            if (!context.canCommit()) throw new DeclinedTransaction();
+            return true;
+          } finally {
+            context.close();
+          }
+        },
+        { maxWait: 5_000, timeout: 5_000, isolationLevel: "ReadCommitted" },
+      );
+    } catch (error) {
+      if (error instanceof DeclinedTransaction) return false;
+      throw error;
+    }
+  }
+
+  private async prepareLogin(
+    transaction: Prisma.TransactionClient,
+    admission: CentralAdmissionFacts,
+    choice: CentralLoginChoice,
+  ): Promise<void> {
+    await lockAccount(transaction, admission);
+    const fence = await transaction.centralClosedAccountFence.findUnique({
+      where: accountWhere(admission),
+    });
+    const binding = await transaction.centralAccountBinding.findUnique({
+      where: accountWhere(admission),
+    });
+    const now = await databaseTime(transaction);
+    if (fence !== null || binding?.closedAt != null) {
+      throw new CentralSessionFailure("repair-required");
+    }
+    if (admission.sessionDeadline <= now) {
+      throw new CentralSessionFailure("expired-admission");
+    }
+    if (binding === null) {
+      if (choice === "existing-bound") {
+        throw new CentralSessionFailure("migration-required");
+      }
+      return;
+    }
+    if (choice === "explicit-new") {
+      throw new CentralSessionFailure("owner-conflict");
+    }
+    if (
+      admission.accountRevision < binding.observedAccountRevision ||
+      admission.securityEpoch < binding.observedSecurityEpoch ||
+      admission.attachmentGeneration < binding.observedAttachmentGeneration ||
+      (admission.accountRevision === binding.observedAccountRevision &&
+        (admission.securityEpoch !== binding.observedSecurityEpoch ||
+          admission.attachmentGeneration !==
+            binding.observedAttachmentGeneration))
+    ) {
+      throw new CentralSessionFailure("stale-admission");
+    }
+    if (admission.accountRevision === binding.observedAccountRevision) return;
+    await transaction.centralAccountBinding.update({
+      where: { id: binding.id },
+      data: {
+        observedAccountRevision: admission.accountRevision,
+        observedSecurityEpoch: admission.securityEpoch,
+        observedAttachmentGeneration: admission.attachmentGeneration,
+        factsRecordedAt: now,
+      },
+    });
+    if (
+      admission.securityEpoch !== binding.observedSecurityEpoch ||
+      admission.attachmentGeneration !== binding.observedAttachmentGeneration
+    ) {
+      await transaction.authSession.updateMany({
+        where: { bindingId: binding.id, revokedAt: null },
+        data: { revokedAt: now },
+      });
+    }
+  }
+
+  async recordClosureFence(
+    input: CentralClosureReference,
+  ): Promise<{ readonly recordedAt: Date }> {
+    const reference = copyCentralClosure(input);
+    return this.prisma.$transaction(
+      async (transaction) => {
+        await transaction.$executeRaw`SET LOCAL statement_timeout = '5s'`;
+        await transaction.$executeRaw`SET LOCAL lock_timeout = '5s'`;
+        await lockAccount(transaction, reference);
+        const existing = await transaction.centralClosedAccountFence.findUnique(
+          {
+            where: accountWhere(reference),
+          },
+        );
+        if (existing !== null) {
+          if (
+            existing.closureRevision !== reference.closureRevision ||
+            existing.participantGeneration !==
+              reference.participantGeneration ||
+            existing.manifestVersion !== reference.manifestVersion
+          ) {
+            throw new CentralSessionFailure("repair-required");
+          }
+          return { recordedAt: new Date(existing.recordedAt.getTime()) };
+        }
+        const binding = await transaction.centralAccountBinding.findUnique({
+          where: accountWhere(reference),
+        });
+        if (
+          binding !== null &&
+          (binding.closedAt !== null ||
+            reference.closureRevision <= binding.observedAccountRevision ||
+            reference.participantGeneration <
+              binding.observedAttachmentGeneration ||
+            binding.bindingRevision >= 9_223_372_036_854_775_807n)
+        ) {
+          throw new CentralSessionFailure("stale-admission");
+        }
+        const now = await databaseTime(transaction);
+        await transaction.centralClosedAccountFence.create({
+          data: { ...reference, recordedAt: now },
+        });
+        if (binding !== null) {
+          await transaction.centralAccountBinding.update({
+            where: { id: binding.id },
+            data: {
+              closedAt: now,
+              bindingRevision: { increment: 1 },
+              observedAccountRevision: reference.closureRevision,
+              observedAttachmentGeneration: reference.participantGeneration,
+              factsRecordedAt: now,
+            },
+          });
+          await transaction.authSession.updateMany({
+            where: { bindingId: binding.id, revokedAt: null },
+            data: { revokedAt: now },
+          });
+        }
+        return { recordedAt: new Date(now.getTime()) };
+      },
+      { maxWait: 5_000, timeout: 5_000, isolationLevel: "ReadCommitted" },
+    );
+  }
+}

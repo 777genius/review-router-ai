@@ -1,4 +1,5 @@
 export * from "./domain/authenticated-principal";
+export * from "./central-session";
 export * from "./domain/external-identity";
 export * from "./domain/github-external-identity";
 export * from "./domain/workspace-access";

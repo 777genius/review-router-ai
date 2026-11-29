@@ -1,6 +1,8 @@
 import NextAuth from "next-auth";
 import type { NextRequest } from "next/server";
 import { Pool } from "pg";
+import { PrismaCentralSessionStore } from "@reviewrouter/features-auth/central-session";
+import { createPrismaClient } from "@reviewrouter/platform-db";
 import { authOptions } from "../../../../src/auth-options.ts";
 import { databaseUrl } from "../../../../src/config.ts";
 import { CallbackTransaction } from "../../../../src/transaction.ts";
@@ -13,16 +15,27 @@ async function handler(
   request: NextRequest,
   context: RouteContext,
 ): Promise<Response> {
+  const url = databaseUrl(
+    "RR_R0_DATABASE_URL",
+    "review_router_identity_r0_test",
+  );
+  const database = createPrismaClient({
+    databaseUrl: url,
+    poolMax: 1,
+    poolConnectionTimeoutMs: 2_000,
+    transactionMaxWaitMs: 5_000,
+    transactionTimeoutMs: 5_000,
+  });
   const pool = new Pool({
-    connectionString: databaseUrl(
-      "RR_R0_DATABASE_URL",
-      "review_router_identity_r0_test",
-    ),
+    connectionString: url,
     max: 1,
     connectionTimeoutMillis: 2_000,
     query_timeout: 5_000,
   });
-  const owner = new CallbackTransaction(pool);
+  const owner = new CallbackTransaction(
+    new PrismaCentralSessionStore(database),
+    pool,
+  );
   try {
     // The public library declares an untyped return. Narrow its actual runtime
     // boundary without importing its private core or asserting a fake Response.
@@ -48,7 +61,13 @@ async function handler(
     await owner.finish(false);
     return new Response("R0 authentication unavailable", { status: 503 });
   } finally {
-    await pool.end();
+    const cleanup = await Promise.allSettled([
+      database.$disconnect(),
+      pool.end(),
+    ]);
+    if (cleanup.some((result) => result.status === "rejected")) {
+      throw new Error("R0 database cleanup incomplete");
+    }
   }
 }
 

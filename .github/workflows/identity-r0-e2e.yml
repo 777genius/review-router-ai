@@ -9,6 +9,14 @@ on:
       - .github/workflows/identity-r0-e2e.yml
       - scripts/identity-r0-e2e/**
       - scripts/local-checks/**
+      - scripts/generate-prisma-offline.mjs
+      - scripts/rewrite-dist-esm-imports.mjs
+      - scripts/check-architecture-boundaries.mjs
+      - packages/features/auth/**
+      - packages/features/github-installations/**
+      - packages/platform/db/**
+      - packages/shared/**
+      - vitest.config.ts
       - package.json
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
@@ -21,6 +29,14 @@ on:
       - .github/workflows/identity-r0-e2e.yml
       - scripts/identity-r0-e2e/**
       - scripts/local-checks/**
+      - scripts/generate-prisma-offline.mjs
+      - scripts/rewrite-dist-esm-imports.mjs
+      - scripts/check-architecture-boundaries.mjs
+      - packages/features/auth/**
+      - packages/features/github-installations/**
+      - packages/platform/db/**
+      - packages/shared/**
+      - vitest.config.ts
       - package.json
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
@@ -79,6 +95,7 @@ jobs:
         scripts/identity-r0-e2e/app/api/auth/[...nextauth]/route.ts
         scripts/identity-r0-e2e/app/layout.tsx
         scripts/identity-r0-e2e/app/page.tsx
+        scripts/identity-r0-e2e/next.config.ts
         scripts/identity-r0-e2e/package.json
         scripts/identity-r0-e2e/prepare-contracts.ts
         scripts/identity-r0-e2e/src/adapter.ts
@@ -156,7 +173,7 @@ jobs:
           consumer = snapshot(root, os.environ["SOURCE_REVISION"])
           authority = snapshot(producer, os.environ["PRODUCER_REVISION"])
           paths = os.environ["FIXTURE_PATHS"].splitlines()
-          assert len(paths) == len(set(paths)) == 18
+          assert len(paths) == len(set(paths)) == 19
           assert all(path.startswith("scripts/identity-r0-e2e/") and ".." not in Path(path).parts for path in paths)
           lock_path = "scripts/identity-r0-e2e/pnpm-lock.yaml"
           native_paths = {lock_path, "scripts/identity-r0-e2e/next-env.d.ts", "scripts/identity-r0-e2e/tsconfig.tsbuildinfo"}
@@ -255,7 +272,22 @@ jobs:
           producer_pnpm = os.environ["RR_R0_IDENTITY_PNPM"]
           consumer_pnpm = os.environ["RR_R0_CONSUMER_PNPM"]
           producer_environment = dict(os.environ, PATH=str(Path(producer_pnpm).parent) + os.pathsep + os.environ["PATH"])
+          consumer_environment = dict(os.environ, PATH=str(Path(consumer_pnpm).parent) + os.pathsep + os.environ["PATH"])
           expected_cases = ["nonce-rejected", "state-rejected", "pkce-downgrade-rejected", "atomic-callback-rollback", "missing-email-resolved", "existing-cookie-not-reauthenticated", "absolute-session-expiry", "failed-logout-not-acknowledged", "live-local-logout"]
+          expected_postgres_cases = [
+              "concurrent explicit first logins commit one stable owner and personal workspace",
+              "keeps legacy native ownership separate and never provisions on missing existing binding",
+              "rolls back User binding workspace and session when an adapter error is swallowed",
+              "rolls back overlapping session issuance even when the caller catches the conflict",
+              "caps original session facts and rejects older account or attachment observations",
+              "rolls back a caught adapter error that arrives during final verification",
+              "keeps first local revocation and refuses restoring an old session",
+              "checks the original deadline after a real account lock wait",
+              "checks expiry again after local framework response preparation before commit",
+              "serializes closure behind concurrent login and keeps the exact immutable fence",
+              "fences an unprovisioned account without creating a User or adopting another owner",
+              "expands a prior schema without changing legacy rows or compatible reads",
+          ]
 
           def save():
               data = (json.dumps(results, indent=2) + "\n").encode()
@@ -338,13 +370,60 @@ jobs:
               phase("producer-install", [producer_pnpm, "install", "--frozen-lockfile", "--ignore-scripts"], producer, environment=producer_environment)
               phase("producer-build-and-pack", ["node", "scripts/identity-r0-e2e/prepare-contracts.ts"], root, 900, environment=producer_environment)
               phase("native-compiler-install", [consumer_pnpm, "install", "--ignore-workspace", "--frozen-lockfile", "--ignore-scripts"], root / "scripts/local-checks/native")
+              assert not any(os.environ.get(name) for name in ["SUBSCRIPTION_RUNTIME_DEPLOY_KEY_B64", "GIT_SSH_COMMAND", "GIT_SSH_VARIANT"])
+              phase("auth-workspace-install", [consumer_pnpm, "--filter", "review-router", "--filter", "@reviewrouter/features-auth...", "--filter", "@reviewrouter/platform-db...", "--filter", "@reviewrouter/features-github-installations...", "install", "--frozen-lockfile", "--ignore-scripts"], root, 900, environment=consumer_environment)
+              phase("prisma-native-engines", [consumer_pnpm, "rebuild", "@prisma/engines", "prisma", "esbuild"], root, environment=consumer_environment)
+              phase("prisma-offline-generation", [consumer_pnpm, "run", "db:generate:offline"], root, 180, environment=consumer_environment)
+              for project in ["packages/shared", "packages/platform/db", "packages/features/auth"]:
+                  phase(project.replace("packages/", "").replace("/", "-") + "-native-build", ["node", "scripts/local-checks/compiler-cli.ts", "--native", "-p", project + "/tsconfig.build.json"], root, 180, environment=consumer_environment)
+              phase("public-dist-esm-imports", ["node", "scripts/rewrite-dist-esm-imports.mjs"], root, 60, environment=consumer_environment)
+              phase("auth-native-typecheck", [consumer_pnpm, "--filter", "@reviewrouter/features-auth", "typecheck"], root, 180, environment=consumer_environment)
+              phase("auth-layer-boundaries", ["node", "scripts/check-architecture-boundaries.mjs"], root, 60, environment=consumer_environment)
+              postgres_report = temporary / "rr-r0-auth-postgres.json"
+              postgres_environment = dict(consumer_environment, AUTH_TEST_POSTGRES_ADMIN_URL="postgres://postgres:postgres@127.0.0.1:5433/postgres")
+              phase("auth-postgres", [consumer_pnpm, "exec", "vitest", "run", "packages/features/auth/src/tests/prisma-central-session-store.postgres.test.ts", "packages/features/auth/src/tests/prisma-user-repository.postgres.test.ts", "packages/features/auth/src/tests/prisma-workspace-membership-repository.test.ts", "--reporter=json", "--outputFile=" + str(postgres_report)], root, 180, environment=postgres_environment)
+              assert 0 < postgres_report.stat().st_size <= 1_048_576
+              postgres = json.loads(postgres_report.read_bytes())
+              assertions = [case for suite in postgres["testResults"] for case in suite["assertionResults"]]
+              assert postgres["success"] is True and assertions
+              assert postgres["numPendingTests"] == 0 and postgres["numTodoTests"] == 0
+              assert postgres["numPassedTests"] == postgres["numTotalTests"] == len(assertions)
+              assert all(case["status"] == "passed" for case in assertions)
+              required_files = {
+                  "packages/features/auth/src/tests/prisma-central-session-store.postgres.test.ts": 12,
+                  "packages/features/auth/src/tests/prisma-user-repository.postgres.test.ts": 12,
+                  "packages/features/auth/src/tests/prisma-workspace-membership-repository.test.ts": 3,
+              }
+              observed_files = {}
+              for suite in postgres["testResults"]:
+                  path = str(Path(suite["name"]).relative_to(root))
+                  assert path in required_files and path not in observed_files and suite["status"] == "passed"
+                  observed_files[path] = len(suite["assertionResults"])
+              assert observed_files == required_files and len(assertions) == 27
+              central = [case["title"] for case in assertions if case["fullName"].startswith("central auth persistence on PostgreSQL ")]
+              assert sorted(central) == sorted(expected_postgres_cases)
+              (artifact / "auth-postgres.json").write_bytes(postgres_report.read_bytes())
+              results["authPostgres"] = {"centralCases": len(central), "passedTests": len(assertions), "pendingTests": 0}
               lock_digest = hashlib.sha256((fixture / "pnpm-lock.yaml").read_bytes()).hexdigest()
               phase("fixture-frozen-install", [consumer_pnpm, "install", "--ignore-workspace", "--ignore-scripts", "--frozen-lockfile"], fixture)
               assert hashlib.sha256((fixture / "pnpm-lock.yaml").read_bytes()).hexdigest() == lock_digest
               results["nativeLockSha256"] = lock_digest
               package = json.loads((fixture / "package.json").read_bytes())
+              workspace_links = {
+                  "@reviewrouter/features-auth": "packages/features/auth",
+                  "@reviewrouter/platform-db": "packages/platform/db",
+              }
               for name, expected in {**package["dependencies"], **package["devDependencies"]}.items():
+                  if name in workspace_links:
+                      assert expected == "link:../../" + workspace_links[name]
+                      target = fixture / "node_modules" / name
+                      assert target.resolve() == root / workspace_links[name]
+                      actual = json.loads((target / "package.json").read_bytes())
+                      assert actual["name"] == name and actual["version"] == "0.0.0"
+                      versions[name] = {"version": actual["version"], "checkedInPath": workspace_links[name]}
+                      continue
                   if expected.startswith("file:"):
+                      assert name == "@agent-teams/identity-contracts" and expected == "file:../../tmp/identity-r0/identity-contracts.tgz"
                       continue
                   actual = json.loads((fixture / "node_modules" / name / "package.json").read_bytes())
                   assert actual["version"] == expected
@@ -358,6 +437,7 @@ jobs:
               phase("native-browser-e2e", [consumer_pnpm, "run", "e2e"], fixture, 900, private=True)
               native = json.loads((root / "tmp/identity-r0/native-result.json").read_bytes())
               assert native["identityR0"] == "passed" and native["cases"] == expected_cases
+              assert native["localPersistence"] == "reviewrouter-auth-prisma"
               assert native["identityCommit"] == os.environ["PRODUCER_REVISION"]
               assert native["reviewedManifestSha256"] == os.environ["RR_R0_REVIEWED_INPUTS_SHA256"]
               assert native["upstreamBrokers"] == "not-qualified" and native["productionPolicy"] == "not-selected"
