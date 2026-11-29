@@ -15,3 +15,5 @@ export class ConfigurationError extends ReviewRouterError {
     this.name = "ConfigurationError";
   }
 }
+
+export { ownErrorData, bestEffortDiagnostic } from "./safe-error-data";

@@ -262,7 +262,7 @@ describe("conflict review", () => {
     expect(github.dispatches).toHaveLength(1);
   });
 
-  it("redacts the raw dispatch nonce from safe error summaries", () => {
+  it("never copies raw dispatch text or nonce into durable summaries", () => {
     const nonce = "n".repeat(40);
 
     expect(
@@ -270,7 +270,7 @@ describe("conflict review", () => {
         new Error(`GitHub dispatch failed with nonce ${nonce}`),
         [nonce],
       ),
-    ).toBe("GitHub dispatch failed with nonce [redacted]");
+    ).toBe("conflict_review_dependency_failed");
   });
 
   it("gates dispatch on workflow capability", async () => {
