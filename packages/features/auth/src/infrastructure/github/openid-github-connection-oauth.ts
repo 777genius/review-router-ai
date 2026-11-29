@@ -1,3 +1,6 @@
+import { Agent as HttpAgent } from "node:http";
+import { Agent as HttpsAgent } from "node:https";
+import { performance } from "node:perf_hooks";
 import {
   Issuer,
   custom,
@@ -13,6 +16,8 @@ import {
   type GitHubConsentClaim,
   type GitHubConsentStart,
 } from "../../domain/github-connection";
+
+const requestTimeoutMs = 5_000;
 
 /** OAuth protocol belongs to the pinned public client; credentials stay server-side. */
 export class OpenIdGitHubConnectionOAuth implements GitHubConnectionOAuthPort {
@@ -38,7 +43,10 @@ export class OpenIdGitHubConnectionOAuth implements GitHubConnectionOAuthPort {
       response_types: ["code"],
       token_endpoint_auth_method: "client_secret_post",
     });
-    this.client[custom.http_options] = () => ({ timeout: 5_000 });
+    this.client[custom.http_options] = (url) => ({
+      timeout: requestTimeoutMs,
+      agent: requestDeadlineAgent(url),
+    });
   }
 
   begin(): GitHubConsentStart {
@@ -117,7 +125,7 @@ export class OpenIdGitHubConnectionOAuth implements GitHubConnectionOAuthPort {
         login: profile.login,
         accessToken: tokens.access_token,
         refreshToken: tokens.refresh_token ?? null,
-        accessTokenExpiresAt: accessDeadline(tokens, startedAt),
+        accessTokenExpiresAt: accessDeadline(tokens),
         refreshTokenExpiresAt: durationDeadline(
           tokens.refresh_token_expires_in,
           startedAt,
@@ -146,12 +154,47 @@ function durationDeadline(seconds: unknown, startedAt: number): Date | null {
   return date;
 }
 
-function accessDeadline(tokens: TokenSet, startedAt: number): Date | null {
-  const duration = durationDeadline(tokens.expires_in, startedAt);
-  if (tokens.expires_at === undefined) return duration;
-  if (!Number.isSafeInteger(tokens.expires_at) || tokens.expires_at <= 0)
+function accessDeadline(tokens: TokenSet): Date | null {
+  const seconds = tokens.expires_at;
+  // TokenSet.expires_in is NaN when the provider omits an access-token expiry.
+  if (seconds === undefined) return null;
+  if (
+    typeof seconds !== "number" ||
+    !Number.isSafeInteger(seconds) ||
+    seconds <= 0
+  )
     throw new GitHubConnectionFailure("provider-invalid");
-  return new Date(
-    Math.min(tokens.expires_at * 1_000, duration?.getTime() ?? Infinity),
-  );
+  const milliseconds = seconds * 1_000;
+  const deadline = new Date(milliseconds);
+  if (
+    !Number.isSafeInteger(milliseconds) ||
+    !Number.isFinite(deadline.getTime()) ||
+    milliseconds <= Date.now()
+  )
+    throw new GitHubConnectionFailure("provider-invalid");
+  return deadline;
+}
+
+/** One private connection owns the request deadline, including response reads. */
+function requestDeadlineAgent(url: URL): HttpAgent {
+  const expiresAt = performance.now() + requestTimeoutMs;
+  const agent: HttpAgent =
+    url.protocol === "https:"
+      ? new HttpsAgent({ keepAlive: false })
+      : new HttpAgent({ keepAlive: false });
+  const createConnection = agent.createConnection.bind(agent);
+  agent.createConnection = (options, callback) => {
+    // The public native HTTP/HTTPS agents synchronously return their socket.
+    const socket = createConnection(options, callback);
+    if (socket === null || socket === undefined)
+      throw new GitHubConnectionFailure("provider-unavailable");
+    const deadline = setTimeout(
+      () => socket.destroy(new Error("github_connection_deadline")),
+      Math.max(0, expiresAt - performance.now()),
+    );
+    deadline.unref();
+    socket.once("close", () => clearTimeout(deadline));
+    return socket;
+  };
+  return agent;
 }

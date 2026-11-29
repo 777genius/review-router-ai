@@ -7,11 +7,11 @@
   GitHub App callback registration is an environment-owned prerequisite.
 - Implementation: continuation of [PR #1039](https://github.com/777genius/review-router-ai/pull/1039)
   under the [accepted Identity/SCM plan](../plans/2026-11-26-unified-identity-and-scm-connections.md#r4--separate-product-connection-consent-and-credential-custody).
-- Source reference: the current isolated candidate starts from
-  `f66ca54fcfbbbb0ef5b92f59292c9998a04bc006`; the later R3 fixes through
-  `459903062f0a30829953c10d51184894b8d39909` are preserved outside this delta.
-  Final publication and native qualification references must be recorded before
-  a release is selected.
+- Source reference: the historical R4 implementation was published at
+  `f7ce5f86e86d2716afd2a016c3f23f25dc3b5b42` and is preserved through
+  consumer `25d62051ca23acb5dfde99f0a07992d6d1d52e9a`.
+  The reviewed corrections below require their own qualification on the final
+  combined source before a release is selected.
 - Dependencies: existing GitHub grant custody/revision fencing, the ordinary
   application schema including migration `000169`, and the configured public
   Web origin. No central-auth cutover or new feature flag is included.
@@ -74,11 +74,55 @@ qualified by the controlled OAuth fixture alone.
 
 ## Source qualification
 
-Current source is an authored candidate. Exact native formatter output has been
-produced with the repository's Prettier `3.8.3`/OXC `0.2.4` wrapper; final source
-format checking, generated importer lock, strict compilation, selected tests and
-ordinary repository gates must be recorded at the final checkpoint. No green
-R0/R2/R3 run is relabeled as qualification of these new Web/consent paths.
+### Historical R4 preparation
+
+[Native run 46234674625](https://github.com/agent-teams-ai/identity/actions/runs/46234674625/job/141257956048)
+passed all 30 preparation phases, including 50 real-PostgreSQL cases and
+29 unit cases, for the R4 source later published at
+`f7ce5f86e86d2716afd2a016c3f23f25dc3b5b42`.
+[Artifact 15299408329](https://github.com/agent-teams-ai/identity/actions/runs/46234674625/artifacts/15299408329)
+retains the exact source, native importer lock, strict/static checks and all
+79 named-case results. This receipt remains evidence for that historical source.
+It did not qualify the product browser matrix, real GitHub registration, a
+complete application migration rollout or any environment deployment.
+
+### Reviewed corrections awaiting combined qualification
+
+The follow-up contains six concrete corrections within the existing owners:
+
+- The Web connection entry opens `/connections` independently of the optional
+  App installation URL, so local connection management remains reachable.
+- Missing or blank raw provider configuration refuses composition before
+  constructing dependencies; it cannot become a misleading configured status.
+- Connection status uses the token reader's existing 300,000-millisecond
+  refresh margin. The correction adds no new lifetime or refresh policy.
+- Consent claim rechecks database time after the final grant lock, so a lock
+  wait cannot consume a now-expired intent.
+- A token without `expires_at` remains a valid non-expiring provider token;
+  the adapter does not invent an expiry or reject it for lacking that field.
+- The existing 5,000-millisecond request budget owns the actual HTTP/HTTPS
+  socket through response-body completion. Body stalls cannot outlive it.
+
+The seven-path review input `0d2130320ff825a0f330f905fb409a2132d0312e`
+and three-path OAuth input `c1f4f3d9aca95477f7509760c3e842050e0f7f7e`
+have exact native formatter and scoped lint results for all ten paths.
+The OAuth correction also passed a local strict TypeScript `7.0.2` compile
+of its selected source dependencies with `skipLibCheck: false`, plus five
+actual HTTP-peer cases. Three selected cases fail against the preceding adapter,
+which discriminates the expiry and complete-body budget defects.
+Those are bounded local checks, not full-project, current-source PostgreSQL,
+product-browser or real-provider qualification.
+
+The final combined source still requires 52 real-PostgreSQL cases and 40 unit
+cases, the owning strict/lint/architecture gates, the full historical migration
+route on an owned disposable database, and the product UI exercise.
+The UI matrix captures and inspects 18 actual screenshots: desktop,
+intermediate and narrow viewports, both existing themes and three representative
+states, with keyboard/focus, long-label bounds and error-recovery checks.
+Controlled JWTs, seeded grants, decline and HTTP 503 responses remain explicitly
+TEST evidence; they do not qualify external GitHub credentials or registration.
+The final source and lock, complete named-case results, ordinary repository gates
+and actual screenshot inspection must be recorded before readiness.
 
 The focused controls use the existing real-PostgreSQL harness and an owned actual
 HTTP OAuth peer through the public client. They cover one-use code/state/S256,
@@ -145,6 +189,8 @@ record completed steps, and reconcile the remaining callbacks before retrying.
 
 ## Execution log
 
-| Time (UTC)   | Environment          | Version      | Observed result                                                    | Next action                                                             |
-| ------------ | -------------------- | ------------ | ------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| Not executed | staging / production | Not selected | No rollout or provider registration performed by this source task. | Complete final source qualification, then select an authorized release. |
+| Time (UTC)   | Environment                      | Version               | Observed result                                                                                                                  | Next action                                                                              |
+| ------------ | -------------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 2026-11-29   | Historical R4 native preparation | `f7ce5f86`            | Run `46234674625`, job `141257956048`, artifact `15299408329`: 30 phases and all 50 PostgreSQL / 29 unit cases passed.           | Preserve this receipt; qualify the reviewed follow-up independently.                     |
+| Pending      | Combined R4 review corrections   | Final reviewed source | Scoped formatter/lint and selected local OAuth checks passed; no current 52 PostgreSQL / 40 unit / product UI result is claimed. | Require final owning gates, complete migrations and inspection of all 18 UI screenshots. |
+| Not executed | staging / production             | Not selected          | No rollout or provider registration performed by this source task.                                                               | Complete final source qualification, then select an authorized release.                  |

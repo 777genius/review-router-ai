@@ -5,12 +5,20 @@ This disposable compatibility fixture is part of R0 in the
 Its current R2 extension consumes auth-owned Prisma persistence through public
 package exports. Production providers, cookies, principal and login defaults
 remain unchanged. It uses the public NextAuth 4.24.15 API,
-the existing Next 16.4.6 runtime, real Keycloak, real PostgreSQL and the exact
-Identity candidate `5d8a3e627780b0495a0d79952c728e2775fccd99`.
+the existing Next 16.4.6 runtime, real Keycloak, real PostgreSQL and reviewed
+Identity candidate `5b51856e8936d2f345ff1219cfde548162c8208d`.
+The owning native build/pack, full auth and fixture strict checks, targeted lint
+for thirteen TypeScript files and matching fixture-lock generation passed on
+consumer `25d62051` in
+[SDK preparation run 46242751556](https://github.com/agent-teams-ai/identity/actions/runs/46242751556/job/141283032097).
+The generated lock has Git blob `9f449e98b4aececd15a05f620f7cf2a33687b7a3`.
+The [R3 rollout record](../../ai-docs/deployments/2026-11-29-identity-r3-live-proof.md)
+retains the exact package, lock and source-custody receipt.
 The current R3 TEST extension retains the public P5 live proof in the owned
-Next process. Its native package lock is committed. The R3 predecessor receipt
-below qualifies its own source; the review corrections require all current-source
-checks again, and earlier R0/R2/R5 results remain historical.
+Next process. The predecessor receipt below qualifies its own source and package.
+The SDK update and review corrections require all 28 PostgreSQL, eight
+application and 15 browser cases on their final source; preparation alone does
+not qualify those behaviors. Earlier R0/R2/R5 results remain historical.
 
 ## Questions this fixture answers
 
@@ -142,7 +150,7 @@ These two cases passed on the exact R3 predecessor
 `fad4e23bdd7e77f926557fa7b27a03cf892f4238` in
 [run 46219450725](https://github.com/agent-teams-ai/identity/actions/runs/46219450725/job/141210713639),
 alongside the 13 earlier browser cases, 27 PostgreSQL cases and eight closure
-application cases. The committed fixture lock has Git blob
+application cases. That predecessor's fixture lock has Git blob
 `f5c39d0ddfb809b3bfccf546825be3a71ec71ca3` and SHA-256
 `d215c9d28831b5851e515811ede883fd4d3834dd98d4d5455cfd9f2a4f3d9030`.
 The new review corrections require a separate exact-source result with all

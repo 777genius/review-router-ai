@@ -87,7 +87,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       SOURCE_REVISION: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
-      PRODUCER_REVISION: 5d8a3e627780b0495a0d79952c728e2775fccd99
+      PRODUCER_REVISION: 5b51856e8936d2f345ff1219cfde548162c8208d
       NEXT_TELEMETRY_DISABLED: "1"
       RR_R0_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5433/review_router_identity_r0_test
       RR_R0_IDENTITY_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/identity_test
@@ -134,7 +134,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agent-teams-ai/identity
-          ref: 5d8a3e627780b0495a0d79952c728e2775fccd99
+          ref: 5b51856e8936d2f345ff1219cfde548162c8208d
           path: identity
           persist-credentials: false
       - name: Verify complete checked-in source custody and the fixture lock

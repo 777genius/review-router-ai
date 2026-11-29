@@ -47,16 +47,23 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 [Identity R4 explicit GitHub consent](2026-11-29-identity-r4-github-consent.md)
 separates sign-in from repository grants and adds migration `000170`, revision-fenced
-reconnect/disconnect and consent-only logout generations. Source qualification,
-callback registration, ordinary rollout and environment evidence remain pending;
-the existing GitLab connection path is unchanged by this increment.
+reconnect/disconnect and consent-only logout generations. Historical R4
+`f7ce5f86` passed 30 preparation phases and 50 PostgreSQL / 29 unit cases in
+run `46234674625`. The follow-up review corrections require their own
+52 PostgreSQL / 40 unit cases, owning gates and inspection of 18 actual UI
+screenshots on the final combined source. Callback registration, ordinary
+rollout and environment evidence remain pending; the existing GitLab connection
+path is unchanged by this increment.
 
 [Identity R3 TEST live proof](2026-11-29-identity-r3-live-proof.md)
 adds the accepted public P5 pin to the existing isolated Next host and requires
 actual process-restart denial while original facts remain live, followed by a
-new genuine login. The native lock is committed; predecessor `fad4e23b`
-passed all 15 browser, 27 PostgreSQL and eight application cases in run
-`46219450725`. Review corrections and the added 28th PostgreSQL case require
+new genuine login. The SDK update selects reviewed Identity candidate
+`5b51856e`; its native build/pack, full auth/fixture strict, thirteen-file lint
+and matching native lock passed on consumer `25d62051` in run `46242751556`.
+Predecessor `fad4e23b`, using Identity `5d8a3e62`, passed all 15 browser,
+27 PostgreSQL and eight application cases in run `46219450725`.
+The SDK update, review corrections and added 28th PostgreSQL case require
 their own exact-source qualification and ordinary gates; no production auth
 activation is included.
 

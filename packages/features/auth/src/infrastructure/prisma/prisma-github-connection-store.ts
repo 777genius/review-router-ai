@@ -11,6 +11,7 @@ import {
 } from "../../domain/github-connection";
 import { decryptServerToken, encryptServerToken } from "../github/token-crypto";
 import type { GitHubUserAuthorizationEnvironment } from "../github/github-user-authorization-authority";
+import { githubUserAccessTokenRefreshSkewMs } from "../github/github-user-authorization";
 import {
   assertConnectionRevision,
   assertConsentSessionOpen,
@@ -62,7 +63,8 @@ export class PrismaGitHubConnectionStore implements GitHubConnectionStorePort {
     const expiredWithoutRefresh =
       authorization?.accessTokenExpiresAt !== null &&
       authorization?.accessTokenExpiresAt !== undefined &&
-      authorization.accessTokenExpiresAt.getTime() <= now &&
+      authorization.accessTokenExpiresAt.getTime() - now <=
+        githubUserAccessTokenRefreshSkewMs &&
       (authorization.encryptedRefreshToken === null ||
         (authorization.refreshTokenExpiresAt !== null &&
           authorization.refreshTokenExpiresAt.getTime() <= now));
@@ -183,11 +185,9 @@ export class PrismaGitHubConnectionStore implements GitHubConnectionStorePort {
       const intent = await tx.gitHubConnectionIntent.findUnique({
         where: { stateDigest },
       });
-      const now = await connectionDatabaseTime(tx);
       if (
         intent === null ||
         intent.status !== "pending" ||
-        intent.expiresAt.getTime() <= now.getTime() ||
         intent.userId !== actor.userId ||
         intent.sessionDigest !== consentDigest(actor.sessionId) ||
         intent.appSlug !== configuration.appSlug ||
@@ -206,6 +206,9 @@ export class PrismaGitHubConnectionStore implements GitHubConnectionStorePort {
         intent.appSlug,
         intent.expectedRevision,
       );
+      const now = await connectionDatabaseTime(tx);
+      if (intent.expiresAt.getTime() <= now.getTime())
+        throw new GitHubConnectionFailure("intent-unavailable");
       const verifier = decryptServerToken(intent.encryptedVerifier, this.env);
       await tx.gitHubConnectionIntent.update({
         where: { stateDigest },

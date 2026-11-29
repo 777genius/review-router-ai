@@ -7,6 +7,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from "vitest";
 import type { GitHubConnectionActor } from "../domain/github-connection";
 import type { GitHubConnectionDependencies } from "../application/ports/github-connection-port";
@@ -120,6 +121,65 @@ describe.skipIf(!adminUrl)(
           where: { stateDigest: pending.stateDigest },
         }),
       ).toMatchObject({ status: "completed", encryptedVerifier: null });
+    });
+
+    it("requires reconnect inside the token reader margin only when the grant cannot refresh", async () => {
+      await completeGitHubConnection(await authorize(), dependencies);
+      const original = await authorization();
+      const identities = await database.identitySnapshot();
+      const now = Date.now();
+      const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+      try {
+        for (const { remainingMilliseconds, state } of [
+          { remainingMilliseconds: null, state: "connected" },
+          { remainingMilliseconds: 300_001, state: "connected" },
+          { remainingMilliseconds: 300_000, state: "reconnect-required" },
+          { remainingMilliseconds: 120_000, state: "reconnect-required" },
+          { remainingMilliseconds: 0, state: "reconnect-required" },
+        ] as const) {
+          const row = await database.prisma.gitHubUserAuthorization.update({
+            where: { id: original.id },
+            data: {
+              accessTokenExpiresAt:
+                remainingMilliseconds === null
+                  ? null
+                  : new Date(now + remainingMilliseconds),
+              encryptedRefreshToken: null,
+              refreshTokenExpiresAt: null,
+            },
+          });
+          await expect(
+            database.store.read(actor.userId, env.GITHUB_APP_SLUG),
+          ).resolves.toEqual({
+            revision: original.revision,
+            state,
+            login: "consent-owner",
+          });
+          expect(await authorization()).toEqual(row);
+        }
+        await database.prisma.gitHubUserAuthorization.update({
+          where: { id: original.id },
+          data: {
+            accessTokenExpiresAt: new Date(now + 120_000),
+            encryptedRefreshToken: original.encryptedRefreshToken,
+            refreshTokenExpiresAt: original.refreshTokenExpiresAt,
+          },
+        });
+        await expect(
+          database.store.read(actor.userId, env.GITHUB_APP_SLUG),
+        ).resolves.toMatchObject({ state: "connected" });
+        await database.prisma.gitHubUserAuthorization.update({
+          where: { id: original.id },
+          data: { refreshTokenExpiresAt: new Date(now) },
+        });
+        await expect(
+          database.store.read(actor.userId, env.GITHUB_APP_SLUG),
+        ).resolves.toMatchObject({ state: "reconnect-required" });
+        expect(await database.identitySnapshot()).toBe(identities);
+        expect(provider.calls).toEqual({ token: 1, user: 1 });
+      } finally {
+        clock.mockRestore();
+      }
     });
 
     it("declining a reconnect consumes only its intent and retains the old grant and identity", async () => {

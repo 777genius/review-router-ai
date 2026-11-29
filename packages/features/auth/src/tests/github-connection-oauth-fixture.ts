@@ -5,6 +5,7 @@ import {
   type IncomingMessage,
   type ServerResponse,
 } from "node:http";
+import { clearInterval, setInterval } from "node:timers";
 import { Issuer } from "openid-client";
 import { OpenIdGitHubConnectionOAuth } from "../infrastructure/github/openid-github-connection-oauth";
 
@@ -35,6 +36,11 @@ export async function createConnectionOAuthFixture() {
   >();
   const tokens = new Map<string, typeof account>();
   let nextExchange: (() => Promise<void>) | undefined;
+  let tokenLifetimeSeconds: number | undefined = 3_600;
+  let closePromise: Promise<void> | undefined;
+  let nextBodyStall:
+    | { endpoint: "token" | "user"; entered(): void; closed(): void }
+    | undefined;
   const calls = { token: 0, user: 0 };
   const configuration = {
     appSlug: connectionTestEnvironment.GITHUB_APP_SLUG,
@@ -48,6 +54,32 @@ export async function createConnectionOAuthFixture() {
   ): void => {
     response.writeHead(status, { "content-type": "application/json" });
     response.end(JSON.stringify(value));
+  };
+  const serveBody = (
+    endpoint: "token" | "user",
+    response: ServerResponse,
+    value: unknown,
+    status = 200,
+  ): void => {
+    const stalled = nextBodyStall;
+    if (stalled?.endpoint !== endpoint || status !== 200) {
+      send(response, value, status);
+      return;
+    }
+    nextBodyStall = undefined;
+    const socket = response.socket;
+    assert.ok(socket);
+    response.writeHead(200, { "content-type": "application/json" });
+    response.write("{");
+    // Continuous body bytes prevent an inactivity timeout from passing the test.
+    const drip = setInterval(() => {
+      if (!response.destroyed) response.write(" ");
+    }, 100);
+    socket.once("close", () => {
+      clearInterval(drip);
+      stalled.closed();
+    });
+    stalled.entered();
   };
   async function handle(
     request: IncomingMessage,
@@ -113,12 +145,16 @@ export async function createConnectionOAuthFixture() {
         refresh = "TEST_refresh_" + randomUUID();
       tokens.set(access, owner);
       tokens.set(refresh, owner);
-      send(response, {
+      serveBody("token", response, {
         access_token: access,
         token_type: "bearer",
-        refresh_token: refresh,
-        expires_in: 3_600,
-        refresh_token_expires_in: 86_400,
+        ...(tokenLifetimeSeconds === undefined
+          ? {}
+          : {
+              refresh_token: refresh,
+              expires_in: tokenLifetimeSeconds,
+              refresh_token_expires_in: 86_400,
+            }),
       });
       return;
     }
@@ -127,7 +163,12 @@ export async function createConnectionOAuthFixture() {
       const owner = tokens.get(
         request.headers.authorization?.replace(/^Bearer /iu, "") ?? "",
       );
-      send(response, owner ?? { error: "unauthorized" }, owner ? 200 : 401);
+      serveBody(
+        "user",
+        response,
+        owner ?? { error: "unauthorized" },
+        owner ? 200 : 401,
+      );
       return;
     }
     send(response, { error: "not_found" }, 404);
@@ -158,6 +199,32 @@ export async function createConnectionOAuthFixture() {
     calls,
     setAccount(id: number, login: string): void {
       account = { id, login };
+    },
+    setAccessTokenLifetime(seconds: number | undefined): void {
+      tokenLifetimeSeconds = seconds;
+    },
+    stallNextBody(endpoint: "token" | "user") {
+      const entered = connectionTestGate(),
+        closed = connectionTestGate();
+      let observed = false,
+        disconnected = false;
+      nextBodyStall = {
+        endpoint,
+        entered() {
+          observed = true;
+          entered.open();
+        },
+        closed() {
+          disconnected = true;
+          closed.open();
+        },
+      };
+      return {
+        entered: entered.promise,
+        closed: closed.promise,
+        hasEntered: () => observed,
+        hasClosed: () => disconnected,
+      };
     },
     pauseExchange() {
       const entered = connectionTestGate(),
@@ -196,11 +263,12 @@ export async function createConnectionOAuthFixture() {
       assert.equal(url.href, "https://github.com/login/oauth/access_token");
       return fetch(origin + "/token", init);
     }) satisfies typeof fetch,
-    async close(): Promise<void> {
-      server.closeAllConnections();
-      await new Promise<void>((resolve, reject) =>
-        server.close((error) => (error ? reject(error) : resolve())),
-      );
+    close(): Promise<void> {
+      closePromise ??= new Promise<void>((resolve, reject) => {
+        server.closeAllConnections();
+        server.close((error) => (error ? reject(error) : resolve()));
+      });
+      return closePromise;
     },
   };
 }

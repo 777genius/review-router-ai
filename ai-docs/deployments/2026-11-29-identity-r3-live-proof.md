@@ -7,13 +7,14 @@
 - Affected target: repository native qualification in
   `scripts/identity-r0-e2e`. Production Web authentication is unchanged.
 - Implementation PR: [existing R2/R5 PR #1039](https://github.com/777genius/review-router-ai/pull/1039).
-- Implementation reference: reviewed source
-  `a7a64ea1eb0f1cc8b4e3f85aafa4da40da9bb6be`; its tree is identical to
-  `459903062f0a30829953c10d51184894b8d39909`. The native fixture lock is committed.
-  The review corrections below still require their own final-source qualification.
-- Producer: accepted Identity commit
-  `5d8a3e627780b0495a0d79952c728e2775fccd99`, built and packed through its
-  declared native route. This private TEST artifact is not a published SDK.
+- Implementation reference: reviewed consumer baseline
+  `25d62051ca23acb5dfde99f0a07992d6d1d52e9a`, tree
+  `1e5bdb10bb50c05f4461537eaffb2fc552d84f82`. Its R3 review corrections and
+  the SDK update below require qualification on the final combined source.
+- Producer candidate: reviewed immutable Identity commit
+  `5b51856e8936d2f345ff1219cfde548162c8208d`. Its declared native build/pack
+  and matching fixture-lock preparation passed and are recorded below.
+  This private TEST artifact is not a published SDK or a joined-runtime receipt.
 - Dependencies: the [R0 compatibility fixture](2026-11-28-identity-r0-compatibility.md),
   [R2 persistence](2026-11-28-identity-r2-persistence.md), and unchanged
   [R5 terminal participation](2026-11-29-identity-r5-terminal-closure.md).
@@ -21,11 +22,11 @@
 
 ## Environment status
 
-| Target        | Status    | Actual deployed version | Evidence or next step                                                                                                                                                                                  |
-| ------------- | --------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Repository CI | `pending` | Not deployed            | The committed lock and predecessor receipt are recorded below. Require the new source's strict checks, 28 PostgreSQL cases, eight application cases, all 15 browser cases, cleanup and source custody. |
-| staging       | `pending` | Not verified            | Excluded from this TEST-only increment; no product authentication rollout or configuration change is selected.                                                                                         |
-| production    | `pending` | Not verified            | Existing authentication remains unchanged. Published SDK adoption, policy and production integration remain separate gates.                                                                            |
+| Target        | Status    | Actual deployed version | Evidence or next step                                                                                                                                                                                    |
+| ------------- | --------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Repository CI | `pending` | Not deployed            | SDK preparation passed on `25d62051` with Identity `5b51856e`. Require the final source's strict checks, 28 PostgreSQL cases, eight application cases, all 15 browser cases, cleanup and source custody. |
+| staging       | `pending` | Not verified            | Excluded from this TEST-only increment; no product authentication rollout or configuration change is selected.                                                                                           |
+| production    | `pending` | Not verified            | Existing authentication remains unchanged. Published SDK adoption, policy and production integration remain separate gates.                                                                              |
 
 The [status contract](README.md#status-contract) applies. Pending records do not
 assert that an environment was inspected or changed. Source review, a packed
@@ -69,10 +70,13 @@ central-status poller or new application authentication framework.
    compiled lifecycle CLI. Capture all 24 authored fixture files, the exact
    candidate source, both repositories' immutable inputs and the producer's
    public guard source digest.
-2. Use the exact native Node/pnpm toolchains to build and pack Identity 5d8 and
-   generate the fixture lock. The temporary materialization job records source,
-   output and archive digests; it is not an E2E or qualification PASS. Never
-   hand-edit a package integrity or substitute a different producer.
+2. Use the exact native Node/pnpm toolchains to build and pack the producer
+   candidate above and generate the fixture lock. The preparation must retain
+   complete source custody, verify the actual archive and installed public files,
+   and pass the auth/fixture strict checks and targeted lint for the thirteen
+   changed R3 TypeScript files. It records its own source, output and archive
+   digests; it does not run the PostgreSQL, application or browser cases.
+   Never hand-edit a package integrity or substitute a different producer.
 3. Review the generated lock and pack/provenance, adopt those exact bytes in the
    existing PR, and run its permanent current-source workflow. Keep the ordinary
    frozen-install gate unchanged.
@@ -109,8 +113,54 @@ live without comparing absolute monotonic clocks from separate processes.
 NextAuth's later cookie clearing cannot supply the negative witness because
 the test explicitly replays the saved cookie.
 
-The [native fixture lock](../../scripts/identity-r0-e2e/pnpm-lock.yaml) is committed:
-Git blob `f5c39d0ddfb809b3bfccf546825be3a71ec71ca3`, SHA-256
+### Candidate SDK preparation
+
+[Native run 46242751556](https://github.com/agent-teams-ai/identity/actions/runs/46242751556/job/141283032097)
+passed all 20 preparation phases on consumer
+`25d62051ca23acb5dfde99f0a07992d6d1d52e9a` and Identity
+`5b51856e8936d2f345ff1219cfde548162c8208d`. The caller was
+`97f1f13a7d363d5404cb728a940dfa2f15b579c4`; its
+[artifact 15302353607](https://github.com/agent-teams-ai/identity/actions/runs/46242751556/artifacts/15302353607)
+contains the actual producer build/pack, full auth and fixture strict checks,
+targeted lint for all thirteen changed TypeScript files, and native fixture-lock
+generation followed by frozen installation. Every command returned zero with
+complete bounded capture and drained owned process groups.
+
+Independent archive verification matched all ten closed files, all 5,160
+consumer source records and all 210 producer records. Only the two declared
+producer pins and the native fixture lock changed; the other 5,157 consumer
+files and every producer file stayed exact. The nine packed `dist` files match
+the executed producer-build and frozen-installed SDK equality record.
+The lock differs from the preceding lock only in its one SDK archive integrity.
+
+| Output                   | Verified identity                                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Native SDK archive       | 17,211 bytes; SHA-256 `54461bc6c81fe4ecfdcaf608054edfe1cb64d035e171d167f93ca829b80e392a`                                        |
+| Package provenance       | SHA-256 `4ac23f9c686defb2b9dc70ca6ffa1e355b9045c2df710650f90fb8b6d4368d2a`; eleven immutable producer input digests             |
+| Native fixture lock      | Git blob `9f449e98b4aececd15a05f620f7cf2a33687b7a3`; SHA-256 `38aeda97e7986843ed66ab4522ee5eff6f205a64120f41f518bd24a5c661cf85` |
+| Materialized source tree | `c309bef5a392e1372684ffc954cadb607e7e1a15`, before this documentation update or later source changes                            |
+| Evidence ZIP             | 912,822 bytes; SHA-256 `cb476821943e5ea25df92ef67a594a755f43395c7f9281a0725e683d28a3eaf5`                                       |
+
+The earlier `224241d2` preparation
+[run 46239993538](https://github.com/agent-teams-ai/identity/actions/runs/46239993538/job/141274387355)
+stopped at auth typecheck: Prisma's query-extended transaction did not fit the
+original overloaded host type. The corrected `25d62051` source preserves the
+actual query-extension race witness and now passes full auth typecheck.
+
+Adopt only the independently verified returned source and lock bytes. This
+preparation did not run PostgreSQL, application or browser tests. The final
+28 PostgreSQL, eight application and 15 browser cases remain required on the
+combined source, together with the ordinary repository gates.
+
+The separate [R4 connections and signout visual review](2026-11-29-identity-r4-github-consent.md)
+also remains pending: its 18 actual viewport/theme/state screenshots require
+inspection alongside the existing interaction and cleanup checks. The R3
+fixture and SDK preparation do not execute that product UI matrix.
+
+### Historical predecessor qualification
+
+The predecessor's [native fixture lock](https://github.com/777genius/review-router-ai/blob/fad4e23bdd7e77f926557fa7b27a03cf892f4238/scripts/identity-r0-e2e/pnpm-lock.yaml)
+had Git blob `f5c39d0ddfb809b3bfccf546825be3a71ec71ca3`, SHA-256
 `d215c9d28831b5851e515811ede883fd4d3834dd98d4d5455cfd9f2a4f3d9030`.
 The actual checked-in predecessor
 `fad4e23bdd7e77f926557fa7b27a03cf892f4238` passed all 15 browser cases,
@@ -122,8 +172,8 @@ retains strict checks, owned cleanup and source custody. The caller
 `068571a771cea0381233201a06d9191660e44a71` pins that same RR source in both
 the reusable workflow reference and `source-sha`.
 
-The new review corrections, added 28th PostgreSQL case and ordinary repository
-gates remain pending on their own final commit. That predecessor receipt is not
+Joined runtime qualification of the SDK update, new review corrections, added
+28th PostgreSQL case and ordinary repository gates remains pending on the final commit. That predecessor receipt is not
 relabeled as qualification of these changes. The earlier R5 source 38b4 passed in
 [native run 46211890074](https://github.com/agent-teams-ai/identity/actions/runs/46211890074)
 with historical producer `a5cb13ddcf8208aba4aafea4cb5e42aa7fff70e6`.
@@ -153,8 +203,9 @@ introduces no database migration or product rollback command.
 
 ## Execution log
 
-| Time (UTC)           | Target                              | Actual source                              | Step and observed result                                                                                                                               | Next action                                                                                          |
-| -------------------- | ----------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| 2026-11-29 03:18 UTC | R3 predecessor native qualification | `fad4e23bdd7e77f926557fa7b27a03cf892f4238` | Run `46219450725`, job `141210713639`, artifact `15292619033`: 15 browser / 27 PostgreSQL / eight application cases, strict checks and cleanup passed. | Preserve this receipt; qualify the review corrections and 28-case suite on the final current source. |
-| Pending              | R3 review corrections               | Final reviewed follow-up                   | No runtime success claimed for the overlap, deadline, cleanup or stronger closure-window corrections.                                                  | Require the exact-source native workflow and ordinary repository gates.                              |
-| Not executed         | staging / production                | Not selected                               | TEST-only increment; no environment mutation.                                                                                                          | Retain existing authentication and independent release prerequisites.                                |
+| Time (UTC)           | Target                              | Actual source                              | Step and observed result                                                                                                                                                                                                 | Next action                                                                                                      |
+| -------------------- | ----------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| 2026-11-29 03:18 UTC | R3 predecessor native qualification | `fad4e23bdd7e77f926557fa7b27a03cf892f4238` | Run `46219450725`, job `141210713639`, artifact `15292619033`: 15 browser / 27 PostgreSQL / eight application cases, strict checks and cleanup passed.                                                                   | Preserve this receipt; qualify the review corrections and 28-case suite on the final current source.             |
+| 2026-11-29 08:29 UTC | Candidate SDK preparation           | Consumer `25d62051`; Identity `5b51856e`   | Run `46242751556`, job `141283032097`, artifact `15302353607`: all 20 native preparation phases, full auth/fixture strict and thirteen-file lint passed; package, native lock and source custody independently verified. | Adopt exact outputs, then qualify the final 28 PostgreSQL / eight application / 15 browser cases and product UI. |
+| Pending              | R3 review corrections               | Final reviewed follow-up                   | No runtime success claimed for the overlap, deadline, cleanup or stronger closure-window corrections.                                                                                                                    | Require the exact-source native workflow and ordinary repository gates.                                          |
+| Not executed         | staging / production                | Not selected                               | TEST-only increment; no environment mutation.                                                                                                                                                                            | Retain existing authentication and independent release prerequisites.                                            |

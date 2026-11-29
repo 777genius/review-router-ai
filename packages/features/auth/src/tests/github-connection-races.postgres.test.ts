@@ -336,6 +336,84 @@ describe.skipIf(!adminUrl)(
       }
     });
 
+    it("refuses an intent that expires behind its authorization row lock without consuming the verifier or code", async () => {
+      const actor = await dependencies.principals.read();
+      if (!actor) throw new Error("actor_required");
+      await completeGitHubConnection(
+        await provider.authorize(
+          await beginGitHubConnection(null, dependencies),
+        ),
+        dependencies,
+      );
+      const original =
+        await database.prisma.gitHubUserAuthorization.findFirstOrThrow();
+      const identities = await database.identitySnapshot();
+      const input = await provider.authorize(
+        await beginGitHubConnection(original.revision, dependencies),
+      );
+      const stateDigest = consentDigest(input.state);
+      const connection = await database.sql.connect();
+      let pending: Promise<unknown> | undefined;
+      try {
+        await connection.query("BEGIN");
+        await connection.query(
+          'SELECT id FROM "GitHubUserAuthorization" WHERE id=$1 FOR UPDATE',
+          [original.id],
+        );
+        await database.sql.query(
+          `UPDATE "GitHubConnectionIntent" SET "createdAt"=clock_timestamp()-interval '1 second',
+          "expiresAt"=clock_timestamp()+interval '1 second' WHERE "stateDigest"=$1`,
+          [stateDigest],
+        );
+        const intent =
+          await database.prisma.gitHubConnectionIntent.findUniqueOrThrow({
+            where: { stateDigest },
+          });
+        pending = completeGitHubConnection(input, dependencies);
+        void pending.catch(() => undefined);
+        await waiting(1, 'FROM "GitHubUserAuthorization"');
+        const live = await connection.query<{ live: boolean }>(
+          `SELECT "expiresAt">clock_timestamp() AS live
+          FROM "GitHubConnectionIntent" WHERE "stateDigest"=$1`,
+          [stateDigest],
+        );
+        expect(live.rows[0]?.live).toBe(true);
+        // Hold the last row lock across the original real deadline. The code
+        // exchange must not start when this unchanged grant becomes readable.
+        await connection.query(
+          `SELECT pg_sleep(GREATEST(0,EXTRACT(EPOCH FROM ("expiresAt"-clock_timestamp())))+0.02)
+          FROM "GitHubConnectionIntent" WHERE "stateDigest"=$1`,
+          [stateDigest],
+        );
+        const expired = await connection.query<{ expired: boolean }>(
+          `SELECT "expiresAt"<=clock_timestamp() AS expired
+          FROM "GitHubConnectionIntent" WHERE "stateDigest"=$1`,
+          [stateDigest],
+        );
+        expect(expired.rows[0]?.expired).toBe(true);
+        await connection.query("COMMIT");
+        await expect(pending).rejects.toMatchObject({
+          code: "intent-unavailable",
+        });
+        expect(provider.calls).toEqual({ token: 1, user: 1 });
+        expect(
+          await database.prisma.gitHubConnectionIntent.findUniqueOrThrow({
+            where: { stateDigest },
+          }),
+        ).toEqual(intent);
+        expect(
+          await database.prisma.gitHubUserAuthorization.findUniqueOrThrow({
+            where: { id: original.id },
+          }),
+        ).toEqual(original);
+        expect(await database.identitySnapshot()).toBe(identities);
+      } finally {
+        await connection.query("ROLLBACK");
+        connection.release();
+        if (pending) await Promise.allSettled([pending]);
+      }
+    });
+
     it("requires the original S256 verifier at the actual token endpoint", async () => {
       const input = await provider.authorize(
         await beginGitHubConnection(null, dependencies),
