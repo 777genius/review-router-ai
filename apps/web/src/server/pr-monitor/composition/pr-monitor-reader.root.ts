@@ -6,7 +6,7 @@ import {
   type GitHubCapabilities,
 } from "@pr-monitor/github/module";
 import type { GitHubTransport } from "@pr-monitor/github";
-import { prMonitorHostInput } from "./pr-monitor-host.inputs.js";
+import { prMonitorHostInput } from "./pr-monitor-host.inputs.ts";
 
 export const prMonitorModules = [githubGroup] as const;
 export function composePrMonitorReader(api: Assembly<GitHubCapabilities>) {

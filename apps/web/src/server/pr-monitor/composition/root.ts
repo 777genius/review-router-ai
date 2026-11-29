@@ -8,7 +8,7 @@ import {
 } from "../adapters/access";
 import { PrMonitorAccessError, requireMonitorId } from "../adapters/errors";
 import { createInstallationTransport } from "../adapters/installation-transport";
-import { createPrMonitorReader } from "./pr-monitor-reader.root.js";
+import { createPrMonitorReader } from "./pr-monitor-reader.root.ts";
 export { prMonitorErrorStatus } from "../adapters/errors";
 
 export interface PrMonitorBootstrap {
