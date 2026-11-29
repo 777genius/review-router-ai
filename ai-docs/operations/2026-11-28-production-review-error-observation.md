@@ -210,3 +210,7 @@ For each of the two transport-failure request references already correlated to i
 ### Closure readback for the two failed requests
 
 A later read-only check of the two exact `ag_kernel.requests` rows found `effect=effect_unknown`, `code=NULL`, `transport_occupied=false`, `closure_acked_at IS NOT NULL` and `namespace_bound=true` for each. This is evidence the gateway recorded a closure acknowledgement and no longer marked those two transports occupied at the time of this read; it does **not** determine whether upstream execution occurred or establish a successful review. Separate physical closure from the unknown provider effect when designing safe reconciliation; do not conclude that freeing the transport makes a replay harmless. No retry or state change was performed.
+
+### Native operations log check
+
+A read-only query of the native database `ops_error_logs` for the bounded 23:53–23:55 UTC and 00:37:30–00:39:30 UTC windows returned no rows. This means that table supplies no additional correlation for these examples; it does not prove that no other diagnostic or external provider record exists. The systemd journal's native 429 records remain uncorrelated by request ID. No provider request was issued during this check.
