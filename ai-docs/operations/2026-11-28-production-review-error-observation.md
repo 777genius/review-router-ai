@@ -335,3 +335,9 @@ A fresh read of the active production `ReviewConfigurationVersion.policyJson` he
 ## Newer production observation: 2026-11-29 10:03 UTC
 
 Since the 09:46:14 UTC snapshot, one additional `conflict_review.detection_requested` event entered dead-letter with generic `handler_error` at 10:01:36.034 UTC, and one new review execution was in `running` state. These are event/execution snapshots, not evidence of a new root cause or of the running execution's final result.
+
+### Production role readback and delivery constraints
+
+At the latest read-only privilege inspection, `reviewrouter_worker` had SELECT on both `GitHubInstallation` and `RepositoryConnection`, no table-level UPDATE on either, no UPDATE on any `GitHubInstallation` column, and column-scoped UPDATE on repository inventory fields including `inventoryGeneration`, `selected`, `lastSyncedAt` and `updatedAt`. Table-level `has_table_privilege` alone must not be used to conclude that no repository UPDATE is permitted: column-level privileges can exist. Both `has_table_privilege` and the previously recorded per-column checks confirm the installation inventory columns remain unavailable to this worker. The API's `RepositoryConnection` SELECT-only rule and the existing `FOR SHARE` helper are intentional; an equivalent exclusive lock needs its own reviewed capability and cannot safely be replaced with the weaker lock or blanket write grant.
+
+The observed GitHub CI run for the current investigative head was queued, with previous runs cancelled at the time of inspection. This is not an authorization to bypass protected-main, database migration, authority verification or exact-version deployment gates. The appropriate next delivery is a tested, reviewed code/migration batch with a deployment registry entry; then carry out the actual rollout when its mandatory gate is available. Do not mark the security-sensitive ACL issue fixed from this documentation alone.
