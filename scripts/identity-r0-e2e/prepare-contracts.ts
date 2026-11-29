@@ -53,6 +53,18 @@ async function prepare(): Promise<void> {
     600_000,
   );
   await command(
+    process.execPath,
+    [
+      "--input-type=module",
+      "--eval",
+      "import { prepareTestRuntime } from './tools/test-runtime.ts'; await prepareTestRuntime();",
+    ],
+    producer,
+    join(temporary, "test-runtime.log"),
+    process.env,
+    15_000,
+  );
+  await command(
     pnpm,
     ["pack", "--pack-destination", temporary],
     join(producer, "packages/contracts"),

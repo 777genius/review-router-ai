@@ -196,9 +196,7 @@ export async function exerciseClosure(
     const result = await command(
       process.execPath,
       [
-        "--import",
-        "tsx",
-        "packages/identity/tests/features/account/account-lifecycle.native.ts",
+        ".test-build/packages/identity/tests/features/account/account-lifecycle.native.js",
         original.account_id,
         incarnation,
         "close",
