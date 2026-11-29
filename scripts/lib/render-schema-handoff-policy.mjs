@@ -362,6 +362,20 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
+  // Admit only the exact additive resolution-lock migration after checkout173.
+  const resolutionLockMigration = catalog.find(
+    (row) => row.migrationName === "000169_review_resolution_repository_lock",
+  );
+  if (resolutionLockMigration) {
+    if (
+      catalog.length !== 174 ||
+      catalog.at(-1) !== resolutionLockMigration ||
+      resolutionLockMigration.checksum !==
+        "b31b2e6f8754773743c8e513de4d49937a924e3bba323d325908739eb7da4248"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
   // Admit the exact additive receipt-order index after checkout172. The existing
   // validator still binds every predecessor and the frozen managed92 inventory.
   const webhookReceiptOrderMigration = catalog.find(
