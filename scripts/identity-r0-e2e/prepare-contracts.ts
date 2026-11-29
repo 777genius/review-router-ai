@@ -87,6 +87,7 @@ async function prepare(): Promise<void> {
     "packages/contracts/tsconfig.json",
     "packages/contracts/proto/identity/v1/identity.proto",
     "packages/contracts/src/index.ts",
+    "packages/contracts/src/features/protocol/contracts/consumer-status.ts",
     "packages/contracts/src/features/protocol/contracts/gen/identity/v1/identity_pb.ts",
   ];
   const sourceInputs = await Promise.all(

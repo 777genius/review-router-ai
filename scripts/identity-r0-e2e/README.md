@@ -6,7 +6,10 @@ Its current R2 extension consumes auth-owned Prisma persistence through public
 package exports. Production providers, cookies, principal and login defaults
 remain unchanged. It uses the public NextAuth 4.24.15 API,
 the existing Next 16.4.6 runtime, real Keycloak, real PostgreSQL and the exact
-Identity candidate `a5cb13ddcf8208aba4aafea4cb5e42aa7fff70e6`.
+Identity candidate `5d8a3e627780b0495a0d79952c728e2775fccd99`.
+The current R3 TEST extension retains the public P5 live proof in the owned
+Next process. This source still requires its newly materialized native package
+lock and all current-source checks; earlier R0/R2/R5 results remain historical.
 
 ## Questions this fixture answers
 
@@ -36,7 +39,11 @@ network call runs inside that transaction. Adapter exceptions may be swallowed
 by NextAuth and converted into redirects, so a resolved handler or HTTP 302 is
 insufficient evidence of a successful callback. Commit also requires this
 request's newly created session, its exact opaque cookie, an allowed success
-redirect and a still-live database row. Every other callback rolls back.
+redirect, a still-live database row and the original process-local proof.
+The live entry activates only after the outer transaction reports commit. If
+its deadline passes during commit or response cleanup, the success response is
+withheld and no live entry survives. Already committed SQL facts are retained;
+this later denial does not claim a retroactive rollback.
 
 `AdapterUser.email` requires a string in this pinned version. Only its ephemeral
 presentation object uses `""` for an absent claim. PostgreSQL retains `NULL`,
@@ -44,7 +51,7 @@ email lookup is forbidden, and the public session maps the field back to `null`.
 No email value identifies, links or migrates a local owner.
 
 NextAuth's cookie expiry envelope may still roll on a session read. Acceptance
-is bounded by the immutable PostgreSQL deadline, so replaying that original
+is bounded by the immutable PostgreSQL deadline and retained live proof, so replaying that original
 cookie after the deadline is denied even if its browser expiry moved forward.
 The fixture does not claim that the `Set-Cookie` expiry field stays unchanged.
 
@@ -55,7 +62,8 @@ The fixture imports `@reviewrouter/features-auth/central-session` and the existi
 admission, local revocation and a durable closed-account fence. Its return values
 are local facts, never an authenticated principal or a new proof clock origin.
 The outer NextAuth adapter still owns positive cookie adoption and withholds
-every response until the store reports a successful commit.
+every successful response until the store reports commit and the same live
+proof still permits delivery after request-resource cleanup.
 
 The store distinguishes a verified explicit-new flow from an exact existing
 binding. Explicit-new can create a User only when the complete central reference
@@ -84,6 +92,49 @@ continue to use actual provider authentication and the public Identity service.
 
 ## TEST scope
 
+### R3 TEST live proof and process restart
+
+The outer Next host creates one explicit `LiveProofs` owner with a fresh,
+nonpersisted clock-instance identifier. A real authenticated `ResolveSelf`
+response goes through the public `pinConsumerSession` export from the exact
+packed Identity candidate. Its logical idempotency key retains the first
+request's monotonic start. The original public proof/status ceilings and the
+existing 20-second local cap jointly bound acceptance; the 2-second allowance
+is unchanged. Persisted dates supply additional negative ceilings.
+
+The owner stores at most 32 entries keyed by opaque-token digest, including
+inactive callback reservations. Exhaustion refuses issuance. An entry activates
+only after successful outer commit; ordinary reads also require the actual R2
+store's current local facts, fences and original issued tuple. Missing or
+expired live entries return no session. Failed logout preserves its existing
+live entry; successful committed logout removes it. Adapter completion,
+transaction completion and final response delivery each recheck the same
+deadline. There is no row-to-proof constructor, refreshed origin or cache
+rehydration.
+
+Two additional native cases run after the original nine browser cases and
+before account closure. They stop and drain the actual owned Next process
+group, start a distinct PID with the same configuration, and explicitly replay
+the captured original cookie. NextAuth's clearing of its browser jar cannot
+supply the negative result. Exact local session facts and the actual Identity
+receipt must remain unchanged, both source deadlines must remain live, and the
+observer's elapsed time since before genuine login must remain below 20 seconds
+after each denial and recovery check. The source receipt must independently
+provide at least 22 seconds of proof/status duration. This conservative elapsed
+bound never compares absolute clocks from different processes.
+
+| Required case                       | Witness                                                                                                                                                                       |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `process-restart-lost-origin`       | A positive original cookie is refused after an actual Next OS-process restart while its local row, source receipt and original bounded window remain live.                    |
+| `fresh-login-after-process-restart` | A new genuine browser login obtains a distinct session and logical resolution for the same owner; replaying the captured old cookie still fails before its original deadline. |
+
+These two cases are pending current-source native execution. They preserve all
+13 earlier browser cases, 27 PostgreSQL cases and eight closure application
+cases. This is one TEST host's loss of a live clock, not cross-replica freshness,
+central-status polling, token refresh or production authentication activation.
+The [R3 rollout record](../../ai-docs/deployments/2026-11-29-identity-r3-live-proof.md)
+tracks the new packed candidate, native lock and remaining acceptance gates.
+
 ### Bounded R5 terminal participation candidate
 
 The current R5 extension uses the public auth application entry
@@ -94,7 +145,7 @@ fence transaction commits before the remote report. A report failure returns
 no cursor; reconciliation restarts from the beginning of a later sweep. Local
 ownership, workspace membership and original session facts are retained.
 
-After the original nine cases, the fixture creates an empty browser context
+After the original browser cases and R3 restart checks, the fixture creates an empty browser context
 and performs a new real login. It verifies that cookie and its original local
 deadline are live before closing the central account through the unchanged
 producer-owned lifecycle CLI. The actual disposable Identity database is
@@ -103,8 +154,7 @@ CLI requires. The R0 realm, consumer and ordinary provider profile stay separate
 The fixture checks the actual database name and configured public readiness
 before invoking the lifecycle operation; it does not widen a producer guard.
 
-The new cases are acceptance requirements, with native execution pending for
-this source change:
+The four cases remain acceptance requirements for every current-source run:
 
 | Case                            | Required witness                                                                                                                                                                                                                   |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -121,6 +171,12 @@ qualify a process restart, a callback already in flight before closure, retained
 data erasure or a chosen retention policy. Existing R2 PostgreSQL tests separately
 exercise previously accepted application facts competing with closure; stored
 rows are not used to reconstruct a principal or fresh login authority here.
+The corrected R5 source `38b4c6bd8d58dab7bda2349f0d5788071f03d7e2`
+reported success in [native run 46211890074](https://github.com/agent-teams-ai/identity/actions/runs/46211890074),
+with strict checks, the 27 PostgreSQL cases, eight application cases and all 13
+browser cases. It uses historical producer
+`a5cb13ddcf8208aba4aafea4cb5e42aa7fff70e6`. That result does not qualify the
+new R3 producer pin, live-proof owner or restart cases.
 The [R5 rollout record](../../ai-docs/deployments/2026-11-29-identity-r5-terminal-closure.md)
 tracks qualification and the remaining host integration.
 
@@ -140,9 +196,10 @@ assets, implement production central lifecycle admission, or qualify an old
 local cookie as fresh reauthentication. A callback that reuses an existing
 local session without issuing a new one fails closed in this fixture. The auth
 store preserves that measured transaction boundary; production login policy
-and owner intent admission remain separate integration work. Its persisted dates
-do not qualify P5's monotonic-origin helpers or reconstruct an origin after a
-process restart. D3-A is selected; D3 proof scope/age, D4 retention/restore,
+and owner intent admission remain separate integration work. The current TEST
+composition adopts the public P5 helper, but persisted dates still cannot
+reconstruct its origin after a process restart. Native acceptance of this new
+composition and its exact package lock remains pending. D3-A is selected; D3 proof scope/age, D4 retention/restore,
 D6 legacy ownership and D8 native-session enforcement remain separate owner
 decisions. Published P5 packages and complete RR qualification remain R6 gates.
 
@@ -151,7 +208,8 @@ decisions. Published P5 packages and complete RR qualification remain R6 gates.
 [R2 native run 46205846901](https://github.com/agent-teams-ai/identity/actions/runs/46205846901)
 passed on 2026-11-29 at helper commit
 `df53799424fb89e052093b7f6e8e0a9e0dcef1f2`. It qualified the reviewed R2
-runtime against the same immutable Identity producer above: native Prisma 7.9.0
+runtime against historical Identity producer
+`a5cb13ddcf8208aba4aafea4cb5e42aa7fff70e6`: native Prisma 7.9.0
 generation, shared/DB/auth builds, strict TypeScript 7.0.2 and the auth layer
 check passed. All 27 PostgreSQL cases passed: 12 central persistence, 12 existing
 user repository and three workspace membership cases, with zero pending,
@@ -207,7 +265,8 @@ separate.
 
 [V5 run 46190374763](https://github.com/agent-teams-ai/identity/actions/runs/46190374763)
 passed on 2026-11-28, using helper commit
-`1da52ce80f718faf562a288da857a2edcabd1685` and the exact Identity producer above.
+`1da52ce80f718faf562a288da857a2edcabd1685` and historical Identity producer
+`a5cb13ddcf8208aba4aafea4cb5e42aa7fff70e6`.
 The run materialized the public contracts package with the producer's native
 build and `pnpm pack`, generated the fixture lock with pnpm 11.28.7, and then
 installed from that frozen lock. TypeScript 7.0.2 passed before runtime startup
@@ -258,7 +317,7 @@ auth tests to pass with no skipped or pending tests. The fixture's two local
 package links must resolve to the exact checked-in auth and platform-db paths.
 
 It then runs strict compilation before and after the browser exercise,
-requires every named scenario and complete cleanup, and verifies source and
+requires all 15 named browser scenarios and complete cleanup, and verifies source and
 lock bytes again before sealing the artifact. Its bounded artifact retains the
 source manifests, tool versions, PostgreSQL results, native package/provenance, lock and final
 result. Private service logs, tokens and browser protocol data are not uploaded.
@@ -298,7 +357,10 @@ pnpm --dir scripts/identity-r0-e2e run check
 Use Node 26.11.1, consumer pnpm 11.28.7 and a separate producer pnpm 11.20.0
 executable selected by `RR_R0_IDENTITY_PNPM`. The contracts preparation step
 requires `RR_R0_IDENTITY_ROOT`, verifies the exact producer commit and clean
-tracked inputs, and owns its declared native build and package operation.
+tracked inputs, and owns its declared native build and package operation. Provenance includes the
+public consumer-status helper input as well as the root export and generated
+contract. The existing producer-owned `prepareTestRuntime` runs after build
+so the unchanged compiled lifecycle CLI resolves its declared dependencies.
 Its tarball and provenance stay under `tmp/identity-r0/`. The workflow consumes
 the committed native lock without regenerating it. A deliberate dependency
 update must regenerate and qualify that lock with the actual native pack.

@@ -124,7 +124,14 @@ The [real R0 fixture](../../scripts/identity-r0-e2e/README.md) consumes this pub
 port using actual NextAuth, Identity, Keycloak and PostgreSQL. The application
 login default is unchanged. Local facts do not become `AuthenticatedPrincipal`
 or fresh central evidence, and stored dates cannot recreate P5's original
-monotonic clock origin. Production proof policy, cross-process freshness,
+monotonic clock origin. The isolated TEST Next host now consumes the accepted
+public `pinConsumerSession` helper from its exact packed candidate. Its bounded
+in-memory owner retains the original logical request and process clock through
+callback commit and session reads; it never rebuilds authority from database
+facts. Missing live state denies an old cookie after a real process restart,
+while a genuine new login can establish its own new proof. This new R3 source
+and native lock still require current-source qualification; see the
+[R3 TEST live-proof record](../deployments/2026-11-29-identity-r3-live-proof.md). Production proof policy, cross-process freshness,
 legacy reconciliation, native-session enforcement and retention/restore remain
 under their owning decisions in the plan. See the
 [R2 migration and rollout record](../deployments/2026-11-28-identity-r2-persistence.md)

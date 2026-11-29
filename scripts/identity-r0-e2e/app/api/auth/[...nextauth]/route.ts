@@ -6,6 +6,10 @@ import { createPrismaClient } from "@reviewrouter/platform-db";
 import { authOptions } from "../../../../src/auth-options.ts";
 import { databaseUrl } from "../../../../src/config.ts";
 import { CallbackTransaction } from "../../../../src/transaction.ts";
+import { LiveProofs } from "../../../../src/live-proof.ts";
+
+// This explicit TEST host instance is neither persisted nor shared across processes.
+const liveProofs = new LiveProofs();
 
 interface RouteContext {
   readonly params: Promise<{ nextauth: string[] }>;
@@ -35,31 +39,31 @@ async function handler(
   const owner = new CallbackTransaction(
     new PrismaCentralSessionStore(database),
     pool,
+    liveProofs,
   );
+  let response: Response | undefined;
+  let committed = false;
   try {
     // The public library declares an untyped return. Narrow its actual runtime
     // boundary without importing its private core or asserting a fake Response.
     const result: unknown = await NextAuth(
       request,
       context,
-      authOptions(owner),
+      authOptions(owner, liveProofs),
     );
     if (!(result instanceof Response))
       throw new Error("Unexpected public NextAuth result");
     const { nextauth } = await context.params;
     const callback = nextauth[0] === "callback";
-    const committed = await owner.finish(
-      !callback || (await owner.accepts(result)),
-    );
-    if (!committed) {
-      return callback
+    committed = await owner.finish(!callback || (await owner.accepts(result)));
+    response = committed
+      ? result
+      : callback
         ? new Response("R0 callback was not adopted", { status: 401 })
         : new Response("R0 authentication unavailable", { status: 503 });
-    }
-    return result;
   } catch {
     await owner.finish(false);
-    return new Response("R0 authentication unavailable", { status: 503 });
+    response = new Response("R0 authentication unavailable", { status: 503 });
   } finally {
     const cleanup = await Promise.allSettled([
       database.$disconnect(),
@@ -69,6 +73,10 @@ async function handler(
       throw new Error("R0 database cleanup incomplete");
     }
   }
+  if (response === undefined || (committed && !owner.canDeliver())) {
+    return new Response("R0 authentication unavailable", { status: 503 });
+  }
+  return response;
 }
 
 export { handler as GET, handler as POST };

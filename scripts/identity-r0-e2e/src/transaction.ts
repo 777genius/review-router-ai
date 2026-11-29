@@ -5,9 +5,12 @@ import type { Pool } from "pg";
 import type {
   CentralLoginTransactionPort,
   CentralSessionStorePort,
+  CentralSessionFacts,
+  CentralSessionRead,
   CentralSessionTransactionPort,
 } from "@reviewrouter/features-auth/central-session";
 import type { Admission } from "./admission.ts";
+import type { LiveProofs, LiveReservation, LiveUse } from "./live-proof.ts";
 import { authorityId, origin, sessionCookie } from "./config.ts";
 
 export function digest(token: string): string {
@@ -25,10 +28,14 @@ export class CallbackTransaction {
   private failed = false;
   private proof: Admission | undefined;
   private issued: AdapterSession | undefined;
+  private reservation: LiveReservation | undefined;
+  private readonly uses = new Map<string, LiveUse>();
+  private readonly revocations = new Set<string>();
 
   constructor(
     private readonly store: CentralSessionStorePort,
     private readonly evidence: Pool,
+    private readonly proofs: LiveProofs,
   ) {}
 
   private open(
@@ -73,12 +80,21 @@ export class CallbackTransaction {
       this.loginContext !== undefined,
       "Verified login context required",
     );
+    assert.ok(
+      this.authorityLive(),
+      "The original callback proof must remain live",
+    );
     return this.loginContext;
   }
 
   async operation<T>(work: () => Promise<T>): Promise<T> {
     try {
-      return await work();
+      const result = await work();
+      assert.ok(
+        this.authorityLive(),
+        "Original runtime authority expired during adapter work",
+      );
+      return result;
     } catch (error) {
       this.failed = true;
       throw error;
@@ -92,6 +108,7 @@ export class CallbackTransaction {
       "Provider IO must finish before BEGIN",
     );
     assert.equal(this.proof, undefined);
+    assert.ok(this.proofs.live(proof.liveProof));
     this.proof = proof;
     const reference = {
       authorityId,
@@ -103,6 +120,10 @@ export class CallbackTransaction {
     const choice = (await this.store.hasBinding(reference))
       ? "existing-bound"
       : "explicit-new";
+    assert.ok(
+      this.authorityLive(),
+      "The original callback proof survived the binding read",
+    );
     this.connection = this.open((work) =>
       this.store.withLogin(
         {
@@ -125,6 +146,10 @@ export class CallbackTransaction {
       ),
     );
     await this.connection;
+    assert.ok(
+      this.authorityLive(),
+      "The original callback proof survived transaction acquisition",
+    );
   }
 
   admission(): Admission {
@@ -132,14 +157,20 @@ export class CallbackTransaction {
       this.proof !== undefined,
       "A real resolver admission is required",
     );
+    assert.ok(this.authorityLive());
     return this.proof;
   }
 
-  issue(session: AdapterSession): void {
+  issue(session: AdapterSession, facts: CentralSessionFacts): void {
     assert.equal(
       this.issued,
       undefined,
       "A callback must adopt one new session",
+    );
+    this.reservation = this.proofs.reserve(
+      digest(session.sessionToken),
+      facts,
+      this.admission().liveProof,
     );
     this.issued = { ...session, expires: new Date(session.expires.getTime()) };
   }
@@ -170,24 +201,82 @@ export class CallbackTransaction {
       .filter((cookie) => cookie.startsWith(sessionCookie + "="))
       .map((cookie) => cookie.slice(sessionCookie.length + 1).split(";")[0]);
     if (tokens.length !== 1 || tokens[0] !== issued.sessionToken) return false;
-    return (await this.login()).isIssuedSession({
+    const adopted = await (
+      await this.login()
+    ).isIssuedSession({
       tokenDigest: digest(issued.sessionToken),
       userId: issued.userId,
       expiresAt: issued.expires,
     });
+    return adopted && this.authorityLive();
+  }
+
+  async readSession(tokenDigest: string): Promise<CentralSessionRead | null> {
+    const facts = await (await this.session()).findSession(tokenDigest);
+    if (facts === null) {
+      this.proofs.forget(tokenDigest);
+      return null;
+    }
+    const use = this.proofs.use(tokenDigest, facts.session);
+    if (use === undefined) return null;
+    this.uses.set(tokenDigest, use);
+    return facts;
+  }
+
+  async revokeSession(tokenDigest: string): Promise<void> {
+    await (await this.session()).revokeSession(tokenDigest);
+    this.revocations.add(tokenDigest);
+  }
+
+  private authorityLive(): boolean {
+    return (
+      (this.proof === undefined || this.proofs.live(this.proof.liveProof)) &&
+      (this.reservation === undefined || this.reservation.valid()) &&
+      [...this.uses.values()].every((use) => use.valid())
+    );
+  }
+
+  private acceptCommitted(accepted: boolean): boolean {
+    this.committed =
+      accepted &&
+      this.authorityLive() &&
+      (this.reservation === undefined || this.reservation.activate());
+    if (!this.committed) {
+      this.reservation?.discard();
+      return false;
+    }
+    for (const tokenDigest of this.revocations) {
+      this.uses.delete(tokenDigest);
+      this.proofs.forget(tokenDigest);
+    }
+    return true;
+  }
+
+  /** Recheck after request-resource cleanup, immediately before response delivery. */
+  canDeliver(): boolean {
+    assert.ok(this.finished);
+    if (!this.committed || !this.authorityLive()) {
+      this.reservation?.discard();
+      return false;
+    }
+    return true;
   }
 
   async finish(commit: boolean): Promise<boolean> {
     if (this.finished) return this.committed;
     this.finished = true;
-    const accepted = commit && !this.failed;
-    if (this.connection === undefined) {
-      this.committed = accepted;
-      return accepted;
-    }
+    const accepted = commit && !this.failed && this.authorityLive();
+    if (this.connection === undefined) return this.acceptCommitted(accepted);
     assert.ok(this.complete !== undefined && this.completion !== undefined);
     this.complete(accepted);
-    this.committed = await this.completion;
-    return this.committed;
+    try {
+      // SQL may already have committed when this await completes. If runtime
+      // authority has expired, those retained facts still cannot release a
+      // successful response or activate a cache entry; no rollback is claimed.
+      return this.acceptCommitted(await this.completion);
+    } catch (error) {
+      this.reservation?.discard();
+      throw error;
+    }
   }
 }

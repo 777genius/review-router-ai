@@ -14,6 +14,7 @@ import { chromium, type Browser } from "playwright-core";
 import { Pool } from "pg";
 import { exerciseBrowser } from "./browser.ts";
 import { exerciseClosure } from "./closure.ts";
+import { exerciseLiveProofRestart } from "./live-proof-restart.ts";
 import {
   clientId,
   consumerId,
@@ -55,7 +56,7 @@ function sourceLocation(error: unknown): string | undefined {
     .slice(1, 33)
     .flatMap((line) => {
       const match =
-        /^\s+at .+\/scripts\/identity-r0-e2e\/(src\/(?:adapter|admission|auth-options|browser|closure|closure-authority|closure-response-loss|config|native|process|realm|source-custody|transaction)\.ts:\d{1,5}:\d{1,4})\)?$/u.exec(
+        /^\s+at .+\/scripts\/identity-r0-e2e\/(src\/(?:adapter|admission|auth-options|browser|closure|closure-authority|closure-response-loss|config|live-proof|live-proof-restart|native|process|realm|source-custody|transaction)\.ts:\d{1,5}:\d{1,4})\)?$/u.exec(
           line,
         );
       return match?.[1] === undefined ? [] : [match[1]];
@@ -182,6 +183,7 @@ async function runNative(): Promise<void> {
     );
     for (const path of [
       "index.js",
+      "features/protocol/contracts/consumer-status.js",
       "features/protocol/contracts/gen/identity/v1/identity_pb.js",
     ]) {
       assert.deepEqual(
@@ -375,21 +377,23 @@ async function runNative(): Promise<void> {
       interruption.signal,
     );
     stage = "next-start";
-    const web = await start(
-      process.execPath,
-      [
-        "node_modules/next/dist/bin/next",
-        "dev",
-        "--webpack",
-        "--hostname",
-        "127.0.0.1",
-        "--port",
-        "18184",
-      ],
-      fixture,
-      join(logs, "next.log"),
-      environment,
-    );
+    const launchWeb = (log: "next.log" | "next-restarted.log") =>
+      start(
+        process.execPath,
+        [
+          "node_modules/next/dist/bin/next",
+          "dev",
+          "--webpack",
+          "--hostname",
+          "127.0.0.1",
+          "--port",
+          "18184",
+        ],
+        fixture,
+        join(logs, log),
+        environment,
+      );
+    let web = await launchWeb("next.log");
     processes.push(web);
     await ready(`${origin}/api/auth/providers`, web, interruption.signal);
     browser = await chromium.launch({
@@ -402,6 +406,34 @@ async function runNative(): Promise<void> {
     const executingBrowser = browser;
     const executing = (async () => {
       const originalCases = await exerciseBrowser(executingBrowser, database);
+      stage = "live-proof-cases";
+      const proofCases = await exerciseLiveProofRestart(
+        executingBrowser,
+        database,
+        identityDatabase,
+        async () => {
+          assert.equal(processes.length, 3);
+          assert.equal(processes[2], web);
+          assert.equal(web.child.exitCode, null);
+          assert.equal(web.child.signalCode, null);
+          const previousPid = web.child.pid;
+          assert.ok(previousPid !== undefined && previousPid > 0);
+          // Reuse the existing actual process-group owner and identical env.
+          // No clock injection or cache-reset endpoint stands in for a restart.
+          await web.stop();
+          assert.equal(processes.pop(), web);
+          web = await launchWeb("next-restarted.log");
+          processes.push(web);
+          assert.ok(web.child.pid !== undefined && web.child.pid > 0);
+          assert.notEqual(web.child.pid, previousPid);
+          await ready(
+            `${origin}/api/auth/providers`,
+            web,
+            interruption.signal,
+            10_000,
+          );
+        },
+      );
       stage = "closure-cases";
       const closureCases = await exerciseClosure(
         executingBrowser,
@@ -414,7 +446,7 @@ async function runNative(): Promise<void> {
           signal: interruption.signal,
         },
       );
-      return [...originalCases, ...closureCases];
+      return [...originalCases, ...proofCases, ...closureCases];
     })();
     try {
       completed = await Promise.race([
@@ -444,6 +476,8 @@ async function runNative(): Promise<void> {
       "absolute-session-expiry",
       "failed-logout-not-acknowledged",
       "live-local-logout",
+      "process-restart-lost-origin",
+      "fresh-login-after-process-restart",
       "closure-lost-report-fenced",
       "closure-repair-reconciled",
       "closure-replay-stable",

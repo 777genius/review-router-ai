@@ -45,6 +45,12 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
+[Identity R3 TEST live proof](2026-11-29-identity-r3-live-proof.md)
+adds the accepted public P5 pin to the existing isolated Next host and requires
+actual process-restart denial while original facts remain live, followed by a
+new genuine login. The new native package lock, 15 browser cases and ordinary
+repository gates remain pending; no production auth activation is included.
+
 [Identity R5 terminal participation](2026-11-29-identity-r5-terminal-closure.md)
 adds a bounded auth-owned closure use case and TEST loss/reconciliation cases;
 current-source native qualification and ordinary rollout are pending. It

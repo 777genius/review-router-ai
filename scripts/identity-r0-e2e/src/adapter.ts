@@ -23,8 +23,7 @@ function user(facts: CentralUserFacts): AdapterUser {
 
 /** Public NextAuth adapter over Review Router's actual auth-owned persistence. */
 export function createAdapter(owner: CallbackTransaction): Adapter {
-  const read = async (token: string) =>
-    (await owner.session()).findSession(digest(token));
+  const read = async (token: string) => owner.readSession(digest(token));
   return {
     async getUser(id) {
       return owner.operation(async () => {
@@ -74,7 +73,7 @@ export function createAdapter(owner: CallbackTransaction): Adapter {
           userId: facts.userId,
           expires: facts.expiresAt,
         };
-        owner.issue(session);
+        owner.issue(session, facts);
         return session;
       });
     },
@@ -108,7 +107,7 @@ export function createAdapter(owner: CallbackTransaction): Adapter {
     },
     async deleteSession(token) {
       await owner.operation(async () => {
-        await (await owner.session()).revokeSession(digest(token));
+        await owner.revokeSession(digest(token));
       });
     },
     async updateUser() {

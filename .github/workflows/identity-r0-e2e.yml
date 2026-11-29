@@ -85,7 +85,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       SOURCE_REVISION: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
-      PRODUCER_REVISION: a5cb13ddcf8208aba4aafea4cb5e42aa7fff70e6
+      PRODUCER_REVISION: 5d8a3e627780b0495a0d79952c728e2775fccd99
       NEXT_TELEMETRY_DISABLED: "1"
       RR_R0_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5433/review_router_identity_r0_test
       RR_R0_IDENTITY_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/identity_test
@@ -106,6 +106,8 @@ jobs:
         scripts/identity-r0-e2e/src/closure-response-loss.ts
         scripts/identity-r0-e2e/src/closure.ts
         scripts/identity-r0-e2e/src/config.ts
+        scripts/identity-r0-e2e/src/live-proof.ts
+        scripts/identity-r0-e2e/src/live-proof-restart.ts
         scripts/identity-r0-e2e/src/native.ts
         scripts/identity-r0-e2e/src/process.ts
         scripts/identity-r0-e2e/src/realm.ts
@@ -130,7 +132,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agent-teams-ai/identity
-          ref: a5cb13ddcf8208aba4aafea4cb5e42aa7fff70e6
+          ref: 5d8a3e627780b0495a0d79952c728e2775fccd99
           path: identity
           persist-credentials: false
       - name: Verify complete checked-in source custody and the fixture lock
@@ -176,7 +178,7 @@ jobs:
           consumer = snapshot(root, os.environ["SOURCE_REVISION"])
           authority = snapshot(producer, os.environ["PRODUCER_REVISION"])
           paths = os.environ["FIXTURE_PATHS"].splitlines()
-          assert len(paths) == len(set(paths)) == 22
+          assert len(paths) == len(set(paths)) == 24
           assert all(path.startswith("scripts/identity-r0-e2e/") and ".." not in Path(path).parts for path in paths)
           lock_path = "scripts/identity-r0-e2e/pnpm-lock.yaml"
           native_paths = {lock_path, "scripts/identity-r0-e2e/next-env.d.ts", "scripts/identity-r0-e2e/tsconfig.tsbuildinfo"}
@@ -276,7 +278,7 @@ jobs:
           consumer_pnpm = os.environ["RR_R0_CONSUMER_PNPM"]
           producer_environment = dict(os.environ, PATH=str(Path(producer_pnpm).parent) + os.pathsep + os.environ["PATH"])
           consumer_environment = dict(os.environ, PATH=str(Path(consumer_pnpm).parent) + os.pathsep + os.environ["PATH"])
-          expected_cases = ["nonce-rejected", "state-rejected", "pkce-downgrade-rejected", "atomic-callback-rollback", "missing-email-resolved", "existing-cookie-not-reauthenticated", "absolute-session-expiry", "failed-logout-not-acknowledged", "live-local-logout", "closure-lost-report-fenced", "closure-repair-reconciled", "closure-replay-stable", "closed-account-login-rejected"]
+          expected_cases = ["nonce-rejected", "state-rejected", "pkce-downgrade-rejected", "atomic-callback-rollback", "missing-email-resolved", "existing-cookie-not-reauthenticated", "absolute-session-expiry", "failed-logout-not-acknowledged", "live-local-logout", "process-restart-lost-origin", "fresh-login-after-process-restart", "closure-lost-report-fenced", "closure-repair-reconciled", "closure-replay-stable", "closed-account-login-rejected"]
           expected_postgres_cases = [
               "concurrent explicit first logins commit one stable owner and personal workspace",
               "keeps legacy native ownership separate and never provisions on missing existing binding",
@@ -318,12 +320,12 @@ jobs:
                               continue
                           if isinstance(value, dict) and value.get("identityR0") in {"passed", "failed"}:
                               if value["identityR0"] == "failed":
-                                  allowed = {"configuration", "source-provenance", "native-prerequisites", "isolated-schema", "keycloak-start", "identity-start", "next-start", "browser-cases", "closure-cases", "native-cleanup", "source-custody"}
+                                  allowed = {"configuration", "source-provenance", "native-prerequisites", "isolated-schema", "keycloak-start", "identity-start", "next-start", "browser-cases", "live-proof-cases", "closure-cases", "native-cleanup", "source-custody"}
                                   status = {"identityR0": "failed", "stage": value.get("stage") if value.get("stage") in allowed else "unknown"}
                                   if value.get("primaryStage") in allowed:
                                       status["primaryStage"] = value["primaryStage"]
                                   location = value.get("primaryLocation")
-                                  if isinstance(location, str) and re.fullmatch(r"src/(?:adapter|admission|auth-options|browser|closure|closure-authority|closure-response-loss|config|native|process|realm|source-custody|transaction)\.ts:[0-9]{1,5}:[0-9]{1,4}", location):
+                                  if isinstance(location, str) and re.fullmatch(r"src/(?:adapter|admission|auth-options|browser|closure|closure-authority|closure-response-loss|config|live-proof|live-proof-restart|native|process|realm|source-custody|transaction)\.ts:[0-9]{1,5}:[0-9]{1,4}", location):
                                       status["primaryLocation"] = location
                                   shutdown = value.get("shutdown")
                                   if isinstance(shutdown, list) and len(shutdown) <= 3:
@@ -340,7 +342,7 @@ jobs:
                                               continue
                                           observed = {key: child[key] for key in ["service", "runningBeforeStop", "exitCode", "signalCode", "result"]}
                                           location = child.get("location")
-                                          if isinstance(location, str) and re.fullmatch(r"src/(?:adapter|admission|auth-options|browser|closure|closure-authority|closure-response-loss|config|native|process|realm|source-custody|transaction)\.ts:[0-9]{1,5}:[0-9]{1,4}", location):
+                                          if isinstance(location, str) and re.fullmatch(r"src/(?:adapter|admission|auth-options|browser|closure|closure-authority|closure-response-loss|config|live-proof|live-proof-restart|native|process|realm|source-custody|transaction)\.ts:[0-9]{1,5}:[0-9]{1,4}", location):
                                               observed["location"] = location
                                           status["shutdown"].append(observed)
                                   statuses.append(status)
