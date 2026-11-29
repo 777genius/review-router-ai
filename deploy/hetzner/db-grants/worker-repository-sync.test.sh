@@ -563,12 +563,26 @@ DO $$ BEGIN
  IF NOT public.rr_installation_inventory_advance('installation-1','workspace-1',1) THEN RAISE EXCEPTION 'watermark rejected'; END IF;
 END $$;
 SQL
+owner -c 'UPDATE public."RepositoryConnection" SET selected=true WHERE id=\'repo-bound\'' > /dev/null
+[ "$(owner -qAt -c "SELECT selected FROM public.\"RepositoryConnection\" WHERE id='repo-bound'")" = t ] ||
+  fail "standalone removal helper fixture did not seed a selected repository"
 database -U reviewrouter_api > /dev/null <<'SQL'
 BEGIN;
 UPDATE public."GitHubInstallation" SET status='removed' WHERE id='installation-1';
-SELECT public.rr_removed_installation_unselect_repositories('installation-1');
+DO $standalone_removal$
+BEGIN
+  IF public.rr_removed_installation_unselect_repositories('installation-1') <> 1 THEN
+    RAISE EXCEPTION 'standalone removal helper did not unselect exactly one selected repository';
+  END IF;
+  IF (SELECT selected FROM public."RepositoryConnection" WHERE id='repo-bound') IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'standalone removal helper left the selected repository selected';
+  END IF;
+END
+$standalone_removal$;
 ROLLBACK;
 SQL
+[ "$(owner -qAt -c "SELECT selected FROM public.\"RepositoryConnection\" WHERE id='repo-bound'")" = t ] ||
+  fail "standalone removal helper fixture did not roll back selected state"
 
 if [ -n "$INSTALLATION_GATE_SQL" ]; then
   test -r "$INSTALLATION_GATE_SQL" || fail "installation gate SQL is not readable"
