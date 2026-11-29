@@ -36,7 +36,7 @@
     "typecheck": "node ../../../scripts/local-checks/compiler-cli.ts --native --noEmit -p tsconfig.json"
   },
   "devDependencies": {
-    "vitest": "4.1.10",
+    "vitest": "4.1.12",
     "@reviewrouter/platform-db": "workspace:*",
     "@prisma/adapter-pg": "7.9.0",
     "pg": "8.23.0",

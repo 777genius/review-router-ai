@@ -1,6 +1,5 @@
 import { createDefaultGitHubWebhookDependencies } from "./github/github-webhook-composition.js";
 import { createReviewHistoryFeature } from "@reviewrouter/features-review-history/composition";
-import { loadNativeGatewayCatalog } from "./native-gateway-relay-policy";
 import { createMemoryKnowledgeRuntime } from "@reviewrouter/features-memory/composition";
 import { PrismaWorkspaceMemorySettings } from "@reviewrouter/features-review-config/composition";
 import {
@@ -116,7 +115,8 @@ import {
 } from "@reviewrouter/features-hosted-account-pool";
 import {
   createPrismaClient,
-  isDatabaseAcquisitionTimeout,
+  isDatabaseUnavailable,
+  runtimeDatabaseExecutionBudget,
   resolveCommentTokenCustodyDatabaseAuthorityUrl,
   resolveCodexOAuthDatabaseEffectAuthorityUrl,
   type PrismaClient,
@@ -256,7 +256,7 @@ export async function createApiApp(
   const app = Fastify({ logger: false });
   const defaultErrorHandler = app.errorHandler;
   app.setErrorHandler(function (error, request, reply) {
-    if (isDatabaseAcquisitionTimeout(error))
+    if (isDatabaseUnavailable(error))
       return reply.header("Retry-After", "1").code(503).send({
         error: "database_unavailable",
       });
@@ -301,7 +301,7 @@ export async function createApiApp(
     hostedCodexFeatureFlags.admission ||
     hostedCodexFeatureFlags.relay ||
     sdkGrowthAuthorityEnabled
-      ? createPrismaClient()
+      ? createPrismaClient({ executionBudget: runtimeDatabaseExecutionBudget })
       : undefined);
   const historyFeature =
     prisma && reviewActionV2Env.REVIEW_ROUTER_REVIEW_HISTORY_CAPTURE === "1"
@@ -325,6 +325,7 @@ export async function createApiApp(
   const codexEffectAuthorityPrisma = codexEffectAuthorityDatabaseUrl
     ? createPrismaClient({
         databaseUrl: codexEffectAuthorityDatabaseUrl,
+        executionBudget: runtimeDatabaseExecutionBudget,
         poolMax: 2,
       })
     : undefined;
@@ -340,6 +341,7 @@ export async function createApiApp(
     (commentTokenCustodyDatabaseUrl
       ? createPrismaClient({
           databaseUrl: commentTokenCustodyDatabaseUrl,
+          executionBudget: runtimeDatabaseExecutionBudget,
           poolMax: 4,
           poolMaxLifetimeSeconds: 60,
         })
@@ -980,8 +982,6 @@ export async function createApiApp(
     disabledReviewActionV2RuntimeDependencies
       ? composeReviewActionV2ProductionRoutes({
           enabled: true,
-          nativeGatewayCatalog:
-            await loadNativeGatewayCatalog(reviewActionV2Env),
           ...(historyFeature ? { historyWriter: historyFeature.writer } : {}),
           ...(memoryRuntime
             ? {

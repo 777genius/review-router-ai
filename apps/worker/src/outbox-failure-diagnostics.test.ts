@@ -156,6 +156,79 @@ describe("outbox failure diagnostics through real orchestration", () => {
     const fixture = failureFixture(new Error(secret), { sinkFails: true });
     expect((await fixture.run()).retried).toBe(1);
   });
+
+  it("settles its claim when diagnostics requests shutdown", async () => {
+    const outbox = new InMemoryOutboxEventRepository();
+    const stop = new AbortController();
+    const records: Record<string, unknown>[] = [];
+    const diagnostics = createOutboxFailureDiagnostics({
+      warn: (_message: string, context?: Record<string, unknown>) => {
+        records.push(context ?? {});
+        stop.abort();
+        throw new Error("fixture_sink_failure");
+      },
+    });
+    const handle = vi.fn(async () => {
+      throw new OutboxHandlerError(secret, "test_retry", true);
+    });
+    const handler: OutboxHandler = {
+      type: "diagnostic.test",
+      version: 1,
+      handle,
+    };
+    for (const idempotencyKey of ["event_1", "event_2"]) {
+      await outbox.enqueue({
+        type: handler.type,
+        version: handler.version,
+        idempotencyKey,
+        occurredAt: now,
+        payload: { secret },
+      });
+    }
+
+    const result = await processOutboxBatch(
+      {
+        limit: 2,
+        handlers: [handler],
+        claimOwnerHash: "a".repeat(64),
+        processingLeaseMs: 60_000,
+        signal: stop.signal,
+      },
+      { outbox, clock, failureObserver: diagnostics.outbox },
+    );
+
+    expect(stop.signal.aborted).toBe(true);
+    expect(handle).toHaveBeenCalledOnce();
+    expect(result).toMatchObject({
+      claimed: 1,
+      processed: 0,
+      retried: 1,
+      deadLettered: 0,
+      staleClaims: 0,
+    });
+    expect(outbox.events.get("event_1")).toMatchObject({
+      status: "retry_wait",
+      attempts: 1,
+      claimId: null,
+      lastErrorCode: "test_retry",
+      safeLastErrorSummary: "outbox_application_failure",
+    });
+    expect(outbox.events.get("event_2")).toMatchObject({
+      status: "pending",
+      attempts: 0,
+      claimId: null,
+    });
+    expect(records).toHaveLength(2);
+    expect(records).toMatchObject([
+      { event: "outbox.handler_failed", outboxEventId: "event_1" },
+      {
+        event: "outbox.failure_settled",
+        outboxEventId: "event_1",
+        settlement: "retry_wait",
+      },
+    ]);
+    expect(JSON.stringify(records)).not.toContain(secret);
+  });
 });
 
 describe("conflict dependency boundaries and successful effects", () => {
