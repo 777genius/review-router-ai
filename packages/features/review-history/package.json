@@ -33,7 +33,7 @@
   "devDependencies": {
     "@get-modular/conformance": "0.5.2",
     "@get-modular/resources": "0.2.2",
-    "vitest": "4.1.10",
+    "vitest": "4.1.12",
     "pg": "8.23.0",
     "@prisma/adapter-pg": "7.9.0",
     "@reviewrouter/features-review-executions": "workspace:*",

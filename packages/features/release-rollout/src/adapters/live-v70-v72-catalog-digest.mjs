@@ -201,7 +201,13 @@ WITH selected_relations AS (
         ELSE a.attcollation::regcollation::text END,
       'identity',a.attidentity,'generated',a.attgenerated,
       'storage',a.attstorage,'compression',a.attcompression,
-      'statisticsTarget',a.attstattarget,'options',a.attoptions,
+      'statisticsTarget',a.attstattarget,
+      -- PostgreSQL 17.12 adds an internal, WAL-derived attribute version.
+      -- Preserve user options while excluding that database-local counter.
+      'options',(SELECT pg_catalog.array_agg(option_value ORDER BY ordinal)
+        FROM pg_catalog.unnest(a.attoptions) WITH ORDINALITY
+          AS attribute_options(option_value,ordinal)
+        WHERE pg_catalog.split_part(option_value,'=',1) IS DISTINCT FROM 'pg_attver'),
       'fdwOptions',a.attfdwoptions)
       ORDER BY r.relname COLLATE "C",a.attnum)
       FROM selected_relations r JOIN pg_catalog.pg_attribute a ON a.attrelid=r.oid

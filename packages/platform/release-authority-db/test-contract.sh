@@ -12,9 +12,11 @@ docker run -d --rm --name "$name" -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=test "
 gate_children=()
 gate_fifos_open=false
 short_lock_fifo_open=false
+atomic_fifo_open=false
 cleanup_contract() {
   if test "$gate_fifos_open" = true; then exec 8>&- 9>&- 10>&- 11>&-; fi
   if test "$short_lock_fifo_open" = true; then exec 12>&-; fi
+  if test "$atomic_fifo_open" = true; then exec 13>&-; fi
   for child in "${gate_children[@]}"; do kill "$child" 2>/dev/null || true; done
   timeout -k 5s 20s docker rm -f "$name" "$upgrade_name" "$legacy_name" "$named_root_name" >/dev/null 2>&1 || true
   for child in "${gate_children[@]}"; do
@@ -951,11 +953,35 @@ docker exec "$name" psql -v ON_ERROR_STOP=1 -U postgres -d rr_authority_gate -c 
    CREATE TABLE public.atomic_attestation_events(
      ordinal bigserial PRIMARY KEY, event text NOT NULL
    );" >/dev/null
+atomic_attestation_failure() {
+  printf 'atomic attestation failed: phase=%s classid=1381126735 objid=%s\n' \
+    "$1" "$atomic_lock_objid" >&2
+  for atomic_output in "$atomic_runtime_output" "$atomic_migration_output"; do
+    printf '%s\n' "$(basename "$atomic_output"):" >&2
+    head -c 4096 "$atomic_output" >&2 || true
+    printf '\n' >&2
+  done
+  exit 1
+}
 for atomic_lock_objid in 1381258071 1129271120; do
   docker exec "$name" psql -v ON_ERROR_STOP=1 -U postgres -d rr_authority_gate -c \
     "TRUNCATE public.atomic_attestation_events;
      UPDATE public.atomic_attestation_catalog SET value='canonical';" >/dev/null
-  docker exec "$name" psql -v ON_ERROR_STOP=1 -U postgres -d rr_authority_gate -c \
+  atomic_runtime_fifo="$contract_tmp/atomic-$atomic_lock_objid-runtime.fifo"
+  atomic_runtime_output="$contract_tmp/atomic-$atomic_lock_objid-runtime.out"
+  atomic_migration_output="$contract_tmp/atomic-$atomic_lock_objid-migration.out"
+  mkfifo "$atomic_runtime_fifo"
+  : >"$atomic_runtime_output"
+  : >"$atomic_migration_output"
+  exec 13<>"$atomic_runtime_fifo"
+  atomic_fifo_open=true
+  timeout -k 2s 10s docker exec -i \
+    -e PGOPTIONS='-c idle_in_transaction_session_timeout=9000' \
+    "$name" psql -XqAt -v ON_ERROR_STOP=1 -U postgres -d rr_authority_gate \
+    <"$atomic_runtime_fifo" 13>&- >"$atomic_runtime_output" 2>&1 &
+  atomic_runtime_pid=$!
+  gate_children+=("$atomic_runtime_pid")
+  printf '%s\n' \
     "BEGIN;
      SET LOCAL lock_timeout='500ms';
      SET LOCAL statement_timeout='3000ms';
@@ -964,36 +990,79 @@ for atomic_lock_objid in 1381258071 1129271120; do
        IF (SELECT value FROM public.atomic_attestation_catalog) <> 'canonical'
        THEN RAISE EXCEPTION 'stale catalog evidence'; END IF;
      END \$attest\$;
-     SELECT pg_sleep(2);
-     INSERT INTO public.atomic_attestation_events(event) VALUES ('runtime_mutation');
-     COMMIT;" >/dev/null &
-  atomic_runtime_pid=$!
+     SELECT 'atomic_runtime_pid:'||pg_backend_pid();" >&13
   atomic_shared_lock_observed=false
-  for _ in $(seq 1 40); do
-    if test "$(docker exec "$name" psql -v ON_ERROR_STOP=1 -U postgres -d rr_authority_gate -Atc \
-        "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype='advisory'
-         AND classid=1381126735 AND objid=$atomic_lock_objid
-         AND mode='ShareLock' AND granted)")" = t; then
+  atomic_shared_deadline=$((SECONDS + 5))
+  while test "$SECONDS" -lt "$atomic_shared_deadline"; do
+    atomic_runtime_pg_pid=$(sed -n 's/^atomic_runtime_pid:\([0-9][0-9]*\)$/\1/p' \
+      "$atomic_runtime_output" | head -1)
+    if test -n "$atomic_runtime_pg_pid" && \
+        test "$(timeout -k 1s 2s docker exec "$name" psql -XAt \
+          -v ON_ERROR_STOP=1 -U postgres -d rr_authority_gate -c \
+          "SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_locks
+           WHERE pid=$atomic_runtime_pg_pid
+             AND database=(SELECT oid FROM pg_catalog.pg_database WHERE datname=current_database())
+             AND locktype='advisory' AND classid=1381126735 AND objid=$atomic_lock_objid
+             AND objsubid=2 AND mode='ShareLock' AND granted)" 13>&-)" = t; then
       atomic_shared_lock_observed=true
       break
     fi
     sleep 0.05
   done
-  test "$atomic_shared_lock_observed" = true
-  docker exec "$name" psql -v ON_ERROR_STOP=1 -U postgres -d rr_authority_gate -c \
-    "BEGIN;
-     SET LOCAL lock_timeout='2000ms';
-     SET LOCAL statement_timeout='3000ms';
-     SELECT pg_advisory_xact_lock(1381126735,$atomic_lock_objid);
-     UPDATE public.atomic_attestation_catalog SET value='drifted';
-     INSERT INTO public.atomic_attestation_events(event) VALUES ('migration_drift');
-     COMMIT;" >/dev/null &
+  test "$atomic_shared_lock_observed" = true || atomic_attestation_failure shared-lock
+  timeout -k 2s 10s docker exec -i "$name" psql -XqAt \
+    -v ON_ERROR_STOP=1 -U postgres -d rr_authority_gate \
+    13>&- >"$atomic_migration_output" 2>&1 <<SQL &
+SELECT 'atomic_migration_pid:'||pg_backend_pid();
+BEGIN;
+SET LOCAL lock_timeout='2000ms';
+SET LOCAL statement_timeout='3000ms';
+SELECT pg_advisory_xact_lock(1381126735,$atomic_lock_objid);
+UPDATE public.atomic_attestation_catalog SET value='drifted';
+INSERT INTO public.atomic_attestation_events(event) VALUES ('migration_drift');
+COMMIT;
+SQL
   atomic_migration_pid=$!
-  wait "$atomic_runtime_pid"
-  wait "$atomic_migration_pid"
+  gate_children+=("$atomic_migration_pid")
+  atomic_waiting_lock_observed=false
+  atomic_waiting_deadline=$((SECONDS + 5))
+  while test "$SECONDS" -lt "$atomic_waiting_deadline"; do
+    atomic_migration_pg_pid=$(sed -n 's/^atomic_migration_pid:\([0-9][0-9]*\)$/\1/p' \
+      "$atomic_migration_output" | head -1)
+    if test -n "$atomic_migration_pg_pid" && \
+        test "$(timeout -k 1s 2s docker exec "$name" psql -XAt \
+          -v ON_ERROR_STOP=1 -U postgres -d rr_authority_gate -c \
+          "SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_locks
+           WHERE pid=$atomic_migration_pg_pid
+             AND database=(SELECT oid FROM pg_catalog.pg_database WHERE datname=current_database())
+             AND locktype='advisory' AND classid=1381126735 AND objid=$atomic_lock_objid
+             AND objsubid=2 AND mode='ExclusiveLock' AND NOT granted)
+           AND $atomic_runtime_pg_pid = ANY(pg_catalog.pg_blocking_pids($atomic_migration_pg_pid))" 13>&-)" = t; then
+      atomic_waiting_lock_observed=true
+      break
+    fi
+    sleep 0.05
+  done
+  test "$atomic_waiting_lock_observed" = true || atomic_attestation_failure waiting-exclusive-lock
+  # The migration is now waiting on this runtime session, not on a timed sleep.
+  printf '%s\n' \
+    "INSERT INTO public.atomic_attestation_events(event) VALUES ('runtime_mutation');" \
+    'COMMIT;' '\q' >&13
+  exec 13>&-
+  atomic_fifo_open=false
+  atomic_runtime_status=0
+  wait "$atomic_runtime_pid" || atomic_runtime_status=$?
+  atomic_migration_status=0
+  wait "$atomic_migration_pid" || atomic_migration_status=$?
+  gate_children=()
+  if test "$atomic_runtime_status" -ne 0 || test "$atomic_migration_status" -ne 0; then
+    printf 'atomic client status: runtime=%s migration=%s\n' \
+      "$atomic_runtime_status" "$atomic_migration_status" >&2
+    atomic_attestation_failure client-completion
+  fi
   test "$(docker exec "$name" psql -v ON_ERROR_STOP=1 -U postgres -d rr_authority_gate -Atc \
     "SELECT string_agg(event,',' ORDER BY ordinal) FROM public.atomic_attestation_events")" = \
-    runtime_mutation,migration_drift
+    runtime_mutation,migration_drift || atomic_attestation_failure event-order
 
   # Runtime lock acquisition is bounded and fail-closed while a migration owns
   # the exclusive side of the protocol; its mutation statement never executes.
