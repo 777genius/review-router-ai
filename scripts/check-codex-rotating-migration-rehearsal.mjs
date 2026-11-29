@@ -6225,15 +6225,16 @@ function assertPrismaLockTimeoutEnvelope(
       historyEvidence,
       directLockTimeoutProof,
     }),
-    `${message}:${JSON.stringify(
-      prismaLockTimeoutFailureMarkers({
+    `${message}:${JSON.stringify({
+      ...prismaLockTimeoutFailureMarkers({
         result,
         output,
         migrationName,
         historyEvidence,
         directLockTimeoutProof,
       }),
-    )}`,
+      process: rehearsalProcessDiagnostic(result),
+    })}`,
   );
 }
 
