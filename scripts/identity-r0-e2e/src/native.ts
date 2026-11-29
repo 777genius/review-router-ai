@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { chromium, type Browser } from "playwright-core";
 import { Pool } from "pg";
 import { exerciseBrowser } from "./browser.ts";
+import { exerciseClosure } from "./closure.ts";
 import {
   clientId,
   consumerId,
@@ -24,6 +25,7 @@ import {
   origin,
   policyId,
   required,
+  terminalClientId,
 } from "./config.ts";
 import { command, ready, start, type OwnedProcess } from "./process.ts";
 import { writeRealm } from "./realm.ts";
@@ -53,7 +55,7 @@ function sourceLocation(error: unknown): string | undefined {
     .slice(1, 33)
     .flatMap((line) => {
       const match =
-        /^\s+at .+\/scripts\/identity-r0-e2e\/(src\/(?:adapter|admission|auth-options|browser|config|native|process|realm|source-custody|transaction)\.ts:\d{1,5}:\d{1,4})\)?$/u.exec(
+        /^\s+at .+\/scripts\/identity-r0-e2e\/(src\/(?:adapter|admission|auth-options|browser|closure|closure-authority|closure-response-loss|config|native|process|realm|source-custody|transaction)\.ts:\d{1,5}:\d{1,4})\)?$/u.exec(
           line,
         );
       return match?.[1] === undefined ? [] : [match[1]];
@@ -89,7 +91,7 @@ async function runNative(): Promise<void> {
     new Pool({
       connectionString: databaseUrl(
         "RR_R0_IDENTITY_DATABASE_URL",
-        "identity_r0_test",
+        "identity_test",
       ),
       max: 1,
       connectionTimeoutMillis: 2_000,
@@ -282,9 +284,16 @@ async function runNative(): Promise<void> {
       "Keycloak must have its own fresh TEST import directory",
     );
     const clientSecret = randomBytes(32).toString("hex");
+    const terminalSecret = randomBytes(32).toString("hex");
     const password = randomBytes(32).toString("hex");
     const createdRealmPath = join(imported, "identity-r0-test-realm.json");
-    await writeRealm(producer, createdRealmPath, clientSecret, password);
+    await writeRealm(
+      producer,
+      createdRealmPath,
+      clientSecret,
+      password,
+      terminalSecret,
+    );
     realmPath = createdRealmPath;
     const providerUrl = new URL(required("RR_R0_KEYCLOAK_DATABASE_URL"));
     const environment = {
@@ -355,6 +364,7 @@ async function runNative(): Promise<void> {
             providerControlPolicyId: policyId,
             policyVersion: "1",
           },
+          { kind: "terminal-workload", clientId: terminalClientId, consumerId },
         ]),
       },
     );
@@ -389,7 +399,23 @@ async function runNative(): Promise<void> {
     });
     stage = "browser-cases";
     interruption.signal.throwIfAborted();
-    const executing = exerciseBrowser(browser, database);
+    const executingBrowser = browser;
+    const executing = (async () => {
+      const originalCases = await exerciseBrowser(executingBrowser, database);
+      stage = "closure-cases";
+      const closureCases = await exerciseClosure(
+        executingBrowser,
+        database,
+        identityDatabase,
+        {
+          producer,
+          logs,
+          secret: terminalSecret,
+          signal: interruption.signal,
+        },
+      );
+      return [...originalCases, ...closureCases];
+    })();
     try {
       completed = await Promise.race([
         executing,
@@ -418,6 +444,10 @@ async function runNative(): Promise<void> {
       "absolute-session-expiry",
       "failed-logout-not-acknowledged",
       "live-local-logout",
+      "closure-lost-report-fenced",
+      "closure-repair-reconciled",
+      "closure-replay-stable",
+      "closed-account-login-rejected",
     ]);
     for (const child of processes) {
       assert.equal(

@@ -45,6 +45,11 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
+[Identity R5 terminal participation](2026-11-29-identity-r5-terminal-closure.md)
+adds a bounded auth-owned closure use case and TEST loss/reconciliation cases;
+current-source native qualification and ordinary rollout are pending. It
+reports only `repair-required` and introduces no production terminal worker.
+
 [Identity R0 compatibility](2026-11-28-identity-r0-compatibility.md) — isolated NextAuth/Keycloak/PostgreSQL/Connect/Chromium qualification passed all nine native cases, strict TypeScript before/after Next and owned-process cleanup. The permanent consumer workflow uses checked-in source and its native frozen lock; ordinary PR/main qualification remains pending. Repository CI only, with no application rollout or production policy selection.
 
 [Landing walkthrough update](2026-11-28-landing-video-update.md) — new Mux asset, Web rollout and production playback verification pending.

@@ -84,6 +84,48 @@ continue to use actual provider authentication and the public Identity service.
 
 ## TEST scope
 
+### Bounded R5 terminal participation candidate
+
+The current R5 extension uses the public auth application entry
+`consumeCentralClosures` and the actual R2 store. Its separately configured
+terminal client can list only its own captured closure participants and report
+`repair-required`. A complete page is validated before any local write. Each
+fence transaction commits before the remote report. A report failure returns
+no cursor; reconciliation restarts from the beginning of a later sweep. Local
+ownership, workspace membership and original session facts are retained.
+
+After the original nine cases, the fixture creates an empty browser context
+and performs a new real login. It verifies that cookie and its original local
+deadline are live before closing the central account through the unchanged
+producer-owned lifecycle CLI. The actual disposable Identity database is
+`identity_test` and the configured incarnation is `keycloak-test-v1`, as that
+CLI requires. The R0 realm, consumer and ordinary provider profile stay separate.
+The fixture checks the actual database name and configured public readiness
+before invoking the lifecycle operation; it does not widen a producer guard.
+
+The new cases are acceptance requirements, with native execution pending for
+this source change:
+
+| Case                            | Required witness                                                                                                                                                                                                                   |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `closure-lost-report-fenced`    | Real HTTP 200 plus separate typed public repair readback and local committed fence precede downstream response loss. The consumer receives a transport failure before its RPC deadline, while the original live cookie is refused. |
+| `closure-repair-reconciled`     | A newly constructed terminal adapter gets its own real workload grant, sees no pending item and reads the exact repair tuple. The retained local fence and session state are unchanged.                                            |
+| `closure-replay-stable`         | Exact local replay preserves the first recording timestamp; the typed public Connect response must confirm `accepted=true` for an identical repair report. Prior revocations, User, workspace and member rows are unchanged.       |
+| `closed-account-login-rejected` | A new actual browser/provider callback after closure creates no session or owner and cannot resurrect the retained account.                                                                                                        |
+
+The fault relay leaves the upstream response body opaque. Its positive delivery
+witness is the exact public repair readback, not an independently decoded ACK.
+Both upstream and downstream sockets and the first terminal adapter are stopped
+before reconstruction. This is an in-process composition restart. It does not
+qualify a process restart, a callback already in flight before closure, retained
+data erasure or a chosen retention policy. Existing R2 PostgreSQL tests separately
+exercise previously accepted application facts competing with closure; stored
+rows are not used to reconstruct a principal or fresh login authority here.
+The [R5 rollout record](../../ai-docs/deployments/2026-11-29-identity-r5-terminal-closure.md)
+tracks qualification and the remaining host integration.
+
+### Shared fixture limits
+
 The fixture's 20-second session cap and 2-second clock allowance are deliberately
 bounded TEST values. The session deadline is clipped
 to the real initial Identity status and admission deadlines. It selects no
@@ -275,7 +317,7 @@ remain generated files, and `.next/` remains a build cache; authored
 and after Next. `next-env.d.ts` is retained in the native artifact, not committed
 with references to a transient `.next` tree.
 Their database names are respectively `review_router_identity_r0_test`,
-`identity_r0_test` and `keycloak_identity_r0_test`. The RR database requires its
+`identity_test` and `keycloak_identity_r0_test`. The RR database requires its
 existing disposable PostgreSQL 17.5 profile from the `release-authority-pg17-contract`
 job in [CI](../../.github/workflows/ci.yml). The Identity and Keycloak databases
 require PostgreSQL 18.7 from the exact producer's runtime manifest. These are

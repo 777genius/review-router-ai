@@ -8,7 +8,7 @@ import type {
   CentralSessionTransactionPort,
 } from "@reviewrouter/features-auth/central-session";
 import type { Admission } from "./admission.ts";
-import { origin, sessionCookie } from "./config.ts";
+import { authorityId, origin, sessionCookie } from "./config.ts";
 
 export function digest(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -94,7 +94,7 @@ export class CallbackTransaction {
     assert.equal(this.proof, undefined);
     this.proof = proof;
     const reference = {
-      authorityId: "identity-r0",
+      authorityId,
       authorityIncarnation: proof.incarnation,
       accountId: proof.accountId,
     };

@@ -78,17 +78,17 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: identity_r0_test
+          POSTGRES_DB: identity_test
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U postgres -d identity_r0_test"
+          --health-cmd "pg_isready -U postgres -d identity_test"
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       SOURCE_REVISION: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
       PRODUCER_REVISION: a5cb13ddcf8208aba4aafea4cb5e42aa7fff70e6
       NEXT_TELEMETRY_DISABLED: "1"
       RR_R0_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5433/review_router_identity_r0_test
-      RR_R0_IDENTITY_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/identity_r0_test
+      RR_R0_IDENTITY_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/identity_test
       RR_R0_KEYCLOAK_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/keycloak_identity_r0_test
       FIXTURE_PATHS: |
         scripts/identity-r0-e2e/README.md
@@ -102,6 +102,9 @@ jobs:
         scripts/identity-r0-e2e/src/admission.ts
         scripts/identity-r0-e2e/src/auth-options.ts
         scripts/identity-r0-e2e/src/browser.ts
+        scripts/identity-r0-e2e/src/closure-authority.ts
+        scripts/identity-r0-e2e/src/closure-response-loss.ts
+        scripts/identity-r0-e2e/src/closure.ts
         scripts/identity-r0-e2e/src/config.ts
         scripts/identity-r0-e2e/src/native.ts
         scripts/identity-r0-e2e/src/process.ts
@@ -173,7 +176,7 @@ jobs:
           consumer = snapshot(root, os.environ["SOURCE_REVISION"])
           authority = snapshot(producer, os.environ["PRODUCER_REVISION"])
           paths = os.environ["FIXTURE_PATHS"].splitlines()
-          assert len(paths) == len(set(paths)) == 19
+          assert len(paths) == len(set(paths)) == 22
           assert all(path.startswith("scripts/identity-r0-e2e/") and ".." not in Path(path).parts for path in paths)
           lock_path = "scripts/identity-r0-e2e/pnpm-lock.yaml"
           native_paths = {lock_path, "scripts/identity-r0-e2e/next-env.d.ts", "scripts/identity-r0-e2e/tsconfig.tsbuildinfo"}
@@ -273,7 +276,7 @@ jobs:
           consumer_pnpm = os.environ["RR_R0_CONSUMER_PNPM"]
           producer_environment = dict(os.environ, PATH=str(Path(producer_pnpm).parent) + os.pathsep + os.environ["PATH"])
           consumer_environment = dict(os.environ, PATH=str(Path(consumer_pnpm).parent) + os.pathsep + os.environ["PATH"])
-          expected_cases = ["nonce-rejected", "state-rejected", "pkce-downgrade-rejected", "atomic-callback-rollback", "missing-email-resolved", "existing-cookie-not-reauthenticated", "absolute-session-expiry", "failed-logout-not-acknowledged", "live-local-logout"]
+          expected_cases = ["nonce-rejected", "state-rejected", "pkce-downgrade-rejected", "atomic-callback-rollback", "missing-email-resolved", "existing-cookie-not-reauthenticated", "absolute-session-expiry", "failed-logout-not-acknowledged", "live-local-logout", "closure-lost-report-fenced", "closure-repair-reconciled", "closure-replay-stable", "closed-account-login-rejected"]
           expected_postgres_cases = [
               "concurrent explicit first logins commit one stable owner and personal workspace",
               "keeps legacy native ownership separate and never provisions on missing existing binding",
@@ -315,12 +318,12 @@ jobs:
                               continue
                           if isinstance(value, dict) and value.get("identityR0") in {"passed", "failed"}:
                               if value["identityR0"] == "failed":
-                                  allowed = {"configuration", "source-provenance", "native-prerequisites", "isolated-schema", "keycloak-start", "identity-start", "next-start", "browser-cases", "native-cleanup", "source-custody"}
+                                  allowed = {"configuration", "source-provenance", "native-prerequisites", "isolated-schema", "keycloak-start", "identity-start", "next-start", "browser-cases", "closure-cases", "native-cleanup", "source-custody"}
                                   status = {"identityR0": "failed", "stage": value.get("stage") if value.get("stage") in allowed else "unknown"}
                                   if value.get("primaryStage") in allowed:
                                       status["primaryStage"] = value["primaryStage"]
                                   location = value.get("primaryLocation")
-                                  if isinstance(location, str) and re.fullmatch(r"src/(?:adapter|admission|auth-options|browser|config|native|process|realm|source-custody|transaction)\.ts:[0-9]{1,5}:[0-9]{1,4}", location):
+                                  if isinstance(location, str) and re.fullmatch(r"src/(?:adapter|admission|auth-options|browser|closure|closure-authority|closure-response-loss|config|native|process|realm|source-custody|transaction)\.ts:[0-9]{1,5}:[0-9]{1,4}", location):
                                       status["primaryLocation"] = location
                                   shutdown = value.get("shutdown")
                                   if isinstance(shutdown, list) and len(shutdown) <= 3:
@@ -337,7 +340,7 @@ jobs:
                                               continue
                                           observed = {key: child[key] for key in ["service", "runningBeforeStop", "exitCode", "signalCode", "result"]}
                                           location = child.get("location")
-                                          if isinstance(location, str) and re.fullmatch(r"src/(?:adapter|admission|auth-options|browser|config|native|process|realm|source-custody|transaction)\.ts:[0-9]{1,5}:[0-9]{1,4}", location):
+                                          if isinstance(location, str) and re.fullmatch(r"src/(?:adapter|admission|auth-options|browser|closure|closure-authority|closure-response-loss|config|native|process|realm|source-custody|transaction)\.ts:[0-9]{1,5}:[0-9]{1,4}", location):
                                               observed["location"] = location
                                           status["shutdown"].append(observed)
                                   statuses.append(status)
@@ -404,6 +407,16 @@ jobs:
               assert sorted(central) == sorted(expected_postgres_cases)
               (artifact / "auth-postgres.json").write_bytes(postgres_report.read_bytes())
               results["authPostgres"] = {"centralCases": len(central), "passedTests": len(assertions), "pendingTests": 0}
+              closure_report = temporary / "rr-r0-auth-closure-unit.json"
+              phase("auth-closure-unit", [consumer_pnpm, "exec", "vitest", "run", "packages/features/auth/src/tests/consume-central-closures.test.ts", "--reporter=json", "--outputFile=" + str(closure_report)], root, 60, environment=consumer_environment)
+              assert 0 < closure_report.stat().st_size <= 1_048_576
+              closure = json.loads(closure_report.read_bytes())
+              closure_cases = [case for suite in closure["testResults"] for case in suite["assertionResults"]]
+              assert closure["success"] is True and closure["numPassedTests"] == closure["numTotalTests"] == len(closure_cases) == 8
+              assert closure["numPendingTests"] == closure["numTodoTests"] == 0
+              assert len(closure["testResults"]) == 1 and Path(closure["testResults"][0]["name"]).relative_to(root).as_posix() == "packages/features/auth/src/tests/consume-central-closures.test.ts"
+              assert all(case["status"] == "passed" for case in closure_cases)
+              results["authClosureUnit"] = {"passedTests": len(closure_cases), "pendingTests": 0}
               lock_digest = hashlib.sha256((fixture / "pnpm-lock.yaml").read_bytes()).hexdigest()
               phase("fixture-frozen-install", [consumer_pnpm, "install", "--ignore-workspace", "--ignore-scripts", "--frozen-lockfile"], fixture)
               assert hashlib.sha256((fixture / "pnpm-lock.yaml").read_bytes()).hexdigest() == lock_digest

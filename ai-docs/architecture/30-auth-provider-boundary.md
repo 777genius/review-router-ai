@@ -106,8 +106,19 @@ if no local User was provisioned. The same account lock serializes new admission
 with closure. Recording the fence closes the retained binding and revokes its
 sessions atomically; exact replay preserves the original recording time, while
 a conflicting tuple fails. This operation neither erases product data nor
-reports an upstream outcome. A future terminal consumer must commit the local
-fence before reporting through its separately authorized transport.
+reports an upstream outcome.
+
+The bounded `consumeCentralClosures` application use case consumes one page
+through an auth-owned terminal port. It validates the complete page before
+writing, commits each exact fence, then reports only `repair-required`. A failed
+or uncertain report returns no advanced cursor. A later sweep starts from an
+empty cursor; pending-page absence alone is not evidence of delivery. The TEST
+adapter maps the fixed public Identity candidate into local types using a
+separate terminal credential. Consumer identity comes from the authority's
+trusted client mapping. No generated DTO, provider SDK, credential or transport
+enters the application use case. The current production host has no terminal
+worker or automatic erasure path; see the
+[R5 terminal participation record](../deployments/2026-11-29-identity-r5-terminal-closure.md).
 
 The [real R0 fixture](../../scripts/identity-r0-e2e/README.md) consumes this public
 port using actual NextAuth, Identity, Keycloak and PostgreSQL. The application

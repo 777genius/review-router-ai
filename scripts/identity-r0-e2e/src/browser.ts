@@ -7,7 +7,7 @@ import { digest } from "./transaction.ts";
 
 type Alteration = "none" | "nonce" | "state" | "pkce-downgrade";
 
-interface SessionRow {
+export interface SessionRow {
   readonly id: string;
   readonly user_id: string;
   readonly token_digest: string;
@@ -40,7 +40,7 @@ async function csrf(context: BrowserContext): Promise<string> {
   return value.csrfToken;
 }
 
-async function signIn(
+export async function signIn(
   context: BrowserContext,
   alteration: Alteration,
 ): Promise<Page> {
@@ -113,7 +113,10 @@ async function counts(database: Pool): Promise<void> {
   ]);
 }
 
-async function session(database: Pool, token: string): Promise<SessionRow> {
+export async function session(
+  database: Pool,
+  token: string,
+): Promise<SessionRow> {
   const result = await database.query<SessionRow>(
     `SELECT s."id", s."userId" AS user_id, s."tokenDigest" AS token_digest,
             s."expiresAt" AS expires_at, s."revokedAt" AS revoked_at,
@@ -139,7 +142,7 @@ async function session(database: Pool, token: string): Promise<SessionRow> {
   return row;
 }
 
-async function publicSession(
+export async function publicSession(
   context: BrowserContext,
   token?: string,
 ): Promise<unknown> {
@@ -153,7 +156,7 @@ async function publicSession(
   return value;
 }
 
-async function token(context: BrowserContext): Promise<string> {
+export async function token(context: BrowserContext): Promise<string> {
   const values = (await context.cookies(origin)).filter(
     (cookie) => cookie.name === sessionCookie,
   );
@@ -166,7 +169,7 @@ async function token(context: BrowserContext): Promise<string> {
   return cookie.value;
 }
 
-function missingEmail(value: unknown, expires: Date): void {
+export function missingEmail(value: unknown, expires: Date): void {
   assert.ok(
     value !== null &&
       typeof value === "object" &&
