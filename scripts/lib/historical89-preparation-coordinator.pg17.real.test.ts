@@ -71,9 +71,9 @@ describe.skipIf(!adminUrl && !requiredInCi)(
         const versions = await connection.$queryRawUnsafe<
           readonly { version: number }[]
         >("SELECT current_setting('server_version_num')::integer AS version");
-        expect(versions.map(({ version }) => Math.floor(version / 10_000))).toEqual(
-          [17],
-        );
+        expect(
+          versions.map(({ version }) => Math.floor(version / 10_000)),
+        ).toEqual([17]);
         await connection.$executeRawUnsafe(
           "CREATE TABLE public.rr_historical89_archive_probe (id integer PRIMARY KEY, captured_at timestamp with time zone NOT NULL)",
         );
@@ -153,9 +153,9 @@ describe.skipIf(!adminUrl && !requiredInCi)(
         expect(dump[2]?.env?.PGOPTIONS).toBeUndefined();
         expect(dump[1]).toContain("--format=custom");
         expect(dump[1]).toContain("--no-password");
-        expect(
-          dump[1]?.some((arg) => /^postgres(?:ql)?:\/\//u.test(arg)),
-        ).toBe(false);
+        expect(dump[1]?.some((arg) => /^postgres(?:ql)?:\/\//u.test(arg))).toBe(
+          false,
+        );
         expect(
           [dump, encrypt, decrypt, list].map((call) => call[2]?.timeout),
         ).toEqual([600_000, 600_000, 600_000, 120_000]);
@@ -163,7 +163,9 @@ describe.skipIf(!adminUrl && !requiredInCi)(
         expect(decrypt[1]?.at(-1)).toBe("/proc/self/fd/3");
         expect(list[1]).toEqual(["--list"]);
         const listing = String(results[3]?.stdout ?? "");
-        expect(listing).toContain(" TABLE public rr_historical89_archive_probe ");
+        expect(listing).toContain(
+          " TABLE public rr_historical89_archive_probe ",
+        );
         expect(listing).toContain(
           " TABLE DATA public rr_historical89_archive_probe ",
         );
@@ -181,9 +183,9 @@ describe.skipIf(!adminUrl && !requiredInCi)(
           capturedAt: statSync(ciphertext).mtime.toISOString(),
         });
         expect(journal.get("recovery")).toEqual(metadata);
-        expect(await verifyHistorical89RetainedBackup(journal, metadata)).toEqual(
-          metadata,
-        );
+        expect(
+          await verifyHistorical89RetainedBackup(journal, metadata),
+        ).toEqual(metadata);
 
         const passfile = dump[2]?.env?.PGPASSFILE;
         const plain = encrypt[1]?.at(-1);
