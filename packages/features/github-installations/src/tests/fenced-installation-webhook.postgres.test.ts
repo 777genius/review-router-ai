@@ -50,6 +50,7 @@ test("fenced installation webhook on isolated PostgreSQL", () => {
       CREATE TABLE "GitHubInstallation" (id TEXT PRIMARY KEY, "workspaceId" TEXT NOT NULL, "githubInstallationId" BIGINT UNIQUE NOT NULL, "accountLogin" TEXT NOT NULL, "accountType" TEXT NOT NULL, "accountAvatarUrl" TEXT, "repositorySelection" TEXT NOT NULL, "inventoryGeneration" BIGINT DEFAULT 0, status "GitHubInstallationStatus" DEFAULT 'active', "createdAt" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP);
       CREATE TYPE "WorkspaceRole" AS ENUM ('owner','admin','member');
       CREATE TABLE "User" (id TEXT PRIMARY KEY, "githubUserId" BIGINT UNIQUE, "githubLogin" TEXT, "primaryEmail" TEXT, "avatarUrl" TEXT, "createdAt" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP);
+      CREATE TABLE "GitHubUserAuthorization" (id TEXT PRIMARY KEY, "userId" TEXT NOT NULL, "githubUserId" BIGINT NOT NULL);
       CREATE TABLE "WorkspaceMember" (id TEXT PRIMARY KEY, "workspaceId" TEXT, "userId" TEXT, "githubLogin" TEXT, role "WorkspaceRole", "createdAt" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP, UNIQUE("workspaceId","userId"), UNIQUE("workspaceId","githubLogin"));
       CREATE TABLE "RepositoryPermissionCache" ("githubInstallationId" BIGINT);
       CREATE TABLE "RepositoryConnection" (id TEXT PRIMARY KEY, "workspaceId" TEXT, "installationId" TEXT, "scmRepositoryIdentityId" TEXT, selected BOOLEAN, "updatedAt" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP);
@@ -262,6 +263,64 @@ test("fenced installation webhook on isolated PostgreSQL", () => {
         )
       ).rows[0].role,
     ).toBe("owner");
+  });
+
+  it("rolls back a conflicting SCM-only installation owner without a processed delivery", async () => {
+    await pool.query(`
+      INSERT INTO "User" (id,"githubLogin") VALUES ('scm-only-owner','scm-only');
+      INSERT INTO "GitHubUserAuthorization" VALUES ('scm-only-grant','scm-only-owner',777)`);
+    const source = envelope("scm-owner-conflict");
+    const event = {
+      ...source,
+      eventName: "installation" as const,
+      payload: {
+        ...source.payload,
+        action: "created",
+        sender: { id: 777, login: "scm-only" },
+        installation: {
+          ...source.payload.installation,
+          account: { login: "refused-team", type: "Organization" },
+        },
+      },
+    };
+    const snapshot = async () =>
+      (
+        await pool.query(`SELECT jsonb_build_object(
+        'users',(SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM "User" x),
+        'grants',(SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM "GitHubUserAuthorization" x),
+        'members',(SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM "WorkspaceMember" x),
+        'workspaces',(SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM "Workspace" x),
+        'installations',(SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM "GitHubInstallation" x),
+        'permissions',(SELECT jsonb_agg(to_jsonb(x)) FROM "RepositoryPermissionCache" x),
+        'outbox',(SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM "OutboxEvent" x)
+      ) AS facts`)
+      ).rows[0].facts;
+    const before = await snapshot();
+    const claim = await beginFencedWebhookDelivery(
+      prisma,
+      {
+        deliveryId: event.deliveryId,
+        eventName: event.eventName,
+        action: event.payload.action,
+        installationId: "42",
+        payloadHash: event.payloadHash,
+      },
+      "a".repeat(64),
+      10000,
+      "d".repeat(64),
+    );
+    await expect(
+      handleFencedInstallationWebhook(prisma, event, claim, clock),
+    ).rejects.toThrow("external_identity_owner_conflict");
+    expect(await snapshot()).toEqual(before);
+    expect(
+      (
+        await pool.query(
+          'SELECT status::text,"processedAt" FROM "GitHubWebhookDelivery" WHERE "deliveryId"=$1',
+          [event.deliveryId],
+        )
+      ).rows[0],
+    ).toEqual({ status: "processing", processedAt: null });
   });
 
   it("removes installation access and repository selection together", async () => {

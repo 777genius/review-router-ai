@@ -108,6 +108,7 @@ model User {
   externalIdentities         UserExternalIdentity[]
   centralAccountBindings     CentralAccountBinding[]
   githubAuthorizations       GitHubUserAuthorization[]
+  githubConnectionIntents    GitHubConnectionIntent[]
   gitLabInstallations        GitLabInstallation[]
   repositoryPermissionCaches RepositoryPermissionCache[]
   memoryItems                MemoryItem[]
@@ -385,10 +386,40 @@ model UserExternalIdentity {
   @@index([provider, login])
 }
 
+// A logout generation cannot create new SCM consent after pending work is cancelled.
+// Retain this denial independently from identity sessions and established grants.
+model GitHubConsentSessionFence {
+  sessionDigest String   @id @db.Char(64)
+  closedAt      DateTime @db.Timestamptz(3)
+}
+
+// Finite, one-use product consent; it never authenticates or creates a User.
+model GitHubConnectionIntent {
+  stateDigest         String   @id @db.Char(64)
+  userId              String
+  sessionDigest       String   @db.Char(64)
+  appSlug             String   @db.VarChar(256)
+  clientId            String   @db.VarChar(256)
+  callbackUrl         String   @db.VarChar(2048)
+  purpose             String   @db.VarChar(32)
+  expectedRevision    Int?
+  expectedGithubUserId BigInt?
+  encryptedVerifier   String?
+  status              String   @db.VarChar(16)
+  createdAt           DateTime @db.Timestamptz(3)
+  expiresAt           DateTime @db.Timestamptz(3)
+  claimedAt           DateTime? @db.Timestamptz(3)
+  completedAt         DateTime? @db.Timestamptz(3)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  @@index([userId, appSlug, expiresAt])
+  @@index([sessionDigest, status])
+}
+
 model GitHubUserAuthorization {
   id                    String    @id @default(cuid())
   userId                String
   githubUserId          BigInt
+  githubLogin           String?
   appSlug               String
   revision              Int       @default(0)
   refreshAttemptId      String?

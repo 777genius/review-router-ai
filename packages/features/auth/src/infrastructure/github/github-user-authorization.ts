@@ -333,16 +333,17 @@ export async function revokeGitHubUserAuthorization(input: {
   const appSlug =
     input.authority?.appSlug ??
     resolveGitHubUserAuthorizationAppSlug(input.env);
-  const users = await input.prisma.user.findMany({
-    where: { githubUserId: BigInt(input.githubUserId) },
-    select: { id: true },
+  const authorizations = await input.prisma.gitHubUserAuthorization.findMany({
+    where: { githubUserId: BigInt(input.githubUserId), appSlug },
+    select: { userId: true },
   });
-  if (users.length === 0) return false;
-  const userIds = users.map((user) => user.id);
+  if (authorizations.length === 0) return false;
+  const userIds = authorizations.map((authorization) => authorization.userId);
   return input.prisma.$transaction(async (tx) => {
     const changed = await tx.gitHubUserAuthorization.updateMany({
       where: {
         appSlug,
+        githubUserId: BigInt(input.githubUserId),
         userId: { in: userIds },
         revokedAt: null,
         ...(input.authority

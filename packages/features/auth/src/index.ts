@@ -12,6 +12,10 @@ export * from "./application/use-cases/assert-workspace-admin-allowed";
 export * from "./application/use-cases/assert-workspace-mutation-allowed";
 export * from "./application/use-cases/list-visible-workspace-scope";
 export * from "./infrastructure/prisma/prisma-user-repository";
+export {
+  assertGitHubIdentityOwner,
+  lockExternalIdentityOwner,
+} from "./infrastructure/prisma/external-identity-owner";
 export * from "./infrastructure/prisma/prisma-workspace-membership-repository";
 export * from "./infrastructure/prisma/prisma-workspace-access-repository";
 export * from "./infrastructure/github/token-crypto";

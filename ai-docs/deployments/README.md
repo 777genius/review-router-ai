@@ -45,6 +45,12 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
+[Identity R4 explicit GitHub consent](2026-11-29-identity-r4-github-consent.md)
+separates sign-in from repository grants and adds migration `000170`, revision-fenced
+reconnect/disconnect and consent-only logout generations. Source qualification,
+callback registration, ordinary rollout and environment evidence remain pending;
+the existing GitLab connection path is unchanged by this increment.
+
 [Identity R3 TEST live proof](2026-11-29-identity-r3-live-proof.md)
 adds the accepted public P5 pin to the existing isolated Next host and requires
 actual process-restart denial while original facts remain live, followed by a

@@ -1,0 +1,157 @@
+import {
+  Issuer,
+  custom,
+  generators,
+  type BaseClient,
+  type TokenSet,
+} from "openid-client";
+import type { GitHubConnectionOAuthPort } from "../../application/ports/github-connection-port";
+import {
+  GitHubConnectionFailure,
+  type GitHubConnectionConfiguration,
+  type GitHubConnectionGrant,
+  type GitHubConsentClaim,
+  type GitHubConsentStart,
+} from "../../domain/github-connection";
+
+/** OAuth protocol belongs to the pinned public client; credentials stay server-side. */
+export class OpenIdGitHubConnectionOAuth implements GitHubConnectionOAuthPort {
+  private readonly client: BaseClient;
+  private readonly configuration: GitHubConnectionConfiguration;
+
+  constructor(
+    configuration: GitHubConnectionConfiguration,
+    clientSecret: string,
+    // Tests supply an actual loopback OAuth server through the public Issuer API.
+    issuer = new Issuer({
+      issuer: "https://github.com",
+      authorization_endpoint: "https://github.com/login/oauth/authorize",
+      token_endpoint: "https://github.com/login/oauth/access_token",
+    }),
+    private readonly userUrl = "https://api.github.com/user",
+  ) {
+    this.configuration = Object.freeze({ ...configuration });
+    this.client = new issuer.Client({
+      client_id: configuration.clientId,
+      client_secret: clientSecret,
+      redirect_uris: [configuration.callbackUrl],
+      response_types: ["code"],
+      token_endpoint_auth_method: "client_secret_post",
+    });
+    this.client[custom.http_options] = () => ({ timeout: 5_000 });
+  }
+
+  begin(): GitHubConsentStart {
+    const state = generators.state();
+    const verifier = generators.codeVerifier();
+    const authorizationUrl = new URL(
+      this.client.authorizationUrl({
+        state,
+        code_challenge: generators.codeChallenge(verifier),
+        code_challenge_method: "S256",
+        redirect_uri: this.configuration.callbackUrl,
+      }),
+    );
+    // GitHub App permissions are configured on the App, not OAuth scopes.
+    authorizationUrl.searchParams.delete("scope");
+    return { state, verifier, authorizationUrl: authorizationUrl.href };
+  }
+
+  async exchange(input: {
+    readonly state: string;
+    readonly code: string;
+    readonly issuer?: string;
+    readonly claim: GitHubConsentClaim;
+  }): Promise<GitHubConnectionGrant> {
+    const config = input.claim.configuration;
+    if (
+      config.appSlug !== this.configuration.appSlug ||
+      config.clientId !== this.configuration.clientId ||
+      config.callbackUrl !== this.configuration.callbackUrl
+    )
+      throw new GitHubConnectionFailure("intent-unavailable");
+    const startedAt = Date.now();
+    try {
+      const tokens = await this.client.oauthCallback(
+        config.callbackUrl,
+        {
+          state: input.state,
+          code: input.code,
+          ...(input.issuer === undefined ? {} : { iss: input.issuer }),
+        },
+        {
+          state: input.state,
+          code_verifier: input.claim.verifier,
+          response_type: "code",
+        },
+      );
+      if (!tokens.access_token || tokens.token_type?.toLowerCase() !== "bearer")
+        throw new GitHubConnectionFailure("provider-invalid");
+      const response = await this.client.requestResource(this.userUrl, tokens, {
+        method: "GET",
+        headers: {
+          Accept: "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28",
+        },
+      });
+      if (
+        response.statusCode !== 200 ||
+        !response.body ||
+        response.body.length > 16_384
+      )
+        throw new GitHubConnectionFailure("provider-invalid");
+      const profile: unknown = JSON.parse(response.body.toString("utf8"));
+      if (
+        profile === null ||
+        typeof profile !== "object" ||
+        !("id" in profile) ||
+        !("login" in profile) ||
+        typeof profile.id !== "number" ||
+        !Number.isSafeInteger(profile.id) ||
+        profile.id <= 0 ||
+        typeof profile.login !== "string"
+      )
+        throw new GitHubConnectionFailure("provider-invalid");
+      return {
+        githubUserId: String(profile.id),
+        login: profile.login,
+        accessToken: tokens.access_token,
+        refreshToken: tokens.refresh_token ?? null,
+        accessTokenExpiresAt: accessDeadline(tokens, startedAt),
+        refreshTokenExpiresAt: durationDeadline(
+          tokens.refresh_token_expires_in,
+          startedAt,
+        ),
+      };
+    } catch (error) {
+      if (error instanceof GitHubConnectionFailure) throw error;
+      // Provider error bodies and tokens never become a public error or a log.
+      throw new GitHubConnectionFailure("provider-unavailable");
+    }
+  }
+}
+
+function durationDeadline(seconds: unknown, startedAt: number): Date | null {
+  if (seconds === undefined) return null;
+  if (
+    typeof seconds !== "number" ||
+    !Number.isSafeInteger(seconds) ||
+    seconds <= 0 ||
+    !Number.isSafeInteger(startedAt + seconds * 1_000)
+  )
+    throw new GitHubConnectionFailure("provider-invalid");
+  const date = new Date(startedAt + seconds * 1_000);
+  if (!Number.isFinite(date.getTime()))
+    throw new GitHubConnectionFailure("provider-invalid");
+  return date;
+}
+
+function accessDeadline(tokens: TokenSet, startedAt: number): Date | null {
+  const duration = durationDeadline(tokens.expires_in, startedAt);
+  if (tokens.expires_at === undefined) return duration;
+  if (!Number.isSafeInteger(tokens.expires_at) || tokens.expires_at <= 0)
+    throw new GitHubConnectionFailure("provider-invalid");
+  return new Date(
+    Math.min(tokens.expires_at * 1_000, duration?.getTime() ?? Infinity),
+  );
+}

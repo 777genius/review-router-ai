@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { signIn, signOut } from "next-auth/react";
+import { signIn } from "next-auth/react";
 import { Button, type ButtonProps } from "@reviewrouter/ui";
+import { endBrowserSession } from "../src/auth/browser-sign-out";
+import { showActionToast } from "./action-toast";
 
 type GitHubSignInButtonProps = Omit<
   ButtonProps,
@@ -151,9 +153,17 @@ export function GitHubSignOutButton({
       disabled={pending || props.disabled}
       onClick={() => {
         setPending(true);
-        void signOut({ callbackUrl }).finally(() => {
-          setPending(false);
-        });
+        void endBrowserSession(callbackUrl)
+          .catch(() => {
+            showActionToast({
+              tone: "danger",
+              title: "Sign out unavailable",
+              body: "Sign out could not be confirmed. Please try again.",
+            });
+          })
+          .finally(() => {
+            setPending(false);
+          });
       }}
     >
       {pending ? <ButtonPendingLabel label={pendingLabel} /> : children}

@@ -68,8 +68,8 @@ export function ConnectSourceDialog({
                 Add repositories from GitHub or GitLab
               </DialogTitle>
               <DialogDescription className="mt-2 max-w-3xl text-sm leading-6 text-slate-300">
-                Source login connects identity and metadata only. Runtime tokens
-                and Codex auth are written directly to your CI provider.
+                Source consent is separate from sign-in. Runtime tokens and
+                Codex auth are written directly to your CI provider.
               </DialogDescription>
             </div>
 
@@ -77,16 +77,16 @@ export function ConnectSourceDialog({
               <SourceOption
                 icon={<GitBranch aria-hidden="true" className="size-5" />}
                 title="GitHub"
-                body="Install or update the GitHub App for a personal account or organization."
+                body="Approve your GitHub connection, then choose App access and repositories."
                 action={
                   appInstallUrl ? (
                     <LinkButton
-                      href={appInstallUrl}
+                      href="/connections"
                       size="sm"
                       className="w-full justify-center rounded-xl"
                     >
                       <span className="inline-flex items-center gap-2">
-                        <span>Continue with GitHub App</span>
+                        <span>Connect GitHub</span>
                         <ArrowRight aria-hidden="true" className="size-4" />
                       </span>
                     </LinkButton>

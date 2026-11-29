@@ -1,4 +1,5 @@
 import type { NextAuthOptions } from "next-auth";
+import { randomUUID } from "node:crypto";
 import GitHubProvider from "next-auth/providers/github";
 import type { OAuthConfig } from "next-auth/providers/oauth";
 import {
@@ -10,7 +11,7 @@ import {
   PrismaWorkspaceMembershipRepository,
 } from "@reviewrouter/features-auth";
 import { getPrisma } from "../server/prisma";
-import { saveGitHubUserAuthorizationFromAccount } from "../server/github-user-authorization";
+import { PrismaGitHubConnectionStore } from "@reviewrouter/features-auth/github-connection";
 import {
   isGitHubAuthConfigured,
   isGitLabAuthConfigured,
@@ -50,14 +51,9 @@ export const authOptions: NextAuthOptions = {
       const memberships = new PrismaWorkspaceMembershipRepository(prisma);
 
       if (message.account.provider === "github") {
-        const principal = await linkGitHubIdentity(
-          parseNextAuthGitHubProfile(message.profile),
-          { users, memberships },
-        );
-        await saveGitHubUserAuthorizationFromAccount({
-          prisma,
-          principal,
-          account: message.account,
+        await linkGitHubIdentity(parseNextAuthGitHubProfile(message.profile), {
+          users,
+          memberships,
         });
         return;
       }
@@ -67,9 +63,20 @@ export const authOptions: NextAuthOptions = {
         memberships,
       });
     },
+    async signOut(message) {
+      if ("token" in message && typeof message.token?.scmSessionId === "string")
+        await new PrismaGitHubConnectionStore(getPrisma()).cancelSession(
+          message.token.scmSessionId,
+        );
+    },
   },
   callbacks: {
     async jwt({ token, profile, account }) {
+      if (
+        profile &&
+        (account?.provider === "github" || account?.provider === "gitlab")
+      )
+        token.scmSessionId = randomUUID();
       if (account?.provider === "github" && profile) {
         const identity = parseNextAuthGitHubProfile(profile);
         token.sourceProvider = "github";
@@ -140,7 +147,7 @@ function buildAuthProviders(): NextAuthOptions["providers"] {
         clientSecret: readOptionalAuthEnv("GITHUB_APP_CLIENT_SECRET"),
         authorization: {
           params: {
-            scope: "read:user user:email repo",
+            scope: "read:user user:email",
           },
         },
       }),

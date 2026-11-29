@@ -4,6 +4,10 @@ import type { ExternalIdentity } from "../../domain/external-identity";
 import type { GitHubExternalIdentity } from "../../domain/github-external-identity";
 import { gitHubIdentityToExternalIdentity } from "../../domain/github-external-identity";
 import type { UserRepositoryPort } from "../../application/ports/user-repository-port";
+import {
+  assertGitHubIdentityOwner,
+  lockExternalIdentityOwner,
+} from "./external-identity-owner";
 
 export class PrismaUserRepository implements UserRepositoryPort {
   constructor(private readonly prisma: PrismaClient) {}
@@ -26,19 +30,12 @@ export class PrismaUserRepository implements UserRepositoryPort {
       provider: snapshot.provider,
       externalUserId: snapshot.externalUserId,
     };
-    const lockKey = `auth-external-identity-v1:${JSON.stringify([
-      key.provider,
-      key.externalUserId,
-    ])}`;
 
     return this.prisma.$transaction(
       async (tx) => {
         // The identity may not exist yet. Serialize its creation, then reread
         // at ReadCommitted so a waiter observes the preceding owner's commit.
-        await tx.$queryRaw`
-          SELECT 1 AS "locked"
-          FROM pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))
-        `;
+        await lockExternalIdentityOwner(tx, key.provider, key.externalUserId);
         const existingIdentity = await tx.userExternalIdentity.findUnique({
           where: { provider_externalUserId: key },
           select: { userId: true, user: { select: { githubUserId: true } } },
@@ -49,6 +46,21 @@ export class PrismaUserRepository implements UserRepositoryPort {
           existingIdentity.user.githubUserId !== BigInt(snapshot.externalUserId)
         ) {
           throw new Error("external_identity_owner_conflict");
+        }
+        if (snapshot.provider === "github") {
+          const knownUserId =
+            existingIdentity?.userId ??
+            (
+              await tx.user.findUnique({
+                where: { githubUserId: BigInt(snapshot.externalUserId) },
+                select: { id: true },
+              })
+            )?.id;
+          await assertGitHubIdentityOwner(
+            tx,
+            BigInt(snapshot.externalUserId),
+            knownUserId,
+          );
         }
 
         const user = existingIdentity

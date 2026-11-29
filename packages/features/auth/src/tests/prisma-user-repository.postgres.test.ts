@@ -357,6 +357,11 @@ const schema = [
     "createdAt" timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" timestamp(3) NOT NULL,
     UNIQUE ("provider", "externalUserId"), UNIQUE ("userId", "provider")
   )`,
+  `CREATE TABLE "GitHubUserAuthorization" (
+    "id" text PRIMARY KEY,
+    "userId" text NOT NULL REFERENCES "User"("id") ON DELETE CASCADE,
+    "githubUserId" bigint NOT NULL
+  )`,
   `CREATE TABLE "Workspace" (
     "id" text PRIMARY KEY, "slug" text NOT NULL UNIQUE, "name" text NOT NULL,
     "reviewDraftPullRequests" boolean NOT NULL DEFAULT true,
