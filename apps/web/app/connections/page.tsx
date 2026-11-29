@@ -94,7 +94,7 @@ export default async function ConnectionsPage({
         <Card className="space-y-5">
           <div className="space-y-2">
             <h2 className="text-xl font-semibold text-cyan-50">GitHub</h2>
-            <p className="text-sm leading-6 text-slate-300">
+            <p className="text-sm leading-6 text-slate-300 [overflow-wrap:anywhere]">
               {connection?.state === "connected"
                 ? `Connected${connection.login ? ` as ${connection.login}` : ""}.`
                 : connection?.state === "reconnect-required"
