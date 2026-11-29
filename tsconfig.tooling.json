@@ -22,6 +22,7 @@
     "scripts/activate-review-history.ts",
     "scripts/context-tools-e2e/**/*.ts",
     "scripts/update-mcp-catalog.ts",
+    "scripts/lib/historical89-preparation-coordinator.pg17.real.test.ts",
     "scripts/lib/module-import-specifiers.ts",
     "scripts/lib/module-import-specifiers.test.ts",
     "scripts/lib/next-generated-env.ts",
