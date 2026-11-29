@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sanitizedDiagnosticError } from "../../packages/features/release-rollout/src/domain/sanitized-diagnostic.js";
+import { canonicalPrismaDatabaseUrl } from "../../packages/platform/db/src/canonical-prisma-database-url.ts";
 
 const allowedSslModes = new Set([
   "disable",
@@ -217,7 +218,7 @@ export function createDatabaseCredentialBoundary(
   parseDatabaseUrl(databaseUrl);
   const directory = mkdtempSync(join(tmpdir(), "rr-database-credential-"));
   const credentialFile = join(directory, "database-url");
-  writeFileSync(credentialFile, String(databaseUrl), {
+  writeFileSync(credentialFile, canonicalPrismaDatabaseUrl(databaseUrl), {
     mode: 0o600,
     flag: "wx",
   });
