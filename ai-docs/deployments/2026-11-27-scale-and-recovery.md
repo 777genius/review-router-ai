@@ -36,7 +36,7 @@
 - Dependencies: preserve the already merged
   [multi-tenant reliability work](2026-11-25-multi-tenant-reliability.md);
   complete exact-head qualification before release selection.
-- Last updated: `2026-11-27`.
+- Last updated: `2026-11-29`.
 
 ## Current integration status
 
@@ -159,6 +159,101 @@ Before a separately authorized webhook rollout, follow the
 [webhook writer-drain and grant procedure](2026-11-27-webhook-effect-fence.md)
 in addition to this record's index/API/Web/worker procedure. No staging or
 production rollout was performed by this merge task.
+
+## Bounded dependency security follow-up (2026-11-29)
+
+The corrections from helper sources
+`311650d8af3c31136e1a78a22101c37fe48fa772` and
+`69670f28f7f08754fbc77671015f6f5cc2f81e76` are reconciled with the Foundation
+4.1 aggregate `230741c966ad76d7ca6b5cc503efd769732dee59`. They update the
+affected dependency entries and required child dependencies:
+
+- `source-map-js` resolves to the first patched `1.2.2` for
+  [GHSA-68fv-2mgg-jv7q](https://github.com/advisories/GHSA-68fv-2mgg-jv7q),
+  including the existing Next/PostCSS dependency path.
+- The root and six feature manifests select exact Vitest `4.1.12`; its coupled
+  packages, including `@vitest/mocker`, use that version. This covers
+  [GHSA-82fw-gwwq-j7x9](https://github.com/advisories/GHSA-82fw-gwwq-j7x9) and
+  [GHSA-qxg6-89mg-rqv8](https://github.com/advisories/GHSA-qxg6-89mg-rqv8).
+  The current lint/format fixture admission pin follows the same version;
+  historical `4.1.10` receipts retain their original source bindings.
+- Vite resolves to `8.1.7`, covering the five previously reported `8.1.5`
+  advisories and the newer critical
+  [GHSA-p4f5-76q4-ffq7](https://github.com/vitejs/vite/security/advisories/GHSA-p4f5-76q4-ffq7).
+  This fix requires the patched Rolldown 1.1 dependency line, starting at
+  `1.1.7`; the generated lock selects `1.1.8` and matching native bindings.
+  The advisory concerns an explicitly network-exposed Vite dev server;
+  the bounded inspection of this repository's Node test configurations does
+  not establish production exposure.
+- The shared PostCSS override selects `8.5.23`, matching Next `16.4.6`'s
+  exact dependency and Vite `8.1.7`'s compatible range. The Vite-specific
+  PostCSS override is removed. Both previous `8.5.14` and `8.5.17` resolutions
+  fall within
+  [GHSA-r28c-9q8g-f849](https://github.com/postcss/postcss/security/advisories/GHSA-r28c-9q8g-f849);
+  the first patched version is `8.5.18`. Selecting `8.5.23` also restores
+  Next's existing package contract. The advisory concerns processing
+  untrusted CSS with automatic previous-source-map loading; repository or
+  production exposure is not established here. The generated dependency
+  closure also selects compatible Nanoid `3.3.20`.
+
+The immutable subscription-runtime source remains
+`c7543bc716411a5f899a790a735d09ed2530f779`, and the Gateway archive retains
+`90739814c9e85fcf3ac9e9e6a0b2ea68b3131d28`. An audit of the immutable SDK lock
+reproduces the prepack notice of 13 affected package entries; the original CI
+temporary lock was not inspected. Changing the consumer lock does not change
+that upstream build graph or establish a clean image.
+In particular, the ordinary consumer graph already resolves patched
+`proxy-addr 2.0.8`; the temporary SDK graph still resolves `2.0.7`.
+
+This follow-up preserves the compiler/parser guards, other toolchain pins,
+original test assertions and all SQL. The managed lock is generated with pinned
+pnpm `11.28.7` and lifecycle scripts disabled. Local graph, formatting and
+focused unit checks must be recorded separately from required current-source CI.
+Existing unrelated peer/dependency-contract deviations retain their previous
+scope; this change does not claim a clean peer graph or deployed qualification.
+
+Ordinary application image rollout through the existing release process is
+sufficient; no migration, secret or activation is added. Both environment
+statuses below remain pending. Before selecting a release, require the normal
+frozen install, native strict tooling, affected unit checks and existing image/
+browser/PG gates on the final source. Verify installed dependency identities in
+the selected image, and preserve earlier source-bound evidence when recording
+rollout or rollback.
+
+## Alternate-checkout source closure correction (2026-11-29)
+
+The Historical89 coordinator's executable source list now includes
+`packages/platform/db/src/canonical-prisma-database-url.ts`, already imported
+by its secret-safe command boundary. The missing transitive file prevented an
+isolated checkout from loading and omitted its bytes from source-integrity
+validation. The existing alternate-checkout regression checks both the clean
+execution and rejection of a modified helper. This adds one source-owned path;
+it does not relax executable-source, registry, artifact or credential guards.
+
+Before the PostCSS alignment, the actual candidate runtime inputs passed the
+complete original combined rehearsal on disposable PostgreSQL `17.12`,
+Node `26.11.1` and pnpm `11.28.7` in
+174.97 seconds. The full completion marker appeared once, with no early pending
+boundary. The trusted catalog digest, real user-option SET/drift/RESET and all
+six Prisma retention attempts completed; no user databases or roles remained,
+and the server and owned credential files were cleaned up. This is a local
+`17.12` result, not execution of the separate hosted `17.5` pin.
+The pre/post source maps match exactly for 4,411 files and bind to candidate
+tree `f780948372e42640c2bee252e70340710ddf024f`. The immutable local lifecycle
+receipt is Git blob `f18e4c54ecbe33b863da380c44e4c5f8042209e0`; its SHA-256 is
+`f0e762856fc0a50fef88d3cde68181805d37beff42babbf9a767d99877dbd8e9`.
+
+Earlier focused suites on that dependency graph passed 14 critical cases,
+125 retention regressions, 43 native formatter cases and 10 harness-safety
+cases without skips. The corrected coordinator file subsequently passed all
+12 cases. The PostCSS-aligned graph and full native tooling project have their
+own separately recorded qualification; no earlier whole-tree result is
+rebound to the final source.
+
+Current-source hosted checks and the real encrypted-archive case still require
+their own successful execution. The local stock GPG agent cannot create its
+Unix socket in this environment; no archive success is inferred from unit
+fixtures. No staging or production rollout was performed.
 
 ## Environment status
 

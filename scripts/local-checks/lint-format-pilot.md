@@ -134,7 +134,7 @@ Add exact dev dependencies; preserve existing defaults and baseline lock pins:
 
 The harness additionally requires existing `eslint@10.3.0`, `prettier@3.8.3`,
 `typescript@7.0.2`, `stack-toolchain@0.3.1`, `@eslint/js@10.0.1`,
-`@prettier/plugin-oxc@0.2.4`, `esbuild@0.28.1`, `vitest@4.1.10` and the
+`@prettier/plugin-oxc@0.2.4`, `esbuild@0.28.1`, `vitest@4.1.12` and the
 repository's frozen `@types/node` declaration package.
 The source candidate names the published Foundation `stack-toolchain@0.3.1`
 release. That name is an admission expectation, not evidence of publication.

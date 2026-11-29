@@ -486,6 +486,15 @@ describe("native executing source closure", () => {
     );
     expect(run().stderr).toContain("executable_closure");
     copyFileSync(join(root, skillsGrants), join(directory, skillsGrants));
+    const canonicalUrl =
+      "packages/platform/db/src/canonical-prisma-database-url.ts";
+    writeFileSync(
+      join(directory, canonicalUrl),
+      readFileSync(join(directory, canonicalUrl), "utf8") +
+        "\n// alternate dirty canonical Prisma URL helper\n",
+    );
+    expect(run().stderr).toContain("executable_closure");
+    copyFileSync(join(root, canonicalUrl), join(directory, canonicalUrl));
     const renderer = "scripts/lib/render-historical89-preparation-custody.mjs";
     writeFileSync(
       join(directory, renderer),

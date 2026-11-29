@@ -45,8 +45,7 @@ export interface SecretSafePostgresConnectionOptions {
   readonly environment?: SecretSafeCommandEnvironment | undefined;
 }
 
-export interface SecretSafePostgresInvocationOptions
-  extends SecretSafePostgresConnectionOptions {
+export interface SecretSafePostgresInvocationOptions extends SecretSafePostgresConnectionOptions {
   readonly pgHostAddress?: string | undefined;
 }
 
@@ -61,8 +60,7 @@ export function createSecretSafePostgresInvocation(
   options: SecretSafePostgresInvocationOptions,
 ): SecretSafePostgresInvocation;
 
-export interface SecretSafePostgresCommandOptions
-  extends SecretSafePostgresConnectionOptions {
+export interface SecretSafePostgresCommandOptions extends SecretSafePostgresConnectionOptions {
   readonly binary?: string | undefined;
   readonly kind?: string | undefined;
   readonly timeoutMs?: number | undefined;

@@ -728,6 +728,7 @@ const executableFiles = Object.freeze([
   "packages/features/release-rollout/src/domain/sanitized-diagnostic.js",
   "packages/features/release-rollout/src/domain/service-transition.ts",
   "packages/features/release-rollout/src/domain/trusted-rollout-evidence.ts",
+  "packages/platform/db/src/canonical-prisma-database-url.ts",
   "scripts/lib/historical89-preparation-coordinator.mjs",
   "scripts/lib/render-historical89-admission.mjs",
   "scripts/lib/render-historical89-execution-boundary.mjs",
