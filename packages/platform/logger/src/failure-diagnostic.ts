@@ -129,9 +129,10 @@ export function emitFailureDiagnostic(
 }
 
 function classifyFailure(error: unknown): Record<string, string | number> {
+  const meta = ownErrorData(error, "meta");
   const candidates = [
     error,
-    ownErrorData(error, "meta"),
+    meta,
     ownErrorData(error, "cause"),
     ownErrorData(error, "response"),
   ];
@@ -139,15 +140,17 @@ function classifyFailure(error: unknown): Record<string, string | number> {
   let sqlState: string | undefined;
   let transportCode: string | undefined;
   for (const candidate of candidates) {
-    const status = ownErrorData(candidate, "status");
-    if (
-      httpStatus === undefined &&
-      typeof status === "number" &&
-      Number.isInteger(status) &&
-      status >= 100 &&
-      status <= 599
-    ) {
-      httpStatus = status;
+    for (const field of ["httpStatus", "status", "statusCode"]) {
+      const status = ownErrorData(candidate, field);
+      if (
+        httpStatus === undefined &&
+        typeof status === "number" &&
+        Number.isInteger(status) &&
+        status >= (field === "status" ? 100 : 400) &&
+        status <= 599
+      ) {
+        httpStatus = status;
+      }
     }
     const code = ownErrorData(candidate, "code");
     if (typeof code === "string") {
@@ -155,6 +158,20 @@ function classifyFailure(error: unknown): Record<string, string | number> {
       if (transportCode === undefined && transportCodes.has(code))
         transportCode = code;
     }
+  }
+  // Prisma 7's PostgreSQL adapter preserves SQLSTATE on this exact own-data
+  // path for model operations. Never walk arbitrary causes or read error prose.
+  const adapterCause = ownErrorData(
+    ownErrorData(meta, "driverAdapterError"),
+    "cause",
+  );
+  const originalCode = ownErrorData(adapterCause, "originalCode");
+  if (
+    sqlState === undefined &&
+    typeof originalCode === "string" &&
+    sqlStates.has(originalCode)
+  ) {
+    sqlState = originalCode;
   }
   const category =
     sqlState === "42501"

@@ -25,7 +25,7 @@ operator; confirm current state before rollout.
 
 Use the ordinary [release process](../operations/07-environments-and-release-management.md)
 and exact qualified sources. The diagnostic stage introduces no migration,
-configuration, flags, timeout, capacity or policy changes. Reconcile applicable
+configuration, flags, timeout, capacity or admission policy changes. Reconcile applicable
 Gateway/Native and ReviewRouter release dependencies; do not assume main is
 installed. Preserve active capabilities and rollback.
 
@@ -35,7 +35,10 @@ installed. Preserve active capabilities and rollback.
    existing aggregate counters, exact closure identity and fail-closed release.
 2. In an authorized isolated environment, qualify 16 retained sessions / six
    exceptional closes, no model replay, no release on uncertainty and successful
-   ordinary cleanup after a restored dependency.
+   ordinary cleanup after a restored dependency. Qualify the local retry fix
+   separately: a validated applied close followed by a failed binding write
+   must retry only that write even after the original bearer expires. A closed
+   slot remains retained until the write and parent fence succeed.
 3. Through the existing approved rollout procedure, install the qualified API.
    Record actual version and verify health without assuming review success.
 4. Collect `review_run_gateway_close_failure` and matching existing

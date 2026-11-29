@@ -44,6 +44,34 @@ The directly established code defect is the diagnostic blind spot. In main, pare
 5. In an authorized staging/production rollout, reconcile actual versions, observe the new structured events at the corresponding batch and correlate with bounded read-only database/Gateway/Native evidence. Reproduce the exact newly captured failure at the owning port, including the full 16/6 pressure scenario. Implement the minimal root correction (in RR, Gateway or Native according to evidence), test before/after on the same fixture with real PostgreSQL and applicable real compiled producer, and verify repeated natural successful review/cleanup cycles. Only declare the incident resolved after observed safe recovery and no recurring unexplained retention. If the historical exception remains unavailable, explicitly retain the root-cause gap.
 6. Follow the existing release process. Do not change production settings, replay customer reviews, restart services, increase limits or discard unknown custody to manufacture a passing review. No real-model credentials in test fixtures. A source merge is not an installed release.
 
+## Independently identified local cleanup retry defect
+
+The preparation close implementation returned the authenticated applied operation
+only after the existing durable binding cleanup completed. If that write threw,
+the applied ACK was discarded and the next pressure attempt repeated a remote
+close using the retained capability. Expiry or a refused bearer could then prevent
+retrying a purely local write even though the exact native close had already
+been acknowledged.
+
+The candidate retains the exact validated applied operation and immutable
+canonical binding in the same closed preparation until the existing idempotent
+cleanup write succeeds. A later close retries only that write. It must not use
+an unconfirmed result, a different owner/binding, a restored process's missing
+proof, or any expired capability for a new operation. The existing parent
+termination and slot release fences remain required.
+
+A focused loopback regression forces the first binding write to fail, confirms
+the remote execution closed, advances the clock past the original deadline,
+makes any subsequent remote close fail with 401, and requires successful
+admission only after the same binding cleanup succeeds, without repeating the
+old remote close, Prepare or inference. The original expired-unknown test
+remains unchanged. This is a separate source-level correction; the historical
+production exception is not attributed to it without new evidence.
+
+The shared classifier now recognizes the same Prisma 7 adapter SQLSTATE path
+as the existing #1041 diagnostic work and the Gateway HTTP status fields.
+There is one shared implementation, not a parallel classifier.
+
 ## Review checkpoints and estimates
 
 - Correctness: distinguish failure of the close operation from a successful native close followed by failed durable binding/parent cleanup; neither proves slot release.

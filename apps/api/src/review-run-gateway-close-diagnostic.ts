@@ -90,17 +90,7 @@ export function observeRelayCloseFailure(
     );
     const effect = c.effectState.safeParse(ownErrorData(error, "effect"));
     const classification = classifyFailure(error);
-    const httpStatus = [
-      ownErrorData(error, "httpStatus"),
-      ownErrorData(error, "statusCode"),
-    ].find(
-      (value): value is number =>
-        typeof value === "number" &&
-        Number.isInteger(value) &&
-        value >= 400 &&
-        value <= 599,
-    );
-    console.warn("review_run_gateway_close_failure", {
+    return console.warn("review_run_gateway_close_failure", {
       phase,
       authorizationRef: digest(["rr-relay-authorization/v1", authorizationId]),
       ...(allocationId === undefined
@@ -114,7 +104,6 @@ export function observeRelayCloseFailure(
           }),
       errorKind: errorKind(error),
       ...classification,
-      ...(httpStatus === undefined ? {} : { httpStatus }),
       ...(sdkCode === undefined ? {} : { sdkCode }),
       ...(relayCode === undefined ? {} : { relayCode }),
       ...(prismaCode === undefined ? {} : { prismaCode }),

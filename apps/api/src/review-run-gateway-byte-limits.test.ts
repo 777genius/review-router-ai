@@ -4395,6 +4395,7 @@ it("diagnoses six failed closes at 16 retained sessions and recovers only with c
             ...ref,
             phase,
             errorKind: "gateway",
+            category: "dependency_unavailable",
             sdkCode: "safe_error",
             diagnosticCode: "upstream_failure",
             httpStatus: 503,
@@ -5098,6 +5099,86 @@ it("v4 pressure still reclaims an exact retained close after all automatic retri
     } finally {
       factory.mockRestore();
       revoke.mockRestore();
+      vi.useRealTimers();
+    }
+  }
+});
+
+it("reuses an applied close ACK after binding cleanup fails and the original bearer expires", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  const f = await fixture(
+    MiB,
+    0,
+    1,
+    5000,
+    undefined,
+    undefined,
+    9,
+    undefined,
+    { models: ["gpt-5.6-sol"], independentAllocations: true },
+  );
+  const originalFailure = new Error("synthetic_binding_cleanup_failure");
+  const completeCleanup = vi
+    .fn()
+    .mockRejectedValueOnce(originalFailure)
+    .mockResolvedValue(undefined);
+  Object.defineProperty(f.bindings, "completeCleanup", {
+    configurable: true,
+    value: completeCleanup,
+  });
+  try {
+    await streamRun(f, "authorization-1", "reviewer-0");
+    f.revoke("authorization-1");
+    await expect(
+      f.relay.closeRun("authorization-1", "cancelled"),
+    ).rejects.toBe(originalFailure);
+
+    // The applied remote operation is real within the fixture. Failed local
+    // cleanup must retain the slot until the exact durable write succeeds.
+    expect([...f.nativeExecutions.values()]).toEqual(["closed"]);
+    expect(f.nativeCloses).toHaveLength(1);
+    expect(f.intents).toHaveLength(1);
+    expect(f.requestRefs).toHaveLength(1);
+    expect(completeCleanup).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(f.authorization().maxExpiresAt.getTime() + 1);
+    const laterDeadline = new Date(Date.now() + 120_000);
+    const laterSnapshot = JSON.parse(
+      f.authorization("authorization-2").runtimeSnapshotCanonicalJson!,
+    );
+    f.overrides.set("authorization-2", {
+      expiresAt: laterDeadline,
+      maxExpiresAt: laterDeadline,
+      runtimeSnapshotCanonicalJson: canonicalJson({
+        ...laterSnapshot,
+        deadline: laterDeadline.toISOString(),
+      }),
+    });
+    f.setCloseResponseOverride((operationId) => ({
+      status: 401,
+      body: {
+        code: "unauthenticated",
+        traceRef: "trace-1",
+        operationRef: operationId,
+        effect: "not_dispatched",
+        retry: { kind: "never" },
+      },
+    }));
+    await expect(
+      streamRun(f, "authorization-2", "reviewer-0"),
+    ).resolves.toBe("stream");
+    expect(completeCleanup).toHaveBeenCalledTimes(2);
+    expect(completeCleanup.mock.calls[1]).toEqual(completeCleanup.mock.calls[0]);
+    expect(f.nativeCloses).toHaveLength(1);
+    expect(f.operationReads).toHaveLength(0);
+    expect(f.intents).toHaveLength(2);
+    expect(f.requestRefs).toHaveLength(2);
+    expect([...f.nativeExecutions.values()]).toEqual(["closed", "active"]);
+  } finally {
+    f.setCloseResponseOverride();
+    try {
+      await f.relay.shutdown();
+    } finally {
       vi.useRealTimers();
     }
   }

@@ -8,7 +8,10 @@ it("projects only allowlisted fields and does not read hostile getters", () => {
   const secret = "SECRET_SENTINEL_DO_NOT_LOG";
   const error = Object.assign(new Error(secret), {
     code: "P2010",
-    meta: { code: "42501", message: secret },
+    meta: {
+      driverAdapterError: { cause: { originalCode: "42501", message: secret } },
+      message: secret,
+    },
     response: { status: 503, body: secret },
     arbitrary: secret,
   });
@@ -35,6 +38,26 @@ it("projects only allowlisted fields and does not read hostile getters", () => {
   ]);
   expect(JSON.stringify(warn.mock.calls)).not.toContain(secret);
   expect(JSON.stringify(warn.mock.calls)).not.toContain("internal-auth");
+});
+
+it("classifies the SDK HTTP status without reading error prose", () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  observeRelayCloseFailure(
+    "remote_close",
+    { httpStatus: 503, statusCode: 400, message: "secret" },
+    "auth",
+  );
+  expect(warn.mock.calls).toEqual([
+    [
+      "review_run_gateway_close_failure",
+      expect.objectContaining({
+        phase: "remote_close",
+        category: "dependency_unavailable",
+        httpStatus: 503,
+      }),
+    ],
+  ]);
+  expect(JSON.stringify(warn.mock.calls)).not.toContain("secret");
 });
 
 it("keeps correlation stable across phases and separates allocations", () => {

@@ -70,10 +70,9 @@ export class ConsoleLogger implements Logger {
 }
 
 export {
+  classifyFailure,
   emitFailureDiagnostic,
   projectFailureDiagnostic,
   type FailureDiagnosticContext,
   type FailureDiagnosticStage,
 } from "./failure-diagnostic";
-
-export { classifyFailure } from "./failure-diagnostic";
