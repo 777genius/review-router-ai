@@ -113,7 +113,7 @@ export function showActionToast(
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-mono text-[0.68rem] font-semibold uppercase tracking-[0.16em] opacity-80">
+            <p className="font-mono text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-slate-100 opacity-80">
               {title}
             </p>
             <p className="mt-2 text-sm leading-6 text-slate-100">{body}</p>

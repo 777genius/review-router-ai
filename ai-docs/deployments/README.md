@@ -85,7 +85,13 @@ the focus and synthetic signout-failure/cookie/SQL checks, but timed out at the
 page-heading wait with the menu open before the error-state capture. It passed
 37 of 38 fresh phases; the 58,541 ms UI failure retains two PNGs and zero
 completed contexts, with source custody, migrations and cleanup verified.
-Earlier transport causes remain unknown. The pending join with main
+Separate visual run `46273210651` completed six progress contexts and all 18
+images, but its final assertion failed on six unexpected external requests.
+Those URLs were not retained. Actual light-theme error images exposed a pale
+notification title; the follow-up adopts the body's existing theme-aware text
+class. The new source and exact local poster fixture still require complete
+qualification; no full UI pass is claimed for the earlier candidate.
+Earlier transport causes remain unknown. The published join `65ec60fa` with main
 `661c8dd3` changes shared runtime and the
 root lock, requiring fresh R3, ordinary CI and all 45 R4/UI phases, including
 52 PostgreSQL and 40 unit cases. The exact-`43463c0c` proof `14c74682`

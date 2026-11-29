@@ -611,6 +611,38 @@ native tool versions and bounded UI keyboard/error/viewport review before treati
 the source as ready. Prisma output is produced by the existing native generator;
 the pnpm importer lock must come from pnpm, never a handwritten integrity value.
 
+## Visual follow-up: signout notification in the light theme
+
+The separate visual candidate `1e91da106eb32683d34df7fd596ae14e1723727d`,
+run `46273210651` / job `141378552232`, reached all six viewport/theme
+contexts and captured all 18 images. Its final browser assertion failed because
+six unexpected external requests were observed. The qualified case count remains
+zero; six completed progress records do not constitute a full UI pass. Runtime
+errors were zero, the 200% text-size witness completed, and the closed artifact
+`15315431920` (5,050,331 bytes; SHA-256
+`c8ea40a3eb74aac4cf1e195c1e5034fe0bc0db69349812dd63a0c6430bd842bc`)
+passed independent source, output, retained-test, migration and cleanup checks.
+The actual external URLs were not retained, so their historical identity is not
+asserted here. This candidate uses a conditional hidden-background heading lookup
+and remains distinct from the selected order-only menu-closure correction.
+
+Inspection of the actual light-theme error screenshots found a product defect:
+the notification title inherited the pale rose tone while its body correctly used
+the existing theme-aware slate text. The follow-up adds `text-slate-100` to the
+title, matching the body's established theme mapping. The light palette maps
+that token to `#102033`; notification timing, safe copy, layout, dismiss control
+and real signout behavior are unchanged. Dark-theme styling retains the same
+text scale and existing palette. New native checks and actual light/dark images
+must qualify this source; earlier screenshots are evidence of the defect.
+
+The owning homepage also requests its fixed public Mux poster after the real
+logout redirect. The TEST fixture correction will intercept only that exact
+image request and fulfill local static bytes, with separate observed/fulfilled
+counts. All other external requests must still be rejected and the unexpected
+request count must remain zero. This source fact is a hypothesis for the six
+historical requests until a new actual run records the closed fixture witness.
+No product media setting, provider route or logout navigation is changed.
+
 ## Pending qualification after current-main integration
 
 The next source baseline joins consumer
