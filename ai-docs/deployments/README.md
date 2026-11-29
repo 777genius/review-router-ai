@@ -59,6 +59,11 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 [Scale and recovery](2026-11-27-scale-and-recovery.md), [PR #1021](https://github.com/777genius/review-router-ai/pull/1021) — worker/database and Accounts checkpoints published; the integration keeps the fenced webhook default from PR #1027 and ports the distinct failure cases. Combined-source qualification is in progress. Additive indexes 165/166, ordinary API/Web/worker rollout pending; no environment deployment claimed.
 
+The [bounded dependency follow-up](2026-11-27-scale-and-recovery.md#bounded-dependency-security-follow-up-2026-11-29)
+selects source-map-js 1.2.2, Vitest/mocker 4.1.12 and Vite 8.1.6 with its scoped
+PostCSS 8.5.17 child. SDK source pins and the separate upstream prepack warning
+remain unchanged; current-source CI and ordinary image rollout remain pending.
+
 The same task includes the account lifecycle cache-subscription correction and
 its original-operation regression. Final-source checks, browser qualification
 and the merged paired Action cold/joined executions remain required.

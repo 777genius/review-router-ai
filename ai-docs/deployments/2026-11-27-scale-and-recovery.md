@@ -36,7 +36,7 @@
 - Dependencies: preserve the already merged
   [multi-tenant reliability work](2026-11-25-multi-tenant-reliability.md);
   complete exact-head qualification before release selection.
-- Last updated: `2026-11-27`.
+- Last updated: `2026-11-29`.
 
 ## Current integration status
 
@@ -159,6 +159,50 @@ Before a separately authorized webhook rollout, follow the
 [webhook writer-drain and grant procedure](2026-11-27-webhook-effect-fence.md)
 in addition to this record's index/API/Web/worker procedure. No staging or
 production rollout was performed by this merge task.
+
+## Bounded dependency security follow-up (2026-11-29)
+
+Prepared from source `f371700e37def37db9c140c57fbe3a07917e10c4`, this follow-up
+updates four affected dependency entries and the required Vite child dependency:
+
+- `source-map-js` resolves to the first patched `1.2.2` for
+  [GHSA-68fv-2mgg-jv7q](https://github.com/advisories/GHSA-68fv-2mgg-jv7q),
+  including the existing Next/PostCSS dependency path.
+- The root and six feature manifests select exact Vitest `4.1.12`; its coupled
+  packages, including `@vitest/mocker`, use that version. This covers
+  [GHSA-82fw-gwwq-j7x9](https://github.com/advisories/GHSA-82fw-gwwq-j7x9) and
+  [GHSA-qxg6-89mg-rqv8](https://github.com/advisories/GHSA-qxg6-89mg-rqv8).
+  The current lint/format fixture admission pin follows the same version;
+  historical `4.1.10` receipts retain their original source bindings.
+- Vite resolves to `8.1.6`, the patched release for the five reported
+  `8.1.5` advisories. Its parent-specific PostCSS override selects `8.5.17`,
+  satisfying Vite's declared range. The pre-existing global override and
+  Next-resolved PostCSS `8.5.14` remain unchanged; that resolved version does
+  not match Next's upstream manifest requirement and is not newly qualified here.
+
+The immutable subscription-runtime source remains
+`c7543bc716411a5f899a790a735d09ed2530f779`, and the Gateway archive retains
+`90739814c9e85fcf3ac9e9e6a0b2ea68b3131d28`. An audit of the immutable SDK lock
+reproduces the prepack notice of 13 affected package entries; the original CI
+temporary lock was not inspected. Changing the consumer lock does not change
+that upstream build graph or establish a clean image.
+In particular, the ordinary consumer graph already resolves patched
+`proxy-addr 2.0.8`; the temporary SDK graph still resolves `2.0.7`.
+
+This follow-up preserves the compiler/parser guards, other toolchain pins,
+original test assertions and all SQL. The managed lock is generated with pinned
+pnpm `11.28.7` and lifecycle scripts disabled. Local graph, formatting and
+focused unit checks must be recorded separately from required current-source CI.
+Existing unrelated peer/dependency-contract deviations retain their previous
+scope; this change does not claim a clean peer graph or deployed qualification.
+
+Ordinary application image rollout through the existing release process is
+sufficient; no migration, secret or activation is added. Both environment
+statuses below remain pending. Before selecting a release, require the normal
+frozen install, native strict tooling, affected unit checks and existing image/
+browser/PG gates on the final source. Verify installed dependency identities in
+the selected image, and preserve earlier source-bound evidence when recording
+rollout or rollback.
 
 ## Environment status
 
