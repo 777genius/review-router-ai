@@ -391,4 +391,51 @@ holder_pid=""
 apply_grant || fail "grant did not recover after the owned lock released"
 echo "ok - canonical activation fence contention times out before grant and recovers"
 schema_unchanged
+admin > /dev/null <<'SQL'
+CREATE ROLE reviewrouter_release_schema_owner NOLOGIN;
+CREATE ROLE reviewrouter_api LOGIN;
+CREATE ROLE reviewrouter_web LOGIN;
+SQL
+owner > /dev/null <<'SQL'
+ALTER TABLE public."GitHubInstallation" ADD COLUMN "inventoryGeneration" bigint NOT NULL DEFAULT 0,
+  ADD COLUMN "status" text NOT NULL DEFAULT 'active', ADD COLUMN "updatedAt" timestamp(3) NOT NULL DEFAULT now();
+GRANT SELECT ON public."GitHubInstallation", public."RepositoryConnection" TO reviewrouter_api;
+GRANT UPDATE ("status", "updatedAt") ON public."GitHubInstallation" TO reviewrouter_api;
+SQL
+database < "$MIGRATIONS/000170_installation_runtime_authority/migration.sql" > "$WORK/installation-migration.log" 2>&1 || fail "installation migration failed"
+if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
+  { echo 'REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM reviewrouter_api,reviewrouter_web,reviewrouter_worker;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; } | database > "$WORK/installation-acl.log" 2>&1 || { cat "$WORK/installation-acl.log" >&2; fail "canonical installation ACL failed before handoff"; }
+else
+database > /dev/null <<'SQL'
+GRANT EXECUTE ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint) TO reviewrouter_worker;
+GRANT EXECUTE ON FUNCTION public.rr_removed_installation_unselect_repositories(text) TO reviewrouter_api;
+SQL
+fi
+acl_before="$(database -qAt -c "SELECT coalesce(string_agg(coalesce(a.attacl::text,''),',' ORDER BY a.attrelid,a.attnum),'') FROM pg_attribute a WHERE a.attrelid IN ('public.\"GitHubInstallation\"'::regclass,'public.\"RepositoryConnection\"'::regclass) AND a.attnum>0 AND NOT a.attisdropped")"
+apply_grant || { cat "$WORK/grant.log" >&2; fail "installation owner handoff failed"; }
+acl_after="$(database -qAt -c "SELECT coalesce(string_agg(coalesce(a.attacl::text,''),',' ORDER BY a.attrelid,a.attnum),'') FROM pg_attribute a WHERE a.attrelid IN ('public.\"GitHubInstallation\"'::regclass,'public.\"RepositoryConnection\"'::regclass) AND a.attnum>0 AND NOT a.attisdropped")"
+[ "$acl_before" = "$acl_after" ] || fail "handoff altered table column ACLs"
+[ "$(database -qAt -c "SELECT count(*) FROM pg_proc WHERE oid IN ('public.rr_installation_inventory_advance(text,text,bigint)'::regprocedure,'public.rr_removed_installation_unselect_repositories(text)'::regprocedure) AND proowner='reviewrouter'::regrole")" = 2 ] || fail "functions not transferred to actual table owner"
+apply_grant || fail "installation owner handoff was not idempotent"
+if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
+  { echo 'REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM reviewrouter_api,reviewrouter_web,reviewrouter_worker;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; } | database > "$WORK/installation-acl.log" 2>&1 || { cat "$WORK/installation-acl.log" >&2; fail "canonical installation ACL failed after handoff"; }
+  apply_grant || fail "post-ACL helper reconciliation failed on repeated release"
+fi
+worker > /dev/null <<'SQL'
+SELECT nextval('public."RepositoryInventoryGeneration"');
+DO $$ BEGIN
+ IF NOT public.rr_installation_inventory_advance('installation-1','workspace-1',1) THEN RAISE EXCEPTION 'watermark rejected'; END IF;
+END $$;
+SQL
+database -U reviewrouter_api > /dev/null <<'SQL'
+BEGIN;
+UPDATE public."GitHubInstallation" SET status='removed' WHERE id='installation-1';
+SELECT public.rr_removed_installation_unselect_repositories('installation-1');
+ROLLBACK;
+SQL
+database -c "CREATE OR REPLACE FUNCTION public.rr_installation_inventory_advance(p_installation_id text,p_workspace_id text,p_generation bigint) RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS 'SELECT true'" > /dev/null
+if apply_grant; then fail "tampered installation helper unexpectedly accepted"; fi
+grep -q 'installation runtime owner authority incompatible' "$WORK/grant.log" || fail "tampered helper did not produce expected refusal"
+worker_write_absent tampered_installation_helper
+echo "ok - owner handoff preserves ACLs, is idempotent, and rejects tampered helpers"
 echo "worker repository sync PG17 contract passed"

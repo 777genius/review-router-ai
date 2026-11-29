@@ -30,16 +30,25 @@ $function$;
 
 DO $resolution_repository_owner_handoff$
 DECLARE temporary_create boolean := false;
+DECLARE schema_owner oid := pg_catalog.to_regrole('reviewrouter_release_schema_owner');
 BEGIN
-  IF NOT pg_catalog.has_schema_privilege(
-    'reviewrouter_release_schema_owner', 'public', 'CREATE') THEN
-    GRANT CREATE ON SCHEMA public TO reviewrouter_release_schema_owner;
-    temporary_create := true;
-  END IF;
-  ALTER FUNCTION public.rr_review_resolution_repository_lock(text, text)
-    OWNER TO reviewrouter_release_schema_owner;
-  IF temporary_create THEN
-    REVOKE CREATE ON SCHEMA public FROM reviewrouter_release_schema_owner;
+  -- Standalone installations use their database owner and do not create the
+  -- SaaS-only role. Transfer only when that role can actually perform the lock.
+  IF schema_owner IS NOT NULL
+     AND pg_catalog.has_table_privilege(schema_owner, 'public."RepositoryConnection"', 'SELECT')
+     AND pg_catalog.has_column_privilege(schema_owner, 'public."RepositoryConnection"', 'id', 'UPDATE') THEN
+    IF NOT pg_catalog.has_schema_privilege(schema_owner, 'public', 'CREATE') THEN
+      GRANT CREATE ON SCHEMA public TO reviewrouter_release_schema_owner;
+      temporary_create := true;
+    END IF;
+    ALTER FUNCTION public.rr_review_resolution_repository_lock(text, text)
+      OWNER TO reviewrouter_release_schema_owner;
+    IF temporary_create THEN
+      REVOKE CREATE ON SCHEMA public FROM reviewrouter_release_schema_owner;
+    END IF;
+  ELSIF NOT pg_catalog.has_table_privilege(current_user, 'public."RepositoryConnection"', 'SELECT')
+     OR NOT pg_catalog.has_column_privilege(current_user, 'public."RepositoryConnection"', 'id', 'UPDATE') THEN
+    RAISE EXCEPTION 'review resolution function owner cannot lock repositories';
   END IF;
 END $resolution_repository_owner_handoff$;
 

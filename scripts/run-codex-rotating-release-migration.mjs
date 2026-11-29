@@ -2962,6 +2962,8 @@ BEGIN
          WHEN role_kind='web' AND proname='codex_oauth_repair_quarantined_provider' THEN argument_types='text, text, text, text, text, text, text, bigint, text, text, text, text, text, text, bigint, text'
          WHEN role_kind='web' AND proname='codex_oauth_reattest_active_namespace_v4_to_v5' THEN argument_types='text, text, text, text, bigint, text, text, text, text, text, integer, integer, text, text, text, text, text, text, text, text, integer'
          WHEN proname='rr_review_resolution_repository_lock' THEN role_kind='api' AND argument_types='text, text'
+         WHEN proname='rr_installation_inventory_advance' THEN role_kind='worker' AND argument_types='text, text, bigint'
+         WHEN proname='rr_removed_installation_unselect_repositories' THEN role_kind='api' AND argument_types='text'
          WHEN proname='rr_review_skills_repository_lock' THEN role_kind='web' AND argument_types='text, text[]'
          ELSE false END)
        OR has_database_privilege('public',current_database(),'CONNECT')
@@ -5231,6 +5233,45 @@ BEGIN
   END IF;
 END
 $resolution_repository_lock_acl$;`
+    : ""
+}
+${
+  role === "api" || role === "worker"
+    ? `DO $installation_runtime_acl$
+DECLARE target regprocedure := pg_catalog.to_regprocedure('${role === "api" ? "public.rr_removed_installation_unselect_repositories(text)" : "public.rr_installation_inventory_advance(text,text,bigint)"}');
+BEGIN
+  IF target IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_proc routine
+      JOIN pg_catalog.pg_roles owner ON owner.oid = routine.proowner
+      WHERE routine.oid = target AND routine.prosecdef
+        AND routine.proconfig = ARRAY['search_path=pg_catalog']::text[]
+        AND ((owner.rolname = 'reviewrouter_release_schema_owner' AND NOT owner.rolcanlogin)
+          OR (owner.rolname = 'reviewrouter' AND NOT owner.rolsuper
+            AND NOT pg_catalog.pg_has_role('${username}', owner.oid, 'SET')
+            AND NOT EXISTS (
+              SELECT 1 FROM pg_catalog.pg_class relation
+              WHERE relation.oid IN ('public."GitHubInstallation"'::regclass,
+                'public."RepositoryConnection"'::regclass,
+                'public."RepositoryInventoryGeneration"'::regclass)
+                AND relation.relowner <> owner.oid
+            )))
+        AND encode(sha256(convert_to(routine.prosrc, 'UTF8')), 'hex') = '${role === "api" ? "5aaaca7907967c903ccbd777be44eb5a0be615e14ed4660d2dfc0c4c3320aba8" : "b73243e74415884fec035f1efa360cf6fc16b636ec581fa599c3ac74fc8eff4c"}'
+    ) OR pg_catalog.pg_has_role('${username}', 'reviewrouter_release_schema_owner', 'SET') THEN
+      RAISE EXCEPTION 'installation runtime authority incompatible';
+    END IF;
+    -- Production transfers these routines to the table owner after canonical
+    -- ACL application; only that owner can reconcile their EXECUTE grants.
+    IF (SELECT proowner FROM pg_catalog.pg_proc WHERE oid = target) =
+       'reviewrouter_release_schema_owner'::regrole OR EXISTS (
+         SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = current_user AND rolsuper
+       ) THEN
+      EXECUTE pg_catalog.format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', target);
+      EXECUTE pg_catalog.format('GRANT EXECUTE ON FUNCTION %s TO %I', target, '${username}');
+    END IF;
+  END IF;
+END
+$installation_runtime_acl$;`
     : ""
 }
 DO $historical_function_acl$

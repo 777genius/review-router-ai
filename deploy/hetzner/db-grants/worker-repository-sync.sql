@@ -241,6 +241,60 @@ $create_worker_insert_guard$;
   END IF;
 END
 $install_repository_insert_guard$;
+-- Production's existing table owner is the trusted reviewrouter role. Transfer
+-- these exact, scoped routines to that owner instead of adding table/column
+-- ACL entries, which would also alter the release activation catalog digest.
+-- The fixed transfer uses the same owner-controlled session as the INSERT guard.
+DO $installation_runtime_owner_handoff$
+DECLARE inventory regprocedure := pg_catalog.to_regprocedure(
+  'public.rr_installation_inventory_advance(text,text,bigint)');
+DECLARE removal regprocedure := pg_catalog.to_regprocedure(
+  'public.rr_removed_installation_unselect_repositories(text)');
+BEGIN
+  IF inventory IS NULL AND removal IS NULL THEN RETURN; END IF;
+  IF inventory IS NULL OR removal IS NULL OR EXISTS (
+    SELECT 1 FROM (VALUES
+      (inventory, 'b73243e74415884fec035f1efa360cf6fc16b636ec581fa599c3ac74fc8eff4c'),
+      (removal, '5aaaca7907967c903ccbd777be44eb5a0be615e14ed4660d2dfc0c4c3320aba8')
+    ) AS expected(oid, body_hash)
+    LEFT JOIN pg_catalog.pg_proc routine ON routine.oid = expected.oid
+    LEFT JOIN pg_catalog.pg_roles owner ON owner.oid = routine.proowner
+    WHERE routine.oid IS NULL OR NOT routine.prosecdef
+      OR routine.proconfig IS DISTINCT FROM ARRAY['search_path=pg_catalog']::text[]
+      OR owner.rolname NOT IN ('reviewrouter_release_schema_owner', 'reviewrouter')
+      OR (owner.rolname = 'reviewrouter_release_schema_owner' AND owner.rolcanlogin)
+      OR encode(sha256(convert_to(routine.prosrc, 'UTF8')), 'hex') <> expected.body_hash
+  ) OR EXISTS (
+    SELECT 1 FROM pg_catalog.pg_class relation
+    WHERE relation.oid IN ('public."GitHubInstallation"'::regclass,
+                           'public."RepositoryConnection"'::regclass,
+                           'public."RepositoryInventoryGeneration"'::regclass)
+      AND relation.relowner <> 'reviewrouter'::regrole
+  ) OR pg_catalog.pg_has_role('reviewrouter_worker', 'reviewrouter_release_schema_owner', 'SET')
+    OR pg_catalog.pg_has_role('reviewrouter_api', 'reviewrouter_release_schema_owner', 'SET')
+  THEN RAISE EXCEPTION 'installation runtime owner authority incompatible'; END IF;
+
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_proc WHERE oid IN (inventory, removal)
+             AND proowner <> 'reviewrouter'::regrole) THEN
+    EXECUTE 'SET LOCAL ROLE NONE';
+    IF current_user <> session_user OR NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = current_user AND rolsuper
+    ) THEN RAISE EXCEPTION 'authorized superuser session required for installation owner handoff'; END IF;
+    ALTER FUNCTION public.rr_installation_inventory_advance(text,text,bigint) OWNER TO reviewrouter;
+    ALTER FUNCTION public.rr_removed_installation_unselect_repositories(text) OWNER TO reviewrouter;
+    EXECUTE 'SET LOCAL ROLE reviewrouter';
+  END IF;
+  -- Reconcile the complete helper ACL under its actual owner on every release.
+  REVOKE ALL ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint)
+    FROM PUBLIC, reviewrouter_api, reviewrouter_web, reviewrouter_worker;
+  REVOKE ALL ON FUNCTION public.rr_removed_installation_unselect_repositories(text)
+    FROM PUBLIC, reviewrouter_api, reviewrouter_web, reviewrouter_worker;
+  GRANT EXECUTE ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint)
+    TO reviewrouter_worker;
+  GRANT EXECUTE ON FUNCTION public.rr_removed_installation_unselect_repositories(text)
+    TO reviewrouter_api;
+END
+$installation_runtime_owner_handoff$;
 REVOKE ALL ON FUNCTION
   public.reviewrouter_worker_repository_insert_guard()
   FROM PUBLIC, reviewrouter_worker;

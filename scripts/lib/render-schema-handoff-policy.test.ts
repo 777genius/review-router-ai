@@ -65,7 +65,9 @@ const webhookReceiptOrderMigrationName = "000168_webhook_receipt_order_indexes";
 const resolutionLockMigrationName = "000169_review_resolution_repository_lock";
 const readPreResolutionLockCheckoutInventory = () =>
   readRenderManagedCheckoutInventory().filter(
-    (row) => row.migrationName !== resolutionLockMigrationName,
+    (row) =>
+      row.migrationName !== resolutionLockMigrationName &&
+      row.migrationName !== "000170_installation_runtime_authority",
   );
 const readPreReceiptOrderCheckoutInventory = () =>
   readPreResolutionLockCheckoutInventory().filter(
@@ -248,6 +250,7 @@ const canonicalPrismaMigrationNames =
       !webhookDeliveryMigrationNames.includes(name) &&
       name !== webhookReceiptOrderMigrationName &&
       name !== resolutionLockMigrationName &&
+      name !== "000170_installation_runtime_authority" &&
       name !== usageMemberReportIndexName &&
       name !== verifiedReplyMigrationName &&
       name !== gatewayAllocationsMigrationName &&
@@ -3147,6 +3150,9 @@ describe("complete filesystem checkout inventory", () => {
     // Historical fixture coverage stays pinned to checkout173. The actual
     // current checkout and its resolution-lock tail have a separate test.
     rmSync(join(migrations, resolutionLockMigrationName), { recursive: true });
+    rmSync(join(migrations, "000170_installation_runtime_authority"), {
+      recursive: true,
+    });
     if (count !== undefined) {
       rmSync(join(migrations, webhookReceiptOrderMigrationName), {
         recursive: true,

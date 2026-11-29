@@ -376,6 +376,7 @@ const preReleaseMigrationBoundary = Object.freeze({
     "000167_webhook_recovery_intent",
     "000168_webhook_receipt_order_indexes",
     "000169_review_resolution_repository_lock",
+    "000170_installation_runtime_authority",
     "000150_skills_catalog_security",
     "000151_review_history",
     "000152_memory_automatic_source",

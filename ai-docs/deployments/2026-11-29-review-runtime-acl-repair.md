@@ -3,10 +3,10 @@
 - Task: repair restricted-role failures in review thread resolution, installation inventory sync, and authorized repository selection without weakening tenant or identity fences.
 - Scope: API, worker and PostgreSQL privileges/functions; investigation evidence in PR #1037. Implementation and exact commit are in progress.
 
-| Environment | Status | Actual version | Evidence |
-| --- | --- | --- | --- |
-| staging | pending | Not deployed | None yet |
-| production | pending | Not deployed | No repair attempted |
+| Environment | Status  | Actual version | Evidence            |
+| ----------- | ------- | -------------- | ------------------- |
+| staging     | pending | Not deployed   | None yet            |
+| production  | pending | Not deployed   | No repair attempted |
 
 ## Prerequisites and order
 
@@ -20,6 +20,16 @@ Run positive and negative tests under the actual restricted roles and a disposab
 
 The API resolution-lock candidate uses an API-only `SECURITY DEFINER` function with the existing NOLOGIN schema-owner identity, a fixed `pg_catalog` search path, workspace and repository scope, and the original exclusive `FOR UPDATE` lock. The draft also updates the canonical runtime ACL projection and its allowlist. An isolated PostgreSQL 17 fixture on the worker host passed API LOGIN, scoped row lookup, cross-workspace mismatch, denied direct API updates, non-API function denial and concurrent exclusive-lock checks. This narrow fixture does not establish the full application integration, production rollout readiness, CI, or worker inventory/selection repair.
 
-Production readback showed `reviewrouter_release_schema_owner` has SELECT and UPDATE(id) on `RepositoryConnection`, but no SELECT or UPDATE(id) on `GitHubInstallation`. The existing [worker insert-fence rollout](2026-11-02-worker-repository-insert-scope.md) deliberately leaves the installation anchor immutable to the worker and requires the guarded post-ACL grant. Do not apply the candidate repository-lock owner or a direct worker UPDATE grant to installation without a reviewed, narrowly authorized inventory-watermark path and complete transaction, tenant and concurrency proof. The separate API installation-removal repository-selection update is also not yet repaired. No production changes or deployments have occurred.
+Production readback showed the installation, repository and inventory sequence are all owned by `reviewrouter`; the installation anchor must remain immutable to the worker. The existing [worker insert-fence rollout](2026-11-02-worker-repository-insert-scope.md) requires the guarded post-ACL grant. No production changes or deployments have occurred.
 
-The candidate now admits the exact new migration checksum into the closed schema-handoff tail and the private PG17 rehearsal's additive application migration set. A direct Node check accepted the complete 174-migration catalog and rejected a modified checksum. Historical migration-boundary fixtures were updated to retain their checkout173 baseline while a separate current-tail test covers migration 169; these test suites still require execution. No CI success or release readiness is asserted.
+The exact migration checksums are admitted into the closed schema-handoff tail. Historical migration-boundary fixtures retain their checkout173 baseline while a separate current-tail test covers migrations 169 and 170.
+
+## Installation authority candidate
+
+Migration 000170 adds scoped inventory and removal operations. The inventory operation accepts only an already issued positive sequence value, advances the matching workspace/installation watermark monotonically, and participates in the existing global transaction fence. Removal unselects only repositories of an installation already marked removed, under that same fence. Runtime callers still cannot directly update the installation anchor or API repository selection. Both helpers remain in the caller's transaction so failure rolls back inventory or removal together.
+
+On the production owner topology, the existing owner-controlled post-ACL worker grant step qualifies both exact function bodies and transfers them to the current table/sequence owner. This avoids new column ACL grants that would change the phase-stable activation catalog. It refuses an unexpected table owner or function body and preserves the existing worker denial on failure. The migration and canonical runtime ACL must run before this post-ACL step; application processes must not switch to the new code before it succeeds. A separate deployment test must prove this complete order on the target-equivalent topology.
+
+A disposable PostgreSQL 17 fixture passed scoped invocation, wrong-workspace and unissued/stale generation rejection, direct-write denial, API/worker EXECUTE separation, installation-removal transaction rollback, and unaffected other installation. The actual owner-controlled worker script fixture passed owner handoff, unchanged column ACLs, repeat application and tamper rejection. The application-level webhook removal suite (7 tests) and inventory suite (3 tests) passed on disposable PostgreSQL; the latter used a privately generated client matching the current schema. Exact release qualification and production verification are still outstanding; no production mutation has been attempted.
+
+The production manual ACL step is executed by `reviewrouter_pg` (superuser) and has been separately exercised in the disposable fixture, including the full function revoke and owner-operated post-ACL step on both first and repeated application. Do not treat this as qualification of the protected activation topology: an independent fixture showed the schema-owner executor cannot perform blanket function revocation against the pre-existing `reviewrouter`-owned worker guard (SQLSTATE 42501). That separate compatibility finding is recorded in PR #1037; no protected activation was attempted in production.

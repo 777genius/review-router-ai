@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import {
   partitionRenderSchemaHandoffCheckout,
   readRenderManagedCheckoutInventory,
@@ -8,7 +10,7 @@ describe("review resolution lock migration catalog", () => {
   it("accepts the exact extension and its predecessor but rejects altered bytes", () => {
     const catalog = readRenderManagedCheckoutInventory();
     expect(catalog.at(-1)?.migrationName).toBe(
-      "000169_review_resolution_repository_lock",
+      "000170_installation_runtime_authority",
     );
     expect(() => partitionRenderSchemaHandoffCheckout(catalog)).not.toThrow();
     expect(() =>
@@ -20,5 +22,23 @@ describe("review resolution lock migration catalog", () => {
     expect(() => partitionRenderSchemaHandoffCheckout(altered)).toThrow(
       "checkout_extension",
     );
+  });
+  it("binds both installation helpers to the application's global scope fence", () => {
+    const guard = readFileSync(
+      "packages/platform/db/src/current-scope-guards.ts",
+      "utf8",
+    );
+    const namespace = guard.match(
+      /CURRENT_SCOPE_GUARD_NAMESPACE = "([^"]+)"/u,
+    )?.[1];
+    expect(namespace).toBeDefined();
+    const identity = createHash("sha256")
+      .update(`${namespace}\0global`)
+      .digest("hex");
+    const migration = readFileSync(
+      "packages/platform/db/prisma/migrations/000170_installation_runtime_authority/migration.sql",
+      "utf8",
+    );
+    expect(migration.split(identity)).toHaveLength(3);
   });
 });

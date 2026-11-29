@@ -808,6 +808,14 @@ describe("canonical exclusive release migration caller", () => {
     expect(grants).toContain(
       "IF pg_catalog.to_regprocedure('public.rr_review_resolution_repository_lock(text,text)') IS NOT NULL THEN",
     );
+    expect(grants).toContain(
+      "DECLARE target regprocedure := pg_catalog.to_regprocedure('public.rr_installation_inventory_advance(text,text,bigint)');",
+    );
+    expect(grants).toContain(
+      "DECLARE target regprocedure := pg_catalog.to_regprocedure('public.rr_removed_installation_unselect_repositories(text)');",
+    );
+    expect(grants).toContain("target, 'reviewrouter_worker'");
+    expect(grants).toContain("target, 'reviewrouter_api'");
     const activationAuthority = activationAuthorityProvisioningSql();
     const atomicMigration = atomicMigrationAndGrantSql(configuration, {
       migrationPermit: migrationPermit(),

@@ -49,6 +49,7 @@ const originalHistory = readRenderManagedCheckoutInventory()
       row.migrationName !== "000167_webhook_recovery_intent" &&
       row.migrationName !== "000168_webhook_receipt_order_indexes" &&
       row.migrationName !== "000169_review_resolution_repository_lock" &&
+      row.migrationName !== "000170_installation_runtime_authority" &&
       row.migrationName !== "000152_review_run_gateway_allocations" &&
       row.migrationName !== "000152_memory_automatic_source" &&
       row.migrationName !== "000153_conversation_processing" &&
