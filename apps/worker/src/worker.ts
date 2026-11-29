@@ -1,3 +1,4 @@
+import { createOutboxFailureDiagnostics } from "./outbox-failure-diagnostics";
 import { createReviewHistoryFeature } from "@reviewrouter/features-review-history/composition";
 import {
   createReviewHistoryChangedHandler,
@@ -129,6 +130,7 @@ loadDotenv({ path: ".env.local", override: false });
 loadDotenv({ path: ".env", override: false });
 
 const logger = new ConsoleLogger();
+const failureDiagnostics = createOutboxFailureDiagnostics(logger);
 
 async function main(): Promise<void> {
   resolveReviewRouterPublicApiUrl();
@@ -291,6 +293,7 @@ async function main(): Promise<void> {
               {
                 outbox,
                 clock,
+                failureObserver: failureDiagnostics.outbox,
               },
             )
           : emptyOutboxBatchResult(),
@@ -446,6 +449,7 @@ function createOutboxHandlers(
         rolloutPolicy: conflictReviewRolloutPolicy,
         clock,
         logger,
+        failureObserver: failureDiagnostics.conflict,
       }),
     );
   }

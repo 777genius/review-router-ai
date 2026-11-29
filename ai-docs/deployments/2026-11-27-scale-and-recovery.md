@@ -265,6 +265,23 @@ without changing production subprocess failure handling, SQL or time budgets.
 The original full CI exposed both failures on `c3ada8fa`; identical test and
 owner bytes were present on `6833b73b`. Fresh current-source CI remains required.
 
+## Accepted worker diagnostics integration (2026-11-29)
+
+The ordinary main synchronization combines recovery checkpoint `047bd975` with
+accepted main `6dcf6e1c`. Failure observers are wired into the existing outbox
+and conflict-review processing paths. Retained processor ownership,
+database-operation budgets, shutdown disposal and stop-before-admission checks
+remain intact. The observer port stays optional, and a diagnostic failure cannot
+replace the processing outcome. The logger's shared-package dependency is
+reflected in the frozen lock; all other selected dependency versions remain
+unchanged.
+
+The composition regression requests shutdown from a throwing diagnostic sink:
+the failing owned claim must settle to retry, while the next claim remains
+untouched. Existing diagnostic, abort and retained-claim contracts remain
+required. Earlier source-bound E2E results do not qualify this combined tree;
+its ordinary CI and environment rollout remain pending.
+
 ## Environment status
 
 | Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                                     |

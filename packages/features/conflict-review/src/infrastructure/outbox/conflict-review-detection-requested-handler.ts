@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { safeGitHubBranchName } from "@reviewrouter/shared";
+import {
+  bestEffortDiagnostic,
+  safeGitHubBranchName,
+} from "@reviewrouter/shared";
+import {
+  observeConflictReviewDependencies,
+  type ConflictReviewOperationFailure,
+} from "./observe-conflict-review-dependencies";
 import {
   OutboxHandlerError,
   type OutboxHandler,
@@ -38,11 +45,24 @@ const detectionPayloadSchema = z.discriminatedUnion("source", [
     .strict(),
 ]);
 
+export interface ConflictReviewFailureObserverPort {
+  observeFailure(
+    failure: ConflictReviewOperationFailure &
+      Readonly<{
+        eventId: string;
+        attempts: number;
+        maxAttempts: number;
+        observedAt: Date;
+      }>,
+  ): undefined;
+}
+
 export function createConflictReviewDetectionRequestedHandler(dependencies: {
   readonly repositories: ConflictReviewRepositoryPort;
   readonly github: ConflictReviewGitHubGatewayPort;
   readonly rolloutPolicy?: ConflictReviewRolloutPolicyPort | undefined;
   readonly clock: Clock;
+  readonly failureObserver?: ConflictReviewFailureObserverPort;
   readonly logger?: {
     info(message: string, context?: Record<string, unknown>): void;
   };
@@ -60,12 +80,23 @@ export function createConflictReviewDetectionRequestedHandler(dependencies: {
         );
       }
 
-      const result = await processConflictReviewDetection(parsed.data, {
-        repositories: dependencies.repositories,
-        github: dependencies.github,
-        rolloutPolicy: dependencies.rolloutPolicy,
-        clock: dependencies.clock,
-      });
+      const observed = observeConflictReviewDependencies(
+        dependencies,
+        dependencies.failureObserver === undefined
+          ? undefined
+          : (failure) =>
+              dependencies.failureObserver!.observeFailure({
+                ...failure,
+                eventId: event.id,
+                attempts: event.attempts,
+                maxAttempts: event.maxAttempts,
+                observedAt: dependencies.clock.now(),
+              }),
+      );
+      const result = await processConflictReviewDetection(
+        parsed.data,
+        observed,
+      );
       logResult(result, dependencies.logger);
       if (
         result.status === "ignored" &&
@@ -87,5 +118,7 @@ function logResult(
     | { info(message: string, context?: Record<string, unknown>): void }
     | undefined,
 ): void {
-  logger?.info("Processed conflict review detection", { result });
+  bestEffortDiagnostic(() =>
+    logger?.info("Processed conflict review detection", { result }),
+  );
 }

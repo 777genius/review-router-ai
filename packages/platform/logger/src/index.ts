@@ -68,3 +68,10 @@ export class ConsoleLogger implements Logger {
     console.error(message, context ?? {});
   }
 }
+
+export {
+  emitFailureDiagnostic,
+  projectFailureDiagnostic,
+  type FailureDiagnosticContext,
+  type FailureDiagnosticStage,
+} from "./failure-diagnostic";
