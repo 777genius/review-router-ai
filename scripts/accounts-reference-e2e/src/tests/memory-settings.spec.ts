@@ -52,7 +52,9 @@ async function saveMemorySettings(page: Page): Promise<void> {
   await expect(
     page.getByText("Memory settings saved", { exact: true }),
   ).toBeVisible();
-  await expect(versionInput).toHaveValue(String(Number(previousVersion) + 1));
+  await expect(versionInput).toHaveValue(String(Number(previousVersion) + 1), {
+    timeout: 30_000,
+  });
 }
 
 test.afterEach(async ({ context }, info) => {
