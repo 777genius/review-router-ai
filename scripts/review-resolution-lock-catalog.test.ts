@@ -10,12 +10,20 @@ describe("review resolution lock migration catalog", () => {
   it("accepts the exact extension and its predecessor but rejects altered bytes", () => {
     const catalog = readRenderManagedCheckoutInventory();
     expect(catalog.at(-1)?.migrationName).toBe(
+      "000171_repository_webhook_mutation_authority",
+    );
+    expect(catalog.at(-2)?.migrationName).toBe(
       "000170_installation_runtime_authority",
     );
     expect(() => partitionRenderSchemaHandoffCheckout(catalog)).not.toThrow();
     expect(() =>
       partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1)),
     ).not.toThrow();
+    expect(() =>
+      partitionRenderSchemaHandoffCheckout(
+        catalog.filter((row) => row.migrationName !== "000170_installation_runtime_authority"),
+      ),
+    ).toThrow("checkout_extension");
     const altered = catalog.map((row, index) =>
       index === catalog.length - 1 ? { ...row, checksum: "0".repeat(64) } : row,
     );
