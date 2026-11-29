@@ -10,8 +10,20 @@
 - Source reference: the historical R4 implementation was published at
   `f7ce5f86e86d2716afd2a016c3f23f25dc3b5b42` and is preserved through
   consumer `25d62051ca23acb5dfde99f0a07992d6d1d52e9a`.
-  The reviewed corrections below require their own qualification on the final
-  combined source before a release is selected.
+  The reviewed corrections passed source qualification on `59ee5bfa` in run
+  `46251107938`; those results remain historical for that exact source.
+  Product commit `43463c0c1fad3f4435fb5df777f8e27146f65081` adds one owning
+  paragraph-wrapping class after the connected-state viewport assertion failed.
+  Its fresh source qualification passed all 52 PostgreSQL and 40 unit cases.
+  Run `46270141856` passed the exact original-POST 303/expired and stale-tab
+  recovery assertions, then failed the immediate End-key Sign out focus assertion.
+  The subsequent run `46271696443` passed that focus stage and the synthetic
+  signout-failure checks, then timed out waiting for the page heading before its
+  error-state screenshot while the menu was open. Neither attempt completed the
+  UI matrix. The pending integration with current main
+  `661c8dd3` also changes shared runtime and the root lock, so it requires fresh
+  R3, ordinary repository and full R4/UI qualification. Earlier source results
+  keep their exact original scope; environment release prerequisites remain separate.
 - Dependencies: existing GitHub grant custody/revision fencing, the ordinary
   application schema including migration `000169`, and the configured public
   Web origin. No central-auth cutover or new feature flag is included.
@@ -19,10 +31,10 @@
 
 ## Environment status
 
-| Environment | Status    | Deployed version | Evidence / next step                                                                    |
-| ----------- | --------- | ---------------- | --------------------------------------------------------------------------------------- |
-| staging     | `pending` | Not verified     | Complete source/native qualification and reconcile callback/schema/fleet prerequisites. |
-| production  | `pending` | Not verified     | Select an authorized release after staging and provider registration evidence.          |
+| Environment | Status    | Deployed version | Evidence / next step                                                                                          |
+| ----------- | --------- | ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| staging     | `pending` | Not verified     | Finish product UI qualification and ordinary repository gates; reconcile callback/schema/fleet prerequisites. |
+| production  | `pending` | Not verified     | Select an authorized release after staging and provider registration evidence.                                |
 
 These entries do not assert that an environment was inspected or changed.
 The [deployment status contract](README.md#status-contract) remains authoritative.
@@ -86,7 +98,7 @@ retains the exact source, native importer lock, strict/static checks and all
 It did not qualify the product browser matrix, real GitHub registration, a
 complete application migration rollout or any environment deployment.
 
-### Reviewed corrections awaiting combined qualification
+### Reviewed corrections and RR59 source qualification
 
 The follow-up contains six concrete corrections within the existing owners:
 
@@ -110,19 +122,478 @@ The OAuth correction also passed a local strict TypeScript `7.0.2` compile
 of its selected source dependencies with `skipLibCheck: false`, plus five
 actual HTTP-peer cases. Three selected cases fail against the preceding adapter,
 which discriminates the expiry and complete-body budget defects.
-Those are bounded local checks, not full-project, current-source PostgreSQL,
-product-browser or real-provider qualification.
+Those bounded local checks retain their original scope. The separate RR59
+run below supplies its owning static and PostgreSQL results; the new product
+source, browser and real-provider qualification remain distinct.
 
-The final combined source still requires 52 real-PostgreSQL cases and 40 unit
-cases, the owning strict/lint/architecture gates, the full historical migration
-route on an owned disposable database, and the product UI exercise.
-The UI matrix captures and inspects 18 actual screenshots: desktop,
-intermediate and narrow viewports, both existing themes and three representative
-states, with keyboard/focus, long-label bounds and error-recovery checks.
-Controlled JWTs, seeded grants, decline and HTTP 503 responses remain explicitly
-TEST evidence; they do not qualify external GitHub credentials or registration.
-The final source and lock, complete named-case results, ordinary repository gates
-and actual screenshot inspection must be recorded before readiness.
+### Historical RR59 source result
+
+[Run 46251107938, job 141309309805](https://github.com/agent-teams-ai/identity/actions/runs/46251107938/job/141309309805)
+qualified consumer `59ee5bfa3b2c9701ccc2e873aa24722577752266`, tree
+`0e5cd84bc8f8423586d187895b04b27857bf35f4`, with helper
+`1521215bba9f161fe0ce80fc4c8e877eddb48c06` and reviewed UI input
+`81f9200fe407f0ec7e8e7f1ed96d679718a89fda`. The root lock remained
+Git blob `146fdab844b5c5dd0c161574bf77bad37aee2649`, SHA-256
+`edbc4cb023fe36e5fae0d2be9eef5f83cd66568f0110f116285743b278eedbec`.
+All **52 real-PostgreSQL cases in five files and 40 unit cases in eleven files**
+passed, with zero failed, skipped, pending or todo cases. The owning schema,
+architecture, formatter, lint, auth/Web strict and tooling strict gates passed;
+tooling strict also passed after Next generated its native metadata.
+
+The actual UI launcher completed the unchanged owning migration chain before
+starting the Web process. PostgreSQL 17.5 reported the same database census
+before the tests, after the tests and after the UI attempt. The dedicated webhook
+TEST database was created and dropped without `FORCE`; logical PostgreSQL and
+owned-container cleanup passed. The separately successful R3 job was not repeated.
+
+[Artifact 15306571377](https://github.com/agent-teams-ai/identity/actions/runs/46251107938/artifacts/15306571377)
+is a 1,358,817-byte ZIP, SHA-256
+`3ca920235fd3777cf8838cfa5b0d340de8702910c60a840820409424ee28bc9f`.
+Root and independent review verified its closed 13-file archive, all 12 declared
+output hashes, every named result, all 5,162 base files and six UI inputs, and
+both 5,168-file runtime inventories. The reviewed combined tree was
+`9d2debb907090730de07e7e10d862c6a25c71d02`; the observed tree was
+`024ad373980300472e94e540d72fd64636f081a8`. Its only source change was the declared
+native `apps/web/next-env.d.ts` output, `ce4e94a6` to `a419cbe4`.
+Source custody passed. The PG and unit report SHA-256 values are respectively
+`450d59f289711f3ac2e9c608bbbf7a0fe5931759fcf4efe1dd4b3ba69e3028ab`
+and `7fd9f45faae61b283953579f7703579cfa8a86b03c82437dbdbd9836702d742e`.
+
+This was a mixed result: 43 helper phases executed, comprising 42 passes and
+one `actual-ui` failure. The final `ui-final-format-check` and
+`source-diff-check` phases were not reached; the separate evidence seal still
+verified the complete source inventory. The source result does not relabel the
+whole workflow or the browser matrix as successful.
+
+### Browser attempt history and remaining qualification
+
+The first missing-state capture at 390 pixels in the light theme stopped at
+`identity-connections-browser.ts:108:22`: the existing zero-runtime-error
+assertion observed one browser error before any screenshot. The artifact records
+zero unexpected external browser requests, completed UI cases, text-scale checks and PNGs.
+The observer had discarded the original event details, so its exact cause is
+unknown. The connected long-login, consent, disconnect and signout scenarios were
+not reached. A narrowly scoped fixture initialization and bounded error diagnostic
+were exercised in the subsequent attempt below; the cause of the original event
+remains unproved.
+
+The next [browser run `46253891178`](https://github.com/agent-teams-ai/identity/actions/runs/46253891178),
+job `141318045548`, helper `53adcd4eb3f3731caa9e9bee89e01dea53cea470`,
+used UI input `d0cd199d7d726a67f73c757bd1d7bf8c2ebb5adb` on the same product source.
+It executed 38 of 40 fresh phases: 37 passed and `actual-ui` timed out waiting
+for the controlled cancellation link at `identity-connections-journey.ts:193:18`.
+Full owning migrations, strict before/after the UI attempt, PostgreSQL cleanup
+and complete source custody passed. Runtime errors were zero. One actual
+390-pixel light missing-state screenshot was produced and independently viewed;
+the Connect GitHub keyboard focus was visible and the content was contained.
+Connected-state and 200% text checks were not reached. The unchanged 52 PG / 40 unit
+results were retained from `46251107938`, not rerun or presented as fresh executions.
+
+Artifact `15307851206` contains a closed 13-file archive with all 12 output
+hashes independently verified. Its 1,542,090-byte ZIP has SHA256
+`f533da98268783b67e9613bef6a02fe2893c53fca523970fdb13868a24d44cb7`.
+All 5,162 product files, six submitted UI files and both 5,168-file snapshots
+were verified; only the declared native `next-env.d.ts` changed.
+The original route handler counted 39 external attempts; destinations were not
+retained and that counter did not observe redirected requests themselves.
+The pinned Playwright Chromium implementation skips route interception for
+redirected requests, so the original handler could not replace the real begin
+endpoint's external 303 navigation.
+
+The reviewed fixture correction executes the real same-origin begin POST with
+redirects and retries disabled, validates its actual 303, authorization Location,
+S256/state and persisted intent, then serves the controlled cancellation page
+at that local boundary. Cancel still invokes the real callback. A request-event
+observer counts unexpected external attempts, including redirects, without
+retaining URLs; the initial-request abort guard and zero-count assertion remain.
+For that fixture correction, the RR59 product source and all other
+interaction/layout checks remained unchanged. The following attempt exercised
+the corrected redirect boundary but did not complete the browser matrix.
+
+#### Connected-state viewport assertion
+
+[Run 46256873158, job 141327363917](https://github.com/agent-teams-ai/identity/actions/runs/46256873158/job/141327363917),
+helper `02a32ae8f4ecc81810a5d7fb91048abb4399ca53`, used reviewed UI input
+`5d93d2c8d290f770f07ca9011455a06afe6ed882` on the unchanged RR59 product.
+It executed 38 of 40 fresh phases: 37 passed and `actual-ui` failed after
+26,529 ms at `identity-connections-browser.ts:247:10`, where the existing
+assertion requires `observation.overflow <= 1`. Both unexpected external
+browser requests and browser runtime errors were zero. The only retained image
+was again missing/390/light; no connected screenshot, completed context or
+200% text witness was produced.
+
+The source order places that failure at the first connected/390/light capture,
+after the real begin/controlled decline/real callback flow and the seeded grant
+readback. This is an inference from the fixed journey order, failure frame and
+retained screenshot, not a separately emitted completed-case result. Numeric
+geometry was not retained, so the archive does not prove that the login
+paragraph was the only overflow contributor.
+
+[Artifact 15309110130](https://github.com/agent-teams-ai/identity/actions/runs/46256873158/artifacts/15309110130)
+is a 1,544,176-byte ZIP with SHA-256
+`2358931a83750e59f982763cdc733d41409e055f7e161b432780639ff0d56f86`.
+Independent archive review verified the closed 13-file archive, all 12 declared
+outputs, complete source custody and owned cleanup. The missing-state PNG is
+176,046 bytes, SHA-256
+`e4ab45c9234cdf040a1a4dc2982efbb701f522252c7854b431dcffa2de0aebbd`.
+Owning migrations and strict before/after the UI attempt passed. The final
+formatter and source-diff phases were not reached; the separate seal verified
+the source census. This UI-only attempt retained the 52 PG / 40 unit results
+from RR59 run `46251107938`; it did not execute them again.
+
+#### New product source and fresh qualification
+
+Product commit `43463c0c1fad3f4435fb5df777f8e27146f65081`, parent
+`59ee5bfa3b2c9701ccc2e873aa24722577752266`, has tree
+`189faa69104e9515606d2b8f09c3b01f6313288c`. Its only product change appends
+`[overflow-wrap:anywhere]` to the existing `Connected as…` paragraph in
+`apps/web/app/connections/page.tsx`. Shared Card/body styles, product logic
+and every browser assertion are unchanged. The one-file native formatter and
+scoped lint checks passed; these do not establish rendered behavior.
+
+All six UI source files remain byte-identical to `5d93d2c8`. Envelope
+`cef0ec4413a0e11b5819a74a5f13887045eff937` changes only their metadata
+binding to the new product source; the combined 5,168-file tree is
+`d3366bfe53572e9d0943d1184899e4db5911afc0`.
+The fresh qualification helper `2ccf07cc` restores all 45 phases, including
+the closed 52-PostgreSQL and 40-unit inventories, owning static/strict gates,
+full migration chain, cleanup, source custody and complete browser matrix.
+[Run 46258379066, job 141332165036](https://github.com/agent-teams-ai/identity/actions/runs/46258379066/job/141332165036)
+qualified this exact product source: all 52 PostgreSQL cases across five files
+and 40 unit cases across 11 files passed, with no failed, pending or todo cases.
+The owning static gates, full tooling strict before and after the UI attempt,
+full application migrations, database/container cleanup and source custody
+also passed. No retained-source guard was widened: these are fresh results for
+`43463c0c`; the RR59 results keep their original scope.
+
+The attempt executed 43 of 45 phases: 42 passed and `actual-ui` failed after
+19,982 ms. Its closed failure frame is `Error` at
+`identity-connections-browser.ts:293:34`, inside the `text.evaluate()` callback
+in `assertConnectedTextFits`. This is before the outer assertions on
+`clippedText` and `clippedControls`; the retained failure frame does not expose
+the internal error message. It must not be reported as a clipping assertion or
+a completed browser context. Unexpected external requests, page/runtime errors
+and omitted runtime-error details were all zero. No 200% text witness was
+completed. The final formatter and source-diff phases were not reached; the
+separate sealing census passed.
+
+[Artifact 15308449989](https://github.com/agent-teams-ai/identity/actions/runs/46258379066/artifacts/15308449989)
+is a 1,535,463-byte ZIP, SHA-256
+`4de546d19a9bdc680669f2ba7761de871511b99cb0cc7b54567de7aaf9f6d0ba`.
+Root and independent review verified its closed 14-file archive, all 13 declared
+outputs, the full 5,162-file product and six submitted files, both 5,168-file
+source snapshots, all 92 exact test names and owned cleanup. The only generated
+source change was the declared `apps/web/next-env.d.ts`; the observed tree was
+`cbf23bdca0497561917bf650dc81829c97fa7230`. Both reviewers inspected the one
+actual missing/390/light screenshot: its text and controls are readable and the
+Connect button has a visible focus ring. Its 176,169 bytes have SHA-256
+`4d1348ff466069bd2c618dfe6452d70043fb6e01d3dd0075ce174baf5988e4c0`.
+This single image does not qualify the complete six-context matrix.
+
+#### Self-contained browser geometry callback
+
+An exact pinned-transform control identified a concrete callback serialization
+defect. `tsx` 4.23.1 uses esbuild 0.28.1 with name preservation. It adds a
+module-level `__name` dependency to the nested named `outside` arrow function;
+Playwright transfers the callback's function text without that module scope.
+The original callback therefore raises `ReferenceError: __name is not defined`
+when evaluated in a fresh JavaScript realm. This separately reproduced result
+does not recover the discarded message from the hosted attempt.
+
+The fixture correction puts the same six boundary comparisons directly in
+the two anonymous `some()` callbacks. Card padding/borders, viewport bounds,
+the one-pixel tolerance, zero-size filtering, missing-card guard and all outer
+assertions remain unchanged. Actual transformed function strings from all 11
+browser callback sites were inspected; only this callback had the injected
+dependency. The corrected callback passed ten bounded geometry controls and
+the missing-card guard. This local control used the public Node `--import tsx`
+loader and a fresh VM realm; it did not execute Chromium or qualify the full
+hosted CLI/browser workflow. The corrected owning browser matrix remains the
+required runtime gate.
+
+#### Corrected Range callback and later keyboard target
+
+[Run 46260777718, job 141339720043](https://github.com/agent-teams-ai/identity/actions/runs/46260777718/job/141339720043)
+used helper `bfe05ee004e282aa25591c2150bbf3e6d68f59f6` and UI envelope
+`fe964dfd39544be5f44a924881a6d2b3ceec4689` on the unchanged `43463c0c`
+product. It retained the separately sealed current-source 52 PG / 40 unit proof
+from `46258379066`; neither these suites nor the successful R3 job ran again.
+It executed 38 of 40 fresh phases: 37 passed and `actual-ui` failed after
+51,624 ms. Owning migrations, tooling strict before/after the attempt, owned
+cleanup and source custody passed. The final formatter and source-diff phases
+were not reached; the separate sealing census passed.
+
+The new failure is `TimeoutError` at
+`identity-connections-journey.ts:440:16`, on `target.waitFor()` inside `tabTo`,
+before the keyboard loop. This common helper is called at several journey
+boundaries; the retained frame does not identify the caller or missing target.
+It must not be reported as proof of a particular menu or disconnect failure.
+Runtime errors and unexpected external browser requests were zero; there were
+no completed contexts or 200% text witnesses.
+
+[Artifact 15309793616](https://github.com/agent-teams-ai/identity/actions/runs/46260777718/artifacts/15309793616)
+is a 1,730,122-byte ZIP, SHA-256
+`44fba4106135a75aa863069903ef3fd7c5ecc5e76212b59393fe2805a4a19beb`.
+Root and independent review verified the closed 14-file archive, all 13 output
+hashes, the full source inventory and both 5,168-file snapshots. The reviewed
+combined tree is `ad88ecbeede7191fcae418d871b0b14d0b40dc2e`; the sole declared
+`next-env.d.ts` normalization yields `eafae9e108437b214d39d60b0b619ba277b1cc99`.
+The exact retained 92 named source cases and their original failed UI result
+remain distinct from this fresh attempt.
+
+Two actual 390/light screenshots were inspected. The missing image is
+byte-identical to the previously inspected `e4ab45c9` image. The new connected
+image is 390 by 2,242 pixels, 188,175 bytes, SHA-256
+`2343aa994fd2f1e16c2d7a640cdd6066f4110dc8c854227e5798cffca14db43b`.
+The long SCM label wraps inside the card and both Reconnect and Disconnect
+controls are visible. The fixed source executes the viewport and Range
+assertions before writing that image. These two states do not qualify the
+subsequent keyboard sequence or the complete 18-image matrix.
+
+#### Manifest preflight and located stale-tab target
+
+The subsequent menu/accessibility and safe-frame fixture change first reached
+[run 46263975478, job 141349677913](https://github.com/agent-teams-ai/identity/actions/runs/46263975478/job/141349677913).
+It stopped at the compact-manifest identity preflight, before Node setup,
+native phases or browser execution. JavaScript decimal durations and Python's
+scientific notation produced different compact JSON hashes. This was not another
+browser attempt: no native artifact, new screenshot or source-suite result was
+produced. The existing helper selected metadata-corrected input
+`7eef4ee5f60e420ceb410fd5f218d5eb80345678`, declaring the actual Python compact
+digest while preserving all six UI source files.
+
+[Run 46264316645, job 141350747474](https://github.com/agent-teams-ai/identity/actions/runs/46264316645/job/141350747474)
+then used that input with helper `37a53c149723c45eea55da9a4d93bb242c418929`
+on the unchanged `43463c0c` product. It executed 38 of 40 fresh phases:
+37 passed and `actual-ui` failed after 59,730 ms. Owning migrations, tooling
+strict before/after the attempt, cleanup and source custody passed; final
+formatter and source-diff phases were not reached. The exact current-source
+52 PG / 40 unit proof remained retained from `46258379066`, without rerunning
+those suites or R3.
+
+The four closed frames are `identity-connections-journey.ts:452:16`,
+`identity-connections-journey.ts:93:11`,
+`identity-connections-browser.ts:117:26` and
+`identity-connections-run.ts:193:17`. They identify `tabTo` waiting for the
+second tab's exact Disconnect button after the first tab's real disconnect and
+revision, revocation, owner, asset and session-cookie assertions. That button had
+been observed earlier. The DOM/navigation cause of its disappearance was not
+retained; menu interactions and the synthetic 503 were not reached. This result
+does not identify the caller in the earlier `bfe` run.
+
+[Artifact 15311448362](https://github.com/agent-teams-ai/identity/actions/runs/46264316645/artifacts/15311448362)
+is a 1,732,353-byte ZIP, SHA-256
+`27b8bbddcd4b2642baf8c368e24cd32ae17af3361757955be909471af6a94c71`.
+Root and independent review verified its closed 14 files, all 13 output hashes,
+the complete source census and retained 92 named cases. The reviewed combined
+tree is `0e41853193f57725d0c9acc26ce0ec19e9f3c3a5`; the sole declared
+`next-env.d.ts` normalization gives
+`ccf48e5c9ee48441f3b7e035eba53e91749c05eb`. The two PNGs are byte-identical
+to the previously inspected missing/connected 390/light images above. Runtime
+errors and unexpected external requests remained zero; no context or 200% text
+witness completed. The root archive review receipt has SHA-256
+`4dec214faecefcef96671a7885e9ac0cde440aa6f8afb49c0a5d7f1fb3b2a53b`;
+the independent receipt has SHA-256
+`d92690afe6865a644e26ca64c008e9d4d8145ea34ca8e9fc138bf598660044f2`.
+
+#### Held original stale request and direct response observation
+
+Reviewed input `f3edd24287c793590c489d76fb02be7133694bf6` changes only
+the journey and its README; the other four UI files and product `43463c0c`
+remain exact. It keyboard-submits the second tab's real original form before the
+first commit and holds that tab's exact local POST. The original rendered and
+submitted revision must match. Only after the first tab's existing real
+disconnect, database, owner, asset and cookie witnesses pass may the original
+request continue unchanged. Its actual handler must then reject the stale
+revision and render the safe expired/replaced notice. Failure cleanup aborts an
+unreleased request, removes only its page route and joins its handler. No stale
+DOM, request body, cookie or server response is manufactured.
+
+The natural
+[run 46266229420, job 141356696303](https://github.com/agent-teams-ai/identity/actions/runs/46266229420/job/141356696303)
+used helper `1d3a4cb43f6a5a41fc54ad60fe54f2f82a93c264` and that input.
+It executed 38 of 40 fresh phases: 37 passed and `actual-ui` failed after
+145,649 ms. The main tab's disconnect, revision, revocation, owner/assets and
+cookie assertions had passed before the hold was released. The safe frames
+were `identity-connections-journey.ts:111:17`,
+`identity-connections-browser.ts:117:26` and
+`identity-connections-run.ts:193:17`. They locate the expected expired-URL wait;
+Playwright's default also waits for document `load`. This result did not retain
+the original HTTP response, current URL or reason that navigation failed to
+finish, and does not prove a historical HMR event.
+
+[Artifact 15311668761](https://github.com/agent-teams-ai/identity/actions/runs/46266229420/artifacts/15311668761)
+contains the 1,733,654-byte ZIP, SHA-256
+`39d8e6e5e859b811e6fa1f7648643bfad7e2ef5ec3592f579e4082a718454e59`.
+The closed 14 files, all 13 outputs, source census, retained 92 named cases and
+cleanup were independently verified. Reviewed tree
+`d5b0cb75b741d6eed52e155222f2ef7c39a0b763` became observed tree
+`f6023e0059cbc933938aef93f7b5ea903f7b9ea7` only through the declared
+`apps/web/next-env.d.ts` output. The peer receipt is 4,166 bytes, SHA-256
+`09a78e7224e3d8cb5b8c906f0c4df62d856ea905d4755509bb701371232c8968`.
+The two missing/connected 390/light PNGs are byte-identical to the earlier
+reviewed images. Browser runtime errors and external requests were zero;
+no context or 200% text check completed. Migrations, strict checks before/after
+the attempt and cleanup passed; final formatter/source-diff steps were not reached.
+
+The next source input `4470bb9903c16aee69691daeef3bf4e1210dc073` added an
+awaited original-request observation without replacing that browser request.
+Inside the existing 30-second bound it joins the route task, propagates an
+observed route failure, then asks the exact captured Request for its response.
+A real HTTP 303 and exact local expired Location must pass before the unchanged
+URL/load, notice, database and recovery assertions. An optional WeakMap-bound
+failure record keeps only a fixed stage/result code and an HTTP status or null;
+it does not expose URLs, headers, bodies or error messages.
+
+[Run 46268316047, job 141363232028](https://github.com/agent-teams-ai/identity/actions/runs/46268316047/job/141363232028)
+used that input with helper `28af50fe87cd1f9990348d112d80e075fa3d8c21`.
+It again executed 38 of 40 phases, with 37 passes and `actual-ui` failure after
+33,391 ms. The exact closed diagnostic was `{code: "no-response", status: null}`.
+The four frames were `identity-connections-journey.ts:241:18`,
+`identity-connections-journey.ts:651:12`,
+`identity-connections-journey.ts:232:7` and
+`identity-connections-journey.ts:137:5`. The original Request produced no
+Response object after forwarding-task completion and before the later page-load
+check. The historical transport reason and HMR cause remain unobserved; this
+does not identify a wrong owning redirect.
+
+[Artifact 15313346284](https://github.com/agent-teams-ai/identity/actions/runs/46268316047/artifacts/15313346284)
+is 1,736,082 bytes, SHA-256
+`a18ce9428edc795ea209018f99ebb1e923ebeb4810f110f2be9ac54995a0b927`.
+Independent review verified the closed 14 files, all 13 outputs, full source
+census and retained 92 named cases. Reviewed tree
+`99ebd4d91de52758432caa5c8e875c0b106b3650` became observed tree
+`6889e7e50d38777e34dacc2aebc78392d26c0249` only through the declared
+Next metadata. The 4,361-byte peer receipt has SHA-256
+`71847654ed9670cb9e97041d6cebe8e1470e7205b4cfab51dd9a541d3d9ff385`.
+Strict checks, owning migrations and cleanup passed. The final formatter and
+source-diff steps were not reached. Runtime errors and external requests were
+zero; the same two PNGs were retained, with zero completed contexts and zero
+200% text checks. Neither attempt reran the unchanged product's 52 PostgreSQL /
+40 unit cases or the separate R3 fixture.
+
+#### Pre-browser route readiness: completed attempt and remaining focus check
+
+The adopted source input is `2ff77faad7108b6b7e19f53cb0b5c2e0dd4d349c`
+(106,841 bytes, SHA-256
+`553d187f8f79d674ea301945ea208de2ff1b9aec74c4d4f057516f3bcf8df4df`).
+It changes only the TEST runner and README from input `4470bb99`; all four
+other UI files, including the exact held-request journey and its diagnostic,
+and all 5,162 product files remain unchanged. The reviewed combined tree is
+`f5c3c737d533f17a18e73f89b24fa84e9005bd10`.
+
+After the owned Next process passes its existing health readiness and before
+any browser context or fixture identity is created, the runner sends one
+same-origin OPTIONS request to the owning disconnect route. Redirects are manual
+and a 30-second abort signal covers the response body. It requires HTTP 204,
+exact `Allow: OPTIONS, POST` and an empty body, and cancels an unused body.
+The pinned [Next automatic-method implementation](https://github.com/vercel/next.js/blob/54b876b6b161b0ecda19562eb264bec637e60d6d/packages/next/src/server/route-modules/app-route/helpers/auto-implement-methods.ts)
+returns that response for a POST-only route without invoking POST. This is
+a preventive compilation-readiness prerequisite, not evidence that HMR caused
+either earlier failure or that future HMR is disabled.
+
+[Run 46270141856, job 141368993283](https://github.com/agent-teams-ai/identity/actions/runs/46270141856/job/141368993283)
+used helper `61bfe9674823558d722f7c577c3dd18dd9995186` and this exact
+input. It completed with failure at 14:02:49 UTC. Of 40 planned fresh phases,
+38 executed: 37 passed and `actual-ui` failed after 26,028 ms. Its bounded
+capture completed without timeout, overflow or forced process termination.
+
+The retained source order places this failure after the exact original Request
+passed its real HTTP 303 and local expired Location checks, followed by the
+existing expired notice, current revision and stale-tab recovery assertions.
+The journey then entered `signoutRecovery`. This demonstrates that those checks
+passed in this attempt; it does not recover the historical transport/HMR cause
+of the earlier `no-response` result or prove why route readiness changed it.
+
+The safe failure is `AssertionError`, with owning frames
+`identity-connections-journey.ts:603:10`,
+`identity-connections-journey.ts:484:5`,
+`identity-connections-journey.ts:157:5` and
+`identity-connections-browser.ts:117:26`. The first frame checks whether the
+Sign out menuitem is `document.activeElement` immediately after keyboard End.
+That equality was false. The archive retains no signout-menu screenshot or
+actual focused-element value, so it does not establish the cause of that
+focus mismatch. It contains no `staleDisconnect` failure code.
+
+[Artifact 15313827388](https://github.com/agent-teams-ai/identity/actions/runs/46270141856/artifacts/15313827388)
+is 1,737,607 bytes, SHA-256
+`6e2f6c8b6211bc7f9b6efe1065c2880dbf0c649d81fbcccf4ad3278a46c97953`.
+Independent verification checked the closed 14 files, all 13 output hashes,
+all 5,162 product files and six submitted UI files, both 5,168-file snapshots,
+and the unchanged source's retained 92 named cases. The observed tree
+`70fd2224cff5b8118f17c4977b7eb11e1c2fbb0f` differs from reviewed tree
+`f5c3c737d533f17a18e73f89b24fa84e9005bd10` only by the declared
+`next-env.d.ts` output. The 4,279-byte peer verification receipt has SHA-256
+`e42c9fd414019f2eb237e603a6b523d549d85e89da87c6f77c5dd5980b9a0cb2`.
+
+Strict checks before and after the browser attempt, full owning migrations,
+database census and owned-resource cleanup passed. PostgreSQL 17.5 had the
+same three baseline databases before and after cleanup. The final
+`ui-final-format-check` and `source-diff-check` phases were not reached;
+the separate evidence seal verified full source custody. No R3 or R4 named
+suite was rerun in this UI-only attempt.
+
+The two inspected missing/connected 390/light PNGs retain the exact earlier
+bytes. Both are readable, with the long connected label wrapping within its
+card. There are zero completed contexts, zero 200% text checks, zero unexpected
+external browser requests and zero browser runtime errors. These two preliminary
+images do not qualify the complete matrix or the failing keyboard interaction.
+Complete six-context interactions, the 200% text witness and all 18 actual PNGs
+with visual inspection remain required. Results from an unreferenced
+GET-readiness candidate are not transferred to this source.
+
+#### Focus-wait attempt: error-state capture remains incomplete
+
+The next adopted input `12abe6d280e3a39b5af77d1037c9d53c65939348`
+(110,543 bytes, SHA-256
+`b8cae9c6191dba092a35197f0c8a5c8e1ea05360d6b67c63152935a40611ae6a`)
+uses helper `1703cc95536a7b41160261f02a5a3148d57ab4d7`.
+[Run 46271696443, job 141373822519](https://github.com/agent-teams-ai/identity/actions/runs/46271696443/job/141373822519)
+completed with failure at 14:21:01 UTC. Again, 38 of 40 fresh phases executed:
+37 passed and `actual-ui` failed, this time after 58,541 ms. The capture was
+complete, without timeout, overflow or forced termination by the phase runner.
+
+The safe `TimeoutError` points to
+`identity-connections-browser.ts:217:6`,
+`identity-connections-browser.ts:132:21`,
+`identity-connections-journey.ts:529:17` and
+`identity-connections-journey.ts:157:5`. The failing operation waits for the
+accessible-role heading `Source connections` inside `assertPage`, before the
+`signout-error` screenshot. Source order establishes that the preceding focus
+checks, synthetic HTTP 503 signout notice, unchanged original cookie and
+`assertLogoutUncommitted()` all passed. The journey reopened the signout menu
+before calling capture; the successful real logout retry had not started.
+The safe record does not identify the heading's actual DOM/accessibility state
+or establish the underlying cause of this wait.
+
+[Artifact 15314214183](https://github.com/agent-teams-ai/identity/actions/runs/46271696443/artifacts/15314214183)
+is 1,739,204 bytes, SHA-256
+`191dc3767231044a01422ddb238f40f1a3511b7981a4f178f52061374d83f7fe`.
+Independent review verified its closed 14 files/all 13 output hashes, the full
+5,162-plus-six source census, both 5,168-file snapshots and retained 92 cases.
+Reviewed tree `290b6f0d361207e6f5f3b220ab5e1146d2f1c23a` became
+`d91479bb7131d51a7c593d8b0ac6b037208ca345` only through the declared
+Next metadata. The 4,276-byte peer receipt has SHA-256
+`4071eafba9dce8257ab95999ae2b51f73bb35b0e073c212cd9df8fd7a3b86827`.
+
+Migrations, effective strict checks and owned cleanup passed; the final two
+formatter/source-diff phases were not reached. There are zero completed
+contexts, zero 200% text checks and zero external browser/runtime errors.
+The connected PNG is byte-identical to its prior inspected frame; the new
+176,051-byte missing PNG has SHA-256
+`1fdbf8de8a2be8ba5e442fb746bc34362c89163e12578fd270e409166c129c19`
+and was inspected as readable without visible clipping. Neither image shows
+the open signout menu or completes the required 18-image matrix. This attempt
+did not rerun R3 or the unchanged product's 52 PostgreSQL / 40 unit suites.
+
+The remaining matrix requires six viewport/theme contexts and 18 actual screenshots,
+with keyboard/focus, long-label bounds, error recovery, real consent/disconnect
+handlers and successful native CSRF signout. The 200% computed root-font-size
+witness runs at connected/900/light; the 18 screenshots are the ordinary-scale
+viewport/theme/state matrix. Controlled JWTs, seeded grants, decline and HTTP 503
+responses remain explicit TEST inputs. They do not qualify external provider
+credentials, callback registration or an environment deployment. Every required
+interaction, cleanup gate and actual screenshot inspection remains necessary.
 
 The focused controls use the existing real-PostgreSQL harness and an owned actual
 HTTP OAuth peer through the public client. They cover one-use code/state/S256,
@@ -139,6 +610,41 @@ Record real named-case results, zero-skip requirements, exact source/lock hashes
 native tool versions and bounded UI keyboard/error/viewport review before treating
 the source as ready. Prisma output is produced by the existing native generator;
 the pnpm importer lock must come from pnpm, never a handwritten integrity value.
+
+## Pending qualification after current-main integration
+
+The next source baseline joins consumer
+`43463c0c1fad3f4435fb5df777f8e27146f65081` with actual main
+`661c8dd335893024ef21944442ca2c7f95b7c7cb`, through common base
+`cce1d07f35f8f502a7570dc25cd6da9266ec1255`. The reviewed three-way donor,
+before these four documentation updates, is tree
+`fb0944cb2934969ed0ed0ade8012cafee52b43c7`, with 5,173 files.
+Main `661c8dd3` adds only documentation over `6dcf6e1c`; the incoming runtime
+changes remain its shared safe-error data, logger, worker/outbox and
+conflict-review diagnostics. The incident task entry is preserved exactly
+from current main, separately from the R3/R4 record updates.
+
+The root lock is the native three-way merge output
+`df33cc52bbde361129f7b5fce2119314903795b9`, SHA-256
+`014cdb0b692d8153ebe9816c2ca2f8246ee6d53f8151b6a7e4968109ac9a1b10`.
+It preserves the reviewed auth and installation importer changes and main's
+logger-to-shared dependency. No dependency graph or integrity value was
+hand-edited. Those shared source and lock changes prevent transferring the
+exact-`43463c0c` retained proof `14c74682` to the joined source.
+
+This joined source still needs the owning R3 qualification with 28 auth cases
+(25 real PostgreSQL plus three workspace unit), eight closure application
+cases and 15 browser cases, strict checks, cleanup and full source custody.
+Ordinary exact-head CI also remains required. The R4/UI helper must bind the
+final joined source and run all 45 fresh phases, including all 52 PostgreSQL
+and 40 unit cases, full owning migrations, six viewport/theme contexts,
+the 200% text witness, 18 actual screenshots and cleanup. The older 40-phase
+UI-only route and its retained source proof do not qualify this changed baseline.
+
+No six-file UI overlay is checked in by this four-document integration.
+The final reviewed UI source and exact merged-tree inventory must be bound
+before qualification. Earlier RR59 and `43463c0c` results remain historical;
+no new runtime, ordinary gate, complete UI or deployment result is claimed here.
 
 ## Prerequisites and ordered rollout
 
@@ -189,8 +695,21 @@ record completed steps, and reconcile the remaining callbacks before retrying.
 
 ## Execution log
 
-| Time (UTC)   | Environment                      | Version               | Observed result                                                                                                                  | Next action                                                                              |
-| ------------ | -------------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| 2026-11-29   | Historical R4 native preparation | `f7ce5f86`            | Run `46234674625`, job `141257956048`, artifact `15299408329`: 30 phases and all 50 PostgreSQL / 29 unit cases passed.           | Preserve this receipt; qualify the reviewed follow-up independently.                     |
-| Pending      | Combined R4 review corrections   | Final reviewed source | Scoped formatter/lint and selected local OAuth checks passed; no current 52 PostgreSQL / 40 unit / product UI result is claimed. | Require final owning gates, complete migrations and inspection of all 18 UI screenshots. |
-| Not executed | staging / production             | Not selected          | No rollout or provider registration performed by this source task.                                                               | Complete final source qualification, then select an authorized release.                  |
+| Time (UTC)   | Environment                                                | Version                                             | Observed result                                                                                                                                                                                                                                                                                                                                            | Next action                                                                                                                                     |
+| ------------ | ---------------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-29   | Historical R4 native preparation                           | `f7ce5f86`                                          | Run `46234674625`, job `141257956048`, artifact `15299408329`: 30 phases and all 50 PostgreSQL / 29 unit cases passed.                                                                                                                                                                                                                                     | Preserve this receipt; qualify the reviewed follow-up independently.                                                                            |
+| 2026-11-29   | First UI strict attempts                                   | `db8fc688` / `f65c915a` helpers                     | Runs `46245053148` and `46246892562` failed full tooling strict. The second retained the diagnostic; Accounts fixture prerequisites and public DOM cleanup typing were corrected.                                                                                                                                                                          | Preserve both failures and the independent successful R3 job.                                                                                   |
+| 2026-11-29   | PostgreSQL readiness boundary                              | `4eaa2f00` helper                                   | Run `46249151404`, job `141303129689`, artifact `15305411888`: 29 setup phases passed, then the first census failed after 45 ms with 835 unretained diagnostic bytes. Tests and browser did not run.                                                                                                                                                       | The exact old error is unknown; retain the reviewed TCP readiness correction and later actual census evidence.                                  |
+| 2026-11-29   | Historical RR59 source and first browser attempt           | `59ee5bfa` / `1521215b` helper                      | Run `46251107938`, job `141309309805`, artifact `15306571377`: all 52 PG / 40 unit cases, owning migrations, strict and cleanup passed. Browser runtime-error assertion failed before its first capture; zero screenshots.                                                                                                                                 | Retain exact source qualification; finish the independently observed UI matrix.                                                                 |
+| 2026-11-29   | Controlled consent redirect boundary                       | `59ee5bfa` / `53adcd4e` helper                      | Run `46253891178`, job `141318045548`, artifact `15307851206`: 37 fresh phases passed; browser Cancel wait timed out. One missing/390/light PNG, zero runtime errors, 39 route-observed external attempts. Exact 52 PG / 40 unit results retained, not rerun.                                                                                              | Preserve this failed attempt and qualify the reviewed redirect-boundary correction.                                                             |
+| 2026-11-29   | Connected-state viewport assertion                         | `59ee5bfa` / `02a32ae8` helper                      | Run `46256873158`, job `141327363917`, artifact `15309110130`: 37 fresh phases passed; viewport-overflow assertion failed before the connected screenshot. External requests and runtime errors were zero; one missing/390/light PNG. RR59 52 PG / 40 unit proof remained historical and retained.                                                         | Preserve the failed result and qualify the one-paragraph product correction on its own source.                                                  |
+| 2026-11-29   | Fresh current-source qualification and geometry callback   | `43463c0c` / `2ccf07cc` helper                      | Run `46258379066`, job `141332165036`, artifact `15308449989`: all fresh 52 PG / 40 unit cases passed. 42 phases passed; `actual-ui` failed inside `text.evaluate()` before clipping assertions. Zero external requests/runtime errors, one inspected missing/390/light PNG.                                                                               | Preserve exact current-source qualification and correct the failing browser callback.                                                           |
+| 2026-11-29   | Corrected Range callback and later keyboard target         | `43463c0c` / `bfe05ee0` helper                      | Run `46260777718`, job `141339720043`, artifact `15309793616`: 37 fresh phases passed; `tabTo` target wait timed out before its keyboard loop. Zero external requests/runtime errors, two inspected missing/connected images. Exact current434 52 PG / 40 unit proof retained.                                                                             | Preserve this result, identify the keyboard target and qualify the next fixture correction.                                                     |
+| 2026-11-29   | Compact-manifest preflight                                 | `042` helper / unchanged six UI files               | Run `46263975478`, job `141349677913`: compact JSON digest mismatch before Node/native/browser. No artifact, browser attempt or new screenshots.                                                                                                                                                                                                           | Preserve this setup failure separately; metadata-corrected input `7eef4ee5` retains the exact source.                                           |
+| 2026-11-29   | Located stale-tab target                                   | `43463c0c` / `37a53c14` helper                      | Run `46264316645`, job `141350747474`, artifact `15311448362`: 37 fresh phases passed; the second-tab Disconnect target was missing after the first real commit and its assertions. Two unchanged inspected PNGs; zero external/runtime errors; current-source 52 PG / 40 unit proof retained.                                                             | Preserve the exact caller and unknown DOM/navigation cause; qualify the original-request hold.                                                  |
+| 2026-11-29   | Held original request; unresolved URL/load completion      | `43463c0c` / `1d3a4cb4` helper / input `f3edd242`   | Run `46266229420`, job `141356696303`, artifact `15311668761`: 37 fresh phases passed; expected expired-URL/default-load wait timed out after release. The actual original response and cause were not retained. Same two PNGs, zero external/runtime errors, current-source 92 cases retained.                                                            | Preserve the uncertainty and observe the exact original request's response.                                                                     |
+| 2026-11-29   | Original request produced no Response object               | `43463c0c` / `28af50fe` helper / input `4470bb99`   | Run `46268316047`, job `141363232028`, artifact `15313346284`: 37 fresh phases passed; `no-response`/null was observed before the page-load check. Same two PNGs; zero external/runtime errors; unchanged source qualification and cleanup retained.                                                                                                       | Preserve the concrete diagnostic without inventing a network/HMR cause; qualify the readiness prerequisite.                                     |
+| 2026-11-29   | Original stale POST passed; End-key focus assertion failed | `43463c0c` / `61bfe967` helper / input `2ff77faa`   | Run `46270141856`, job `141368993283`, artifact `15313827388`: 37 fresh phases passed; `actual-ui` failed after 26,028 ms at the immediate Sign out focus assertion. Closed 14 files/all 13 outputs and retained 92 source cases verified. Same two inspected PNGs, zero completed contexts; migrations and cleanup passed.                                | Preserve the exact keyboard assertion and diagnose its observed focus mismatch; no full UI PASS.                                                |
+| 2026-11-29   | Signout error-state capture incomplete                     | `43463c0c` / `1703cc95` helper / input `12abe6d2`   | Run `46271696443`, job `141373822519`, artifact `15314214183`: 37 fresh phases passed; `actual-ui` failed after 58,541 ms while waiting for the page heading with the signout menu open. Prior focus and synthetic failure/cookie/SQL checks passed. Closed 14/all 13, source custody, migrations and cleanup verified; two PNGs, zero completed contexts. | Diagnose the exact capture precondition; preserve the required keyboard, error recovery and successful real logout checks.                      |
+| Pending      | Joined current-main source qualification                   | `43463c0c` + main `661c8dd3`; donor tree `fb0944cb` | Incoming shared runtime and native merged root lock change the qualified source. No six-file UI overlay is checked in by this documentation integration.                                                                                                                                                                                                   | Bind the final joined source; run fresh R3, ordinary CI and all 45 R4/UI phases with 52 PostgreSQL / 40 unit cases and the full browser matrix. |
+| Not executed | staging / production                                       | Not selected                                        | No rollout or provider registration performed by this source task.                                                                                                                                                                                                                                                                                         | Complete final source qualification, then select an authorized release.                                                                         |

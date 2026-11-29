@@ -45,27 +45,70 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
+[Production incident diagnostics](2026-11-29-production-incident-diagnostics.md) — worker, Gateway and native diagnostics published on main; Gateway/native profile CI passed. The dependent verifier and ReviewRouter full CI remain in progress; staging and production `pending`. Gateway reader precedes native emitter; verifier adoption follows separate #1040 migration/ACL delivery.
+
 [Identity R4 explicit GitHub consent](2026-11-29-identity-r4-github-consent.md)
 separates sign-in from repository grants and adds migration `000170`, revision-fenced
 reconnect/disconnect and consent-only logout generations. Historical R4
 `f7ce5f86` passed 30 preparation phases and 50 PostgreSQL / 29 unit cases in
-run `46234674625`. The follow-up review corrections require their own
-52 PostgreSQL / 40 unit cases, owning gates and inspection of 18 actual UI
-screenshots on the final combined source. Callback registration, ordinary
-rollout and environment evidence remain pending; the existing GitLab connection
-path is unchanged by this increment.
+run `46234674625`. Historical source `59ee5bfa` passed all 52 PostgreSQL /
+40 unit cases, owning static/strict gates, full migrations and cleanup in run
+`46251107938`. That first browser attempt stopped before any screenshot.
+UI run `46253891178` retained the exact source proof, passed 37 fresh phases
+and produced one missing/390/light PNG before the controlled consent redirect
+timed out. With the corrected fixture, run `46256873158` passed 37 fresh
+phases with zero external browser requests and runtime errors, then failed
+the viewport assertion before the connected screenshot; numeric geometry was
+not retained. Product `43463c0c` adds one paragraph-wrapping class. Its fresh
+run `46258379066` passed all 52 PG / 40 unit cases, owning static/strict gates,
+full migrations, cleanup and source custody. Its browser attempt stopped inside
+the text-geometry callback before clipping assertions, with zero external
+requests/runtime errors and one inspected missing/390/light image. Later run
+`46264316645` retained those exact 92 source cases and passed 37 of 38 executed
+fresh phases, then located the missing second-tab Disconnect target after the
+first real disconnect and its database/session assertions. Its two PNGs match
+the inspected missing/connected images; no DOM/navigation cause was retained.
+Separate `46263975478` failed metadata preflight before native/browser execution.
+The held-request run `46266229420` then timed out at its expired-URL/default-load
+wait without retaining an HTTP response or cause. Run `46268316047` observed that
+the exact original Request produced no Response object before the later load
+check. Both retained the same two PNGs, zero external/runtime errors, 37 of 38
+fresh phase passes and the exact current-source 92 cases; neither completed UI.
+The pre-browser OPTIONS readiness run `46270141856` then passed the exact
+original-POST 303/expired and stale-tab recovery checks before the immediate
+End-key Sign out focus assertion failed at journey line 603. It passed 37 of
+38 executed fresh phases; `actual-ui` failed after 26,028 ms. Closed 14 files/
+all 13 outputs, source custody, retained 92 cases, migrations and cleanup were
+verified. The same two PNGs and zero completed contexts do not complete the
+six-context/18-image matrix or 200% text witness. Run `46271696443` then passed
+the focus and synthetic signout-failure/cookie/SQL checks, but timed out at the
+page-heading wait with the menu open before the error-state capture. It passed
+37 of 38 fresh phases; the 58,541 ms UI failure retains two PNGs and zero
+completed contexts, with source custody, migrations and cleanup verified.
+Earlier transport causes remain unknown. The pending join with main
+`661c8dd3` changes shared runtime and the
+root lock, requiring fresh R3, ordinary CI and all 45 R4/UI phases, including
+52 PostgreSQL and 40 unit cases. The exact-`43463c0c` proof `14c74682`
+cannot qualify that new baseline. No six-file UI overlay is checked in by this
+documentation integration. Prior RR59 and `43463c0c` passes retain their scope.
+Callback registration, ordinary rollout and environment evidence remain pending;
+the existing GitLab connection path is unchanged by this increment.
 
 [Identity R3 TEST live proof](2026-11-29-identity-r3-live-proof.md)
-adds the accepted public P5 pin to the existing isolated Next host and requires
-actual process-restart denial while original facts remain live, followed by a
-new genuine login. The SDK update selects reviewed Identity candidate
-`5b51856e`; its native build/pack, full auth/fixture strict, thirteen-file lint
-and matching native lock passed on consumer `25d62051` in run `46242751556`.
-Predecessor `fad4e23b`, using Identity `5d8a3e62`, passed all 15 browser,
-27 PostgreSQL and eight application cases in run `46219450725`.
-The SDK update, review corrections and added 28th PostgreSQL case require
-their own exact-source qualification and ordinary gates; no production auth
-activation is included.
+retains the public P5 pin in the isolated Next host and qualifies process-restart
+denial while original facts remain live, followed by a new genuine login.
+Qualified R3 consumer `59ee5bfa` with Identity `5b51856e` passed all 20 phases in
+the R3 job of run `46245053148`: 28 mandatory auth cases (25 real PostgreSQL and three mocked
+workspace unit cases), eight closure application cases, 15 browser cases,
+strict, mandatory cleanup and source custody. Its SDK and frozen lock reproduce
+preparation run `46242751556` on `25d62051`.
+Predecessor `fad4e23b`, using Identity `5d8a3e62`, passed 15 browser,
+27 auth cases (24 real PostgreSQL and three workspace unit) and eight application
+cases in run `46219450725`; that remains historical evidence.
+The pending `43463c0c` + main `661c8dd3` baseline changes shared runtime
+and the root lock; it requires fresh owning R3 qualification and ordinary
+repository gates, alongside the full fresh R4/UI qualification. No production
+authentication activation or deployment is included.
 
 [Identity R5 terminal participation](2026-11-29-identity-r5-terminal-closure.md)
 adds a bounded auth-owned closure use case and TEST loss/reconciliation cases;

@@ -15,10 +15,90 @@ The generated lock has Git blob `9f449e98b4aececd15a05f620f7cf2a33687b7a3`.
 The [R3 rollout record](../../ai-docs/deployments/2026-11-29-identity-r3-live-proof.md)
 retains the exact package, lock and source-custody receipt.
 The current R3 TEST extension retains the public P5 live proof in the owned
-Next process. The predecessor receipt below qualifies its own source and package.
-The SDK update and review corrections require all 28 PostgreSQL, eight
-application and 15 browser cases on their final source; preparation alone does
-not qualify those behaviors. Earlier R0/R2/R5 results remain historical.
+Next process. Consumer `59ee5bfa3b2c9701ccc2e873aa24722577752266` passed the
+[R3 job in run 46245053148](https://github.com/agent-teams-ai/identity/actions/runs/46245053148/job/141290213755)
+with all 28 mandatory auth cases: 25 use real PostgreSQL and three use mocked
+workspace delegates. The separate eight closure application cases and all
+15 browser cases also passed, alongside strict checks before/after Next,
+mandatory cleanup and complete source custody. The successful-overlap
+regression is among the 13 central persistence cases.
+[Artifact 15303543517](https://github.com/agent-teams-ai/identity/actions/runs/46245053148/artifacts/15303543517)
+retains the exact results. It reproduces the prepared SDK archive and committed
+lock without changes. The R3 record below distinguishes the executed cleanup
+gates from the sanitized status summary; ordinary repository gates and the
+separate R4 product UI qualification remain outside this result.
+The separate [R4 record](../../ai-docs/deployments/2026-11-29-identity-r4-github-consent.md)
+records historical 52 PostgreSQL and 40 unit passes on RR59, followed by a
+browser runtime-error assertion before its first capture. UI run `46253891178`
+retained those exact source results, passed 37 fresh phases and produced one
+missing/390/light PNG before the controlled consent redirect timed out. With
+the corrected fixture, run `46256873158` passed 37 fresh phases with zero
+external browser requests and runtime errors, then failed the viewport-overflow
+assertion before the connected screenshot. Source order places this after the
+real decline flow; numeric geometry and a completed context were not retained.
+
+Product commit `43463c0c1fad3f4435fb5df777f8e27146f65081` adds only wrapping
+on the owning connection-status paragraph. The six UI sources are unchanged
+from `5d93d2c8`; envelope `cef0ec44` only rebinds their metadata.
+Fresh run `46258379066` passed all 52 PG / 40 unit cases, owning static/strict
+gates, full migrations, cleanup and source custody on this exact product source.
+Its browser attempt failed inside the text-geometry `evaluate()` callback before
+clipping assertions, with zero external requests/runtime errors and one inspected
+missing/390/light image. Later run `46264316645` retained the exact current-source
+92 cases, passed 37 of 38 executed fresh phases, and located the missing
+second-tab Disconnect target after the first real disconnect and its
+database/session assertions. Its two actual missing/connected 390/light PNGs
+match the already inspected files; runtime errors and external requests were zero.
+The DOM/navigation cause remains unknown. Separate run `46263975478` failed
+compact-manifest preflight before native/browser execution and added no UI result.
+The original-request hold in run `46266229420` reached release, then timed out
+waiting for the expired URL or its default load completion; its actual response
+and cause were not retained. Run `46268316047` observed that exact Request's
+response directly and retained `no-response`/null before the later page-load
+check. Each attempt passed 37 of 38 executed fresh phases and retained the same
+two PNGs with zero external/runtime errors, the exact current-source 92 cases,
+successful migrations and cleanup. The transport/HMR reason remains unknown.
+Input `2ff77faa` adds pre-browser OPTIONS readiness with unchanged real
+POST/response/browser oracles. In run `46270141856`, source order shows the
+original-POST 303/expired and stale-tab recovery checks passed before the
+immediate End-key Sign out focus assertion failed at journey line 603.
+The attempt executed 38 phases: 37 passed and `actual-ui` failed after
+26,028 ms. Independent review verified the closed 14 files/all 13 outputs,
+both source snapshots, retained 92 cases, migrations and cleanup. The same
+two inspected PNGs, zero completed contexts and zero external/runtime errors
+do not complete the six-context/18-image qualification or 200% text witness.
+This does not identify the historical transport cause. RR59 results stay
+historical; none of these UI-only attempts reruns or replaces the R3 fixture.
+The subsequent run `46271696443` passed the focus and synthetic signout-failure
+checks, including unchanged cookie and SQL state, then timed out waiting for
+the page heading with the reopened menu active before its error-state capture.
+It again passed 37 of 38 fresh phases; `actual-ui` failed after 58,541 ms.
+The closed 14/all 13 artifact, source census, retained 92 cases, migrations
+and cleanup were verified. Two PNGs and zero completed contexts do not
+complete the matrix. Earlier R0/R2/R5 and R3 predecessor results retain their
+original source scope.
+
+## Qualification after current-main integration
+
+The next source baseline combines `43463c0c` with actual main
+`661c8dd335893024ef21944442ca2c7f95b7c7cb`. Before the four documentation
+updates, the three-way donor is tree
+`fb0944cb2934969ed0ed0ade8012cafee52b43c7` with 5,173 files.
+The incoming shared safe-error/logger/outbox source and native merged root
+lock `df33cc52bbde361129f7b5fce2119314903795b9` change the previously
+qualified inputs. Run the owning R3 workflow on the final joined commit and
+its exact source/lock: 28 auth cases (25 real PostgreSQL plus three workspace
+unit), eight closure application cases, 15 browser cases, strict checks,
+cleanup and complete source custody. Ordinary repository CI is a separate gate.
+
+The final R4/UI overlay also needs all 45 fresh phases, including 52 PostgreSQL
+and 40 unit cases, full owning migrations, six viewport/theme contexts,
+the 200% text witness, 18 actual PNGs and cleanup. The retained proof
+`14c74682` applies only to exact source `43463c0c` and its original root lock;
+it must not replace tests for this joined baseline. No six-file UI source
+overlay is checked in by this documentation integration. The
+[R4 record](../../ai-docs/deployments/2026-11-29-identity-r4-github-consent.md#pending-qualification-after-current-main-integration)
+retains exact merge coordinates and historical failure evidence.
 
 ## Questions this fixture answers
 
@@ -149,15 +229,18 @@ bound never compares absolute clocks from different processes.
 These two cases passed on the exact R3 predecessor
 `fad4e23bdd7e77f926557fa7b27a03cf892f4238` in
 [run 46219450725](https://github.com/agent-teams-ai/identity/actions/runs/46219450725/job/141210713639),
-alongside the 13 earlier browser cases, 27 PostgreSQL cases and eight closure
-application cases. That predecessor's fixture lock has Git blob
+alongside the 13 earlier browser cases, the 27-case auth gate
+(24 real-PostgreSQL cases and three mocked workspace unit cases) and eight
+closure application cases. That predecessor's fixture lock has Git blob
 `f5c39d0ddfb809b3bfccf546825be3a71ec71ca3` and SHA-256
 `d215c9d28831b5851e515811ede883fd4d3834dd98d4d5455cfd9f2a4f3d9030`.
-The new review corrections require a separate exact-source result with all
-15 browser, 28 PostgreSQL and eight application cases. This is one TEST host's loss of a live clock, not cross-replica freshness,
-central-status polling, token refresh or production authentication activation.
+The review corrections passed on `59ee5bfa` with the current 28-case auth
+gate, eight closure application cases and all 15 browser cases in the run
+recorded above. This is one TEST host's loss of a live clock; cross-replica
+freshness, central-status polling, token refresh and production authentication
+activation remain outside its scope.
 The [R3 rollout record](../../ai-docs/deployments/2026-11-29-identity-r3-live-proof.md)
-tracks the new packed candidate, native lock and remaining acceptance gates.
+retains the exact package, lock, native receipt and remaining acceptance gates.
 
 ### Bounded R5 terminal participation candidate
 
@@ -197,7 +280,7 @@ exercise previously accepted application facts competing with closure; stored
 rows are not used to reconstruct a principal or fresh login authority here.
 The corrected R5 source `38b4c6bd8d58dab7bda2349f0d5788071f03d7e2`
 reported success in [native run 46211890074](https://github.com/agent-teams-ai/identity/actions/runs/46211890074),
-with strict checks, the 27 PostgreSQL cases, eight application cases and all 13
+with strict checks, the 27-case auth gate, eight application cases and all 13
 browser cases. It uses historical producer
 `a5cb13ddcf8208aba4aafea4cb5e42aa7fff70e6`. That result does not qualify the
 new R3 producer pin, live-proof owner or restart cases.
@@ -235,7 +318,7 @@ passed on 2026-11-29 at helper commit
 runtime against historical Identity producer
 `a5cb13ddcf8208aba4aafea4cb5e42aa7fff70e6`: native Prisma 7.9.0
 generation, shared/DB/auth builds, strict TypeScript 7.0.2 and the auth layer
-check passed. All 27 PostgreSQL cases passed: 12 central persistence, 12 existing
+check passed. All 27 auth cases passed: 12 central persistence, 12 existing
 user repository and three workspace membership cases, with zero pending,
 skipped or todo tests. The actual NextAuth/Keycloak/PostgreSQL/Connect/Chromium
 flow passed all nine named browser cases below using
@@ -272,7 +355,7 @@ The earlier failed attempts remain part of the record:
   compilation with TS2345/TS2339. Naming the concrete login transaction generic
   fixed inference without changing runtime behavior.
 - [46204686806](https://github.com/agent-teams-ai/identity/actions/runs/46204686806),
-  helper `de504080f718e7caa8c9687bf4b71f126812f9c7`, passed all 27 PG cases and
+  helper `de504080f718e7caa8c9687bf4b71f126812f9c7`, passed all 27 auth-gate cases and
   strict-before-runtime, then timed out at Next readiness before browser cases.
   The fixture now uses the owning web app's `.js` to TypeScript extension alias
   for the public DB source imports. No timeout, assertion or compiler gate was
@@ -336,9 +419,9 @@ and records all tracked inputs from both repositories before native execution.
 The workflow installs the selected auth/DB workspace dependencies from the root
 frozen lock, generates Prisma through the existing offline entry, builds shared,
 auth and platform-db with the pinned native compiler, and checks the auth layer.
-It requires all 13 named central PostgreSQL cases plus the 12 existing user
-repository and three workspace membership cases: 28 total, with no skipped or
-pending tests. The fixture's two local
+It requires all 13 named central PostgreSQL cases plus the 12 existing
+PostgreSQL user-repository cases and three mocked workspace membership unit
+cases: 28 mandatory auth cases, with no skipped or pending tests. The fixture's two local
 package links must resolve to the exact checked-in auth and platform-db paths.
 
 It then runs strict compilation before and after the browser exercise,
