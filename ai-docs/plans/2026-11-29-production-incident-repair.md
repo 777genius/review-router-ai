@@ -1,6 +1,6 @@
 # Production incident repair and bounded diagnostics
 
-Status: approved after two independent critique rounds. Implementation is in progress.
+Status: implementation prepared and independently reviewed; qualification and publication are in progress.
 Owner task: 2026-11-29 continuation of [investigation #1037](https://github.com/777genius/review-router-ai/pull/1037).
 
 ## Outcome and ownership
@@ -141,8 +141,9 @@ artifact or change release.sh. Include a generated-artifact equality check.
   of observed migration state. Older releases retain their own verifier source.
 - Dedicated API requires resolution-lock/removal EXECUTE and must have no
   effective UPDATE privilege on any RepositoryConnection column. Worker requires
-  inventory EXECUTE while its intentional GitHubInstallation direct-write
-  restrictions remain intact. Shared self-hosted reviewrouter may lawfully be
+  inventory and resolution-lock EXECUTE while its intentional GitHubInstallation
+  direct-write restrictions remain intact. Removal remains API-only. This follows
+  the corrected #1040 contract at `1a80dd0a29d010af010d403e91acfb3e512300c1`. Shared self-hosted reviewrouter may lawfully be
   table owner: verify required operations without imposing SaaS-only negative
   owner constraints. Unknown roles never implicitly become shared roles.
 - Distinguish missing_capability, permission_missing and unexpected_authority;
@@ -285,10 +286,30 @@ retention or query requirement cannot be met by the existing operator path.
   or major plan findings. Review identities refer to this task's independent
   agent workstreams; they are not GitHub user approvals or CI results.
 - Plan publication: `3eb4b06774cc5a64c71a543bb69e7d2bb651a281`, on main.
-- Implementation: parallel work branches for diagnostics, the privilege verifier,
-  and native/Gateway correlation. No implementation test result is claimed yet.
-- Execution constraint: the local executor disconnected after plan publication.
-  Continue source preparation and independent review through GitHub; compiler,
-  PostgreSQL and native subprocess results require actual CI execution.
-- Publication of implementation: pending exact-source verification.
+- ReviewRouter implementation source: `2d724b407ceefd6f8ea043b3c49ac536eb4e3e8f`;
+  its tree matches the locally qualified tree exactly.
+- P1: 93 tests in five suites passed; strict TypeScript 7.0.2 passed for logger,
+  outbox, conflict-review and worker. Scoped lint/format and architecture checks
+  passed. After a test-only lint correction, the worker's 24 tests passed again.
+- P2: 34 CLI/transport/generated-artifact tests passed. All four maintained P2
+  TypeScript files passed strict compilation; source and generated artifact lint
+  passed. Sixteen real LOGIN assertions passed on isolated PostgreSQL 17.12 with
+  exact #1040 SQL `1a80dd0`. Only fixture transport/path was adapted from Docker
+  to a private native cluster; Docker orchestration itself remains a CI gate.
+- P4: 90 existing tests in eight suites passed for ingress, retention, intent
+  deadlines/cancellation/unknown outcomes, quota coverage and relay closure.
+  Historical invalid dossier records were not repaired; their writer preimage
+  and version remain the specific missing evidence.
+- P3: Gateway build, service/test types, diagnostics, domain suites, lint and
+  formatting passed on the required Node lanes. Native local compilation exceeded
+  available memory before test execution; the actual native CI run is required.
+  Gateway source is `d685b131ab83383b23408612ab085d6a977c48a7`, native source is
+  `0744b4aeb66675f7e45fb58757dded80696c1c26`.
+- Independent source reviews: P1, final P2 and P3 APPROVED. These do not replace
+  exact-source CI or a GitHub reviewer submission.
+- The local executor was restored after the initial disconnection. Full tooling
+  compilation hit a memory limit; scoped strict verification passed and the full
+  exact-source CI result remains required. No skipped or killed run is PASS.
+- Implementation publication and required CI are in progress. P2 main adoption
+  still waits for actual #1040 integration, with no weaker runtime fallback.
 - Production: unchanged; no mutation or replay authorized by this source-only step.

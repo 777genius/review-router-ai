@@ -92,8 +92,9 @@ by `deploy/hetzner/release.sh` remains supported.
 
 For the dedicated API role, require the resolution-lock and removed-installation
 helper EXECUTE privileges and deny effective UPDATE on every RepositoryConnection
-column. For the worker, require the inventory helper and preserve its intentional
-direct-write restrictions. Include inherited and column-level privileges.
+column. For the worker, require inventory and resolution-lock EXECUTE and preserve its
+intentional direct-write restrictions. Removal remains API-only under the final
+#1040 contract at `1a80dd0a29d010af010d403e91acfb3e512300c1`. Include inherited and column-level privileges.
 The shared self-hosted role may own tables; dedicated-role negative assertions
 must not be imposed on that supported owner.
 

@@ -10,8 +10,14 @@
   owned and delivered by another agent.
 - Plan: [production incident repair](../plans/2026-11-29-production-incident-repair.md),
   published on main at `3eb4b06774cc5a64c71a543bb69e7d2bb651a281`.
-- Implementation reference: work branches under qualification; exact accepted
-  commits and CI evidence must be recorded before rollout.
+- ReviewRouter source: `2d724b407ceefd6f8ea043b3c49ac536eb4e3e8f`.
+- Gateway source: `d685b131ab83383b23408612ab085d6a977c48a7`,
+  [PR #128](https://github.com/agent-teams-ai/account-gateway/pull/128).
+- Native source: `0744b4aeb66675f7e45fb58757dded80696c1c26`,
+  [PR #10](https://github.com/agent-teams-ai/sub2api-standalone/pull/10).
+- Verifier contract dependency: #1040 `1a80dd0a29d010af010d403e91acfb3e512300c1`.
+  Worker and API require resolution-lock EXECUTE; removal remains API-only.
+- These source identities do not assert main integration or installation.
 - Last updated: `2026-11-29`.
 
 ## Environment status
@@ -98,8 +104,25 @@ and stored digests are preserved.
 - Source preparation: ReviewRouter integration branch
   `fix/rr1037-production-diagnostics-20261129`; native and Gateway branches
   `fix/rr1037-native-diagnostic-correlation`.
-- Local executor disconnected after plan publication. No implementation compiler,
-  PostgreSQL or native test PASS is claimed from the disconnected environment.
-- Exact-source CI, final independent review and implementation publication:
-  pending; update this section with actual results.
+- ReviewRouter local qualification: P1 93 tests; P2 34 CLI tests; P4 90 existing
+  behavior tests. Strict TypeScript 7.0.2 passed all changed feature/worker scopes
+  and all four P2 maintained TypeScript files. Scoped lint, formatting and
+  architecture checks passed.
+- PostgreSQL qualification: 16 real LOGIN assertions on isolated PostgreSQL 17.12
+  passed with exact #1040 SQL. Fixture startup/path alone was adapted to native
+  PostgreSQL; Docker orchestration was not executed locally. Source, generated
+  artifact and maintained test hashes match the recorded evidence. The disposable
+  cluster was stopped and removed.
+- Gateway local qualification: Node 26.11.1 and 24.21.0 builds, service/test strict
+  TypeScript 7.0.2, 163-test domain suites, 24 diagnostic tests, lint and formatter
+  passed. Two CI lint findings in new tests were corrected in the listed head.
+- Native local gofmt passed. Two compilation attempts exceeded local memory before
+  tests ran. Use the actual native CI result; do not reinterpret these attempts
+  as test execution.
+- Full ReviewRouter tooling compilation also exceeded local memory. Scoped strict
+  checks passed; full exact-source CI remains required.
+- Final independent source reviews: P1, final P2 and P3 APPROVED. Required CI and
+  main publication are in progress. #1040 is independently owned and must actually
+  merge before this verifier is adopted on main.
+- Evidence: [qualification record](evidence/2026-11-29-production-incident-diagnostics.json).
 - Staging and production: not executed by this task.
