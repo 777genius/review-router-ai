@@ -244,6 +244,7 @@ describe("bounded managed89-to92 transaction construction", () => {
         "000165_webhook_effect_fence",
         "000167_webhook_recovery_intent",
         "000168_webhook_receipt_order_indexes",
+        "000169_review_resolution_repository_lock",
       ].map((migrationName) => ({
         migrationName,
         checksum: createHash("sha256")

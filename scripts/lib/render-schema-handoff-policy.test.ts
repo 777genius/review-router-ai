@@ -62,8 +62,13 @@ const webhookDeliveryMigrationNames = [
   "000167_webhook_recovery_intent",
 ];
 const webhookReceiptOrderMigrationName = "000168_webhook_receipt_order_indexes";
-const readPreReceiptOrderCheckoutInventory = () =>
+const resolutionLockMigrationName = "000169_review_resolution_repository_lock";
+const readPreResolutionLockCheckoutInventory = () =>
   readRenderManagedCheckoutInventory().filter(
+    (row) => row.migrationName !== resolutionLockMigrationName,
+  );
+const readPreReceiptOrderCheckoutInventory = () =>
+  readPreResolutionLockCheckoutInventory().filter(
     (row) => row.migrationName !== webhookReceiptOrderMigrationName,
   );
 const readPreWebhookCheckoutInventory = () =>
@@ -242,6 +247,7 @@ const canonicalPrismaMigrationNames =
       !reliabilityMigrationNames.includes(name) &&
       !webhookDeliveryMigrationNames.includes(name) &&
       name !== webhookReceiptOrderMigrationName &&
+      name !== resolutionLockMigrationName &&
       name !== usageMemberReportIndexName &&
       name !== verifiedReplyMigrationName &&
       name !== gatewayAllocationsMigrationName &&
@@ -630,7 +636,7 @@ const canonicalPrefix = (count: number) =>
 
 describe("explicit checkout partition with an unchanged managed92 validator", () => {
   it("admits only the exact receipt-order checkout173 and retains checkout172", () => {
-    const current = readRenderManagedCheckoutInventory();
+    const current = readPreResolutionLockCheckoutInventory();
     expect(current).toHaveLength(173);
     expect(current.at(-1)).toEqual({
       migrationName: webhookReceiptOrderMigrationName,
@@ -3138,6 +3144,9 @@ describe("complete filesystem checkout inventory", () => {
       migrations,
       { recursive: true },
     );
+    // Historical fixture coverage stays pinned to checkout173. The actual
+    // current checkout and its resolution-lock tail have a separate test.
+    rmSync(join(migrations, resolutionLockMigrationName), { recursive: true });
     if (count !== undefined) {
       rmSync(join(migrations, webhookReceiptOrderMigrationName), {
         recursive: true,

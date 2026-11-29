@@ -142,6 +142,7 @@ describe.skipIf(!enabled)(
           "000165_webhook_effect_fence",
           "000167_webhook_recovery_intent",
           "000168_webhook_receipt_order_indexes",
+          "000169_review_resolution_repository_lock",
         ]);
         let legacyBefore: unknown;
         let legacyBefore146: unknown;

@@ -19,7 +19,9 @@ vi.mock("./render-schema-handoff-policy.mjs", async (importOriginal) => {
 const reader = vi.mocked(readRenderManagedCheckoutInventory);
 // Preserve old immutable-prefix fixtures through 000124 explicitly.
 // The complete current checkout is exercised separately.
-const currentFull = readRenderManagedCheckoutInventory();
+const currentFull = readRenderManagedCheckoutInventory().filter(
+  (row) => row.migrationName !== "000169_review_resolution_repository_lock",
+);
 const webhookDeliveryMigrationNames = [
   "000165_webhook_effect_fence",
   "000167_webhook_recovery_intent",

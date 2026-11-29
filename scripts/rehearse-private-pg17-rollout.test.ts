@@ -1297,9 +1297,10 @@ describe("disposable dual-version rehearsal", () => {
         name !== "000164_ruleset_create_uncertainty" &&
         name !== "000165_webhook_effect_fence" &&
         name !== "000167_webhook_recovery_intent" &&
-        name !== "000168_webhook_receipt_order_indexes",
+        name !== "000168_webhook_receipt_order_indexes" &&
+        name !== "000169_review_resolution_repository_lock",
     );
-    expect(migrationNames).toHaveLength(173);
+    expect(migrationNames).toHaveLength(174);
     const legacyMigrationNames = currentMigrationNames.filter(
       (name) =>
         name !== "000155_usage_member_report_index" &&
@@ -1679,6 +1680,7 @@ describe("disposable dual-version rehearsal", () => {
       "000165_webhook_effect_fence",
       "000167_webhook_recovery_intent",
       "000168_webhook_receipt_order_indexes",
+      "000169_review_resolution_repository_lock",
       "000150_skills_catalog_security",
       "000151_review_history",
       "000152_memory_automatic_source",
@@ -1972,6 +1974,7 @@ describe("disposable dual-version rehearsal", () => {
     "000165_webhook_effect_fence",
     "000167_webhook_recovery_intent",
     "000168_webhook_receipt_order_indexes",
+    "000169_review_resolution_repository_lock",
   ])(
     "excludes %s only from the historical fixture and preserves current source bytes",
     (migration) => {
@@ -2061,6 +2064,7 @@ describe("disposable dual-version rehearsal", () => {
                 name !== "000165_webhook_effect_fence" &&
                 name !== "000167_webhook_recovery_intent" &&
                 name !== "000168_webhook_receipt_order_indexes" &&
+                name !== "000169_review_resolution_repository_lock" &&
                 name !== "000155_usage_member_report_index" &&
                 name !== "000156_verified_thread_reply" &&
                 name !== "000154_unified_model_dispatch" &&
