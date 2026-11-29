@@ -563,7 +563,7 @@ DO $$ BEGIN
  IF NOT public.rr_installation_inventory_advance('installation-1','workspace-1',1) THEN RAISE EXCEPTION 'watermark rejected'; END IF;
 END $$;
 SQL
-owner -c 'UPDATE public."RepositoryConnection" SET selected=true WHERE id=\'repo-bound\'' > /dev/null
+owner -c "UPDATE public.\"RepositoryConnection\" SET selected=true WHERE id='repo-bound'" > /dev/null
 [ "$(owner -qAt -c "SELECT selected FROM public.\"RepositoryConnection\" WHERE id='repo-bound'")" = t ] ||
   fail "standalone removal helper fixture did not seed a selected repository"
 database -U reviewrouter_api > /dev/null <<'SQL'
