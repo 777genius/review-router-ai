@@ -804,9 +804,12 @@ describe("canonical exclusive release migration caller", () => {
           /GRANT EXECUTE ON FUNCTION public\.rr_review_resolution_repository_lock\(text,text\) TO %I', '([^']+)'/gu,
         ),
       ].map((match) => match[1]),
-    ).toEqual(["reviewrouter_api"]);
+    ).toEqual(["reviewrouter_api", "reviewrouter_worker"]);
     expect(grants).toContain(
       "IF pg_catalog.to_regprocedure('public.rr_review_resolution_repository_lock(text,text)') IS NOT NULL THEN",
+    );
+    expect(activationAuthorityProvisioningSql()).toContain(
+      "WHEN proname='rr_review_resolution_repository_lock' THEN role_kind IN ('api','worker') AND argument_types='text, text'",
     );
     expect(grants).toContain(
       "DECLARE target regprocedure := pg_catalog.to_regprocedure('public.rr_installation_inventory_advance(text,text,bigint)');",

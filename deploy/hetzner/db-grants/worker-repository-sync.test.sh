@@ -92,6 +92,16 @@ worker_write_absent() {
     )")"
   [ "$result" = 'f|f' ] ||
     fail "$label left any worker table or column writes after refused guard verification ($result)"
+  [ "$(owner -qAt -c "SELECT EXISTS (
+    SELECT 1 FROM pg_proc routine
+    CROSS JOIN unnest(ARRAY['public','reviewrouter_api','reviewrouter_web',
+      'reviewrouter_worker','reviewrouter_codex_effect_authority',
+      'reviewrouter_comment_token_custody']) runtime_role
+    WHERE routine.oid IN (
+      to_regprocedure('public.rr_installation_inventory_advance(text,text,bigint)'),
+      to_regprocedure('public.rr_removed_installation_unselect_repositories(text)')
+    ) AND has_function_privilege(runtime_role,routine.oid,'EXECUTE')
+  )")" = f ] || fail "$label retained runtime installation helper EXECUTE after refusal"
   deny_worker "$label-no-write" "$(insert_repo_sql "forbidden-$label" 'workspace-2' 'installation-1' '1088' 1088)"
 }
 deny_worker() {
@@ -454,9 +464,21 @@ grep -q 'installation runtime execute ACL incompatible' "$WORK/grant.log" || fai
 worker_write_absent unexpected_installation_grantee
 owner -c 'REVOKE ALL ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint) FROM rr_unexpected' > /dev/null
 apply_grant || fail "grant did not recover after removing unexpected grantee"
-database -c "CREATE OR REPLACE FUNCTION public.rr_installation_inventory_advance(p_installation_id text,p_workspace_id text,p_generation bigint) RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS 'SELECT true'" > /dev/null
+database > /dev/null <<'SQL'
+CREATE OR REPLACE FUNCTION public.rr_installation_inventory_advance(
+  p_installation_id text,p_workspace_id text,p_generation bigint
+) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog
+AS $tampered$
+BEGIN
+  UPDATE public."GitHubInstallation" SET "workspaceId"='workspace-2' WHERE id=p_installation_id;
+  RETURN true;
+END
+$tampered$;
+SQL
 if apply_grant; then fail "tampered installation helper unexpectedly accepted"; fi
 grep -q 'installation runtime owner authority incompatible' "$WORK/grant.log" || fail "tampered helper did not produce expected refusal"
 worker_write_absent tampered_installation_helper
+deny_worker tampered-helper-execute "SELECT public.rr_installation_inventory_advance('installation-1','workspace-1',1)"
+[ "$(owner -qAt -c "SELECT \"workspaceId\" FROM public.\"GitHubInstallation\" WHERE id='installation-1'")" = workspace-1 ] || fail "tampered helper changed the installation tenant after refusal"
 echo "ok - owner handoff preserves ACLs, is idempotent, and rejects tampered helpers"
 echo "worker repository sync PG17 contract passed"

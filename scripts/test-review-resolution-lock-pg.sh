@@ -6,15 +6,16 @@ name="TEST-rr-resolution-lock-$(date +%s)-$$"
 started=0
 cleanup() { if [ "$started" = 1 ]; then docker_run rm -f "$name" >/dev/null 2>&1 || true; fi; }
 trap cleanup EXIT
-docker_run run -d --rm --name "$name" -e POSTGRES_PASSWORD=fixture-only postgres:17 >/dev/null
+docker_run run -d --rm --network none --name "$name" -e POSTGRES_PASSWORD=fixture-only "${REVIEW_ROUTER_PG17_ADVERSARIAL_IMAGE:-postgres:17}" >/dev/null
 started=1
 ready=0
 for i in $(seq 1 40); do if docker_run exec "$name" pg_isready -U postgres >/dev/null 2>&1; then ready=1; break; fi; sleep 0.5; done
 [ "$ready" = 1 ] || exit 1
 docker_run exec -i "$name" psql -v ON_ERROR_STOP=1 -U postgres <<'SQL'
 CREATE ROLE reviewrouter_release_schema_owner NOLOGIN;
-CREATE ROLE test_api LOGIN PASSWORD 'fixture-only';
-CREATE ROLE test_worker LOGIN PASSWORD 'fixture-only';
+CREATE ROLE reviewrouter_api LOGIN PASSWORD 'fixture-only';
+CREATE ROLE reviewrouter_worker LOGIN PASSWORD 'fixture-only';
+CREATE ROLE reviewrouter_web LOGIN PASSWORD 'fixture-only';
 CREATE TABLE public."RepositoryConnection" (
  "id" text PRIMARY KEY, "workspaceId" text NOT NULL,
  "scmRepositoryIdentityId" text, "lifecycleResolutionMode" text NOT NULL DEFAULT 'legacy_open',
@@ -23,8 +24,8 @@ CREATE TABLE public."RepositoryConnection" (
 );
 INSERT INTO public."RepositoryConnection" ("id", "workspaceId") VALUES ('repo-a','workspace-a'),('repo-b','workspace-b');
 GRANT SELECT, UPDATE("id") ON public."RepositoryConnection" TO reviewrouter_release_schema_owner;
-GRANT SELECT ON public."RepositoryConnection" TO test_api, test_worker;
-SET ROLE test_api;
+GRANT SELECT ON public."RepositoryConnection" TO reviewrouter_api, reviewrouter_worker, reviewrouter_web;
+SET ROLE reviewrouter_api;
 DO $$ BEGIN
   BEGIN
     PERFORM 1 FROM public."RepositoryConnection" WHERE id='repo-a' FOR UPDATE;
@@ -35,17 +36,25 @@ END $$;
 RESET ROLE;
 SQL
 docker_run exec -i "$name" psql -v ON_ERROR_STOP=1 -U postgres < "$repo_root/packages/platform/db/prisma/migrations/000169_review_resolution_repository_lock/migration.sql"
+node --import tsx "$repo_root/scripts/write-installation-acl-test-fragment.mjs" --resolution-lock |
+  docker_run exec -i "$name" psql -v ON_ERROR_STOP=1 -U postgres
 docker_run exec -i "$name" psql -v ON_ERROR_STOP=1 -U postgres <<'SQL'
-GRANT EXECUTE ON FUNCTION public.rr_review_resolution_repository_lock(text,text) TO test_api;
-DO $$ BEGIN
+DO $$
+DECLARE runtime_role text;
+BEGIN
  IF has_function_privilege('public', 'public.rr_review_resolution_repository_lock(text,text)', 'EXECUTE') THEN RAISE EXCEPTION 'public execute'; END IF;
- IF has_function_privilege('test_worker', 'public.rr_review_resolution_repository_lock(text,text)', 'EXECUTE') THEN RAISE EXCEPTION 'worker execute'; END IF;
- IF has_table_privilege('test_api','public."RepositoryConnection"','UPDATE') THEN RAISE EXCEPTION 'table update'; END IF;
- IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public."RepositoryConnection"'::regclass AND attnum>0 AND NOT attisdropped AND has_column_privilege('test_api',attrelid,attnum,'UPDATE')) THEN RAISE EXCEPTION 'column update'; END IF;
+ IF has_function_privilege('reviewrouter_web', 'public.rr_review_resolution_repository_lock(text,text)', 'EXECUTE') THEN RAISE EXCEPTION 'web execute'; END IF;
+ FOREACH runtime_role IN ARRAY ARRAY['reviewrouter_api','reviewrouter_worker'] LOOP
+   IF has_table_privilege(runtime_role,'public."RepositoryConnection"','UPDATE') THEN RAISE EXCEPTION 'table update for %', runtime_role; END IF;
+   IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public."RepositoryConnection"'::regclass AND attnum>0 AND NOT attisdropped AND has_column_privilege(runtime_role,attrelid,attnum,'UPDATE')) THEN RAISE EXCEPTION 'column update for %', runtime_role; END IF;
+ END LOOP;
 END $$;
-SET ROLE test_api;
+SQL
+for runtime_role in reviewrouter_api reviewrouter_worker; do
+docker_run exec -e PGPASSWORD=fixture-only -i "$name" psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -U "$runtime_role" -d postgres <<'SQL'
 DO $$ BEGIN
- IF (SELECT count(*) FROM public.rr_review_resolution_repository_lock('workspace-a','repo-a')) <> 1 THEN RAISE EXCEPTION 'own scope'; END IF;
+ IF session_user NOT IN ('reviewrouter_api','reviewrouter_worker') THEN RAISE EXCEPTION 'wrong login'; END IF;
+ IF (SELECT count(*) FROM public.rr_review_resolution_repository_lock('workspace-a','repo-a')) <> 1 THEN RAISE EXCEPTION 'login scope'; END IF;
  IF (SELECT count(*) FROM public.rr_review_resolution_repository_lock('workspace-b','repo-a')) <> 0 THEN RAISE EXCEPTION 'cross scope'; END IF;
  BEGIN
    UPDATE public."RepositoryConnection" SET "workspaceId"='workspace-b' WHERE id='repo-a';
@@ -53,18 +62,20 @@ DO $$ BEGIN
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
 END $$;
-RESET ROLE;
 SQL
-docker_run exec -e PGPASSWORD=fixture-only -i "$name" psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -U test_api -d postgres <<'SQL'
+done
+docker_run exec -e PGPASSWORD=fixture-only -i "$name" psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -U reviewrouter_web -d postgres <<'SQL'
 DO $$ BEGIN
- IF session_user <> 'test_api' THEN RAISE EXCEPTION 'wrong login'; END IF;
- IF (SELECT count(*) FROM public.rr_review_resolution_repository_lock('workspace-a','repo-a')) <> 1 THEN RAISE EXCEPTION 'login scope'; END IF;
+ BEGIN
+   PERFORM public.rr_review_resolution_repository_lock('workspace-a','repo-a');
+   RAISE EXCEPTION 'unexpected web execution';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
 END $$;
 SQL
-docker_run exec -i "$name" psql -v ON_ERROR_STOP=1 -U postgres <<'SQL' >/dev/null &
+docker_run exec -e PGPASSWORD=fixture-only -i "$name" psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -U reviewrouter_worker -d postgres <<'SQL' >/dev/null &
 SET application_name='rr-resolution-lock-fixture';
 BEGIN;
-SET ROLE test_api;
 SELECT * FROM public.rr_review_resolution_repository_lock('workspace-a','repo-a');
 SELECT pg_sleep(8);
 COMMIT;
@@ -86,4 +97,4 @@ status=$?
 set -e
 wait "$locker"
 if [ "$status" -eq 0 ] || [[ "$result" != *"canceling statement due to lock timeout"* ]]; then printf '%s\n' 'exclusive lock assertion failed'; exit 1; fi
-printf '%s\n' 'PASS: scoped read, ACL, denied writes and exclusive lock under PostgreSQL 17'
+printf '%s\n' 'PASS: API/worker scoped reads, denied direct writes, web/PUBLIC denial and exclusive worker lock under PostgreSQL 17'

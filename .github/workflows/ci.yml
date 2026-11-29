@@ -171,6 +171,8 @@ jobs:
         run: docker pull "$REVIEW_ROUTER_PG17_ADVERSARIAL_IMAGE"
       - name: Run dedicated authority contract
         run: bash packages/platform/release-authority-db/test-contract.sh
+      - name: Verify API and worker resolution lock privileges
+        run: bash scripts/test-review-resolution-lock-pg.sh
       - name: Verify worker repository sync least-privilege contract
         shell: bash
         run: |

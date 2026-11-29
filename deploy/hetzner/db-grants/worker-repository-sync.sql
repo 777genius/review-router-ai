@@ -23,7 +23,7 @@
 -- First commit a least-privilege denial before checking/installing the guard.
 -- A single transaction would roll back the denial with a failed verification,
 -- leaving stale column INSERT permissions active if someone disabled the guard.
--- Hold the SAME activation fence as a SESSION advisory lock across both
+-- Hold the SAME activation fence as a SESSION advisory lock across all
 -- transactions; psql closes its connection (and releases it) on any error.
 BEGIN;
 SET LOCAL search_path = pg_catalog, public;
@@ -70,7 +70,45 @@ END
 $revoke_write_columns$;
 COMMIT;
 
--- With the durable revoke committed, install/verify before re-granting any
+-- Table revokes do not deny SECURITY DEFINER calls. Commit their runtime
+-- denial before any integrity check, so a refused/tampered helper cannot keep
+-- its previous EXECUTE grant. Keep the table denial committed independently
+-- if an unexpected function owner prevents this session from revoking it.
+BEGIN;
+SET LOCAL search_path = pg_catalog, public;
+SET LOCAL lock_timeout = '5000ms';
+SET LOCAL statement_timeout = '120000ms';
+SET LOCAL ROLE reviewrouter;
+DO $revoke_installation_runtime_execute$
+DECLARE routine record;
+BEGIN
+  FOR routine IN
+    SELECT oid, proowner FROM pg_catalog.pg_proc
+    WHERE oid IN (
+      pg_catalog.to_regprocedure('public.rr_installation_inventory_advance(text,text,bigint)'),
+      pg_catalog.to_regprocedure('public.rr_removed_installation_unselect_repositories(text)')
+    )
+  LOOP
+    IF routine.proowner <> current_user::regrole THEN
+      -- Before the first handoff these functions belong to the schema owner.
+      -- Use only the installation session's existing authority; never grant
+      -- role membership or change an unverified function's body/ownership.
+      EXECUTE 'SET LOCAL ROLE NONE';
+      IF current_user <> session_user OR NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = current_user AND rolsuper
+      ) THEN RAISE EXCEPTION 'authorized superuser session required for installation helper denial'; END IF;
+    END IF;
+    EXECUTE pg_catalog.format(
+      'REVOKE ALL ON FUNCTION %s FROM PUBLIC, reviewrouter_api, reviewrouter_web, reviewrouter_worker, reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody',
+      routine.oid::regprocedure
+    );
+    EXECUTE 'SET LOCAL ROLE reviewrouter';
+  END LOOP;
+END
+$revoke_installation_runtime_execute$;
+COMMIT;
+
+-- With the durable revokes committed, install/verify before re-granting any
 -- INSERT/UPDATE privilege. The session lock still excludes canonical activation.
 BEGIN;
 SET LOCAL search_path = pg_catalog, public;

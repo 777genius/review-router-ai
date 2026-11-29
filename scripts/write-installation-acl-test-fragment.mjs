@@ -13,12 +13,21 @@ const sql = runtimeGrantStatements(
   ':"DBNAME"',
   { skipDatabaseAcl: true },
 );
-const revokes = sql.match(
-  /DO \$revoke_runtime_functions\$[\s\S]*?\$revoke_runtime_functions\$;/gu,
-);
-const installation = sql.match(
-  /DO \$installation_runtime_acl\$[\s\S]*?\$installation_runtime_acl\$;/gu,
-);
-if (revokes?.length !== 6 || installation?.length !== 2)
-  throw new Error("installation_acl_test_fragments_missing");
-process.stdout.write([...revokes, ...installation].join("\n"));
+if (process.argv[2] === "--resolution-lock") {
+  const resolution = sql.match(
+    /DO \$resolution_repository_lock_acl\$[\s\S]*?\$resolution_repository_lock_acl\$;/gu,
+  );
+  if (resolution?.length !== 2)
+    throw new Error("resolution_acl_test_fragments_missing");
+  process.stdout.write(resolution.join("\n"));
+} else {
+  const revokes = sql.match(
+    /DO \$revoke_runtime_functions\$[\s\S]*?\$revoke_runtime_functions\$;/gu,
+  );
+  const installation = sql.match(
+    /DO \$installation_runtime_acl\$[\s\S]*?\$installation_runtime_acl\$;/gu,
+  );
+  if (revokes?.length !== 6 || installation?.length !== 2)
+    throw new Error("installation_acl_test_fragments_missing");
+  process.stdout.write([...revokes, ...installation].join("\n"));
+}
