@@ -72,6 +72,14 @@ async function openOperation(page: Page, suffix: string, skill: string) {
       waitUntil: "domcontentloaded",
     },
   );
+  return openOperationOnDashboard(page, suffix, skill);
+}
+
+async function openOperationOnDashboard(
+  page: Page,
+  suffix: string,
+  skill: string,
+) {
   await expectDashboardReady(page);
   await page
     .getByRole("searchbox", { name: "Find repository", exact: true })
@@ -687,16 +695,30 @@ test.describe("Skills real Next UX resilience", () => {
     page,
     context,
   }) => {
-    await ensurePaths(page, "122", "Fixture skill 057");
+    const initial = await ensurePaths(page, "122", "Fixture skill 057");
+    await initial.dialog
+      .getByRole("button", { name: "Close", exact: true })
+      .click();
+    await expect(initial.dialog).toBeHidden();
     const second = await context.newPage();
     const network: string[] = [];
     await installLoopbackOnlyNetworkGuard(second, network);
     try {
       const current = await openOperation(second, "122", "Fixture skill 057");
-      // Next dev broadcasts a compilation sync when another tab connects.
-      // Establish both tabs before creating the draft whose document must
-      // survive the remove/re-add conflict; do not reload the first tab afterward.
-      const first = await ensurePaths(page, "122", "Fixture skill 057");
+      const mutationDocumentTimeOrigin = await second.evaluate(
+        () => performance.timeOrigin,
+      );
+      // Establish both tabs before the protected draft, then reopen the first
+      // dialog through the mounted dashboard. Navigating again reconnects Next
+      // dev and can reload the other document.
+      const first = await openOperationOnDashboard(
+        page,
+        "122",
+        "Fixture skill 057",
+      );
+      await first.row.getByText("File scope", { exact: true }).click();
+      await expect(first.row).toBeVisible();
+      await expect(current.row).toBeVisible();
       const originalDocumentTimeOrigin = await page.evaluate(
         () => performance.timeOrigin,
       );
@@ -705,7 +727,12 @@ test.describe("Skills real Next UX resilience", () => {
           await page.evaluate(() => performance.timeOrigin),
           "The stale Paths draft must remain in its original document",
         ).toBe(originalDocumentTimeOrigin);
+        expect(
+          await second.evaluate(() => performance.timeOrigin),
+          "The remove/re-add tab must remain in its original document",
+        ).toBe(mutationDocumentTimeOrigin);
       };
+      await expectOriginalDocument();
       const original = (await binding("122", "rr-e2e-skill-057"))!;
       await first.row
         .getByRole("textbox", { name: "Include paths", exact: true })

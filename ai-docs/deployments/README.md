@@ -39,7 +39,7 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
-[Production incident diagnostics](2026-11-29-production-incident-diagnostics.md) — worker, Gateway and native diagnostics published on main; Gateway/native profile CI passed. The dependent verifier and ReviewRouter full CI remain in progress; staging and production `pending`. Gateway reader precedes native emitter; verifier adoption follows separate #1040 migration/ACL delivery.
+[Production incident diagnostics](2026-11-29-production-incident-diagnostics.md) — worker, Gateway and native diagnostics published on main; Gateway/native profile CI passed. The dependent dual-role verifier, API ingress diagnostic and Skills E2E follow-up remain in qualification; isolated full-schema PG17/Prisma verification passed, current ReviewRouter CI is pending. Staging and production are `pending`. Gateway reader precedes native emitter; verifier adoption follows separate #1040 migration/ACL delivery.
 
 [Identity R0 compatibility](2026-11-28-identity-r0-compatibility.md) — isolated NextAuth/Keycloak/PostgreSQL/Connect/Chromium qualification passed all nine native cases, strict TypeScript before/after Next and owned-process cleanup. The permanent consumer workflow uses checked-in source and its native frozen lock; ordinary PR/main qualification remains pending. Repository CI only, with no application rollout or production policy selection.
 

@@ -3,7 +3,7 @@
 - Task ID: `2026-11-29-production-incident-diagnostics`.
 - Goal: identify the failed worker operation and correlate native provider
   failures while preserving dispatch, retry and effect authority.
-- Affected targets: ReviewRouter worker and release privilege verifier;
+- Affected targets: ReviewRouter worker, API ingress diagnostics and release privilege verifier;
   Account Gateway diagnostic reader; Sub2API native diagnostic emitter.
 - Investigation: [#1037](https://github.com/777genius/review-router-ai/pull/1037).
 - Separate dependency: [#1040](https://github.com/777genius/review-router-ai/pull/1040),
@@ -18,7 +18,7 @@
   [PR #10](https://github.com/agent-teams-ai/sub2api-standalone/pull/10).
 - Verifier contract dependency: #1040 `1a80dd0a29d010af010d403e91acfb3e512300c1`.
   Worker and API require resolution-lock EXECUTE; removal remains API-only.
-- Dependency qualification source: #1040 `6ca9af0f68721f771723532017dbd8911497022b`.
+- Dependency qualification source: #1040 `33879a45a3afa244fe12b8d6a43e23b0e73180f9`.
   Its helper migrations, normal grants and role matrix preserve the qualified
   contract. The new closed ACL gate is covered by its owner's separate PG17 gate;
   the sixteen P2 assertions here are not evidence for that new lifecycle.
@@ -76,9 +76,10 @@ reader rejects records containing the new optional field.
    legacy/chat failure records carry only the validated transport request reference.
    A controlled fixture with concurrent requests must preserve distinct references,
    one upstream invocation per request, and unchanged effect/closure facts.
-4. Deliver the ReviewRouter worker through the ordinary verified fleet release.
-   Verify safe stage/category/event correlation and that logging failures cannot
-   turn completed conflict dispatch into a retry.
+4. Deliver the ReviewRouter worker and API through the ordinary verified fleet
+   release. Verify safe stage/category/event correlation and that logging failures
+   cannot turn completed conflict dispatch into a retry. The API ingress saturation
+   diagnostic must retain the original HTTP refusal and reservation lifecycle.
 5. Complete #1040's own migration/ACL order through its owner and deployment task.
    Then run this task's verifier against each actual API/worker/shared role as
    applicable. Require helper capability and intended direct-write denials;
@@ -118,8 +119,12 @@ diagnostics. The application request/effect contracts themselves are unchanged.
 
 The worker diagnostics can roll back through the ordinary release path. #1040
 schema/ACL rollback remains owned by its separate migration runbook; do not revoke
-helpers still required by installed consumers. Historical invalid dossier bytes
-and stored digests are preserved.
+helpers still required by installed consumers. Historical legacy dossier bytes
+and stored digests are preserved. The [November 20 recovery record](2026-11-20-expired-turn-recovery.md)
+already proves turn-budget canonical drift for its 42-row cohort; no fresh
+production census or legacy repair was performed here. Its schema/custody
+resolution remains with the owning record, including the separate authorization
+required for destructive cleanup.
 
 ## Implementation and execution record
 
@@ -206,3 +211,52 @@ Gateway `d685b13` passed post-main
 Its four runtime qualification workflows run on pull requests or dispatch, not
 push; their exact-source PR successes above are the runtime evidence. No extra
 post-push runtime run is asserted. ReviewRouter CI remains in progress.
+
+## Full E2E follow-up, 2026-11-29
+
+The combined verifier source is `a6376004348ef281c068444621e0a8bcf062fbba`,
+tree `90005552e1aa7d3700298f6e3e9acfb9f38612a3`, joining dependency `33879a45`
+with the unchanged ten verifier/release files. The owner fixes include the
+conflict-runtime artifact and three PostgreSQL fixture owners. The dependency
+branch and its deployment record were not changed by this task.
+
+At 16:04:39 UTC, a disposable PostgreSQL 17.12 run completed the actual joined
+release sequence: all 175 exact migration blobs, maintained owner preparation,
+production-shaped object ownership, canonical runtime grants including database
+ACL, and the unchanged worker grant SQL with its guards. The exact generated
+checker ran from stdin as real `reviewrouter_api` and `reviewrouter_worker` LOGIN
+roles. Both healthy results passed. Revoking each role's required helper EXECUTE
+produced `permission_missing` and exit 1; restoring it returned exit 0, for six
+checker invocations. Five runtime roles were independently confirmed nonsuperuser,
+without CREATEDB, CREATEROLE or BYPASSRLS; none owned either protected table.
+
+The actual Prisma repository adapter then synchronized one repository as worker.
+API helper calls resolved that repository and unselected it after the fixture
+installation was removed. API direct RepositoryConnection UPDATE and worker
+direct GitHubInstallation UPDATE both failed with SQLSTATE `42501`. The cluster
+was stopped in cleanup. Cached Prisma 7.9.0 generation was used only after its
+284 schema blocks matched the current schema semantically; it was not freshly
+generated. Exact source blobs, SQL hashes and all six results are in the evidence
+JSON. This is isolated real database/adapter execution, not an installed-fleet
+observation or Docker orchestration.
+
+The ingress follow-up adds a best-effort `reason: ingress` diagnostic to the
+existing pre-parser 503 branch. The actual owning-file loopback test passed
+(1 selected test; four database cases were deselected). It preserves the refusal
+body, connection close, reservation lifecycle and zero authority/Gateway work,
+including a throwing diagnostic sink. Both changed API files and their transitive
+imports passed strict TypeScript 7.0.2 under the existing API config; ESLint passed.
+Two full API local attempts were killed by the environment and are not PASS.
+The regression was RED before this change.
+This closes a diagnostic gap; it does not identify the live saturation cause.
+
+[Skills browser run 46273420085](https://github.com/777genius/review-router-ai/actions/runs/46273420085)
+completed 23/24 scenarios. The remaining two-tab Paths-generation case lost its
+second dialog after an extra first-tab dashboard navigation triggered a Next dev
+document reload. The fixture now closes its initial clean dialog and reopens
+through the mounted dashboard. All generation/version/database/draft assertions
+remain, with an additional guard for the second document. The complete browser
+harness passed strict TypeScript 7.0.2 and the source change passed independent
+review. A fresh complete browser run and current required CI remain pending;
+local Chromium was unavailable. No retries, timeouts, skips or production UI
+behavior were changed.

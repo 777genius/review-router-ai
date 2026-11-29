@@ -6,7 +6,9 @@
     "gatewayCommit": "d685b131ab83383b23408612ab085d6a977c48a7",
     "nativeCommit": "8f47de2ca2b7d1ab7e596188869c8521526dd241",
     "reviewRouterWorkerMain": "6dcf6e1c924f0d6bfcf152f9830a0537987e3663",
-    "dependencyQualificationCommit": "6ca9af0f68721f771723532017dbd8911497022b"
+    "dependencyQualificationCommit": "33879a45a3afa244fe12b8d6a43e23b0e73180f9",
+    "verifierIntegrationCommit": "a6376004348ef281c068444621e0a8bcf062fbba",
+    "verifierIntegrationTree": "90005552e1aa7d3700298f6e3e9acfb9f38612a3"
   },
   "localQualification": {
     "reviewRouter": {
@@ -56,17 +58,299 @@
       "go": "1.27.4",
       "gofmt": "passed",
       "localTests": "not_executed_compilation_memory_limit"
+    },
+    "joinedReleasePostgresql": {
+      "sourceRef": "33879a45a3afa244fe12b8d6a43e23b0e73180f9",
+      "checkerRef": "ba8c8ee302afbcab34cf5708860a0de7547cb600",
+      "checkerBlob": "b27c3ec77c506fd130999a3276f43d586372c191",
+      "database": "review_router_dimy",
+      "scope": "native PG17, real LOGIN, full retained SQL, canonical runtime ACL, actual checker stdin, Prisma adapter",
+      "checks": [
+        {
+          "label": "reviewrouter_api-healthy",
+          "exitCode": 0,
+          "report": {
+            "contract": "review-runtime-acl-v1",
+            "role": "reviewrouter_api",
+            "currentPrivileges": {
+              "status": "pass",
+              "checked": 5,
+              "failures": []
+            },
+            "historicalPermissionFailures": {
+              "status": "clear",
+              "groups": []
+            }
+          }
+        },
+        {
+          "label": "reviewrouter_worker-healthy",
+          "exitCode": 0,
+          "report": {
+            "contract": "review-runtime-acl-v1",
+            "role": "reviewrouter_worker",
+            "currentPrivileges": {
+              "status": "pass",
+              "checked": 12,
+              "failures": []
+            },
+            "historicalPermissionFailures": {
+              "status": "clear",
+              "groups": []
+            }
+          }
+        },
+        {
+          "label": "reviewrouter_api-permission-denied",
+          "exitCode": 1,
+          "report": {
+            "contract": "review-runtime-acl-v1",
+            "role": "reviewrouter_api",
+            "currentPrivileges": {
+              "status": "fail",
+              "checked": 5,
+              "failures": [
+                {
+                  "code": "permission_missing",
+                  "capability": "public.rr_review_resolution_repository_lock(text,text)",
+                  "privilege": "EXECUTE"
+                }
+              ]
+            },
+            "historicalPermissionFailures": {
+              "status": "clear",
+              "groups": []
+            }
+          }
+        },
+        {
+          "label": "reviewrouter_api-restored",
+          "exitCode": 0,
+          "report": {
+            "contract": "review-runtime-acl-v1",
+            "role": "reviewrouter_api",
+            "currentPrivileges": {
+              "status": "pass",
+              "checked": 5,
+              "failures": []
+            },
+            "historicalPermissionFailures": {
+              "status": "clear",
+              "groups": []
+            }
+          }
+        },
+        {
+          "label": "reviewrouter_worker-permission-denied",
+          "exitCode": 1,
+          "report": {
+            "contract": "review-runtime-acl-v1",
+            "role": "reviewrouter_worker",
+            "currentPrivileges": {
+              "status": "fail",
+              "checked": 12,
+              "failures": [
+                {
+                  "code": "permission_missing",
+                  "capability": "public.rr_installation_inventory_advance(text,text,bigint)",
+                  "privilege": "EXECUTE"
+                }
+              ]
+            },
+            "historicalPermissionFailures": {
+              "status": "clear",
+              "groups": []
+            }
+          }
+        },
+        {
+          "label": "reviewrouter_worker-restored",
+          "exitCode": 0,
+          "report": {
+            "contract": "review-runtime-acl-v1",
+            "role": "reviewrouter_worker",
+            "currentPrivileges": {
+              "status": "pass",
+              "checked": 12,
+              "failures": []
+            },
+            "historicalPermissionFailures": {
+              "status": "clear",
+              "groups": []
+            }
+          }
+        }
+      ],
+      "generatedPrismaSchema": {
+        "exactSourceBlob": "65d6eaab01891aed35d7a2b1cc74674ce8e72139",
+        "cachedGeneratedSha256": "9c55a7f5c415549e62c14708dbe1d2f81118fbc9f44dccf10870902217f2254f",
+        "equivalentBlocks": 284,
+        "normalization": "whitespace/comments and model-block attribute order only"
+      },
+      "migrationCount": 175,
+      "migrationSqlSha256": "48d0f9f26ea87ffe30085c0224158694003235067aac89456f6f47f86d280098",
+      "fixtureOwnerPrepSha256": "637ce58c6518a3165f2dc6820a9473610d1d04787d2ba87bb883a2e0aa3cb98d",
+      "canonicalGrantSqlSha256": "81de6b4d3bb1de88a16a6a7e1cf277c5656db30ca56cd84700e7b79ec40b0a87",
+      "workerGrantBlob": "ba2c5b80f11e04ed9c0298f4364e491fef3c8e73",
+      "fixtureOwnerBaselineSha256": "527626549326dc82f31df1f792f6640183ab85e6077074b9fe0cab4d1e707ad5",
+      "postgresVersion": "PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+      "roleBoundary": [
+        {
+          "role": "reviewrouter_web",
+          "superuser": false,
+          "createdb": false,
+          "createrole": false,
+          "bypassrls": false,
+          "ownsRepositoryConnection": false,
+          "ownsGitHubInstallation": false
+        },
+        {
+          "role": "reviewrouter_api",
+          "superuser": false,
+          "createdb": false,
+          "createrole": false,
+          "bypassrls": false,
+          "ownsRepositoryConnection": false,
+          "ownsGitHubInstallation": false
+        },
+        {
+          "role": "reviewrouter_worker",
+          "superuser": false,
+          "createdb": false,
+          "createrole": false,
+          "bypassrls": false,
+          "ownsRepositoryConnection": false,
+          "ownsGitHubInstallation": false
+        },
+        {
+          "role": "reviewrouter_codex_effect_authority",
+          "superuser": false,
+          "createdb": false,
+          "createrole": false,
+          "bypassrls": false,
+          "ownsRepositoryConnection": false,
+          "ownsGitHubInstallation": false
+        },
+        {
+          "role": "reviewrouter_comment_token_custody",
+          "superuser": false,
+          "createdb": false,
+          "createrole": false,
+          "bypassrls": false,
+          "ownsRepositoryConnection": false,
+          "ownsGitHubInstallation": false
+        }
+      ],
+      "prisma": {
+        "workerInventory": {
+          "selectedRepositories": 1,
+          "generation": "1",
+          "result": {
+            "installationId": "90000012345",
+            "seen": 1,
+            "upserted": 1,
+            "unselected": 0,
+            "skippedDueToLimit": 0,
+            "synchronizedRepositories": [
+              {
+                "githubRepositoryId": "90000054321",
+                "owner": "verifier-e2e",
+                "name": "scope",
+                "fullName": "verifier-e2e/scope",
+                "defaultBranch": "main",
+                "visibility": "private",
+                "archived": false,
+                "stargazersCount": 0
+              }
+            ]
+          }
+        },
+        "apiResolution": {
+          "matched": 1
+        },
+        "apiDirectMutationDenied": "42501",
+        "workerDirectMutationDenied": "42501",
+        "apiRemoval": {
+          "selectedRepositories": 0,
+          "result": [
+            {
+              "count": "1"
+            }
+          ]
+        }
+      },
+      "outcome": "pass",
+      "clusterStopped": true,
+      "completedAt": "2026-11-29T16:04:39Z",
+      "node": "26.11.1",
+      "integrationCommit": "a6376004348ef281c068444621e0a8bcf062fbba",
+      "integrationTree": "90005552e1aa7d3700298f6e3e9acfb9f38612a3",
+      "boundary": "Isolated real PostgreSQL LOGIN and Prisma execution. The unchanged release SQL order is exercised, but this is not Docker orchestration or an installed-fleet observation.",
+      "fixturePreparation": "Replay the 175 exact migration blobs; use the maintained fixture owner setup and production-shaped reviewrouter ownership before unchanged canonical runtime grants and worker grant SQL, retaining all guards.",
+      "initialHarnessCorrection": "The first fixture omitted the release-specific worker grant SQL. The final run included the unchanged release sequence; no production source or privilege assertion was weakened."
+    },
+    "ingressFollowup": {
+      "runtimeBlob": "94b7bf056bf77cfa7abf0d3d4f05b8620faa6dc2",
+      "testBlob": "6aa79de170402391049da56fc6aa172bc932a396",
+      "node": "26.11.1",
+      "vitest": "4.1.10",
+      "baselineDiagnosticRegression": "red_expected_warning_missing",
+      "patchedOwningFileSelectedTest": "pass",
+      "passed": 1,
+      "deselectedPostgresCases": 4,
+      "realLoopbackHttp": true,
+      "throwingSinkPreserves503": true,
+      "forbiddenAuthorityOrGatewayCalls": 0,
+      "eslint": "passed",
+      "boundary": "Actual selected test in the full combined checkout. This identifies the missing diagnostic; it does not establish or repair a live saturation cause.",
+      "strictTypes": {
+        "typescript": "7.0.2",
+        "result": "passed",
+        "scope": "Both changed API files and their transitive imports under the existing strict API config",
+        "fullApiLocalAttempt": "Two full API attempts terminated by local SIGKILL; not counted as PASS. Full CI remains required."
+      }
+    },
+    "skillsBrowserFollowup": {
+      "sourceBlob": "006bb0f087e833c0c6661c7e177d44fcd2edea3f",
+      "failedRun": 46273420085,
+      "failedJob": 141379194082,
+      "previousResult": {
+        "passed": 23,
+        "failed": 1,
+        "skipped": 0
+      },
+      "observedFailure": "Second document reloaded after redundant first-tab dashboard navigation; its assigned-skills dialog disappeared before removal/re-add assertions.",
+      "fix": "Close the initial clean dialog; reopen the first editor through the mounted dashboard after establishing both tabs. Preserve all generation/version/draft/DB assertions and guard both documents.",
+      "typescript": "7.0.2",
+      "fullHarnessStrictTypes": "passed",
+      "eslint": "passed",
+      "nativeFormatter": "passed",
+      "independentSourceReview": "approved",
+      "currentBrowserAcceptance": "pending_actual_current_source_ci",
+      "localBrowser": "not_executed_locked_chromium_unavailable"
     }
   },
   "independentSourceReview": {
     "P1": "approved",
     "P2Final": "approved",
-    "P3": "approved"
+    "P3": "approved",
+    "dualRoleRelease": "approved",
+    "skillsFixture": "approved"
   },
   "requiredCi": "reviewRouter_pending_gateway_and_native_passed",
   "staging": "not_executed",
   "production": "not_executed",
-  "historicalDossierRepair": "not_performed_missing_writer_preimage_and_version",
+  "historicalDossierRepair": "not_performed_legacy_schema_and_custody_resolution_required",
+  "historicalDossierEvidence": {
+    "record": "ai-docs/deployments/2026-11-20-expired-turn-recovery.md",
+    "productionAuditAt": "2026-11-19T22:03:00Z",
+    "producerReleaseId": "reviewrouter-action.89ae44621cab",
+    "canonicalFieldsRestored": ["turnBudgetCanonicalJson", "turnBudgetHash"],
+    "matchingStoredDigests": 42,
+    "diagnosis": "legacy_canonical_form_drift",
+    "currentProductionState": "not_rechecked_by_this_task",
+    "disposition": "preserve_pending_owning_schema_and_custody_resolution"
+  },
   "sourceDelivery": {
     "workerMain": "6dcf6e1c924f0d6bfcf152f9830a0537987e3663",
     "verifier": "pending_actual_pr1040_integration",

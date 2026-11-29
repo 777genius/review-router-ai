@@ -54,6 +54,22 @@ leave that dispatch successful. The observer cannot authorize another dispatch,
 change retry policy or mask a failed repository transition. Persisted conflict
 summaries use stable safe codes instead of arbitrary exception prose.
 
+## Relay: identify the saturated budget
+
+`review_run_gateway_relay_saturated` distinguishes `ingress`, `in_flight`,
+`sessions` and `close_authority`. The pre-parser `ingress` event reports
+`activeIngress`, `maxInFlight` and `stopping`; these are actual local ingress
+reservations, not retained native sessions. The other reasons report
+`retainedSessions`, `inFlight`, `cleanupInFlight`, `closeAuthorityInFlight` and
+their configured limits. Diagnostics are best effort; a throwing sink preserves
+the HTTP 503 `relay_saturated` / `not_dispatched` response and slot ownership.
+
+Capture the exact installed API source and a bounded UTC log window before
+attributing a refusal. The client error alone does not identify the saturated
+budget or prove a leak. Reuse the existing bounded reclamation counters and
+durable close/effect facts; do not raise limits, evict unknown custody or replay
+inference to make a review pass.
+
 ## Native and Gateway: correlate the provider failure
 
 Deploy the Gateway reader before the native emitter. The old Gateway parser is
@@ -87,8 +103,13 @@ deadline or provider-specific classification was changed by this instrumentation
 The verifier is delivered only after
 [#1040](https://github.com/777genius/review-router-ai/pull/1040)
 is integrated. Use its exact generated `scripts/check-runtime-db-privileges.mjs`
-through the existing release procedure. The self-contained stdin execution used
-by `deploy/hetzner/release.sh` remains supported.
+through the existing release procedure. `deploy/hetzner/release.sh verify`
+checks fleet identity/state, then runs the same self-contained checker bytes from
+stdin in the inspected API and worker containers, in that order. It requires
+`REVIEW_ROUTER_EXPECT_DB_ROLE=reviewrouter_api` and `reviewrouter_worker`
+respectively. An API check failure stops before the worker probe; a nonzero result
+from either role prevents the readiness check. Both role results must pass for
+release verification to succeed.
 
 For the dedicated API role, require the resolution-lock and removed-installation
 helper EXECUTE privileges and deny effective UPDATE on every RepositoryConnection
@@ -140,23 +161,28 @@ backs it off. Other expired turns and private-material/dossier/shadow pruning
 continue. Existing tests cover a broken and a healthy turn in one batch, deferred
 retries, preservation of the broken row, and private-material partial progress.
 
-The old Action producer
-`89ae44621cabe851715f864c27266769b02858b6` forwards a server-issued dossier digest.
-Its action adapter is not the writer of the server aggregate's canonical preimage.
-The producer SHA alone therefore cannot select a historical server canonicalizer.
+The [2026-11-20 recovery record](../deployments/2026-11-20-expired-turn-recovery.md)
+already establishes the cause for its 42-row cohort from
+`reviewrouter-action.89ae44621cab`. In the read-only 2026-11-19 production audit,
+restoring `turnBudgetCanonicalJson` and `turnBudgetHash` to the canonical input
+matched all 42 stored digests: the recorded failure is canonical-form drift,
+not evidence of damaged bytes. The installed worker subsequently recovered the
+six ordinary investigations while preserving those 42 legacy rows.
 
-Before a historical representation fix, obtain the exact server writer version,
-canonicalizer/policy version, stored bytes and stored digest for an affected row.
-Use restricted evidence custody; do not put private dossier data in repository
-fixtures or logs. Construct a synthetic fixture from the proved old representation,
-freeze its preimage and verify the expected digest independently of the current
-canonicalizer. Existing legacy tests that compute both sides with the current
-canonicalizer are not that evidence.
+That receipt describes a historical database snapshot, not today's row count
+or installed schema. Reconcile the legacy `relay_turn` leases, immutable budget
+fields, unresolved relay fences and migration-name collisions with the current
+production ledger before changing compatibility or cleanup. Current support for
+other v4 contracts does not itself adopt this legacy dossier representation.
 
-Until that proof exists, preserve the invalid rows and existing backoff. Do not
-recompute and save a new digest, remove the integrity check, or mark the historical
-records repaired. The precise open question is old representation versus changed
-or corrupt bytes, not whether the current verifier can hash its own output.
+The owning record leaves schema/canonicalizer/custody integration or separately
+authorized destructive cleanup unresolved. Preserve the original bytes, stored
+digests and unknown-effect custody; do not re-sign dossiers, remove integrity
+checks or bypass unresolved relay fences. A compatibility implementation still
+needs a frozen source-bound synthetic fixture and an expected digest checked
+independently of the current canonicalizer. Private production dossier content
+must stay out of repository fixtures and logs. For a different cohort, collect
+its own writer/preimage evidence instead of assuming this recorded cause.
 
 ### Intent terminal states and relay recovery
 

@@ -1,6 +1,6 @@
 # Production incident repair and bounded diagnostics
 
-Status: worker, Gateway and native diagnostics published; dependent verifier qualification remains in progress.
+Status: worker, Gateway and native diagnostics published; dual-role verifier, ingress diagnostic and Skills E2E follow-up in final qualification.
 Owner task: 2026-11-29 continuation of [investigation #1037](https://github.com/777genius/review-router-ai/pull/1037).
 
 ## Outcome and ownership
@@ -124,12 +124,19 @@ Budget: shared core 205–360 source / 250–450 test LOC; per-conflict stages
 
 ### P2 — current privileges and historical operational failures
 
-Owner: runtime privilege verifier and its tests. The production release script
-copies only check-runtime-db-privileges.mjs bytes and runs them via
-`node --input-type=module -` inside /app. Keep this self-contained stdin artifact,
-generated reproducibly from strictly checked TypeScript; pg remains its only
+Owner: runtime privilege verifier, its tests and the scoped release verification
+invocation. The production release script copies only
+`check-runtime-db-privileges.mjs` bytes and runs them via
+`node --input-type=module -` inside `/app`. Keep this self-contained stdin artifact,
+generated reproducibly from strictly checked TypeScript; `pg` remains its only
 external runtime dependency. Do not introduce relative imports into the transported
-artifact or change release.sh. Include a generated-artifact equality check.
+artifact. Include a generated-artifact equality check.
+
+The approved `release.sh` follow-up checks the inspected API container and then
+the inspected worker container using the same checker bytes and each role's
+explicit `REVIEW_ROUTER_EXPECT_DB_ROLE`. An API failure stops before the worker
+probe; either role's nonzero result prevents readiness verification. This changes
+the invocation coverage while preserving the stdin transport and #1040 ACL order.
 
 - Add API and worker function-EXECUTE requirements for the three #1040 helpers.
 - Distinguish genuinely missing capability from direct mutations intentionally
@@ -215,13 +222,18 @@ may add 160–350 / 250–500; this is conditional, not mandatory new code.
   with removed/ineligible handling (100–200 source / 180–320 tests). Inventory
   repair never silently replays an old review request or ignores current identity.
 - Retention: preserve existing per-record isolation, backoff and all pruning
-  phases. Obtain a source-pinned old producer golden fixture, not one generated
-  by the current verifier. Fix a proven representation mismatch; otherwise emit
-  a safe audit result without rewriting invalid records. A bounded historical
-  audit/repair path is 100–250 source / 180–350 tests if the evidence supports it.
-- The golden fixture contains frozen old-producer canonical bytes and an expected
-  digest verified independently of the current canonicalizer. Without that
-  preimage/version evidence, preserve records and do not re-sign or claim repair.
+  phases. The [2026-11-20 recovery record](../deployments/2026-11-20-expired-turn-recovery.md)
+  already identifies canonical-form drift for the recorded 42-row cohort:
+  restoring the two legacy turn-budget fields matched every stored digest.
+  Reconcile today's rows, schema and unresolved relay custody against that
+  historical receipt. The owning schema/custody decision remains unresolved;
+  this diagnostics task does not authorize destructive cleanup or re-signing.
+- Before a compatible legacy read/repair implementation, freeze source-bound
+  synthetic canonical bytes and verify the expected digest independently of the
+  current canonicalizer. Keep private production data out of fixtures and logs.
+  The prior 100–250 source / 180–350 tests estimate covers only a bounded
+  historical audit/repair path after the schema/custody choice; it is not an
+  estimate for adopting the legacy v4 schema or bypassing its unresolved fences.
 - Intents: preserve intended deadline/attempt/runner-wait outcomes. Verify current
   revision, cancellation, definitely-no-effect and unknown-dispatch cases. Change
   logic only for a reproduced defect (80–180 / 150–350 conditional).
@@ -298,8 +310,9 @@ retention or query requirement cannot be met by the existing operator path.
   to a private native cluster; Docker orchestration itself remains a CI gate.
 - P4: 90 existing tests in eight suites passed for ingress, retention, intent
   deadlines/cancellation/unknown outcomes, quota coverage and relay closure.
-  Historical invalid dossier records were not repaired; their writer preimage
-  and version remain the specific missing evidence.
+  Historical dossier records were not repaired. The existing November 20 record
+  establishes legacy turn-budget canonical drift for its 42-row cohort; current
+  production state and the owning schema/custody resolution remain unverified.
 - P3: Gateway main is `d685b131ab83383b23408612ab085d6a977c48a7`; all four
   exact-source qualification workflows passed, including both required Node lanes.
   Native main is `8f47de2ca2b7d1ab7e596188869c8521526dd241`; CI, native
@@ -333,3 +346,26 @@ retention or query requirement cannot be met by the existing operator path.
   assertions do not qualify the new closed-gate lifecycle; its pinned PG17 CI
   remains the dependency owner's required proof.
 - Production: unchanged; no mutation or replay authorized by this source-only step.
+
+### Full E2E continuation
+
+- The combined verifier/release source is `a6376004348ef281c068444621e0a8bcf062fbba`,
+  tree `90005552e1aa7d3700298f6e3e9acfb9f38612a3`, incorporating #1040
+  `33879a45a3afa244fe12b8d6a43e23b0e73180f9` without changing that owner's branch.
+- The complete 175-migration PostgreSQL 17.12 fixture, unchanged canonical and
+  worker grants, actual checker stdin under API/worker LOGIN, and real Prisma
+  repository inventory passed. Six checker probes cover both healthy roles and
+  EXECUTE revoke/restore. API and worker forbidden direct writes return 42501.
+  Full SQL/source hashes and evidence boundaries are in the deployment record.
+- A missing pre-parser ingress saturation diagnostic is now covered by the
+  existing actual loopback test, including throwing-sink and reservation cleanup
+  assertions. The diagnostic does not establish a live leak or change admission.
+- The one failed Skills browser scenario is corrected at fixture setup: reopen
+  the first dialog without a second dashboard navigation after creating the
+  second tab. Existing generation/version/draft/DB assertions are preserved and
+  both documents are guarded. Full strict harness types and independent review
+  passed; current complete browser acceptance and required CI are still needed.
+- No legacy42 data repair, new observability service or production rollout was
+  performed. Ordinary source integration follows actual #1040 main adoption;
+  current CI, source publication and installed-environment verification remain
+  separate facts.
