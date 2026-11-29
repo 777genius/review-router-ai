@@ -9,8 +9,14 @@ const configuration = {
     { role: "api", username: "reviewrouter_api" },
     { role: "web", username: "reviewrouter_web" },
     { role: "worker", username: "reviewrouter_worker" },
-    { role: "effect-authority", username: "reviewrouter_codex_effect_authority" },
-    { role: "comment-token-custody", username: "reviewrouter_comment_token_custody" },
+    {
+      role: "effect-authority",
+      username: "reviewrouter_codex_effect_authority",
+    },
+    {
+      role: "comment-token-custody",
+      username: "reviewrouter_comment_token_custody",
+    },
   ],
 };
 const sql = runtimeGrantStatements(configuration, ':"DBNAME"', {
