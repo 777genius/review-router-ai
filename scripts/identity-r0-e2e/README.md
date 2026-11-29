@@ -123,6 +123,20 @@ The successful hosted run clears the earlier billing interruption as a current
 blocker. External provider, central product login and deployment qualification
 remain outside this TEST result.
 
+The additional [independent R3 receipt](https://api.github.com/repos/777genius/review-router-ai/git/blobs/cd0ee950521bd8513a6454943ff670c910482841)
+reuses the existing archive and binds its complete source census, 20 phases,
+28 auth cases, validated eight-case application summary, 15 browser cases,
+cleanup and SDK/lock integrity. The
+[durable R4 packet](https://api.github.com/repos/777genius/review-router-ai/git/blobs/1c57a2530d0fc0180ed9801698f45ab735531a9d)
+preserves the separate current R4 and all-image review receipts.
+
+Subsequent ordinary-CI corrections affect only the provider-accounts TEST loader,
+its real public-auth bridge and the closed 175-entry migration inventory.
+They preserve product code and the exact six UI files, while changing test
+inputs outside the recorded native source trees. Their validation and ordinary
+final-head/resulting-main gates remain separate; the successful R3/UI receipts
+are not relabeled as results for those later files.
+
 ## Questions this fixture answers
 
 - Explicit `state`, `pkce` and `nonce` checks reject actual authorization flows

@@ -74,6 +74,16 @@ mandatory cleanup; its sanitized `identityR0: passed` status is not a separate
 per-child teardown ledger. The detailed cleanup authority boundary described
 below remains unchanged.
 
+An additional independent archive review reused the already downloaded ZIP
+and verified the exact 5,173-file consumer, 210-file producer, 24 fixture inputs,
+all output hashes, the frozen lock and SDK integrity. Its
+[durable receipt](https://api.github.com/repos/777genius/review-router-ai/git/blobs/cd0ee950521bd8513a6454943ff670c910482841)
+is Git blob `cd0ee950521bd8513a6454943ff670c910482841`, 19,200 bytes,
+SHA-256 `88a10587f4c6696330f604f9518d0ee2df3b09be2e000d5ac871892dfe70d9d9`.
+The 28 named auth cases are retained in the exported report. The eight application
+cases are supported by the successful owning phase and its validated summary;
+their raw JSON report was not exported. No new download or test run was needed.
+
 This freshly executes the checked-in isolated Next host on the joined source
 and native merged root lock. It does not activate central sign-in in production
 Web or publish the packed TEST SDK. Earlier RR59 and predecessor receipts

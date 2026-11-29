@@ -119,6 +119,15 @@ the fresh reports. Prior RR59 and `43463c0c` passes retain their scope.
 Callback registration, ordinary rollout and environment evidence remain pending;
 the existing GitLab connection path is unchanged by this increment.
 
+The [durable R4 receipt](https://api.github.com/repos/777genius/review-router-ai/git/blobs/1c57a2530d0fc0180ed9801698f45ab735531a9d)
+retains the sealed manifest, exact 52/40 projections and both full independent
+audits plus the all-18-image review. The six-file README remains its immutable
+prequalification note, now satisfied by actual `55df5b6e`. Three subsequent
+ordinary-CI TEST-harness corrections address the provider-accounts loader/public
+auth bridge and strict 175-entry migration inventory. Product code and the six
+UI blobs stay exact; these later test inputs require separate validation and
+ordinary final-head/resulting-main CI.
+
 [Identity R3 TEST live proof](2026-11-29-identity-r3-live-proof.md)
 now has fresh qualification on joined consumer `840212f1` and producer
 `5b51856e`. Run `46279056085`, job `141396835011`, through Identity caller

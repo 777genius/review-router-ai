@@ -160,6 +160,48 @@ checks for their final integration commit are owned by the live
 separately from native qualification. Hosted Actions executed this successful
 job; the earlier billing interruption is historical, not a current source blocker.
 
+### Durable receipts and the ordinary-CI test follow-up
+
+The [durable R4 evidence packet](https://api.github.com/repos/777genius/review-router-ai/git/blobs/1c57a2530d0fc0180ed9801698f45ab735531a9d)
+preserves the exact public manifest, native results, both named-case projections,
+UI manifest/progress and complete independent root/peer/image-review receipts.
+Its Git blob is `1c57a2530d0fc0180ed9801698f45ab735531a9d`, 156,818 bytes,
+SHA-256 `cbce0ce6ed3e1a1b11032fd058afacbe786c547761d5d073d44010404703375e`.
+The sealed manifest has SHA-256
+`96570a5b50ff75259029e5b5cd83ada10aa7459ab18991e9334aa14ec4ccbc07`;
+the 52-case PostgreSQL and 40-case unit projections have SHA-256
+`e22c68eaa10ab3607ae6b562acb0faec57aaf8259c4ab6cd61a51c609d7b3332`
+and `1ad069cc41809990723cdc30629b4ba940df1823272288c6fc91bdf940c4535e`.
+The packet contains the full later review of all 18 actual PNGs, SHA-256
+`c262e4cc7a298cec02e7ba557fe0adc17b57df44a19c20324b483ed8f486f574`,
+without changing the artifact's original pending-visual-review field.
+
+All six checked-in UI files remain byte-identical to the successful input,
+including README blob `940278448da8f3a9bc21becba1860b2a9edf8494`.
+Its preparation-time statements that qualification remains required are the
+immutable pre-execution record; actual `55df5b6e` satisfies those requested
+R4/UI checks. The fresh R3 record above is also preserved with its exact
+`840212f1` / `5b51856e` inputs.
+
+Ordinary CI on the exact `840212f1` tree separately found an omitted public-auth
+export in the provider-accounts test loader and an outdated 173-entry migration
+expectation. The subsequent corrective overlay is limited to three TEST files:
+
+- `packages/features/provider-accounts/tests/register-source-loader.mjs`
+  redirects its auth boundary to the new TypeScript bridge.
+- `packages/features/provider-accounts/tests/auth-source.ts` reexports the real
+  public `assertWorkspaceAdminAllowed`, `assertGitHubIdentityOwner` and
+  `lockExternalIdentityOwner`; it adds no mock owner or duplicate SQL logic.
+- `packages/features/review-config/src/tests/gateway-configuration.postgres.test.ts`
+  keeps a closed 175-entry inventory and 36-entry tail, explicitly including
+  `000169_central_identity_sessions` and `000170_github_connection_consent`.
+
+Those harness changes preserve product code and all six qualified UI blobs,
+but are outside the exact source inventories of `55df5b6e` and `1898c00b`.
+Their targeted validation and ordinary final-head/resulting-main CI remain
+separate requirements. No unexecuted local PostgreSQL check, later-tree native
+pass, merge completion or environment rollout is inferred from these receipts.
+
 ### Historical R4 preparation
 
 [Native run 46234674625](https://github.com/agent-teams-ai/identity/actions/runs/46234674625/job/141257956048)
