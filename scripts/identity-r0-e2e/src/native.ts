@@ -404,6 +404,7 @@ async function runNative(): Promise<void> {
         fixture,
         join(logs, log),
         environment,
+        "next",
       );
     let web = await launchWeb("next.log");
     processes.push(web);
