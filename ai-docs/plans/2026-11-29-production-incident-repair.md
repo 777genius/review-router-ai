@@ -1,6 +1,6 @@
 # Production incident repair and bounded diagnostics
 
-Status: worker diagnostics published; dependent verifier and native qualification remain in progress.
+Status: worker, Gateway and native diagnostics published; dependent verifier qualification remains in progress.
 Owner task: 2026-11-29 continuation of [investigation #1037](https://github.com/777genius/review-router-ai/pull/1037).
 
 ## Outcome and ownership
@@ -300,18 +300,36 @@ retention or query requirement cannot be met by the existing operator path.
   deadlines/cancellation/unknown outcomes, quota coverage and relay closure.
   Historical invalid dossier records were not repaired; their writer preimage
   and version remain the specific missing evidence.
-- P3: Gateway build, service/test types, diagnostics, domain suites, lint and
-  formatting passed on the required Node lanes. Native local compilation exceeded
-  available memory before test execution; the actual native CI run is required.
-  Gateway source is `d685b131ab83383b23408612ab085d6a977c48a7`, native source is
-  `0744b4aeb66675f7e45fb58757dded80696c1c26`.
+- P3: Gateway main is `d685b131ab83383b23408612ab085d6a977c48a7`; all four
+  exact-source qualification workflows passed, including both required Node lanes.
+  Native main is `8f47de2ca2b7d1ab7e596188869c8521526dd241`; CI, native
+  qualification and security workflows passed. Go 1.27.4 executed the real private
+  HTTP/race and NVIDIA legacy/chat tests. Earlier local compilation memory failures
+  remain recorded and are not test results. Three actual emitted JSON records match
+  the Gateway fixtures across every field. After executor recovery, those captured
+  bytes passed the exact Gateway parser as one chunk, seven-byte chunks and
+  one-byte chunks, preserving all three records and every field. See the deployment
+  task for exact run links and proof boundaries.
 - Independent source reviews: P1, final P2 and P3 APPROVED. These do not replace
   exact-source CI or a GitHub reviewer submission.
-- The local executor was restored after the initial disconnection. Full tooling
-  compilation hit a memory limit; scoped strict verification passed and the full
-  exact-source CI result remains required. No skipped or killed run is PASS.
-- First delivery publishes the independently qualified worker diagnostics through
-  the user-authorized normal direct-main route. Full CI continues; its outcome is
-  not claimed from scoped local tests. Dependent verifier publication remains pending. P2 main adoption
-  still waits for actual #1040 integration, with no weaker runtime fallback.
+- Earlier full tooling attempts hit the local memory limit. After executor
+  recovery, exact integration source `8d4854432c806ddc511a3d065aaf032f5f8aa1c8`,
+  tree `4161aa83ec13db2f5314bfae8255aa08569909c8`, passed the full
+  `tsconfig.tooling.json` check with TypeScript 7.0.2 and Node 24.21.0 after the
+  normal shared-package build. Both commands exited zero, and the source tree
+  remained unchanged. All four updated documents passed formatting. This actual
+  result supersedes the local tooling limitation; full CI still remains required.
+  No skipped or killed run is PASS.
+- Worker diagnostics were published at `6dcf6e1c924f0d6bfcf152f9830a0537987e3663`
+  through the user-authorized normal direct-main route. Gateway then native source
+  publication is complete. ReviewRouter full CI continues; its outcome is not
+  claimed from scoped local tests.
+- P2 main adoption still waits for actual #1040 integration, with no weaker runtime
+  fallback. The combined qualification branch includes main's worker source and
+  #1040 `6ca9af0f68721f771723532017dbd8911497022b`. That owner corrected two
+  stale SQL-shape tests and added explicit installation-helper revocation to the
+  closed ACL gate. The helper migrations, normal grants and P2 role matrix remain
+  unchanged from the qualified `1a80dd0` contract. This task's sixteen PostgreSQL
+  assertions do not qualify the new closed-gate lifecycle; its pinned PG17 CI
+  remains the dependency owner's required proof.
 - Production: unchanged; no mutation or replay authorized by this source-only step.
