@@ -60,6 +60,24 @@ it("classifies the SDK HTTP status without reading error prose", () => {
   expect(JSON.stringify(warn.mock.calls)).not.toContain("secret");
 });
 
+it("does not let a successful status mask a later error status", () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  observeRelayCloseFailure(
+    "remote_close",
+    { httpStatus: 200, status: 200, statusCode: 503 },
+    "auth",
+  );
+  expect(warn.mock.calls).toEqual([
+    [
+      "review_run_gateway_close_failure",
+      expect.objectContaining({
+        category: "dependency_unavailable",
+        httpStatus: 503,
+      }),
+    ],
+  ]);
+});
+
 it("keeps correlation stable across phases and separates allocations", () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   const error = { code: "untrusted-secret" };

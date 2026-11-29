@@ -75,7 +75,7 @@ export function createReviewRunGatewayPreparation(input: {
   let pendingAppliedClose:
     | {
         readonly canonical: string;
-        readonly binding: ReviewRunGatewayExecutionBinding;
+        readonly bindingCanonicalJson: string;
         readonly operation: c.Operation;
       }
     | undefined;
@@ -590,7 +590,7 @@ export function createReviewRunGatewayPreparation(input: {
     // durable cleanup write fails. Retry only the existing idempotent write.
     const receipt = {
       canonical: current.canonical,
-      binding: current.binding,
+      bindingCanonicalJson: canonicalJson(current.binding),
       operation,
     };
     pendingAppliedClose = receipt;
@@ -783,11 +783,14 @@ export function createReviewRunGatewayPreparation(input: {
           closePhase = "binding_cleanup";
           if (
             pendingAppliedClose.canonical !== current.canonical ||
-            canonicalJson(pendingAppliedClose.binding) !==
+            pendingAppliedClose.bindingCanonicalJson !==
               canonicalJson(current.binding)
           )
             throw new GatewayError("invalid_response", "effect_unknown");
-          return await finishAppliedClose(current, pendingAppliedClose.operation);
+          return await finishAppliedClose(
+            current,
+            pendingAppliedClose.operation,
+          );
         }
         closePhase = "remote_close";
         const closeIntent = {

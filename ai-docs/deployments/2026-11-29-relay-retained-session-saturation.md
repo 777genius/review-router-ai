@@ -5,6 +5,7 @@
   repair and verify the root availability defect without discarding custody.
 - Affected target: ReviewRouter API, existing Gateway and Native boundaries.
 - Implementation: [plan and incident evidence](../plans/2026-11-29-relay-retained-session-saturation.md).
+- Implementation PR: [#1042](https://github.com/777genius/review-router-ai/pull/1042).
 - Related: [#1002](https://github.com/777genius/review-router-ai/pull/1002),
   [#1028](https://github.com/777genius/review-router-ai/pull/1028),
   [#1041](https://github.com/777genius/review-router-ai/pull/1041).
@@ -12,10 +13,10 @@
 
 ## Environment status
 
-| Environment / target | Status | Actual deployed version / image | Last verified (UTC) | Evidence / next step |
-| --- | --- | --- | --- | --- |
-| staging | pending | Not verified | Not verified | Qualify exact release and repeat pressure/recovery. |
-| production | pending | Operator reported RR 909b7470, Gateway a3dafad6, Native 9fc45a44 | 2026-11-29 20:29 | 16/16 retained slots, six close exceptions, zero releases; underlying exception unknown. |
+| Environment / target | Status  | Actual deployed version / image                                  | Last verified (UTC) | Evidence / next step                                                                     |
+| -------------------- | ------- | ---------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------- |
+| staging              | pending | Not verified                                                     | Not verified        | Qualify exact release and repeat pressure/recovery.                                      |
+| production           | pending | Operator reported RR 909b7470, Gateway a3dafad6, Native 9fc45a44 | 2026-11-29 20:29    | 16/16 retained slots, six close exceptions, zero releases; underlying exception unknown. |
 
 No deployment, migration, capacity adjustment or production replay was performed
 by this task. The production observation is historical and supplied by the

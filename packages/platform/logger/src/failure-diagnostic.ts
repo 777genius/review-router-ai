@@ -137,19 +137,20 @@ function classifyFailure(error: unknown): Record<string, string | number> {
     ownErrorData(error, "response"),
   ];
   let httpStatus: number | undefined;
+  let nonErrorStatus: number | undefined;
   let sqlState: string | undefined;
   let transportCode: string | undefined;
   for (const candidate of candidates) {
     for (const field of ["httpStatus", "status", "statusCode"]) {
       const status = ownErrorData(candidate, field);
       if (
-        httpStatus === undefined &&
         typeof status === "number" &&
         Number.isInteger(status) &&
-        status >= (field === "status" ? 100 : 400) &&
+        status >= 100 &&
         status <= 599
       ) {
-        httpStatus = status;
+        if (status >= 400) httpStatus ??= status;
+        else if (field === "status") nonErrorStatus ??= status;
       }
     }
     const code = ownErrorData(candidate, "code");
@@ -173,6 +174,7 @@ function classifyFailure(error: unknown): Record<string, string | number> {
   ) {
     sqlState = originalCode;
   }
+  httpStatus ??= nonErrorStatus;
   const category =
     sqlState === "42501"
       ? "permission_denied"

@@ -6,14 +6,14 @@ Date: 2026-11-29. Severity: high availability incident (9/10). Scope: ReviewRout
 
 The operator's read-only production investigation reports the following API observation at 2026-11-29 20:21:52.430 UTC, immediately before the failed review of [#1002](https://github.com/777genius/review-router-ai/pull/1002):
 
-| Field | Observed value |
-| --- | --- |
-| reason | sessions |
-| retainedSessions / maxSessions | 16 / 16 |
-| inFlight / maxInFlight | 2 / 6 |
-| cleanupInFlight | 0 |
-| closeAuthorityInFlight | 0 |
-| pressure batch | six visited, six close attempts, six exceptions, zero releases |
+| Field                          | Observed value                                                 |
+| ------------------------------ | -------------------------------------------------------------- |
+| reason                         | sessions                                                       |
+| retainedSessions / maxSessions | 16 / 16                                                        |
+| inFlight / maxInFlight         | 2 / 6                                                          |
+| cleanupInFlight                | 0                                                              |
+| closeAuthorityInFlight         | 0                                                              |
+| pressure batch                 | six visited, six close attempts, six exceptions, zero releases |
 
 The operator reports saturation observations from 12:37:43 UTC and 2,150 entries with reason sessions through 20:29:39 UTC. These are log entries, not distinct reviews or sessions. The six exceptions were reduced to closeFailedCauseUnknown; their underlying stage/class is not available in the retained report. Neither a lost ACK nor a specific database, transport or lease defect is proven.
 
@@ -79,4 +79,4 @@ There is one shared implementation, not a parallel classifier.
 - Concurrency: instrument without extra reads/writes, timers, retries, locks or authority changes.
 - Scope: leave #1041-owned ingress change, SQL migrations and public Action producer untouched; reconcile overlapping edits normally if main advances.
 
-Estimated diagnostic implementation: 100–200 production LOC, 100–200 regression LOC, plus plan and rollout record. Complexity 5/10; expected diagnostic reliability 9/10; confidence in the missing diagnostic 10/10. Confidence in any specific production root cause is insufficient until evidence is captured. The incident is not resolved by logging alone.
+The diagnostic implementation and independently identified applied-ACK recovery correction remain in one scoped PR. The full native and compiled E2E gates are still required. Complexity 5/10; expected diagnostic reliability 9/10; confidence in the missing diagnostic 10/10. Confidence in any specific production root cause is insufficient until evidence is captured. The incident is not resolved by logging alone.
