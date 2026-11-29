@@ -312,9 +312,14 @@ retention or query requirement cannot be met by the existing operator path.
   task for exact run links and proof boundaries.
 - Independent source reviews: P1, final P2 and P3 APPROVED. These do not replace
   exact-source CI or a GitHub reviewer submission.
-- The local executor was restored after the initial disconnection. Full tooling
-  compilation hit a memory limit; scoped strict verification passed and the full
-  exact-source CI result remains required. No skipped or killed run is PASS.
+- Earlier full tooling attempts hit the local memory limit. After executor
+  recovery, exact integration source `8d4854432c806ddc511a3d065aaf032f5f8aa1c8`,
+  tree `4161aa83ec13db2f5314bfae8255aa08569909c8`, passed the full
+  `tsconfig.tooling.json` check with TypeScript 7.0.2 and Node 24.21.0 after the
+  normal shared-package build. Both commands exited zero, and the source tree
+  remained unchanged. All four updated documents passed formatting. This actual
+  result supersedes the local tooling limitation; full CI still remains required.
+  No skipped or killed run is PASS.
 - Worker diagnostics were published at `6dcf6e1c924f0d6bfcf152f9830a0537987e3663`
   through the user-authorized normal direct-main route. Gateway then native source
   publication is complete. ReviewRouter full CI continues; its outcome is not

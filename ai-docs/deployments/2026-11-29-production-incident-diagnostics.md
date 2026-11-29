@@ -146,8 +146,13 @@ and stored digests are preserved.
   detector and `TestGatewayNativeNVIDIABuildChatUpstreamStatusDiagnostic`.
   One provider entry per request, original effect/closure/no-ACK outcomes and
   whole-stderr privacy assertions remain enforced.
-- Full ReviewRouter tooling compilation also exceeded local memory. Scoped strict
-  checks passed; full exact-source CI remains required.
+- Earlier full ReviewRouter tooling attempts exceeded local memory. After executor
+  recovery, the full `tsconfig.tooling.json` check passed on exact integration
+  source `8d4854432c806ddc511a3d065aaf032f5f8aa1c8`, tree
+  `4161aa83ec13db2f5314bfae8255aa08569909c8`, with Node 24.21.0 and TypeScript
+  7.0.2. The normal shared-package build and compiler each exited zero; the source
+  tree stayed unchanged. Four updated documents passed Prettier 3.8.3.
+  Full exact-source CI remains a separate pending gate.
 - Final independent source reviews: P1, final P2 and P3 APPROVED. Worker, Gateway
   and native main publication is complete. ReviewRouter full CI and dependent
   verifier publication remain in progress. #1040 is independently owned and must
@@ -188,3 +193,16 @@ The evidence JSON contains the input records, source manifest and mode results.
 LF framing was restored after extracting JSON from timestamped CI logs. This proves
 recorded native output through the running Gateway parser; it is not an installed
 environment observation or a simultaneous cross-process end-to-end test.
+
+## Post-publication checks
+
+Native `8f47de2` passed the actual push-on-main
+[CI](https://github.com/agent-teams-ai/sub2api-standalone/actions/runs/46267813336),
+[native qualification and rollback reader](https://github.com/agent-teams-ai/sub2api-standalone/actions/runs/46267813315),
+[security](https://github.com/agent-teams-ai/sub2api-standalone/actions/runs/46267813375)
+and [CodeQL](https://github.com/agent-teams-ai/sub2api-standalone/actions/runs/46267813469).
+Gateway `d685b13` passed post-main
+[CodeQL](https://github.com/agent-teams-ai/account-gateway/actions/runs/46266518095).
+Its four runtime qualification workflows run on pull requests or dispatch, not
+push; their exact-source PR successes above are the runtime evidence. No extra
+post-push runtime run is asserted. ReviewRouter CI remains in progress.

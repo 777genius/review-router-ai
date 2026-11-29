@@ -18,7 +18,17 @@
       "existingBehaviorTests": 90,
       "scopedStrictTypes": "passed",
       "lintFormatArchitecture": "passed",
-      "fullTooling": "memory_limit_before_completion"
+      "fullTooling": "passed",
+      "fullToolingEvidence": {
+        "commit": "8d4854432c806ddc511a3d065aaf032f5f8aa1c8",
+        "tree": "4161aa83ec13db2f5314bfae8255aa08569909c8",
+        "node": "24.21.0",
+        "typescript": "7.0.2",
+        "sharedBuildExitCode": 0,
+        "compilerExitCode": 0,
+        "sourceTreeUnchanged": true,
+        "previousAttempts": "Earlier local memory-limit attempts and missing shared-build prerequisites are superseded by this actual full tooling PASS."
+      }
     },
     "postgresql": {
       "version": "17.12",
@@ -224,5 +234,20 @@
         }
       ]
     }
+  },
+  "postPublication": {
+    "native": {
+      "commit": "8f47de2ca2b7d1ab7e596188869c8521526dd241",
+      "pushMainRuns": [46267813336, 46267813315, 46267813375],
+      "codeqlRun": 46267813469,
+      "conclusion": "success"
+    },
+    "gateway": {
+      "commit": "d685b131ab83383b23408612ab085d6a977c48a7",
+      "codeqlRun": 46266518095,
+      "conclusion": "success",
+      "runtimeQualification": "Exact-source PR workflows passed; no push trigger configured for runtime qualification."
+    },
+    "reviewRouter": "pending"
   }
 }
