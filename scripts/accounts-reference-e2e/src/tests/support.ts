@@ -146,9 +146,13 @@ async function navigateAccounts(
     await expect(
       page.getByRole("region", { name: "Connections", exact: true }),
     ).toBeVisible();
+    // The Connections region is server-rendered; the layout marker is set by
+    // the hydrated dashboard client. A cold Next dev bundle can take longer
+    // than Playwright's 10s default, so keep the assertion but bound it at 30s.
     await expect(page.locator("html")).toHaveAttribute(
       "data-dashboard-layout-ready",
       "true",
+      { timeout: 30_000 },
     );
     await expect.poll(() => personalHydrated).toBe(true);
   } finally {
