@@ -43,7 +43,7 @@ async function handler(
   );
   let response: Response | undefined;
   let committed = false;
-  let cleanupFailed = false;
+  let cleanupFailed: boolean;
   try {
     // The public library declares an untyped return. Narrow its actual runtime
     // boundary without importing its private core or asserting a fake Response.
