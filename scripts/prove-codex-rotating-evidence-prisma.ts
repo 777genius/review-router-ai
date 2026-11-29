@@ -61,7 +61,7 @@ function isExpectedRetentionError(
   if (error.code === "P2039") {
     return (
       cause.kind === "postgres" &&
-      cause.originalCode === "P0001" &&
+      cause.originalCode === "23514" &&
       cause.code === cause.originalCode &&
       cause.severity === "ERROR" &&
       typeof cause.originalMessage === "string" &&
