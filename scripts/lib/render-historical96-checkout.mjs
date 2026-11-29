@@ -88,6 +88,7 @@ const checkoutOnlyMigrations = Object.freeze([
   "000168_webhook_receipt_order_indexes",
   "000169_review_resolution_repository_lock",
   "000170_installation_runtime_authority",
+  "000171_repository_webhook_mutation_authority",
 ]);
 
 /** @returns {ReadonlyArray<Readonly<{migrationName: string, checksum: string}>>} */
@@ -107,7 +108,7 @@ export function readRenderHistorical96CheckoutInventory() {
       126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140,
       141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155,
       156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 168, 169, 171, 172, 173,
-      174,
+      174, 175,
     ].includes(
       checkout.filter(
         (row) =>

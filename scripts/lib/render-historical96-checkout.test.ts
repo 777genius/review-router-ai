@@ -22,7 +22,8 @@ const reader = vi.mocked(readRenderManagedCheckoutInventory);
 const currentFull = readRenderManagedCheckoutInventory().filter(
   (row) =>
     row.migrationName !== "000169_review_resolution_repository_lock" &&
-    row.migrationName !== "000170_installation_runtime_authority",
+    row.migrationName !== "000170_installation_runtime_authority" &&
+    row.migrationName !== "000171_repository_webhook_mutation_authority",
 );
 const webhookDeliveryMigrationNames = [
   "000165_webhook_effect_fence",
@@ -218,7 +219,7 @@ describe("trusted historical96 checkout reader", () => {
     );
     expect(Object.isFrozen(result)).toBe(true);
     expect(result.every(Object.isFrozen)).toBe(true);
-    expect(readRenderManagedCheckoutInventory().slice(0, -2)).toEqual(
+    expect(readRenderManagedCheckoutInventory().slice(0, -3)).toEqual(
       currentFull,
     );
     expect(reader).toHaveBeenCalledWith();

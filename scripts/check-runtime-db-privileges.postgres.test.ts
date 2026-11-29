@@ -21,6 +21,8 @@ const name = "rr-privilege-" + randomUUID();
 let started = false;
 let port = "";
 let admin: pg.Client | undefined;
+const repositoryWebhook =
+  "public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)";
 function docker(...args: string[]): string {
   const run = spawnSync("docker", args, { encoding: "utf8", timeout: 60_000 });
   if (run.error || run.status !== 0)
@@ -48,8 +50,10 @@ describe.skipIf(!enabled)(
       // Source-owned migrations, not alternate test implementations. Missing SQL is
       // a failed enabled qualification, never an optional capability or silent skip.
       const migrations = [
+        "000165_webhook_effect_fence",
         "000169_review_resolution_repository_lock",
         "000170_installation_runtime_authority",
+        "000171_repository_webhook_mutation_authority",
       ].map((migration) =>
         readFileSync(
           new URL(
@@ -102,11 +106,18 @@ describe.skipIf(!enabled)(
       GRANT CREATE ON SCHEMA public TO reviewrouter;
       SET ROLE reviewrouter;
       CREATE SEQUENCE public."RepositoryInventoryGeneration" AS bigint;
+      CREATE TYPE public."RepositoryVisibility" AS ENUM ('public', 'private', 'internal');
       CREATE TABLE public."GitHubInstallation" (
         id text PRIMARY KEY, "workspaceId" text NOT NULL, "inventoryGeneration" bigint NOT NULL DEFAULT 0,
+        "githubInstallationId" bigint NOT NULL DEFAULT 0,
         status text NOT NULL DEFAULT 'active', "updatedAt" timestamp(3) NOT NULL DEFAULT now());
       CREATE TABLE public."RepositoryConnection" (
         id text PRIMARY KEY, "workspaceId" text NOT NULL, "installationId" text,
+        "githubRepositoryId" bigint NOT NULL DEFAULT 0,
+        owner text NOT NULL DEFAULT 'fixture', name text NOT NULL DEFAULT 'fixture',
+        "fullName" text NOT NULL DEFAULT 'fixture/repo', "defaultBranch" text NOT NULL DEFAULT 'main',
+        visibility public."RepositoryVisibility" NOT NULL DEFAULT 'private', archived boolean NOT NULL DEFAULT false,
+        "stargazersCount" integer NOT NULL DEFAULT 0, "lastSyncedAt" timestamp(3),
         "scmRepositoryIdentityId" text, "lifecycleResolutionMode" text NOT NULL DEFAULT 'legacy_open',
         "lifecycleResolutionActivatedAt" timestamp(3), "lifecycleResolutionActivationVersion" integer NOT NULL DEFAULT 0,
         "lifecycleResolutionWriterDigest" text, "lifecycleResolutionBootstrapJson" jsonb,
@@ -116,6 +127,11 @@ describe.skipIf(!enabled)(
         "deadLetteredAt" timestamp(3), "lastErrorCode" text, "safeLastErrorSummary" text);
       CREATE TABLE public."ReviewStatisticsReviewFact" (id text PRIMARY KEY);
       CREATE TABLE public."ReviewStatisticsIssueFact" (id text PRIMARY KEY);
+      CREATE TABLE public."GitHubWebhookDelivery" (
+        id text PRIMARY KEY, "deliveryId" text NOT NULL UNIQUE,
+        "eventName" text NOT NULL, action text, "installationId" bigint,
+        "payloadHash" text, "normalizedEvent" jsonb, "receivedAt" timestamp(3) NOT NULL DEFAULT now(),
+        status text NOT NULL DEFAULT 'processing');
     `);
       for (const migration of migrations) await admin.query(migration);
       await admin.query(`
@@ -129,6 +145,7 @@ describe.skipIf(!enabled)(
       GRANT EXECUTE ON FUNCTION public.rr_review_resolution_repository_lock(text,text) TO reviewrouter_worker;
       GRANT EXECUTE ON FUNCTION public.rr_review_resolution_repository_lock(text,text),
         public.rr_removed_installation_unselect_repositories(text) TO reviewrouter_api;
+      GRANT EXECUTE ON FUNCTION ${repositoryWebhook} TO reviewrouter_api;
     `);
     }, 120_000);
     afterAll(async () => {
@@ -238,6 +255,7 @@ describe.skipIf(!enabled)(
         "reviewrouter_worker",
         "public.rr_removed_installation_unselect_repositories(text)",
       ],
+      ["reviewrouter_worker", repositoryWebhook],
     ])("rejects unintended EXECUTE by %s of %s", async (role, signature) => {
       await admin!.query(`GRANT EXECUTE ON FUNCTION ${signature} TO ${role}`);
       try {
@@ -248,6 +266,47 @@ describe.skipIf(!enabled)(
       } finally {
         await admin!.query(
           `REVOKE EXECUTE ON FUNCTION ${signature} FROM ${role}`,
+        );
+      }
+    });
+
+    it("requires the adopted fenced repository helper and its API EXECUTE grant", async () => {
+      const hidden = repositoryWebhook.replace(
+        "rr_repository_webhook_apply",
+        "fixture_hidden_repository_webhook_apply",
+      );
+      await admin!.query(
+        `ALTER FUNCTION ${repositoryWebhook} RENAME TO fixture_hidden_repository_webhook_apply`,
+      );
+      try {
+        const report = await run("reviewrouter_api");
+        expect(report.currentPrivileges.failures).toEqual([
+          {
+            code: "missing_capability",
+            capability: repositoryWebhook,
+            privilege: "EXECUTE",
+          },
+        ]);
+      } finally {
+        await admin!.query(
+          `ALTER FUNCTION ${hidden} RENAME TO rr_repository_webhook_apply`,
+        );
+      }
+      await admin!.query(
+        `REVOKE EXECUTE ON FUNCTION ${repositoryWebhook} FROM reviewrouter_api`,
+      );
+      try {
+        const report = await run("reviewrouter_api");
+        expect(report.currentPrivileges.failures).toEqual([
+          {
+            code: "permission_missing",
+            capability: repositoryWebhook,
+            privilege: "EXECUTE",
+          },
+        ]);
+      } finally {
+        await admin!.query(
+          `GRANT EXECUTE ON FUNCTION ${repositoryWebhook} TO reviewrouter_api`,
         );
       }
     });

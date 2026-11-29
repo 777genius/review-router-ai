@@ -144,8 +144,11 @@ import {
 import { PrismaReviewSnapshotRepository } from "@reviewrouter/features-review-snapshots";
 import { PrismaReviewExecutionCheckpointRepository } from "@reviewrouter/features-review-execution-checkpoints";
 import { PrismaReviewRequestedIntentStore } from "@reviewrouter/features-review-executions/composition";
-import { ConsoleLogger } from "@reviewrouter/platform-logger";
-import { SystemClock } from "@reviewrouter/shared";
+import {
+  ConsoleLogger,
+  emitGitHubWebhookFailureDiagnostic,
+} from "@reviewrouter/platform-logger";
+import { bestEffortDiagnostic, SystemClock } from "@reviewrouter/shared";
 import { AdmitLegacyReviewMutation } from "@reviewrouter/features-review-run-control";
 import { createPrismaReviewRunControlRepositories } from "@reviewrouter/features-review-run-control/composition";
 import { PrismaActionEntitlementPolicy } from "./action-entitlement-policy.js";
@@ -623,11 +626,16 @@ export async function createApiApp(
   if (githubWebhookDependencies) {
     await registerGitHubWebhookRoutes(app, {
       ...githubWebhookDependencies,
-      onProcessingError: () => {
-        logger.error("GitHub webhook processing failed", {
-          code: "github_webhook_processing_failed",
-        });
-        githubWebhookDependencies.onProcessingError?.();
+      onProcessingDiagnostic: (error, context) => {
+        bestEffortDiagnostic(() =>
+          emitGitHubWebhookFailureDiagnostic(logger, error, {
+            ...context,
+            occurredAt: clock.now().toISOString(),
+          }),
+        );
+        bestEffortDiagnostic(() =>
+          githubWebhookDependencies.onProcessingDiagnostic?.(error, context),
+        );
       },
     });
   }

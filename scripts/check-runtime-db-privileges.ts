@@ -1,5 +1,5 @@
 // Maintained source for the self-contained check-runtime-db-privileges.mjs transport.
-// Required source contract: migrations 000169 and 000170 have been adopted.
+// Required source contract: migrations 000169, 000170 and 000171 have been adopted.
 import { pathToFileURL } from "node:url";
 import pg from "pg";
 
@@ -63,6 +63,11 @@ const removal: Capability = {
   name: "public.rr_removed_installation_unselect_repositories(text)",
   privilege: "EXECUTE",
 };
+const repositoryWebhook: Capability = {
+  kind: "function",
+  name: "public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)",
+  privilege: "EXECUTE",
+};
 const worker: readonly Capability[] = [
   schema,
   { kind: "table", name: 'public."RepositoryConnection"', privilege: "INSERT" },
@@ -98,6 +103,7 @@ export const requiredPrivileges: Readonly<
     ...worker,
     resolution,
     { ...removal, forbidden: true },
+    { ...repositoryWebhook, forbidden: true },
     {
       kind: "table",
       name: 'public."GitHubInstallation"',
@@ -109,6 +115,7 @@ export const requiredPrivileges: Readonly<
     schema,
     resolution,
     removal,
+    repositoryWebhook,
     { ...inventory, forbidden: true },
     {
       kind: "table",
@@ -119,7 +126,7 @@ export const requiredPrivileges: Readonly<
   ],
   // A standalone owner legitimately retains direct writes. All application paths
   // still need the adopted helper signatures and effective EXECUTE.
-  reviewrouter: [...worker, resolution, removal],
+  reviewrouter: [...worker, resolution, removal, repositoryWebhook],
 });
 
 // Historical evidence stays red even after a later processed sync. Only fixed

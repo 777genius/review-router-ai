@@ -67,7 +67,8 @@ const readPreResolutionLockCheckoutInventory = () =>
   readRenderManagedCheckoutInventory().filter(
     (row) =>
       row.migrationName !== resolutionLockMigrationName &&
-      row.migrationName !== "000170_installation_runtime_authority",
+      row.migrationName !== "000170_installation_runtime_authority" &&
+      row.migrationName !== "000171_repository_webhook_mutation_authority",
   );
 const readPreReceiptOrderCheckoutInventory = () =>
   readPreResolutionLockCheckoutInventory().filter(
@@ -251,6 +252,7 @@ const canonicalPrismaMigrationNames =
       name !== webhookReceiptOrderMigrationName &&
       name !== resolutionLockMigrationName &&
       name !== "000170_installation_runtime_authority" &&
+      name !== "000171_repository_webhook_mutation_authority" &&
       name !== usageMemberReportIndexName &&
       name !== verifiedReplyMigrationName &&
       name !== gatewayAllocationsMigrationName &&
@@ -638,6 +640,40 @@ const canonicalPrefix = (count: number) =>
   canonicalPrismaMigrationNames.slice(0, count);
 
 describe("explicit checkout partition with an unchanged managed92 validator", () => {
+  it("admits only the exact repository webhook checkout176 and preserves its predecessors", () => {
+    const current = readRenderManagedCheckoutInventory();
+    expect(current).toHaveLength(176);
+    expect(current.at(-1)).toEqual({
+      migrationName: "000171_repository_webhook_mutation_authority",
+      checksum:
+        "9d6efe05155843520a4cad347e0827f65f76b9adcbb07965e6803fef7bb47ae2",
+    });
+    expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(catalog);
+    expect(partitionRenderSchemaHandoffCheckout(current.slice(0, -1))).toEqual(
+      catalog,
+    );
+    for (const changed of [
+      current.map((row) =>
+        row.migrationName === "000171_repository_webhook_mutation_authority"
+          ? { ...row, checksum: "0".repeat(64) }
+          : row,
+      ),
+      ...[
+        "000169_review_resolution_repository_lock",
+        "000170_installation_runtime_authority",
+      ].map((migrationName) =>
+        current.filter((row) => row.migrationName !== migrationName),
+      ),
+      [
+        ...current,
+        { migrationName: "000172_unknown", checksum: "0".repeat(64) },
+      ],
+    ])
+      expect(() => partitionRenderSchemaHandoffCheckout(changed)).toThrow(
+        "checkout_extension",
+      );
+  });
+
   it("admits only the exact receipt-order checkout173 and retains checkout172", () => {
     const current = readPreResolutionLockCheckoutInventory();
     expect(current).toHaveLength(173);
@@ -3151,6 +3187,9 @@ describe("complete filesystem checkout inventory", () => {
     // current checkout and its resolution-lock tail have a separate test.
     rmSync(join(migrations, resolutionLockMigrationName), { recursive: true });
     rmSync(join(migrations, "000170_installation_runtime_authority"), {
+      recursive: true,
+    });
+    rmSync(join(migrations, "000171_repository_webhook_mutation_authority"), {
       recursive: true,
     });
     if (count !== undefined) {

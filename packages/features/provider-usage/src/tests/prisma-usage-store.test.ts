@@ -890,7 +890,7 @@ describe.skipIf(!adminUrl)("usage ledger real PostgreSQL", () => {
           `DO $usage_roles$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='${name}') THEN EXECUTE 'CREATE ROLE ${name} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS'; END IF; END; $usage_roles$;`,
       )
       .join("\n");
-    // Administrative migration replay leaves installation helpers admin-owned.
+    // Administrative migration replay leaves runtime helpers admin-owned.
     // Give the canonical non-login owner only their missing backing authority;
     // 000110 already supplies its RepositoryConnection SELECT/UPDATE privileges.
     execFileSync("psql", [databaseUrl, "-v", "ON_ERROR_STOP=1"], {
@@ -898,10 +898,12 @@ describe.skipIf(!adminUrl)("usage ledger real PostgreSQL", () => {
 DO $usage_installation_owner$
 DECLARE temporary_create boolean := false;
 BEGIN
-  GRANT SELECT ("id", "workspaceId", "inventoryGeneration", "status"),
+  GRANT SELECT ("id", "workspaceId", "githubInstallationId", "inventoryGeneration", "status"),
     UPDATE ("inventoryGeneration", "updatedAt") ON TABLE public."GitHubInstallation"
     TO reviewrouter_release_schema_owner;
   GRANT SELECT ON SEQUENCE public."RepositoryInventoryGeneration"
+    TO reviewrouter_release_schema_owner;
+  GRANT SELECT ON public."GitHubWebhookDelivery", public."GitHubWebhookFence"
     TO reviewrouter_release_schema_owner;
   IF NOT pg_catalog.has_schema_privilege(
     'reviewrouter_release_schema_owner', 'public', 'CREATE') THEN
@@ -911,6 +913,8 @@ BEGIN
   ALTER FUNCTION public.rr_installation_inventory_advance(text,text,bigint)
     OWNER TO reviewrouter_release_schema_owner;
   ALTER FUNCTION public.rr_removed_installation_unselect_repositories(text)
+    OWNER TO reviewrouter_release_schema_owner;
+  ALTER FUNCTION public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)
     OWNER TO reviewrouter_release_schema_owner;
   IF temporary_create THEN
     REVOKE CREATE ON SCHEMA public FROM reviewrouter_release_schema_owner;

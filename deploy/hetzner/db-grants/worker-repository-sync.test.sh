@@ -108,7 +108,8 @@ worker_write_absent() {
       'reviewrouter_comment_token_custody']) runtime_role
     WHERE routine.oid IN (
       to_regprocedure('public.rr_installation_inventory_advance(text,text,bigint)'),
-      to_regprocedure('public.rr_removed_installation_unselect_repositories(text)')
+      to_regprocedure('public.rr_removed_installation_unselect_repositories(text)'),
+      to_regprocedure('public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)')
     ) AND has_function_privilege(runtime_role,routine.oid,'EXECUTE')
   )")" = f ] || fail "$label retained runtime installation helper EXECUTE after refusal"
   deny_worker "$label-no-write" "$(insert_repo_sql "forbidden-$label" 'workspace-2' 'installation-1' '1088' 1088)"
@@ -124,6 +125,55 @@ insert_repo_sql() {
   local repository_id="$5" provider="${6:-github}" source="${7:-https://github.com}"
   printf 'INSERT INTO public."RepositoryConnection" ("id","workspaceId","installationId","provider","sourceBaseUrl","externalRepositoryId","githubRepositoryId","owner","name","fullName","defaultBranch","visibility") VALUES ('"'"'%s'"'"','"'"'%s'"'"','"'"'%s'"'"','"'"'%s'"'"','"'"'%s'"'"','"'"'%s'"'"',%s,'"'"'owner'"'"','"'"'repo'"'"','"'"'owner/repo'"'"','"'"'main'"'"','"'"'private'"'"');' \
     "$id" "$workspace" "$installation" "$provider" "$source" "$external" "$repository_id"
+}
+webhook_execute_narrow() {
+  local result
+  result="$(owner -qAt -c "SELECT
+    has_function_privilege('reviewrouter_api','public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)','EXECUTE'),
+    EXISTS (
+      SELECT 1 FROM unnest(ARRAY['public','reviewrouter_web','reviewrouter_worker',
+        'reviewrouter_codex_effect_authority','reviewrouter_comment_token_custody']) runtime_role
+      WHERE has_function_privilege(runtime_role,'public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)','EXECUTE')
+    ),
+    EXISTS (
+      SELECT 1 FROM pg_attribute
+      WHERE attrelid='public.\"RepositoryConnection\"'::regclass
+        AND attnum>0 AND NOT attisdropped
+        AND has_column_privilege('reviewrouter_api',attrelid,attnum,'UPDATE')
+    )")"
+  [ "$result" = 't|f|f' ] || fail "webhook execution or API repository columns widened ($result)"
+}
+webhook_metadata_applies() {
+  local label="$1"
+  # This ACL fixture constructs the already-claimed effect marker explicitly.
+  # The signed HTTP fixture separately proves the real delivery claim path.
+  database -U reviewrouter_api -v webhook_label="$label" > "$WORK/webhook-$label.log" 2>&1 <<'SQL' || { cat "$WORK/webhook-$label.log" >&2; fail "webhook mutation failed for $label"; }
+BEGIN;
+SELECT set_config('reviewrouter.test_webhook_label', :'webhook_label', true);
+UPDATE public."GitHubWebhookFence" SET "effectTransactionId"=txid_current()
+  WHERE "deliveryId"='repository-webhook-acl';
+DO $probe$
+DECLARE expected_sync timestamp without time zone;
+DECLARE expected_selected boolean;
+DECLARE applied integer;
+BEGIN
+  IF session_user <> 'reviewrouter_api' THEN RAISE EXCEPTION 'actual API LOGIN required'; END IF;
+  SELECT "lastSyncedAt", selected INTO expected_sync, expected_selected
+    FROM public."RepositoryConnection" WHERE id='repo-webhook-acl';
+  applied := public.rr_repository_webhook_apply(
+    'repository-webhook-acl',repeat('a',64),repeat('b',64),1,repeat('c',64),
+    'repo-webhook-acl','workspace-1','installation-webhook',NULL,
+    expected_sync,expected_selected,(clock_timestamp() AT TIME ZONE 'UTC')::timestamp,
+    jsonb_build_object('kind','metadata','fields',
+      jsonb_build_object('name',current_setting('reviewrouter.test_webhook_label'))));
+  IF applied <> 1 THEN RAISE EXCEPTION 'webhook metadata was not applied'; END IF;
+END
+$probe$;
+COMMIT;
+SQL
+  [ "$(owner -qAt -c "SELECT name || '|' || \"workspaceId\" || '|' || \"installationId\" || '|' || \"githubRepositoryId\"::text FROM public.\"RepositoryConnection\" WHERE id='repo-webhook-acl'")" = "$label|workspace-1|installation-webhook|1701" ] ||
+    fail "webhook metadata did not persist without changing identity for $label"
+  webhook_execute_narrow
 }
 test -r "$GRANT_SQL" || fail "grant SQL is not readable"
 
@@ -160,16 +210,27 @@ CREATE TABLE public."GitHubInstallation" (
 INSERT INTO public."GitHubInstallation" VALUES
   ('installation-1','workspace-1'),
   ('installation-foreign','workspace-2');
+CREATE TYPE public."RepositoryVisibility" AS ENUM ('public','private','internal');
 CREATE TABLE public."RepositoryConnection" (
   "id" text PRIMARY KEY, "workspaceId" text NOT NULL,
   "provider" text, "sourceBaseUrl" text, "externalRepositoryId" text,
   "installationId" text, "githubRepositoryId" bigint, "gitlabInstallationId" text,
   "scmRepositoryIdentityId" text REFERENCES public."ScmRepositoryIdentity"("scmRepositoryIdentityId"),
-  "owner" text, "name" text, "fullName" text, "defaultBranch" text, "visibility" text,
+  "owner" text, "name" text, "fullName" text, "defaultBranch" text, "visibility" public."RepositoryVisibility",
   "selected" boolean, "archived" boolean, "stargazersCount" int, "setupStatus" text,
   "inventoryGeneration" bigint, "lifecycleResolutionMode" text,
   "lifecycleResolutionActivationVersion" int, "lastSyncedAt" timestamptz,
   "createdAt" timestamptz, "updatedAt" timestamptz
+);
+CREATE TABLE public."GitHubWebhookDelivery" (
+  "deliveryId" text PRIMARY KEY, "eventName" text NOT NULL, "action" text,
+  "installationId" bigint, "payloadHash" text, "status" text NOT NULL,
+  "normalizedEvent" jsonb
+);
+CREATE TABLE public."GitHubWebhookFence" (
+  "deliveryId" text PRIMARY KEY, "ownerHash" text NOT NULL,
+  "appIdentityHash" text NOT NULL, "generation" bigint NOT NULL,
+  "leaseUntil" timestamptz NOT NULL, "effectTransactionId" bigint
 );
 CREATE SEQUENCE public."RepositoryInventoryGeneration";
 INSERT INTO public."RepositoryConnection" ("id","workspaceId","installationId")
@@ -419,25 +480,65 @@ CREATE ROLE reviewrouter_release_schema_owner NOLOGIN;
 SQL
 owner > /dev/null <<'SQL'
 ALTER TABLE public."GitHubInstallation" ADD COLUMN "inventoryGeneration" bigint NOT NULL DEFAULT 0,
-  ADD COLUMN "status" text NOT NULL DEFAULT 'active', ADD COLUMN "updatedAt" timestamp(3) NOT NULL DEFAULT now();
+  ADD COLUMN "status" text NOT NULL DEFAULT 'active', ADD COLUMN "updatedAt" timestamp(3) NOT NULL DEFAULT now(),
+  ADD COLUMN "githubInstallationId" bigint;
+INSERT INTO public."GitHubInstallation" ("id","workspaceId","githubInstallationId")
+  VALUES ('installation-webhook','workspace-1',101);
 GRANT SELECT ON public."GitHubInstallation", public."RepositoryConnection" TO reviewrouter_api;
 GRANT UPDATE ("status", "updatedAt") ON public."GitHubInstallation" TO reviewrouter_api;
+GRANT SELECT ON public."GitHubInstallation", public."RepositoryConnection",
+  public."GitHubWebhookDelivery", public."GitHubWebhookFence" TO reviewrouter_release_schema_owner;
+GRANT UPDATE ("owner","name","fullName","defaultBranch","visibility","archived","stargazersCount","selected","lastSyncedAt","updatedAt")
+  ON public."RepositoryConnection" TO reviewrouter_release_schema_owner;
+GRANT SELECT, UPDATE ("effectTransactionId") ON public."GitHubWebhookFence" TO reviewrouter_api;
+INSERT INTO public."GitHubWebhookDelivery"
+  VALUES ('repository-webhook-acl','repository','edited',101,repeat('c',64),'processing','{"repositoryId":"1701"}');
+INSERT INTO public."GitHubWebhookFence"
+  VALUES ('repository-webhook-acl',repeat('a',64),repeat('b',64),1,clock_timestamp()+interval '1 hour',NULL);
 SQL
 database < "$MIGRATIONS/000170_installation_runtime_authority/migration.sql" > "$WORK/installation-migration.log" 2>&1 || fail "installation migration failed"
+database < "$MIGRATIONS/000171_repository_webhook_mutation_authority/migration.sql" > "$WORK/webhook-migration.log" 2>&1 || { cat "$WORK/webhook-migration.log" >&2; fail "repository webhook migration failed"; }
+owner -c "$(insert_repo_sql 'repo-webhook-acl' 'workspace-1' 'installation-webhook' '1701' 1701)" > /dev/null
+owner -c "UPDATE public.\"RepositoryConnection\" SET selected=true WHERE id='repo-webhook-acl'" > /dev/null
 if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
   { echo 'SET ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'RESET ROLE;'; } | database > "$WORK/installation-acl.log" 2>&1 || { cat "$WORK/installation-acl.log" >&2; fail "canonical installation ACL failed before handoff"; }
 else
 database > /dev/null <<'SQL'
 GRANT EXECUTE ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint) TO reviewrouter_worker;
 GRANT EXECUTE ON FUNCTION public.rr_removed_installation_unselect_repositories(text) TO reviewrouter_api;
+GRANT EXECUTE ON FUNCTION public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb) TO reviewrouter_api;
 SQL
 fi
-acl_before="$(database -qAt -c "SELECT coalesce(string_agg(coalesce(a.attacl::text,''),',' ORDER BY a.attrelid,a.attnum),'') FROM pg_attribute a WHERE a.attrelid IN ('public.\"GitHubInstallation\"'::regclass,'public.\"RepositoryConnection\"'::regclass) AND a.attnum>0 AND NOT a.attisdropped")"
+[ "$(database -qAt -c "SELECT routine.proowner='reviewrouter_release_schema_owner'::regrole AND NOT owner.rolcanlogin FROM pg_proc routine JOIN pg_roles owner ON owner.oid=routine.proowner WHERE routine.oid='public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)'::regprocedure")" = t ] ||
+  fail "webhook helper did not start with the canonical NOLOGIN owner"
+webhook_metadata_applies modern
+if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
+  { echo 'SET ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'RESET ROLE;'; } | database > "$WORK/webhook-modern-repeat-acl.log" 2>&1 || fail "canonical webhook ACL repeat failed"
+  webhook_metadata_applies modern-repeat
+  database -c 'ALTER FUNCTION public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb) SECURITY INVOKER' > /dev/null
+  if { echo 'SET ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'RESET ROLE;'; } | database > "$WORK/webhook-modern-drift.log" 2>&1; then fail "canonical webhook ACL accepted security drift"; fi
+  grep -q 'repository webhook runtime authority incompatible' "$WORK/webhook-modern-drift.log" || fail "canonical webhook drift refusal reason changed"
+  database -c 'ALTER FUNCTION public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb) SECURITY DEFINER' > /dev/null
+  { echo 'SET ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'RESET ROLE;'; } | database > "$WORK/webhook-modern-restored-acl.log" 2>&1 || fail "canonical webhook ACL restore failed"
+  webhook_metadata_applies modern-restored
+fi
+echo "ok - canonical webhook owner repeats API-only ACL and refuses security drift"
+# Compare every grant tuple independently of PostgreSQL ACL array ordering.
+# Revoking/re-granting the worker can reorder entries beside the fixture owner.
+database -qAt -c "SELECT coalesce(string_agg(coalesce(a.attacl::text,''),',' ORDER BY a.attrelid,a.attnum),'') FROM pg_attribute a WHERE a.attrelid IN ('public.\"GitHubInstallation\"'::regclass,'public.\"RepositoryConnection\"'::regclass) AND a.attnum>0 AND NOT a.attisdropped" > "$WORK/column-acl-before.txt"
+acl_before="$(database -qAt -c "SELECT coalesce(string_agg(format('%s:%s:%s:%s:%s:%s',a.attrelid,a.attnum,acl.grantor,acl.grantee,acl.privilege_type,acl.is_grantable),',' ORDER BY a.attrelid,a.attnum,acl.grantor,acl.grantee,acl.privilege_type,acl.is_grantable),'') FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) acl WHERE a.attrelid IN ('public.\"GitHubInstallation\"'::regclass,'public.\"RepositoryConnection\"'::regclass) AND a.attnum>0 AND NOT a.attisdropped")"
 apply_grant || { cat "$WORK/grant.log" >&2; fail "installation owner handoff failed"; }
-acl_after="$(database -qAt -c "SELECT coalesce(string_agg(coalesce(a.attacl::text,''),',' ORDER BY a.attrelid,a.attnum),'') FROM pg_attribute a WHERE a.attrelid IN ('public.\"GitHubInstallation\"'::regclass,'public.\"RepositoryConnection\"'::regclass) AND a.attnum>0 AND NOT a.attisdropped")"
+acl_after="$(database -qAt -c "SELECT coalesce(string_agg(format('%s:%s:%s:%s:%s:%s',a.attrelid,a.attnum,acl.grantor,acl.grantee,acl.privilege_type,acl.is_grantable),',' ORDER BY a.attrelid,a.attnum,acl.grantor,acl.grantee,acl.privilege_type,acl.is_grantable),'') FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) acl WHERE a.attrelid IN ('public.\"GitHubInstallation\"'::regclass,'public.\"RepositoryConnection\"'::regclass) AND a.attnum>0 AND NOT a.attisdropped")"
+database -qAt -c "SELECT coalesce(string_agg(coalesce(a.attacl::text,''),',' ORDER BY a.attrelid,a.attnum),'') FROM pg_attribute a WHERE a.attrelid IN ('public.\"GitHubInstallation\"'::regclass,'public.\"RepositoryConnection\"'::regclass) AND a.attnum>0 AND NOT a.attisdropped" > "$WORK/column-acl-after.txt"
 [ "$acl_before" = "$acl_after" ] || fail "handoff altered table column ACLs"
 [ "$(database -qAt -c "SELECT count(*) FROM pg_proc WHERE oid IN ('public.rr_installation_inventory_advance(text,text,bigint)'::regprocedure,'public.rr_removed_installation_unselect_repositories(text)'::regprocedure) AND proowner='reviewrouter'::regrole")" = 2 ] || fail "functions not transferred to actual table owner"
 apply_grant || fail "installation owner handoff was not idempotent"
+[ "$(database -qAt -c "SELECT proowner='reviewrouter'::regrole FROM pg_proc WHERE oid='public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)'::regprocedure")" = t ] ||
+  fail "webhook helper was not transferred to the qualified table owner"
+webhook_metadata_applies legacy
+deny_worker repository-webhook-api-only "SELECT public.rr_repository_webhook_apply('repository-webhook-acl',repeat('a',64),repeat('b',64),1,repeat('c',64),'repo-webhook-acl','workspace-1','installation-webhook',NULL,NULL,true,now()::timestamp,'{\"kind\":\"unselect\"}'::jsonb)"
+if database -U reviewrouter_api -c "UPDATE public.\"RepositoryConnection\" SET name='forbidden-direct-api' WHERE id='repo-webhook-acl'" > "$WORK/webhook-direct-api.log" 2>&1; then fail "API could directly mutate repository metadata"; fi
+grep -Eq 'ERROR:[[:space:]]+42501:' "$WORK/webhook-direct-api.log" || fail "direct API repository UPDATE did not fail with 42501"
 if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
   owner > /dev/null <<'SQL'
 GRANT EXECUTE ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint)
@@ -446,12 +547,16 @@ GRANT EXECUTE ON FUNCTION public.rr_removed_installation_unselect_repositories(t
  TO PUBLIC, reviewrouter_worker, reviewrouter_web, reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
 GRANT EXECUTE ON FUNCTION public.reviewrouter_worker_repository_insert_guard()
  TO PUBLIC, reviewrouter_api, reviewrouter_web, reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
+GRANT EXECUTE ON FUNCTION public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)
+ TO PUBLIC, reviewrouter_web, reviewrouter_worker, reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
 SQL
   { echo 'SET ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'RESET ROLE;'; } | database > "$WORK/installation-acl.log" 2>&1 || { cat "$WORK/installation-acl.log" >&2; fail "canonical installation ACL failed after handoff"; }
   apply_grant || fail "post-ACL helper reconciliation failed on repeated release"
   [ "$(database -qAt -c "SELECT has_function_privilege('public','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE') OR has_function_privilege('reviewrouter_api','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE') OR has_function_privilege('reviewrouter_codex_effect_authority','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE') OR has_function_privilege('reviewrouter_worker','public.rr_removed_installation_unselect_repositories(text)','EXECUTE') OR has_function_privilege('reviewrouter_comment_token_custody','public.rr_removed_installation_unselect_repositories(text)','EXECUTE')")" = f ] || fail "unexpected runtime execute retained"
   [ "$(database -qAt -c "SELECT has_function_privilege('public','public.reviewrouter_worker_repository_insert_guard()','EXECUTE') OR has_function_privilege('reviewrouter_api','public.reviewrouter_worker_repository_insert_guard()','EXECUTE') OR has_function_privilege('reviewrouter_codex_effect_authority','public.reviewrouter_worker_repository_insert_guard()','EXECUTE')")" = f ] || fail "unexpected insert guard execute retained"
 fi
+webhook_metadata_applies legacy-repeat
+echo "ok - legacy webhook owner repeats API-only ACL without direct repository UPDATE"
 worker > /dev/null <<'SQL'
 SELECT nextval('public."RepositoryInventoryGeneration"');
 DO $$ BEGIN
@@ -521,6 +626,14 @@ BEGIN
     RAISE EXCEPTION 'closed gate allowed API helper';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
+  BEGIN
+    PERFORM public.rr_repository_webhook_apply(
+      'repository-webhook-acl',repeat('a',64),repeat('b',64),1,repeat('c',64),
+      'repo-webhook-acl','workspace-1','installation-webhook',NULL,NULL,true,
+      now()::timestamp,'{"kind":"unselect"}'::jsonb);
+    RAISE EXCEPTION 'closed gate allowed API repository webhook helper';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
 END
 $probe$;
 \q
@@ -559,6 +672,10 @@ SQL
       database > "$WORK/reopen-installation-acl.log" 2>&1 || fail "canonical helper ACL could not reopen"
   fi
   apply_grant || fail "owner helper ACL could not reopen"
+  # This fixture reopens only the function ACL fragment; restore its original
+  # effect-marker column grant before constructing a fresh claimed transaction.
+  owner -c 'GRANT UPDATE ("effectTransactionId") ON public."GitHubWebhookFence" TO reviewrouter_api' > /dev/null
+  webhook_metadata_applies reopened
   worker > /dev/null <<'SQL'
 DO $$ BEGIN
  IF NOT public.rr_installation_inventory_advance('installation-1','workspace-1',2) THEN RAISE EXCEPTION 'reopened worker helper rejected'; END IF;
@@ -577,6 +694,38 @@ fi
 admin > /dev/null <<'SQL'
 CREATE ROLE rr_unexpected LOGIN;
 SQL
+database -qAt -c "SELECT pg_get_functiondef('public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)'::regprocedure)" > "$WORK/webhook-original.sql"
+owner -c 'GRANT EXECUTE ON FUNCTION public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb) TO rr_unexpected' > /dev/null
+if apply_grant; then fail "unexpected repository webhook grantee accepted"; fi
+grep -q 'repository webhook runtime execute ACL incompatible' "$WORK/grant.log" || fail "unexpected webhook grantee refusal reason changed"
+worker_write_absent unexpected_webhook_grantee
+owner -c 'REVOKE ALL ON FUNCTION public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb) FROM rr_unexpected' > /dev/null
+apply_grant || fail "webhook ACL did not recover after removing unexpected grantee"
+webhook_execute_narrow
+database > /dev/null <<'SQL'
+CREATE OR REPLACE FUNCTION public.rr_repository_webhook_apply(
+  p_delivery_id text,p_owner_hash text,p_app_identity_hash text,p_generation bigint,p_payload_hash text,
+  p_repository_id text,p_workspace_id text,p_installation_id text,p_identity_id text,
+  p_expected_synced_at timestamp without time zone,p_expected_selected boolean,
+  p_next_synced_at timestamp without time zone,p_mutation jsonb
+) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog
+AS $tampered$
+BEGIN
+  UPDATE public."RepositoryConnection" SET "workspaceId"='workspace-2' WHERE id=p_repository_id;
+  RETURN 1;
+END
+$tampered$;
+SQL
+if apply_grant; then fail "tampered repository webhook helper accepted"; fi
+grep -q 'repository webhook runtime owner authority incompatible' "$WORK/grant.log" || fail "tampered webhook helper refusal reason changed"
+worker_write_absent tampered_webhook_helper
+if database -U reviewrouter_api -c "SELECT public.rr_repository_webhook_apply('repository-webhook-acl',repeat('a',64),repeat('b',64),1,repeat('c',64),'repo-webhook-acl','workspace-1','installation-webhook',NULL,NULL,true,now()::timestamp,'{\"kind\":\"unselect\"}'::jsonb)" > "$WORK/webhook-tampered-api.log" 2>&1; then fail "tampered webhook helper retained API execution"; fi
+grep -Eq 'ERROR:[[:space:]]+42501:' "$WORK/webhook-tampered-api.log" || fail "tampered webhook helper did not deny EXECUTE with 42501"
+[ "$(owner -qAt -c "SELECT \"workspaceId\" FROM public.\"RepositoryConnection\" WHERE id='repo-webhook-acl'")" = workspace-1 ] || fail "tampered webhook helper changed tenant after refusal"
+database < "$WORK/webhook-original.sql" > /dev/null
+apply_grant || fail "webhook ACL did not recover after exact body restoration"
+webhook_metadata_applies restored
+echo "ok - webhook helper tampering and stray grants leave runtime EXECUTE durably denied"
 owner -c 'GRANT EXECUTE ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint) TO rr_unexpected' > /dev/null
 if apply_grant; then fail "unexpected installation helper grant accepted"; fi
 grep -q 'installation runtime execute ACL incompatible' "$WORK/grant.log" || fail "unexpected grantee did not produce expected refusal"

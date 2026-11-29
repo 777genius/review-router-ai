@@ -54,6 +54,33 @@ leave that dispatch successful. The observer cannot authorize another dispatch,
 change retry policy or mask a failed repository transition. Persisted conflict
 summaries use stable safe codes instead of arbitrary exception prose.
 
+## API: locate a GitHub webhook failure
+
+The existing error message remains `GitHub webhook processing failed`, with
+`code=github_webhook_processing_failed`. Its bounded context now carries
+`schema=reviewrouter.failure.v1`, `service=api` and
+`event=github_webhook.processing_failed`. The common classifier is shared with
+the worker; the API does not duplicate database or provider classification.
+
+`phase` is `verify`, `parse`, `process` or `unknown`. It reports the HTTP adapter's
+known boundary, not a guessed database operation. Framework errors use `unknown`
+because they can also occur after processing. During `process`, a valid signature
+and parsed payload permit an allowlisted event/action and `deliveryHash`, the
+lowercase SHA-256 of the UTF-8 delivery header. Correlate that hash with the
+operator's exact retained delivery ID. The header itself is outside GitHub's body
+signature: its hash is a correlation aid, not authenticated event authority.
+
+Prisma 7 model errors can retain SQLSTATE at
+`meta.driverAdapterError.cause.originalCode`. The shared classifier reads only
+that fixed own-data path and known codes; an actual denied API/worker model write
+now reports `permission_denied` and `42501`. It never copies the Prisma message,
+query, stack, payload, raw header or arbitrary nested error properties.
+
+The response remains the same opaque HTTP 500. A throwing logger or observer does
+not replace the response, prevent the legacy zero-argument error callback, commit
+a transaction, or authorize another attempt. This diagnostic does not claim that
+an effect committed or a delivery was settled; inspect the durable receipt.
+
 ## Relay: identify the saturated budget
 
 `review_run_gateway_relay_saturated` distinguishes `ingress`, `in_flight`,
@@ -102,7 +129,9 @@ deadline or provider-specific classification was changed by this instrumentation
 
 The verifier is delivered only after
 [#1040](https://github.com/777genius/review-router-ai/pull/1040)
-is integrated. Use its exact generated `scripts/check-runtime-db-privileges.mjs`
+is integrated and migrations 169/170, this task's migration 171 and their
+canonical grants are installed for the target release. Use the exact generated
+`scripts/check-runtime-db-privileges.mjs`
 through the existing release procedure. `deploy/hetzner/release.sh verify`
 checks fleet identity/state, then runs the same self-contained checker bytes from
 stdin in the inspected API and worker containers, in that order. It requires
@@ -111,11 +140,14 @@ respectively. An API check failure stops before the worker probe; a nonzero resu
 from either role prevents the readiness check. Both role results must pass for
 release verification to succeed.
 
-For the dedicated API role, require the resolution-lock and removed-installation
-helper EXECUTE privileges and deny effective UPDATE on every RepositoryConnection
-column. For the worker, require inventory and resolution-lock EXECUTE and preserve its
-intentional direct-write restrictions. Removal remains API-only under the final
-#1040 contract at `1a80dd0a29d010af010d403e91acfb3e512300c1`. Include inherited and column-level privileges.
+For the dedicated API role, require the resolution-lock, removed-installation and
+fenced repository-webhook helper EXECUTE privileges. Deny effective UPDATE on every
+RepositoryConnection column. For the worker, require inventory and resolution-lock
+EXECUTE and preserve its intentional direct-write restrictions. Removal and the
+new repository-webhook mutation remain API-only. The verifier requires migrations
+169/170 from #1040 and this task's additive migration 171; a missing adopted helper
+is a failure, never an optional runtime fallback. Include inherited and
+column-level privileges.
 The shared self-hosted role may own tables; dedicated-role negative assertions
 must not be imposed on that supported owner.
 
@@ -131,8 +163,11 @@ the historical check by filtering errors merely because a newer event exists.
 
 ## Disposition of the remaining findings
 
-The following are source findings at ReviewRouter
-`3eb4b06774cc5a64c71a543bb69e7d2bb651a281`, not new execution results.
+The historical projection, retention and intent-policy findings below were
+initially audited at ReviewRouter `3eb4b06774cc5a64c71a543bb69e7d2bb651a281`;
+they are not fresh production observations. The repository-webhook section
+records the separately reproduced e04 defect and additive migration 171.
+Its source and execution boundaries are recorded in the deployment task.
 
 ### Missing repository projection
 
@@ -153,6 +188,30 @@ and the #1040 restricted-role transaction fixture.
 After ACL rollout, use the existing sync request and verify the actual projection
 before proposing a new reconciliation mechanism. Do not replay old review requests
 as a side effect of repairing inventory.
+
+### Repository metadata and revocation webhooks
+
+The restricted-LOGIN HTTP fixture reproduces a second authority gap: the existing
+repository webhook adapter tried direct RepositoryConnection UPDATE, which the
+API role is intentionally denied. The additive
+`rr_repository_webhook_apply(...)` capability handles the three existing fenced
+update sites: metadata, deletion and authority revocation after an ambiguous
+rename/transfer/installation mismatch. It grants no API table-write privilege.
+
+The SQL function requires the exact processing receipt, payload hash, live fence,
+target repository and nullable binding/timestamp/selection compare-and-swap. It
+reuses the transaction marker established by the supported caller after the
+global, delivery and fence locks. Ordinary calls outside that effect transaction
+fail. Its closed mutation set permits known metadata columns or unselection;
+selection, foreign keys and lifecycle authority are excluded.
+
+The trusted TypeScript handler still owns signed-payload interpretation, stale
+event and same-second masks, identity rotation and workflow invalidation. The SQL
+function does not independently compare every metadata value with the normalized
+receipt, and the transaction marker is not independent authorization against a
+compromised API role that already has fence-write privileges. All associated
+changes and the final receipt transition remain in the existing transaction.
+No old unfenced receipt is adopted or replayed by this fix.
 
 ### Invalid retained dossier digest
 

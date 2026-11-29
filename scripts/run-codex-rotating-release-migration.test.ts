@@ -510,7 +510,7 @@ describe("application database release-authority isolation", () => {
 });
 
 describe("canonical exclusive release migration caller", () => {
-  it("denies installation helper execution in every closed gate path", () => {
+  it("denies every installation and repository webhook helper in closed gate paths", () => {
     const configuration = resolveReleaseMigrationConfiguration(environment());
     const gate = runtimeAclGateStatements(configuration);
     const boundary = gate.match(
@@ -522,6 +522,7 @@ describe("canonical exclusive release migration caller", () => {
     ).toEqual([
       "pg_catalog.to_regprocedure('public.rr_installation_inventory_advance(text,text,bigint)')",
       "pg_catalog.to_regprocedure('public.rr_removed_installation_unselect_repositories(text)')",
+      "pg_catalog.to_regprocedure('public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)')",
     ]);
     expect(boundary).toContain("helper.proowner = current_user::regrole");
     expect(boundary).toContain(
@@ -551,6 +552,58 @@ describe("canonical exclusive release migration caller", () => {
       "DO $installation_runtime_gate_acl$",
     );
     expect(roleProvisioningSql(configuration)).toContain(boundary);
+  });
+
+  it("binds repository webhook execution to the reviewed body and API role", () => {
+    const configuration = resolveReleaseMigrationConfiguration(environment());
+    const grants = runtimeGrantSql(configuration);
+    const blocks = grants.match(
+      /DO \$repository_webhook_runtime_acl\$[\s\S]*?\$repository_webhook_runtime_acl\$;/gu,
+    );
+    expect(blocks).toHaveLength(1);
+    const block = blocks?.[0];
+    expect(block).toContain(
+      "pg_catalog.to_regprocedure('public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)')",
+    );
+    const migration = readFileSync(
+      new URL(
+        "../packages/platform/db/prisma/migrations/000171_repository_webhook_mutation_authority/migration.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const body = migration.match(
+      /AS \$function\$([\s\S]*?)\$function\$;/u,
+    )?.[1];
+    if (!body) throw new Error("repository_webhook_body_missing");
+    const digest = createHash("sha256").update(body).digest("hex");
+    expect(digest).toBe(
+      "dfa9408b7c027aa886faf255f9b87e3f8a667e9625ca91da999ea6bf9f467d45",
+    );
+    expect(block).toContain(digest);
+    expect(block).toContain(
+      "pg_catalog.format('GRANT EXECUTE ON FUNCTION %s TO %I', target, 'reviewrouter_api')",
+    );
+    for (const { username } of configuration.roles)
+      if (username !== "reviewrouter_api")
+        expect(block).not.toContain(`'${username}'`);
+    expect(block).toContain("routine.prosecdef");
+    expect(block).toContain("routine.prorettype = 'integer'::regtype");
+    expect(block).toContain(
+      "routine.proconfig = ARRAY['search_path=pg_catalog']::text[]",
+    );
+    expect(block).toContain(
+      "owner.rolname = 'reviewrouter_release_schema_owner' AND NOT owner.rolcanlogin",
+    );
+    expect(block).toContain(
+      "pg_catalog.pg_has_role('reviewrouter_api', 'reviewrouter_release_schema_owner', 'SET')",
+    );
+    expect(activationAuthorityProvisioningSql()).toContain(
+      "WHEN proname='rr_repository_webhook_apply' THEN role_kind='api' AND argument_types='text, text, text, bigint, text, text, text, text, text, timestamp without time zone, boolean, timestamp without time zone, jsonb'",
+    );
+    expect(grants).not.toMatch(
+      /GRANT\s+UPDATE\s*\([^;]+\)\s+ON(?:\s+TABLE)?\s+public\."RepositoryConnection"\s+TO\s+reviewrouter_api/iu,
+    );
   });
 
   it("rejects role-attribute drift and non-canonical bootstrap topology", () => {

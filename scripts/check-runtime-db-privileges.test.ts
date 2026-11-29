@@ -44,7 +44,7 @@ pg.Client = class {
       probes++;
       const name = parameters[0];
       let allowed = !((f.role === "reviewrouter_api" && (name === 'public."RepositoryConnection"' || name.includes("rr_installation_inventory_advance"))) ||
-        (f.role === "reviewrouter_worker" && (name === 'public."GitHubInstallation"' || name.includes("rr_removed_installation_unselect_repositories"))));
+        (f.role === "reviewrouter_worker" && (name === 'public."GitHubInstallation"' || name.includes("rr_removed_installation_unselect_repositories") || name.includes("rr_repository_webhook_apply"))));
       if (f.missingPermission === name) allowed = false;
       if (f.excessAuthority === name) allowed = true;
       return { rows: [{ present: f.missingCapability !== name, allowed }] };
@@ -123,7 +123,7 @@ describe("runtime capability verifier stdin contract", () => {
     const result = runCheck({}, "file");
     expect(result.status, result.stderr).toBe(0);
     expect(result.report?.currentPrivileges.status).toBe("pass");
-    expect(result.state).toEqual({ probes: 12, historyReads: 1, closed: true });
+    expect(result.state).toEqual({ probes: 13, historyReads: 1, closed: true });
   });
 
   it("matches the artifact emitted by the pinned TypeScript compiler", () => {
@@ -136,9 +136,9 @@ describe("runtime capability verifier stdin contract", () => {
   }, 65_000);
 
   it.each([
-    ["reviewrouter_worker", 12],
-    ["reviewrouter_api", 5],
-    ["reviewrouter", 11],
+    ["reviewrouter_worker", 13],
+    ["reviewrouter_api", 6],
+    ["reviewrouter", 12],
   ] as const)(
     "accepts the adopted capabilities for %s from another working directory",
     (role, checked) => {
@@ -191,9 +191,20 @@ describe("runtime capability verifier stdin contract", () => {
 
   const inventory =
     "public.rr_installation_inventory_advance(text,text,bigint)";
+  const repositoryWebhook =
+    "public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)";
   it.each([
     [{ missingCapability: inventory }, "missing_capability"],
     [{ missingPermission: inventory }, "permission_missing"],
+    [
+      { role: "reviewrouter_api", missingCapability: repositoryWebhook },
+      "missing_capability",
+    ],
+    [
+      { role: "reviewrouter_api", missingPermission: repositoryWebhook },
+      "permission_missing",
+    ],
+    [{ excessAuthority: repositoryWebhook }, "unexpected_authority"],
     [
       {
         missingPermission:
