@@ -226,11 +226,10 @@ export function safeConflictReviewErrorSummary(
   error: unknown,
   secrets: readonly string[] = [],
 ): string {
-  const message = error instanceof Error ? error.message : "unknown_error";
-  let summary = message.replaceAll(/\s+/g, " ");
-  for (const secret of secrets) {
-    if (secret.length === 0) continue;
-    summary = summary.replaceAll(secret, "[redacted]");
-  }
-  return summary.slice(0, 500);
+  // Keep the public call shape; neither SDK text nor nonce-bearing payloads
+  // are admissible durable diagnostics. Detailed safe metadata is observed
+  // separately at the dependency boundary.
+  void error;
+  void secrets;
+  return "conflict_review_dependency_failed";
 }
