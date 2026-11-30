@@ -347,7 +347,7 @@ The observed GitHub CI run for the current investigative head was queued, with p
 [Draft repair PR #1040](https://github.com/777genius/review-router-ai/pull/1040) contains an initial scoped API thread-resolution lock candidate and an isolated PostgreSQL 17 proof. It is explicitly incomplete: worker installation inventory, API repository selection, canonical migration/ACL qualification, protected release and production verification remain outstanding. It must not be treated as a full repair or an already deployed change.
 
 
-## Delivery correction — 2026-11-30 14:05 UTC
+## Delivery correction — 2026-11-30 12:09 UTC
 
 The preceding “Repair work in progress” section is a dated snapshot, not the current delivery status. Its statement that PR #1040 was an incomplete draft is superseded:
 
