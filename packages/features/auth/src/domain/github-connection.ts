@@ -1,3 +1,17 @@
+// Native sign-in issues a UUID v4; central sign-in uses the persisted CUID.
+// These are local generation identifiers, not bearer credentials.
+const nativeConsentSessionId =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+const centralConsentSessionId = /^c[0-9a-z]{24}$/u;
+
+export function isNativeConsentSessionId(value: unknown): value is string {
+  return typeof value === "string" && nativeConsentSessionId.test(value);
+}
+
+export function isCentralConsentSessionId(value: unknown): value is string {
+  return typeof value === "string" && centralConsentSessionId.test(value);
+}
+
 /** Product consent is distinct from the credential used to sign in. */
 export interface GitHubConnectionActor {
   readonly userId: string;

@@ -123,6 +123,58 @@ describe.skipIf(!adminUrl)(
       ).toMatchObject({ status: "completed", encryptedVerifier: null });
     });
 
+    it("binds consent and logout to the actual persisted central session generation", async () => {
+      const issued = await database.prisma.authSession.findFirstOrThrow({
+        where: { userId: actor.userId },
+        select: { id: true },
+      });
+      expect(issued.id).toMatch(/^c[0-9a-z]{24}$/u);
+      const centralActor = { ...actor, sessionId: issued.id };
+      current = centralActor;
+      const before = await database.identitySnapshot();
+      const input = await authorize();
+      const pending =
+        await database.prisma.gitHubConnectionIntent.findUniqueOrThrow({
+          where: { stateDigest: consentDigest(input.state) },
+        });
+      expect(pending.sessionDigest).toBe(consentDigest(issued.id));
+
+      current = actor;
+      await expect(
+        completeGitHubConnection(input, dependencies),
+      ).rejects.toMatchObject({ code: "intent-unavailable" });
+      current = centralActor;
+      expect(await completeGitHubConnection(input, dependencies)).toEqual({
+        outcome: "connected",
+        actor: centralActor,
+      });
+      const grant = await authorization();
+      const reconnect = await authorize(grant.revision);
+      await database.store.cancelSession(issued.id);
+      const fence =
+        await database.prisma.gitHubConsentSessionFence.findUniqueOrThrow({
+          where: { sessionDigest: consentDigest(issued.id) },
+        });
+      expect(fence.closedAt).toBeInstanceOf(Date);
+      const cancelled =
+        await database.prisma.gitHubConnectionIntent.findUniqueOrThrow({
+          where: { stateDigest: consentDigest(reconnect.state) },
+        });
+      expect(cancelled).toMatchObject({
+        status: "cancelled",
+        encryptedVerifier: null,
+      });
+      await expect(
+        completeGitHubConnection(reconnect, dependencies),
+      ).rejects.toMatchObject({ code: "sign-in-required" });
+      await expect(
+        beginGitHubConnection(grant.revision, dependencies),
+      ).rejects.toMatchObject({ code: "sign-in-required" });
+      expect(await authorization()).toEqual(grant);
+      expect(await database.identitySnapshot()).toBe(before);
+      expect(provider.calls).toEqual({ token: 1, user: 1 });
+    });
+
     it("requires reconnect inside the token reader margin only when the grant cannot refresh", async () => {
       await completeGitHubConnection(await authorize(), dependencies);
       const original = await authorization();

@@ -101,4 +101,61 @@ describe("GitHub consent dependency configuration", () => {
       secret: " TEST-auth-secret ",
     });
   });
+
+  it("uses the persisted central generation without decoding a native JWT", async () => {
+    const dependencies = createGitHubConnectionDependencies(request);
+    const sessionId = "c" + "a".repeat(24);
+    const localPrincipal = {
+      userId: "TEST-user",
+      sessionId,
+      centralBinding: { bindingId: "TEST-binding" },
+    };
+    mocks.actor.mockResolvedValue({
+      sourceProvider: null,
+      localPrincipal,
+    });
+    await expect(dependencies.principals.read()).resolves.toEqual({
+      userId: "TEST-user",
+      sessionId,
+    });
+    for (const invalid of [
+      null,
+      "c" + "a".repeat(23),
+      sessionId + " ",
+      "11111111-1111-4111-8111-111111111111",
+    ]) {
+      mocks.actor.mockResolvedValue({
+        sourceProvider: null,
+        localPrincipal: { ...localPrincipal, sessionId: invalid },
+      });
+      await expect(dependencies.principals.read()).resolves.toBeNull();
+    }
+    mocks.actor.mockResolvedValue({
+      sourceProvider: null,
+      localPrincipal: { ...localPrincipal, centralBinding: null },
+    });
+    await expect(dependencies.principals.read()).resolves.toBeNull();
+    expect(mocks.token).not.toHaveBeenCalled();
+  });
+
+  it("does not accept a central ID as a native JWT generation", async () => {
+    const dependencies = createGitHubConnectionDependencies(request);
+    mocks.actor.mockResolvedValue({
+      userId: "TEST-user",
+      sourceProvider: "github",
+      externalUserId: "123",
+    });
+    for (const scmSessionId of [
+      "c" + "a".repeat(24),
+      "11111111-1111-3111-8111-111111111111",
+      "11111111-1111-4111-7111-111111111111",
+    ]) {
+      mocks.token.mockResolvedValue({
+        scmSessionId,
+        sourceProvider: "github",
+        externalUserId: "123",
+      });
+      await expect(dependencies.principals.read()).resolves.toBeNull();
+    }
+  });
 });

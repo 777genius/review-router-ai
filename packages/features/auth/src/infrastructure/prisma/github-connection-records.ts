@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import {
   GitHubConnectionFailure,
+  isCentralConsentSessionId,
+  isNativeConsentSessionId,
   type GitHubConnectionActor,
   type GitHubConnectionConfiguration,
 } from "../../domain/github-connection";
@@ -18,8 +20,9 @@ export function validateConnectionActor(actor: GitHubConnectionActor): void {
     !actor.userId ||
     actor.userId.length > 256 ||
     actor.userId !== actor.userId.trim() ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(
-      actor.sessionId,
+    !(
+      isNativeConsentSessionId(actor.sessionId) ||
+      isCentralConsentSessionId(actor.sessionId)
     )
   )
     throw new GitHubConnectionFailure("sign-in-required");

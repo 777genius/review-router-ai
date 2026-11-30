@@ -2,6 +2,8 @@ import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import {
   GitHubConnectionFailure,
+  isCentralConsentSessionId,
+  isNativeConsentSessionId,
   OpenIdGitHubConnectionOAuth,
   PrismaGitHubConnectionStore,
   type GitHubConnectionDependencies,
@@ -35,7 +37,8 @@ export function createGitHubConnectionDependencies(
           // The selected central reader just re-read SQL and live authority.
           // Its opaque session is not a legacy JWT and is never decoded as one.
           const principal = actor.localPrincipal;
-          return principal.centralBinding !== null && principal.sessionId
+          return principal.centralBinding !== null &&
+            isCentralConsentSessionId(principal.sessionId)
             ? { userId: principal.userId, sessionId: principal.sessionId }
             : null;
         }
@@ -44,7 +47,7 @@ export function createGitHubConnectionDependencies(
         const token = await getToken({ req: request, secret });
         if (
           !token ||
-          typeof token.scmSessionId !== "string" ||
+          !isNativeConsentSessionId(token.scmSessionId) ||
           token.sourceProvider !== actor.sourceProvider ||
           token.externalUserId !== actor.externalUserId
         )
