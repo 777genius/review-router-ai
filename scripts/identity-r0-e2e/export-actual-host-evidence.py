@@ -481,6 +481,14 @@ def validate_diagnostics(files, manifest):
     scope = os.environ.get("RR_EXPORT_ACTUAL_HOST_SCOPE", "identity")
     need(scope in {"identity", "identity-and-gitlab"}
          and result.get("actualHostScope") == scope, "actual-host-scope-binding")
+    need("gitlabProductPostgres" in result, "gitlab-postgres-result-field")
+    gitlab_postgres = result.get("gitlabProductPostgres")
+    if scope == "identity":
+        need(gitlab_postgres is None, "deferred-gitlab-postgres-not-run")
+    elif OWNER_OUTCOME == "success":
+        need(isinstance(gitlab_postgres, dict)
+             and gitlab_postgres.get("qualification") == "passed",
+             "full-gitlab-postgres-qualification")
     failure = result.get("failure")
     if OWNER_OUTCOME == "success":
         need(failure is None and result["fullSourceCustody"] and result["databaseDisposal"]
@@ -507,11 +515,14 @@ def validate_diagnostics(files, manifest):
          "database-census")
     # Failed runtime/PG phases are data. Their nonzero exits and incomplete flags are retained.
     phase_summary = {"retained": False}
+    phase_names = set()
     if "native-phases.json" in files:
         phase_document = parsed(files["native-phases.json"])
         need(isinstance(phase_document, dict) and set(phase_document) == {"phases"}, "phase-document")
         phases = phase_document["phases"]
         need(isinstance(phases, list) and 1 <= len(phases) <= 256, "phase-list")
+        phase_names = {phase["name"] for phase in phases
+                       if isinstance(phase, dict) and isinstance(phase.get("name"), str)}
         required = {"name", "exitCode", "signalCode", "durationMs", "logBytes", "captureComplete",
                     "logSha256", "unexpectedDescendants", "timedOut", "overflow", "forcedKill", "groupDrained"}
         for phase in phases:
@@ -539,6 +550,12 @@ def validate_diagnostics(files, manifest):
                              if phase["exitCode"] != 0 or not phase["captureComplete"]
                              or phase["timedOut"] or phase["overflow"] or phase["forcedKill"]
                              or not phase["groupDrained"] or phase["unexpectedDescendants"]]}
+    if scope == "identity":
+        need("gitlab-product-consent-postgres" not in phase_names,
+             "deferred-gitlab-postgres-phase-not-run")
+    elif OWNER_OUTCOME == "success":
+        need("gitlab-product-consent-postgres" in phase_names,
+             "full-gitlab-postgres-phase-required")
     source = {"ownerFullSourceCustody": result["fullSourceCustody"],
               "beforeRetained": "source-before.json" in files, "afterRetained": "source-after.json" in files}
     before_records = None

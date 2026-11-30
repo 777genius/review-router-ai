@@ -550,10 +550,10 @@ contains completed case names and source provenance, not cookies or tokens.
 
 Owner scope decision (2026-11-30): the current PR/push workflow selects
 `RR_R0_ACTUAL_HOST_SCOPE=identity` (27 actual-host observations plus six joint
-cases). The existing 15 ordinary-lifecycle and 22 GitLab PostgreSQL regression
-cases remain mandatory; no new GitLab provider activation or multi-instance work
-is part of the delivery. The five real-GitLab screenshots are not required or
-accepted for this profile. The 18 baseline, four actual Web and four joint
+cases). The 15 ordinary-lifecycle PostgreSQL cases remain mandatory.
+The 22 GitLab product-consent PostgreSQL cases, eight GitLab browser/protocol
+cases and five GitLab screenshots are deferred; they run only in the explicit
+`identity-and-gitlab` profile and are not current completion gates. The 18 baseline, four actual Web and four joint
 screenshots (26 total) still require visual review. The standalone historical
 profile `identity-and-gitlab` remains available explicitly via
 `RR_R0_ACTUAL_HOST_SCOPE` (with matching `RR_EXPORT_ACTUAL_HOST_SCOPE` for
@@ -650,10 +650,10 @@ describes these flows and permits HTTP redirect URIs for development.
 [GitLab's provider documentation](https://docs.gitlab.com/integration/oauth_provider/)
 defines the distinct api and read_api capabilities.
 
-The existing 27 actual Web/worker cases and six joint consumer cases remain
-required. The eight additional GitLab cases run after the existing Web cases
-and before the worker's lifecycle suspension. The five additional image names
-are `gitlab-native-consent.png`, `gitlab-inventory-connected.png`,
+The 27 Identity actual-host cases and six joint consumer cases are required
+in the current profile. Only the explicit deferred `identity-and-gitlab`
+profile adds eight GitLab cases after the Web cases and before worker lifecycle
+suspension. Its five additional image names are `gitlab-native-consent.png`, `gitlab-inventory-connected.png`,
 `gitlab-setup-resumed.png`, `gitlab-installation-complete.png`, and
 `gitlab-declined-still-signed-in.png`. They are native screenshots and require
 the owning frontend evidence review; no generated or mocked image substitutes
@@ -677,11 +677,14 @@ and private network. These results do not authorize production GitLab
 configuration, establish a live GitLab.com credential, or qualify the separate
 central Keycloak social broker.
 
-The actual-host CI owner also executes both GitLab product PostgreSQL suites
-with the selected PostgreSQL 17 service and the existing disposable database
-owner. Exactly 22 named cases must pass with no skips, pending tests or todos.
-The private report stays outside the artifact; its byte count/hash and closed
-case summary are retained in `native-results.json.gitlabProductPostgres`.
-Both full database catalogs must match around the suite, including removal of
-all `TEST_central_auth_` databases. This phase cannot be replaced by the older
-central-session R3 or 15-case lifecycle group.
+Only the explicit `identity-and-gitlab` profile executes the two GitLab
+product PostgreSQL suites with the selected PostgreSQL 17 service and disposable
+database owner. Exactly 22 named cases must pass there with no skips, pending
+tests or todos. The current Identity profile does not run these cases and records
+`gitlabProductPostgres: null`; it makes no GitLab product OAuth qualification
+claim. In the deferred profile, the private report stays outside the artifact;
+its byte count/hash and closed case summary are retained in
+`native-results.json.gitlabProductPostgres`. Both full database catalogs must
+match around the suite, including removal of all `TEST_central_auth_` databases.
+This phase cannot be replaced by the older central-session R3 or 15-case
+lifecycle group.

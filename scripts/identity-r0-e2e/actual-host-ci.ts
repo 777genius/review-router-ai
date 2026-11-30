@@ -484,27 +484,29 @@ try {
   }
   await phase("fixture-strict-before", consumerPnpm, ["run", "check"], fixture);
   await runLifecyclePostgres();
-  try {
-    await runGitLabProductPostgres({
-      root,
-      temporary,
-      pnpm: consumerPnpm,
-      environment: consumerEnvironment,
-      sourceFiles: reviewed.files,
-      phase,
-      readDatabases: (name) => sql(name, consumerContainer, databaseNamesSql),
-      observeDatabase: (observation) => {
-        databaseEvidence.push(observation);
-      },
-      retainSummary: (summary) => {
-        gitlabProductPostgres = summary;
-      },
-    });
-  } catch (error) {
-    stage = "gitlab-product-consent-postgres";
-    throw error;
+  if (scope === "identity-and-gitlab") {
+    try {
+      await runGitLabProductPostgres({
+        root,
+        temporary,
+        pnpm: consumerPnpm,
+        environment: consumerEnvironment,
+        sourceFiles: reviewed.files,
+        phase,
+        readDatabases: (name) => sql(name, consumerContainer, databaseNamesSql),
+        observeDatabase: (observation) => {
+          databaseEvidence.push(observation);
+        },
+        retainSummary: (summary) => {
+          gitlabProductPostgres = summary;
+        },
+      });
+    } catch (error) {
+      stage = "gitlab-product-consent-postgres";
+      throw error;
+    }
+    assert.equal(gitlabProductPostgres?.qualification, "passed");
   }
-  assert.equal(gitlabProductPostgres?.qualification, "passed");
   // next typegen is a separately observed native output; the runner starts from
   // the exact checked-in tree before it selects the two construction modules.
   await writeFile(
@@ -838,6 +840,10 @@ try {
     failure ??= { stage: "database-disposal", errorClass: "Error" };
   }
 }
+const gitlabPostgresQualified =
+  scope === "identity-and-gitlab"
+    ? gitlabProductPostgres?.qualification === "passed"
+    : gitlabProductPostgres === undefined;
 await json(join(artifact, "database-census.json"), {
   passed: databasePassed,
   observations: databaseEvidence,
@@ -849,7 +855,7 @@ await json(join(artifact, "native-results.json"), {
     sourcePassed &&
     databasePassed &&
     jointResult !== undefined &&
-    gitlabProductPostgres?.qualification === "passed"
+    gitlabPostgresQualified
       ? "passed"
       : "failed",
   actualHostScope: scope,
@@ -880,7 +886,7 @@ if (
   !sourcePassed ||
   !databasePassed ||
   jointResult === undefined ||
-  gitlabProductPostgres?.qualification !== "passed"
+  !gitlabPostgresQualified
 )
   process.exitCode = 1;
 
@@ -1155,6 +1161,6 @@ async function seal(): Promise<void> {
       sourcePassed &&
       databasePassed &&
       jointResult !== undefined &&
-      gitlabProductPostgres?.qualification === "passed",
+      gitlabPostgresQualified,
   });
 }
