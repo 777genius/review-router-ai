@@ -103,6 +103,9 @@ export class TestCentralLifecycleDelivery implements CentralLifecycleDeliveryPor
     const abort = (): void => { abortClose ??= messages.close(); };
     active.addEventListener("abort", abort, { once: true });
     if (active.aborted) abort();
+    let delivery: CentralLifecycleDelivery | undefined;
+    let operationFailure: CentralLifecycleFailure | undefined;
+    let cleanupFailed = false;
     try {
       active.throwIfAborted();
       for await (const message of messages) {
@@ -118,7 +121,7 @@ export class TestCentralLifecycleDelivery implements CentralLifecycleDeliveryPor
           this.withholdFirstEligibilityAcknowledgement = false;
           return true;
         };
-        return Object.freeze({
+        delivery = Object.freeze({
           event,
           async acknowledgeConfirmed(ackSignal: AbortSignal): Promise<void> {
             if (attempted) throw new CentralLifecycleFailure("delivery-incomplete");
@@ -143,11 +146,11 @@ export class TestCentralLifecycleDelivery implements CentralLifecycleDeliveryPor
             }
           },
         });
+        break;
       }
-      active.throwIfAborted();
-      return undefined;
+      if (delivery === undefined) active.throwIfAborted();
     } catch (error) {
-      throw new CentralLifecycleFailure(
+      operationFailure = new CentralLifecycleFailure(
         error instanceof CentralLifecycleFailure ? error.reason : "delivery-incomplete",
       );
     } finally {
@@ -156,10 +159,11 @@ export class TestCentralLifecycleDelivery implements CentralLifecycleDeliveryPor
         messages.close(), messages.closed(), abortClose,
       ]);
       this.pull = undefined;
-      if (results.some((result) => result.status === "rejected" || result.value instanceof Error)) {
-        throw new CentralLifecycleFailure("delivery-incomplete");
-      }
+      cleanupFailed = results.some((result) => result.status === "rejected" || result.value instanceof Error);
     }
+    if (cleanupFailed) throw new CentralLifecycleFailure("delivery-incomplete");
+    if (operationFailure !== undefined) throw operationFailure;
+    return delivery;
   }
 
   close(): Promise<void> {

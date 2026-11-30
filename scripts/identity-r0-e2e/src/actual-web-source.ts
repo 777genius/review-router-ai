@@ -74,7 +74,8 @@ function readManifest(value: unknown): ReviewedSource {
     assert.ok(Number.isSafeInteger(entry.bytes) && entry.bytes >= 0);
     assert.ok(
       !entry.path.startsWith("/") &&
-      !/[\x00-\x1f\\]/u.test(entry.path) &&
+      !entry.path.includes("\\") &&
+      !Array.from(entry.path).some((character) => character.charCodeAt(0) < 32) &&
       entry.path.split("/").every((part) => part !== "" && part !== "." && part !== "..") &&
       !paths.has(entry.path),
     );

@@ -14,8 +14,7 @@ export interface WorkerIdentityConstruction {
  * A reviewed TEST materialization replaces only this module with the explicit owned
  * public authority and broker construction; no environment selector or setter exists.
  */
-export function createWorkerIdentityLifecycle(
-  _input: WorkerIdentityConstruction,
-): CentralLifecycleWorker | Promise<CentralLifecycleWorker> {
-  return createNativeCentralLifecycleWorker();
-}
+export const createWorkerIdentityLifecycle: (
+  input: WorkerIdentityConstruction,
+) => CentralLifecycleWorker | Promise<CentralLifecycleWorker> = () =>
+  createNativeCentralLifecycleWorker();
