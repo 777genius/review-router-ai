@@ -412,7 +412,47 @@ describe.skipIf(!enabled)(
       });
       expect(await adapter.read(owner)).toEqual({ status: "denied" });
       expect(await adapter.readForCleanup(owner)).toEqual(binding);
+      await adapter.completeCleanup(owner, {
+        ...binding,
+        executionRef: "foreign-execution",
+      });
+      expect(
+        (
+          await prisma.reviewRunGatewayAllocationExecution.findUniqueOrThrow({
+            where: {
+              authorizationId_allocationId: {
+                authorizationId: owner.authorizationId,
+                allocationId: owner.allocationId!,
+              },
+            },
+          })
+        ).cleanupCompletedAt,
+      ).toBeNull();
       await adapter.completeCleanup(owner, binding);
+      const completedAt = (
+        await prisma.reviewRunGatewayAllocationExecution.findUniqueOrThrow({
+          where: {
+            authorizationId_allocationId: {
+              authorizationId: owner.authorizationId,
+              allocationId: owner.allocationId!,
+            },
+          },
+        })
+      ).cleanupCompletedAt;
+      expect(completedAt).toBeInstanceOf(Date);
+      await adapter.completeCleanup(owner, binding);
+      expect(
+        (
+          await prisma.reviewRunGatewayAllocationExecution.findUniqueOrThrow({
+            where: {
+              authorizationId_allocationId: {
+                authorizationId: owner.authorizationId,
+                allocationId: owner.allocationId!,
+              },
+            },
+          })
+        ).cleanupCompletedAt,
+      ).toEqual(completedAt);
       await prisma.reviewRunAuthorization.delete({
         where: { authorizationId: owner.authorizationId },
       });

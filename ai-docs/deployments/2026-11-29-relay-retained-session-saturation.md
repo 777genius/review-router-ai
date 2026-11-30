@@ -51,6 +51,10 @@ installed. Preserve active capabilities and rollback.
    verify safe reclamation and successful ordinary review cycles. Do not mark
    this incident resolved merely because new logs exist or CI is green.
 
+## Applied close acknowledgement recovery
+
+The source candidate retains a validated remote `applied` close acknowledgement while the exact durable allocation cleanup write is retried. Qualification must prove that a failed local write followed by a successful idempotent retry does not issue a second Native close, re-read or re-prepare the remote operation, renew the original bearer, or dispatch inference. The PostgreSQL adapter check must show that a foreign binding cannot mark cleanup complete and that repeated exact writes preserve the original timestamp. This is source/test evidence only; staging and production remain pending.
+
 ## Retry and rollback
 
 Follow the release runbook; preserve exact source and immutable close operation
