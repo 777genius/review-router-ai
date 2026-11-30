@@ -157,6 +157,11 @@ export class CentralSessionRequest {
   }
 
   async readSession(tokenDigest: string): Promise<CentralSessionRead | null> {
+    // NextAuth can read a session and then call updateSession in the same
+    // request. A later database miss must invalidate the earlier projection;
+    // otherwise its session callback could reuse stale authenticated facts.
+    this.lastRead = null;
+    this.uses.clear();
     const facts = await (await this.session()).findSession(tokenDigest);
     if (facts === null) {
       this.authority.forget(tokenDigest);
