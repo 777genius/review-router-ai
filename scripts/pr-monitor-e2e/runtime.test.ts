@@ -42,6 +42,29 @@ describe("PR Monitor fixture phase deadline", () => {
     expect(nextAction).toBe(false);
   });
 
+  it("aborts a stalled action when the timer fires without a remaining check", async () => {
+    vi.useFakeTimers();
+    try {
+      let entered: (deadline: FixtureDeadline) => void = () => {};
+      const started = new Promise<FixtureDeadline>((resolve) => {
+        entered = resolve;
+      });
+      const result = withDeadline(60_000, async (deadline) => {
+        entered(deadline);
+        return new Promise<never>(() => {});
+      });
+      const rejection = expect(result).rejects.toThrow(
+        "fixture phase deadline exceeded",
+      );
+      const deadline = await started;
+      await vi.advanceTimersByTimeAsync(60_000);
+      await rejection;
+      expect(deadline.signal.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("observes abort rejection when an action checks an expired deadline synchronously", async () => {
     let now = 0;
     vi.spyOn(performance, "now").mockImplementation(() => now);

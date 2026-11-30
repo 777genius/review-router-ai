@@ -84,6 +84,27 @@ describe("PR Monitor existing GitHub App transport", () => {
     },
   );
 
+  it.each([
+    ["You have exceeded a secondary rate limit.", 429],
+    ["Resource not accessible by integration", 403],
+  ])("classifies sanitized provider errors: %s", async (message, status) => {
+    host.request.mockRejectedValue({
+      status: 403,
+      response: {
+        headers: { "x-ratelimit-remaining": "50" },
+        data: { message, secret: "PRIVATE" },
+      },
+    });
+    const transport = await createInstallationTransport(host, scope);
+    expect(
+      await transport({ path: "/repos/example/project/pulls", headers: {} }),
+    ).toEqual({
+      status,
+      headers: { "x-ratelimit-remaining": "50" },
+      body: null,
+    });
+  });
+
   it("retries a rejected token exchange and reuses the recovered client", async () => {
     host.createInstallationOctokit.mockRejectedValueOnce({ status: 503 });
     host.request.mockResolvedValue({ status: 200, headers: {}, data: [] });

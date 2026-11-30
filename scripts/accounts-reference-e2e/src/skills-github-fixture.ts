@@ -105,7 +105,8 @@ export async function startSkillsGitHubFixture(
               typeof id === "number" &&
               Number.isSafeInteger(id) &&
               id > 0 &&
-              options.readRepositoryIds?.includes(id),
+              (options.readRepositoryIds === undefined ||
+                options.readRepositoryIds.includes(id)),
           ))
       ) {
         return json(422, { message: "Wrong fixture repository scope" });

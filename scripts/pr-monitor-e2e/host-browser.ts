@@ -267,6 +267,7 @@ async function authorizedRoutes() {
   );
   const deniedStream = await globalThis.fetch(
     `${app.url}/api/dashboard/pr-monitor/events?${query}`,
+    { signal: globalThis.AbortSignal.timeout(15_000) },
   );
   assert.equal(deniedStream.status, 200);
   assert.equal(await deniedStream.text(), "event: denied\ndata: {}\n\n");

@@ -39,7 +39,21 @@ function providerFailure(error: unknown): GitHubResponse {
     typeof response === "object" && response !== null && "headers" in response
       ? providerHeaders(response.headers)
       : {};
-  return { status: error.status, headers, body: null };
+  const data =
+    typeof response === "object" && response !== null && "data" in response
+      ? response.data
+      : null;
+  const message =
+    typeof data === "object" && data !== null && "message" in data
+      ? data.message
+      : "message" in error
+        ? error.message
+        : null;
+  const secondaryLimit =
+    error.status === 403 &&
+    typeof message === "string" &&
+    /secondary rate limit|abuse detection/i.test(message);
+  return { status: secondaryLimit ? 429 : error.status, headers, body: null };
 }
 
 /** Reuse the host App's authentication and guarded transport; credentials never cross this port. */
