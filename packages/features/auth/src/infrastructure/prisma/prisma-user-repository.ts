@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
-import type { AuthenticatedPrincipal } from "../../domain/authenticated-principal";
+import type { NativeIdentityLinkResult } from "../../domain/authenticated-principal";
 import type { ExternalIdentity } from "../../domain/external-identity";
 import {
   assertGitLabProviderInstance,
@@ -18,7 +18,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
 
   async upsertExternalIdentity(
     identity: ExternalIdentity,
-  ): Promise<AuthenticatedPrincipal> {
+  ): Promise<NativeIdentityLinkResult> {
     // Keep one immutable request across the lock wait and all persistence reads.
     const metadataSnapshot = {
       login: identity.login,
@@ -144,7 +144,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
 
   async upsertGitHubUser(
     identity: GitHubExternalIdentity,
-  ): Promise<AuthenticatedPrincipal> {
+  ): Promise<NativeIdentityLinkResult> {
     return this.upsertExternalIdentity(
       gitHubIdentityToExternalIdentity(identity),
     );
@@ -175,7 +175,7 @@ function principalFromIdentity(
     readonly avatarUrl: string | null;
   },
   identity: ExternalIdentity,
-): AuthenticatedPrincipal {
+): NativeIdentityLinkResult {
   return {
     userId: user.id,
     provider: identity.provider,

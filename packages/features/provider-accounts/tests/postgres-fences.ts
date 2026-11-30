@@ -8,7 +8,7 @@ import type { PersonalCanonicalIntent } from "../src/domain/personal-canonical-o
 import type { PersonalGatewayAccount } from "../src/application/ports/provider-account-synchronization-port";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import type { AuthenticatedPrincipal } from "../../auth/src/domain/authenticated-principal";
+import type { NativeIdentityLinkResult } from "../../auth/src/domain/authenticated-principal";
 import { PrismaWorkspaceMembershipRepository } from "../../auth/src/infrastructure/prisma/prisma-workspace-membership-repository";
 import { PrismaInstallationWorkspaceOwnerGrant } from "../../github-installations/src/infrastructure/prisma/prisma-installation-workspace-owner-grant";
 import { spawnSync } from "node:child_process";
@@ -110,7 +110,7 @@ export async function runPersonalWorkspaceIdentityPostgresTests(
         await db.providerAccountConnection.findUniqueOrThrow({
           where: { id: connectionId },
         });
-      const github: AuthenticatedPrincipal = {
+      const github: NativeIdentityLinkResult = {
         userId,
         provider: "github",
         externalUserId: suffix,
@@ -120,7 +120,7 @@ export async function runPersonalWorkspaceIdentityPostgresTests(
         primaryEmail: null,
         avatarUrl: null,
       };
-      const gitlab: AuthenticatedPrincipal = {
+      const gitlab: NativeIdentityLinkResult = {
         ...github,
         provider: "gitlab",
         externalUserId: `different-${suffix}`,
@@ -293,7 +293,7 @@ export async function runPersonalWorkspaceIdentityPostgresTests(
       );
       const installationId = githubId + 10000000000n;
       const login = `login-${suffix}`;
-      const principal: AuthenticatedPrincipal = {
+      const principal: NativeIdentityLinkResult = {
         userId,
         provider: "github",
         externalUserId: String(githubId),

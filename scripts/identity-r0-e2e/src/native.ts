@@ -263,6 +263,7 @@ async function runNative(): Promise<void> {
     for (const path of [
       "packages/features/auth/src/tests/fixtures/central-session-base.sql",
       "packages/platform/db/prisma/migrations/000169_central_identity_sessions/migration.sql",
+      "packages/platform/db/prisma/migrations/000172_central_identity_lifecycle_inbox/migration.sql",
     ]) {
       await database.query(await readFile(join(root, path), "utf8"));
     }

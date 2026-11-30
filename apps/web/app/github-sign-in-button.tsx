@@ -5,6 +5,7 @@ import { signIn } from "next-auth/react";
 import { Button, type ButtonProps } from "@reviewrouter/ui";
 import { endBrowserSession } from "../src/auth/browser-sign-out";
 import { showActionToast } from "./action-toast";
+import { useAuthSignInConfiguration } from "./auth-sign-in-context";
 
 type GitHubSignInButtonProps = Omit<
   ButtonProps,
@@ -64,6 +65,7 @@ function SourceSignInButton({
   ...props
 }: SourceSignInButtonProps): React.ReactElement {
   const [pending, setPending] = useState(false);
+  const configuration = useAuthSignInConfiguration();
 
   return (
     <Button
@@ -73,12 +75,17 @@ function SourceSignInButton({
       aria-busy={pending}
       onClick={() => {
         setPending(true);
+        if (configuration.kind === "central") {
+          window.location.assign("/auth/signin?" + new URLSearchParams({ callbackUrl }));
+          return;
+        }
         startSourceSignIn(provider, callbackUrl, () => {
           setPending(false);
         });
       }}
     >
-      {pending ? <ButtonPendingLabel label={pendingLabel} /> : children}
+      {pending ? <ButtonPendingLabel label={configuration.kind === "central" ? "Opening sign-in..." : pendingLabel} />
+        : configuration.kind === "central" ? "Sign in" : children}
     </Button>
   );
 }
@@ -95,6 +102,7 @@ export function GitHubSignInInlineButton({
   className = "",
 }: GitHubSignInInlineButtonProps): React.ReactElement {
   const [pending, setPending] = useState(false);
+  const configuration = useAuthSignInConfiguration();
 
   return (
     <button
@@ -109,6 +117,10 @@ export function GitHubSignInInlineButton({
         .join(" ")}
       onClick={() => {
         setPending(true);
+        if (configuration.kind === "central") {
+          window.location.assign("/auth/signin?" + new URLSearchParams({ callbackUrl }));
+          return;
+        }
         startSourceSignIn("github", callbackUrl, () => {
           setPending(false);
         });
@@ -120,10 +132,10 @@ export function GitHubSignInInlineButton({
             aria-hidden="true"
             className="h-3 w-3 animate-spin rounded-full border-2 border-current border-r-transparent"
           />
-          <span>Opening GitHub...</span>
+          <span>{configuration.kind === "central" ? "Opening sign-in..." : "Opening GitHub..."}</span>
         </span>
       ) : (
-        children
+        configuration.kind === "central" ? "Sign in" : children
       )}
     </button>
   );

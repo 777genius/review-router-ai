@@ -2,9 +2,9 @@ import type { Metadata, Viewport } from "next";
 import type { ComponentProps } from "react";
 import localFont from "next/font/local";
 import { unstable_rethrow } from "next/navigation";
-import { getServerSession } from "next-auth";
 import { GitBranch, LifeBuoy, Mail, ShieldCheck } from "lucide-react";
 import { AppToaster } from "./app-toaster";
+import { AuthSignInProvider } from "./auth-sign-in-context";
 import { DashboardAwareFooter } from "./dashboard-aware-footer";
 import { LogoMark } from "./logo-mark";
 import { CompactPrimaryNav, MobilePrimaryNav, PrimaryNav } from "./primary-nav";
@@ -26,7 +26,7 @@ import {
   seoKeywords,
   siteName,
 } from "./seo";
-import { authOptions } from "../src/auth/auth-options";
+import { webAuth } from "../src/auth/auth-deployment";
 
 export const metadata: Metadata = {
   metadataBase: new URL(reviewRouterWebUrl),
@@ -151,6 +151,7 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body>
+        <AuthSignInProvider configuration={webAuth.publicConfiguration()}>
         <a
           href="#content"
           data-navigation-feedback="ignore"
@@ -326,6 +327,7 @@ export default async function RootLayout({
             </div>
           </footer>
         </DashboardAwareFooter>
+        </AuthSignInProvider>
       </body>
     </html>
   );
@@ -338,10 +340,14 @@ async function loadHeaderProfile(): Promise<{
   readonly provider: "github" | "gitlab" | null;
 }> {
   try {
-    const session = await getServerSession(authOptions);
+    const authenticated = await webAuth.readSession();
+    if (authenticated.session !== null && !authenticated.authority?.valid())
+      throw new Error("header_session_unavailable");
+    const session = authenticated.session;
     return {
       signedIn: Boolean(session?.user),
-      login: session?.user?.sourceLogin ?? session?.user?.githubLogin ?? null,
+      login: authenticated.central !== null ? "Your account"
+        : session?.user?.sourceLogin ?? session?.user?.githubLogin ?? null,
       avatarUrl:
         session?.user?.sourceAvatarUrl ??
         session?.user?.githubAvatarUrl ??

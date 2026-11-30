@@ -63,6 +63,32 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 [Production incident diagnostics](2026-11-29-production-incident-diagnostics.md) — worker, Gateway and native diagnostics published on main; Gateway/native profile CI passed. The dependent verifier and ReviewRouter full CI remain in progress; staging and production `pending`. Gateway reader precedes native emitter; verifier adoption follows separate #1040 migration/ACL delivery.
 
+[Identity actual Web central-auth composition](2026-11-29-identity-actual-web-composition.md)
+connects the selected auth owner to the real Web routes, RSC readers, dashboard,
+and worker. Its source candidate includes 19 central browser cases, seven
+ordinary lifecycle cases and the existing native Web baseline. Native preparation,
+15 lifecycle PostgreSQL cases and actual joined-host execution remain pending.
+The disposable TEST checkout selects exactly two construction modules; checked-in
+activation defaults, production deployment and the published SDK gate are unchanged.
+
+[Identity R5 ordinary lifecycle inbox and denial floor](2026-11-29-identity-r5-ordinary-lifecycle.md)
+is a source-only successor of native namespace source `739f3dd6` (tree
+`71ac9490`, 5,240 files). It adds exact additive SQL172, immutable
+consumer-scoped receipts, a tuple-keyed monotonic denial floor and authenticated
+status reconciliation through two transactions, followed by confirmed broker
+ACK. Pending denial cannot be discharged by a human login; ACTIVE status cannot
+renew original session facts or rehydrate lost proof. The fixed worker operation
+and explicit TEST-only Web/worker construction use actual public Connect and
+NATS adapters without changing checked-in activation defaults.
+Its 23 new unit cases, 15 PG cases, 16 catalog additions, seven actual-worker
+cases and complete joined-host execution are authored but not run. The native
+predecessor's 22 phases/608 selected units and earlier R3/R4 results remain bound
+to their original source; they do not qualify this successor. Native locks,
+full strict/lint, migration/PG, actual Web/RSC/restart and worker evidence,
+ordinary CI, deployment and production policy admission remain pending.
+The separate terminal closure record and all historical entries below are
+preserved.
+
 [Identity R2 GitLab instance expansion](2026-11-29-identity-r2-gitlab-instance-expansion.md)
 adds nullable migration `000171`, trusted instance propagation and explicit
 legacy/foreign-instance refusal while retaining both global unique constraints.

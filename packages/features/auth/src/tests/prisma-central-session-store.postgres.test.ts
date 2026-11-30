@@ -11,6 +11,7 @@ import {
 } from "../domain/central-session";
 import {
   centralAdmission,
+  centralTestConsumerId,
   createCentralSessionTestDatabase,
   type CentralSessionTestDatabase,
 } from "./central-session-postgres-fixture";
@@ -404,7 +405,7 @@ describe.skipIf(!adminUrl)("central auth persistence on PostgreSQL", () => {
       transaction?: CentralLoginTransactionPort;
       facts?: CentralSessionFacts;
     } = {};
-    const pending = new PrismaCentralSessionStore(extended).withLogin(
+    const pending = new PrismaCentralSessionStore(extended, { consumerId: centralTestConsumerId }).withLogin(
       admission,
       "explicit-new",
       async (transaction) => {

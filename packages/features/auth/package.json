@@ -18,6 +18,10 @@
       "types": "./src/github-connection.ts",
       "production": "./dist/github-connection.js",
       "default": "./src/github-connection.ts"
+    },
+    "./native/central-session-runtime": {
+      "types": "./src/native/central-session-runtime.ts",
+      "default": "./dist/native/central-session-runtime.js"
     }
   },
   "dependencies": {

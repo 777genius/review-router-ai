@@ -418,6 +418,24 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
       checksum: "b18623904838eb49e6ddc3772f62d5c2acf966179b0419eae0a126e2a9220e32",
     },
   ];
+  const completeJoinedMigrationTail = [
+    ...joinedMigrationTail,
+    {
+      migrationName: "000172_central_identity_lifecycle_inbox",
+      checksum: "3dec8270d46d6bbb2cda45d1499031393fc12409ffee630209109eb56ccb9113",
+    },
+  ];
+  if (
+    catalog.length === 182 &&
+    completeJoinedMigrationTail.every((expected, index) => {
+      const actual = catalog.at(-completeJoinedMigrationTail.length + index);
+      return (
+        actual?.migrationName === expected.migrationName &&
+        actual?.checksum === expected.checksum
+      );
+    })
+  )
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -6));
   if (
     catalog.length === 181 &&
     joinedMigrationTail.every((expected, index) => {
@@ -429,6 +447,21 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     })
   )
     return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -5));
+  // The R5 lifecycle inbox is an exact additive checkout-only tail over the
+  // unchanged namespace179 source; it never enters the managed deployment catalog.
+  const centralLifecycleInbox = catalog.find(
+    (row) => row.migrationName === "000172_central_identity_lifecycle_inbox",
+  );
+  if (centralLifecycleInbox) {
+    if (
+      catalog.length !== 180 ||
+      catalog.at(-1) !== centralLifecycleInbox ||
+      centralLifecycleInbox.checksum !==
+        "3dec8270d46d6bbb2cda45d1499031393fc12409ffee630209109eb56ccb9113"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
   // Namespace expansion is admitted only on the complete joined Identity checkout.
   // Its predecessor keeps the existing migration and frozen-history validation.
   const gitlabInstanceExpansion = catalog.find(

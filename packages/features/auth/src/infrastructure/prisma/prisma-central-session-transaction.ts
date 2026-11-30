@@ -19,6 +19,7 @@ import {
   type PrismaCentralSessionTransaction,
 } from "./central-session-records";
 import { ensurePersonalWorkspaceOwner } from "./personal-workspace";
+import { lifecycleAllowsLocalSession } from "./central-lifecycle-records";
 
 export class PrismaLocalSessionTransaction implements CentralSessionTransactionPort {
   private open = true;
@@ -28,6 +29,7 @@ export class PrismaLocalSessionTransaction implements CentralSessionTransactionP
 
   constructor(
     protected readonly transaction: PrismaCentralSessionTransaction,
+    private readonly consumerId: string,
   ) {}
 
   protected async operation<T>(work: () => Promise<T>): Promise<T> {
@@ -86,6 +88,10 @@ export class PrismaLocalSessionTransaction implements CentralSessionTransactionP
     const fence = await this.transaction.centralClosedAccountFence.findUnique({
       where: accountWhere(row.binding),
     });
+    const floor = await this.transaction.centralLifecycleFloor.findUnique({
+      where: accountWhere(row.binding),
+    });
+    if (!lifecycleAllowsLocalSession(floor, this.consumerId, row)) return null;
     // Observe time after all reads/possible waits. These are only local
     // negative gates; a returned record is not fresh central evidence.
     const now = await databaseTime(this.transaction);
@@ -129,8 +135,9 @@ export class PrismaCentralLoginTransaction
     transaction: PrismaCentralSessionTransaction,
     private readonly admission: CentralAdmissionFacts,
     private readonly choice: CentralLoginChoice,
+    consumerId: string,
   ) {
-    super(transaction);
+    super(transaction, consumerId);
   }
 
   async findBoundUser(): Promise<CentralUserFacts | null> {

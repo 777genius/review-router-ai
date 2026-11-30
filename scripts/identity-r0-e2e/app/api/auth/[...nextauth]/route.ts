@@ -4,7 +4,7 @@ import { Pool } from "pg";
 import { PrismaCentralSessionStore } from "@reviewrouter/features-auth/central-session";
 import { createPrismaClient } from "@reviewrouter/platform-db";
 import { authOptions } from "../../../../src/auth-options.ts";
-import { databaseUrl } from "../../../../src/config.ts";
+import { consumerId, databaseUrl } from "../../../../src/config.ts";
 import { CallbackTransaction } from "../../../../src/transaction.ts";
 import { LiveProofs } from "../../../../src/live-proof.ts";
 
@@ -37,7 +37,7 @@ async function handler(
     query_timeout: 5_000,
   });
   const owner = new CallbackTransaction(
-    new PrismaCentralSessionStore(database),
+    new PrismaCentralSessionStore(database, { consumerId }),
     pool,
     liveProofs,
   );

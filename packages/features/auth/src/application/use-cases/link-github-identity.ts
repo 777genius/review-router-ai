@@ -2,7 +2,7 @@ import {
   gitHubIdentityToExternalIdentity,
   type GitHubExternalIdentity,
 } from "../../domain/github-external-identity";
-import type { AuthenticatedPrincipal } from "../../domain/authenticated-principal";
+import type { NativeIdentityLinkResult } from "../../domain/authenticated-principal";
 import type { UserRepositoryPort } from "../ports/user-repository-port";
 import type { WorkspaceMembershipRepositoryPort } from "../ports/workspace-membership-repository-port";
 import { linkExternalIdentity } from "./link-external-identity";
@@ -15,7 +15,7 @@ export type LinkGitHubIdentityDependencies = {
 export async function linkGitHubIdentity(
   identity: GitHubExternalIdentity,
   dependencies: LinkGitHubIdentityDependencies,
-): Promise<AuthenticatedPrincipal> {
+): Promise<NativeIdentityLinkResult> {
   return linkExternalIdentity(gitHubIdentityToExternalIdentity(identity), {
     users: dependencies.users,
     ...(dependencies.memberships

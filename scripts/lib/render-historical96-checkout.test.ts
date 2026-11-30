@@ -24,7 +24,14 @@ const runtimeAuthorityMigrationNames = [
   "000169_review_resolution_repository_lock",
   "000170_installation_runtime_authority",
 ];
-const namespaceFull = readRenderManagedCheckoutInventory();
+const centralLifecycleInboxName = "000172_central_identity_lifecycle_inbox";
+const joinedFull = readRenderManagedCheckoutInventory();
+const lifecycleFull = joinedFull.filter(
+  (row) => !runtimeAuthorityMigrationNames.includes(row.migrationName),
+);
+const namespaceFull = lifecycleFull.filter(
+  (row) => row.migrationName !== centralLifecycleInboxName,
+);
 // Keep the exact pre-expansion Identity178 predecessor while the joined tree
 // also carries the independent runtime-authority migrations from main.
 const currentFull = namespaceFull.filter(
@@ -151,17 +158,89 @@ beforeEach(() => reader.mockReturnValue(currentFull));
 afterEach(() => reader.mockReset());
 
 describe("trusted historical96 checkout reader", () => {
-  it("accepts the exact joined checkout181 without changing the frozen96 manifest", () => {
-    expect(namespaceFull).toHaveLength(181);
-    expect(namespaceFull.slice(-5).map((row) => row.migrationName)).toEqual([
+  it("accepts exact lifecycle checkout180 without changing frozen historical96", () => {
+    expect(lifecycleFull).toHaveLength(180);
+    expect(lifecycleFull.slice(0, -1)).toEqual(namespaceFull);
+    expect(lifecycleFull.at(-1)).toEqual({
+      migrationName: centralLifecycleInboxName,
+      checksum: "3dec8270d46d6bbb2cda45d1499031393fc12409ffee630209109eb56ccb9113",
+    });
+    reader.mockReturnValueOnce(lifecycleFull);
+    const result = readRenderHistorical96CheckoutInventory();
+    expect(result).toEqual(historical);
+    expect(manifest(result)).toBe(
+      "sha256:5faad7059a2f57055086dd1571e87706c261a486e8952334401f1d91cc41c97b",
+    );
+    expect(Object.isFrozen(result)).toBe(true);
+    expect(result.every(Object.isFrozen)).toBe(true);
+  });
+
+  it("rejects changed lifecycle SQL, reordered tails and unsupported predecessors", () => {
+    const tail = lifecycleFull.at(-1);
+    const namespace = lifecycleFull.at(-2);
+    if (!tail || !namespace) throw new Error("lifecycle checkout is empty");
+    for (const candidate of [
+      {
+        rows: lifecycleFull.map((row) => row.migrationName === centralLifecycleInboxName
+          ? { ...row, checksum: "0".repeat(64) } : row),
+        reason: "render_schema_handoff_rejected:checkout_extension",
+      },
+      {
+        rows: [...currentFull, tail],
+        reason: "render_schema_handoff_rejected:checkout_extension",
+      },
+      {
+        rows: [...historicalIdentity175, tail],
+        reason: "render_schema_handoff_rejected:checkout_extension",
+      },
+      {
+        rows: [...lifecycleFull.slice(0, -2), tail, namespace],
+        reason: "render_historical96_checkout_rejected:order",
+      },
+      {
+        rows: [...lifecycleFull, { migrationName: "000173_unknown", checksum: "0".repeat(64) }],
+        reason: "render_historical96_checkout_rejected:count",
+      },
+    ]) {
+      reader.mockReturnValueOnce(candidate.rows);
+      expect(() => readRenderHistorical96CheckoutInventory()).toThrow(candidate.reason);
+    }
+  });
+
+  it.each([
+    gitlabInstanceExpansionName,
+    ...identityCheckoutMigrationNames,
+    ...applicationTailMigrationNames,
+  ])("rejects lifecycle checkout180 with missing predecessor %s", (migrationName) => {
+    reader.mockReturnValueOnce(
+      lifecycleFull.filter((row) => row.migrationName !== migrationName),
+    );
+    expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+      "render_schema_handoff_rejected:checkout_extension",
+    );
+  });
+
+  it("accepts the exact joined checkout182 without changing the frozen96 manifest", () => {
+    expect(joinedFull).toHaveLength(182);
+    expect(joinedFull.slice(-6).map((row) => row.migrationName)).toEqual([
       "000169_central_identity_sessions",
       "000169_review_resolution_repository_lock",
       "000170_github_connection_consent",
       "000170_installation_runtime_authority",
       gitlabInstanceExpansionName,
+      centralLifecycleInboxName,
     ]);
-    expect(namespaceFull.filter((row) => row.migrationName !== gitlabInstanceExpansionName && !runtimeAuthorityMigrationNames.includes(row.migrationName))).toEqual(currentFull);
-    reader.mockReturnValueOnce(namespaceFull);
+    expect(joinedFull.filter((row) =>
+      row.migrationName !== gitlabInstanceExpansionName &&
+      !runtimeAuthorityMigrationNames.includes(row.migrationName) &&
+      row.migrationName !== centralLifecycleInboxName
+    )).toEqual(currentFull);
+    const runtimeJoined = joinedFull.filter(
+      (row) => row.migrationName !== centralLifecycleInboxName,
+    );
+    expect(runtimeJoined).toHaveLength(181);
+    expect(partitionRenderSchemaHandoffCheckout(runtimeJoined)).toEqual(historical);
+    reader.mockReturnValueOnce(joinedFull);
     const result = readRenderHistorical96CheckoutInventory();
     expect(result).toEqual(historical);
     expect(manifest(result)).toBe(
@@ -212,7 +291,7 @@ describe("trusted historical96 checkout reader", () => {
       { migrationName: "000172_unknown", checksum: "0".repeat(64) },
     ]);
     expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
-      "render_historical96_checkout_rejected:count",
+      "render_schema_handoff_rejected:checkout_extension",
     );
   });
 

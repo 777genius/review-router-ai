@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { cache } from "react";
 import { resolveGitHubUserAuthorizationAppSlug } from "@reviewrouter/features-auth";
 import { getPrisma } from "./prisma";
@@ -40,45 +40,61 @@ export async function readDashboardUserBySource(
     (typeof sourceInstance !== "string" || sourceInstance.trim().length === 0)
   )
     return null;
-  const identity = await (
-    prisma ?? getPrisma()
-  ).userExternalIdentity.findUnique({
+  const identity = await (prisma ?? getPrisma()).userExternalIdentity.findUnique({
     where: {
       provider_externalUserId: { provider: sourceProvider, externalUserId },
       ...(sourceProvider === "gitlab"
         ? { providerInstance: sourceInstance }
         : {}),
     },
-    select: {
-      user: {
-        select: {
-          id: true,
-          githubUserId: true,
-          githubLogin: true,
-          githubAuthorizations: {
-            where: { appSlug: resolveGitHubUserAuthorizationAppSlug() },
-            select: { githubUserId: true, githubLogin: true },
-          },
-        },
-      },
-    },
+    select: { user: { select: dashboardUserSelection() } },
   });
   if (identity === null) return null;
-  const association = identity.user.githubAuthorizations?.[0];
+  return dashboardUser(identity.user);
+}
+
+function dashboardUserSelection() {
+  return {
+    id: true,
+    githubUserId: true,
+    githubLogin: true,
+    githubAuthorizations: {
+      where: { appSlug: resolveGitHubUserAuthorizationAppSlug() },
+      select: { githubUserId: true, githubLogin: true },
+    },
+  } as const;
+}
+
+function dashboardUser(
+  user: Prisma.UserGetPayload<{ select: ReturnType<typeof dashboardUserSelection> }>,
+) {
+  const association = user.githubAuthorizations?.[0];
   if (
     association &&
-    identity.user.githubUserId !== null &&
-    association.githubUserId !== identity.user.githubUserId
+    user.githubUserId !== null &&
+    association.githubUserId !== user.githubUserId
   )
     throw new Error("github_connection_owner_conflict");
-  const githubUserId = association?.githubUserId ?? identity.user.githubUserId;
+  const githubUserId = association?.githubUserId ?? user.githubUserId;
   return {
-    id: identity.user.id,
+    id: user.id,
     githubUserId: githubUserId?.toString() ?? null,
     githubLogin:
       association?.githubLogin ??
-      (githubUserId === identity.user.githubUserId
-        ? identity.user.githubLogin
+      (githubUserId === user.githubUserId
+        ? user.githubLogin
         : null),
   };
+}
+
+/** A central session already proves this local owner; SCM remains separate metadata. */
+export async function readDashboardUserByLocalId(
+  userId: string,
+  prisma?: Pick<PrismaClient, "user">,
+) {
+  const user = await (prisma ?? getPrisma()).user.findUnique({
+    where: { id: userId },
+    select: dashboardUserSelection(),
+  });
+  return user === null ? null : dashboardUser(user);
 }

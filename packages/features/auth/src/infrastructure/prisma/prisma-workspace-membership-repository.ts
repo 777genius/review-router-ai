@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
-import type { AuthenticatedPrincipal } from "../../domain/authenticated-principal";
+import type { NativeIdentityLinkResult } from "../../domain/authenticated-principal";
 import type {
   WorkspaceMembership,
   WorkspaceMembershipRepositoryPort,
@@ -10,7 +10,7 @@ export class PrismaWorkspaceMembershipRepository implements WorkspaceMembershipR
   constructor(private readonly prisma: PrismaClient) {}
 
   async ensurePersonalWorkspaceOwner(
-    principal: AuthenticatedPrincipal,
+    principal: NativeIdentityLinkResult,
   ): Promise<WorkspaceMembership> {
     const githubLogin =
       principal.provider === "github" ? (principal.githubLogin ?? null) : null;
@@ -24,7 +24,7 @@ export class PrismaWorkspaceMembershipRepository implements WorkspaceMembershipR
   }
 
   async ensureGitHubUserInstallationWorkspaceOwners(
-    principal: AuthenticatedPrincipal,
+    principal: NativeIdentityLinkResult,
   ): Promise<readonly WorkspaceMembership[]> {
     if (principal.provider !== "github" || !principal.githubLogin) {
       return [];

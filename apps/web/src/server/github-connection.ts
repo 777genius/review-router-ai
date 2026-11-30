@@ -31,6 +31,14 @@ export function createGitHubConnectionDependencies(
     principals: {
       async read() {
         const actor = await assertDashboardSignedInMutationActor();
+        if (actor.sourceProvider === null) {
+          // The selected central reader just re-read SQL and live authority.
+          // Its opaque session is not a legacy JWT and is never decoded as one.
+          const principal = actor.localPrincipal;
+          return principal.centralBinding !== null && principal.sessionId
+            ? { userId: principal.userId, sessionId: principal.sessionId }
+            : null;
+        }
         // Decode afresh after waits. jti changes on rolling JWT encoding; this
         // explicit generation changes only after a new successful sign-in.
         const token = await getToken({ req: request, secret });
@@ -38,7 +46,9 @@ export function createGitHubConnectionDependencies(
           !token ||
           typeof token.scmSessionId !== "string" ||
           token.sourceProvider !== actor.sourceProvider ||
-          token.externalUserId !== actor.externalUserId
+          token.externalUserId !== actor.externalUserId ||
+          (actor.sourceProvider === "gitlab" &&
+            token.sourceInstance !== actor.localPrincipal?.nativeIdentity?.instance)
         )
           return null;
         return { userId: actor.userId, sessionId: token.scmSessionId };

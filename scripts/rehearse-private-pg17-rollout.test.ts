@@ -1305,9 +1305,10 @@ describe("disposable dual-version rehearsal", () => {
         name !== "000169_review_resolution_repository_lock" &&
         name !== "000170_github_connection_consent" &&
         name !== "000170_installation_runtime_authority" &&
-        name !== "000171_gitlab_identity_instance_expand",
+        name !== "000171_gitlab_identity_instance_expand" &&
+        name !== "000172_central_identity_lifecycle_inbox",
     );
-    expect(migrationNames).toHaveLength(181);
+    expect(migrationNames).toHaveLength(182);
     const legacyMigrationNames = currentMigrationNames.filter(
       (name) =>
         name !== "000155_usage_member_report_index" &&
@@ -1695,6 +1696,7 @@ describe("disposable dual-version rehearsal", () => {
       "000170_github_connection_consent",
       "000170_installation_runtime_authority",
       "000171_gitlab_identity_instance_expand",
+      "000172_central_identity_lifecycle_inbox",
       "000150_skills_catalog_security",
       "000151_review_history",
       "000152_memory_automatic_source",
@@ -1831,6 +1833,7 @@ describe("disposable dual-version rehearsal", () => {
         "000169_central_identity_sessions",
         "000170_github_connection_consent",
         "000171_gitlab_identity_instance_expand",
+        "000172_central_identity_lifecycle_inbox",
       ].flatMap((migrationName) => [
         names.filter((name) => name !== migrationName),
         [...names, migrationName],
@@ -2010,6 +2013,7 @@ describe("disposable dual-version rehearsal", () => {
     "000170_github_connection_consent",
     "000170_installation_runtime_authority",
     "000171_gitlab_identity_instance_expand",
+    "000172_central_identity_lifecycle_inbox",
   ])(
     "excludes %s only from the historical fixture and preserves current source bytes",
     (migration) => {
@@ -2107,6 +2111,7 @@ describe("disposable dual-version rehearsal", () => {
                 name !== "000170_github_connection_consent" &&
                 name !== "000170_installation_runtime_authority" &&
                 name !== "000171_gitlab_identity_instance_expand" &&
+                name !== "000172_central_identity_lifecycle_inbox" &&
                 name !== "000155_usage_member_report_index" &&
                 name !== "000156_verified_thread_reply" &&
                 name !== "000154_unified_model_dispatch" &&

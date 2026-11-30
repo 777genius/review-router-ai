@@ -21,6 +21,7 @@ import { loseClosureResponse } from "./closure-response-loss.ts";
 import { originalReceipt } from "./live-proof-restart.ts";
 import {
   authorityId,
+  consumerId,
   databaseUrl,
   identityOrigin,
   incarnation,
@@ -137,7 +138,7 @@ export async function exerciseClosure(
     transactionMaxWaitMs: 5_000,
     transactionTimeoutMs: 5_000,
   });
-  const store = new PrismaCentralSessionStore(prisma);
+  const store = new PrismaCentralSessionStore(prisma, { consumerId });
   const signal = AbortSignal.any([fixture.signal, AbortSignal.timeout(45_000)]);
   let direct: TestCentralClosureAuthority | undefined;
   let interrupted: TestCentralClosureAuthority | undefined;

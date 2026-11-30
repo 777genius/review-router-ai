@@ -1,3 +1,6 @@
+import { emptyOutboxBatchResult, readPositiveIntegerEnv } from "./worker-options";
+import { createWorkerIdentityLifecycle } from "./worker-identity-deployment";
+import type { CentralLifecycleWorker } from "./central-lifecycle-worker-runtime";
 import { createOutboxFailureDiagnostics } from "./outbox-failure-diagnostics";
 import { createReviewHistoryFeature } from "@reviewrouter/features-review-history/composition";
 import {
@@ -44,7 +47,6 @@ import { createOrgRulesetProvisioningRequestedHandler } from "@reviewrouter/feat
 import {
   PrismaOutboxEventRepository,
   processOutboxBatch,
-  type ProcessOutboxBatchResult,
   type OutboxHandler,
   type OutboxHandlerDefinition,
 } from "@reviewrouter/features-outbox";
@@ -144,7 +146,10 @@ async function main(): Promise<void> {
   const shutdown = registerWorkerShutdown((signal) => {
     logger.info("ReviewRouter worker shutdown requested", { signal });
   });
+  let ownedIdentity: CentralLifecycleWorker | undefined;
   try {
+    const identity = await createWorkerIdentityLifecycle({ prisma, signal: shutdown.signal });
+    ownedIdentity = identity;
     const clock = new SystemClock();
     const memoryRuntime = await createMemoryKnowledgeRuntime({
       prisma,
@@ -276,6 +281,7 @@ async function main(): Promise<void> {
     const takeoverEnabled =
       process.env.REVIEW_ROUTER_OUTBOX_FENCED_TAKEOVER_ENABLED === "1";
     const operations: WorkerBatchOperations = {
+      centralIdentityLifecycle: () => identity.runMaintenance(),
       sdkGrowthMaintenance: () => sdkGrowthPublication.runMaintenance(),
       processOutbox: async () =>
         handlers.length > 0
@@ -347,9 +353,13 @@ async function main(): Promise<void> {
     logger.info("ReviewRouter worker stopped", summary);
   } finally {
     try {
-      await prisma.$disconnect();
+      await ownedIdentity?.close();
     } finally {
-      shutdown.dispose();
+      try {
+        await prisma.$disconnect();
+      } finally {
+        shutdown.dispose();
+      }
     }
   }
 }
@@ -720,25 +730,6 @@ function createMemoryUsageTelemetryMaintenanceRunner(
       logger,
     },
   );
-}
-
-function emptyOutboxBatchResult(): ProcessOutboxBatchResult {
-  return {
-    recoveredStale: 0,
-    claimed: 0,
-    processed: 0,
-    retried: 0,
-    deadLettered: 0,
-    staleClaims: 0,
-  };
-}
-
-function readPositiveIntegerEnv(name: string, fallback: number): number {
-  const raw = process.env[name];
-  if (!raw) return fallback;
-  const value = Number(raw);
-  if (!Number.isFinite(value) || value <= 0) return fallback;
-  return Math.floor(value);
 }
 
 await main().catch((error: unknown) => {

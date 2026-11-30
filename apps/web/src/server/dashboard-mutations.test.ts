@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import type { PrismaClient } from "@prisma/client";
+import type { NextAuthOptions, Session } from "next-auth";
 
 // Use the installed server React implementation: the default client export's
 // cache is a no-op and cannot detect stale authorization inside an RSC request.
@@ -19,7 +20,8 @@ vi.mock("react", async () => {
 const mocks = vi.hoisted(() => ({
   assertWorkspaceMutationAllowed: vi.fn(),
   getPrisma: vi.fn(),
-  getServerSession: vi.fn(),
+  getServerSession: vi.fn<() => Promise<Pick<Session, "user"> | null>>(),
+  nativeExpirySeconds: 0,
   getValidGitHubUserAccessToken: vi.fn(),
   readGitHubUserAuthorizationAuthority: vi.fn(),
   appAuth: vi.fn(),
@@ -27,8 +29,34 @@ const mocks = vi.hoisted(() => ({
   updateRepositoryPermissionCacheFromLiveCheck: vi.fn(),
 }));
 
-vi.mock("next-auth", () => ({
-  getServerSession: mocks.getServerSession,
+vi.mock("next-auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next-auth")>()),
+  async getServerSession(options: NextAuthOptions) {
+    const session = await mocks.getServerSession();
+    if (session === null) return null;
+    const callback = options.callbacks?.session;
+    if (callback === undefined) throw new Error("session_callback_missing");
+    // Model the public RSC boundary: the callback receives the original JWT
+    // deadline, while its rolling presentation expiry is not returned.
+    const projected = await callback({
+      session: {
+        ...session,
+        expires: new Date((mocks.nativeExpirySeconds + 86_400) * 1_000).toISOString(),
+      },
+      token: {
+        exp: mocks.nativeExpirySeconds,
+        scmSessionId: "native-dashboard-session-generation",
+      },
+      user: {
+        id: "fixture-user",
+        email: "fixture@example.invalid",
+        emailVerified: null,
+      },
+      newSession: undefined,
+      trigger: "update",
+    });
+    return { user: projected.user };
+  },
 }));
 
 vi.mock("@reviewrouter/features-auth", () => ({
@@ -95,10 +123,17 @@ const repository = {
   installation: { githubInstallationId: 101n },
 };
 
+async function readNativeActorForTest() {
+  const actor = await getDashboardSignedInActor();
+  if (actor === null) throw new Error("native_actor_fixture_unavailable");
+  return actor;
+}
+
 describe("dashboard repository mutations", () => {
   beforeEach(() => {
     vi.stubEnv("GITHUB_APP_ID", "12345");
     vi.stubEnv("REVIEW_ROUTER_ENABLE_DASHBOARD_MUTATIONS", "1");
+    mocks.nativeExpirySeconds = Math.floor(Date.now() / 1_000) + 60;
     mocks.getServerSession.mockResolvedValue({
       user: {
         sourceProvider: "github",
@@ -204,6 +239,101 @@ describe("dashboard repository mutations", () => {
       ).not.toHaveBeenCalled();
     },
   );
+
+  it("refuses permission-cache publication when the original native JWT expires during the live permission await", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now());
+    let permissionStarted: (() => void) | undefined;
+    let releasePermission: (() => void) | undefined;
+    const started = new Promise<void>((resolve) => {
+      permissionStarted = resolve;
+    });
+    const held = new Promise<void>((resolve) => {
+      releasePermission = resolve;
+    });
+    mocks.octokitRequest.mockImplementationOnce(async () => {
+      permissionStarted?.();
+      await held;
+      return {
+        data: {
+          permission: "admin",
+          role_name: "admin",
+          user: { id: 123, login: "maintainer" },
+        },
+      };
+    });
+
+    const admission = assertDashboardRepositoryMutationAllowed(
+      "workspace_1",
+      repository,
+    );
+    const outcome = admission.then(
+      () => ({ status: "fulfilled" as const }),
+      (error: unknown) => ({ status: "rejected" as const, error }),
+    );
+    try {
+      const reachedPermission = await Promise.race([
+        started.then(() => true),
+        outcome.then(() => false),
+      ]);
+      expect(reachedPermission).toBe(true);
+      clock.mockReturnValue(mocks.nativeExpirySeconds * 1_000);
+      releasePermission?.();
+
+      await expect(admission).rejects.toThrow("dashboard_session_unavailable");
+      expect(
+        mocks.updateRepositoryPermissionCacheFromLiveCheck,
+      ).not.toHaveBeenCalled();
+    } finally {
+      releasePermission?.();
+      await outcome;
+      clock.mockRestore();
+    }
+  });
+
+  it("does not publish a negative permission cache after the original native JWT expires during the failed GitHub request", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now());
+    let permissionStarted: (() => void) | undefined;
+    let releasePermission: (() => void) | undefined;
+    const started = new Promise<void>((resolve) => {
+      permissionStarted = resolve;
+    });
+    const held = new Promise<void>((resolve) => {
+      releasePermission = resolve;
+    });
+    mocks.octokitRequest.mockImplementationOnce(async () => {
+      permissionStarted?.();
+      await held;
+      throw Object.assign(new Error("Not Found"), { status: 404 });
+    });
+
+    const admission = assertDashboardRepositoryMutationAllowed(
+      "workspace_1",
+      repository,
+    );
+    const outcome = admission.then(
+      () => undefined,
+      () => undefined,
+    );
+    try {
+      expect(
+        await Promise.race([
+          started.then(() => true),
+          outcome.then(() => false),
+        ]),
+      ).toBe(true);
+      clock.mockReturnValue(mocks.nativeExpirySeconds * 1_000);
+      releasePermission?.();
+
+      await expect(admission).rejects.toThrow("dashboard_session_unavailable");
+      expect(
+        mocks.updateRepositoryPermissionCacheFromLiveCheck,
+      ).not.toHaveBeenCalled();
+    } finally {
+      releasePermission?.();
+      await outcome;
+      clock.mockRestore();
+    }
+  });
 
   it("refuses admission when authorization changes immediately before cache publication", async () => {
     mocks.octokitRequest.mockResolvedValue({
@@ -465,15 +595,7 @@ describe("dashboard repository mutations", () => {
         errorCode,
       });
       await expect(
-        createGitHubUserOctokit({
-          userId: "user_1",
-          sourceProvider: "github",
-          externalUserId: "123",
-          sourceLogin: "maintainer",
-          githubUserId: "123",
-          githubLogin: "maintainer",
-          actor: "user:github:maintainer",
-        }),
+        createGitHubUserOctokit(await readNativeActorForTest()),
       ).rejects.toThrow(expected);
       expect(
         repositoryAccessRefreshErrorCode({
@@ -485,6 +607,50 @@ describe("dashboard repository mutations", () => {
     },
   );
 
+  it("does not return a GitHub requester after the original native JWT expires during token refresh", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now());
+    let refreshStarted: (() => void) | undefined;
+    let releaseRefresh: (() => void) | undefined;
+    const started = new Promise<void>((resolve) => {
+      refreshStarted = resolve;
+    });
+    const held = new Promise<void>((resolve) => {
+      releaseRefresh = resolve;
+    });
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    mocks.getValidGitHubUserAccessToken.mockImplementationOnce(async () => {
+      refreshStarted?.();
+      await held;
+      return { status: "ready", accessToken: "ghu_expired_authority", refreshed: true };
+    });
+
+    let outcome: Promise<void> | undefined;
+    try {
+      const actor = await readNativeActorForTest();
+      const requester = createGitHubUserOctokit(actor);
+      outcome = requester.then(
+        () => undefined,
+        () => undefined,
+      );
+      expect(
+        await Promise.race([
+          started.then(() => true),
+          outcome.then(() => false),
+        ]),
+      ).toBe(true);
+      clock.mockReturnValue(mocks.nativeExpirySeconds * 1_000);
+      releaseRefresh?.();
+
+      await expect(requester).rejects.toThrow("dashboard_session_unavailable");
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      releaseRefresh?.();
+      await outcome;
+      clock.mockRestore();
+    }
+  });
+
   it("creates a GitHub user-token requester for user-triggered repository writes", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ ok: true }), {
@@ -494,15 +660,7 @@ describe("dashboard repository mutations", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    const octokit = await createGitHubUserOctokit({
-      userId: "user_1",
-      sourceProvider: "github",
-      externalUserId: "123",
-      sourceLogin: "maintainer",
-      githubUserId: "123",
-      githubLogin: "maintainer",
-      actor: "user:github:maintainer",
-    });
+    const octokit = await createGitHubUserOctokit(await readNativeActorForTest());
 
     await expect(
       octokit.request("PUT /repos/{owner}/{repo}/contents/{path}", {

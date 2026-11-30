@@ -1,4 +1,4 @@
-import type { AuthenticatedPrincipal } from "../../domain/authenticated-principal";
+import type { NativeIdentityLinkResult } from "../../domain/authenticated-principal";
 
 export type WorkspaceMembership = {
   readonly workspaceId: string;
@@ -9,10 +9,10 @@ export type WorkspaceMembership = {
 
 export interface WorkspaceMembershipRepositoryPort {
   ensurePersonalWorkspaceOwner(
-    principal: AuthenticatedPrincipal,
+    principal: NativeIdentityLinkResult,
   ): Promise<WorkspaceMembership>;
 
   ensureGitHubUserInstallationWorkspaceOwners(
-    principal: AuthenticatedPrincipal,
+    principal: NativeIdentityLinkResult,
   ): Promise<readonly WorkspaceMembership[]>;
 }
