@@ -250,7 +250,8 @@ export async function commitGitLabRefresh(
   grant: GitLabConnectionGrant,
 ): Promise<void> {
   validateGitLabGrant(grant, "inventory");
-  if (grant.nativeUserId !== claim.nativeUserId || grant.refreshToken === null)
+  const refreshToken = grant.refreshToken;
+  if (grant.nativeUserId !== claim.nativeUserId || refreshToken === null)
     throw new GitLabConnectionFailure("provider-invalid");
   await context.prisma.$transaction(async (tx) => {
     await lockGitLabActor(tx, actor);
@@ -287,10 +288,7 @@ export async function commitGitLabRefresh(
           grant.accessToken,
           context.env,
         ),
-        encryptedRefreshToken: encryptServerToken(
-          grant.refreshToken,
-          context.env,
-        ),
+        encryptedRefreshToken: encryptServerToken(refreshToken, context.env),
         accessTokenExpiresAt: grant.accessTokenExpiresAt,
         grantedScopes: [...grant.scopes],
         login: grant.login,
