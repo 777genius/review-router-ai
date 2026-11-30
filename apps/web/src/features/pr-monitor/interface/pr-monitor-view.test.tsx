@@ -426,6 +426,7 @@ describe("PR Monitor interactions", () => {
     fetcher.mockImplementation(async (url: string, init: RequestInit) => {
       if (!url.includes("/snapshot?")) return response(page());
       detailReads++;
+      if (detailReads > 1) return response(snapshot());
       activeSignal = init.signal ?? undefined;
       return new Promise<Response>((resolve) => {
         finish = resolve;
@@ -447,9 +448,10 @@ describe("PR Monitor interactions", () => {
     });
     expect(detailReads).toBe(1);
     expect(activeSignal?.aborted).toBe(false);
+    const earlier = response(snapshot());
     passed = true;
     await act(async () => {
-      finish(response(snapshot()));
+      finish(earlier);
     });
     await waitFor(() =>
       expect(
@@ -457,6 +459,13 @@ describe("PR Monitor interactions", () => {
           "Passed",
         ),
       ).toBeTruthy(),
+    );
+    expect(detailReads).toBe(2);
+    await waitFor(() =>
+      expect(
+        document.querySelector("[data-pr-monitor-reconciled-revision]")
+          ?.getAttribute("data-pr-monitor-reconciled-revision"),
+      ).toBe("while-reading-2"),
     );
   });
   it.each(["reader-error", "partial-snapshot"])(

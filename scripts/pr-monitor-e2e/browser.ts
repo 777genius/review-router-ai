@@ -351,7 +351,7 @@ async function run() {
   await ci.getByText("Queued", { exact: true }).waitFor();
   await page.getByText("Live updates connected", { exact: true }).waitFor();
   await observed.after(undefined);
-  // Reset both 30-second poll timers, then bound the entire signed-update proof.
+  // Bound the signed-update proof and require reconciliation of its delivery.
   const signedUpdateStartedAt = performance.now();
   await withDeadline(25_000, async (deadline) => {
     const beforeRevision = await deadline.wait(() => observed.revision());
@@ -418,7 +418,7 @@ async function run() {
     assert.equal(verified.status, 200);
     assert.equal(revision, verified.deliveryId);
     await deadline.wait(() =>
-      observed.after(beforeRevision, deadline.remaining(15_000)),
+      observed.after(beforeRevision, deadline.remaining(15_000), verified.deliveryId),
     );
     assert.equal(
       await deadline.wait(() => observed.revision()),
@@ -514,7 +514,9 @@ async function run() {
   const beforeReads = observed.reads();
   const beforeRevision = await observed.revision();
   assert.equal((await webhook(base)).status, 200);
-  await observed.after(beforeRevision);
+  await observed.received(beforeRevision);
+  // Observe a full debounce window: cooldown hints must not trigger a read.
+  await page.waitForTimeout(500);
   assert.equal(fixture.calls(), before);
   assert.equal(observed.reads(), beforeReads);
   assert(await page.getByText(/Showing a saved snapshot/).isVisible());

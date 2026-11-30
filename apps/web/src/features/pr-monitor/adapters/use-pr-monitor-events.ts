@@ -13,7 +13,7 @@ export type PrMonitorLiveState =
 export function usePrMonitorEvents(
   scope: PrMonitorScope,
   enabled: boolean,
-  onInvalidate: () => void | Promise<void>,
+  onInvalidate: () => boolean | Promise<boolean>,
   onDenied: () => void,
 ) {
   const [state, setState] = useState<PrMonitorLiveState>("connecting");
@@ -35,8 +35,8 @@ export function usePrMonitorEvents(
         if (stopped) return;
         const dispatched = revision;
         void Promise.resolve(onInvalidate()).then(
-          () => {
-            if (!stopped && revision === dispatched)
+          (completed) => {
+            if (completed && !stopped && revision === dispatched)
               setReconciledRevision(dispatched);
           },
           () => {

@@ -37,7 +37,7 @@ afterEach(() => {
 });
 
 function setup() {
-  const invalidate = vi.fn();
+  const invalidate = vi.fn(() => true);
   const denied = vi.fn();
   const view = renderHook(() =>
     usePrMonitorEvents(
@@ -105,4 +105,28 @@ it("closes on denial and ignores later transport errors without reconnecting", (
   expect(FixtureEvents.instances).toHaveLength(1);
   expect(view.denied).toHaveBeenCalledOnce();
   expect(view.invalidate).not.toHaveBeenCalled();
+});
+
+it("does not acknowledge a skipped reconciliation", async () => {
+  const view = setup();
+  view.invalidate.mockReturnValueOnce(false);
+  const source = FixtureEvents.instances[0]!;
+  await act(async () => {
+    source.dispatchEvent(
+      new MessageEvent("invalidate", {
+        data: JSON.stringify({ revision: "skipped" }),
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(120);
+  });
+  expect(view.result.current.reconciledRevision).toBeNull();
+  await act(async () => {
+    source.dispatchEvent(
+      new MessageEvent("invalidate", {
+        data: JSON.stringify({ revision: "read" }),
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(120);
+  });
+  expect(view.result.current.reconciledRevision).toBe("read");
 });

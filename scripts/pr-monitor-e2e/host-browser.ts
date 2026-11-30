@@ -494,7 +494,11 @@ async function browserFlow(
       repositoryId: String(repositoryId),
     });
     await deadline.wait(() =>
-      observed.after(beforeRevision, deadline.remaining(15_000)),
+      observed.after(
+        beforeRevision,
+        deadline.remaining(15_000),
+        `${stored.updatedAt.toISOString()}:${stored.id}`,
+      ),
     );
     await deadline.wait(() =>
       ci
@@ -581,7 +585,9 @@ async function browserFlow(
   const beforeReads = observed.reads();
   const beforeRevision = await observed.revision();
   assert.equal((await webhook(webhookOrigin)).status, 200);
-  await observed.after(beforeRevision);
+  await observed.received(beforeRevision);
+  // Observe a full debounce window without acknowledging a skipped read.
+  await page.waitForTimeout(500);
   assert.equal(provider.calls(), before);
   assert.equal(observed.reads(), beforeReads);
   assert(await page.getByText(/Showing a saved snapshot/).isVisible());

@@ -56,8 +56,7 @@ export async function observeMonitor(
         "/api/dashboard/pr-monitor",
         "/api/dashboard/pr-monitor/snapshot",
       ].includes(url.pathname) &&
-      url.searchParams.get("workspaceId") === scope.workspaceId &&
-      url.searchParams.get("repositoryId") === scope.repositoryId
+      url.origin === new URL(page.url()).origin
     ) {
       reads++;
       pending.add(request);
@@ -69,27 +68,37 @@ export async function observeMonitor(
     reads: () => reads,
     revision: () =>
       page.evaluate(() => (window as ObservationWindow).__prMonitorRevision),
-    async after(previous: string | undefined, timeout = 15_000) {
+    async after(previous: string | undefined, timeout = 15_000, expected?: string) {
       await withDeadline(timeout, async (deadline) => {
         await deadline.wait(() =>
           page.waitForFunction(
-            (old) => {
+            ({ old, expectedRevision }) => {
               const value = (window as ObservationWindow).__prMonitorRevision;
               return (
                 value !== undefined &&
                 value !== old &&
+                (expectedRevision === undefined || value === expectedRevision) &&
                 document
                   .querySelector("[data-pr-monitor-reconciled-revision]")
                   ?.getAttribute("data-pr-monitor-reconciled-revision") === value
               );
             },
-            previous,
+            { old: previous, expectedRevision: expected },
             { timeout: deadline.remaining() },
           ),
         );
-        // The actual application completed or skipped reconciliation for the
-        // observed revision; no guessed debounce or request delay is needed.
+        // Only an actual successful reconciliation acknowledges a revision.
       });
+    },
+    async received(previous: string | undefined) {
+      await page.waitForFunction(
+        (old) => {
+          const value = (window as ObservationWindow).__prMonitorRevision;
+          return value !== undefined && value !== old;
+        },
+        previous,
+        { timeout: 15_000 },
+      );
     },
     async settled() {
       await withDeadline(15_000, async (deadline) => {
