@@ -4040,7 +4040,10 @@ describe("complete filesystem checkout inventory", () => {
     const original = readFileSync(sql);
     writeFileSync(
       sql,
-      Buffer.concat([original, Buffer.from("\n-- altered webhook authority\n")]),
+      Buffer.concat([
+        original,
+        Buffer.from("\n-- altered webhook authority\n"),
+      ]),
     );
     expect(() => fixture.read()).toThrow("checkout_extension");
     writeFileSync(sql, original);

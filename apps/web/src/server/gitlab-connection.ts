@@ -55,6 +55,7 @@ async function readGitLabConnectionActor(
 ): Promise<GitLabConnectionActor | null> {
   const actor = await assertDashboardSignedInMutationActor();
   const principal = actor.localPrincipal;
+  if (principal === undefined) return null;
   const selected = await webAuth.readSession();
   if (
     selected.sessionId !== principal.sessionId ||
