@@ -84,6 +84,18 @@ describe("PR Monitor existing GitHub App transport", () => {
     },
   );
 
+  it("retries a rejected token exchange and reuses the recovered client", async () => {
+    host.createInstallationOctokit.mockRejectedValueOnce({ status: 503 });
+    host.request.mockResolvedValue({ status: 200, headers: {}, data: [] });
+    const transport = await createInstallationTransport(host, scope);
+    const request = { path: "/repos/example/project/pulls", headers: {} };
+    expect((await transport(request)).status).toBe(503);
+    expect((await transport(request)).status).toBe(200);
+    expect((await transport(request)).status).toBe(200);
+    expect(host.createInstallationOctokit).toHaveBeenCalledTimes(2);
+    expect(host.request).toHaveBeenCalledTimes(2);
+  });
+
   it("does not mistake transport or abort failures for successful HTTP responses", async () => {
     const error = new DOMException("cancelled", "AbortError");
     host.request.mockRejectedValue(error);

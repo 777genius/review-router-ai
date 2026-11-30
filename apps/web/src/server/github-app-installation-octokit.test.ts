@@ -218,16 +218,12 @@ describe("real Octokit repository-scoped installation reads", () => {
       "installation_token_repository_scope_mismatch",
     );
     oversized = false;
-    await expect(denied({ path: readPath, headers: {} })).rejects.toThrow(
-      "installation_token_repository_scope_mismatch",
-    );
-    const fresh = await createInstallationTransport(host, scope());
-    expect((await fresh({ path: readPath, headers: {} })).status).toBe(200);
+    expect((await denied({ path: readPath, headers: {} })).status).toBe(200);
     expect(calls.filter((call) => call.init.method === "POST")).toHaveLength(2);
     expect(calls.filter((call) => call.init.method === "GET")).toHaveLength(1);
   });
 
-  it("cancels the real token POST and the entire caller wait before a token arrives", async () => {
+  it("cancels the caller wait but leaves the shared token POST available to another reader", async () => {
     const entered = deferred<AbortSignal | null | undefined>();
     const release = deferred<Response>();
     respond = async (call) => {
@@ -259,16 +255,22 @@ describe("real Octokit repository-scoped installation reads", () => {
       },
     );
     const tokenSignal = await entered.promise;
+    const second = await createInstallationTransport(host, scope());
+    const secondPending = second({ path: readPath, headers: {} });
+    await setImmediate();
     controller.abort(new DOMException("Caller stopped", "AbortError"));
     await setImmediate();
     try {
-      expect(tokenSignal?.aborted).toBe(true);
+      expect(tokenSignal?.aborted).toBe(false);
       expect(outcome).toBe(controller.signal.reason);
       expect(calls.some((call) => call.init.method === "GET")).toBe(false);
     } finally {
       release.resolve(json(tokenBody(), 201));
       await settled;
+      expect((await secondPending).status).toBe(200);
     }
+    expect(calls.filter((call) => call.init.method === "POST")).toHaveLength(1);
+    expect(calls.filter((call) => call.init.method === "GET")).toHaveLength(1);
   });
 
   it("bounds a second auth-cache waiter without aborting the first caller's token request", async () => {

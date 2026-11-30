@@ -34,7 +34,9 @@ export async function createGitHubAppInstallationOctokit(
     ...(repositoryRead
       ? {
           Octokit: ProviderOctokit.defaults({
-            request: { redirect: "error" },
+            // The SDK deduplicates token POSTs across readers. Only an
+            // independent transport deadline may cancel the shared exchange.
+            request: { signal: AbortSignal.timeout(20_000), redirect: "error" },
           }),
         }
       : testTransport),
