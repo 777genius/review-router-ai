@@ -5108,17 +5108,10 @@ it("v4 pressure still reclaims an exact retained close after all automatic retri
 
 it("reuses the applied ACK after cleanup failure and bearer expiry", async () => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
-  const f = await fixture(
-    MiB,
-    0,
-    1,
-    5000,
-    undefined,
-    undefined,
-    9,
-    undefined,
-    { models: ["gpt-5.6-sol"], independentAllocations: true },
-  );
+  const f = await fixture(MiB, 0, 1, 5000, undefined, undefined, 9, undefined, {
+    models: ["gpt-5.6-sol"],
+    independentAllocations: true,
+  });
   const originalFailure = new Error("synthetic_binding_cleanup_failure");
   const completeCleanup = vi
     .fn()
@@ -5131,9 +5124,9 @@ it("reuses the applied ACK after cleanup failure and bearer expiry", async () =>
   try {
     await streamRun(f, "authorization-1", "reviewer-0");
     f.revoke("authorization-1");
-    await expect(
-      f.relay.closeRun("authorization-1", "cancelled"),
-    ).rejects.toBe(originalFailure);
+    await expect(f.relay.closeRun("authorization-1", "cancelled")).rejects.toBe(
+      originalFailure,
+    );
 
     // The applied remote operation is real within the fixture. Failed local
     // cleanup must retain the slot until the exact durable write succeeds.
@@ -5166,9 +5159,9 @@ it("reuses the applied ACK after cleanup failure and bearer expiry", async () =>
         retry: { kind: "never" },
       },
     }));
-    await expect(
-      streamRun(f, "authorization-2", "reviewer-0"),
-    ).resolves.toBe("stream");
+    await expect(streamRun(f, "authorization-2", "reviewer-0")).resolves.toBe(
+      "stream",
+    );
     expect(completeCleanup).toHaveBeenCalledTimes(2);
     const cleanupCalls = completeCleanup.mock.calls;
     expect(cleanupCalls[1]).toEqual(cleanupCalls[0]);
