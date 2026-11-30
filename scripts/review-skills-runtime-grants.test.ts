@@ -23,9 +23,7 @@ describe("Review Skills canonical runtime ACL projection", () => {
       ],
     });
     expect(sql.indexOf("DO $review_skills_runtime_acl$")).toBeGreaterThan(
-      sql.lastIndexOf(
-        "REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC;",
-      ),
+      sql.lastIndexOf("REVOKE ALL ON FUNCTION %s FROM PUBLIC"),
     );
     expect(sql.match(/DO \$review_skills_runtime_acl\$/g)).toHaveLength(5);
     expect(sql).toContain(

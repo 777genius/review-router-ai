@@ -20,16 +20,21 @@ describe("runtime generation witness database contract", () => {
       ],
     });
     expect(sql).toContain(
-      "REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM reviewrouter_comment_token_custody",
+      'REVOKE ALL ON FUNCTION %s FROM "reviewrouter_comment_token_custody"',
     );
-    expect(sql).toContain("public.hosted_codex_lock_comment_token_mint(text),");
-    const grant = sql.slice(
-      sql.indexOf(
-        "GRANT EXECUTE ON FUNCTION public.hosted_codex_mutate_comment_token_mint",
-      ),
-      sql.indexOf("REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC"),
+    const grantStart = sql.indexOf(
+      "GRANT EXECUTE ON FUNCTION public.hosted_codex_mutate_comment_token_mint",
     );
-    expect(grant).toContain("TO reviewrouter_comment_token_custody");
+    expect(grantStart).toBeGreaterThan(-1);
+    const grantEnd = sql.indexOf(";", grantStart);
+    const grant = sql.slice(grantStart, grantEnd + 1);
+    expect(grant).toContain(
+      "public.hosted_codex_lock_comment_token_mint(text),",
+    );
+    expect(grant).toMatch(/TO reviewrouter_comment_token_custody;$/u);
+    expect(
+      sql.indexOf("REVOKE ALL ON FUNCTION %s FROM PUBLIC", grantEnd),
+    ).toBeGreaterThan(grantEnd);
     for (const excluded of [
       "reviewrouter_api",
       "reviewrouter_web",

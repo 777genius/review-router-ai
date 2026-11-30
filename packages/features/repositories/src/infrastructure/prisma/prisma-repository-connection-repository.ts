@@ -212,10 +212,13 @@ export class PrismaRepositoryConnectionRepository implements RepositoryConnectio
             inventoryGeneration: input.inventoryGeneration,
           },
         });
-        await tx.gitHubInstallation.update({
-          where: { id: installation.id },
-          data: { inventoryGeneration: input.inventoryGeneration },
-        });
+        const [advance] = await tx.$queryRaw<Array<{ advanced: boolean }>>`
+          SELECT rr_installation_inventory_advance(
+            ${installation.id}, ${installation.workspaceId}, ${input.inventoryGeneration}
+          ) AS advanced
+        `;
+        if (!advance?.advanced)
+          throw new Error("repository_inventory_generation_advance_rejected");
         return {
           ...empty,
           upserted: synchronizedRepositories.length,

@@ -378,6 +378,38 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
+  // Admit the exact installation authority tail in checkout175 and merged178.
+  const installationAuthorityMigration = catalog.find(
+    (row) => row.migrationName === "000170_installation_runtime_authority",
+  );
+  if (installationAuthorityMigration) {
+    if (
+      ![175, 178].includes(catalog.length) ||
+      catalog.at(-1) !== installationAuthorityMigration ||
+      catalog.at(-2)?.migrationName !==
+        "000169_review_resolution_repository_lock" ||
+      installationAuthorityMigration.checksum !==
+        "e3c97510a47608888643f068733e1b0aff4fb55a9a358e7bf0c913370eae8620"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
+  // Keep the complete receipt-order predecessor for both reviewed helper tails.
+  const resolutionLockMigration = catalog.find(
+    (row) => row.migrationName === "000169_review_resolution_repository_lock",
+  );
+  if (resolutionLockMigration) {
+    if (
+      ![174, 177].includes(catalog.length) ||
+      catalog.at(-1) !== resolutionLockMigration ||
+      catalog.at(-2)?.migrationName !==
+        "000168_webhook_receipt_order_indexes" ||
+      resolutionLockMigration.checksum !==
+        "e485a42c7060276b6b8c303cc274370cef6a76c5fe68e5829f8286eae221c585"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
   // Native request retry is an independent, checksum-bound application tail.
   // Validate it before reusing the exact prior checkout and historical gates.
   const nativeRetryMigration = catalog.find(
