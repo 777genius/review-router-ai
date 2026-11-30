@@ -22,11 +22,19 @@ const reader = vi.mocked(readRenderManagedCheckoutInventory);
 const gitlabInstanceExpansionName = "000171_gitlab_identity_instance_expand";
 const centralLifecycleInboxName = "000172_central_identity_lifecycle_inbox";
 const gitlabProductConsentName = "000173_gitlab_product_consent";
+const repositoryWebhookAuthorityMigrationName =
+  "000171_repository_webhook_mutation_authority";
 const runtimeAuthorityMigrationNames = [
   "000169_review_resolution_repository_lock",
   "000170_installation_runtime_authority",
 ];
-const productFull = readRenderManagedCheckoutInventory();
+const joinedCurrent = readRenderManagedCheckoutInventory();
+const productFull = joinedCurrent.filter(
+  (row) => row.migrationName !== repositoryWebhookAuthorityMigrationName,
+);
+const webhookFull = joinedCurrent.filter(
+  (row) => row.migrationName !== gitlabProductConsentName,
+);
 const joinedFull = productFull.filter(
   (row) => row.migrationName !== gitlabProductConsentName,
 );
@@ -65,6 +73,17 @@ const incomingMainFull = joinedFull.filter(
     !identityCheckoutMigrationNames.includes(row.migrationName) &&
     row.migrationName !== gitlabInstanceExpansionName &&
     row.migrationName !== centralLifecycleInboxName,
+);
+const incomingWebhookMain179 = webhookFull.filter(
+  (row) =>
+    !identityCheckoutMigrationNames.includes(row.migrationName) &&
+    row.migrationName !== gitlabInstanceExpansionName &&
+    row.migrationName !== centralLifecycleInboxName,
+);
+const incomingWebhookHistoricalMain176 = incomingWebhookMain179.filter(
+  (row) =>
+    row.migrationName !== nativeRetryMigrationName &&
+    !readScalingMigrationNames.includes(row.migrationName),
 );
 const incomingHistoricalMain175 = incomingMainFull.filter(
   (row) =>
@@ -176,7 +195,39 @@ beforeEach(() => reader.mockReturnValue(currentFull));
 afterEach(() => reader.mockReset());
 
 describe("trusted historical96 checkout reader", () => {
+  it("validates checkout179 and runtime predecessors before retaining historical96", () => {
+    expect(incomingWebhookMain179).toHaveLength(179);
+    expect(incomingWebhookHistoricalMain176).toHaveLength(176);
+    for (const current of [
+      incomingWebhookMain179,
+      incomingWebhookHistoricalMain176,
+    ]) {
+      for (const removed of [0, 1, 2, 3]) {
+        reader.mockReturnValueOnce(current.slice(0, current.length - removed));
+        expect(readRenderHistorical96CheckoutInventory()).toEqual(historical);
+      }
+      for (const migrationName of [
+        "000169_review_resolution_repository_lock",
+        "000170_installation_runtime_authority",
+        "000171_repository_webhook_mutation_authority",
+      ]) {
+        reader.mockReturnValueOnce(
+          current.map((row) =>
+            row.migrationName === migrationName
+              ? { ...row, checksum: "0".repeat(64) }
+              : row,
+          ),
+        );
+        expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+          "render_schema_handoff_rejected:checkout_extension",
+        );
+      }
+    }
+  });
+
   it.each([
+    { name: "joined184", rows: joinedCurrent, count: 184 },
+    { name: "webhook183", rows: webhookFull, count: 183 },
     { name: "gitlab183", rows: productFull, count: 183 },
     { name: "joined182", rows: joinedFull, count: 182 },
     { name: "main178", rows: incomingMainFull, count: 178 },
@@ -189,9 +240,24 @@ describe("trusted historical96 checkout reader", () => {
     },
   ])(
     "validates $name before returning the unchanged frozen historical96",
-    ({ rows, count }) => {
+    ({ name, rows, count }) => {
       expect(rows).toHaveLength(count);
-      if (count === 183)
+      if (count === 184)
+        expect(rows.slice(-8).map((row) => row.migrationName)).toEqual(
+          [
+            ...joinedCheckoutMigrationNames,
+            repositoryWebhookAuthorityMigrationName,
+            gitlabProductConsentName,
+          ].sort(),
+        );
+      else if (name === "webhook183")
+        expect(rows.slice(-7).map((row) => row.migrationName)).toEqual(
+          [
+            ...joinedCheckoutMigrationNames,
+            repositoryWebhookAuthorityMigrationName,
+          ].sort(),
+        );
+      else if (count === 183)
         expect(rows.slice(-7).map((row) => row.migrationName)).toEqual([
           ...joinedCheckoutMigrationNames,
           gitlabProductConsentName,
@@ -285,7 +351,7 @@ describe("trusted historical96 checkout reader", () => {
       { migrationName: "000173_unknown", checksum: "0".repeat(64) },
     ]);
     expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
-      "render_historical96_checkout_rejected:count",
+      "render_schema_handoff_rejected:checkout_extension",
     );
   });
 

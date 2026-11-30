@@ -37,6 +37,61 @@ export type FailureDiagnosticContext = Readonly<{
   durationMs?: number;
 }>;
 
+export type GitHubWebhookFailureDiagnosticContext = Readonly<{
+  phase: "unknown" | "verify" | "parse" | "process";
+  occurredAt: string;
+  deliveryHash?: string;
+  eventName?: string;
+  action?: string;
+}>;
+
+const webhookActions = {
+  installation: [
+    "created",
+    "deleted",
+    "suspend",
+    "unsuspend",
+    "new_permissions_accepted",
+  ],
+  installation_repositories: ["added", "removed"],
+  github_app_authorization: ["revoked"],
+  repository: [
+    "archived",
+    "created",
+    "deleted",
+    "edited",
+    "privatized",
+    "publicized",
+    "renamed",
+    "transferred",
+    "unarchived",
+  ],
+  pull_request: [
+    "assigned",
+    "auto_merge_disabled",
+    "auto_merge_enabled",
+    "closed",
+    "converted_to_draft",
+    "demilestoned",
+    "dequeued",
+    "edited",
+    "enqueued",
+    "labeled",
+    "locked",
+    "milestoned",
+    "opened",
+    "ready_for_review",
+    "reopened",
+    "review_request_removed",
+    "review_requested",
+    "synchronize",
+    "unassigned",
+    "unlabeled",
+    "unlocked",
+  ],
+  push: ["push"],
+} as const;
+
 const sqlStates = new Set([
   "42501",
   "40001",
@@ -128,10 +183,63 @@ export function emitFailureDiagnostic(
   );
 }
 
+/** The HTTP adapter supplies correlation only after signature and payload validation. */
+export function projectGitHubWebhookFailureDiagnostic(
+  error: unknown,
+  context: GitHubWebhookFailureDiagnosticContext,
+): Readonly<Record<string, string | number | boolean>> {
+  const read = (key: string) => ownErrorData(context, key);
+  const record: Record<string, string | number | boolean> = {
+    schema: "reviewrouter.failure.v1",
+    service: "api",
+    event: "github_webhook.processing_failed",
+    code: "github_webhook_processing_failed",
+    phase: allowed(read("phase"), ["verify", "parse", "process"]) ?? "unknown",
+    ...classifyFailure(error),
+  };
+  const timestamp = read("occurredAt");
+  if (
+    typeof timestamp === "string" &&
+    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(timestamp) &&
+    Number.isFinite(Date.parse(timestamp))
+  )
+    record.occurredAt = timestamp;
+  if (record.phase === "process") {
+    const hash = read("deliveryHash");
+    if (typeof hash === "string" && /^[a-f0-9]{64}$/.test(hash)) {
+      record.deliveryHash = hash;
+    }
+    const eventName = allowed(read("eventName"), Object.keys(webhookActions));
+    if (eventName !== undefined) {
+      record.eventName = eventName;
+      const action = allowed(
+        read("action"),
+        webhookActions[eventName as keyof typeof webhookActions],
+      );
+      if (action !== undefined) record.action = action;
+    }
+  }
+  return Object.freeze(record);
+}
+
+export function emitGitHubWebhookFailureDiagnostic(
+  logger: Pick<Logger, "error">,
+  error: unknown,
+  context: GitHubWebhookFailureDiagnosticContext,
+): void {
+  bestEffortDiagnostic(() =>
+    logger.error(
+      "GitHub webhook processing failed",
+      projectGitHubWebhookFailureDiagnostic(error, context),
+    ),
+  );
+}
+
 function classifyFailure(error: unknown): Record<string, string | number> {
+  const meta = ownErrorData(error, "meta");
   const candidates = [
     error,
-    ownErrorData(error, "meta"),
+    meta,
     ownErrorData(error, "cause"),
     ownErrorData(error, "response"),
   ];
@@ -155,6 +263,20 @@ function classifyFailure(error: unknown): Record<string, string | number> {
       if (transportCode === undefined && transportCodes.has(code))
         transportCode = code;
     }
+  }
+  // Prisma 7's PostgreSQL adapter preserves SQLSTATE on this exact own-data
+  // path for model operations. Never walk arbitrary causes or read error prose.
+  const adapterCause = ownErrorData(
+    ownErrorData(meta, "driverAdapterError"),
+    "cause",
+  );
+  const originalCode = ownErrorData(adapterCause, "originalCode");
+  if (
+    sqlState === undefined &&
+    typeof originalCode === "string" &&
+    sqlStates.has(originalCode)
+  ) {
+    sqlState = originalCode;
   }
   const category =
     sqlState === "42501"

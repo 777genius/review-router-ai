@@ -1306,10 +1306,11 @@ describe("disposable dual-version rehearsal", () => {
         name !== "000170_github_connection_consent" &&
         name !== "000170_installation_runtime_authority" &&
         name !== "000171_gitlab_identity_instance_expand" &&
+        name !== "000171_repository_webhook_mutation_authority" &&
         name !== "000172_central_identity_lifecycle_inbox" &&
         name !== "000173_gitlab_product_consent",
     );
-    expect(migrationNames).toHaveLength(183);
+    expect(migrationNames).toHaveLength(184);
     const legacyMigrationNames = currentMigrationNames.filter(
       (name) =>
         name !== "000155_usage_member_report_index" &&
@@ -1697,6 +1698,7 @@ describe("disposable dual-version rehearsal", () => {
       "000170_github_connection_consent",
       "000170_installation_runtime_authority",
       "000171_gitlab_identity_instance_expand",
+      "000171_repository_webhook_mutation_authority",
       "000172_central_identity_lifecycle_inbox",
       "000173_gitlab_product_consent",
       "000150_skills_catalog_security",
@@ -1835,6 +1837,7 @@ describe("disposable dual-version rehearsal", () => {
         "000169_central_identity_sessions",
         "000170_github_connection_consent",
         "000171_gitlab_identity_instance_expand",
+        "000171_repository_webhook_mutation_authority",
         "000172_central_identity_lifecycle_inbox",
         "000173_gitlab_product_consent",
       ].flatMap((migrationName) => [
@@ -2016,6 +2019,7 @@ describe("disposable dual-version rehearsal", () => {
     "000170_github_connection_consent",
     "000170_installation_runtime_authority",
     "000171_gitlab_identity_instance_expand",
+    "000171_repository_webhook_mutation_authority",
     "000172_central_identity_lifecycle_inbox",
     "000173_gitlab_product_consent",
   ])(
@@ -2115,6 +2119,7 @@ describe("disposable dual-version rehearsal", () => {
                 name !== "000170_github_connection_consent" &&
                 name !== "000170_installation_runtime_authority" &&
                 name !== "000171_gitlab_identity_instance_expand" &&
+                name !== "000171_repository_webhook_mutation_authority" &&
                 name !== "000172_central_identity_lifecycle_inbox" &&
                 name !== "000173_gitlab_product_consent" &&
                 name !== "000155_usage_member_report_index" &&

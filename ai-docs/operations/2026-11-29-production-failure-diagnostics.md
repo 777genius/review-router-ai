@@ -54,6 +54,49 @@ leave that dispatch successful. The observer cannot authorize another dispatch,
 change retry policy or mask a failed repository transition. Persisted conflict
 summaries use stable safe codes instead of arbitrary exception prose.
 
+## API: locate a GitHub webhook failure
+
+The existing error message remains `GitHub webhook processing failed`, with
+`code=github_webhook_processing_failed`. Its bounded context now carries
+`schema=reviewrouter.failure.v1`, `service=api` and
+`event=github_webhook.processing_failed`. The common classifier is shared with
+the worker; the API does not duplicate database or provider classification.
+
+`phase` is `verify`, `parse`, `process` or `unknown`. It reports the HTTP adapter's
+known boundary, not a guessed database operation. Framework errors use `unknown`
+because they can also occur after processing. During `process`, a valid signature
+and parsed payload permit an allowlisted event/action and `deliveryHash`, the
+lowercase SHA-256 of the UTF-8 delivery header. Correlate that hash with the
+operator's exact retained delivery ID. The header itself is outside GitHub's body
+signature: its hash is a correlation aid, not authenticated event authority.
+
+Prisma 7 model errors can retain SQLSTATE at
+`meta.driverAdapterError.cause.originalCode`. The shared classifier reads only
+that fixed own-data path and known codes; an actual denied API/worker model write
+now reports `permission_denied` and `42501`. It never copies the Prisma message,
+query, stack, payload, raw header or arbitrary nested error properties.
+
+The response remains the same opaque HTTP 500. A throwing logger or observer does
+not replace the response, prevent the legacy zero-argument error callback, commit
+a transaction, or authorize another attempt. This diagnostic does not claim that
+an effect committed or a delivery was settled; inspect the durable receipt.
+
+## Relay: identify the saturated budget
+
+`review_run_gateway_relay_saturated` distinguishes `ingress`, `in_flight`,
+`sessions` and `close_authority`. The pre-parser `ingress` event reports
+`activeIngress`, `maxInFlight` and `stopping`; these are actual local ingress
+reservations, not retained native sessions. The other reasons report
+`retainedSessions`, `inFlight`, `cleanupInFlight`, `closeAuthorityInFlight` and
+their configured limits. Diagnostics are best effort; a throwing sink preserves
+the HTTP 503 `relay_saturated` / `not_dispatched` response and slot ownership.
+
+Capture the exact installed API source and a bounded UTC log window before
+attributing a refusal. The client error alone does not identify the saturated
+budget or prove a leak. Reuse the existing bounded reclamation counters and
+durable close/effect facts; do not raise limits, evict unknown custody or replay
+inference to make a review pass.
+
 ## Native and Gateway: correlate the provider failure
 
 Deploy the Gateway reader before the native emitter. The old Gateway parser is
@@ -86,22 +129,74 @@ deadline or provider-specific classification was changed by this instrumentation
 
 The verifier is delivered only after
 [#1040](https://github.com/777genius/review-router-ai/pull/1040)
-is integrated. Use its exact generated `scripts/check-runtime-db-privileges.mjs`
-through the existing release procedure. The self-contained stdin execution used
-by `deploy/hetzner/release.sh` remains supported.
+is integrated and migrations 169/170, this task's migration 171 and their
+canonical grants are installed for the target release on PostgreSQL 17 or newer.
+Use the exact generated
+`scripts/check-runtime-db-privileges.mjs`
+through the existing release procedure. `deploy/hetzner/release.sh verify`
+checks fleet identity/state, then runs the same self-contained checker bytes from
+stdin in the inspected API and worker containers, in that order. It requires
+`REVIEW_ROUTER_EXPECT_DB_ROLE=reviewrouter_api` and `reviewrouter_worker`
+respectively. An API check failure stops before the worker probe; a nonzero result
+from either role prevents the readiness check. Both role results must pass for
+release verification to succeed. The current role must match the authenticated
+session role even when no expected-role option is supplied; initializing a
+dedicated login with SET ROLE cannot select the standalone-owner exemption.
 
-For the dedicated API role, require the resolution-lock and removed-installation
-helper EXECUTE privileges and deny effective UPDATE on every RepositoryConnection
-column. For the worker, require inventory and resolution-lock EXECUTE and preserve its
-intentional direct-write restrictions. Removal remains API-only under the final
-#1040 contract at `1a80dd0a29d010af010d403e91acfb3e512300c1`. Include inherited and column-level privileges.
+For the dedicated API role, require the resolution-lock, removed-installation and
+fenced repository-webhook helper EXECUTE privileges. Check the nine repository
+binding SELECT columns and two related installation SELECT columns used by the
+webhook handler, while denying effective UPDATE on every RepositoryConnection
+column. The shared role requires those same binding reads. For the worker, require
+every INSERT and UPDATE column listed in
+`deploy/hetzner/db-grants/worker-repository-sync.sql`, plus inventory and
+resolution-lock EXECUTE. Separately reject table-wide INSERT, UPDATE and DELETE;
+valid narrow column grants do not justify broader table authority.
+Removal and the new repository-webhook mutation remain API-only. The verifier
+requires migrations 169/170 from #1040 and this task's additive migration 171; a
+missing adopted helper is a failure, never an optional runtime fallback. Include
+inherited and column-level privileges.
 The shared self-hosted role may own tables; dedicated-role negative assertions
 must not be imposed on that supported owner.
+
+Dedicated logins must not obtain an adopted helper owner's privileges directly or
+by switching to a role that inherits them. The checker resolves each helper's
+actual owner; canonical and post-ACL handoffs apply the same effective-path rule.
+An inactive legacy owner membership with both SET and INHERIT disabled remains
+accepted. Membership between the API and worker profiles is prohibited, including
+indirect or inactive edges, consistently with their existing canonical topology.
+The checker also evaluates those memberships from the authenticated session role.
+
+Each invocation uses a read-only READ COMMITTED transaction and acquires the shared
+transaction advisory lock `(1381126735, 1129271120)` before inspecting capabilities.
+It holds this lock through all privilege and historical queries, then releases it
+during rollback and connection cleanup. Before taking the lock, it resets and sets
+PostgreSQL's transaction timeout to three seconds, below the canonical writer's
+five-second lock budget. This server-side deadline bounds the whole transaction,
+including a blocked historical read, and terminates only the checker connection.
+It releases locks independently of queued client queries or rollback. A deadline
+failure is non-PASS with the existing bounded error code; no raw PostgreSQL message
+is projected. The canonical runtime-grant SQL application
+and `worker-repository-sync.sql` take the matching exclusive lock. Their ACL changes
+cannot interleave with one check. A false lock result produces
+`acl_change_in_progress`; a malformed lock result produces `query_failed`. Both stop
+before capability or history queries run.
+
+This consistency guarantee covers one invocation and those participating writers.
+The API and worker invocations observe separate states. Concurrent Prisma migrations
+and administrator GRANT/REVOKE operations that omit this lock are outside the
+protocol. The ordinary release sequence completes migrations before verification;
+historical rows retain their own query snapshot. After a competing approved ACL
+operation finishes, repeat verification against the intended release's source and
+image identities.
 
 Read `currentPrivileges` separately from `historicalPermissionFailures`.
 A missing helper, missing required privilege and unexpected authority are different
 failures. A later processed event does not prove that an older failure was repaired.
 Unresolved historical failures retain their nonzero verifier outcome.
+Connection failures, query failures and client error events use fixed codes without
+serializing raw driver errors. Cleanup attempts rollback of an open check transaction
+and closes the client without replacing an earlier failure.
 
 After the responsible operator completes the existing inventory reconciliation,
 verify current installation identity, generation, repository projection and
@@ -110,8 +205,11 @@ the historical check by filtering errors merely because a newer event exists.
 
 ## Disposition of the remaining findings
 
-The following are source findings at ReviewRouter
-`3eb4b06774cc5a64c71a543bb69e7d2bb651a281`, not new execution results.
+The historical projection, retention and intent-policy findings below were
+initially audited at ReviewRouter `3eb4b06774cc5a64c71a543bb69e7d2bb651a281`;
+they are not fresh production observations. The repository-webhook section
+records the separately reproduced e04 defect and additive migration 171.
+Its source and execution boundaries are recorded in the deployment task.
 
 ### Missing repository projection
 
@@ -133,6 +231,30 @@ After ACL rollout, use the existing sync request and verify the actual projectio
 before proposing a new reconciliation mechanism. Do not replay old review requests
 as a side effect of repairing inventory.
 
+### Repository metadata and revocation webhooks
+
+The restricted-LOGIN HTTP fixture reproduces a second authority gap: the existing
+repository webhook adapter tried direct RepositoryConnection UPDATE, which the
+API role is intentionally denied. The additive
+`rr_repository_webhook_apply(...)` capability handles the three existing fenced
+update sites: metadata, deletion and authority revocation after an ambiguous
+rename/transfer/installation mismatch. It grants no API table-write privilege.
+
+The SQL function requires the exact processing receipt, payload hash, live fence,
+target repository and nullable binding/timestamp/selection compare-and-swap. It
+reuses the transaction marker established by the supported caller after the
+global, delivery and fence locks. Ordinary calls outside that effect transaction
+fail. Its closed mutation set permits known metadata columns or unselection;
+selection, foreign keys and lifecycle authority are excluded.
+
+The trusted TypeScript handler still owns signed-payload interpretation, stale
+event and same-second masks, identity rotation and workflow invalidation. The SQL
+function does not independently compare every metadata value with the normalized
+receipt, and the transaction marker is not independent authorization against a
+compromised API role that already has fence-write privileges. All associated
+changes and the final receipt transition remain in the existing transaction.
+No old unfenced receipt is adopted or replayed by this fix.
+
 ### Invalid retained dossier digest
 
 The current sweep isolates each invalid record, reports an allowlisted cause and
@@ -140,23 +262,28 @@ backs it off. Other expired turns and private-material/dossier/shadow pruning
 continue. Existing tests cover a broken and a healthy turn in one batch, deferred
 retries, preservation of the broken row, and private-material partial progress.
 
-The old Action producer
-`89ae44621cabe851715f864c27266769b02858b6` forwards a server-issued dossier digest.
-Its action adapter is not the writer of the server aggregate's canonical preimage.
-The producer SHA alone therefore cannot select a historical server canonicalizer.
+The [2026-11-20 recovery record](../deployments/2026-11-20-expired-turn-recovery.md)
+already establishes the cause for its 42-row cohort from
+`reviewrouter-action.89ae44621cab`. In the read-only 2026-11-19 production audit,
+restoring `turnBudgetCanonicalJson` and `turnBudgetHash` to the canonical input
+matched all 42 stored digests: the recorded failure is canonical-form drift,
+not evidence of damaged bytes. The installed worker subsequently recovered the
+six ordinary investigations while preserving those 42 legacy rows.
 
-Before a historical representation fix, obtain the exact server writer version,
-canonicalizer/policy version, stored bytes and stored digest for an affected row.
-Use restricted evidence custody; do not put private dossier data in repository
-fixtures or logs. Construct a synthetic fixture from the proved old representation,
-freeze its preimage and verify the expected digest independently of the current
-canonicalizer. Existing legacy tests that compute both sides with the current
-canonicalizer are not that evidence.
+That receipt describes a historical database snapshot, not today's row count
+or installed schema. Reconcile the legacy `relay_turn` leases, immutable budget
+fields, unresolved relay fences and migration-name collisions with the current
+production ledger before changing compatibility or cleanup. Current support for
+other v4 contracts does not itself adopt this legacy dossier representation.
 
-Until that proof exists, preserve the invalid rows and existing backoff. Do not
-recompute and save a new digest, remove the integrity check, or mark the historical
-records repaired. The precise open question is old representation versus changed
-or corrupt bytes, not whether the current verifier can hash its own output.
+The owning record leaves schema/canonicalizer/custody integration or separately
+authorized destructive cleanup unresolved. Preserve the original bytes, stored
+digests and unknown-effect custody; do not re-sign dossiers, remove integrity
+checks or bypass unresolved relay fences. A compatibility implementation still
+needs a frozen source-bound synthetic fixture and an expected digest checked
+independently of the current canonicalizer. Private production dossier content
+must stay out of repository fixtures and logs. For a different cohort, collect
+its own writer/preimage evidence instead of assuming this recorded cause.
 
 ### Intent terminal states and relay recovery
 
@@ -190,3 +317,23 @@ event/request reference, safe stage/category and actual durable state. These
 bounded fields improve diagnosis without a new collector, dashboard or tracing
 service. Add such infrastructure only when a demonstrated collection/retention
 requirement exceeds the existing operator path.
+
+## Qualification after the recovery-main integration
+
+The joined candidate combines #1040 owner `f8670ac5`, main `ef1d8be5` and diagnostic
+follow-up `7828774e`. Its catalog contains 179 migrations, including three
+recovery-main migrations and this task's 171. Earlier 176-migration evidence remains
+valid only for its original source. All 178 owner SQL blobs are preserved.
+
+Fresh local qualification includes 55 signed HTTP cases (nine restricted API LOGIN,
+46 owner), 26 fenced PostgreSQL cases, 29 handler unit cases, 249 executed API/relay
+assertions, 518 release/catalog assertions and a separate 50-checkpoint grants
+lifecycle with actual API/worker LOGIN sessions. 38 deselected/disabled cases in
+the API/relay selection are not included in PASS. The generated Prisma client
+matches the combined schema. Consult the deployment record and evidence JSON
+for exact source hashes, toolchain and role/fixture boundaries.
+
+Required current-head CI and actual installation remain independent. Use the
+installed source and its recorded migration/grant state when debugging a real
+failure; the presence of a fix in a qualified source snapshot does not establish
+that a running environment has adopted it.

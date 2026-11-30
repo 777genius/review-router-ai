@@ -9,10 +9,10 @@ import {
 describe("review resolution lock migration catalog", () => {
   it("accepts the exact extension and its predecessor but rejects altered bytes", () => {
     const checkout = readRenderManagedCheckoutInventory();
-    expect(checkout).toHaveLength(183);
+    expect(checkout).toHaveLength(184);
     expect(() => partitionRenderSchemaHandoffCheckout(checkout)).not.toThrow();
     // Preserve the installation-authority predecessor proof within the joined checkout.
-    const catalog = checkout.filter(
+    const webhookCatalog = checkout.filter(
       (row) =>
         ![
           "000169_central_identity_sessions",
@@ -21,6 +21,42 @@ describe("review resolution lock migration catalog", () => {
           "000172_central_identity_lifecycle_inbox",
           "000173_gitlab_product_consent",
         ].includes(row.migrationName),
+    );
+    expect(webhookCatalog).toHaveLength(179);
+    const extensions = [
+      "000169_review_resolution_repository_lock",
+      "000170_installation_runtime_authority",
+      "000171_repository_webhook_mutation_authority",
+    ];
+    expect(
+      webhookCatalog.slice(-extensions.length).map((row) => row.migrationName),
+    ).toEqual(extensions);
+    for (let index = 0; index < extensions.length; index += 1) {
+      const prefix = webhookCatalog.slice(
+        0,
+        webhookCatalog.length - extensions.length + index + 1,
+      );
+      expect(() => partitionRenderSchemaHandoffCheckout(prefix)).not.toThrow();
+      const altered = prefix.map((row, rowIndex) =>
+        rowIndex === prefix.length - 1
+          ? { ...row, checksum: "0".repeat(64) }
+          : row,
+      );
+      expect(() => partitionRenderSchemaHandoffCheckout(altered)).toThrow(
+        "checkout_extension",
+      );
+    }
+    expect(() =>
+      partitionRenderSchemaHandoffCheckout(
+        webhookCatalog.filter(
+          (row) =>
+            row.migrationName !== "000170_installation_runtime_authority",
+        ),
+      ),
+    ).toThrow("checkout_extension");
+    const catalog = webhookCatalog.filter(
+      (row) =>
+        row.migrationName !== "000171_repository_webhook_mutation_authority",
     );
     expect(catalog).toHaveLength(178);
     expect(catalog.at(-1)?.migrationName).toBe(

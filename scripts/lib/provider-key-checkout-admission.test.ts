@@ -56,6 +56,7 @@ const originalHistory = readRenderManagedCheckoutInventory()
       row.migrationName !== "000170_github_connection_consent" &&
       row.migrationName !== "000170_installation_runtime_authority" &&
       row.migrationName !== "000171_gitlab_identity_instance_expand" &&
+      row.migrationName !== "000171_repository_webhook_mutation_authority" &&
       row.migrationName !== "000172_central_identity_lifecycle_inbox" &&
       row.migrationName !== "000173_gitlab_product_consent" &&
       row.migrationName !== "000152_review_run_gateway_allocations" &&

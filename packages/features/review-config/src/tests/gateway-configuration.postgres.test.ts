@@ -106,8 +106,8 @@ describe.skipIf(!enabled)(
           .sort();
         // Replay every current migration, including Identity lifecycle,
         // webhook recovery, native retry, and runtime authority migrations.
-        expect(names).toHaveLength(183);
-        expect(names.slice(-44)).toEqual([
+        expect(names).toHaveLength(184);
+        expect(names.slice(-45)).toEqual([
           "000138_pr_description",
           "000139_review_context_tools",
           "000140_personal_oauth_method",
@@ -150,6 +150,7 @@ describe.skipIf(!enabled)(
           "000170_github_connection_consent",
           "000170_installation_runtime_authority",
           "000171_gitlab_identity_instance_expand",
+          "000171_repository_webhook_mutation_authority",
           "000172_central_identity_lifecycle_inbox",
           "000173_gitlab_product_consent",
         ]);

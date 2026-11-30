@@ -39,7 +39,10 @@ import type {
   WebhookDeliveryRecord,
   WebhookDeliveryRepositoryPort,
 } from "@reviewrouter/features-github-installations";
-import { signGitHubWebhookPayload } from "@reviewrouter/features-github-installations";
+import {
+  createGitHubAppWebhookVerifier,
+  signGitHubWebhookPayload,
+} from "@reviewrouter/features-github-installations";
 import type { RegisterGitLabIntegrationRoutesDependencies } from "@reviewrouter/features-gitlab-integration";
 import type { Clock } from "@reviewrouter/shared";
 import { reviewActionV2GoldenFixtures } from "@reviewrouter/protocol-review-action-v2";
@@ -871,7 +874,16 @@ describe("API app", () => {
             deliveries: new InMemoryDeliveries(),
             appAuthorizations: {
               async handleGitHubAppAuthorizationWebhook() {
-                throw new Error(`handler failed: ${leaked}`);
+                throw Object.assign(new Error(`handler failed: ${leaked}`), {
+                  meta: {
+                    driverAdapterError: {
+                      cause: {
+                        originalCode: "42501",
+                        originalMessage: leaked,
+                      },
+                    },
+                  },
+                });
               },
             },
             onProcessingError,
@@ -900,9 +912,23 @@ describe("API app", () => {
           });
           expect(response.body).not.toContain(leaked);
           expect(onProcessingError).toHaveBeenCalledExactlyOnceWith();
-          expect(errorLog).toHaveBeenCalledWith(
+          expect(errorLog).toHaveBeenCalledExactlyOnceWith(
             "GitHub webhook processing failed",
-            { code: "github_webhook_processing_failed" },
+            {
+              schema: "reviewrouter.failure.v1",
+              service: "api",
+              event: "github_webhook.processing_failed",
+              code: "github_webhook_processing_failed",
+              phase: "process",
+              category: "permission_denied",
+              sqlState: "42501",
+              occurredAt: expect.any(String),
+              eventName: "github_app_authorization",
+              action: "revoked",
+              deliveryHash: createHash("sha256")
+                .update("delivery-callback-failure")
+                .digest("hex"),
+            },
           );
           expect(JSON.stringify(errorLog.mock.calls)).not.toContain(leaked);
         } finally {
@@ -913,6 +939,82 @@ describe("API app", () => {
       }
     },
   );
+
+  it("keeps a signed processor failure opaque when its API logger and diagnostic observer fail", async () => {
+    const secret = "webhook-secret";
+    const leaked = "github_pat_privateDiagnosticMarker123";
+    const cause = Object.assign(new Error(leaked), { meta: { code: "42501" } });
+    const onProcessingError = vi.fn();
+    const onProcessingDiagnostic = vi.fn(() =>
+      Promise.reject(new Error(leaked)),
+    );
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {
+      throw new Error(leaked);
+    });
+    try {
+      const app = await createApiApp({
+        githubWebhookDependencies: {
+          processor: {
+            verify: createGitHubAppWebhookVerifier({
+              appId: "123",
+              apiBaseUrl: "https://api.github.com",
+              webhookSecret: secret,
+            }),
+            async process() {
+              throw cause;
+            },
+          },
+          onProcessingError,
+          onProcessingDiagnostic,
+        },
+      });
+      try {
+        const payload = JSON.stringify({
+          action: "deleted",
+          installation: { id: 123, account: { login: leaked, type: "User" } },
+        });
+        const response = await app.inject({
+          method: "POST",
+          url: "/webhooks/github",
+          payload,
+          headers: {
+            "content-type": "application/json",
+            "x-github-delivery": leaked,
+            "x-github-event": "installation",
+            "x-hub-signature-256": signGitHubWebhookPayload(payload, secret),
+          },
+        });
+        expect(response.statusCode).toBe(500);
+        expect(response.json()).toEqual({
+          error: "github_webhook_processing_failed",
+        });
+        expect(onProcessingError).toHaveBeenCalledExactlyOnceWith();
+        expect(onProcessingDiagnostic).toHaveBeenCalledExactlyOnceWith(cause, {
+          phase: "process",
+          eventName: "installation",
+          action: "deleted",
+          deliveryHash: createHash("sha256").update(leaked).digest("hex"),
+        });
+        expect(errorLog).toHaveBeenCalledExactlyOnceWith(
+          "GitHub webhook processing failed",
+          expect.objectContaining({
+            service: "api",
+            category: "permission_denied",
+            sqlState: "42501",
+            phase: "process",
+            eventName: "installation",
+            action: "deleted",
+            deliveryHash: createHash("sha256").update(leaked).digest("hex"),
+          }),
+        );
+        expect(JSON.stringify(errorLog.mock.calls)).not.toContain(leaked);
+      } finally {
+        await app.close();
+      }
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
 
   it("handles signed GitHub setup pull request merge webhooks", async () => {
     const pullRequests = new CapturingPullRequestWebhookHandler();

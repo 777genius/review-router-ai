@@ -80,10 +80,18 @@ const runtimeAuthorityMigrationNames = [
   resolutionLockMigrationName,
   installationAuthorityMigrationName,
 ];
+const repositoryWebhookAuthorityMigrationName =
+  "000171_repository_webhook_mutation_authority";
 const gitlabInstanceExpansionName = "000171_gitlab_identity_instance_expand";
 const centralLifecycleInboxName = "000172_central_identity_lifecycle_inbox";
 const gitlabProductConsentName = "000173_gitlab_product_consent";
 const readJoinedCheckout182Inventory = () =>
+  readRenderManagedCheckoutInventory().filter(
+    (row) =>
+      row.migrationName !== gitlabProductConsentName &&
+      row.migrationName !== repositoryWebhookAuthorityMigrationName,
+  );
+const readRepositoryWebhookCheckout183Inventory = () =>
   readRenderManagedCheckoutInventory().filter(
     (row) => row.migrationName !== gitlabProductConsentName,
   );
@@ -105,7 +113,14 @@ const identityCheckoutMigrationNames = [
   "000170_github_connection_consent",
 ];
 const readRuntimeAuthorityCheckoutInventory = () =>
-  readRenderManagedCheckoutInventory().filter(
+  readJoinedCheckout182Inventory().filter(
+    (row) =>
+      !identityCheckoutMigrationNames.includes(row.migrationName) &&
+      row.migrationName !== gitlabInstanceExpansionName &&
+      row.migrationName !== centralLifecycleInboxName,
+  );
+const readRepositoryWebhookRuntimeCheckoutInventory = () =>
+  readRepositoryWebhookCheckout183Inventory().filter(
     (row) =>
       !identityCheckoutMigrationNames.includes(row.migrationName) &&
       row.migrationName !== gitlabInstanceExpansionName &&
@@ -304,7 +319,9 @@ const canonicalPrismaMigrationNames =
       !applicationTailMigrationNames.includes(name) &&
       !identityCheckoutMigrationNames.includes(name) &&
       name !== gitlabInstanceExpansionName &&
+      name !== repositoryWebhookAuthorityMigrationName &&
       name !== centralLifecycleInboxName &&
+      name !== gitlabProductConsentName &&
       !runtimeAuthorityMigrationNames.includes(name) &&
       name !== usageMemberReportIndexName &&
       name !== verifiedReplyMigrationName &&
@@ -693,8 +710,78 @@ const canonicalPrefix = (count: number) =>
   canonicalPrismaMigrationNames.slice(0, count);
 
 describe("explicit checkout partition with an unchanged managed92 validator", () => {
-  it("admits exact GitLab183 only over complete joined182 while preserving managed92", () => {
+  it("admits exact joined184 and webhook183 without weakening either183 predecessor", () => {
     const current = readRenderManagedCheckoutInventory();
+    const webhook = readRepositoryWebhookCheckout183Inventory();
+    expect(current).toHaveLength(184);
+    expect(webhook).toHaveLength(183);
+    expect(current.slice(-8).map((row) => row.migrationName)).toEqual(
+      [
+        ...joinedCheckoutMigrationNames,
+        repositoryWebhookAuthorityMigrationName,
+        gitlabProductConsentName,
+      ].sort(),
+    );
+    expect(webhook.at(-2)).toEqual({
+      migrationName: repositoryWebhookAuthorityMigrationName,
+      checksum:
+        "9d6efe05155843520a4cad347e0827f65f76b9adcbb07965e6803fef7bb47ae2",
+    });
+    for (const rows of [current, webhook]) {
+      expect(partitionRenderSchemaHandoffCheckout(rows)).toEqual(catalog);
+      for (const migrationName of [
+        ...joinedCheckoutMigrationNames,
+        repositoryWebhookAuthorityMigrationName,
+      ]) {
+        for (const changed of [
+          rows.map((row) =>
+            row.migrationName === migrationName
+              ? { ...row, checksum: "0".repeat(64) }
+              : row,
+          ),
+          rows.map((row) =>
+            row.migrationName === migrationName
+              ? { ...row, migrationName: row.migrationName + "_unknown" }
+              : row,
+          ),
+        ])
+          expect(() => partitionRenderSchemaHandoffCheckout(changed)).toThrow(
+            "checkout_extension",
+          );
+      }
+      for (const migrationName of joinedCheckoutMigrationNames)
+        expect(() =>
+          partitionRenderSchemaHandoffCheckout(
+            rows.filter((row) => row.migrationName !== migrationName),
+          ),
+        ).toThrow("checkout_extension");
+      const last = rows.at(-1);
+      if (!last) throw new Error("joined checkout is empty");
+      for (const changed of [[...rows].reverse(), [...rows, last]])
+        expect(() => partitionRenderSchemaHandoffCheckout(changed)).toThrow(
+          "checkout_catalog",
+        );
+      expect(() =>
+        partitionRenderSchemaHandoffCheckout([
+          ...rows,
+          { migrationName: "000174_unknown", checksum: "0".repeat(64) },
+        ]),
+      ).toThrow("checkout_extension");
+      expect(
+        partitionRenderSchemaHandoffCheckout(
+          rows.filter(
+            (row) =>
+              row.migrationName !== repositoryWebhookAuthorityMigrationName,
+          ),
+        ),
+      ).toEqual(catalog);
+    }
+  });
+
+  it("admits exact GitLab183 only over complete joined182 while preserving managed92", () => {
+    const current = readRenderManagedCheckoutInventory().filter(
+      (row) => row.migrationName !== repositoryWebhookAuthorityMigrationName,
+    );
     expect(current).toHaveLength(183);
     expect(current.at(-1)).toEqual({
       migrationName: gitlabProductConsentName,
@@ -829,6 +916,68 @@ describe("explicit checkout partition with an unchanged managed92 validator", ()
       ).toThrow("checkout_extension");
   });
 
+  it("admits exact checkout176 and merged checkout179 with every qualified runtime predecessor", () => {
+    const merged = readRepositoryWebhookRuntimeCheckoutInventory();
+    const previous = merged.filter(
+      (row) =>
+        row.migrationName !== nativeRetryMigrationName &&
+        !readScalingMigrationNames.includes(row.migrationName),
+    );
+    expect(merged).toHaveLength(179);
+    expect(previous).toHaveLength(176);
+    for (const current of [previous, merged]) {
+      expect(current.slice(-3)).toEqual([
+        {
+          migrationName: resolutionLockMigrationName,
+          checksum:
+            "e485a42c7060276b6b8c303cc274370cef6a76c5fe68e5829f8286eae221c585",
+        },
+        {
+          migrationName: installationAuthorityMigrationName,
+          checksum:
+            "e3c97510a47608888643f068733e1b0aff4fb55a9a358e7bf0c913370eae8620",
+        },
+        {
+          migrationName: repositoryWebhookAuthorityMigrationName,
+          checksum:
+            "9d6efe05155843520a4cad347e0827f65f76b9adcbb07965e6803fef7bb47ae2",
+        },
+      ]);
+      for (const removed of [0, 1, 2, 3]) {
+        expect(
+          partitionRenderSchemaHandoffCheckout(
+            current.slice(0, current.length - removed),
+          ),
+        ).toEqual(catalog);
+      }
+      for (const migrationName of [
+        ...runtimeAuthorityMigrationNames,
+        repositoryWebhookAuthorityMigrationName,
+      ]) {
+        expect(() =>
+          partitionRenderSchemaHandoffCheckout(
+            current.map((row) =>
+              row.migrationName === migrationName
+                ? { ...row, checksum: "0".repeat(64) }
+                : row,
+            ),
+          ),
+        ).toThrow("checkout_extension");
+      }
+      for (const migrationName of [
+        resolutionLockMigrationName,
+        installationAuthorityMigrationName,
+        webhookReceiptOrderMigrationName,
+      ]) {
+        expect(() =>
+          partitionRenderSchemaHandoffCheckout(
+            current.filter((row) => row.migrationName !== migrationName),
+          ),
+        ).toThrow("checkout_extension");
+      }
+    }
+  });
+
   it("admits the exact runtime authority tail in checkout175 and merged checkout178", () => {
     const merged = readRuntimeAuthorityCheckoutInventory();
     const previous = merged.filter(
@@ -880,19 +1029,24 @@ describe("explicit checkout partition with an unchanged managed92 validator", ()
   });
 
   it("rejects incomplete merged application groups beneath the runtime helpers", () => {
-    const merged = readRuntimeAuthorityCheckoutInventory();
-    for (const omitted of [
-      [nativeRetryMigrationName],
-      ...readScalingMigrationNames.map((name) => [name]),
-      readScalingMigrationNames,
-      [resolutionLockMigrationName, ...readScalingMigrationNames],
-      [webhookReceiptOrderMigrationName, ...readScalingMigrationNames],
+    for (const merged of [
+      readRuntimeAuthorityCheckoutInventory(),
+      readRepositoryWebhookRuntimeCheckoutInventory(),
     ]) {
-      expect(() =>
-        partitionRenderSchemaHandoffCheckout(
-          merged.filter((row) => !omitted.includes(row.migrationName)),
-        ),
-      ).toThrow("checkout_extension");
+      for (const omitted of [
+        [nativeRetryMigrationName],
+        ...readScalingMigrationNames.map((name) => [name]),
+        readScalingMigrationNames,
+        [resolutionLockMigrationName, ...readScalingMigrationNames],
+        [installationAuthorityMigrationName, ...readScalingMigrationNames],
+        [webhookReceiptOrderMigrationName, ...readScalingMigrationNames],
+      ]) {
+        expect(() =>
+          partitionRenderSchemaHandoffCheckout(
+            merged.filter((row) => !omitted.includes(row.migrationName)),
+          ),
+        ).toThrow("checkout_extension");
+      }
     }
   });
 
@@ -3716,6 +3870,7 @@ describe("complete filesystem checkout inventory", () => {
     withLifecycleInbox = false,
     withRuntimeAuthority = false,
     withGitLabProductConsent = false,
+    withRepositoryWebhookAuthority = false,
   ) {
     const artifacts = join(
       tmpdir(),
@@ -3737,6 +3892,11 @@ describe("complete filesystem checkout inventory", () => {
       migrations,
       { recursive: true },
     );
+    // Prior fixtures retain their exact catalog before the webhook authority row.
+    if (!withRepositoryWebhookAuthority)
+      rmSync(join(migrations, repositoryWebhookAuthorityMigrationName), {
+        recursive: true,
+      });
     // Prior fixtures keep their exact source before the product-consent tail.
     if (!withGitLabProductConsent)
       rmSync(join(migrations, gitlabProductConsentName), { recursive: true });
@@ -3867,6 +4027,35 @@ describe("complete filesystem checkout inventory", () => {
       canonical,
     };
   }
+
+  it("reads joined184 SQL then exact webhook183 and joined182 from the same source", async () => {
+    const fixture = await checkout(undefined, true, true, true, true, true);
+    expect(readdirSync(fixture.migrations)).toHaveLength(184);
+    expect(fixture.read()).toEqual(catalog);
+    const sql = join(
+      fixture.migrations,
+      repositoryWebhookAuthorityMigrationName,
+      "migration.sql",
+    );
+    const original = readFileSync(sql);
+    writeFileSync(
+      sql,
+      Buffer.concat([original, Buffer.from("\n-- altered webhook authority\n")]),
+    );
+    expect(() => fixture.read()).toThrow("checkout_extension");
+    writeFileSync(sql, original);
+    expect(fixture.read()).toEqual(catalog);
+    rmSync(join(fixture.migrations, gitlabProductConsentName), {
+      recursive: true,
+    });
+    expect(readdirSync(fixture.migrations)).toHaveLength(183);
+    expect(fixture.read()).toEqual(catalog);
+    rmSync(join(fixture.migrations, repositoryWebhookAuthorityMigrationName), {
+      recursive: true,
+    });
+    expect(readdirSync(fixture.migrations)).toHaveLength(182);
+    expect(fixture.read()).toEqual(catalog);
+  });
 
   it("reads exact GitLab183 source before preserving the joined182 predecessor", async () => {
     const fixture = await checkout(undefined, true, true, true, true);
