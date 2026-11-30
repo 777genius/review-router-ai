@@ -359,3 +359,18 @@ The preceding “Repair work in progress” section is a dated snapshot, not the
 - The six historical relay close exceptions remain unattributed. #1042 adds bounded phase/correlation diagnostics and preserves an authenticated applied-close acknowledgement across a failed local cleanup write; this is not proof that the historical production exception has been fixed. Do not increase capacity, evict uncertain custody, restart production or replay customer reviews to manufacture a passing result.
 
 Historical observations above remain unchanged and must not be reinterpreted as current counts. The investigation and repair code have advanced, but the production incident is not declared resolved until an authorized rollout is verified and the outstanding historical failures are reconciled through their existing fences.
+
+## Delivery correction — 2026-11-30 12:55 UTC
+
+This section supersedes the earlier 12:09 UTC snapshot for PR #1042 and records the state after its actual merge.
+
+- **PR #1042 is merged** into `main` at [`7ac412b8c46f16f287f42bffa414372b536ca24b`](https://github.com/777genius/review-router-ai/commit/7ac412b8c46f16f287f42bffa414372b536ca24b). The merge used the exact expected PR head `72118aeb19a4dfbade1f0de5827036e27218a8b2` and preserved history.
+- Its exact-head CI [46400841101](https://github.com/777genius/review-router-ai/actions/runs/46400841101) completed **14 successful jobs** and one intentional PR-only private PG16-to-PG17 skip. Quality Checks, Source and Certification, final Quality Gates, Static Checks, Dedicated Release Authority PG17, all managed PG17 migration modes/prerequisites, DB Contract, Self-hosted E2E, OCI and both installer locks succeeded.
+- The exact-head PostgreSQL 17 allocation cleanup regression executed **4/4 passed, zero skipped**. The additional SDK authority/outbox PostgreSQL contracts executed **145/145 passed, zero skipped**. OCR, Memory, P115 and Skills specialist workflows also succeeded.
+- The merge triggered new `main` push workflows at the merged SHA. The initial push CI [46422916553](https://github.com/777genius/review-router-ai/actions/runs/46422916553) was created, but its CI impact selection and private PG16-to-PG17 rehearsal were queued at the last read. These are not counted as passed; resulting-main qualification remains pending until those jobs finish.
+- The PR #1042 source changes are now part of `main`: bounded phase/correlation diagnostics, applied-close acknowledgement retention across failed local cleanup, and the exact PostgreSQL cleanup regression. This source merge does not prove that the historical six production close exceptions have been attributed or that the production environment has received the change.
+- PR #1040 and #1041 remain merged at their recorded commits. The post-merge `main` CI for #1040/#1041 was 15/15 successful before #1042; the new push CI above is the required qualification after #1042.
+
+The last recorded production migration-ledger inspection remains historical (2026-11-29), not a current ledger read. No staging or production migration/deployment is claimed. Before an authorized rollout, re-read the live ledger and reconcile pending prerequisites `000165`, `000167`, `000168`, webhook writer drain/fence grants, role privileges, exact image/source versions, backup and rollback. Do not replay customer events, rewrite the 42 valid legacy hosted-v4 dossier digests, increase relay capacity, evict uncertain custody or restart production to manufacture a passing result.
+
+PR #1037 is a documentation-only follow-up. Its branch is synchronized with the actual post-#1042 `main`; the updated exact-head CI must pass before merge. This update is an observation/documentation correction only and does not alter production state.
