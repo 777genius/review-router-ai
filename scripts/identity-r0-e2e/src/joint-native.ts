@@ -17,6 +17,7 @@ import {
   assertServerNetworkQuiet,
   readServerNetworkEvidence,
 } from "./actual-web-evidence.ts";
+import { readOfflineCatalogReceipts } from "../../provider-setup-visual/identity-public-catalog-fixture.ts";
 import { prepareActualWebEnvironment } from "./actual-web-environment.ts";
 import { sourceAfterNext } from "./actual-web-custody.ts";
 import {
@@ -72,6 +73,7 @@ async function run(): Promise<void> {
   let runtimeLeaf: { bytes: number; sha256: string } | undefined;
   let web: OwnedProcess | undefined;
   let serverNetwork: ReturnType<typeof readServerNetworkEvidence> | undefined;
+  let catalogFixture: ReturnType<typeof readOfflineCatalogReceipts> | undefined;
   try {
     const previous: unknown = JSON.parse(
       await readFile(
@@ -348,6 +350,7 @@ async function run(): Promise<void> {
     if (authority !== undefined) {
       try {
         serverNetwork = readServerNetworkEvidence(authority.networkLog);
+        catalogFixture = readOfflineCatalogReceipts(authority.catalogFixtureLog);
         assertServerNetworkQuiet(authority.networkLog);
       } catch (error) {
         failure ??= actualWebFailure("joint-server-network-shutdown", error);
@@ -405,6 +408,7 @@ async function run(): Promise<void> {
         migrations: authority?.migrations ?? null,
         cleanup,
         serverNetwork: serverNetwork ?? null,
+        catalogFixture: catalogFixture ?? null,
         authorityShutdown: authority?.shutdown ?? [],
         failure: failure ?? null,
         publicArtifact: "fixed-json-and-four-PNGs-only",

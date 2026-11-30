@@ -39,6 +39,7 @@ import {
   readServerNetworkEvidence,
   sealActualWebArtifact,
 } from "./actual-web-evidence.ts";
+import { readOfflineCatalogReceipts } from "../../provider-setup-visual/identity-public-catalog-fixture.ts";
 
 async function run(): Promise<void> {
   const scope = actualHostScope(process.env.RR_R0_ACTUAL_HOST_SCOPE);
@@ -85,6 +86,7 @@ async function run(): Promise<void> {
   let workerBrowser: ReturnType<ActualWebContext["observations"]> | undefined;
   let runtimeLeaf: { bytes: number; sha256: string } | undefined;
   let serverNetwork: ReturnType<typeof readServerNetworkEvidence> | undefined;
+  let catalogFixture: ReturnType<typeof readOfflineCatalogReceipts> | undefined;
   const previousPassword = process.env.RR_R0_USER_PASSWORD;
   const checkNetwork = (checkpoint: string): void => {
     if (environment === undefined) return;
@@ -96,6 +98,11 @@ async function run(): Promise<void> {
   const complete = (name: string): void => {
     assert.ok(!completed.includes(name));
     checkNetwork("server-network-after-" + name);
+    if (name === "actual-route-rsc-and-dashboard") {
+      assert.ok(environment !== undefined);
+      const receipts = readOfflineCatalogReceipts(environment.catalogFixtureLog);
+      assert.ok(receipts["models-dev"] > 0 && receipts.openrouter > 0);
+    }
     completed.push(name);
     process.stdout.write(
       JSON.stringify({ actualHostCase: name, result: "passed" }) + "\n",
@@ -354,6 +361,7 @@ async function run(): Promise<void> {
     if (environment !== undefined) {
       try {
         serverNetwork = readServerNetworkEvidence(environment.networkLog);
+        catalogFixture = readOfflineCatalogReceipts(environment.catalogFixtureLog);
         assertServerNetworkQuiet(environment.networkLog);
       } catch (error) {
         failure ??= actualWebFailure("server-network-shutdown", error);
@@ -445,6 +453,7 @@ async function run(): Promise<void> {
     gitlabProductOAuthQualified: false,
     workerBrowser: workerBrowser ?? null,
     serverNetwork: serverNetwork ?? null,
+    catalogFixture: catalogFixture ?? null,
     cleanup,
     authorityShutdown: environment?.shutdown ?? [],
     failure: failure ?? null,

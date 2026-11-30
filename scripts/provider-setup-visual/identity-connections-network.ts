@@ -8,6 +8,7 @@ import {
   classifyServerNetworkOwner,
   classifyServerNetworkTarget,
 } from "../identity-r0-e2e/src/actual-web-evidence.ts";
+import { offlineCatalogTarget } from "./identity-public-catalog-fixture.ts";
 
 const loopback = new Set(["127.0.0.1", "::1", "[::1]", "localhost"]);
 const networkLog = process.env.IDENTITY_CONNECTIONS_UI_NETWORK_LOG;
@@ -32,8 +33,21 @@ function refuse(
   throw new Error("identity_connections_ui_external_http_blocked");
 }
 
+const catalogFixtureLog = process.env.IDENTITY_CONNECTIONS_UI_CATALOG_FIXTURE_LOG;
 const originalFetch = globalThis.fetch;
 globalThis.fetch = (input, init) => {
+  // Actual-host qualification exercises the genuine catalog fallback. This
+  // exact read-only TEST response never calls the underlying network client.
+  const catalog = catalogFixtureLog ? offlineCatalogTarget(input, init) : null;
+  if (catalog !== null && catalogFixtureLog) {
+    try {
+      init?.signal?.throwIfAborted();
+      appendFileSync(catalogFixtureLog, catalog + "\n", { mode: 0o600 });
+      return Promise.resolve(new Response(null, { status: 503 }));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  }
   const url = new URL(
     typeof input === "string" || input instanceof URL ? input : input.url,
   );

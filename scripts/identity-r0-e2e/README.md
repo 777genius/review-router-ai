@@ -476,9 +476,9 @@ and are not selected. The fixture's two local package links must resolve to the
 exact checked-in auth and platform-db paths. Current-source execution remains
 required; historical receipts retain their original counts and source bounds.
 
-The focused source qualification selects 18 unit files and 605 cases: 547 catalog
+The focused source qualification selects 18 unit files and 607 cases: 547 catalog
 cases, 18 worker cases, three user-repository cases, 21 existing GitLab cases,
-seven actual-host diagnostic/configuration cases, one central-session freshness
+nine actual-host diagnostic/configuration cases, one central-session freshness
 case, one configured-broker forwarding case, one Next loopback-origin regression and six
 GitHub consent dependency cases. It additionally requires all 15 real PostgreSQL
 GitHub consent cases, including the persisted central session generation and
@@ -625,3 +625,12 @@ their original source, counts and outcomes; no failed run is relabeled as passed
 Existing GitLab installation behavior remains as in main688. Current Identity
 qualification does not claim new GitLab provider, multi-instance, product OAuth
 or live external-provider acceptance.
+
+The actual-host TEST preload returns an in-process HTTP 503 only for the two
+exact credential-free public model catalog GETs. This exercises the existing
+product fallback without sending traffic to models.dev or OpenRouter. The
+fixture is explicitly enabled by its separate receipt path; dashboard admission
+requires both fixed receipts. All other requests still use the unmodified
+loopback-only guard, and its zero-violation requirement remains independent.
+The joint run records the same fixed receipt counts. No provider sign-in, SCM,
+Identity, or lifecycle transport is simulated by this fixture.

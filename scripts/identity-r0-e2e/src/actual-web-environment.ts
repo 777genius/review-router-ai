@@ -138,6 +138,8 @@ export async function prepareActualWebEnvironment(input: {
     const authSecret = randomBytes(32).toString("hex");
     const networkLog = join(input.logs, "server-network.jsonl");
     await writeFile(networkLog, "", { flag: "wx", mode: 0o600 });
+    const catalogFixtureLog = join(input.logs, "public-catalog-fixture.log");
+    await writeFile(catalogFixtureLog, "", { flag: "wx", mode: 0o600 });
     const environment: NodeJS.ProcessEnv = {
       ...processEnvironment(input.reviewed.root),
       NODE_ENV: "test",
@@ -162,6 +164,7 @@ export async function prepareActualWebEnvironment(input: {
       GITHUB_APP_CLIENT_ID: actualWebScmClient,
       GITHUB_APP_CLIENT_SECRET: randomBytes(32).toString("hex"),
       IDENTITY_CONNECTIONS_UI_NETWORK_LOG: networkLog,
+      IDENTITY_CONNECTIONS_UI_CATALOG_FIXTURE_LOG: catalogFixtureLog,
     };
     stage = "consumer-migrations";
     const migrations = await migrateActualWeb({
@@ -327,6 +330,7 @@ export async function prepareActualWebEnvironment(input: {
       environment,
       migrations,
       networkLog,
+      catalogFixtureLog,
       password,
       shutdown,
       close,
