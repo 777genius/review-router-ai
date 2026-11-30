@@ -27,6 +27,7 @@ import {
   type CapturedPhase,
 } from "./src/actual-host-ci-process.ts";
 import { runJointCi } from "./src/joint-ci.ts";
+import { priorActualHostCaseCount } from "./src/joint-state.ts";
 import { runGitLabProductPostgres } from "./src/gitlab-product-postgres.ts";
 import { readActualWebReleaseRoleReceipt } from "./src/actual-web-prerequisites.ts";
 import { disposableReleaseMigrationRoleCleanupSql } from "../self-hosted-e2e/disposable-release-role-fixture.mjs";
@@ -248,6 +249,8 @@ const expectedCases = [
   ...gitlabCases,
   ...lifecycleCases,
 ];
+assert.equal(expectedCases.length, priorActualHostCaseCount);
+assert.equal(new Set(expectedCases).size, priorActualHostCaseCount);
 const lifecyclePostgresPath =
   "packages/features/auth/src/tests/prisma-central-lifecycle-store.postgres.test.ts";
 const lifecyclePostgresCases = [

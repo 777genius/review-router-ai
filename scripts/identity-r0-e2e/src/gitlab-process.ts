@@ -42,6 +42,49 @@ const omnibus = [
   "gitlab_rails['env'] = { 'MALLOC_CONF' => 'dirty_decay_ms:1000,muzzy_decay_ms:1000' }",
 ].join("; ");
 
+// The monitoring allowlist is local to the container, not its published bridge.
+// Use GitLab's existing embedded Ruby to bound the complete unauthenticated read;
+// only fixed state and numeric status leave the container, never response bodies.
+const readinessRuby = [
+  'require "json"; require "net/http"; require "timeout"',
+  'result = { "status" => 0, "state" => "transport" }',
+  "begin",
+  "  Timeout.timeout(2) do",
+  '    http = Net::HTTP.new("127.0.0.1", 80, nil)',
+  "    http.open_timeout = 2; http.read_timeout = 2; http.write_timeout = 2",
+  "    http.max_retries = 0",
+  '    request = Net::HTTP::Get.new("/-/readiness?all=1")',
+  '    request["Host"] = "localhost:18185"; request["Accept"] = "application/json"',
+  "    http.request(request) do |response|",
+  '      result["status"] = response.code.to_i; result["state"] = "http"',
+  '      body = +""',
+  "      response.read_body do |chunk|",
+  "        raise RangeError if body.bytesize + chunk.bytesize > 65_536",
+  "        body << chunk",
+  "      end",
+  '      if result["status"] == 200',
+  '        result["state"] = "body"; value = JSON.parse(body)',
+  "        if value.is_a?(Hash)",
+  '          checks = value.reject { |key, _| key == "status" }',
+  '          status_ok = !value.key?("status") || value["status"] == "ok"',
+  "          shape_ok = checks.length.between?(1, 64) && checks.values.all? do |entries|",
+  "            entries.is_a?(Array) && entries.length.between?(1, 64) &&",
+  '              entries.all? { |entry| entry.is_a?(Hash) && ["ok", "failed"].include?(entry["status"]) } &&',
+  '              entries.any? { |entry| entry["status"] == "ok" }',
+  "          end",
+  '          result["state"] = "ready" if status_ok && shape_ok',
+  "        end",
+  "      end",
+  "    end",
+  "  end",
+  "rescue JSON::ParserError, RangeError",
+  '  result["state"] = "body"',
+  "rescue StandardError",
+  '  result["state"] = "transport"',
+  "end",
+  "puts JSON.generate(result)",
+].join("\n");
+
 export interface GitLabContainerOwner {
   bootstrapCredential(): Promise<string>;
   assertRunning(): Promise<void>;
@@ -77,16 +120,28 @@ export async function startOwnedGitLab(input: {
   let sequence = 0;
   let cleanupSignal: AbortSignal | undefined;
   /** Keep each cleanup client and their shared original deadline finite. */
-  const run = (args: readonly string[], timeout = 30_000, cleanup = false) =>
-    command(
+  const run = (args: readonly string[], timeout = 30_000, cleanup = false) => {
+    const serviceStop =
+      args.length === 8 &&
+      args[0] === "exec" &&
+      args[2] === "/usr/bin/timeout" &&
+      args[3] === "--signal=TERM" &&
+      args[4] === "--kill-after=5s" &&
+      args[5] === "50s" &&
+      args[6] === "gitlab-ctl" &&
+      args[7] === "stop";
+    return command(
       "docker",
       args,
       input.root,
       join(directory, String(sequence++) + ".log"),
       environment,
-      cleanup && args[0] !== "stop" ? Math.min(timeout, 5_000) : timeout,
+      cleanup && args[0] !== "stop" && !serviceStop
+        ? Math.min(timeout, 5_000)
+        : timeout,
       cleanup ? cleanupSignal : input.signal,
     );
+  };
   const json = async (
     args: readonly string[],
     cleanup = false,
@@ -296,11 +351,42 @@ export async function startOwnedGitLab(input: {
           await attempt(async () => {
             const before = await assertContainer(true);
             const wasRunning = record(before.State).Running === true;
-            if (wasRunning)
+            if (wasRunning) {
+              // Stop the package services before terminating the container wrapper.
+              // Both commands share the original cleanup deadline; a failed service
+              // stop remains a failure while container removal is still attempted.
+              await attempt(async () => {
+                try {
+                  await run(
+                    [
+                      "exec",
+                      id,
+                      "/usr/bin/timeout",
+                      "--signal=TERM",
+                      "--kill-after=5s",
+                      "50s",
+                      "gitlab-ctl",
+                      "stop",
+                    ],
+                    60_000,
+                    true,
+                  );
+                } catch (cause) {
+                  throw new Error("gitlab_fixture_services_stop_failed", {
+                    cause,
+                  });
+                }
+              });
               await run(["stop", "--time", "30", id], 45_000, true);
+            }
             const stopped = record((await assertContainer(true)).State);
             assert.equal(stopped.Running, false);
-            assert.equal(stopped.OOMKilled, false);
+            assert.equal(stopped.OOMKilled, false, "gitlab_fixture_container_oom");
+            assert.notEqual(
+              stopped.ExitCode,
+              137,
+              "gitlab_fixture_shutdown_sigkill",
+            );
             assert.ok(
               stopped.ExitCode === 0 ||
                 (wasRunning && stopped.ExitCode === 143),
@@ -469,35 +555,112 @@ export async function startOwnedGitLab(input: {
     );
     observed.loopbackOnly = true;
     const deadline = performance.now() + gitLabTestProfile.startupMilliseconds;
-    while (true) {
-      await owner.assertRunning();
-      try {
-        const response = await fetch(
-          gitLabTestProfile.providerInstance + "/-/readiness?all=1",
-          {
-            redirect: "error",
-            signal: AbortSignal.any([input.signal, AbortSignal.timeout(2_000)]),
-          },
-        );
-        await response.body?.cancel();
-        input.signal.throwIfAborted();
-        assert.ok(
-          performance.now() < deadline,
+    let localState = "gitlab_fixture_readiness_local_unobserved";
+    let hostState = "gitlab_fixture_readiness_host_unobserved";
+    const httpState = (status: number): string => {
+      switch (status) {
+        case 403:
+          return "403";
+        case 404:
+          return "404";
+        case 502:
+          return "502";
+        case 503:
+          return "503";
+        default:
+          return "http";
+      }
+    };
+    const requireTime = (): number => {
+      input.signal.throwIfAborted();
+      const remaining = deadline - performance.now();
+      if (remaining <= 0)
+        throw new AggregateError(
+          [new Error(localState), new Error(hostState)],
           "gitlab_fixture_readiness_timeout",
         );
-        if (response.ok) break;
+      return Math.max(1, Math.ceil(remaining));
+    };
+    while (true) {
+      requireTime();
+      await owner.assertRunning();
+      const output = await run(
+        [
+          "exec",
+          container,
+          "/opt/gitlab/embedded/bin/ruby",
+          "-e",
+          readinessRuby,
+        ],
+        Math.min(5_000, requireTime()),
+      );
+      requireTime();
+      assert.ok(
+        Buffer.byteLength(output) <= 256,
+        "gitlab_fixture_readiness_probe_shape",
+      );
+      const probe = record(JSON.parse(output));
+      assert.ok(
+        Object.keys(probe).length === 2 &&
+          Object.hasOwn(probe, "status") &&
+          Object.hasOwn(probe, "state") &&
+          typeof probe.status === "number" &&
+          Number.isInteger(probe.status) &&
+          (probe.status === 0 ||
+            (probe.status >= 100 && probe.status <= 599)) &&
+          typeof probe.state === "string" &&
+          ["ready", "http", "body", "transport"].includes(probe.state),
+        "gitlab_fixture_readiness_probe_shape",
+      );
+      const localReady = probe.status === 200 && probe.state === "ready";
+      localState =
+        "gitlab_fixture_readiness_local_" +
+        (localReady
+          ? "ready"
+          : probe.state === "transport"
+            ? "transport"
+            : probe.status === 200
+              ? "body"
+              : httpState(probe.status));
+      let hostReady = false;
+      try {
+        const response = await fetch(
+          gitLabTestProfile.providerInstance + "/users/sign_in",
+          {
+            redirect: "manual",
+            signal: AbortSignal.any([
+              input.signal,
+              AbortSignal.timeout(Math.min(2_000, requireTime())),
+            ]),
+          },
+        );
+        hostReady =
+          response.status === 200 &&
+          response.headers
+            .get("content-type")
+            ?.toLowerCase()
+            .startsWith("text/html") === true;
+        hostState =
+          "gitlab_fixture_readiness_host_" +
+          (hostReady
+            ? "ready"
+            : response.status === 200
+              ? "body"
+              : httpState(response.status));
+        await response.body?.cancel();
       } catch {
+        hostState = "gitlab_fixture_readiness_host_transport";
         input.signal.throwIfAborted();
       }
-      assert.ok(
-        performance.now() < deadline,
-        "gitlab_fixture_readiness_timeout",
-      );
-      await delay(
-        Math.min(1_000, Math.max(0, deadline - performance.now())),
-        undefined,
-        { signal: input.signal },
-      );
+      requireTime();
+      if (localReady && hostReady) {
+        await owner.assertRunning();
+        requireTime();
+        break;
+      }
+      await delay(Math.min(1_000, requireTime()), undefined, {
+        signal: input.signal,
+      });
     }
     return owner;
   } catch (error) {

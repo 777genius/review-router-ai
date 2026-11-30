@@ -14,7 +14,7 @@ import {
   verifyFiles,
   type ReviewedSource,
 } from "./actual-web-source.ts";
-import { jointBrowserCases } from "./joint-state.ts";
+import { jointBrowserCases, priorActualHostCaseCount } from "./joint-state.ts";
 
 type Phase = (
   name: string,
@@ -68,7 +68,7 @@ const databaseNamesSql =
   "SELECT coalesce(json_agg(datname ORDER BY datname),'[]'::json) FROM pg_database";
 const basics = ["postgres", "template0", "template1"];
 
-/** Reset only the three isolated databases whose previous 27 owners have stopped. */
+/** Reset only the three isolated databases after the preceding actual-host owners stop. */
 async function resetForJoint(input: JointCiInput): Promise<void> {
   for (const [role, container, names] of [
     ["consumer", input.consumerContainer, ["review_router_identity_r0_test"]],
@@ -283,7 +283,7 @@ export async function runJointCi(
     assert.equal(result.gettokCommit, revision);
     assert.deepEqual(result.requiredCases, jointBrowserCases);
     assert.deepEqual(result.completedCases, jointBrowserCases);
-    assert.equal(result.previousActualHostCases, 27);
+    assert.equal(result.previousActualHostCases, priorActualHostCaseCount);
     assert.equal(result.actualWebNodeEnvironment, "test");
     assert.equal(result.productionActivation, false);
     assert.equal(result.externalSocialBrokersQualified, false);
@@ -364,7 +364,7 @@ export async function runJointCi(
         gettokPnpm: "12.9.1",
         gettokGo: "1.27.4",
       },
-      priorActualHostCases: 27,
+      priorActualHostCases: priorActualHostCaseCount,
       jointCases: jointBrowserCases,
       browserOwner: "ReviewRouter playwright-core@1.64.1 Chromium; one context",
       actualRuntimeLogs: "private; omitted from artifact",

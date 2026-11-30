@@ -550,10 +550,11 @@ contains completed case names and source provenance, not cookies or tokens.
 
 The dependent actual-host job directly runs the real Web/worker qualification
 described in the [actual Web composition task](../../ai-docs/deployments/2026-11-29-identity-actual-web-composition.md).
-Its 27 named observations and 15 focused ordinary-lifecycle PostgreSQL cases
-remain separate from the isolated R3 compatibility result above.
+Its 35 named observations (the original 27 plus eight GitLab cases) and 15
+focused ordinary-lifecycle PostgreSQL cases remain separate from the isolated
+R3 compatibility result above.
 
-Only after all 27 actual-host observations pass and their processes stop does
+Only after all 35 actual-host observations pass and their processes stop does
 `actual-host-ci.ts` invoke `src/joint-native.ts`. That stage reuses the exact
 two selected construction modules and already-built Web app. It starts a fresh
 shared Keycloak/Identity user and two real BFF clients, builds canonical GetTok
@@ -565,7 +566,7 @@ the second application to finish real SSO.
 Six joint cases require distinct cookies/local owners with the same AccountId,
 local logout isolation in both directions, both real lifecycle intakes and
 denial of both original sessions before their original deadlines. They do not
-replace the 27 preceding observations or the existing seven-case R5 exercise.
+replace the 35 preceding observations or the existing seven-case R5 exercise.
 The fixed homepage poster control remains local; every other unexpected
 external browser request and every page error fails qualification.
 
@@ -596,6 +597,18 @@ host daemon. The container is limited to two CPUs, 8 GiB RAM without extra
 swap, 1,024 PIDs, and 256 MiB shared memory. It has one private internal bridge,
 three newly created labelled volumes, and only loopback HTTP publication on
 localhost port 18185. It uses neither privileged mode nor host mounts/network.
+
+The owner checks `/-/readiness?all=1` through the container's own loopback
+interface, using GitLab's embedded Ruby with a bounded HTTP read. GitLab's
+[monitoring allowlist](https://docs.gitlab.com/administration/monitoring/health_check/#ip-allowlist)
+therefore keeps its default scope. A separate host request must receive the
+sign-in page through the published loopback port before bootstrap can start.
+Both observations must succeed within the original 15-minute startup budget.
+Cleanup first requests a bounded `gitlab-ctl stop`, then performs the existing
+Docker stop and exact owned-resource removal under the original three-minute
+cleanup budget. Service-stop errors, forced container termination and incomplete
+removal remain failures. Public diagnostics contain only fixed readiness and
+shutdown codes; service output and response bodies stay private.
 
 The bootstrap creates one real nonadministrator GitLab user, one confidential
 OAuth application, one private group, one source project and one control

@@ -275,7 +275,8 @@ proof. A screenshot or HTTP status alone does not prove session/owner adoption.
 
 ## One browser across ReviewRouter and GetTok
 
-After all 27 actual-host observations pass and their owned services stop,
+After all 35 actual-host observations (including the eight GitLab cases) pass
+and their owned services stop,
 the same CI owner runs a separate joint stage. It reuses the reviewed Web
 build and the same two selected construction modules; it does not rerun the
 native R4 baseline or replace either product's authentication handlers.
@@ -306,7 +307,7 @@ that refusal. The worker's existing TEST control withholds the first eligibility
 through real redelivery before shutdown.
 
 The joint runner adds six named observations and four actual screenshots.
-The prior 27-case result remains separate. CI requires one selected GetTok Go
+The preceding 35-case actual-host result remains separate. CI requires one selected GetTok Go
 test with no skip, all six browser observations, zero unexpected requests and
 page errors, complete source inventories for all three repositories, actual
 owned database disposal and joined shutdown. Private child output is parsed

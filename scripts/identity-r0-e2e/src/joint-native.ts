@@ -20,7 +20,7 @@ import {
   verifyFiles,
 } from "./actual-web-source.ts";
 import { prepareJointConsumerFixture } from "./joint-consumer-fixture.ts";
-import { jointBrowserCases } from "./joint-state.ts";
+import { jointBrowserCases, priorActualHostCaseCount } from "./joint-state.ts";
 
 async function run(): Promise<void> {
   assert.equal(process.version, "v26.11.1");
@@ -79,12 +79,16 @@ async function run(): Promise<void> {
         previous.actualHost === "passed" &&
         "completedCases" in previous &&
         Array.isArray(previous.completedCases) &&
-        previous.completedCases.length === 27 &&
+        previous.completedCases.length === priorActualHostCaseCount &&
+        "requiredCases" in previous &&
+        Array.isArray(previous.requiredCases) &&
+        previous.requiredCases.length === priorActualHostCaseCount &&
         "failure" in previous &&
         previous.failure === null &&
         "source" in previous &&
         "runtimeLeaf" in previous,
     );
+    assert.deepEqual(previous.completedCases, previous.requiredCases);
     source = await reviewMaterializedActualWebSource(
       manifestPath,
       manifestDigest,
@@ -359,7 +363,7 @@ async function run(): Promise<void> {
         gettokCommit: required("GETTOK_NATIVE_REVISION"),
         identityCommit: identitySource,
         actualWebNodeEnvironment: "test",
-        previousActualHostCases: 27,
+        previousActualHostCases: priorActualHostCaseCount,
         requiredCases: jointBrowserCases,
         completedCases: browserResult?.completedCases ?? [],
         nativeGetTokCase: nativeCase ?? null,
