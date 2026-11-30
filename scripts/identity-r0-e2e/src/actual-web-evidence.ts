@@ -105,19 +105,21 @@ export function classifyServerNetworkTarget(
     case "image.mux.com":
     case "stream.mux.com":
       return "mux";
-    default:
-      return /^(?:localhost|127\.0\.0\.1|\[::1\]):[0-9]{1,5}$/u.test(
-        hostname,
-      )
-        ? "loopback-authority"
-        : "other-external";
+    default: {
+      const loopbackAuthority =
+        /^(?:localhost|127\.0\.0\.1|\[::1\]):[0-9]{1,5}$/u;
+      if (loopbackAuthority.test(hostname)) return "loopback-authority";
+      return "other-external";
+    }
   }
 }
 
 export function classifyServerNetworkOwner(
   stack: string | undefined,
 ): ServerNetworkOwner {
-  for (const line of (stack ?? "").slice(0, 16_384).split("\n").slice(1, 33)) {
+  const boundedStack = (stack ?? "").slice(0, 16_384);
+  const frames = boundedStack.split("\n").slice(1, 33);
+  for (const line of frames) {
     if (/\/node_modules\/openid-client\//u.test(line)) return "openid-client";
     if (/\/node_modules\/@octokit\//u.test(line)) return "octokit";
     if (/\/node_modules\/@prisma\//u.test(line)) return "prisma";
@@ -132,16 +134,15 @@ function isServerNetworkRecord(value: unknown): value is ServerNetworkRecord {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     return false;
   const row = value as Record<string, unknown>;
-  return (
-    Object.keys(row).sort().join(",") === "kind,owner,target,transport" &&
-    (row.kind === "next-development-probe" ||
-      row.kind === "external-request") &&
-    (row.transport === "fetch" || row.transport === "http") &&
-    serverNetworkTargets.some((target) => row.target === target) &&
-    serverNetworkOwners.some((owner) => row.owner === owner) &&
-    (row.kind === "next-development-probe") ===
-      (row.target === "next-version-probe")
-  );
+  if (Object.keys(row).sort().join(",") !== "kind,owner,target,transport")
+    return false;
+  const probe = row.kind === "next-development-probe";
+  if (!probe && row.kind !== "external-request") return false;
+  if (row.transport !== "fetch" && row.transport !== "http") return false;
+  if (!serverNetworkTargets.some((target) => row.target === target))
+    return false;
+  if (!serverNetworkOwners.some((owner) => row.owner === owner)) return false;
+  return probe === (row.target === "next-version-probe");
 }
 
 /** The private append-only log is projected into a bounded closed diagnostic. */
