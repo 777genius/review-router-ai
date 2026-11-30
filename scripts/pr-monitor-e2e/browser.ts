@@ -251,8 +251,8 @@ async function routes() {
         .send(await readFile(path.join(output, filename))),
     );
   app.get("/", async (request, reply) => {
-    if (request.headers.cookie !== `pr-monitor-fixture=${session}`)
-      return reply.code(403).send("Fixture session required");
+    if (request.headers.cookie !== `pr-monitor-fixture=${session}` || !allowed)
+      return reply.code(403).send("Fixture access required");
     const initialPage = await reader.list({ repository });
     const seed = {
       actorId: scope.actorId,
@@ -457,7 +457,7 @@ async function run() {
     ),
   );
   receipt.checks.push(
-    "Invalid signature and foreign repository cannot invalidate; the browser observes the exact verified delivery revision and queued CI becomes passed before the 30-second fallback poll; earlier failed attempts and review/merge remain independent",
+    "Invalid signature and the injected fixture repository filter cannot invalidate; the browser observes the exact verified delivery revision and queued CI becomes passed before the 30-second fallback poll; earlier failed attempts and review/merge remain independent",
   );
   for (const theme of ["dark", "light"])
     for (const [name, width] of [

@@ -242,6 +242,7 @@ async function authorizedRoutes() {
     ).status,
     401,
   );
+  const githubBefore = github.requests.length;
   assert.equal((await globalThis.fetch(endpoint)).status, 401);
   assert.equal(
     (await globalThis.fetch(endpoint, { headers: { cookie: foreign.header } }))
@@ -254,6 +255,7 @@ async function authorizedRoutes() {
   assert.equal(deniedStream.status, 200);
   assert.equal(await deniedStream.text(), "event: denied\ndata: {}\n\n");
   assert.equal(provider.calls(), before);
+  assert.equal(github.requests.length, githubBefore);
   const permitted = await globalThis.fetch(endpoint, {
     headers: { cookie: viewer.header },
   });
@@ -272,12 +274,20 @@ async function authorizedRoutes() {
   const first: unknown = value.items[0];
   assert(typeof first === "object" && first !== null && "number" in first);
   assert.equal(first.number, 3);
-  assert(
-    github.requests.some(
-      (request) =>
-        request.method === "POST" && request.path.includes("/access_tokens"),
-    ),
+  const exchanges = github.requests.slice(githubBefore).filter(
+    (request) =>
+      request.method === "POST" && request.path.includes("/access_tokens"),
   );
+  assert(exchanges.length > 0);
+  for (const exchange of exchanges) {
+    assert.deepEqual(exchange.tokenRequest?.repository_ids, [repositoryId]);
+    assert.deepEqual(exchange.tokenRequest?.permissions, {
+      actions: "read",
+      checks: "read",
+      pull_requests: "read",
+      statuses: "read",
+    });
+  }
   receipt.checks.push(
     "Actual Next routes deny signed-out and foreign actors before GitHub IO; signed session resolves the expected scope and App JWT exchanges for a read token",
   );
@@ -605,8 +615,6 @@ async function run() {
   });
   github = await startSkillsGitHubFixture({
     readPermissions: {
-      metadata: "read",
-      contents: "read",
       checks: "read",
       actions: "read",
       statuses: "read",

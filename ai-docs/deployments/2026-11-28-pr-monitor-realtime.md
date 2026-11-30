@@ -137,8 +137,12 @@ ports. These establish implementation evidence and do not prove a hosted
 Next.js deployment or a live GitHub App installation.
 
 The separate `pr-monitor:host-e2e` command starts the actual Next dashboard and
-HTTP/SSE routes with real signed test sessions, a fresh PostgreSQL 17 database,
-the existing guarded App transport and the exact production webhook processor.
+HTTP/SSE routes with real signed test sessions, the existing guarded App transport
+and the exact production webhook processor. PostgreSQL 17 qualification requires
+an explicit disposable PostgreSQL test database URL via
+`PR_MONITOR_E2E_DATABASE_URL` (provided by CI). Without it the command uses
+isolated PGlite and records `isolated-pglite-development`, which does not establish
+PostgreSQL service coverage.
 It verifies the persisted App fence and committed effect transaction. Its
 loopback provider fixture validates App JWTs and installation tokens. Both
 browser receipts identify their exact source and browser version; neither

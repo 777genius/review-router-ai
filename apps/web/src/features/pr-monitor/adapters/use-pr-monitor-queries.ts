@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo } from "react";
 import {
   useInfiniteQuery,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from "@tanstack/react-query";
 import type {
   PullRequestPage,
@@ -21,9 +22,37 @@ import {
   prMonitorRetryDelay,
   prMonitorSnapshotKey,
   PrMonitorRequestError,
+  safePrMonitorError,
   type PrMonitorScope,
 } from "./pr-monitor-api";
 import { usePrMonitorEvents } from "./use-pr-monitor-events";
+
+// Only sanitized retry metadata survives a private seed remount. Each client
+// and actor/repository scope has independent provider deadlines.
+const cooldowns = new WeakMap<QueryClient, Map<string, PrMonitorRequestError>>();
+
+function activeCooldown(client: QueryClient, key: string) {
+  const entries = cooldowns.get(client);
+  if (!entries) return null;
+  for (const [id, error] of entries)
+    if (prMonitorRetryDelay(error) === 0) entries.delete(id);
+  return entries.get(key) ?? null;
+}
+
+function rememberCooldown(client: QueryClient, key: string, error: unknown) {
+  if (!(error instanceof PrMonitorRequestError) || !error.readerError) return;
+  if (
+    prMonitorRetryDelay(error) <=
+    prMonitorRetryDelay(activeCooldown(client, key))
+  )
+    return;
+  let entries = cooldowns.get(client);
+  if (!entries) {
+    entries = new Map();
+    cooldowns.set(client, entries);
+  }
+  entries.set(key, new PrMonitorRequestError(502, safePrMonitorError(error)));
+}
 
 export function usePrMonitorQueries(options: {
   scope: PrMonitorScope;
@@ -50,10 +79,10 @@ export function usePrMonitorQueries(options: {
         : null,
     [initialPage],
   );
-  const cooldown = useRef<unknown>(null);
+  const cooldownKey = JSON.stringify([actorId, workspaceId, repositoryId]);
   const blockedError = useCallback(() => {
     const candidates = [
-      cooldown.current,
+      activeCooldown(client, cooldownKey),
       initialError,
       ...client
         .getQueryCache()
@@ -70,7 +99,7 @@ export function usePrMonitorQueries(options: {
       if (prMonitorRetryDelay(error) > prMonitorRetryDelay(blocked))
         blocked = error;
     return blocked;
-  }, [client, repositoryKey, initialError]);
+  }, [client, repositoryKey, initialError, cooldownKey]);
   const read = useCallback(
     async <T>(operation: () => Promise<T>): Promise<T> => {
       const blocked = blockedError();
@@ -78,12 +107,11 @@ export function usePrMonitorQueries(options: {
       try {
         return await access.request(operation);
       } catch (error) {
-        if (prMonitorRetryDelay(error) > prMonitorRetryDelay(cooldown.current))
-          cooldown.current = error;
+        rememberCooldown(client, cooldownKey, error);
         throw error;
       }
     },
-    [blockedError, access.request],
+    [blockedError, access.request, client, cooldownKey],
   );
   const list = useInfiniteQuery({
     queryKey: prMonitorListKey(scope, seedId),
@@ -115,8 +143,7 @@ export function usePrMonitorQueries(options: {
         fetchPrMonitorSnapshot(scope, selectedNumber, signal),
       );
       for (const error of partialRateLimitErrors(value)) {
-        if (prMonitorRetryDelay(error) > prMonitorRetryDelay(cooldown.current))
-          cooldown.current = error;
+        rememberCooldown(client, cooldownKey, error);
       }
       return value;
     },

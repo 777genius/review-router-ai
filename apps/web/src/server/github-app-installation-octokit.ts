@@ -34,7 +34,7 @@ export async function createGitHubAppInstallationOctokit(
     ...(repositoryRead
       ? {
           Octokit: ProviderOctokit.defaults({
-            request: { signal: repositoryRead.signal, redirect: "error" },
+            request: { redirect: "error" },
           }),
         }
       : testTransport),

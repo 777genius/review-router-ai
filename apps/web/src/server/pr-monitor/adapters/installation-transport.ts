@@ -59,13 +59,18 @@ export async function createInstallationTransport(
       : AbortSignal.timeout(20_000);
     try {
       return await withAbort(signal, async () => {
-        client ??= host.createInstallationOctokit(
-          scope.repository.installation.githubInstallationId.toString(),
-          {
-            repositoryId: scope.repository.githubRepositoryId.toString(),
-            signal,
-          },
-        );
+        client ??= host
+          .createInstallationOctokit(
+            scope.repository.installation.githubInstallationId.toString(),
+            {
+              repositoryId: scope.repository.githubRepositoryId.toString(),
+              signal: AbortSignal.timeout(20_000),
+            },
+          )
+          .catch((error: unknown) => {
+            client = undefined;
+            throw error;
+          });
         const octokit = await client;
         signal.throwIfAborted();
         const response = await octokit.request(`GET ${request.path}`, {

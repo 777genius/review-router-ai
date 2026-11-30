@@ -19,10 +19,18 @@ export async function startSkillsGitHubFixture(
     .export({ type: "pkcs8", format: "pem" })
     .toString();
   const token = `rr-e2e-installation-${randomBytes(20).toString("hex")}`;
-  const requests: { method: string; path: string }[] = [];
+  const requests: {
+    method: string;
+    path: string;
+    tokenRequest?: Record<string, unknown>;
+  }[] = [];
   const server = createServer(async (request, response) => {
     const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
-    requests.push({ method: request.method ?? "", path });
+    const entry: (typeof requests)[number] = {
+      method: request.method ?? "",
+      path,
+    };
+    requests.push(entry);
     const json = (
       status: number,
       value: unknown,
@@ -78,11 +86,15 @@ export async function startSkillsGitHubFixture(
       }
       const allowedPermissions: Readonly<Record<string, "read">> =
         options.readPermissions ?? { metadata: "read", contents: "read" };
+      entry.tokenRequest = requested;
       const repositoryIds = requested.repository_ids;
       const permissions = requested.permissions;
       if (
-        repositoryIds !== undefined &&
+        (repositoryIds !== undefined || options.readRepositoryIds !== undefined) &&
         (!Array.isArray(repositoryIds) ||
+          (options.readRepositoryIds !== undefined &&
+            (repositoryIds.length !== options.readRepositoryIds.length ||
+              new Set(repositoryIds).size !== repositoryIds.length)) ||
           repositoryIds.length === 0 ||
           !repositoryIds.every(
             (id: unknown) =>
@@ -95,10 +107,12 @@ export async function startSkillsGitHubFixture(
         return json(422, { message: "Wrong fixture repository scope" });
       }
       if (
-        permissions !== undefined &&
+        (permissions !== undefined || options.readPermissions !== undefined) &&
         (!permissions ||
           typeof permissions !== "object" ||
           Array.isArray(permissions) ||
+          (options.readPermissions !== undefined &&
+            Object.keys(permissions).length !== Object.keys(allowedPermissions).length) ||
           Object.entries(permissions).some(
             ([name, access]) =>
               access !== "read" || allowedPermissions[name] !== "read",
