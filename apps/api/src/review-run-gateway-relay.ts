@@ -38,6 +38,10 @@ import {
   type RunAccessConfig,
 } from "./account-gateway-run-access";
 import { createReviewRunGatewayPreparation } from "./review-run-gateway-preparation";
+import {
+  observeRelayCloseFailure,
+  type RelayCloseFailurePhase,
+} from "./review-run-gateway-close-diagnostic";
 import { createCloseAuthorityGate } from "./review-run-gateway-close-authority-gate";
 import {
   parseReviewReviewerId,
@@ -692,11 +696,17 @@ export function createReviewRunGatewayRelay(input: {
             // A resolved call may still return unknown and retain custody.
             // Do not inspect its result or infer parent/native success here.
             counts.closeReturnedOutcomeUnknown++;
-          } catch {
+          } catch (error) {
             if (phase === "lookup") counts.lookupFailed++;
             else if (phase === "source") counts.sourceFailed++;
             else if (phase === "confirmation") counts.confirmationFailed++;
             else counts.closeFailedCauseUnknown++;
+            observeRelayCloseFailure(
+              `reclaim_${phase}`,
+              error,
+              authorizationId,
+              session.allocationId ?? null,
+            );
             // Failed reads/unknown close never justify eviction.
           }
         }
@@ -937,6 +947,17 @@ export function createReviewRunGatewayRelay(input: {
         auth.runtimeSnapshotCanonicalJson === owner.canonical &&
         canonicalJson(reviewRunGatewayOwnedIdentity(auth)) === owner.identity &&
         auth.maxExpiresAt.getTime() === owner.deadline);
+    const readCloseOwner = () =>
+      closeAuthorityGate("normal", async () => {
+        try {
+          return await input.queries.findReviewRunAuthorizationById(
+            authorizationId,
+          );
+        } catch (error) {
+          observeRelayCloseFailure("owner_lookup", error, authorizationId);
+          throw error;
+        }
+      });
     let termination: Promise<ReviewRunAuthorization | null> | undefined;
     const terminate = (terminalReason: c.Close["reason"]) => {
       parentReason ??= terminalReason;
@@ -946,35 +967,41 @@ export function createReviewRunGatewayRelay(input: {
         if (session.authorizationId === authorizationId)
           session.parentTerminationReason ??= parentReason;
       termination ??= closeAuthorityGate("urgent", async () => {
-        if (
-          owner &&
-          !matchesOwner(
-            await input.queries.findReviewRunAuthorizationById(authorizationId),
+        let phase: RelayCloseFailurePhase = "termination_owner_lookup";
+        try {
+          if (
+            owner &&
+            !matchesOwner(
+              await input.queries.findReviewRunAuthorizationById(
+                authorizationId,
+              ),
+            )
           )
-        )
-          return null;
-        await input.authorizations.expireOrRevokeReviewRunAuthorization({
-          authorizationId,
-          state:
-            parentReason === "deadline"
-              ? ReviewRunAuthorizationState.Expired
-              : ReviewRunAuthorizationState.Revoked,
-        });
-        const auth =
-          await input.queries.findReviewRunAuthorizationById(authorizationId);
-        if (!matchesOwner(auth)) return null;
-        if (auth?.state === "active")
-          throw new RelayFailure("close_pending", 409, "effect_unknown");
-        return auth;
+            return null;
+          phase = "termination_write";
+          await input.authorizations.expireOrRevokeReviewRunAuthorization({
+            authorizationId,
+            state:
+              parentReason === "deadline"
+                ? ReviewRunAuthorizationState.Expired
+                : ReviewRunAuthorizationState.Revoked,
+          });
+          phase = "termination_readback";
+          const auth =
+            await input.queries.findReviewRunAuthorizationById(authorizationId);
+          if (!matchesOwner(auth)) return null;
+          if (auth?.state === "active")
+            throw new RelayFailure("close_pending", 409, "effect_unknown");
+          return auth;
+        } catch (error) {
+          observeRelayCloseFailure(phase, error, authorizationId);
+          throw error;
+        }
       });
       return termination;
     };
     const work = (async () => {
-      const observedOwner = owner
-        ? await closeAuthorityGate("normal", () =>
-            input.queries.findReviewRunAuthorizationById(authorizationId),
-          )
-        : null;
+      const observedOwner = owner ? await readCloseOwner() : null;
       if (
         (owner && sessions.get(owner.key) !== owner) ||
         !matchesOwner(observedOwner)
@@ -985,10 +1012,7 @@ export function createReviewRunGatewayRelay(input: {
         owned.some((session) => session.allocationId === undefined);
       let auth = revokeFirst
         ? await terminate(parentReason ?? reason)
-        : (observedOwner ??
-          (await closeAuthorityGate("normal", () =>
-            input.queries.findReviewRunAuthorizationById(authorizationId),
-          )));
+        : (observedOwner ?? (await readCloseOwner()));
       if (!matchesOwner(auth)) return { state: "unknown" as const };
       const snapshot = parseReviewRunRuntimeSnapshot(
         auth?.runtimeSnapshotCanonicalJson,
@@ -1011,6 +1035,7 @@ export function createReviewRunGatewayRelay(input: {
       if (allocations.length === 0) return { state: "unknown" as const };
       const operations: (c.Operation | { state: "unknown" })[] = [];
       for (const allocationId of allocations) {
+        let restoring = true;
         try {
           // Restore and close one allocation at a time. Successful cleanup frees
           // its capability slot before the next recovery, even at capacity.
@@ -1018,6 +1043,7 @@ export function createReviewRunGatewayRelay(input: {
             auth && snapshot?.snapshotVersion === 4
               ? await sessionFor(auth, undefined, true, allocationId)
               : owned[0]!;
+          restoring = false;
           // A deadline/cancellation can join while restored cleanup awaits I/O.
           // Pin its original authority before exposing that asynchronous window.
           owner ??= session;
@@ -1036,6 +1062,13 @@ export function createReviewRunGatewayRelay(input: {
             ),
           );
         } catch (error) {
+          if (restoring)
+            observeRelayCloseFailure(
+              "allocation_restore",
+              error,
+              authorizationId,
+              allocationId ?? null,
+            );
           if (allocations.length === 1) throw error;
           operations.push({ state: "unknown" });
         }
@@ -1067,11 +1100,20 @@ export function createReviewRunGatewayRelay(input: {
     // Runtime close attempts remain fail-fast under pressure. During shutdown,
     // accepted closes must instead drain without exceeding the same I/O limit.
     while (cleanupInFlight >= policy.maxInFlight) {
-      if (!stopping)
-        throw new RelayFailure("close_pending", 409, "effect_unknown");
+      if (!stopping) {
+        const error = new RelayFailure("close_pending", 409, "effect_unknown");
+        observeRelayCloseFailure(
+          "cleanup_capacity",
+          error,
+          session.authorizationId,
+          session.allocationId ?? null,
+        );
+        throw error;
+      }
       await new Promise<void>((resolve) => cleanupWaiters.push(resolve));
     }
     cleanupInFlight++;
+    let phase: RelayCloseFailurePhase = "cleanup_deadline";
     try {
       const remaining =
         deadline === undefined
@@ -1080,6 +1122,7 @@ export function createReviewRunGatewayRelay(input: {
       if (remaining <= 0)
         throw new RelayFailure("close_pending", 409, "effect_unknown");
       let operation: Awaited<ReturnType<typeof session.preparation.close>>;
+      phase = "cleanup_preparation";
       try {
         operation = await session.preparation.close(reason, {
           signal: AbortSignal.timeout(remaining),
@@ -1095,6 +1138,7 @@ export function createReviewRunGatewayRelay(input: {
           throw error;
         operation = { state: "unknown" };
       }
+      phase = "cleanup_release";
       if (
         operation.state === "applied" ||
         session.preparation.canReleaseWithoutRemoteClose()
@@ -1132,6 +1176,14 @@ export function createReviewRunGatewayRelay(input: {
         }
       }
       return operation;
+    } catch (error) {
+      observeRelayCloseFailure(
+        phase,
+        error,
+        session.authorizationId,
+        session.allocationId ?? null,
+      );
+      throw error;
     } finally {
       cleanupInFlight--;
       cleanupWaiters.shift()?.();
