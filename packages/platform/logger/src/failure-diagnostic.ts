@@ -244,18 +244,21 @@ function classifyFailure(error: unknown): Record<string, string | number> {
     ownErrorData(error, "response"),
   ];
   let httpStatus: number | undefined;
+  let nonErrorStatus: number | undefined;
   let sqlState: string | undefined;
   let transportCode: string | undefined;
   for (const candidate of candidates) {
-    const status = ownErrorData(candidate, "status");
-    if (
-      httpStatus === undefined &&
-      typeof status === "number" &&
-      Number.isInteger(status) &&
-      status >= 100 &&
-      status <= 599
-    ) {
-      httpStatus = status;
+    for (const field of ["httpStatus", "status", "statusCode"]) {
+      const status = ownErrorData(candidate, field);
+      if (
+        typeof status === "number" &&
+        Number.isInteger(status) &&
+        status >= 100 &&
+        status <= 599
+      ) {
+        if (status >= 400) httpStatus ??= status;
+        else if (field === "status") nonErrorStatus ??= status;
+      }
     }
     const code = ownErrorData(candidate, "code");
     if (typeof code === "string") {
@@ -278,6 +281,7 @@ function classifyFailure(error: unknown): Record<string, string | number> {
   ) {
     sqlState = originalCode;
   }
+  httpStatus ??= nonErrorStatus;
   const category =
     sqlState === "42501"
       ? "permission_denied"
@@ -310,3 +314,5 @@ function allowed(
     ? value
     : undefined;
 }
+
+export { classifyFailure };

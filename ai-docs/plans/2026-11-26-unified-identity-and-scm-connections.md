@@ -16,6 +16,29 @@ The intended experience is:
 
 This is the smallest useful separation. A new OIDC provider entry alone would leave the dashboard dependent on `sourceProvider === "github"`; moving all provider tokens into Identity would create an unnecessary shared credential service. Neither satisfies the intended ownership model.
 
+### Current delivery scope — owner decision, 2026-11-30
+
+This dated decision supersedes conflicting delivery requirements in the broader
+2026-11-26 plan. The latter remains the long-term architecture, not a mandate to
+implement every provider in the current integration.
+
+- Finish the central Identity integration with GetTok and the actual Review
+  Router web application, including real shared-browser SSO, existing supported
+  login and repository access, local ownership, lifecycle and security. Preserve
+  existing functionality and run the applicable regression and OCR gates.
+- New GitLab provider work, GitLab multi-instance identity, legacy attribution,
+  contract migrations, new consent/setup UX and dedicated future capability
+  acceptance are deferred. GitLab primarily belongs to a later Review Router
+  phase, not GetTok. Do not add scope or require future GitLab functionality for
+  the current merge. Preserve existing GitLab behavior and security, keep
+  migration history immutable, and assess already-written unshipped changes for
+  necessity without destructive rollback. Existing mandatory checks still apply.
+- The implementing agent reviews the actual diff, fixes findings and verifies
+  current-source CI/E2E, including real joint browser SSO. Do not wait for a
+  separate human reviewer, reviewer login or formal GitHub APPROVED as an
+  additional project gate. Do not fabricate approval or bypass repository
+  protection or required checks; merge through the normal permitted route.
+
 ### Owner-selected continuity profile and implementation handoff
 
 On 2026-11-26 the owner selected Identity D3 continuity option A: retain direct

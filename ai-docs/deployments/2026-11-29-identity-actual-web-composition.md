@@ -341,7 +341,7 @@ six joint cases and 26 actual screenshots. The removed GitLab candidate's
 are historical scope, not current runnable gates. Results retain an explicit
 `gitlabProductPostgres: null` and make no new GitLab product OAuth claim.
 Retained provider failures remain failures, with their original source and
-counts. The selected source qualification is 16 unit files/594 cases; it does
+counts. The selected source qualification is 17 unit files/595 cases; it does
 not replace the PG and real-browser gates. The one-use legacy owner-migration
 increment retains its separate owner decision. Production transport/SDK
 publication and activation require their existing decisions, rather than
