@@ -9,19 +9,37 @@ import {
 describe("review resolution lock migration catalog", () => {
   it("accepts the exact extension and its predecessor but rejects altered bytes", () => {
     const catalog = readRenderManagedCheckoutInventory();
-    expect(catalog.at(-1)?.migrationName).toBe(
+    const extensions = [
+      "000169_review_resolution_repository_lock",
       "000170_installation_runtime_authority",
-    );
-    expect(() => partitionRenderSchemaHandoffCheckout(catalog)).not.toThrow();
+      "000171_repository_webhook_mutation_authority",
+    ];
+    expect(
+      catalog.slice(-extensions.length).map((row) => row.migrationName),
+    ).toEqual(extensions);
+    for (let index = 0; index < extensions.length; index += 1) {
+      const prefix = catalog.slice(
+        0,
+        catalog.length - extensions.length + index + 1,
+      );
+      expect(() => partitionRenderSchemaHandoffCheckout(prefix)).not.toThrow();
+      const altered = prefix.map((row, rowIndex) =>
+        rowIndex === prefix.length - 1
+          ? { ...row, checksum: "0".repeat(64) }
+          : row,
+      );
+      expect(() => partitionRenderSchemaHandoffCheckout(altered)).toThrow(
+        "checkout_extension",
+      );
+    }
     expect(() =>
-      partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1)),
-    ).not.toThrow();
-    const altered = catalog.map((row, index) =>
-      index === catalog.length - 1 ? { ...row, checksum: "0".repeat(64) } : row,
-    );
-    expect(() => partitionRenderSchemaHandoffCheckout(altered)).toThrow(
-      "checkout_extension",
-    );
+      partitionRenderSchemaHandoffCheckout(
+        catalog.filter(
+          (row) =>
+            row.migrationName !== "000170_installation_runtime_authority",
+        ),
+      ),
+    ).toThrow("checkout_extension");
   });
   it("binds both installation helpers to the application's global scope fence", () => {
     const guard = readFileSync(

@@ -11,6 +11,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   beginFencedWebhookDelivery,
   reclaimWebhookFence,
+  runWebhookFencedDatabaseEffect,
+  type FencedDelivery,
 } from "@reviewrouter/features-github-installations";
 import { PrismaRepositoryWebhookHandler } from "./prisma-repository-webhook-handler";
 import { acquireCurrentScopeGuards } from "@reviewrouter/platform-db";
@@ -72,14 +74,33 @@ test("fenced repository webhook on isolated PostgreSQL", () => {
       ),
     );
     await pool.query(
-      'CREATE TABLE "GitHubInstallation" (id TEXT PRIMARY KEY, "githubInstallationId" BIGINT UNIQUE NOT NULL)',
+      'CREATE TABLE "GitHubInstallation" (id TEXT PRIMARY KEY, "workspaceId" TEXT NOT NULL, "githubInstallationId" BIGINT UNIQUE NOT NULL)',
     );
     await pool.query(
-      'CREATE TABLE "RepositoryConnection" (id TEXT PRIMARY KEY,"workspaceId" TEXT NOT NULL,"installationId" TEXT,"githubRepositoryId" BIGINT UNIQUE NOT NULL,"defaultBranch" TEXT NOT NULL,"fullName" TEXT NOT NULL,"lastSyncedAt" TIMESTAMP(3),selected BOOLEAN NOT NULL,"scmRepositoryIdentityId" TEXT,"updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)',
+      `CREATE TYPE "RepositoryVisibility" AS ENUM ('public','private','internal')`,
     );
-    await pool.query("INSERT INTO \"GitHubInstallation\" VALUES ('inst',123)");
+    await pool.query(
+      'CREATE TABLE "RepositoryConnection" (id TEXT PRIMARY KEY,"workspaceId" TEXT NOT NULL,"installationId" TEXT,"githubRepositoryId" BIGINT UNIQUE NOT NULL,owner TEXT NOT NULL DEFAULT \'test\',name TEXT NOT NULL DEFAULT \'repo\',"defaultBranch" TEXT NOT NULL,"fullName" TEXT NOT NULL,visibility "RepositoryVisibility" NOT NULL DEFAULT \'public\',archived BOOLEAN NOT NULL DEFAULT false,"stargazersCount" INTEGER NOT NULL DEFAULT 0,"lastSyncedAt" TIMESTAMP(3),selected BOOLEAN NOT NULL,"scmRepositoryIdentityId" TEXT,"updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)',
+    );
+    await pool.query(
+      "INSERT INTO \"GitHubInstallation\" VALUES ('inst','workspace',123)",
+    );
     await pool.query(
       'INSERT INTO "RepositoryConnection" (id,"workspaceId","installationId","githubRepositoryId","defaultBranch","fullName",selected) VALUES (\'repo\',\'workspace\',\'inst\',456,\'main\',\'test/repo\',true)',
+    );
+    const authority = await readFile(
+      new URL(
+        "../../../../packages/platform/db/prisma/migrations/000171_repository_webhook_mutation_authority/migration.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    // The same routine body runs against this suite's private schema. Owner/ACL
+    // qualification is exercised by the full-schema restricted LOGIN HTTP test.
+    await pool.query(
+      authority
+        .split("DO $owner_handoff$")[0]!
+        .replaceAll("public.", `"${schema}".`) + "\nCOMMIT;",
     );
   });
   afterAll(async () => {
@@ -356,5 +377,173 @@ test("fenced repository webhook on isolated PostgreSQL", () => {
         )
       ).rows[0].selected,
     ).toBe(false);
+  });
+
+  type MutationInput = {
+    ownerHash: string;
+    appIdentityHash: string;
+    generation: bigint;
+    payloadHash: string;
+    repositoryId: string;
+    workspaceId: string;
+    installationId: string | null;
+    identityId: string | null;
+    syncedAt: string | null;
+    selected: boolean;
+    nextSyncedAt: string;
+    mutation: unknown;
+  };
+  async function apply(
+    tx: Prisma.TransactionClient,
+    claim: FencedDelivery,
+    overrides: Partial<MutationInput> = {},
+  ) {
+    const input: MutationInput = {
+      ...claim,
+      payloadHash: "hash",
+      repositoryId: "repo",
+      workspaceId: "workspace",
+      installationId: "inst",
+      identityId: null,
+      syncedAt: null,
+      selected: true,
+      nextSyncedAt: "2026-11-28T00:00:00.123Z",
+      mutation: { kind: "metadata", fields: { defaultBranch: "trunk" } },
+      ...overrides,
+    };
+    return tx.$queryRaw`
+      SELECT rr_repository_webhook_apply(
+        ${claim.deliveryId}::text, ${input.ownerHash}::text, ${input.appIdentityHash}::text,
+        ${input.generation}::bigint, ${input.payloadHash}::text,
+        ${input.repositoryId}::text, ${input.workspaceId}::text, ${input.installationId}::text,
+        ${input.identityId}::text, ${input.syncedAt}::timestamp without time zone,
+        ${input.selected}::boolean, ${input.nextSyncedAt}::timestamp without time zone,
+        ${JSON.stringify(input.mutation)}::jsonb
+      ) AS affected
+    `;
+  }
+  async function mutationClaim(repositoryId = "456") {
+    await pool.query(
+      'UPDATE "RepositoryConnection" SET selected=true,"lastSyncedAt"=NULL,"defaultBranch"=\'main\'',
+    );
+    return beginFencedWebhookDelivery(
+      prisma,
+      {
+        deliveryId: "authority-" + randomBytes(8).toString("hex"),
+        eventName: "repository",
+        action: "edited",
+        installationId: "123",
+        payloadHash: "hash",
+        normalizedEvent: { repositoryId },
+      },
+      owner,
+      10000,
+      "d".repeat(64),
+    );
+  }
+  async function snapshot() {
+    return (await pool.query('SELECT * FROM "RepositoryConnection"')).rows;
+  }
+  const invalidMutations: ReadonlyArray<
+    readonly [string, Partial<MutationInput>]
+  > = [
+    ["owner", { ownerHash: "b".repeat(64) }],
+    ["app", { appIdentityHash: "c".repeat(64) }],
+    ["generation", { generation: 2n }],
+    ["payload", { payloadHash: "different" }],
+    ["repository", { repositoryId: "different" }],
+    ["workspace", { workspaceId: "different" }],
+    ["installation", { installationId: null }],
+    ["identity", { identityId: "different" }],
+    ["timestamp", { syncedAt: "2026-11-27T00:00:00Z" }],
+    ["selection CAS", { selected: false }],
+    [
+      "selection promotion",
+      { mutation: { kind: "metadata", fields: { selected: true } } },
+    ],
+    [
+      "tenant reassignment",
+      { mutation: { kind: "metadata", fields: { workspaceId: "different" } } },
+    ],
+    [
+      "lifecycle authority",
+      {
+        mutation: {
+          kind: "metadata",
+          fields: { lifecycleResolutionMode: "managed" },
+        },
+      },
+    ],
+    [
+      "extra operation key",
+      { mutation: { kind: "unselect", selected: false } },
+    ],
+    ["unknown operation", { mutation: { kind: "delete" } }],
+    ["empty metadata", { mutation: { kind: "metadata", fields: {} } }],
+    [
+      "null metadata value",
+      { mutation: { kind: "metadata", fields: { defaultBranch: null } } },
+    ],
+    [
+      "invalid visibility",
+      { mutation: { kind: "metadata", fields: { visibility: "secret" } } },
+    ],
+  ];
+  it.each(invalidMutations)(
+    "rejects %s without any repository mutation",
+    async (_name, overrides) => {
+      const claim = await mutationClaim();
+      const before = await snapshot();
+      await expect(
+        runWebhookFencedDatabaseEffect(
+          prisma,
+          claim,
+          (tx) => apply(tx, claim, overrides),
+          "processing",
+          (tx) =>
+            acquireCurrentScopeGuards(tx, [
+              { scope: "global", mode: "exclusive" },
+            ]),
+        ),
+      ).rejects.toThrow(
+        /repository_webhook_(fence_invalid|binding_cas_failed|mutation_invalid)/u,
+      );
+      expect(await snapshot()).toEqual(before);
+      expect(
+        (
+          await pool.query(
+            'SELECT "effectTransactionId" FROM "GitHubWebhookFence" WHERE "deliveryId"=$1',
+            [claim.deliveryId],
+          )
+        ).rows[0]?.effectTransactionId,
+      ).toBeNull();
+    },
+  );
+  it("rejects a valid claim outside its effect transaction", async () => {
+    const claim = await mutationClaim();
+    const before = await snapshot();
+    await expect(prisma.$transaction((tx) => apply(tx, claim))).rejects.toThrow(
+      "repository_webhook_fence_invalid",
+    );
+    expect(await snapshot()).toEqual(before);
+  });
+  it("rejects a receipt for another repository", async () => {
+    const claim = await mutationClaim("457");
+    const before = await snapshot();
+    await expect(
+      runWebhookFencedDatabaseEffect(prisma, claim, (tx) => apply(tx, claim)),
+    ).rejects.toThrow("repository_webhook_identity_mismatch");
+    expect(await snapshot()).toEqual(before);
+  });
+  it("rejects lease expiry after the outer claim check", async () => {
+    const claim = await mutationClaim();
+    const before = await snapshot();
+    await expect(
+      runWebhookFencedDatabaseEffect(prisma, claim, async (tx) => {
+        await tx.$executeRaw`UPDATE "GitHubWebhookFence" SET "leaseUntil"=clock_timestamp()-interval '1 second' WHERE "deliveryId"=${claim.deliveryId}`;
+        return apply(tx, claim);
+      }),
+    ).rejects.toThrow("repository_webhook_fence_invalid");
+    expect(await snapshot()).toEqual(before);
   });
 });

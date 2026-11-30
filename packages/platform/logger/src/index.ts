@@ -71,7 +71,10 @@ export class ConsoleLogger implements Logger {
 
 export {
   emitFailureDiagnostic,
+  emitGitHubWebhookFailureDiagnostic,
   projectFailureDiagnostic,
+  projectGitHubWebhookFailureDiagnostic,
   type FailureDiagnosticContext,
   type FailureDiagnosticStage,
+  type GitHubWebhookFailureDiagnosticContext,
 } from "./failure-diagnostic";

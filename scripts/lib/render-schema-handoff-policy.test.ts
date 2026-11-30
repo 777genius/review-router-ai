@@ -70,9 +70,12 @@ const webhookReceiptOrderMigrationName = "000168_webhook_receipt_order_indexes";
 const resolutionLockMigrationName = "000169_review_resolution_repository_lock";
 const installationAuthorityMigrationName =
   "000170_installation_runtime_authority";
+const repositoryWebhookAuthorityMigrationName =
+  "000171_repository_webhook_mutation_authority";
 const runtimeAuthorityMigrationNames = [
   resolutionLockMigrationName,
   installationAuthorityMigrationName,
+  repositoryWebhookAuthorityMigrationName,
 ];
 const readPreRuntimeAuthorityCheckoutInventory = () =>
   readRenderManagedCheckoutInventory().filter(
@@ -647,17 +650,17 @@ const canonicalPrefix = (count: number) =>
   canonicalPrismaMigrationNames.slice(0, count);
 
 describe("explicit checkout partition with an unchanged managed92 validator", () => {
-  it("admits the exact runtime authority tail in checkout175 and merged checkout178", () => {
+  it("admits exact checkout176 and merged checkout179 with every qualified runtime predecessor", () => {
     const merged = readRenderManagedCheckoutInventory();
     const previous = merged.filter(
       (row) =>
         row.migrationName !== nativeRetryMigrationName &&
         !readScalingMigrationNames.includes(row.migrationName),
     );
-    expect(merged).toHaveLength(178);
-    expect(previous).toHaveLength(175);
+    expect(merged).toHaveLength(179);
+    expect(previous).toHaveLength(176);
     for (const current of [previous, merged]) {
-      expect(current.slice(-2)).toEqual([
+      expect(current.slice(-3)).toEqual([
         {
           migrationName: resolutionLockMigrationName,
           checksum:
@@ -668,11 +671,19 @@ describe("explicit checkout partition with an unchanged managed92 validator", ()
           checksum:
             "e3c97510a47608888643f068733e1b0aff4fb55a9a358e7bf0c913370eae8620",
         },
+        {
+          migrationName: repositoryWebhookAuthorityMigrationName,
+          checksum:
+            "9d6efe05155843520a4cad347e0827f65f76b9adcbb07965e6803fef7bb47ae2",
+        },
       ]);
-      expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(catalog);
-      expect(
-        partitionRenderSchemaHandoffCheckout(current.slice(0, -1)),
-      ).toEqual(catalog);
+      for (const removed of [0, 1, 2, 3]) {
+        expect(
+          partitionRenderSchemaHandoffCheckout(
+            current.slice(0, current.length - removed),
+          ),
+        ).toEqual(catalog);
+      }
       for (const migrationName of runtimeAuthorityMigrationNames) {
         expect(() =>
           partitionRenderSchemaHandoffCheckout(
@@ -686,6 +697,7 @@ describe("explicit checkout partition with an unchanged managed92 validator", ()
       }
       for (const migrationName of [
         resolutionLockMigrationName,
+        installationAuthorityMigrationName,
         webhookReceiptOrderMigrationName,
       ]) {
         expect(() =>
@@ -704,6 +716,7 @@ describe("explicit checkout partition with an unchanged managed92 validator", ()
       ...readScalingMigrationNames.map((name) => [name]),
       readScalingMigrationNames,
       [resolutionLockMigrationName, ...readScalingMigrationNames],
+      [installationAuthorityMigrationName, ...readScalingMigrationNames],
       [webhookReceiptOrderMigrationName, ...readScalingMigrationNames],
     ]) {
       expect(() =>
@@ -3272,11 +3285,10 @@ describe("complete filesystem checkout inventory", () => {
       { recursive: true },
     );
     // Historical filesystem fixtures retain the application checkout176.
-    // The full checkout178 and prior helper tail are validated separately.
-    rmSync(join(migrations, resolutionLockMigrationName), { recursive: true });
-    rmSync(join(migrations, "000170_installation_runtime_authority"), {
-      recursive: true,
-    });
+    // The full checkout179 and prior helper tails are validated separately.
+    for (const migrationName of runtimeAuthorityMigrationNames) {
+      rmSync(join(migrations, migrationName), { recursive: true });
+    }
     if (count !== undefined) {
       for (const name of applicationTailMigrationNames)
         rmSync(join(migrations, name), { recursive: true });

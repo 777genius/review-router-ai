@@ -1,6 +1,6 @@
 # Production incident repair and bounded diagnostics
 
-Status: worker, Gateway and native diagnostics published; dependent verifier qualification remains in progress.
+Status: worker, Gateway and native diagnostics published; the dependent verifier, API diagnostics and fenced repository-webhook follow-up have completed local qualification. Current publication and CI are recorded on PR #1041; environment rollout remains pending.
 Owner task: 2026-11-29 continuation of [investigation #1037](https://github.com/777genius/review-router-ai/pull/1037).
 
 ## Outcome and ownership
@@ -10,8 +10,11 @@ runtime privilege verifier, and fix independently reproduced defects using the
 existing handlers, recovery policies and provider owners. The user authorized
 implementation, parallel work, ordinary direct-main publication and necessary
 follow-up corrections. [PR #1040](https://github.com/777genius/review-router-ai/pull/1040)
-is being completed by another agent: do not edit its branch, migrations,
-adapters, ACL scripts, CI or deployment record, and do not duplicate that work.
+is being completed by another agent: preserve its branch, migrations 169/170 and
+deployment record, and do not duplicate its implementation. The later restricted
+HTTP reproduction establishes a separate repository-webhook gap. Its additive
+migration 171 and necessary extensions of shared grants/catalogs belong to this
+follow-up; qualify them independently and preserve the dependency's closed gate.
 
 Starting source: ReviewRouter main `cce1d07f35f8f502a7570dc25cd6da9266ec1255`;
 investigation `40fd6eff7e708def5aea219cce0974973d703e0a`; ACL implementation
@@ -119,19 +122,47 @@ Include successful conflict dispatch with a throwing success logger, permanent
 failure, storage transition failure and stale-claim settlement. Verify no false
 durable-transition assertion and no loss of the original retry/error semantics.
 
+The final audit extends the same shared classifier to the central GitHub webhook
+failure boundary. Actual Prisma 7 model errors retain SQLSTATE at the fixed
+`meta.driverAdapterError.cause.originalCode` own-data path. Keep that extraction
+bounded and shared; do not copy classifier policy into individual handlers.
+
+The API composition emits known HTTP-adapter phases, an allowlisted event/action
+and a SHA-256 delivery-header reference after signature and payload validation.
+The header is outside the body signature, so its hash is correlation, not
+authentication. Preserve the opaque response, error-level message/code and
+zero-argument legacy callback even when a diagnostic sink throws. Do not infer
+a committed effect, retry or receipt transition from this record.
+
+Acceptance: actual Prisma permission failures under API and worker LOGIN retain
+denied writes while projecting permission_denied/42501. HTTP privacy and API
+composition tests cover trusted/invalid phases, hostile values, throwing sinks,
+legacy callbacks and the unchanged response. The new diagnostic participates
+in the restricted-role signed HTTP regression for migration 171.
+
 Budget: shared core 205–360 source / 250–450 test LOC; per-conflict stages
 80–150 / 140–240. Generic classification is counted only in the core.
 
 ### P2 — current privileges and historical operational failures
 
-Owner: runtime privilege verifier and its tests. The production release script
-copies only check-runtime-db-privileges.mjs bytes and runs them via
-`node --input-type=module -` inside /app. Keep this self-contained stdin artifact,
-generated reproducibly from strictly checked TypeScript; pg remains its only
+Owner: runtime privilege verifier, its tests and the scoped release verification
+invocation. The production release script copies only
+`check-runtime-db-privileges.mjs` bytes and runs them via
+`node --input-type=module -` inside `/app`. Keep this self-contained stdin artifact,
+generated reproducibly from strictly checked TypeScript; `pg` remains its only
 external runtime dependency. Do not introduce relative imports into the transported
-artifact or change release.sh. Include a generated-artifact equality check.
+artifact. Include a generated-artifact equality check.
+
+The approved `release.sh` follow-up checks the inspected API container and then
+the inspected worker container using the same checker bytes and each role's
+explicit `REVIEW_ROUTER_EXPECT_DB_ROLE`. An API failure stops before the worker
+probe; either role's nonzero result prevents readiness verification. This changes
+the invocation coverage while preserving the stdin transport and #1040 ACL order.
 
 - Add API and worker function-EXECUTE requirements for the three #1040 helpers.
+- Require the additive migration 171 repository-webhook helper for API and shared
+  roles; deny worker EXECUTE. Missing adopted capability is a failed check, not
+  optional compatibility. Keep the original 169/170 role matrix unchanged.
 - Distinguish genuinely missing capability from direct mutations intentionally
   denied by the security contract. Verify those denials where applicable.
 - Implement/test P2 in parallel, but publish its required helper checks only
@@ -214,14 +245,34 @@ may add 160–350 / 250–500; this is conditional, not mandatory new code.
   separate ordering defect reproduces, add bounded deduplicated reconciliation
   with removed/ineligible handling (100–200 source / 180–320 tests). Inventory
   repair never silently replays an old review request or ignores current identity.
+- Repository webhooks: reproduce the canonical API role's denied direct
+  RepositoryConnection UPDATE through a genuinely signed loopback HTTP request.
+  Add `000171_repository_webhook_mutation_authority`; preserve migrations169/170.
+  Route all three existing fenced update sites through one bounded SQL helper:
+  metadata, deletion and authority revocation. Do not grant API table writes.
+  Require exact receipt/payload/target, live fence and existing effect transaction,
+  nullable binding/timestamp/selection CAS, closed metadata or unselection only.
+  Trusted TypeScript retains payload/preimage/time policy, identity rotation and
+  workflow invalidation in the same transaction. The marker relies on the outer
+  custody locks and final lease check, not independent compromised-role protection.
+  Extend canonical grants, body/owner validation, durable pre-deny, closed gate,
+  exact migration catalogs and fixture owners. Include real API LOGIN positive
+  HTTP cases and rollback, malformed/CAS/stale/expired/outside-effect negatives,
+  modern and qualified legacy owners, inherited/preconnected closed-gate denial,
+  tampered function/backing authority, and repeated grant application.
 - Retention: preserve existing per-record isolation, backoff and all pruning
-  phases. Obtain a source-pinned old producer golden fixture, not one generated
-  by the current verifier. Fix a proven representation mismatch; otherwise emit
-  a safe audit result without rewriting invalid records. A bounded historical
-  audit/repair path is 100–250 source / 180–350 tests if the evidence supports it.
-- The golden fixture contains frozen old-producer canonical bytes and an expected
-  digest verified independently of the current canonicalizer. Without that
-  preimage/version evidence, preserve records and do not re-sign or claim repair.
+  phases. The [2026-11-20 recovery record](../deployments/2026-11-20-expired-turn-recovery.md)
+  already identifies canonical-form drift for the recorded 42-row cohort:
+  restoring the two legacy turn-budget fields matched every stored digest.
+  Reconcile today's rows, schema and unresolved relay custody against that
+  historical receipt. The owning schema/custody decision remains unresolved;
+  this diagnostics task does not authorize destructive cleanup or re-signing.
+- Before a compatible legacy read/repair implementation, freeze source-bound
+  synthetic canonical bytes and verify the expected digest independently of the
+  current canonicalizer. Keep private production data out of fixtures and logs.
+  The prior 100–250 source / 180–350 tests estimate covers only a bounded
+  historical audit/repair path after the schema/custody choice; it is not an
+  estimate for adopting the legacy v4 schema or bypassing its unresolved fences.
 - Intents: preserve intended deadline/attempt/runner-wait outcomes. Verify current
   revision, cancellation, definitely-no-effect and unknown-dispatch cases. Change
   logic only for a reproduced defect (80–180 / 150–350 conditional).
@@ -298,8 +349,9 @@ retention or query requirement cannot be met by the existing operator path.
   to a private native cluster; Docker orchestration itself remains a CI gate.
 - P4: 90 existing tests in eight suites passed for ingress, retention, intent
   deadlines/cancellation/unknown outcomes, quota coverage and relay closure.
-  Historical invalid dossier records were not repaired; their writer preimage
-  and version remain the specific missing evidence.
+  Historical dossier records were not repaired. The existing November 20 record
+  establishes legacy turn-budget canonical drift for its 42-row cohort; current
+  production state and the owning schema/custody resolution remain unverified.
 - P3: Gateway main is `d685b131ab83383b23408612ab085d6a977c48a7`; all four
   exact-source qualification workflows passed, including both required Node lanes.
   Native main is `8f47de2ca2b7d1ab7e596188869c8521526dd241`; CI, native
@@ -333,3 +385,119 @@ retention or query requirement cannot be met by the existing operator path.
   assertions do not qualify the new closed-gate lifecycle; its pinned PG17 CI
   remains the dependency owner's required proof.
 - Production: unchanged; no mutation or replay authorized by this source-only step.
+
+### Full E2E continuation
+
+- The combined verifier/release source is `a6376004348ef281c068444621e0a8bcf062fbba`,
+  tree `90005552e1aa7d3700298f6e3e9acfb9f38612a3`, incorporating #1040
+  `33879a45a3afa244fe12b8d6a43e23b0e73180f9` without changing that owner's branch.
+- The complete 175-migration PostgreSQL 17.12 fixture, unchanged canonical and
+  worker grants, actual checker stdin under API/worker LOGIN, and real Prisma
+  repository inventory passed. Six checker probes cover both healthy roles and
+  EXECUTE revoke/restore. API and worker forbidden direct writes return 42501.
+  Full SQL/source hashes and evidence boundaries are in the deployment record.
+- A missing pre-parser ingress saturation diagnostic is now covered by the
+  existing actual loopback test, including throwing-sink and reservation cleanup
+  assertions. The diagnostic does not establish a live leak or change admission.
+- The one failed Skills browser scenario is corrected at fixture setup: reopen
+  the first dialog without a second dashboard navigation after creating the
+  second tab. Existing generation/version/draft/DB assertions are preserved and
+  both documents are guarded. Full strict harness types and independent review
+  passed. CI on e04 completed all 24 real Next/session/PostgreSQL scenarios with
+  zero failures/skips, including the corrected two-tab case. Its catalog sibling
+  also passed. Required CI and the additive webhook follow-up are separate gates.
+- No legacy42 data repair, new observability service or production rollout was
+  performed. Ordinary source integration follows actual #1040 main adoption;
+  current CI, source publication and installed-environment verification remain
+  separate facts.
+
+### Additive webhook qualification and executor interruption
+
+The restricted-role baseline returned opaque HTTP500 with a failed receipt and
+unchanged repository. The new implementation passed 29 existing unit cases and
+77 real PostgreSQL cases: 51 genuine signed loopback HTTP scenarios and 26 fenced
+mutation cases. The latter include malformed/proof/CAS failures, absent effect
+transaction, foreign target and lease expiry. HTTP cases cover canonical API LOGIN,
+all revocation paths, same-second partial masks under Asia/Tokyo, stale no-op and
+repository/identity/workflow rollback when receipt completion fails.
+
+The verifier passed 37 CLI/transport/artifact tests, strict types on four maintained
+files, and all 18 unchanged maintained PostgreSQL assertions under real SCRAM LOGIN.
+The migration and checker/test blobs are recorded in the evidence JSON.
+
+The executor disconnected after these runs. Handler scoped strict compilation had
+not returned a result; new canonical grant lifecycle qualification had not run.
+Recover source only from the exact published base and recorded successful edits.
+A matching Git blob preserves an earlier source qualification; reconstructed bytes
+without an original hash require fresh CI. Do not turn the interruption into a
+PASS, weaken tests, alter protected checks or merge an unqualified candidate.
+
+### Completed qualification after source recovery
+
+The recovered, natively formatted source passed a fresh empty PostgreSQL17.12
+cluster with all 176 source migrations: 51 genuine signed HTTP cases, 26 fenced
+PostgreSQL cases and 29 handler unit cases, 106 total with no failures or skips.
+Nine HTTP cases use an actual restricted API LOGIN; 42 retain the owner
+composition. Worker denial in the HTTP suite is a catalog assertion. Separate
+verifier and classifier fixtures exercised actual worker LOGIN sessions.
+
+The canonical grants contract passed modern/legacy repetition, preconnected
+closed-gate denial and reopen, unexpected grantee and malicious-body durable
+denial. Four release/catalog suites passed 370 tests. The owning emitter project
+passed strict TS7; an extra four-test-file scope retains the same 20 pre-existing
+diagnostics as exact e04, with no new diagnostics. It is not a full strict PASS.
+
+Fresh diagnostics/verifier qualification passed 102 selected assertions, native
+formatting and lint. Core diagnostic and four checker files passed strict types;
+real compiler parity confirmed the generated artifact. The final handler and
+maintained PostgreSQL files also passed strict types, lint and formatting.
+
+The Quality Gates aggregator now honors the existing ci:github-hosted label,
+preserving its normal ubuntu-slim default and all gate semantics. Forty CI impact
+and three routing tests, scoped strict types, lint and native formatting passed.
+These are local source-bound results. Complete the ordinary PR checks and main
+integration; none of these records asserts a production deployment.
+
+### Joined qualification after the recovery main update
+
+Main advanced to `ef1d8be52b7a52ba9aef342e390a55620b8ab7df` through #1021.
+The #1040 owner independently integrated it in
+`f8670ac56be099f79feabc533c653de0209c7485`; this task preserves that resolution
+and combines it with published follow-up `7828774e20ac513e6056500681e786f6d4a4668c`.
+Every one of the owner's 178 migration SQL blobs is unchanged. Migration 171 is
+the only addition, giving 179. Its exact checksum and immediate 170 predecessor
+extend the unchanged owner chain 170/169/168 and complete-group validation.
+
+The combined schema changes four Prisma blocks. A new Prisma 7.9.0 client was
+generated and matched all 284 normalized blocks. Node 26.11.1, pnpm 11.28.7,
+Vitest 4.1.12 and Vite 8.1.7 match the current lock. The installed Gateway SDK 90739814c9e8
+matched all 66 files and the vendored lock integrity. The previous cache and
+frozen 782 source remained intact.
+
+Fresh qualification on 29 November 2026, 18:34–18:38 UTC:
+
+| Scope                          | Executed result               | Boundary                                                                                |
+| ------------------------------ | ----------------------------- | --------------------------------------------------------------------------------------- |
+| Repository HTTP/fenced/handler | 110 PASS, zero failed/skipped | All 179 migrations on new PostgreSQL 17.12; 55 signed HTTP, 26 fenced PG, 29 unit       |
+| API/privacy/relay              | 249 PASS                      | API 13, privacy 9, relay 226, ingress loopback 1; 38 additional cases were not executed |
+| Release/catalog                | 518 PASS, zero failed/skipped | Eight focused files; complete-group and predecessor negatives retained                  |
+| Runtime grants                 | PASS, 50 checkpoints          | Separate real LOGIN modern/legacy/closed-gate/tamper fixture; disposable trust auth     |
+| CI impact/routing              | 43 PASS                       | Impact 40, routing 3; scoped strict also passed                                         |
+
+Of 55 HTTP cases, nine use the canonical restricted API LOGIN and 46 use owner
+composition. Worker denial in that suite is catalog-only; the separate grants
+fixture uses actual worker LOGIN sessions. Both disposable PostgreSQL clusters
+stopped. Neither grant-fixture execution nor the earlier 18 native verifier cases
+is relabelled as a complete 179-migration Docker qualification.
+
+Strict TS7 passed for six explicit API/handler/relay/test roots with transitive
+imports, retaining strict, noUncheckedIndexedAccess and exactOptionalPropertyTypes.
+The release-rollout, review-config and hosted-pool-operations projects also passed.
+Scoped lint/native formatting and canonical conflict-artifact parity passed.
+Full API strict and the ordinary current-head CI remain independent gates.
+
+Earlier 176/106, 102 and 370 results stay as dated source-bound evidence. The old
+e04 main CI was automatically cancelled when 782 superseded it. Dependency 338's
+PG17 rerun completed successfully; it does not qualify new owner f867. Current
+source publication, subsequent CI and main adoption are tracked on PR #1041.
+Staging/production remain pending their separately authorized rollout.

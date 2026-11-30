@@ -165,15 +165,17 @@ describe.skipIf(!adminUrl)(
           databaseUrl,
           `CREATE ROLE ${username} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;`,
         );
-      // Raw migrations retain the admin owner here. Give only the installation
+      // Raw migrations retain the admin owner here. Give only the runtime
       // helpers their canonical inert owner and required backing privileges.
       sql(
         databaseUrl,
         `BEGIN;
-        GRANT SELECT ("id", "workspaceId", "inventoryGeneration", "status"),
+        GRANT SELECT ("id", "workspaceId", "githubInstallationId", "inventoryGeneration", "status"),
           UPDATE ("inventoryGeneration", "updatedAt")
           ON public."GitHubInstallation" TO reviewrouter_release_schema_owner;
         GRANT SELECT ON SEQUENCE public."RepositoryInventoryGeneration"
+          TO reviewrouter_release_schema_owner;
+        GRANT SELECT ON public."GitHubWebhookDelivery", public."GitHubWebhookFence"
           TO reviewrouter_release_schema_owner;
         DO $installation_fixture_owner$
         DECLARE temporary_create boolean := NOT pg_catalog.has_schema_privilege(
@@ -185,6 +187,8 @@ describe.skipIf(!adminUrl)(
           ALTER FUNCTION public.rr_installation_inventory_advance(text,text,bigint)
             OWNER TO reviewrouter_release_schema_owner;
           ALTER FUNCTION public.rr_removed_installation_unselect_repositories(text)
+            OWNER TO reviewrouter_release_schema_owner;
+          ALTER FUNCTION public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)
             OWNER TO reviewrouter_release_schema_owner;
           IF temporary_create THEN
             REVOKE CREATE ON SCHEMA public FROM reviewrouter_release_schema_owner;
