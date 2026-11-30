@@ -9,7 +9,7 @@
 - Related: [#1002](https://github.com/777genius/review-router-ai/pull/1002),
   [#1028](https://github.com/777genius/review-router-ai/pull/1028),
   [#1041](https://github.com/777genius/review-router-ai/pull/1041).
-- Last updated: 2026-11-30.
+- Last updated: 2026-11-29.
 
 ## Environment status
 
@@ -53,7 +53,7 @@ installed. Preserve active capabilities and rollback.
 
 ## Applied close acknowledgement recovery
 
-The merged source retains a validated remote `applied` close acknowledgement while the exact durable allocation cleanup write is retried. Qualification must prove that a failed local write followed by a successful idempotent retry does not issue a second Native close, re-read or re-prepare the remote operation, renew the original bearer, or dispatch inference. The PostgreSQL adapter check must show that a foreign binding cannot mark cleanup complete and that repeated exact writes preserve the original timestamp. This is source/test evidence only; staging and production remain pending.
+The source candidate retains a validated remote `applied` close acknowledgement while the exact durable allocation cleanup write is retried. Qualification must prove that a failed local write followed by a successful idempotent retry does not issue a second Native close, re-read or re-prepare the remote operation, renew the original bearer, or dispatch inference. The PostgreSQL adapter check must show that a foreign binding cannot mark cleanup complete and that repeated exact writes preserve the original timestamp. This is source/test evidence only; staging and production remain pending.
 
 ## Retry and rollback
 
@@ -62,16 +62,3 @@ identities, active work, backups and all original retry bounds. Never force-dele
 unknown retained slots, raise limits, restart services or replay customer work
 to hide saturation. If no exact historical cause is recovered, record that gap
 and capture new evidence through the authorized path before a behavioral fix.
-
-
-## Source delivery qualification — 2026-11-30
-
-PR [#1042](https://github.com/777genius/review-router-ai/pull/1042) is merged into `main` at [`7ac412b8c46f16f287f42bffa414372b536ca24b`](https://github.com/777genius/review-router-ai/commit/7ac412b8c46f16f287f42bffa414372b536ca24b).
-
-The exact PR-head CI [46400841101](https://github.com/777genius/review-router-ai/actions/runs/46400841101) completed 14 successful jobs and one intentional PR-only private PG16-to-PG17 skip. The final Quality Gates, Quality Checks, Source and Certification, Static Checks, Dedicated Release Authority PG17, managed migration checks, DB Contract, Self-hosted E2E, OCI and installer-lock jobs succeeded. The pinned PostgreSQL 17 allocation-cleanup regression executed 4/4 passed with zero skips; SDK authority/outbox PostgreSQL contracts executed 145/145 with zero skips. OCR, Memory, P115 and Skills specialist workflows also succeeded.
-
-The post-merge `main` push CI [46422916553](https://github.com/777genius/review-router-ai/actions/runs/46422916553) was queued at the time of this update, including the push-only private PG16-to-PG17 rehearsal. Its result is not inferred from the PR-only checks; resulting-main qualification remains pending until the push run succeeds.
-
-**Environment state is unchanged:** staging and production remain pending and no deployment, migration, capacity adjustment, service restart or customer replay was performed. The previously recorded production versions and 16/16 retained-session observation are historical read-only evidence, not a current environment readback. The six historical close exceptions remain unattributed. The merged code adds bounded diagnostics and preserves a validated applied-close acknowledgement across a failed local cleanup write; it does not prove the historical production cause has been fixed.
-
-After post-merge main CI, use the ordinary authorized release process and record the exact deployed source/image. Before rollout, confirm the live migration ledger, role grants, backup, rollback and exact fleet versions. Capture new sanitized phase diagnostics through the authorized rollout, then reproduce any observed close exception at its owning boundary. Do not increase capacity, evict uncertain custody, restart production or replay customer reviews to manufacture a passing result.
