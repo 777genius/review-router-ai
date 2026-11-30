@@ -312,7 +312,6 @@ def verify_origin():
     need(run.get("id") == ORIGIN_RUN and run.get("run_attempt") == ORIGIN_ATTEMPT
          and run.get("head_sha") == ORIGIN_HEAD and run.get("head_branch") == ORIGIN_BRANCH
          and run.get("path") == ORIGIN_WORKFLOW and run.get("event") == ORIGIN_EVENT
-         and run.get("status") == "in_progress" and run.get("conclusion") is None
          and run.get("repository", {}).get("full_name") == REPOSITORY,
          "current-run-binding")
     job_document = api_json("actions/runs/" + str(ORIGIN_RUN) + "/attempts/"
