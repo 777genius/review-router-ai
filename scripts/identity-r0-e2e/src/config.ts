@@ -14,6 +14,15 @@ export const sessionCookie = "rr-r0-session";
 export const localSessionMilliseconds = 20_000;
 export const clockUncertaintyMilliseconds = 2_000;
 
+export type ActualHostScope = "identity" | "identity-and-gitlab";
+
+/** Current Identity delivery is the default; the deferred provider is opt-in. */
+export function actualHostScope(value: string | undefined): ActualHostScope {
+  const scope = value ?? "identity";
+  assert.ok(scope === "identity" || scope === "identity-and-gitlab");
+  return scope;
+}
+
 export function required(name: string): string {
   const value = process.env[name];
   assert.ok(value !== undefined && value.length > 0, `R0 requires ${name}`);

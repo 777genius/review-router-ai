@@ -4,6 +4,7 @@ import { lstat, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  actualHostScope,
   identityOrigin,
   identitySource,
   issuer,
@@ -23,6 +24,7 @@ import { prepareJointConsumerFixture } from "./joint-consumer-fixture.ts";
 import { jointBrowserCases, priorActualHostCaseCount } from "./joint-state.ts";
 
 async function run(): Promise<void> {
+  const scope = actualHostScope(process.env.RR_R0_ACTUAL_HOST_SCOPE);
   assert.equal(process.version, "v26.11.1");
   assert.equal(process.argv.length, 4);
   const manifestPath = process.argv[2];
@@ -77,12 +79,17 @@ async function run(): Promise<void> {
         typeof previous === "object" &&
         "actualHost" in previous &&
         previous.actualHost === "passed" &&
+        "actualHostScope" in previous &&
+        previous.actualHostScope === scope &&
+        "gitlabProductOAuthQualified" in previous &&
+        previous.gitlabProductOAuthQualified ===
+          (scope === "identity-and-gitlab") &&
         "completedCases" in previous &&
         Array.isArray(previous.completedCases) &&
-        previous.completedCases.length === priorActualHostCaseCount &&
+        previous.completedCases.length === priorActualHostCaseCount(scope) &&
         "requiredCases" in previous &&
         Array.isArray(previous.requiredCases) &&
-        previous.requiredCases.length === priorActualHostCaseCount &&
+        previous.requiredCases.length === priorActualHostCaseCount(scope) &&
         "failure" in previous &&
         previous.failure === null &&
         "source" in previous &&
@@ -363,7 +370,8 @@ async function run(): Promise<void> {
         gettokCommit: required("GETTOK_NATIVE_REVISION"),
         identityCommit: identitySource,
         actualWebNodeEnvironment: "test",
-        previousActualHostCases: priorActualHostCaseCount,
+        actualHostScope: scope,
+        previousActualHostCases: priorActualHostCaseCount(scope),
         requiredCases: jointBrowserCases,
         completedCases: browserResult?.completedCases ?? [],
         nativeGetTokCase: nativeCase ?? null,

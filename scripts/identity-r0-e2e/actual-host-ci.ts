@@ -27,11 +27,14 @@ import {
   type CapturedPhase,
 } from "./src/actual-host-ci-process.ts";
 import { runJointCi } from "./src/joint-ci.ts";
+import { actualHostScope } from "./src/config.ts";
+import { gitLabScreenshots } from "./src/gitlab-profile.ts";
 import { priorActualHostCaseCount } from "./src/joint-state.ts";
 import { runGitLabProductPostgres } from "./src/gitlab-product-postgres.ts";
 import { readActualWebReleaseRoleReceipt } from "./src/actual-web-prerequisites.ts";
 import { disposableReleaseMigrationRoleCleanupSql } from "../self-hosted-e2e/disposable-release-role-fixture.mjs";
 
+const scope = actualHostScope(process.env.RR_R0_ACTUAL_HOST_SCOPE);
 const execute = promisify(execFile);
 const root = await realpath(
   resolve(dirname(fileURLToPath(import.meta.url)), "../.."),
@@ -246,11 +249,11 @@ const gitlabCases = [
 const expectedCases = [
   "native-Web-original-JWT-and-SCM-baseline",
   ...webCases,
-  ...gitlabCases,
+  ...(scope === "identity-and-gitlab" ? gitlabCases : []),
   ...lifecycleCases,
 ];
-assert.equal(expectedCases.length, priorActualHostCaseCount);
-assert.equal(new Set(expectedCases).size, priorActualHostCaseCount);
+assert.equal(expectedCases.length, priorActualHostCaseCount(scope));
+assert.equal(new Set(expectedCases).size, priorActualHostCaseCount(scope));
 const lifecyclePostgresPath =
   "packages/features/auth/src/tests/prisma-central-lifecycle-store.postgres.test.ts";
 const lifecyclePostgresCases = [
@@ -567,6 +570,7 @@ try {
     ),
   );
   assert.equal(nativeResult.actualHost, "passed");
+  assert.equal(nativeResult.actualHostScope, scope);
   assert.deepEqual(nativeResult.requiredCases, expectedCases);
   assert.deepEqual(nativeResult.completedCases, expectedCases);
   assert.equal(nativeResult.actualWebNodeEnvironment, "test");
@@ -574,54 +578,60 @@ try {
   assert.equal(nativeResult.productionActivation, false);
   assert.equal(nativeResult.externalSocialBrokersQualified, false);
   assert.equal(nativeResult.failure, null);
-  const gitlab = record(nativeResult.gitlab);
-  assert.deepEqual(
-    Object.keys(gitlab).sort(),
-    [
-      "aiReviewExecuted",
-      "cases",
-      "nativeProvider",
-      "originalCentralSessionsPreserved",
-      "productCallbacks",
-      "productionActivation",
-      "providerRoutesMocked",
-      "providerTraffic",
-      "screenshots",
-    ].sort(),
-  );
-  assert.deepEqual(gitlab.cases, gitlabCases);
-  assert.equal(gitlab.nativeProvider, true);
-  assert.equal(gitlab.productCallbacks, 3);
-  assert.equal(gitlab.originalCentralSessionsPreserved, 4);
-  assert.deepEqual(gitlab.screenshots, [
-    "gitlab-native-consent.png",
-    "gitlab-inventory-connected.png",
-    "gitlab-setup-resumed.png",
-    "gitlab-installation-complete.png",
-    "gitlab-declined-still-signed-in.png",
-  ]);
-  assert.equal(gitlab.providerTraffic, "owned-loopback-native-service");
-  assert.equal(gitlab.providerRoutesMocked, false);
-  assert.equal(gitlab.aiReviewExecuted, false);
-  assert.equal(gitlab.productionActivation, false);
-  assert.equal(nativeResult.gitlabProductOAuthQualified, true);
-  assert.deepEqual(nativeResult.gitlabFixture, {
-    schemaVersion: 1,
-    kind: "owned-gitlab-ce-product-oauth",
-    version: "19.6.2",
-    image:
-      "docker.io/gitlab/gitlab-ce@sha256:5629a7287ea1011cf0dac5efdf04749c96177aef350907e90c42a2db711e6448",
-    platform: "linux/amd64",
-    providerInstance: "http://localhost:18185",
-    nativeProvider: true,
-    productionActivation: false,
-    bootstrapCredentialRevoked: true,
-    loopbackOnly: true,
-    internalNetwork: true,
-    containerRemoved: true,
-    volumesRemoved: 3,
-    networkRemoved: true,
-  });
+  if (scope === "identity-and-gitlab") {
+    const gitlab = record(nativeResult.gitlab);
+    assert.deepEqual(
+      Object.keys(gitlab).sort(),
+      [
+        "aiReviewExecuted",
+        "cases",
+        "nativeProvider",
+        "originalCentralSessionsPreserved",
+        "productCallbacks",
+        "productionActivation",
+        "providerRoutesMocked",
+        "providerTraffic",
+        "screenshots",
+      ].sort(),
+    );
+    assert.deepEqual(gitlab.cases, gitlabCases);
+    assert.equal(gitlab.nativeProvider, true);
+    assert.equal(gitlab.productCallbacks, 3);
+    assert.equal(gitlab.originalCentralSessionsPreserved, 4);
+    assert.deepEqual(gitlab.screenshots, [
+      "gitlab-native-consent.png",
+      "gitlab-inventory-connected.png",
+      "gitlab-setup-resumed.png",
+      "gitlab-installation-complete.png",
+      "gitlab-declined-still-signed-in.png",
+    ]);
+    assert.equal(gitlab.providerTraffic, "owned-loopback-native-service");
+    assert.equal(gitlab.providerRoutesMocked, false);
+    assert.equal(gitlab.aiReviewExecuted, false);
+    assert.equal(gitlab.productionActivation, false);
+    assert.equal(nativeResult.gitlabProductOAuthQualified, true);
+    assert.deepEqual(nativeResult.gitlabFixture, {
+      schemaVersion: 1,
+      kind: "owned-gitlab-ce-product-oauth",
+      version: "19.6.2",
+      image:
+        "docker.io/gitlab/gitlab-ce@sha256:5629a7287ea1011cf0dac5efdf04749c96177aef350907e90c42a2db711e6448",
+      platform: "linux/amd64",
+      providerInstance: "http://localhost:18185",
+      nativeProvider: true,
+      productionActivation: false,
+      bootstrapCredentialRevoked: true,
+      loopbackOnly: true,
+      internalNetwork: true,
+      containerRemoved: true,
+      volumesRemoved: 3,
+      networkRemoved: true,
+    });
+  } else {
+    assert.equal(nativeResult.gitlab, null);
+    assert.equal(nativeResult.gitlabFixture, null);
+    assert.equal(nativeResult.gitlabProductOAuthQualified, false);
+  }
   const worker = record(nativeResult.worker);
   assert.deepEqual(worker.cases, lifecycleCases);
   assert.deepEqual(worker.counts, {
@@ -842,6 +852,7 @@ await json(join(artifact, "native-results.json"), {
     gitlabProductPostgres?.qualification === "passed"
       ? "passed"
       : "failed",
+  actualHostScope: scope,
   sourceCommit: reviewed?.commit ?? null,
   identityCommit: authority?.commit ?? null,
   run: {
@@ -1053,12 +1064,10 @@ async function copyRuntimeArtifact(): Promise<void> {
       "central-dashboard",
       "central-home",
       "restart-denied",
-      "gitlab-native-consent",
-      "gitlab-inventory-connected",
-      "gitlab-setup-resumed",
-      "gitlab-installation-complete",
-      "gitlab-declined-still-signed-in",
     ].map((name) => "screens/" + name + ".png"),
+    ...(scope === "identity-and-gitlab"
+      ? gitLabScreenshots.map((name) => "screens/" + name)
+      : []),
     ...[
       "manifest.json",
       "browser-progress.json",

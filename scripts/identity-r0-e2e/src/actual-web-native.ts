@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser } from "playwright-core";
-import { origin, required, identitySource } from "./config.ts";
+import { actualHostScope, origin, required, identitySource } from "./config.ts";
 import {
   prepareGitLabOAuthFixture,
   type GitLabOAuthFixture,
@@ -48,6 +48,7 @@ import {
 } from "./actual-web-evidence.ts";
 
 async function run(): Promise<void> {
+  const scope = actualHostScope(process.env.RR_R0_ACTUAL_HOST_SCOPE);
   const fixture = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   const root = resolve(fixture, "../..");
   assert.equal(process.argv.length, 4);
@@ -158,17 +159,19 @@ async function run(): Promise<void> {
       name: "lifecycle-fixture",
       close: () => lifecycleOwner.close(),
     });
-    stage = "real-GitLab-bootstrap";
-    gitlab = await prepareGitLabOAuthFixture({
-      root,
-      privateDirectory: logs,
-      signal,
-    });
-    const gitlabOwner = gitlab;
-    cleanups.push({
-      name: "real-GitLab-container",
-      close: () => gitlabOwner.close(),
-    });
+    if (scope === "identity-and-gitlab") {
+      stage = "real-GitLab-bootstrap";
+      gitlab = await prepareGitLabOAuthFixture({
+        root,
+        privateDirectory: logs,
+        signal,
+      });
+      const gitlabOwner = gitlab;
+      cleanups.push({
+        name: "real-GitLab-container",
+        close: () => gitlabOwner.close(),
+      });
+    }
     stage = "full-schema-and-authority";
     environment = await prepareActualWebEnvironment({
       reviewed,
@@ -187,9 +190,9 @@ async function run(): Promise<void> {
     });
     process.env.RR_R0_USER_PASSWORD = environment.password;
     // Only the actual Web child receives the separate product OAuth secret.
-    const gitlabWebEnvironment = {
+    const webEnvironment = {
       ...environment.environment,
-      ...gitlabOwner.environment,
+      ...(gitlab?.environment ?? {}),
     };
     stage = "two-host-materialization";
     source = await materializeActualWebSource(reviewed);
@@ -199,7 +202,7 @@ async function run(): Promise<void> {
       ["--filter", "@reviewrouter/web", "run", "build", "--webpack"],
       root,
       join(logs, "actual-web-build.log"),
-      gitlabWebEnvironment,
+      webEnvironment,
       600_000,
       signal,
     );
@@ -222,7 +225,7 @@ async function run(): Promise<void> {
         ],
         join(root, "apps/web"),
         join(logs, log),
-        gitlabWebEnvironment,
+        webEnvironment,
         "next",
       );
     stage = "actual-Web-start";
@@ -270,16 +273,18 @@ async function run(): Promise<void> {
       ...actualWebCases,
     ]);
 
-    stage = "real-GitLab-product-and-protocol";
-    gitlabObservations = await exerciseRealGitLabOAuth({
-      fixture: gitlabOwner,
-      browser,
-      database: environment.database,
-      screens,
-      signal,
-      complete,
-    });
-    assert.deepEqual(gitlabObservations.cases, [...realGitLabCases]);
+    if (gitlab !== undefined) {
+      stage = "real-GitLab-product-and-protocol";
+      gitlabObservations = await exerciseRealGitLabOAuth({
+        fixture: gitlab,
+        browser,
+        database: environment.database,
+        screens,
+        signal,
+        complete,
+      });
+      assert.deepEqual(gitlabObservations.cases, [...realGitLabCases]);
+    }
     stage = "actual-worker-admission";
     const workerLog = join(logs, "actual-worker.log");
     const contextOwner = await openActualWebContext(browser);
@@ -357,7 +362,7 @@ async function run(): Promise<void> {
     assert.deepEqual(completed, [
       "native-Web-original-JWT-and-SCM-baseline",
       ...actualWebCases,
-      ...realGitLabCases,
+      ...(scope === "identity-and-gitlab" ? realGitLabCases : []),
       ...ordinaryLifecycleCases,
     ]);
   } catch (error) {
@@ -433,11 +438,13 @@ async function run(): Promise<void> {
     source !== undefined &&
     finalFiles !== undefined &&
     workerEvidence !== undefined &&
-    gitlabObservations !== undefined &&
-    gitlabReceipt !== undefined;
+    (scope === "identity-and-gitlab"
+      ? gitlabObservations !== undefined && gitlabReceipt !== undefined
+      : gitlabObservations === undefined && gitlabReceipt === undefined);
   await sealActualWebArtifact(output, {
     schemaVersion: 1,
     actualHost: passed ? "passed" : "failed",
+    actualHostScope: scope,
     source:
       source === undefined
         ? null
@@ -461,7 +468,7 @@ async function run(): Promise<void> {
     requiredCases: [
       "native-Web-original-JWT-and-SCM-baseline",
       ...actualWebCases,
-      ...realGitLabCases,
+      ...(scope === "identity-and-gitlab" ? realGitLabCases : []),
       ...ordinaryLifecycleCases,
     ],
     completedCases: completed,
@@ -469,7 +476,7 @@ async function run(): Promise<void> {
     worker: workerEvidence ?? null,
     gitlab: gitlabObservations ?? null,
     gitlabFixture: gitlabReceipt ?? null,
-    gitlabProductOAuthQualified: passed,
+    gitlabProductOAuthQualified: passed && scope === "identity-and-gitlab",
     workerBrowser: workerBrowser ?? null,
     cleanup,
     authorityShutdown: environment?.shutdown ?? [],

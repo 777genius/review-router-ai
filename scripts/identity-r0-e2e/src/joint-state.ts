@@ -2,11 +2,18 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Pool } from "pg";
-import { authorityId, consumerId, incarnation } from "./config.ts";
+import {
+  authorityId,
+  consumerId,
+  incarnation,
+  type ActualHostScope,
+} from "./config.ts";
 
 // The owning actual-host gate independently validates the exact ordered case names.
-// The joint stage also requires the full 35-case predecessor before starting.
-export const priorActualHostCaseCount = 35;
+// The joint stage requires every case in the explicitly selected predecessor.
+export function priorActualHostCaseCount(scope: ActualHostScope): number {
+  return scope === "identity" ? 27 : 35;
+}
 
 export const jointBrowserCases = [
   "one-provider-credential-two-real-applications",

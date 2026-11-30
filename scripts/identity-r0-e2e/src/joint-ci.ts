@@ -15,6 +15,7 @@ import {
   type ReviewedSource,
 } from "./actual-web-source.ts";
 import { jointBrowserCases, priorActualHostCaseCount } from "./joint-state.ts";
+import { actualHostScope } from "./config.ts";
 
 type Phase = (
   name: string,
@@ -120,6 +121,7 @@ async function resetForJoint(input: JointCiInput): Promise<void> {
 export async function runJointCi(
   input: JointCiInput,
 ): Promise<Record<string, unknown>> {
+  const scope = actualHostScope(process.env.RR_R0_ACTUAL_HOST_SCOPE);
   const gettok = await realpath(resolve(required("GETTOK_NATIVE_REPOSITORY")));
   const revision = required("GETTOK_NATIVE_REVISION");
   assert.match(revision, /^[a-f0-9]{40}$/u);
@@ -283,7 +285,11 @@ export async function runJointCi(
     assert.equal(result.gettokCommit, revision);
     assert.deepEqual(result.requiredCases, jointBrowserCases);
     assert.deepEqual(result.completedCases, jointBrowserCases);
-    assert.equal(result.previousActualHostCases, priorActualHostCaseCount);
+    assert.equal(result.actualHostScope, scope);
+    assert.equal(
+      result.previousActualHostCases,
+      priorActualHostCaseCount(scope),
+    );
     assert.equal(result.actualWebNodeEnvironment, "test");
     assert.equal(result.productionActivation, false);
     assert.equal(result.externalSocialBrokersQualified, false);
@@ -364,7 +370,8 @@ export async function runJointCi(
         gettokPnpm: "12.9.1",
         gettokGo: "1.27.4",
       },
-      priorActualHostCases: priorActualHostCaseCount,
+      actualHostScope: scope,
+      priorActualHostCases: priorActualHostCaseCount(scope),
       jointCases: jointBrowserCases,
       browserOwner: "ReviewRouter playwright-core@1.64.1 Chromium; one context",
       actualRuntimeLogs: "private; omitted from artifact",

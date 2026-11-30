@@ -32,6 +32,7 @@ OPTIONAL_SUCCESS_MEMBERS = {
     "runtime/native/source-before.json", "runtime/native/source-after.json",
     "runtime/native/next-env.d.ts",
 }
+GITLAB_SCREEN_MEMBERS = {name for name in PNG_NAMES if name.startswith("runtime/screens/gitlab-")}
 SHARD_COUNT = 8
 CHUNK_CHARACTERS = 40000
 SELECTED_RAW_LIMIT = 10485760
@@ -403,8 +404,12 @@ def archive_records(data):
             records.append({**row, "gitBlobSha": blob(member)})
     need(manifest["complete"] == (OWNER_OUTCOME == "success"), "owner-manifest-outcome")
     if manifest["complete"]:
-        need(ALLOWED_MEMBERS - OPTIONAL_SUCCESS_MEMBERS <= {row["path"] for row in records},
-             "successful-output-presence")
+        scope = os.environ.get("RR_EXPORT_ACTUAL_HOST_SCOPE", "identity")
+        need(scope in {"identity", "identity-and-gitlab"}, "actual-host-scope")
+        deferred = GITLAB_SCREEN_MEMBERS if scope == "identity" else set()
+        present = {row["path"] for row in records}
+        need(ALLOWED_MEMBERS - OPTIONAL_SUCCESS_MEMBERS - deferred <= present
+             and not deferred & present, "successful-output-presence")
     return manifest, records
 
 
@@ -473,12 +478,24 @@ def validate_diagnostics(files, manifest):
          and result.get("identityCommit") in {None, PRODUCER_REVISION}, "result-source-binding")
     need(type(result.get("fullSourceCustody")) is bool
          and type(result.get("databaseDisposal")) is bool, "result-custody-booleans")
+    scope = os.environ.get("RR_EXPORT_ACTUAL_HOST_SCOPE", "identity")
+    need(scope in {"identity", "identity-and-gitlab"}
+         and result.get("actualHostScope") == scope, "actual-host-scope-binding")
     failure = result.get("failure")
     if OWNER_OUTCOME == "success":
         need(failure is None and result["fullSourceCustody"] and result["databaseDisposal"]
              and result.get("sourceCommit") == SOURCE_REVISION
              and result.get("identityCommit") == PRODUCER_REVISION,
              "successful-owner-state")
+        actual = result.get("actualHost")
+        case_count = 27 if scope == "identity" else 35
+        need(isinstance(actual, dict) and actual.get("actualHost") == "passed"
+             and actual.get("actualHostScope") == scope
+             and isinstance(actual.get("requiredCases"), list)
+             and len(actual["requiredCases"]) == case_count
+             and actual["requiredCases"] == actual.get("completedCases") == result.get("requiredCases")
+             and actual.get("gitlabProductOAuthQualified") is (scope == "identity-and-gitlab"),
+             "successful-scoped-actual-host")
     else:
         need(failure is None or (isinstance(failure, dict) and set(failure) == {"stage", "errorClass"}
              and isinstance(failure["stage"], str) and re.fullmatch(r"[a-z0-9-]{1,80}", failure["stage"])
@@ -574,6 +591,8 @@ def validate_diagnostics(files, manifest):
              and joint.get("qualification") in {"passed", "failed"}, "joint-result-binding")
         if OWNER_OUTCOME == "success":
             need(joint["qualification"] == "passed"
+                 and joint.get("actualHostScope") == scope
+                 and joint.get("priorActualHostCases") == case_count
                  and joint.get("fullGetTokSourceCustody") is True
                  and joint.get("gettokOwnedDatabaseDisposed") is True, "successful-joint-custody")
     if OWNER_OUTCOME == "success":
@@ -585,6 +604,7 @@ def validate_diagnostics(files, manifest):
         if path in files and path.endswith(".json"):
             need(isinstance(parsed(files[path]), (dict, list)), "selected-json-shape")
     return {"owningQualification": result["qualification"], "owningFailure": failure,
+            "actualHostScope": scope,
             "databaseDisposal": result["databaseDisposal"], "phases": phase_summary,
             "source": source, "jointSource": joint_source, "manifestComplete": manifest["complete"]}
 

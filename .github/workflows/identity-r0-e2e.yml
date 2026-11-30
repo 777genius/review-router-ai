@@ -57,6 +57,11 @@ on:
         description: Exact Review Router commit containing the checked-in R0 fixture and native lock
         required: true
         type: string
+      actual-host-scope:
+        description: Identity delivery scope; identity-and-gitlab explicitly selects the deferred real-provider suite
+        required: false
+        default: identity
+        type: string
 
 permissions:
   contents: read
@@ -658,6 +663,7 @@ jobs:
       SOURCE_REVISION: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
       PRODUCER_REVISION: 5b51856e8936d2f345ff1219cfde548162c8208d
       GETTOK_NATIVE_REVISION: f0930bf8508ad0319681c4c02337ca5f45f5e7da
+      RR_R0_ACTUAL_HOST_SCOPE: ${{ inputs.actual-host-scope || 'identity' }}
       NEXT_TELEMETRY_DISABLED: "1"
       RR_R0_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5433/review_router_identity_r0_test
       RR_R0_IDENTITY_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/identity_test
@@ -866,6 +872,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       RR_EXPORT_SHARD: ${{ matrix.shard }}
+      RR_EXPORT_ACTUAL_HOST_SCOPE: ${{ inputs.actual-host-scope || 'identity' }}
       RR_EXPORT_SOURCE_REVISION: ${{ needs.actual-host.outputs.source-revision }}
       RR_EXPORT_ARTIFACT_ID: ${{ needs.actual-host.outputs.artifact-id }}
       RR_EXPORT_ARTIFACT_DIGEST: ${{ needs.actual-host.outputs.artifact-digest }}

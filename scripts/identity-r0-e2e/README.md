@@ -548,14 +548,27 @@ contains completed case names and source provenance, not cookies or tokens.
 
 ## Actual applications and joint browser SSO
 
+Owner scope decision (2026-11-30): the current PR/push workflow selects
+`RR_R0_ACTUAL_HOST_SCOPE=identity` (27 actual-host observations plus six joint
+cases). The existing 15 ordinary-lifecycle and 22 GitLab PostgreSQL regression
+cases remain mandatory; no new GitLab provider activation or multi-instance work
+is part of the delivery. The five real-GitLab screenshots are not required or
+accepted for this profile. The 18 baseline, four actual Web and four joint
+screenshots (26 total) still require visual review. The standalone historical
+profile `identity-and-gitlab` remains available explicitly via
+`RR_R0_ACTUAL_HOST_SCOPE` (with matching `RR_EXPORT_ACTUAL_HOST_SCOPE` for
+standalone export) or `workflow_call` input `actual-host-scope`; it runs all 35 actual-host observations and requires all
+31 screenshots. Each result and exporter binds the selected scope; the reduced
+profile does not claim GitLab product OAuth qualification.
+
 The dependent actual-host job directly runs the real Web/worker qualification
 described in the [actual Web composition task](../../ai-docs/deployments/2026-11-29-identity-actual-web-composition.md).
-Its 35 named observations (the original 27 plus eight GitLab cases) and 15
-focused ordinary-lifecycle PostgreSQL cases remain separate from the isolated
-R3 compatibility result above.
+Its 27 Identity observations (35 when the deferred provider profile is
+selected) and 15 focused ordinary-lifecycle PostgreSQL cases remain separate
+from the isolated R3 compatibility result above.
 
-Only after all 35 actual-host observations pass and their processes stop does
-`actual-host-ci.ts` invoke `src/joint-native.ts`. That stage reuses the exact
+Only after all observations of the selected actual-host profile pass and their
+processes stop does `actual-host-ci.ts` invoke `src/joint-native.ts`. That stage reuses the exact
 two selected construction modules and already-built Web app. It starts a fresh
 shared Keycloak/Identity user and two real BFF clients, builds canonical GetTok
 with its own pinned Node/pnpm/Go toolchains, and runs the existing Go-native BFF
@@ -566,7 +579,7 @@ the second application to finish real SSO.
 Six joint cases require distinct cookies/local owners with the same AccountId,
 local logout isolation in both directions, both real lifecycle intakes and
 denial of both original sessions before their original deadlines. They do not
-replace the 35 preceding observations or the existing seven-case R5 exercise.
+replace the selected preceding observations or the existing seven-case R5 exercise.
 The fixed homepage poster control remains local; every other unexpected
 external browser request and every page error fails qualification.
 

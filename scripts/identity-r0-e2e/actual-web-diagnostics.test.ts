@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { actualWebFailure } from "./src/actual-web-evidence.ts";
+import { actualHostScope } from "./src/config.ts";
+import { priorActualHostCaseCount } from "./src/joint-state.ts";
+
+describe("actual host qualification scope", () => {
+  it("keeps both exact profiles with Identity as the default", () => {
+    expect(priorActualHostCaseCount(actualHostScope("identity"))).toBe(27);
+    expect(priorActualHostCaseCount(actualHostScope("identity-and-gitlab"))).toBe(
+      35,
+    );
+    expect(actualHostScope(undefined)).toBe("identity");
+  });
+
+  it("rejects unknown or empty scope instead of silently omitting cases", () => {
+    expect(() => actualHostScope("")).toThrow();
+    expect(() => actualHostScope("unknown")).toThrow();
+  });
+});
 
 describe("actual Web public failure evidence", () => {
   it("retains the primary owned location through cleanup aggregation without private error material", () => {
