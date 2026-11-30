@@ -164,6 +164,7 @@ export async function prepareActualWebEnvironment(input: {
     const migrations = await migrateActualWeb({
       reviewed: input.reviewed,
       database,
+      reuseReleaseRole: input.jointGetTok !== undefined,
       environment,
       log: join(input.logs, "migrations.log"),
       signal: input.signal,

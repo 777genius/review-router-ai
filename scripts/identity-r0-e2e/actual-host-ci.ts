@@ -8,6 +8,7 @@ import {
   readFile,
   readdir,
   realpath,
+  rm,
   writeFile,
 } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -26,6 +27,12 @@ import {
   type CapturedPhase,
 } from "./src/actual-host-ci-process.ts";
 import { runJointCi } from "./src/joint-ci.ts";
+import {
+  readActualWebReleaseRoleReceipt,
+} from "./src/actual-web-prerequisites.ts";
+import {
+  disposableReleaseMigrationRoleCleanupSql,
+} from "../self-hosted-e2e/disposable-release-role-fixture.mjs";
 
 const execute = promisify(execFile);
 const root = await realpath(
@@ -35,12 +42,16 @@ const fixture = join(root, "scripts/identity-r0-e2e");
 const producer = await realpath(resolve(required("RR_R0_IDENTITY_ROOT")));
 const artifact = join(required("RUNNER_TEMP"), "rr-actual-host-artifact");
 const temporary = join(required("RUNNER_TEMP"), "rr-actual-host-private");
+const releaseRoleReceipt = join(temporary, "disposable-release-role.json");
 await mkdir(artifact, { mode: 0o700 });
 await mkdir(temporary, { mode: 0o700 });
 const consumerPnpm = required("RR_R0_CONSUMER_PNPM");
 const producerPnpm = required("RR_R0_IDENTITY_PNPM");
 const consumerEnvironment: NodeJS.ProcessEnv = {
   ...process.env,
+  RR_R0_RELEASE_ROLE_RECEIPT: releaseRoleReceipt,
+  AUTH_TEST_POSTGRES_ADMIN_URL:
+    "postgres://postgres:postgres@127.0.0.1:5433/postgres",
   PATH: dirname(consumerPnpm) + ":" + (process.env.PATH ?? ""),
 };
 const producerEnvironment: NodeJS.ProcessEnv = {
@@ -325,6 +336,15 @@ try {
     producer: initialProducer,
   });
   disposalEligible = true;
+  assert.equal(
+    await sql(
+      "consumer-release-role-before",
+      consumerContainer,
+      "SELECT count(*) FROM pg_roles WHERE rolname IN " +
+        "('reviewrouter_release_schema_owner','reviewrouter_release_migration')",
+    ),
+    "0",
+  );
   await phase(
     "producer-install",
     producerPnpm,
@@ -682,6 +702,50 @@ try {
       assert.deepEqual(after, basicDatabases);
       databaseEvidence.push({ phase: "disposed", role, before, after });
     }
+    const releaseRole = await readActualWebReleaseRoleReceipt(
+      releaseRoleReceipt,
+      required("SOURCE_REVISION"),
+    ).catch((error: unknown) => {
+      if (
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ENOENT"
+      )
+        return undefined;
+      throw error;
+    });
+    if (failure === null) assert.ok(releaseRole !== undefined);
+    if (releaseRole !== undefined) {
+      assert.equal(
+        await sql(
+          "consumer-release-owner-identity",
+          consumerContainer,
+          "SELECT oid::text FROM pg_roles " +
+            "WHERE rolname='reviewrouter_release_schema_owner'",
+        ),
+        releaseRole.schemaOwnerOid,
+      );
+      await sql(
+        "consumer-release-role-disposal",
+        consumerContainer,
+        disposableReleaseMigrationRoleCleanupSql(releaseRole.roleOid),
+      );
+      await rm(releaseRoleReceipt);
+    }
+    assert.equal(
+      await sql(
+        "consumer-release-role-after",
+        consumerContainer,
+        "SELECT count(*) FROM pg_roles " +
+          "WHERE rolname='reviewrouter_release_migration'",
+      ),
+      "0",
+    );
+    databaseEvidence.push({
+      phase: "release-role-disposed",
+      receipt: releaseRole ?? null,
+      passed: true,
+    });
     databasePassed = true;
   } catch {
     failure ??= { stage: "database-disposal", errorClass: "Error" };

@@ -1,9 +1,17 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { lstat, readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { createHash, randomBytes } from "node:crypto";
+import { lstat, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import type { Pool } from "pg";
-import { identitySource } from "./config.ts";
+import {
+  disposableBefore87HandoffSql,
+  disposableFreshDatabasePreflightSql,
+  disposableFullChainVerificationSql,
+  disposableReleaseMigrationRoleSql,
+  disposableReleasePairPreflightSql,
+  writeDisposableMigrationCatalog,
+} from "../../self-hosted-e2e/disposable-release-role-fixture.mjs";
+import { identitySource, required } from "./config.ts";
 import { command } from "./process.ts";
 import type { ReviewedWebSource } from "./actual-web-source.ts";
 
@@ -214,9 +222,122 @@ export async function verifyActualWebPrerequisites(input: {
   return { authorityPostgresVersion: String(postgresql.versionNumber) };
 }
 
+interface ActualWebReleaseRoleReceipt {
+  readonly sourceCommit: string;
+  readonly roleOid: string;
+  readonly schemaOwnerOid: string;
+}
+
+export async function readActualWebReleaseRoleReceipt(
+  path: string,
+  sourceCommit: string,
+): Promise<ActualWebReleaseRoleReceipt> {
+  assert.equal(resolve(path), path);
+  assert.equal(await realpath(path), path);
+  const metadata = await lstat(path);
+  assert.ok(metadata.isFile() && metadata.size > 0 && metadata.size <= 1_024);
+  assert.equal(metadata.mode & 0o777, 0o600);
+  const value: unknown = JSON.parse(await readFile(path, "utf8"));
+  assert.ok(value !== null && typeof value === "object");
+  assert.deepEqual(Object.keys(value).sort(), [
+    "roleOid",
+    "schemaOwnerOid",
+    "sourceCommit",
+  ]);
+  assert.ok(
+    "sourceCommit" in value &&
+      value.sourceCommit === sourceCommit &&
+      "roleOid" in value &&
+      typeof value.roleOid === "string" &&
+      "schemaOwnerOid" in value &&
+      typeof value.schemaOwnerOid === "string",
+  );
+  assert.match(value.roleOid, /^[1-9][0-9]*$/u);
+  assert.match(value.schemaOwnerOid, /^[1-9][0-9]*$/u);
+  return {
+    sourceCommit,
+    roleOid: value.roleOid,
+    schemaOwnerOid: value.schemaOwnerOid,
+  };
+}
+
+async function prepareActualWebReleaseRole(input: {
+  readonly reviewed: ReviewedWebSource;
+  readonly database: Pool;
+  readonly reuseReleaseRole: boolean;
+}): Promise<ActualWebReleaseRoleReceipt> {
+  await input.database.query(disposableFreshDatabasePreflightSql);
+  // This module also belongs to the pre-install CI bootstrap. Load pg only
+  // when the real environment is already installed and ready for migration.
+  const { Client } = await import("pg");
+  const admin = new Client({
+    connectionString: required("AUTH_TEST_POSTGRES_ADMIN_URL"),
+    application_name: "actual-web-release-role-owner",
+    connectionTimeoutMillis: 2_000,
+    query_timeout: 5_000,
+  });
+  const path = required("RR_R0_RELEASE_ROLE_RECEIPT");
+  const sourceCommit = input.reviewed.manifest.commit;
+  let receipt: ActualWebReleaseRoleReceipt | undefined;
+  let primary: { error: unknown } | undefined;
+  try {
+    await admin.connect();
+    if (input.reuseReleaseRole) {
+      receipt = await readActualWebReleaseRoleReceipt(path, sourceCommit);
+    } else {
+      await admin.query("BEGIN");
+      await admin.query(
+        disposableReleaseMigrationRoleSql(
+          randomBytes(36).toString("base64url"),
+        ),
+      );
+    }
+    const roles = await admin.query<{
+      roleOid: string;
+      schemaOwnerOid: string;
+    }>(
+      'SELECT migration.oid::text AS "roleOid", ' +
+        'owner.oid::text AS "schemaOwnerOid" ' +
+        "FROM pg_roles migration CROSS JOIN pg_roles owner " +
+        "WHERE migration.rolname='reviewrouter_release_migration' " +
+        "AND owner.rolname='reviewrouter_release_schema_owner'",
+    );
+    assert.equal(roles.rowCount, 1);
+    const role = roles.rows[0];
+    assert.ok(role !== undefined);
+    const observed = { sourceCommit, ...role };
+    if (input.reuseReleaseRole) {
+      assert.deepEqual(observed, receipt);
+    } else {
+      // Persist the exact OIDs before committing role creation. A failed
+      // write rolls the role back; an uncertain commit retains its receipt.
+      await writeFile(path, JSON.stringify(observed) + "\n", {
+        flag: "wx",
+        mode: 0o600,
+      });
+      await admin.query("COMMIT");
+      receipt = await readActualWebReleaseRoleReceipt(path, sourceCommit);
+    }
+    await input.database.query(disposableReleasePairPreflightSql);
+  } catch (error) {
+    primary = { error };
+    if (!input.reuseReleaseRole)
+      await Promise.allSettled([admin.query("ROLLBACK")]);
+  } finally {
+    const closed = await Promise.allSettled([admin.end()]);
+    const result = closed[0];
+    if (primary === undefined && result?.status === "rejected")
+      primary = { error: result.reason };
+  }
+  if (primary !== undefined) throw primary.error;
+  assert.ok(receipt !== undefined);
+  return receipt;
+}
+
 export async function migrateActualWeb(input: {
   readonly reviewed: ReviewedWebSource;
   readonly database: Pool;
+  readonly reuseReleaseRole: boolean;
   readonly environment: NodeJS.ProcessEnv;
   readonly log: string;
   readonly signal: AbortSignal;
@@ -227,15 +348,41 @@ export async function migrateActualWeb(input: {
     ),
   );
   assert.ok(migrations.length >= 179);
-  await command(
-    process.execPath,
-    ["scripts/migrate-deploy.mjs"],
-    join(input.reviewed.root, "packages/platform/db"),
-    input.log,
-    input.environment,
-    180_000,
-    input.signal,
-  );
+  const releaseRole = await prepareActualWebReleaseRole(input);
+  const catalog = writeDisposableMigrationCatalog("before87");
+  let primary: { error: unknown } | undefined;
+  try {
+    await command(
+      "prisma",
+      ["migrate", "deploy", "--config", catalog],
+      join(input.reviewed.root, "packages/platform/db"),
+      input.log + ".before87",
+      input.environment,
+      180_000,
+      input.signal,
+    );
+    await input.database.query(disposableBefore87HandoffSql);
+    await command(
+      process.execPath,
+      ["scripts/migrate-deploy.mjs"],
+      join(input.reviewed.root, "packages/platform/db"),
+      input.log,
+      input.environment,
+      180_000,
+      input.signal,
+    );
+    await input.database.query(disposableFullChainVerificationSql);
+  } catch (error) {
+    primary = { error };
+  } finally {
+    const removed = await Promise.allSettled([
+      rm(dirname(catalog), { recursive: true, force: true }),
+    ]);
+    const result = removed[0];
+    if (primary === undefined && result?.status === "rejected")
+      primary = { error: result.reason };
+  }
+  if (primary !== undefined) throw primary.error;
   const rows = await input.database.query<{
     migration_name: string;
     checksum: string;
@@ -262,5 +409,6 @@ export async function migrateActualWeb(input: {
     passed: true,
     count: migrations.length,
     names: rows.rows.map((row) => row.migration_name),
+    releaseRole,
   };
 }
