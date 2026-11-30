@@ -198,6 +198,10 @@ async function discover(page: Page, seed: GitLabFixtureSeed): Promise<void> {
     page.getByRole("button", { name: "Find projects", exact: true }).click(),
   ]);
   const body = await responseJson(response);
+  assert.deepEqual(
+    Object.keys(record(response.request().postDataJSON())).sort(),
+    ["sourceUrl", "workspaceId"],
+  );
   assert.ok(Array.isArray(body.projects));
   const projects = body.projects.map(record);
   assert.deepEqual(
@@ -427,26 +431,64 @@ export async function exerciseGitLabProductBrowser(input: {
           await projectCheckbox(page, seed.controlProject.path).isChecked(),
           false,
         );
-        assert.equal(
-          await page.locator("#gitlab-review-token").inputValue(),
-          "",
+        const reviewCredential = page.getByLabel(
+          "Project or group review token",
+          { exact: true },
         );
+        const install = page.getByRole("button", {
+          name: "Install ReviewRouter",
+          exact: true,
+        });
+        assert.equal(await reviewCredential.inputValue(), "");
+        assert.equal(await reviewCredential.getAttribute("type"), "password");
+        assert.ok(await install.isDisabled(), "gitlab_fixture_review_required");
         await page.screenshot({
           path: join(screens, "gitlab-setup-resumed.png"),
           fullPage: true,
         });
-        await page.locator("#gitlab-review-token").fill(seed.reviewToken);
-        const [response] = await Promise.all([
+        await reviewCredential.fill(seed.reviewToken);
+        assert.ok(await install.isEnabled(), "gitlab_fixture_review_ready");
+        await reviewCredential.focus();
+        await page.keyboard.press("Tab");
+        assert.ok(
+          await install.evaluate((element) => element === document.activeElement),
+          "gitlab_fixture_review_keyboard",
+        );
+        const [response, commandRequest] = await Promise.all([
           page.waitForResponse(
             (response) =>
               response.url() === origin + "/api/dashboard/gitlab/install" &&
               response.request().method() === "POST",
           ),
-          page
-            .getByRole("button", { name: "Install ReviewRouter", exact: true })
-            .click(),
+          page.waitForRequest(
+            (request) =>
+              request.url() === origin + "/api/dashboard/gitlab/codex-command" &&
+              request.method() === "POST",
+          ),
+          install.click(),
         ]);
         const result = await responseJson(response);
+        const installationBody = record(response.request().postDataJSON());
+        assert.deepEqual(Object.keys(installationBody).sort(), [
+          "reviewToken",
+          "selectedProjectIds",
+          "sourceUrl",
+          "workspaceId",
+        ]);
+        assert.ok(
+          installationBody.reviewToken === seed.reviewToken,
+          "gitlab_fixture_review_credential_bound",
+        );
+        const commandBody = record(commandRequest.postDataJSON());
+        assert.deepEqual(Object.keys(commandBody).sort(), [
+          "installationId",
+          "workspaceId",
+        ]);
+        assert.ok(
+          commandBody.workspaceId === original.workspaceId &&
+            commandBody.installationId === result.installationId,
+          "gitlab_fixture_codex_request_minimal",
+        );
         assert.equal(result.requested, 1);
         assert.equal(result.succeeded, 1);
         assert.equal(result.failed, 0);
@@ -454,6 +496,10 @@ export async function exerciseGitLabProductBrowser(input: {
         await page
           .getByRole("heading", { name: "GitLab is connected", exact: true })
           .waitFor();
+        assert.ok(
+          !(await page.locator("body").innerText()).includes(seed.reviewToken),
+          "gitlab_fixture_review_credential_hidden",
+        );
         const rows = await readGitLabGrants(database, original, seed);
         assertGitLabActiveGrant(rows, "inventory", original, seed);
         const spent = rows.find((row) => row.purpose === "setup");

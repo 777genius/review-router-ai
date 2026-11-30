@@ -55,7 +55,7 @@ export async function finishGitLabConsent(input: {
     [
       gitLabTestProfile.productCallbackUrl,
       gitLabTestProfile.protocolCallbackUrl,
-    ].includes(input.callbackUrl),
+    ].some((allowed) => allowed === input.callbackUrl),
   );
   const callback = new URL(input.callbackUrl);
   if (input.productReturnPath !== undefined)
