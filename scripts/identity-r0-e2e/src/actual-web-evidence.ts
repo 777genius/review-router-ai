@@ -157,12 +157,20 @@ const failureCodes = new Map<string, string>([
   ["gitlab_fixture_readiness_timeout", "gitlab-readiness-timeout"],
   ["gitlab_fixture_readiness_probe_shape", "gitlab-readiness-probe-shape"],
   ...["local", "host"].flatMap((endpoint) =>
-    ["unobserved", "ready", "transport", "body", "403", "404", "502", "503", "http"].map(
-      (state): [string, string] => [
-        "gitlab_fixture_readiness_" + endpoint + "_" + state,
-        "gitlab-readiness-" + endpoint + "-" + state,
-      ],
-    ),
+    [
+      "unobserved",
+      "ready",
+      "transport",
+      "body",
+      "403",
+      "404",
+      "502",
+      "503",
+      "http",
+    ].map((state): [string, string] => [
+      "gitlab_fixture_readiness_" + endpoint + "_" + state,
+      "gitlab-readiness-" + endpoint + "-" + state,
+    ]),
   ),
   ["gitlab_fixture_services_stop_failed", "gitlab-services-stop-failed"],
   ["gitlab_fixture_shutdown_sigkill", "gitlab-shutdown-sigkill"],

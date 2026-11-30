@@ -381,7 +381,11 @@ export async function startOwnedGitLab(input: {
             }
             const stopped = record((await assertContainer(true)).State);
             assert.equal(stopped.Running, false);
-            assert.equal(stopped.OOMKilled, false, "gitlab_fixture_container_oom");
+            assert.equal(
+              stopped.OOMKilled,
+              false,
+              "gitlab_fixture_container_oom",
+            );
             assert.notEqual(
               stopped.ExitCode,
               137,
