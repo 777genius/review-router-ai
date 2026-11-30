@@ -33,11 +33,7 @@ describe("dashboard source association", () => {
   it("reads the local user's explicit GitHub association without changing a GitLab sign-in identity", async () => {
     const { prisma, findUnique } = fixture(null, 123n);
     await expect(
-      readDashboardUserBySource(
-        "gitlab",
-        "gitlab-7",
-        prisma,
-      ),
+      readDashboardUserBySource("gitlab", "gitlab-7", prisma),
     ).resolves.toEqual({
       id: "local-user",
       githubUserId: "123",
@@ -61,5 +57,4 @@ describe("dashboard source association", () => {
       readDashboardUserBySource("github", "456", prisma),
     ).rejects.toThrow("github_connection_owner_conflict");
   });
-
 });

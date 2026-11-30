@@ -19,10 +19,7 @@ export function readDashboardUserBySourceIdentity(
         input.externalUserId,
         prisma,
       )
-    : findDashboardUserBySource(
-        input.sourceProvider,
-        input.externalUserId,
-      );
+    : findDashboardUserBySource(input.sourceProvider, input.externalUserId);
 }
 
 /** SCM metadata comes from the user's grant, without relabeling their sign-in identity. */

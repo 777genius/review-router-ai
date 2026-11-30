@@ -231,7 +231,7 @@ describe("trusted historical96 checkout reader", () => {
     },
   ])(
     "validates $name before returning the unchanged frozen historical96",
-    ({ name, rows, count }) => {
+    ({ rows, count }) => {
       expect(rows).toHaveLength(count);
       if (count === 182)
         expect(rows.slice(-6).map((row) => row.migrationName)).toEqual(

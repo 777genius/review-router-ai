@@ -103,5 +103,4 @@ describe("SCM consent generation in ordinary sign-in", () => {
     });
     expect(JSON.stringify(result)).not.toContain("private-");
   });
-
 });

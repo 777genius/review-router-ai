@@ -123,5 +123,4 @@ describe("PrismaUserRepository authority boundary", () => {
       }),
     ).rejects.toThrow("external_identity_owner_conflict");
   });
-
 });

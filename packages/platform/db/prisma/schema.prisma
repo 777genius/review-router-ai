@@ -368,15 +368,15 @@ model CentralClosedAccountFence {
 }
 
 model UserExternalIdentity {
-  id               String      @id @default(cuid())
-  userId           String
-  provider         ScmProvider
-  externalUserId   String
-  login            String
-  primaryEmail     String?
-  avatarUrl        String?
-  createdAt        DateTime    @default(now())
-  updatedAt        DateTime    @updatedAt
+  id             String      @id @default(cuid())
+  userId         String
+  provider       ScmProvider
+  externalUserId String
+  login          String
+  primaryEmail   String?
+  avatarUrl      String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -394,22 +394,22 @@ model GitHubConsentSessionFence {
 
 // Finite, one-use product consent; it never authenticates or creates a User.
 model GitHubConnectionIntent {
-  stateDigest               String    @id @db.Char(64)
-  userId                    String
-  sessionDigest             String    @db.Char(64)
-  appSlug                   String    @db.VarChar(256)
-  clientId                  String    @db.VarChar(256)
-  callbackUrl               String    @db.VarChar(2048)
-  purpose                   String    @db.VarChar(32)
-  expectedRevision          Int?
-  expectedGithubUserId      BigInt?
-  encryptedVerifier         String?
-  status                    String    @db.VarChar(16)
-  createdAt                 DateTime  @db.Timestamptz(3)
-  expiresAt                 DateTime  @db.Timestamptz(3)
-  claimedAt                 DateTime? @db.Timestamptz(3)
-  completedAt               DateTime? @db.Timestamptz(3)
-  user                      User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  stateDigest          String    @id @db.Char(64)
+  userId               String
+  sessionDigest        String    @db.Char(64)
+  appSlug              String    @db.VarChar(256)
+  clientId             String    @db.VarChar(256)
+  callbackUrl          String    @db.VarChar(2048)
+  purpose              String    @db.VarChar(32)
+  expectedRevision     Int?
+  expectedGithubUserId BigInt?
+  encryptedVerifier    String?
+  status               String    @db.VarChar(16)
+  createdAt            DateTime  @db.Timestamptz(3)
+  expiresAt            DateTime  @db.Timestamptz(3)
+  claimedAt            DateTime? @db.Timestamptz(3)
+  completedAt          DateTime? @db.Timestamptz(3)
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([userId, appSlug, expiresAt])
   @@index([sessionDigest, status])

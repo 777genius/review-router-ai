@@ -103,7 +103,8 @@ const withdrawnGitLabMigrations = [
       "2601fc81e067cb0804f5e74011c3ac2e22af64da65880ecac144eca5dda35e4a",
   },
 ];
-const readJoinedCheckout182Inventory = () => readRenderManagedCheckoutInventory();
+const readJoinedCheckout182Inventory = () =>
+  readRenderManagedCheckoutInventory();
 // Preserve the qualified Identity178 and main179 predecessors by their exact names.
 const readIdentityCheckout178Inventory = () =>
   readJoinedCheckout182Inventory().filter(
