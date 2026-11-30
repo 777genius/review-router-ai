@@ -16,6 +16,7 @@ import {
 } from "./config.ts";
 import { command, ready, start, type OwnedProcess } from "./process.ts";
 import { writeRealm } from "./realm.ts";
+import { actualWebEnvironmentStages } from "./actual-web-evidence.ts";
 import { actualWebAppSlug, actualWebScmClient } from "./actual-web-consent.ts";
 import {
   migrateActualWeb,
@@ -112,6 +113,7 @@ export async function prepareActualWebEnvironment(input: {
         "actual_web_environment_cleanup_failed",
       );
   };
+  let stage: (typeof actualWebEnvironmentStages)[number] = "database-preflight";
   try {
     for (const [index, pool] of pools.entries()) {
       const version = await pool.query<{ server_version_num: string }>(
@@ -161,6 +163,7 @@ export async function prepareActualWebEnvironment(input: {
       GITHUB_APP_CLIENT_SECRET: randomBytes(32).toString("hex"),
       IDENTITY_CONNECTIONS_UI_NETWORK_LOG: networkLog,
     };
+    stage = "consumer-migrations";
     const migrations = await migrateActualWeb({
       reviewed: input.reviewed,
       database,
@@ -169,6 +172,7 @@ export async function prepareActualWebEnvironment(input: {
       log: join(input.logs, "migrations.log"),
       signal: input.signal,
     });
+    stage = "authority-migrations";
     await authorityDatabase.query(
       await readFile(
         join(
@@ -178,6 +182,7 @@ export async function prepareActualWebEnvironment(input: {
         "utf8",
       ),
     );
+    stage = "realm-materialization";
     const directory = join(input.keycloak, "data/import");
     await mkdir(directory, { recursive: true });
     assert.deepEqual(await readdir(directory), []);
@@ -255,6 +260,7 @@ export async function prepareActualWebEnvironment(input: {
       KC_HOSTNAME: new URL(issuer).origin,
       KC_CACHE: "local",
     };
+    stage = "keycloak-build";
     await command(
       join(input.keycloak, "bin/kc.sh"),
       ["build", "--db=postgres"],
@@ -264,6 +270,7 @@ export async function prepareActualWebEnvironment(input: {
       180_000,
       input.signal,
     );
+    stage = "keycloak-start";
     const provider = await start(
       join(input.keycloak, "bin/kc.sh"),
       ["start", "--optimized", "--import-realm"],
@@ -273,6 +280,7 @@ export async function prepareActualWebEnvironment(input: {
       "keycloak",
     );
     children.push({ name: "keycloak", owner: provider });
+    stage = "keycloak-readiness";
     await ready(
       issuer + "/.well-known/openid-configuration",
       provider,
@@ -281,6 +289,7 @@ export async function prepareActualWebEnvironment(input: {
     assert.deepEqual(Object.keys(input.lifecycle.identityEnvironment), [
       "IDENTITY_LIFECYCLE_RECIPIENTS_JSON",
     ]);
+    stage = "identity-start";
     const authority = await start(
       process.execPath,
       ["apps/server/dist/main.js"],
@@ -310,6 +319,7 @@ export async function prepareActualWebEnvironment(input: {
       },
     );
     children.push({ name: "identity", owner: authority });
+    stage = "identity-readiness";
     await ready(identityOrigin + "/health/ready", authority, input.signal);
     return {
       database,
@@ -328,15 +338,16 @@ export async function prepareActualWebEnvironment(input: {
       },
     };
   } catch (error) {
+    const primary = new Error("actual_web_environment_" + stage, { cause: error });
     const cleanup = await Promise.allSettled([close()]);
     const failures = cleanup.flatMap((result) =>
       result.status === "rejected" ? [result.reason] : [],
     );
     throw failures.length
       ? new AggregateError(
-          [error, ...failures],
+          [primary, ...failures],
           "actual_web_environment_failed",
         )
-      : error;
+      : primary;
   }
 }

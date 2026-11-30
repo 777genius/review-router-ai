@@ -36,57 +36,128 @@ const ownedFiles = [
   "joint-ci.ts",
 ] as const;
 
+export const actualWebEnvironmentStages = [
+  "database-preflight",
+  "consumer-migrations",
+  "authority-migrations",
+  "realm-materialization",
+  "keycloak-build",
+  "keycloak-start",
+  "keycloak-readiness",
+  "identity-start",
+  "identity-readiness",
+] as const;
+
+interface FailureDetail {
+  readonly errorClass: string;
+  readonly code?: string;
+  readonly frames?: readonly { file: string; line: number; column: number }[];
+  readonly causes?: readonly FailureDetail[];
+  readonly causesTruncated?: true;
+}
+
+const failureCodes = new Map<string, string>([
+  ...actualWebEnvironmentStages.map(
+    (stage): [string, string] => [
+      "actual_web_environment_" + stage,
+      "environment-" + stage,
+    ],
+  ),
+  ["R0 native prerequisite command failed", "native-command-failed"],
+  ["R0 process exited before readiness", "process-exited-before-readiness"],
+  ["R0 native process did not become ready", "process-readiness-deadline"],
+  ["R0 owned process group did not terminate", "process-group-remained"],
+  [
+    "R0 child required forced termination; cleanup was incomplete",
+    "process-forced-termination",
+  ],
+  ["R0 child reported unsuccessful shutdown", "process-shutdown-failed"],
+  ["actual_web_database_clients_remain", "database-clients-remained"],
+  ["actual_web_environment_failed", "environment-and-cleanup-failed"],
+  ["actual_web_environment_cleanup_failed", "environment-cleanup-failed"],
+]);
+
+function failureFrames(error: Error) {
+  const frames: { file: string; line: number; column: number }[] = [];
+  for (const line of (error.stack ?? "")
+    .slice(0, 16_384)
+    .split("\n")
+    .slice(1, 33)) {
+    const match =
+      /\/scripts\/identity-r0-e2e\/src\/([a-z-]+\.ts):([0-9]{1,7}):([0-9]{1,7})\)?$/u.exec(
+        line,
+      );
+    if (
+      !match?.[1] ||
+      !match[2] ||
+      !match[3] ||
+      !ownedFiles.some((name) => name === match[1])
+    )
+      continue;
+    const record = {
+      file: match[1],
+      line: Number(match[2]),
+      column: Number(match[3]),
+    };
+    if (
+      record.line < 1 ||
+      record.column < 1 ||
+      frames.some(
+        (value) =>
+          value.file === record.file &&
+          value.line === record.line &&
+          value.column === record.column,
+      )
+    )
+      continue;
+    frames.push(record);
+    if (frames.length === 4) break;
+  }
+  return frames;
+}
+
+/** Fixed codes and owned source locations only; never messages, pipes or URLs. */
 export function actualWebFailure(stage: string, error: unknown) {
   assert.match(stage, /^[a-zA-Z0-9-]{1,80}$/u);
-  const errorClass =
-    error instanceof Error &&
-    [
+  const seen = new Set<Error>();
+  const describe = (value: unknown, depth: number): FailureDetail => {
+    if (!(value instanceof Error)) return { errorClass: "Error" };
+    if (seen.has(value) || seen.size >= 8)
+      return { errorClass: "Error", causesTruncated: true };
+    seen.add(value);
+    const errorClass = [
       "Error",
       "TypeError",
       "RangeError",
       "AssertionError",
       "TimeoutError",
-    ].includes(error.name)
-      ? error.name
+      "AggregateError",
+    ].includes(value.name)
+      ? value.name
       : "Error";
-  const frames: { file: string; line: number; column: number }[] = [];
-  if (error instanceof Error) {
-    for (const line of (error.stack ?? "")
-      .slice(0, 16_384)
-      .split("\n")
-      .slice(1, 33)) {
-      const match =
-        /\/scripts\/identity-r0-e2e\/src\/([a-z-]+\.ts):([0-9]{1,7}):([0-9]{1,7})\)?$/u.exec(
-          line,
-        );
-      if (
-        !match?.[1] ||
-        !match[2] ||
-        !match[3] ||
-        !ownedFiles.some((name) => name === match[1])
-      )
-        continue;
-      const record = {
-        file: match[1],
-        line: Number(match[2]),
-        column: Number(match[3]),
-      };
-      if (
-        record.line < 1 ||
-        record.column < 1 ||
-        frames.some(
-          (value) =>
-            value.file === record.file &&
-            value.line === record.line &&
-            value.column === record.column,
-        )
-      )
-        continue;
-      frames.push(record);
-      if (frames.length === 4) break;
-    }
-  }
-  return { stage, errorClass, ...(frames.length ? { frames } : {}) };
+    const code = failureCodes.get(value.message);
+    const frames = failureFrames(value);
+    const candidates: unknown[] = [];
+    if (value.cause !== undefined) candidates.push(value.cause);
+    if (value instanceof AggregateError)
+      candidates.push(...value.errors.slice(0, 4));
+    const causes =
+      depth < 3
+        ? candidates.slice(0, 4).map((cause) => describe(cause, depth + 1))
+        : [];
+    const truncated =
+      candidates.length > 4 ||
+      (value instanceof AggregateError && value.errors.length > 4) ||
+      (depth >= 3 && candidates.length > 0);
+    return {
+      errorClass,
+      ...(code === undefined ? {} : { code }),
+      ...(frames.length ? { frames } : {}),
+      ...(causes.length ? { causes } : {}),
+      ...(truncated ? { causesTruncated: true as const } : {}),
+    };
+  };
+  return { stage, ...describe(error, 0) };
 }
 
 const nativeNames = ["missing", "connected", "signout-error"].flatMap((state) =>
