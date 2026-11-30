@@ -350,7 +350,9 @@ async function run(): Promise<void> {
     if (authority !== undefined) {
       try {
         serverNetwork = readServerNetworkEvidence(authority.networkLog);
-        catalogFixture = readOfflineCatalogReceipts(authority.catalogFixtureLog);
+        catalogFixture = readOfflineCatalogReceipts(
+          authority.catalogFixtureLog,
+        );
         assertServerNetworkQuiet(authority.networkLog);
       } catch (error) {
         failure ??= actualWebFailure("joint-server-network-shutdown", error);

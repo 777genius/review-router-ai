@@ -33,7 +33,8 @@ function refuse(
   throw new Error("identity_connections_ui_external_http_blocked");
 }
 
-const catalogFixtureLog = process.env.IDENTITY_CONNECTIONS_UI_CATALOG_FIXTURE_LOG;
+const catalogFixtureLog =
+  process.env.IDENTITY_CONNECTIONS_UI_CATALOG_FIXTURE_LOG;
 const originalFetch = globalThis.fetch;
 globalThis.fetch = (input, init) => {
   // Actual-host qualification exercises the genuine catalog fallback. This

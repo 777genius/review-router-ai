@@ -100,7 +100,9 @@ async function run(): Promise<void> {
     checkNetwork("server-network-after-" + name);
     if (name === "actual-route-rsc-and-dashboard") {
       assert.ok(environment !== undefined);
-      const receipts = readOfflineCatalogReceipts(environment.catalogFixtureLog);
+      const receipts = readOfflineCatalogReceipts(
+        environment.catalogFixtureLog,
+      );
       assert.ok(receipts["models-dev"] > 0 && receipts.openrouter > 0);
     }
     completed.push(name);
@@ -361,7 +363,9 @@ async function run(): Promise<void> {
     if (environment !== undefined) {
       try {
         serverNetwork = readServerNetworkEvidence(environment.networkLog);
-        catalogFixture = readOfflineCatalogReceipts(environment.catalogFixtureLog);
+        catalogFixture = readOfflineCatalogReceipts(
+          environment.catalogFixtureLog,
+        );
         assertServerNetworkQuiet(environment.networkLog);
       } catch (error) {
         failure ??= actualWebFailure("server-network-shutdown", error);
