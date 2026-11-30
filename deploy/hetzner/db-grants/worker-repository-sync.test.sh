@@ -624,9 +624,39 @@ SQL
     sleep 0.1
   done
   [ "$gate_sessions_ready" = true ] || fail "runtime sessions did not connect before gate closure"
+  # Seed after ordinary ACL convergence so closure must remove all six grants.
+  gate_extra_role_helper_execute_count() {
+    database -qAt <<'SQL'
+SELECT CASE WHEN count(*) = 6 AND count(allowed) = 6
+  THEN (count(*) FILTER (WHERE allowed))::text ELSE 'invalid' END
+FROM (
+  SELECT pg_catalog.has_function_privilege(runtime.role_oid::oid, helper.helper_oid::oid, 'EXECUTE') AS allowed
+  FROM (VALUES
+    ('reviewrouter_codex_effect_authority'::regrole),
+    ('reviewrouter_comment_token_custody'::regrole)
+  ) AS runtime(role_oid)
+  CROSS JOIN (VALUES
+    ('public.rr_installation_inventory_advance(text,text,bigint)'::regprocedure),
+    ('public.rr_removed_installation_unselect_repositories(text)'::regprocedure),
+    ('public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)'::regprocedure)
+  ) AS helper(helper_oid)
+) AS privileges;
+SQL
+  }
+  owner > /dev/null <<'SQL'
+GRANT EXECUTE ON FUNCTION
+  public.rr_installation_inventory_advance(text,text,bigint),
+  public.rr_removed_installation_unselect_repositories(text),
+  public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)
+ TO reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
+SQL
+  [ "$(gate_extra_role_helper_execute_count)" = 6 ] ||
+    fail "closed gate extra-role fixture did not seed all six helper EXECUTE grants"
   { echo 'BEGIN;'; cat "$INSTALLATION_GATE_SQL"; echo 'COMMIT;'; } |
     owner -v DBNAME=review_router_dimy > "$WORK/owner-closed-gate.log" 2>&1 ||
     { cat "$WORK/owner-closed-gate.log" >&2; fail "owner could not close the generated runtime gate"; }
+  [ "$(gate_extra_role_helper_execute_count)" = 0 ] ||
+    fail "closed gate retained extra-role helper EXECUTE or lost a privilege probe"
   [ "$(database -qAt -c "SELECT has_database_privilege('reviewrouter_api',current_database(),'CONNECT') OR has_database_privilege('reviewrouter_worker',current_database(),'CONNECT') OR has_database_privilege('public',current_database(),'CONNECT')")" = f ] ||
     fail "closed fixture retained runtime or PUBLIC CONNECT"
   cat >&8 <<'SQL'
