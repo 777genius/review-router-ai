@@ -3303,7 +3303,7 @@ async function fixture(
           executionRef,
           accountRef: "account-1",
           authorizationEpoch: 1,
-          deadline,
+          deadline: intent.deadline,
           state: "active",
         },
       });
@@ -3323,7 +3323,7 @@ async function fixture(
               executionRef,
               accountRef: "account-1",
               authorizationEpoch: 1,
-              deadline,
+              deadline: intent.deadline,
               state: "active",
             },
           },
@@ -3338,7 +3338,7 @@ async function fixture(
             bindingRevision: intent.bindingRevision,
             profileId: intent.profileId,
             limits: intent.limits,
-            expiresAt: deadline,
+            expiresAt: intent.deadline,
           },
         }),
       );
@@ -4325,6 +4325,122 @@ it("retains an unknown native close and denies the old run without replay", asyn
   }
 });
 
+it("recovers 16 retained sessions after six failed closes", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  const base = await fixture(MiB, 0, 16);
+  const f = { ...base, relay: base.restartRelay(16, 6) };
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const sentinel = "SECRET_SENTINEL_DO_NOT_LOG";
+  try {
+    for (let i = 1; i <= 16; i++) {
+      const id = `authorization-${i}`;
+      expect(await streamRun(f, id)).toBe("stream");
+      f.revoke(id);
+    }
+    f.setCloseResponseOverride((operationId) => ({
+      status: 503,
+      body: {
+        code: "upstream_failure",
+        traceRef: sentinel,
+        operationRef: operationId,
+        effect: "effect_unknown",
+        retry: { kind: "never" },
+      },
+    }));
+
+    await expect(streamRun(f, "authorization-17")).rejects.toMatchObject({
+      code: "relay_saturated",
+      effect: "not_dispatched",
+    });
+    expect(f.nativeCloses).toHaveLength(6);
+    expect(f.intents).toHaveLength(16);
+    expect(f.requestRefs).toHaveLength(16);
+    const retained = [...f.nativeExecutions.values()];
+    expect(retained).toEqual(Array(16).fill("active"));
+    const firstClose = f.nativeCloseOperationIds[0];
+    const batches = warn.mock.calls.filter(
+      ([event]) => event === reclaimBatchEvent,
+    );
+    expect(batches).toEqual([
+      [
+        reclaimBatchEvent,
+        expect.objectContaining({
+          retainedBefore: 16,
+          retainedAfter: 16,
+          budget: 6,
+          visited: 6,
+          closeStarted: 6,
+          closeFailedCauseUnknown: 6,
+          closeReturnedOutcomeUnknown: 0,
+        }),
+      ],
+    ]);
+    const failures = warn.mock.calls
+      .filter(([event]) => event === "review_run_gateway_close_failure")
+      .map(([, data]) => data);
+    const refs = Array.from({ length: 6 }, (_, index) => {
+      const id = `authorization-${index + 1}`;
+      return {
+        authorizationRef: createHash("sha256")
+          .update(JSON.stringify(["rr-relay-authorization/v1", id]))
+          .digest("hex"),
+        sessionRef: createHash("sha256")
+          .update(JSON.stringify(["rr-relay-session/v1", id, null]))
+          .digest("hex"),
+      };
+    });
+    const phases = ["remote_close", "cleanup_preparation", "reclaim_close"];
+    expect(failures).toEqual(
+      refs.flatMap((ref) =>
+        phases.map((phase) =>
+          expect.objectContaining({
+            ...ref,
+            phase,
+            errorKind: "gateway",
+            category: "dependency_unavailable",
+            sdkCode: "safe_error",
+            diagnosticCode: "upstream_failure",
+            httpStatus: 503,
+            effect: "effect_unknown",
+          }),
+        ),
+      ),
+    );
+    expect(new Set(refs.map(({ sessionRef }) => sessionRef)).size).toBe(6);
+    for (const secret of [
+      sentinel,
+      "authorization-1",
+      "local-control-token",
+      "local-execution-token",
+      "rr-close-",
+    ])
+      expect(JSON.stringify(failures)).not.toContain(secret);
+
+    // The next pressure batch may reclaim a different owner. The original
+    // failed close must independently retain its operation identity on retry.
+    f.setCloseResponseOverride();
+    expect(await streamRun(f, "authorization-17")).toBe("stream");
+    expect(f.nativeCloses).toHaveLength(7);
+    expect(f.intents).toHaveLength(17);
+    expect(f.requestRefs).toHaveLength(17);
+    await expect(
+      f.relay.closeRun("authorization-1", "cancelled"),
+    ).resolves.toMatchObject({ state: "applied" });
+    expect(f.nativeCloseOperationIds.at(-1)).toBe(firstClose);
+    expect(f.intents).toHaveLength(17);
+    expect(f.requestRefs).toHaveLength(17);
+  } finally {
+    f.setCloseResponseOverride();
+    try {
+      await f.relay.shutdown();
+      await base.relay.shutdown();
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
+  }
+}, 20000);
+
 it("shares one close under concurrent capacity pressure and admits at most one new run", async () => {
   const f = await fixture(MiB, 0, 1);
   const log = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -4439,6 +4555,26 @@ it.each([
       expect(write).toHaveBeenCalledTimes(
         mode === "parent_write_failure" ? 1 : 0,
       );
+      if (mode === "parent_write_failure") {
+        const entries = log.mock.calls
+          .filter(([event]) => event === "review_run_gateway_close_failure")
+          .map(([, data]) => data);
+        expect(entries).toEqual([
+          expect.objectContaining({
+            phase: "termination_write",
+            authorizationRef: expect.stringMatching(/^[a-f0-9]{64}$/),
+            errorKind: "Error",
+          }),
+          expect.objectContaining({
+            phase: "reclaim_close",
+            authorizationRef: expect.stringMatching(/^[a-f0-9]{64}$/),
+            sessionRef: expect.stringMatching(/^[a-f0-9]{64}$/),
+          }),
+        ]);
+        expect(JSON.stringify(entries)).not.toContain(
+          "synthetic_secret_parent_write_failure",
+        );
+      }
       expect(f.nativeCloses).toEqual([]);
       expect([...f.nativeExecutions.values()]).toEqual(["active"]);
       expect(f.intents).toHaveLength(1);
@@ -4965,6 +5101,80 @@ it("v4 pressure still reclaims an exact retained close after all automatic retri
     } finally {
       factory.mockRestore();
       revoke.mockRestore();
+      vi.useRealTimers();
+    }
+  }
+});
+
+it("reuses the applied ACK after cleanup failure and bearer expiry", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  const f = await fixture(MiB, 0, 1, 5000, undefined, undefined, 9, undefined, {
+    models: ["gpt-5.6-sol"],
+    independentAllocations: true,
+  });
+  const originalFailure = new Error("synthetic_binding_cleanup_failure");
+  const completeCleanup = vi
+    .fn()
+    .mockRejectedValueOnce(originalFailure)
+    .mockResolvedValue(undefined);
+  Object.defineProperty(f.bindings, "completeCleanup", {
+    configurable: true,
+    value: completeCleanup,
+  });
+  try {
+    await streamRun(f, "authorization-1", "reviewer-0");
+    f.revoke("authorization-1");
+    await expect(f.relay.closeRun("authorization-1", "cancelled")).rejects.toBe(
+      originalFailure,
+    );
+
+    // The applied remote operation is real within the fixture. Failed local
+    // cleanup must retain the slot until the exact durable write succeeds.
+    expect([...f.nativeExecutions.values()]).toEqual(["closed"]);
+    expect(f.nativeCloses).toHaveLength(1);
+    expect(f.intents).toHaveLength(1);
+    expect(f.requestRefs).toHaveLength(1);
+    expect(completeCleanup).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(f.authorization().maxExpiresAt.getTime() + 1);
+    const laterDeadline = new Date(Date.now() + 120_000);
+    const laterSnapshot = JSON.parse(
+      f.authorization("authorization-2").runtimeSnapshotCanonicalJson!,
+    );
+    f.overrides.set("authorization-2", {
+      expiresAt: laterDeadline,
+      maxExpiresAt: laterDeadline,
+      runtimeSnapshotCanonicalJson: canonicalJson({
+        ...laterSnapshot,
+        deadline: laterDeadline.toISOString(),
+      }),
+    });
+    f.setCloseResponseOverride((operationId) => ({
+      status: 401,
+      body: {
+        code: "unauthenticated",
+        traceRef: "trace-1",
+        operationRef: operationId,
+        effect: "not_dispatched",
+        retry: { kind: "never" },
+      },
+    }));
+    await expect(streamRun(f, "authorization-2", "reviewer-0")).resolves.toBe(
+      "stream",
+    );
+    expect(completeCleanup).toHaveBeenCalledTimes(2);
+    const cleanupCalls = completeCleanup.mock.calls;
+    expect(cleanupCalls[1]).toEqual(cleanupCalls[0]);
+    expect(f.nativeCloses).toHaveLength(1);
+    expect(f.operationReads).toHaveLength(0);
+    expect(f.intents).toHaveLength(2);
+    expect(f.requestRefs).toHaveLength(2);
+    expect([...f.nativeExecutions.values()]).toEqual(["closed", "active"]);
+  } finally {
+    f.setCloseResponseOverride();
+    try {
+      await f.relay.shutdown();
+    } finally {
       vi.useRealTimers();
     }
   }
@@ -6647,6 +6857,24 @@ it.each(["unknown", "http503", "timeout", "binding_failure"] as const)(
         binding_failure: { phase: "binding_cleanup", category: "other" },
       } as const;
       expect(diagnostics).toEqual([expected[mode]]);
+      if (mode === "binding_failure") {
+        const failures = warn.mock.calls
+          .filter(([event]) => event === "review_run_gateway_close_failure")
+          .map(([, data]) => data);
+        expect(failures).toEqual([
+          expect.objectContaining({
+            phase: "binding_cleanup",
+            authorizationRef: expect.stringMatching(/^[a-f0-9]{64}$/),
+            sessionRef: expect.stringMatching(/^[a-f0-9]{64}$/),
+            errorKind: "Error",
+          }),
+          expect.objectContaining({ phase: "cleanup_preparation" }),
+          expect.objectContaining({ phase: "reclaim_close" }),
+        ]);
+        expect(JSON.stringify(failures)).not.toContain(
+          "SECRET_SENTINEL_DO_NOT_LOG",
+        );
+      }
       const log = JSON.stringify(diagnostics);
       for (const value of [
         "SECRET_SENTINEL_DO_NOT_LOG",
