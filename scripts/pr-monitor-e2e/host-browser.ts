@@ -275,12 +275,24 @@ async function authorizedRoutes() {
   const githubBefore = github.requests.length;
   assert.equal(await status(endpoint), 401);
   assert.equal(await status(endpoint, foreign.header), 403);
+  const eventQuery = new URLSearchParams(query);
+  eventQuery.set("actorId", scope.actorId);
   const deniedStream = await globalThis.fetch(
-    `${app.url}/api/dashboard/pr-monitor/events?${query}`,
+    `${app.url}/api/dashboard/pr-monitor/events?${eventQuery}`,
     { signal: globalThis.AbortSignal.timeout(15_000) },
   );
   assert.equal(deniedStream.status, 200);
   assert.equal(await deniedStream.text(), "event: denied\ndata: {}\n\n");
+  eventQuery.set("actorId", "stale-session-actor");
+  const staleActor = await globalThis.fetch(
+    `${app.url}/api/dashboard/pr-monitor/events?${eventQuery}`,
+    {
+      headers: { cookie: viewer.header },
+      signal: globalThis.AbortSignal.timeout(15_000),
+    },
+  );
+  assert.equal(staleActor.status, 200);
+  assert.equal(await staleActor.text(), "event: denied\ndata: {}\n\n");
   assert.equal(provider.calls(), before);
   assert.equal(github.requests.length, githubBefore);
   const permitted = await globalThis.fetch(endpoint, {
@@ -310,6 +322,10 @@ async function authorizedRoutes() {
     );
   assert(exchanges.length > 0);
   for (const exchange of exchanges) {
+    assert.equal(
+      exchange.path,
+      `/app/installations/${installationId}/access_tokens`,
+    );
     assert.deepEqual(exchange.tokenRequest?.repository_ids, [repositoryId]);
     assert.deepEqual(exchange.tokenRequest?.permissions, {
       actions: "read",

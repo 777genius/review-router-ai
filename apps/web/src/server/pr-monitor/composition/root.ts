@@ -67,7 +67,7 @@ export async function loadPrMonitorSnapshot(
   const reader = await createPrMonitorReader(
     await createInstallationTransport(host, scope),
   );
-  const result = await reader.get({
+  let result = await reader.get({
     pullRequest: {
       repository: {
         provider: "github",
@@ -78,6 +78,23 @@ export async function loadPrMonitorSnapshot(
     },
     ...(signal ? { signal } : {}),
   });
+  // A pull-specific 404 is indistinguishable from repository loss at GitHub.
+  // Only preserve the repository scope after a fresh authorized list probe.
+  if (!result.ok && result.error.kind === "not_found") {
+    const probe = await reader.list({
+      repository: {
+        provider: "github",
+        owner: scope.repository.owner,
+        repo: scope.repository.name,
+      },
+      ...(signal ? { signal } : {}),
+    });
+    if (!probe.ok) {
+      if (["not_found", "unauthorized", "forbidden"].includes(probe.error.kind))
+        throw new PrMonitorAccessError(403);
+      result = { ok: false, error: probe.error };
+    }
+  }
   await revalidatePrMonitorScope(host, scope);
   return { scope: publicPrMonitorScope(scope), result };
 }

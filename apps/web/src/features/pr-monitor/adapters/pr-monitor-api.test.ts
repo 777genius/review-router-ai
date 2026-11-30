@@ -98,6 +98,25 @@ describe("PR Monitor browser boundary", () => {
       ).rejects.toMatchObject({ status: 403 });
     },
   );
+  it("keeps a verified missing pull distinct from repository denial", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            scope,
+            result: {
+              ok: false,
+              error: { kind: "not_found", message: "", retryAt: null },
+            },
+          }),
+        ),
+      ),
+    );
+    await expect(
+      fetchPrMonitorSnapshot(scope, 999, new AbortController().signal),
+    ).rejects.toMatchObject({ status: 404 });
+  });
   it("rejects private snapshots with authorization-related partial issues", async () => {
     vi.stubGlobal(
       "fetch",

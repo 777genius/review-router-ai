@@ -27,7 +27,10 @@ import {
 } from "./pr-monitor/adapters/access";
 import { prMonitorHost } from "./pr-monitor-host";
 import { readPrMonitorRevision } from "./pr-monitor/adapters/event-cursor";
-import { loadPrMonitorBootstrap } from "./pr-monitor/composition/root";
+import {
+  loadPrMonitorBootstrap,
+  loadPrMonitorSnapshot,
+} from "./pr-monitor/composition/root";
 
 const actor = {
   userId: "actor_a",
@@ -171,6 +174,38 @@ describe("PR Monitor live workspace and repository authority on PostgreSQL", () 
       status: 403,
     });
   });
+});
+
+describe("PR Monitor missing pull authority on PostgreSQL", () => {
+  it.each([200, 403, 404, 503])(
+    "distinguishes a missing pull with list probe status %i",
+    async (status) => {
+      const request = vi.fn().mockImplementation(async (route: string) => ({
+        status: route.includes("/pulls/999") ? 404 : status,
+        headers: {},
+        data: [],
+      }));
+      identity.octokit.mockResolvedValue({ request });
+      const read = loadPrMonitorSnapshot(
+        prMonitorHost,
+        "team_a",
+        "repository_a",
+        999,
+      );
+      if (status === 403 || status === 404) {
+        await expect(read).rejects.toMatchObject({ status: 403 });
+      } else if (status === 200) {
+        await expect(read).resolves.toMatchObject({
+          result: { ok: false, error: { kind: "not_found" } },
+        });
+      } else {
+        const { result } = await read;
+        expect(result.ok).toBe(false);
+        if (!result.ok) expect(result.error.kind).not.toBe("not_found");
+      }
+      expect(request).toHaveBeenCalledTimes(2);
+    },
+  );
 });
 
 describe("PR Monitor bounded bootstrap authority on PostgreSQL", () => {

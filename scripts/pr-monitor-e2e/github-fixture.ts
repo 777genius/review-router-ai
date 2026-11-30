@@ -68,7 +68,9 @@ export function createGitHubFixture(
     let body: unknown;
     if (endpoint.endsWith("/pulls")) body = [pull];
     else if (endpoint.endsWith("/pulls/3")) body = pull;
-    else if (endpoint.endsWith("/check-runs"))
+    else if (endpoint.endsWith("/check-runs")) {
+      if (!endpoint.endsWith(`/commits/${head}/check-runs`))
+        throw new Error("Unexpected check-runs head: " + endpoint);
       body = {
         total_count: 1,
         check_runs: [
@@ -86,7 +88,7 @@ export function createGitHubFixture(
           },
         ],
       };
-    else if (endpoint.endsWith("/statuses")) body = [];
+    } else if (endpoint.endsWith("/statuses")) body = [];
     else if (endpoint.endsWith("/reviews"))
       body = [
         {

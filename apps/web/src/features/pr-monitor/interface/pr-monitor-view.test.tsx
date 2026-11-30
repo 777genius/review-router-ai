@@ -246,9 +246,13 @@ describe("PR Monitor interactions", () => {
       failedReads[url.includes("/snapshot?") ? "snapshot" : "list"]++;
       return new Response(null, { status: 503 });
     });
-    const clock = vi
-      .spyOn(Date, "now")
-      .mockReturnValue(Date.parse(now) + 31_000);
+    const updatedAt = Math.max(
+      view.client.getQueryState(prMonitorListKey(scope, "seed-a"))
+        ?.dataUpdatedAt ?? 0,
+      view.client.getQueryState(prMonitorSnapshotKey(scope, "seed-a", 3))
+        ?.dataUpdatedAt ?? 0,
+    );
+    const clock = vi.spyOn(Date, "now").mockReturnValue(updatedAt + 31_000);
     try {
       await chooseRepository("fixture/sample");
       await waitFor(() => expect(failedReads.list).toBeGreaterThan(0));

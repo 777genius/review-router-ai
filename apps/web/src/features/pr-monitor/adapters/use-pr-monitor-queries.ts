@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import {
   useInfiniteQuery,
   useQuery,
@@ -173,32 +173,38 @@ export function usePrMonitorQueries(options: {
       { cancelRefetch: false },
     );
   }, [client, repositoryKey, access.isActive, blockedError]);
+  const reconciling = useRef(0);
   const reconcile = useCallback(async () => {
     if (!access.isActive() || blockedError()) return false;
-    // Let reads already in flight finish without aborting the provider.
-    // Then request a fresh observation for this invalidation.
-    await client.refetchQueries(
-      { queryKey: repositoryKey, type: "active", fetchStatus: "fetching" },
-      { cancelRefetch: false },
-    );
-    if (!access.isActive() || blockedError()) return false;
-    await client.invalidateQueries(
-      { queryKey: repositoryKey },
-      { cancelRefetch: false, throwOnError: true },
-    );
-    const active = client
-      .getQueryCache()
-      .findAll({ queryKey: repositoryKey, type: "active" });
-    return (
-      access.isActive() &&
-      !blockedError() &&
-      active.length > 0 &&
-      active.every(
-        (query) =>
-          query.state.status === "success" &&
-          query.state.fetchStatus === "idle",
-      )
-    );
+    reconciling.current++;
+    try {
+      // Let reads already in flight finish without aborting the provider.
+      // Then request a fresh observation for this invalidation.
+      await client.refetchQueries(
+        { queryKey: repositoryKey, type: "active", fetchStatus: "fetching" },
+        { cancelRefetch: false },
+      );
+      if (!access.isActive() || blockedError()) return false;
+      await client.invalidateQueries(
+        { queryKey: repositoryKey },
+        { cancelRefetch: false, throwOnError: true },
+      );
+      const active = client
+        .getQueryCache()
+        .findAll({ queryKey: repositoryKey, type: "active" });
+      return (
+        access.isActive() &&
+        !blockedError() &&
+        active.length > 0 &&
+        active.every(
+          (query) =>
+            query.state.status === "success" &&
+            query.state.fetchStatus === "idle",
+        )
+      );
+    } finally {
+      reconciling.current--;
+    }
   }, [client, repositoryKey, access.isActive, blockedError]);
   const { state: live, reconciledRevision } = usePrMonitorEvents(
     scope,
@@ -222,6 +228,7 @@ export function usePrMonitorQueries(options: {
       if (
         access.isActive() &&
         !blockedError() &&
+        reconciling.current === 0 &&
         !list.isFetching &&
         list.hasNextPage
       )

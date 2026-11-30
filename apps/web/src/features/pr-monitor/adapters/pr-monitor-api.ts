@@ -85,16 +85,28 @@ export function safePrMonitorError(error: unknown): ReaderError {
   return { kind: "unknown", message: messages.unknown, retryAt: null };
 }
 
-export function unwrapPrMonitorResult<T>(result: ReaderResult<T>): T {
+export function unwrapPrMonitorResult<T>(
+  result: ReaderResult<T>,
+  missingPull = false,
+): T {
   if (!result || typeof result !== "object" || typeof result.ok !== "boolean")
     throw new PrMonitorRequestError(503);
-  if (!result.ok) throw readerFailure(result.error);
+  if (!result.ok) throw readerFailure(result.error, missingPull);
   return result.value;
 }
 
-function readerFailure(error: ReaderError): PrMonitorRequestError {
+function readerFailure(
+  error: ReaderError,
+  missingPull = false,
+): PrMonitorRequestError {
   const safe = safePrMonitorError(new PrMonitorRequestError(502, error));
-  return new PrMonitorRequestError(accessWasLost(safe.kind) ? 403 : 502, safe);
+  const status =
+    missingPull && safe.kind === "not_found"
+      ? 404
+      : accessWasLost(safe.kind)
+        ? 403
+        : 502;
+  return new PrMonitorRequestError(status, safe);
 }
 
 const accessWasLost = (
@@ -141,7 +153,10 @@ async function read<T>(
     payload.scope.repositoryId !== scope.repositoryId
   )
     throw new PrMonitorRequestError(409);
-  return unwrapPrMonitorResult(payload.result);
+  return unwrapPrMonitorResult(
+    payload.result,
+    path === "/api/dashboard/pr-monitor/snapshot",
+  );
 }
 
 export const fetchPrMonitorList = (
