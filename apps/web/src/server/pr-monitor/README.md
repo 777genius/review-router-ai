@@ -94,8 +94,9 @@ without a production App, deployment, external repository or user credentials.
 
 Production rollout first satisfies the existing
 [webhook fence deployment prerequisites](../../../../../ai-docs/deployments/2026-11-27-webhook-effect-fence.md),
-including schema, grants and the controlled writer drain. The monitor introduces
-no additional migration, and does not authorize replay of retained receipts.
+including schema, grants and the controlled writer drain. The additive migration
+`000172_pr_monitor_revision_index` indexes installation/status/revision on the
+existing delivery table and does not authorize replay of retained receipts.
 
 The existing Foundation source-dependency gate governs the complete new API
 feature, Web server feature, Web client feature, and the reused private query

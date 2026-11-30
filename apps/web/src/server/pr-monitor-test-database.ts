@@ -29,6 +29,7 @@ export async function createPrMonitorDatabase() {
       "000165_webhook_effect_fence",
       "000167_webhook_recovery_intent",
       "000168_webhook_receipt_order_indexes",
+      "000172_pr_monitor_revision_index",
     ]) {
       await database.exec(
         await readFile(

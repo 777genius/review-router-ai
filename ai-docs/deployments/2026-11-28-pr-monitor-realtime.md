@@ -4,7 +4,8 @@
 - Goal: open the workspace's Pull requests section, inspect the shared CI, review
   and merge timeline, and refresh it after verified GitHub App events.
 - Affected services: API and Web. Existing delivery and webhook fence ownership
-  are reused; the monitor adds no schema of its own.
+  are reused; the monitor adds only an ordered index to the existing delivery
+  table.
 - Implementation: branch `feat/pr-monitor-app-realtime-20261128`; publication and
   final qualification are recorded with the implementation PR.
 - Library source: `777genius/pr-monitor` commit
@@ -13,7 +14,7 @@
 - Dependencies: existing signed-in dashboard identity, an active workspace,
   selected GitHub repositories, the existing configured GitHub App installation,
   and its read permissions for pull requests, checks and Actions.
-- Last updated: `2026-11-28`.
+- Last updated: `2026-11-30`.
 
 ## Environment status
 
@@ -47,6 +48,9 @@ This release depends on the upstream
 migrations `000165`, `000167` and `000168`, required grants and the controlled
 fleet drain. Inspect that registry's actual environment status before rollout.
 No claim that these prerequisites are deployed follows from their merge to main.
+The additional `000172_pr_monitor_revision_index` migration adds an ordered
+installation/status/revision index on the existing delivery table without
+rewriting retained rows. Apply it during the same authorized writer drain.
 
 No additional App or OAuth flow is created. GitHub reads use the existing
 installation Octokit factory and its guarded test transport. The host validates
@@ -101,8 +105,9 @@ A saved subscription is not a live-path receipt.
    repeat a completed settings change without evidence it has drifted.
 4. Include API and Web in one authorized coherent release using the
    [release process](../operations/07-environments-and-release-management.md)
-   and the fence task's controlled cutover. The monitor adds no further migration
-   or activation command. Reconcile actual images and source references.
+   and the fence task's controlled cutover. Apply the additive revision index
+   during the migration step; no monitor activation command is required.
+   Reconcile actual images and source references.
 5. Verify the cases below against the deployed target and record durable,
    secret-free evidence before marking that environment deployed.
 
@@ -164,8 +169,8 @@ Before retrying rollout, inspect the actual API/Web versions and all unfinished
 deployment tasks for that release. Roll back through the existing release
 procedure together with the upstream fence task's rollback restrictions. Do not
 restore an old unfenced API writer without its required admission closure and
-drain. The monitor needs no schema reversal, but that does not relax the fence
-migration's custody guarantees. Do not replay installation or provider side
+drain. The additive monitor index can remain on rollback, but that does not
+relax the fence migration's custody guarantees. Do not replay installation or provider side
 effects to repair the dashboard.
 
 ## Related links

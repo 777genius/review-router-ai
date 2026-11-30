@@ -311,6 +311,16 @@ describe("PR Monitor bounded bootstrap authority on PostgreSQL", () => {
 });
 
 describe("PR Monitor committed signed delivery cursor on PostgreSQL", () => {
+  it("installs the ordered delivery lookup index in the maintained migration closure", async () => {
+    const result = await fixture.database.query<{ indexdef: string }>(
+      "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'GitHubWebhookDelivery_installation_revision_idx'",
+    );
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]?.indexdef).toContain(
+      '("installationId", status, "updatedAt" DESC, id DESC)',
+    );
+  });
+
   it("excludes other installations/repositories and unverified, pending, failed, or unsupported events", async () => {
     const scope = await authorizePrMonitorRepository(
       prMonitorHost,

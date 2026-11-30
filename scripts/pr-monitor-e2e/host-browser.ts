@@ -638,12 +638,21 @@ async function browserFlow(
       .getByRole("button", { name: "Refresh", exact: true })
       .isDisabled(),
   );
-  await withDatabase(database.databaseUrl, async (client) => {
-    await client.query(
-      'DELETE FROM "WorkspaceMember" WHERE "workspaceId"=$1 AND "userId"=$2',
-      [scope.workspaceId, scope.actorId],
-    );
-  });
+  await withDatabase(
+    database.databaseUrl,
+    async (client) => {
+      await client.query(
+        'DELETE FROM "WorkspaceMember" WHERE "workspaceId"=$1 AND "userId"=$2',
+        [scope.workspaceId, scope.actorId],
+      );
+    },
+    {
+      connectionTimeoutMillis: 5_000,
+      statement_timeout: 5_000,
+      lock_timeout: 3_000,
+      query_timeout: 7_000,
+    },
+  );
   await page.getByRole("button", { name: "Reload access" }).waitFor();
   assert.equal(
     await page.getByRole("region", { name: "CI lane", exact: true }).count(),
