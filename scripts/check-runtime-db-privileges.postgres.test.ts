@@ -41,8 +41,7 @@ const workerRepositoryWriteGrants = (["INSERT", "UPDATE"] as const).map(
       throw new Error("privilege_postgres_fixture_grant_missing");
     const columns = grant[1].split(",").map((entry) => {
       const column = /^"([A-Za-z][A-Za-z0-9]*)"$/.exec(entry.trim())?.[1];
-      if (!column)
-        throw new Error("privilege_postgres_fixture_column_invalid");
+      if (!column) throw new Error("privilege_postgres_fixture_column_invalid");
       return column;
     });
     if (
@@ -604,8 +603,7 @@ describe.skipIf(!enabled)(
             expect(actual.rows[0]?.owner).toBe(owner);
             const report = await run(role, role);
             const ownerFailures = report.currentPrivileges.failures.filter(
-              (failure) =>
-                failure.capability === repositoryWebhook + ".owner",
+              (failure) => failure.capability === repositoryWebhook + ".owner",
             );
             expect(ownerFailures).toEqual(
               mode === "dormant"
@@ -695,7 +693,10 @@ describe.skipIf(!enabled)(
           expect(effective.rows).toEqual([
             { table_allowed: false, any_allowed: true, column_allowed: false },
           ]);
-          const report = await run("reviewrouter_worker", "reviewrouter_worker");
+          const report = await run(
+            "reviewrouter_worker",
+            "reviewrouter_worker",
+          );
           expect(report.currentPrivileges.status).toBe("fail");
           expect(report.currentPrivileges.failures).toEqual([
             {
@@ -746,6 +747,17 @@ describe.skipIf(!enabled)(
           await admin!.query(
             `REVOKE ${privilege} ON public."RepositoryConnection" FROM reviewrouter_worker`,
           );
+          // A table REVOKE also removes the matching column grants.
+          await admin!.query(
+            workerRepositoryWriteGrants
+              .map(({ statement }) => statement)
+              .join("\n"),
+          );
+          const restored = await run(
+            "reviewrouter_worker",
+            "reviewrouter_worker",
+          );
+          expect(reportPassed(restored), JSON.stringify(restored)).toBe(true);
         } catch (error) {
           errors.push(error);
         }

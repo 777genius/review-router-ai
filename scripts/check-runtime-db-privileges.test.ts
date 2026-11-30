@@ -284,9 +284,8 @@ describe("runtime capability verifier stdin contract", () => {
     expect(result.status).toBe(1);
     expect(result.report?.currentPrivileges.status).toBe("fail");
     expect(result.report?.currentPrivileges.failures).toEqual(
-      Array.from(
-        { length: "missingCapability" in input ? 2 : 1 },
-        () => expect.objectContaining({ code }),
+      Array.from({ length: "missingCapability" in input ? 2 : 1 }, () =>
+        expect.objectContaining({ code }),
       ),
     );
     expect(result.report?.historicalPermissionFailures.status).toBe("clear");

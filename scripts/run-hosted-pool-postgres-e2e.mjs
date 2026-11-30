@@ -215,7 +215,10 @@ try {
       runMigrationDeploy(rehearsalDirectory, migrationDatabaseUrl);
     }
     addMigration(rehearsalDirectory, installationRuntimeAuthorityMigration);
-    addMigration(rehearsalDirectory, repositoryWebhookMutationAuthorityMigration);
+    addMigration(
+      rehearsalDirectory,
+      repositoryWebhookMutationAuthorityMigration,
+    );
     applySkillsCatalogMigration(rehearsalDirectory, migrationDatabaseUrl);
 
     const migrationCount = await countAppliedMigrations(migrationDatabaseUrl);
@@ -236,7 +239,10 @@ try {
     applyCodexOAuthV5Migrations(rehearsalDirectory, databaseUrl);
     await applyPublicEligibilityMigration(rehearsalDirectory, databaseUrl);
     addMigration(rehearsalDirectory, installationRuntimeAuthorityMigration);
-    addMigration(rehearsalDirectory, repositoryWebhookMutationAuthorityMigration);
+    addMigration(
+      rehearsalDirectory,
+      repositoryWebhookMutationAuthorityMigration,
+    );
     applySkillsCatalogMigration(rehearsalDirectory, databaseUrl);
     await applyProductionRuntimeAcl(databaseUrl, database);
     await prepareProviderScopeConcurrencyReleaseAuthority(databaseUrl);

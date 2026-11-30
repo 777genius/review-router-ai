@@ -597,8 +597,12 @@ describe("canonical exclusive release migration caller", () => {
     expect(block).toContain(
       "owner.rolname = 'reviewrouter_release_schema_owner' AND NOT owner.rolcanlogin",
     );
-    expect(block).toContain(
-      "pg_catalog.pg_has_role('reviewrouter_api', 'reviewrouter_release_schema_owner', 'SET')",
+    const normalizedBlock = block?.replace(/\s+/gu, " ");
+    expect(normalizedBlock).toContain(
+      "OR EXISTS ( SELECT 1 FROM pg_catalog.pg_roles reachable WHERE pg_catalog.pg_has_role('reviewrouter_api', reachable.oid, 'SET') AND pg_catalog.pg_has_role(reachable.oid, 'reviewrouter_release_schema_owner', 'USAGE') ) THEN",
+    );
+    expect(normalizedBlock).toContain(
+      "OR (owner.rolname = 'reviewrouter' AND NOT owner.rolsuper AND NOT EXISTS ( SELECT 1 FROM pg_catalog.pg_roles reachable WHERE pg_catalog.pg_has_role('reviewrouter_api', reachable.oid, 'SET') AND pg_catalog.pg_has_role(reachable.oid, owner.oid, 'USAGE') )",
     );
     expect(activationAuthorityProvisioningSql()).toContain(
       "WHEN proname='rr_repository_webhook_apply' THEN role_kind='api' AND argument_types='text, text, text, bigint, text, text, text, text, text, timestamp without time zone, boolean, timestamp without time zone, jsonb'",

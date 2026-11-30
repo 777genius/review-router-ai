@@ -149,6 +149,7 @@ webhook_metadata_applies() {
   # The signed HTTP fixture separately proves the real delivery claim path.
   database -U reviewrouter_api -v webhook_label="$label" > "$WORK/webhook-$label.log" 2>&1 <<'SQL' || { cat "$WORK/webhook-$label.log" >&2; fail "webhook mutation failed for $label"; }
 BEGIN;
+SET LOCAL TIME ZONE 'UTC';
 SELECT set_config('reviewrouter.test_webhook_label', :'webhook_label', true);
 UPDATE public."GitHubWebhookFence" SET "effectTransactionId"=txid_current()
   WHERE "deliveryId"='repository-webhook-acl';
@@ -158,7 +159,7 @@ DECLARE expected_selected boolean;
 DECLARE applied integer;
 BEGIN
   IF session_user <> 'reviewrouter_api' THEN RAISE EXCEPTION 'actual API LOGIN required'; END IF;
-  SELECT "lastSyncedAt", selected INTO expected_sync, expected_selected
+  SELECT "lastSyncedAt" AT TIME ZONE 'UTC', selected INTO expected_sync, expected_selected
     FROM public."RepositoryConnection" WHERE id='repo-webhook-acl';
   applied := public.rr_repository_webhook_apply(
     'repository-webhook-acl',repeat('a',64),repeat('b',64),1,repeat('c',64),
@@ -312,6 +313,7 @@ SQL
     -v effective_role="$effective_role" -v switch_role="$switch_role" \
     -v helper="$helper" -v webhook_probe="$webhook_probe" <<'SQL'
 BEGIN;
+SET LOCAL TIME ZONE 'UTC';
 \if :switch_role
 SET LOCAL ROLE :"effective_role";
 \endif
@@ -323,7 +325,7 @@ UPDATE public."GitHubWebhookFence" SET "effectTransactionId"=txid_current()
 SELECT public.rr_repository_webhook_apply(
   'repository-webhook-acl',repeat('a',64),repeat('b',64),1,repeat('c',64),
   'repo-webhook-acl','workspace-1','installation-webhook',NULL,
-  (SELECT "lastSyncedAt" FROM public."RepositoryConnection" WHERE id='repo-webhook-acl'),
+  (SELECT "lastSyncedAt" AT TIME ZONE 'UTC' FROM public."RepositoryConnection" WHERE id='repo-webhook-acl'),
   (SELECT selected FROM public."RepositoryConnection" WHERE id='repo-webhook-acl'),
   (clock_timestamp() AT TIME ZONE 'UTC')::timestamp,
   '{"kind":"metadata","fields":{"name":"cross-runtime-probe"}}'::jsonb);
