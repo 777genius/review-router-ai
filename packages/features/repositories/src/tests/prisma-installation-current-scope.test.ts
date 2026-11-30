@@ -22,6 +22,14 @@ function fixture() {
         events.push("identity-time");
         return [{ fencedAt: new Date("2026-09-14T00:00:00.000Z") }];
       }
+      if (text.includes("rr_installation_inventory_advance")) {
+        events.push("inventory-complete");
+        return [{ advanced: true }];
+      }
+      if (text.includes("rr_removed_installation_unselect_repositories")) {
+        events.push("unselect");
+        return [{ count: 2n }];
+      }
       events.push("guard");
       expect(text).toContain("pg_advisory_xact_lock(");
       expect("values" in sql ? sql.values : []).toEqual([
@@ -98,6 +106,7 @@ function fixture() {
     return [];
   });
   const prisma = {
+    $connect: vi.fn(),
     $transaction: vi.fn(async (work: (tx: unknown) => Promise<unknown>) => {
       events.push("begin");
       // Each retry/unit gets an authentic distinct transaction lifetime.
@@ -217,10 +226,7 @@ describe("actual installation/inventory current-scope writers", () => {
       "cache-delete",
       "commit",
     ]);
-    expect(f.tx.repositoryConnection.updateMany).toHaveBeenCalledWith({
-      where: { installationId: "installation" },
-      data: { selected: false },
-    });
+    expect(f.events.filter((event) => event === "unselect")).toHaveLength(1);
   });
   it("guards missing uninstall and preserves its no-op", async () => {
     const f = fixture();

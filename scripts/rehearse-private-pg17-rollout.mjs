@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import { canonicalPrismaDatabaseUrl } from "../packages/platform/db/src/canonical-prisma-database-url.ts";
 import {
   isSanitizedDiagnosticError,
   sanitizedDiagnosticError,
@@ -372,6 +373,15 @@ const preReleaseMigrationBoundary = Object.freeze({
     "000162_inventory_ruleset_revisions",
     "000163_usage_retention_index",
     "000164_ruleset_create_uncertainty",
+    "000165_attested_model_request_retry",
+    "000165_installation_sync_latest_index",
+    "000165_webhook_effect_fence",
+    "000166_repository_health_latest_index",
+    "000167_webhook_recovery_intent",
+    "000168_webhook_receipt_order_indexes",
+    "000169_review_resolution_repository_lock",
+    "000170_installation_runtime_authority",
+    "000171_repository_webhook_mutation_authority",
     "000150_skills_catalog_security",
     "000151_review_history",
     "000152_memory_automatic_source",
@@ -1776,7 +1786,9 @@ export async function executeDisposableRehearsal(
     const sourceDatabaseCredential = join(directory, "source-database-url");
     writeFileSync(
       sourceDatabaseCredential,
-      `postgresql://postgres:${password}@127.0.0.1:${sourcePort}/review_router?sslmode=disable`,
+      canonicalPrismaDatabaseUrl(
+        `postgresql://postgres:${password}@127.0.0.1:${sourcePort}/review_router?sslmode=disable`,
+      ),
       { mode: 0o600, flag: "wx" },
     );
     writeFileSync(
@@ -2668,6 +2680,7 @@ async function verifyProductionPathRehearsal(facts) {
           PATH: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
           LANG: "C.UTF-8",
           LC_ALL: "C.UTF-8",
+          PGTZ: "UTC",
           PGHOSTADDR: "127.0.0.1",
           PGSSLMODE: "disable",
         },

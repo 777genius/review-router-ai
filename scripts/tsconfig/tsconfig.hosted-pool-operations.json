@@ -6,6 +6,7 @@
     "noEmit": true
   },
   "include": [
+    "../../scripts/write-installation-acl-test-fragment.ts",
     "../../scripts/locked-provider.pg17.real.test.ts",
     "../../scripts/lib/render-managed-workflow-cutover.test.ts",
     "../../scripts/hosted-pool-production-control.ts",

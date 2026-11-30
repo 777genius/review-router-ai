@@ -68,3 +68,13 @@ export class ConsoleLogger implements Logger {
     console.error(message, context ?? {});
   }
 }
+
+export {
+  emitFailureDiagnostic,
+  emitGitHubWebhookFailureDiagnostic,
+  projectFailureDiagnostic,
+  projectGitHubWebhookFailureDiagnostic,
+  type FailureDiagnosticContext,
+  type FailureDiagnosticStage,
+  type GitHubWebhookFailureDiagnosticContext,
+} from "./failure-diagnostic";

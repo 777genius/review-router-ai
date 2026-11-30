@@ -57,8 +57,42 @@ const reliabilityMigrationNames = [
   "000163_usage_retention_index",
   "000164_ruleset_create_uncertainty",
 ];
-const readPreIndexCheckoutInventory = () =>
+const nativeRetryMigrationName = "000165_attested_model_request_retry";
+const readScalingMigrationNames = [
+  "000165_installation_sync_latest_index",
+  "000166_repository_health_latest_index",
+];
+const webhookDeliveryMigrationNames = [
+  "000165_webhook_effect_fence",
+  "000167_webhook_recovery_intent",
+];
+const webhookReceiptOrderMigrationName = "000168_webhook_receipt_order_indexes";
+const resolutionLockMigrationName = "000169_review_resolution_repository_lock";
+const installationAuthorityMigrationName =
+  "000170_installation_runtime_authority";
+const repositoryWebhookAuthorityMigrationName =
+  "000171_repository_webhook_mutation_authority";
+const runtimeAuthorityMigrationNames = [
+  resolutionLockMigrationName,
+  installationAuthorityMigrationName,
+  repositoryWebhookAuthorityMigrationName,
+];
+const readPreRuntimeAuthorityCheckoutInventory = () =>
   readRenderManagedCheckoutInventory().filter(
+    (row) => !runtimeAuthorityMigrationNames.includes(row.migrationName),
+  );
+const applicationTailMigrationNames = [
+  nativeRetryMigrationName,
+  ...readScalingMigrationNames,
+  ...webhookDeliveryMigrationNames,
+  webhookReceiptOrderMigrationName,
+].sort();
+const readReliabilityCheckoutInventory = () =>
+  readPreRuntimeAuthorityCheckoutInventory().filter(
+    (row) => !applicationTailMigrationNames.includes(row.migrationName),
+  );
+const readPreIndexCheckoutInventory = () =>
+  readReliabilityCheckoutInventory().filter(
     (row) =>
       row.migrationName !== usageMemberReportIndexName &&
       row.migrationName !== claudeApiKeyMigrationName &&
@@ -227,6 +261,8 @@ const canonicalPrismaMigrationNames =
       name !== credentialImportMigrationName &&
       name !== nativeConnectionMigrationName &&
       !reliabilityMigrationNames.includes(name) &&
+      !applicationTailMigrationNames.includes(name) &&
+      !runtimeAuthorityMigrationNames.includes(name) &&
       name !== usageMemberReportIndexName &&
       name !== verifiedReplyMigrationName &&
       name !== gatewayAllocationsMigrationName &&
@@ -614,10 +650,218 @@ const canonicalPrefix = (count: number) =>
   canonicalPrismaMigrationNames.slice(0, count);
 
 describe("explicit checkout partition with an unchanged managed92 validator", () => {
+  it("admits exact checkout176 and merged checkout179 with every qualified runtime predecessor", () => {
+    const merged = readRenderManagedCheckoutInventory();
+    const previous = merged.filter(
+      (row) =>
+        row.migrationName !== nativeRetryMigrationName &&
+        !readScalingMigrationNames.includes(row.migrationName),
+    );
+    expect(merged).toHaveLength(179);
+    expect(previous).toHaveLength(176);
+    for (const current of [previous, merged]) {
+      expect(current.slice(-3)).toEqual([
+        {
+          migrationName: resolutionLockMigrationName,
+          checksum:
+            "e485a42c7060276b6b8c303cc274370cef6a76c5fe68e5829f8286eae221c585",
+        },
+        {
+          migrationName: installationAuthorityMigrationName,
+          checksum:
+            "e3c97510a47608888643f068733e1b0aff4fb55a9a358e7bf0c913370eae8620",
+        },
+        {
+          migrationName: repositoryWebhookAuthorityMigrationName,
+          checksum:
+            "9d6efe05155843520a4cad347e0827f65f76b9adcbb07965e6803fef7bb47ae2",
+        },
+      ]);
+      for (const removed of [0, 1, 2, 3]) {
+        expect(
+          partitionRenderSchemaHandoffCheckout(
+            current.slice(0, current.length - removed),
+          ),
+        ).toEqual(catalog);
+      }
+      for (const migrationName of runtimeAuthorityMigrationNames) {
+        expect(() =>
+          partitionRenderSchemaHandoffCheckout(
+            current.map((row) =>
+              row.migrationName === migrationName
+                ? { ...row, checksum: "0".repeat(64) }
+                : row,
+            ),
+          ),
+        ).toThrow("checkout_extension");
+      }
+      for (const migrationName of [
+        resolutionLockMigrationName,
+        installationAuthorityMigrationName,
+        webhookReceiptOrderMigrationName,
+      ]) {
+        expect(() =>
+          partitionRenderSchemaHandoffCheckout(
+            current.filter((row) => row.migrationName !== migrationName),
+          ),
+        ).toThrow("checkout_extension");
+      }
+    }
+  });
+
+  it("rejects incomplete merged application groups beneath the runtime helpers", () => {
+    const merged = readRenderManagedCheckoutInventory();
+    for (const omitted of [
+      [nativeRetryMigrationName],
+      ...readScalingMigrationNames.map((name) => [name]),
+      readScalingMigrationNames,
+      [resolutionLockMigrationName, ...readScalingMigrationNames],
+      [installationAuthorityMigrationName, ...readScalingMigrationNames],
+      [webhookReceiptOrderMigrationName, ...readScalingMigrationNames],
+    ]) {
+      expect(() =>
+        partitionRenderSchemaHandoffCheckout(
+          merged.filter((row) => !omitted.includes(row.migrationName)),
+        ),
+      ).toThrow("checkout_extension");
+    }
+  });
+
+  it("admits complete application groups with independent native retry through checkout176", () => {
+    const complete = readPreRuntimeAuthorityCheckoutInventory();
+    expect(complete).toHaveLength(176);
+    expect(complete.slice(-6)).toEqual([
+      {
+        migrationName: nativeRetryMigrationName,
+        checksum:
+          "9cff45bd76d02ae28d0936a9160c5ae4c6c0d155cbcf51d900e3e7569fe2f58a",
+      },
+      {
+        migrationName: "000165_installation_sync_latest_index",
+        checksum:
+          "ca7d7762d40f5a9b019ddc09c69811d1d3bb8ffaaa3386db9fe375dd0c47c509",
+      },
+      {
+        migrationName: "000165_webhook_effect_fence",
+        checksum:
+          "d3f747f018080ca863c0f84f695d6fcd96bd6ef4cd4a5ef5cb2fdc84bc9674f5",
+      },
+      {
+        migrationName: "000166_repository_health_latest_index",
+        checksum:
+          "30846a3fc568e650c1ab1f295691ebe084f875090b5cd0f444dc46997d575f41",
+      },
+      {
+        migrationName: "000167_webhook_recovery_intent",
+        checksum:
+          "e207c11ca7dd836031b8849daf531eb8e56d0f62cc1f34c5c049c60f366d7124",
+      },
+      {
+        migrationName: "000168_webhook_receipt_order_indexes",
+        checksum:
+          "4fe16668e4bc946a9f26f59835f3e7c6072b8ce4cc4ffcd39d667c5faa68c68b",
+      },
+    ]);
+    const groups = [
+      [],
+      readScalingMigrationNames,
+      webhookDeliveryMigrationNames,
+      [...webhookDeliveryMigrationNames, webhookReceiptOrderMigrationName],
+      [...readScalingMigrationNames, ...webhookDeliveryMigrationNames].sort(),
+      applicationTailMigrationNames.filter(
+        (name) => name !== nativeRetryMigrationName,
+      ),
+    ];
+    for (const names of groups
+      .flatMap((names) => [names, [nativeRetryMigrationName, ...names].sort()])
+      .filter((names) => names.length > 0)) {
+      const current = complete.filter(
+        (row) =>
+          !applicationTailMigrationNames.includes(row.migrationName) ||
+          names.includes(row.migrationName),
+      );
+      expect(current).toHaveLength(170 + names.length);
+      expect(
+        current.slice(-names.length).map((row) => row.migrationName),
+      ).toEqual(names);
+      expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(catalog);
+      for (const migrationName of [...names, credentialImportMigrationName]) {
+        expect(() =>
+          partitionRenderSchemaHandoffCheckout(
+            current.map((row) =>
+              row.migrationName === migrationName
+                ? { ...row, checksum: "0".repeat(64) }
+                : row,
+            ),
+          ),
+        ).toThrow("checkout_extension");
+      }
+      for (const migrationName of [
+        ...names.filter(
+          (name) =>
+            name !== webhookReceiptOrderMigrationName &&
+            name !== nativeRetryMigrationName,
+        ),
+        nativeConnectionMigrationName,
+      ]) {
+        expect(() =>
+          partitionRenderSchemaHandoffCheckout(
+            current.filter((row) => row.migrationName !== migrationName),
+          ),
+        ).toThrow("checkout_extension");
+      }
+      expect(() =>
+        partitionRenderSchemaHandoffCheckout([
+          ...current,
+          { migrationName: "000169_unknown", checksum: "0".repeat(64) },
+        ]),
+      ).toThrow("checkout_extension");
+      expect(() =>
+        partitionRenderSchemaHandoffCheckout([
+          ...current.slice(0, -2),
+          current.at(-1)!,
+          current.at(-2)!,
+        ]),
+      ).toThrow("checkout_catalog");
+      for (const optionalName of [
+        nativeRetryMigrationName,
+        webhookReceiptOrderMigrationName,
+      ])
+        if (names.includes(optionalName))
+          expect(
+            partitionRenderSchemaHandoffCheckout(
+              current.filter((row) => row.migrationName !== optionalName),
+            ),
+          ).toEqual(catalog);
+    }
+  });
+
+  it.each(Array.from({ length: 64 }, (_, mask) => mask))(
+    "admits only complete groups and dependent receipt indexes (mask %i)",
+    (mask) => {
+      const selected = applicationTailMigrationNames.filter(
+        (_, index) => (mask & (1 << index)) !== 0,
+      );
+      const current = readPreRuntimeAuthorityCheckoutInventory().filter(
+        (row) =>
+          !applicationTailMigrationNames.includes(row.migrationName) ||
+          selected.includes(row.migrationName),
+      );
+      // Bit0 is independent native retry; 1/3 are indexes; 2/4 are webhooks.
+      // Receipt bit5 requires both webhook migrations.
+      if ([0, 1, 10, 11, 20, 21, 30, 31, 52, 53, 62, 63].includes(mask))
+        expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(catalog);
+      else
+        expect(() => partitionRenderSchemaHandoffCheckout(current)).toThrow(
+          "checkout_extension",
+        );
+    },
+  );
+
   it.each([false, true])(
     "admits only the exact reliability checkout with native intent %s",
     (withNative) => {
-      const merged = readRenderManagedCheckoutInventory();
+      const merged = readReliabilityCheckoutInventory();
       expect(merged).toHaveLength(170);
       const current = withNative
         ? merged
@@ -680,7 +924,7 @@ describe("explicit checkout partition with an unchanged managed92 validator", ()
   );
 
   it("admits only the exact concurrent-index checkout160 outside managed92 and historical96", () => {
-    const withNativeConnections = readRenderManagedCheckoutInventory().filter(
+    const withNativeConnections = readReliabilityCheckoutInventory().filter(
       (row) => !reliabilityMigrationNames.includes(row.migrationName),
     );
     expect(withNativeConnections).toHaveLength(166);
@@ -3040,7 +3284,14 @@ describe("complete filesystem checkout inventory", () => {
       migrations,
       { recursive: true },
     );
+    // Historical filesystem fixtures retain the application checkout176.
+    // The full checkout179 and prior helper tails are validated separately.
+    for (const migrationName of runtimeAuthorityMigrationNames) {
+      rmSync(join(migrations, migrationName), { recursive: true });
+    }
     if (count !== undefined) {
+      for (const name of applicationTailMigrationNames)
+        rmSync(join(migrations, name), { recursive: true });
       rmSync(join(migrations, nativeConnectionMigrationName), {
         recursive: true,
       });
@@ -3152,11 +3403,59 @@ describe("complete filesystem checkout inventory", () => {
     };
   }
 
-  it("reads merged checkout170 and every previous checkout as identical frozen92 rows", async () => {
+  it("reads standalone native retry checkout171 as identical frozen92 rows", async () => {
+    const fixture = await checkout();
+    for (const name of applicationTailMigrationNames.filter(
+      (name) => name !== nativeRetryMigrationName,
+    ))
+      rmSync(join(fixture.migrations, name), { recursive: true });
+    expect(readdirSync(fixture.migrations)).toHaveLength(171);
+    expect(fixture.read()).toEqual(catalog);
+  });
+
+  it("reads standalone index checkout172 as identical frozen92 rows", async () => {
+    const fixture = await checkout();
+    for (const name of [
+      nativeRetryMigrationName,
+      ...webhookDeliveryMigrationNames,
+      webhookReceiptOrderMigrationName,
+    ])
+      rmSync(join(fixture.migrations, name), { recursive: true });
+    expect(readdirSync(fixture.migrations)).toHaveLength(172);
+    expect(fixture.read()).toEqual(catalog);
+  });
+
+  it("reads standalone webhook checkout173 as identical frozen92 rows", async () => {
+    const fixture = await checkout();
+    for (const name of [nativeRetryMigrationName, ...readScalingMigrationNames])
+      rmSync(join(fixture.migrations, name), { recursive: true });
+    expect(readdirSync(fixture.migrations)).toHaveLength(173);
+    expect(fixture.read()).toEqual(catalog);
+  });
+
+  it("reads merged checkout176 and every previous checkout as identical frozen92 rows", async () => {
     const fixture = await checkout();
     const inventory = readdirSync(fixture.migrations).sort();
     expect(inventory).toEqual(fixture.canonical.canonicalPrismaMigrationNames);
-    expect(inventory).toHaveLength(170);
+    expect(inventory).toHaveLength(176);
+    expect(fixture.read()).toEqual(catalog);
+    rmSync(join(fixture.migrations, nativeRetryMigrationName), {
+      recursive: true,
+    });
+    expect(readdirSync(fixture.migrations)).toHaveLength(175);
+    expect(fixture.read()).toEqual(catalog);
+    rmSync(join(fixture.migrations, webhookReceiptOrderMigrationName), {
+      recursive: true,
+    });
+    expect(readdirSync(fixture.migrations)).toHaveLength(174);
+    expect(fixture.read()).toEqual(catalog);
+    for (const name of readScalingMigrationNames)
+      rmSync(join(fixture.migrations, name), { recursive: true });
+    expect(readdirSync(fixture.migrations)).toHaveLength(172);
+    expect(fixture.read()).toEqual(catalog);
+    for (const name of webhookDeliveryMigrationNames)
+      rmSync(join(fixture.migrations, name), { recursive: true });
+    expect(readdirSync(fixture.migrations)).toHaveLength(170);
     expect(fixture.read()).toEqual(catalog);
     const nativeDirectory = join(
       fixture.migrations,
@@ -3642,12 +3941,15 @@ describe("complete filesystem checkout inventory", () => {
       // their explicit names must still restore the unchanged historical gate.
       if (
         name === usageMemberReportIndexName ||
-        name === credentialImportMigrationName
+        name === credentialImportMigrationName ||
+        name === nativeConnectionMigrationName
       ) {
         expect(() => fixture.read()).toThrow("checkout_extension");
         const extensions = [
-          nativeConnectionMigrationName,
-          ...reliabilityMigrationNames,
+          ...applicationTailMigrationNames,
+          ...(name === nativeConnectionMigrationName
+            ? []
+            : [nativeConnectionMigrationName, ...reliabilityMigrationNames]),
           ...(name === usageMemberReportIndexName
             ? [
                 credentialImportMigrationName,
@@ -3674,8 +3976,11 @@ describe("complete filesystem checkout inventory", () => {
             extensionBytes,
           );
         }
-      } else if (name === nativeConnectionMigrationName) {
-        // Removing native intent restores the exact reliability checkout169.
+      } else if (
+        name === nativeRetryMigrationName ||
+        name === webhookReceiptOrderMigrationName
+      ) {
+        // Either independent optional tail can be removed without a partial group.
         expect(fixture.read()).toEqual(catalog);
       } else expect(() => fixture.read()).toThrow();
       mkdirSync(directory);

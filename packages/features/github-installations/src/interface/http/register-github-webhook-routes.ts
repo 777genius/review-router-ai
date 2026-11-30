@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type {
   FastifyError,
   FastifyInstance,
@@ -24,10 +25,14 @@ import type { WebhookDeliveryRepositoryPort } from "../../application/ports/webh
 import type { InstallationWorkspaceOwnerGrantPort } from "../../application/ports/installation-workspace-owner-grant-port";
 import type { InstallationSyncRequestPort } from "../../application/ports/installation-sync-request-port";
 import { verifyGitHubWebhookSignature } from "../../infrastructure/crypto/github-webhook-signature";
-import type { Clock } from "@reviewrouter/shared";
+import { bestEffortDiagnostic, type Clock } from "@reviewrouter/shared";
 import { safeGitHubWebhookFailureSummary } from "../../domain/github-webhook-failure";
+import {
+  parseGitHubWebhook,
+  type GitHubWebhookProcessor,
+} from "./github-webhook-processor";
 
-export type RegisterGitHubWebhookRoutesDependencies = {
+type LegacyWebhookDependencies = {
   readonly webhookSecret: string;
   readonly installations: GitHubInstallationRepositoryPort;
   readonly deliveries: WebhookDeliveryRepositoryPort;
@@ -39,8 +44,27 @@ export type RegisterGitHubWebhookRoutesDependencies = {
   readonly pushes?: GitHubPushWebhookHandlerPort;
   readonly repositories?: GitHubRepositoryWebhookHandlerPort;
   readonly clock: Clock;
+  readonly processor?: undefined;
+};
+
+export type GitHubWebhookProcessingDiagnosticContext = Readonly<{
+  phase: "unknown" | "verify" | "parse" | "process";
+  deliveryHash?: string;
+  eventName?: string;
+  action?: string;
+}>;
+
+export type RegisterGitHubWebhookRoutesDependencies = (
+  | LegacyWebhookDependencies
+  | { readonly processor: GitHubWebhookProcessor }
+) & {
   /** Operational logging is supplied by the API composition, never raw webhook data. */
   readonly onProcessingError?: () => void;
+  /** Internal composition port: project the cause before writing to any log sink. */
+  readonly onProcessingDiagnostic?: (
+    error: unknown,
+    context: GitHubWebhookProcessingDiagnosticContext,
+  ) => void;
 };
 
 type RawBodyRequest = FastifyRequest & { readonly rawBody?: Buffer };
@@ -53,12 +77,15 @@ export async function registerGitHubWebhookRoutes(
   app: FastifyInstance,
   dependencies: RegisterGitHubWebhookRoutesDependencies,
 ): Promise<void> {
-  const notifyProcessingError = () => {
-    try {
-      dependencies.onProcessingError?.();
-    } catch {
-      // Observer failures must never change the opaque webhook response.
-    }
+  const notifyProcessingError = (
+    error: unknown,
+    context: GitHubWebhookProcessingDiagnosticContext,
+  ) => {
+    bestEffortDiagnostic(() =>
+      dependencies.onProcessingDiagnostic?.(error, context),
+    );
+    // Preserve the original zero-argument callback even if the diagnostic sink fails.
+    bestEffortDiagnostic(() => dependencies.onProcessingError?.());
   };
 
   await app.register(rawBody, {
@@ -84,7 +111,8 @@ export async function registerGitHubWebhookRoutes(
         error.statusCode < 500
           ? error.statusCode
           : 500;
-      if (status === 500) notifyProcessingError();
+      // Framework errors may also come from response hooks after processing.
+      if (status === 500) notifyProcessingError(error, { phase: "unknown" });
       return reply.code(status).send({
         error:
           status < 500
@@ -94,6 +122,9 @@ export async function registerGitHubWebhookRoutes(
     },
   };
   app.post("/webhooks/github", routeOptions, async (request, reply) => {
+    let diagnosticContext: GitHubWebhookProcessingDiagnosticContext = {
+      phase: "verify",
+    };
     try {
       const rawPayload = (request as RawBodyRequest).rawBody;
       const deliveryId = request.headers["x-github-delivery"];
@@ -106,14 +137,21 @@ export async function registerGitHubWebhookRoutes(
       if (typeof deliveryId !== "string" || typeof eventName !== "string") {
         return reply.code(400).send({ error: "missing_github_headers" });
       }
-      if (
-        verifyGitHubWebhookSignature({
-          payload: rawPayload,
-          signatureHeader:
-            typeof signature === "string" ? signature : undefined,
-          secret: dependencies.webhookSecret,
-        }) === false
-      ) {
+      const verification = dependencies.processor?.verify({
+        rawPayload,
+        ...(typeof signature === "string"
+          ? { signatureHeader: signature }
+          : {}),
+      });
+      const signatureValid = dependencies.processor
+        ? verification !== null
+        : verifyGitHubWebhookSignature({
+            payload: rawPayload,
+            signatureHeader:
+              typeof signature === "string" ? signature : undefined,
+            secret: dependencies.webhookSecret,
+          });
+      if (!signatureValid) {
         return reply.code(401).send({ error: "invalid_signature" });
       }
       if (!isSupportedGitHubInstallationWebhookEvent(eventName)) {
@@ -122,12 +160,36 @@ export async function registerGitHubWebhookRoutes(
           .send({ processed: false, ignored: true, eventName });
       }
 
+      diagnosticContext = { phase: "parse" };
+      if (dependencies.processor) {
+        if (!verification) throw new Error("github_app_webhook_unverified");
+        const envelope = parseGitHubWebhook(eventName, request.body, {
+          deliveryId,
+          payloadHash: verification.payloadHash,
+        });
+        if (!envelope)
+          return reply.code(400).send({ error: "invalid_webhook_payload" });
+        diagnosticContext = processingDiagnosticContext(
+          deliveryId,
+          envelope.eventName,
+          envelope.eventName === "push" ? "push" : envelope.payload.action,
+        );
+        return reply.send(
+          await dependencies.processor.process(envelope, verification),
+        );
+      }
+
       if (eventName === "github_app_authorization") {
         const parsedAppAuthorizationPayload =
           githubAppAuthorizationWebhookPayloadSchema.safeParse(request.body);
         if (!parsedAppAuthorizationPayload.success) {
           return reply.code(400).send({ error: "invalid_webhook_payload" });
         }
+        diagnosticContext = processingDiagnosticContext(
+          deliveryId,
+          eventName,
+          parsedAppAuthorizationPayload.data.action,
+        );
         if (!dependencies.appAuthorizations) {
           return reply
             .code(202)
@@ -180,6 +242,11 @@ export async function registerGitHubWebhookRoutes(
         if (!parsedPullRequestPayload.success) {
           return reply.code(400).send({ error: "invalid_webhook_payload" });
         }
+        diagnosticContext = processingDiagnosticContext(
+          deliveryId,
+          eventName,
+          parsedPullRequestPayload.data.action,
+        );
         if (
           !dependencies.preAdmissionPullRequests &&
           !dependencies.pullRequests
@@ -254,6 +321,11 @@ export async function registerGitHubWebhookRoutes(
         if (!parsedPushPayload.success) {
           return reply.code(400).send({ error: "invalid_webhook_payload" });
         }
+        diagnosticContext = processingDiagnosticContext(
+          deliveryId,
+          eventName,
+          "push",
+        );
         if (!dependencies.pushes) {
           return reply
             .code(202)
@@ -306,6 +378,11 @@ export async function registerGitHubWebhookRoutes(
         if (!parsedRepositoryPayload.success) {
           return reply.code(400).send({ error: "invalid_webhook_payload" });
         }
+        diagnosticContext = processingDiagnosticContext(
+          deliveryId,
+          eventName,
+          parsedRepositoryPayload.data.action,
+        );
         if (!dependencies.repositories) {
           return reply
             .code(202)
@@ -367,6 +444,11 @@ export async function registerGitHubWebhookRoutes(
       if (!parsedPayload.success) {
         return reply.code(400).send({ error: "invalid_webhook_payload" });
       }
+      diagnosticContext = processingDiagnosticContext(
+        deliveryId,
+        eventName,
+        parsedPayload.data.action,
+      );
 
       const result = await handleGitHubInstallationWebhook(
         {
@@ -379,15 +461,33 @@ export async function registerGitHubWebhookRoutes(
       );
 
       return reply.send(result);
-    } catch {
+    } catch (error) {
       // A caught error will no longer reach Fastify's onError hook. Record only
       // a bounded opaque failure event, never raw provider/tenant error text.
-      notifyProcessingError();
+      notifyProcessingError(error, diagnosticContext);
       return reply
         .code(500)
         .send({ error: "github_webhook_processing_failed" });
     }
   });
+}
+
+function processingDiagnosticContext(
+  deliveryId: string,
+  eventName: string,
+  action: string,
+): GitHubWebhookProcessingDiagnosticContext {
+  let context: GitHubWebhookProcessingDiagnosticContext = { phase: "process" };
+  bestEffortDiagnostic(() => {
+    context = Object.freeze({
+      phase: "process",
+      // Delivery headers are outside the signed body and can contain arbitrary text.
+      deliveryHash: createHash("sha256").update(deliveryId).digest("hex"),
+      eventName,
+      action,
+    });
+  });
+  return context;
 }
 
 function normalizeRepositoryWebhookVisibility(repository: {

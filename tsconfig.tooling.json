@@ -5,7 +5,10 @@
     "allowImportingTsExtensions": true
   },
   "include": [
+    "scripts/prove-codex-rotating-evidence-prisma.ts",
+    "scripts/check-codex-rotating-migration-rehearsal.test.ts",
     "scripts/ci-browser-routing.test.ts",
+    "scripts/webhook-fencing/**/*.ts",
     "scripts/accounts-reference-next-app.test.ts",
     "scripts/accounts-reference-low-memory-webpack.test.ts",
     "scripts/accounts-reference-source-revision.test.ts",
@@ -19,6 +22,8 @@
     "scripts/activate-review-history.ts",
     "scripts/context-tools-e2e/**/*.ts",
     "scripts/update-mcp-catalog.ts",
+    "scripts/lib/historical89-preparation-coordinator.pg17.real.test.ts",
+    "scripts/lib/secret-safe-command-boundary.test.ts",
     "scripts/lib/module-import-specifiers.ts",
     "scripts/lib/module-import-specifiers.test.ts",
     "scripts/lib/next-generated-env.ts",
@@ -44,7 +49,8 @@
     "scripts/provider-setup-visual/**/*.ts",
     "scripts/migrate-provider-profiles.postgres.test.ts",
     "scripts/architecture-boundaries/**/*.ts",
-    "scripts/check-architecture-boundaries.test.ts"
+    "scripts/check-architecture-boundaries.test.ts",
+    "scripts/check-runtime-db-privileges*.ts"
   ],
   "exclude": ["node_modules", "dist", ".next"]
 }

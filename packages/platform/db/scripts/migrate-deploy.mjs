@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import pg from "pg";
+import { canonicalPrismaDatabaseUrl } from "../src/canonical-prisma-database-url.ts";
 
 const { Client } = pg;
 
@@ -92,13 +93,14 @@ export async function migrateDeploy({
   if (!databaseUrl) {
     throw new Error("reviewrouter_migrate_database_url_missing");
   }
+  const migrationDatabaseUrl = canonicalPrismaDatabaseUrl(databaseUrl);
   const major = assertSupportedPostgresVersion(
-    await inspectVersion(databaseUrl),
+    await inspectVersion(migrationDatabaseUrl),
   );
   console.log(
     `ReviewRouter migration preflight: PostgreSQL ${major} accepted.`,
   );
-  await runMigration(databaseUrl);
+  await runMigration(migrationDatabaseUrl);
 }
 
 const invokedPath = process.argv[1];

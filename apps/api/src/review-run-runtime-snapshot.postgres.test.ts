@@ -3,7 +3,7 @@ import {
   workspacePolicyFixture,
 } from "../../../packages/features/review-config/src/tests/current-policy-fixture";
 import { createApiApp } from "./app";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { PrismaClient, type Prisma } from "@prisma/client";
@@ -143,40 +143,51 @@ it("bounds incomplete Responses bodies and recovers ingress slots", async () => 
   await app.listen({ host: "127.0.0.1", port: 0 });
   const { port } = app.server.address() as AddressInfo;
   const clients: ReturnType<typeof httpRequest>[] = [];
+  let throwingDiagnostic = false;
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {
+    if (throwingDiagnostic) throw new Error("private_diagnostic_sink_failure");
+  });
   const upload = (name: string, completeBody?: string) => {
     const path = `/api/action/v2/account-gateway/responses?${name}`;
     const parsed = new Promise<IncomingMessage>((resolve) =>
       parsing.set(path, resolve),
     );
     let client!: ReturnType<typeof httpRequest>;
-    const response = new Promise<{ status: number; body: string } | undefined>(
-      (resolve) => {
-        client = httpRequest(
-          {
-            host: "127.0.0.1",
-            port,
-            path,
-            method: "POST",
-            headers: {
-              "content-type": "application/json",
-              ...(completeBody === undefined
-                ? {}
-                : { "content-length": Buffer.byteLength(completeBody) }),
-            },
+    const response = new Promise<
+      | { status: number; body: string; connection: string | undefined }
+      | undefined
+    >((resolve) => {
+      client = httpRequest(
+        {
+          host: "127.0.0.1",
+          port,
+          path,
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            ...(completeBody === undefined
+              ? {}
+              : { "content-length": Buffer.byteLength(completeBody) }),
           },
-          (reply) => {
-            let body = "";
-            reply.setEncoding("utf8");
-            reply.on("data", (chunk: string) => {
-              body += chunk;
-            });
-            reply.on("end", () => resolve({ status: reply.statusCode!, body }));
-            reply.on("error", () => resolve(undefined));
-          },
-        );
-        client.on("error", () => resolve(undefined));
-      },
-    );
+        },
+        (reply) => {
+          let body = "";
+          reply.setEncoding("utf8");
+          reply.on("data", (chunk: string) => {
+            body += chunk;
+          });
+          reply.on("end", () =>
+            resolve({
+              status: reply.statusCode!,
+              body,
+              connection: reply.headers.connection,
+            }),
+          );
+          reply.on("error", () => resolve(undefined));
+        },
+      );
+      client.on("error", () => resolve(undefined));
+    });
     clients.push(client);
     if (completeBody === undefined)
       client.write('{"input":"' + "x".repeat(1024));
@@ -184,6 +195,7 @@ it("bounds incomplete Responses bodies and recovers ingress slots", async () => 
     return { client, parsed, response };
   };
   const saturated = async (name: string) => {
+    const warningsBefore = warning.mock.calls.length;
     const excess = upload(name);
     const result = await Promise.race([
       excess.response,
@@ -194,7 +206,18 @@ it("bounds incomplete Responses bodies and recovers ingress slots", async () => 
       body: JSON.stringify({
         error: { code: "relay_saturated", effect: "not_dispatched" },
       }),
+      connection: "close",
     });
+    expect(warning).toHaveBeenCalledTimes(warningsBefore + 1);
+    expect(warning).toHaveBeenLastCalledWith(
+      "review_run_gateway_relay_saturated",
+      {
+        reason: "ingress",
+        activeIngress: 2,
+        maxInFlight: 2,
+        stopping: false,
+      },
+    );
     excess.client.destroy();
   };
   try {
@@ -228,7 +251,9 @@ it("bounds incomplete Responses bodies and recovers ingress slots", async () => 
     await disconnected;
     const replacement = upload("replacement");
     const replacementRaw = await replacement.parsed;
+    throwingDiagnostic = true;
     await saturated("still-full");
+    throwingDiagnostic = false;
     const replacementDisconnected = once(replacementRaw, "aborted");
     replacement.client.destroy();
     await replacementDisconnected;
@@ -250,6 +275,7 @@ it("bounds incomplete Responses bodies and recovers ingress slots", async () => 
     expect(await recovered.response).toBeUndefined();
     expect(await recoveredSecond.response).toBeUndefined();
   } finally {
+    warning.mockRestore();
     for (const client of clients) client.destroy();
     await app.close();
   }

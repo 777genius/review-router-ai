@@ -16,6 +16,23 @@ are in [PR #1003](https://github.com/777genius/review-router-ai/pull/1003) under
 qualification, including precise database-time publication expiry; ordinary API
 rollout pending, with no migration or configuration change.
 
+Identity R1: [existing SCM authority independent of the last sign-in provider](2026-11-28-identity-scm-separation.md)
+tracks PR #1033 ordinary Web rollout; staging and production remain pending.
+
+PR #1028: [review failure fixes, accepted-source recovery and attested request retry](2026-11-27-production-review-failure-fixes.md)
+are under qualification. The current cold recovery correction preserves
+completed-plus-exhausted progress separately for required and optional work
+during accepted observation adoption. Native progress/API types, all 34
+domain regressions and all 19 production PostgreSQL cases passed on the
+recorded candidate; the formatter's exact canonical output is applied.
+The cold fixture now distinguishes two public-process catalog-read pairs
+while preserving identical selection custody and every no-replay assertion.
+Its corrected cold run, current-head CI and all four joined Node/mode
+executions remain required. Staging and production remain `pending`.
+The bounded retry consumer requires additive migration `000165`, compatible
+readers and the new immutable producer policy in the recorded order; legacy
+and capacity128 producer identities retain their meanings.
+
 <a id="current-coordinated-rollout-reconciliation-2026-11-14"></a>
 
 ## Current coordinated rollout reconciliation (2026-11-15)
@@ -36,7 +53,62 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
+[Production incident diagnostics](2026-11-29-production-incident-diagnostics.md) — worker, Gateway and native diagnostics published on main; Gateway/native profile CI and all 24 earlier Skills browser cases passed. The dependent verifier, API diagnostics and additive repository-webhook authority fix now include the owner f867 recovery-main integration. Fresh combined 179-migration HTTP/fenced/handler 110, API/privacy/relay 249 executed assertions, release/catalog 518 and a separate 50-checkpoint modern/legacy/closed-gate/tamper grant contract passed. 38 additional API/relay cases were not executed. Exact published-head CI and normal main adoption are tracked on PR #1041; earlier 176/106, 102, 370 and 18-verifier-PG evidence retain their own source boundaries. Staging and production are `pending`. Adopt #1040 migrations 169/170, then this task's 171 and canonical grants before the new API/verifier.
+
+[Identity R0 compatibility](2026-11-28-identity-r0-compatibility.md) — isolated NextAuth/Keycloak/PostgreSQL/Connect/Chromium qualification passed all nine native cases, strict TypeScript before/after Next and owned-process cleanup. The permanent consumer workflow uses checked-in source and its native frozen lock; ordinary PR/main qualification remains pending. Repository CI only, with no application rollout or production policy selection.
+
 [Landing walkthrough update](2026-11-28-landing-video-update.md) — new Mux asset, Web rollout and production playback verification pending.
+
+[Scale and recovery](2026-11-27-scale-and-recovery.md), [PR #1021](https://github.com/777genius/review-router-ai/pull/1021) — worker/database and Accounts checkpoints published; the integration keeps the fenced webhook default from PR #1027 and ports the distinct failure cases. Combined-source qualification is in progress. Additive indexes 165/166, ordinary API/Web/worker rollout pending; no environment deployment claimed.
+
+The [bounded dependency follow-up](2026-11-27-scale-and-recovery.md#bounded-dependency-security-follow-up-2026-11-29)
+selects source-map-js 1.2.2, Vitest/mocker 4.1.12 and Vite 8.1.7 with its patched
+Rolldown 1.1.8 dependency. Shared PostCSS 8.5.23 fixes the affected map-loading
+line and matches Next 16.4.6's exact contract; the old Vite-specific override
+is removed. SDK source pins and the separate upstream prepack warning remain
+unchanged; current-source CI and ordinary image rollout remain pending.
+
+The same task corrects the Historical89 alternate-checkout executable list:
+the canonical Prisma URL helper is included in source-integrity validation and
+the existing regression rejects a modified helper. A complete local PostgreSQL
+17.12 migration/retention rehearsal passed with cleanup; hosted checks and the
+real encrypted archive remain separately unqualified.
+On published `c3ada8fa`, the unchanged original coordinator suite passed all
+12 cases on Node `24.22.3`; full strict tooling, hosted checks, the real
+encrypted archive and rollout remain pending.
+
+Subsequent [CI on `c3ada8fa`](https://api.github.com/repos/777genius/review-router-ai/git/blobs/ed8dcca7a531aa322b3aef3141d42f29c5322222)
+passed full Static, all 12 coordinator cases and the real encrypted PG/GPG
+case (1/1). The full Vitest run still had two fixture failures, and the Review v2
+credential round trip failed. Reviewed corrections in `ebdb8bec` and `047bd975`
+require fresh aggregate CI on the integrated source; no full qualification or
+staging/production deployment is claimed.
+
+The same task repairs the canonical UTC credential-file round trip into
+secret-safe PostgreSQL children. Only the exact owned UTC option is consumed;
+caller, duplicate and noncanonical options remain rejected, and PostgreSQL
+children keep the owned UTC environment without forwarding startup options.
+
+The same task aligns two owning unit fixtures with their execution contracts:
+the Prisma-envelope VM receives the real diagnostic helper and requires
+assertion errors; the UTC PostgreSQL child consumes and checks its stdin SQL.
+
+The same task integrates the accepted worker failure diagnostics from main
+while preserving retained processor ownership and shutdown admission. The logger
+uses the existing shared package; combined-source qualification remains required.
+
+The same task refreshes the deterministic conflict runtime bundle after that
+source integration. The original parity gate failed before rebuilding and passed
+afterward; an independent rebuild matched, and all eleven original bundle/sync
+tests passed. Current-source full CI and ordinary runtime release remain required.
+
+The same task includes the account lifecycle cache-subscription correction and
+its original-operation regression. Final-source checks, browser qualification
+and the merged paired Action cold/joined executions remain required.
+
+The captured v4 assignment-v1 restore correction and retained legacy-response
+regression are included in the same task. The failed cold recovery run remains
+recorded; final-source runtime qualification and rollout remain pending.
 
 [Gateway management ingress](2026-11-27-gateway-management-ingress.md): production `installed`; native V2/V3 routes restored and read-only account metadata verified. Browser enrollment and connection mutations remain unverified.
 
@@ -106,6 +178,7 @@ Repositories page without a reload after setup confirmations: [the repository ro
 
 - [Relay stale close capability recovery](2026-11-27-relay-stale-close-capability.md): exact pre-expiry retry after a definite 401; production installed on `6271ebe1`, live recovery verification and staging pending.
 - [PostgreSQL automatic restart deferral](2026-11-27-postgresql-maintenance-deferral.md): production override installed; actual unattended-upgrade observation and staging pending.
+- [Durable GitHub webhook delivery](2026-11-27-webhook-effect-fence.md): all six production paths and bounded known-delivery recovery implemented; recorded checkpoint `7bb2a59d` passed PostgreSQL 160/160 and matched the 127-test unit inputs. The final-source follow-up preserves live lease duration, rejects malformed pagination relations and qualifies exact race/rollback and pre-admission query work; native and current-head CI gates remain required. The combined catalog has 176 migrations. Staging and production remain `pending`; controlled writer drain includes index construction, with no operational rollout or replay performed.
 - [Unconfirmed webhook acknowledgement](2026-11-27-webhook-unconfirmed-delivery.md): do not acknowledge an unfinished delivery as successfully processed; staging and production pending.
 - [Relay close and pressure-batch diagnostics](2026-11-22-relay-close-diagnostics.md): #962 preparation observations plus an aggregate continuation; API observability is pending staging and production rollout.
 
@@ -400,3 +473,5 @@ Later bounded retirement removed exactly 20 obsolete 233/234 containers and 2 lo
 Production NVIDIA connection availability is now **enabled**: normal authenticated Gateway catalog/capabilities expose the old seven profiles plus `nvidia-build-chat-apikey-v1`, and API relay policy retains its old three entries/defaults plus the qualified NVIDIA entry. This is configuration availability, with **zero production NVIDIA accounts and zero production NVIDIA model calls**. The immutable synthetic-only trial/export fence remains unchanged; bounded fixture semantic qualification does not authorize customer-source export or establish broad model quality.
 
 Final availability receipt: `/srv/platform/projects/review-router/releases/nvidia-profile-activation-20261115-v3/final-availability-receipt.json`, SHA256 `d4e4ccedb36ba117ead9e94fa14ae8fb36a66a53365c32066ebe9bc8f3c4e3bc`. Final measured free space was **2,426,544,128 bytes**; it is a point observation, not net reclaimed space. Native origin is ready with 65 receipts retained.
+
+Pending: [Review runtime database permission repair](2026-11-29-review-runtime-acl-repair.md) — API/worker/PostgreSQL; candidate tested in disposable PostgreSQL, production rollout pending; webhook migrations and writer-drain prerequisites reconciled in the task record.

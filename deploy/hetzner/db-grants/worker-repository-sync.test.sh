@@ -10,12 +10,21 @@ fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 GRANT_SQL="${RR_WORKER_SYNC_GRANT_SQL:-$ROOT/deploy/hetzner/db-grants/worker-repository-sync.sql}"
 MIGRATIONS="$ROOT/packages/platform/db/prisma/migrations"
+INSTALLATION_GATE_SQL="${RR_INSTALLATION_GATE_SQL:-}"
 PSQL=("$@")
 mkdir -p "$ROOT/tmp"
 WORK="$(mktemp -d "$ROOT/tmp/worker-sync-contract.XXXXXX")"
 holder_pid=""
+gate_api_pid=""
+gate_worker_pid=""
 cleanup() {
   local status=$?
+  for session_pid in "$gate_api_pid" "$gate_worker_pid"; do
+    if [ -n "$session_pid" ]; then
+      kill "$session_pid" 2>/dev/null || true
+      wait "$session_pid" 2>/dev/null || true
+    fi
+  done
   if [ -n "$holder_pid" ]; then
     kill "$holder_pid" 2>/dev/null || true
     wait "$holder_pid" 2>/dev/null || true
@@ -92,6 +101,17 @@ worker_write_absent() {
     )")"
   [ "$result" = 'f|f' ] ||
     fail "$label left any worker table or column writes after refused guard verification ($result)"
+  [ "$(owner -qAt -c "SELECT EXISTS (
+    SELECT 1 FROM pg_proc routine
+    CROSS JOIN unnest(ARRAY['public','reviewrouter_api','reviewrouter_web',
+      'reviewrouter_worker','reviewrouter_codex_effect_authority',
+      'reviewrouter_comment_token_custody']) runtime_role
+    WHERE routine.oid IN (
+      to_regprocedure('public.rr_installation_inventory_advance(text,text,bigint)'),
+      to_regprocedure('public.rr_removed_installation_unselect_repositories(text)'),
+      to_regprocedure('public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)')
+    ) AND has_function_privilege(runtime_role,routine.oid,'EXECUTE')
+  )")" = f ] || fail "$label retained runtime installation helper EXECUTE after refusal"
   deny_worker "$label-no-write" "$(insert_repo_sql "forbidden-$label" 'workspace-2' 'installation-1' '1088' 1088)"
 }
 deny_worker() {
@@ -106,6 +126,272 @@ insert_repo_sql() {
   printf 'INSERT INTO public."RepositoryConnection" ("id","workspaceId","installationId","provider","sourceBaseUrl","externalRepositoryId","githubRepositoryId","owner","name","fullName","defaultBranch","visibility") VALUES ('"'"'%s'"'"','"'"'%s'"'"','"'"'%s'"'"','"'"'%s'"'"','"'"'%s'"'"','"'"'%s'"'"',%s,'"'"'owner'"'"','"'"'repo'"'"','"'"'owner/repo'"'"','"'"'main'"'"','"'"'private'"'"');' \
     "$id" "$workspace" "$installation" "$provider" "$source" "$external" "$repository_id"
 }
+webhook_execute_narrow() {
+  local result
+  result="$(owner -qAt -c "SELECT
+    has_function_privilege('reviewrouter_api','public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)','EXECUTE'),
+    EXISTS (
+      SELECT 1 FROM unnest(ARRAY['public','reviewrouter_web','reviewrouter_worker',
+        'reviewrouter_codex_effect_authority','reviewrouter_comment_token_custody']) runtime_role
+      WHERE has_function_privilege(runtime_role,'public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)','EXECUTE')
+    ),
+    EXISTS (
+      SELECT 1 FROM pg_attribute
+      WHERE attrelid='public.\"RepositoryConnection\"'::regclass
+        AND attnum>0 AND NOT attisdropped
+        AND has_column_privilege('reviewrouter_api',attrelid,attnum,'UPDATE')
+    )")"
+  [ "$result" = 't|f|f' ] || fail "webhook execution or API repository columns widened ($result)"
+}
+webhook_metadata_applies() {
+  local label="$1"
+  # This ACL fixture constructs the already-claimed effect marker explicitly.
+  # The signed HTTP fixture separately proves the real delivery claim path.
+  database -U reviewrouter_api -v webhook_label="$label" > "$WORK/webhook-$label.log" 2>&1 <<'SQL' || { cat "$WORK/webhook-$label.log" >&2; fail "webhook mutation failed for $label"; }
+BEGIN;
+SET LOCAL TIME ZONE 'UTC';
+SELECT set_config('reviewrouter.test_webhook_label', :'webhook_label', true);
+UPDATE public."GitHubWebhookFence" SET "effectTransactionId"=txid_current()
+  WHERE "deliveryId"='repository-webhook-acl';
+DO $probe$
+DECLARE expected_sync timestamp without time zone;
+DECLARE expected_selected boolean;
+DECLARE applied integer;
+BEGIN
+  IF session_user <> 'reviewrouter_api' THEN RAISE EXCEPTION 'actual API LOGIN required'; END IF;
+  SELECT "lastSyncedAt" AT TIME ZONE 'UTC', selected INTO expected_sync, expected_selected
+    FROM public."RepositoryConnection" WHERE id='repo-webhook-acl';
+  applied := public.rr_repository_webhook_apply(
+    'repository-webhook-acl',repeat('a',64),repeat('b',64),1,repeat('c',64),
+    'repo-webhook-acl','workspace-1','installation-webhook',NULL,
+    expected_sync,expected_selected,(clock_timestamp() AT TIME ZONE 'UTC')::timestamp,
+    jsonb_build_object('kind','metadata','fields',
+      jsonb_build_object('name',current_setting('reviewrouter.test_webhook_label'))));
+  IF applied <> 1 THEN RAISE EXCEPTION 'webhook metadata was not applied'; END IF;
+END
+$probe$;
+COMMIT;
+SQL
+  [ "$(owner -qAt -c "SELECT name || '|' || \"workspaceId\" || '|' || \"installationId\" || '|' || \"githubRepositoryId\"::text FROM public.\"RepositoryConnection\" WHERE id='repo-webhook-acl'")" = "$label|workspace-1|installation-webhook|1701" ] ||
+    fail "webhook metadata did not persist without changing identity for $label"
+  webhook_execute_narrow
+}
+# PG17 INHERIT and SET are independent membership capabilities.
+deny_inherited_owner_authority() {
+  local phase="$1" protected_owner="$2" runtime_role="$3" membership="${4:-usage}"
+  local label="$phase-$protected_owner-$runtime_role"
+  local expected_usage=t expected_update=t switch_role=false effective_role="$runtime_role"
+  local observed
+  if [ "$membership" = mixed ]; then
+    [ "$runtime_role" = reviewrouter_api ] || fail "mixed owner fixture requires the dedicated API role"
+    label="$label-mixed"
+    expected_usage=f; expected_update=f; switch_role=true; effective_role=rr_mixed_owner_bridge
+  elif [ "$membership" != usage ]; then
+    fail "unsupported protected-owner membership mode"
+  fi
+  if [ "$membership" = mixed ]; then
+    database -v protected_owner="$protected_owner" -v runtime_role="$runtime_role" > /dev/null <<'SQL'
+CREATE ROLE rr_mixed_owner_bridge NOLOGIN;
+GRANT :"protected_owner" TO rr_mixed_owner_bridge WITH ADMIN FALSE, INHERIT TRUE, SET FALSE;
+GRANT rr_mixed_owner_bridge TO :"runtime_role" WITH ADMIN FALSE, INHERIT FALSE, SET TRUE;
+SQL
+  else
+    database -v protected_owner="$protected_owner" -v runtime_role="$runtime_role" > /dev/null <<'SQL'
+GRANT :"protected_owner" TO :"runtime_role" WITH ADMIN FALSE, INHERIT TRUE, SET FALSE;
+SQL
+  fi
+  observed="$(database -U "$runtime_role" -v protected_owner="$protected_owner" -qAt <<'SQL'
+SELECT session_user, current_user,
+  pg_catalog.pg_has_role(current_user, :'protected_owner'::regrole, 'USAGE'),
+  pg_catalog.pg_has_role(current_user, :'protected_owner'::regrole, 'SET'),
+  pg_catalog.has_column_privilege(current_user, 'public."RepositoryConnection"', 'name', 'UPDATE');
+SQL
+)"
+  [ "$observed" = "$runtime_role|$runtime_role|$expected_usage|f|$expected_update" ] ||
+    fail "$label did not establish the exact protected-owner reachability ($observed)"
+  [ "$(database -U "$runtime_role" -qAt -v runtime_role="$runtime_role" \
+    -v effective_role="$effective_role" -v switch_role="$switch_role" <<'SQL'
+BEGIN;
+\if :switch_role
+SET LOCAL ROLE :"effective_role";
+\endif
+SELECT session_user=:'runtime_role' AND current_user=:'effective_role';
+UPDATE public."RepositoryConnection" SET name=name WHERE id='repo-webhook-acl' RETURNING 1;
+ROLLBACK;
+SQL
+)" = $'t\n1' ] || fail "$label owner write precondition did not reach the actual row"
+  if [ "$phase" = post_acl ]; then
+    reintroduce_worker_write_drift
+    if apply_grant; then fail "$label inherited owner authority was accepted"; fi
+    cp "$WORK/grant.log" "$WORK/$label.log"
+    grep -Eq 'ERROR:[[:space:]]+P0001: (installation|repository webhook) runtime owner authority incompatible' "$WORK/$label.log" ||
+      fail "$label failed without the protected-owner refusal"
+  else
+    if { echo 'BEGIN; SET LOCAL ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'COMMIT;'; } |
+      database > "$WORK/$label.log" 2>&1; then
+      fail "$label canonical ACL accepted inherited helper-owner authority"
+    fi
+    grep -Eq 'ERROR:[[:space:]]+P0001: (installation|repository webhook) runtime authority incompatible' "$WORK/$label.log" ||
+      fail "$label canonical ACL failed for an unrelated reason"
+  fi
+  # The production check refuses authority; fixture cleanup removes the bad edge.
+  if [ "$membership" = mixed ]; then
+    database -v runtime_role="$runtime_role" > /dev/null <<'SQL'
+REVOKE rr_mixed_owner_bridge FROM :"runtime_role";
+DROP ROLE rr_mixed_owner_bridge;
+SQL
+  else
+    database -v protected_owner="$protected_owner" -v runtime_role="$runtime_role" > /dev/null <<'SQL'
+REVOKE :"protected_owner" FROM :"runtime_role";
+SQL
+  fi
+  observed="$(database -U "$runtime_role" -v protected_owner="$protected_owner" -qAt <<'SQL'
+SELECT pg_catalog.pg_has_role(current_user, :'protected_owner'::regrole, 'USAGE'),
+  pg_catalog.pg_has_role(current_user, :'protected_owner'::regrole, 'SET');
+SQL
+)"
+  [ "$observed" = 'f|f' ] || fail "$label fixture membership survived cleanup ($observed)"
+  if [ "$phase" = post_acl ]; then
+    worker_write_absent "$label"
+    apply_grant || fail "$label post-ACL recovery failed after membership cleanup"
+  else
+    webhook_execute_narrow
+    { echo 'BEGIN; SET LOCAL ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'COMMIT;'; } |
+      database > "$WORK/$label-recovered.log" 2>&1 ||
+      fail "$label canonical ACL recovery failed after membership cleanup"
+  fi
+  webhook_execute_narrow
+  echo "ok - $label rejects inherited owner authority and recovers without wider grants"
+}
+
+# Cross-profile membership defeats distinct grantees even without owner access.
+deny_cross_runtime_authority() {
+  local phase="$1" runtime_role="$2" peer="$3" membership="$4"
+  local label="$phase-$runtime_role-$peer-$membership"
+  local inherit_option=false set_option=false switch_role=false
+  local expected_usage=f expected_set=f effective_role="$runtime_role"
+  local helper webhook_probe observed before
+  case "$membership" in
+    usage) inherit_option=true; expected_usage=t ;;
+    set) set_option=true; expected_set=t; switch_role=true; effective_role="$peer" ;;
+    mixed) switch_role=true; effective_role=rr_cross_runtime_bridge ;;
+    *) fail "unsupported cross-runtime membership mode" ;;
+  esac
+  if [ "$peer" = reviewrouter_api ]; then
+    helper='public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)'
+    webhook_probe=true
+  elif [ "$peer" = reviewrouter_worker ]; then
+    helper='public.rr_installation_inventory_advance(text,text,bigint)'
+    webhook_probe=false
+  else
+    fail "unsupported cross-runtime peer"
+  fi
+  if [ "$membership" = mixed ]; then
+    database -v peer="$peer" -v runtime_role="$runtime_role" > /dev/null <<'SQL'
+CREATE ROLE rr_cross_runtime_bridge NOLOGIN;
+GRANT :"peer" TO rr_cross_runtime_bridge WITH ADMIN FALSE, INHERIT TRUE, SET FALSE;
+GRANT rr_cross_runtime_bridge TO :"runtime_role" WITH ADMIN FALSE, INHERIT FALSE, SET TRUE;
+SQL
+  else
+    database -v peer="$peer" -v runtime_role="$runtime_role" \
+      -v inherit_option="$inherit_option" -v set_option="$set_option" > /dev/null <<'SQL'
+GRANT :"peer" TO :"runtime_role" WITH ADMIN FALSE, INHERIT :inherit_option, SET :set_option;
+SQL
+  fi
+  observed="$(database -U "$runtime_role" -v peer="$peer" -v helper="$helper" -qAt <<'SQL'
+SELECT session_user, current_user,
+  pg_catalog.pg_has_role(current_user, :'peer'::regrole, 'MEMBER'),
+  pg_catalog.pg_has_role(current_user, :'peer'::regrole, 'USAGE'),
+  pg_catalog.pg_has_role(current_user, :'peer'::regrole, 'SET'),
+  pg_catalog.has_function_privilege(current_user, :'helper', 'EXECUTE');
+SQL
+)"
+  [ "$observed" = "$runtime_role|$runtime_role|t|$expected_usage|$expected_set|$expected_usage" ] ||
+    fail "$label did not establish the exact LOGIN membership precondition ($observed)"
+  before="$(owner -qAt -c "SELECT name FROM public.\"RepositoryConnection\" WHERE id='repo-webhook-acl'")"
+  observed="$(database -U "$runtime_role" -qAt -v runtime_role="$runtime_role" \
+    -v effective_role="$effective_role" -v switch_role="$switch_role" \
+    -v helper="$helper" -v webhook_probe="$webhook_probe" <<'SQL'
+BEGIN;
+SET LOCAL TIME ZONE 'UTC';
+\if :switch_role
+SET LOCAL ROLE :"effective_role";
+\endif
+SELECT session_user=:'runtime_role' AND current_user=:'effective_role'
+  AND pg_catalog.has_function_privilege(current_user, :'helper', 'EXECUTE');
+\if :webhook_probe
+UPDATE public."GitHubWebhookFence" SET "effectTransactionId"=txid_current()
+  WHERE "deliveryId"='repository-webhook-acl';
+SELECT public.rr_repository_webhook_apply(
+  'repository-webhook-acl',repeat('a',64),repeat('b',64),1,repeat('c',64),
+  'repo-webhook-acl','workspace-1','installation-webhook',NULL,
+  (SELECT "lastSyncedAt" AT TIME ZONE 'UTC' FROM public."RepositoryConnection" WHERE id='repo-webhook-acl'),
+  (SELECT selected FROM public."RepositoryConnection" WHERE id='repo-webhook-acl'),
+  (clock_timestamp() AT TIME ZONE 'UTC')::timestamp,
+  '{"kind":"metadata","fields":{"name":"cross-runtime-probe"}}'::jsonb);
+\else
+UPDATE public."RepositoryConnection" SET name='cross-runtime-probe'
+  WHERE id='repo-webhook-acl' RETURNING 1;
+\endif
+SELECT name='cross-runtime-probe' FROM public."RepositoryConnection" WHERE id='repo-webhook-acl';
+ROLLBACK;
+SQL
+)"
+  [ "$observed" = $'t\n1\nt' ] ||
+    fail "$label did not exercise the peer authority through the actual LOGIN ($observed)"
+  [ "$(owner -qAt -c "SELECT name FROM public.\"RepositoryConnection\" WHERE id='repo-webhook-acl'")" = "$before" ] ||
+    fail "$label positive precondition did not roll back"
+  if [ "$phase" = post_acl ]; then
+    reintroduce_worker_write_drift
+    if apply_grant; then fail "$label cross-runtime membership was accepted"; fi
+    cp "$WORK/grant.log" "$WORK/$label.log"
+  else
+    if { echo 'BEGIN; SET LOCAL ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'COMMIT;'; } |
+      database > "$WORK/$label.log" 2>&1; then
+      fail "$label canonical ACL accepted cross-runtime membership"
+    fi
+  fi
+  grep -Eq 'ERROR:[[:space:]]+P0001: installation runtime role boundary incompatible' "$WORK/$label.log" ||
+    fail "$label failed without the cross-runtime boundary refusal"
+  # Only the disposable fixture removes the injected edge; production refuses it.
+  if [ "$membership" = mixed ]; then
+    database -v runtime_role="$runtime_role" > /dev/null <<'SQL'
+REVOKE rr_cross_runtime_bridge FROM :"runtime_role";
+DROP ROLE rr_cross_runtime_bridge;
+SQL
+  else
+    database -v peer="$peer" -v runtime_role="$runtime_role" > /dev/null <<'SQL'
+REVOKE :"peer" FROM :"runtime_role";
+SQL
+  fi
+  [ "$(database -U "$runtime_role" -qAt -c "SELECT pg_catalog.pg_has_role(current_user, '$peer', 'MEMBER')")" = f ] ||
+    fail "$label membership survived fixture cleanup"
+  if [ "$phase" = post_acl ]; then
+    worker_write_absent "$label"
+    apply_grant || fail "$label post-ACL recovery failed"
+  else
+    webhook_execute_narrow
+    { echo 'BEGIN; SET LOCAL ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'COMMIT;'; } |
+      database > "$WORK/$label-recovered.log" 2>&1 ||
+      fail "$label canonical ACL recovery failed"
+  fi
+  webhook_execute_narrow
+  [ "$(owner -qAt -c "SELECT
+    has_function_privilege('reviewrouter_worker','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE'),
+    has_function_privilege('reviewrouter_api','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE'),
+    has_function_privilege('reviewrouter_api','public.rr_removed_installation_unselect_repositories(text)','EXECUTE'),
+    has_function_privilege('reviewrouter_worker','public.rr_removed_installation_unselect_repositories(text)','EXECUTE')")" = 't|f|t|f' ] ||
+    fail "$label did not restore the qualified helper role matrix"
+  echo "ok - $label rejects cross-runtime role authority and recovers"
+}
+deny_cross_runtime_matrix() {
+  local membership
+  for membership in usage set; do
+    deny_cross_runtime_authority "$1" reviewrouter_worker reviewrouter_api "$membership"
+    deny_cross_runtime_authority "$1" reviewrouter_api reviewrouter_worker "$membership"
+  done
+}
+
 test -r "$GRANT_SQL" || fail "grant SQL is not readable"
 
 # No IF EXISTS, role reuse, or cleanup of someone else's database is allowed.
@@ -120,6 +406,10 @@ DO $$ BEGIN
 END $$;
 CREATE ROLE reviewrouter LOGIN;
 CREATE ROLE reviewrouter_worker LOGIN;
+CREATE ROLE reviewrouter_api LOGIN;
+CREATE ROLE reviewrouter_web LOGIN;
+CREATE ROLE reviewrouter_codex_effect_authority LOGIN;
+CREATE ROLE reviewrouter_comment_token_custody LOGIN;
 COMMIT;
 CREATE DATABASE review_router_dimy OWNER reviewrouter;
 SQL
@@ -137,16 +427,27 @@ CREATE TABLE public."GitHubInstallation" (
 INSERT INTO public."GitHubInstallation" VALUES
   ('installation-1','workspace-1'),
   ('installation-foreign','workspace-2');
+CREATE TYPE public."RepositoryVisibility" AS ENUM ('public','private','internal');
 CREATE TABLE public."RepositoryConnection" (
   "id" text PRIMARY KEY, "workspaceId" text NOT NULL,
   "provider" text, "sourceBaseUrl" text, "externalRepositoryId" text,
   "installationId" text, "githubRepositoryId" bigint, "gitlabInstallationId" text,
   "scmRepositoryIdentityId" text REFERENCES public."ScmRepositoryIdentity"("scmRepositoryIdentityId"),
-  "owner" text, "name" text, "fullName" text, "defaultBranch" text, "visibility" text,
+  "owner" text, "name" text, "fullName" text, "defaultBranch" text, "visibility" public."RepositoryVisibility",
   "selected" boolean, "archived" boolean, "stargazersCount" int, "setupStatus" text,
   "inventoryGeneration" bigint, "lifecycleResolutionMode" text,
   "lifecycleResolutionActivationVersion" int, "lastSyncedAt" timestamptz,
   "createdAt" timestamptz, "updatedAt" timestamptz
+);
+CREATE TABLE public."GitHubWebhookDelivery" (
+  "deliveryId" text PRIMARY KEY, "eventName" text NOT NULL, "action" text,
+  "installationId" bigint, "payloadHash" text, "status" text NOT NULL,
+  "normalizedEvent" jsonb
+);
+CREATE TABLE public."GitHubWebhookFence" (
+  "deliveryId" text PRIMARY KEY, "ownerHash" text NOT NULL,
+  "appIdentityHash" text NOT NULL, "generation" bigint NOT NULL,
+  "leaseUntil" timestamptz NOT NULL, "effectTransactionId" bigint
 );
 CREATE SEQUENCE public."RepositoryInventoryGeneration";
 INSERT INTO public."RepositoryConnection" ("id","workspaceId","installationId")
@@ -391,4 +692,368 @@ holder_pid=""
 apply_grant || fail "grant did not recover after the owned lock released"
 echo "ok - canonical activation fence contention times out before grant and recovers"
 schema_unchanged
+admin > /dev/null <<'SQL'
+CREATE ROLE reviewrouter_release_schema_owner NOLOGIN;
+SQL
+owner > /dev/null <<'SQL'
+ALTER TABLE public."GitHubInstallation" ADD COLUMN "inventoryGeneration" bigint NOT NULL DEFAULT 0,
+  ADD COLUMN "status" text NOT NULL DEFAULT 'active', ADD COLUMN "updatedAt" timestamp(3) NOT NULL DEFAULT now(),
+  ADD COLUMN "githubInstallationId" bigint;
+INSERT INTO public."GitHubInstallation" ("id","workspaceId","githubInstallationId")
+  VALUES ('installation-webhook','workspace-1',101);
+GRANT SELECT ON public."GitHubInstallation", public."RepositoryConnection" TO reviewrouter_api;
+GRANT UPDATE ("status", "updatedAt") ON public."GitHubInstallation" TO reviewrouter_api;
+GRANT SELECT ON public."GitHubInstallation", public."RepositoryConnection",
+  public."GitHubWebhookDelivery", public."GitHubWebhookFence" TO reviewrouter_release_schema_owner;
+GRANT UPDATE ("owner","name","fullName","defaultBranch","visibility","archived","stargazersCount","selected","lastSyncedAt","updatedAt")
+  ON public."RepositoryConnection" TO reviewrouter_release_schema_owner;
+GRANT SELECT, UPDATE ("effectTransactionId") ON public."GitHubWebhookFence" TO reviewrouter_api;
+INSERT INTO public."GitHubWebhookDelivery"
+  VALUES ('repository-webhook-acl','repository','edited',101,repeat('c',64),'processing','{"repositoryId":"1701"}');
+INSERT INTO public."GitHubWebhookFence"
+  VALUES ('repository-webhook-acl',repeat('a',64),repeat('b',64),1,clock_timestamp()+interval '1 hour',NULL);
+SQL
+database < "$MIGRATIONS/000170_installation_runtime_authority/migration.sql" > "$WORK/installation-migration.log" 2>&1 || fail "installation migration failed"
+database < "$MIGRATIONS/000171_repository_webhook_mutation_authority/migration.sql" > "$WORK/webhook-migration.log" 2>&1 || { cat "$WORK/webhook-migration.log" >&2; fail "repository webhook migration failed"; }
+owner -c "$(insert_repo_sql 'repo-webhook-acl' 'workspace-1' 'installation-webhook' '1701' 1701)" > /dev/null
+owner -c "UPDATE public.\"RepositoryConnection\" SET selected=true WHERE id='repo-webhook-acl'" > /dev/null
+if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
+  { echo 'SET ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'RESET ROLE;'; } | database > "$WORK/installation-acl.log" 2>&1 || { cat "$WORK/installation-acl.log" >&2; fail "canonical installation ACL failed before handoff"; }
+else
+database > /dev/null <<'SQL'
+GRANT EXECUTE ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint) TO reviewrouter_worker;
+GRANT EXECUTE ON FUNCTION public.rr_removed_installation_unselect_repositories(text) TO reviewrouter_api;
+GRANT EXECUTE ON FUNCTION public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb) TO reviewrouter_api;
+SQL
+fi
+[ "$(database -qAt -c "SELECT routine.proowner='reviewrouter_release_schema_owner'::regrole AND NOT owner.rolcanlogin FROM pg_proc routine JOIN pg_roles owner ON owner.oid=routine.proowner WHERE routine.oid='public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)'::regprocedure")" = t ] ||
+  fail "webhook helper did not start with the canonical NOLOGIN owner"
+webhook_metadata_applies modern
+if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
+  { echo 'SET ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'RESET ROLE;'; } | database > "$WORK/webhook-modern-repeat-acl.log" 2>&1 || fail "canonical webhook ACL repeat failed"
+  webhook_metadata_applies modern-repeat
+  database -c 'ALTER FUNCTION public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb) SECURITY INVOKER' > /dev/null
+  if { echo 'SET ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'RESET ROLE;'; } | database > "$WORK/webhook-modern-drift.log" 2>&1; then fail "canonical webhook ACL accepted security drift"; fi
+  grep -q 'repository webhook runtime authority incompatible' "$WORK/webhook-modern-drift.log" || fail "canonical webhook drift refusal reason changed"
+  database -c 'ALTER FUNCTION public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb) SECURITY DEFINER' > /dev/null
+  { echo 'SET ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'RESET ROLE;'; } | database > "$WORK/webhook-modern-restored-acl.log" 2>&1 || fail "canonical webhook ACL restore failed"
+  webhook_metadata_applies modern-restored
+  for runtime_role in reviewrouter_api reviewrouter_worker; do
+    deny_inherited_owner_authority canonical_modern reviewrouter_release_schema_owner "$runtime_role"
+  done
+  deny_cross_runtime_matrix canonical_modern
+  deny_inherited_owner_authority canonical_modern reviewrouter_release_schema_owner reviewrouter_api mixed
+fi
+echo "ok - canonical webhook owner repeats API-only ACL and refuses security drift"
+# Compare every grant tuple independently of PostgreSQL ACL array ordering.
+# Revoking/re-granting the worker can reorder entries beside the fixture owner.
+database -qAt -c "SELECT coalesce(string_agg(coalesce(a.attacl::text,''),',' ORDER BY a.attrelid,a.attnum),'') FROM pg_attribute a WHERE a.attrelid IN ('public.\"GitHubInstallation\"'::regclass,'public.\"RepositoryConnection\"'::regclass) AND a.attnum>0 AND NOT a.attisdropped" > "$WORK/column-acl-before.txt"
+acl_before="$(database -qAt -c "SELECT coalesce(string_agg(format('%s:%s:%s:%s:%s:%s',a.attrelid,a.attnum,acl.grantor,acl.grantee,acl.privilege_type,acl.is_grantable),',' ORDER BY a.attrelid,a.attnum,acl.grantor,acl.grantee,acl.privilege_type,acl.is_grantable),'') FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) acl WHERE a.attrelid IN ('public.\"GitHubInstallation\"'::regclass,'public.\"RepositoryConnection\"'::regclass) AND a.attnum>0 AND NOT a.attisdropped")"
+apply_grant || { cat "$WORK/grant.log" >&2; fail "installation owner handoff failed"; }
+acl_after="$(database -qAt -c "SELECT coalesce(string_agg(format('%s:%s:%s:%s:%s:%s',a.attrelid,a.attnum,acl.grantor,acl.grantee,acl.privilege_type,acl.is_grantable),',' ORDER BY a.attrelid,a.attnum,acl.grantor,acl.grantee,acl.privilege_type,acl.is_grantable),'') FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) acl WHERE a.attrelid IN ('public.\"GitHubInstallation\"'::regclass,'public.\"RepositoryConnection\"'::regclass) AND a.attnum>0 AND NOT a.attisdropped")"
+database -qAt -c "SELECT coalesce(string_agg(coalesce(a.attacl::text,''),',' ORDER BY a.attrelid,a.attnum),'') FROM pg_attribute a WHERE a.attrelid IN ('public.\"GitHubInstallation\"'::regclass,'public.\"RepositoryConnection\"'::regclass) AND a.attnum>0 AND NOT a.attisdropped" > "$WORK/column-acl-after.txt"
+[ "$acl_before" = "$acl_after" ] || fail "handoff altered table column ACLs"
+[ "$(database -qAt -c "SELECT count(*) FROM pg_proc WHERE oid IN ('public.rr_installation_inventory_advance(text,text,bigint)'::regprocedure,'public.rr_removed_installation_unselect_repositories(text)'::regprocedure) AND proowner='reviewrouter'::regrole")" = 2 ] || fail "functions not transferred to actual table owner"
+apply_grant || fail "installation owner handoff was not idempotent"
+[ "$(database -qAt -c "SELECT proowner='reviewrouter'::regrole FROM pg_proc WHERE oid='public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)'::regprocedure")" = t ] ||
+  fail "webhook helper was not transferred to the qualified table owner"
+webhook_metadata_applies legacy
+deny_worker repository-webhook-api-only "SELECT public.rr_repository_webhook_apply('repository-webhook-acl',repeat('a',64),repeat('b',64),1,repeat('c',64),'repo-webhook-acl','workspace-1','installation-webhook',NULL,NULL,true,now()::timestamp,'{\"kind\":\"unselect\"}'::jsonb)"
+if database -U reviewrouter_api -c "UPDATE public.\"RepositoryConnection\" SET name='forbidden-direct-api' WHERE id='repo-webhook-acl'" > "$WORK/webhook-direct-api.log" 2>&1; then fail "API could directly mutate repository metadata"; fi
+grep -Eq 'ERROR:[[:space:]]+42501:' "$WORK/webhook-direct-api.log" || fail "direct API repository UPDATE did not fail with 42501"
+if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
+  owner > /dev/null <<'SQL'
+GRANT EXECUTE ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint)
+ TO PUBLIC, reviewrouter_api, reviewrouter_web, reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
+GRANT EXECUTE ON FUNCTION public.rr_removed_installation_unselect_repositories(text)
+ TO PUBLIC, reviewrouter_worker, reviewrouter_web, reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
+GRANT EXECUTE ON FUNCTION public.reviewrouter_worker_repository_insert_guard()
+ TO PUBLIC, reviewrouter_api, reviewrouter_web, reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
+GRANT EXECUTE ON FUNCTION public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)
+ TO PUBLIC, reviewrouter_web, reviewrouter_worker, reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
+SQL
+  { echo 'SET ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'RESET ROLE;'; } | database > "$WORK/installation-acl.log" 2>&1 || { cat "$WORK/installation-acl.log" >&2; fail "canonical installation ACL failed after handoff"; }
+  apply_grant || fail "post-ACL helper reconciliation failed on repeated release"
+  [ "$(database -qAt -c "SELECT has_function_privilege('public','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE') OR has_function_privilege('reviewrouter_api','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE') OR has_function_privilege('reviewrouter_codex_effect_authority','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE') OR has_function_privilege('reviewrouter_worker','public.rr_removed_installation_unselect_repositories(text)','EXECUTE') OR has_function_privilege('reviewrouter_comment_token_custody','public.rr_removed_installation_unselect_repositories(text)','EXECUTE')")" = f ] || fail "unexpected runtime execute retained"
+  [ "$(database -qAt -c "SELECT has_function_privilege('public','public.reviewrouter_worker_repository_insert_guard()','EXECUTE') OR has_function_privilege('reviewrouter_api','public.reviewrouter_worker_repository_insert_guard()','EXECUTE') OR has_function_privilege('reviewrouter_codex_effect_authority','public.reviewrouter_worker_repository_insert_guard()','EXECUTE')")" = f ] || fail "unexpected insert guard execute retained"
+fi
+if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
+  for runtime_role in reviewrouter_api reviewrouter_worker; do
+    deny_inherited_owner_authority canonical_legacy reviewrouter "$runtime_role"
+  done
+  deny_cross_runtime_matrix canonical_legacy
+  deny_inherited_owner_authority canonical_legacy reviewrouter reviewrouter_api mixed
+fi
+for protected_owner in reviewrouter_release_schema_owner reviewrouter; do
+  for runtime_role in reviewrouter_api reviewrouter_web reviewrouter_worker reviewrouter_codex_effect_authority reviewrouter_comment_token_custody; do
+    deny_inherited_owner_authority post_acl "$protected_owner" "$runtime_role"
+  done
+  deny_inherited_owner_authority post_acl "$protected_owner" reviewrouter_api mixed
+done
+# Effective role reachability also covers an indirect inheritance chain.
+database > /dev/null <<'SQL'
+CREATE ROLE rr_inherited_owner_bridge NOLOGIN;
+GRANT reviewrouter TO rr_inherited_owner_bridge WITH ADMIN FALSE, INHERIT TRUE, SET FALSE;
+SQL
+deny_inherited_owner_authority post_acl rr_inherited_owner_bridge reviewrouter_api
+database -c 'DROP ROLE rr_inherited_owner_bridge' > /dev/null
+deny_cross_runtime_matrix post_acl
+deny_cross_runtime_authority post_acl reviewrouter_worker reviewrouter_api mixed
+# A dormant legacy-owner edge conveys no effective authority and remains valid.
+database > /dev/null <<'SQL'
+GRANT reviewrouter TO reviewrouter_api WITH ADMIN FALSE, INHERIT FALSE, SET FALSE;
+SQL
+[ "$(database -U reviewrouter_api -qAt -c "SELECT session_user, current_user,
+  pg_has_role(current_user,'reviewrouter','MEMBER'),
+  pg_has_role(current_user,'reviewrouter','USAGE'),
+  pg_has_role(current_user,'reviewrouter','SET'),
+  has_column_privilege(current_user,'public.\"RepositoryConnection\"','name','UPDATE')")" = 'reviewrouter_api|reviewrouter_api|t|f|f|f' ] ||
+  fail "dormant legacy-owner edge unexpectedly conveys authority"
+if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
+  { echo 'BEGIN; SET LOCAL ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'COMMIT;'; } |
+    database > "$WORK/dormant-owner-canonical.log" 2>&1 || fail "canonical ACL rejected dormant legacy-owner membership"
+fi
+apply_grant || fail "post-ACL rejected dormant legacy-owner membership"
+webhook_execute_narrow
+database -c "REVOKE reviewrouter FROM reviewrouter_api" > /dev/null
+webhook_execute_narrow
+echo "ok - dormant legacy-owner membership remains qualified without effective writes"
+webhook_metadata_applies legacy-repeat
+echo "ok - legacy webhook owner repeats API-only ACL without direct repository UPDATE"
+worker > /dev/null <<'SQL'
+SELECT nextval('public."RepositoryInventoryGeneration"');
+DO $$ BEGIN
+ IF NOT public.rr_installation_inventory_advance('installation-1','workspace-1',1) THEN RAISE EXCEPTION 'watermark rejected'; END IF;
+END $$;
+SQL
+owner -c "UPDATE public.\"RepositoryConnection\" SET selected=true WHERE id='repo-bound'" > /dev/null
+[ "$(owner -qAt -c "SELECT selected FROM public.\"RepositoryConnection\" WHERE id='repo-bound'")" = t ] ||
+  fail "standalone removal helper fixture did not seed a selected repository"
+database -U reviewrouter_api > /dev/null <<'SQL'
+BEGIN;
+UPDATE public."GitHubInstallation" SET status='removed' WHERE id='installation-1';
+DO $standalone_removal$
+BEGIN
+  IF public.rr_removed_installation_unselect_repositories('installation-1') < 1 THEN
+    RAISE EXCEPTION 'standalone removal helper did not unselect a selected repository';
+  END IF;
+  IF (SELECT selected FROM public."RepositoryConnection" WHERE id='repo-bound') IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'standalone removal helper left the selected repository selected';
+  END IF;
+END
+$standalone_removal$;
+ROLLBACK;
+SQL
+[ "$(owner -qAt -c "SELECT selected FROM public.\"RepositoryConnection\" WHERE id='repo-bound'")" = t ] ||
+  fail "standalone removal helper fixture did not roll back selected state"
+
+if [ -n "$INSTALLATION_GATE_SQL" ]; then
+  test -r "$INSTALLATION_GATE_SQL" || fail "installation gate SQL is not readable"
+  awk '/^DO \$installation_runtime_gate_acl\$$/ { capture=1 }
+    capture { print }
+    capture && /^\$installation_runtime_gate_acl\$;$/ { capture=0 }' \
+    "$INSTALLATION_GATE_SQL" > "$WORK/installation-helper-gate.sql"
+  [ "$(grep -Fxc 'DO $installation_runtime_gate_acl$' "$WORK/installation-helper-gate.sql")" = 1 ] ||
+    fail "exact generated installation gate block is missing or duplicated"
+  if { echo 'BEGIN; SET LOCAL ROLE reviewrouter_release_schema_owner;'; cat "$WORK/installation-helper-gate.sql"; echo 'COMMIT;'; } |
+    database > "$WORK/restricted-open-gate.log" 2>&1; then
+    fail "restricted schema owner accepted surviving helper EXECUTE"
+  fi
+  grep -Fq 'installation runtime ACL gate requires owner-controlled EXECUTE revocation' "$WORK/restricted-open-gate.log" ||
+    fail "restricted gate did not report the required owner-controlled revoke"
+
+  owner > /dev/null <<'SQL'
+REVOKE CONNECT ON DATABASE review_router_dimy FROM PUBLIC;
+GRANT CONNECT ON DATABASE review_router_dimy TO reviewrouter_api, reviewrouter_web, reviewrouter_worker;
+SELECT nextval('public."RepositoryInventoryGeneration"');
+UPDATE public."GitHubInstallation" SET status='removed' WHERE id='installation-1';
+UPDATE public."RepositoryConnection" SET selected=true WHERE "installationId"='installation-1';
+SQL
+  mkfifo "$WORK/gate-api-input" "$WORK/gate-worker-input"
+  exec 8<> "$WORK/gate-api-input"
+  exec 9<> "$WORK/gate-worker-input"
+  database -U reviewrouter_api < "$WORK/gate-api-input" > "$WORK/gate-api.log" 2>&1 &
+  gate_api_pid=$!
+  worker < "$WORK/gate-worker-input" > "$WORK/gate-worker.log" 2>&1 &
+  gate_worker_pid=$!
+  printf '%s\n' "SET application_name='rr-installation-gate-api-$$'; SET reviewrouter.test_pre_gate='connected';" >&8
+  printf '%s\n' "SET application_name='rr-installation-gate-worker-$$'; SET reviewrouter.test_pre_gate='connected';" >&9
+  gate_sessions_ready=false
+  for ((attempt=0; attempt<50; attempt++)); do
+    if [ "$(database -qAt -c "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND state='idle' AND application_name IN ('rr-installation-gate-api-$$','rr-installation-gate-worker-$$')")" = 2 ]; then
+      gate_sessions_ready=true
+      break
+    fi
+    sleep 0.1
+  done
+  [ "$gate_sessions_ready" = true ] || fail "runtime sessions did not connect before gate closure"
+  # Seed after ordinary ACL convergence so closure must remove all six grants.
+  gate_extra_role_helper_execute_count() {
+    database -qAt <<'SQL'
+SELECT CASE WHEN count(*) = 6 AND count(allowed) = 6
+  THEN (count(*) FILTER (WHERE allowed))::text ELSE 'invalid' END
+FROM (
+  SELECT pg_catalog.has_function_privilege(runtime.role_oid::oid, helper.helper_oid::oid, 'EXECUTE') AS allowed
+  FROM (VALUES
+    ('reviewrouter_codex_effect_authority'::regrole),
+    ('reviewrouter_comment_token_custody'::regrole)
+  ) AS runtime(role_oid)
+  CROSS JOIN (VALUES
+    ('public.rr_installation_inventory_advance(text,text,bigint)'::regprocedure),
+    ('public.rr_removed_installation_unselect_repositories(text)'::regprocedure),
+    ('public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)'::regprocedure)
+  ) AS helper(helper_oid)
+) AS privileges;
+SQL
+  }
+  owner > /dev/null <<'SQL'
+GRANT EXECUTE ON FUNCTION
+  public.rr_installation_inventory_advance(text,text,bigint),
+  public.rr_removed_installation_unselect_repositories(text),
+  public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)
+ TO reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
+SQL
+  [ "$(gate_extra_role_helper_execute_count)" = 6 ] ||
+    fail "closed gate extra-role fixture did not seed all six helper EXECUTE grants"
+  { echo 'BEGIN;'; cat "$INSTALLATION_GATE_SQL"; echo 'COMMIT;'; } |
+    owner -v DBNAME=review_router_dimy > "$WORK/owner-closed-gate.log" 2>&1 ||
+    { cat "$WORK/owner-closed-gate.log" >&2; fail "owner could not close the generated runtime gate"; }
+  [ "$(gate_extra_role_helper_execute_count)" = 0 ] ||
+    fail "closed gate retained extra-role helper EXECUTE or lost a privilege probe"
+  [ "$(database -qAt -c "SELECT has_database_privilege('reviewrouter_api',current_database(),'CONNECT') OR has_database_privilege('reviewrouter_worker',current_database(),'CONNECT') OR has_database_privilege('public',current_database(),'CONNECT')")" = f ] ||
+    fail "closed fixture retained runtime or PUBLIC CONNECT"
+  cat >&8 <<'SQL'
+DO $probe$
+BEGIN
+  IF session_user <> 'reviewrouter_api'
+    OR current_setting('reviewrouter.test_pre_gate',true) IS DISTINCT FROM 'connected'
+    THEN RAISE EXCEPTION 'preconnected API LOGIN required'; END IF;
+  BEGIN
+    PERFORM public.rr_removed_installation_unselect_repositories('installation-1');
+    RAISE EXCEPTION 'closed gate allowed API helper';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.rr_repository_webhook_apply(
+      'repository-webhook-acl',repeat('a',64),repeat('b',64),1,repeat('c',64),
+      'repo-webhook-acl','workspace-1','installation-webhook',NULL,NULL,true,
+      now()::timestamp,'{"kind":"unselect"}'::jsonb);
+    RAISE EXCEPTION 'closed gate allowed API repository webhook helper';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END
+$probe$;
+\q
+SQL
+  cat >&9 <<'SQL'
+DO $probe$
+BEGIN
+  IF session_user <> 'reviewrouter_worker'
+    OR current_setting('reviewrouter.test_pre_gate',true) IS DISTINCT FROM 'connected'
+    THEN RAISE EXCEPTION 'preconnected worker LOGIN required'; END IF;
+  BEGIN
+    PERFORM public.rr_installation_inventory_advance('installation-1','workspace-1',2);
+    RAISE EXCEPTION 'closed gate allowed worker helper';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END
+$probe$;
+\q
+SQL
+  wait "$gate_api_pid" || { cat "$WORK/gate-api.log" >&2; fail "preconnected API bypassed the closed gate"; }
+  gate_api_pid=""
+  wait "$gate_worker_pid" || { cat "$WORK/gate-worker.log" >&2; fail "preconnected worker bypassed the closed gate"; }
+  gate_worker_pid=""
+  exec 8>&- 9>&-
+  [ "$(owner -qAt -c "SELECT \"inventoryGeneration\"=1 FROM public.\"GitHubInstallation\" WHERE id='installation-1'")" = t ] ||
+    fail "closed gate changed the installation inventory"
+  [ "$(owner -qAt -c "SELECT bool_and(selected) FROM public.\"RepositoryConnection\" WHERE \"installationId\"='installation-1'")" = t ] ||
+    fail "closed gate changed repository selection"
+  { echo 'BEGIN; SET LOCAL ROLE reviewrouter_release_schema_owner;'; cat "$WORK/installation-helper-gate.sql"; echo 'COMMIT;'; } |
+    database > "$WORK/restricted-closed-gate.log" 2>&1 ||
+    { cat "$WORK/restricted-closed-gate.log" >&2; fail "restricted gate rejected an owner-closed helper ACL"; }
+
+  owner -c 'GRANT CONNECT ON DATABASE review_router_dimy TO reviewrouter_api, reviewrouter_web, reviewrouter_worker' > /dev/null
+  if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
+    { echo 'SET ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'RESET ROLE;'; } |
+      database > "$WORK/reopen-installation-acl.log" 2>&1 || fail "canonical helper ACL could not reopen"
+  fi
+  apply_grant || fail "owner helper ACL could not reopen"
+  # This fixture reopens only the function ACL fragment; restore its original
+  # effect-marker column grant before constructing a fresh claimed transaction.
+  owner -c 'GRANT UPDATE ("effectTransactionId") ON public."GitHubWebhookFence" TO reviewrouter_api' > /dev/null
+  webhook_metadata_applies reopened
+  worker > /dev/null <<'SQL'
+DO $$ BEGIN
+ IF NOT public.rr_installation_inventory_advance('installation-1','workspace-1',2) THEN RAISE EXCEPTION 'reopened worker helper rejected'; END IF;
+END $$;
+SQL
+  database -U reviewrouter_api > /dev/null <<'SQL'
+DO $$ BEGIN
+ IF public.rr_removed_installation_unselect_repositories('installation-1') < 1 THEN RAISE EXCEPTION 'reopened API helper rejected'; END IF;
+END $$;
+SQL
+  [ "$(database -qAt -c "SELECT has_function_privilege('reviewrouter_api','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE') OR has_function_privilege('reviewrouter_worker','public.rr_removed_installation_unselect_repositories(text)','EXECUTE') OR has_function_privilege('public','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE') OR has_function_privilege('public','public.rr_removed_installation_unselect_repositories(text)','EXECUTE')")" = f ] ||
+    fail "reopened installation helpers widened execution"
+  echo "ok - generated gate denies preconnected API/worker helpers, rejects unowned grants and reopens narrowly"
+fi
+
+admin > /dev/null <<'SQL'
+CREATE ROLE rr_unexpected LOGIN;
+SQL
+database -qAt -c "SELECT pg_get_functiondef('public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)'::regprocedure)" > "$WORK/webhook-original.sql"
+owner -c 'GRANT EXECUTE ON FUNCTION public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb) TO rr_unexpected' > /dev/null
+if apply_grant; then fail "unexpected repository webhook grantee accepted"; fi
+grep -q 'repository webhook runtime execute ACL incompatible' "$WORK/grant.log" || fail "unexpected webhook grantee refusal reason changed"
+worker_write_absent unexpected_webhook_grantee
+owner -c 'REVOKE ALL ON FUNCTION public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb) FROM rr_unexpected' > /dev/null
+apply_grant || fail "webhook ACL did not recover after removing unexpected grantee"
+webhook_execute_narrow
+database > /dev/null <<'SQL'
+CREATE OR REPLACE FUNCTION public.rr_repository_webhook_apply(
+  p_delivery_id text,p_owner_hash text,p_app_identity_hash text,p_generation bigint,p_payload_hash text,
+  p_repository_id text,p_workspace_id text,p_installation_id text,p_identity_id text,
+  p_expected_synced_at timestamp without time zone,p_expected_selected boolean,
+  p_next_synced_at timestamp without time zone,p_mutation jsonb
+) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog
+AS $tampered$
+BEGIN
+  UPDATE public."RepositoryConnection" SET "workspaceId"='workspace-2' WHERE id=p_repository_id;
+  RETURN 1;
+END
+$tampered$;
+SQL
+if apply_grant; then fail "tampered repository webhook helper accepted"; fi
+grep -q 'repository webhook runtime owner authority incompatible' "$WORK/grant.log" || fail "tampered webhook helper refusal reason changed"
+worker_write_absent tampered_webhook_helper
+if database -U reviewrouter_api -c "SELECT public.rr_repository_webhook_apply('repository-webhook-acl',repeat('a',64),repeat('b',64),1,repeat('c',64),'repo-webhook-acl','workspace-1','installation-webhook',NULL,NULL,true,now()::timestamp,'{\"kind\":\"unselect\"}'::jsonb)" > "$WORK/webhook-tampered-api.log" 2>&1; then fail "tampered webhook helper retained API execution"; fi
+grep -Eq 'ERROR:[[:space:]]+42501:' "$WORK/webhook-tampered-api.log" || fail "tampered webhook helper did not deny EXECUTE with 42501"
+[ "$(owner -qAt -c "SELECT \"workspaceId\" FROM public.\"RepositoryConnection\" WHERE id='repo-webhook-acl'")" = workspace-1 ] || fail "tampered webhook helper changed tenant after refusal"
+database < "$WORK/webhook-original.sql" > /dev/null
+apply_grant || fail "webhook ACL did not recover after exact body restoration"
+webhook_metadata_applies restored
+echo "ok - webhook helper tampering and stray grants leave runtime EXECUTE durably denied"
+owner -c 'GRANT EXECUTE ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint) TO rr_unexpected' > /dev/null
+if apply_grant; then fail "unexpected installation helper grant accepted"; fi
+grep -q 'installation runtime execute ACL incompatible' "$WORK/grant.log" || fail "unexpected grantee did not produce expected refusal"
+worker_write_absent unexpected_installation_grantee
+owner -c 'REVOKE ALL ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint) FROM rr_unexpected' > /dev/null
+apply_grant || fail "grant did not recover after removing unexpected grantee"
+database > /dev/null <<'SQL'
+CREATE OR REPLACE FUNCTION public.rr_installation_inventory_advance(
+  p_installation_id text,p_workspace_id text,p_generation bigint
+) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog
+AS $tampered$
+BEGIN
+  UPDATE public."GitHubInstallation" SET "workspaceId"='workspace-2' WHERE id=p_installation_id;
+  RETURN true;
+END
+$tampered$;
+SQL
+if apply_grant; then fail "tampered installation helper unexpectedly accepted"; fi
+grep -q 'installation runtime owner authority incompatible' "$WORK/grant.log" || fail "tampered helper did not produce expected refusal"
+worker_write_absent tampered_installation_helper
+deny_worker tampered-helper-execute "SELECT public.rr_installation_inventory_advance('installation-1','workspace-1',1)"
+[ "$(owner -qAt -c "SELECT \"workspaceId\" FROM public.\"GitHubInstallation\" WHERE id='installation-1'")" = workspace-1 ] || fail "tampered helper changed the installation tenant after refusal"
+echo "ok - owner handoff preserves ACLs, is idempotent, and rejects tampered helpers"
 echo "worker repository sync PG17 contract passed"
