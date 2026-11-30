@@ -5,8 +5,8 @@
 - Affected services/targets: the auth feature package, Web native OAuth/session and dashboard resolution, the application database, and their isolated TEST fixtures.
 - Implementation PR/issue: coordinated through [Identity PR #1039](https://github.com/777genius/review-router-ai/pull/1039); this namespace source candidate is not yet published or selected for release.
 - Implementation reference: authored against `2365b0d69b8e58afc6213ba306fe0eb76121397d`, tree `bd88ed2d4c0accdf8ca6ded2da427ce2b8954cb3`. That baseline is source provenance, not evidence that the new candidate is merged or installed.
-- Dependencies: the [Identity and SCM plan](../plans/2026-11-26-unified-identity-and-scm-connections.md), [R2 persistence](2026-11-28-identity-r2-persistence.md), compatible native identity writers/readers, the exact 179-entry migration catalog update, and the ordinary release and quality gates linked below.
-- Last updated: `2026-11-29`.
+- Dependencies: the [Identity and SCM plan](../plans/2026-11-26-unified-identity-and-scm-connections.md), [R2 persistence](2026-11-28-identity-r2-persistence.md), compatible native identity writers/readers, the exact 181-entry migration catalog update, and the ordinary release and quality gates linked below.
+- Last updated: `2026-11-30`.
 
 Status: authored source and focused test candidate. Native formatting, Prisma generation and validation, strict checks, unit tests, PostgreSQL tests, full migration rehearsal, and browser qualification are pending. This record does not authorize a production migration or authentication cutover.
 
@@ -22,7 +22,7 @@ Status: authored source and focused test candidate. Native formatting, Prisma ge
 
 ## Applicability and prerequisites
 
-The source baseline is Review Router `2365b0d69b8e58afc6213ba306fe0eb76121397d`, tree `bd88ed2d4c0accdf8ca6ded2da427ce2b8954cb3`, with 5,230 files and 178 migrations. Existing R0/R2/R3/R4/R5 records and the deployment index have separate owners and are not rewritten by this candidate. The accepted namespace migration sequence remains the one in [the Identity and SCM plan](../plans/2026-11-26-unified-identity-and-scm-connections.md), including history-backed attribution before a later contract migration.
+The current joined PR candidate is Review Router `817fde7670198668a29ba0bec5065dbeed6ad8cc`, tree `3be468991f3ba9f82bfca12327472b2cce7897e2`, with 5,248 files and 181 migrations. Its merge parents preserve both the prior Identity/OCR branch and current main. The original `2365b0d` baseline and its R0/R2/R3/R4/R5 receipts remain historical evidence only; they do not qualify this joined candidate. The accepted namespace migration sequence remains the one in [the Identity and SCM plan](../plans/2026-11-26-unified-identity-and-scm-connections.md), including history-backed attribution before a later contract migration.
 
 An environment release must select a reviewed implementation that includes both this expansion and its compatible callers. Record the installed migration ledger, database version, every applicable writer/reader version, and the server-owned OAuth configuration without secret values. A prior source-only review or a passing test on the baseline does not satisfy these prerequisites. Resolve the expected effect on existing unscoped GitLab users explicitly before changing authentication behavior.
 
@@ -34,7 +34,7 @@ GitLab numeric user IDs are meaningful within a GitLab instance. The existing `U
 
 Both current uniqueness constraints remain: `(provider, externalUserId)` and `(userId, provider)`. Consequently, this expansion cannot represent the same GitLab native ID from two different instances at once. It refuses the second association instead of adopting an existing owner. It is not completion of the plan's multi-instance contract or legacy identity migration.
 
-The separately prepared catalog update must admit this exact new migration as the 179th checkout entry. The frozen historical catalogs, SQL digests, and historical profile boundaries must remain intact. Namespace code does not edit those catalog owners or their fixtures.
+The joined catalog admits this exact new migration as the 181st checkout entry, following the two main runtime-authority migrations and the two earlier Identity migrations. The frozen historical catalogs, SQL digests, and historical profile boundaries remain intact. The frozen historical catalogs, SQL digests, and historical profile boundaries must remain intact. Namespace code does not edit those catalog owners or their fixtures.
 
 ## Trusted input and actual caller propagation
 
@@ -69,7 +69,7 @@ The shared minimal current-client SQL fixture includes the nullable field becaus
 
 The existing browser and accounts-reference fixtures receive explicit synthetic instance values in both their seed identities and signed sessions. Their existing assertions, external-network limits, cleanup ownership, and product flows are preserved. These fixture adjustments do not constitute a real GitLab provider or production credential proof.
 
-Before publication or activation, the combined source requires the owning native formatter, current Prisma validation/generation, full strict/lint/architecture gates, changed auth/Web unit suites, the real PostgreSQL cases without skips, and the exact 179-migration owner checks. R3/R4 and affected tooling fixtures must qualify the combined new source; earlier passing results on `2365` do not qualify this schema and authentication change. Dependency versions and the root lock are unchanged by this namespace candidate.
+Before publication or activation, the combined source requires the owning native formatter, current Prisma validation/generation, full strict/lint/architecture gates, changed auth/Web unit suites, the real PostgreSQL cases without skips, and the exact 181-migration owner checks. R3/R4 and affected tooling fixtures must qualify the combined new source; earlier passing results on `2365` do not qualify this schema and authentication change. Dependency versions and the root lock are unchanged by this namespace candidate.
 
 ## Production and later cutover boundaries
 
@@ -104,10 +104,11 @@ The additive column can remain after an application rollback. Preserve it, the o
 - [R2 persistence](2026-11-28-identity-r2-persistence.md), [R3 isolated host proof](2026-11-29-identity-r3-live-proof.md), and [R4 connection qualification](2026-11-29-identity-r4-github-consent.md). Their earlier receipts retain their original source scope.
 - [Release process](../operations/07-environments-and-release-management.md).
 - [Quality gates](../operations/03-quality-gates.md).
-- Migration source: `packages/platform/db/prisma/migrations/000171_gitlab_identity_instance_expand/migration.sql`, exact local source hashes above; an eventual implementation commit must be recorded before release selection. There is no published namespace implementation link or deployment receipt yet.
+- Migration source: `packages/platform/db/prisma/migrations/000171_gitlab_identity_instance_expand/migration.sql`, exact source hashes above. The implementation is included in PR #1039 at joined source commit `817fde7670198668a29ba0bec5065dbeed6ad8cc`; this is not a deployment receipt.
 
 ## Execution log
 
+| 2026-11-30; source integration      | Repository candidate | Source integration      | Review Router `817fde7670`; 5,248 files; 181 migrations | Joined current main with the Identity expansion, preserved all 178 main and three Identity migrations, and reconciled 13 overlapping files. No migration or environment operation was executed. | [PR #1039](https://github.com/777genius/review-router-ai/pull/1039), [merge commit](https://github.com/777genius/review-router-ai/commit/817fde7670198668a29ba0bec5065dbeed6ad8cc) | Complete exact-head CI, R3/R4/OCR and independent review. |
 | Time (UTC)                          | Environment          | Operator                | Actual version / image                  | Step and observed result                                                                                                                          | Evidence                                                           | Next action                                                                    |
 | ----------------------------------- | -------------------- | ----------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
 | 2026-11-29; source preparation only | Repository candidate | Source author/reviewers | Base `2365b0d6`; new source unpublished | Authored the nullable expansion, trusted-instance propagation and focused test source. No native validation or migration execution was performed. | Exact SQL hashes and local source review packet; no runtime result | Complete source review and qualify the combined candidate.                     |
