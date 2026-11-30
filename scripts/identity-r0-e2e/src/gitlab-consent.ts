@@ -101,7 +101,7 @@ export async function finishGitLabConsent(input: {
   assert.equal(here.origin, gitLabTestProfile.providerInstance);
   assert.equal(here.pathname, "/oauth/authorize");
   const authorize = page.getByRole("button", {
-    name: "Authorize",
+    name: "Authorize ReviewRouter owned OAuth TEST",
     exact: true,
   });
   await authorize.waitFor({ state: "visible" });

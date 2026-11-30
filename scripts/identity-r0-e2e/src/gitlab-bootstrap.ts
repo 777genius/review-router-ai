@@ -83,7 +83,7 @@ export async function bootstrapOwnedGitLab(
     assert.equal(user.is_admin, false);
     assert.equal(user.state, "active");
     const application = record(
-      await api("/api/v4/applications", "POST", 200, {
+      await api("/api/v4/applications", "POST", 201, {
         name: "ReviewRouter owned OAuth TEST",
         redirect_uri:
           gitLabTestProfile.productCallbackUrl +
@@ -93,6 +93,7 @@ export async function bootstrapOwnedGitLab(
         confidential: true,
       }),
     );
+    assert.equal(application.application_name, "ReviewRouter owned OAuth TEST");
     assert.equal(application.confidential, true);
     assert.ok(Array.isArray(application.scopes));
     assert.deepEqual([...application.scopes].sort(), ["api", "read_api"]);
