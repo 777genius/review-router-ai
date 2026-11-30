@@ -21,11 +21,15 @@ const reader = vi.mocked(readRenderManagedCheckoutInventory);
 // The complete current checkout is exercised separately.
 const gitlabInstanceExpansionName = "000171_gitlab_identity_instance_expand";
 const centralLifecycleInboxName = "000172_central_identity_lifecycle_inbox";
+const gitlabProductConsentName = "000173_gitlab_product_consent";
 const runtimeAuthorityMigrationNames = [
   "000169_review_resolution_repository_lock",
   "000170_installation_runtime_authority",
 ];
-const joinedFull = readRenderManagedCheckoutInventory();
+const productFull = readRenderManagedCheckoutInventory();
+const joinedFull = productFull.filter(
+  (row) => row.migrationName !== gitlabProductConsentName,
+);
 const lifecycleFull = joinedFull.filter(
   (row) => !runtimeAuthorityMigrationNames.includes(row.migrationName),
 );
@@ -173,6 +177,7 @@ afterEach(() => reader.mockReset());
 
 describe("trusted historical96 checkout reader", () => {
   it.each([
+    { name: "gitlab183", rows: productFull, count: 183 },
     { name: "joined182", rows: joinedFull, count: 182 },
     { name: "main178", rows: incomingMainFull, count: 178 },
     { name: "main177", rows: incomingMainFull.slice(0, -1), count: 177 },
@@ -186,7 +191,12 @@ describe("trusted historical96 checkout reader", () => {
     "validates $name before returning the unchanged frozen historical96",
     ({ rows, count }) => {
       expect(rows).toHaveLength(count);
-      if (count === 182)
+      if (count === 183)
+        expect(rows.slice(-7).map((row) => row.migrationName)).toEqual([
+          ...joinedCheckoutMigrationNames,
+          gitlabProductConsentName,
+        ]);
+      else if (count === 182)
         expect(rows.slice(-6).map((row) => row.migrationName)).toEqual(
           joinedCheckoutMigrationNames,
         );
@@ -209,6 +219,18 @@ describe("trusted historical96 checkout reader", () => {
       expect(result.every(Object.isFrozen)).toBe(true);
     },
   );
+
+  it("rejects an altered or unknown GitLab product tail before historical projection", () => {
+    const last = productFull.at(-1);
+    if (!last) throw new Error("product checkout is empty");
+    for (const rows of [
+      [...productFull.slice(0, -1), { ...last, checksum: "0".repeat(64) }],
+      [...productFull.slice(0, -1), { ...last, migrationName: gitlabProductConsentName + "_unknown" }],
+    ]) {
+      reader.mockReturnValueOnce(rows);
+      expect(() => readRenderHistorical96CheckoutInventory()).toThrow("checkout_extension");
+    }
+  });
 
   it.each(joinedCheckoutMigrationNames)(
     "refuses altered or incomplete joined182 migration %s before returning historical96",

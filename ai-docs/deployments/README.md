@@ -41,6 +41,12 @@ run `46297744909`, with strict and source custody. The original 27-auth/nine-bro
 receipt remains historical. Protected merge, natural main checks, staging and
 production remain separately required.
 
+Identity R4: [resumable GitLab product consent](2026-11-30-identity-r4-gitlab-product-consent.md)
+tracks additive migration `000173`, separate inventory/setup grants and the real
+local GitLab CE browser profile. The candidate adds 22 PostgreSQL cases and eight
+native provider/product cases; final source qualification and image review are
+pending. Product rollout and live OAuth configuration remain separate gates.
+
 <a id="current-coordinated-rollout-reconciliation-2026-11-14"></a>
 
 ## Current coordinated rollout reconciliation (2026-11-15)

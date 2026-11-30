@@ -1,24 +1,26 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { GitLabConnectionFailure } from "@reviewrouter/features-auth/gitlab-connection";
 import { z } from "zod";
 import { assertDashboardWorkspaceAdminAllowed } from "../../../../../src/server/dashboard-mutations";
-import { discoverGitLabConnectProjects } from "../../../../../src/server/gitlab-connect";
+import { discoverGitLabOAuthProjects } from "../../../../../src/server/gitlab-oauth-installation";
+import { assertGitLabJsonMutation } from "../../../../../src/server/gitlab-connection-http";
 import { readBoundedRequestJson } from "../../../../../src/server/bounded-request-body";
 
 const bodySchema = z
   .object({
     workspaceId: z.string().min(1),
     sourceUrl: z.string().min(1),
-    token: z.string().min(1),
   })
   .strict();
 
-export async function POST(request: Request): Promise<NextResponse> {
+export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
+    assertGitLabJsonMutation(request);
     const body = bodySchema.parse(
       await readBoundedRequestJson(request, 65_536),
     );
     await assertDashboardWorkspaceAdminAllowed(body.workspaceId);
-    const result = await discoverGitLabConnectProjects(body);
+    const result = await discoverGitLabOAuthProjects(request, body);
     return NextResponse.json(result);
   } catch (error) {
     return gitLabConnectErrorResponse(error);
@@ -26,7 +28,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 }
 
 function gitLabConnectErrorResponse(error: unknown): NextResponse {
-  const message = error instanceof Error ? error.message : "unknown_error";
+  const message = error instanceof GitLabConnectionFailure ? "gitlab_" + error.code.replaceAll("-", "_") : error instanceof Error ? error.message : "unknown_error";
   return NextResponse.json(
     {
       error: {
@@ -45,7 +47,7 @@ function safeGitLabConnectErrorCode(message: string): string {
 
 function statusForError(message: string): number {
   if (message === "request_body_too_large") return 413;
-  if (message.includes("requires_sign_in")) return 401;
+  if (message.includes("requires_sign_in") || message === "gitlab_sign_in_required") return 401;
   if (message.includes("forbidden")) return 403;
   if (message.includes("gitlab_api_error_401")) return 401;
   if (message.includes("gitlab_api_error_403")) return 403;

@@ -118,7 +118,7 @@ export class PrismaGitHubConnectionStore implements GitHubConnectionStorePort {
       );
       const now = await connectionDatabaseTime(tx);
       const expired = await tx.gitHubConnectionIntent.findMany({
-        where: { userId, appSlug, expiresAt: { lte: now } },
+        where: { provider: "github", userId, appSlug, expiresAt: { lte: now } },
         select: { stateDigest: true },
         take: maximumRecentConsents,
         orderBy: [{ expiresAt: "asc" }, { stateDigest: "asc" }],
@@ -127,12 +127,12 @@ export class PrismaGitHubConnectionStore implements GitHubConnectionStorePort {
         where: { stateDigest: { in: expired.map((row) => row.stateDigest) } },
       });
       const recent = await tx.gitHubConnectionIntent.count({
-        where: { userId, appSlug, expiresAt: { gt: now } },
+        where: { provider: "github", userId, appSlug, expiresAt: { gt: now } },
       });
       if (recent >= maximumRecentConsents)
         throw new GitHubConnectionFailure("connection-unavailable");
       // A fresh explicit choice supersedes prior pending or in-flight choices.
-      await cancelConnectionIntents(tx, { userId, appSlug }, now);
+      await cancelConnectionIntents(tx, { provider: "github", userId, appSlug }, now);
       const user = await tx.user.findUniqueOrThrow({
         where: { id: userId },
         select: { githubUserId: true },
@@ -187,6 +187,7 @@ export class PrismaGitHubConnectionStore implements GitHubConnectionStorePort {
       });
       if (
         intent === null ||
+        intent.provider !== "github" ||
         intent.status !== "pending" ||
         intent.userId !== actor.userId ||
         intent.sessionDigest !== consentDigest(actor.sessionId) ||
@@ -241,7 +242,7 @@ export class PrismaGitHubConnectionStore implements GitHubConnectionStorePort {
       await lockConsentSession(tx, sessionDigest);
       await cancelConnectionIntents(
         tx,
-        { stateDigest, userId, sessionDigest },
+        { provider: "github", stateDigest, userId, sessionDigest },
         await connectionDatabaseTime(tx),
       );
     });
@@ -262,6 +263,12 @@ export class PrismaGitHubConnectionStore implements GitHubConnectionStorePort {
         update: {},
       });
       await cancelConnectionIntents(tx, { sessionDigest }, now);
+      // Short setup authority belongs to this login; read-only SCM grants do not.
+      await tx.gitLabUserAuthorization.updateMany({
+        where: { purpose: "setup", sessionDigest, status: { in: ["active", "in-use"] } },
+        data: { status: "revoked", encryptedAccessToken: null, encryptedRefreshToken: null,
+          refreshAttemptId: null, refreshDeadline: null, revision: { increment: 1 }, updatedAt: now },
+      });
     });
   }
 
@@ -279,7 +286,7 @@ export class PrismaGitHubConnectionStore implements GitHubConnectionStorePort {
       await lockConnectionUser(tx, userId);
       await assertConnectionRevision(tx, userId, appSlug, expectedRevision);
       const now = await connectionDatabaseTime(tx);
-      await cancelConnectionIntents(tx, { userId, appSlug }, now);
+      await cancelConnectionIntents(tx, { provider: "github", userId, appSlug }, now);
       if (expectedRevision !== null) {
         // Keep the row and advanced revision as the durable stale-writer fence.
         await tx.gitHubUserAuthorization.update({
@@ -305,7 +312,7 @@ async function cancelConnectionIntents(
   now: Date,
 ): Promise<void> {
   await tx.gitHubConnectionIntent.updateMany({
-    where: { ...where, status: { in: ["pending", "claimed"] } },
-    data: { status: "cancelled", completedAt: now, encryptedVerifier: null },
+    where: { ...where, status: { in: ["pending", "claimed", "confirming"] } },
+    data: { status: "cancelled", completedAt: now, encryptedVerifier: null, encryptedGrant: null },
   });
 }

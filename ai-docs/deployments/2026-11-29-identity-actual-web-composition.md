@@ -330,9 +330,12 @@ floor/inbox/status and actual worker process have their own owner tests and
 seven joined runtime cases; a source draft is not R5 qualification. All private
 process logs remain outside the upload. The CI owner verifies complete bounded
 phase capture, exact source bytes, all required screenshots and actual zero-client
-isolated-database disposal before declaring qualification. The separate
-resumable GitLab consent and one-use legacy owner-migration increments remain
-explicit work. Production transport/SDK publication and activation require their
+isolated-database disposal before declaring qualification. The
+[resumable GitLab consent increment](2026-11-30-identity-r4-gitlab-product-consent.md)
+adds 22 real PostgreSQL cases and eight real provider/product cases after the
+existing 27-case host group, with five additional screenshots. Its final native
+qualification and image review remain pending. The one-use legacy
+owner-migration increment retains its separate owner decision. Production transport/SDK publication and activation require their
 existing decisions, rather than invented credentials or a new authority policy.
 
 ## Pinned implementation references

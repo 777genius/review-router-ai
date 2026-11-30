@@ -8,6 +8,8 @@ import {
 import { getPrisma } from "../../../src/server/prisma";
 import { LogoMark } from "../../logo-mark";
 import { createNoIndexPageMetadata } from "../../seo";
+import { loadGitLabConnectionView } from "../../../src/server/gitlab-connection-view";
+import { GitLabConsentPanel } from "../../connections/gitlab/consent-controls";
 import { GitLabConnectWizard } from "./gitlab-connect-wizard";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +17,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = createNoIndexPageMetadata({
   title: "Connect GitLab",
   description:
-    "Connect GitLab repositories to ReviewRouter without storing GitLab access tokens.",
+    "Connect GitLab repositories with purpose-scoped OAuth consent and separate review credentials.",
 });
 
 type GitLabSetupPageProps = {
@@ -60,6 +62,8 @@ export default async function GitLabSetupPage({
       })
     : "";
 
+  const connection = await loadGitLabConnectionView(typeof params.consent === "string" ? params.consent : undefined);
+
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6 md:py-12">
       <section className="rounded-[2rem] border border-cyan-300/[0.12] bg-[var(--rr-surface-card-strong)] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.42),0_0_90px_-54px_rgba(0,240,255,0.9)] backdrop-blur-2xl sm:p-8">
@@ -73,14 +77,16 @@ export default async function GitLabSetupPage({
           </h1>
           <p className="text-sm leading-6 text-slate-300 sm:text-base">
             Paste your GitLab group or project URL, select repositories, and
-            ReviewRouter will install CI wiring without storing your GitLab
-            access token.
+            approve read-only discovery. Installation asks for a separate,
+            short-lived write approval for your selected projects.
           </p>
         </div>
       </section>
 
+      <GitLabConsentPanel view={connection} result={typeof params.gitlabResult === "string" ? params.gitlabResult : undefined} />
       <GitLabConnectWizard
         workspaceId={workspaceId}
+        connection={connection}
         initialSourceUrl={initialSourceUrl}
       />
     </main>

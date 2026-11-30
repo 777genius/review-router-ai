@@ -577,3 +577,85 @@ closed private-protocol results and joined process/database cleanup. The
 1.27.4 independent of RR's Node 26.11.1 and Playwright 1.64.1. This TEST result
 does not activate production, qualify real social brokerage or select a
 continuity/legacy ownership policy.
+
+## Real local GitLab product OAuth profile — source candidate
+
+The real-provider extension uses the fixed GitLab CE 19.6.2 TEST image
+`docker.io/gitlab/gitlab-ce@sha256:5629a7287ea1011cf0dac5efdf04749c96177aef350907e90c42a2db711e6448`
+for Linux amd64. The [official image record](https://hub.docker.com/layers/gitlab/gitlab-ce/19.6.2-ce.0/images/sha256-5629a7287ea1011cf0dac5efdf04749c96177aef350907e90c42a2db711e6448)
+also identifies index digest
+`sha256:926ff73d53698c1e3724e65a8be5cc980bd18104f87db6d8d461c6f7a84d7bba`.
+These are disposable TEST inputs, not a production instance, release version
+decision, live social sign-in broker, or production activation.
+
+The ordinary Ubuntu runner must natively report Linux amd64, Docker 28 or
+newer, at least four CPU cores, 12 GiB RAM, and 20 GiB free on its actual Docker
+filesystem. A failed preflight is a failed qualification. The fixture does not
+request a paid runner, delete host data, prune Docker resources, or change the
+host daemon. The container is limited to two CPUs, 8 GiB RAM without extra
+swap, 1,024 PIDs, and 256 MiB shared memory. It has one private internal bridge,
+three newly created labelled volumes, and only loopback HTTP publication on
+localhost port 18185. It uses neither privileged mode nor host mounts/network.
+
+The bootstrap creates one real nonadministrator GitLab user, one confidential
+OAuth application, one private group, one source project and one control
+project. Only the owned control project supplies the CI configuration; no
+external include or runner executes an AI review. A distinct native review PAT
+is created for the existing review-token purpose. The temporary administrator
+PAT is revoked and its rejection verified before browser cases begin.
+Credentials remain in private memory/files and are absent from public receipts.
+
+The product browser uses the real central sign-in UI and real
+`/api/connections/gitlab/callback`. Its four cases cover native decline,
+read_api consent with saved discovery, api setup consent with exact saved
+selection and separate review token, and local disconnect without changing the
+original central cookie, session, owner/workspace or installed repository.
+Each case receives a fresh genuine central session and must finish before that
+session's original finite 20-second deadline. The deadline is never renewed.
+
+A separate loopback sink at port 18186 exercises four provider protocol
+controls: incorrect PKCE rejection, authorization-code single use, refresh
+rotation invalidating the old pair, and read_api write refusal. This sink does
+not establish a ReviewRouter session or replace the product callback proof.
+The native token-info and user endpoints bind actual scope, client UID and
+native user ID; expiry uses finite provider facts bounded by the original
+request start. [GitLab's OAuth documentation](https://docs.gitlab.com/api/oauth2/)
+describes these flows and permits HTTP redirect URIs for development.
+[GitLab's provider documentation](https://docs.gitlab.com/integration/oauth_provider/)
+defines the distinct api and read_api capabilities.
+
+The existing 27 actual Web/worker cases and six joint consumer cases remain
+required. The eight additional GitLab cases run after the existing Web cases
+and before the worker's lifecycle suspension. The five additional image names
+are `gitlab-native-consent.png`, `gitlab-inventory-connected.png`,
+`gitlab-setup-resumed.png`, `gitlab-installation-complete.png`, and
+`gitlab-declined-still-signed-in.png`. They are native screenshots and require
+the owning frontend evidence review; no generated or mocked image substitutes
+for them.
+
+The overall TEST work budget adds the bounded GitLab pull/start/bootstrap and
+browser allowance to the existing work budget. It does not change any session
+or live-proof lease. GitLab cleanup retains one promise, uses its original
+180-second cleanup budget, and removes only resources carrying the exact
+private fixture label. The outer actual-Web capture gives that owned process
+a joined termination window. Timeout, forced kill, incomplete output, remaining
+resources or cleanup errors always fail. Primary failures and cleanup failures
+remain available through the bounded safe diagnostic cause projector.
+
+At source preparation, native formatting, type checking, Docker startup,
+provider/browser cases and image review are **NOT RUN**. The image pin and
+official API contract are source evidence only. A later successful report must
+bind the final source, complete named cases, all five screenshots, the actual
+native-provider observations and removal of the container, all three volumes
+and private network. These results do not authorize production GitLab
+configuration, establish a live GitLab.com credential, or qualify the separate
+central Keycloak social broker.
+
+The actual-host CI owner also executes both GitLab product PostgreSQL suites
+with the selected PostgreSQL 17 service and the existing disposable database
+owner. Exactly 22 named cases must pass with no skips, pending tests or todos.
+The private report stays outside the artifact; its byte count/hash and closed
+case summary are retained in `native-results.json.gitlabProductPostgres`.
+Both full database catalogs must match around the suite, including removal of
+all `TEST_central_auth_` databases. This phase cannot be replaced by the older
+central-session R3 or 15-case lifecycle group.

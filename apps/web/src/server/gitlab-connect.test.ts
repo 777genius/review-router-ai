@@ -240,4 +240,26 @@ describe("installGitLabConnectProjects", () => {
     ).rejects.toThrow("gitlab_review_token_missing");
     expect(mocks.provisionGitLabReviewRouterProjects).not.toHaveBeenCalled();
   });
+  it("uses the existing gateway with a server-owned bearer lease and carries its commit fence into inventory", async () => {
+    const beforeCommit = vi.fn().mockResolvedValue(undefined);
+    mocks.provisionGitLabReviewRouterProjects.mockResolvedValue({
+      protocolVersion: 1, requested: 1, succeeded: 1, failed: 0,
+      sharedVariablesConfigured: 0, results: [],
+    });
+    await installGitLabConnectProjects({
+      sourceUrl: "https://gitlab.com/acme/platform", token: "TEST_oauth_setup",
+      reviewToken: "project-review-token", workspaceId: "workspace_1",
+      selectedProjectIds: ["101"], installedByUserId: "user_1",
+      oauth: { providerInstance: "https://gitlab.com", beforeRequest: async () => undefined,
+        rejected: async () => undefined, beforeCommit },
+    });
+    expect(mocks.gatewayOptions).toHaveLength(2);
+    for (const options of mocks.gatewayOptions) expect(options).toMatchObject({
+      token: "TEST_oauth_setup", tokenAuthMode: "bearer",
+      apiBaseUrl: "https://gitlab.com/api/v4", fetchImpl: expect.any(Function),
+    });
+    expect(mocks.recordInventory).toHaveBeenCalledWith(expect.objectContaining({ beforeCommit }));
+    expect(JSON.stringify(mocks.provisionGitLabReviewRouterProjects.mock.calls)).not.toContain("TEST_oauth_setup");
+  });
+
 });

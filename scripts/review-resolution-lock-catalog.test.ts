@@ -9,7 +9,7 @@ import {
 describe("review resolution lock migration catalog", () => {
   it("accepts the exact extension and its predecessor but rejects altered bytes", () => {
     const checkout = readRenderManagedCheckoutInventory();
-    expect(checkout).toHaveLength(182);
+    expect(checkout).toHaveLength(183);
     expect(() => partitionRenderSchemaHandoffCheckout(checkout)).not.toThrow();
     // Preserve the installation-authority predecessor proof within the joined checkout.
     const catalog = checkout.filter(
@@ -19,6 +19,7 @@ describe("review resolution lock migration catalog", () => {
           "000170_github_connection_consent",
           "000171_gitlab_identity_instance_expand",
           "000172_central_identity_lifecycle_inbox",
+          "000173_gitlab_product_consent",
         ].includes(row.migrationName),
     );
     expect(catalog).toHaveLength(178);

@@ -21,6 +21,7 @@ export async function createConnectionTestDatabase(adminUrl: string) {
       "000012_github_user_repository_access",
       "000161_github_authorization_revision",
       "000170_github_connection_consent",
+      "000173_gitlab_product_consent",
     ]) {
       await database.sql.query(
         await readFile(

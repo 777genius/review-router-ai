@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import { assertGitLabIdentityOwner } from "./gitlab-connection-ownership";
 import type { NativeIdentityLinkResult } from "../../domain/authenticated-principal";
 import type { ExternalIdentity } from "../../domain/external-identity";
 import {
@@ -65,6 +66,9 @@ export class PrismaUserRepository implements UserRepositoryPort {
             snapshot.providerInstance,
             existingIdentity.providerInstance,
           );
+        }
+        if (snapshot.provider === "gitlab") {
+          await assertGitLabIdentityOwner(tx, snapshot.providerInstance, snapshot.externalUserId, existingIdentity?.userId);
         }
         if (
           snapshot.provider === "github" &&

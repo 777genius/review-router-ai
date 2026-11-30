@@ -105,6 +105,7 @@ jobs:
         scripts/identity-r0-e2e/app/api/auth/[...nextauth]/route.ts
         scripts/identity-r0-e2e/app/layout.tsx
         scripts/identity-r0-e2e/app/page.tsx
+        scripts/identity-r0-e2e/export-actual-host-evidence.py
         scripts/identity-r0-e2e/next.config.ts
         scripts/identity-r0-e2e/package.json
         scripts/identity-r0-e2e/prepare-contracts.ts
@@ -130,6 +131,19 @@ jobs:
         scripts/identity-r0-e2e/src/closure-response-loss.ts
         scripts/identity-r0-e2e/src/closure.ts
         scripts/identity-r0-e2e/src/config.ts
+        scripts/identity-r0-e2e/src/gitlab-bootstrap.ts
+        scripts/identity-r0-e2e/src/gitlab-browser-context.ts
+        scripts/identity-r0-e2e/src/gitlab-callback.ts
+        scripts/identity-r0-e2e/src/gitlab-consent.ts
+        scripts/identity-r0-e2e/src/gitlab-fixture.ts
+        scripts/identity-r0-e2e/src/gitlab-http.ts
+        scripts/identity-r0-e2e/src/gitlab-native.ts
+        scripts/identity-r0-e2e/src/gitlab-process.ts
+        scripts/identity-r0-e2e/src/gitlab-product-browser.ts
+        scripts/identity-r0-e2e/src/gitlab-product-postgres.ts
+        scripts/identity-r0-e2e/src/gitlab-product-state.ts
+        scripts/identity-r0-e2e/src/gitlab-profile.ts
+        scripts/identity-r0-e2e/src/gitlab-provider-protocol.ts
         scripts/identity-r0-e2e/src/joint-browser.ts
         scripts/identity-r0-e2e/src/joint-ci.ts
         scripts/identity-r0-e2e/src/joint-consumer-fixture.ts
@@ -216,7 +230,7 @@ jobs:
           consumer = snapshot(root, os.environ["SOURCE_REVISION"])
           authority = snapshot(producer, os.environ["PRODUCER_REVISION"])
           paths = os.environ["FIXTURE_PATHS"].splitlines()
-          assert len(paths) == len(set(paths)) == 54
+          assert len(paths) == len(set(paths)) == 68
           assert all(path.startswith("scripts/identity-r0-e2e/") and ".." not in Path(path).parts for path in paths)
           lock_path = "scripts/identity-r0-e2e/pnpm-lock.yaml"
           native_paths = {lock_path, "scripts/identity-r0-e2e/next-env.d.ts", "scripts/identity-r0-e2e/tsconfig.tsbuildinfo"}
@@ -611,9 +625,14 @@ jobs:
 
   actual-host:
     needs: native
+    outputs:
+      artifact-id: ${{ steps.actual-artifact.outputs.artifact-id }}
+      artifact-digest: ${{ steps.actual-artifact.outputs.artifact-digest }}
+      source-revision: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
+      actual-outcome: ${{ steps.actual.outcome }}
     if: github.repository == '777genius/review-router-ai' || github.repository == 'agent-teams-ai/identity'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 101
     services:
       consumer-postgres:
         image: postgres:17.5-bookworm@sha256:fbcea1bd13b6a882cd6caa6b58db3ae5c102efe50ec625b3e2a5cbc50db5bfe4
@@ -650,6 +669,7 @@ jobs:
         scripts/identity-r0-e2e/app/api/auth/[...nextauth]/route.ts
         scripts/identity-r0-e2e/app/layout.tsx
         scripts/identity-r0-e2e/app/page.tsx
+        scripts/identity-r0-e2e/export-actual-host-evidence.py
         scripts/identity-r0-e2e/next.config.ts
         scripts/identity-r0-e2e/package.json
         scripts/identity-r0-e2e/prepare-contracts.ts
@@ -675,6 +695,19 @@ jobs:
         scripts/identity-r0-e2e/src/closure-response-loss.ts
         scripts/identity-r0-e2e/src/closure.ts
         scripts/identity-r0-e2e/src/config.ts
+        scripts/identity-r0-e2e/src/gitlab-bootstrap.ts
+        scripts/identity-r0-e2e/src/gitlab-browser-context.ts
+        scripts/identity-r0-e2e/src/gitlab-callback.ts
+        scripts/identity-r0-e2e/src/gitlab-consent.ts
+        scripts/identity-r0-e2e/src/gitlab-fixture.ts
+        scripts/identity-r0-e2e/src/gitlab-http.ts
+        scripts/identity-r0-e2e/src/gitlab-native.ts
+        scripts/identity-r0-e2e/src/gitlab-process.ts
+        scripts/identity-r0-e2e/src/gitlab-product-browser.ts
+        scripts/identity-r0-e2e/src/gitlab-product-postgres.ts
+        scripts/identity-r0-e2e/src/gitlab-product-state.ts
+        scripts/identity-r0-e2e/src/gitlab-profile.ts
+        scripts/identity-r0-e2e/src/gitlab-provider-protocol.ts
         scripts/identity-r0-e2e/src/joint-browser.ts
         scripts/identity-r0-e2e/src/joint-ci.ts
         scripts/identity-r0-e2e/src/joint-consumer-fixture.ts
@@ -804,6 +837,7 @@ jobs:
           set -euo pipefail
           node scripts/identity-r0-e2e/actual-host-ci.ts
       - name: Retain closed actual-host source, runtime, and cleanup evidence
+        id: actual-artifact
         if: ${{ !cancelled() && steps.actual.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -811,3 +845,49 @@ jobs:
           path: ${{ runner.temp }}/rr-actual-host-artifact/
           if-no-files-found: error
           retention-days: 7
+
+  evidence-export:
+    name: Actual-host public evidence shard ${{ matrix.shard }}
+    needs: actual-host
+    if: >-
+      ${{ !cancelled() &&
+          (github.repository == '777genius/review-router-ai' || github.repository == 'agent-teams-ai/identity') &&
+          (needs.actual-host.result == 'success' || needs.actual-host.result == 'failure') &&
+          needs.actual-host.outputs.artifact-id != '' && needs.actual-host.outputs.artifact-digest != '' }}
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RR_EXPORT_SHARD: ${{ matrix.shard }}
+      RR_EXPORT_SOURCE_REVISION: ${{ needs.actual-host.outputs.source-revision }}
+      RR_EXPORT_ARTIFACT_ID: ${{ needs.actual-host.outputs.artifact-id }}
+      RR_EXPORT_ARTIFACT_DIGEST: ${{ needs.actual-host.outputs.artifact-digest }}
+      RR_EXPORT_OWNER_OUTCOME: ${{ needs.actual-host.outputs.actual-outcome }}
+      RR_EXPORT_JOB_OUTCOME: ${{ needs.actual-host.result }}
+      RR_EXPORT_RUN_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      RR_EXPORT_RUN_BRANCH: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - name: Read the exact fixture-owned evidence exporter
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: 777genius/review-router-ai
+          ref: ${{ needs.actual-host.outputs.source-revision }}
+          path: review-router
+          persist-credentials: false
+          show-progress: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            scripts/identity-r0-e2e/export-actual-host-evidence.py
+      - name: Verify and export one bounded public evidence shard
+        working-directory: review-router
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I scripts/identity-r0-e2e/export-actual-host-evidence.py

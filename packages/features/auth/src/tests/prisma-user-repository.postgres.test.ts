@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { linkExternalIdentity } from "../application/use-cases/link-external-identity";
 import {
@@ -70,6 +71,17 @@ describe.skipIf(!adminUrl)("atomic external identity on PostgreSQL", () => {
     legacyAfter = await prisma.$queryRaw<
       readonly { facts: Record<string, unknown> }[]
     >`SELECT to_jsonb(i) AS facts FROM "UserExternalIdentity" i ORDER BY id`;
+    // The new shared owner query uses the actual consent/grant migrations.
+    // Existing native namespace history and every adapter assertion remain intact.
+    const migrations = new Pool({ connectionString: url.toString(), max: 1 });
+    try {
+      for (const migration of ["000170_github_connection_consent", "000173_gitlab_product_consent"]) {
+        await migrations.query(await readFile(new URL(
+          `../../../../platform/db/prisma/migrations/${migration}/migration.sql`,
+          import.meta.url,
+        ), "utf8"));
+      }
+    } finally { await migrations.end(); }
     users = new PrismaUserRepository(prisma);
   });
 

@@ -31,6 +31,8 @@ export async function capturePhase(input: {
 }): Promise<{ phase: CapturedPhase; output: string }> {
   assert.match(input.name, /^[a-z0-9-]{1,80}$/u);
   const limit = 262_144;
+  // Only the real Web phase owns a GitLab container requiring joined cleanup.
+  const terminationGraceMs = input.name === "actual-web-and-worker" ? 300_000 : 5_000;
   const before = performance.now();
   const chunks: Buffer[] = [];
   let bytes = 0;
@@ -77,7 +79,7 @@ export async function capturePhase(input: {
         forcedKill = true;
         signal("SIGKILL");
       }
-    }, 5_000);
+    }, terminationGraceMs);
   };
   const receive = (value: Buffer): void => {
     const remaining = Math.max(0, limit - bytes);
@@ -109,7 +111,7 @@ export async function capturePhase(input: {
         forcedKill = true;
         signal("SIGKILL");
         reject(new Error("actual_host_ci_process_did_not_close"));
-      }, input.budgetMs + 15_000);
+      }, input.budgetMs + terminationGraceMs + 10_000);
     });
     clearTimeout(timeout);
     // A successful leader is insufficient: every member of its owned group
@@ -119,8 +121,14 @@ export async function capturePhase(input: {
     if (exists()) {
       unexpectedDescendants = true;
       terminate();
-      const drain = performance.now() + 10_000;
+      const drain = performance.now() + terminationGraceMs + 5_000;
       while (exists() && performance.now() < drain) await delay(25);
+      if (exists()) {
+        forcedKill = true;
+        signal("SIGKILL");
+        const killed = performance.now() + 5_000;
+        while (exists() && performance.now() < killed) await delay(25);
+      }
     }
   } finally {
     clearTimeout(timeout);

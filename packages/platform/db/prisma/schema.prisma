@@ -109,6 +109,7 @@ model User {
   centralAccountBindings          CentralAccountBinding[]
   githubAuthorizations            GitHubUserAuthorization[]
   githubConnectionIntents         GitHubConnectionIntent[]
+  gitlabAuthorizations             GitLabUserAuthorization[]
   gitLabInstallations             GitLabInstallation[]
   repositoryPermissionCaches      RepositoryPermissionCache[]
   memoryItems                     MemoryItem[]
@@ -396,6 +397,13 @@ model GitHubConsentSessionFence {
 // Finite, one-use product consent; it never authenticates or creates a User.
 model GitHubConnectionIntent {
   stateDigest          String    @id @db.Char(64)
+  provider             String    @default("github") @db.VarChar(16)
+  providerInstance     String?   @db.VarChar(2048)
+  actorSnapshot        String?   @db.Char(64)
+  expectedNativeUserId  String?   @db.VarChar(32)
+  expectedInventoryRevision Int?
+  resumeContext        Json?
+  encryptedGrant       String?
   userId               String
   sessionDigest        String    @db.Char(64)
   appSlug              String    @db.VarChar(256)
@@ -414,6 +422,39 @@ model GitHubConnectionIntent {
 
   @@index([userId, appSlug, expiresAt])
   @@index([sessionDigest, status])
+  @@index([provider, expiresAt, stateDigest], map: "scm_consent_expiry_idx")
+}
+
+// Product access only; native login and central account ownership stay unchanged.
+model GitLabUserAuthorization {
+  id                    String    @id @default(cuid())
+  userId                String
+  providerInstance      String    @db.VarChar(2048)
+  clientId              String    @db.VarChar(256)
+  purpose               String    @db.VarChar(16)
+  nativeUserId          String    @db.VarChar(32)
+  login                 String    @db.VarChar(256)
+  grantedScopes         String[]
+  revision              Int       @default(0)
+  status                String    @db.VarChar(24)
+  encryptedAccessToken  String?
+  encryptedRefreshToken String?
+  accessTokenExpiresAt  DateTime  @db.Timestamptz(3)
+  inventoryRevision     Int?
+  sessionDigest         String?  @db.Char(64)
+  setupContext          Json?
+  setupExpiresAt        DateTime? @db.Timestamptz(3)
+  refreshAttemptId      String?  @db.Uuid
+  refreshDeadline       DateTime? @db.Timestamptz(3)
+  consentedAt           DateTime  @db.Timestamptz(3)
+  createdAt             DateTime  @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([userId, providerInstance, clientId, purpose], map: "gitlab_grant_owner_key")
+  @@unique([providerInstance, nativeUserId, purpose], map: "gitlab_grant_native_owner_key")
+  @@index([purpose, setupExpiresAt], map: "gitlab_grant_setup_expiry_idx")
+  @@index([status, refreshDeadline], map: "gitlab_grant_refresh_expiry_idx")
 }
 
 model GitHubUserAuthorization {

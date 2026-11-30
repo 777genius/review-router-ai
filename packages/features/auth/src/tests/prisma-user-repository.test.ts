@@ -31,6 +31,9 @@ function fixture(provider: "github" | "gitlab" = "github") {
     gitHubUserAuthorization: {
       findFirst: vi.fn().mockResolvedValue(null),
     },
+    gitLabUserAuthorization: {
+      findFirst: vi.fn().mockResolvedValue(null),
+    },
   };
   const prisma = {
     $transaction: vi.fn(async <T>(run: (value: typeof tx) => Promise<T>) =>

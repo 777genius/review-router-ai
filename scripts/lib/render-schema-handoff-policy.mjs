@@ -407,6 +407,21 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
+  // Product GitLab consent is an exact checkout-only tail. Preserve the whole
+  // joined182 validator and every historical managed catalog below it.
+  const gitlabProductConsent = catalog.find(
+    (row) => row.migrationName === "000173_gitlab_product_consent",
+  );
+  if (gitlabProductConsent) {
+    if (
+      catalog.length !== 183 ||
+      catalog.at(-1) !== gitlabProductConsent ||
+      gitlabProductConsent.checksum !==
+        "2601fc81e067cb0804f5e74011c3ac2e22af64da65880ecac144eca5dda35e4a"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
   // The joined182 checkout contains both complete reviewed additions. Their
   // numeric prefixes interleave, so bind every sorted name and SQL checksum
   // before removing only the two main rows and reusing the Identity180 gate.

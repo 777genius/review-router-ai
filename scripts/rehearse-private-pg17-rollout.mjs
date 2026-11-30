@@ -385,6 +385,7 @@ const preReleaseMigrationBoundary = Object.freeze({
     "000170_installation_runtime_authority",
     "000171_gitlab_identity_instance_expand",
     "000172_central_identity_lifecycle_inbox",
+    "000173_gitlab_product_consent",
     "000150_skills_catalog_security",
     "000151_review_history",
     "000152_memory_automatic_source",

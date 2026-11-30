@@ -14,6 +14,7 @@ const ownerPhases = [
   ["pruneMemoryUsageTelemetry", "memory_usage.retention"],
   ["reviewV2Maintenance", "review_v2.maintenance"],
   ["centralIdentityLifecycle", "central_identity.lifecycle"],
+  ["pruneScmConsent", "scm_consent.retention"],
 ] as const;
 const actualOutbox = {
   recoveredStale: 1,
@@ -71,6 +72,7 @@ async function fixture(failingOwner?: string) {
       ),
       reviewV2Maintenance: operation("reviewV2Maintenance", reviewV2),
       centralIdentityLifecycle: operation("centralIdentityLifecycle", "idle"),
+      pruneScmConsent: operation("pruneScmConsent", undefined),
     },
     reviewV2,
   };

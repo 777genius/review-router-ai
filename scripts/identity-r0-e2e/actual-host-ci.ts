@@ -27,6 +27,7 @@ import {
   type CapturedPhase,
 } from "./src/actual-host-ci-process.ts";
 import { runJointCi } from "./src/joint-ci.ts";
+import { runGitLabProductPostgres } from "./src/gitlab-product-postgres.ts";
 import { readActualWebReleaseRoleReceipt } from "./src/actual-web-prerequisites.ts";
 import { disposableReleaseMigrationRoleCleanupSql } from "../self-hosted-e2e/disposable-release-role-fixture.mjs";
 
@@ -62,6 +63,7 @@ let reviewed: ReviewedSource | undefined;
 let authority: ReviewedSource | undefined;
 let nativeResult: Record<string, unknown> | undefined;
 let lifecyclePostgres: Record<string, unknown> | undefined;
+let gitlabProductPostgres: Record<string, unknown> | undefined;
 let jointResult: Record<string, unknown> | undefined;
 let disposalEligible = false;
 let sourcePassed = false;
@@ -230,9 +232,20 @@ const lifecycleCases = [
   "active-reconciliation-preserves-revocation",
   "reordered-delivery-preserves-floor",
 ];
+const gitlabCases = [
+  "gitlab-product-decline-preserves-central-session",
+  "gitlab-product-inventory-consent-resumes-discovery",
+  "gitlab-product-setup-consent-provisions-owned-project",
+  "gitlab-product-disconnect-preserves-central-session",
+  "gitlab-native-invalid-PKCE-refused",
+  "gitlab-native-authorization-code-single-use",
+  "gitlab-native-refresh-invalidates-old-pair",
+  "gitlab-native-read-api-refuses-setup-write",
+];
 const expectedCases = [
   "native-Web-original-JWT-and-SCM-baseline",
   ...webCases,
+  ...gitlabCases,
   ...lifecycleCases,
 ];
 const lifecyclePostgresPath =
@@ -465,6 +478,19 @@ try {
   }
   await phase("fixture-strict-before", consumerPnpm, ["run", "check"], fixture);
   await runLifecyclePostgres();
+  try {
+    await runGitLabProductPostgres({
+      root, temporary, pnpm: consumerPnpm, environment: consumerEnvironment,
+      sourceFiles: reviewed.files, phase,
+      readDatabases: (name) => sql(name, consumerContainer, databaseNamesSql),
+      observeDatabase: (observation) => { databaseEvidence.push(observation); },
+      retainSummary: (summary) => { gitlabProductPostgres = summary; },
+    });
+  } catch (error) {
+    stage = "gitlab-product-consent-postgres";
+    throw error;
+  }
+  assert.equal(gitlabProductPostgres?.qualification, "passed");
   // next typegen is a separately observed native output; the runner starts from
   // the exact checked-in tree before it selects the two construction modules.
   await writeFile(
@@ -512,7 +538,7 @@ try {
     consumerPnpm,
     ["run", "e2e:actual-web", manifest, manifestDigest],
     fixture,
-    1_230_000,
+    3_360_000,
     {
       ...consumerEnvironment,
       RR_R0_BROWSER_EXECUTABLE: executable,
@@ -537,6 +563,26 @@ try {
   assert.equal(nativeResult.productionActivation, false);
   assert.equal(nativeResult.externalSocialBrokersQualified, false);
   assert.equal(nativeResult.failure, null);
+  const gitlab = record(nativeResult.gitlab);
+  assert.deepEqual(Object.keys(gitlab).sort(), ["aiReviewExecuted","cases","nativeProvider","originalCentralSessionsPreserved","productCallbacks","productionActivation","providerRoutesMocked","providerTraffic","screenshots"].sort());
+  assert.deepEqual(gitlab.cases, gitlabCases);
+  assert.equal(gitlab.nativeProvider, true);
+  assert.equal(gitlab.productCallbacks, 3);
+  assert.equal(gitlab.originalCentralSessionsPreserved, 4);
+  assert.deepEqual(gitlab.screenshots, ["gitlab-native-consent.png","gitlab-inventory-connected.png","gitlab-setup-resumed.png","gitlab-installation-complete.png","gitlab-declined-still-signed-in.png"]);
+  assert.equal(gitlab.providerTraffic, "owned-loopback-native-service");
+  assert.equal(gitlab.providerRoutesMocked, false);
+  assert.equal(gitlab.aiReviewExecuted, false);
+  assert.equal(gitlab.productionActivation, false);
+  assert.equal(nativeResult.gitlabProductOAuthQualified, true);
+  assert.deepEqual(nativeResult.gitlabFixture, {
+    schemaVersion: 1, kind: "owned-gitlab-ce-product-oauth",
+    version: "19.6.2",
+    image: "docker.io/gitlab/gitlab-ce@sha256:5629a7287ea1011cf0dac5efdf04749c96177aef350907e90c42a2db711e6448",
+    platform: "linux/amd64", providerInstance: "http://localhost:18185",
+    nativeProvider: true, productionActivation: false, bootstrapCredentialRevoked: true,
+    loopbackOnly: true, internalNetwork: true, containerRemoved: true, volumesRemoved: 3, networkRemoved: true,
+  });
   const worker = record(nativeResult.worker);
   assert.deepEqual(worker.cases, lifecycleCases);
   assert.deepEqual(worker.counts, {
@@ -753,7 +799,8 @@ await json(join(artifact, "native-results.json"), {
     failure === null &&
     sourcePassed &&
     databasePassed &&
-    jointResult !== undefined
+    jointResult !== undefined &&
+    gitlabProductPostgres?.qualification === "passed"
       ? "passed"
       : "failed",
   sourceCommit: reviewed?.commit ?? null,
@@ -770,6 +817,7 @@ await json(join(artifact, "native-results.json"), {
   actualHost: nativeResult ?? null,
   failure,
   ordinaryLifecyclePostgres: lifecyclePostgres ?? null,
+  gitlabProductPostgres: gitlabProductPostgres ?? null,
   jointConsumers: jointResult ?? null,
   priorR3Qualification: "separate-needs-native-job",
   localMode:
@@ -781,7 +829,8 @@ if (
   failure !== null ||
   !sourcePassed ||
   !databasePassed ||
-  jointResult === undefined
+  jointResult === undefined ||
+  gitlabProductPostgres?.qualification !== "passed"
 )
   process.exitCode = 1;
 
@@ -965,6 +1014,11 @@ async function copyRuntimeArtifact(): Promise<void> {
       "central-dashboard",
       "central-home",
       "restart-denied",
+      "gitlab-native-consent",
+      "gitlab-inventory-connected",
+      "gitlab-setup-resumed",
+      "gitlab-installation-complete",
+      "gitlab-declined-still-signed-in",
     ].map((name) => "screens/" + name + ".png"),
     ...[
       "manifest.json",
@@ -1052,6 +1106,7 @@ async function seal(): Promise<void> {
       failure === null &&
       sourcePassed &&
       databasePassed &&
-      jointResult !== undefined,
+      jointResult !== undefined &&
+      gitlabProductPostgres?.qualification === "passed",
   });
 }

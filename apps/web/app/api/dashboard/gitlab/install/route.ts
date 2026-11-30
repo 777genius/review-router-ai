@@ -1,31 +1,30 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { GitLabConnectionFailure } from "@reviewrouter/features-auth/gitlab-connection";
 import { z } from "zod";
 import { assertDashboardWorkspaceAdminMutationAllowed } from "../../../../../src/server/dashboard-mutations";
-import { installGitLabConnectProjects } from "../../../../../src/server/gitlab-connect";
+import { installGitLabOAuthProjects } from "../../../../../src/server/gitlab-oauth-installation";
+import { assertGitLabJsonMutation } from "../../../../../src/server/gitlab-connection-http";
 import { readBoundedRequestJson } from "../../../../../src/server/bounded-request-body";
 
 const bodySchema = z
   .object({
     workspaceId: z.string().min(1),
     sourceUrl: z.string().min(1),
-    token: z.string().min(1),
     reviewToken: z.string().trim().min(1).max(16_384),
     selectedProjectIds: z.array(z.string().regex(/^[1-9][0-9]*$/)).min(1),
   })
   .strict();
 
-export async function POST(request: Request): Promise<NextResponse> {
+export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
+    assertGitLabJsonMutation(request);
     const body = bodySchema.parse(
       await readBoundedRequestJson(request, 65_536),
     );
-    const actor = await assertDashboardWorkspaceAdminMutationAllowed(
+    await assertDashboardWorkspaceAdminMutationAllowed(
       body.workspaceId,
     );
-    const result = await installGitLabConnectProjects({
-      ...body,
-      installedByUserId: actor.userId,
-    });
+    const result = await installGitLabOAuthProjects(request, body);
     return NextResponse.json(result);
   } catch (error) {
     return gitLabConnectErrorResponse(error);
@@ -42,7 +41,9 @@ function gitLabConnectErrorResponse(error: unknown): NextResponse {
     );
   const message = missingReviewToken
     ? "gitlab_review_token_missing"
-    : error instanceof Error
+    : error instanceof GitLabConnectionFailure
+      ? "gitlab_" + error.code.replaceAll("-", "_")
+      : error instanceof Error
       ? error.message
       : "unknown_error";
   return NextResponse.json(
@@ -69,7 +70,7 @@ function statusForError(message: string): number {
     message.includes("gitlab_connect_project_selection_stale")
   )
     return 409;
-  if (message.includes("requires_sign_in")) return 401;
+  if (message.includes("requires_sign_in") || message === "gitlab_sign_in_required") return 401;
   if (message.includes("forbidden")) return 403;
   if (message.includes("gitlab_api_error_401")) return 401;
   if (message.includes("gitlab_api_error_403")) return 403;
