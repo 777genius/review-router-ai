@@ -104,10 +104,10 @@ describe.skipIf(!enabled)(
         const names = (await readdir(migrations))
           .filter((name) => /^\d{6}_/.test(name))
           .sort();
-        // Replay all current migrations, including credential import and the
-        // native connection intent, six reliability, three webhook and native retry migrations.
-        expect(names).toHaveLength(176);
-        expect(names.slice(-37)).toEqual([
+        // Replay all current migrations, including credential import, recovery,
+        // webhook, native retry, and runtime authority migrations.
+        expect(names).toHaveLength(178);
+        expect(names.slice(-39)).toEqual([
           "000138_pr_description",
           "000139_review_context_tools",
           "000140_personal_oauth_method",
@@ -145,6 +145,8 @@ describe.skipIf(!enabled)(
           "000166_repository_health_latest_index",
           "000167_webhook_recovery_intent",
           "000168_webhook_receipt_order_indexes",
+          "000169_review_resolution_repository_lock",
+          "000170_installation_runtime_authority",
         ]);
         let legacyBefore: unknown;
         let legacyBefore146: unknown;

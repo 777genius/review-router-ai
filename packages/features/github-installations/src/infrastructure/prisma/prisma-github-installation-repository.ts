@@ -128,10 +128,9 @@ export class PrismaGitHubInstallationRepository implements GitHubInstallationRep
       where: { id: installation.id },
       data: { status: "removed" },
     });
-    await tx.repositoryConnection.updateMany({
-      where: { installationId: installation.id },
-      data: { selected: false },
-    });
+    await tx.$queryRaw`
+      SELECT rr_removed_installation_unselect_repositories(${installation.id})
+    `;
     await tx.repositoryPermissionCache.deleteMany({
       where: { githubInstallationId: BigInt(githubInstallationId) },
     });

@@ -10,12 +10,21 @@ fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 GRANT_SQL="${RR_WORKER_SYNC_GRANT_SQL:-$ROOT/deploy/hetzner/db-grants/worker-repository-sync.sql}"
 MIGRATIONS="$ROOT/packages/platform/db/prisma/migrations"
+INSTALLATION_GATE_SQL="${RR_INSTALLATION_GATE_SQL:-}"
 PSQL=("$@")
 mkdir -p "$ROOT/tmp"
 WORK="$(mktemp -d "$ROOT/tmp/worker-sync-contract.XXXXXX")"
 holder_pid=""
+gate_api_pid=""
+gate_worker_pid=""
 cleanup() {
   local status=$?
+  for session_pid in "$gate_api_pid" "$gate_worker_pid"; do
+    if [ -n "$session_pid" ]; then
+      kill "$session_pid" 2>/dev/null || true
+      wait "$session_pid" 2>/dev/null || true
+    fi
+  done
   if [ -n "$holder_pid" ]; then
     kill "$holder_pid" 2>/dev/null || true
     wait "$holder_pid" 2>/dev/null || true
@@ -92,6 +101,16 @@ worker_write_absent() {
     )")"
   [ "$result" = 'f|f' ] ||
     fail "$label left any worker table or column writes after refused guard verification ($result)"
+  [ "$(owner -qAt -c "SELECT EXISTS (
+    SELECT 1 FROM pg_proc routine
+    CROSS JOIN unnest(ARRAY['public','reviewrouter_api','reviewrouter_web',
+      'reviewrouter_worker','reviewrouter_codex_effect_authority',
+      'reviewrouter_comment_token_custody']) runtime_role
+    WHERE routine.oid IN (
+      to_regprocedure('public.rr_installation_inventory_advance(text,text,bigint)'),
+      to_regprocedure('public.rr_removed_installation_unselect_repositories(text)')
+    ) AND has_function_privilege(runtime_role,routine.oid,'EXECUTE')
+  )")" = f ] || fail "$label retained runtime installation helper EXECUTE after refusal"
   deny_worker "$label-no-write" "$(insert_repo_sql "forbidden-$label" 'workspace-2' 'installation-1' '1088' 1088)"
 }
 deny_worker() {
@@ -120,6 +139,10 @@ DO $$ BEGIN
 END $$;
 CREATE ROLE reviewrouter LOGIN;
 CREATE ROLE reviewrouter_worker LOGIN;
+CREATE ROLE reviewrouter_api LOGIN;
+CREATE ROLE reviewrouter_web LOGIN;
+CREATE ROLE reviewrouter_codex_effect_authority LOGIN;
+CREATE ROLE reviewrouter_comment_token_custody LOGIN;
 COMMIT;
 CREATE DATABASE review_router_dimy OWNER reviewrouter;
 SQL
@@ -391,4 +414,190 @@ holder_pid=""
 apply_grant || fail "grant did not recover after the owned lock released"
 echo "ok - canonical activation fence contention times out before grant and recovers"
 schema_unchanged
+admin > /dev/null <<'SQL'
+CREATE ROLE reviewrouter_release_schema_owner NOLOGIN;
+SQL
+owner > /dev/null <<'SQL'
+ALTER TABLE public."GitHubInstallation" ADD COLUMN "inventoryGeneration" bigint NOT NULL DEFAULT 0,
+  ADD COLUMN "status" text NOT NULL DEFAULT 'active', ADD COLUMN "updatedAt" timestamp(3) NOT NULL DEFAULT now();
+GRANT SELECT ON public."GitHubInstallation", public."RepositoryConnection" TO reviewrouter_api;
+GRANT UPDATE ("status", "updatedAt") ON public."GitHubInstallation" TO reviewrouter_api;
+SQL
+database < "$MIGRATIONS/000170_installation_runtime_authority/migration.sql" > "$WORK/installation-migration.log" 2>&1 || fail "installation migration failed"
+if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
+  { echo 'SET ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'RESET ROLE;'; } | database > "$WORK/installation-acl.log" 2>&1 || { cat "$WORK/installation-acl.log" >&2; fail "canonical installation ACL failed before handoff"; }
+else
+database > /dev/null <<'SQL'
+GRANT EXECUTE ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint) TO reviewrouter_worker;
+GRANT EXECUTE ON FUNCTION public.rr_removed_installation_unselect_repositories(text) TO reviewrouter_api;
+SQL
+fi
+acl_before="$(database -qAt -c "SELECT coalesce(string_agg(coalesce(a.attacl::text,''),',' ORDER BY a.attrelid,a.attnum),'') FROM pg_attribute a WHERE a.attrelid IN ('public.\"GitHubInstallation\"'::regclass,'public.\"RepositoryConnection\"'::regclass) AND a.attnum>0 AND NOT a.attisdropped")"
+apply_grant || { cat "$WORK/grant.log" >&2; fail "installation owner handoff failed"; }
+acl_after="$(database -qAt -c "SELECT coalesce(string_agg(coalesce(a.attacl::text,''),',' ORDER BY a.attrelid,a.attnum),'') FROM pg_attribute a WHERE a.attrelid IN ('public.\"GitHubInstallation\"'::regclass,'public.\"RepositoryConnection\"'::regclass) AND a.attnum>0 AND NOT a.attisdropped")"
+[ "$acl_before" = "$acl_after" ] || fail "handoff altered table column ACLs"
+[ "$(database -qAt -c "SELECT count(*) FROM pg_proc WHERE oid IN ('public.rr_installation_inventory_advance(text,text,bigint)'::regprocedure,'public.rr_removed_installation_unselect_repositories(text)'::regprocedure) AND proowner='reviewrouter'::regrole")" = 2 ] || fail "functions not transferred to actual table owner"
+apply_grant || fail "installation owner handoff was not idempotent"
+if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
+  owner > /dev/null <<'SQL'
+GRANT EXECUTE ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint)
+ TO PUBLIC, reviewrouter_api, reviewrouter_web, reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
+GRANT EXECUTE ON FUNCTION public.rr_removed_installation_unselect_repositories(text)
+ TO PUBLIC, reviewrouter_worker, reviewrouter_web, reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
+GRANT EXECUTE ON FUNCTION public.reviewrouter_worker_repository_insert_guard()
+ TO PUBLIC, reviewrouter_api, reviewrouter_web, reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
+SQL
+  { echo 'SET ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'RESET ROLE;'; } | database > "$WORK/installation-acl.log" 2>&1 || { cat "$WORK/installation-acl.log" >&2; fail "canonical installation ACL failed after handoff"; }
+  apply_grant || fail "post-ACL helper reconciliation failed on repeated release"
+  [ "$(database -qAt -c "SELECT has_function_privilege('public','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE') OR has_function_privilege('reviewrouter_api','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE') OR has_function_privilege('reviewrouter_codex_effect_authority','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE') OR has_function_privilege('reviewrouter_worker','public.rr_removed_installation_unselect_repositories(text)','EXECUTE') OR has_function_privilege('reviewrouter_comment_token_custody','public.rr_removed_installation_unselect_repositories(text)','EXECUTE')")" = f ] || fail "unexpected runtime execute retained"
+  [ "$(database -qAt -c "SELECT has_function_privilege('public','public.reviewrouter_worker_repository_insert_guard()','EXECUTE') OR has_function_privilege('reviewrouter_api','public.reviewrouter_worker_repository_insert_guard()','EXECUTE') OR has_function_privilege('reviewrouter_codex_effect_authority','public.reviewrouter_worker_repository_insert_guard()','EXECUTE')")" = f ] || fail "unexpected insert guard execute retained"
+fi
+worker > /dev/null <<'SQL'
+SELECT nextval('public."RepositoryInventoryGeneration"');
+DO $$ BEGIN
+ IF NOT public.rr_installation_inventory_advance('installation-1','workspace-1',1) THEN RAISE EXCEPTION 'watermark rejected'; END IF;
+END $$;
+SQL
+database -U reviewrouter_api > /dev/null <<'SQL'
+BEGIN;
+UPDATE public."GitHubInstallation" SET status='removed' WHERE id='installation-1';
+SELECT public.rr_removed_installation_unselect_repositories('installation-1');
+ROLLBACK;
+SQL
+
+if [ -n "$INSTALLATION_GATE_SQL" ]; then
+  test -r "$INSTALLATION_GATE_SQL" || fail "installation gate SQL is not readable"
+  awk '/^DO \$installation_runtime_gate_acl\$$/ { capture=1 }
+    capture { print }
+    capture && /^\$installation_runtime_gate_acl\$;$/ { capture=0 }' \
+    "$INSTALLATION_GATE_SQL" > "$WORK/installation-helper-gate.sql"
+  [ "$(grep -Fxc 'DO $installation_runtime_gate_acl$' "$WORK/installation-helper-gate.sql")" = 1 ] ||
+    fail "exact generated installation gate block is missing or duplicated"
+  if { echo 'BEGIN; SET LOCAL ROLE reviewrouter_release_schema_owner;'; cat "$WORK/installation-helper-gate.sql"; echo 'COMMIT;'; } |
+    database > "$WORK/restricted-open-gate.log" 2>&1; then
+    fail "restricted schema owner accepted surviving helper EXECUTE"
+  fi
+  grep -Fq 'installation runtime ACL gate requires owner-controlled EXECUTE revocation' "$WORK/restricted-open-gate.log" ||
+    fail "restricted gate did not report the required owner-controlled revoke"
+
+  owner > /dev/null <<'SQL'
+REVOKE CONNECT ON DATABASE review_router_dimy FROM PUBLIC;
+GRANT CONNECT ON DATABASE review_router_dimy TO reviewrouter_api, reviewrouter_web, reviewrouter_worker;
+SELECT nextval('public."RepositoryInventoryGeneration"');
+UPDATE public."GitHubInstallation" SET status='removed' WHERE id='installation-1';
+UPDATE public."RepositoryConnection" SET selected=true WHERE "installationId"='installation-1';
+SQL
+  mkfifo "$WORK/gate-api-input" "$WORK/gate-worker-input"
+  exec 8<> "$WORK/gate-api-input"
+  exec 9<> "$WORK/gate-worker-input"
+  database -U reviewrouter_api < "$WORK/gate-api-input" > "$WORK/gate-api.log" 2>&1 &
+  gate_api_pid=$!
+  worker < "$WORK/gate-worker-input" > "$WORK/gate-worker.log" 2>&1 &
+  gate_worker_pid=$!
+  printf '%s\n' "SET application_name='rr-installation-gate-api-$$'; SET reviewrouter.test_pre_gate='connected';" >&8
+  printf '%s\n' "SET application_name='rr-installation-gate-worker-$$'; SET reviewrouter.test_pre_gate='connected';" >&9
+  gate_sessions_ready=false
+  for ((attempt=0; attempt<50; attempt++)); do
+    if [ "$(database -qAt -c "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND state='idle' AND application_name IN ('rr-installation-gate-api-$$','rr-installation-gate-worker-$$')")" = 2 ]; then
+      gate_sessions_ready=true
+      break
+    fi
+    sleep 0.1
+  done
+  [ "$gate_sessions_ready" = true ] || fail "runtime sessions did not connect before gate closure"
+  { echo 'BEGIN;'; cat "$INSTALLATION_GATE_SQL"; echo 'COMMIT;'; } |
+    owner -v DBNAME=review_router_dimy > "$WORK/owner-closed-gate.log" 2>&1 ||
+    { cat "$WORK/owner-closed-gate.log" >&2; fail "owner could not close the generated runtime gate"; }
+  [ "$(database -qAt -c "SELECT has_database_privilege('reviewrouter_api',current_database(),'CONNECT') OR has_database_privilege('reviewrouter_worker',current_database(),'CONNECT') OR has_database_privilege('public',current_database(),'CONNECT')")" = f ] ||
+    fail "closed fixture retained runtime or PUBLIC CONNECT"
+  cat >&8 <<'SQL'
+DO $probe$
+BEGIN
+  IF session_user <> 'reviewrouter_api'
+    OR current_setting('reviewrouter.test_pre_gate',true) IS DISTINCT FROM 'connected'
+    THEN RAISE EXCEPTION 'preconnected API LOGIN required'; END IF;
+  BEGIN
+    PERFORM public.rr_removed_installation_unselect_repositories('installation-1');
+    RAISE EXCEPTION 'closed gate allowed API helper';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END
+$probe$;
+\q
+SQL
+  cat >&9 <<'SQL'
+DO $probe$
+BEGIN
+  IF session_user <> 'reviewrouter_worker'
+    OR current_setting('reviewrouter.test_pre_gate',true) IS DISTINCT FROM 'connected'
+    THEN RAISE EXCEPTION 'preconnected worker LOGIN required'; END IF;
+  BEGIN
+    PERFORM public.rr_installation_inventory_advance('installation-1','workspace-1',2);
+    RAISE EXCEPTION 'closed gate allowed worker helper';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END
+$probe$;
+\q
+SQL
+  wait "$gate_api_pid" || { cat "$WORK/gate-api.log" >&2; fail "preconnected API bypassed the closed gate"; }
+  gate_api_pid=""
+  wait "$gate_worker_pid" || { cat "$WORK/gate-worker.log" >&2; fail "preconnected worker bypassed the closed gate"; }
+  gate_worker_pid=""
+  exec 8>&- 9>&-
+  [ "$(owner -qAt -c "SELECT \"inventoryGeneration\"=1 FROM public.\"GitHubInstallation\" WHERE id='installation-1'")" = t ] ||
+    fail "closed gate changed the installation inventory"
+  [ "$(owner -qAt -c "SELECT bool_and(selected) FROM public.\"RepositoryConnection\" WHERE \"installationId\"='installation-1'")" = t ] ||
+    fail "closed gate changed repository selection"
+  { echo 'BEGIN; SET LOCAL ROLE reviewrouter_release_schema_owner;'; cat "$WORK/installation-helper-gate.sql"; echo 'COMMIT;'; } |
+    database > "$WORK/restricted-closed-gate.log" 2>&1 ||
+    { cat "$WORK/restricted-closed-gate.log" >&2; fail "restricted gate rejected an owner-closed helper ACL"; }
+
+  owner -c 'GRANT CONNECT ON DATABASE review_router_dimy TO reviewrouter_api, reviewrouter_web, reviewrouter_worker' > /dev/null
+  if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
+    { echo 'SET ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'RESET ROLE;'; } |
+      database > "$WORK/reopen-installation-acl.log" 2>&1 || fail "canonical helper ACL could not reopen"
+  fi
+  apply_grant || fail "owner helper ACL could not reopen"
+  worker > /dev/null <<'SQL'
+DO $$ BEGIN
+ IF NOT public.rr_installation_inventory_advance('installation-1','workspace-1',2) THEN RAISE EXCEPTION 'reopened worker helper rejected'; END IF;
+END $$;
+SQL
+  database -U reviewrouter_api > /dev/null <<'SQL'
+DO $$ BEGIN
+ IF public.rr_removed_installation_unselect_repositories('installation-1') < 1 THEN RAISE EXCEPTION 'reopened API helper rejected'; END IF;
+END $$;
+SQL
+  [ "$(database -qAt -c "SELECT has_function_privilege('reviewrouter_api','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE') OR has_function_privilege('reviewrouter_worker','public.rr_removed_installation_unselect_repositories(text)','EXECUTE') OR has_function_privilege('public','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE') OR has_function_privilege('public','public.rr_removed_installation_unselect_repositories(text)','EXECUTE')")" = f ] ||
+    fail "reopened installation helpers widened execution"
+  echo "ok - generated gate denies preconnected API/worker helpers, rejects unowned grants and reopens narrowly"
+fi
+
+admin > /dev/null <<'SQL'
+CREATE ROLE rr_unexpected LOGIN;
+SQL
+owner -c 'GRANT EXECUTE ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint) TO rr_unexpected' > /dev/null
+if apply_grant; then fail "unexpected installation helper grant accepted"; fi
+grep -q 'installation runtime execute ACL incompatible' "$WORK/grant.log" || fail "unexpected grantee did not produce expected refusal"
+worker_write_absent unexpected_installation_grantee
+owner -c 'REVOKE ALL ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint) FROM rr_unexpected' > /dev/null
+apply_grant || fail "grant did not recover after removing unexpected grantee"
+database > /dev/null <<'SQL'
+CREATE OR REPLACE FUNCTION public.rr_installation_inventory_advance(
+  p_installation_id text,p_workspace_id text,p_generation bigint
+) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog
+AS $tampered$
+BEGIN
+  UPDATE public."GitHubInstallation" SET "workspaceId"='workspace-2' WHERE id=p_installation_id;
+  RETURN true;
+END
+$tampered$;
+SQL
+if apply_grant; then fail "tampered installation helper unexpectedly accepted"; fi
+grep -q 'installation runtime owner authority incompatible' "$WORK/grant.log" || fail "tampered helper did not produce expected refusal"
+worker_write_absent tampered_installation_helper
+deny_worker tampered-helper-execute "SELECT public.rr_installation_inventory_advance('installation-1','workspace-1',1)"
+[ "$(owner -qAt -c "SELECT \"workspaceId\" FROM public.\"GitHubInstallation\" WHERE id='installation-1'")" = workspace-1 ] || fail "tampered helper changed the installation tenant after refusal"
+echo "ok - owner handoff preserves ACLs, is idempotent, and rejects tampered helpers"
 echo "worker repository sync PG17 contract passed"

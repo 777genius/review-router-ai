@@ -71,8 +71,9 @@ export async function lockResolutionConnection(
   scope: Pick<ReviewPublicationScope, "workspaceId" | "repositoryConnectionId">,
 ): Promise<Connection> {
   const rows = await transaction.$queryRaw<Connection[]>(Prisma.sql`
-    SELECT "id", "workspaceId", "scmRepositoryIdentityId", "lifecycleResolutionMode", "lifecycleResolutionActivatedAt", "lifecycleResolutionActivationVersion", "lifecycleResolutionWriterDigest", "lifecycleResolutionBootstrapJson"
-    FROM "RepositoryConnection" WHERE "id" = ${scope.repositoryConnectionId} AND "workspaceId" = ${scope.workspaceId} FOR UPDATE`);
+    SELECT * FROM public.rr_review_resolution_repository_lock(
+      ${scope.workspaceId}, ${scope.repositoryConnectionId}
+    )`);
   const connection = rows[0];
   if (!connection) throw new Error("resolution_connection_missing");
   return connection;
