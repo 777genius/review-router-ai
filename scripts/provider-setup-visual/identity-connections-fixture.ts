@@ -22,7 +22,6 @@ export const uiAppSlug = "reviewrouter-identity-ui-test";
 export const uiClientId = "reviewrouter-identity-ui-client";
 export const uiLongLogin = "w".repeat(39);
 export const uiSessionCookie = "next-auth.session-token";
-export const uiGitLabInstance = "https://gitlab.identity-ui.test";
 
 export interface UiFixture {
   readonly userId: string;
@@ -63,7 +62,7 @@ export async function createUiFixture(input: {
   const principal = await linkExternalIdentity(
     {
       ...(input.provider === "gitlab"
-        ? { provider: "gitlab" as const, providerInstance: uiGitLabInstance }
+        ? { provider: "gitlab" as const }
         : { provider: "github" as const }),
       externalUserId,
       login,
@@ -135,7 +134,6 @@ export async function createUiFixture(input: {
       ...(input.provider === "github"
         ? { githubUserId, githubLogin: login, githubAvatarUrl: null }
         : {
-            sourceInstance: uiGitLabInstance,
             gitlabUserId: externalUserId,
             gitlabLogin: login,
             gitlabAvatarUrl: null,

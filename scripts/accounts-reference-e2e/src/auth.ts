@@ -4,7 +4,6 @@ import { FIXTURES, type FixtureSecrets } from "./contracts.ts";
 export type SessionIdentity = {
   readonly userId: string;
   readonly sourceProvider: "github" | "gitlab";
-  readonly sourceInstance?: string;
   readonly externalUserId: string;
   readonly sourceLogin: string;
   readonly sourceAvatarUrl: string | null;
@@ -24,7 +23,6 @@ export function otherIdentity(): SessionIdentity {
   return {
     userId: FIXTURES.users.other,
     sourceProvider: "gitlab",
-    sourceInstance: FIXTURES.identities.other.providerInstance,
     externalUserId: FIXTURES.identities.other.externalUserId,
     sourceLogin: FIXTURES.identities.other.login,
     sourceAvatarUrl: fixtureAvatar("rr-e2e-other-person"),
@@ -65,7 +63,6 @@ export async function createSessionCookie(
           githubAvatarUrl: identity.sourceAvatarUrl,
         }
       : {
-          sourceInstance: identity.sourceInstance,
           gitlabUserId: identity.externalUserId,
           gitlabLogin: identity.sourceLogin,
           gitlabAvatarUrl: identity.sourceAvatarUrl,

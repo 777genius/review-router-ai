@@ -618,11 +618,11 @@ VALUES
   ('${FIXTURES.users.foreign}', 910000000003, 'rr-e2e-foreign-person', 'rr-e2e-foreign@invalid.test', NULL, CURRENT_TIMESTAMP);
 
 INSERT INTO "UserExternalIdentity"
-  ("id", "userId", "provider", "externalUserId", "login", "primaryEmail", "avatarUrl", "updatedAt", "providerInstance")
+  ("id", "userId", "provider", "externalUserId", "login", "primaryEmail", "avatarUrl", "updatedAt")
 VALUES
-  ('rr-e2e-identity-viewer-0001', '${FIXTURES.users.viewer}', 'github', '${FIXTURES.identities.viewer.externalUserId}', '${FIXTURES.identities.viewer.login}', 'rr-e2e-viewer@invalid.test', 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg"%3E%3C/svg%3E', CURRENT_TIMESTAMP, NULL),
-  ('rr-e2e-identity-other-0001', '${FIXTURES.users.other}', 'gitlab', '${FIXTURES.identities.other.externalUserId}', '${FIXTURES.identities.other.login}', 'rr-e2e-other@invalid.test', 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg"%3E%3C/svg%3E', CURRENT_TIMESTAMP, '${FIXTURES.identities.other.providerInstance}'),
-  ('rr-e2e-identity-foreign-0001', '${FIXTURES.users.foreign}', 'github', '${FIXTURES.identities.foreign.externalUserId}', '${FIXTURES.identities.foreign.login}', 'rr-e2e-foreign@invalid.test', NULL, CURRENT_TIMESTAMP, NULL);
+  ('rr-e2e-identity-viewer-0001', '${FIXTURES.users.viewer}', 'github', '${FIXTURES.identities.viewer.externalUserId}', '${FIXTURES.identities.viewer.login}', 'rr-e2e-viewer@invalid.test', 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg"%3E%3C/svg%3E', CURRENT_TIMESTAMP),
+  ('rr-e2e-identity-other-0001', '${FIXTURES.users.other}', 'gitlab', '${FIXTURES.identities.other.externalUserId}', '${FIXTURES.identities.other.login}', 'rr-e2e-other@invalid.test', 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg"%3E%3C/svg%3E', CURRENT_TIMESTAMP),
+  ('rr-e2e-identity-foreign-0001', '${FIXTURES.users.foreign}', 'github', '${FIXTURES.identities.foreign.externalUserId}', '${FIXTURES.identities.foreign.login}', 'rr-e2e-foreign@invalid.test', NULL, CURRENT_TIMESTAMP);
 
 INSERT INTO "Workspace"
   ("id", "slug", "name", "deletionState", "deletionRevision", "personalOwnerUserId", "updatedAt")
