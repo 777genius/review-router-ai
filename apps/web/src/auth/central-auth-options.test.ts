@@ -50,46 +50,34 @@ describe("central Identity request origin", () => {
       });
 
     const loopback = configuration.origin;
-    expect(request(loopback, "127.0.0.1:18184").nextUrl.origin).toBe(
-      "http://localhost:18184",
-    );
-    expect(
-      centralRequestOriginMatches(
-        request(loopback, "127.0.0.1:18184"),
-        loopback,
-      ),
-    ).toBe(true);
-    for (const host of [
+    const wireHost = "127.0.0.1:18184";
+    const matching = request(loopback, wireHost);
+    expect(matching.nextUrl.origin).toBe("http://localhost:18184");
+    expect(centralRequestOriginMatches(matching, loopback)).toBe(true);
+
+    const differentHosts = [
       "localhost:18184",
       "127.0.0.2:18184",
       "127.0.0.1:18185",
       undefined,
-    ])
-      expect(
-        centralRequestOriginMatches(request(loopback, host), loopback),
-      ).toBe(false);
-    expect(
-      centralRequestOriginMatches(
-        request("https://127.0.0.1:18184", "127.0.0.1:18184"),
-        loopback,
-      ),
-    ).toBe(false);
+    ];
+    for (const host of differentHosts) {
+      const wrongHost = request(loopback, host);
+      expect(centralRequestOriginMatches(wrongHost, loopback)).toBe(false);
+    }
+    const wrongScheme = request("https://127.0.0.1:18184", wireHost);
+    expect(centralRequestOriginMatches(wrongScheme, loopback)).toBe(false);
+
     const ipv6 = "http://[::1]:18184";
-    expect(centralRequestOriginMatches(request(ipv6, "[::1]:18184"), ipv6)).toBe(
-      true,
-    );
+    const ipv6Request = request(ipv6, "[::1]:18184");
+    expect(centralRequestOriginMatches(ipv6Request, ipv6)).toBe(true);
+
     const publicOrigin = "https://reviewrouter.example";
-    expect(
-      centralRequestOriginMatches(
-        request(publicOrigin, "reviewrouter.example"),
-        publicOrigin,
-      ),
-    ).toBe(true);
-    expect(
-      centralRequestOriginMatches(
-        request("https://other.example", "reviewrouter.example"),
-        publicOrigin,
-      ),
-    ).toBe(false);
+    const publicHost = "reviewrouter.example";
+    const publicReq = request(publicOrigin, publicHost);
+    const publicMatch = centralRequestOriginMatches(publicReq, publicOrigin);
+    expect(publicMatch).toBe(true);
+    const wrongOrigin = request("https://other.example", publicHost);
+    expect(centralRequestOriginMatches(wrongOrigin, publicOrigin)).toBe(false);
   });
 });
