@@ -27,12 +27,8 @@ import {
   type CapturedPhase,
 } from "./src/actual-host-ci-process.ts";
 import { runJointCi } from "./src/joint-ci.ts";
-import {
-  readActualWebReleaseRoleReceipt,
-} from "./src/actual-web-prerequisites.ts";
-import {
-  disposableReleaseMigrationRoleCleanupSql,
-} from "../self-hosted-e2e/disposable-release-role-fixture.mjs";
+import { readActualWebReleaseRoleReceipt } from "./src/actual-web-prerequisites.ts";
+import { disposableReleaseMigrationRoleCleanupSql } from "../self-hosted-e2e/disposable-release-role-fixture.mjs";
 
 const execute = promisify(execFile);
 const root = await realpath(
@@ -706,11 +702,7 @@ try {
       releaseRoleReceipt,
       required("SOURCE_REVISION"),
     ).catch((error: unknown) => {
-      if (
-        error instanceof Error &&
-        "code" in error &&
-        error.code === "ENOENT"
-      )
+      if (error instanceof Error && "code" in error && error.code === "ENOENT")
         return undefined;
       throw error;
     });
