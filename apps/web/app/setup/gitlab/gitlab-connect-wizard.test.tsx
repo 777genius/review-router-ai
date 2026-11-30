@@ -31,16 +31,26 @@ describe("GitLabConnectWizard", () => {
       },
     });
 
-    const wizard = <GitLabConnectWizard workspaceId="workspace_1" connection={connectedView()} />;
+    const wizard = (
+      <GitLabConnectWizard
+        workspaceId="workspace_1"
+        connection={connectedView()}
+      />
+    );
     const container = document.createElement("div");
     container.innerHTML = renderToString(wizard);
     const sourceInput = within(container).getByLabelText<HTMLInputElement>(
       "Paste your GitLab group or project URL",
     );
-    const discoverButton = within(container).getByRole<HTMLButtonElement>("button", { name: "Find projects" });
+    const discoverButton = within(container).getByRole<HTMLButtonElement>(
+      "button",
+      { name: "Find projects" },
+    );
     expect(sourceInput.disabled).toBe(true);
     expect(discoverButton.disabled).toBe(true);
-    expect(within(container).queryByLabelText("GitLab access token")).toBeNull();
+    expect(
+      within(container).queryByLabelText("GitLab access token"),
+    ).toBeNull();
 
     document.body.append(container);
     render(wizard, { container, hydrate: true });
@@ -53,9 +63,7 @@ describe("GitLabConnectWizard", () => {
         target: { value: "https://gitlab.com/acme/platform" },
       },
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Find projects" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Find projects" }));
 
     expect(await screen.findByText("Select repositories")).toBeTruthy();
     expect(screen.getByText("acme/platform/api")).toBeTruthy();
@@ -101,7 +109,9 @@ describe("GitLabConnectWizard", () => {
       installationId: "gitlab_install_1",
     });
     expect(JSON.stringify(bodies)).not.toContain("glpat-test-secret");
-    expect(bodies.every((body: Record<string, unknown>) => !("token" in body))).toBe(true);
+    expect(
+      bodies.every((body: Record<string, unknown>) => !("token" in body)),
+    ).toBe(true);
     expect(JSON.stringify(bodies[0])).not.toContain("project-review-token");
     expect(JSON.stringify(bodies[2])).not.toContain("project-review-token");
   });
@@ -124,15 +134,18 @@ describe("GitLabConnectWizard", () => {
       },
     });
 
-    render(<GitLabConnectWizard workspaceId="workspace_1" connection={connectedView()} />);
+    render(
+      <GitLabConnectWizard
+        workspaceId="workspace_1"
+        connection={connectedView()}
+      />,
+    );
 
     fireEvent.change(
       screen.getByLabelText("Paste your GitLab group or project URL"),
       { target: { value: "https://gitlab.com/acme/platform" } },
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Find projects" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Find projects" }));
     await screen.findByText("Select repositories");
 
     fireEvent.change(screen.getByLabelText("Project or group review token"), {
@@ -155,15 +168,18 @@ describe("GitLabConnectWizard", () => {
       installError: { code: "gitlab_api_error_403", status: 403 },
     });
 
-    render(<GitLabConnectWizard workspaceId="workspace_1" connection={connectedView()} />);
+    render(
+      <GitLabConnectWizard
+        workspaceId="workspace_1"
+        connection={connectedView()}
+      />,
+    );
 
     fireEvent.change(
       screen.getByLabelText("Paste your GitLab group or project URL"),
       { target: { value: "https://gitlab.com/acme/platform" } },
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Find projects" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Find projects" }));
     await screen.findByText("Select repositories");
 
     fireEvent.change(screen.getByLabelText("Project or group review token"), {
@@ -208,10 +224,17 @@ describe("GitLabConnectWizard", () => {
   });
   it("requires explicit setup consent for the selection before installation and does not store a review token in the form", async () => {
     const calls = mockGitLabWizardFetch({});
-    render(<GitLabConnectWizard workspaceId="workspace_1" connection={{ ...connectedView(), setup: null }} />);
+    render(
+      <GitLabConnectWizard
+        workspaceId="workspace_1"
+        connection={{ ...connectedView(), setup: null }}
+      />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Find projects" }));
     await screen.findByText("Select repositories");
-    const approval = screen.getByRole("button", { name: "Authorize installation changes" }).closest("form");
+    const approval = screen
+      .getByRole("button", { name: "Authorize installation changes" })
+      .closest("form");
     expect(approval).not.toBeNull();
     const form = new FormData(approval!);
     expect(form.get("purpose")).toBe("setup");
@@ -219,33 +242,68 @@ describe("GitLabConnectWizard", () => {
     expect(form.get("sourceUrl")).toBe("https://gitlab.com/acme/platform");
     expect(form.has("token")).toBe(false);
     expect(form.has("reviewToken")).toBe(false);
-    fireEvent.change(screen.getByLabelText("Project or group review token"), { target: { value: "TEST_review_only" } });
-    const install = screen.getByRole<HTMLButtonElement>("button", { name: "Install ReviewRouter" });
+    fireEvent.change(screen.getByLabelText("Project or group review token"), {
+      target: { value: "TEST_review_only" },
+    });
+    const install = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Install ReviewRouter",
+    });
     expect(install.disabled).toBe(true);
-    expect(calls.mock.calls.filter(([url]) => url === "/api/dashboard/gitlab/install")).toHaveLength(0);
+    expect(
+      calls.mock.calls.filter(
+        ([url]) => url === "/api/dashboard/gitlab/install",
+      ),
+    ).toHaveLength(0);
   });
 
   it("keeps an unavailable configuration local without requesting or accepting a browser provider token", () => {
     const calls = mockGitLabWizardFetch({});
-    render(<GitLabConnectWizard workspaceId="workspace_1" connection={{
-      ...connectedView(), configured: false, inventory: null, setup: null, resume: null,
-    }} />);
+    render(
+      <GitLabConnectWizard
+        workspaceId="workspace_1"
+        connection={{
+          ...connectedView(),
+          configured: false,
+          inventory: null,
+          setup: null,
+          resume: null,
+        }}
+      />,
+    );
     expect(screen.queryByLabelText("GitLab access token")).toBeNull();
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Find projects" }).disabled).toBe(true);
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Find projects" })
+        .disabled,
+    ).toBe(true);
     expect(screen.queryByRole("button", { name: "Connect GitLab" })).toBeNull();
     expect(calls).not.toHaveBeenCalled();
   });
-
 });
-
 
 function connectedView(): GitLabConnectionView {
   return {
-    configured: true, providerInstance: "https://gitlab.com", unavailable: false,
-    inventory: { state: "connected", revision: 0, login: "test-owner", nativeUserId: "123" },
-    setup: { state: "connected", revision: 0, login: "test-owner", nativeUserId: "123" },
-    confirmation: null, consent: "A".repeat(43),
-    resume: { workspaceId: "workspace_1", sourceUrl: "https://gitlab.com/acme/platform", projectIds: ["101"] },
+    configured: true,
+    providerInstance: "https://gitlab.com",
+    unavailable: false,
+    inventory: {
+      state: "connected",
+      revision: 0,
+      login: "test-owner",
+      nativeUserId: "123",
+    },
+    setup: {
+      state: "connected",
+      revision: 0,
+      login: "test-owner",
+      nativeUserId: "123",
+    },
+    confirmation: null,
+    consent: "A".repeat(43),
+    resume: {
+      workspaceId: "workspace_1",
+      sourceUrl: "https://gitlab.com/acme/platform",
+      projectIds: ["101"],
+    },
   };
 }
 

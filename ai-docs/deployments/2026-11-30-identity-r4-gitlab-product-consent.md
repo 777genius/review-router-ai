@@ -12,13 +12,13 @@
 
 ## Environment and qualification boundary
 
-| Scope | Required evidence | Current source-stage status |
-| --- | --- | --- |
-| Native generation and statics | Owning Prisma generation, package metadata, formatter, type/architecture checks and affected units | Pending |
-| Persistence | Actual owning migrations on disposable PostgreSQL, exact case inventory, no skipped cases and cleanup | Pending |
-| GitLab TEST | Actual disposable GitLab, real public OAuth endpoints, real browser consent and existing Web/gateway/worker owners | Pending |
-| Existing consumers | Native sign-in/GitHub consent and current central-session/lifecycle assertions on the changed source | Pending |
-| Staging/production GitLab | Explicit instance/version/application registration, callback, secret custody, permissions and rollout approval | Not activated |
+| Scope                         | Required evidence                                                                                                  | Current source-stage status |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| Native generation and statics | Owning Prisma generation, package metadata, formatter, type/architecture checks and affected units                 | Pending                     |
+| Persistence                   | Actual owning migrations on disposable PostgreSQL, exact case inventory, no skipped cases and cleanup              | Pending                     |
+| GitLab TEST                   | Actual disposable GitLab, real public OAuth endpoints, real browser consent and existing Web/gateway/worker owners | Pending                     |
+| Existing consumers            | Native sign-in/GitHub consent and current central-session/lifecycle assertions on the changed source               | Pending                     |
+| Staging/production GitLab     | Explicit instance/version/application registration, callback, secret custody, permissions and rollout approval     | Not activated               |
 
 The TEST input selects its official immutable GitLab CE image and records the
 actual running version/digest. A passing isolated instance proves only that
@@ -32,11 +32,11 @@ authenticate a ReviewRouter session or manufacture a central admission proof.
 
 The existing Web composition reads three dedicated server inputs:
 
-| Input | Meaning |
-| --- | --- |
-| `GITLAB_PRODUCT_OAUTH_BASE_URL` | Trusted normalized GitLab instance, including an explicitly configured path prefix |
-| `GITLAB_PRODUCT_OAUTH_CLIENT_ID` | Registered product OAuth application |
-| `GITLAB_PRODUCT_OAUTH_CLIENT_SECRET` | Confidential application's server-side secret |
+| Input                                | Meaning                                                                            |
+| ------------------------------------ | ---------------------------------------------------------------------------------- |
+| `GITLAB_PRODUCT_OAUTH_BASE_URL`      | Trusted normalized GitLab instance, including an explicitly configured path prefix |
+| `GITLAB_PRODUCT_OAUTH_CLIENT_ID`     | Registered product OAuth application                                               |
+| `GITLAB_PRODUCT_OAUTH_CLIENT_SECRET` | Confidential application's server-side secret                                      |
 
 The exact callback is the existing validated public Web origin followed by
 `/api/connections/gitlab/callback`. No browser field selects the instance,
@@ -77,11 +77,11 @@ profile requires its own explicit selected-instance qualification.
 
 ## Three distinct credential purposes
 
-| Credential | Capability | Custody and lifetime |
-| --- | --- | --- |
-| Inventory OAuth grant | Exactly `read_api` | Encrypted server-side access/refresh pair, persistent across local logout/relogin |
-| Setup OAuth grant | Exactly `api` for the existing selected provisioning operations | One session/workspace/source/project selection, bounded by original consent/session expiry and at most ten minutes; no stored refresh token |
-| Existing review credential | Review operations for the selected projects | Supplied separately to the existing installer and stored in GitLab CI/CD variables; never replaced by either OAuth grant |
+| Credential                 | Capability                                                      | Custody and lifetime                                                                                                                        |
+| -------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inventory OAuth grant      | Exactly `read_api`                                              | Encrypted server-side access/refresh pair, persistent across local logout/relogin                                                           |
+| Setup OAuth grant          | Exactly `api` for the existing selected provisioning operations | One session/workspace/source/project selection, bounded by original consent/session expiry and at most ten minutes; no stored refresh token |
+| Existing review credential | Review operations for the selected projects                     | Supplied separately to the existing installer and stored in GitLab CI/CD variables; never replaced by either OAuth grant                    |
 
 `write_repository` grants Git-over-HTTP access and is not used as authority
 for API writes. The setup credential is never stored as a persistent inventory

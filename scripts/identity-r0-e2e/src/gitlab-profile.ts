@@ -7,9 +7,12 @@ export const gitLabTestProfile = Object.freeze({
   version: "19.6.2",
   edition: "ce",
   platform: "linux/amd64",
-  image: "docker.io/gitlab/gitlab-ce@sha256:5629a7287ea1011cf0dac5efdf04749c96177aef350907e90c42a2db711e6448",
-  manifestDigest: "sha256:5629a7287ea1011cf0dac5efdf04749c96177aef350907e90c42a2db711e6448",
-  indexDigest: "sha256:926ff73d53698c1e3724e65a8be5cc980bd18104f87db6d8d461c6f7a84d7bba",
+  image:
+    "docker.io/gitlab/gitlab-ce@sha256:5629a7287ea1011cf0dac5efdf04749c96177aef350907e90c42a2db711e6448",
+  manifestDigest:
+    "sha256:5629a7287ea1011cf0dac5efdf04749c96177aef350907e90c42a2db711e6448",
+  indexDigest:
+    "sha256:926ff73d53698c1e3724e65a8be5cc980bd18104f87db6d8d461c6f7a84d7bba",
   providerInstance: "http://localhost:18185",
   productCallbackUrl: "http://127.0.0.1:18184/api/connections/gitlab/callback",
   protocolCallbackUrl: "http://127.0.0.1:18186/gitlab-native-callback",

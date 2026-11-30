@@ -698,20 +698,29 @@ describe("explicit checkout partition with an unchanged managed92 validator", ()
     expect(current).toHaveLength(183);
     expect(current.at(-1)).toEqual({
       migrationName: gitlabProductConsentName,
-      checksum: "2601fc81e067cb0804f5e74011c3ac2e22af64da65880ecac144eca5dda35e4a",
+      checksum:
+        "2601fc81e067cb0804f5e74011c3ac2e22af64da65880ecac144eca5dda35e4a",
     });
     expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(catalog);
-    expect(partitionRenderSchemaHandoffCheckout(current.slice(0, -1))).toEqual(catalog);
+    expect(partitionRenderSchemaHandoffCheckout(current.slice(0, -1))).toEqual(
+      catalog,
+    );
     const last = current.at(-1);
     if (!last) throw new Error("product consent checkout is empty");
     for (const changed of [
       [...current.slice(0, -1), { ...last, checksum: "0".repeat(64) }],
-      [...current.slice(0, -1), { ...last, migrationName: gitlabProductConsentName + "_unknown" }],
+      [
+        ...current.slice(0, -1),
+        { ...last, migrationName: gitlabProductConsentName + "_unknown" },
+      ],
       [...current, last],
       current.slice(1),
       [last, ...current.slice(0, -1)],
-    ]) expect(() => partitionRenderSchemaHandoffCheckout(changed)).toThrow();
-    expect(catalog.some((row) => row.migrationName === gitlabProductConsentName)).toBe(false);
+    ])
+      expect(() => partitionRenderSchemaHandoffCheckout(changed)).toThrow();
+    expect(
+      catalog.some((row) => row.migrationName === gitlabProductConsentName),
+    ).toBe(false);
   });
 
   it("admits only the exact joined182 checkout before projecting either reviewed history", () => {
@@ -3863,13 +3872,22 @@ describe("complete filesystem checkout inventory", () => {
     const fixture = await checkout(undefined, true, true, true, true);
     expect(readdirSync(fixture.migrations)).toHaveLength(183);
     expect(fixture.read()).toEqual(catalog);
-    const sql = join(fixture.migrations, gitlabProductConsentName, "migration.sql");
+    const sql = join(
+      fixture.migrations,
+      gitlabProductConsentName,
+      "migration.sql",
+    );
     const original = readFileSync(sql);
-    writeFileSync(sql, Buffer.concat([original, Buffer.from("\n-- altered product consent\n")]));
+    writeFileSync(
+      sql,
+      Buffer.concat([original, Buffer.from("\n-- altered product consent\n")]),
+    );
     expect(() => fixture.read()).toThrow("checkout_extension");
     writeFileSync(sql, original);
     expect(fixture.read()).toEqual(catalog);
-    rmSync(join(fixture.migrations, gitlabProductConsentName), { recursive: true });
+    rmSync(join(fixture.migrations, gitlabProductConsentName), {
+      recursive: true,
+    });
     expect(readdirSync(fixture.migrations)).toHaveLength(182);
     expect(fixture.read()).toEqual(catalog);
   });

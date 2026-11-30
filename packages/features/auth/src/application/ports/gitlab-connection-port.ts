@@ -24,7 +24,10 @@ export interface GitLabConnectionOAuthPort {
 }
 
 export interface GitLabConnectionStorePort {
-  read(actor: GitLabConnectionActor, purpose: GitLabConnectionPurpose): Promise<GitLabConnectionStatus>;
+  read(
+    actor: GitLabConnectionActor,
+    purpose: GitLabConnectionPurpose,
+  ): Promise<GitLabConnectionStatus>;
   prepare(input: {
     readonly actor: GitLabConnectionActor;
     readonly purpose: GitLabConnectionPurpose;
@@ -32,26 +35,61 @@ export interface GitLabConnectionStorePort {
     readonly resume: GitLabResumeContext;
     readonly start: GitLabConsentStart;
   }): Promise<void>;
-  claim(actor: GitLabConnectionActor, state: string): Promise<GitLabConsentClaim>;
+  claim(
+    actor: GitLabConnectionActor,
+    state: string,
+  ): Promise<GitLabConsentClaim>;
   stage(claim: GitLabConsentClaim, grant: GitLabConnectionGrant): Promise<void>;
-  confirmation(actor: GitLabConnectionActor, state: string): Promise<GitLabConsentConfirmation>;
-  resume(actor: GitLabConnectionActor, state: string): Promise<GitLabResumeContext>;
+  confirmation(
+    actor: GitLabConnectionActor,
+    state: string,
+  ): Promise<GitLabConsentConfirmation>;
+  resume(
+    actor: GitLabConnectionActor,
+    state: string,
+  ): Promise<GitLabResumeContext>;
   invalidateLease(lease: GitLabConnectionLease): Promise<void>;
-  confirm(actor: GitLabConnectionActor, state: string): Promise<GitLabResumeContext>;
+  confirm(
+    actor: GitLabConnectionActor,
+    state: string,
+  ): Promise<GitLabResumeContext>;
   cancel(actor: GitLabConnectionActor, state: string): Promise<void>;
-  disconnect(actor: GitLabConnectionActor, expectedRevision: number | null): Promise<void>;
-  lease(actor: GitLabConnectionActor, purpose: GitLabConnectionPurpose, resume?: GitLabResumeContext): Promise<GitLabConnectionLease | GitLabRefreshClaim>;
-  commitRefresh(actor: GitLabConnectionActor, claim: GitLabRefreshClaim, grant: GitLabConnectionGrant): Promise<void>;
+  disconnect(
+    actor: GitLabConnectionActor,
+    expectedRevision: number | null,
+  ): Promise<void>;
+  lease(
+    actor: GitLabConnectionActor,
+    purpose: GitLabConnectionPurpose,
+    resume?: GitLabResumeContext,
+  ): Promise<GitLabConnectionLease | GitLabRefreshClaim>;
+  commitRefresh(
+    actor: GitLabConnectionActor,
+    claim: GitLabRefreshClaim,
+    grant: GitLabConnectionGrant,
+  ): Promise<void>;
   failRefresh(claim: GitLabRefreshClaim): Promise<void>;
-  assertLease(actor: GitLabConnectionActor, lease: GitLabConnectionLease): Promise<void>;
-  finishSetup(actor: GitLabConnectionActor, lease: GitLabConnectionLease): Promise<void>;
-  abandonSetup(actor: GitLabConnectionActor, expectedRevision: number | null): Promise<void>;
+  assertLease(
+    actor: GitLabConnectionActor,
+    lease: GitLabConnectionLease,
+  ): Promise<void>;
+  finishSetup(
+    actor: GitLabConnectionActor,
+    lease: GitLabConnectionLease,
+  ): Promise<void>;
+  abandonSetup(
+    actor: GitLabConnectionActor,
+    expectedRevision: number | null,
+  ): Promise<void>;
 }
 
 export interface GitLabConnectionDependencies {
   readonly configuration: GitLabConnectionConfiguration;
   readonly principals: { read(): Promise<GitLabConnectionActor | null> };
-  readonly authorizeResume: (actor: GitLabConnectionActor, resume: GitLabResumeContext) => Promise<void>;
+  readonly authorizeResume: (
+    actor: GitLabConnectionActor,
+    resume: GitLabResumeContext,
+  ) => Promise<void>;
   readonly store: GitLabConnectionStorePort;
   readonly oauth: GitLabConnectionOAuthPort;
 }

@@ -59,7 +59,6 @@ The shared application code is installed. GitLab-specific external setup, owners
 
 Staging remains unchanged and unverified by this production batch.
 
-
 ## Product OAuth consent follow-up
 
 The [R4 GitLab product-consent task](2026-11-30-identity-r4-gitlab-product-consent.md)

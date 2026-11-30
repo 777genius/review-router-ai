@@ -225,10 +225,15 @@ describe("trusted historical96 checkout reader", () => {
     if (!last) throw new Error("product checkout is empty");
     for (const rows of [
       [...productFull.slice(0, -1), { ...last, checksum: "0".repeat(64) }],
-      [...productFull.slice(0, -1), { ...last, migrationName: gitlabProductConsentName + "_unknown" }],
+      [
+        ...productFull.slice(0, -1),
+        { ...last, migrationName: gitlabProductConsentName + "_unknown" },
+      ],
     ]) {
       reader.mockReturnValueOnce(rows);
-      expect(() => readRenderHistorical96CheckoutInventory()).toThrow("checkout_extension");
+      expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+        "checkout_extension",
+      );
     }
   });
 

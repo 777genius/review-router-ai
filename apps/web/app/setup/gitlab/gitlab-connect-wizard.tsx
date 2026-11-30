@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import {
-  Badge,
-  Button,
-  Checkbox,
-  LinkButton,
-} from "@reviewrouter/ui";
+import { Badge, Button, Checkbox, LinkButton } from "@reviewrouter/ui";
 
-import type { GitLabProject, DiscoveryResult, InstallResult, CodexCommandResult } from "./gitlab-connect-types";
+import type {
+  GitLabProject,
+  DiscoveryResult,
+  InstallResult,
+  CodexCommandResult,
+} from "./gitlab-connect-types";
 import { GitLabInstallResult } from "./gitlab-install-result";
 import { GitLabConsentStartForm } from "../../connections/gitlab/consent-controls";
 import type { GitLabConnectionView } from "../../../src/server/gitlab-connection-view";
@@ -28,8 +28,11 @@ export function GitLabConnectWizard({
   useEffect(() => {
     setReady(true);
   }, []);
-  const restored = connection.resume?.workspaceId === workspaceId ? connection.resume : null;
-  const [sourceUrl, setSourceUrl] = useState(restored?.sourceUrl ?? initialSourceUrl);
+  const restored =
+    connection.resume?.workspaceId === workspaceId ? connection.resume : null;
+  const [sourceUrl, setSourceUrl] = useState(
+    restored?.sourceUrl ?? initialSourceUrl,
+  );
   const [setupConsumed, setSetupConsumed] = useState(false);
   const [reviewToken, setReviewToken] = useState("");
   const [phase, setPhase] = useState<Phase>("discover");
@@ -46,9 +49,18 @@ export function GitLabConnectWizard({
   const [error, setError] = useState<string | null>(null);
 
   const selectedCount = selectedProjectIds.size;
-  const setupReady = !setupConsumed && connection.setup?.state === "connected" &&
-    restored !== null && restored.sourceUrl === sourceUrl && JSON.stringify([...selectedProjectIds].sort()) === JSON.stringify(restored.projectIds);
-  const canDiscover = connection.configured && !connection.unavailable && connection.inventory?.state === "connected" && connection.confirmation === null;
+  const setupReady =
+    !setupConsumed &&
+    connection.setup?.state === "connected" &&
+    restored !== null &&
+    restored.sourceUrl === sourceUrl &&
+    JSON.stringify([...selectedProjectIds].sort()) ===
+      JSON.stringify(restored.projectIds);
+  const canDiscover =
+    connection.configured &&
+    !connection.unavailable &&
+    connection.inventory?.state === "connected" &&
+    connection.confirmation === null;
   const selectedProjects = useMemo(
     () =>
       discovery?.projects.filter((project) =>
@@ -67,7 +79,15 @@ export function GitLabConnectWizard({
       );
       setDiscovery(result);
       setSelectedProjectIds(
-        new Set(restored?.projectIds.length ? result.projects.filter((project) => restored.projectIds.includes(project.projectId)).map((project) => project.projectId) : result.projects.map((project) => project.projectId)),
+        new Set(
+          restored?.projectIds.length
+            ? result.projects
+                .filter((project) =>
+                  restored.projectIds.includes(project.projectId),
+                )
+                .map((project) => project.projectId)
+            : result.projects.map((project) => project.projectId),
+        ),
       );
       setPhase("select");
     } catch (caught) {
@@ -142,14 +162,33 @@ export function GitLabConnectWizard({
             disabled={!ready}
             value={sourceUrl}
             onChange={(event) => setSourceUrl(event.target.value)}
-            placeholder={connection.providerInstance ? connection.providerInstance + "/group/project" : "Your configured GitLab project URL"}
+            placeholder={
+              connection.providerInstance
+                ? connection.providerInstance + "/group/project"
+                : "Your configured GitLab project URL"
+            }
             className="min-h-12 rounded-xl border border-cyan-200/15 bg-slate-950/70 px-4 text-cyan-50 outline-none transition placeholder:text-slate-600 focus:border-cyan-200/45 focus:ring-2 focus:ring-cyan-300/20"
           />
 
-          {!canDiscover && connection.configured && !connection.unavailable && connection.confirmation === null ? <GitLabConsentStartForm
-            purpose="inventory" revision={connection.inventory?.revision ?? null}
-            resume={{ workspaceId, sourceUrl: sourceUrl || null, projectIds: [] }}
-            disabled={!sourceUrl.trim() || !ready || connection.inventory?.state === "busy"} /> : null}
+          {!canDiscover &&
+          connection.configured &&
+          !connection.unavailable &&
+          connection.confirmation === null ? (
+            <GitLabConsentStartForm
+              purpose="inventory"
+              revision={connection.inventory?.revision ?? null}
+              resume={{
+                workspaceId,
+                sourceUrl: sourceUrl || null,
+                projectIds: [],
+              }}
+              disabled={
+                !sourceUrl.trim() ||
+                !ready ||
+                connection.inventory?.state === "busy"
+              }
+            />
+          ) : null}
 
           {error ? <ErrorNotice message={error} /> : null}
 
@@ -215,13 +254,38 @@ export function GitLabConnectWizard({
             ))}
           </div>
 
-          {!setupReady && !setupConsumed ? <GitLabConsentStartForm purpose="setup"
-            revision={connection.setup?.revision ?? null}
-            resume={{ workspaceId, sourceUrl, projectIds: [...selectedProjectIds].sort() }}
-            disabled={selectedCount === 0 || connection.setup?.state === "busy"} /> : null}
-          {setupConsumed ? <p role="status" className="text-sm leading-6 text-slate-300">
-            This installation approval has been consumed. <a className="underline" href={"/setup/gitlab?workspaceId=" + encodeURIComponent(workspaceId) + (connection.consent ? "&consent=" + encodeURIComponent(connection.consent) : "")}>Reload setup</a> to review the current state and authorize another attempt.
-          </p> : null}
+          {!setupReady && !setupConsumed ? (
+            <GitLabConsentStartForm
+              purpose="setup"
+              revision={connection.setup?.revision ?? null}
+              resume={{
+                workspaceId,
+                sourceUrl,
+                projectIds: [...selectedProjectIds].sort(),
+              }}
+              disabled={
+                selectedCount === 0 || connection.setup?.state === "busy"
+              }
+            />
+          ) : null}
+          {setupConsumed ? (
+            <p role="status" className="text-sm leading-6 text-slate-300">
+              This installation approval has been consumed.{" "}
+              <a
+                className="underline"
+                href={
+                  "/setup/gitlab?workspaceId=" +
+                  encodeURIComponent(workspaceId) +
+                  (connection.consent
+                    ? "&consent=" + encodeURIComponent(connection.consent)
+                    : "")
+                }
+              >
+                Reload setup
+              </a>{" "}
+              to review the current state and authorize another attempt.
+            </p>
+          ) : null}
 
           <FieldLabel htmlFor="gitlab-review-token">
             Project or group review token
@@ -244,7 +308,8 @@ export function GitLabConnectWizard({
             Use a separate token with access only to these projects. It is saved
             in GitLab CI/CD variables for reviews. Installation approval is
             separate, is never copied to CI, and is erased after this attempt.
-            ReviewRouter does not retain the review token. Enter it after returning from GitLab.
+            ReviewRouter does not retain the review token. Enter it after
+            returning from GitLab.
           </p>
 
           {error ? <ErrorNotice message={error} /> : null}

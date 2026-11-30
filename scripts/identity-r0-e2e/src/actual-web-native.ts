@@ -5,8 +5,15 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser } from "playwright-core";
 import { origin, required, identitySource } from "./config.ts";
-import { prepareGitLabOAuthFixture, type GitLabOAuthFixture } from "./gitlab-fixture.ts";
-import { exerciseRealGitLabOAuth, realGitLabCases, type RealGitLabObservations } from "./gitlab-native.ts";
+import {
+  prepareGitLabOAuthFixture,
+  type GitLabOAuthFixture,
+} from "./gitlab-fixture.ts";
+import {
+  exerciseRealGitLabOAuth,
+  realGitLabCases,
+  type RealGitLabObservations,
+} from "./gitlab-native.ts";
 import { command, ready, start, type OwnedProcess } from "./process.ts";
 import { session, token, missingEmail } from "./browser.ts";
 import {
@@ -152,9 +159,16 @@ async function run(): Promise<void> {
       close: () => lifecycleOwner.close(),
     });
     stage = "real-GitLab-bootstrap";
-    gitlab = await prepareGitLabOAuthFixture({ root, privateDirectory: logs, signal });
+    gitlab = await prepareGitLabOAuthFixture({
+      root,
+      privateDirectory: logs,
+      signal,
+    });
     const gitlabOwner = gitlab;
-    cleanups.push({ name: "real-GitLab-container", close: () => gitlabOwner.close() });
+    cleanups.push({
+      name: "real-GitLab-container",
+      close: () => gitlabOwner.close(),
+    });
     stage = "full-schema-and-authority";
     environment = await prepareActualWebEnvironment({
       reviewed,
@@ -173,7 +187,10 @@ async function run(): Promise<void> {
     });
     process.env.RR_R0_USER_PASSWORD = environment.password;
     // Only the actual Web child receives the separate product OAuth secret.
-    const gitlabWebEnvironment = { ...environment.environment, ...gitlabOwner.environment };
+    const gitlabWebEnvironment = {
+      ...environment.environment,
+      ...gitlabOwner.environment,
+    };
     stage = "two-host-materialization";
     source = await materializeActualWebSource(reviewed);
     stage = "actual-Web-owning-build";
@@ -255,7 +272,12 @@ async function run(): Promise<void> {
 
     stage = "real-GitLab-product-and-protocol";
     gitlabObservations = await exerciseRealGitLabOAuth({
-      fixture: gitlabOwner, browser, database: environment.database, screens, signal, complete,
+      fixture: gitlabOwner,
+      browser,
+      database: environment.database,
+      screens,
+      signal,
+      complete,
     });
     assert.deepEqual(gitlabObservations.cases, [...realGitLabCases]);
     stage = "actual-worker-admission";
@@ -395,16 +417,24 @@ async function run(): Promise<void> {
   if (signal.aborted)
     failure ??= { stage: "interruption", errorClass: "Error" };
   const gitlabReceipt = gitlab?.publicReceipt();
-  if (gitlabReceipt !== undefined && (!gitlabReceipt.containerRemoved ||
-    gitlabReceipt.volumesRemoved !== 3 || !gitlabReceipt.networkRemoved))
-    failure ??= actualWebFailure("real-GitLab-cleanup", new Error("gitlab_fixture_cleanup_incomplete"));
+  if (
+    gitlabReceipt !== undefined &&
+    (!gitlabReceipt.containerRemoved ||
+      gitlabReceipt.volumesRemoved !== 3 ||
+      !gitlabReceipt.networkRemoved)
+  )
+    failure ??= actualWebFailure(
+      "real-GitLab-cleanup",
+      new Error("gitlab_fixture_cleanup_incomplete"),
+    );
   const passed =
     failure === undefined &&
     cleanup.every((item) => item.passed) &&
     source !== undefined &&
     finalFiles !== undefined &&
     workerEvidence !== undefined &&
-    gitlabObservations !== undefined && gitlabReceipt !== undefined;
+    gitlabObservations !== undefined &&
+    gitlabReceipt !== undefined;
   await sealActualWebArtifact(output, {
     schemaVersion: 1,
     actualHost: passed ? "passed" : "failed",

@@ -62,7 +62,9 @@ export default async function GitLabSetupPage({
       })
     : "";
 
-  const connection = await loadGitLabConnectionView(typeof params.consent === "string" ? params.consent : undefined);
+  const connection = await loadGitLabConnectionView(
+    typeof params.consent === "string" ? params.consent : undefined,
+  );
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6 md:py-12">
@@ -83,7 +85,14 @@ export default async function GitLabSetupPage({
         </div>
       </section>
 
-      <GitLabConsentPanel view={connection} result={typeof params.gitlabResult === "string" ? params.gitlabResult : undefined} />
+      <GitLabConsentPanel
+        view={connection}
+        result={
+          typeof params.gitlabResult === "string"
+            ? params.gitlabResult
+            : undefined
+        }
+      />
       <GitLabConnectWizard
         workspaceId={workspaceId}
         connection={connection}

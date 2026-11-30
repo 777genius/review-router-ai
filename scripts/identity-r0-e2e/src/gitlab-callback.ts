@@ -39,12 +39,18 @@ export async function startGitLabProtocolCallback(
   const server = createServer((request, response) => {
     response.setHeader("Content-Type", "text/plain; charset=utf-8");
     response.setHeader("Cache-Control", "no-store");
-    response.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+    response.setHeader(
+      "Content-Security-Policy",
+      "default-src 'none'; frame-ancestors 'none'",
+    );
     try {
       assert.equal(request.method, "GET");
       assert.equal(request.headers.host, "127.0.0.1:18186");
       assert.ok(request.url !== undefined && request.url.length <= 8_192);
-      const target = new URL(request.url, gitLabTestProfile.protocolCallbackUrl);
+      const target = new URL(
+        request.url,
+        gitLabTestProfile.protocolCallbackUrl,
+      );
       assert.equal(target.origin, "http://127.0.0.1:18186");
       if (target.pathname === "/favicon.ico") {
         response.writeHead(404).end();
@@ -56,8 +62,12 @@ export async function startGitLabProtocolCallback(
       assert.deepEqual(keys, ["code", "state"]);
       assert.equal(target.searchParams.get("state"), state);
       const value = target.searchParams.get("code");
-      assert.ok(value !== null && value.length >= 16 && value.length <= 8_000 &&
-        /^[A-Za-z0-9_-]+$/u.test(value));
+      assert.ok(
+        value !== null &&
+          value.length >= 16 &&
+          value.length <= 8_000 &&
+          /^[A-Za-z0-9_-]+$/u.test(value),
+      );
       settled = true;
       clearTimeout(timeout);
       signal.removeEventListener("abort", fail);
@@ -74,18 +84,22 @@ export async function startGitLabProtocolCallback(
   server.maxConnections = 4;
   server.on("error", fail);
   let closing: Promise<void> | undefined;
-  const close = (): Promise<void> => closing ??= (async () => {
-    clearTimeout(timeout);
-    signal.removeEventListener("abort", fail);
-    fail();
-    server.closeAllConnections();
-    if (!server.listening) return;
-    await new Promise<void>((resolve, reject) =>
-      server.close((error) => error ? reject(error) : resolve()));
-  })();
+  const close = (): Promise<void> =>
+    (closing ??= (async () => {
+      clearTimeout(timeout);
+      signal.removeEventListener("abort", fail);
+      fail();
+      server.closeAllConnections();
+      if (!server.listening) return;
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+    })());
   try {
     await new Promise<void>((resolve, reject) => {
-      const failed = (error: Error): void => { reject(error); };
+      const failed = (error: Error): void => {
+        reject(error);
+      };
       server.once("error", failed);
       server.listen(18186, "127.0.0.1", () => {
         server.removeListener("error", failed);
@@ -95,9 +109,16 @@ export async function startGitLabProtocolCallback(
     signal.throwIfAborted();
     return { code, close };
   } catch (error) {
-    const primary = new Error("gitlab_fixture_callback_start_failed", { cause: error });
-    try { await close(); } catch (cleanup) {
-      throw new AggregateError([primary, cleanup], "gitlab_fixture_callback_start_cleanup_failed");
+    const primary = new Error("gitlab_fixture_callback_start_failed", {
+      cause: error,
+    });
+    try {
+      await close();
+    } catch (cleanup) {
+      throw new AggregateError(
+        [primary, cleanup],
+        "gitlab_fixture_callback_start_cleanup_failed",
+      );
     }
     throw primary;
   }

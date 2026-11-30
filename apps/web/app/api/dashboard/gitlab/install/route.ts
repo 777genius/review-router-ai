@@ -21,9 +21,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const body = bodySchema.parse(
       await readBoundedRequestJson(request, 65_536),
     );
-    await assertDashboardWorkspaceAdminMutationAllowed(
-      body.workspaceId,
-    );
+    await assertDashboardWorkspaceAdminMutationAllowed(body.workspaceId);
     const result = await installGitLabOAuthProjects(request, body);
     return NextResponse.json(result);
   } catch (error) {
@@ -44,8 +42,8 @@ function gitLabConnectErrorResponse(error: unknown): NextResponse {
     : error instanceof GitLabConnectionFailure
       ? "gitlab_" + error.code.replaceAll("-", "_")
       : error instanceof Error
-      ? error.message
-      : "unknown_error";
+        ? error.message
+        : "unknown_error";
   return NextResponse.json(
     {
       error: {
@@ -70,7 +68,11 @@ function statusForError(message: string): number {
     message.includes("gitlab_connect_project_selection_stale")
   )
     return 409;
-  if (message.includes("requires_sign_in") || message === "gitlab_sign_in_required") return 401;
+  if (
+    message.includes("requires_sign_in") ||
+    message === "gitlab_sign_in_required"
+  )
+    return 401;
   if (message.includes("forbidden")) return 403;
   if (message.includes("gitlab_api_error_401")) return 401;
   if (message.includes("gitlab_api_error_403")) return 403;

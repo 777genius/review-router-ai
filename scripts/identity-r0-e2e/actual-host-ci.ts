@@ -480,11 +480,19 @@ try {
   await runLifecyclePostgres();
   try {
     await runGitLabProductPostgres({
-      root, temporary, pnpm: consumerPnpm, environment: consumerEnvironment,
-      sourceFiles: reviewed.files, phase,
+      root,
+      temporary,
+      pnpm: consumerPnpm,
+      environment: consumerEnvironment,
+      sourceFiles: reviewed.files,
+      phase,
       readDatabases: (name) => sql(name, consumerContainer, databaseNamesSql),
-      observeDatabase: (observation) => { databaseEvidence.push(observation); },
-      retainSummary: (summary) => { gitlabProductPostgres = summary; },
+      observeDatabase: (observation) => {
+        databaseEvidence.push(observation);
+      },
+      retainSummary: (summary) => {
+        gitlabProductPostgres = summary;
+      },
     });
   } catch (error) {
     stage = "gitlab-product-consent-postgres";
@@ -564,24 +572,52 @@ try {
   assert.equal(nativeResult.externalSocialBrokersQualified, false);
   assert.equal(nativeResult.failure, null);
   const gitlab = record(nativeResult.gitlab);
-  assert.deepEqual(Object.keys(gitlab).sort(), ["aiReviewExecuted","cases","nativeProvider","originalCentralSessionsPreserved","productCallbacks","productionActivation","providerRoutesMocked","providerTraffic","screenshots"].sort());
+  assert.deepEqual(
+    Object.keys(gitlab).sort(),
+    [
+      "aiReviewExecuted",
+      "cases",
+      "nativeProvider",
+      "originalCentralSessionsPreserved",
+      "productCallbacks",
+      "productionActivation",
+      "providerRoutesMocked",
+      "providerTraffic",
+      "screenshots",
+    ].sort(),
+  );
   assert.deepEqual(gitlab.cases, gitlabCases);
   assert.equal(gitlab.nativeProvider, true);
   assert.equal(gitlab.productCallbacks, 3);
   assert.equal(gitlab.originalCentralSessionsPreserved, 4);
-  assert.deepEqual(gitlab.screenshots, ["gitlab-native-consent.png","gitlab-inventory-connected.png","gitlab-setup-resumed.png","gitlab-installation-complete.png","gitlab-declined-still-signed-in.png"]);
+  assert.deepEqual(gitlab.screenshots, [
+    "gitlab-native-consent.png",
+    "gitlab-inventory-connected.png",
+    "gitlab-setup-resumed.png",
+    "gitlab-installation-complete.png",
+    "gitlab-declined-still-signed-in.png",
+  ]);
   assert.equal(gitlab.providerTraffic, "owned-loopback-native-service");
   assert.equal(gitlab.providerRoutesMocked, false);
   assert.equal(gitlab.aiReviewExecuted, false);
   assert.equal(gitlab.productionActivation, false);
   assert.equal(nativeResult.gitlabProductOAuthQualified, true);
   assert.deepEqual(nativeResult.gitlabFixture, {
-    schemaVersion: 1, kind: "owned-gitlab-ce-product-oauth",
+    schemaVersion: 1,
+    kind: "owned-gitlab-ce-product-oauth",
     version: "19.6.2",
-    image: "docker.io/gitlab/gitlab-ce@sha256:5629a7287ea1011cf0dac5efdf04749c96177aef350907e90c42a2db711e6448",
-    platform: "linux/amd64", providerInstance: "http://localhost:18185",
-    nativeProvider: true, productionActivation: false, bootstrapCredentialRevoked: true,
-    loopbackOnly: true, internalNetwork: true, containerRemoved: true, volumesRemoved: 3, networkRemoved: true,
+    image:
+      "docker.io/gitlab/gitlab-ce@sha256:5629a7287ea1011cf0dac5efdf04749c96177aef350907e90c42a2db711e6448",
+    platform: "linux/amd64",
+    providerInstance: "http://localhost:18185",
+    nativeProvider: true,
+    productionActivation: false,
+    bootstrapCredentialRevoked: true,
+    loopbackOnly: true,
+    internalNetwork: true,
+    containerRemoved: true,
+    volumesRemoved: 3,
+    networkRemoved: true,
   });
   const worker = record(nativeResult.worker);
   assert.deepEqual(worker.cases, lifecycleCases);

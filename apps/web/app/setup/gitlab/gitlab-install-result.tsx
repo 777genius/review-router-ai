@@ -1,5 +1,9 @@
 import { Badge, CodeBlock, LinkButton } from "@reviewrouter/ui";
-import type { GitLabProject, InstallResult, CodexCommandResult } from "./gitlab-connect-types";
+import type {
+  GitLabProject,
+  InstallResult,
+  CodexCommandResult,
+} from "./gitlab-connect-types";
 
 export function GitLabInstallResult({
   workspaceId,
@@ -108,4 +112,3 @@ export function GitLabInstallResult({
     </div>
   );
 }
-

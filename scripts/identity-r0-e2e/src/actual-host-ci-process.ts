@@ -32,7 +32,8 @@ export async function capturePhase(input: {
   assert.match(input.name, /^[a-z0-9-]{1,80}$/u);
   const limit = 262_144;
   // Only the real Web phase owns a GitLab container requiring joined cleanup.
-  const terminationGraceMs = input.name === "actual-web-and-worker" ? 300_000 : 5_000;
+  const terminationGraceMs =
+    input.name === "actual-web-and-worker" ? 300_000 : 5_000;
   const before = performance.now();
   const chunks: Buffer[] = [];
   let bytes = 0;
@@ -107,11 +108,14 @@ export async function capturePhase(input: {
         closed = true;
         resolve();
       });
-      lastTimer = setTimeout(() => {
-        forcedKill = true;
-        signal("SIGKILL");
-        reject(new Error("actual_host_ci_process_did_not_close"));
-      }, input.budgetMs + terminationGraceMs + 10_000);
+      lastTimer = setTimeout(
+        () => {
+          forcedKill = true;
+          signal("SIGKILL");
+          reject(new Error("actual_host_ci_process_did_not_close"));
+        },
+        input.budgetMs + terminationGraceMs + 10_000,
+      );
     });
     clearTimeout(timeout);
     // A successful leader is insufficient: every member of its owned group

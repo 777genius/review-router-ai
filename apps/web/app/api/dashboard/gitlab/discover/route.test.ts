@@ -15,7 +15,9 @@ vi.mock("../../../../../src/server/gitlab-oauth-installation", () => ({
   discoverGitLabOAuthProjects: mocks.discoverGitLabOAuthProjects,
 }));
 
-vi.mock("../../../../../src/server/codex-seed-script-url", () => ({ resolveReviewRouterPublicWebUrl: () => "http://localhost" }));
+vi.mock("../../../../../src/server/codex-seed-script-url", () => ({
+  resolveReviewRouterPublicWebUrl: () => "http://localhost",
+}));
 
 import { POST } from "./route";
 
@@ -82,25 +84,30 @@ describe("GitLab discover route", () => {
     expect(JSON.stringify(body)).not.toContain("glpat-secret-token");
   });
   it("refuses a browser-supplied provider credential before any gateway work", async () => {
-    const response = await POST(jsonRequest({
-      workspaceId: "workspace_1", sourceUrl: "https://gitlab.com/acme/platform",
-      token: "glpat-browser-input",
-    }));
+    const response = await POST(
+      jsonRequest({
+        workspaceId: "workspace_1",
+        sourceUrl: "https://gitlab.com/acme/platform",
+        token: "glpat-browser-input",
+      }),
+    );
     expect(response.status).toBe(400);
-    expect(JSON.stringify(await response.json())).not.toContain("glpat-browser-input");
+    expect(JSON.stringify(await response.json())).not.toContain(
+      "glpat-browser-input",
+    );
     expect(mocks.discoverGitLabOAuthProjects).not.toHaveBeenCalled();
   });
 
   it("refuses a cross-origin JSON mutation before any gateway work", async () => {
     const request = jsonRequest({
-      workspaceId: "workspace_1", sourceUrl: "https://gitlab.com/acme/platform",
+      workspaceId: "workspace_1",
+      sourceUrl: "https://gitlab.com/acme/platform",
     });
     request.headers.set("origin", "https://untrusted.example.test");
     const response = await POST(request);
     expect(response.status).toBe(400);
     expect(mocks.discoverGitLabOAuthProjects).not.toHaveBeenCalled();
   });
-
 });
 
 function jsonRequest(body: unknown): NextRequest {

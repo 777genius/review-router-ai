@@ -28,7 +28,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 }
 
 function gitLabConnectErrorResponse(error: unknown): NextResponse {
-  const message = error instanceof GitLabConnectionFailure ? "gitlab_" + error.code.replaceAll("-", "_") : error instanceof Error ? error.message : "unknown_error";
+  const message =
+    error instanceof GitLabConnectionFailure
+      ? "gitlab_" + error.code.replaceAll("-", "_")
+      : error instanceof Error
+        ? error.message
+        : "unknown_error";
   return NextResponse.json(
     {
       error: {
@@ -47,7 +52,11 @@ function safeGitLabConnectErrorCode(message: string): string {
 
 function statusForError(message: string): number {
   if (message === "request_body_too_large") return 413;
-  if (message.includes("requires_sign_in") || message === "gitlab_sign_in_required") return 401;
+  if (
+    message.includes("requires_sign_in") ||
+    message === "gitlab_sign_in_required"
+  )
+    return 401;
   if (message.includes("forbidden")) return 403;
   if (message.includes("gitlab_api_error_401")) return 401;
   if (message.includes("gitlab_api_error_403")) return 403;

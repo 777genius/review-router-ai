@@ -132,7 +132,11 @@ export class PrismaGitHubConnectionStore implements GitHubConnectionStorePort {
       if (recent >= maximumRecentConsents)
         throw new GitHubConnectionFailure("connection-unavailable");
       // A fresh explicit choice supersedes prior pending or in-flight choices.
-      await cancelConnectionIntents(tx, { provider: "github", userId, appSlug }, now);
+      await cancelConnectionIntents(
+        tx,
+        { provider: "github", userId, appSlug },
+        now,
+      );
       const user = await tx.user.findUniqueOrThrow({
         where: { id: userId },
         select: { githubUserId: true },
@@ -265,9 +269,20 @@ export class PrismaGitHubConnectionStore implements GitHubConnectionStorePort {
       await cancelConnectionIntents(tx, { sessionDigest }, now);
       // Short setup authority belongs to this login; read-only SCM grants do not.
       await tx.gitLabUserAuthorization.updateMany({
-        where: { purpose: "setup", sessionDigest, status: { in: ["active", "in-use"] } },
-        data: { status: "revoked", encryptedAccessToken: null, encryptedRefreshToken: null,
-          refreshAttemptId: null, refreshDeadline: null, revision: { increment: 1 }, updatedAt: now },
+        where: {
+          purpose: "setup",
+          sessionDigest,
+          status: { in: ["active", "in-use"] },
+        },
+        data: {
+          status: "revoked",
+          encryptedAccessToken: null,
+          encryptedRefreshToken: null,
+          refreshAttemptId: null,
+          refreshDeadline: null,
+          revision: { increment: 1 },
+          updatedAt: now,
+        },
       });
     });
   }
@@ -286,7 +301,11 @@ export class PrismaGitHubConnectionStore implements GitHubConnectionStorePort {
       await lockConnectionUser(tx, userId);
       await assertConnectionRevision(tx, userId, appSlug, expectedRevision);
       const now = await connectionDatabaseTime(tx);
-      await cancelConnectionIntents(tx, { provider: "github", userId, appSlug }, now);
+      await cancelConnectionIntents(
+        tx,
+        { provider: "github", userId, appSlug },
+        now,
+      );
       if (expectedRevision !== null) {
         // Keep the row and advanced revision as the durable stale-writer fence.
         await tx.gitHubUserAuthorization.update({
@@ -313,6 +332,11 @@ async function cancelConnectionIntents(
 ): Promise<void> {
   await tx.gitHubConnectionIntent.updateMany({
     where: { ...where, status: { in: ["pending", "claimed", "confirming"] } },
-    data: { status: "cancelled", completedAt: now, encryptedVerifier: null, encryptedGrant: null },
+    data: {
+      status: "cancelled",
+      completedAt: now,
+      encryptedVerifier: null,
+      encryptedGrant: null,
+    },
   });
 }

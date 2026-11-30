@@ -15,7 +15,9 @@ vi.mock("../../../../../src/server/gitlab-oauth-installation", () => ({
   installGitLabOAuthProjects: mocks.installGitLabOAuthProjects,
 }));
 
-vi.mock("../../../../../src/server/codex-seed-script-url", () => ({ resolveReviewRouterPublicWebUrl: () => "http://localhost" }));
+vi.mock("../../../../../src/server/codex-seed-script-url", () => ({
+  resolveReviewRouterPublicWebUrl: () => "http://localhost",
+}));
 
 import { POST } from "./route";
 
@@ -77,10 +79,15 @@ describe("GitLab install route", () => {
 
     const body = await response.json();
     expect(response.status).toBe(200);
-    expect(mocks.installGitLabOAuthProjects).toHaveBeenCalledWith(expect.any(NextRequest), {
-      workspaceId: "workspace_1", sourceUrl: "https://gitlab.com/acme/platform",
-      reviewToken: "project-review-token", selectedProjectIds: ["101"],
-    });
+    expect(mocks.installGitLabOAuthProjects).toHaveBeenCalledWith(
+      expect.any(NextRequest),
+      {
+        workspaceId: "workspace_1",
+        sourceUrl: "https://gitlab.com/acme/platform",
+        reviewToken: "project-review-token",
+        selectedProjectIds: ["101"],
+      },
+    );
     expect(JSON.stringify(body)).not.toContain("glpat-secret-token");
     expect(JSON.stringify(body)).not.toContain("project-review-token");
   });
@@ -156,27 +163,34 @@ describe("GitLab install route", () => {
     expect(JSON.stringify(body)).not.toContain("project-review-token");
   });
   it("refuses a browser-supplied provider credential before any gateway work", async () => {
-    const response = await POST(jsonRequest({
-      workspaceId: "workspace_1", sourceUrl: "https://gitlab.com/acme/platform",
-      token: "glpat-browser-input",
-      reviewToken: "project-review-token", selectedProjectIds: ["101"],
-    }));
+    const response = await POST(
+      jsonRequest({
+        workspaceId: "workspace_1",
+        sourceUrl: "https://gitlab.com/acme/platform",
+        token: "glpat-browser-input",
+        reviewToken: "project-review-token",
+        selectedProjectIds: ["101"],
+      }),
+    );
     expect(response.status).toBe(400);
-    expect(JSON.stringify(await response.json())).not.toContain("glpat-browser-input");
+    expect(JSON.stringify(await response.json())).not.toContain(
+      "glpat-browser-input",
+    );
     expect(mocks.installGitLabOAuthProjects).not.toHaveBeenCalled();
   });
 
   it("refuses a cross-origin JSON mutation before any gateway work", async () => {
     const request = jsonRequest({
-      workspaceId: "workspace_1", sourceUrl: "https://gitlab.com/acme/platform",
-      reviewToken: "project-review-token", selectedProjectIds: ["101"],
+      workspaceId: "workspace_1",
+      sourceUrl: "https://gitlab.com/acme/platform",
+      reviewToken: "project-review-token",
+      selectedProjectIds: ["101"],
     });
     request.headers.set("origin", "https://untrusted.example.test");
     const response = await POST(request);
     expect(response.status).toBe(400);
     expect(mocks.installGitLabOAuthProjects).not.toHaveBeenCalled();
   });
-
 });
 
 function jsonRequest(body: unknown): NextRequest {

@@ -75,13 +75,23 @@ describe.skipIf(!adminUrl)("atomic external identity on PostgreSQL", () => {
     // Existing native namespace history and every adapter assertion remain intact.
     const migrations = new Pool({ connectionString: url.toString(), max: 1 });
     try {
-      for (const migration of ["000170_github_connection_consent", "000173_gitlab_product_consent"]) {
-        await migrations.query(await readFile(new URL(
-          `../../../../platform/db/prisma/migrations/${migration}/migration.sql`,
-          import.meta.url,
-        ), "utf8"));
+      for (const migration of [
+        "000170_github_connection_consent",
+        "000173_gitlab_product_consent",
+      ]) {
+        await migrations.query(
+          await readFile(
+            new URL(
+              `../../../../platform/db/prisma/migrations/${migration}/migration.sql`,
+              import.meta.url,
+            ),
+            "utf8",
+          ),
+        );
       }
-    } finally { await migrations.end(); }
+    } finally {
+      await migrations.end();
+    }
     users = new PrismaUserRepository(prisma);
   });
 

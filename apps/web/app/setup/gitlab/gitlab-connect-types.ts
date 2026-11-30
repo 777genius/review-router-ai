@@ -36,4 +36,3 @@ export type CodexCommandResult = {
   readonly sendsSecretToReviewRouter: false;
   readonly targetLabel: string;
 };
-

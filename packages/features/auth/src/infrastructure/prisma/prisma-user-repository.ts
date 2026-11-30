@@ -68,7 +68,12 @@ export class PrismaUserRepository implements UserRepositoryPort {
           );
         }
         if (snapshot.provider === "gitlab") {
-          await assertGitLabIdentityOwner(tx, snapshot.providerInstance, snapshot.externalUserId, existingIdentity?.userId);
+          await assertGitLabIdentityOwner(
+            tx,
+            snapshot.providerInstance,
+            snapshot.externalUserId,
+            existingIdentity?.userId,
+          );
         }
         if (
           snapshot.provider === "github" &&

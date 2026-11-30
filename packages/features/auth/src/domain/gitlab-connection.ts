@@ -112,19 +112,30 @@ export function sameGitLabConnectionActor(
   expected: GitLabConnectionActor,
   actual: GitLabConnectionActor | null,
 ): boolean {
-  if (!expected.valid() || actual === null || !actual.valid() ||
-    expected.userId !== actual.userId || expected.sessionId !== actual.sessionId ||
+  if (
+    !expected.valid() ||
+    actual === null ||
+    !actual.valid() ||
+    expected.userId !== actual.userId ||
+    expected.sessionId !== actual.sessionId ||
     expected.sessionExpiresAt.getTime() !== actual.sessionExpiresAt.getTime() ||
     actual.sessionExpiresAt.getTime() <= Date.now() ||
     expected.nativeIdentity?.provider !== actual.nativeIdentity?.provider ||
     expected.nativeIdentity?.instance !== actual.nativeIdentity?.instance ||
-    expected.nativeIdentity?.externalUserId !== actual.nativeIdentity?.externalUserId)
+    expected.nativeIdentity?.externalUserId !==
+      actual.nativeIdentity?.externalUserId
+  )
     return false;
-  const left = expected.centralBinding, right = actual.centralBinding;
-  return left === null ? right === null : right !== null &&
-    left.bindingId === right.bindingId && left.bindingRevision === right.bindingRevision &&
-    left.accountRevision === right.accountRevision && left.securityEpoch === right.securityEpoch &&
-    left.attachmentGeneration === right.attachmentGeneration;
+  const left = expected.centralBinding,
+    right = actual.centralBinding;
+  return left === null
+    ? right === null
+    : right !== null &&
+        left.bindingId === right.bindingId &&
+        left.bindingRevision === right.bindingRevision &&
+        left.accountRevision === right.accountRevision &&
+        left.securityEpoch === right.securityEpoch &&
+        left.attachmentGeneration === right.attachmentGeneration;
 }
 
 export function requireSameGitLabConnectionActor(
