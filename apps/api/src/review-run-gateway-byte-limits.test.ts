@@ -4396,7 +4396,7 @@ it(
         refs.flatMap((ref) =>
           ["remote_close", "cleanup_preparation", "reclaim_close"].map(
             (phase) =>
-            expect.objectContaining({
+              expect.objectContaining({
               ...ref,
               phase,
               errorKind: "gateway",
