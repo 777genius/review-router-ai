@@ -109,7 +109,9 @@ export function createGitHubFixture(
         run_started_at: "2026-11-28T12:00:20.000Z",
       };
     else if (
-      endpoint.endsWith(`/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`) ||
+      endpoint.endsWith(
+        `/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`,
+      ) ||
       (!pushed && endpoint.endsWith("/actions/runs/50/attempts/1/jobs"))
     ) {
       const previous = !pushed && endpoint.endsWith("/attempts/1/jobs");

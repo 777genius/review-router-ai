@@ -262,13 +262,13 @@ function retainPartialSnapshot(
     fresh: readonly T[],
     key: (value: T) => string | number,
   ): readonly T[] => [
-    ...new Map([...saved, ...fresh].map((value) => [key(value), value])).values(),
+    ...new Map(
+      [...saved, ...fresh].map((value) => [key(value), value]),
+    ).values(),
   ];
   const runKey = (run: PullRequestSnapshot["runs"][number]) =>
     `${run.id}:${run.attempt}`;
-  const previousRuns = new Map(
-    previous.runs.map((run) => [runKey(run), run]),
-  );
+  const previousRuns = new Map(previous.runs.map((run) => [runKey(run), run]));
   const runs =
     current.coverage.jobs === "complete"
       ? current.runs
@@ -280,21 +280,27 @@ function retainPartialSnapshot(
             (job) => job.id,
           ),
         }));
+  const observedRunIds = new Set(runs.map((run) => run.id));
+  const savedRuns =
+    current.coverage.workflows === "complete"
+      ? previous.runs.filter((run) => observedRunIds.has(run.id))
+      : previous.runs;
   return {
     ...current,
     checks:
       current.coverage.checks === "complete"
         ? current.checks
         : retain(previous.checks, current.checks, (check) =>
-            check.source === "status" ? check.context : check.id,
+            check.source === "status"
+              ? `status:${check.context}`
+              : `check:${check.id}`,
           ),
     runs:
       current.coverage.workflows !== "complete" ||
       current.issues.some(
-        (issue) =>
-          issue.section === "workflows" && issue.code !== "truncated",
+        (issue) => issue.section === "workflows" && issue.code !== "truncated",
       )
-        ? retain(previous.runs, runs, runKey)
+        ? retain(savedRuns, runs, runKey)
         : runs,
     reviews:
       current.coverage.reviews === "complete"
