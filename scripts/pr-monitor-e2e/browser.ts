@@ -409,7 +409,11 @@ async function run() {
     assert.equal(verified.status, 200);
     assert.equal(revision, verified.deliveryId);
     await deadline.wait(() =>
-      observed.after(beforeRevision, deadline.remaining(15_000), verified.deliveryId),
+      observed.after(
+        beforeRevision,
+        deadline.remaining(15_000),
+        verified.deliveryId,
+      ),
     );
     assert.equal(
       await deadline.wait(() => observed.revision()),

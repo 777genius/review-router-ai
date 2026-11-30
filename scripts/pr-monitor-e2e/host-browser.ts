@@ -3,7 +3,13 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, realpath, symlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  readFile,
+  realpath,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath, URLSearchParams } from "node:url";
@@ -293,10 +299,12 @@ async function authorizedRoutes() {
   const first: unknown = value.items[0];
   assert(typeof first === "object" && first !== null && "number" in first);
   assert.equal(first.number, 3);
-  const exchanges = github.requests.slice(githubBefore).filter(
-    (request) =>
-      request.method === "POST" && request.path.includes("/access_tokens"),
-  );
+  const exchanges = github.requests
+    .slice(githubBefore)
+    .filter(
+      (request) =>
+        request.method === "POST" && request.path.includes("/access_tokens"),
+    );
   assert(exchanges.length > 0);
   for (const exchange of exchanges) {
     assert.deepEqual(exchange.tokenRequest?.repository_ids, [repositoryId]);
@@ -763,7 +771,10 @@ try {
         async () => {
           receipt.worktreeDeltaSha256 = originalWorktreeDigest;
           assert.equal(await readSourceRevision(root, null), head);
-          assert.equal(await worktreeDigest(root, head), originalWorktreeDigest);
+          assert.equal(
+            await worktreeDigest(root, head),
+            originalWorktreeDigest,
+          );
         },
       ],
       [

@@ -94,7 +94,8 @@ export async function startSkillsGitHubFixture(
         permissions,
       };
       if (
-        (repositoryIds !== undefined || options.readRepositoryIds !== undefined) &&
+        (repositoryIds !== undefined ||
+          options.readRepositoryIds !== undefined) &&
         (!Array.isArray(repositoryIds) ||
           (options.readRepositoryIds !== undefined &&
             (repositoryIds.length !== options.readRepositoryIds.length ||
@@ -117,7 +118,8 @@ export async function startSkillsGitHubFixture(
           typeof permissions !== "object" ||
           Array.isArray(permissions) ||
           (options.readPermissions !== undefined &&
-            Object.keys(permissions).length !== Object.keys(allowedPermissions).length) ||
+            Object.keys(permissions).length !==
+              Object.keys(allowedPermissions).length) ||
           Object.entries(permissions).some(
             ([name, access]) =>
               access !== "read" || allowedPermissions[name] !== "read",

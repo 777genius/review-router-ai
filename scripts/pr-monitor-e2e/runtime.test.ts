@@ -34,7 +34,9 @@ describe("PR Monitor fixture phase deadline", () => {
     );
     const deadline = await started;
     now = 60_001;
-    expect(() => deadline.remaining()).toThrow("fixture phase deadline exceeded");
+    expect(() => deadline.remaining()).toThrow(
+      "fixture phase deadline exceeded",
+    );
     await rejection;
     expect(deadline.signal.aborted).toBe(true);
     complete?.();

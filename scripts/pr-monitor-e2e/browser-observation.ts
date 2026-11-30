@@ -85,7 +85,8 @@ export async function observeMonitor(
                   value === expectedRevision) &&
                 document
                   .querySelector("[data-pr-monitor-reconciled-revision]")
-                  ?.getAttribute("data-pr-monitor-reconciled-revision") === value
+                  ?.getAttribute("data-pr-monitor-reconciled-revision") ===
+                  value
               );
             },
             { old: previous, expectedRevision: expected },

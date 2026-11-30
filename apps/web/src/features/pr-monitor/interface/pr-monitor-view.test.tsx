@@ -463,7 +463,8 @@ describe("PR Monitor interactions", () => {
     expect(detailReads).toBe(2);
     await waitFor(() =>
       expect(
-        document.querySelector("[data-pr-monitor-reconciled-revision]")
+        document
+          .querySelector("[data-pr-monitor-reconciled-revision]")
           ?.getAttribute("data-pr-monitor-reconciled-revision"),
       ).toBe("while-reading-2"),
     );

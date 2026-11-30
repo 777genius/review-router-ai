@@ -29,7 +29,10 @@ import { usePrMonitorEvents } from "./use-pr-monitor-events";
 
 // Only sanitized retry metadata survives a private seed remount. Each client
 // and actor/repository scope has independent provider deadlines.
-const cooldowns = new WeakMap<QueryClient, Map<string, PrMonitorRequestError>>();
+const cooldowns = new WeakMap<
+  QueryClient,
+  Map<string, PrMonitorRequestError>
+>();
 
 function activeCooldown(client: QueryClient, key: string) {
   const entries = cooldowns.get(client);
@@ -187,7 +190,8 @@ export function usePrMonitorQueries(options: {
       active.length > 0 &&
       active.every(
         (query) =>
-          query.state.status === "success" && query.state.fetchStatus === "idle",
+          query.state.status === "success" &&
+          query.state.fetchStatus === "idle",
       )
     );
   }, [client, repositoryKey, access.isActive, blockedError]);
