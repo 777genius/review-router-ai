@@ -451,7 +451,9 @@ export async function exerciseGitLabProductBrowser(input: {
         await reviewCredential.focus();
         await page.keyboard.press("Tab");
         assert.ok(
-          await install.evaluate((element) => element === document.activeElement),
+          await install.evaluate(
+            (element) => element === document.activeElement,
+          ),
           "gitlab_fixture_review_keyboard",
         );
         const [response, commandRequest] = await Promise.all([
@@ -462,7 +464,8 @@ export async function exerciseGitLabProductBrowser(input: {
           ),
           page.waitForRequest(
             (request) =>
-              request.url() === origin + "/api/dashboard/gitlab/codex-command" &&
+              request.url() ===
+                origin + "/api/dashboard/gitlab/codex-command" &&
               request.method() === "POST",
           ),
           install.click(),

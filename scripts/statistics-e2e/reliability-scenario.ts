@@ -232,7 +232,9 @@ async function qualifyGitLabUnavailableSetup(
       0,
     );
     assert.equal(
-      await page.locator('form[action="/api/connections/gitlab/begin"]').count(),
+      await page
+        .locator('form[action="/api/connections/gitlab/begin"]')
+        .count(),
       0,
     );
     const discover = page.getByRole("button", {
