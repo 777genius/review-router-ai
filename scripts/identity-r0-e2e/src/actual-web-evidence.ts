@@ -159,6 +159,7 @@ export function parseServerNetworkEvidence(raw: string): {
     for (const line of lines) {
       const row: unknown = JSON.parse(line);
       assert.ok(isServerNetworkRecord(row));
+      assert.equal(JSON.stringify(row), line);
       first ??= row;
     }
     return { attempts: lines.length, first };
@@ -170,9 +171,8 @@ export function parseServerNetworkEvidence(raw: string): {
 export function readServerNetworkEvidence(path: string) {
   try {
     const metadata = lstatSync(path);
-    assert.ok(
-      metadata.isFile() && !metadata.isSymbolicLink() && metadata.size <= 65_536,
-    );
+    const regularFile = metadata.isFile() && !metadata.isSymbolicLink();
+    assert.ok(regularFile && metadata.size <= 65_536);
     return parseServerNetworkEvidence(readFileSync(path, "utf8"));
   } catch {
     throw new Error("actual_web_server_network_log_invalid");

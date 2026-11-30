@@ -275,6 +275,7 @@ async function run(): Promise<void> {
       );
       // Finish the genuine callback before worker intake can establish a pending
       // lifecycle floor. The original finite deadline is never extended.
+      checkNetwork("server-network-worker-admission");
       stage = "actual-worker-start";
       worker = await start(
         "pnpm",
