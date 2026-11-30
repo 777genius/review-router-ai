@@ -5,10 +5,6 @@ import {
   type GitLabGroupProject,
 } from "@reviewrouter/features-gitlab-integration";
 import { getPrisma } from "./prisma";
-import {
-  gitLabOAuthFetch,
-  type GitLabOAuthInstallationAccess,
-} from "./gitlab-product-gateway";
 import { PrismaGitLabInstallationInventory } from "./gitlab-installation-inventory";
 import { resolveWorkflowPublicApiUrl } from "./workflow-public-api-url";
 
@@ -19,7 +15,6 @@ export type GitLabConnectDiscovery = Awaited<
 export async function discoverGitLabConnectProjects(input: {
   readonly sourceUrl: string;
   readonly token: string;
-  readonly oauth?: GitLabOAuthInstallationAccess;
   readonly workspaceId: string;
 }): Promise<{
   readonly source: {
@@ -34,11 +29,10 @@ export async function discoverGitLabConnectProjects(input: {
     {
       sourceUrl: input.sourceUrl,
       workspaceId: input.workspaceId,
-      defaultBaseUrl:
-        input.oauth?.providerInstance ?? process.env.GITLAB_OAUTH_BASE_URL,
+      defaultBaseUrl: process.env.GITLAB_OAUTH_BASE_URL,
     },
     {
-      installation: gitLabInstallationGateway(input.token, input.oauth),
+      installation: gitLabInstallationGateway(input.token),
     },
   );
 
@@ -54,7 +48,6 @@ export async function discoverGitLabConnectProjects(input: {
 export async function installGitLabConnectProjects(input: {
   readonly sourceUrl: string;
   readonly token: string;
-  readonly oauth?: GitLabOAuthInstallationAccess;
   readonly reviewToken: string;
   readonly workspaceId: string;
   readonly selectedProjectIds: readonly string[];
@@ -89,7 +82,7 @@ export async function installGitLabConnectProjects(input: {
     sourceBaseUrl: discovery.source.baseUrl,
     projectIds: selectedProjects.map((project) => project.projectId),
   });
-  const gateway = gitLabInstallationGateway(input.token, input.oauth);
+  const gateway = gitLabInstallationGateway(input.token);
   const apiBaseUrl = resolveWorkflowPublicApiUrl();
   const audience =
     process.env.REVIEW_ROUTER_GITLAB_OIDC_AUDIENCE ?? "reviewrouter";
@@ -113,9 +106,6 @@ export async function installGitLabConnectProjects(input: {
     requestStartedAt,
     selectedProjects,
     provision,
-    ...(input.oauth === undefined
-      ? {}
-      : { beforeCommit: input.oauth.beforeCommit }),
   });
 
   return {
@@ -140,17 +130,7 @@ export async function installGitLabConnectProjects(input: {
   };
 }
 
-function gitLabInstallationGateway(
-  token: string,
-  oauth?: GitLabOAuthInstallationAccess,
-): GitLabInstallationGateway {
-  if (oauth !== undefined)
-    return new GitLabInstallationGateway({
-      token: assertToken(token),
-      tokenAuthMode: "bearer",
-      apiBaseUrl: oauth.providerInstance + "/api/v4",
-      fetchImpl: gitLabOAuthFetch(oauth),
-    });
+function gitLabInstallationGateway(token: string): GitLabInstallationGateway {
   return new GitLabInstallationGateway({
     token: assertToken(token),
     ...(process.env.REVIEW_ROUTER_GITLAB_API_BASE_URL

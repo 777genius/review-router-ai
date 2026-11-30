@@ -22,11 +22,6 @@
     "./native/central-session-runtime": {
       "types": "./src/native/central-session-runtime.ts",
       "default": "./dist/native/central-session-runtime.js"
-    },
-    "./gitlab-connection": {
-      "types": "./src/gitlab-connection.ts",
-      "production": "./dist/gitlab-connection.js",
-      "default": "./src/gitlab-connection.ts"
     }
   },
   "dependencies": {

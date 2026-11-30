@@ -72,8 +72,6 @@ describe("central session request read freshness", () => {
 
     expect(authority.forget).toHaveBeenCalledWith(tokenDigest);
     expect(owner.authenticatedRead()).toBeNull();
-    expect(() => owner.presentedSessionExpiry()).toThrow(
-      "stale-admission",
-    );
+    expect(() => owner.presentedSessionExpiry()).toThrow("stale-admission");
   });
 });

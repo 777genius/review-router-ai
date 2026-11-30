@@ -54,13 +54,15 @@ evidence recorded below; they do not replace the current acceptance contract.
    Run the existing static/architecture gates and the new native workflow on the
    exact PR head. Preserve every required check and protection.
 2. Require the current workflow's exact inputs and complete named acceptance
-   set: strict TypeScript 7.0.2, all 15 browser cases, 30 real PostgreSQL cases,
-   three workspace unit cases and eight closure application unit cases, owned-process
-   cleanup, strict checking after Next generates types, and source custody. The
-   GitLab namespace expansion adds five owner/migration cases to the earlier
-   25-PostgreSQL suite. That earlier suite, including successful-overlap rollback,
-   passed on consumer `2365b0d6` in ordinary run `46297744909`; the expanded
-   33-auth-case source requires its own executed receipt.
+   set: strict TypeScript 7.0.2, all 15 browser cases, 25 real PostgreSQL cases
+   (13 central-session and 12 native-user), three workspace unit cases and eight
+   closure application unit cases, owned-process cleanup, strict checking after
+   Next generates types, and source custody. The 28 auth cases exclude the five
+   new GitLab namespace cases removed from this delivery. The earlier
+   25-PostgreSQL suite, including successful-overlap rollback, passed on consumer
+   `2365b0d6` in ordinary run `46297744909`; that receipt and historical 33-case
+   namespace results retain their exact source scope. Current-source execution
+   remains required.
 3. Merge through the ordinary protected path. Observe the natural main run and
    record its exact commit, job, artifact and outcome. Do not dispatch another
    copy of an already successful exact-source run.

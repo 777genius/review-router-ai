@@ -31,7 +31,7 @@ export async function capturePhase(input: {
 }): Promise<{ phase: CapturedPhase; output: string }> {
   assert.match(input.name, /^[a-z0-9-]{1,80}$/u);
   const limit = 262_144;
-  // Only the real Web phase owns a GitLab container requiring joined cleanup.
+  // The real Web phase owns multiple services whose cleanup must be joined.
   const terminationGraceMs =
     input.name === "actual-web-and-worker" ? 300_000 : 5_000;
   const before = performance.now();

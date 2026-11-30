@@ -1,15 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { linkExternalIdentity } from "../application/use-cases/link-external-identity";
-import {
-  parseExternalIdentity,
-  type ExternalIdentity,
-} from "../domain/external-identity";
-import { GitLabIdentityInstanceError } from "../domain/gitlab-provider-instance";
+import type { ExternalIdentity } from "../domain/external-identity";
 import { PrismaUserRepository } from "../infrastructure/prisma/prisma-user-repository";
 import { PrismaWorkspaceMembershipRepository } from "../infrastructure/prisma/prisma-workspace-membership-repository";
 import { PrismaInstallationWorkspaceOwnerGrant } from "../../../github-installations/src/infrastructure/prisma/prisma-installation-workspace-owner-grant";
@@ -24,8 +18,6 @@ describe.skipIf(!adminUrl)("atomic external identity on PostgreSQL", () => {
   let prisma: PrismaClient;
   let users: PrismaUserRepository;
   let created = false;
-  let legacyBefore: readonly { facts: Record<string, unknown> }[];
-  let legacyAfter: readonly { facts: Record<string, unknown> }[];
 
   beforeAll(async () => {
     const url = new URL(adminUrl!);
@@ -45,53 +37,6 @@ describe.skipIf(!adminUrl)("atomic external identity on PostgreSQL", () => {
       transactionOptions: { maxWait: 10_000, timeout: 10_000 },
     });
     for (const statement of schema) await prisma.$executeRawUnsafe(statement);
-    await prisma.$executeRawUnsafe(`
-      INSERT INTO "User" ("id", "updatedAt") VALUES
-        ('before-github', CURRENT_TIMESTAMP), ('before-gitlab', CURRENT_TIMESTAMP)
-    `);
-    await prisma.$executeRawUnsafe(`
-      INSERT INTO "UserExternalIdentity"
-        ("id", "userId", "provider", "externalUserId", "login", "updatedAt")
-      VALUES
-        ('before-github', 'before-github', 'github', '111', 'legacy-github', CURRENT_TIMESTAMP),
-        ('before-gitlab', 'before-gitlab', 'gitlab', '222', 'legacy-gitlab', CURRENT_TIMESTAMP)
-    `);
-    legacyBefore = await prisma.$queryRaw<
-      readonly { facts: Record<string, unknown> }[]
-    >`SELECT to_jsonb(i) AS facts FROM "UserExternalIdentity" i ORDER BY id`;
-    await prisma.$executeRawUnsafe(
-      await readFile(
-        new URL(
-          "../../../../platform/db/prisma/migrations/000171_gitlab_identity_instance_expand/migration.sql",
-          import.meta.url,
-        ),
-        "utf8",
-      ),
-    );
-    legacyAfter = await prisma.$queryRaw<
-      readonly { facts: Record<string, unknown> }[]
-    >`SELECT to_jsonb(i) AS facts FROM "UserExternalIdentity" i ORDER BY id`;
-    // The new shared owner query uses the actual consent/grant migrations.
-    // Existing native namespace history and every adapter assertion remain intact.
-    const migrations = new Pool({ connectionString: url.toString(), max: 1 });
-    try {
-      for (const migration of [
-        "000170_github_connection_consent",
-        "000173_gitlab_product_consent",
-      ]) {
-        await migrations.query(
-          await readFile(
-            new URL(
-              `../../../../platform/db/prisma/migrations/${migration}/migration.sql`,
-              import.meta.url,
-            ),
-            "utf8",
-          ),
-        );
-      }
-    } finally {
-      await migrations.end();
-    }
     users = new PrismaUserRepository(prisma);
   });
 
@@ -111,128 +56,15 @@ describe.skipIf(!adminUrl)("atomic external identity on PostgreSQL", () => {
     provider: "github" | "gitlab",
     overrides: Partial<ExternalIdentity> = {},
   ): ExternalIdentity {
-    return parseExternalIdentity({
+    return {
       provider,
-      ...(provider === "gitlab"
-        ? { providerInstance: "https://gitlab.example.test" }
-        : {}),
       externalUserId: "123",
       login: "original",
       primaryEmail: "original@example.test",
       avatarUrl: null,
       ...overrides,
-    });
-  }
-
-  it("adds no inferred instance to either pre-existing provider identity", () => {
-    expect(legacyBefore).toHaveLength(2);
-    expect(legacyAfter).toEqual(
-      legacyBefore.map(({ facts }) => ({
-        facts: { ...facts, providerInstance: null },
-      })),
-    );
-  });
-
-  async function allOwnerFacts() {
-    return {
-      users: await prisma.user.findMany({ orderBy: { id: "asc" } }),
-      identities: await prisma.userExternalIdentity.findMany({
-        orderBy: { id: "asc" },
-      }),
-      workspaces: await prisma.workspace.findMany({ orderBy: { id: "asc" } }),
-      memberships: await prisma.workspaceMember.findMany({
-        orderBy: { id: "asc" },
-      }),
     };
   }
-
-  it("quarantines an unscoped legacy GitLab row without adopting or changing its owner", async () => {
-    const owner = await prisma.user.create({
-      data: { primaryEmail: "legacy@example.test" },
-    });
-    await prisma.userExternalIdentity.create({
-      data: {
-        userId: owner.id,
-        provider: "gitlab",
-        externalUserId: "123",
-        login: "legacy",
-      },
-    });
-    const before = await allOwnerFacts();
-    const attempt = linkExternalIdentity(
-      identity("gitlab", { login: "changed" }),
-      {
-        users,
-        memberships: new PrismaWorkspaceMembershipRepository(prisma),
-      },
-    );
-    await expect(attempt).rejects.toBeInstanceOf(GitLabIdentityInstanceError);
-    await expect(attempt).rejects.toMatchObject({
-      code: "gitlab_identity_instance_quarantined",
-    });
-    expect(await allOwnerFacts()).toEqual(before);
-  });
-
-  it.each([
-    ["https://first.gitlab.test", "https://second.gitlab.test"],
-    ["https://second.gitlab.test", "https://first.gitlab.test"],
-  ])(
-    "refuses another instance after %s owns the globally reserved native ID",
-    async (first, second) => {
-      const memberships = new PrismaWorkspaceMembershipRepository(prisma);
-      const owner = await linkExternalIdentity(
-        identity("gitlab", { providerInstance: first }),
-        { users, memberships },
-      );
-      const before = await allOwnerFacts();
-      await expect(
-        linkExternalIdentity(
-          identity("gitlab", {
-            providerInstance: second,
-            login: "different-instance",
-            primaryEmail: "changed@example.test",
-          }),
-          { users, memberships },
-        ),
-      ).rejects.toMatchObject({ code: "gitlab_identity_instance_conflict" });
-      expect(await allOwnerFacts()).toEqual(before);
-      expect(owner.providerInstance).toBe(first);
-      const unchanged = await users.upsertExternalIdentity(
-        identity("gitlab", { providerInstance: first }),
-      );
-      expect(unchanged.userId).toBe(owner.userId);
-    },
-  );
-
-  it("allows only one owner when different GitLab instances concurrently claim the same global ID", async () => {
-    const instances = [
-      "https://first.gitlab.test",
-      "https://second.gitlab.test",
-    ];
-    const results = await Promise.allSettled(
-      instances.map((providerInstance) =>
-        linkExternalIdentity(identity("gitlab", { providerInstance }), {
-          users,
-          memberships: new PrismaWorkspaceMembershipRepository(prisma),
-        }),
-      ),
-    );
-    const accepted = results.filter((result) => result.status === "fulfilled");
-    const refused = results.filter((result) => result.status === "rejected");
-    expect(accepted).toHaveLength(1);
-    expect(refused).toHaveLength(1);
-    expect(refused[0]?.reason).toMatchObject({
-      code: "gitlab_identity_instance_conflict",
-    });
-    const owner = accepted[0]?.value;
-    expect(owner).toBeDefined();
-    expect(await prisma.user.count()).toBe(1);
-    expect(await prisma.workspace.count()).toBe(1);
-    expect(await prisma.workspaceMember.count()).toBe(1);
-    expect(await prisma.userExternalIdentity.findMany()).toMatchObject([
-      { userId: owner?.userId, providerInstance: owner?.providerInstance },
-    ]);
-  });
 
   it.each(["github", "gitlab"] as const)(
     "concurrent first %s logins converge to one identity owner and personal workspace",

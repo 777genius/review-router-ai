@@ -407,83 +407,30 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
-  // Product consent binds either the prior joined182 or the exact webhook183
-  // predecessor. Both retain the unchanged managed and historical validators.
-  const gitlabProductConsent = catalog.find(
-    (row) => row.migrationName === "000173_gitlab_product_consent",
+  // The current checkout adds only central sessions, GitHub consent and lifecycle
+  // receipts to the exact main179 catalog. Bind all interleaved tail rows before
+  // projecting only those three additions; managed92 and historical gates stay fixed.
+  const centralLifecycleInbox = catalog.find(
+    (row) => row.migrationName === "000172_central_identity_lifecycle_inbox",
   );
-  if (gitlabProductConsent) {
-    if (
-      ![183, 184].includes(catalog.length) ||
-      catalog.at(-1) !== gitlabProductConsent ||
-      gitlabProductConsent.checksum !==
-        "2601fc81e067cb0804f5e74011c3ac2e22af64da65880ecac144eca5dda35e4a"
-    )
-      fail("checkout_extension");
-    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
-  }
-  // The joined webhook183 profile interleaves its exact row before lifecycle172.
-  // Remove only that row after validation, then retain the complete182 owner.
-  const joinedRepositoryWebhookAuthority = catalog.find(
-    (row) =>
-      row.migrationName === "000171_repository_webhook_mutation_authority",
-  );
-  if (joinedRepositoryWebhookAuthority && catalog.length === 183) {
-    if (
-      catalog.at(-2) !== joinedRepositoryWebhookAuthority ||
-      catalog.at(-3)?.migrationName !==
-        "000171_gitlab_identity_instance_expand" ||
-      catalog.at(-1)?.migrationName !==
-        "000172_central_identity_lifecycle_inbox" ||
-      joinedRepositoryWebhookAuthority.checksum !==
-        "9d6efe05155843520a4cad347e0827f65f76b9adcbb07965e6803fef7bb47ae2"
-    )
-      fail("checkout_extension");
-    return partitionRenderSchemaHandoffCheckout(
-      catalog.filter((row) => row !== joinedRepositoryWebhookAuthority),
-    );
-  }
-  // Admit the exact repository webhook tail only after installation authority.
-  const repositoryWebhookAuthorityMigration = catalog.find(
-    (row) =>
-      row.migrationName === "000171_repository_webhook_mutation_authority",
-  );
-  if (repositoryWebhookAuthorityMigration) {
-    if (
-      ![176, 179].includes(catalog.length) ||
-      catalog.at(-1) !== repositoryWebhookAuthorityMigration ||
-      catalog.at(-2)?.migrationName !==
-        "000170_installation_runtime_authority" ||
-      repositoryWebhookAuthorityMigration.checksum !==
-        "9d6efe05155843520a4cad347e0827f65f76b9adcbb07965e6803fef7bb47ae2"
-    )
-      fail("checkout_extension");
-    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
-  }
-  // The joined182 checkout contains both complete reviewed additions. Their
-  // numeric prefixes interleave, so bind every sorted name and SQL checksum
-  // before removing only the two main rows and reusing the Identity180 gate.
   const hasRuntimeAuthority = catalog.some((row) =>
     runtimeAuthorityCheckoutExtension.some(
       (extension) => extension.migrationName === row.migrationName,
     ),
   );
-  const hasIdentity = catalog.some(
-    (row) =>
-      identityCheckoutExtension.some(
-        (extension) => extension.migrationName === row.migrationName,
-      ) ||
-      row.migrationName === "000171_gitlab_identity_instance_expand" ||
-      row.migrationName === "000172_central_identity_lifecycle_inbox",
+  const hasIdentity = catalog.some((row) =>
+    identityCheckoutExtension.some(
+      (extension) => extension.migrationName === row.migrationName,
+    ),
   );
-  if (hasRuntimeAuthority && hasIdentity) {
+  if (centralLifecycleInbox || (hasRuntimeAuthority && hasIdentity)) {
     const extension = [
       ...identityCheckoutExtension,
       ...runtimeAuthorityCheckoutExtension,
       {
-        migrationName: "000171_gitlab_identity_instance_expand",
+        migrationName: "000171_repository_webhook_mutation_authority",
         checksum:
-          "b18623904838eb49e6ddc3772f62d5c2acf966179b0419eae0a126e2a9220e32",
+          "9d6efe05155843520a4cad347e0827f65f76b9adcbb07965e6803fef7bb47ae2",
       },
       {
         migrationName: "000172_central_identity_lifecycle_inbox",
@@ -508,38 +455,26 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     return partitionRenderSchemaHandoffCheckout(
       catalog.filter(
         (row) =>
-          !runtimeAuthorityCheckoutExtension.some(
+          row !== centralLifecycleInbox &&
+          !identityCheckoutExtension.some(
             (expected) => expected.migrationName === row.migrationName,
           ),
       ),
     );
   }
-  // Ordinary lifecycle receipts are a checkout-only exact tail over namespace179.
-  // Reuse the whole predecessor validator; no managed deployment catalog is extended.
-  const centralLifecycleInbox = catalog.find(
-    (row) => row.migrationName === "000172_central_identity_lifecycle_inbox",
+  // Admit the exact repository webhook tail only after installation authority.
+  const repositoryWebhookAuthorityMigration = catalog.find(
+    (row) =>
+      row.migrationName === "000171_repository_webhook_mutation_authority",
   );
-  if (centralLifecycleInbox) {
+  if (repositoryWebhookAuthorityMigration) {
     if (
-      catalog.length !== 180 ||
-      catalog.at(-1) !== centralLifecycleInbox ||
-      centralLifecycleInbox.checksum !==
-        "3dec8270d46d6bbb2cda45d1499031393fc12409ffee630209109eb56ccb9113"
-    )
-      fail("checkout_extension");
-    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
-  }
-  // Namespace expansion is admitted only on the complete joined Identity checkout.
-  // Its predecessor keeps the existing migration and frozen-history validation.
-  const gitlabInstanceExpansion = catalog.find(
-    (row) => row.migrationName === "000171_gitlab_identity_instance_expand",
-  );
-  if (gitlabInstanceExpansion) {
-    if (
-      catalog.length !== 179 ||
-      catalog.at(-1) !== gitlabInstanceExpansion ||
-      gitlabInstanceExpansion.checksum !==
-        "b18623904838eb49e6ddc3772f62d5c2acf966179b0419eae0a126e2a9220e32"
+      ![176, 179].includes(catalog.length) ||
+      catalog.at(-1) !== repositoryWebhookAuthorityMigration ||
+      catalog.at(-2)?.migrationName !==
+        "000170_installation_runtime_authority" ||
+      repositoryWebhookAuthorityMigration.checksum !==
+        "9d6efe05155843520a4cad347e0827f65f76b9adcbb07965e6803fef7bb47ae2"
     )
       fail("checkout_extension");
     return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));

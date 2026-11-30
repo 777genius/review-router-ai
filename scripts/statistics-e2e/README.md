@@ -215,20 +215,10 @@ navigation and exact 101-session whole-period totals through the real protected
 Usage GET and UI. The fixture removes these grants and extra workspaces in its
 normal owned cleanup.
 
-The real GitLab setup page is inspected at 1440/900/390 px in both themes.
-This Statistics profile deliberately has no product OAuth configuration. It
-checks the configuration message, disabled discovery after entering a source URL,
-absence of browser provider and review-token fields, keyboard navigation past
-the disabled action, and no GitLab API request. The six existing screenshot names
-are retained. No provider response or connection state is injected.
-
-Positive consent and installation remain mandatory in the existing
-[actual GitLab product browser cases](../identity-r0-e2e/src/gitlab-product-browser.ts).
-Their setup case checks the empty, required and masked separate review credential,
-keyboard focus, real installation, and request bodies that keep OAuth tokens off
-the browser and the review token off discovery and the follow-up Codex command.
-It retains the original session deadline, saved selection, setup-grant erasure,
-installed-project verification and local-asset witnesses. The wizard's focused
-unit tests also cover credential routing and unavailable configuration.
-Statistics screenshots do not qualify GitLab OAuth, remote installation or a
-deployed application.
+The GitLab setup form is also inspected at 1440/900/390 px in both themes, with
+keyboard focus, masked review credential, required/distinct-token admission and
+no secret on the follow-up Codex command. Only those three GitLab browser HTTP
+responses are deterministic fixtures; they do not claim a remote GitLab install.
+The separate `gitlab-connect.postgres.test.ts` executes the actual installer,
+gateway HTTP and database persistence against a disposable local GitLab transport
+and fully migrated PostgreSQL. No customer repository or real token is involved.

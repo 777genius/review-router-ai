@@ -16,7 +16,6 @@ CREATE TABLE "UserExternalIdentity" (
   "id" TEXT PRIMARY KEY,
   "userId" TEXT NOT NULL REFERENCES "User"("id") ON DELETE CASCADE,
   "provider" "ScmProvider" NOT NULL,
-  "providerInstance" TEXT,
   "externalUserId" TEXT NOT NULL,
   "login" TEXT NOT NULL,
   "primaryEmail" TEXT,

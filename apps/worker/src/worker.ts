@@ -1,4 +1,3 @@
-import { pruneGitLabConsent } from "@reviewrouter/features-auth/gitlab-connection";
 import {
   emptyOutboxBatchResult,
   readPositiveIntegerEnv,
@@ -289,7 +288,6 @@ async function main(): Promise<void> {
       process.env.REVIEW_ROUTER_OUTBOX_FENCED_TAKEOVER_ENABLED === "1";
     const operations: WorkerBatchOperations = {
       centralIdentityLifecycle: () => identity.runMaintenance(),
-      pruneScmConsent: () => pruneGitLabConsent(prisma),
       sdkGrowthMaintenance: () => sdkGrowthPublication.runMaintenance(),
       processOutbox: async () =>
         handlers.length > 0

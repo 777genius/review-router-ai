@@ -1,14 +1,13 @@
 import type { PrismaClient } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import type { ExternalIdentity } from "../domain/external-identity";
-import { GitLabIdentityInstanceError } from "../domain/gitlab-provider-instance";
 import { PrismaUserRepository } from "../infrastructure/prisma/prisma-user-repository";
 
-function fixture(provider: "github" | "gitlab" = "github") {
+function fixture() {
   const user = {
     id: "persisted-user",
-    githubUserId: provider === "github" ? 123n : null,
-    githubLogin: provider === "github" ? "original" : null,
+    githubUserId: 123n,
+    githubLogin: "original",
     primaryEmail: "original@example.test",
     avatarUrl: null,
   };
@@ -22,16 +21,9 @@ function fixture(provider: "github" | "gitlab" = "github") {
     },
     userExternalIdentity: {
       findUnique: vi.fn().mockResolvedValue(null),
-      upsert: vi.fn().mockResolvedValue({
-        user,
-        providerInstance:
-          provider === "gitlab" ? "https://gitlab.example.test/team" : null,
-      }),
+      upsert: vi.fn().mockResolvedValue({ user }),
     },
     gitHubUserAuthorization: {
-      findFirst: vi.fn().mockResolvedValue(null),
-    },
-    gitLabUserAuthorization: {
       findFirst: vi.fn().mockResolvedValue(null),
     },
   };
@@ -132,88 +124,4 @@ describe("PrismaUserRepository authority boundary", () => {
     ).rejects.toThrow("external_identity_owner_conflict");
   });
 
-  it("keeps the trusted GitLab instance immutable while waiting for the owner lock", async () => {
-    const { tx, repository } = fixture("gitlab");
-    let unlock!: () => void;
-    tx.$queryRaw.mockImplementationOnce(
-      () => new Promise<void>((resolve) => (unlock = resolve)),
-    );
-    const identity: ExternalIdentity = {
-      provider: "gitlab",
-      providerInstance: "https://gitlab.example.test/team/",
-      externalUserId: "123",
-      login: "original",
-    };
-    const pending = repository.upsertExternalIdentity(identity);
-    identity.providerInstance = "https://other.example.test";
-    identity.login = "changed";
-    unlock();
-    await expect(pending).resolves.toMatchObject({
-      providerInstance: "https://gitlab.example.test/team",
-      externalUserId: "123",
-      login: "original",
-    });
-    expect(tx.userExternalIdentity.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        create: expect.objectContaining({
-          providerInstance: "https://gitlab.example.test/team",
-          login: "original",
-        }),
-        update: {
-          login: "original",
-          primaryEmail: null,
-          avatarUrl: null,
-        },
-      }),
-    );
-  });
-
-  it.each([
-    [null, "gitlab_identity_instance_quarantined"],
-    ["https://other.example.test", "gitlab_identity_instance_conflict"],
-  ])(
-    "refuses an unproved GitLab association before any write (%s)",
-    async (stored, code) => {
-      const { tx, repository } = fixture("gitlab");
-      tx.userExternalIdentity.findUnique.mockResolvedValue({
-        userId: "persisted-user",
-        providerInstance: stored,
-        user: { githubUserId: null },
-      });
-      const attempt = repository.upsertExternalIdentity({
-        provider: "gitlab",
-        providerInstance: "https://gitlab.example.test/team",
-        externalUserId: "123",
-        login: "changed",
-      });
-      await expect(attempt).rejects.toBeInstanceOf(GitLabIdentityInstanceError);
-      await expect(attempt).rejects.toMatchObject({ code });
-      expect(tx.user.create).not.toHaveBeenCalled();
-      expect(tx.user.update).not.toHaveBeenCalled();
-      expect(tx.user.upsert).not.toHaveBeenCalled();
-      expect(tx.userExternalIdentity.upsert).not.toHaveBeenCalled();
-    },
-  );
-
-  it("refuses a changed persisted GitLab instance at the final ownership readback", async () => {
-    const { tx, repository } = fixture("gitlab");
-    tx.userExternalIdentity.upsert.mockResolvedValue({
-      user: {
-        id: "persisted-user",
-        githubUserId: null,
-        githubLogin: null,
-        primaryEmail: null,
-        avatarUrl: null,
-      },
-      providerInstance: "https://other.example.test",
-    });
-    await expect(
-      repository.upsertExternalIdentity({
-        provider: "gitlab",
-        providerInstance: "https://gitlab.example.test/team",
-        externalUserId: "123",
-        login: "original",
-      }),
-    ).rejects.toMatchObject({ code: "gitlab_identity_instance_conflict" });
-  });
 });

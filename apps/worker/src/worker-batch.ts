@@ -15,7 +15,6 @@ export type WorkerBatchResult = Readonly<{
 }>;
 
 export type WorkerBatchOperations = {
-  readonly pruneScmConsent: () => Promise<unknown>;
   readonly centralIdentityLifecycle: () => Promise<unknown>;
   readonly sdkGrowthMaintenance: () => Promise<unknown>;
   readonly processOutbox: () => Promise<ProcessOutboxBatchResult>;
@@ -63,7 +62,6 @@ export function createWorkerBatchProcessor(
     retain("memory_usage.retention", input.pruneMemoryUsageTelemetry),
     reviewV2,
     retain("central_identity.lifecycle", input.centralIdentityLifecycle),
-    retain("scm_consent.retention", input.pruneScmConsent),
   ];
   let stopped = false;
   let observing: Promise<WorkerBatchResult> | undefined;

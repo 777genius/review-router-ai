@@ -22,17 +22,16 @@ import zipfile
 import zlib
 from pathlib import Path, PurePosixPath
 
-ALLOWED_MEMBERS = set(["database-census.json","joint-gettok-source-after.json","joint-gettok-source-before.json","joint-qualification.json","joint/browser-result.json","joint/manifest.json","joint/native-result.json","joint/screens/gettok-admitted.png","joint/screens/gettok-denied.png","joint/screens/reviewrouter-admitted.png","joint/screens/reviewrouter-denied.png","manifest.json","native-phases.json","native-results.json","ordinary-lifecycle-postgres.json","runtime/manifest.json","runtime/native-result.json","runtime/native/browser-progress.json","runtime/native/manifest.json","runtime/native/next-env.d.ts","runtime/native/screens/connected-1440-dark.png","runtime/native/screens/connected-1440-light.png","runtime/native/screens/connected-390-dark.png","runtime/native/screens/connected-390-light.png","runtime/native/screens/connected-900-dark.png","runtime/native/screens/connected-900-light.png","runtime/native/screens/missing-1440-dark.png","runtime/native/screens/missing-1440-light.png","runtime/native/screens/missing-390-dark.png","runtime/native/screens/missing-390-light.png","runtime/native/screens/missing-900-dark.png","runtime/native/screens/missing-900-light.png","runtime/native/screens/signout-error-1440-dark.png","runtime/native/screens/signout-error-1440-light.png","runtime/native/screens/signout-error-390-dark.png","runtime/native/screens/signout-error-390-light.png","runtime/native/screens/signout-error-900-dark.png","runtime/native/screens/signout-error-900-light.png","runtime/native/source-after.json","runtime/native/source-before.json","runtime/screens/central-connections.png","runtime/screens/central-dashboard.png","runtime/screens/central-home.png","runtime/screens/gitlab-declined-still-signed-in.png","runtime/screens/gitlab-installation-complete.png","runtime/screens/gitlab-inventory-connected.png","runtime/screens/gitlab-native-consent.png","runtime/screens/gitlab-setup-resumed.png","runtime/screens/restart-denied.png","runtime/source-after.json","runtime/source-inputs.json","source-after.json","source-before.json","typegen-source.json"])
+ALLOWED_MEMBERS = set(["database-census.json","joint-gettok-source-after.json","joint-gettok-source-before.json","joint-qualification.json","joint/browser-result.json","joint/manifest.json","joint/native-result.json","joint/screens/gettok-admitted.png","joint/screens/gettok-denied.png","joint/screens/reviewrouter-admitted.png","joint/screens/reviewrouter-denied.png","manifest.json","native-phases.json","native-results.json","ordinary-lifecycle-postgres.json","runtime/manifest.json","runtime/native-result.json","runtime/native/browser-progress.json","runtime/native/manifest.json","runtime/native/next-env.d.ts","runtime/native/screens/connected-1440-dark.png","runtime/native/screens/connected-1440-light.png","runtime/native/screens/connected-390-dark.png","runtime/native/screens/connected-390-light.png","runtime/native/screens/connected-900-dark.png","runtime/native/screens/connected-900-light.png","runtime/native/screens/missing-1440-dark.png","runtime/native/screens/missing-1440-light.png","runtime/native/screens/missing-390-dark.png","runtime/native/screens/missing-390-light.png","runtime/native/screens/missing-900-dark.png","runtime/native/screens/missing-900-light.png","runtime/native/screens/signout-error-1440-dark.png","runtime/native/screens/signout-error-1440-light.png","runtime/native/screens/signout-error-390-dark.png","runtime/native/screens/signout-error-390-light.png","runtime/native/screens/signout-error-900-dark.png","runtime/native/screens/signout-error-900-light.png","runtime/native/source-after.json","runtime/native/source-before.json","runtime/screens/central-connections.png","runtime/screens/central-dashboard.png","runtime/screens/central-home.png","runtime/screens/restart-denied.png","runtime/source-after.json","runtime/source-inputs.json","source-after.json","source-before.json","typegen-source.json"])
 REQUIRED_MEMBERS = {"manifest.json", "native-results.json", "database-census.json"}
 JSON_NAMES = ["manifest.json","native-results.json","native-phases.json","database-census.json","ordinary-lifecycle-postgres.json","runtime/native-result.json","runtime/manifest.json","runtime/native/manifest.json","runtime/native/browser-progress.json","joint-qualification.json","joint/native-result.json","joint/browser-result.json","joint/manifest.json"]
-PNG_NAMES = ["joint/screens/gettok-admitted.png","joint/screens/gettok-denied.png","joint/screens/reviewrouter-admitted.png","joint/screens/reviewrouter-denied.png","runtime/native/screens/connected-1440-dark.png","runtime/native/screens/connected-1440-light.png","runtime/native/screens/connected-390-dark.png","runtime/native/screens/connected-390-light.png","runtime/native/screens/connected-900-dark.png","runtime/native/screens/connected-900-light.png","runtime/native/screens/missing-1440-dark.png","runtime/native/screens/missing-1440-light.png","runtime/native/screens/missing-390-dark.png","runtime/native/screens/missing-390-light.png","runtime/native/screens/missing-900-dark.png","runtime/native/screens/missing-900-light.png","runtime/native/screens/signout-error-1440-dark.png","runtime/native/screens/signout-error-1440-light.png","runtime/native/screens/signout-error-390-dark.png","runtime/native/screens/signout-error-390-light.png","runtime/native/screens/signout-error-900-dark.png","runtime/native/screens/signout-error-900-light.png","runtime/screens/central-connections.png","runtime/screens/central-dashboard.png","runtime/screens/central-home.png","runtime/screens/gitlab-declined-still-signed-in.png","runtime/screens/gitlab-installation-complete.png","runtime/screens/gitlab-inventory-connected.png","runtime/screens/gitlab-native-consent.png","runtime/screens/gitlab-setup-resumed.png","runtime/screens/restart-denied.png"]
+PNG_NAMES = ["joint/screens/gettok-admitted.png","joint/screens/gettok-denied.png","joint/screens/reviewrouter-admitted.png","joint/screens/reviewrouter-denied.png","runtime/native/screens/connected-1440-dark.png","runtime/native/screens/connected-1440-light.png","runtime/native/screens/connected-390-dark.png","runtime/native/screens/connected-390-light.png","runtime/native/screens/connected-900-dark.png","runtime/native/screens/connected-900-light.png","runtime/native/screens/missing-1440-dark.png","runtime/native/screens/missing-1440-light.png","runtime/native/screens/missing-390-dark.png","runtime/native/screens/missing-390-light.png","runtime/native/screens/missing-900-dark.png","runtime/native/screens/missing-900-light.png","runtime/native/screens/signout-error-1440-dark.png","runtime/native/screens/signout-error-1440-light.png","runtime/native/screens/signout-error-390-dark.png","runtime/native/screens/signout-error-390-light.png","runtime/native/screens/signout-error-900-dark.png","runtime/native/screens/signout-error-900-light.png","runtime/screens/central-connections.png","runtime/screens/central-dashboard.png","runtime/screens/central-home.png","runtime/screens/restart-denied.png"]
 CARRIED_NAMES = JSON_NAMES + PNG_NAMES
 OPTIONAL_SUCCESS_MEMBERS = {
     "runtime/native/manifest.json", "runtime/native/browser-progress.json",
     "runtime/native/source-before.json", "runtime/native/source-after.json",
     "runtime/native/next-env.d.ts",
 }
-GITLAB_SCREEN_MEMBERS = {name for name in PNG_NAMES if name.startswith("runtime/screens/gitlab-")}
 SHARD_COUNT = 8
 CHUNK_CHARACTERS = 40000
 SELECTED_RAW_LIMIT = 10485760
@@ -188,7 +187,7 @@ def verify_zip(data, records, expected_bytes, expected_digest):
              and re.fullmatch(r"[0-9a-f]{64}", row["sha256"])
              and re.fullmatch(r"[0-9a-f]{40}", row["gitBlobSha"]), "record-bound")
         expected[path] = row
-    need(3 <= len(expected) <= 54 and "manifest.json" in expected and set(expected) <= ALLOWED_MEMBERS and REQUIRED_MEMBERS <= set(expected), "record-count")
+    need(3 <= len(expected) <= 49 and "manifest.json" in expected and set(expected) <= ALLOWED_MEMBERS and REQUIRED_MEMBERS <= set(expected), "record-count")
     need(sum(row["bytes"] for row in records) <= 71303168, "archive-expanded-bound")
     allowed_directories = set()
     for path in expected:
@@ -405,11 +404,10 @@ def archive_records(data):
     need(manifest["complete"] == (OWNER_OUTCOME == "success"), "owner-manifest-outcome")
     if manifest["complete"]:
         scope = os.environ.get("RR_EXPORT_ACTUAL_HOST_SCOPE", "identity")
-        need(scope in {"identity", "identity-and-gitlab"}, "actual-host-scope")
-        deferred = GITLAB_SCREEN_MEMBERS if scope == "identity" else set()
+        need(scope == "identity", "actual-host-scope")
         present = {row["path"] for row in records}
-        need(ALLOWED_MEMBERS - OPTIONAL_SUCCESS_MEMBERS - deferred <= present
-             and not deferred & present, "successful-output-presence")
+        need(ALLOWED_MEMBERS - OPTIONAL_SUCCESS_MEMBERS <= present,
+             "successful-output-presence")
     return manifest, records
 
 
@@ -479,16 +477,11 @@ def validate_diagnostics(files, manifest):
     need(type(result.get("fullSourceCustody")) is bool
          and type(result.get("databaseDisposal")) is bool, "result-custody-booleans")
     scope = os.environ.get("RR_EXPORT_ACTUAL_HOST_SCOPE", "identity")
-    need(scope in {"identity", "identity-and-gitlab"}
+    need(scope == "identity"
          and result.get("actualHostScope") == scope, "actual-host-scope-binding")
     need("gitlabProductPostgres" in result, "gitlab-postgres-result-field")
     gitlab_postgres = result.get("gitlabProductPostgres")
-    if scope == "identity":
-        need(gitlab_postgres is None, "deferred-gitlab-postgres-not-run")
-    elif OWNER_OUTCOME == "success":
-        need(isinstance(gitlab_postgres, dict)
-             and gitlab_postgres.get("qualification") == "passed",
-             "full-gitlab-postgres-qualification")
+    need(gitlab_postgres is None, "deferred-gitlab-postgres-not-run")
     failure = result.get("failure")
     if OWNER_OUTCOME == "success":
         need(failure is None and result["fullSourceCustody"] and result["databaseDisposal"]
@@ -496,13 +489,13 @@ def validate_diagnostics(files, manifest):
              and result.get("identityCommit") == PRODUCER_REVISION,
              "successful-owner-state")
         actual = result.get("actualHost")
-        case_count = 27 if scope == "identity" else 35
+        case_count = 27
         need(isinstance(actual, dict) and actual.get("actualHost") == "passed"
              and actual.get("actualHostScope") == scope
              and isinstance(actual.get("requiredCases"), list)
              and len(actual["requiredCases"]) == case_count
              and actual["requiredCases"] == actual.get("completedCases") == result.get("requiredCases")
-             and actual.get("gitlabProductOAuthQualified") is (scope == "identity-and-gitlab"),
+             and actual.get("gitlabProductOAuthQualified") is False,
              "successful-scoped-actual-host")
     else:
         need(failure is None or (isinstance(failure, dict) and set(failure) == {"stage", "errorClass"}
@@ -550,12 +543,8 @@ def validate_diagnostics(files, manifest):
                              if phase["exitCode"] != 0 or not phase["captureComplete"]
                              or phase["timedOut"] or phase["overflow"] or phase["forcedKill"]
                              or not phase["groupDrained"] or phase["unexpectedDescendants"]]}
-    if scope == "identity":
-        need("gitlab-product-consent-postgres" not in phase_names,
-             "deferred-gitlab-postgres-phase-not-run")
-    elif OWNER_OUTCOME == "success":
-        need("gitlab-product-consent-postgres" in phase_names,
-             "full-gitlab-postgres-phase-required")
+    need("gitlab-product-consent-postgres" not in phase_names,
+         "deferred-gitlab-postgres-phase-not-run")
     source = {"ownerFullSourceCustody": result["fullSourceCustody"],
               "beforeRetained": "source-before.json" in files, "afterRetained": "source-after.json" in files}
     before_records = None

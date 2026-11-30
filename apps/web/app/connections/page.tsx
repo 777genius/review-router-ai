@@ -164,9 +164,6 @@ export default async function ConnectionsPage({
         aria-label="Source connection next steps"
         className="flex flex-wrap gap-3"
       >
-        <LinkButton href="/connections/gitlab" variant="outline">
-          Manage GitLab
-        </LinkButton>
         <LinkButton href="/dashboard" variant="outline">
           Choose repositories
         </LinkButton>

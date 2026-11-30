@@ -1,38 +1,68 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Badge, Button, Checkbox, LinkButton } from "@reviewrouter/ui";
+import {
+  Badge,
+  Button,
+  Checkbox,
+  CodeBlock,
+  LinkButton,
+} from "@reviewrouter/ui";
 
-import type {
-  DiscoveryResult,
-  InstallResult,
-  CodexCommandResult,
-} from "./gitlab-connect-types";
-import { GitLabInstallResult } from "./gitlab-install-result";
-import { GitLabConsentStartForm } from "../../connections/gitlab/consent-controls";
-import type { GitLabConnectionView } from "../../../src/server/gitlab-connection-view";
+type GitLabProject = {
+  readonly projectId: string;
+  readonly fullName: string;
+  readonly name: string;
+  readonly defaultBranch: string | null;
+  readonly webUrl: string | null;
+  readonly visibility?: "public" | "internal" | "private" | undefined;
+  readonly archived: boolean;
+};
+
+type DiscoveryResult = {
+  readonly source: {
+    readonly inputPath: string;
+    readonly resolvedKind: "group" | "project";
+    readonly baseUrl: string;
+    readonly parentGroupPath: string | null;
+  };
+  readonly projects: readonly GitLabProject[];
+};
+
+type InstallResult = {
+  readonly installationId: string;
+  readonly namespacePath: string;
+  readonly requested: number;
+  readonly succeeded: number;
+  readonly failed: number;
+  readonly setupMergeRequests: readonly {
+    readonly projectId: string;
+    readonly mergeRequestUrl: string;
+  }[];
+};
+
+type CodexCommandResult = {
+  readonly command: string;
+  readonly secretName: "CODEX_AUTH_JSON";
+  readonly sendsSecretToReviewRouter: false;
+  readonly targetLabel: string;
+};
 
 type Phase = "discover" | "select" | "installing" | "result";
 
 export function GitLabConnectWizard({
   initialSourceUrl = "",
   workspaceId,
-  connection,
 }: {
   readonly initialSourceUrl?: string;
   readonly workspaceId: string;
-  readonly connection: GitLabConnectionView;
 }): React.ReactElement {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     setReady(true);
   }, []);
-  const restored =
-    connection.resume?.workspaceId === workspaceId ? connection.resume : null;
-  const [sourceUrl, setSourceUrl] = useState(
-    restored?.sourceUrl ?? initialSourceUrl,
-  );
-  const [setupConsumed, setSetupConsumed] = useState(false);
+  const [sourceUrl, setSourceUrl] = useState(initialSourceUrl);
+  const [token, setToken] = useState("");
   const [reviewToken, setReviewToken] = useState("");
   const [phase, setPhase] = useState<Phase>("discover");
   const [discovery, setDiscovery] = useState<DiscoveryResult | null>(null);
@@ -48,18 +78,6 @@ export function GitLabConnectWizard({
   const [error, setError] = useState<string | null>(null);
 
   const selectedCount = selectedProjectIds.size;
-  const setupReady =
-    !setupConsumed &&
-    connection.setup?.state === "connected" &&
-    restored !== null &&
-    restored.sourceUrl === sourceUrl &&
-    JSON.stringify([...selectedProjectIds].sort()) ===
-      JSON.stringify(restored.projectIds);
-  const canDiscover =
-    connection.configured &&
-    !connection.unavailable &&
-    connection.inventory?.state === "connected" &&
-    connection.confirmation === null;
   const selectedProjects = useMemo(
     () =>
       discovery?.projects.filter((project) =>
@@ -74,19 +92,11 @@ export function GitLabConnectWizard({
     try {
       const result = await postJson<DiscoveryResult>(
         "/api/dashboard/gitlab/discover",
-        { workspaceId, sourceUrl },
+        { workspaceId, sourceUrl, token },
       );
       setDiscovery(result);
       setSelectedProjectIds(
-        new Set(
-          restored?.projectIds.length
-            ? result.projects
-                .filter((project) =>
-                  restored.projectIds.includes(project.projectId),
-                )
-                .map((project) => project.projectId)
-            : result.projects.map((project) => project.projectId),
-        ),
+        new Set(result.projects.map((project) => project.projectId)),
       );
       setPhase("select");
     } catch (caught) {
@@ -103,20 +113,19 @@ export function GitLabConnectWizard({
         {
           workspaceId,
           sourceUrl,
+          token,
           reviewToken,
           selectedProjectIds: [...selectedProjectIds],
         },
       );
-      setSetupConsumed(true);
+      setToken("");
       setReviewToken("");
       setInstallResult(result);
       setCodexCommand(null);
       setPhase("result");
       void loadCodexCommand(result.installationId);
     } catch (caught) {
-      setSetupConsumed(true);
-      setReviewToken("");
-      setPhase(shouldReturnToAuthorization(caught) ? "discover" : "select");
+      setPhase(shouldReturnToTokenInput(caught) ? "discover" : "select");
       setError(errorText(caught));
     }
   }
@@ -161,33 +170,26 @@ export function GitLabConnectWizard({
             disabled={!ready}
             value={sourceUrl}
             onChange={(event) => setSourceUrl(event.target.value)}
-            placeholder={
-              connection.providerInstance
-                ? connection.providerInstance + "/group/project"
-                : "Your configured GitLab project URL"
-            }
+            placeholder="https://gitlab.com/acme/platform"
             className="min-h-12 rounded-xl border border-cyan-200/15 bg-slate-950/70 px-4 text-cyan-50 outline-none transition placeholder:text-slate-600 focus:border-cyan-200/45 focus:ring-2 focus:ring-cyan-300/20"
           />
 
-          {!canDiscover &&
-          connection.configured &&
-          !connection.unavailable &&
-          connection.confirmation === null ? (
-            <GitLabConsentStartForm
-              purpose="inventory"
-              revision={connection.inventory?.revision ?? null}
-              resume={{
-                workspaceId,
-                sourceUrl: sourceUrl || null,
-                projectIds: [],
-              }}
-              disabled={
-                !sourceUrl.trim() ||
-                !ready ||
-                connection.inventory?.state === "busy"
-              }
-            />
-          ) : null}
+          <FieldLabel htmlFor="gitlab-access-token">
+            GitLab access token
+          </FieldLabel>
+          <input
+            id="gitlab-access-token"
+            disabled={!ready}
+            value={token}
+            onChange={(event) => setToken(event.target.value)}
+            type="password"
+            autoComplete="off"
+            placeholder="glpat-..."
+            className="min-h-12 rounded-xl border border-cyan-200/15 bg-slate-950/70 px-4 text-cyan-50 outline-none transition placeholder:text-slate-600 focus:border-cyan-200/45 focus:ring-2 focus:ring-cyan-300/20"
+          />
+          <p className="-mt-2 text-xs leading-5 text-slate-500">
+            Token is used only for this request. ReviewRouter does not store it.
+          </p>
 
           {error ? <ErrorNotice message={error} /> : null}
 
@@ -195,10 +197,10 @@ export function GitLabConnectWizard({
             <Button
               type="button"
               onClick={() => void discover()}
-              disabled={!ready || !sourceUrl.trim() || !canDiscover}
+              disabled={!sourceUrl.trim() || !token.trim()}
               className="rounded-xl"
             >
-              Find projects
+              Discover repositories
             </Button>
             <LinkButton href="/dashboard" variant="outline">
               Back to dashboard
@@ -253,39 +255,6 @@ export function GitLabConnectWizard({
             ))}
           </div>
 
-          {!setupReady && !setupConsumed ? (
-            <GitLabConsentStartForm
-              purpose="setup"
-              revision={connection.setup?.revision ?? null}
-              resume={{
-                workspaceId,
-                sourceUrl,
-                projectIds: [...selectedProjectIds].sort(),
-              }}
-              disabled={
-                selectedCount === 0 || connection.setup?.state === "busy"
-              }
-            />
-          ) : null}
-          {setupConsumed ? (
-            <p role="status" className="text-sm leading-6 text-slate-300">
-              This installation approval has been consumed.{" "}
-              <a
-                className="underline"
-                href={
-                  "/setup/gitlab?workspaceId=" +
-                  encodeURIComponent(workspaceId) +
-                  (connection.consent
-                    ? "&consent=" + encodeURIComponent(connection.consent)
-                    : "")
-                }
-              >
-                Reload setup
-              </a>{" "}
-              to review the current state and authorize another attempt.
-            </p>
-          ) : null}
-
           <FieldLabel htmlFor="gitlab-review-token">
             Project or group review token
           </FieldLabel>
@@ -305,10 +274,8 @@ export function GitLabConnectWizard({
             className="-mt-2 text-xs leading-5 text-slate-500"
           >
             Use a separate token with access only to these projects. It is saved
-            in GitLab CI/CD variables for reviews. Installation approval is
-            separate, is never copied to CI, and is erased after this attempt.
-            ReviewRouter does not retain the review token. Enter it after
-            returning from GitLab.
+            in GitLab CI/CD variables for reviews. Your installation token is
+            not copied to CI, and ReviewRouter does not store either token.
           </p>
 
           {error ? <ErrorNotice message={error} /> : null}
@@ -318,7 +285,9 @@ export function GitLabConnectWizard({
               type="button"
               onClick={() => void install()}
               disabled={
-                selectedCount === 0 || !setupReady || !reviewToken.trim()
+                selectedCount === 0 ||
+                !reviewToken.trim() ||
+                reviewToken.trim() === token.trim()
               }
               className="rounded-xl"
             >
@@ -377,6 +346,114 @@ export function GitLabConnectWizard({
       return next;
     });
   }
+}
+
+function GitLabInstallResult({
+  workspaceId,
+  result,
+  selectedProjects,
+  codexCommand,
+}: {
+  readonly workspaceId: string;
+  readonly result: InstallResult;
+  readonly selectedProjects: readonly GitLabProject[];
+  readonly codexCommand: CodexCommandResult | null;
+}): React.ReactElement {
+  const readyCount = result.succeeded - result.setupMergeRequests.length;
+  return (
+    <div className="mt-6 grid gap-5">
+      <div className="rounded-2xl border border-lime-300/20 bg-lime-300/[0.05] p-5">
+        <Badge tone={result.failed > 0 ? "warning" : "success"}>
+          Install result
+        </Badge>
+        <h2 className="mt-3 text-2xl font-semibold text-cyan-50">
+          {result.failed > 0
+            ? "Some projects need attention"
+            : "GitLab is connected"}
+        </h2>
+        <p className="mt-2 text-sm leading-6 text-slate-300">
+          {readyCount} ready, {result.setupMergeRequests.length} setup MR
+          {result.setupMergeRequests.length === 1 ? "" : "s"}, {result.failed}{" "}
+          failed.
+        </p>
+      </div>
+
+      {result.setupMergeRequests.length > 0 ? (
+        <div className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-5">
+          <Badge tone="warning">Action needed</Badge>
+          <p className="mt-3 text-sm leading-6 text-slate-300">
+            Merge these setup MRs where ReviewRouter could not safely set
+            <code>ci_config_path</code> directly.
+          </p>
+          <div className="mt-4 grid gap-2">
+            {result.setupMergeRequests.map((mergeRequest) => (
+              <LinkButton
+                key={`${mergeRequest.projectId}-${mergeRequest.mergeRequestUrl}`}
+                href={mergeRequest.mergeRequestUrl}
+                target="_blank"
+                rel="noreferrer"
+                variant="outline"
+                size="sm"
+                className="w-fit rounded-xl"
+              >
+                Open setup MR for project #{mergeRequest.projectId}
+              </LinkButton>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="rounded-2xl border border-cyan-200/10 bg-cyan-300/[0.04] p-5">
+        <Badge tone="warning">Codex auth missing</Badge>
+        <h3 className="mt-3 text-lg font-semibold text-cyan-50">
+          Run this once from a trusted machine.
+        </h3>
+        <p className="mt-2 text-sm leading-6 text-slate-300">
+          This writes <code>CODEX_AUTH_JSON</code> directly to GitLab CI/CD
+          variables. ReviewRouter never receives the auth JSON.
+        </p>
+        {codexCommand ? (
+          <div className="mt-4">
+            <CodeBlock code={codexCommand.command} />
+          </div>
+        ) : (
+          <p className="mt-4 text-sm text-slate-500">
+            Preparing command. If it does not appear, refresh the dashboard and
+            open GitLab setup again.
+          </p>
+        )}
+      </div>
+
+      {selectedProjects.length > 0 ? (
+        <div className="rounded-2xl border border-cyan-200/10 bg-slate-950/55 p-5">
+          <Badge tone="neutral">Selected repositories</Badge>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {selectedProjects.slice(0, 12).map((project) => (
+              <span
+                key={project.projectId}
+                className="rounded-full border border-cyan-300/15 bg-cyan-300/[0.08] px-2.5 py-1 text-[0.7rem] font-semibold text-cyan-50"
+              >
+                {project.fullName}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap gap-3">
+        <LinkButton href="/dashboard" className="rounded-xl">
+          Open dashboard
+        </LinkButton>
+        <LinkButton
+          href={`/setup/gitlab?workspaceId=${encodeURIComponent(workspaceId)}`}
+          variant="outline"
+          className="rounded-xl"
+        >
+          Connect another GitLab source
+        </LinkButton>
+      </div>
+    </div>
+  );
 }
 
 function StepBadge({
@@ -468,25 +545,21 @@ function errorText(error: unknown): string {
       return "This setup currently supports the configured GitLab host only.";
     case "gitlab_api_error_401":
     case "gitlab_api_error_403":
-      return "GitLab refused this access. Reconnect or ask the project owner for the required permission.";
+      return "GitLab refused the token. Check token scopes and permissions.";
     case "gitlab_api_error_404":
-      return "GitLab could not find that group or project for this connection.";
+      return "GitLab could not find that group or project for this token.";
     case "gitlab_connect_projects_required":
       return "Select at least one GitLab project.";
     case "gitlab_review_token_missing":
       return "Enter a separate project or group token for reviews.";
     case "gitlab_review_token_must_be_separate":
       return "Use a separate review token limited to the selected projects.";
-    case "gitlab_reconnect_required":
-    case "gitlab_connection_changed":
-    case "gitlab_setup_expired":
-      return "This approval is no longer usable. Reload setup and authorize a fresh attempt.";
     default:
-      return "GitLab setup could not complete. Reload the page to check the current connection and try again.";
+      return code.replaceAll("_", " ");
   }
 }
 
-function shouldReturnToAuthorization(error: unknown): boolean {
+function shouldReturnToTokenInput(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   return (
     error.message === "gitlab_api_error_401" ||

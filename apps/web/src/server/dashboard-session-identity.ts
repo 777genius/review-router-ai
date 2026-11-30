@@ -2,7 +2,6 @@ import type { Session } from "next-auth";
 
 type SessionSourceIdentity = {
   readonly sourceProvider: "github" | "gitlab";
-  readonly sourceInstance: string | null;
   readonly externalUserId: string;
   readonly sourceLogin: string;
   readonly sourceAvatarUrl: string | null;
@@ -15,17 +14,11 @@ export function readSessionSourceIdentity(
 ): SessionSourceIdentity | null {
   const user = session?.user;
   const sourceProvider = user?.sourceProvider;
-  const sourceInstance = user?.sourceInstance;
   const externalUserId = user?.externalUserId;
   const sourceLogin = user?.sourceLogin;
   // Legacy sessions have no modern source tuple. A present malformed modern
   // tuple must not fall back to another provider's identity.
-  if (
-    sourceProvider == null &&
-    sourceInstance == null &&
-    externalUserId == null &&
-    sourceLogin == null
-  ) {
+  if (sourceProvider == null && externalUserId == null && sourceLogin == null) {
     if (
       user &&
       isNonblankSessionIdentityField(user.githubUserId) &&
@@ -33,7 +26,6 @@ export function readSessionSourceIdentity(
     ) {
       return {
         sourceProvider: "github",
-        sourceInstance: null,
         externalUserId: user.githubUserId,
         sourceLogin: user.githubLogin,
         sourceAvatarUrl: user?.githubAvatarUrl ?? null,
@@ -49,11 +41,6 @@ export function readSessionSourceIdentity(
     !isNonblankSessionIdentityField(sourceLogin)
   )
     return null;
-  let instance: string | null = null;
-  if (sourceProvider === "gitlab") {
-    if (!isNonblankSessionIdentityField(sourceInstance)) return null;
-    instance = sourceInstance;
-  }
   if (sourceProvider === "github") {
     if (
       (user?.githubUserId != null &&
@@ -65,7 +52,6 @@ export function readSessionSourceIdentity(
   }
   return {
     sourceProvider,
-    sourceInstance: instance,
     externalUserId,
     sourceLogin,
     sourceAvatarUrl:

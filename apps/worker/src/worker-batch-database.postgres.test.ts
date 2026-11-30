@@ -125,7 +125,6 @@ describe.skipIf(!adminUrl)(
               };
             },
             centralIdentityLifecycle: noop,
-            pruneScmConsent: noop,
             pruneRateLimits: noop,
             pruneActionOidcReplayNonces: noop,
             pruneReviewSnapshots: noop,

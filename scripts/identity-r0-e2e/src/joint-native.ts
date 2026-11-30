@@ -82,8 +82,7 @@ async function run(): Promise<void> {
         "actualHostScope" in previous &&
         previous.actualHostScope === scope &&
         "gitlabProductOAuthQualified" in previous &&
-        previous.gitlabProductOAuthQualified ===
-          (scope === "identity-and-gitlab") &&
+        previous.gitlabProductOAuthQualified === false &&
         "completedCases" in previous &&
         Array.isArray(previous.completedCases) &&
         previous.completedCases.length === priorActualHostCaseCount(scope) &&

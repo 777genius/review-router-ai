@@ -67,7 +67,6 @@ const operations: WorkerBatchOperations = {
     blockedPhases: [],
   }),
   centralIdentityLifecycle: noop,
-  pruneScmConsent: noop,
 };
 const logger = { info() {}, warn() {}, error() {} };
 try {

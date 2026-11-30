@@ -1,4 +1,3 @@
-import type { Prisma } from "@prisma/client";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import type {
   GitLabBulkProvisionResult,
@@ -51,7 +50,6 @@ export class PrismaGitLabInstallationInventory {
     readonly requestStartedAt: Date;
     readonly selectedProjects: readonly GitLabGroupProject[];
     readonly provision: GitLabBulkProvisionResult;
-    readonly beforeCommit?: (tx: Prisma.TransactionClient) => Promise<void>;
   }): Promise<{ readonly installationId: string }> {
     if (!Number.isFinite(input.requestStartedAt.getTime())) {
       throw new Error("gitlab_inventory_request_time_invalid");
@@ -80,7 +78,6 @@ export class PrismaGitLabInstallationInventory {
 
     return this.prisma.$transaction(
       async (tx) => {
-        await input.beforeCommit?.(tx);
         await tx.$queryRaw`
           SELECT 1 AS "locked"
           FROM pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))
@@ -206,7 +203,6 @@ export class PrismaGitLabInstallationInventory {
           }
         }
 
-        await input.beforeCommit?.(tx);
         return { installationId: installation.id };
       },
       { isolationLevel: "ReadCommitted", timeout: 15_000 },

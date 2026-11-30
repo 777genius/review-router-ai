@@ -106,7 +106,7 @@ export async function readDashboardPrincipal(
       sessionId: authenticated.sessionId,
       nativeIdentity: {
         provider: identity.sourceProvider,
-        instance: identity.sourceInstance,
+        instance: null,
         externalUserId: identity.externalUserId,
         login: identity.sourceLogin,
         avatarUrl: identity.sourceAvatarUrl,

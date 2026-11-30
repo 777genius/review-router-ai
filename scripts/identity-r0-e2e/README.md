@@ -86,9 +86,11 @@ passed all 20 phases, 25 real PostgreSQL plus three workspace unit cases,
 eight closure unit cases and all 15 browser cases. The [current R3 record](../../ai-docs/deployments/2026-11-29-identity-r3-live-proof.md#latest-executed-source-consumer-2365)
 retains the exact artifact, full source custody and independent verification.
 The following joined-source paragraphs retain earlier `840212f1` history.
-The new [GitLab instance expansion](../../ai-docs/deployments/2026-11-29-identity-r2-gitlab-instance-expansion.md)
-increases the required auth count to 33; its new inputs remain unqualified until
-the owning workflow executes them. No old receipt is relabeled as that result.
+The current delivery excludes the new GitLab namespace and product-consent
+candidate while retaining existing GitLab behavior. Its native auth gate requires
+28 cases: 13 central-session PostgreSQL, 12 native-user PostgreSQL and three
+workspace unit cases. Earlier 33-case namespace receipts keep their original
+source scope; no old receipt qualifies the changed current source.
 
 The published source baseline combines `43463c0c` with actual main
 `661c8dd335893024ef21944442ca2c7f95b7c7cb`. Before the earlier four documentation
@@ -466,14 +468,21 @@ and records all tracked inputs from both repositories before native execution.
 The workflow installs the selected auth/DB workspace dependencies from the root
 frozen lock, generates Prisma through the existing offline entry, builds shared,
 auth and platform-db with the pinned native compiler, and checks the auth layer.
-It requires all 13 named central PostgreSQL cases plus 17 PostgreSQL
+It requires all 13 named central PostgreSQL cases plus 12 PostgreSQL
 user-repository cases and three mocked workspace membership unit cases:
-33 mandatory auth cases (30 real PostgreSQL and three unit), with no skipped
-or pending tests. The five added user-repository cases cover nullable GitLab
-instance expansion, legacy quarantine, both first-owner commit orders and
-concurrent cross-instance refusal. Their new source requires an executed receipt;
-the historical 28-auth-case results above do not qualify this expansion. The fixture's two local
-package links must resolve to the exact checked-in auth and platform-db paths.
+28 mandatory auth cases (25 real PostgreSQL and three unit), with no skipped
+or pending tests. The five GitLab namespace cases belong to the removed feature
+and are not selected. The fixture's two local package links must resolve to the
+exact checked-in auth and platform-db paths. Current-source execution remains
+required; historical receipts retain their original counts and source bounds.
+
+The focused source qualification selects 16 unit files and 594 cases: 547 catalog
+cases, 18 worker cases, three user-repository cases, 21 existing GitLab cases,
+four actual-host diagnostic cases and one central-session freshness case. This
+selection does not replace the native auth, lifecycle PG or browser gates.
+The full chain preserves all 179 main migrations and adds only Identity-owned
+`000169_central_identity_sessions`, `000170_github_connection_consent` and
+`000172_central_identity_lifecycle_inbox`, for 182 SQL migrations.
 
 It then runs strict compilation before and after the browser exercise,
 requires all 15 named browser scenarios and complete cleanup, and verifies source and
@@ -548,27 +557,24 @@ contains completed case names and source provenance, not cookies or tokens.
 
 ## Actual applications and joint browser SSO
 
-Owner scope decision (2026-11-30): the current PR/push workflow selects
+Owner scope decision (2026-11-30): the PR/push workflow accepts only
 `RR_R0_ACTUAL_HOST_SCOPE=identity` (27 actual-host observations plus six joint
-cases). The 15 ordinary-lifecycle PostgreSQL cases remain mandatory.
-The 22 GitLab product-consent PostgreSQL cases, eight GitLab browser/protocol
-cases and five GitLab screenshots are deferred; they run only in the explicit
-`identity-and-gitlab` profile and are not current completion gates. The 18 baseline, four actual Web and four joint
-screenshots (26 total) still require visual review. The standalone historical
-profile `identity-and-gitlab` remains available explicitly via
-`RR_R0_ACTUAL_HOST_SCOPE` (with matching `RR_EXPORT_ACTUAL_HOST_SCOPE` for
-standalone export) or `workflow_call` input `actual-host-scope`; it runs all 35 actual-host observations and requires all
-31 screenshots. Each result and exporter binds the selected scope; the reduced
-profile does not claim GitLab product OAuth qualification.
+cases). The 15 ordinary-lifecycle PostgreSQL cases remain mandatory. The 18
+baseline, four actual Web and four joint screenshots (26 total) require visual
+review. Standalone export binds the same `RR_EXPORT_ACTUAL_HOST_SCOPE=identity`;
+the reusable `actual-host-scope` input also accepts only `identity`.
+The old `identity-and-gitlab` profile is rejected. Its new product-consent,
+provider and namespace implementation is not part of this delivery; existing
+GitLab behavior is retained. Results record `gitlabProductPostgres: null`, no
+GitLab product PG phase and no GitLab product OAuth qualification claim.
 
 The dependent actual-host job directly runs the real Web/worker qualification
 described in the [actual Web composition task](../../ai-docs/deployments/2026-11-29-identity-actual-web-composition.md).
-Its 27 Identity observations (35 when the deferred provider profile is
-selected) and 15 focused ordinary-lifecycle PostgreSQL cases remain separate
-from the isolated R3 compatibility result above.
+Its 27 Identity observations and 15 focused ordinary-lifecycle PostgreSQL cases
+remain separate from the isolated R3 compatibility result above.
 
-Only after all observations of the selected actual-host profile pass and their
-processes stop does `actual-host-ci.ts` invoke `src/joint-native.ts`. That stage reuses the exact
+Only after all 27 Identity observations pass and their processes stop does
+`actual-host-ci.ts` invoke `src/joint-native.ts`. That stage reuses the exact
 two selected construction modules and already-built Web app. It starts a fresh
 shared Keycloak/Identity user and two real BFF clients, builds canonical GetTok
 with its own pinned Node/pnpm/Go toolchains, and runs the existing Go-native BFF
@@ -592,99 +598,14 @@ closed private-protocol results and joined process/database cleanup. The
 does not activate production, qualify real social brokerage or select a
 continuity/legacy ownership policy.
 
-## Real local GitLab product OAuth profile — source candidate
+## Deferred GitLab candidate history
 
-The real-provider extension uses the fixed GitLab CE 19.6.2 TEST image
-`docker.io/gitlab/gitlab-ce@sha256:5629a7287ea1011cf0dac5efdf04749c96177aef350907e90c42a2db711e6448`
-for Linux amd64. The [official image record](https://hub.docker.com/layers/gitlab/gitlab-ce/19.6.2-ce.0/images/sha256-5629a7287ea1011cf0dac5efdf04749c96177aef350907e90c42a2db711e6448)
-also identifies index digest
-`sha256:926ff73d53698c1e3724e65a8be5cc980bd18104f87db6d8d461c6f7a84d7bba`.
-These are disposable TEST inputs, not a production instance, release version
-decision, live social sign-in broker, or production activation.
-
-The ordinary Ubuntu runner must natively report Linux amd64, Docker 28 or
-newer, at least four CPU cores, 12 GiB RAM, and 20 GiB free on its actual Docker
-filesystem. A failed preflight is a failed qualification. The fixture does not
-request a paid runner, delete host data, prune Docker resources, or change the
-host daemon. The container is limited to two CPUs, 8 GiB RAM without extra
-swap, 1,024 PIDs, and 256 MiB shared memory. It has one private internal bridge,
-three newly created labelled volumes, and only loopback HTTP publication on
-localhost port 18185. It uses neither privileged mode nor host mounts/network.
-
-The owner checks `/-/readiness?all=1` through the container's own loopback
-interface, using GitLab's embedded Ruby with a bounded HTTP read. GitLab's
-[monitoring allowlist](https://docs.gitlab.com/administration/monitoring/health_check/#ip-allowlist)
-therefore keeps its default scope. A separate host request must receive the
-sign-in page through the published loopback port before bootstrap can start.
-Both observations must succeed within the original 15-minute startup budget.
-Cleanup first requests a bounded `gitlab-ctl stop`, then performs the existing
-Docker stop and exact owned-resource removal under the original three-minute
-cleanup budget. Service-stop errors, forced container termination and incomplete
-removal remain failures. Public diagnostics contain only fixed readiness and
-shutdown codes; service output and response bodies stay private.
-
-The bootstrap creates one real nonadministrator GitLab user, one confidential
-OAuth application, one private group, one source project and one control
-project. Only the owned control project supplies the CI configuration; no
-external include or runner executes an AI review. A distinct native review PAT
-is created for the existing review-token purpose. The temporary administrator
-PAT is revoked and its rejection verified before browser cases begin.
-Credentials remain in private memory/files and are absent from public receipts.
-
-The product browser uses the real central sign-in UI and real
-`/api/connections/gitlab/callback`. Its four cases cover native decline,
-read_api consent with saved discovery, api setup consent with exact saved
-selection and separate review token, and local disconnect without changing the
-original central cookie, session, owner/workspace or installed repository.
-Each case receives a fresh genuine central session and must finish before that
-session's original finite 20-second deadline. The deadline is never renewed.
-
-A separate loopback sink at port 18186 exercises four provider protocol
-controls: incorrect PKCE rejection, authorization-code single use, refresh
-rotation invalidating the old pair, and read_api write refusal. This sink does
-not establish a ReviewRouter session or replace the product callback proof.
-The native token-info and user endpoints bind actual scope, client UID and
-native user ID; expiry uses finite provider facts bounded by the original
-request start. [GitLab's OAuth documentation](https://docs.gitlab.com/api/oauth2/)
-describes these flows and permits HTTP redirect URIs for development.
-[GitLab's provider documentation](https://docs.gitlab.com/integration/oauth_provider/)
-defines the distinct api and read_api capabilities.
-
-The 27 Identity actual-host cases and six joint consumer cases are required
-in the current profile. Only the explicit deferred `identity-and-gitlab`
-profile adds eight GitLab cases after the Web cases and before worker lifecycle
-suspension. Its five additional image names are `gitlab-native-consent.png`, `gitlab-inventory-connected.png`,
-`gitlab-setup-resumed.png`, `gitlab-installation-complete.png`, and
-`gitlab-declined-still-signed-in.png`. They are native screenshots and require
-the owning frontend evidence review; no generated or mocked image substitutes
-for them.
-
-The overall TEST work budget adds the bounded GitLab pull/start/bootstrap and
-browser allowance to the existing work budget. It does not change any session
-or live-proof lease. GitLab cleanup retains one promise, uses its original
-180-second cleanup budget, and removes only resources carrying the exact
-private fixture label. The outer actual-Web capture gives that owned process
-a joined termination window. Timeout, forced kill, incomplete output, remaining
-resources or cleanup errors always fail. Primary failures and cleanup failures
-remain available through the bounded safe diagnostic cause projector.
-
-At source preparation, native formatting, type checking, Docker startup,
-provider/browser cases and image review are **NOT RUN**. The image pin and
-official API contract are source evidence only. A later successful report must
-bind the final source, complete named cases, all five screenshots, the actual
-native-provider observations and removal of the container, all three volumes
-and private network. These results do not authorize production GitLab
-configuration, establish a live GitLab.com credential, or qualify the separate
-central Keycloak social broker.
-
-Only the explicit `identity-and-gitlab` profile executes the two GitLab
-product PostgreSQL suites with the selected PostgreSQL 17 service and disposable
-database owner. Exactly 22 named cases must pass there with no skips, pending
-tests or todos. The current Identity profile does not run these cases and records
-`gitlabProductPostgres: null`; it makes no GitLab product OAuth qualification
-claim. In the deferred profile, the private report stays outside the artifact;
-its byte count/hash and closed case summary are retained in
-`native-results.json.gitlabProductPostgres`. Both full database catalogs must
-match around the suite, including removal of all `TEST_central_auth_` databases.
-This phase cannot be replaced by the older central-session R3 or 15-case
-lifecycle group.
+The new GitLab namespace and product-consent implementation and its local
+provider fixture are excluded from this delivery. The earlier full profile's
+35 actual-host observations, 31 images and 22 product PostgreSQL cases describe
+that historical candidate, not an executable current profile or a current
+completion requirement. Its recorded bootstrap failures and other receipts keep
+their original source, counts and outcomes; no failed run is relabeled as passed.
+Existing GitLab installation behavior remains as in main688. Current Identity
+qualification does not claim new GitLab provider, multi-instance, product OAuth
+or live external-provider acceptance.

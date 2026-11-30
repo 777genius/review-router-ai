@@ -8,10 +8,11 @@ strict compilation, actual execution, route/RSC authority ownership and restart
 have not run on this candidate. No environment has been activated and no
 production SDK release is implied.
 
-The source is rebased onto RR
+The initial source proposal was rebased onto RR
 `739f3dd6ad7a8e239bb6396cb68d47e3d1670511`, tree
 `71ac949074dba185a20a739bba040fe8511ffdc6` with 5,240 checked-in files. Its
-namespace fields and native formatting remain the preimages. The corrected R5
+namespace input is historical; its new GitLab fields are excluded from the
+current delivery. The corrected R5
 source packet `02be4b5e38def2ede9ea44a855ea16350fe01f1a` supplies lifecycle
 owners, the actual worker construction and two additive schema models; the
 shared public auth export is the explicit union of both increments. No earlier
@@ -67,17 +68,16 @@ other existing callback-mock adaptations exercise the changed native boundary.
 These unit sources have not run yet.
 
 The native identity reconciliation result is named `NativeIdentityLinkResult`
-in its existing domain owner. It retains the namespace candidate's optional
-`providerInstance` and all previous metadata. `AuthenticatedPrincipal` represents
-an authenticated request/session. These are phases of the same local identity
-owner, not parallel identity authorities. SCM metadata is carried separately from
-the native login source or central binding.
+in its existing domain owner and retains the existing native identity metadata.
+`AuthenticatedPrincipal` represents an authenticated request/session. These are
+phases of the same local identity owner, not parallel identity authorities. SCM
+metadata is carried separately from the native login source or central binding.
 
-The namespace input keeps trusted GitLab configuration as `providerInstance` in
-the domain/database and `sourceInstance` in JWT/public session presentation.
-An old GitLab session lacking the instance is refused; it is not completed from
-the current environment. The touched cached native lookup remains request-scoped.
-Injected transactional database readers remain uncached.
+The current delivery preserves existing GitLab identity behavior and removes the
+new provider-instance expansion and product-consent increment. It does not add
+`providerInstance` to the domain/database or `sourceInstance` to JWT/session
+presentation. Native lookup retains its existing provider/external-user key and
+request-scoped cache; injected transactional database readers remain uncached.
 
 ## Live authority, request work and expiry
 
@@ -202,9 +202,11 @@ The authored runtime owner performs the following sequence; execution is pending
 
 1. Use fresh isolated PostgreSQL databases and the exact pinned Keycloak/Java/
    Identity runtime. Refuse a nonempty test database rather than truncating it.
-2. Run the complete current owning RR `migrate-deploy` chain, including the
-   namespace and lifecycle migrations in the final manifest. The small R3
-   persistence fixture is insufficient for actual Web and worker callers.
+2. Run the complete current owning RR `migrate-deploy` chain: 179 unchanged main
+   migrations plus `000169_central_identity_sessions`,
+   `000170_github_connection_consent` and
+   `000172_central_identity_lifecycle_inbox`, for 182 SQL migrations. The small
+   R3 persistence fixture is insufficient for actual Web and worker callers.
 3. Derive the real isolated realm/client from the reviewed producer template,
    retaining S256 and its client policy. The Web client has the exact single
    `/api/auth/callback/identity` redirect; the old R0 client/realm flow is not
@@ -243,8 +245,9 @@ explicit store test. The same worker then consumes the real attached and
 eligibility deliveries, including bounded ACK loss, genuine redelivery and
 completed-inbox replay. No second service orchestrator or generic registry is
 introduced. All 27 named observations, both source owners and cleanup must pass.
-The existing R3 job retains its exact 30 PostgreSQL plus three workspace-unit,
-eight closure-unit and 15 isolated-browser cases; those do not substitute for this actual-host job.
+The existing R3 job requires 13 central-session and 12 native-user PostgreSQL
+cases plus three workspace-unit cases (28 auth cases), eight closure-unit cases
+and 15 isolated-browser cases; those do not substitute for this actual-host job.
 
 ## Mandatory actual-host cases
 
@@ -263,7 +266,7 @@ eight closure-unit and 15 isolated-browser cases; those do not substitute for th
 | Actual consent principal         | The real connection begin/callback owners read the central opaque session through the selected local principal and retain their existing state/owner/revision checks. The native JWT decoder is not used as central authority.                                                                                           |
 | Real logout                      | The existing public signout route, real CSRF and actual browser cookie exercise consent cancellation, local session revocation and cookie delivery. A failed owner operation does not report a successful signout.                                                                                                       |
 | Adapter failure containment      | A deferred real AuthSession insert failure rolls back user/binding/workspace/session creation and withholds authentication. A temporarily unavailable session-read column and a real revocation trigger failure return 503 without setting/deleting an authenticated cookie; every fixture fault is restored in finally. |
-| Native compatibility             | The unchanged native construction retains current GitHub behavior. New GitLab provider-instance expansion and product-consent behavior are deferred and are not qualified by this Identity actual-host profile.                                                                                                          |
+| Native compatibility             | The native construction retains current GitHub and existing GitLab behavior. New GitLab provider-instance and product-consent implementation is excluded; this Identity profile makes no new GitLab qualification claim.                                                                                                          |
 | Configuration mismatch           | A different immutable runtime configuration cannot replace the process-owned live authority. No reset endpoint or global setter is introduced to make the test pass.                                                                                                                                                     |
 | Capability separation            | SCM metadata cannot become sign-in authority or the native GitHub local-admin exception. Empty central broker capabilities do not fall back to native sign-in.                                                                                                                                                           |
 
@@ -275,11 +278,10 @@ proof. A screenshot or HTTP status alone does not prove session/owner adoption.
 
 ## One browser across ReviewRouter and GetTok
 
-After every observation in the selected actual-host profile passes and its
-owned services stop, the same CI owner runs a separate joint stage. The default
-`identity` profile requires 27 observations; `identity-and-gitlab` explicitly
-selects all 35, including the eight deferred provider cases. It reuses the reviewed Web
-build and the same two selected construction modules; it does not rerun the
+After all 27 Identity actual-host observations pass and their owned services
+stop, the same CI owner runs a separate joint stage. Only the `identity` scope
+is accepted; `identity-and-gitlab` is rejected. The joint stage reuses the reviewed
+Web build and the same two selected construction modules; it does not rerun the
 native R4 baseline or replace either product's authentication handlers.
 The three disposable RR/Identity/Keycloak databases are reset only after a
 zero-client census, then the complete current RR migration chain is applied.
@@ -308,8 +310,7 @@ that refusal. The worker's existing TEST control withholds the first eligibility
 through real redelivery before shutdown.
 
 The joint runner adds six named observations and four actual screenshots.
-The preceding 27-case Identity result (35 in the explicit provider profile)
-remains separate. CI requires one selected GetTok Go test with no skip, all six
+The preceding 27-case Identity result remains separate. CI requires one selected GetTok Go test with no skip, all six
 browser observations, zero unexpected requests and
 page errors, complete source inventories for all three repositories, actual
 owned database disposal and joined shutdown. Private child output is parsed
@@ -333,16 +334,18 @@ floor/inbox/status and actual worker process have their own owner tests and
 seven joined runtime cases; a source draft is not R5 qualification. All private
 process logs remain outside the upload. The CI owner verifies complete bounded
 phase capture, exact source bytes, all required screenshots and actual zero-client
-isolated-database disposal before declaring qualification. The
-[resumable GitLab consent increment](2026-11-30-identity-r4-gitlab-product-consent.md)
-retains its 22 real PostgreSQL product-consent cases, eight real provider/product
-cases and five additional screenshots only in the explicit deferred
-`identity-and-gitlab` profile. The default Identity delivery keeps the 15
-ordinary-lifecycle PostgreSQL cases and 26 actual screenshots; it makes no
-GitLab product OAuth qualification claim. Retained provider failures remain
-failures; provider qualification and image review are deferred. The one-use legacy
-owner-migration increment retains its separate owner decision. Production transport/SDK publication and activation require their
-existing decisions, rather than invented credentials or a new authority policy.
+isolated-database disposal before declaring qualification. Current completion
+requires 15 ordinary-lifecycle PostgreSQL cases, 27 actual-host observations,
+six joint cases and 26 actual screenshots. The removed GitLab candidate's
+22 product PostgreSQL cases, eight provider/product cases and five extra images
+are historical scope, not current runnable gates. Results retain an explicit
+`gitlabProductPostgres: null` and make no new GitLab product OAuth claim.
+Retained provider failures remain failures, with their original source and
+counts. The selected source qualification is 16 unit files/594 cases; it does
+not replace the PG and real-browser gates. The one-use legacy owner-migration
+increment retains its separate owner decision. Production transport/SDK
+publication and activation require their existing decisions, rather than
+invented credentials or a new authority policy.
 
 ## Pinned implementation references
 

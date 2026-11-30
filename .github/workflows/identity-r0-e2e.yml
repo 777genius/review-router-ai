@@ -58,7 +58,7 @@ on:
         required: true
         type: string
       actual-host-scope:
-        description: Identity delivery scope; identity-and-gitlab explicitly selects the deferred real-provider suite
+        description: Identity delivery scope; deferred providers are not part of this workflow
         required: false
         default: identity
         type: string
@@ -136,19 +136,6 @@ jobs:
         scripts/identity-r0-e2e/src/closure-response-loss.ts
         scripts/identity-r0-e2e/src/closure.ts
         scripts/identity-r0-e2e/src/config.ts
-        scripts/identity-r0-e2e/src/gitlab-bootstrap.ts
-        scripts/identity-r0-e2e/src/gitlab-browser-context.ts
-        scripts/identity-r0-e2e/src/gitlab-callback.ts
-        scripts/identity-r0-e2e/src/gitlab-consent.ts
-        scripts/identity-r0-e2e/src/gitlab-fixture.ts
-        scripts/identity-r0-e2e/src/gitlab-http.ts
-        scripts/identity-r0-e2e/src/gitlab-native.ts
-        scripts/identity-r0-e2e/src/gitlab-process.ts
-        scripts/identity-r0-e2e/src/gitlab-product-browser.ts
-        scripts/identity-r0-e2e/src/gitlab-product-postgres.ts
-        scripts/identity-r0-e2e/src/gitlab-product-state.ts
-        scripts/identity-r0-e2e/src/gitlab-profile.ts
-        scripts/identity-r0-e2e/src/gitlab-provider-protocol.ts
         scripts/identity-r0-e2e/src/joint-browser.ts
         scripts/identity-r0-e2e/src/joint-ci.ts
         scripts/identity-r0-e2e/src/joint-consumer-fixture.ts
@@ -235,7 +222,7 @@ jobs:
           consumer = snapshot(root, os.environ["SOURCE_REVISION"])
           authority = snapshot(producer, os.environ["PRODUCER_REVISION"])
           paths = os.environ["FIXTURE_PATHS"].splitlines()
-          assert len(paths) == len(set(paths)) == 68
+          assert len(paths) == len(set(paths)) == 55
           assert all(path.startswith("scripts/identity-r0-e2e/") and ".." not in Path(path).parts for path in paths)
           lock_path = "scripts/identity-r0-e2e/pnpm-lock.yaml"
           native_paths = {lock_path, "scripts/identity-r0-e2e/next-env.d.ts", "scripts/identity-r0-e2e/tsconfig.tsbuildinfo"}
@@ -459,7 +446,7 @@ jobs:
               assert all(case["status"] == "passed" for case in assertions)
               required_files = {
                   "packages/features/auth/src/tests/prisma-central-session-store.postgres.test.ts": 13,
-                  "packages/features/auth/src/tests/prisma-user-repository.postgres.test.ts": 17,
+                  "packages/features/auth/src/tests/prisma-user-repository.postgres.test.ts": 12,
                   "packages/features/auth/src/tests/prisma-workspace-membership-repository.test.ts": 3,
               }
               observed_files = {}
@@ -467,7 +454,7 @@ jobs:
                   path = str(Path(suite["name"]).relative_to(root))
                   assert path in required_files and path not in observed_files and suite["status"] == "passed"
                   observed_files[path] = len(suite["assertionResults"])
-              assert observed_files == required_files and len(assertions) == 33
+              assert observed_files == required_files and len(assertions) == 28
               central = [case["title"] for case in assertions if case["fullName"].startswith("central auth persistence on PostgreSQL ")]
               assert sorted(central) == sorted(expected_postgres_cases)
               (artifact / "auth-postgres.json").write_bytes(postgres_report.read_bytes())
@@ -701,19 +688,6 @@ jobs:
         scripts/identity-r0-e2e/src/closure-response-loss.ts
         scripts/identity-r0-e2e/src/closure.ts
         scripts/identity-r0-e2e/src/config.ts
-        scripts/identity-r0-e2e/src/gitlab-bootstrap.ts
-        scripts/identity-r0-e2e/src/gitlab-browser-context.ts
-        scripts/identity-r0-e2e/src/gitlab-callback.ts
-        scripts/identity-r0-e2e/src/gitlab-consent.ts
-        scripts/identity-r0-e2e/src/gitlab-fixture.ts
-        scripts/identity-r0-e2e/src/gitlab-http.ts
-        scripts/identity-r0-e2e/src/gitlab-native.ts
-        scripts/identity-r0-e2e/src/gitlab-process.ts
-        scripts/identity-r0-e2e/src/gitlab-product-browser.ts
-        scripts/identity-r0-e2e/src/gitlab-product-postgres.ts
-        scripts/identity-r0-e2e/src/gitlab-product-state.ts
-        scripts/identity-r0-e2e/src/gitlab-profile.ts
-        scripts/identity-r0-e2e/src/gitlab-provider-protocol.ts
         scripts/identity-r0-e2e/src/joint-browser.ts
         scripts/identity-r0-e2e/src/joint-ci.ts
         scripts/identity-r0-e2e/src/joint-consumer-fixture.ts

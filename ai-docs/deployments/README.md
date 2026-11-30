@@ -41,12 +41,6 @@ run `46297744909`, with strict and source custody. The original 27-auth/nine-bro
 receipt remains historical. Protected merge, natural main checks, staging and
 production remain separately required.
 
-Identity R4: [resumable GitLab product consent](2026-11-30-identity-r4-gitlab-product-consent.md)
-tracks additive migration `000173`, separate inventory/setup grants and the real
-local GitLab CE browser profile. The candidate adds 22 PostgreSQL cases and eight
-native provider/product cases; final source qualification and image review are
-pending. Product rollout and live OAuth configuration remain separate gates.
-
 <a id="current-coordinated-rollout-reconciliation-2026-11-14"></a>
 
 ## Current coordinated rollout reconciliation (2026-11-15)
@@ -71,11 +65,17 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 [Identity actual Web central-auth composition](2026-11-29-identity-actual-web-composition.md)
 connects the selected auth owner to the real Web routes, RSC readers, dashboard,
-and worker. Its source candidate includes 19 central browser cases, seven
-ordinary lifecycle cases and the existing native Web baseline. Native preparation,
-15 lifecycle PostgreSQL cases and actual joined-host execution remain pending.
-The disposable TEST checkout selects exactly two construction modules; checked-in
-activation defaults, production deployment and the published SDK gate are unchanged.
+and worker. Current completion requires 27 actual-host observations (19 central
+Web, seven lifecycle and one existing native baseline), six joint GetTok/RR
+cases, 15 lifecycle PostgreSQL cases and 26 actual screenshots. Only the
+`identity` scope is accepted; the removed full GitLab profile is not executable.
+The native auth gate requires 28 cases (13 central-session PG, 12 native-user PG,
+three workspace units), with eight closure units and 15 isolated browser cases.
+Focused source qualification selects 16 unit files/594 cases. Current-source
+native and runtime qualification remain required; no old receipt certifies this
+changed input. The disposable TEST checkout selects exactly two construction
+modules; checked-in activation defaults, production deployment and the published
+SDK gate are unchanged.
 
 [Identity R5 ordinary lifecycle inbox and denial floor](2026-11-29-identity-r5-ordinary-lifecycle.md)
 is a source-only successor of native namespace source `739f3dd6` (tree
@@ -95,16 +95,7 @@ ordinary CI, deployment and production policy admission remain pending.
 The separate terminal closure record and all historical entries below are
 preserved.
 
-[Identity R2 GitLab instance expansion](2026-11-29-identity-r2-gitlab-instance-expansion.md)
-adds nullable migration `000171`, trusted instance propagation and explicit
-legacy/foreign-instance refusal while retaining both global unique constraints.
-Native formatter, Prisma, strict/unit, 182-migration and affected R3/R4 runtime
-checks are pending on this new source. The current R3 acceptance grows to
-33 auth cases (30 real PostgreSQL plus three workspace unit); historical passes
-below keep their original counts. Production attribution, compatible fleet and
-later multi-instance contract remain separate environment-owned gates.
-
-The earlier joined source `817fde7670198668a29ba0bec5065dbeed6ad8cc`, tree `3be468991f3ba9f82bfca12327472b2cce7897e2`, contained 5,248 files and 181 migrations. The current combined candidate preserves that history, both incoming runtime-authority migrations and Identity lifecycle, for 182 migrations. Select its exact reviewed commit from PR #1039; its native and browser qualification remains pending. No staging or production operation is recorded.
+The earlier joined source `817fde7670198668a29ba0bec5065dbeed6ad8cc`, tree `3be468991f3ba9f82bfca12327472b2cce7897e2`, contained 5,248 files and 181 migrations. The current source preserves all 179 main migrations and adds only `000169_central_identity_sessions`, `000170_github_connection_consent` and `000172_central_identity_lifecycle_inbox`, for 182 SQL migrations. The removed GitLab namespace/product-consent candidate does not alter existing GitLab behavior. Select its exact reviewed commit from PR #1039; its native and browser qualification remains pending. No staging or production operation is recorded.
 
 The historical fully executed Identity consumer below is `2365b0d69b8e58afc6213ba306fe0eb76121397d`,
 tree `bd88ed2d4c0accdf8ca6ded2da427ce2b8954cb3` (5,230 files, 178 migrations).
@@ -117,9 +108,10 @@ the full migration chain, six viewport/theme contexts, 200% text witness,
 `d86517413a6718feaec2004d02c46993878b3166` (R3) and
 `496ce46530954cfaac7a37bac403c8e8b318b393` (R4).
 These receipts remain exact-source evidence as further implementation proceeds.
-Actual-Web central authentication, GitLab instance/consent, ongoing lifecycle
-delivery, selected legacy-owner proof and R6 production readiness retain their
-own accepted-plan gates. Protected merge and natural main checks remain separate
+Actual-Web central authentication, ongoing lifecycle delivery, selected
+legacy-owner proof and R6 production readiness retain their own accepted-plan
+gates. New GitLab instance/product-consent work is outside this delivery; its
+historical receipts and failures keep their original scope and outcomes. Protected merge and natural main checks remain separate
 from TEST qualification and application deployment. Earlier records follow.
 
 [Identity R4 explicit GitHub consent](2026-11-29-identity-r4-github-consent.md)

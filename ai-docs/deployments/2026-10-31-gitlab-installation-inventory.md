@@ -58,13 +58,3 @@ The [shared R1 release and environment evidence](evidence/2026-11-03-memory-prod
 The shared application code is installed. GitLab-specific external setup, ownership and live inventory acceptance remain outside this selected GitHub rollout; no GitLab provisioning or data repair was performed or credited.
 
 Staging remains unchanged and unverified by this production batch.
-
-## Product OAuth consent follow-up
-
-The [R4 GitLab product-consent task](2026-11-30-identity-r4-gitlab-product-consent.md)
-routes the public discovery/setup surface through purpose-scoped server OAuth
-custody and preserves this inventory owner's atomic ownership, rollback and
-external-effect recovery rules. Its additive schema and actual provider/browser
-qualification have their own selected-source gates. The historical token-based
-adapter tests above do not qualify a public PAT fallback or a production GitLab
-application. This follow-up does not revise the R1 installed-release evidence.

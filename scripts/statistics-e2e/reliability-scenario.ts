@@ -1,7 +1,7 @@
 /** Additional reliability cases in the existing real PostgreSQL/Next browser fixture. */
 import assert from "node:assert/strict";
 import type pg from "pg";
-import type { BrowserContext, Page, Request } from "playwright-core";
+import type { BrowserContext, Page, Route } from "playwright-core";
 
 type Fixture = { prefix: string; workspaceId: string; actorId: string };
 export async function seedReliabilityFixtures(
@@ -178,79 +178,105 @@ export async function qualifyReliabilityUi(input: {
   checks.push(
     "reliability: an existing unshared workspace returns the actual Next not-found boundary without another workspace's usage",
   );
-  await qualifyGitLabUnavailableSetup(input);
+  await qualifyGitLabCredentialForm(input);
 }
 
-/**
- * Exercise the real setup page with this fixture's deliberately absent OAuth config.
- * Positive consent and review-credential checks belong to the actual GitLab owner.
- */
-async function qualifyGitLabUnavailableSetup(
+async function qualifyGitLabCredentialForm(
   input: Parameters<typeof qualifyReliabilityUi>[0],
 ) {
   const { page, appUrl, main, snapshot, checks } = input;
-  const requests: string[] = [];
-  const observeRequest = (request: Request) => {
-    const url = new URL(request.url());
-    if (
-      url.origin === appUrl &&
-      (url.pathname.startsWith("/api/dashboard/gitlab/") ||
-        url.pathname.startsWith("/api/connections/gitlab/"))
-    ) {
-      requests.push(url.pathname);
-    }
+  const installationToken = "glpat-browser-install-fixture";
+  const reviewToken = "glpat-browser-project-review-fixture";
+  const calls: string[] = [];
+  const handler = async (route: Route) => {
+    const path = new URL(route.request().url()).pathname;
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    calls.push(path);
+    if (path.endsWith("/discover")) {
+      assert.equal(body.token, installationToken);
+      assert.equal(body.reviewToken, undefined);
+      await route.fulfill({
+        json: {
+          source: {
+            inputPath: "fixture/team",
+            resolvedKind: "group",
+            baseUrl: "https://gitlab.com",
+            parentGroupPath: "fixture",
+          },
+          projects: [
+            {
+              projectId: "101",
+              fullName: "fixture/team/representative-repository",
+              name: "representative-repository",
+              defaultBranch: "main",
+              webUrl:
+                "https://gitlab.com/fixture/team/representative-repository",
+              visibility: "private",
+              archived: false,
+            },
+          ],
+        },
+      });
+    } else if (path.endsWith("/install")) {
+      assert.equal(body.token, installationToken);
+      assert.equal(body.reviewToken, reviewToken);
+      assert.deepEqual(body.selectedProjectIds, ["101"]);
+      await route.fulfill({
+        json: {
+          installationId: "gitlab-browser-fixture",
+          namespacePath: "fixture/team",
+          requested: 1,
+          succeeded: 1,
+          failed: 0,
+          setupMergeRequests: [],
+        },
+      });
+    } else if (path.endsWith("/codex-command")) {
+      assert.equal(body.token, undefined);
+      assert.equal(body.reviewToken, undefined);
+      await route.fulfill({
+        json: {
+          command: "fixture-command",
+          secretName: "CODEX_AUTH_JSON",
+          sendsSecretToReviewRouter: false,
+          targetLabel: "GitLab group fixture/team",
+        },
+      });
+    } else throw new Error(`unexpected GitLab fixture request: ${path}`);
   };
-  page.on("request", observeRequest);
+  await page.route("**/api/dashboard/gitlab/**", handler);
   try {
-    const response = await page.goto(
-      `${appUrl}/setup/gitlab?workspaceId=${main.id}`,
-      { waitUntil: "domcontentloaded", timeout: 180_000 },
-    );
-    assert.equal(response?.status(), 200);
+    await page.goto(`${appUrl}/setup/gitlab?workspaceId=${main.id}`, {
+      waitUntil: "domcontentloaded",
+      timeout: 180_000,
+    });
     await page
-      .getByRole("heading", {
-        name: "Connect GitLab repositories",
-        exact: true,
-      })
-      .waitFor();
+      .getByLabel("Paste your GitLab group or project URL")
+      .fill("https://gitlab.com/fixture/team");
     await page
-      .getByText(
-        "GitLab authorization is not configured here. Ask an administrator to register the product OAuth application for your GitLab instance. You can keep using your existing sign-in and workspaces.",
-        { exact: true },
-      )
-      .waitFor();
-    const source = page.getByLabel("Paste your GitLab group or project URL");
-    await source.fill("https://gitlab.com/fixture/team");
-    assert.equal(
-      await page.getByLabel("GitLab access token", { exact: true }).count(),
-      0,
-    );
-    assert.equal(
-      await page
-        .getByLabel("Project or group review token", { exact: true })
-        .count(),
-      0,
-    );
-    assert.equal(
-      await page
-        .locator('form[action="/api/connections/gitlab/begin"]')
-        .count(),
-      0,
-    );
-    const discover = page.getByRole("button", {
-      name: "Find projects",
+      .getByLabel("GitLab access token", { exact: true })
+      .fill(installationToken);
+    await page
+      .getByRole("button", { name: "Discover repositories", exact: true })
+      .click();
+    const credential = page.getByLabel("Project or group review token", {
       exact: true,
     });
-    assert(await discover.isDisabled());
-    const back = page.getByRole("link", {
-      name: "Back to dashboard",
+    await credential.waitFor();
+    const install = page.getByRole("button", {
+      name: "Install ReviewRouter",
       exact: true,
     });
-    assert.equal(await back.getAttribute("href"), "/dashboard");
-    await source.focus();
+    assert(await install.isDisabled());
+    await credential.fill(installationToken);
+    assert(await install.isDisabled());
+    await credential.fill(reviewToken);
+    assert(await install.isEnabled());
+    assert.equal(await credential.getAttribute("type"), "password");
+    await credential.focus();
     await page.keyboard.press("Tab");
     assert(
-      await back.evaluate((element) => element === document.activeElement),
+      await install.evaluate((element) => element === document.activeElement),
     );
     for (const theme of ["dark", "light"] as const) {
       await input.selectTheme(page, theme);
@@ -262,17 +288,23 @@ async function qualifyGitLabUnavailableSetup(
         }));
         assert(
           size.scroll <= size.width + 1,
-          `GitLab setup overflow at ${width}px`,
+          `GitLab form overflow at ${width}px`,
         );
         await snapshot(page, `reliability-gitlab-${theme}-${width}.png`);
       }
     }
-    assert(await discover.isDisabled());
-    assert.deepEqual(requests, []);
+    await install.click();
+    await page.getByText("GitLab is connected", { exact: true }).waitFor();
+    await page.getByText("fixture-command", { exact: true }).waitFor();
+    assert.deepEqual(
+      calls.map((path) => path.split("/").at(-1)),
+      ["discover", "install", "codex-command"],
+    );
+    assert(!(await page.locator("body").innerText()).includes(reviewToken));
     checks.push(
-      "reliability: real unconfigured GitLab OAuth setup, no browser provider or review credential and no GitLab API request; keyboard focus and six viewport/theme captures; positive consent and installation belong to the actual GitLab fixture",
+      "reliability: actual GitLab credential form/keyboard and six viewport/theme captures; fixture HTTP adapters verify separate installation/review secrets and no secret on Codex-command; backend HTTP+PG is qualified separately",
     );
   } finally {
-    page.off("request", observeRequest);
+    await page.unroute("**/api/dashboard/gitlab/**", handler);
   }
 }

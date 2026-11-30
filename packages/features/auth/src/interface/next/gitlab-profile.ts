@@ -1,9 +1,6 @@
-import { gitlabExternalIdentitySchema } from "../../domain/external-identity";
+import { parseExternalIdentity } from "../../domain/external-identity";
 
-export function parseNextAuthGitLabProfile(
-  profile: unknown,
-  providerInstance: string,
-) {
+export function parseNextAuthGitLabProfile(profile: unknown) {
   const gitlabProfile = profile as
     | {
         id?: number | string;
@@ -26,9 +23,8 @@ export function parseNextAuthGitLabProfile(
     throw new Error("gitlab_profile_login_missing");
   }
 
-  return gitlabExternalIdentitySchema.parse({
+  return parseExternalIdentity({
     provider: "gitlab",
-    providerInstance,
     externalUserId: String(gitlabProfile.id),
     login,
     primaryEmail: gitlabProfile?.email ?? null,

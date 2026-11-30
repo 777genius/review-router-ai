@@ -64,7 +64,6 @@ export async function commitGitHubConnectionGrant(
       const now = await connectionDatabaseTime(tx);
       if (
         intent === null ||
-        intent.provider !== "github" ||
         intent.status !== "claimed" ||
         intent.expiresAt.getTime() <= now.getTime() ||
         intent.userId !== actor.userId ||

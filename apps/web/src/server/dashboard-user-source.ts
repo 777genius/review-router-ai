@@ -9,7 +9,6 @@ const findDashboardUserBySource = cache(readDashboardUserBySource);
 export function readDashboardUserBySourceIdentity(
   input: {
     readonly sourceProvider: "github" | "gitlab";
-    readonly sourceInstance: string | null;
     readonly externalUserId: string;
   },
   prisma?: Pick<PrismaClient, "userExternalIdentity">,
@@ -18,13 +17,11 @@ export function readDashboardUserBySourceIdentity(
     ? readDashboardUserBySource(
         input.sourceProvider,
         input.externalUserId,
-        input.sourceInstance,
         prisma,
       )
     : findDashboardUserBySource(
         input.sourceProvider,
         input.externalUserId,
-        input.sourceInstance,
       );
 }
 
@@ -32,22 +29,13 @@ export function readDashboardUserBySourceIdentity(
 export async function readDashboardUserBySource(
   sourceProvider: "github" | "gitlab",
   externalUserId: string,
-  sourceInstance: string | null,
   prisma?: Pick<PrismaClient, "userExternalIdentity">,
 ) {
-  if (
-    sourceProvider === "gitlab" &&
-    (typeof sourceInstance !== "string" || sourceInstance.trim().length === 0)
-  )
-    return null;
   const identity = await (
     prisma ?? getPrisma()
   ).userExternalIdentity.findUnique({
     where: {
       provider_externalUserId: { provider: sourceProvider, externalUserId },
-      ...(sourceProvider === "gitlab"
-        ? { providerInstance: sourceInstance }
-        : {}),
     },
     select: { user: { select: dashboardUserSelection() } },
   });

@@ -32,9 +32,6 @@ class InMemoryUserRepository implements UserRepositoryPort {
     const existing = this.users.get(identityKey);
     const principal = {
       provider: identity.provider,
-      ...(identity.provider === "gitlab"
-        ? { providerInstance: identity.providerInstance }
-        : {}),
       userId:
         existing?.userId ??
         `user-${identity.provider}-${identity.externalUserId}`,
@@ -107,7 +104,6 @@ describe("linkGitHubIdentity", () => {
     const principal = await linkExternalIdentity(
       {
         provider: "gitlab",
-        providerInstance: "https://gitlab.example.test",
         externalUserId: "123",
         login: "gitlab-user",
         primaryEmail: null,
@@ -118,7 +114,6 @@ describe("linkGitHubIdentity", () => {
 
     expect(principal).toMatchObject({
       provider: "gitlab",
-      providerInstance: "https://gitlab.example.test",
       externalUserId: "123",
       login: "gitlab-user",
       githubUserId: null,

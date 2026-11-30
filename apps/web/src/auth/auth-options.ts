@@ -7,7 +7,6 @@ import {
   linkGitHubIdentity,
   parseNextAuthGitLabProfile,
   parseNextAuthGitHubProfile,
-  normalizeGitLabProviderInstance,
   PrismaUserRepository,
   PrismaWorkspaceMembershipRepository,
 } from "@reviewrouter/features-auth";
@@ -18,11 +17,6 @@ import {
   isGitLabAuthConfigured,
   readOptionalAuthEnv,
 } from "./auth-env";
-
-// The provider endpoints and every callback share the same server configuration.
-// Never resolve a signed-in legacy session against a later environment value.
-const gitLabOAuthBaseUrl =
-  process.env.GITLAB_OAUTH_BASE_URL ?? "https://gitlab.com";
 
 export const authOptions: NextAuthOptions = {
   secret: readOptionalAuthEnv("AUTH_SECRET"),
@@ -64,10 +58,10 @@ export const authOptions: NextAuthOptions = {
         return;
       }
 
-      await linkExternalIdentity(
-        parseNextAuthGitLabProfile(message.profile, gitLabOAuthBaseUrl),
-        { users, memberships },
-      );
+      await linkExternalIdentity(parseNextAuthGitLabProfile(message.profile), {
+        users,
+        memberships,
+      });
     },
     async signOut(message) {
       if ("token" in message && typeof message.token?.scmSessionId === "string")
@@ -86,7 +80,6 @@ export const authOptions: NextAuthOptions = {
       if (account?.provider === "github" && profile) {
         const identity = parseNextAuthGitHubProfile(profile);
         token.sourceProvider = "github";
-        token.sourceInstance = null;
         token.externalUserId = identity.githubUserId;
         token.sourceLogin = identity.githubLogin;
         token.sourceAvatarUrl = identity.avatarUrl ?? null;
@@ -95,12 +88,8 @@ export const authOptions: NextAuthOptions = {
         token.githubAvatarUrl = identity.avatarUrl ?? null;
       }
       if (account?.provider === "gitlab" && profile) {
-        const identity = parseNextAuthGitLabProfile(
-          profile,
-          gitLabOAuthBaseUrl,
-        );
+        const identity = parseNextAuthGitLabProfile(profile);
         token.sourceProvider = "gitlab";
-        token.sourceInstance = identity.providerInstance;
         token.externalUserId = identity.externalUserId;
         token.sourceLogin = identity.login;
         token.sourceAvatarUrl = identity.avatarUrl ?? null;
@@ -116,11 +105,6 @@ export const authOptions: NextAuthOptions = {
         sourceProvider:
           token.sourceProvider === "github" || token.sourceProvider === "gitlab"
             ? token.sourceProvider
-            : null,
-        sourceInstance:
-          token.sourceProvider === "gitlab" &&
-          typeof token.sourceInstance === "string"
-            ? token.sourceInstance
             : null,
         externalUserId:
           typeof token.externalUserId === "string"
@@ -176,7 +160,9 @@ function buildAuthProviders(): NextAuthOptions["providers"] {
 }
 
 function createGitLabProvider(): OAuthConfig<Record<string, unknown>> {
-  const baseUrl = normalizeGitLabProviderInstance(gitLabOAuthBaseUrl);
+  const baseUrl = normalizeGitLabBaseUrl(
+    process.env.GITLAB_OAUTH_BASE_URL ?? "https://gitlab.com",
+  );
   return {
     id: "gitlab",
     name: "GitLab",
@@ -191,7 +177,7 @@ function createGitLabProvider(): OAuthConfig<Record<string, unknown>> {
     clientId: readOptionalAuthEnv("GITLAB_OAUTH_CLIENT_ID"),
     clientSecret: readOptionalAuthEnv("GITLAB_OAUTH_CLIENT_SECRET"),
     profile(profile) {
-      const identity = parseNextAuthGitLabProfile(profile, gitLabOAuthBaseUrl);
+      const identity = parseNextAuthGitLabProfile(profile);
       return {
         id: identity.externalUserId,
         name: identity.login,
@@ -200,4 +186,15 @@ function createGitLabProvider(): OAuthConfig<Record<string, unknown>> {
       };
     },
   };
+}
+
+function normalizeGitLabBaseUrl(value: string): string {
+  const parsed = new URL(value);
+  if (parsed.protocol !== "https:" && parsed.hostname !== "localhost") {
+    throw new Error("gitlab_oauth_base_url_invalid");
+  }
+  parsed.pathname = parsed.pathname.replace(/\/+$/, "");
+  parsed.search = "";
+  parsed.hash = "";
+  return parsed.toString().replace(/\/$/, "");
 }

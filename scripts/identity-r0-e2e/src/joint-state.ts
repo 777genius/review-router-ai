@@ -12,7 +12,8 @@ import {
 // The owning actual-host gate independently validates the exact ordered case names.
 // The joint stage requires every case in the explicitly selected predecessor.
 export function priorActualHostCaseCount(scope: ActualHostScope): number {
-  return scope === "identity" ? 27 : 35;
+  assert.equal(scope, "identity");
+  return 27;
 }
 
 export const jointBrowserCases = [
