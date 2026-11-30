@@ -2380,7 +2380,7 @@ async function production() {
     context: string,
     authorizationDb?: Pick<
       typeof prisma,
-      "workspace" | "workspaceMember" | "userExternalIdentity"
+      "user" | "workspace" | "workspaceMember" | "userExternalIdentity"
     >,
   ) {
     const [body, signature, extra] = context.split(".");

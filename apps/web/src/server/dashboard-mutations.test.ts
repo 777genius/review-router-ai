@@ -745,12 +745,17 @@ describe("dashboard repository mutations", () => {
         githubLogin: "maintainer",
       },
     });
+    const localUserRead = vi.fn().mockRejectedValue(
+      new Error("native_cache_fixture_must_use_external_identity"),
+    );
     mocks.getPrisma.mockReturnValue({
+      user: { findUnique: localUserRead },
       userExternalIdentity: { findUnique: defaultRead },
     });
     const transaction = {
+      user: { findUnique: localUserRead },
       userExternalIdentity: { findUnique: transactionRead },
-    } as unknown as Pick<PrismaClient, "userExternalIdentity">;
+    } as unknown as Pick<PrismaClient, "user" | "userExternalIdentity">;
     try {
       const cachedActor = await getDashboardSignedInActor();
       expect(cachedActor?.userId).toBe("default-user");
@@ -768,6 +773,7 @@ describe("dashboard repository mutations", () => {
       ).toBeNull();
       expect(transactionRead).toHaveBeenCalledTimes(2);
       expect(defaultRead).toHaveBeenCalledOnce();
+      expect(localUserRead).not.toHaveBeenCalled();
     } finally {
       internals.A = previous;
     }

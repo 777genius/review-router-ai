@@ -46,7 +46,7 @@ function projectedRead(exp: number | undefined, projectedExpiry = expiry): void 
       newSession: undefined,
       trigger: "update",
     });
-    return { user: projected.user };
+    return projected.user === undefined ? {} : { user: projected.user };
   });
 }
 
