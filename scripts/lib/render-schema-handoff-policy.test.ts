@@ -73,16 +73,22 @@ const applicationTailMigrationNames = [
   ...webhookDeliveryMigrationNames,
   webhookReceiptOrderMigrationName,
 ].sort();
+const gitlabInstanceExpansionName = "000171_gitlab_identity_instance_expand";
+// Preserve the exact existing Identity178 fixtures when a new checkout tail arrives.
+const readIdentityCheckout178Inventory = () =>
+  readRenderManagedCheckoutInventory().filter(
+    (row) => row.migrationName !== gitlabInstanceExpansionName,
+  );
 const identityCheckoutMigrationNames = [
   "000169_central_identity_sessions",
   "000170_github_connection_consent",
 ];
 const readPreIdentityCheckoutInventory = () =>
-  readRenderManagedCheckoutInventory().filter(
+  readIdentityCheckout178Inventory().filter(
     (row) => !identityCheckoutMigrationNames.includes(row.migrationName),
   );
 const readHistoricalIdentityCheckoutInventory = () =>
-  readRenderManagedCheckoutInventory().filter(
+  readIdentityCheckout178Inventory().filter(
     (row) =>
       row.migrationName !== nativeRetryMigrationName &&
       !readScalingMigrationNames.includes(row.migrationName),
@@ -263,6 +269,7 @@ const canonicalPrismaMigrationNames =
       !reliabilityMigrationNames.includes(name) &&
       !applicationTailMigrationNames.includes(name) &&
       !identityCheckoutMigrationNames.includes(name) &&
+      name !== gitlabInstanceExpansionName &&
       name !== usageMemberReportIndexName &&
       name !== verifiedReplyMigrationName &&
       name !== gatewayAllocationsMigrationName &&
@@ -650,11 +657,58 @@ const canonicalPrefix = (count: number) =>
   canonicalPrismaMigrationNames.slice(0, count);
 
 describe("explicit checkout partition with an unchanged managed92 validator", () => {
+  it("admits only exact namespace checkout179 over the complete Identity178 predecessor", () => {
+    const current = readRenderManagedCheckoutInventory();
+    expect(current).toHaveLength(179);
+    expect(current.at(-1)).toEqual({
+      migrationName: gitlabInstanceExpansionName,
+      checksum:
+        "b18623904838eb49e6ddc3772f62d5c2acf966179b0419eae0a126e2a9220e32",
+    });
+    const predecessor = readIdentityCheckout178Inventory();
+    expect(current.slice(0, -1)).toEqual(predecessor);
+    expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(catalog);
+    expect(partitionRenderSchemaHandoffCheckout(predecessor)).toEqual(catalog);
+    for (const changed of [
+      current.map((row) =>
+        row.migrationName === gitlabInstanceExpansionName
+          ? { ...row, checksum: "0".repeat(64) }
+          : row,
+      ),
+      current.map((row) =>
+        row.migrationName === gitlabInstanceExpansionName
+          ? { ...row, migrationName: "000171_unknown" }
+          : row,
+      ),
+      ...[
+        ...identityCheckoutMigrationNames,
+        ...applicationTailMigrationNames,
+      ].map((name) => current.filter((row) => row.migrationName !== name)),
+      [
+        ...current,
+        { migrationName: "000172_unknown", checksum: "0".repeat(64) },
+      ],
+    ])
+      expect(() => partitionRenderSchemaHandoffCheckout(changed)).toThrow(
+        "checkout_extension",
+      );
+  });
+
+  it("rejects namespace expansion on the historical Identity175 checkout", () => {
+    const namespace = readRenderManagedCheckoutInventory().at(-1);
+    if (!namespace) throw new Error("namespace checkout is empty");
+    const historical = readHistoricalIdentityCheckoutInventory();
+    expect(historical).toHaveLength(175);
+    expect(() =>
+      partitionRenderSchemaHandoffCheckout([...historical, namespace]),
+    ).toThrow("checkout_extension");
+  });
+
   it.each([false, true])(
     "admits only the exact identity checkout with main additions %s",
     (withMain) => {
       const current = withMain
-        ? readRenderManagedCheckoutInventory()
+        ? readIdentityCheckout178Inventory()
         : readHistoricalIdentityCheckoutInventory();
       expect(current).toHaveLength(withMain ? 178 : 175);
       expect(current.slice(-2)).toEqual([
@@ -728,7 +782,7 @@ describe("explicit checkout partition with an unchanged managed92 validator", ()
     expect(partitionRenderSchemaHandoffCheckout(alternative)).toEqual(catalog);
     const substituted = [
       ...alternative,
-      ...readRenderManagedCheckoutInventory().slice(-2),
+      ...readIdentityCheckout178Inventory().slice(-2),
     ];
     expect(substituted).toHaveLength(175);
     expect(() => partitionRenderSchemaHandoffCheckout(substituted)).toThrow(
@@ -3355,7 +3409,7 @@ describe("complete filesystem checkout inventory", () => {
     for (const path of directories.splice(0))
       rmSync(path, { recursive: true, force: true });
   });
-  async function checkout(count?: number) {
+  async function checkout(count?: number, withNamespaceExpansion = false) {
     const artifacts = join(
       tmpdir(),
       "rr-managed-catalog-partition-r1-artifacts",
@@ -3376,6 +3430,11 @@ describe("complete filesystem checkout inventory", () => {
       migrations,
       { recursive: true },
     );
+    // Existing history fixtures intentionally retain their qualified178 source.
+    if (!withNamespaceExpansion)
+      rmSync(join(migrations, gitlabInstanceExpansionName), {
+        recursive: true,
+      });
     if (count !== undefined) {
       for (const name of identityCheckoutMigrationNames)
         rmSync(join(migrations, name), { recursive: true });
@@ -3491,6 +3550,36 @@ describe("complete filesystem checkout inventory", () => {
       canonical,
     };
   }
+
+  it("reads namespace checkout179 and its unchanged Identity178 predecessor from real SQL", async () => {
+    const fixture = await checkout(undefined, true);
+    expect(readdirSync(fixture.migrations)).toHaveLength(179);
+    expect(fixture.read()).toEqual(catalog);
+    rmSync(join(fixture.migrations, gitlabInstanceExpansionName), {
+      recursive: true,
+    });
+    expect(readdirSync(fixture.migrations)).toHaveLength(178);
+    expect(fixture.read()).toEqual(catalog);
+  });
+
+  it("rejects changed or missing namespace SQL before accepting historical projections", async () => {
+    const fixture = await checkout(undefined, true);
+    const sql = join(
+      fixture.migrations,
+      gitlabInstanceExpansionName,
+      "migration.sql",
+    );
+    const original = readFileSync(sql);
+    writeFileSync(
+      sql,
+      Buffer.concat([original, Buffer.from("\n-- changed namespace\n")]),
+    );
+    expect(() => fixture.read()).toThrow("checkout_extension");
+    rmSync(sql);
+    expect(() => fixture.read()).toThrow("checkout_inventory");
+    writeFileSync(sql, original);
+    expect(fixture.read()).toEqual(catalog);
+  });
 
   it("reads standalone native retry checkout171 as identical frozen92 rows", async () => {
     const fixture = await checkout();

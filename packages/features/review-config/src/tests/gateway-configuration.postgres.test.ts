@@ -105,9 +105,9 @@ describe.skipIf(!enabled)(
           .filter((name) => /^\d{6}_/.test(name))
           .sort();
         // Replay all current migrations, including credential import and the
-        // native connection, reliability, webhook and central identity additions.
-        expect(names).toHaveLength(178);
-        expect(names.slice(-39)).toEqual([
+        // native connection, reliability, webhook and identity namespace additions.
+        expect(names).toHaveLength(179);
+        expect(names.slice(-40)).toEqual([
           "000138_pr_description",
           "000139_review_context_tools",
           "000140_personal_oauth_method",
@@ -147,6 +147,7 @@ describe.skipIf(!enabled)(
           "000168_webhook_receipt_order_indexes",
           "000169_central_identity_sessions",
           "000170_github_connection_consent",
+          "000171_gitlab_identity_instance_expand",
         ]);
         let legacyBefore: unknown;
         let legacyBefore146: unknown;

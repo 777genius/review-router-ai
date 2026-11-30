@@ -369,15 +369,16 @@ model CentralClosedAccountFence {
 }
 
 model UserExternalIdentity {
-  id             String      @id @default(cuid())
-  userId         String
-  provider       ScmProvider
-  externalUserId String
-  login          String
-  primaryEmail   String?
-  avatarUrl      String?
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  id               String      @id @default(cuid())
+  userId           String
+  provider         ScmProvider
+  providerInstance String?
+  externalUserId   String
+  login            String
+  primaryEmail     String?
+  avatarUrl        String?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

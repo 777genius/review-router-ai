@@ -1,4 +1,4 @@
--- Minimal existing auth/workspace schema, before the additive central migration.
+-- Minimal auth/workspace schema for the current client; central tables are added separately.
 -- Native tests reuse this fixture; it does not qualify unrelated historical migrations.
 CREATE TYPE "ScmProvider" AS ENUM ('github', 'gitlab');
 CREATE TYPE "WorkspaceRole" AS ENUM ('owner', 'admin', 'member');
@@ -16,6 +16,7 @@ CREATE TABLE "UserExternalIdentity" (
   "id" TEXT PRIMARY KEY,
   "userId" TEXT NOT NULL REFERENCES "User"("id") ON DELETE CASCADE,
   "provider" "ScmProvider" NOT NULL,
+  "providerInstance" TEXT,
   "externalUserId" TEXT NOT NULL,
   "login" TEXT NOT NULL,
   "primaryEmail" TEXT,

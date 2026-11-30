@@ -80,6 +80,16 @@ original source scope.
 
 ## Qualification after current-main integration
 
+The latest executed source before the namespace expansion is consumer
+`2365b0d69b8e58afc6213ba306fe0eb76121397d`. Its ordinary run `46297744909`
+passed all 20 phases, 25 real PostgreSQL plus three workspace unit cases,
+eight closure unit cases and all 15 browser cases. The [current R3 record](../../ai-docs/deployments/2026-11-29-identity-r3-live-proof.md#latest-executed-source-consumer-2365)
+retains the exact artifact, full source custody and independent verification.
+The following joined-source paragraphs retain earlier `840212f1` history.
+The new [GitLab instance expansion](../../ai-docs/deployments/2026-11-29-identity-r2-gitlab-instance-expansion.md)
+increases the required auth count to 33; its new inputs remain unqualified until
+the owning workflow executes them. No old receipt is relabeled as that result.
+
 The published source baseline combines `43463c0c` with actual main
 `661c8dd335893024ef21944442ca2c7f95b7c7cb`. Before the earlier four documentation
 updates, the three-way donor is tree
@@ -456,9 +466,13 @@ and records all tracked inputs from both repositories before native execution.
 The workflow installs the selected auth/DB workspace dependencies from the root
 frozen lock, generates Prisma through the existing offline entry, builds shared,
 auth and platform-db with the pinned native compiler, and checks the auth layer.
-It requires all 13 named central PostgreSQL cases plus the 12 existing
-PostgreSQL user-repository cases and three mocked workspace membership unit
-cases: 28 mandatory auth cases, with no skipped or pending tests. The fixture's two local
+It requires all 13 named central PostgreSQL cases plus 17 PostgreSQL
+user-repository cases and three mocked workspace membership unit cases:
+33 mandatory auth cases (30 real PostgreSQL and three unit), with no skipped
+or pending tests. The five added user-repository cases cover nullable GitLab
+instance expansion, legacy quarantine, both first-owner commit orders and
+concurrent cross-instance refusal. Their new source requires an executed receipt;
+the historical 28-auth-case results above do not qualify this expansion. The fixture's two local
 package links must resolve to the exact checked-in auth and platform-db paths.
 
 It then runs strict compilation before and after the browser exercise,

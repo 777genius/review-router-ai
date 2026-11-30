@@ -21,15 +21,30 @@
 
 ## Environment status
 
-| Target        | Status    | Actual deployed version | Evidence or next step                                                                                                                                                                                      |
-| ------------- | --------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Repository CI | `pending` | Not deployed            | Require the current source's strict checks, eight application cases, 28 PostgreSQL cases and all 15 browser cases (nine original, two R3 restart and four closure), plus owned cleanup and source custody. |
-| staging       | `pending` | Not verified            | Ordinary auth package rollout requires the R2 schema and existing release procedure; this slice does not activate a terminal worker.                                                                       |
-| production    | `pending` | Not verified            | No deployment, central activation, erasure or retention settlement is claimed.                                                                                                                             |
+| Target        | Status    | Actual deployed version | Evidence or next step                                                                                                                                                                      |
+| ------------- | --------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Repository CI | `pending` | Not deployed            | Consumer `2365b0d6` passed strict, 25 real PG + 3 workspace unit + 8 closure unit + 15 browser cases, cleanup and source custody; protected merge and natural main checks remain required. |
+| staging       | `pending` | Not verified            | Ordinary auth package rollout requires the R2 schema and existing release procedure; this slice does not activate a terminal worker.                                                       |
+| production    | `pending` | Not verified            | No deployment, central activation, erasure or retention settlement is claimed.                                                                                                             |
 
 The [status contract](README.md#status-contract) applies. Previous R0/R2 native
 results do not qualify this added flow. CI evidence and source review remain
 separate from deployment and production policy.
+
+## Latest executed source
+
+Ordinary [R3 run 46297744909 / job 141455455089](https://github.com/777genius/review-router-ai/actions/runs/46297744909/job/141455455089)
+passed all 20 phases on consumer `2365b0d69b8e58afc6213ba306fe0eb76121397d`
+and the unchanged explicit producer `5b51856e8936d2f345ff1219cfde548162c8208d`.
+The [full receipt](2026-11-29-identity-r3-live-proof.md#latest-executed-source-consumer-2365)
+binds 25 real PostgreSQL cases, three workspace unit cases, eight closure unit
+cases and 15 browser cases, including successful-overlap rollback, lost-report
+reconciliation, exact replay and closed-account denial. Artifact `15325679462`
+and durable verification blob `d86517413a6718feaec2004d02c46993878b3166`
+retain the complete source and output custody. Strict and mandatory cleanup
+passed. This executes the bounded terminal participant in the isolated host;
+it does not establish an ongoing product status/inbox worker or physical erasure.
+Later auth, schema or host changes need their own source-bound qualification.
 
 ## Contract and uncertainty
 
@@ -86,10 +101,12 @@ PostgreSQL tests retain their accepted facts/concurrency scope.
 ## Rollout and rollback
 
 1. Qualify the exact reviewed source with the current native lock and existing
-   repository gates. Require all 28 PostgreSQL cases, eight application cases
-   and all 15 browser cases, including `process-restart-lost-origin` and
-   `fresh-login-after-process-restart`. The new overlap regression and stronger
-   closure-window checks require their own executed receipt.
+   repository gates. Require all 30 real PostgreSQL cases after the GitLab
+   namespace expansion, three workspace unit cases, eight closure application
+   unit cases and all 15 browser cases,
+   including `process-restart-lost-origin` and `fresh-login-after-process-restart`.
+   The overlap regression and stronger closure-window checks passed on exact
+   consumer `2365b0d6`; a changed candidate must qualify its own affected paths.
 2. Select the resulting auth package in an authorized ordinary release only
    after the R2 migration and current release prerequisites are satisfied.
    Record the installed source/image and environment verification here.
@@ -108,12 +125,14 @@ production policy or destructive settlement is selected by this TEST slice.
 ## Historical qualification
 
 The corrected R5 source `38b4c6bd8d58dab7bda2349f0d5788071f03d7e2`
-passed 13 browser, 27 PostgreSQL and eight application cases in
+passed 13 browser, 27 auth cases (24 real PostgreSQL and three workspace unit)
+and eight application cases in
 [run 46211890074](https://github.com/agent-teams-ai/identity/actions/runs/46211890074)
 with producer `a5cb13ddcf8208aba4aafea4cb5e42aa7fff70e6`.
 The later shared R3 predecessor `fad4e23bdd7e77f926557fa7b27a03cf892f4238`
 passed all 15 browser cases with producer `5d8a3e627780b0495a0d79952c728e2775fccd99`
 in [run 46219450725](https://github.com/agent-teams-ai/identity/actions/runs/46219450725).
 The [R3 record](2026-11-29-identity-r3-live-proof.md#execution-log) retains its
-committed lock and exact evidence. Neither historical receipt qualifies the new
-28-case source or asserts an application deployment.
+committed lock and exact evidence. Neither historical receipt qualifies later
+source or asserts an application deployment. The 28-auth-case consumer
+`2365b0d6` has the independent ordinary receipt above.

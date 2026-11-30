@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readRenderHistorical96CheckoutInventory } from "./render-historical96-checkout.mjs";
 import {
   partitionRenderSchemaHandoffCheckout,
@@ -19,7 +19,12 @@ vi.mock("./render-schema-handoff-policy.mjs", async (importOriginal) => {
 const reader = vi.mocked(readRenderManagedCheckoutInventory);
 // Preserve old immutable-prefix fixtures through 000124 explicitly.
 // The complete current checkout is exercised separately.
-const currentFull = readRenderManagedCheckoutInventory();
+const gitlabInstanceExpansionName = "000171_gitlab_identity_instance_expand";
+const namespaceFull = readRenderManagedCheckoutInventory();
+// Existing cases keep the exact qualified178 predecessor, including its negatives.
+const currentFull = namespaceFull.filter(
+  (row) => row.migrationName !== gitlabInstanceExpansionName,
+);
 const nativeRetryMigrationName = "000165_attested_model_request_retry";
 const readScalingMigrationNames = [
   "000165_installation_sync_latest_index",
@@ -135,9 +140,66 @@ const manifest = (rows: typeof full) =>
   `sha256:${createHash("sha256")
     .update(rows.map((row) => `${row.migrationName}:${row.checksum}`).join(","))
     .digest("hex")}`;
+beforeEach(() => reader.mockReturnValue(currentFull));
 afterEach(() => reader.mockReset());
 
 describe("trusted historical96 checkout reader", () => {
+  it("accepts exact namespace checkout179 without changing the frozen96 manifest", () => {
+    expect(namespaceFull).toHaveLength(179);
+    expect(namespaceFull.slice(0, -1)).toEqual(currentFull);
+    reader.mockReturnValueOnce(namespaceFull);
+    const result = readRenderHistorical96CheckoutInventory();
+    expect(result).toEqual(historical);
+    expect(manifest(result)).toBe(
+      "sha256:5faad7059a2f57055086dd1571e87706c261a486e8952334401f1d91cc41c97b",
+    );
+    expect(Object.isFrozen(result)).toBe(true);
+    expect(result.every(Object.isFrozen)).toBe(true);
+  });
+
+  it("rejects changed namespace SQL and an unsupported historical predecessor", () => {
+    const namespace = namespaceFull.at(-1);
+    if (!namespace) throw new Error("namespace checkout is empty");
+    for (const candidate of [
+      namespaceFull.map((row) =>
+        row.migrationName === gitlabInstanceExpansionName
+          ? { ...row, checksum: "0".repeat(64) }
+          : row,
+      ),
+      [...historicalIdentity175, namespace],
+    ]) {
+      reader.mockReturnValueOnce(candidate);
+      expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+        "render_schema_handoff_rejected:checkout_extension",
+      );
+    }
+  });
+
+  it.each([
+    ...applicationTailMigrationNames,
+    ...identityCheckoutMigrationNames,
+  ])(
+    "rejects namespace checkout179 with missing predecessor %s",
+    (migrationName) => {
+      reader.mockReturnValueOnce(
+        namespaceFull.filter((row) => row.migrationName !== migrationName),
+      );
+      expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+        "render_schema_handoff_rejected:checkout_extension",
+      );
+    },
+  );
+
+  it("rejects an unknown migration after namespace checkout179", () => {
+    reader.mockReturnValueOnce([
+      ...namespaceFull,
+      { migrationName: "000172_unknown", checksum: "0".repeat(64) },
+    ]);
+    expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+      "render_historical96_checkout_rejected:count",
+    );
+  });
+
   it("validates the full123 source and returns only the exact immutable historical96", () => {
     expect(full).toHaveLength(123);
     expect(full[122]).toEqual({
@@ -257,7 +319,7 @@ describe("trusted historical96 checkout reader", () => {
       { migrationName: "000171_unknown", checksum: "0".repeat(64) },
     ]);
     expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
-      "render_historical96_checkout_rejected:count",
+      "render_schema_handoff_rejected:checkout_extension",
     );
   });
 

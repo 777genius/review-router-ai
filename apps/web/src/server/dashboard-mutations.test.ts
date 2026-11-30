@@ -619,6 +619,7 @@ describe("dashboard repository mutations", () => {
     mocks.getServerSession.mockResolvedValue({
       user: {
         sourceProvider: "gitlab",
+        sourceInstance: "https://gitlab.example.test",
         externalUserId: "456",
         sourceLogin: "gitlab-maintainer",
       },
@@ -655,6 +656,7 @@ describe("dashboard repository mutations", () => {
     mocks.getServerSession.mockResolvedValue({
       user: {
         sourceProvider: "gitlab",
+        sourceInstance: "https://gitlab.example.test",
         externalUserId: "456",
         sourceLogin: "gitlab-maintainer",
         githubUserId: "123",
@@ -673,6 +675,7 @@ describe("dashboard repository mutations", () => {
     mocks.getServerSession.mockResolvedValue({
       user: {
         sourceProvider: "gitlab",
+        sourceInstance: "https://gitlab.example.test",
         externalUserId: "456",
         sourceLogin: "gitlab-maintainer",
       },
@@ -734,6 +737,7 @@ describe("dashboard repository mutations", () => {
     mocks.getServerSession.mockResolvedValue({
       user: {
         sourceProvider: "gitlab",
+        sourceInstance: "https://gitlab.example.test",
         externalUserId: "456",
         sourceLogin: "gitlab-maintainer",
         gitlabUserId: "456",

@@ -393,6 +393,21 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
+  // Namespace expansion is admitted only on the complete joined Identity checkout.
+  // Its predecessor keeps the existing migration and frozen-history validation.
+  const gitlabInstanceExpansion = catalog.find(
+    (row) => row.migrationName === "000171_gitlab_identity_instance_expand",
+  );
+  if (gitlabInstanceExpansion) {
+    if (
+      catalog.length !== 179 ||
+      catalog.at(-1) !== gitlabInstanceExpansion ||
+      gitlabInstanceExpansion.checksum !==
+        "b18623904838eb49e6ddc3772f62d5c2acf966179b0419eae0a126e2a9220e32"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
   if (
     catalog.some((row) =>
       identityCheckoutExtension.some(
