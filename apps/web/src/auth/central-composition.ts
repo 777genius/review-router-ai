@@ -171,7 +171,7 @@ export function createCentralWebAuth(
       authority,
       owner,
       target,
-      signin ? hint ?? undefined : undefined,
+      signin ? (hint ?? undefined) : undefined,
     );
     try {
       // The selector belongs to this composition. Forward the same real method,

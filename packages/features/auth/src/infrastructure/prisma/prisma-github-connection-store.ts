@@ -132,11 +132,7 @@ export class PrismaGitHubConnectionStore implements GitHubConnectionStorePort {
       if (recent >= maximumRecentConsents)
         throw new GitHubConnectionFailure("connection-unavailable");
       // A fresh explicit choice supersedes prior pending or in-flight choices.
-      await cancelConnectionIntents(
-        tx,
-        { userId, appSlug },
-        now,
-      );
+      await cancelConnectionIntents(tx, { userId, appSlug }, now);
       const user = await tx.user.findUniqueOrThrow({
         where: { id: userId },
         select: { githubUserId: true },
@@ -283,11 +279,7 @@ export class PrismaGitHubConnectionStore implements GitHubConnectionStorePort {
       await lockConnectionUser(tx, userId);
       await assertConnectionRevision(tx, userId, appSlug, expectedRevision);
       const now = await connectionDatabaseTime(tx);
-      await cancelConnectionIntents(
-        tx,
-        { userId, appSlug },
-        now,
-      );
+      await cancelConnectionIntents(tx, { userId, appSlug }, now);
       if (expectedRevision !== null) {
         // Keep the row and advanced revision as the durable stale-writer fence.
         await tx.gitHubUserAuthorization.update({
