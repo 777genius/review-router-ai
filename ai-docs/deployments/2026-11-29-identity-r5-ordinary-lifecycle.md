@@ -14,7 +14,6 @@
   No R5 native execution, merge, release or installed image is claimed.
 - Dependencies:
   [R2 local sessions](2026-11-28-identity-r2-persistence.md),
-  [GitLab instance expansion](2026-11-29-identity-r2-gitlab-instance-expansion.md),
   [the separately retained terminal participant](2026-11-29-identity-r5-terminal-closure.md)
   and the accepted [Identity/SCM plan](../plans/2026-11-26-unified-identity-and-scm-connections.md).
 - Last updated: `2026-11-29`.
@@ -33,7 +32,8 @@ CI result and a deployment are different evidence.
 
 ## Source and evidence boundary
 
-The namespace predecessor completed native
+The historical namespace predecessor (deferred GitLab scope, not a current
+dependency) completed native
 [run 46311957716](https://github.com/agent-teams-ai/identity/actions/runs/46311957716):
 22 phases, owner format and Prisma preparation, complete static checks, native
 conflict-bundle build/parity/smoke and 608 selected unit cases. Those are 605
@@ -59,10 +59,11 @@ Durable source checkpoints, each read back byte-for-byte, are:
 | Corrected complete native-schema union                | `5f5c54dad58a42aa956af5b5cf6e1f05cb5b5569` | Exact native 739 schema prefix plus only the two new models; 291 unique definitions.                                                    |
 | Domain/application/worker unit source                 | `5823445f7e838c7a9d1d78ac9af37326473e293e` | Four files with 23 new named unit cases and their complete static inventory.                                                            |
 
-The final publication manifest must compose these paths against 739, retain the
-GitLab namespace field and bind the separately authored actual Web construction,
-host runner and native-generated fixture lock. These source checkpoints contain
-no claimed formatter, compiler, unit, PG or E2E pass for R5.
+The preceding checkpoints describe the historical source assembly, not the
+current release scope. The final publication excludes the deferred GitLab
+namespace and product-consent changes; it binds the reviewed actual Web
+construction, host runner and native-generated fixture lock. These historical
+source checkpoints do not themselves qualify R5.
 
 ## Durable owner and fail-closed ordering
 
@@ -124,23 +125,26 @@ not claim recovery or execution of that draft. No version of SQL172 has been
 applied to a live database in this work.
 
 The DDL has explicit tuple/counter/state/timestamp checks and immutable,
-non-deleting retention guards. The Prisma schema starts with all 289 definitions
+non-deleting retention guards. The historical Prisma schema started with 289 definitions
 of native schema `2dcefec0e32d4458ca00dcad7df865dbc8dc60ec`, including the
-namespace field, then adds exactly the two lifecycle models. The corrected
+deferred namespace field, then added exactly the two lifecycle models. The historical corrected
 217,475-byte schema is blob `5f5c54dad58a42aa956af5b5cf6e1f05cb5b5569`.
 A source-assembly mistake in the earlier ae4c packet duplicated an old schema
 tail; the final definition census caught and removed it before any execution or
 branch publication. All nine catalog records and SQL172 remained unchanged.
-Native Prisma formatting, generation and validation are still required for
-this corrected union.
+This historical union is not the final schema. The current Identity-only
+checkout excludes the deferred namespace field and must qualify its own schema.
 
-The checkout policy admits the physical 180-entry inventory only by the exact
+The historical checkout policy admitted the physical 180-entry inventory only by the exact
 new migration name and SQL hash followed by the unchanged accepted 179 validator.
 It does not authorize a numeric range, unknown suffix, partial predecessor or
 reordered tail. All 179 predecessor SQL paths, bytes and modes stay unchanged.
 Historical96 and rehearsal extraction classify only this new checkout tail
 after the physical inventory is validated; frozen deployment catalogs and their
-older digest guards are not widened.
+older digest guards were not widened. The current combined checkout has 182
+migrations, retaining all 179 current-main migrations plus central sessions,
+GitHub consent and the central lifecycle inbox. The deferred GitLab migrations
+are not included.
 
 The bounded changes to existing maintained `.mjs` catalog owners are literal
 name/hash/count extensions under their existing contracts. They do not introduce
