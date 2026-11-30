@@ -382,12 +382,25 @@ async function run(): Promise<void> {
     ]);
     assert.equal(loggedOut.status(), 200);
     await gettokPage.waitForURL(jointGetTokOrigin + "/login");
-    assert.equal(
-      (await context.cookies()).some(
-        (cookie) => cookie.name === jointGetTokCookie,
-      ),
-      false,
+    assert.ok((await loggedOut.headerValue("set-cookie")) === null);
+    assert.ok((await gettokCookie(context)) === firstGettokCookie);
+    const firstGettokDeadline = firstGettok.expiresAt.getTime();
+    assert.ok(Date.now() < firstGettokDeadline);
+    const loggedOutRequest = await context.request.get(
+      jointGetTokOrigin + "/api/v1/auth/me",
+      {
+        headers: { "X-CSRF-Token": firstBootstrap.csrf },
+        maxRedirects: 0,
+        timeout: 5_000,
+      },
     );
+    try {
+      assert.equal(loggedOutRequest.status(), 401);
+    } finally {
+      await loggedOutRequest.dispose();
+    }
+    assert.ok(Date.now() < firstGettokDeadline);
+    assert.ok((await gettokCookie(context)) === firstGettokCookie);
     assert.equal(await token(context), firstRrCookie);
     assert.deepEqual(await session(database, firstRrCookie), firstRr);
     assert.ok(Date.now() < firstRr.expires_at.getTime());
