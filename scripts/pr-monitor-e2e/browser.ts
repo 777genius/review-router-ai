@@ -1,7 +1,7 @@
 /** Real Chromium → production view/SDK/SSE → verified GitHub webhook. Loopback fixture ports only. */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHash, createHmac, randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -25,6 +25,7 @@ import type { PrMonitorViewProps } from "../../apps/web/src/features/pr-monitor/
 import { createGitHubFixture } from "./github-fixture.ts";
 import { observeMonitor } from "./browser-observation.ts";
 import { cleanupFixture, withDeadline } from "./runtime.ts";
+import { worktreeDigest } from "./source-fingerprint.ts";
 
 type Receipt = {
   readonly scope: string;
@@ -85,19 +86,7 @@ async function sourceIdentity() {
     cwd: root,
     encoding: "utf8",
   }).trim();
-  const hash = createHash("sha256");
-  hash.update(execFileSync("git", ["diff", "--binary", head], { cwd: root }));
-  const files = execFileSync(
-    "git",
-    ["ls-files", "--others", "--exclude-standard", "-z"],
-    { cwd: root, encoding: "utf8" },
-  )
-    .split("\0")
-    .filter(Boolean)
-    .sort();
-  for (const file of files)
-    hash.update(file + "\0").update(await readFile(path.join(root, file)));
-  return { head, worktreeDeltaSha256: hash.digest("hex") };
+  return { head, worktreeDeltaSha256: await worktreeDigest(root, head) };
 }
 
 async function bundle() {
@@ -382,6 +371,7 @@ async function run() {
         { timeout: deadline.remaining() },
       ),
     );
+    const beforeSignedReads = observed.reads();
     fixture.setPhase("passed");
     assert.equal(
       (
@@ -412,6 +402,7 @@ async function run() {
       await deadline.wait(() => observed.revision()),
       beforeRevision,
     );
+    assert.equal(observed.reads(), beforeSignedReads);
     const verified = await deadline.wait(() =>
       webhook(base, { signal: deadline.signal }),
     );

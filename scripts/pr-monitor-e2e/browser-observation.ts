@@ -68,7 +68,11 @@ export async function observeMonitor(
     reads: () => reads,
     revision: () =>
       page.evaluate(() => (window as ObservationWindow).__prMonitorRevision),
-    async after(previous: string | undefined, timeout = 15_000, expected?: string) {
+    async after(
+      previous: string | undefined,
+      timeout = 15_000,
+      expected?: string,
+    ) {
       await withDeadline(timeout, async (deadline) => {
         await deadline.wait(() =>
           page.waitForFunction(
@@ -77,7 +81,8 @@ export async function observeMonitor(
               return (
                 value !== undefined &&
                 value !== old &&
-                (expectedRevision === undefined || value === expectedRevision) &&
+                (expectedRevision === undefined ||
+                  value === expectedRevision) &&
                 document
                   .querySelector("[data-pr-monitor-reconciled-revision]")
                   ?.getAttribute("data-pr-monitor-reconciled-revision") === value

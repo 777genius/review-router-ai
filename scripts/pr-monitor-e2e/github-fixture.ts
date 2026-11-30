@@ -50,10 +50,11 @@ export function createGitHubFixture(
       mergeable: true,
       mergeable_state: "clean",
     };
+    const pushed = phase === "pushed";
     const run = {
-      id: 50,
+      id: pushed ? 51 : 50,
       workflow_id: 6,
-      run_attempt: 2,
+      run_attempt: pushed ? 1 : 2,
       name: "TEST verify (Linux / Node 26)",
       head_sha: head,
       status: queued ? "queued" : "completed",
@@ -72,7 +73,7 @@ export function createGitHubFixture(
         total_count: 1,
         check_runs: [
           {
-            id: 7,
+            id: pushed ? 9 : 7,
             name: "Build",
             app: { id: 1 },
             head_sha: head,
@@ -80,7 +81,7 @@ export function createGitHubFixture(
             conclusion: queued ? null : "success",
             started_at: queued ? null : "2026-11-28T12:01:00.000Z",
             completed_at: queued ? null : "2026-11-28T12:03:00.000Z",
-            html_url: `${githubUrl}/actions/runs/50`,
+            html_url: `${githubUrl}/actions/runs/${run.id}`,
             secret: "TEST_SECRET_PROVIDER_PAYLOAD",
           },
         ],
@@ -99,7 +100,7 @@ export function createGitHubFixture(
       ];
     else if (endpoint.endsWith("/actions/runs"))
       body = { total_count: 1, workflow_runs: [run] };
-    else if (endpoint.endsWith("/attempts/1"))
+    else if (!pushed && endpoint.endsWith("/attempts/1"))
       body = {
         ...run,
         run_attempt: 1,
@@ -108,8 +109,8 @@ export function createGitHubFixture(
         run_started_at: "2026-11-28T12:00:20.000Z",
       };
     else if (endpoint.endsWith("/jobs")) {
-      const previous = endpoint.includes("/attempts/1/");
-      const jobId = previous ? 91 : 92;
+      const previous = !pushed && endpoint.includes("/attempts/1/");
+      const jobId = pushed ? 93 : previous ? 91 : 92;
       body = {
         total_count: 1,
         jobs: [
@@ -122,7 +123,7 @@ export function createGitHubFixture(
             started_at: previous || !queued ? "2026-11-28T12:00:20.000Z" : null,
             completed_at:
               previous || !queued ? "2026-11-28T12:03:00.000Z" : null,
-            html_url: `${githubUrl}/actions/runs/50/job/${jobId}`,
+            html_url: `${githubUrl}/actions/runs/${run.id}/job/${jobId}`,
           },
         ],
       };
@@ -138,7 +139,7 @@ export function createGitHubFixture(
         installation: { id: scope.installationId },
         repository: { id: scope.repositoryId, full_name: fullName },
         check_run: {
-          id: 7,
+          id: phase === "pushed" ? 9 : 7,
           name: "Build",
           head_sha: head,
           status: queued ? "queued" : "completed",

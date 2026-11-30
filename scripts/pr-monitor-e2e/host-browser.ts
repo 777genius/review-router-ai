@@ -1,9 +1,9 @@
 /** Actual Next routes/session/DB/App authentication and signed webhook → SSE → Chromium. */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, realpath, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath, URLSearchParams } from "node:url";
@@ -45,6 +45,7 @@ import { restoreOwnedNextEnv } from "../lib/next-generated-env.ts";
 import { createGitHubFixture } from "./github-fixture.ts";
 import { observeMonitor } from "./browser-observation.ts";
 import { cleanupFixture, withDeadline } from "./runtime.ts";
+import { worktreeDigest } from "./source-fingerprint.ts";
 
 type GitHubFixture = Awaited<ReturnType<typeof startSkillsGitHubFixture>>;
 type Receipt = {
@@ -79,28 +80,29 @@ const head = await readSourceRevision(
   root,
   process.env.PR_MONITOR_E2E_EXPECTED_REVISION ?? null,
 );
-async function worktreeDigest() {
-  const delta = createHash("sha256");
-  delta.update(execFileSync("git", ["diff", "--binary", "HEAD"], { cwd: root }));
-  const files = execFileSync(
-    "git",
-    ["ls-files", "--others", "--exclude-standard", "-z"],
-    { cwd: root, encoding: "utf8" },
-  )
-    .split("\0")
-    .filter(Boolean)
-    .sort();
-  for (const file of files)
-    delta.update(file + "\0").update(await readFile(path.join(root, file)));
-  return delta.digest("hex");
-}
-const originalWorktreeDigest = await worktreeDigest();
-const output = path.join(
+const originalWorktreeDigest = await worktreeDigest(root, head);
+const output = path.resolve(
   process.env.PR_MONITOR_HOST_E2E_OUTPUT ??
     path.join(root, "tmp/pr-monitor-host-e2e"),
   randomUUID(),
 );
+function requireScratchDirectory(directory: string, checkout: string) {
+  const relative = path.relative(checkout, directory);
+  if (
+    relative === ".." ||
+    relative.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relative)
+  )
+    return;
+  if (!relative) throw new Error("Host evidence cannot overwrite the checkout");
+  // git check-ignore fails closed for tracked or non-ignored output paths.
+  execFileSync("git", ["check-ignore", "-q", "--", relative], {
+    cwd: checkout,
+  });
+}
+requireScratchDirectory(output, root);
 await mkdir(output, { recursive: true, mode: 0o700 });
+requireScratchDirectory(await realpath(output), await realpath(root));
 const nextEnvPath = path.join(root, "apps/web/next-env.d.ts");
 const originalNextEnv = await readFile(nextEnvPath, "utf8");
 const executablePath =
@@ -387,9 +389,8 @@ async function browserFlow(
   await ci.getByText("Queued", { exact: true }).waitFor();
   await page.getByText("Live updates connected", { exact: true }).waitFor();
   await observed.after(undefined);
-  // Query updates reset reconciliation timers. Bound the entire refresh/event
-  // phase below 30 seconds, including all HTTP and DB awaits, so a fallback
-  // poll cannot satisfy the signed-update assertion on a slow runner.
+  // Bound all HTTP and DB awaits, exclude pre-delivery reads, and require
+  // reconciliation of the exact committed signed delivery.
   const signedUpdateStartedAt = performance.now();
   await withDeadline(25_000, async (deadline) => {
     const beforeRevision = await deadline.wait(() => observed.revision());
@@ -420,6 +421,7 @@ async function browserFlow(
         { timeout: deadline.remaining() },
       ),
     );
+    const beforeSignedReads = observed.reads();
     provider.setPhase("passed");
     const invalid = await deadline.wait(() =>
       webhook(webhookOrigin, { valid: false, signal: deadline.signal }),
@@ -452,6 +454,7 @@ async function browserFlow(
       await deadline.wait(() => observed.revision()),
       beforeRevision,
     );
+    assert.equal(observed.reads(), beforeSignedReads);
     const verified = await deadline.wait(() =>
       webhook(webhookOrigin, { signal: deadline.signal }),
     );
@@ -760,7 +763,7 @@ try {
         async () => {
           receipt.worktreeDeltaSha256 = originalWorktreeDigest;
           assert.equal(await readSourceRevision(root, null), head);
-          assert.equal(await worktreeDigest(), originalWorktreeDigest);
+          assert.equal(await worktreeDigest(root, head), originalWorktreeDigest);
         },
       ],
       [
