@@ -573,6 +573,9 @@ The dependent actual-host job directly runs the real Web/worker qualification
 described in the [actual Web composition task](../../ai-docs/deployments/2026-11-29-identity-actual-web-composition.md).
 Its 27 Identity observations and 15 focused ordinary-lifecycle PostgreSQL cases
 remain separate from the isolated R3 compatibility result above.
+The actual-host setup builds the owning Web workspace dependency graph through
+Turbo before Webpack selects its production exports. The Web host itself is
+built only after the reviewed TEST composition is selected.
 
 Only after all 27 Identity observations pass and their processes stop does
 `actual-host-ci.ts` invoke `src/joint-native.ts`. That stage reuses the exact

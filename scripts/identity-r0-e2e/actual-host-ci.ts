@@ -408,22 +408,24 @@ try {
     ["run", "db:generate:offline"],
     root,
   );
-  for (const project of [
-    "packages/shared",
-    "packages/platform/db",
-    "packages/features/auth",
+  // The production Webpack resolver selects workspace production exports.
+  // Build the same dependency graph as the owning Turbo build, without
+  // building the Web host before the reviewed TEST composition is selected.
+  await phase(
+    "web-production-dependencies-build",
+    consumerPnpm,
+    ["exec", "turbo", "run", "build", "--filter=@reviewrouter/web^..."],
+    root,
+    900_000,
+  );
+  for (const path of [
+    "packages/ui/dist/index.js",
+    "packages/features/auth/dist/native/central-session-runtime.js",
+    "packages/features/review-statistics/dist/index.js",
+    "packages/features/review-history/dist/index.js",
+    "packages/features/hosted-account-pool/dist/index.js",
   ])
-    await phase(
-      project.replace("packages/", "").replaceAll("/", "-") + "-native-build",
-      process.execPath,
-      [
-        "scripts/local-checks/compiler-cli.ts",
-        "--native",
-        "-p",
-        project + "/tsconfig.build.json",
-      ],
-      root,
-    );
+    assert.ok((await lstat(join(root, path))).isFile());
   await phase(
     "public-dist-esm-imports",
     process.execPath,
