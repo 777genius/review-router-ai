@@ -8,7 +8,20 @@ import {
 
 describe("review resolution lock migration catalog", () => {
   it("accepts the exact extension and its predecessor but rejects altered bytes", () => {
-    const catalog = readRenderManagedCheckoutInventory();
+    const checkout = readRenderManagedCheckoutInventory();
+    expect(checkout).toHaveLength(182);
+    expect(() => partitionRenderSchemaHandoffCheckout(checkout)).not.toThrow();
+    // Preserve the installation-authority predecessor proof within the joined checkout.
+    const catalog = checkout.filter(
+      (row) =>
+        ![
+          "000169_central_identity_sessions",
+          "000170_github_connection_consent",
+          "000171_gitlab_identity_instance_expand",
+          "000172_central_identity_lifecycle_inbox",
+        ].includes(row.migrationName),
+    );
+    expect(catalog).toHaveLength(178);
     expect(catalog.at(-1)?.migrationName).toBe(
       "000170_installation_runtime_authority",
     );
