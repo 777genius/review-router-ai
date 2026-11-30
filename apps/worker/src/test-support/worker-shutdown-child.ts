@@ -66,6 +66,7 @@ const operations: WorkerBatchOperations = {
     failures: [],
     blockedPhases: [],
   }),
+  centralIdentityLifecycle: noop,
 };
 const logger = { info() {}, warn() {}, error() {} };
 try {
