@@ -235,7 +235,7 @@ function RepositoryMonitor(
             onSelect={(item) => props.onSelect(item.number)}
             loading={list.isFetching}
             error={problem}
-            onLoadMore={list.hasNextPage ? loadMore : undefined}
+            onLoadMore={list.hasNextPage && !blocked ? loadMore : undefined}
           />
         </div>
         <div className={styles.detail}>
@@ -244,7 +244,7 @@ function RepositoryMonitor(
               snapshot={snapshot.data}
               now={now}
               refreshing={snapshot.isFetching}
-              error={problem}
+              error={snapshot.error ? safePrMonitorError(snapshot.error) : null}
             />
           ) : (
             <p role="status" className={styles.empty}>

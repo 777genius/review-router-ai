@@ -120,7 +120,10 @@ bounds each source to one page and expands two workflow runs with two attempts;
 the SDK explicitly represents unavailable or incomplete sources.
 
 Deliver a real signed App check or workflow event to a disposable repository and
-observe a new authorized HTTP snapshot in the open dashboard. The Web connection
+record the committed delivery revision and its exact scoped SSE invalidation,
+and observe the corresponding authorized HTTP read and visible timeline update
+before the 30-second reconciliation poll. Do not count a periodic read alone as
+realtime success. The Web connection
 uses SSE, while the server observes committed delivery rows every **two seconds**.
 The client also reconciles with the GitHub API every **30 seconds**, honors retry
 deadlines, pauses when hidden and reconciles on reconnect. This is durable-row

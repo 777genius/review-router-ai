@@ -60,6 +60,7 @@ export async function createDatabaseFixture(input: {
     const client = new pg.Client({
       connectionString: databaseUrl,
       application_name: "reviewrouter-accounts-reference-e2e-fixture",
+      connectionTimeoutMillis: 5_000,
     });
     await client.connect();
     try {

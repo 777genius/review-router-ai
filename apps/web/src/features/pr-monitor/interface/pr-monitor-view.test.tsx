@@ -725,7 +725,8 @@ describe("PR Monitor interactions", () => {
     ).toBeTruthy();
   });
   it("does not let SSE or refresh bypass GitHub Retry-After", async () => {
-    setup();
+    setup({ initialPage: { ok: true, value: { ...page(), nextPage: 2 } } });
+    expect(screen.getByRole("button", { name: /load more/i })).toBeTruthy();
     const deadline = new Date(Date.now() + 300_000).toISOString();
     fetcher.mockImplementation(
       async () =>
@@ -758,6 +759,7 @@ describe("PR Monitor interactions", () => {
           .hasAttribute("disabled"),
       ).toBe(true),
     );
+    expect(screen.queryByRole("button", { name: /load more/i })).toBeNull();
     const calls = fetcher.mock.calls.length;
     act(() =>
       FixtureEvents.instances[0]!.emit("invalidate", {

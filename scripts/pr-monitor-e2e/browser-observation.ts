@@ -128,13 +128,17 @@ export async function observeMonitor(
         // Only an actual successful reconciliation acknowledges a revision.
       });
     },
-    async received(previous: string | undefined) {
+    async received(previous: string | undefined, expected?: string) {
       await page.waitForFunction(
-        (old) => {
+        ({ old, expectedRevision }) => {
           const value = (window as ObservationWindow).__prMonitorRevision;
-          return value !== undefined && value !== old;
+          return (
+            value !== undefined &&
+            value !== old &&
+            (expectedRevision === undefined || value === expectedRevision)
+          );
         },
-        previous,
+        { old: previous, expectedRevision: expected },
         { timeout: 15_000 },
       );
     },

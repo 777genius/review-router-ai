@@ -67,6 +67,7 @@ type Receipt = {
   browserVersion?: string;
   error?: string;
   cleanupFailure?: boolean;
+  cleanupFailures?: string[];
   worktreeDeltaSha256?: string;
   githubRequests?: GitHubFixture["requests"];
   externalRequests?: readonly string[];
@@ -629,8 +630,17 @@ async function browserFlow(
   const before = provider.calls();
   const beforeReads = observed.reads();
   const beforeRevision = await observed.revision();
-  assert.equal((await webhook(webhookOrigin)).status, 200);
-  await observed.received(beforeRevision);
+  const cooldownDelivery = await webhook(webhookOrigin);
+  assert.equal(cooldownDelivery.status, 200);
+  const cooldownStored =
+    await deliveryClient.gitHubWebhookDelivery.findUniqueOrThrow({
+      where: { deliveryId: cooldownDelivery.deliveryId },
+    });
+  assert.equal(cooldownStored.status, "processed");
+  await observed.received(
+    beforeRevision,
+    `${cooldownStored.updatedAt.toISOString()}:${cooldownStored.id}`,
+  );
   // Observe a full debounce window without acknowledging a skipped read.
   await page.waitForTimeout(500);
   assert.equal(provider.calls(), before);
@@ -838,7 +848,8 @@ try {
         () => process.stdout.write(JSON.stringify(receipt, null, 2) + "\n"),
       ],
     ],
-    () => {
+    (step) => {
+      (receipt.cleanupFailures ??= []).push(step);
       receipt.cleanupFailure = true;
       process.exitCode = 1;
       receipt.passed = false;

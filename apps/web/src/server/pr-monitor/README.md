@@ -26,10 +26,12 @@ around every delivery cursor read. Read endpoints use private, no-store response
 | ---------------------------------------- | ------------------------------------------------------- | ------------------------------------------ |
 | `GET /api/dashboard/pr-monitor`          | `workspaceId`, `repositoryId`, optional positive `page` | Scoped `ReaderResult<PullRequestPage>`     |
 | `GET /api/dashboard/pr-monitor/snapshot` | `workspaceId`, `repositoryId`, positive `number`        | Scoped `ReaderResult<PullRequestSnapshot>` |
-| `GET /api/dashboard/pr-monitor/events`   | `workspaceId`, `repositoryId`                           | Authorized SSE invalidation hints          |
+| `GET /api/dashboard/pr-monitor/events`   | `workspaceId`, `repositoryId`, `actorId`                | Authorized SSE invalidation hints          |
 
 Successful reads return `{ scope: { actorId, workspaceId, repositoryId }, result }`.
-The identity comes exclusively from the host session and database. The browser
+The events caller must supply the actor ID from its current authorized scope;
+this is an identity comparison, not a credential. The identity comes exclusively
+from the host session and database. The browser
 rejects a result whose scope differs from its current private query scope.
 JSON readers use HTTP 400, 401, 403 and 503 with fixed error codes. The SSE
 handshake communicates an initial 401/403 denial with HTTP 200 and one empty
