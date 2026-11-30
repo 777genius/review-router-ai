@@ -275,9 +275,10 @@ proof. A screenshot or HTTP status alone does not prove session/owner adoption.
 
 ## One browser across ReviewRouter and GetTok
 
-After all 35 actual-host observations (including the eight GitLab cases) pass
-and their owned services stop,
-the same CI owner runs a separate joint stage. It reuses the reviewed Web
+After every observation in the selected actual-host profile passes and its
+owned services stop, the same CI owner runs a separate joint stage. The default
+`identity` profile requires 27 observations; `identity-and-gitlab` explicitly
+selects all 35, including the eight deferred provider cases. It reuses the reviewed Web
 build and the same two selected construction modules; it does not rerun the
 native R4 baseline or replace either product's authentication handlers.
 The three disposable RR/Identity/Keycloak databases are reset only after a
@@ -307,8 +308,9 @@ that refusal. The worker's existing TEST control withholds the first eligibility
 through real redelivery before shutdown.
 
 The joint runner adds six named observations and four actual screenshots.
-The preceding 35-case actual-host result remains separate. CI requires one selected GetTok Go
-test with no skip, all six browser observations, zero unexpected requests and
+The preceding 27-case Identity result (35 in the explicit provider profile)
+remains separate. CI requires one selected GetTok Go test with no skip, all six
+browser observations, zero unexpected requests and
 page errors, complete source inventories for all three repositories, actual
 owned database disposal and joined shutdown. Private child output is parsed
 using closed records and never copied into public artifacts. This is ordinary
@@ -333,9 +335,12 @@ process logs remain outside the upload. The CI owner verifies complete bounded
 phase capture, exact source bytes, all required screenshots and actual zero-client
 isolated-database disposal before declaring qualification. The
 [resumable GitLab consent increment](2026-11-30-identity-r4-gitlab-product-consent.md)
-adds 22 real PostgreSQL cases and eight real provider/product cases after the
-existing 27-case host group, with five additional screenshots. Its final native
-qualification and image review remain pending. The one-use legacy
+retains its 22 real PostgreSQL product-consent cases, eight real provider/product
+cases and five additional screenshots only in the explicit deferred
+`identity-and-gitlab` profile. The default Identity delivery keeps the 15
+ordinary-lifecycle PostgreSQL cases and 26 actual screenshots; it makes no
+GitLab product OAuth qualification claim. Retained provider failures remain
+failures; provider qualification and image review are deferred. The one-use legacy
 owner-migration increment retains its separate owner decision. Production transport/SDK publication and activation require their
 existing decisions, rather than invented credentials or a new authority policy.
 

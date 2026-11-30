@@ -6,9 +6,9 @@ import { priorActualHostCaseCount } from "./src/joint-state.ts";
 describe("actual host qualification scope", () => {
   it("keeps both exact profiles with Identity as the default", () => {
     expect(priorActualHostCaseCount(actualHostScope("identity"))).toBe(27);
-    expect(priorActualHostCaseCount(actualHostScope("identity-and-gitlab"))).toBe(
-      35,
-    );
+    expect(
+      priorActualHostCaseCount(actualHostScope("identity-and-gitlab")),
+    ).toBe(35);
     expect(actualHostScope(undefined)).toBe("identity");
   });
 
