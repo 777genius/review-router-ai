@@ -22,7 +22,9 @@ describe("actual Web public failure evidence", () => {
       { file: "process.ts", line: 171, column: 5 },
     ]);
     expect(report.causes?.[1]?.code).toBe("database-clients-remained");
-    expect(JSON.stringify(report)).not.toMatch(/secret-token|private-url|checkout/);
+    expect(JSON.stringify(report)).not.toMatch(
+      /secret-token|private-url|checkout/,
+    );
   });
 
   it("bounds cyclic and excessive causes without serializing unknown values", () => {
@@ -31,13 +33,19 @@ describe("actual Web public failure evidence", () => {
     const report = actualWebFailure(
       "cleanup",
       new AggregateError(
-        [cycle, { token: "never-public" }, ...Array.from({ length: 10 }, () => new Error("hidden"))],
+        [
+          cycle,
+          { token: "never-public" },
+          ...Array.from({ length: 10 }, () => new Error("hidden")),
+        ],
         "unrecognized-message",
       ),
     );
     expect(report.causesTruncated).toBe(true);
     expect(report.causes).toHaveLength(4);
     expect(report.causes?.[0]?.causes?.[0]?.causesTruncated).toBe(true);
-    expect(JSON.stringify(report)).not.toMatch(/not-public|never-public|hidden|unrecognized/);
+    expect(JSON.stringify(report)).not.toMatch(
+      /not-public|never-public|hidden|unrecognized/,
+    );
   });
 });

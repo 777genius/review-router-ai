@@ -101,6 +101,7 @@ jobs:
       FIXTURE_PATHS: |
         scripts/identity-r0-e2e/README.md
         scripts/identity-r0-e2e/actual-host-ci.ts
+        scripts/identity-r0-e2e/actual-web-diagnostics.test.ts
         scripts/identity-r0-e2e/app/api/auth/[...nextauth]/route.ts
         scripts/identity-r0-e2e/app/layout.tsx
         scripts/identity-r0-e2e/app/page.tsx
@@ -215,7 +216,7 @@ jobs:
           consumer = snapshot(root, os.environ["SOURCE_REVISION"])
           authority = snapshot(producer, os.environ["PRODUCER_REVISION"])
           paths = os.environ["FIXTURE_PATHS"].splitlines()
-          assert len(paths) == len(set(paths)) == 53
+          assert len(paths) == len(set(paths)) == 54
           assert all(path.startswith("scripts/identity-r0-e2e/") and ".." not in Path(path).parts for path in paths)
           lock_path = "scripts/identity-r0-e2e/pnpm-lock.yaml"
           native_paths = {lock_path, "scripts/identity-r0-e2e/next-env.d.ts", "scripts/identity-r0-e2e/tsconfig.tsbuildinfo"}
@@ -645,6 +646,7 @@ jobs:
       FIXTURE_PATHS: |
         scripts/identity-r0-e2e/README.md
         scripts/identity-r0-e2e/actual-host-ci.ts
+        scripts/identity-r0-e2e/actual-web-diagnostics.test.ts
         scripts/identity-r0-e2e/app/api/auth/[...nextauth]/route.ts
         scripts/identity-r0-e2e/app/layout.tsx
         scripts/identity-r0-e2e/app/page.tsx

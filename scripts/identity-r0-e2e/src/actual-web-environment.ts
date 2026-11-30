@@ -338,7 +338,9 @@ export async function prepareActualWebEnvironment(input: {
       },
     };
   } catch (error) {
-    const primary = new Error("actual_web_environment_" + stage, { cause: error });
+    const primary = new Error("actual_web_environment_" + stage, {
+      cause: error,
+    });
     const cleanup = await Promise.allSettled([close()]);
     const failures = cleanup.flatMap((result) =>
       result.status === "rejected" ? [result.reason] : [],

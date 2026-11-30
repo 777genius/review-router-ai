@@ -57,12 +57,10 @@ interface FailureDetail {
 }
 
 const failureCodes = new Map<string, string>([
-  ...actualWebEnvironmentStages.map(
-    (stage): [string, string] => [
-      "actual_web_environment_" + stage,
-      "environment-" + stage,
-    ],
-  ),
+  ...actualWebEnvironmentStages.map((stage): [string, string] => [
+    "actual_web_environment_" + stage,
+    "environment-" + stage,
+  ]),
   ["R0 native prerequisite command failed", "native-command-failed"],
   ["R0 process exited before readiness", "process-exited-before-readiness"],
   ["R0 native process did not become ready", "process-readiness-deadline"],
