@@ -4357,7 +4357,9 @@ it(
       expect(f.nativeCloses).toHaveLength(6);
       expect(f.intents).toHaveLength(16);
       expect(f.requestRefs).toHaveLength(16);
-      expect([...f.nativeExecutions.values()]).toEqual(Array(16).fill("active"));
+      expect([...f.nativeExecutions.values()]).toEqual(
+        Array(16).fill("active"),
+      );
       const firstClose = f.nativeCloseOperationIds[0];
       const batches = warn.mock.calls.filter(
         ([event]) => event === reclaimBatchEvent,
@@ -4392,7 +4394,8 @@ it(
       });
       expect(failures).toEqual(
         refs.flatMap((ref) =>
-          ["remote_close", "cleanup_preparation", "reclaim_close"].map((phase) =>
+          ["remote_close", "cleanup_preparation", "reclaim_close"].map(
+            (phase) =>
             expect.objectContaining({
               ...ref,
               phase,
@@ -5108,7 +5111,9 @@ it("v4 pressure still reclaims an exact retained close after all automatic retri
   }
 });
 
-it("reuses an applied close ACK after binding cleanup fails and the original bearer expires", async () => {
+it(
+  "reuses an applied close ACK after binding cleanup fails and the original bearer expires",
+  async () => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   const f = await fixture(
     MiB,
@@ -5172,7 +5177,9 @@ it("reuses an applied close ACK after binding cleanup fails and the original bea
       streamRun(f, "authorization-2", "reviewer-0"),
     ).resolves.toBe("stream");
     expect(completeCleanup).toHaveBeenCalledTimes(2);
-    expect(completeCleanup.mock.calls[1]).toEqual(completeCleanup.mock.calls[0]);
+    expect(completeCleanup.mock.calls[1]).toEqual(
+      completeCleanup.mock.calls[0],
+    );
     expect(f.nativeCloses).toHaveLength(1);
     expect(f.operationReads).toHaveLength(0);
     expect(f.intents).toHaveLength(2);
@@ -5186,7 +5193,8 @@ it("reuses an applied close ACK after binding cleanup fails and the original bea
       vi.useRealTimers();
     }
   }
-});
+  },
+);
 
 it("v4 pressure retains custody when the original native close capability has expired", async () => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
