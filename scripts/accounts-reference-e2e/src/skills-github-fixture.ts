@@ -86,9 +86,13 @@ export async function startSkillsGitHubFixture(
       }
       const allowedPermissions: Readonly<Record<string, "read">> =
         options.readPermissions ?? { metadata: "read", contents: "read" };
-      entry.tokenRequest = requested;
       const repositoryIds = requested.repository_ids;
       const permissions = requested.permissions;
+      // Record only the non-secret scope fields, never arbitrary request bodies.
+      entry.tokenRequest = {
+        repository_ids: repositoryIds,
+        permissions,
+      };
       if (
         (repositoryIds !== undefined || options.readRepositoryIds !== undefined) &&
         (!Array.isArray(repositoryIds) ||

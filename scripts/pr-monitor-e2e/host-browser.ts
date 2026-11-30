@@ -79,6 +79,22 @@ const head = await readSourceRevision(
   root,
   process.env.PR_MONITOR_E2E_EXPECTED_REVISION ?? null,
 );
+async function worktreeDigest() {
+  const delta = createHash("sha256");
+  delta.update(execFileSync("git", ["diff", "--binary", "HEAD"], { cwd: root }));
+  const files = execFileSync(
+    "git",
+    ["ls-files", "--others", "--exclude-standard", "-z"],
+    { cwd: root, encoding: "utf8" },
+  )
+    .split("\0")
+    .filter(Boolean)
+    .sort();
+  for (const file of files)
+    delta.update(file + "\0").update(await readFile(path.join(root, file)));
+  return delta.digest("hex");
+}
+const originalWorktreeDigest = await worktreeDigest();
 const output = path.join(
   process.env.PR_MONITOR_HOST_E2E_OUTPUT ??
     path.join(root, "tmp/pr-monitor-host-e2e"),
@@ -408,14 +424,22 @@ async function browserFlow(
       webhook(webhookOrigin, { valid: false, signal: deadline.signal }),
     );
     assert.equal(invalid.status, 401);
-    assert.equal(
-      (
-        await deadline.wait(() =>
-          webhook(webhookOrigin, { foreign: true, signal: deadline.signal }),
-        )
-      ).status,
-      200,
+    const foreign = await deadline.wait(() =>
+      webhook(webhookOrigin, { foreign: true, signal: deadline.signal }),
     );
+    assert.equal(foreign.status, 200);
+    const foreignStored = await deadline.wait(() =>
+      deliveryClient.gitHubWebhookDelivery.findUniqueOrThrow({
+        where: { deliveryId: foreign.deliveryId },
+      }),
+    );
+    assert.equal(foreignStored.status, "processed");
+    assert.deepEqual(foreignStored.normalizedEvent, {
+      type: githubObservationWebhookRecordType,
+      version: githubObservationWebhookRecordVersion,
+      installationId: String(installationId),
+      repositoryId: String(repositoryId + 1),
+    });
     await deadline.wait(() => page.waitForTimeout(2_250));
     assert.equal(
       await deadline.wait(() =>
@@ -727,23 +751,9 @@ try {
       [
         "source evidence",
         async () => {
-          const delta = createHash("sha256");
-          delta.update(
-            execFileSync("git", ["diff", "--binary", "HEAD"], { cwd: root }),
-          );
-          const files = execFileSync(
-            "git",
-            ["ls-files", "--others", "--exclude-standard", "-z"],
-            { cwd: root, encoding: "utf8" },
-          )
-            .split("\0")
-            .filter(Boolean)
-            .sort();
-          for (const file of files)
-            delta
-              .update(file + "\0")
-              .update(await readFile(path.join(root, file)));
-          receipt.worktreeDeltaSha256 = delta.digest("hex");
+          receipt.worktreeDeltaSha256 = originalWorktreeDigest;
+          assert.equal(await readSourceRevision(root, null), head);
+          assert.equal(await worktreeDigest(), originalWorktreeDigest);
         },
       ],
       [

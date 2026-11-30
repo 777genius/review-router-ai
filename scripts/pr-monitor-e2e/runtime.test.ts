@@ -1,26 +1,42 @@
 import { performance } from "node:perf_hooks";
 import { setImmediate } from "node:timers/promises";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanupFixture, withDeadline } from "./runtime.ts";
+import {
+  cleanupFixture,
+  withDeadline,
+  type FixtureDeadline,
+} from "./runtime.ts";
 
 describe("PR Monitor fixture phase deadline", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("rejects a pending HTTP/DB await and aborts its signal before later actions", async () => {
-    let signal: AbortSignal | undefined;
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    let entered: (deadline: FixtureDeadline) => void = () => {};
+    const started = new Promise<FixtureDeadline>((resolve) => {
+      entered = resolve;
+    });
     let nextAction = false;
     let complete: (() => void) | undefined;
     const pending = new Promise<void>((resolve) => {
       complete = resolve;
     });
-    await expect(
-      withDeadline(25, async (deadline) => {
-        signal = deadline.signal;
-        await deadline.wait(() => pending);
-        nextAction = true;
-      }),
-    ).rejects.toThrow("fixture phase deadline exceeded");
-    expect(signal?.aborted).toBe(true);
+    const result = withDeadline(60_000, async (deadline) => {
+      await deadline.wait(() => {
+        entered(deadline);
+        return pending;
+      });
+      nextAction = true;
+    });
+    const rejection = expect(result).rejects.toThrow(
+      "fixture phase deadline exceeded",
+    );
+    const deadline = await started;
+    now = 60_001;
+    expect(() => deadline.remaining()).toThrow("fixture phase deadline exceeded");
+    await rejection;
+    expect(deadline.signal.aborted).toBe(true);
     complete?.();
     await setImmediate();
     expect(nextAction).toBe(false);
@@ -71,19 +87,29 @@ describe("PR Monitor fixture phase deadline", () => {
   });
 
   it("caps visible waits and prevents starting work after the deadline", async () => {
-    let start: (() => Promise<void>) | undefined;
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    let entered: (deadline: FixtureDeadline) => void = () => {};
+    const started = new Promise<FixtureDeadline>((resolve) => {
+      entered = resolve;
+    });
     let called = false;
+    const result = withDeadline(60_000, async (deadline) => {
+      entered(deadline);
+      return new Promise<never>(() => {});
+    });
+    const rejection = expect(result).rejects.toThrow(
+      "fixture phase deadline exceeded",
+    );
+    const deadline = await started;
+    expect(deadline.remaining(15)).toBe(15);
+    now = 60_001;
     await expect(
-      withDeadline(25, async (deadline) => {
-        expect(deadline.remaining(15)).toBeLessThanOrEqual(15);
-        start = () =>
-          deadline.wait(async () => {
-            called = true;
-          });
-        return new Promise<never>(() => {});
+      deadline.wait(async () => {
+        called = true;
       }),
     ).rejects.toThrow("fixture phase deadline exceeded");
-    await expect(start?.()).rejects.toThrow("fixture phase deadline exceeded");
+    await rejection;
     expect(called).toBe(false);
   });
 

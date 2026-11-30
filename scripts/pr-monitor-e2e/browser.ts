@@ -544,9 +544,12 @@ async function run() {
     await page.getByRole("button", { name: /Open pull request/ }).count(),
     0,
   );
+  const reload = await page.reload({ waitUntil: "domcontentloaded" });
+  assert.equal(reload?.status(), 403);
+  assert.equal(await page.locator("#seed").count(), 0);
   assert.deepEqual(pageErrors, []);
   receipt.checks.push(
-    "Stream reauthorization denial clears private list/detail and closes updates; no renderer errors",
+    "Stream reauthorization denial clears private list/detail and closes updates; revoked reload contains no HTML seed; no renderer errors",
   );
   receipt.passed = true;
 }
