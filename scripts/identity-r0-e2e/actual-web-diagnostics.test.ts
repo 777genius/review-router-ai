@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { actualWebFailure } from "./src/actual-web-evidence.ts";
-import { actualHostScope } from "./src/config.ts";
+import { actualHostScope, isInactiveThresholdDisabled } from "./src/config.ts";
 import { priorActualHostCaseCount } from "./src/joint-state.ts";
 
 describe("actual host qualification scope", () => {
@@ -13,6 +13,15 @@ describe("actual host qualification scope", () => {
     expect(() => actualHostScope("")).toThrow();
     expect(() => actualHostScope("unknown")).toThrow();
     expect(() => actualHostScope("identity-and-gitlab")).toThrow();
+  });
+});
+
+describe("lifecycle durable configuration", () => {
+  it("admits only zero or absent durable inactivity thresholds", () => {
+    for (const value of [undefined, 0])
+      expect(isInactiveThresholdDisabled(value)).toBe(true);
+    for (const value of [null, 1, -1, "0", false])
+      expect(isInactiveThresholdDisabled(value)).toBe(false);
   });
 });
 

@@ -14,6 +14,7 @@ import {
   jetstream,
   jetstreamManager,
 } from "@nats-io/jetstream";
+import { TestCentralLifecycleDelivery } from "./lifecycle-delivery.ts";
 import {
   startNativeNatsProcess,
   type NativeNatsProcess,
@@ -272,6 +273,14 @@ export async function prepareOrdinaryLifecycleBroker(
     });
     await runtimeManager.consumers.info(lifecycleStream, lifecycleDurable);
     await assert.rejects(runtimeManager.streams.info("OTHER_IDENTITY_TEST"));
+    // Qualify the same restricted delivery adapter before the real Web run.
+    // Construction and close perform no pulls or acknowledgements.
+    const delivery = await TestCentralLifecycleDelivery.create({
+      address: owner.address,
+      user: "reviewrouter-delivery",
+      password: secrets.consumer,
+    });
+    await delivery.close();
 
     let closing: Promise<void> | undefined;
     const privateWork = new Set<Promise<unknown>>();

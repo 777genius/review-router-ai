@@ -23,6 +23,11 @@ export function actualHostScope(value: string | undefined): ActualHostScope {
   return scope;
 }
 
+/** NATS omits the zero inactive_threshold of a durable in ConsumerInfo. */
+export function isInactiveThresholdDisabled(value: unknown): boolean {
+  return value === undefined || value === 0;
+}
+
 export function required(name: string): string {
   const value = process.env[name];
   assert.ok(value !== undefined && value.length > 0, `R0 requires ${name}`);

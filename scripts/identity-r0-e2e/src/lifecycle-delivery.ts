@@ -28,6 +28,7 @@ import {
   lifecycleSubject,
 } from "./lifecycle-wire.ts";
 import { writeLifecycleMarker } from "./lifecycle-markers.ts";
+import { isInactiveThresholdDisabled } from "./config.ts";
 
 /** One preprovisioned durable pull; the runtime credential cannot create or change broker resources. */
 export class TestCentralLifecycleDelivery implements CentralLifecycleDeliveryPort {
@@ -102,7 +103,7 @@ export class TestCentralLifecycleDelivery implements CentralLifecycleDeliveryPor
       assert.equal(config.max_batch, 1);
       assert.equal(config.max_bytes, 16_384);
       assert.equal(config.max_expires, 2_000_000_000);
-      assert.equal(config.inactive_threshold, 0);
+      assert.ok(isInactiveThresholdDisabled(config.inactive_threshold));
       return new TestCentralLifecycleDelivery(connection, consumer);
     } catch {
       await connection.close();
