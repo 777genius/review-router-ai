@@ -577,7 +577,15 @@ jobs:
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/local-checks/lint-format-native-load-guard.ts
           REVIEWROUTER_NATIVE_FORMAT_AUDIT: ${{ runner.temp }}/native-format-audit.jsonl
-        run: pnpm format:check
+        run: |
+          if pnpm format:check; then
+            exit 0
+          fi
+          # Temporary exact native formatter diagnostic for the failing regression suite.
+          # Keep the gate failed; this only exposes the formatter's actual diff.
+          pnpm exec prettier --write apps/api/src/review-run-gateway-byte-limits.test.ts
+          git --no-pager diff --no-ext-diff -- apps/api/src/review-run-gateway-byte-limits.test.ts
+          exit 1
 
       - name: Hetzner release verification contract
         run: bash deploy/hetzner/release.test.sh
