@@ -1,3 +1,5 @@
+import type { NextRequest } from "next/server";
+
 export interface CentralWebAuthConfiguration {
   readonly origin: string;
   readonly issuer: string;
@@ -58,6 +60,23 @@ export function validateCentralWebAuthConfiguration(
     issuer: issuer.href.replace(/\/$/u, ""),
     brokerHints: Object.freeze({ ...input.brokerHints }),
   });
+}
+
+/** NextURL canonicalizes loopback hosts; retain the exact wire Host boundary. */
+export function centralRequestOriginMatches(
+  request: NextRequest,
+  origin: string,
+): boolean {
+  const expected = new URL(origin);
+  if (!["127.0.0.1", "[::1]", "localhost"].includes(expected.hostname))
+    return request.nextUrl.origin === expected.origin;
+
+  const host = expected.host;
+  expected.hostname = "localhost";
+  return (
+    request.nextUrl.origin === expected.origin &&
+    request.headers.get("host") === host
+  );
 }
 
 export function centralCallbackUrl(value: string, origin: string): string {

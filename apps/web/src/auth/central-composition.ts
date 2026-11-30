@@ -9,6 +9,7 @@ import type {
 import { prepareCentralSessionRuntime } from "@reviewrouter/features-auth/native/central-session-runtime";
 import { handleAuthRoute, type AuthRouteContext } from "./auth-route";
 import {
+  centralRequestOriginMatches,
   validateCentralWebAuthConfiguration,
   type CentralWebAuthConfiguration,
 } from "./central-auth-configuration";
@@ -111,7 +112,7 @@ export function createCentralWebAuth(
     const { nextauth } = await context.params;
     const callback = nextauth[0] === "callback";
     const signin = nextauth[0] === "signin" && nextauth[1] === "identity";
-    if (request.nextUrl.origin !== configuration.origin)
+    if (!centralRequestOriginMatches(request, configuration.origin))
       return unavailable(400);
     if (
       (callback || (nextauth[0] === "signin" && nextauth[1] !== undefined)) &&

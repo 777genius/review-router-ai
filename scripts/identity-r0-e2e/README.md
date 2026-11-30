@@ -476,10 +476,10 @@ and are not selected. The fixture's two local package links must resolve to the
 exact checked-in auth and platform-db paths. Current-source execution remains
 required; historical receipts retain their original counts and source bounds.
 
-The focused source qualification selects 17 unit files and 595 cases: 547 catalog
+The focused source qualification selects 17 unit files and 596 cases: 547 catalog
 cases, 18 worker cases, three user-repository cases, 21 existing GitLab cases,
 four actual-host diagnostic cases, one central-session freshness case and one
-configured-broker forwarding case. This
+configured-broker forwarding case plus one Next loopback-origin regression. This
 selection does not replace the native auth, lifecycle PG or browser gates.
 The full chain preserves all 179 main migrations and adds only Identity-owned
 `000169_central_identity_sessions`, `000170_github_connection_consent` and
