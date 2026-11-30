@@ -52,11 +52,11 @@ pg.Client = class extends EventEmitter {
       return { rows: [] };
     }
     await this.emitAt("query");
-    if (sql.startsWith("BEGIN ")) return { rows: [] };
+    if (sql.startsWith("BEGIN ") || sql === "SET LOCAL transaction_timeout = 0; SET LOCAL transaction_timeout = '3000ms'") return { rows: [] };
     if (sql.includes("pg_try_advisory_xact_lock_shared")) {
       return { rows: [{ acquired: f.invalidAclLock ? null : !f.aclBusy }] };
     }
-    if (sql === "select current_user as role") return { rows: [{ role: f.role }] };
+    if (sql === "select current_user as role, session_user as login") return { rows: [{ role: f.role, login: f.login ?? f.role }] };
     if (sql.includes('from public."OutboxEvent"')) {
       historyReads++;
       if (f.unreadableOutbox) throw new Error(secret);
@@ -65,10 +65,20 @@ pg.Client = class extends EventEmitter {
     if (sql.includes("as present")) {
       probes++;
       const name = parameters[0];
-      let allowed = !((f.role === "reviewrouter_api" && (name === 'public."RepositoryConnection"' || name.includes("rr_installation_inventory_advance"))) ||
-        (f.role === "reviewrouter_worker" && (name === 'public."GitHubInstallation"' || name.includes("rr_removed_installation_unselect_repositories") || name.includes("rr_repository_webhook_apply"))));
-      if (f.missingPermission === name) allowed = false;
-      if (f.excessAuthority === name) allowed = true;
+      const privilege = parameters.at(-1);
+      const owner = sql.includes("from pg_catalog.pg_roles reachable");
+      const peer = sql.includes("pg_catalog.to_regrole");
+      const wholeTable = sql.includes("pg_catalog.has_table_privilege(");
+      let allowed;
+      if (owner) allowed = f.reachableHelperOwner === name;
+      else if (peer) allowed = f.peerMembership === name;
+      else if (wholeTable) allowed = f.tableAuthority === privilege;
+      else {
+        allowed = !((f.role === "reviewrouter_api" && ((name === 'public."RepositoryConnection"' && privilege === "UPDATE") || name.includes("rr_installation_inventory_advance"))) ||
+          (f.role === "reviewrouter_worker" && ((name === 'public."GitHubInstallation"' && privilege === "UPDATE") || name.includes("rr_removed_installation_unselect_repositories") || name.includes("rr_repository_webhook_apply"))));
+        if (f.missingPermission === name || f.missingReadColumn === name + "." + parameters[1]) allowed = false;
+        if (f.excessAuthority === name) allowed = true;
+      }
       return { rows: [{ present: f.missingCapability !== name, allowed }] };
     }
     throw new Error(secret);
@@ -86,11 +96,16 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 type Fixture = {
   role?: string;
+  login?: string;
   expectedRole?: string;
   databaseUrl?: string;
   missingCapability?: string;
   missingPermission?: string;
   excessAuthority?: string;
+  reachableHelperOwner?: string;
+  peerMembership?: string;
+  tableAuthority?: "INSERT" | "UPDATE" | "DELETE";
+  missingReadColumn?: string;
   constructorFailure?: boolean;
   connectFailure?: boolean;
   closeFailure?: boolean;
@@ -153,7 +168,7 @@ describe("runtime capability verifier stdin contract", () => {
     const result = runCheck({}, "file");
     expect(result.status, result.stderr).toBe(0);
     expect(result.report?.currentPrivileges.status).toBe("pass");
-    expect(result.state).toEqual({ probes: 51, historyReads: 1, closed: true });
+    expect(result.state).toEqual({ probes: 59, historyReads: 1, closed: true });
   });
 
   it("matches the artifact emitted by the pinned TypeScript compiler", () => {
@@ -166,9 +181,9 @@ describe("runtime capability verifier stdin contract", () => {
   }, 65_000);
 
   it.each([
-    ["reviewrouter_worker", 51],
-    ["reviewrouter_api", 6],
-    ["reviewrouter", 50],
+    ["reviewrouter_worker", 59],
+    ["reviewrouter_api", 22],
+    ["reviewrouter", 61],
   ] as const)(
     "accepts the adopted capabilities for %s from another working directory",
     (role, checked) => {
@@ -268,14 +283,83 @@ describe("runtime capability verifier stdin contract", () => {
     const result = runCheck(input);
     expect(result.status).toBe(1);
     expect(result.report?.currentPrivileges.status).toBe("fail");
-    expect(result.report?.currentPrivileges.failures).toEqual([
-      expect.objectContaining({ code }),
-    ]);
+    expect(result.report?.currentPrivileges.failures).toEqual(
+      Array.from(
+        { length: "missingCapability" in input ? 2 : 1 },
+        () => expect.objectContaining({ code }),
+      ),
+    );
     expect(result.report?.historicalPermissionFailures.status).toBe("clear");
+  });
+
+  it.each(["reviewrouter_api", "reviewrouter_worker"] as const)(
+    "rejects reachable helper owner authority for %s",
+    (role) => {
+      const result = runCheck({
+        role,
+        reachableHelperOwner: repositoryWebhook,
+      });
+      expect(result.status).toBe(1);
+      expect(result.report?.currentPrivileges.failures).toEqual([
+        {
+          code: "unexpected_authority",
+          capability: repositoryWebhook + ".owner",
+          privilege: "USAGE",
+        },
+      ]);
+      expect(result.stdout + result.stderr).not.toContain(canary);
+    },
+  );
+
+  it.each([
+    ["reviewrouter_api", "reviewrouter_worker"],
+    ["reviewrouter_worker", "reviewrouter_api"],
+  ] as const)("rejects %s membership in %s", (role, peerMembership) => {
+    const result = runCheck({ role, peerMembership });
+    expect(result.status).toBe(1);
+    expect(result.report?.currentPrivileges.failures).toEqual([
+      {
+        code: "unexpected_authority",
+        capability: peerMembership,
+        privilege: "MEMBER",
+      },
+    ]);
+  });
+
+  it.each(["INSERT", "UPDATE", "DELETE"] as const)(
+    "rejects worker table-wide %s without losing column checks",
+    (tableAuthority) => {
+      const result = runCheck({ tableAuthority });
+      expect(result.status).toBe(1);
+      expect(result.report?.currentPrivileges.failures).toEqual([
+        {
+          code: "unexpected_authority",
+          capability: 'public."RepositoryConnection"',
+          privilege: tableAuthority,
+        },
+      ]);
+    },
+  );
+
+  it.each([
+    'public."RepositoryConnection".githubRepositoryId',
+    'public."GitHubInstallation".githubInstallationId',
+  ])("requires API binding lookup SELECT for %s", (missingReadColumn) => {
+    const result = runCheck({ role: "reviewrouter_api", missingReadColumn });
+    expect(result.status).toBe(1);
+    expect(result.report?.currentPrivileges.failures).toEqual([
+      {
+        code: "permission_missing",
+        capability: missingReadColumn,
+        privilege: "SELECT",
+      },
+    ]);
   });
 
   it.each([
     [{ expectedRole: "reviewrouter_api" }, "role_mismatch"],
+    [{ role: "reviewrouter", login: "reviewrouter_api" }, "role_mismatch"],
+    [{ role: "reviewrouter_api", login: "reviewrouter" }, "role_mismatch"],
     [{ role: "unqualified_runtime" }, "unknown_role"],
   ] as const)(
     "refuses the wrong role before capability/history probes",

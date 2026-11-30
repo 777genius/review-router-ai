@@ -1,6 +1,7 @@
 // Generated from check-runtime-db-privileges.ts with TypeScript 7.0.2. Do not edit.
 // Maintained source for the self-contained check-runtime-db-privileges.mjs transport.
-// Required source contract: migrations 000169, 000170 and 000171 have been adopted.
+// Required source contract: PostgreSQL 17+ and adopted migrations
+// 000169, 000170 and 000171.
 import { pathToFileURL } from "node:url";
 import pg from "pg";
 const schema = {
@@ -28,6 +29,17 @@ const repositoryWebhook = {
     name: "public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)",
     privilege: "EXECUTE",
 };
+const helperOwnerPrivileges = [
+    inventory,
+    resolution,
+    removal,
+    repositoryWebhook,
+].map((helper) => ({
+    kind: "function_owner",
+    name: helper.name,
+    privilege: "USAGE",
+    forbidden: true,
+}));
 function repositoryColumns(privilege, columns) {
     return columns.map((column) => ({
         kind: "column",
@@ -36,6 +48,31 @@ function repositoryColumns(privilege, columns) {
         privilege,
     }));
 }
+const repositoryWebhookReads = [
+    ...repositoryColumns("SELECT", [
+        "githubRepositoryId",
+        "id",
+        "workspaceId",
+        "installationId",
+        "defaultBranch",
+        "fullName",
+        "lastSyncedAt",
+        "selected",
+        "scmRepositoryIdentityId",
+    ]),
+    {
+        kind: "column",
+        name: 'public."GitHubInstallation"',
+        column: "id",
+        privilege: "SELECT",
+    },
+    {
+        kind: "column",
+        name: 'public."GitHubInstallation"',
+        column: "githubInstallationId",
+        privilege: "SELECT",
+    },
+];
 const worker = [
     schema,
     { kind: "table", name: 'public."RepositoryConnection"', privilege: "INSERT" },
@@ -104,6 +141,20 @@ const worker = [
 export const requiredPrivileges = Object.freeze({
     reviewrouter_worker: [
         ...worker,
+        ...["INSERT", "UPDATE", "DELETE"].map((privilege) => ({
+            kind: "table",
+            name: 'public."RepositoryConnection"',
+            privilege,
+            tableLevel: true,
+            forbidden: true,
+        })),
+        ...helperOwnerPrivileges,
+        {
+            kind: "role",
+            name: "reviewrouter_api",
+            privilege: "MEMBER",
+            forbidden: true,
+        },
         resolution,
         { ...removal, forbidden: true },
         { ...repositoryWebhook, forbidden: true },
@@ -116,6 +167,14 @@ export const requiredPrivileges = Object.freeze({
     ],
     reviewrouter_api: [
         schema,
+        ...repositoryWebhookReads,
+        ...helperOwnerPrivileges,
+        {
+            kind: "role",
+            name: "reviewrouter_worker",
+            privilege: "MEMBER",
+            forbidden: true,
+        },
         resolution,
         removal,
         repositoryWebhook,
@@ -129,7 +188,13 @@ export const requiredPrivileges = Object.freeze({
     ],
     // A standalone owner legitimately retains direct writes. All application paths
     // still need the adopted helper signatures and effective EXECUTE.
-    reviewrouter: [...worker, resolution, removal, repositoryWebhook],
+    reviewrouter: [
+        ...worker,
+        ...repositoryWebhookReads,
+        resolution,
+        removal,
+        repositoryWebhook,
+    ],
 });
 // Historical evidence stays red even after a later processed sync. Only fixed
 // event categories are projected; arbitrary persisted type/message text is not.
@@ -158,16 +223,22 @@ async function probe(client, item) {
     // SQL fragments come only from the fixed capability kind, never caller data.
     const resolver = item.kind === "schema"
         ? "to_regnamespace"
-        : item.kind === "function"
+        : item.kind === "function" || item.kind === "function_owner"
             ? "to_regprocedure"
-            : "to_regclass";
+            : item.kind === "role"
+                ? "to_regrole"
+                : "to_regclass";
     const predicate = item.kind === "schema"
         ? "has_schema_privilege"
         : item.kind === "function"
             ? "has_function_privilege"
             : item.kind === "sequence"
                 ? "has_sequence_privilege"
-                : "has_any_column_privilege";
+                : item.kind === "role"
+                    ? "pg_has_role"
+                    : item.kind === "table" && item.tableLevel
+                        ? "has_table_privilege"
+                        : "has_any_column_privilege";
     const result = item.kind === "column"
         ? await client.query(`
       select a.attnum is not null as present,
@@ -176,10 +247,20 @@ async function probe(client, item) {
       from (select pg_catalog.to_regclass($1) as target) p
       left join pg_catalog.pg_attribute a on a.attrelid = p.target
         and a.attname = $2 and a.attnum > 0 and not a.attisdropped`, [item.name, item.column, item.privilege])
-        : await client.query(`
+        : item.kind === "function_owner"
+            ? await client.query(`
+      select owner.oid is not null as present,
+        case when owner.oid is null then false else exists (
+          select 1 from pg_catalog.pg_roles reachable
+          where pg_catalog.pg_has_role(session_user, reachable.oid, 'SET')
+            and pg_catalog.pg_has_role(reachable.oid, owner.proowner, $2)
+        ) end as allowed
+      from (select pg_catalog.to_regprocedure($1) as target) p
+      left join pg_catalog.pg_proc owner on owner.oid = p.target`, [item.name, item.privilege])
+            : await client.query(`
       select target is not null as present,
         case when target is null then false
-          else pg_catalog.${predicate}(current_user, target, $2) end as allowed
+          else pg_catalog.${predicate}(${item.kind === "role" ? "session_user" : "current_user"}, target, $2) end as allowed
       from (select pg_catalog.${resolver}($1) as target) p`, [item.name, item.privilege]);
     const row = result.rows[0];
     if (!row ||
@@ -198,7 +279,12 @@ async function probe(client, item) {
     return code
         ? {
             code,
-            capability: item.name + (item.column ? "." + item.column : ""),
+            capability: item.name +
+                (item.kind === "function_owner"
+                    ? ".owner"
+                    : item.column
+                        ? "." + item.column
+                        : ""),
             privilege: item.privilege,
         }
         : null;
@@ -220,14 +306,16 @@ export async function checkRuntimePrivileges(client, expectedRole) {
         });
         await client.connect();
         phase = "query_failed";
-        const current = (await client.query("select current_user as role")).rows[0]?.role;
+        const identity = (await client.query("select current_user as role, session_user as login")).rows[0];
+        const current = identity?.role;
         if (typeof current !== "string" ||
             !Object.hasOwn(requiredPrivileges, current)) {
             report.failure ??= "unknown_role";
             return report;
         }
         report.role = current;
-        if (expectedRole && current !== expectedRole) {
+        if (identity?.login !== current ||
+            (expectedRole && current !== expectedRole)) {
             report.failure ??= "role_mismatch";
             return report;
         }
@@ -235,6 +323,9 @@ export async function checkRuntimePrivileges(client, expectedRole) {
         // Catalog ACL checks do not use a REPEATABLE READ transaction snapshot.
         await client.query("BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY");
         transactionOpen = true;
+        // Bound the whole PostgreSQL 17+ critical section below the writer's
+        // five-second budget. Restart a longer timer active at transaction start.
+        await client.query("SET LOCAL transaction_timeout = 0; SET LOCAL transaction_timeout = '3000ms'");
         const aclLock = await client.query("select pg_catalog.pg_try_advisory_xact_lock_shared(1381126735, 1129271120) as acquired");
         const acquired = aclLock.rows[0]?.acquired;
         if (typeof acquired !== "boolean")

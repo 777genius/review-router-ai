@@ -177,12 +177,28 @@ SQL
 }
 # PG17 INHERIT and SET are independent membership capabilities.
 deny_inherited_owner_authority() {
-  local phase="$1" protected_owner="$2" runtime_role="$3"
+  local phase="$1" protected_owner="$2" runtime_role="$3" membership="${4:-usage}"
   local label="$phase-$protected_owner-$runtime_role"
+  local expected_usage=t expected_update=t switch_role=false effective_role="$runtime_role"
   local observed
-  database -v protected_owner="$protected_owner" -v runtime_role="$runtime_role" > /dev/null <<'SQL'
+  if [ "$membership" = mixed ]; then
+    [ "$runtime_role" = reviewrouter_api ] || fail "mixed owner fixture requires the dedicated API role"
+    label="$label-mixed"
+    expected_usage=f; expected_update=f; switch_role=true; effective_role=rr_mixed_owner_bridge
+  elif [ "$membership" != usage ]; then
+    fail "unsupported protected-owner membership mode"
+  fi
+  if [ "$membership" = mixed ]; then
+    database -v protected_owner="$protected_owner" -v runtime_role="$runtime_role" > /dev/null <<'SQL'
+CREATE ROLE rr_mixed_owner_bridge NOLOGIN;
+GRANT :"protected_owner" TO rr_mixed_owner_bridge WITH ADMIN FALSE, INHERIT TRUE, SET FALSE;
+GRANT rr_mixed_owner_bridge TO :"runtime_role" WITH ADMIN FALSE, INHERIT FALSE, SET TRUE;
+SQL
+  else
+    database -v protected_owner="$protected_owner" -v runtime_role="$runtime_role" > /dev/null <<'SQL'
 GRANT :"protected_owner" TO :"runtime_role" WITH ADMIN FALSE, INHERIT TRUE, SET FALSE;
 SQL
+  fi
   observed="$(database -U "$runtime_role" -v protected_owner="$protected_owner" -qAt <<'SQL'
 SELECT session_user, current_user,
   pg_catalog.pg_has_role(current_user, :'protected_owner'::regrole, 'USAGE'),
@@ -190,14 +206,19 @@ SELECT session_user, current_user,
   pg_catalog.has_column_privilege(current_user, 'public."RepositoryConnection"', 'name', 'UPDATE');
 SQL
 )"
-  [ "$observed" = "$runtime_role|$runtime_role|t|f|t" ] ||
-    fail "$label did not establish inherited owner writes without SET ROLE ($observed)"
-  [ "$(database -U "$runtime_role" -qAt <<'SQL'
+  [ "$observed" = "$runtime_role|$runtime_role|$expected_usage|f|$expected_update" ] ||
+    fail "$label did not establish the exact protected-owner reachability ($observed)"
+  [ "$(database -U "$runtime_role" -qAt -v runtime_role="$runtime_role" \
+    -v effective_role="$effective_role" -v switch_role="$switch_role" <<'SQL'
 BEGIN;
+\if :switch_role
+SET LOCAL ROLE :"effective_role";
+\endif
+SELECT session_user=:'runtime_role' AND current_user=:'effective_role';
 UPDATE public."RepositoryConnection" SET name=name WHERE id='repo-webhook-acl' RETURNING 1;
 ROLLBACK;
 SQL
-)" = 1 ] || fail "$label inherited write precondition did not reach the actual row"
+)" = $'t\n1' ] || fail "$label owner write precondition did not reach the actual row"
   if [ "$phase" = post_acl ]; then
     reintroduce_worker_write_drift
     if apply_grant; then fail "$label inherited owner authority was accepted"; fi
@@ -213,9 +234,16 @@ SQL
       fail "$label canonical ACL failed for an unrelated reason"
   fi
   # The production check refuses authority; fixture cleanup removes the bad edge.
-  database -v protected_owner="$protected_owner" -v runtime_role="$runtime_role" > /dev/null <<'SQL'
+  if [ "$membership" = mixed ]; then
+    database -v runtime_role="$runtime_role" > /dev/null <<'SQL'
+REVOKE rr_mixed_owner_bridge FROM :"runtime_role";
+DROP ROLE rr_mixed_owner_bridge;
+SQL
+  else
+    database -v protected_owner="$protected_owner" -v runtime_role="$runtime_role" > /dev/null <<'SQL'
 REVOKE :"protected_owner" FROM :"runtime_role";
 SQL
+  fi
   observed="$(database -U "$runtime_role" -v protected_owner="$protected_owner" -qAt <<'SQL'
 SELECT pg_catalog.pg_has_role(current_user, :'protected_owner'::regrole, 'USAGE'),
   pg_catalog.pg_has_role(current_user, :'protected_owner'::regrole, 'SET');
@@ -233,6 +261,133 @@ SQL
   fi
   webhook_execute_narrow
   echo "ok - $label rejects inherited owner authority and recovers without wider grants"
+}
+
+# Cross-profile membership defeats distinct grantees even without owner access.
+deny_cross_runtime_authority() {
+  local phase="$1" runtime_role="$2" peer="$3" membership="$4"
+  local label="$phase-$runtime_role-$peer-$membership"
+  local inherit_option=false set_option=false switch_role=false
+  local expected_usage=f expected_set=f effective_role="$runtime_role"
+  local helper webhook_probe observed before
+  case "$membership" in
+    usage) inherit_option=true; expected_usage=t ;;
+    set) set_option=true; expected_set=t; switch_role=true; effective_role="$peer" ;;
+    mixed) switch_role=true; effective_role=rr_cross_runtime_bridge ;;
+    *) fail "unsupported cross-runtime membership mode" ;;
+  esac
+  if [ "$peer" = reviewrouter_api ]; then
+    helper='public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)'
+    webhook_probe=true
+  elif [ "$peer" = reviewrouter_worker ]; then
+    helper='public.rr_installation_inventory_advance(text,text,bigint)'
+    webhook_probe=false
+  else
+    fail "unsupported cross-runtime peer"
+  fi
+  if [ "$membership" = mixed ]; then
+    database -v peer="$peer" -v runtime_role="$runtime_role" > /dev/null <<'SQL'
+CREATE ROLE rr_cross_runtime_bridge NOLOGIN;
+GRANT :"peer" TO rr_cross_runtime_bridge WITH ADMIN FALSE, INHERIT TRUE, SET FALSE;
+GRANT rr_cross_runtime_bridge TO :"runtime_role" WITH ADMIN FALSE, INHERIT FALSE, SET TRUE;
+SQL
+  else
+    database -v peer="$peer" -v runtime_role="$runtime_role" \
+      -v inherit_option="$inherit_option" -v set_option="$set_option" > /dev/null <<'SQL'
+GRANT :"peer" TO :"runtime_role" WITH ADMIN FALSE, INHERIT :inherit_option, SET :set_option;
+SQL
+  fi
+  observed="$(database -U "$runtime_role" -v peer="$peer" -v helper="$helper" -qAt <<'SQL'
+SELECT session_user, current_user,
+  pg_catalog.pg_has_role(current_user, :'peer'::regrole, 'MEMBER'),
+  pg_catalog.pg_has_role(current_user, :'peer'::regrole, 'USAGE'),
+  pg_catalog.pg_has_role(current_user, :'peer'::regrole, 'SET'),
+  pg_catalog.has_function_privilege(current_user, :'helper', 'EXECUTE');
+SQL
+)"
+  [ "$observed" = "$runtime_role|$runtime_role|t|$expected_usage|$expected_set|$expected_usage" ] ||
+    fail "$label did not establish the exact LOGIN membership precondition ($observed)"
+  before="$(owner -qAt -c "SELECT name FROM public.\"RepositoryConnection\" WHERE id='repo-webhook-acl'")"
+  observed="$(database -U "$runtime_role" -qAt -v runtime_role="$runtime_role" \
+    -v effective_role="$effective_role" -v switch_role="$switch_role" \
+    -v helper="$helper" -v webhook_probe="$webhook_probe" <<'SQL'
+BEGIN;
+\if :switch_role
+SET LOCAL ROLE :"effective_role";
+\endif
+SELECT session_user=:'runtime_role' AND current_user=:'effective_role'
+  AND pg_catalog.has_function_privilege(current_user, :'helper', 'EXECUTE');
+\if :webhook_probe
+UPDATE public."GitHubWebhookFence" SET "effectTransactionId"=txid_current()
+  WHERE "deliveryId"='repository-webhook-acl';
+SELECT public.rr_repository_webhook_apply(
+  'repository-webhook-acl',repeat('a',64),repeat('b',64),1,repeat('c',64),
+  'repo-webhook-acl','workspace-1','installation-webhook',NULL,
+  (SELECT "lastSyncedAt" FROM public."RepositoryConnection" WHERE id='repo-webhook-acl'),
+  (SELECT selected FROM public."RepositoryConnection" WHERE id='repo-webhook-acl'),
+  (clock_timestamp() AT TIME ZONE 'UTC')::timestamp,
+  '{"kind":"metadata","fields":{"name":"cross-runtime-probe"}}'::jsonb);
+\else
+UPDATE public."RepositoryConnection" SET name='cross-runtime-probe'
+  WHERE id='repo-webhook-acl' RETURNING 1;
+\endif
+SELECT name='cross-runtime-probe' FROM public."RepositoryConnection" WHERE id='repo-webhook-acl';
+ROLLBACK;
+SQL
+)"
+  [ "$observed" = $'t\n1\nt' ] ||
+    fail "$label did not exercise the peer authority through the actual LOGIN ($observed)"
+  [ "$(owner -qAt -c "SELECT name FROM public.\"RepositoryConnection\" WHERE id='repo-webhook-acl'")" = "$before" ] ||
+    fail "$label positive precondition did not roll back"
+  if [ "$phase" = post_acl ]; then
+    reintroduce_worker_write_drift
+    if apply_grant; then fail "$label cross-runtime membership was accepted"; fi
+    cp "$WORK/grant.log" "$WORK/$label.log"
+  else
+    if { echo 'BEGIN; SET LOCAL ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'COMMIT;'; } |
+      database > "$WORK/$label.log" 2>&1; then
+      fail "$label canonical ACL accepted cross-runtime membership"
+    fi
+  fi
+  grep -Eq 'ERROR:[[:space:]]+P0001: installation runtime role boundary incompatible' "$WORK/$label.log" ||
+    fail "$label failed without the cross-runtime boundary refusal"
+  # Only the disposable fixture removes the injected edge; production refuses it.
+  if [ "$membership" = mixed ]; then
+    database -v runtime_role="$runtime_role" > /dev/null <<'SQL'
+REVOKE rr_cross_runtime_bridge FROM :"runtime_role";
+DROP ROLE rr_cross_runtime_bridge;
+SQL
+  else
+    database -v peer="$peer" -v runtime_role="$runtime_role" > /dev/null <<'SQL'
+REVOKE :"peer" FROM :"runtime_role";
+SQL
+  fi
+  [ "$(database -U "$runtime_role" -qAt -c "SELECT pg_catalog.pg_has_role(current_user, '$peer', 'MEMBER')")" = f ] ||
+    fail "$label membership survived fixture cleanup"
+  if [ "$phase" = post_acl ]; then
+    worker_write_absent "$label"
+    apply_grant || fail "$label post-ACL recovery failed"
+  else
+    webhook_execute_narrow
+    { echo 'BEGIN; SET LOCAL ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'COMMIT;'; } |
+      database > "$WORK/$label-recovered.log" 2>&1 ||
+      fail "$label canonical ACL recovery failed"
+  fi
+  webhook_execute_narrow
+  [ "$(owner -qAt -c "SELECT
+    has_function_privilege('reviewrouter_worker','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE'),
+    has_function_privilege('reviewrouter_api','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE'),
+    has_function_privilege('reviewrouter_api','public.rr_removed_installation_unselect_repositories(text)','EXECUTE'),
+    has_function_privilege('reviewrouter_worker','public.rr_removed_installation_unselect_repositories(text)','EXECUTE')")" = 't|f|t|f' ] ||
+    fail "$label did not restore the qualified helper role matrix"
+  echo "ok - $label rejects cross-runtime role authority and recovers"
+}
+deny_cross_runtime_matrix() {
+  local membership
+  for membership in usage set; do
+    deny_cross_runtime_authority "$1" reviewrouter_worker reviewrouter_api "$membership"
+    deny_cross_runtime_authority "$1" reviewrouter_api reviewrouter_worker "$membership"
+  done
 }
 
 test -r "$GRANT_SQL" || fail "grant SQL is not readable"
@@ -584,6 +739,8 @@ if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
   for runtime_role in reviewrouter_api reviewrouter_worker; do
     deny_inherited_owner_authority canonical_modern reviewrouter_release_schema_owner "$runtime_role"
   done
+  deny_cross_runtime_matrix canonical_modern
+  deny_inherited_owner_authority canonical_modern reviewrouter_release_schema_owner reviewrouter_api mixed
 fi
 echo "ok - canonical webhook owner repeats API-only ACL and refuses security drift"
 # Compare every grant tuple independently of PostgreSQL ACL array ordering.
@@ -622,11 +779,14 @@ if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
   for runtime_role in reviewrouter_api reviewrouter_worker; do
     deny_inherited_owner_authority canonical_legacy reviewrouter "$runtime_role"
   done
+  deny_cross_runtime_matrix canonical_legacy
+  deny_inherited_owner_authority canonical_legacy reviewrouter reviewrouter_api mixed
 fi
 for protected_owner in reviewrouter_release_schema_owner reviewrouter; do
   for runtime_role in reviewrouter_api reviewrouter_web reviewrouter_worker reviewrouter_codex_effect_authority reviewrouter_comment_token_custody; do
     deny_inherited_owner_authority post_acl "$protected_owner" "$runtime_role"
   done
+  deny_inherited_owner_authority post_acl "$protected_owner" reviewrouter_api mixed
 done
 # Effective role reachability also covers an indirect inheritance chain.
 database > /dev/null <<'SQL'
@@ -635,6 +795,27 @@ GRANT reviewrouter TO rr_inherited_owner_bridge WITH ADMIN FALSE, INHERIT TRUE, 
 SQL
 deny_inherited_owner_authority post_acl rr_inherited_owner_bridge reviewrouter_api
 database -c 'DROP ROLE rr_inherited_owner_bridge' > /dev/null
+deny_cross_runtime_matrix post_acl
+deny_cross_runtime_authority post_acl reviewrouter_worker reviewrouter_api mixed
+# A dormant legacy-owner edge conveys no effective authority and remains valid.
+database > /dev/null <<'SQL'
+GRANT reviewrouter TO reviewrouter_api WITH ADMIN FALSE, INHERIT FALSE, SET FALSE;
+SQL
+[ "$(database -U reviewrouter_api -qAt -c "SELECT session_user, current_user,
+  pg_has_role(current_user,'reviewrouter','MEMBER'),
+  pg_has_role(current_user,'reviewrouter','USAGE'),
+  pg_has_role(current_user,'reviewrouter','SET'),
+  has_column_privilege(current_user,'public.\"RepositoryConnection\"','name','UPDATE')")" = 'reviewrouter_api|reviewrouter_api|t|f|f|f' ] ||
+  fail "dormant legacy-owner edge unexpectedly conveys authority"
+if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
+  { echo 'BEGIN; SET LOCAL ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'COMMIT;'; } |
+    database > "$WORK/dormant-owner-canonical.log" 2>&1 || fail "canonical ACL rejected dormant legacy-owner membership"
+fi
+apply_grant || fail "post-ACL rejected dormant legacy-owner membership"
+webhook_execute_narrow
+database -c "REVOKE reviewrouter FROM reviewrouter_api" > /dev/null
+webhook_execute_narrow
+echo "ok - dormant legacy-owner membership remains qualified without effective writes"
 webhook_metadata_applies legacy-repeat
 echo "ok - legacy webhook owner repeats API-only ACL without direct repository UPDATE"
 worker > /dev/null <<'SQL'

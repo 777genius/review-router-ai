@@ -130,7 +130,8 @@ deadline or provider-specific classification was changed by this instrumentation
 The verifier is delivered only after
 [#1040](https://github.com/777genius/review-router-ai/pull/1040)
 is integrated and migrations 169/170, this task's migration 171 and their
-canonical grants are installed for the target release. Use the exact generated
+canonical grants are installed for the target release on PostgreSQL 17 or newer.
+Use the exact generated
 `scripts/check-runtime-db-privileges.mjs`
 through the existing release procedure. `deploy/hetzner/release.sh verify`
 checks fleet identity/state, then runs the same self-contained checker bytes from
@@ -138,13 +139,19 @@ stdin in the inspected API and worker containers, in that order. It requires
 `REVIEW_ROUTER_EXPECT_DB_ROLE=reviewrouter_api` and `reviewrouter_worker`
 respectively. An API check failure stops before the worker probe; a nonzero result
 from either role prevents the readiness check. Both role results must pass for
-release verification to succeed.
+release verification to succeed. The current role must match the authenticated
+session role even when no expected-role option is supplied; initializing a
+dedicated login with SET ROLE cannot select the standalone-owner exemption.
 
 For the dedicated API role, require the resolution-lock, removed-installation and
-fenced repository-webhook helper EXECUTE privileges. Deny effective UPDATE on every
-RepositoryConnection column. For the worker, require every INSERT and UPDATE column
-listed in `deploy/hetzner/db-grants/worker-repository-sync.sql`, plus inventory and
-resolution-lock EXECUTE. Preserve its intentional direct-write restrictions.
+fenced repository-webhook helper EXECUTE privileges. Check the nine repository
+binding SELECT columns and two related installation SELECT columns used by the
+webhook handler, while denying effective UPDATE on every RepositoryConnection
+column. The shared role requires those same binding reads. For the worker, require
+every INSERT and UPDATE column listed in
+`deploy/hetzner/db-grants/worker-repository-sync.sql`, plus inventory and
+resolution-lock EXECUTE. Separately reject table-wide INSERT, UPDATE and DELETE;
+valid narrow column grants do not justify broader table authority.
 Removal and the new repository-webhook mutation remain API-only. The verifier
 requires migrations 169/170 from #1040 and this task's additive migration 171; a
 missing adopted helper is a failure, never an optional runtime fallback. Include
@@ -152,10 +159,24 @@ inherited and column-level privileges.
 The shared self-hosted role may own tables; dedicated-role negative assertions
 must not be imposed on that supported owner.
 
+Dedicated logins must not obtain an adopted helper owner's privileges directly or
+by switching to a role that inherits them. The checker resolves each helper's
+actual owner; canonical and post-ACL handoffs apply the same effective-path rule.
+An inactive legacy owner membership with both SET and INHERIT disabled remains
+accepted. Membership between the API and worker profiles is prohibited, including
+indirect or inactive edges, consistently with their existing canonical topology.
+The checker also evaluates those memberships from the authenticated session role.
+
 Each invocation uses a read-only READ COMMITTED transaction and acquires the shared
 transaction advisory lock `(1381126735, 1129271120)` before inspecting capabilities.
 It holds this lock through all privilege and historical queries, then releases it
-during rollback and connection cleanup. The canonical runtime-grant SQL application
+during rollback and connection cleanup. Before taking the lock, it resets and sets
+PostgreSQL's transaction timeout to three seconds, below the canonical writer's
+five-second lock budget. This server-side deadline bounds the whole transaction,
+including a blocked historical read, and terminates only the checker connection.
+It releases locks independently of queued client queries or rollback. A deadline
+failure is non-PASS with the existing bounded error code; no raw PostgreSQL message
+is projected. The canonical runtime-grant SQL application
 and `worker-repository-sync.sql` take the matching exclusive lock. Their ACL changes
 cannot interleave with one check. A false lock result produces
 `acl_change_in_progress`; a malformed lock result produces `query_failed`. Both stop

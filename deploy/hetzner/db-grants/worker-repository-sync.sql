@@ -157,6 +157,11 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'worker must remain an unprivileged login role';
   END IF;
+  -- Runtime profiles are separate principals, including indirect memberships.
+  -- MEMBER also rejects a SET-to-intermediate plus inherited-peer authority.
+  IF pg_catalog.pg_has_role('reviewrouter_worker', 'reviewrouter_api', 'MEMBER')
+    OR pg_catalog.pg_has_role('reviewrouter_api', 'reviewrouter_worker', 'MEMBER')
+  THEN RAISE EXCEPTION 'installation runtime role boundary incompatible'; END IF;
 END
 $$;
 
@@ -309,11 +314,12 @@ BEGIN
                            'public."RepositoryConnection"'::regclass,
                            'public."RepositoryInventoryGeneration"'::regclass)
       AND relation.relowner <> 'reviewrouter'::regrole
-  ) OR pg_catalog.pg_has_role('reviewrouter_worker', 'reviewrouter_release_schema_owner', 'SET')
-    OR pg_catalog.pg_has_role('reviewrouter_worker', 'reviewrouter_release_schema_owner', 'USAGE')
-    OR pg_catalog.pg_has_role('reviewrouter_api', 'reviewrouter_release_schema_owner', 'SET')
-    OR pg_catalog.pg_has_role('reviewrouter_api', 'reviewrouter_release_schema_owner', 'USAGE')
-  THEN RAISE EXCEPTION 'installation runtime owner authority incompatible'; END IF;
+  ) OR EXISTS (
+    SELECT 1 FROM pg_catalog.pg_roles reachable
+    CROSS JOIN pg_catalog.unnest(ARRAY['reviewrouter_worker','reviewrouter_api']) AS runtime(role_name)
+    WHERE pg_catalog.pg_has_role(runtime.role_name, reachable.oid, 'SET')
+      AND pg_catalog.pg_has_role(reachable.oid, 'reviewrouter_release_schema_owner', 'USAGE')
+  ) THEN RAISE EXCEPTION 'installation runtime owner authority incompatible'; END IF;
 
   IF EXISTS (SELECT 1 FROM pg_catalog.pg_proc WHERE oid IN (inventory, removal)
              AND proowner <> 'reviewrouter'::regrole) THEN
@@ -379,10 +385,10 @@ BEGIN
     SELECT 1 FROM pg_catalog.unnest(ARRAY['reviewrouter_api','reviewrouter_web',
       'reviewrouter_worker','reviewrouter_codex_effect_authority',
       'reviewrouter_comment_token_custody']) AS runtime(role_name)
-    WHERE pg_catalog.pg_has_role(runtime.role_name, 'reviewrouter_release_schema_owner', 'SET')
-      OR pg_catalog.pg_has_role(runtime.role_name, 'reviewrouter_release_schema_owner', 'USAGE')
-      OR pg_catalog.pg_has_role(runtime.role_name, 'reviewrouter', 'SET')
-      OR pg_catalog.pg_has_role(runtime.role_name, 'reviewrouter', 'USAGE')
+    CROSS JOIN pg_catalog.pg_roles reachable
+    WHERE pg_catalog.pg_has_role(runtime.role_name, reachable.oid, 'SET')
+      AND (pg_catalog.pg_has_role(reachable.oid, 'reviewrouter_release_schema_owner', 'USAGE')
+        OR pg_catalog.pg_has_role(reachable.oid, 'reviewrouter', 'USAGE'))
   ) THEN RAISE EXCEPTION 'repository webhook runtime owner authority incompatible'; END IF;
 
   IF (SELECT proowner FROM pg_catalog.pg_proc WHERE oid = target) <> 'reviewrouter'::regrole THEN
