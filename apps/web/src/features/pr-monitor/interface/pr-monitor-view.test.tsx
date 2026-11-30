@@ -530,77 +530,94 @@ describe("PR Monitor interactions", () => {
       ).toBeNull();
     },
   );
-  it("retains incomplete attempt and job history without restoring removed runs", async () => {
-    const complete = snapshot();
-    const run: PullRequestSnapshot["runs"][number] = {
-      id: 50,
-      workflowId: 6,
-      attempt: 2,
-      name: "Verify",
-      headSha: complete.pullRequest.headSha,
-      status: "completed",
-      conclusion: "success",
-      createdAt: now,
-      startedAt: now,
-      updatedAt: now,
-      url: "https://github.com/fixture/sample/actions/runs/50",
-      jobs: [
-        {
-          id: 92,
-          name: "Saved matrix job",
-          status: "completed",
-          conclusion: "success",
-          createdAt: now,
-          startedAt: now,
-          completedAt: now,
-          url: null,
+  it.each([false, true])(
+    "retains attempt and job history (truncated: %s)",
+    async (truncated) => {
+      const complete = snapshot();
+      const run: PullRequestSnapshot["runs"][number] = {
+        id: 50,
+        workflowId: 6,
+        attempt: 2,
+        name: "Verify",
+        headSha: complete.pullRequest.headSha,
+        status: "completed",
+        conclusion: "success",
+        createdAt: now,
+        startedAt: now,
+        updatedAt: now,
+        url: "https://github.com/fixture/sample/actions/runs/50",
+        jobs: [
+          {
+            id: 92,
+            name: "Saved matrix job",
+            status: "completed",
+            conclusion: "success",
+            createdAt: now,
+            startedAt: now,
+            completedAt: now,
+            url: null,
+          },
+        ],
+      };
+      let observation: PullRequestSnapshot = {
+        ...complete,
+        runs: [
+          { ...run, attempt: 1, jobs: [] },
+          run,
+          { ...run, id: 51, jobs: [] },
+        ],
+      };
+      fetcher.mockImplementation(async (url: string) =>
+        response(url.includes("/snapshot?") ? observation : page()),
+      );
+      const view = setup({ initialNumber: 3 });
+      await screen.findByText("Saved matrix job");
+      await screen.findByRole("region", { name: "Workflow run 51 attempt 2" });
+      await waitFor(() => expect(view.client.isFetching()).toBe(0));
+      observation = {
+        ...complete,
+        runs: [{ ...run, jobs: [] }],
+        coverage: {
+          ...complete.coverage,
+          jobs: "partial",
+          workflows: truncated ? "partial" : "complete",
         },
-      ],
-    };
-    let observation: PullRequestSnapshot = {
-      ...complete,
-      runs: [
-        { ...run, attempt: 1, jobs: [] },
-        run,
-        { ...run, id: 51, jobs: [] },
-      ],
-    };
-    fetcher.mockImplementation(async (url: string) =>
-      response(url.includes("/snapshot?") ? observation : page()),
-    );
-    const view = setup({ initialNumber: 3 });
-    await screen.findByText("Saved matrix job");
-    await screen.findByRole("region", { name: "Workflow run 51 attempt 2" });
-    await waitFor(() => expect(view.client.isFetching()).toBe(0));
-    observation = {
-      ...complete,
-      runs: [{ ...run, jobs: [] }],
-      coverage: { ...complete.coverage, jobs: "partial" },
-      issues: [
-        {
-          section: "workflows",
-          code: "offline",
-          message: "An earlier attempt could not be read.",
-          retryAt: null,
-        },
-      ],
-    };
-    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
-    await screen.findByRole("complementary", { name: "Incomplete data" });
-    expect(screen.getByText("Saved matrix job")).toBeTruthy();
-    expect(
-      screen.getByRole("region", { name: "Workflow run 50 attempt 1" }),
-    ).toBeTruthy();
-    expect(
-      screen.queryByRole("region", { name: "Workflow run 51 attempt 2" }),
-    ).toBeNull();
-    await waitFor(() => expect(view.client.isFetching()).toBe(0));
-    observation = complete;
-    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
-    await waitFor(() =>
-      expect(screen.queryByText("Saved matrix job")).toBeNull(),
-    );
-  });
+        issues: [
+          ...(truncated
+            ? [
+                {
+                  section: "workflows",
+                  code: "truncated",
+                  message: "Workflow list truncated.",
+                  retryAt: null,
+                } as const,
+              ]
+            : []),
+          {
+            section: "workflows",
+            code: "offline",
+            message: "An earlier attempt could not be read.",
+            retryAt: null,
+          },
+        ],
+      };
+      fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+      await screen.findByRole("complementary", { name: "Incomplete data" });
+      expect(screen.getByText("Saved matrix job")).toBeTruthy();
+      expect(
+        screen.getByRole("region", { name: "Workflow run 50 attempt 1" }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole("region", { name: "Workflow run 51 attempt 2" }),
+      ).toBeNull();
+      await waitFor(() => expect(view.client.isFetching()).toBe(0));
+      observation = complete;
+      fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+      await waitFor(() =>
+        expect(screen.queryByText("Saved matrix job")).toBeNull(),
+      );
+    },
+  );
   it.each(["reader-error", "partial-snapshot"])(
     "clears previously rendered private data after GitHub permission loss: %s",
     async (mode) => {

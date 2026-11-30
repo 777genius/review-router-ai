@@ -289,7 +289,10 @@ function retainPartialSnapshot(
         }));
   const observedRunIds = new Set(runs.map((run) => run.id));
   const savedRuns =
-    current.coverage.workflows === "complete"
+    current.coverage.workflows === "complete" ||
+    current.issues.some(
+      (issue) => issue.section === "workflows" && issue.code === "truncated",
+    )
       ? previous.runs.filter((run) => observedRunIds.has(run.id))
       : previous.runs;
   return {

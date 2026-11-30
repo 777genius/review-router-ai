@@ -130,3 +130,29 @@ it("does not acknowledge a skipped reconciliation", async () => {
   });
   expect(view.result.current.reconciledRevision).toBe("read");
 });
+
+it("does not acknowledge a synchronous reconciliation failure and recovers", async () => {
+  const view = setup();
+  view.invalidate.mockImplementationOnce(() => {
+    throw new Error("TEST reconciliation failure");
+  });
+  const source = FixtureEvents.instances[0]!;
+  await act(async () => {
+    source.dispatchEvent(
+      new MessageEvent("invalidate", {
+        data: JSON.stringify({ revision: "failed" }),
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(120);
+  });
+  expect(view.result.current.reconciledRevision).toBeNull();
+  await act(async () => {
+    source.dispatchEvent(
+      new MessageEvent("invalidate", {
+        data: JSON.stringify({ revision: "recovered" }),
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(120);
+  });
+  expect(view.result.current.reconciledRevision).toBe("recovered");
+});

@@ -34,7 +34,7 @@ export function usePrMonitorEvents(
       pending = setTimeout(() => {
         if (stopped) return;
         const dispatched = revision;
-        void Promise.resolve(onInvalidate()).then(
+        void (async () => onInvalidate())().then(
           (completed) => {
             if (completed && !stopped && revision === dispatched)
               setReconciledRevision(dispatched);

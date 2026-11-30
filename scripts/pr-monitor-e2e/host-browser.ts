@@ -164,26 +164,35 @@ const failedNavigations: string[] = [];
 
 async function seedRepository() {
   assert(database, "Database fixture must be started before repository seed");
-  await withDatabase(database.databaseUrl, async (client) => {
-    await client.query(
-      'UPDATE "GitHubInstallation" SET status=\'active\' WHERE "githubInstallationId"=$1 AND "workspaceId"=$2',
-      [installationId, scope.workspaceId],
-    );
-    await client.query(
-      `INSERT INTO "RepositoryConnection"
-      (id, "workspaceId", "externalRepositoryId", "installationId", "githubRepositoryId", owner, name, "fullName", "defaultBranch", visibility, "updatedAt")
-      VALUES ($1,$2,$3,'rr-e2e-install-alpha-suspended',$4,$5,$6,$7,'main','private',NOW())`,
-      [
-        scope.repositoryId,
-        scope.workspaceId,
-        String(repositoryId),
-        repositoryId,
-        repository.owner,
-        repository.repo,
-        `${repository.owner}/${repository.repo}`,
-      ],
-    );
-  });
+  await withDatabase(
+    database.databaseUrl,
+    async (client) => {
+      await client.query(
+        'UPDATE "GitHubInstallation" SET status=\'active\' WHERE "githubInstallationId"=$1 AND "workspaceId"=$2',
+        [installationId, scope.workspaceId],
+      );
+      await client.query(
+        `INSERT INTO "RepositoryConnection"
+        (id, "workspaceId", "externalRepositoryId", "installationId", "githubRepositoryId", owner, name, "fullName", "defaultBranch", visibility, "updatedAt")
+        VALUES ($1,$2,$3,'rr-e2e-install-alpha-suspended',$4,$5,$6,$7,'main','private',NOW())`,
+        [
+          scope.repositoryId,
+          scope.workspaceId,
+          String(repositoryId),
+          repositoryId,
+          repository.owner,
+          repository.repo,
+          `${repository.owner}/${repository.repo}`,
+        ],
+      );
+    },
+    {
+      connectionTimeoutMillis: 5_000,
+      statement_timeout: 5_000,
+      lock_timeout: 3_000,
+      query_timeout: 7_000,
+    },
+  );
 }
 
 async function startWebhook() {
