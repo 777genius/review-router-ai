@@ -32,3 +32,6 @@ test-results
 ai-docs/design/impeccable/reference
 ai-docs/design/impeccable/LICENSE
 ai-docs/design/impeccable/NOTICE.md
+
+# Generated with pinned TypeScript; generator --check verifies exact bytes.
+scripts/check-runtime-db-privileges.mjs

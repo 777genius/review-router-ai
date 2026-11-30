@@ -378,6 +378,23 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
+  // Admit the exact repository webhook tail only after installation authority.
+  const repositoryWebhookAuthorityMigration = catalog.find(
+    (row) =>
+      row.migrationName === "000171_repository_webhook_mutation_authority",
+  );
+  if (repositoryWebhookAuthorityMigration) {
+    if (
+      ![176, 179].includes(catalog.length) ||
+      catalog.at(-1) !== repositoryWebhookAuthorityMigration ||
+      catalog.at(-2)?.migrationName !==
+        "000170_installation_runtime_authority" ||
+      repositoryWebhookAuthorityMigration.checksum !==
+        "9d6efe05155843520a4cad347e0827f65f76b9adcbb07965e6803fef7bb47ae2"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
   // Admit the exact installation authority tail in checkout175 and merged178.
   const installationAuthorityMigration = catalog.find(
     (row) => row.migrationName === "000170_installation_runtime_authority",

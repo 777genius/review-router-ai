@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   emitFailureDiagnostic,
+  emitGitHubWebhookFailureDiagnostic,
   projectFailureDiagnostic,
+  projectGitHubWebhookFailureDiagnostic,
   type FailureDiagnosticContext,
+  type GitHubWebhookFailureDiagnosticContext,
 } from "./failure-diagnostic";
 
 const context: FailureDiagnosticContext = {
@@ -29,6 +32,16 @@ describe("bounded failure diagnostic projection", () => {
       { category: "permission_denied", sqlState: "42501" },
     ],
     [{ cause: { code: "40001" } }, { category: "database", sqlState: "40001" }],
+    [
+      {
+        meta: {
+          driverAdapterError: {
+            cause: { originalCode: "42501", originalMessage: privateValue },
+          },
+        },
+      },
+      { category: "permission_denied", sqlState: "42501" },
+    ],
     [
       { code: "ECONNRESET" },
       { category: "transport", transportCode: "ECONNRESET" },
@@ -81,6 +94,64 @@ describe("bounded failure diagnostic projection", () => {
     ).not.toContain(privateValue);
   });
 
+  it.each(["driverAdapterError", "cause", "originalCode"])(
+    "does not evaluate Prisma adapter %s getters or inherited fields",
+    (field) => {
+      const read = vi.fn(() => {
+        throw new Error(privateValue);
+      });
+      const cause = { originalCode: "42501" };
+      const adapter = { cause };
+      const meta = { driverAdapterError: adapter };
+      const owner =
+        field === "driverAdapterError"
+          ? meta
+          : field === "cause"
+            ? adapter
+            : cause;
+      Object.defineProperty(owner, field, { get: read });
+      expect(projectFailureDiagnostic({ meta }, context).category).toBe(
+        "unknown",
+      );
+      expect(read).not.toHaveBeenCalled();
+      const inherited = {
+        meta: {
+          driverAdapterError: {
+            cause: Object.create({ originalCode: "42501" }),
+          },
+        },
+      };
+      expect(projectFailureDiagnostic(inherited, context).category).toBe(
+        "unknown",
+      );
+    },
+  );
+
+  it("bounds the adapter path even for proxies, cycles and unapproved SQLSTATEs", () => {
+    const hostile = new Proxy(
+      {},
+      {
+        getOwnPropertyDescriptor() {
+          throw new Error(privateValue);
+        },
+      },
+    );
+    const cycle: Record<string, unknown> = {};
+    cycle.cause = cycle;
+    for (const adapter of [
+      hostile,
+      cycle,
+      { cause: { originalCode: privateValue } },
+    ]) {
+      const record = projectFailureDiagnostic(
+        { meta: { driverAdapterError: adapter } },
+        context,
+      );
+      expect(record.category).toBe("unknown");
+      expect(JSON.stringify(record)).not.toContain(privateValue);
+    }
+  });
+
   it("bounds context, rejects unapproved names and emits no nested context", () => {
     const record = projectFailureDiagnostic({ status: "429", code: "secret" }, {
       ...context,
@@ -128,6 +199,119 @@ describe("bounded failure diagnostic projection", () => {
     expect(() => emitFailureDiagnostic(throwing, {}, context)).not.toThrow();
     const rejecting = { warn: () => Promise.reject(new Error(privateValue)) };
     emitFailureDiagnostic(rejecting, {}, context);
+    await Promise.resolve();
+  });
+});
+
+describe("bounded API webhook failure diagnostic projection", () => {
+  const webhookContext: GitHubWebhookFailureDiagnosticContext = {
+    phase: "process",
+    occurredAt: context.occurredAt,
+    deliveryHash: "a".repeat(64),
+    eventName: "repository",
+    action: "edited",
+  };
+
+  it.each([
+    ["repository", "edited"],
+    ["installation", "deleted"],
+  ])(
+    "correlates %s/%s with the shared Prisma permission classification",
+    (eventName, action) => {
+      const record = projectGitHubWebhookFailureDiagnostic(
+        {
+          message: privateValue,
+          meta: {
+            driverAdapterError: {
+              cause: { originalCode: "42501", originalMessage: privateValue },
+            },
+          },
+        },
+        { ...webhookContext, eventName, action },
+      );
+      expect(record).toEqual({
+        schema: "reviewrouter.failure.v1",
+        service: "api",
+        event: "github_webhook.processing_failed",
+        code: "github_webhook_processing_failed",
+        phase: "process",
+        occurredAt: context.occurredAt,
+        deliveryHash: "a".repeat(64),
+        eventName,
+        action,
+        category: "permission_denied",
+        sqlState: "42501",
+      });
+      expect(Object.isFrozen(record)).toBe(true);
+      expect(JSON.stringify(record)).not.toContain(privateValue);
+    },
+  );
+
+  it("does not log untrusted correlation, arbitrary actions or extra context", () => {
+    for (const phase of ["verify", "parse"] as const) {
+      const record = projectGitHubWebhookFailureDiagnostic(
+        {},
+        { ...webhookContext, phase },
+      );
+      expect(record).not.toHaveProperty("deliveryHash");
+      expect(record).not.toHaveProperty("eventName");
+      expect(record).not.toHaveProperty("action");
+    }
+    const record = projectGitHubWebhookFailureDiagnostic(
+      { message: privateValue },
+      {
+        ...webhookContext,
+        deliveryHash: privateValue,
+        action: privateValue,
+        occurredAt: privateValue,
+        deliveryId: privateValue,
+        payload: { token: privateValue },
+      } as never,
+    );
+    expect(record).toEqual({
+      schema: "reviewrouter.failure.v1",
+      service: "api",
+      event: "github_webhook.processing_failed",
+      code: "github_webhook_processing_failed",
+      phase: "process",
+      eventName: "repository",
+      category: "unknown",
+    });
+    expect(
+      projectGitHubWebhookFailureDiagnostic(
+        {},
+        { ...webhookContext, eventName: "push", action: "deleted" },
+      ),
+    ).not.toHaveProperty("action");
+    expect(JSON.stringify(record)).not.toContain(privateValue);
+  });
+
+  it("does not evaluate context accessors or propagate sink failures", async () => {
+    const read = vi.fn(() => {
+      throw new Error(privateValue);
+    });
+    const hostile = { ...webhookContext };
+    for (const field of [
+      "phase",
+      "occurredAt",
+      "deliveryHash",
+      "eventName",
+      "action",
+    ]) {
+      Object.defineProperty(hostile, field, { get: read });
+    }
+    expect(projectGitHubWebhookFailureDiagnostic({}, hostile).phase).toBe(
+      "unknown",
+    );
+    expect(read).not.toHaveBeenCalled();
+    expect(() =>
+      emitGitHubWebhookFailureDiagnostic({ error: read }, {}, webhookContext),
+    ).not.toThrow();
+    emitGitHubWebhookFailureDiagnostic(
+      { error: () => Promise.reject(new Error(privateValue)) },
+      {},
+      webhookContext,
+    );
     await Promise.resolve();
   });
 });

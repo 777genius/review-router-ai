@@ -1,8 +1,10 @@
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import { acquireCurrentScopeGuards } from "@reviewrouter/platform-db";
+import { projectGitHubWebhookFailureDiagnostic } from "@reviewrouter/platform-logger";
 import {
   encryptServerToken,
   saveGitHubUserAuthorizationFromAccount,
@@ -83,6 +85,36 @@ test("production signed GitHub HTTP with the complete migrated schema", () => {
   };
   const tokenProbes = new Map<string, TokenProbe>();
   const processingErrors = new Map<string, unknown>();
+  const processingDiagnostics = new Map<
+    string,
+    ReturnType<typeof projectGitHubWebhookFailureDiagnostic>
+  >();
+  const roleSuffix = randomBytes(8).toString("hex");
+  const apiRole = "webhook_api_" + roleSuffix;
+  const workerRole = "webhook_worker_" + roleSuffix;
+  const rolePassword = randomBytes(24).toString("hex");
+  const apiConnection = { ...webhookFencePostgres.connection };
+  if (apiConnection.connectionString) {
+    const url = new URL(apiConnection.connectionString);
+    url.username = apiRole;
+    url.password = rolePassword;
+    apiConnection.connectionString = url.href;
+  } else {
+    apiConnection.user = apiRole;
+    apiConnection.password = rolePassword;
+  }
+  const apiPool = new Pool({
+    ...apiConnection,
+    max: 2,
+    options: "-c search_path=public -c timezone=Asia/Tokyo",
+  });
+  const apiPrisma = new PrismaClient({ adapter: new PrismaPg(apiPool) });
+  const repositoryWebhookFunction =
+    "public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)";
+  let runtimeGrants = "";
+  let runtimeRolesCreated = false;
+  const createdSupportRoles: string[] = [];
+  let apiAddress: string;
   const responseGates = new Map<string, () => Promise<void>>();
   let githubOrigin = "";
   let address: string;
@@ -123,6 +155,16 @@ test("production signed GitHub HTTP with the complete migrated schema", () => {
     const processor = dependencies.processor;
     await registerGitHubWebhookRoutes(app, {
       ...dependencies,
+      onProcessingDiagnostic(error, context) {
+        if (context.deliveryHash)
+          processingDiagnostics.set(
+            context.deliveryHash,
+            projectGitHubWebhookFailureDiagnostic(error, {
+              ...context,
+              occurredAt: "2026-11-29T00:00:00.000Z",
+            }),
+          );
+      },
       processor: {
         ...processor,
         async process(envelope, verification) {
@@ -171,6 +213,107 @@ test("production signed GitHub HTTP with the complete migrated schema", () => {
         "WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name",
     );
     expect(applied.rows).toEqual(expected);
+    // Unique LOGINs avoid changing an existing local role. Their privileges
+    // come from the actual release API/worker profiles, not a fixture grant list.
+    await pool.query(
+      `CREATE ROLE ${apiRole} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '${rolePassword}';
+       CREATE ROLE ${workerRole} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '${rolePassword}';`,
+    );
+    runtimeRolesCreated = true;
+    // Canonical ACL also reconciles fixed witness/effect/custody principals.
+    // An empty CI cluster lacks them. Keep missing support roles inert and
+    // remove only roles this fixture created; never alter existing LOGINs.
+    for (const role of [
+      "reviewrouter_web",
+      "reviewrouter_api",
+      "reviewrouter_worker",
+      "reviewrouter_codex_effect_authority",
+      "reviewrouter_comment_token_custody",
+    ]) {
+      const existing = await pool.query(
+        "SELECT 1 FROM pg_roles WHERE rolname = $1",
+        [role],
+      );
+      if (existing.rowCount === 0) {
+        await pool.query(
+          `CREATE ROLE ${role} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
+        );
+        createdSupportRoles.push(role);
+      }
+    }
+    // The disposable migration runner executes as admin. Model the modern
+    // routine owner's existing backing authority without granting it to LOGINs.
+    await pool.query(`DO $webhook_fixture_owner$
+DECLARE temporary_create boolean := false;
+BEGIN
+  GRANT SELECT ON public."RepositoryConnection", public."GitHubInstallation",
+    public."GitHubWebhookDelivery", public."GitHubWebhookFence"
+    TO reviewrouter_release_schema_owner;
+  GRANT UPDATE ("owner","name","fullName","defaultBranch","visibility",
+    "archived","stargazersCount","selected","lastSyncedAt","updatedAt")
+    ON public."RepositoryConnection" TO reviewrouter_release_schema_owner;
+  GRANT UPDATE ("inventoryGeneration","updatedAt") ON public."GitHubInstallation"
+    TO reviewrouter_release_schema_owner;
+  GRANT SELECT ON SEQUENCE public."RepositoryInventoryGeneration"
+    TO reviewrouter_release_schema_owner;
+  IF NOT pg_catalog.has_schema_privilege('reviewrouter_release_schema_owner','public','CREATE') THEN
+    GRANT CREATE ON SCHEMA public TO reviewrouter_release_schema_owner;
+    temporary_create := true;
+  END IF;
+  ALTER FUNCTION public.rr_installation_inventory_advance(text,text,bigint)
+    OWNER TO reviewrouter_release_schema_owner;
+  ALTER FUNCTION public.rr_removed_installation_unselect_repositories(text)
+    OWNER TO reviewrouter_release_schema_owner;
+  ALTER FUNCTION ${repositoryWebhookFunction} OWNER TO reviewrouter_release_schema_owner;
+  IF temporary_create THEN
+    REVOKE CREATE ON SCHEMA public FROM reviewrouter_release_schema_owner;
+  END IF;
+END $webhook_fixture_owner$;`);
+    const configuration = {
+      roles: [
+        { role: "api", username: apiRole },
+        { role: "worker", username: workerRole },
+      ],
+    };
+    runtimeGrants = execFileSync(
+      process.execPath,
+      [
+        "--import",
+        "tsx",
+        "--input-type=module",
+        "-e",
+        `import {runtimeGrantStatements} from './scripts/run-codex-rotating-release-migration.mjs';process.stdout.write(runtimeGrantStatements(${JSON.stringify(configuration)},'rr_webhook_fence_test'));`,
+      ],
+      { cwd: new URL("../../../../", import.meta.url), encoding: "utf8" },
+    );
+    await pool.query(runtimeGrants);
+    expect(
+      (
+        await apiPool.query(
+          `SELECT session_user AS session, current_user AS current,
+        has_table_privilege(current_user,'public."RepositoryConnection"','UPDATE') AS table_update,
+        has_any_column_privilege(current_user,'public."RepositoryConnection"','UPDATE') AS column_update,
+        has_function_privilege(current_user,$1,'EXECUTE') AS helper_execute`,
+          [repositoryWebhookFunction],
+        )
+      ).rows,
+    ).toEqual([
+      {
+        session: apiRole,
+        current: apiRole,
+        table_update: false,
+        column_update: false,
+        helper_execute: true,
+      },
+    ]);
+    expect(
+      (
+        await pool.query(
+          "SELECT has_function_privilege($1,$2,'EXECUTE') AS allowed",
+          [workerRole, repositoryWebhookFunction],
+        )
+      ).rows,
+    ).toEqual([{ allowed: false }]);
     const github = Fastify({ logger: false });
     servers.push(github);
     github.get("/user", async (request, reply) => {
@@ -187,6 +330,7 @@ test("production signed GitHub HTTP with the complete migrated schema", () => {
     });
     githubOrigin = await github.listen({ host: "127.0.0.1", port: 0 });
     address = await startServer();
+    apiAddress = await startServer({}, apiPrisma);
     otherAppAddress = await startServer({ GITHUB_APP_ID: "43" });
     ingressDisabledAddress = await startServer({
       REVIEW_ROUTER_REVIEW_V2_INTENT_INGRESS_ENABLED: "0",
@@ -203,13 +347,32 @@ test("production signed GitHub HTTP with the complete migrated schema", () => {
     const serversClosed = await Promise.allSettled(
       servers.map((server) => server.close()),
     );
+    const apiClosed = await Promise.allSettled([
+      apiPrisma.$disconnect(),
+      apiPool.end(),
+    ]);
+    const errors = [...serversClosed, ...apiClosed].flatMap((result) =>
+      result.status === "rejected" ? [result.reason] : [],
+    );
+    const ownedRoles = [
+      ...(runtimeRolesCreated ? [apiRole, workerRole] : []),
+      ...createdSupportRoles,
+    ];
+    if (ownedRoles.length) {
+      try {
+        await pool.query(
+          `DROP OWNED BY ${ownedRoles.join(",")}; DROP ROLE ${ownedRoles.join(",")};`,
+        );
+      } catch (error) {
+        errors.push(error);
+      }
+    }
     const databaseClosed = await Promise.allSettled([
       prisma.$disconnect(),
       pool.end(),
     ]);
-    const errors = [...serversClosed, ...databaseClosed].flatMap((result) =>
-      result.status === "rejected" ? [result.reason] : [],
-    );
+    for (const result of databaseClosed)
+      if (result.status === "rejected") errors.push(result.reason);
     if (errors.length)
       throw new AggregateError(errors, "production webhook teardown failed");
     // Fenced receipts are intentionally retained. The disposable database owner
@@ -259,6 +422,88 @@ test("production signed GitHub HTTP with the complete migrated schema", () => {
   }
 
   type Fixture = Awaited<ReturnType<typeof fixture>>;
+
+  async function repositoryAuthorityFixture() {
+    const value = await fixture();
+    const { identity, repository } = await prisma.$transaction(async (tx) => {
+      const identity = await tx.scmRepositoryIdentity.create({
+        data: {
+          scmRepositoryIdentityId: "http-identity-" + randomUUID(),
+          provider: "github",
+          normalizedSourceBaseUrl: "https://github.com",
+          externalRepositoryId: String(value.githubRepositoryId),
+          currentRepositoryConnectionId: value.repository.id,
+          currentWorkspaceId: value.workspace.id,
+          createdAt: new Date("2026-11-26T00:00:00Z"),
+          boundAt: new Date("2026-11-26T00:00:00Z"),
+        },
+      });
+      const repository = await tx.repositoryConnection.update({
+        where: { id: value.repository.id },
+        data: {
+          scmRepositoryIdentityId: identity.scmRepositoryIdentityId,
+          lastSyncedAt: new Date("2026-11-27T00:00:00.750Z"),
+          visibility: "private",
+          archived: true,
+          stargazersCount: 13,
+        },
+      });
+      return { identity, repository };
+    });
+    const workflow = await prisma.workflowProvisioning.create({
+      data: {
+        workspaceId: value.workspace.id,
+        repositoryId: repository.id,
+        installationId: value.installation.id,
+        status: "setup_pr_open",
+        branch: "reviewrouter/setup",
+        workflowPath: ".github/workflows/reviewrouter-review.yml",
+        workflowStyle: "reusable",
+        actionVersion: "workflow-v1",
+        pullRequestHeadSha: headSha,
+        pullRequestUrl: "https://github.com/" + repository.fullName + "/pull/7",
+      },
+    });
+    return { ...value, repository, identity, workflow };
+  }
+
+  type AuthorityFixture = Awaited<
+    ReturnType<typeof repositoryAuthorityFixture>
+  >;
+
+  function repositoryMutationPayload(value: Fixture, action = "edited") {
+    return {
+      action,
+      installation: { id: value.githubInstallationId },
+      repository: {
+        ...repositoryPayload(value),
+        owner: { login: value.account },
+        default_branch: "trunk",
+        private: false,
+        archived: false,
+        stargazers_count: 21,
+        updated_at: "2026-11-28T00:00:00.000Z",
+      },
+      changes: { default_branch: { from: "main" } },
+    };
+  }
+
+  async function repositoryAuthoritySnapshot(value: AuthorityFixture) {
+    const [repository, identity, workflow] = await Promise.all([
+      prisma.repositoryConnection.findUniqueOrThrow({
+        where: { id: value.repository.id },
+      }),
+      prisma.scmRepositoryIdentity.findUniqueOrThrow({
+        where: {
+          scmRepositoryIdentityId: value.identity.scmRepositoryIdentityId,
+        },
+      }),
+      prisma.workflowProvisioning.findUniqueOrThrow({
+        where: { repositoryId: value.repository.id },
+      }),
+    ]);
+    return { repository, identity, workflow };
+  }
 
   async function seedPermissionCache(
     value: Fixture,
@@ -741,6 +986,240 @@ test("production signed GitHub HTTP with the complete migrated schema", () => {
       status: "processed",
       eventName: "repository",
     });
+  });
+
+  it("uses the canonical API LOGIN for signed metadata, diagnoses denied EXECUTE and recovers", async () => {
+    const value = await repositoryAuthorityFixture();
+    const before = await repositoryAuthoritySnapshot(value);
+    await expect(
+      apiPrisma.repositoryConnection.updateMany({
+        where: { id: value.repository.id },
+        data: { defaultBranch: "bypass" },
+      }),
+    ).rejects.toThrow();
+    const deniedDelivery = randomUUID();
+    const payload = repositoryMutationPayload(value);
+    await pool.query(
+      `REVOKE EXECUTE ON FUNCTION ${repositoryWebhookFunction} FROM ${apiRole}`,
+    );
+    try {
+      expect(
+        await post("repository", deniedDelivery, payload, {
+          address: apiAddress,
+        }),
+      ).toEqual({
+        status: 500,
+        body: { error: "github_webhook_processing_failed" },
+      });
+      expect(await repositoryAuthoritySnapshot(value)).toEqual(before);
+      expect(await receipt(deniedDelivery)).toMatchObject({ status: "failed" });
+      const deliveryHash = createHash("sha256")
+        .update(deniedDelivery)
+        .digest("hex");
+      expect(processingDiagnostics.get(deliveryHash)).toEqual({
+        schema: "reviewrouter.failure.v1",
+        service: "api",
+        event: "github_webhook.processing_failed",
+        code: "github_webhook_processing_failed",
+        phase: "process",
+        category: "permission_denied",
+        sqlState: "42501",
+        occurredAt: "2026-11-29T00:00:00.000Z",
+        deliveryHash,
+        eventName: "repository",
+        action: "edited",
+      });
+    } finally {
+      await pool.query(runtimeGrants);
+    }
+    const deliveryId = randomUUID();
+    expect(
+      await post("repository", deliveryId, payload, { address: apiAddress }),
+    ).toMatchObject({
+      status: 200,
+      body: { processed: true, status: "synced" },
+    });
+    const after = await repositoryAuthoritySnapshot(value);
+    expect(after.repository).toMatchObject({
+      workspaceId: before.repository.workspaceId,
+      installationId: before.repository.installationId,
+      scmRepositoryIdentityId: before.repository.scmRepositoryIdentityId,
+      selected: true,
+      defaultBranch: "trunk",
+      visibility: "public",
+      archived: false,
+      stargazersCount: 21,
+      lastSyncedAt: new Date("2026-11-28T00:00:00.000Z"),
+    });
+    expect(after.identity.version).toBe(before.identity.version + 1);
+    expect(after.identity.currentRepositoryConnectionId).toBe(
+      value.repository.id,
+    );
+    expect(after.identity.currentWorkspaceId).toBe(value.workspace.id);
+    expect(after.identity.boundAt!.getTime()).toBeGreaterThan(
+      before.identity.boundAt!.getTime(),
+    );
+    expect(after.workflow).toEqual(before.workflow);
+    expect(await receipt(deliveryId)).toMatchObject({ status: "processed" });
+    expect(processingErrors.has(deliveryId)).toBe(false);
+  });
+
+  it.each([
+    "deleted",
+    "transferred",
+    "installation_changed",
+    "ambiguous_same_second",
+  ] as const)(
+    "withdraws %s authority atomically under the canonical API LOGIN",
+    async (reason) => {
+      const value = await repositoryAuthorityFixture();
+      const before = await repositoryAuthoritySnapshot(value);
+      const payload = repositoryMutationPayload(
+        value,
+        reason === "deleted" || reason === "transferred" ? reason : "edited",
+      );
+      if (reason === "installation_changed") payload.installation.id++;
+      if (reason === "ambiguous_same_second") {
+        payload.repository.updated_at = "2026-11-27T00:00:00.000Z";
+        payload.changes.default_branch.from = "stale-preimage";
+      }
+      const deliveryId = randomUUID();
+      expect(
+        await post("repository", deliveryId, payload, { address: apiAddress }),
+      ).toMatchObject({
+        status: 200,
+        body: {
+          status:
+            reason === "deleted"
+              ? "unselected"
+              : "reconnect_reselection_required",
+        },
+      });
+      const after = await repositoryAuthoritySnapshot(value);
+      expect(after.repository).toMatchObject({
+        selected: false,
+        workspaceId: before.repository.workspaceId,
+        installationId: before.repository.installationId,
+        scmRepositoryIdentityId: before.repository.scmRepositoryIdentityId,
+        defaultBranch: before.repository.defaultBranch,
+        fullName: before.repository.fullName,
+      });
+      expect(after.identity.version).toBe(before.identity.version + 1);
+      if (reason === "deleted") {
+        expect(after.workflow).toEqual(before.workflow);
+        const repeatedDelivery = randomUUID();
+        expect(
+          await post("repository", repeatedDelivery, payload, {
+            address: apiAddress,
+          }),
+        ).toMatchObject({ status: 200, body: { status: "unselected" } });
+        expect(await repositoryAuthoritySnapshot(value)).toEqual(after);
+        expect(await receipt(repeatedDelivery)).toMatchObject({
+          status: "processed",
+        });
+      } else {
+        expect(after.workflow).toMatchObject({
+          status: "not_started",
+          revision: before.workflow.revision + 1,
+          pullRequestUrl: null,
+          pullRequestHeadSha: null,
+          errorMessage: "repository_transfer_reconnect_reselection_required",
+        });
+        expect(after.workflow.attemptId).not.toBe(before.workflow.attemptId);
+      }
+      expect(await receipt(deliveryId)).toMatchObject({ status: "processed" });
+    },
+  );
+
+  it.each(["renamed", "edited"] as const)(
+    "preserves the %s same-second metadata mask and UTC CAS under the API LOGIN",
+    async (action) => {
+      const value = await repositoryAuthorityFixture();
+      const before = await repositoryAuthoritySnapshot(value);
+      const payload = repositoryMutationPayload(value, action);
+      payload.repository.updated_at = "2026-11-27T00:00:00.000Z";
+      if (action === "renamed") {
+        payload.repository.name = "renamed";
+        payload.repository.full_name = value.account + "/renamed";
+      }
+      const deliveryId = randomUUID();
+      expect(
+        await post(
+          "repository",
+          deliveryId,
+          {
+            ...payload,
+            changes:
+              action === "renamed"
+                ? { repository: { name: { from: value.repository.name } } }
+                : payload.changes,
+          },
+          { address: apiAddress },
+        ),
+      ).toMatchObject({ status: 200, body: { status: "synced" } });
+      const after = await repositoryAuthoritySnapshot(value);
+      expect(after.repository).toMatchObject({
+        name: action === "renamed" ? "renamed" : before.repository.name,
+        fullName:
+          action === "renamed"
+            ? value.account + "/renamed"
+            : before.repository.fullName,
+        defaultBranch:
+          action === "edited" ? "trunk" : before.repository.defaultBranch,
+        visibility: before.repository.visibility,
+        archived: before.repository.archived,
+        stargazersCount: before.repository.stargazersCount,
+        lastSyncedAt: before.repository.lastSyncedAt,
+        selected: true,
+      });
+      expect(after.identity.version).toBe(before.identity.version + 1);
+      expect(after.workflow).toEqual(before.workflow);
+      expect(await receipt(deliveryId)).toMatchObject({ status: "processed" });
+    },
+  );
+
+  it("ignores older metadata under the API LOGIN without rotating its identity", async () => {
+    const value = await repositoryAuthorityFixture();
+    const before = await repositoryAuthoritySnapshot(value);
+    const payload = repositoryMutationPayload(value);
+    payload.repository.updated_at = "2026-11-26T00:00:00.000Z";
+    const deliveryId = randomUUID();
+    expect(
+      await post("repository", deliveryId, payload, { address: apiAddress }),
+    ).toMatchObject({ status: 200, body: { status: "stale_ignored" } });
+    expect(await repositoryAuthoritySnapshot(value)).toEqual(before);
+    expect(await receipt(deliveryId)).toMatchObject({ status: "processed" });
+  });
+
+  it("rolls back repository, identity and workflow when signed completion fails", async () => {
+    const value = await repositoryAuthorityFixture();
+    const before = await repositoryAuthoritySnapshot(value);
+    const deliveryId = randomUUID();
+    const constraint =
+      "http_repository_completion_" + randomBytes(6).toString("hex");
+    await pool.query(
+      `ALTER TABLE "GitHubWebhookDelivery" ADD CONSTRAINT ${constraint} CHECK ("deliveryId" <> '${deliveryId}' OR status <> 'processed')`,
+    );
+    try {
+      expect(
+        await post(
+          "repository",
+          deliveryId,
+          repositoryMutationPayload(value, "transferred"),
+          { address: apiAddress },
+        ),
+      ).toEqual({
+        status: 500,
+        body: { error: "github_webhook_processing_failed" },
+      });
+      expect(String(processingErrors.get(deliveryId))).toContain(constraint);
+      expect(await repositoryAuthoritySnapshot(value)).toEqual(before);
+      expect(await receipt(deliveryId)).toMatchObject({ status: "failed" });
+    } finally {
+      await pool.query(
+        `ALTER TABLE "GitHubWebhookDelivery" DROP CONSTRAINT ${constraint}`,
+      );
+    }
   });
 
   it.each(["default", "malformed_allowlist"] as const)(

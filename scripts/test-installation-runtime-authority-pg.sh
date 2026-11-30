@@ -9,7 +9,7 @@ trap cleanup EXIT
 docker_run run -d --rm --name "$name" -e POSTGRES_PASSWORD=fixture-only postgres:17 >/dev/null
 started=1
 ready=0
-for i in $(seq 1 40); do if docker_run exec "$name" pg_isready -U postgres >/dev/null 2>&1; then ready=1; break; fi; sleep 0.5; done
+for i in $(seq 1 40); do if docker_run exec "$name" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then ready=1; break; fi; sleep 0.5; done
 [ "$ready" = 1 ] || exit 1
 # Standalone installs use a database owner and do not provision SaaS roles.
 docker_run exec "$name" createdb -U postgres rr_standalone_test

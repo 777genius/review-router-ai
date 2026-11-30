@@ -53,7 +53,8 @@
     "scripts/provider-setup-visual/**/*.ts",
     "scripts/migrate-provider-profiles.postgres.test.ts",
     "scripts/architecture-boundaries/**/*.ts",
-    "scripts/check-architecture-boundaries.test.ts"
+    "scripts/check-architecture-boundaries.test.ts",
+    "scripts/check-runtime-db-privileges*.ts"
   ],
   "exclude": ["node_modules", "dist", ".next"]
 }

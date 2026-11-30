@@ -476,8 +476,8 @@ jobs:
         managed-migration-pg17,
       ]
     if: ${{ always() && !cancelled() }}
-    # This checkout-free gate only aggregates results; reserve heavy runners for tests.
-    runs-on: ubuntu-slim
+    # This checkout-free gate keeps its light default and honors the explicit hosted fallback.
+    runs-on: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:github-hosted') && 'ubuntu-latest' || 'ubuntu-slim' }}
     timeout-minutes: 5
     steps:
       - name: Enforce tier-specific quality and PG17 lanes
