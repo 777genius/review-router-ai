@@ -186,7 +186,7 @@ export async function prepareActualWebEnvironment(input: {
     const directory = join(input.keycloak, "data/import");
     await mkdir(directory, { recursive: true });
     assert.deepEqual(await readdir(directory), []);
-    realmPath = join(directory, "identity-actual-web-test-realm.json");
+    realmPath = join(directory, "identity-r0-test-realm.json");
     await writeRealm(
       input.producer,
       realmPath,
