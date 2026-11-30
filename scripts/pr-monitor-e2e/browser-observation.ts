@@ -75,19 +75,20 @@ export async function observeMonitor(
           page.waitForFunction(
             (old) => {
               const value = (window as ObservationWindow).__prMonitorRevision;
-              return value !== undefined && value !== old;
+              return (
+                value !== undefined &&
+                value !== old &&
+                document
+                  .querySelector("[data-pr-monitor-reconciled-revision]")
+                  ?.getAttribute("data-pr-monitor-reconciled-revision") === value
+              );
             },
             previous,
             { timeout: deadline.remaining() },
           ),
         );
-        // Browser task ordering lets the real 120ms reconciliation debounce run
-        // before counters are sampled; this is not a delivery approximation.
-        await deadline.wait(() =>
-          page.evaluate(
-            () => new Promise((resolve) => setTimeout(resolve, 250)),
-          ),
-        );
+        // The actual application completed or skipped reconciliation for the
+        // observed revision; no guessed debounce or request delay is needed.
       });
     },
     async settled() {

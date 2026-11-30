@@ -199,6 +199,33 @@ afterEach(() => {
 });
 
 describe("PR Monitor interactions", () => {
+  it("preserves an uncached list retry deadline when the repository remounts", async () => {
+    const retryAt = new Date(Date.now() + 120_000).toISOString();
+    let limitedReads = 0;
+    fetcher.mockImplementation(async (url: string) => {
+      if (!url.includes("repositoryId=repository-a"))
+        return repositoryResponse(url);
+      limitedReads++;
+      return new Response(
+        JSON.stringify({
+          scope,
+          result: {
+            ok: false,
+            error: { kind: "rate_limited", message: "", retryAt },
+          },
+        }),
+      );
+    });
+    const view = setup({ repositories, initialPage: null });
+    await screen.findByText(/GitHub has temporarily limited requests/);
+    await waitFor(() => expect(view.client.isFetching()).toBe(0));
+    await chooseRepository("fixture/other");
+    await screen.findByRole("button", { name: /Open pull request #4:/ });
+    await chooseRepository("fixture/sample");
+    await screen.findByText(/GitHub has temporarily limited requests/);
+    await waitFor(() => expect(view.client.isFetching()).toBe(0));
+    expect(limitedReads).toBe(1);
+  });
   it("retains the latest list and snapshot when returning to a repository after a failed refresh", async () => {
     const view = setup({ repositories, initialNumber: 3 });
     await screen.findByRole("region", { name: "CI lane" });

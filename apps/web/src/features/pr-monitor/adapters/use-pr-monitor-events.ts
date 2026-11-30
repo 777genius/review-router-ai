@@ -13,10 +13,13 @@ export type PrMonitorLiveState =
 export function usePrMonitorEvents(
   scope: PrMonitorScope,
   enabled: boolean,
-  onInvalidate: () => void,
+  onInvalidate: () => void | Promise<void>,
   onDenied: () => void,
-): PrMonitorLiveState {
+) {
   const [state, setState] = useState<PrMonitorLiveState>("connecting");
+  const [reconciledRevision, setReconciledRevision] = useState<string | null>(
+    null,
+  );
   const { actorId, workspaceId, repositoryId } = scope;
   useEffect(() => {
     if (!enabled) return;
@@ -29,7 +32,17 @@ export function usePrMonitorEvents(
     const reconcile = () => {
       clearTimeout(pending);
       pending = setTimeout(() => {
-        if (!stopped) onInvalidate();
+        if (stopped) return;
+        const dispatched = revision;
+        void Promise.resolve(onInvalidate()).then(
+          () => {
+            if (!stopped && revision === dispatched)
+              setReconciledRevision(dispatched);
+          },
+          () => {
+            // Failed reconciliation must not publish a completion.
+          },
+        );
       }, 120);
     };
     const connect = () => {
@@ -122,5 +135,5 @@ export function usePrMonitorEvents(
       document.removeEventListener("visibilitychange", visibility);
     };
   }, [actorId, workspaceId, repositoryId, enabled, onInvalidate, onDenied]);
-  return state;
+  return { state, reconciledRevision };
 }

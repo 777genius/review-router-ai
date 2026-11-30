@@ -153,7 +153,7 @@ function RepositoryMonitor(
     onSelect: (number: number) => void;
   },
 ) {
-  const { list, snapshot, error, live, refresh, loadMore } =
+  const { list, snapshot, error, live, reconciledRevision, refresh, loadMore } =
     usePrMonitorQueries({
       scope: {
         actorId: props.actorId,
@@ -189,7 +189,10 @@ function RepositoryMonitor(
   const blocked = prMonitorRetryDelay(error) > 0;
   return (
     <>
-      <div className={styles.toolbar}>
+      <div
+        className={styles.toolbar}
+        data-pr-monitor-reconciled-revision={reconciledRevision ?? undefined}
+      >
         <p role="status" className={styles.live}>
           {live === "connected"
             ? "Live updates connected"

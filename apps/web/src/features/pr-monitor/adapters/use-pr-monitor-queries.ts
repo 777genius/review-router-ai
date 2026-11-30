@@ -160,12 +160,12 @@ export function usePrMonitorQueries(options: {
     if (!access.isActive() || blockedError()) return;
     // Burst events share the in-flight read; a reconnect must not repeatedly
     // cancel a slower provider request. Periodic reconciliation catches later changes.
-    void client.invalidateQueries(
+    return client.invalidateQueries(
       { queryKey: repositoryKey },
       { cancelRefetch: false },
     );
   }, [client, repositoryKey, access.isActive, blockedError]);
-  const live = usePrMonitorEvents(
+  const { state: live, reconciledRevision } = usePrMonitorEvents(
     scope,
     !access.denied,
     refresh,
@@ -181,6 +181,7 @@ export function usePrMonitorQueries(options: {
     snapshot,
     error,
     live,
+    reconciledRevision,
     refresh,
     loadMore: () => {
       if (
