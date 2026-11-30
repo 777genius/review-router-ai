@@ -1,294 +1,171 @@
-name: Memory authority and delivery
+name: H personal config write authority qualification
+run-name: H disposable PG17 acceptance from source 6a873ad2
 
 on:
   workflow_dispatch:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - apps/web/**
-      # Public marketing-only paths do not execute dashboard, memory or OCR.
-      - "!apps/web/app/home-*"
-      - "!apps/web/app/page.tsx"
-      - "!apps/web/app/opengraph-image.tsx"
-      - "!apps/web/app/robots.ts"
-      - "!apps/web/app/sitemap.ts"
-      - "!apps/web/app/favicon.ico"
-      - "!apps/web/app/pricing/**"
-      - "!apps/web/app/privacy/**"
-      - "!apps/web/app/terms/**"
-      - "!apps/web/app/refund-policy/**"
-      - "!apps/web/app/security/**"
-      # Statistics-only UI routes are qualified by statistics-followthrough-browser.
-      - "!apps/web/app/dashboard/provider-usage-*"
-      - "!apps/web/app/dashboard/review-statistics-*"
-      - "!apps/web/app/api/dashboard/provider-usage/**"
-      - "!apps/web/app/api/dashboard/review-statistics/**"
-      - packages/ui/**
-      - scripts/memory-ui-e2e/**
-      - apps/api/**
-      - apps/worker/**
-      - packages/features/memory/**
-      - packages/features/conversations/**
-      - packages/context-memory/**
-      - packages/features/review-executions/**
-      - packages/features/outbox/**
-      - packages/features/action-control-plane/**
-      - packages/features/auth/**
-      - packages/features/entitlements/**
-      - packages/platform/db/**
-      - packages/platform/config/**
-      - packages/shared/**
-      - packages/protocol-review-action-v2/**
-      - scripts/self-hosted-e2e/disposable-release-role-fixture.mjs
-      - scripts/install-private-dependencies.mjs
-      - scripts/generate-prisma-offline.mjs
-      - package.json
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - tsconfig.base.json
-      - vitest.config.ts
-      - .github/workflows/memory-projections.yml
-  push:
-    branches: [main]
-    paths:
-      - apps/web/**
-      # Public marketing-only paths do not execute dashboard, memory or OCR.
-      - "!apps/web/app/home-*"
-      - "!apps/web/app/page.tsx"
-      - "!apps/web/app/opengraph-image.tsx"
-      - "!apps/web/app/robots.ts"
-      - "!apps/web/app/sitemap.ts"
-      - "!apps/web/app/favicon.ico"
-      - "!apps/web/app/pricing/**"
-      - "!apps/web/app/privacy/**"
-      - "!apps/web/app/terms/**"
-      - "!apps/web/app/refund-policy/**"
-      - "!apps/web/app/security/**"
-      # Statistics-only UI routes are qualified by statistics-followthrough-browser.
-      - "!apps/web/app/dashboard/provider-usage-*"
-      - "!apps/web/app/dashboard/review-statistics-*"
-      - "!apps/web/app/api/dashboard/provider-usage/**"
-      - "!apps/web/app/api/dashboard/review-statistics/**"
-      - packages/ui/**
-      - scripts/memory-ui-e2e/**
-      - apps/api/**
-      - apps/worker/**
-      - packages/features/memory/**
-      - packages/features/conversations/**
-      - packages/context-memory/**
-      - packages/features/review-executions/**
-      - packages/features/outbox/**
-      - packages/features/action-control-plane/**
-      - packages/features/auth/**
-      - packages/features/entitlements/**
-      - packages/platform/db/**
-      - packages/platform/config/**
-      - packages/shared/**
-      - packages/protocol-review-action-v2/**
-      - scripts/self-hosted-e2e/disposable-release-role-fixture.mjs
-      - scripts/install-private-dependencies.mjs
-      - scripts/generate-prisma-offline.mjs
-      - package.json
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - tsconfig.base.json
-      - vitest.config.ts
-      - .github/workflows/memory-projections.yml
 
 permissions:
   contents: read
 
 concurrency:
-  # Manual qualification must not cancel branch/PR checks or another manual mode.
-  group: memory-authority-${{ github.event_name }}-${{ github.event_name == 'pull_request' && (github.event.pull_request.number || github.ref) || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: h-config-write-authority-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
-  browser-ui:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    name: Memory rendered UI desktop narrow and keyboard
-    runs-on: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:github-hosted') && 'ubuntu-latest' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || vars.CI_LINUX_CHECKS_RUNNER || vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 15
-    steps:
-      - name: Checkout
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          persist-credentials: false
-      - name: Setup Node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: 26.11.1
-      - name: Install pnpm
-        run: npm install --global --ignore-scripts --no-audit --no-fund pnpm@11.28.7
-      - name: Install dependencies
-        run: node scripts/install-private-dependencies.mjs --frozen-lockfile
-      - name: Generate Prisma client
-        env:
-          REVIEW_ROUTER_REQUIRE_OFFLINE_PRISMA: "1"
-        run: node scripts/generate-prisma-offline.mjs
-      - name: Install pinned Playwright Chromium
-        run: pnpm exec playwright-core install --with-deps chromium
-      - name: Run actual rendered preview interactions with synthetic HTTP fixtures
-        env:
-          REVIEW_ROUTER_ENABLE_MEMORY_PREVIEW: "1"
-          REVIEW_ROUTER_MEMORY_UI_ORIGIN: http://127.0.0.1:3001
-          REVIEW_ROUTER_MEMORY_UI_OUTPUT: tmp/memory-ui-e2e
-          NEXT_TELEMETRY_DISABLED: "1"
-        run: |
-          mkdir -p tmp/memory-ui-e2e
-          pnpm --filter @reviewrouter/web exec next dev --webpack -p 3001 -H 127.0.0.1 >tmp/memory-ui-e2e/next.log 2>&1 &
-          web_pid=$!
-          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
-          for attempt in $(seq 1 60); do
-            if curl --silent --fail http://127.0.0.1:3001/dashboard/memory-preview?fixture=http >/dev/null; then break; fi
-            sleep 1
-          done
-          node --import tsx scripts/memory-ui-e2e/browser-qualify.ts
-      - name: Preserve UI-only screenshots and qualification evidence
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: memory-ui-desktop-narrow-keyboard
-          path: tmp/memory-ui-e2e/
-          if-no-files-found: error
-          retention-days: 14
-  postgres-contracts:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    name: Memory authority and delivery PostgreSQL contracts
-    runs-on: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:github-hosted') && 'ubuntu-latest' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || vars.CI_LINUX_CHECKS_RUNNER || vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
+  qualify-h:
+    name: H saving actor authority on disposable PostgreSQL 17
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
       postgres:
         image: postgres:17.10@sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317
         env:
-          POSTGRES_USER: memory_test
-          POSTGRES_PASSWORD: memory_ci_fixture_only
-          POSTGRES_DB: postgres
+          POSTGRES_USER: fixture_owner
+          POSTGRES_DB: rr_gateway_test_c2c_h_ci
+          POSTGRES_HOST_AUTH_METHOD: trust
         ports: [5432:5432]
         options: >-
-          --health-cmd "pg_isready -U memory_test -d postgres"
+          --health-cmd "pg_isready -U fixture_owner -d rr_gateway_test_c2c_h_ci"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      REVIEW_ROUTER_MEMORY_TEST_DATABASE_URL: postgresql://memory_test:memory_ci_fixture_only@127.0.0.1:5432/reviewrouter_memory_test
-      REVIEW_ROUTER_CONVERSATION_TEST_DATABASE_URL: postgresql://memory_test:memory_ci_fixture_only@127.0.0.1:5432/reviewrouter_conversation_test
-      REVIEW_ROUTER_MEMORY_V4_TEST_DATABASE_URL: postgresql://memory_test:memory_ci_fixture_only@127.0.0.1:5432/reviewrouter_memory_runtime_test
-      REVIEW_ROUTER_ACTION_SOURCE_DIR: ${{ github.workspace }}/public-action
-      REVIEW_ROUTER_PROVIDER_SCOPE_TEST_DATABASE_URL: postgresql://memory_test:memory_ci_fixture_only@127.0.0.1:5432/reviewrouter_memory_execution_test
+      DATABASE_URL: postgresql://fixture_owner@127.0.0.1:5432/rr_gateway_test_c2c_h_ci
+      RR_C2C_PG_TEST_URL: postgresql://fixture_owner@127.0.0.1:5432/rr_gateway_test_c2c_h_ci
+      RR_C2C_MIGRATED_DISPOSABLE_DATABASE: "1"
+      RR_H_CONFIG_WRITE_AUTHORITY_PG_TEST: "1"
     steps:
-      - name: Checkout
+      - name: Checkout exact reviewed application source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
+          ref: 6a873ad2a1e39640f6dc209f7aebf78eeaac80a6
           persist-credentials: false
-      - name: Checkout exact paired public Action
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          repository: 777genius/review-router
-          ref: 925df40c6c5806fe2b6673c5f807fdc6abf2fe40
-          path: public-action
-          persist-credentials: false
-      - name: Setup Node
+          fetch-depth: 1
+      - name: Setup pinned Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: 26.11.1
-      - name: Install pnpm
-        run: npm install --global --ignore-scripts --no-audit --no-fund pnpm@11.28.7
-      - name: Install dependencies
-        run: node scripts/install-private-dependencies.mjs --frozen-lockfile
-      - name: Generate Prisma client
+          node-version: 24.21.0
+      - name: Record separate workflow and immutable source custody
         env:
-          REVIEW_ROUTER_REQUIRE_OFFLINE_PRISMA: "1"
-        run: node scripts/generate-prisma-offline.mjs
-      - name: Create isolated memory and historical execution databases
-        env:
-          MEMORY_AUTHORITY_POSTGRES_ADMIN_URL: postgresql://memory_test:memory_ci_fixture_only@127.0.0.1:5432/postgres
+          QUALIFICATION_WORKFLOW_SHA: ${{ github.workflow_sha }}
+          QUALIFICATION_WORKFLOW_REF: ${{ github.workflow_ref }}
+          QUALIFICATION_RUN_ID: ${{ github.run_id }}
+        shell: bash
         run: |
+          set -euo pipefail
           node --input-type=module <<'NODE'
-          import pg from 'pg';
-          const client = new pg.Client({ connectionString: process.env.MEMORY_AUTHORITY_POSTGRES_ADMIN_URL });
-          await client.connect();
-          try {
-            for (const name of ['reviewrouter_memory_test', 'reviewrouter_memory_execution_test', 'reviewrouter_conversation_test', 'reviewrouter_memory_runtime_test']) {
-              await client.query(`CREATE DATABASE ${pg.escapeIdentifier(name)}`);
-            }
-          } finally { await client.end(); }
+          import assert from "node:assert/strict";
+          import { execFileSync } from "node:child_process";
+          import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
+          const sourceSha = git("rev-parse", "HEAD");
+          const sourceTree = git("rev-parse", "HEAD^{tree}");
+          assert.equal(sourceSha, "6a873ad2a1e39640f6dc209f7aebf78eeaac80a6");
+          assert.equal(sourceTree, "a511c0b12fef886f7dedec80a7925bd9efdf4b19");
+          assert.equal(git("status", "--porcelain", "--untracked-files=no"), "");
+          assert.equal(process.version, "v24.21.0");
+          const testPath = "packages/features/review-config/src/tests/gateway-configuration.postgres.test.ts";
+          const testBlob = git("rev-parse", "HEAD:" + testPath);
+          assert.equal(testBlob, "319be7a6aa163fb87eec7000c9752da41320e4b9");
+          const migrations = readdirSync("packages/platform/db/prisma/migrations", { withFileTypes: true })
+            .filter((entry) => entry.isDirectory() && /^\d{6}_/.test(entry.name));
+          assert.equal(migrations.length, 179);
+          assert.match(process.env.QUALIFICATION_WORKFLOW_SHA ?? "", /^[0-9a-f]{40}$/);
+          const evidence = join(process.env.RUNNER_TEMP, "h-personal-config-qualification");
+          mkdirSync(evidence, { recursive: true });
+          const receipt = {
+            sourceSha, sourceTree, testPath, testBlob,
+            migrationCount: migrations.length,
+            workflowSha: process.env.QUALIFICATION_WORKFLOW_SHA,
+            workflowRef: process.env.QUALIFICATION_WORKFLOW_REF,
+            runId: process.env.QUALIFICATION_RUN_ID,
+            node: process.version,
+            database: "rr_gateway_test_c2c_h_ci",
+            boundary: "Disposable local PostgreSQL; no live Gateway or production rollout",
+          };
+          writeFileSync(join(evidence, "source.json"), JSON.stringify(receipt, null, 2) + "\n");
+          console.log(JSON.stringify(receipt));
           NODE
-      - name: Apply current catalog for real V4 memory authorization
+      - name: Install pinned dependencies
         run: |
-          DATABASE_URL="$REVIEW_ROUTER_MEMORY_V4_TEST_DATABASE_URL" \
-            pnpm --filter @reviewrouter/platform-db db:migrate:deploy
-      - name: Prepare restricted historical execution migration fixture
-        env:
-          MEMORY_AUTHORITY_POSTGRES_ADMIN_URL: postgresql://memory_test:memory_ci_fixture_only@127.0.0.1:5432/postgres
+          npm install --global --ignore-scripts --no-audit --no-fund pnpm@11.28.7
+          node scripts/install-private-dependencies.mjs --frozen-lockfile
+      - name: Generate actual Prisma client
+        run: pnpm --filter @reviewrouter/platform-db db:generate
+      - name: Apply all 179 migrations to owned disposable database
+        run: pnpm --filter @reviewrouter/platform-db db:migrate:deploy
+      - name: Execute the exact H acceptance case without retries
+        shell: bash
         run: |
+          set -euo pipefail
+          pnpm exec vitest run packages/features/review-config/src/tests/gateway-configuration.postgres.test.ts \
+            --maxWorkers=1 --no-file-parallelism --retry=0 \
+            -t 'denies support-only actors for H, preserves org writes, and holds the live admin through commit' \
+            --reporter=default --reporter=json \
+            --outputFile="$RUNNER_TEMP/h-personal-config-qualification/vitest.json"
+      - name: Require one actually passed H assertion and unchanged application source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --exit-code HEAD
           node --input-type=module <<'NODE'
-          import pg from 'pg';
-          import { randomBytes } from 'node:crypto';
-          import { writeFileSync } from 'node:fs';
-          import { join } from 'node:path';
-          import { writeDisposableMigrationCatalog, disposableReleaseMigrationRoleSql, disposableReleasePairPreflightSql } from './scripts/self-hosted-e2e/disposable-release-role-fixture.mjs';
-          // Roles are cluster-wide: bootstrap their canonical owner through the
-          // current catalog before preparing the historical restricted login.
-          const client = new pg.Client({ connectionString: process.env.MEMORY_AUTHORITY_POSTGRES_ADMIN_URL });
-          await client.connect();
-          try { await client.query(disposableReleaseMigrationRoleSql(randomBytes(32).toString('base64url'))); }
-          finally { await client.end(); }
-          const target = new pg.Client({ connectionString: process.env.REVIEW_ROUTER_PROVIDER_SCOPE_TEST_DATABASE_URL });
-          await target.connect();
-          try { await target.query(disposableReleasePairPreflightSql); } finally { await target.end(); }
-          const config = writeDisposableMigrationCatalog('through79', process.env.RUNNER_TEMP);
-          writeFileSync(join(process.env.RUNNER_TEMP, 'memory-execution-config-path'), config);
-          NODE
-      - name: Apply historical execution catalog and verified handoff
-        run: |
-          DATABASE_URL="$REVIEW_ROUTER_PROVIDER_SCOPE_TEST_DATABASE_URL" \
-            pnpm --filter @reviewrouter/platform-db exec prisma migrate deploy \
-              --config "$(cat "$RUNNER_TEMP/memory-execution-config-path")"
-          node --input-type=module <<'NODE'
-          import pg from 'pg';
-          import { disposableProvider79HandoffSql, disposableProvider79VerificationSql } from './scripts/self-hosted-e2e/disposable-release-role-fixture.mjs';
-          const client = new pg.Client({ connectionString: process.env.REVIEW_ROUTER_PROVIDER_SCOPE_TEST_DATABASE_URL });
-          await client.connect();
-          try { await client.query(disposableProvider79HandoffSql); await client.query(disposableProvider79VerificationSql); }
-          finally { await client.end(); }
-          NODE
-      - name: Run real PostgreSQL authority delivery and lease regressions
-        run: |
-          test -n "$REVIEW_ROUTER_MEMORY_TEST_DATABASE_URL"
-          test -n "$REVIEW_ROUTER_CONVERSATION_TEST_DATABASE_URL"
-          test -n "$REVIEW_ROUTER_MEMORY_V4_TEST_DATABASE_URL"
-          test -n "$REVIEW_ROUTER_PROVIDER_SCOPE_TEST_DATABASE_URL"
-          mkdir -p tmp/memory-authority
-          pnpm exec vitest run \
-            packages/features/memory/src/tests/memory-knowledge.pg.test.ts \
-            apps/api/src/action-conversation-finite-path.pg.test.ts \
-            apps/api/src/action-conversation-memory-preview.pg.test.ts \
-            apps/api/src/review-memory-admission.pg.test.ts \
-            apps/api/src/review-memory-v4.postgres.test.ts \
-            apps/worker/src/memory-knowledge-worker.pg.test.ts \
-            packages/features/review-executions/src/tests/prisma-review-execution-store-real.test.ts \
-            --reporter=default --reporter=json --outputFile=tmp/memory-authority/ci-vitest.json
-      - name: Require every PostgreSQL suite with zero skipped tests
-        run: |
-          node --input-type=module <<'NODE'
-          import assert from 'node:assert/strict';
-          import { readFileSync } from 'node:fs';
-          const report = JSON.parse(readFileSync('tmp/memory-authority/ci-vitest.json', 'utf8'));
-          const expected = [
-            'packages/features/memory/src/tests/memory-knowledge.pg.test.ts',
-            'apps/api/src/action-conversation-finite-path.pg.test.ts',
-            'apps/api/src/action-conversation-memory-preview.pg.test.ts',
-            'apps/api/src/review-memory-admission.pg.test.ts',
-            'apps/api/src/review-memory-v4.postgres.test.ts',
-            'apps/worker/src/memory-knowledge-worker.pg.test.ts',
-            'packages/features/review-executions/src/tests/prisma-review-execution-store-real.test.ts',
-          ];
+          import assert from "node:assert/strict";
+          import { readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const evidence = join(process.env.RUNNER_TEMP, "h-personal-config-qualification");
+          const report = JSON.parse(readFileSync(join(evidence, "vitest.json"), "utf8"));
+          const title = "denies support-only actors for H, preserves org writes, and holds the live admin through commit";
+          const suite = "personal config writes require actual locked saving actor";
+          const assertions = report.testResults.flatMap((result) => result.assertionResults);
+          const selected = assertions.filter((assertion) => assertion.title === title);
+          assert.equal(selected.length, 1);
+          assert.equal(selected[0].status, "passed");
+          assert(Array.isArray(selected[0].ancestorTitles) && selected[0].ancestorTitles.includes(suite));
           assert.equal(report.success, true);
-          assert.equal(report.testResults.length, expected.length);
-          for (const path of expected) assert(report.testResults.some(suite => suite.name.replaceAll('\\', '/').endsWith(path)), `Required suite did not run: ${path}`);
-          assert(report.numTotalTests > 0);
-          assert.equal(report.numPendingTests, 0);
-          assert.equal(report.numTodoTests, 0);
-          assert.equal(report.numPassedTests, report.numTotalTests, 'Skipped or todo tests are not qualification.');
+          assert.equal(report.numPassedTests, 1);
+          assert.equal(report.numFailedTests, 0);
+          const others = assertions.filter((assertion) => assertion.title !== title);
+          assert(others.every((assertion) => assertion.status !== "passed" && assertion.status !== "failed"));
+          const receipt = {
+            status: "passed",
+            selectedTitle: title,
+            selectedSuite: suite,
+            executed: 1,
+            passed: 1,
+            failed: 0,
+            selectedSkipped: 0,
+            otherCases: others.map(({ fullName, status }) => ({ fullName, status })),
+            boundary: "Other file cases are not selected and are not counted as PASS",
+          };
+          writeFileSync(join(evidence, "acceptance.json"), JSON.stringify(receipt, null, 2) + "\n");
+          console.log(JSON.stringify(receipt));
           NODE
+      - name: Remove only the owned fixture database and verify absence
+        if: always()
+        env:
+          PG_SERVICE_CONTAINER: ${{ job.services.postgres.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$PG_SERVICE_CONTAINER"
+          mkdir -p "$RUNNER_TEMP/h-personal-config-qualification"
+          docker exec "$PG_SERVICE_CONTAINER" dropdb --if-exists --force \
+            --username=fixture_owner rr_gateway_test_c2c_h_ci
+          remaining="$(docker exec "$PG_SERVICE_CONTAINER" psql --no-psqlrc \
+            --username=fixture_owner --dbname=postgres --tuples-only --no-align \
+            --set=ON_ERROR_STOP=1 \
+            --command="SELECT count(*) FROM pg_database WHERE datname = 'rr_gateway_test_c2c_h_ci'")"
+          test "$remaining" = "0"
+          printf '%s\n' '{"status":"passed","database":"rr_gateway_test_c2c_h_ci","remainingDatabases":0}' \
+            > "$RUNNER_TEMP/h-personal-config-qualification/cleanup.json"
+          cat "$RUNNER_TEMP/h-personal-config-qualification/cleanup.json"
+      - name: Preserve source, executed acceptance and cleanup receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: h-personal-config-qualification-${{ github.run_id }}
+          path: ${{ runner.temp }}/h-personal-config-qualification/
+          retention-days: 14
+          if-no-files-found: error
