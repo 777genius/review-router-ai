@@ -9,6 +9,7 @@ import type { ReviewedWebSource } from "./actual-web-source.ts";
 
 export function processEnvironment(root: string): NodeJS.ProcessEnv {
   return {
+    NODE_ENV: "test",
     PATH: [join(root, "node_modules/.bin"), process.env.PATH ?? ""].join(":"),
     HOME: process.env.HOME, LANG: process.env.LANG ?? "C.UTF-8",
     TMPDIR: process.env.TMPDIR, CI: "true", NEXT_TELEMETRY_DISABLED: "1",

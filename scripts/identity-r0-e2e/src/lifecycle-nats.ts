@@ -196,6 +196,7 @@ export async function prepareOrdinaryLifecycleBroker(signal: AbortSignal): Promi
         try {
           const selected = await jetstreamManager(connection, { timeout: 3_000 });
           const original = await selected.streams.getMessage(lifecycleStream, { seq: sequence });
+          assert.ok(original !== null, "TEST replay message is missing");
           assert.equal(original.subject, lifecycleSubject);
           assert.ok(original.data.length > 0 && original.data.length <= 4_096);
           assert.equal(decodeLifecycleEvent(fromBinary(AccountLifecycleEventSchema, original.data)).eventId, eventId);
