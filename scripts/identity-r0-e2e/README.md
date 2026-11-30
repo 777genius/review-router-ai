@@ -476,9 +476,9 @@ and are not selected. The fixture's two local package links must resolve to the
 exact checked-in auth and platform-db paths. Current-source execution remains
 required; historical receipts retain their original counts and source bounds.
 
-The focused source qualification selects 18 unit files and 603 cases: 547 catalog
+The focused source qualification selects 18 unit files and 605 cases: 547 catalog
 cases, 18 worker cases, three user-repository cases, 21 existing GitLab cases,
-five actual-host diagnostic/configuration cases, one central-session freshness
+seven actual-host diagnostic/configuration cases, one central-session freshness
 case, one configured-broker forwarding case, one Next loopback-origin regression and six
 GitHub consent dependency cases. It additionally requires all 15 real PostgreSQL
 GitHub consent cases, including the persisted central session generation and
@@ -487,8 +487,12 @@ generations remain UUID v4; central consent uses the actual persisted CUID.
 The pinned NATS server omits a disabled durable inactivity threshold from its
 JSON response. Only absent or numeric zero is admitted. The broker setup opens
 and closes the same restricted worker delivery adapter without consuming any
-message. This selection does not replace the native auth, lifecycle PG or
-browser gates.
+message. The real Web network guard still refuses every non-loopback request.
+Each completed case checks its append-only log, and both actual and joint hosts
+check again after process shutdown. The bounded report retains only the count
+and first closed destination/transport/owner classification, never a URL,
+request body, token or stack. This selection does not replace the native auth,
+lifecycle PG or browser gates.
 The full chain preserves all 179 main migrations and adds only Identity-owned
 `000169_central_identity_sessions`, `000170_github_connection_consent` and
 `000172_central_identity_lifecycle_inbox`, for 182 SQL migrations.

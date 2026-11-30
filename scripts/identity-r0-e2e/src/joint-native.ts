@@ -12,7 +12,11 @@ import {
   required,
 } from "./config.ts";
 import { command, ready, start, type OwnedProcess } from "./process.ts";
-import { actualWebFailure } from "./actual-web-evidence.ts";
+import {
+  actualWebFailure,
+  assertServerNetworkQuiet,
+  readServerNetworkEvidence,
+} from "./actual-web-evidence.ts";
 import { prepareActualWebEnvironment } from "./actual-web-environment.ts";
 import { sourceAfterNext } from "./actual-web-custody.ts";
 import {
@@ -67,6 +71,7 @@ async function run(): Promise<void> {
   let nativeCase: { name: string; passed: true } | undefined;
   let runtimeLeaf: { bytes: number; sha256: string } | undefined;
   let web: OwnedProcess | undefined;
+  let serverNetwork: ReturnType<typeof readServerNetworkEvidence> | undefined;
   try {
     const previous: unknown = JSON.parse(
       await readFile(
@@ -188,6 +193,8 @@ async function run(): Promise<void> {
       close: () => webOwner.stop(),
     });
     await ready(origin + "/api/auth/providers", webOwner, signal);
+    stage = "joint-server-network-ready";
+    assertServerNetworkQuiet(environment.networkLog);
     stage = "actual-gettok-test-and-one-browser";
     const gettokRoot = await realpath(
       resolve(required("GETTOK_NATIVE_REPOSITORY")),
@@ -320,7 +327,8 @@ async function run(): Promise<void> {
       assert.equal(report.ackPending, 0);
       assert.ok(report.deliveries >= 2);
     }
-    assert.equal(await readFile(environment.networkLog, "utf8"), "");
+    stage = "joint-server-network-final";
+    assertServerNetworkQuiet(environment.networkLog);
     environment.assertRunning();
     assert.equal(webOwner.child.exitCode, null);
     assert.equal(webOwner.child.signalCode, null);
@@ -336,6 +344,14 @@ async function run(): Promise<void> {
       });
       if (outcome?.status === "rejected")
         failure ??= actualWebFailure("joint-cleanup", outcome.reason);
+    }
+    if (authority !== undefined) {
+      try {
+        serverNetwork = readServerNetworkEvidence(authority.networkLog);
+        assertServerNetworkQuiet(authority.networkLog);
+      } catch (error) {
+        failure ??= actualWebFailure("joint-server-network-shutdown", error);
+      }
     }
     clearTimeout(timer);
     process.removeListener("SIGINT", interrupt);
@@ -358,7 +374,8 @@ async function run(): Promise<void> {
     nativeCase !== undefined &&
     browserResult !== undefined &&
     brokerResult !== undefined &&
-    cleanup.every((item) => item.passed);
+    cleanup.every((item) => item.passed) &&
+    serverNetwork?.attempts === 0;
   await writeFile(
     join(output, "public/native-result.json"),
     JSON.stringify(
@@ -387,6 +404,7 @@ async function run(): Promise<void> {
         runtimeLeaf: runtimeLeaf ?? null,
         migrations: authority?.migrations ?? null,
         cleanup,
+        serverNetwork: serverNetwork ?? null,
         authorityShutdown: authority?.shutdown ?? [],
         failure: failure ?? null,
         publicArtifact: "fixed-json-and-four-PNGs-only",

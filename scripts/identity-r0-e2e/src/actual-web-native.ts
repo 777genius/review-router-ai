@@ -35,6 +35,8 @@ import {
 } from "./lifecycle-fixture.ts";
 import {
   actualWebFailure,
+  assertServerNetworkQuiet,
+  readServerNetworkEvidence,
   sealActualWebArtifact,
 } from "./actual-web-evidence.ts";
 
@@ -82,9 +84,18 @@ async function run(): Promise<void> {
   let workerEvidence: OrdinaryLifecycleExerciseResult | undefined;
   let workerBrowser: ReturnType<ActualWebContext["observations"]> | undefined;
   let runtimeLeaf: { bytes: number; sha256: string } | undefined;
+  let serverNetwork: ReturnType<typeof readServerNetworkEvidence> | undefined;
   const previousPassword = process.env.RR_R0_USER_PASSWORD;
+  const checkNetwork = (checkpoint: string): void => {
+    if (environment === undefined) return;
+    const previous = stage;
+    stage = checkpoint;
+    assertServerNetworkQuiet(environment.networkLog);
+    stage = previous;
+  };
   const complete = (name: string): void => {
     assert.ok(!completed.includes(name));
+    checkNetwork("server-network-after-" + name);
     completed.push(name);
     process.stdout.write(
       JSON.stringify({ actualHostCase: name, result: "passed" }) + "\n",
@@ -212,6 +223,7 @@ async function run(): Promise<void> {
       },
     });
     await ready(origin + "/api/auth/providers", web, signal);
+    checkNetwork("server-network-ready");
     browser = await chromium.launch({
       executablePath: required("RR_R0_BROWSER_EXECUTABLE"),
       headless: true,
@@ -237,6 +249,7 @@ async function run(): Promise<void> {
         web = await launchWeb("actual-web-restarted.log");
         assert.notEqual(web.child.pid, pid);
         await ready(origin + "/api/auth/providers", web, signal, 10_000);
+        checkNetwork("server-network-restart");
       },
     });
     assert.deepEqual(completed, [
@@ -317,7 +330,7 @@ async function run(): Promise<void> {
       assert.equal(owner.child.exitCode, null);
       assert.equal(owner.child.signalCode, null);
     }
-    assert.equal(await readFile(environment.networkLog, "utf8"), "");
+    checkNetwork("server-network-final");
     assert.deepEqual(completed, [
       "native-Web-original-JWT-and-SCM-baseline",
       ...actualWebCases,
@@ -336,6 +349,14 @@ async function run(): Promise<void> {
       });
       if (outcome.status === "rejected" && failure === undefined)
         failure = actualWebFailure("cleanup", outcome.reason);
+    }
+    if (environment !== undefined) {
+      try {
+        serverNetwork = readServerNetworkEvidence(environment.networkLog);
+        assertServerNetworkQuiet(environment.networkLog);
+      } catch (error) {
+        failure ??= actualWebFailure("server-network-shutdown", error);
+      }
     }
     if (previousPassword === undefined) delete process.env.RR_R0_USER_PASSWORD;
     else process.env.RR_R0_USER_PASSWORD = previousPassword;
@@ -384,7 +405,8 @@ async function run(): Promise<void> {
     cleanup.every((item) => item.passed) &&
     source !== undefined &&
     finalFiles !== undefined &&
-    workerEvidence !== undefined;
+    workerEvidence !== undefined &&
+    serverNetwork?.attempts === 0;
   await sealActualWebArtifact(output, {
     schemaVersion: 1,
     actualHost: passed ? "passed" : "failed",
@@ -421,6 +443,7 @@ async function run(): Promise<void> {
     gitlabFixture: null,
     gitlabProductOAuthQualified: false,
     workerBrowser: workerBrowser ?? null,
+    serverNetwork: serverNetwork ?? null,
     cleanup,
     authorityShutdown: environment?.shutdown ?? [],
     failure: failure ?? null,

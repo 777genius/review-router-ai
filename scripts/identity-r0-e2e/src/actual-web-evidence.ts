@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { lstatSync, readFileSync } from "node:fs";
 import {
   copyFile,
   lstat,
@@ -48,6 +49,141 @@ export const actualWebEnvironmentStages = [
   "identity-readiness",
 ] as const;
 
+const serverNetworkTargets = [
+  "next-version-probe",
+  "npm-registry",
+  "next-telemetry",
+  "github-web",
+  "github-api",
+  "github-raw",
+  "reviewrouter-public",
+  "mux",
+  "loopback-authority",
+  "unix-socket",
+  "other-external",
+] as const;
+const serverNetworkOwners = [
+  "next",
+  "openid-client",
+  "octokit",
+  "prisma",
+  "connect",
+  "web-bundle",
+  "other",
+] as const;
+type ServerNetworkTarget = (typeof serverNetworkTargets)[number];
+type ServerNetworkOwner = (typeof serverNetworkOwners)[number];
+type ServerNetworkRecord = {
+  readonly kind: "next-development-probe" | "external-request";
+  readonly transport: "fetch" | "http";
+  readonly target: ServerNetworkTarget;
+  readonly owner: ServerNetworkOwner;
+};
+
+/** Fixed public categories only. Never return a hostname, URL, or stack. */
+export function classifyServerNetworkTarget(
+  hostname: unknown,
+  developmentProbe = false,
+): ServerNetworkTarget {
+  if (developmentProbe) return "next-version-probe";
+  if (typeof hostname !== "string") return "other-external";
+  switch (hostname.toLowerCase()) {
+    case "registry.npmjs.org":
+      return "npm-registry";
+    case "telemetry.nextjs.org":
+      return "next-telemetry";
+    case "github.com":
+      return "github-web";
+    case "api.github.com":
+      return "github-api";
+    case "raw.githubusercontent.com":
+      return "github-raw";
+    case "reviewrouter.org":
+    case "www.reviewrouter.org":
+    case "api.reviewrouter.org":
+      return "reviewrouter-public";
+    case "image.mux.com":
+    case "stream.mux.com":
+      return "mux";
+    default:
+      return /^(?:localhost|127\.0\.0\.1|\[::1\]):[0-9]{1,5}$/u.test(
+        hostname,
+      )
+        ? "loopback-authority"
+        : "other-external";
+  }
+}
+
+export function classifyServerNetworkOwner(
+  stack: string | undefined,
+): ServerNetworkOwner {
+  for (const line of (stack ?? "").slice(0, 16_384).split("\n").slice(1, 33)) {
+    if (/\/node_modules\/openid-client\//u.test(line)) return "openid-client";
+    if (/\/node_modules\/@octokit\//u.test(line)) return "octokit";
+    if (/\/node_modules\/@prisma\//u.test(line)) return "prisma";
+    if (/\/node_modules\/@connectrpc\//u.test(line)) return "connect";
+    if (/\/node_modules\/next\//u.test(line)) return "next";
+    if (/\/\.next\/server\//u.test(line)) return "web-bundle";
+  }
+  return "other";
+}
+
+function isServerNetworkRecord(value: unknown): value is ServerNetworkRecord {
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    return false;
+  const row = value as Record<string, unknown>;
+  return (
+    Object.keys(row).sort().join(",") === "kind,owner,target,transport" &&
+    (row.kind === "next-development-probe" ||
+      row.kind === "external-request") &&
+    (row.transport === "fetch" || row.transport === "http") &&
+    serverNetworkTargets.some((target) => row.target === target) &&
+    serverNetworkOwners.some((owner) => row.owner === owner) &&
+    (row.kind === "next-development-probe") ===
+      (row.target === "next-version-probe")
+  );
+}
+
+/** The private append-only log is projected into a bounded closed diagnostic. */
+export function parseServerNetworkEvidence(raw: string): {
+  readonly attempts: number;
+  readonly first: ServerNetworkRecord | null;
+} {
+  try {
+    assert.ok(Buffer.byteLength(raw) <= 65_536);
+    if (raw === "") return { attempts: 0, first: null };
+    assert.ok(raw.endsWith("\n"));
+    const lines = raw.slice(0, -1).split("\n");
+    assert.ok(lines.length <= 1_024);
+    let first: ServerNetworkRecord | null = null;
+    for (const line of lines) {
+      const row: unknown = JSON.parse(line);
+      assert.ok(isServerNetworkRecord(row));
+      first ??= row;
+    }
+    return { attempts: lines.length, first };
+  } catch {
+    throw new Error("actual_web_server_network_log_invalid");
+  }
+}
+
+export function readServerNetworkEvidence(path: string) {
+  try {
+    const metadata = lstatSync(path);
+    assert.ok(
+      metadata.isFile() && !metadata.isSymbolicLink() && metadata.size <= 65_536,
+    );
+    return parseServerNetworkEvidence(readFileSync(path, "utf8"));
+  } catch {
+    throw new Error("actual_web_server_network_log_invalid");
+  }
+}
+
+export function assertServerNetworkQuiet(path: string): void {
+  if (readServerNetworkEvidence(path).attempts !== 0)
+    throw new Error("actual_web_server_network_violation");
+}
+
 interface FailureDetail {
   readonly errorClass: string;
   readonly code?: string;
@@ -71,6 +207,8 @@ const failureCodes = new Map<string, string>([
   ],
   ["R0 child reported unsuccessful shutdown", "process-shutdown-failed"],
   ["actual_web_database_clients_remain", "database-clients-remained"],
+  ["actual_web_server_network_violation", "server-network-violation"],
+  ["actual_web_server_network_log_invalid", "server-network-log-invalid"],
   ["actual_web_environment_failed", "environment-and-cleanup-failed"],
   ["actual_web_environment_cleanup_failed", "environment-cleanup-failed"],
 ]);

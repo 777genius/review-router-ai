@@ -4,18 +4,28 @@ import { appendFileSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import { syncBuiltinESMExports } from "node:module";
+import {
+  classifyServerNetworkOwner,
+  classifyServerNetworkTarget,
+} from "../identity-r0-e2e/src/actual-web-evidence.ts";
 
 const loopback = new Set(["127.0.0.1", "::1", "[::1]", "localhost"]);
 const networkLog = process.env.IDENTITY_CONNECTIONS_UI_NETWORK_LOG;
 if (!networkLog)
   throw new Error("identity_connections_ui_network_log_required");
 
-function refuse(developmentProbe: boolean, transport: "fetch" | "http"): never {
+function refuse(
+  developmentProbe: boolean,
+  transport: "fetch" | "http",
+  target: ReturnType<typeof classifyServerNetworkTarget>,
+): never {
   appendFileSync(
     networkLog!,
     JSON.stringify({
       kind: developmentProbe ? "next-development-probe" : "external-request",
       transport,
+      target,
+      owner: classifyServerNetworkOwner(new Error().stack),
     }) + "\n",
     { mode: 0o600 },
   );
@@ -33,7 +43,7 @@ globalThis.fetch = (input, init) => {
       (init?.method ?? (input instanceof Request ? input.method : "GET")) ===
         "GET";
     try {
-      refuse(probe, "fetch");
+      refuse(probe, "fetch", classifyServerNetworkTarget(url.hostname, probe));
     } catch (error) {
       return Promise.reject(error);
     }
@@ -52,14 +62,15 @@ function allowHttp(arguments_: readonly unknown[]): void {
   const url =
     typeof first === "string" || first instanceof URL ? new URL(first) : null;
   const options = url === null ? first : arguments_[1];
-  if (field(options, "socketPath") !== undefined) refuse(false, "http");
+  if (field(options, "socketPath") !== undefined)
+    refuse(false, "http", "unix-socket");
   const hostname =
     field(options, "hostname") ??
     field(options, "host") ??
     url?.hostname ??
     "localhost";
   if (typeof hostname !== "string" || !loopback.has(hostname))
-    refuse(false, "http");
+    refuse(false, "http", classifyServerNetworkTarget(hostname));
 }
 
 function guard<T extends (...values: never[]) => unknown>(original: T): T {
