@@ -23,7 +23,7 @@
 -- First commit a least-privilege denial before checking/installing the guard.
 -- A single transaction would roll back the denial with a failed verification,
 -- leaving stale column INSERT permissions active if someone disabled the guard.
--- Hold the SAME activation fence as a SESSION advisory lock across both
+-- Hold the SAME activation fence as a SESSION advisory lock across all
 -- transactions; psql closes its connection (and releases it) on any error.
 BEGIN;
 SET LOCAL search_path = pg_catalog, public;
@@ -70,7 +70,46 @@ END
 $revoke_write_columns$;
 COMMIT;
 
--- With the durable revoke committed, install/verify before re-granting any
+-- Table revokes do not deny SECURITY DEFINER calls. Commit their runtime
+-- denial before any integrity check, so a refused/tampered helper cannot keep
+-- its previous EXECUTE grant. Keep the table denial committed independently
+-- if an unexpected function owner prevents this session from revoking it.
+BEGIN;
+SET LOCAL search_path = pg_catalog, public;
+SET LOCAL lock_timeout = '5000ms';
+SET LOCAL statement_timeout = '120000ms';
+SET LOCAL ROLE reviewrouter;
+DO $revoke_installation_runtime_execute$
+DECLARE routine record;
+BEGIN
+  FOR routine IN
+    SELECT oid, proowner FROM pg_catalog.pg_proc
+    WHERE oid IN (
+      pg_catalog.to_regprocedure('public.rr_installation_inventory_advance(text,text,bigint)'),
+      pg_catalog.to_regprocedure('public.rr_removed_installation_unselect_repositories(text)'),
+      pg_catalog.to_regprocedure('public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)')
+    )
+  LOOP
+    IF routine.proowner <> current_user::regrole THEN
+      -- Before the first handoff these functions belong to the schema owner.
+      -- Use only the installation session's existing authority; never grant
+      -- role membership or change an unverified function's body/ownership.
+      EXECUTE 'SET LOCAL ROLE NONE';
+      IF current_user <> session_user OR NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = current_user AND rolsuper
+      ) THEN RAISE EXCEPTION 'authorized superuser session required for installation helper denial'; END IF;
+    END IF;
+    EXECUTE pg_catalog.format(
+      'REVOKE ALL ON FUNCTION %s FROM PUBLIC, reviewrouter_api, reviewrouter_web, reviewrouter_worker, reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody',
+      routine.oid::regprocedure
+    );
+    EXECUTE 'SET LOCAL ROLE reviewrouter';
+  END LOOP;
+END
+$revoke_installation_runtime_execute$;
+COMMIT;
+
+-- With the durable revokes committed, install/verify before re-granting any
 -- INSERT/UPDATE privilege. The session lock still excludes canonical activation.
 BEGIN;
 SET LOCAL search_path = pg_catalog, public;
@@ -118,6 +157,11 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'worker must remain an unprivileged login role';
   END IF;
+  -- Runtime profiles are separate principals, including indirect memberships.
+  -- MEMBER also rejects a SET-to-intermediate plus inherited-peer authority.
+  IF pg_catalog.pg_has_role('reviewrouter_worker', 'reviewrouter_api', 'MEMBER')
+    OR pg_catalog.pg_has_role('reviewrouter_api', 'reviewrouter_worker', 'MEMBER')
+  THEN RAISE EXCEPTION 'installation runtime role boundary incompatible'; END IF;
 END
 $$;
 
@@ -241,9 +285,150 @@ $create_worker_insert_guard$;
   END IF;
 END
 $install_repository_insert_guard$;
+-- Production's existing table owner is the trusted reviewrouter role. Transfer
+-- these exact, scoped routines to that owner instead of adding table/column
+-- ACL entries, which would also alter the release activation catalog digest.
+-- The fixed transfer uses the same owner-controlled session as the INSERT guard.
+DO $installation_runtime_owner_handoff$
+DECLARE inventory regprocedure := pg_catalog.to_regprocedure(
+  'public.rr_installation_inventory_advance(text,text,bigint)');
+DECLARE removal regprocedure := pg_catalog.to_regprocedure(
+  'public.rr_removed_installation_unselect_repositories(text)');
+BEGIN
+  IF inventory IS NULL AND removal IS NULL THEN RETURN; END IF;
+  IF inventory IS NULL OR removal IS NULL OR EXISTS (
+    SELECT 1 FROM (VALUES
+      (inventory, 'b73243e74415884fec035f1efa360cf6fc16b636ec581fa599c3ac74fc8eff4c'),
+      (removal, '5aaaca7907967c903ccbd777be44eb5a0be615e14ed4660d2dfc0c4c3320aba8')
+    ) AS expected(oid, body_hash)
+    LEFT JOIN pg_catalog.pg_proc routine ON routine.oid = expected.oid
+    LEFT JOIN pg_catalog.pg_roles owner ON owner.oid = routine.proowner
+    WHERE routine.oid IS NULL OR NOT routine.prosecdef
+      OR routine.proconfig IS DISTINCT FROM ARRAY['search_path=pg_catalog']::text[]
+      OR owner.rolname NOT IN ('reviewrouter_release_schema_owner', 'reviewrouter')
+      OR (owner.rolname = 'reviewrouter_release_schema_owner' AND owner.rolcanlogin)
+      OR encode(sha256(convert_to(routine.prosrc, 'UTF8')), 'hex') <> expected.body_hash
+  ) OR EXISTS (
+    SELECT 1 FROM pg_catalog.pg_class relation
+    WHERE relation.oid IN ('public."GitHubInstallation"'::regclass,
+                           'public."RepositoryConnection"'::regclass,
+                           'public."RepositoryInventoryGeneration"'::regclass)
+      AND relation.relowner <> 'reviewrouter'::regrole
+  ) OR EXISTS (
+    SELECT 1 FROM pg_catalog.pg_roles reachable
+    CROSS JOIN pg_catalog.unnest(ARRAY['reviewrouter_worker','reviewrouter_api']) AS runtime(role_name)
+    WHERE pg_catalog.pg_has_role(runtime.role_name, reachable.oid, 'SET')
+      AND pg_catalog.pg_has_role(reachable.oid, 'reviewrouter_release_schema_owner', 'USAGE')
+  ) THEN RAISE EXCEPTION 'installation runtime owner authority incompatible'; END IF;
+
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_proc WHERE oid IN (inventory, removal)
+             AND proowner <> 'reviewrouter'::regrole) THEN
+    EXECUTE 'SET LOCAL ROLE NONE';
+    IF current_user <> session_user OR NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = current_user AND rolsuper
+    ) THEN RAISE EXCEPTION 'authorized superuser session required for installation owner handoff'; END IF;
+    ALTER FUNCTION public.rr_installation_inventory_advance(text,text,bigint) OWNER TO reviewrouter;
+    ALTER FUNCTION public.rr_removed_installation_unselect_repositories(text) OWNER TO reviewrouter;
+    EXECUTE 'SET LOCAL ROLE reviewrouter';
+  END IF;
+  -- Reconcile the complete helper ACL under its actual owner on every release.
+  REVOKE ALL ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint)
+    FROM PUBLIC, reviewrouter_api, reviewrouter_web, reviewrouter_worker,
+      reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
+  REVOKE ALL ON FUNCTION public.rr_removed_installation_unselect_repositories(text)
+    FROM PUBLIC, reviewrouter_api, reviewrouter_web, reviewrouter_worker,
+      reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
+  GRANT EXECUTE ON FUNCTION public.rr_installation_inventory_advance(text,text,bigint)
+    TO reviewrouter_worker;
+  GRANT EXECUTE ON FUNCTION public.rr_removed_installation_unselect_repositories(text)
+    TO reviewrouter_api;
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc routine,
+      LATERAL pg_catalog.aclexplode(routine.proacl) acl
+    WHERE routine.oid IN (inventory, removal)
+      AND (acl.grantor <> 'reviewrouter'::regrole OR acl.is_grantable
+        OR (acl.grantee <> 'reviewrouter'::regrole AND NOT (
+          (routine.oid = inventory AND acl.grantee = 'reviewrouter_worker'::regrole)
+          OR (routine.oid = removal AND acl.grantee = 'reviewrouter_api'::regrole)
+        )))
+  ) THEN RAISE EXCEPTION 'installation runtime execute ACL incompatible'; END IF;
+END
+$installation_runtime_owner_handoff$;
+
+-- Repository webhooks keep their delivery/CAS boundary behind one API-only
+-- definer. Its owner has backing table authority; runtime roles gain no columns.
+DO $repository_webhook_runtime_owner_handoff$
+DECLARE target regprocedure := pg_catalog.to_regprocedure(
+  'public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)');
+BEGIN
+  IF target IS NULL THEN RETURN; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc routine
+    JOIN pg_catalog.pg_roles owner ON owner.oid = routine.proowner
+    JOIN pg_catalog.pg_language language ON language.oid = routine.prolang
+    WHERE routine.oid = target AND routine.prosecdef
+      AND routine.prokind = 'f' AND routine.prorettype = 'integer'::regtype
+      AND NOT routine.proretset AND language.lanname = 'plpgsql'
+      AND routine.proconfig = ARRAY['search_path=pg_catalog']::text[]
+      AND owner.rolname IN ('reviewrouter_release_schema_owner', 'reviewrouter')
+      AND NOT owner.rolsuper
+      AND (owner.rolname <> 'reviewrouter_release_schema_owner' OR NOT owner.rolcanlogin)
+      AND encode(sha256(convert_to(routine.prosrc, 'UTF8')), 'hex') = 'dfa9408b7c027aa886faf255f9b87e3f8a667e9625ca91da999ea6bf9f467d45'
+  ) OR EXISTS (
+    SELECT 1 FROM pg_catalog.pg_class relation
+    WHERE relation.oid IN ('public."RepositoryConnection"'::regclass,
+      'public."GitHubInstallation"'::regclass,
+      'public."GitHubWebhookDelivery"'::regclass,
+      'public."GitHubWebhookFence"'::regclass)
+      AND relation.relowner <> 'reviewrouter'::regrole
+  ) OR EXISTS (
+    SELECT 1 FROM pg_catalog.unnest(ARRAY['reviewrouter_api','reviewrouter_web',
+      'reviewrouter_worker','reviewrouter_codex_effect_authority',
+      'reviewrouter_comment_token_custody']) AS runtime(role_name)
+    CROSS JOIN pg_catalog.pg_roles reachable
+    WHERE pg_catalog.pg_has_role(runtime.role_name, reachable.oid, 'SET')
+      AND (pg_catalog.pg_has_role(reachable.oid, 'reviewrouter_release_schema_owner', 'USAGE')
+        OR pg_catalog.pg_has_role(reachable.oid, 'reviewrouter', 'USAGE'))
+  ) THEN RAISE EXCEPTION 'repository webhook runtime owner authority incompatible'; END IF;
+
+  IF (SELECT proowner FROM pg_catalog.pg_proc WHERE oid = target) <> 'reviewrouter'::regrole THEN
+    EXECUTE 'SET LOCAL ROLE NONE';
+    IF current_user <> session_user OR NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = current_user AND rolsuper
+    ) THEN RAISE EXCEPTION 'authorized superuser session required for repository webhook owner handoff'; END IF;
+    ALTER FUNCTION public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)
+      OWNER TO reviewrouter;
+    EXECUTE 'SET LOCAL ROLE reviewrouter';
+  END IF;
+  REVOKE ALL ON FUNCTION public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)
+    FROM PUBLIC, reviewrouter_api, reviewrouter_web, reviewrouter_worker,
+      reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
+  GRANT EXECUTE ON FUNCTION public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)
+    TO reviewrouter_api;
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc routine,
+      LATERAL pg_catalog.aclexplode(routine.proacl) acl
+    WHERE routine.oid = target
+      AND (acl.grantor <> 'reviewrouter'::regrole OR acl.is_grantable
+        OR acl.grantee NOT IN ('reviewrouter'::regrole, 'reviewrouter_api'::regrole))
+  ) THEN RAISE EXCEPTION 'repository webhook runtime execute ACL incompatible'; END IF;
+END
+$repository_webhook_runtime_owner_handoff$;
 REVOKE ALL ON FUNCTION
   public.reviewrouter_worker_repository_insert_guard()
-  FROM PUBLIC, reviewrouter_worker;
+  FROM PUBLIC, reviewrouter_worker, reviewrouter_api, reviewrouter_web,
+    reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody;
+DO $worker_guard_acl$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc routine,
+      LATERAL pg_catalog.aclexplode(routine.proacl) acl
+    WHERE routine.oid = 'public.reviewrouter_worker_repository_insert_guard()'::regprocedure
+      AND (acl.grantee <> 'reviewrouter'::regrole
+        OR acl.grantor <> 'reviewrouter'::regrole OR acl.is_grantable)
+  ) THEN RAISE EXCEPTION 'worker repository insert guard execute ACL incompatible'; END IF;
+END
+$worker_guard_acl$;
 GRANT INSERT ("id","workspaceId","provider","sourceBaseUrl","externalRepositoryId","installationId","githubRepositoryId","owner","name","fullName","defaultBranch","visibility","selected","archived","stargazersCount","setupStatus","inventoryGeneration","lifecycleResolutionMode","lifecycleResolutionActivationVersion","lastSyncedAt","createdAt","updatedAt")
   ON TABLE public."RepositoryConnection" TO reviewrouter_worker;
 GRANT UPDATE ("workspaceId","provider","sourceBaseUrl","externalRepositoryId","installationId","owner","name","fullName","defaultBranch","visibility","archived","stargazersCount","selected","lastSyncedAt","inventoryGeneration","updatedAt","scmRepositoryIdentityId")

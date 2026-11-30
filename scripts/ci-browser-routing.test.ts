@@ -9,6 +9,7 @@ test("explicit hosted fallback retains every Linux job's original default and fo
   const fork =
     "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && ";
   for (const [file, job, original] of [
+    ["ci.yml", "quality-gates", "'ubuntu-slim'"],
     [
       "ci.yml",
       "release-authority-pg17-contract",

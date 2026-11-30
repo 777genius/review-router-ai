@@ -67,6 +67,20 @@ const webhookDeliveryMigrationNames = [
   "000167_webhook_recovery_intent",
 ];
 const webhookReceiptOrderMigrationName = "000168_webhook_receipt_order_indexes";
+const resolutionLockMigrationName = "000169_review_resolution_repository_lock";
+const installationAuthorityMigrationName =
+  "000170_installation_runtime_authority";
+const repositoryWebhookAuthorityMigrationName =
+  "000171_repository_webhook_mutation_authority";
+const runtimeAuthorityMigrationNames = [
+  resolutionLockMigrationName,
+  installationAuthorityMigrationName,
+  repositoryWebhookAuthorityMigrationName,
+];
+const readPreRuntimeAuthorityCheckoutInventory = () =>
+  readRenderManagedCheckoutInventory().filter(
+    (row) => !runtimeAuthorityMigrationNames.includes(row.migrationName),
+  );
 const applicationTailMigrationNames = [
   nativeRetryMigrationName,
   ...readScalingMigrationNames,
@@ -74,7 +88,7 @@ const applicationTailMigrationNames = [
   webhookReceiptOrderMigrationName,
 ].sort();
 const readReliabilityCheckoutInventory = () =>
-  readRenderManagedCheckoutInventory().filter(
+  readPreRuntimeAuthorityCheckoutInventory().filter(
     (row) => !applicationTailMigrationNames.includes(row.migrationName),
   );
 const readPreIndexCheckoutInventory = () =>
@@ -248,6 +262,7 @@ const canonicalPrismaMigrationNames =
       name !== nativeConnectionMigrationName &&
       !reliabilityMigrationNames.includes(name) &&
       !applicationTailMigrationNames.includes(name) &&
+      !runtimeAuthorityMigrationNames.includes(name) &&
       name !== usageMemberReportIndexName &&
       name !== verifiedReplyMigrationName &&
       name !== gatewayAllocationsMigrationName &&
@@ -635,8 +650,85 @@ const canonicalPrefix = (count: number) =>
   canonicalPrismaMigrationNames.slice(0, count);
 
 describe("explicit checkout partition with an unchanged managed92 validator", () => {
+  it("admits exact checkout176 and merged checkout179 with every qualified runtime predecessor", () => {
+    const merged = readRenderManagedCheckoutInventory();
+    const previous = merged.filter(
+      (row) =>
+        row.migrationName !== nativeRetryMigrationName &&
+        !readScalingMigrationNames.includes(row.migrationName),
+    );
+    expect(merged).toHaveLength(179);
+    expect(previous).toHaveLength(176);
+    for (const current of [previous, merged]) {
+      expect(current.slice(-3)).toEqual([
+        {
+          migrationName: resolutionLockMigrationName,
+          checksum:
+            "e485a42c7060276b6b8c303cc274370cef6a76c5fe68e5829f8286eae221c585",
+        },
+        {
+          migrationName: installationAuthorityMigrationName,
+          checksum:
+            "e3c97510a47608888643f068733e1b0aff4fb55a9a358e7bf0c913370eae8620",
+        },
+        {
+          migrationName: repositoryWebhookAuthorityMigrationName,
+          checksum:
+            "9d6efe05155843520a4cad347e0827f65f76b9adcbb07965e6803fef7bb47ae2",
+        },
+      ]);
+      for (const removed of [0, 1, 2, 3]) {
+        expect(
+          partitionRenderSchemaHandoffCheckout(
+            current.slice(0, current.length - removed),
+          ),
+        ).toEqual(catalog);
+      }
+      for (const migrationName of runtimeAuthorityMigrationNames) {
+        expect(() =>
+          partitionRenderSchemaHandoffCheckout(
+            current.map((row) =>
+              row.migrationName === migrationName
+                ? { ...row, checksum: "0".repeat(64) }
+                : row,
+            ),
+          ),
+        ).toThrow("checkout_extension");
+      }
+      for (const migrationName of [
+        resolutionLockMigrationName,
+        installationAuthorityMigrationName,
+        webhookReceiptOrderMigrationName,
+      ]) {
+        expect(() =>
+          partitionRenderSchemaHandoffCheckout(
+            current.filter((row) => row.migrationName !== migrationName),
+          ),
+        ).toThrow("checkout_extension");
+      }
+    }
+  });
+
+  it("rejects incomplete merged application groups beneath the runtime helpers", () => {
+    const merged = readRenderManagedCheckoutInventory();
+    for (const omitted of [
+      [nativeRetryMigrationName],
+      ...readScalingMigrationNames.map((name) => [name]),
+      readScalingMigrationNames,
+      [resolutionLockMigrationName, ...readScalingMigrationNames],
+      [installationAuthorityMigrationName, ...readScalingMigrationNames],
+      [webhookReceiptOrderMigrationName, ...readScalingMigrationNames],
+    ]) {
+      expect(() =>
+        partitionRenderSchemaHandoffCheckout(
+          merged.filter((row) => !omitted.includes(row.migrationName)),
+        ),
+      ).toThrow("checkout_extension");
+    }
+  });
+
   it("admits complete application groups with independent native retry through checkout176", () => {
-    const complete = readRenderManagedCheckoutInventory();
+    const complete = readPreRuntimeAuthorityCheckoutInventory();
     expect(complete).toHaveLength(176);
     expect(complete.slice(-6)).toEqual([
       {
@@ -750,7 +842,7 @@ describe("explicit checkout partition with an unchanged managed92 validator", ()
       const selected = applicationTailMigrationNames.filter(
         (_, index) => (mask & (1 << index)) !== 0,
       );
-      const current = readRenderManagedCheckoutInventory().filter(
+      const current = readPreRuntimeAuthorityCheckoutInventory().filter(
         (row) =>
           !applicationTailMigrationNames.includes(row.migrationName) ||
           selected.includes(row.migrationName),
@@ -3192,6 +3284,11 @@ describe("complete filesystem checkout inventory", () => {
       migrations,
       { recursive: true },
     );
+    // Historical filesystem fixtures retain the application checkout176.
+    // The full checkout179 and prior helper tails are validated separately.
+    for (const migrationName of runtimeAuthorityMigrationNames) {
+      rmSync(join(migrations, migrationName), { recursive: true });
+    }
     if (count !== undefined) {
       for (const name of applicationTailMigrationNames)
         rmSync(join(migrations, name), { recursive: true });

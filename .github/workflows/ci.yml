@@ -171,14 +171,19 @@ jobs:
         run: docker pull "$REVIEW_ROUTER_PG17_ADVERSARIAL_IMAGE"
       - name: Run dedicated authority contract
         run: bash packages/platform/release-authority-db/test-contract.sh
+      - name: Verify API and worker resolution lock privileges
+        run: bash scripts/test-review-resolution-lock-pg.sh
       - name: Verify worker repository sync least-privilege contract
         shell: bash
         run: |
           set -euo pipefail
           container_id=""
+          acl_fragment="$RUNNER_TEMP/reviewrouter-installation-acl-$$.sql"
+          gate_fragment="$RUNNER_TEMP/reviewrouter-installation-gate-$$.sql"
           cleanup() {
             local status=$?
             if [ -n "$container_id" ]; then docker rm -f "$container_id" >/dev/null 2>&1 || true; fi
+            rm -f "$acl_fragment" "$gate_fragment"
             exit "$status"
           }
           trap cleanup EXIT
@@ -194,7 +199,9 @@ jobs:
             sleep 1
           done
           [ "$ready" = true ] || { docker logs "$container_id"; exit 1; }
-          bash deploy/hetzner/db-grants/worker-repository-sync.test.sh \
+          node --import tsx scripts/write-installation-acl-test-fragment.ts > "$acl_fragment"
+          node --import tsx scripts/write-installation-acl-test-fragment.ts --closed-gate > "$gate_fragment"
+          RR_INSTALLATION_GATE_SQL="$gate_fragment" RR_INSTALLATION_ACL_FRAGMENT_SQL="$acl_fragment" bash deploy/hetzner/db-grants/worker-repository-sync.test.sh \
             docker exec -i "$container_id" psql -h 127.0.0.1 -U postgres
       - name: Run digest-pinned activation adversarial proof
         if: ${{ github.event_name != 'pull_request' }}
@@ -469,8 +476,8 @@ jobs:
         managed-migration-pg17,
       ]
     if: ${{ always() && !cancelled() }}
-    # This checkout-free gate only aggregates results; reserve heavy runners for tests.
-    runs-on: ubuntu-slim
+    # This checkout-free gate keeps its light default and honors the explicit hosted fallback.
+    runs-on: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:github-hosted') && 'ubuntu-latest' || 'ubuntu-slim' }}
     timeout-minutes: 5
     steps:
       - name: Enforce tier-specific quality and PG17 lanes
@@ -1018,6 +1025,53 @@ jobs:
             scripts/locked-provider.pg17.real.test.ts \
             --maxWorkers=1 --reporter=default --reporter=json --outputFile="$results"
           node scripts/check-provider-setup-postgres-results.ts "$results"
+
+      - name: Gateway allocation cleanup PostgreSQL 17 (zero skips)
+        env:
+          GATEWAY_ALLOCATION_TEST_POSTGRES_IMAGE: postgres:17.5-bookworm@sha256:fbcea1bd13b6a882cd6caa6b58db3ae5c102efe50ec625b3e2a5cbc50db5bfe4
+        run: |
+          set -euo pipefail
+          container_id=""
+          trap '[ -z "$container_id" ] || docker rm -f "$container_id" >/dev/null' EXIT
+          container_id=$(docker run --rm -d -p 127.0.0.1::5432 \
+            -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=reviewrouter_multi_control_test \
+            "$GATEWAY_ALLOCATION_TEST_POSTGRES_IMAGE")
+          ready=false
+          for ((attempt=0; attempt<60; attempt++)); do
+            if docker exec "$container_id" pg_isready -h 127.0.0.1 -U postgres -d reviewrouter_multi_control_test >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          [ "$ready" = true ] || { docker logs "$container_id"; exit 1; }
+          binding=$(docker port "$container_id" 5432/tcp)
+          export REVIEW_ROUTER_MULTI_REVIEWER_TEST_DATABASE_URL="postgresql://postgres@127.0.0.1:${binding##*:}/reviewrouter_multi_control_test"
+          unset REVIEW_ROUTER_DATABASE_URL_FILE
+          export DATABASE_URL="$REVIEW_ROUTER_MULTI_REVIEWER_TEST_DATABASE_URL"
+          pnpm --dir packages/platform/db db:migrate:deploy
+          results="$RUNNER_TEMP/gateway-allocation-postgres-results.json"
+          pnpm exec vitest run apps/api/src/review-run-gateway-allocations.postgres.test.ts \
+            --maxWorkers=1 --no-file-parallelism --reporter=default --reporter=json --outputFile="$results"
+          node --input-type=module - "$results" <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          const report = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+          assert.equal(report.success, true);
+          assert.equal(report.numTotalTests, 4);
+          assert.equal(report.numPassedTests, 4);
+          assert.equal(report.numFailedTests, 0);
+          assert.equal(report.numPendingTests, 0);
+          assert.equal(report.numTodoTests, 0);
+          assert.equal(report.testResults.length, 1);
+          const suite = report.testResults[0];
+          assert.ok(suite.name.endsWith('/apps/api/src/review-run-gateway-allocations.postgres.test.ts'));
+          assert.equal(suite.status, 'passed');
+          assert.equal(suite.assertionResults.length, 4);
+          assert.ok(suite.assertionResults.every(test => test.status === 'passed'));
+          assert.equal(suite.assertionResults.filter(test => test.title === 'forbids deletion/reinsertion and parent pruning until exact cleanup completes').length, 1);
+          console.log(JSON.stringify({ executed: 4, passed: 4, skipped: 0 }));
+          NODE
 
       - name: Rotating Codex PostgreSQL 17 combined migration rehearsal (no skips)
         env:

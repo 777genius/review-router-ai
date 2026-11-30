@@ -136,6 +136,10 @@ const codexOAuthV5Migrations = [
   "000091_workflow_provisioning_artifact_and_inventory",
 ];
 const skillsCatalogMigration = "000150_skills_catalog_security";
+const installationRuntimeAuthorityMigration =
+  "000170_installation_runtime_authority";
+const repositoryWebhookMutationAuthorityMigration =
+  "000171_repository_webhook_mutation_authority";
 
 let started = false;
 const rehearsalDirectories = [];
@@ -210,6 +214,11 @@ try {
       addMigration(rehearsalDirectory, migrationName);
       runMigrationDeploy(rehearsalDirectory, migrationDatabaseUrl);
     }
+    addMigration(rehearsalDirectory, installationRuntimeAuthorityMigration);
+    addMigration(
+      rehearsalDirectory,
+      repositoryWebhookMutationAuthorityMigration,
+    );
     applySkillsCatalogMigration(rehearsalDirectory, migrationDatabaseUrl);
 
     const migrationCount = await countAppliedMigrations(migrationDatabaseUrl);
@@ -229,6 +238,11 @@ try {
     await prepareCodexOAuthV5ReleaseAuthority(databaseUrl);
     applyCodexOAuthV5Migrations(rehearsalDirectory, databaseUrl);
     await applyPublicEligibilityMigration(rehearsalDirectory, databaseUrl);
+    addMigration(rehearsalDirectory, installationRuntimeAuthorityMigration);
+    addMigration(
+      rehearsalDirectory,
+      repositoryWebhookMutationAuthorityMigration,
+    );
     applySkillsCatalogMigration(rehearsalDirectory, databaseUrl);
     await applyProductionRuntimeAcl(databaseUrl, database);
     await prepareProviderScopeConcurrencyReleaseAuthority(databaseUrl);
@@ -260,6 +274,8 @@ try {
       canaryDirectory,
       canaryPhaseDatabaseUrl,
     );
+    addMigration(canaryDirectory, installationRuntimeAuthorityMigration);
+    addMigration(canaryDirectory, repositoryWebhookMutationAuthorityMigration);
     applySkillsCatalogMigration(canaryDirectory, canaryPhaseDatabaseUrl);
     if (
       (await countAppliedMigrations(canaryPhaseDatabaseUrl)) !==
@@ -732,6 +748,44 @@ async function applyProductionRuntimeAcl(connectionString, databaseName) {
   const client = new pg.Client({ connectionString });
   await client.connect();
   try {
+    // Retained SQL runs as postgres in this fixture. Prepare the two helpers'
+    // inert owner before applying the unchanged canonical runtime ACL.
+    await client.query(`
+      BEGIN;
+      GRANT SELECT ("id", "workspaceId", "inventoryGeneration", "status"),
+        UPDATE ("inventoryGeneration", "updatedAt")
+        ON public."GitHubInstallation" TO reviewrouter_release_schema_owner;
+      GRANT SELECT ON SEQUENCE public."RepositoryInventoryGeneration"
+        TO reviewrouter_release_schema_owner;
+      -- Disposable role topology: the scoped SQL171 owner needs its exact
+      -- repository metadata columns and fence readers, not broad table DML.
+      GRANT SELECT ON public."RepositoryConnection", public."GitHubInstallation",
+        public."GitHubWebhookDelivery", public."GitHubWebhookFence"
+        TO reviewrouter_release_schema_owner;
+      GRANT UPDATE ("owner", "name", "fullName", "defaultBranch", "visibility",
+        "archived", "stargazersCount", "selected", "lastSyncedAt", "updatedAt")
+        ON public."RepositoryConnection" TO reviewrouter_release_schema_owner;
+      DO $installation_fixture_owner$
+      DECLARE temporary_create boolean := NOT pg_catalog.has_schema_privilege(
+        'reviewrouter_release_schema_owner', 'public', 'CREATE');
+      BEGIN
+        IF temporary_create THEN
+          GRANT CREATE ON SCHEMA public TO reviewrouter_release_schema_owner;
+        END IF;
+        ALTER FUNCTION public.rr_installation_inventory_advance(text,text,bigint)
+          OWNER TO reviewrouter_release_schema_owner;
+        ALTER FUNCTION public.rr_removed_installation_unselect_repositories(text)
+          OWNER TO reviewrouter_release_schema_owner;
+        ALTER FUNCTION public.rr_repository_webhook_apply(
+          text,text,text,bigint,text,text,text,text,text,
+          timestamp without time zone,boolean,timestamp without time zone,jsonb)
+          OWNER TO reviewrouter_release_schema_owner;
+        IF temporary_create THEN
+          REVOKE CREATE ON SCHEMA public FROM reviewrouter_release_schema_owner;
+        END IF;
+      END $installation_fixture_owner$;
+      COMMIT;
+    `);
     await client.query(
       runtimeGrantStatements(
         {
@@ -786,6 +840,10 @@ function prepareMigrationRehearsal({ excludeHostedPoolMigrations }) {
   const excludedMigrations = new Set([
     publicEligibilityMigration,
     skillsCatalogMigration,
+    // SQL170 reads the inventory sequence created by staged SQL091.
+    // SQL171 depends on the staged SQL170 authority and qualified owner ACL.
+    installationRuntimeAuthorityMigration,
+    repositoryWebhookMutationAuthorityMigration,
     ...codexOAuthV5Migrations,
     ...(excludeHostedPoolMigrations
       ? [

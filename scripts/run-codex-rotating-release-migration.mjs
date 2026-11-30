@@ -561,6 +561,10 @@ const canonicalRoleNames = Object.freeze([
 const canonicalBootstrapRoleName = "reviewrouter_role_bootstrap";
 const activationReceiptGuardRoleName = "reviewrouter_activation_receipt_guard";
 const releaseSchemaOwnerRoleName = "reviewrouter_release_schema_owner";
+const repositoryWebhookApplySignature =
+  "public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)";
+const repositoryWebhookApplyBodySha256 =
+  "dfa9408b7c027aa886faf255f9b87e3f8a667e9625ca91da999ea6bf9f467d45";
 const activationPermitInstallerRoleName =
   "reviewrouter_activation_permit_installer";
 const activationReceiptReaderRoleName =
@@ -2961,6 +2965,10 @@ BEGIN
          WHEN role_kind='web' AND proname='codex_oauth_provider_identity_repair_challenge' THEN argument_types='text, text, text, text, text, text, text, bigint, text, text, text, text, text, text, bigint'
          WHEN role_kind='web' AND proname='codex_oauth_repair_quarantined_provider' THEN argument_types='text, text, text, text, text, text, text, bigint, text, text, text, text, text, text, bigint, text'
          WHEN role_kind='web' AND proname='codex_oauth_reattest_active_namespace_v4_to_v5' THEN argument_types='text, text, text, text, bigint, text, text, text, text, text, integer, integer, text, text, text, text, text, text, text, text, integer'
+         WHEN proname='rr_review_resolution_repository_lock' THEN role_kind IN ('api','worker') AND argument_types='text, text'
+         WHEN proname='rr_installation_inventory_advance' THEN role_kind='worker' AND argument_types='text, text, bigint'
+         WHEN proname='rr_removed_installation_unselect_repositories' THEN role_kind='api' AND argument_types='text'
+         WHEN proname='rr_repository_webhook_apply' THEN role_kind='api' AND argument_types='text, text, text, bigint, text, text, text, text, text, timestamp without time zone, boolean, timestamp without time zone, jsonb'
          WHEN proname='rr_review_skills_repository_lock' THEN role_kind='web' AND argument_types='text, text[]'
          ELSE false END)
        OR has_database_privilege('public',current_database(),'CONNECT')
@@ -5146,6 +5154,36 @@ END
 $account_admission_api_acl$;`;
 }
 
+// Preserve bulk-revoke semantics for all public routines, except the four
+// owner-operated routines that a restricted schema owner cannot revoke from.
+// Their owner-controlled post-ACL step reconciles their runtime grants.
+function revokeRuntimeFunctionPrivileges(grantee) {
+  const granteeSql = grantee === "PUBLIC" ? "PUBLIC" : `"${grantee}"`;
+  return `DO $revoke_runtime_functions$
+DECLARE routine record;
+BEGIN
+  FOR routine IN
+    SELECT p.oid, p.proowner
+    FROM pg_catalog.pg_proc p
+    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.prokind <> 'p'
+  LOOP
+    IF routine.proowner = pg_catalog.to_regrole('reviewrouter')
+       AND routine.oid IN (
+         pg_catalog.to_regprocedure('public.reviewrouter_worker_repository_insert_guard()'),
+         pg_catalog.to_regprocedure('public.rr_installation_inventory_advance(text,text,bigint)'),
+         pg_catalog.to_regprocedure('public.rr_removed_installation_unselect_repositories(text)'),
+         pg_catalog.to_regprocedure('${repositoryWebhookApplySignature}')
+       )
+       AND NOT pg_catalog.pg_has_role(current_user, routine.proowner, 'USAGE')
+       AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = current_user AND rolsuper)
+    THEN CONTINUE; END IF;
+    EXECUTE pg_catalog.format('REVOKE ALL ON FUNCTION %s FROM ${granteeSql}', routine.oid::regprocedure);
+  END LOOP;
+END
+$revoke_runtime_functions$;`;
+}
+
 export function runtimeGrantStatements(
   configuration,
   databaseTarget = ':"DBNAME"',
@@ -5194,7 +5232,7 @@ ${configuration.roles
       username,
     }) => `${databaseAclStatement(`GRANT CONNECT ON DATABASE __DATABASE_TARGET__ TO ${username};`)}
 GRANT USAGE ON SCHEMA public TO ${username};
-REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM ${username};
+${revokeRuntimeFunctionPrivileges(username)}
 -- SQL127's invoker triggers use this gate for workspace-bound writes,
 -- including ReviewRunAuthorization INSERT. Older catalogs omit the helper.
 DO $workspace_delete_admission_acl$
@@ -5213,6 +5251,140 @@ BEGIN
   END IF;
 END
 $checkout_repository_lock_acl$;`
+    : ""
+}
+${
+  role === "api" || role === "worker"
+    ? `DO $resolution_repository_lock_acl$
+BEGIN
+  IF pg_catalog.to_regprocedure('public.rr_review_resolution_repository_lock(text,text)') IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_proc routine
+      JOIN pg_catalog.pg_roles owner ON owner.oid = routine.proowner
+      WHERE routine.oid = 'public.rr_review_resolution_repository_lock(text,text)'::regprocedure
+        AND routine.prosecdef AND routine.proconfig = ARRAY['search_path=pg_catalog']::text[]
+        AND owner.rolname = 'reviewrouter_release_schema_owner' AND NOT owner.rolcanlogin
+    ) OR EXISTS (
+      SELECT 1 FROM pg_catalog.pg_roles reachable
+      WHERE pg_catalog.pg_has_role('${username}', reachable.oid, 'SET')
+        AND pg_catalog.pg_has_role(reachable.oid, 'reviewrouter_release_schema_owner', 'USAGE')
+    ) THEN
+      RAISE EXCEPTION 'review resolution repository lock authority incompatible';
+    END IF;
+    REVOKE ALL ON FUNCTION public.rr_review_resolution_repository_lock(text,text) FROM PUBLIC;
+    EXECUTE pg_catalog.format('GRANT EXECUTE ON FUNCTION public.rr_review_resolution_repository_lock(text,text) TO %I', '${username}');
+  END IF;
+END
+$resolution_repository_lock_acl$;`
+    : ""
+}
+${
+  role === "api" || role === "worker"
+    ? `DO $installation_runtime_acl$
+DECLARE target regprocedure := pg_catalog.to_regprocedure('${role === "api" ? "public.rr_removed_installation_unselect_repositories(text)" : "public.rr_installation_inventory_advance(text,text,bigint)"}');
+BEGIN
+  IF target IS NOT NULL THEN
+    -- Each configured runtime profile must remain separate from its peer.
+    -- MEMBER includes indirect and mixed SET/inheritance authority paths.
+    IF EXISTS (
+      SELECT 1 FROM pg_catalog.unnest(ARRAY[${configuration.roles
+        .filter(
+          ({ role: peerRole }) =>
+            peerRole === (role === "api" ? "worker" : "api"),
+        )
+        .map(({ username: peerUsername }) => quoted(peerUsername))
+        .join(",")}]::text[]) AS peer(role_name)
+      WHERE pg_catalog.pg_has_role('${username}', peer.role_name, 'MEMBER')
+    ) THEN RAISE EXCEPTION 'installation runtime role boundary incompatible'; END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_proc routine
+      JOIN pg_catalog.pg_roles owner ON owner.oid = routine.proowner
+      WHERE routine.oid = target AND routine.prosecdef
+        AND routine.proconfig = ARRAY['search_path=pg_catalog']::text[]
+        AND ((owner.rolname = 'reviewrouter_release_schema_owner' AND NOT owner.rolcanlogin)
+          OR (owner.rolname = 'reviewrouter' AND NOT owner.rolsuper
+            AND NOT EXISTS (
+              SELECT 1 FROM pg_catalog.pg_roles reachable
+              WHERE pg_catalog.pg_has_role('${username}', reachable.oid, 'SET')
+                AND pg_catalog.pg_has_role(reachable.oid, owner.oid, 'USAGE')
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM pg_catalog.pg_class relation
+              WHERE relation.oid IN ('public."GitHubInstallation"'::regclass,
+                'public."RepositoryConnection"'::regclass,
+                'public."RepositoryInventoryGeneration"'::regclass)
+                AND relation.relowner <> owner.oid
+            )))
+        AND encode(sha256(convert_to(routine.prosrc, 'UTF8')), 'hex') = '${role === "api" ? "5aaaca7907967c903ccbd777be44eb5a0be615e14ed4660d2dfc0c4c3320aba8" : "b73243e74415884fec035f1efa360cf6fc16b636ec581fa599c3ac74fc8eff4c"}'
+    ) OR EXISTS (
+      SELECT 1 FROM pg_catalog.pg_roles reachable
+      WHERE pg_catalog.pg_has_role('${username}', reachable.oid, 'SET')
+        AND pg_catalog.pg_has_role(reachable.oid, 'reviewrouter_release_schema_owner', 'USAGE')
+    ) THEN
+      RAISE EXCEPTION 'installation runtime authority incompatible';
+    END IF;
+    -- Production transfers these routines to the table owner after canonical
+    -- ACL application; only that owner can reconcile their EXECUTE grants.
+    IF (SELECT proowner FROM pg_catalog.pg_proc WHERE oid = target) =
+       'reviewrouter_release_schema_owner'::regrole OR EXISTS (
+         SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = current_user AND rolsuper
+       ) THEN
+      EXECUTE pg_catalog.format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', target);
+      EXECUTE pg_catalog.format('GRANT EXECUTE ON FUNCTION %s TO %I', target, '${username}');
+    END IF;
+  END IF;
+END
+$installation_runtime_acl$;`
+    : ""
+}
+${
+  role === "api"
+    ? `DO $repository_webhook_runtime_acl$
+DECLARE target regprocedure := pg_catalog.to_regprocedure('${repositoryWebhookApplySignature}');
+BEGIN
+  IF target IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_proc routine
+      JOIN pg_catalog.pg_roles owner ON owner.oid = routine.proowner
+      JOIN pg_catalog.pg_language language ON language.oid = routine.prolang
+      WHERE routine.oid = target AND routine.prosecdef
+        AND routine.prokind = 'f' AND routine.prorettype = 'integer'::regtype
+        AND NOT routine.proretset AND language.lanname = 'plpgsql'
+        AND routine.proconfig = ARRAY['search_path=pg_catalog']::text[]
+        AND ((owner.rolname = 'reviewrouter_release_schema_owner' AND NOT owner.rolcanlogin)
+          OR (owner.rolname = 'reviewrouter' AND NOT owner.rolsuper
+            AND NOT EXISTS (
+              SELECT 1 FROM pg_catalog.pg_roles reachable
+              WHERE pg_catalog.pg_has_role('${username}', reachable.oid, 'SET')
+                AND pg_catalog.pg_has_role(reachable.oid, owner.oid, 'USAGE')
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM pg_catalog.pg_class relation
+              WHERE relation.oid IN ('public."RepositoryConnection"'::regclass,
+                'public."GitHubInstallation"'::regclass,
+                'public."GitHubWebhookDelivery"'::regclass,
+                'public."GitHubWebhookFence"'::regclass)
+                AND relation.relowner <> owner.oid
+            )))
+        AND encode(sha256(convert_to(routine.prosrc, 'UTF8')), 'hex') = '${repositoryWebhookApplyBodySha256}'
+    ) OR EXISTS (
+      SELECT 1 FROM pg_catalog.pg_roles reachable
+      WHERE pg_catalog.pg_has_role('${username}', reachable.oid, 'SET')
+        AND pg_catalog.pg_has_role(reachable.oid, 'reviewrouter_release_schema_owner', 'USAGE')
+    ) THEN
+      RAISE EXCEPTION 'repository webhook runtime authority incompatible';
+    END IF;
+    -- The qualified legacy table owner reconciles EXECUTE after canonical ACL.
+    IF (SELECT proowner FROM pg_catalog.pg_proc WHERE oid = target) =
+       'reviewrouter_release_schema_owner'::regrole OR EXISTS (
+         SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = current_user AND rolsuper
+       ) THEN
+      EXECUTE pg_catalog.format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', target);
+      EXECUTE pg_catalog.format('GRANT EXECUTE ON FUNCTION %s TO %I', target, '${username}');
+    END IF;
+  END IF;
+END
+$repository_webhook_runtime_acl$;`
     : ""
 }
 DO $historical_function_acl$
@@ -5375,14 +5547,14 @@ GRANT USAGE ON SCHEMA public TO reviewrouter_codex_effect_authority;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM reviewrouter_codex_effect_authority;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM reviewrouter_codex_effect_authority;
 REVOKE CREATE ON SCHEMA public FROM reviewrouter_codex_effect_authority;
-REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM reviewrouter_codex_effect_authority;
+${revokeRuntimeFunctionPrivileges("reviewrouter_codex_effect_authority")}
 GRANT EXECUTE ON FUNCTION public."codex_oauth_sign_database_authority"(text) TO reviewrouter_codex_effect_authority;
 ${databaseAclStatement("GRANT CONNECT ON DATABASE __DATABASE_TARGET__ TO reviewrouter_comment_token_custody;")}
 GRANT USAGE ON SCHEMA public TO reviewrouter_comment_token_custody;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM reviewrouter_comment_token_custody;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM reviewrouter_comment_token_custody;
 REVOKE CREATE ON SCHEMA public FROM reviewrouter_comment_token_custody;
-REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM reviewrouter_comment_token_custody;
+${revokeRuntimeFunctionPrivileges("reviewrouter_comment_token_custody")}
 GRANT SELECT ON TABLE public."HostedCodexRuntimeGate", public."GitHubInstallation",
   public."RepositoryConnection", public."HostedCodexPool",
   public."HostedCodexRepositoryBinding", public."HostedCodexInvocationGrant",
@@ -5421,7 +5593,7 @@ GRANT EXECUTE ON FUNCTION public.hosted_codex_mutate_comment_token_mint(text,jso
   public.hosted_codex_comment_token_authority_snapshot(text),
   public.hosted_codex_claim_comment_token_delivery(text,text,text)
   TO reviewrouter_comment_token_custody;
-REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC;
+${revokeRuntimeFunctionPrivileges("PUBLIC")}
 ${reviewSkillsRuntimeGrantStatements(configuration.roles)}
 `;
 }
@@ -5435,6 +5607,9 @@ export function runtimeAclGateStatements(
     if (skipDatabaseAcl) return "";
     return statement.replaceAll("__DATABASE_TARGET__", databaseTarget);
   };
+  const runtimeRoleLiterals = configuration.roles
+    .map(({ username }) => quoted(username))
+    .join(",");
   return `${configuration.roles
     .map(
       ({
@@ -5444,7 +5619,41 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA public FROM ${us
 REVOKE USAGE, UPDATE ON ALL SEQUENCES IN SCHEMA public FROM ${username};`,
     )
     .join("\n")}
-${reviewSkillsRuntimeGateStatements(configuration.roles)}`;
+${reviewSkillsRuntimeGateStatements(configuration.roles)}
+DO $installation_runtime_gate_acl$
+DECLARE helper record;
+DECLARE runtime_role text;
+BEGIN
+  FOR helper IN
+    SELECT routine.oid, routine.proowner FROM pg_catalog.pg_proc routine
+    WHERE routine.oid IN (
+      pg_catalog.to_regprocedure('public.rr_installation_inventory_advance(text,text,bigint)'),
+      pg_catalog.to_regprocedure('public.rr_removed_installation_unselect_repositories(text)'),
+      pg_catalog.to_regprocedure('${repositoryWebhookApplySignature}')
+    )
+  LOOP
+    -- Revoke only with existing owner authority; never acquire new privileges.
+    IF helper.proowner = current_user::regrole
+       OR pg_catalog.pg_has_role(current_user, helper.proowner, 'USAGE')
+       OR EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = current_user AND rolsuper) THEN
+      EXECUTE pg_catalog.format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', helper.oid::regprocedure);
+      FOREACH runtime_role IN ARRAY ARRAY[${runtimeRoleLiterals}]::text[] LOOP
+        EXECUTE pg_catalog.format('REVOKE ALL ON FUNCTION %s FROM %I', helper.oid::regprocedure, runtime_role);
+      END LOOP;
+    END IF;
+    -- A transferred legacy owner may require the approved owner-controlled
+    -- denial first. Never report a closed gate while effective access remains.
+    IF pg_catalog.has_function_privilege('public', helper.oid, 'EXECUTE')
+       OR EXISTS (
+         SELECT 1 FROM pg_catalog.unnest(ARRAY[${runtimeRoleLiterals}]::text[]) AS runtime(role_name)
+         WHERE pg_catalog.has_function_privilege(runtime.role_name, helper.oid, 'EXECUTE')
+       ) THEN
+      RAISE EXCEPTION 'installation runtime ACL gate requires owner-controlled EXECUTE revocation for %',
+        helper.oid::regprocedure;
+    END IF;
+  END LOOP;
+END
+$installation_runtime_gate_acl$;`;
 }
 
 /**

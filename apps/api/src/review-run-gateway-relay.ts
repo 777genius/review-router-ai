@@ -2543,13 +2543,24 @@ export async function registerReviewRunGatewayRelayRoutes(
           // limited to ingressBytes and requestTimeoutMs to finish reading.
           // Hold the reservation through handler cleanup as well. These are
           // configured ingestion bounds, not measured process-memory caps.
-          if (stopping || activeIngress.size >= relay.policy.maxInFlight)
+          if (stopping || activeIngress.size >= relay.policy.maxInFlight) {
+            try {
+              console.warn("review_run_gateway_relay_saturated", {
+                reason: "ingress",
+                activeIngress: activeIngress.size,
+                maxInFlight: relay.policy.maxInFlight,
+                stopping,
+              });
+            } catch {
+              // Diagnostics must preserve refusal and ingress ownership.
+            }
             return reply
               .code(503)
               .header("connection", "close")
               .send({
                 error: { code: "relay_saturated", effect: "not_dispatched" },
               });
+          }
           const controller = new AbortController();
           let finished = false;
           const cancel = () => {

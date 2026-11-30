@@ -19,7 +19,13 @@ vi.mock("./render-schema-handoff-policy.mjs", async (importOriginal) => {
 const reader = vi.mocked(readRenderManagedCheckoutInventory);
 // Preserve old immutable-prefix fixtures through 000124 explicitly.
 // The complete current checkout is exercised separately.
-const currentFull = readRenderManagedCheckoutInventory();
+const currentCheckout = readRenderManagedCheckoutInventory();
+const currentFull = currentCheckout.filter(
+  (row) =>
+    row.migrationName !== "000169_review_resolution_repository_lock" &&
+    row.migrationName !== "000170_installation_runtime_authority" &&
+    row.migrationName !== "000171_repository_webhook_mutation_authority",
+);
 const nativeRetryMigrationName = "000165_attested_model_request_retry";
 const readScalingMigrationNames = [
   "000165_installation_sync_latest_index",
@@ -124,6 +130,32 @@ const manifest = (rows: typeof full) =>
 afterEach(() => reader.mockReset());
 
 describe("trusted historical96 checkout reader", () => {
+  it("validates checkout179 and runtime predecessors before retaining historical96", () => {
+    expect(currentCheckout).toHaveLength(179);
+    for (const removed of [0, 1, 2, 3]) {
+      reader.mockReturnValueOnce(
+        currentCheckout.slice(0, currentCheckout.length - removed),
+      );
+      expect(readRenderHistorical96CheckoutInventory()).toEqual(historical);
+    }
+    for (const migrationName of [
+      "000169_review_resolution_repository_lock",
+      "000170_installation_runtime_authority",
+      "000171_repository_webhook_mutation_authority",
+    ]) {
+      reader.mockReturnValueOnce(
+        currentCheckout.map((row) =>
+          row.migrationName === migrationName
+            ? { ...row, checksum: "0".repeat(64) }
+            : row,
+        ),
+      );
+      expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+        "render_schema_handoff_rejected:checkout_extension",
+      );
+    }
+  });
+
   it("validates the full123 source and returns only the exact immutable historical96", () => {
     expect(full).toHaveLength(123);
     expect(full[122]).toEqual({
@@ -207,6 +239,12 @@ describe("trusted historical96 checkout reader", () => {
     expect(full[96]?.migrationName).toBe(
       "000098_certified_fork_effect_archive",
     );
+    expect(currentCheckout).toHaveLength(179);
+    expect(currentCheckout.slice(-3).map((row) => row.migrationName)).toEqual([
+      "000169_review_resolution_repository_lock",
+      "000170_installation_runtime_authority",
+      "000171_repository_webhook_mutation_authority",
+    ]);
     expect(currentFull).toHaveLength(176);
     expect(checkout175).toHaveLength(175);
     expect(checkout174).toHaveLength(174);
@@ -226,14 +264,16 @@ describe("trusted historical96 checkout reader", () => {
     );
     expect(Object.isFrozen(result)).toBe(true);
     expect(result.every(Object.isFrozen)).toBe(true);
-    expect(readRenderManagedCheckoutInventory()).toEqual(currentFull);
+    expect(readRenderManagedCheckoutInventory().slice(0, -3)).toEqual(
+      currentFull,
+    );
     expect(reader).toHaveBeenCalledWith();
     reader.mockReturnValue([
       ...currentFull,
       { migrationName: "000169_unknown", checksum: "0".repeat(64) },
     ]);
     expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
-      "render_historical96_checkout_rejected:count",
+      "render_schema_handoff_rejected:checkout_extension",
     );
   });
 

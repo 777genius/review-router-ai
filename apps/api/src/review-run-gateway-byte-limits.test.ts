@@ -4325,7 +4325,7 @@ it("retains an unknown native close and denies the old run without replay", asyn
   }
 });
 
-it("diagnoses six failed closes at 16 retained sessions and recovers only with confirmed cleanup", async () => {
+it("recovers 16 retained sessions after six failed closes", async () => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   const base = await fixture(MiB, 0, 16);
   const f = { ...base, relay: base.restartRelay(16, 6) };
@@ -4355,7 +4355,8 @@ it("diagnoses six failed closes at 16 retained sessions and recovers only with c
     expect(f.nativeCloses).toHaveLength(6);
     expect(f.intents).toHaveLength(16);
     expect(f.requestRefs).toHaveLength(16);
-    expect([...f.nativeExecutions.values()]).toEqual(Array(16).fill("active"));
+    const retained = [...f.nativeExecutions.values()];
+    expect(retained).toEqual(Array(16).fill("active"));
     const firstClose = f.nativeCloseOperationIds[0];
     const batches = warn.mock.calls.filter(
       ([event]) => event === reclaimBatchEvent,
@@ -4388,9 +4389,10 @@ it("diagnoses six failed closes at 16 retained sessions and recovers only with c
           .digest("hex"),
       };
     });
+    const phases = ["remote_close", "cleanup_preparation", "reclaim_close"];
     expect(failures).toEqual(
       refs.flatMap((ref) =>
-        ["remote_close", "cleanup_preparation", "reclaim_close"].map((phase) =>
+        phases.map((phase) =>
           expect.objectContaining({
             ...ref,
             phase,
@@ -5104,7 +5106,7 @@ it("v4 pressure still reclaims an exact retained close after all automatic retri
   }
 });
 
-it("reuses an applied close ACK after binding cleanup fails and the original bearer expires", async () => {
+it("reuses the applied ACK after cleanup failure and bearer expiry", async () => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   const f = await fixture(
     MiB,
@@ -5168,9 +5170,8 @@ it("reuses an applied close ACK after binding cleanup fails and the original bea
       streamRun(f, "authorization-2", "reviewer-0"),
     ).resolves.toBe("stream");
     expect(completeCleanup).toHaveBeenCalledTimes(2);
-    expect(completeCleanup.mock.calls[1]).toEqual(
-      completeCleanup.mock.calls[0],
-    );
+    const cleanupCalls = completeCleanup.mock.calls;
+    expect(cleanupCalls[1]).toEqual(cleanupCalls[0]);
     expect(f.nativeCloses).toHaveLength(1);
     expect(f.operationReads).toHaveLength(0);
     expect(f.intents).toHaveLength(2);
