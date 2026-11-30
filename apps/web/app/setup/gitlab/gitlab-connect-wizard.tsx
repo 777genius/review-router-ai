@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Badge, Button, Checkbox, LinkButton } from "@reviewrouter/ui";
 
 import type {
-  GitLabProject,
   DiscoveryResult,
   InstallResult,
   CodexCommandResult,

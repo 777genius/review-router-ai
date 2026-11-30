@@ -51,8 +51,9 @@ export async function bootstrapOwnedGitLab(
     );
     return result.value;
   };
-  let failed = false;
-  let primary: unknown;
+  let outcome:
+    | { readonly ok: true; readonly value: GitLabFixtureSeed }
+    | { readonly ok: false; readonly error: unknown };
   try {
     const settings = record(
       await api("/api/v4/application/settings", "PUT", 200, {
@@ -206,52 +207,55 @@ export async function bootstrapOwnedGitLab(
     });
     assert.equal(reviewUser.status, 200);
     assert.equal(positiveId(record(reviewUser.value).id), userId);
-    return {
-      configuration: {
-        providerInstance: gitLabTestProfile.providerInstance,
-        clientId,
-        callbackUrl: gitLabTestProfile.productCallbackUrl,
+    outcome = {
+      ok: true,
+      value: {
+        configuration: {
+          providerInstance: gitLabTestProfile.providerInstance,
+          clientId,
+          callbackUrl: gitLabTestProfile.productCallbackUrl,
+        },
+        clientSecret,
+        nativeUser: { id: userId, login, password },
+        group: { id: groupId, path: groupPath },
+        sourceProject: { ...source, defaultBranch: "main" },
+        controlProject: { ...control, ref: "main" },
+        reviewToken,
       },
-      clientSecret,
-      nativeUser: { id: userId, login, password },
-      group: { id: groupId, path: groupPath },
-      sourceProject: { ...source, defaultBranch: "main" },
-      controlProject: { ...control, ref: "main" },
-      reviewToken,
     };
   } catch (error) {
-    failed = true;
-    primary = error;
-    throw error;
-  } finally {
-    try {
-      // Revocation has its own finite cleanup window even after caller cancellation.
-      const credential = bootstrap;
-      bootstrap = undefined;
-      assert.ok(credential !== undefined);
-      const cleanup = AbortSignal.timeout(15_000);
-      const revoked = await gitLabRequest({
-        path: "/api/v4/personal_access_tokens/self",
-        method: "DELETE",
-        token: { kind: "private-token", value: credential },
-        signal: cleanup,
-      });
-      assert.equal(revoked.status, 204, "gitlab_fixture_bootstrap_revoke");
-      const rejected = await gitLabRequest({
-        path: "/api/v4/user",
-        token: { kind: "private-token", value: credential },
-        signal: cleanup,
-      });
-      assert.equal(
-        rejected.status,
-        401,
-        "gitlab_fixture_bootstrap_still_authorized",
-      );
-    } catch (cleanup) {
-      throw new AggregateError(
-        failed ? [primary, cleanup] : [cleanup],
-        "gitlab_fixture_bootstrap_revocation_failed",
-      );
-    }
+    outcome = { ok: false, error };
   }
+  try {
+    // Revocation has its own finite cleanup window even after caller cancellation.
+    const credential = bootstrap;
+    bootstrap = undefined;
+    assert.ok(credential !== undefined);
+    const cleanup = AbortSignal.timeout(15_000);
+    const revoked = await gitLabRequest({
+      path: "/api/v4/personal_access_tokens/self",
+      method: "DELETE",
+      token: { kind: "private-token", value: credential },
+      signal: cleanup,
+    });
+    assert.equal(revoked.status, 204, "gitlab_fixture_bootstrap_revoke");
+    const rejected = await gitLabRequest({
+      path: "/api/v4/user",
+      token: { kind: "private-token", value: credential },
+      signal: cleanup,
+    });
+    assert.equal(
+      rejected.status,
+      401,
+      "gitlab_fixture_bootstrap_still_authorized",
+    );
+  } catch (cleanup) {
+    throw new AggregateError(
+      outcome.ok ? [cleanup] : [outcome.error, cleanup],
+      "gitlab_fixture_bootstrap_revocation_failed",
+      { cause: cleanup },
+    );
+  }
+  if (!outcome.ok) throw outcome.error;
+  return outcome.value;
 }

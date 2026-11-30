@@ -36,8 +36,12 @@ async function authorizationCode(
   const verifier = randomBytes(32).toString("base64url");
   const callback = await startGitLabProtocolCallback(state, signal);
   let owner: Awaited<ReturnType<typeof openGitLabBrowserContext>> | undefined;
-  let failed = false;
-  let primary: unknown;
+  let outcome:
+    | {
+        readonly ok: true;
+        readonly value: { readonly code: string; readonly verifier: string };
+      }
+    | { readonly ok: false; readonly error: unknown };
   try {
     owner = await openGitLabBrowserContext(browser);
     const url = new URL("/oauth/authorize", gitLabTestProfile.providerInstance);
@@ -69,25 +73,25 @@ async function authorizationCode(
     });
     const code = await callback.code;
     signal.throwIfAborted();
-    return { code, verifier };
+    outcome = { ok: true, value: { code, verifier } };
   } catch (error) {
-    failed = true;
-    primary = error;
-    throw error;
-  } finally {
-    const results = await Promise.allSettled([
-      ...(owner === undefined ? [] : [owner.close()]),
-      callback.close(),
-    ]);
-    const cleanup = results.flatMap((value) =>
-      value.status === "rejected" ? [value.reason as unknown] : [],
-    );
-    if (cleanup.length > 0)
-      throw new AggregateError(
-        failed ? [primary, ...cleanup] : cleanup,
-        "gitlab_fixture_native_oauth_cleanup_failed",
-      );
+    outcome = { ok: false, error };
   }
+  const results = await Promise.allSettled([
+    ...(owner === undefined ? [] : [owner.close()]),
+    callback.close(),
+  ]);
+  const cleanup = results.flatMap((value) =>
+    value.status === "rejected" ? [value.reason as unknown] : [],
+  );
+  if (cleanup.length > 0)
+    throw new AggregateError(
+      outcome.ok ? cleanup : [outcome.error, ...cleanup],
+      "gitlab_fixture_native_oauth_cleanup_failed",
+      { cause: cleanup[0] },
+    );
+  if (!outcome.ok) throw outcome.error;
+  return outcome.value;
 }
 
 /** Read native owner/client/scope and finite expiry before admitting a grant. */

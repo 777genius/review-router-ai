@@ -508,6 +508,7 @@ export async function startOwnedGitLab(input: {
       throw new AggregateError(
         [primary, cleanup],
         "gitlab_fixture_start_and_cleanup_failed",
+        { cause: cleanup },
       );
     }
     throw primary;

@@ -566,17 +566,17 @@ export async function exerciseGitLabProductBrowser(input: {
     } catch (error) {
       failed = true;
       primary = error;
-      throw error;
-    } finally {
-      try {
-        await owner.close();
-      } catch (cleanup) {
-        throw new AggregateError(
-          failed ? [primary, cleanup] : [cleanup],
-          "gitlab_fixture_product_cleanup_failed",
-        );
-      }
     }
+    try {
+      await owner.close();
+    } catch (cleanup) {
+      throw new AggregateError(
+        failed ? [primary, cleanup] : [cleanup],
+        "gitlab_fixture_product_cleanup_failed",
+        { cause: cleanup },
+      );
+    }
+    if (failed) throw primary;
     completed.push(name);
     input.complete(name);
   }

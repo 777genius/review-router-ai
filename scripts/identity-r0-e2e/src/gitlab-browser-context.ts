@@ -67,6 +67,7 @@ export async function openGitLabBrowserContext(
       throw new AggregateError(
         [error, cleanup],
         "gitlab_fixture_browser_setup_cleanup_failed",
+        { cause: cleanup },
       );
     }
     throw error;

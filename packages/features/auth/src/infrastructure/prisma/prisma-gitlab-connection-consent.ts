@@ -23,7 +23,6 @@ import type { GitLabConnectionContext } from "./gitlab-connection-context";
 import {
   assertGitLabActorDeadline,
   gitLabActorSnapshot,
-  gitLabAuthorizationWhere,
   gitLabGrantFromJson,
   gitLabIntentApp,
   gitLabPurpose,

@@ -10,7 +10,6 @@ import {
   type GitLabConnectionConfiguration,
   type GitLabConnectionGrant,
   type GitLabConnectionPurpose,
-  type GitLabResumeContext,
 } from "../../domain/gitlab-connection";
 import { validateGitLabGrant } from "../../domain/gitlab-connection-policy";
 export {
@@ -142,13 +141,19 @@ export async function lockGitLabActor(
   tx: Prisma.TransactionClient,
   actor: GitLabConnectionActor,
 ): Promise<Date> {
+  // Central session IDs are opaque Prisma IDs; native generations remain UUIDv4.
   if (
     !actor.valid() ||
     !actor.userId ||
     actor.userId.length > 256 ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(
-      actor.sessionId,
-    ) ||
+    !actor.sessionId ||
+    actor.sessionId.length > 256 ||
+    actor.sessionId !== actor.sessionId.trim() ||
+    actor.sessionId.includes("\0") ||
+    (actor.centralBinding === null &&
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(
+        actor.sessionId,
+      )) ||
     !Number.isSafeInteger(actor.sessionExpiresAt.getTime())
   )
     throw new GitLabConnectionFailure("sign-in-required");

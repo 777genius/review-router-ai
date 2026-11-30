@@ -118,6 +118,7 @@ export async function startGitLabProtocolCallback(
       throw new AggregateError(
         [primary, cleanup],
         "gitlab_fixture_callback_start_cleanup_failed",
+        { cause: cleanup },
       );
     }
     throw primary;
