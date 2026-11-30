@@ -175,6 +175,66 @@ SQL
     fail "webhook metadata did not persist without changing identity for $label"
   webhook_execute_narrow
 }
+# PG17 INHERIT and SET are independent membership capabilities.
+deny_inherited_owner_authority() {
+  local phase="$1" protected_owner="$2" runtime_role="$3"
+  local label="$phase-$protected_owner-$runtime_role"
+  local observed
+  database -v protected_owner="$protected_owner" -v runtime_role="$runtime_role" > /dev/null <<'SQL'
+GRANT :"protected_owner" TO :"runtime_role" WITH ADMIN FALSE, INHERIT TRUE, SET FALSE;
+SQL
+  observed="$(database -U "$runtime_role" -v protected_owner="$protected_owner" -qAt <<'SQL'
+SELECT session_user, current_user,
+  pg_catalog.pg_has_role(current_user, :'protected_owner'::regrole, 'USAGE'),
+  pg_catalog.pg_has_role(current_user, :'protected_owner'::regrole, 'SET'),
+  pg_catalog.has_column_privilege(current_user, 'public."RepositoryConnection"', 'name', 'UPDATE');
+SQL
+)"
+  [ "$observed" = "$runtime_role|$runtime_role|t|f|t" ] ||
+    fail "$label did not establish inherited owner writes without SET ROLE ($observed)"
+  [ "$(database -U "$runtime_role" -qAt <<'SQL'
+BEGIN;
+UPDATE public."RepositoryConnection" SET name=name WHERE id='repo-webhook-acl' RETURNING 1;
+ROLLBACK;
+SQL
+)" = 1 ] || fail "$label inherited write precondition did not reach the actual row"
+  if [ "$phase" = post_acl ]; then
+    reintroduce_worker_write_drift
+    if apply_grant; then fail "$label inherited owner authority was accepted"; fi
+    cp "$WORK/grant.log" "$WORK/$label.log"
+    grep -Eq 'ERROR:[[:space:]]+P0001: (installation|repository webhook) runtime owner authority incompatible' "$WORK/$label.log" ||
+      fail "$label failed without the protected-owner refusal"
+  else
+    if { echo 'BEGIN; SET LOCAL ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'COMMIT;'; } |
+      database > "$WORK/$label.log" 2>&1; then
+      fail "$label canonical ACL accepted inherited helper-owner authority"
+    fi
+    grep -Eq 'ERROR:[[:space:]]+P0001: (installation|repository webhook) runtime authority incompatible' "$WORK/$label.log" ||
+      fail "$label canonical ACL failed for an unrelated reason"
+  fi
+  # The production check refuses authority; fixture cleanup removes the bad edge.
+  database -v protected_owner="$protected_owner" -v runtime_role="$runtime_role" > /dev/null <<'SQL'
+REVOKE :"protected_owner" FROM :"runtime_role";
+SQL
+  observed="$(database -U "$runtime_role" -v protected_owner="$protected_owner" -qAt <<'SQL'
+SELECT pg_catalog.pg_has_role(current_user, :'protected_owner'::regrole, 'USAGE'),
+  pg_catalog.pg_has_role(current_user, :'protected_owner'::regrole, 'SET');
+SQL
+)"
+  [ "$observed" = 'f|f' ] || fail "$label fixture membership survived cleanup ($observed)"
+  if [ "$phase" = post_acl ]; then
+    worker_write_absent "$label"
+    apply_grant || fail "$label post-ACL recovery failed after membership cleanup"
+  else
+    webhook_execute_narrow
+    { echo 'BEGIN; SET LOCAL ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'COMMIT;'; } |
+      database > "$WORK/$label-recovered.log" 2>&1 ||
+      fail "$label canonical ACL recovery failed after membership cleanup"
+  fi
+  webhook_execute_narrow
+  echo "ok - $label rejects inherited owner authority and recovers without wider grants"
+}
+
 test -r "$GRANT_SQL" || fail "grant SQL is not readable"
 
 # No IF EXISTS, role reuse, or cleanup of someone else's database is allowed.
@@ -521,6 +581,9 @@ if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
   database -c 'ALTER FUNCTION public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb) SECURITY DEFINER' > /dev/null
   { echo 'SET ROLE reviewrouter_release_schema_owner;'; cat "$RR_INSTALLATION_ACL_FRAGMENT_SQL"; echo 'RESET ROLE;'; } | database > "$WORK/webhook-modern-restored-acl.log" 2>&1 || fail "canonical webhook ACL restore failed"
   webhook_metadata_applies modern-restored
+  for runtime_role in reviewrouter_api reviewrouter_worker; do
+    deny_inherited_owner_authority canonical_modern reviewrouter_release_schema_owner "$runtime_role"
+  done
 fi
 echo "ok - canonical webhook owner repeats API-only ACL and refuses security drift"
 # Compare every grant tuple independently of PostgreSQL ACL array ordering.
@@ -555,6 +618,23 @@ SQL
   [ "$(database -qAt -c "SELECT has_function_privilege('public','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE') OR has_function_privilege('reviewrouter_api','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE') OR has_function_privilege('reviewrouter_codex_effect_authority','public.rr_installation_inventory_advance(text,text,bigint)','EXECUTE') OR has_function_privilege('reviewrouter_worker','public.rr_removed_installation_unselect_repositories(text)','EXECUTE') OR has_function_privilege('reviewrouter_comment_token_custody','public.rr_removed_installation_unselect_repositories(text)','EXECUTE')")" = f ] || fail "unexpected runtime execute retained"
   [ "$(database -qAt -c "SELECT has_function_privilege('public','public.reviewrouter_worker_repository_insert_guard()','EXECUTE') OR has_function_privilege('reviewrouter_api','public.reviewrouter_worker_repository_insert_guard()','EXECUTE') OR has_function_privilege('reviewrouter_codex_effect_authority','public.reviewrouter_worker_repository_insert_guard()','EXECUTE')")" = f ] || fail "unexpected insert guard execute retained"
 fi
+if [ -n "${RR_INSTALLATION_ACL_FRAGMENT_SQL:-}" ]; then
+  for runtime_role in reviewrouter_api reviewrouter_worker; do
+    deny_inherited_owner_authority canonical_legacy reviewrouter "$runtime_role"
+  done
+fi
+for protected_owner in reviewrouter_release_schema_owner reviewrouter; do
+  for runtime_role in reviewrouter_api reviewrouter_web reviewrouter_worker reviewrouter_codex_effect_authority reviewrouter_comment_token_custody; do
+    deny_inherited_owner_authority post_acl "$protected_owner" "$runtime_role"
+  done
+done
+# Effective role reachability also covers an indirect inheritance chain.
+database > /dev/null <<'SQL'
+CREATE ROLE rr_inherited_owner_bridge NOLOGIN;
+GRANT reviewrouter TO rr_inherited_owner_bridge WITH ADMIN FALSE, INHERIT TRUE, SET FALSE;
+SQL
+deny_inherited_owner_authority post_acl rr_inherited_owner_bridge reviewrouter_api
+database -c 'DROP ROLE rr_inherited_owner_bridge' > /dev/null
 webhook_metadata_applies legacy-repeat
 echo "ok - legacy webhook owner repeats API-only ACL without direct repository UPDATE"
 worker > /dev/null <<'SQL'

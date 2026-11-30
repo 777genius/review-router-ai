@@ -776,6 +776,20 @@ test.describe("Skills real Next UX resilience", () => {
       expect(recreated.version).toBe(original.version);
       expect(recreated.generation).not.toBe(original.generation);
       await expectOriginalDocument();
+      // A choices refresh may remount the native disclosure while the parent
+      // retains the original draft. Reopen only the existing editor, then prove
+      // the stale draft and both documents survived before attempting the write.
+      const stalePaths = first.row.locator("details").filter({
+        has: page.getByText("File scope", { exact: true }),
+      });
+      await expect(stalePaths).toBeVisible();
+      if ((await stalePaths.getAttribute("open")) === null) {
+        await stalePaths.getByText("File scope", { exact: true }).click();
+      }
+      await expect(
+        stalePaths.getByRole("textbox", { name: "Include paths", exact: true }),
+      ).toHaveValue("stale-incarnation/**");
+      await expectOriginalDocument();
       await first.row
         .getByRole("button", { name: "Save paths", exact: true })
         .click();

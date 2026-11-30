@@ -142,19 +142,40 @@ release verification to succeed.
 
 For the dedicated API role, require the resolution-lock, removed-installation and
 fenced repository-webhook helper EXECUTE privileges. Deny effective UPDATE on every
-RepositoryConnection column. For the worker, require inventory and resolution-lock
-EXECUTE and preserve its intentional direct-write restrictions. Removal and the
-new repository-webhook mutation remain API-only. The verifier requires migrations
-169/170 from #1040 and this task's additive migration 171; a missing adopted helper
-is a failure, never an optional runtime fallback. Include inherited and
-column-level privileges.
+RepositoryConnection column. For the worker, require every INSERT and UPDATE column
+listed in `deploy/hetzner/db-grants/worker-repository-sync.sql`, plus inventory and
+resolution-lock EXECUTE. Preserve its intentional direct-write restrictions.
+Removal and the new repository-webhook mutation remain API-only. The verifier
+requires migrations 169/170 from #1040 and this task's additive migration 171; a
+missing adopted helper is a failure, never an optional runtime fallback. Include
+inherited and column-level privileges.
 The shared self-hosted role may own tables; dedicated-role negative assertions
 must not be imposed on that supported owner.
+
+Each invocation uses a read-only READ COMMITTED transaction and acquires the shared
+transaction advisory lock `(1381126735, 1129271120)` before inspecting capabilities.
+It holds this lock through all privilege and historical queries, then releases it
+during rollback and connection cleanup. The canonical runtime-grant SQL application
+and `worker-repository-sync.sql` take the matching exclusive lock. Their ACL changes
+cannot interleave with one check. A false lock result produces
+`acl_change_in_progress`; a malformed lock result produces `query_failed`. Both stop
+before capability or history queries run.
+
+This consistency guarantee covers one invocation and those participating writers.
+The API and worker invocations observe separate states. Concurrent Prisma migrations
+and administrator GRANT/REVOKE operations that omit this lock are outside the
+protocol. The ordinary release sequence completes migrations before verification;
+historical rows retain their own query snapshot. After a competing approved ACL
+operation finishes, repeat verification against the intended release's source and
+image identities.
 
 Read `currentPrivileges` separately from `historicalPermissionFailures`.
 A missing helper, missing required privilege and unexpected authority are different
 failures. A later processed event does not prove that an older failure was repaired.
 Unresolved historical failures retain their nonzero verifier outcome.
+Connection failures, query failures and client error events use fixed codes without
+serializing raw driver errors. Cleanup attempts rollback of an open check transaction
+and closes the client without replacing an earlier failure.
 
 After the responsible operator completes the existing inventory reconciliation,
 verify current installation identity, generation, repository projection and

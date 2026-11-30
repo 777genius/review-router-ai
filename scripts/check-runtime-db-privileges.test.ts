@@ -27,13 +27,35 @@ const canary = "PRIVATE_PG_CREDENTIAL_AND_QUERY";
 writeFileSync(
   preload,
   `import pg from "pg";
+import { EventEmitter } from "node:events";
 const f = JSON.parse(process.env.RR_PRIVILEGE_FIXTURE);
 let probes = 0, historyReads = 0, closed = false;
 const secret = "PRIVATE_PG_CREDENTIAL_AND_QUERY";
-pg.Client = class {
-  constructor() { if (f.constructorFailure) throw new Error(secret); }
-  async connect() { if (f.connectFailure) throw new Error(secret); }
+pg.Client = class extends EventEmitter {
+  constructor() { super(); if (f.constructorFailure) throw new Error(secret); }
+  async emitAt(phase) {
+    if (this.emitted || f.emitErrorPhase !== phase) return;
+    this.emitted = true;
+    await new Promise((resolve) => setImmediate(() => {
+      this.emit("error", new Error(secret));
+      resolve();
+    }));
+  }
+  async connect() {
+    await this.emitAt("connect");
+    if (f.connectFailure) throw new Error(secret);
+  }
   async query(sql, parameters) {
+    if (sql === "ROLLBACK") {
+      await this.emitAt("rollback");
+      if (f.rollbackFailure) throw new Error(secret);
+      return { rows: [] };
+    }
+    await this.emitAt("query");
+    if (sql.startsWith("BEGIN ")) return { rows: [] };
+    if (sql.includes("pg_try_advisory_xact_lock_shared")) {
+      return { rows: [{ acquired: f.invalidAclLock ? null : !f.aclBusy }] };
+    }
     if (sql === "select current_user as role") return { rows: [{ role: f.role }] };
     if (sql.includes('from public."OutboxEvent"')) {
       historyReads++;
@@ -51,7 +73,11 @@ pg.Client = class {
     }
     throw new Error(secret);
   }
-  async end() { closed = true; if (f.closeFailure) throw new Error(secret); }
+  async end() {
+    closed = true;
+    await this.emitAt("end");
+    if (f.closeFailure) throw new Error(secret);
+  }
 };
 process.on("exit", () => console.log("FIXTURE:" + JSON.stringify({ probes, historyReads, closed })));
 `,
@@ -68,6 +94,10 @@ type Fixture = {
   constructorFailure?: boolean;
   connectFailure?: boolean;
   closeFailure?: boolean;
+  rollbackFailure?: boolean;
+  aclBusy?: boolean;
+  invalidAclLock?: boolean;
+  emitErrorPhase?: "connect" | "query" | "rollback" | "end";
   unreadableOutbox?: boolean;
   history?: Array<{
     type: string;
@@ -123,7 +153,7 @@ describe("runtime capability verifier stdin contract", () => {
     const result = runCheck({}, "file");
     expect(result.status, result.stderr).toBe(0);
     expect(result.report?.currentPrivileges.status).toBe("pass");
-    expect(result.state).toEqual({ probes: 13, historyReads: 1, closed: true });
+    expect(result.state).toEqual({ probes: 51, historyReads: 1, closed: true });
   });
 
   it("matches the artifact emitted by the pinned TypeScript compiler", () => {
@@ -136,9 +166,9 @@ describe("runtime capability verifier stdin contract", () => {
   }, 65_000);
 
   it.each([
-    ["reviewrouter_worker", 13],
+    ["reviewrouter_worker", 51],
     ["reviewrouter_api", 6],
-    ["reviewrouter", 12],
+    ["reviewrouter", 50],
   ] as const)(
     "accepts the adopted capabilities for %s from another working directory",
     (role, checked) => {
@@ -299,6 +329,8 @@ describe("runtime capability verifier stdin contract", () => {
     [{ connectFailure: true }, "connection_failed", true],
     [{ unreadableOutbox: true }, "query_failed", true],
     [{ closeFailure: true }, "cleanup_failed", true],
+    [{ rollbackFailure: true }, "cleanup_failed", true],
+    [{ invalidAclLock: true }, "query_failed", true],
     [{ connectFailure: true, closeFailure: true }, "connection_failed", true],
   ] as const)(
     "reports failures safely and attempts cleanup",
@@ -310,6 +342,52 @@ describe("runtime capability verifier stdin contract", () => {
       expect(result.stdout + result.stderr).not.toContain(canary);
     },
   );
+
+  it.each([
+    ["connect", "connection_failed"],
+    ["query", "query_failed"],
+    ["rollback", "cleanup_failed"],
+    ["end", "cleanup_failed"],
+  ] as const)(
+    "redacts an asynchronously emitted client error during %s",
+    (emitErrorPhase, failure) => {
+      const result = runCheck({ emitErrorPhase });
+      expect(result.status).toBe(1);
+      expect(result.report?.failure).toBe(failure);
+      expect(result.state?.closed).toBe(true);
+      expect(result.stdout + result.stderr).not.toContain(canary);
+    },
+  );
+
+  it.each([
+    { emitErrorPhase: "connect", role: "unknown_privilege_test" },
+    { emitErrorPhase: "connect", expectedRole: "reviewrouter_api" },
+    { emitErrorPhase: "connect", aclBusy: true, closeFailure: true },
+  ] as const)(
+    "retains a client error before later guards or cleanup",
+    (input) => {
+      const result = runCheck(input);
+      expect(result.status).toBe(1);
+      expect(result.report?.failure).toBe("connection_failed");
+      expect(result.state?.closed).toBe(true);
+      expect(result.stdout + result.stderr).not.toContain(canary);
+    },
+  );
+
+  it("refuses an active ACL writer before capability or history probes", () => {
+    const result = runCheck({ aclBusy: true });
+    expect(result.status).toBe(1);
+    expect(result.report?.failure).toBe("acl_change_in_progress");
+    expect(result.report?.currentPrivileges.status).toBe("not_checked");
+    expect(result.report?.historicalPermissionFailures.status).toBe(
+      "not_checked",
+    );
+    expect(result.state).toEqual({
+      probes: 0,
+      historyReads: 0,
+      closed: true,
+    });
+  });
 
   it("refuses a missing database URL without creating a connection", () => {
     const result = runCheck({ databaseUrl: "" });

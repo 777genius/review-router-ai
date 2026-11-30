@@ -5264,7 +5264,8 @@ BEGIN
       WHERE routine.oid = 'public.rr_review_resolution_repository_lock(text,text)'::regprocedure
         AND routine.prosecdef AND routine.proconfig = ARRAY['search_path=pg_catalog']::text[]
         AND owner.rolname = 'reviewrouter_release_schema_owner' AND NOT owner.rolcanlogin
-    ) OR pg_catalog.pg_has_role('${username}', 'reviewrouter_release_schema_owner', 'SET') THEN
+    ) OR pg_catalog.pg_has_role('${username}', 'reviewrouter_release_schema_owner', 'SET')
+      OR pg_catalog.pg_has_role('${username}', 'reviewrouter_release_schema_owner', 'USAGE') THEN
       RAISE EXCEPTION 'review resolution repository lock authority incompatible';
     END IF;
     REVOKE ALL ON FUNCTION public.rr_review_resolution_repository_lock(text,text) FROM PUBLIC;
@@ -5288,6 +5289,7 @@ BEGIN
         AND ((owner.rolname = 'reviewrouter_release_schema_owner' AND NOT owner.rolcanlogin)
           OR (owner.rolname = 'reviewrouter' AND NOT owner.rolsuper
             AND NOT pg_catalog.pg_has_role('${username}', owner.oid, 'SET')
+            AND NOT pg_catalog.pg_has_role('${username}', owner.oid, 'USAGE')
             AND NOT EXISTS (
               SELECT 1 FROM pg_catalog.pg_class relation
               WHERE relation.oid IN ('public."GitHubInstallation"'::regclass,
@@ -5296,7 +5298,8 @@ BEGIN
                 AND relation.relowner <> owner.oid
             )))
         AND encode(sha256(convert_to(routine.prosrc, 'UTF8')), 'hex') = '${role === "api" ? "5aaaca7907967c903ccbd777be44eb5a0be615e14ed4660d2dfc0c4c3320aba8" : "b73243e74415884fec035f1efa360cf6fc16b636ec581fa599c3ac74fc8eff4c"}'
-    ) OR pg_catalog.pg_has_role('${username}', 'reviewrouter_release_schema_owner', 'SET') THEN
+    ) OR pg_catalog.pg_has_role('${username}', 'reviewrouter_release_schema_owner', 'SET')
+      OR pg_catalog.pg_has_role('${username}', 'reviewrouter_release_schema_owner', 'USAGE') THEN
       RAISE EXCEPTION 'installation runtime authority incompatible';
     END IF;
     -- Production transfers these routines to the table owner after canonical
@@ -5330,6 +5333,7 @@ BEGIN
         AND ((owner.rolname = 'reviewrouter_release_schema_owner' AND NOT owner.rolcanlogin)
           OR (owner.rolname = 'reviewrouter' AND NOT owner.rolsuper
             AND NOT pg_catalog.pg_has_role('${username}', owner.oid, 'SET')
+            AND NOT pg_catalog.pg_has_role('${username}', owner.oid, 'USAGE')
             AND NOT EXISTS (
               SELECT 1 FROM pg_catalog.pg_class relation
               WHERE relation.oid IN ('public."RepositoryConnection"'::regclass,
@@ -5339,7 +5343,8 @@ BEGIN
                 AND relation.relowner <> owner.oid
             )))
         AND encode(sha256(convert_to(routine.prosrc, 'UTF8')), 'hex') = '${repositoryWebhookApplyBodySha256}'
-    ) OR pg_catalog.pg_has_role('${username}', 'reviewrouter_release_schema_owner', 'SET') THEN
+    ) OR pg_catalog.pg_has_role('${username}', 'reviewrouter_release_schema_owner', 'SET')
+      OR pg_catalog.pg_has_role('${username}', 'reviewrouter_release_schema_owner', 'USAGE') THEN
       RAISE EXCEPTION 'repository webhook runtime authority incompatible';
     END IF;
     -- The qualified legacy table owner reconciles EXECUTE after canonical ACL.

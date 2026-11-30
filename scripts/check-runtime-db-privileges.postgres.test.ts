@@ -23,6 +23,40 @@ let port = "";
 let admin: pg.Client | undefined;
 const repositoryWebhook =
   "public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)";
+const canonicalWorkerGrants = readFileSync(
+  new URL(
+    "../deploy/hetzner/db-grants/worker-repository-sync.sql",
+    import.meta.url,
+  ),
+  "utf8",
+);
+// Derive the independent fixture contract from the deployed SQL, not the checker.
+const workerRepositoryWriteGrants = (["INSERT", "UPDATE"] as const).map(
+  (privilege) => {
+    const grant = new RegExp(
+      `^GRANT ${privilege} \\(([^\\n]+)\\)\\s+ON TABLE public\\."RepositoryConnection" TO reviewrouter_worker;$`,
+      "m",
+    ).exec(canonicalWorkerGrants);
+    if (!grant?.[0] || !grant[1])
+      throw new Error("privilege_postgres_fixture_grant_missing");
+    const columns = grant[1].split(",").map((entry) => {
+      const column = /^"([A-Za-z][A-Za-z0-9]*)"$/.exec(entry.trim())?.[1];
+      if (!column)
+        throw new Error("privilege_postgres_fixture_column_invalid");
+      return column;
+    });
+    if (
+      columns.length !== (privilege === "INSERT" ? 22 : 17) ||
+      new Set(columns).size !== columns.length
+    )
+      throw new Error("privilege_postgres_fixture_grant_changed");
+    return { privilege, statement: grant[0], columns };
+  },
+);
+const workerRepositoryColumnCases = workerRepositoryWriteGrants.flatMap(
+  ({ privilege, columns }) =>
+    columns.map((column) => [privilege, column] as const),
+);
 function docker(...args: string[]): string {
   const run = spawnSync("docker", args, { encoding: "utf8", timeout: 60_000 });
   if (run.error || run.status !== 0)
@@ -41,6 +75,27 @@ function connection(role: string): pg.Client {
 }
 async function run(role: string, expectedRole?: string) {
   return checkRuntimePrivileges(connection(role), expectedRole);
+}
+
+async function waitForPrivilegeLock(
+  sql: string,
+  values: unknown[] = [],
+): Promise<number> {
+  const deadline = Date.now() + 5_000;
+  do {
+    // The history blocker transaction must not retain an older activity snapshot.
+    await admin!.query("SELECT pg_catalog.pg_stat_clear_snapshot()");
+    const result = await admin!.query<{ pid: number }>(sql, values);
+    const pid = result.rows[0]?.pid;
+    if (
+      result.rows.length === 1 &&
+      typeof pid === "number" &&
+      Number.isSafeInteger(pid)
+    )
+      return pid;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  } while (Date.now() < deadline);
+  throw new Error("privilege_fixture_expected_lock_not_observed");
 }
 
 describe.skipIf(!enabled)(
@@ -113,6 +168,10 @@ describe.skipIf(!enabled)(
         status text NOT NULL DEFAULT 'active', "updatedAt" timestamp(3) NOT NULL DEFAULT now());
       CREATE TABLE public."RepositoryConnection" (
         id text PRIMARY KEY, "workspaceId" text NOT NULL, "installationId" text,
+        provider text NOT NULL DEFAULT 'github', "sourceBaseUrl" text NOT NULL DEFAULT 'https://github.com',
+        "externalRepositoryId" text NOT NULL DEFAULT 'fixture',
+        "setupStatus" text NOT NULL DEFAULT 'not_configured', "inventoryGeneration" bigint NOT NULL DEFAULT 0,
+        "createdAt" timestamp(3) NOT NULL DEFAULT now(),
         "githubRepositoryId" bigint NOT NULL DEFAULT 0,
         owner text NOT NULL DEFAULT 'fixture', name text NOT NULL DEFAULT 'fixture',
         "fullName" text NOT NULL DEFAULT 'fixture/repo', "defaultBranch" text NOT NULL DEFAULT 'main',
@@ -137,7 +196,7 @@ describe.skipIf(!enabled)(
       await admin.query(`
       RESET ROLE;
       GRANT SELECT ON ALL TABLES IN SCHEMA public TO reviewrouter_api, reviewrouter_worker;
-      GRANT INSERT (id), UPDATE (selected, "scmRepositoryIdentityId") ON public."RepositoryConnection" TO reviewrouter_worker;
+      ${workerRepositoryWriteGrants.map(({ statement }) => statement).join("\n")}
       GRANT USAGE ON SEQUENCE public."RepositoryInventoryGeneration" TO reviewrouter_worker;
       GRANT UPDATE (status) ON public."OutboxEvent" TO reviewrouter_worker;
       GRANT INSERT (id) ON public."ReviewStatisticsReviewFact", public."ReviewStatisticsIssueFact" TO reviewrouter_worker;
@@ -311,6 +370,49 @@ describe.skipIf(!enabled)(
       }
     });
 
+    it.each(workerRepositoryColumnCases)(
+      "rejects missing worker %s on RepositoryConnection.%s while other column grants remain",
+      async (privilege, column) => {
+        await admin!.query(
+          `REVOKE ${privilege} ("${column}") ON public."RepositoryConnection" FROM reviewrouter_worker`,
+        );
+        try {
+          const effective = await admin!.query<{
+            table_allowed: boolean;
+            any_allowed: boolean;
+            column_allowed: boolean;
+          }>(
+            `SELECT
+              pg_catalog.has_table_privilege($1::name, $2::text, $3::text) AS table_allowed,
+              pg_catalog.has_any_column_privilege($1::name, $2::text, $3::text) AS any_allowed,
+              pg_catalog.has_column_privilege($1::name, $2::text, $4::text, $3::text) AS column_allowed`,
+            [
+              "reviewrouter_worker",
+              'public."RepositoryConnection"',
+              privilege,
+              column,
+            ],
+          );
+          expect(effective.rows).toEqual([
+            { table_allowed: false, any_allowed: true, column_allowed: false },
+          ]);
+          const report = await run("reviewrouter_worker", "reviewrouter_worker");
+          expect(report.currentPrivileges.status).toBe("fail");
+          expect(report.currentPrivileges.failures).toEqual([
+            {
+              code: "permission_missing",
+              capability: 'public."RepositoryConnection".' + column,
+              privilege,
+            },
+          ]);
+          expect(reportPassed(report)).toBe(false);
+        } finally {
+          await admin!.query(
+            `GRANT ${privilege} ("${column}") ON public."RepositoryConnection" TO reviewrouter_worker`,
+          );
+        }
+      },
+    );
     it("detects effective column UPDATE inherited by API without a table-level grant", async () => {
       await admin!.query(`CREATE ROLE fixture_writer;
       GRANT UPDATE (id) ON public."RepositoryConnection" TO fixture_writer;
@@ -408,12 +510,153 @@ describe.skipIf(!enabled)(
         expect(report.historicalPermissionFailures.status).toBe("not_checked");
         expect(report.failure).toBe("query_failed");
         expect(reportPassed(report)).toBe(false);
+        const released = await admin!.query<{ acquired: boolean }>(
+          "SELECT pg_catalog.pg_try_advisory_xact_lock(1381126735, 1129271120) AS acquired",
+        );
+        expect(released.rows[0]?.acquired).toBe(true);
       } finally {
         await admin!.query(
           `GRANT SELECT ON public."OutboxEvent" TO reviewrouter_api`,
         );
       }
     });
+
+    it("holds the shared ACL fence through historical reads and releases it before managed grants", async () => {
+      const writer = connection("postgres");
+      let checking: ReturnType<typeof run> | undefined;
+      let writerLock: Promise<pg.QueryResult> | undefined;
+      await writer.connect();
+      try {
+        const writerPid = (
+          await writer.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")
+        ).rows[0]?.pid;
+        expect(typeof writerPid).toBe("number");
+        await admin!.query(
+          'BEGIN; LOCK TABLE public."OutboxEvent" IN ACCESS EXCLUSIVE MODE',
+        );
+        checking = run("reviewrouter_api");
+        // A real relation lock pauses the history query after all ACL probes.
+        const readerPid = await waitForPrivilegeLock(
+          `SELECT locks.pid FROM pg_catalog.pg_locks locks
+           JOIN pg_catalog.pg_stat_activity activity ON activity.pid = locks.pid
+           WHERE locks.locktype = 'relation'
+             AND locks.relation = 'public."OutboxEvent"'::regclass
+             AND locks.mode = 'AccessShareLock' AND NOT locks.granted
+             AND activity.usename = 'reviewrouter_api'`,
+        );
+        const held = await admin!.query<{ count: number }>(
+          `SELECT count(*)::int AS count FROM pg_catalog.pg_locks
+           WHERE pid = $1 AND locktype = 'advisory'
+             AND classid = 1381126735::oid AND objid = 1129271120::oid
+             AND objsubid = 2 AND mode = 'ShareLock' AND granted`,
+          [readerPid],
+        );
+        expect(held.rows[0]?.count).toBe(1);
+        await writer.query("BEGIN; SET LOCAL lock_timeout = '5s'");
+        writerLock = writer.query(
+          "SELECT pg_catalog.pg_advisory_xact_lock(1381126735, 1129271120)",
+        );
+        // Attach immediately while pg_locks is observed; await the real result below.
+        void writerLock.catch(() => undefined);
+        await waitForPrivilegeLock(
+          `SELECT pid FROM pg_catalog.pg_locks
+           WHERE pid = $1 AND locktype = 'advisory'
+             AND classid = 1381126735::oid AND objid = 1129271120::oid
+             AND objsubid = 2 AND mode = 'ExclusiveLock' AND NOT granted`,
+          [writerPid],
+        );
+        await admin!.query("ROLLBACK");
+        const report = await checking;
+        expect(reportPassed(report), JSON.stringify(report)).toBe(true);
+        await writerLock;
+        await writer.query(
+          `REVOKE EXECUTE ON FUNCTION
+           public.rr_removed_installation_unselect_repositories(text)
+           FROM reviewrouter_api; COMMIT`,
+        );
+        const after = await run("reviewrouter_api");
+        expect(reportPassed(after)).toBe(false);
+        expect(after.currentPrivileges.failures).toEqual([
+          {
+            code: "permission_missing",
+            capability:
+              "public.rr_removed_installation_unselect_repositories(text)",
+            privilege: "EXECUTE",
+          },
+        ]);
+      } finally {
+        const cleanupErrors: unknown[] = [];
+        const cleanup = async (operation: () => Promise<unknown>) => {
+          try {
+            await operation();
+          } catch (error) {
+            cleanupErrors.push(error);
+          }
+        };
+        await cleanup(() => admin!.query("ROLLBACK"));
+        if (checking) await cleanup(async () => await checking);
+        if (writerLock) await cleanup(async () => await writerLock);
+        await cleanup(() => writer.query("ROLLBACK"));
+        await cleanup(() =>
+          admin!.query(
+            `GRANT EXECUTE ON FUNCTION
+             public.rr_removed_installation_unselect_repositories(text)
+             TO reviewrouter_api`,
+          ),
+        );
+        await cleanup(() => writer.end());
+        if (cleanupErrors.length)
+          throw new AggregateError(
+            cleanupErrors,
+            "privilege_concurrency_fixture_cleanup_failed",
+          );
+      }
+    }, 20_000);
+
+    it.each(["transaction", "session"] as const)(
+      "returns a bounded non-PASS while a managed %s ACL writer holds the fence",
+      async (scope) => {
+        const writer = connection("postgres");
+        await writer.connect();
+        try {
+          await writer.query("BEGIN");
+          await writer.query(
+            scope === "session"
+              ? "SELECT pg_catalog.pg_advisory_lock(1381126735, 1129271120)"
+              : "SELECT pg_catalog.pg_advisory_xact_lock(1381126735, 1129271120)",
+          );
+          // The post-ACL writer keeps its session fence across durable commits.
+          if (scope === "session") await writer.query("COMMIT");
+          const blocked = await run("reviewrouter_api");
+          expect(blocked.failure).toBe("acl_change_in_progress");
+          expect(blocked.currentPrivileges).toEqual({
+            status: "not_checked",
+            checked: 0,
+            failures: [],
+          });
+          expect(blocked.historicalPermissionFailures.status).toBe(
+            "not_checked",
+          );
+          expect(reportPassed(blocked)).toBe(false);
+          if (scope === "session") {
+            const released = await writer.query<{ released: boolean }>(
+              "SELECT pg_catalog.pg_advisory_unlock(1381126735, 1129271120) AS released",
+            );
+            expect(released.rows[0]?.released).toBe(true);
+          } else {
+            await writer.query("ROLLBACK");
+          }
+          const recovered = await run("reviewrouter_api");
+          expect(reportPassed(recovered), JSON.stringify(recovered)).toBe(true);
+        } finally {
+          try {
+            await writer.query("ROLLBACK");
+          } finally {
+            await writer.end();
+          }
+        }
+      },
+    );
 
     it("rejects unexpected role identity and never treats unknown LOGIN as standalone", async () => {
       expect(

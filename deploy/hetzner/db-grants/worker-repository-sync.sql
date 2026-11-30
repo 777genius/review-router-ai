@@ -310,7 +310,9 @@ BEGIN
                            'public."RepositoryInventoryGeneration"'::regclass)
       AND relation.relowner <> 'reviewrouter'::regrole
   ) OR pg_catalog.pg_has_role('reviewrouter_worker', 'reviewrouter_release_schema_owner', 'SET')
+    OR pg_catalog.pg_has_role('reviewrouter_worker', 'reviewrouter_release_schema_owner', 'USAGE')
     OR pg_catalog.pg_has_role('reviewrouter_api', 'reviewrouter_release_schema_owner', 'SET')
+    OR pg_catalog.pg_has_role('reviewrouter_api', 'reviewrouter_release_schema_owner', 'USAGE')
   THEN RAISE EXCEPTION 'installation runtime owner authority incompatible'; END IF;
 
   IF EXISTS (SELECT 1 FROM pg_catalog.pg_proc WHERE oid IN (inventory, removal)
@@ -378,7 +380,9 @@ BEGIN
       'reviewrouter_worker','reviewrouter_codex_effect_authority',
       'reviewrouter_comment_token_custody']) AS runtime(role_name)
     WHERE pg_catalog.pg_has_role(runtime.role_name, 'reviewrouter_release_schema_owner', 'SET')
+      OR pg_catalog.pg_has_role(runtime.role_name, 'reviewrouter_release_schema_owner', 'USAGE')
       OR pg_catalog.pg_has_role(runtime.role_name, 'reviewrouter', 'SET')
+      OR pg_catalog.pg_has_role(runtime.role_name, 'reviewrouter', 'USAGE')
   ) THEN RAISE EXCEPTION 'repository webhook runtime owner authority incompatible'; END IF;
 
   IF (SELECT proowner FROM pg_catalog.pg_proc WHERE oid = target) <> 'reviewrouter'::regrole THEN

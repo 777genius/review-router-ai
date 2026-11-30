@@ -28,16 +28,61 @@ const repositoryWebhook = {
     name: "public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)",
     privilege: "EXECUTE",
 };
+function repositoryColumns(privilege, columns) {
+    return columns.map((column) => ({
+        kind: "column",
+        name: 'public."RepositoryConnection"',
+        column,
+        privilege,
+    }));
+}
 const worker = [
     schema,
     { kind: "table", name: 'public."RepositoryConnection"', privilege: "INSERT" },
     { kind: "table", name: 'public."RepositoryConnection"', privilege: "UPDATE" },
-    {
-        kind: "column",
-        name: 'public."RepositoryConnection"',
-        column: "scmRepositoryIdentityId",
-        privilege: "UPDATE",
-    },
+    ...repositoryColumns("INSERT", [
+        "id",
+        "workspaceId",
+        "provider",
+        "sourceBaseUrl",
+        "externalRepositoryId",
+        "installationId",
+        "githubRepositoryId",
+        "owner",
+        "name",
+        "fullName",
+        "defaultBranch",
+        "visibility",
+        "selected",
+        "archived",
+        "stargazersCount",
+        "setupStatus",
+        "inventoryGeneration",
+        "lifecycleResolutionMode",
+        "lifecycleResolutionActivationVersion",
+        "lastSyncedAt",
+        "createdAt",
+        "updatedAt",
+    ]),
+    ...repositoryColumns("UPDATE", [
+        "workspaceId",
+        "provider",
+        "sourceBaseUrl",
+        "externalRepositoryId",
+        "installationId",
+        "owner",
+        "name",
+        "fullName",
+        "defaultBranch",
+        "visibility",
+        "archived",
+        "stargazersCount",
+        "selected",
+        "lastSyncedAt",
+        "inventoryGeneration",
+        "updatedAt",
+        "scmRepositoryIdentityId",
+    ]),
     {
         kind: "sequence",
         name: 'public."RepositoryInventoryGeneration"',
@@ -166,18 +211,36 @@ export function reportPassed(report) {
 export async function checkRuntimePrivileges(client, expectedRole) {
     const report = emptyReport();
     let phase = "connection_failed";
+    let transactionOpen = false;
     try {
+        // Socket errors can be emitted before a pending query rejects. Never inspect
+        // the driver event argument, and retain this listener through client.end().
+        client.on("error", () => {
+            report.failure ??= phase;
+        });
         await client.connect();
         phase = "query_failed";
         const current = (await client.query("select current_user as role")).rows[0]?.role;
         if (typeof current !== "string" ||
             !Object.hasOwn(requiredPrivileges, current)) {
-            report.failure = "unknown_role";
+            report.failure ??= "unknown_role";
             return report;
         }
         report.role = current;
         if (expectedRole && current !== expectedRole) {
-            report.failure = "role_mismatch";
+            report.failure ??= "role_mismatch";
+            return report;
+        }
+        // Join the mutex held by cooperating canonical grant and post-ACL writers.
+        // Catalog ACL checks do not use a REPEATABLE READ transaction snapshot.
+        await client.query("BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY");
+        transactionOpen = true;
+        const aclLock = await client.query("select pg_catalog.pg_try_advisory_xact_lock_shared(1381126735, 1129271120) as acquired");
+        const acquired = aclLock.rows[0]?.acquired;
+        if (typeof acquired !== "boolean")
+            throw new Error("invalid_acl_lock");
+        if (!acquired) {
+            report.failure ??= "acl_change_in_progress";
             return report;
         }
         for (const requirement of requiredPrivileges[report.role]) {
@@ -219,9 +282,18 @@ export async function checkRuntimePrivileges(client, expectedRole) {
     }
     catch {
         // pg messages can contain connection details, SQL and server/private text.
-        report.failure = phase;
+        report.failure ??= phase;
     }
     finally {
+        phase = "cleanup_failed";
+        if (transactionOpen) {
+            try {
+                await client.query("ROLLBACK");
+            }
+            catch {
+                report.failure ??= "cleanup_failed";
+            }
+        }
         try {
             await client.end();
         }
