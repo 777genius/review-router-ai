@@ -61,7 +61,6 @@ const scope = {
 const session = randomUUID();
 const webhookSecret = randomUUID();
 const fixture = createGitHubFixture();
-const reader = await createPrMonitorReader(fixture.transport);
 const repository = {
   provider: "github",
   owner: "fixture",
@@ -156,7 +155,9 @@ async function authorize(
   )
     throw new PrMonitorAccessError(403);
 }
-async function routes() {
+async function routes(
+  reader: Awaited<ReturnType<typeof createPrMonitorReader>>,
+) {
   await registerGitHubWebhookRoutes(app, {
     webhookSecret,
     deliveries: deliveryPort,
@@ -296,10 +297,10 @@ async function webhook(
   return { status: response.status, deliveryId };
 }
 async function run() {
-  // Bind the build and all observations to the source that actually began this run.
+  // Record the initial source fingerprint for comparison after cleanup.
   Object.assign(receipt, await sourceIdentity());
   await bundle();
-  await routes();
+  await routes(await createPrMonitorReader(fixture.transport));
   const base = await app.listen({ host: "127.0.0.1", port: 0 });
   const executablePath =
     process.env.PR_MONITOR_E2E_BROWSER ||
@@ -573,7 +574,7 @@ try {
             "Source changed during PR Monitor browser qualification",
           );
           receipt.checks.push(
-            "HEAD and worktree source match the pre-bundle identity",
+            "HEAD and worktree fingerprints match at start and end",
           );
         },
       ],

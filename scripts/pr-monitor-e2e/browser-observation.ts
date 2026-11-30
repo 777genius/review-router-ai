@@ -1,7 +1,10 @@
 import type { Page, Request } from "playwright-core";
 import { withDeadline } from "./runtime.ts";
 
-type ObservationWindow = Window & { __prMonitorRevision?: string };
+type ObservationWindow = Window & {
+  __prMonitorRevision?: string;
+  __prMonitorFirstPassedRevision?: string | null;
+};
 
 /** Observe genuine scoped EventSource delivery without emitting or replacing events. */
 export async function observeMonitor(
@@ -68,6 +71,35 @@ export async function observeMonitor(
     reads: () => reads,
     revision: () =>
       page.evaluate(() => (window as ObservationWindow).__prMonitorRevision),
+    async watchFirstPassed() {
+      await page.evaluate(() => {
+        const state = window as ObservationWindow;
+        delete state.__prMonitorFirstPassedRevision;
+        const inspect = () => {
+          const lane = document.querySelector('[aria-label="CI lane"]');
+          if (
+            Array.from(lane?.querySelectorAll("*") ?? []).some(
+              (element) => element.textContent?.trim() === "Passed",
+            )
+          ) {
+            state.__prMonitorFirstPassedRevision =
+              state.__prMonitorRevision ?? null;
+            observer.disconnect();
+          }
+        };
+        const observer = new globalThis.MutationObserver(inspect);
+        observer.observe(document.body, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+        });
+        inspect();
+      });
+    },
+    firstPassedRevision: () =>
+      page.evaluate(
+        () => (window as ObservationWindow).__prMonitorFirstPassedRevision,
+      ),
     async after(
       previous: string | undefined,
       timeout = 15_000,

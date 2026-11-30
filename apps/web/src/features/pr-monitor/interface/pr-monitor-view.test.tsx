@@ -421,12 +421,16 @@ describe("PR Monitor interactions", () => {
       ).toBeTruthy(),
     );
     let finish!: (value: Response) => void;
+    let finishFresh!: (value: Response) => void;
     let detailReads = 0;
     let activeSignal: AbortSignal | undefined;
     fetcher.mockImplementation(async (url: string, init: RequestInit) => {
       if (!url.includes("/snapshot?")) return response(page());
       detailReads++;
-      if (detailReads > 1) return response(snapshot());
+      if (detailReads > 1)
+        return new Promise<Response>((resolve) => {
+          finishFresh = resolve;
+        });
       activeSignal = init.signal ?? undefined;
       return new Promise<Response>((resolve) => {
         finish = resolve;
@@ -453,6 +457,20 @@ describe("PR Monitor interactions", () => {
     await act(async () => {
       finish(earlier);
     });
+    await waitFor(() => expect(detailReads).toBe(2));
+    expect(
+      document
+        .querySelector("[data-pr-monitor-reconciled-revision]")
+        ?.getAttribute("data-pr-monitor-reconciled-revision"),
+    ).not.toBe("while-reading-2");
+    expect(
+      within(screen.getByRole("region", { name: "CI lane" })).getByText(
+        "Queued",
+      ),
+    ).toBeTruthy();
+    await act(async () => {
+      finishFresh(response(snapshot()));
+    });
     await waitFor(() =>
       expect(
         within(screen.getByRole("region", { name: "CI lane" })).getByText(
@@ -469,6 +487,45 @@ describe("PR Monitor interactions", () => {
       ).toBe("while-reading-2"),
     );
   });
+  it.each([false, true])(
+    "retains incomplete checks only on the same head (new head: %s)",
+    async (newHead) => {
+      passed = true;
+      const view = setup({ initialNumber: 3 });
+      const checks = await screen.findByRole("region", { name: "Checks" });
+      expect(within(checks).getByText("Build")).toBeTruthy();
+      await waitFor(() => expect(view.client.isFetching()).toBe(0));
+      const complete = snapshot();
+      const partial: PullRequestSnapshot = {
+        ...complete,
+        pullRequest: {
+          ...complete.pullRequest,
+          headSha: newHead ? "b".repeat(40) : complete.pullRequest.headSha,
+        },
+        checks: [],
+        coverage: { ...complete.coverage, checks: "unavailable" },
+        issues: [
+          {
+            section: "checks",
+            code: "rate_limited",
+            message: "Check observations are temporarily unavailable.",
+            retryAt: new Date(Date.now() + 120_000).toISOString(),
+          },
+        ],
+      };
+      fetcher.mockImplementation(async (url: string) =>
+        response(url.includes("/snapshot?") ? partial : page()),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+      await screen.findByRole("complementary", { name: "Incomplete data" });
+      expect(Boolean(within(checks).queryByText("Build"))).toBe(!newHead);
+      expect(
+        within(screen.getByRole("region", { name: "CI lane" })).queryByText(
+          "Passed",
+        ),
+      ).toBeNull();
+    },
+  );
   it.each(["reader-error", "partial-snapshot"])(
     "clears previously rendered private data after GitHub permission loss: %s",
     async (mode) => {

@@ -145,8 +145,10 @@ isolated PGlite and records `isolated-pglite-development`, which does not establ
 PostgreSQL service coverage.
 It verifies the persisted App fence and committed effect transaction. Its
 loopback provider fixture validates App JWTs and installation tokens. Both
-browser receipts identify their exact source and browser version; neither
-fixture is a production installation or a deployment receipt.
+browser receipts record the HEAD, matching start/end worktree fingerprints and
+browser version. Matching fingerprints do not attest to immutable build inputs
+or exclude transient edits between measurements. Neither fixture is a
+production installation or a deployment receipt.
 
 ## Retry, partial completion, and rollback
 

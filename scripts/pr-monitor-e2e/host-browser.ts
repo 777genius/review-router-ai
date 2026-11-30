@@ -258,21 +258,23 @@ async function authorizedRoutes() {
   });
   const endpoint = `${app.url}/api/dashboard/pr-monitor?${query}`;
   const before = provider.calls();
+  const status = async (url: string, cookie?: string) => {
+    const response = await globalThis.fetch(url, {
+      ...(cookie ? { headers: { cookie } } : {}),
+      signal: globalThis.AbortSignal.timeout(15_000),
+    });
+    await response.body?.cancel();
+    return response.status;
+  };
   assert.equal(
-    (
-      await globalThis.fetch(
-        `${github.origin}/repos/${repository.owner}/${repository.repo}/pulls`,
-      )
-    ).status,
+    await status(
+      `${github.origin}/repos/${repository.owner}/${repository.repo}/pulls`,
+    ),
     401,
   );
   const githubBefore = github.requests.length;
-  assert.equal((await globalThis.fetch(endpoint)).status, 401);
-  assert.equal(
-    (await globalThis.fetch(endpoint, { headers: { cookie: foreign.header } }))
-      .status,
-    403,
-  );
+  assert.equal(await status(endpoint), 401);
+  assert.equal(await status(endpoint, foreign.header), 403);
   const deniedStream = await globalThis.fetch(
     `${app.url}/api/dashboard/pr-monitor/events?${query}`,
     { signal: globalThis.AbortSignal.timeout(15_000) },
@@ -283,6 +285,7 @@ async function authorizedRoutes() {
   assert.equal(github.requests.length, githubBefore);
   const permitted = await globalThis.fetch(endpoint, {
     headers: { cookie: viewer.header },
+    signal: globalThis.AbortSignal.timeout(15_000),
   });
   assert.equal(permitted.status, 200);
   const payload: unknown = await permitted.json();
@@ -430,6 +433,7 @@ async function browserFlow(
       ),
     );
     const beforeSignedReads = observed.reads();
+    await deadline.wait(() => observed.watchFirstPassed());
     provider.setPhase("passed");
     const invalid = await deadline.wait(() =>
       webhook(webhookOrigin, { valid: false, signal: deadline.signal }),
@@ -515,6 +519,11 @@ async function browserFlow(
       ci
         .getByText("Passed", { exact: true })
         .waitFor({ timeout: deadline.remaining(15_000) }),
+    );
+    assert.equal(
+      await deadline.wait(() => observed.firstPassedRevision()),
+      `${stored.updatedAt.toISOString()}:${stored.id}`,
+      "Passed must first appear after the exact signed revision is received",
     );
   });
   receipt.signedUpdateElapsedMs = performance.now() - signedUpdateStartedAt;

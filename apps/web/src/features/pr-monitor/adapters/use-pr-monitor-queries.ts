@@ -148,7 +148,12 @@ export function usePrMonitorQueries(options: {
       for (const error of partialRateLimitErrors(value)) {
         rememberCooldown(client, cooldownKey, error);
       }
-      return value;
+      return retainPartialSnapshot(
+        client.getQueryData<PullRequestSnapshot>(
+          prMonitorSnapshotKey(scope, seedId, selectedNumber),
+        ),
+        value,
+      );
     },
     enabled: !access.denied && selectedNumber !== null,
     staleTime: 30_000,
@@ -236,4 +241,64 @@ function partialRateLimitErrors(snapshot: PullRequestSnapshot | undefined) {
           retryAt: issue.retryAt,
         }),
     );
+}
+
+/** Keep only same-head observations within the exact authorized query key. */
+function retainPartialSnapshot(
+  previous: PullRequestSnapshot | undefined,
+  current: PullRequestSnapshot,
+): PullRequestSnapshot {
+  if (
+    !previous ||
+    previous.pullRequest.number !== current.pullRequest.number ||
+    previous.pullRequest.headSha !== current.pullRequest.headSha ||
+    current.issues.some((issue) => issue.code === "head_changed")
+  )
+    return current;
+
+  // Fresh observations win; incomplete coverage and issues are never upgraded.
+  const retain = <T>(
+    saved: readonly T[],
+    fresh: readonly T[],
+    key: (value: T) => string | number,
+  ): readonly T[] => [
+    ...new Map([...saved, ...fresh].map((value) => [key(value), value])).values(),
+  ];
+  const runKey = (run: PullRequestSnapshot["runs"][number]) =>
+    `${run.id}:${run.attempt}`;
+  const previousRuns = new Map(
+    previous.runs.map((run) => [runKey(run), run]),
+  );
+  const runs =
+    current.coverage.jobs === "complete"
+      ? current.runs
+      : current.runs.map((run) => ({
+          ...run,
+          jobs: retain(
+            previousRuns.get(runKey(run))?.jobs ?? [],
+            run.jobs,
+            (job) => job.id,
+          ),
+        }));
+  return {
+    ...current,
+    checks:
+      current.coverage.checks === "complete"
+        ? current.checks
+        : retain(previous.checks, current.checks, (check) =>
+            check.source === "status" ? check.context : check.id,
+          ),
+    runs:
+      current.coverage.workflows !== "complete" ||
+      current.issues.some(
+        (issue) =>
+          issue.section === "workflows" && issue.code !== "truncated",
+      )
+        ? retain(previous.runs, runs, runKey)
+        : runs,
+    reviews:
+      current.coverage.reviews === "complete"
+        ? current.reviews
+        : retain(previous.reviews, current.reviews, (review) => review.id),
+  };
 }

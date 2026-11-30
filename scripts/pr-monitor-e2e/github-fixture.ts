@@ -100,7 +100,7 @@ export function createGitHubFixture(
       ];
     else if (endpoint.endsWith("/actions/runs"))
       body = { total_count: 1, workflow_runs: [run] };
-    else if (!pushed && endpoint.endsWith("/attempts/1"))
+    else if (!pushed && endpoint.endsWith("/actions/runs/50/attempts/1"))
       body = {
         ...run,
         run_attempt: 1,
@@ -108,8 +108,11 @@ export function createGitHubFixture(
         conclusion: "failure",
         run_started_at: "2026-11-28T12:00:20.000Z",
       };
-    else if (endpoint.endsWith("/jobs")) {
-      const previous = !pushed && endpoint.includes("/attempts/1/");
+    else if (
+      endpoint.endsWith(`/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`) ||
+      (!pushed && endpoint.endsWith("/actions/runs/50/attempts/1/jobs"))
+    ) {
+      const previous = !pushed && endpoint.endsWith("/attempts/1/jobs");
       const jobId = pushed ? 93 : previous ? 91 : 92;
       body = {
         total_count: 1,
