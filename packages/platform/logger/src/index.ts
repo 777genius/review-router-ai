@@ -70,6 +70,7 @@ export class ConsoleLogger implements Logger {
 }
 
 export {
+  classifyFailure,
   emitFailureDiagnostic,
   emitGitHubWebhookFailureDiagnostic,
   projectFailureDiagnostic,

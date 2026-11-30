@@ -10,6 +10,7 @@ import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
+import { observeRelayCloseFailure } from "./review-run-gateway-close-diagnostic";
 import { z } from "zod";
 import {
   canonicalJson,
@@ -71,6 +72,13 @@ export function createReviewRunGatewayPreparation(input: {
     | undefined;
   let closed = false;
   let closeReason: c.Close["reason"] | undefined;
+  let pendingAppliedClose:
+    | {
+        readonly canonical: string;
+        readonly bindingCanonicalJson: string;
+        readonly operation: c.Operation;
+      }
+    | undefined;
   let initialAttempted = false;
   let noExecutionProven = false;
   let inFlight = false;
@@ -574,6 +582,31 @@ export function createReviewRunGatewayPreparation(input: {
     };
     closed = true;
   }
+  async function finishAppliedClose(
+    current: NonNullable<typeof session>,
+    operation: c.Operation,
+  ): Promise<c.Operation> {
+    // A validated applied ACK remains proof of this exact close if its
+    // durable cleanup write fails. Retry only the existing idempotent write.
+    const receipt = {
+      canonical: current.canonical,
+      bindingCanonicalJson: canonicalJson(current.binding),
+      operation,
+    };
+    pendingAppliedClose = receipt;
+    await bindings.completeCleanup?.(
+      {
+        authorizationId,
+        ...(allocationId === undefined ? {} : { allocationId }),
+        identity,
+        runtimeSnapshotCanonicalJson: current.canonical,
+      },
+      current.binding,
+    );
+    if (pendingAppliedClose === receipt) pendingAppliedClose = undefined;
+    return operation;
+  }
+
   return Object.freeze({
     prepare: () => begin(false),
     recoverSameOperation: () => begin(true),
@@ -746,6 +779,19 @@ export function createReviewRunGatewayPreparation(input: {
             observeClose("recovery", "no_capability");
           return { state: "unknown" as const };
         }
+        if (pendingAppliedClose) {
+          closePhase = "binding_cleanup";
+          if (
+            pendingAppliedClose.canonical !== current.canonical ||
+            pendingAppliedClose.bindingCanonicalJson !==
+              canonicalJson(current.binding)
+          )
+            throw new GatewayError("invalid_response", "effect_unknown");
+          return await finishAppliedClose(
+            current,
+            pendingAppliedClose.operation,
+          );
+        }
         closePhase = "remote_close";
         const closeIntent = {
           operationId: `rr-close-${createHash("sha256").update(current.binding.operationId).digest("hex")}`,
@@ -767,9 +813,11 @@ export function createReviewRunGatewayPreparation(input: {
             error.diagnostic?.code !== "unauthenticated"
           )
             throw error;
+          closePhase = "recovery";
           await recoverForCleanup(options, current);
           const refreshed = session;
           if (!refreshed || refreshed === current) throw error;
+          closePhase = "remote_close";
           operation = await refreshed.client.close(
             refreshed.binding.executionRef,
             closeIntent,
@@ -788,22 +836,20 @@ export function createReviewRunGatewayPreparation(input: {
           });
         }
         closePhase = "binding_cleanup";
-        if (state === "applied")
-          await bindings.completeCleanup?.(
-            {
-              authorizationId,
-              ...(allocationId === undefined ? {} : { allocationId }),
-              identity,
-              runtimeSnapshotCanonicalJson: current.canonical,
-            },
-            current.binding,
-          );
-        return operation;
+        return state === "applied"
+          ? await finishAppliedClose(current, operation)
+          : operation;
       } catch (error) {
         observeClose(closePhase, classifyCloseError(error), {
           kind: "exception",
           value: error,
         });
+        observeRelayCloseFailure(
+          closePhase,
+          error,
+          authorizationId,
+          allocationId ?? null,
+        );
         throw error;
       }
     },
