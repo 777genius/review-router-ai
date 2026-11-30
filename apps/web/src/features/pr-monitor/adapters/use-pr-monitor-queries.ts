@@ -179,7 +179,7 @@ export function usePrMonitorQueries(options: {
     // Then request a fresh observation for this invalidation.
     await client.refetchQueries(
       { queryKey: repositoryKey, type: "active", fetchStatus: "fetching" },
-      { cancelRefetch: false, throwOnError: true },
+      { cancelRefetch: false },
     );
     if (!access.isActive() || blockedError()) return false;
     await client.invalidateQueries(
@@ -296,10 +296,11 @@ function retainPartialSnapshot(
               : `check:${check.id}`,
           ),
     runs:
-      current.coverage.workflows !== "complete" ||
       current.issues.some(
         (issue) => issue.section === "workflows" && issue.code !== "truncated",
-      )
+      ) ||
+      (current.coverage.workflows !== "complete" &&
+        !current.issues.some((issue) => issue.section === "workflows"))
         ? retain(savedRuns, runs, runKey)
         : runs,
     reviews:

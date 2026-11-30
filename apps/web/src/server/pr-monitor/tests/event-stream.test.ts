@@ -90,6 +90,26 @@ describe("PR Monitor scoped event stream", () => {
     },
   );
 
+  it("closes at the deadline even while a cursor read is pending", async () => {
+    let release!: (value: string) => void;
+    const pending = new Promise<string>((resolve) => {
+      release = resolve;
+    });
+    let authorizations = 0;
+    const stream = createPrMonitorEventStream({
+      authorize: async () => {
+        authorizations++;
+      },
+      readRevision: () => pending,
+      signal: new AbortController().signal,
+      maxDurationMs: 20,
+    }).getReader();
+    expect((await stream.read()).done).toBe(true);
+    release("too-late");
+    await Promise.resolve();
+    expect(authorizations).toBe(1);
+  });
+
   it("stops work when the client disconnects and never exposes a thrown provider message", async () => {
     let reads = 0;
     const stream = createPrMonitorEventStream({

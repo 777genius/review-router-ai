@@ -23,7 +23,7 @@ beforeEach(() => {
 });
 const request = () =>
   new NextRequest(
-    "https://host.example/api/dashboard/pr-monitor/events?workspaceId=team_a&repositoryId=repository_a",
+    "https://host.example/api/dashboard/pr-monitor/events?actorId=actor_a&workspaceId=team_a&repositoryId=repository_a",
   );
 
 describe("PR Monitor EventSource authentication handshake", () => {
@@ -44,6 +44,14 @@ describe("PR Monitor EventSource authentication handshake", () => {
       expect(boundary.revision).not.toHaveBeenCalled();
     },
   );
+
+  it("denies a stale actor even if the new session can read the repository", async () => {
+    boundary.authorize.mockResolvedValueOnce({ actor: { userId: "actor_b" } });
+    const response = await GET(request());
+    expect(await response.text()).toBe("event: denied\ndata: {}\n\n");
+    expect(boundary.revalidate).not.toHaveBeenCalled();
+    expect(boundary.revision).not.toHaveBeenCalled();
+  });
 
   it("keeps validation and infrastructure failures distinct without exposing their message", async () => {
     boundary.authorize.mockRejectedValueOnce(new PrMonitorAccessError(400));

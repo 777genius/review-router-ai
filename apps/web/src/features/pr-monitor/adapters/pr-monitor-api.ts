@@ -174,5 +174,5 @@ export async function fetchPrMonitorSnapshot(
   return snapshot;
 }
 export function prMonitorEventsUrl(scope: PrMonitorScope): string {
-  return `/api/dashboard/pr-monitor/events?${new URLSearchParams({ workspaceId: scope.workspaceId, repositoryId: scope.repositoryId })}`;
+  return `/api/dashboard/pr-monitor/events?${new URLSearchParams({ actorId: scope.actorId, workspaceId: scope.workspaceId, repositoryId: scope.repositoryId })}`;
 }

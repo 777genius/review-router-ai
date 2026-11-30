@@ -6,7 +6,11 @@ import {
 } from "../adapters/access";
 import { readPrMonitorRevision } from "../adapters/event-cursor";
 import { createPrMonitorEventStream } from "../adapters/event-stream";
-import { monitorInteger, prMonitorErrorStatus } from "../adapters/errors";
+import {
+  monitorInteger,
+  PrMonitorAccessError,
+  prMonitorErrorStatus,
+} from "../adapters/errors";
 import {
   prMonitorErrorResponse,
   prMonitorJsonResponse,
@@ -55,6 +59,8 @@ export function createPrMonitorHandlers(host: PrMonitorHost) {
           params.get("workspaceId") ?? "",
           params.get("repositoryId") ?? "",
         );
+        if (params.get("actorId") !== scope.actor.userId)
+          throw new PrMonitorAccessError(403);
         return new Response(
           createPrMonitorEventStream({
             authorize: () => revalidatePrMonitorScope(host, scope),

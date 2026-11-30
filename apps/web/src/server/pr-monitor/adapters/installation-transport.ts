@@ -71,22 +71,22 @@ export async function createInstallationTransport(
     const signal = request.signal
       ? AbortSignal.any([request.signal, AbortSignal.timeout(20_000)])
       : AbortSignal.timeout(20_000);
-    try {
-      return await withAbort(signal, async () => {
-        client ??= host
-          .createInstallationOctokit(
-            scope.repository.installation.githubInstallationId.toString(),
-            {
-              repositoryId: scope.repository.githubRepositoryId.toString(),
-              signal: AbortSignal.timeout(20_000),
-            },
-          )
-          .catch((error: unknown) => {
-            client = undefined;
-            throw error;
-          });
-        const octokit = await client;
-        signal.throwIfAborted();
+    return withAbort(signal, async () => {
+      client ??= host
+        .createInstallationOctokit(
+          scope.repository.installation.githubInstallationId.toString(),
+          {
+            repositoryId: scope.repository.githubRepositoryId.toString(),
+            signal: AbortSignal.timeout(20_000),
+          },
+        )
+        .catch((error: unknown) => {
+          client = undefined;
+          throw error;
+        });
+      const octokit = await client;
+      signal.throwIfAborted();
+      try {
         const response = await octokit.request(`GET ${request.path}`, {
           headers: request.headers,
           request: { signal, redirect: "error" },
@@ -97,11 +97,11 @@ export async function createInstallationTransport(
           headers: providerHeaders(response.headers),
           body: response.data,
         };
-      });
-    } catch (error) {
-      signal.throwIfAborted();
-      return providerFailure(error);
-    }
+      } catch (error) {
+        signal.throwIfAborted();
+        return providerFailure(error);
+      }
+    });
   };
 }
 

@@ -110,12 +110,24 @@ describe("PR Monitor existing GitHub App transport", () => {
     host.request.mockResolvedValue({ status: 200, headers: {}, data: [] });
     const transport = await createInstallationTransport(host, scope);
     const request = { path: "/repos/example/project/pulls", headers: {} };
-    expect((await transport(request)).status).toBe(503);
+    await expect(transport(request)).rejects.toMatchObject({ status: 503 });
     expect((await transport(request)).status).toBe(200);
     expect((await transport(request)).status).toBe(200);
     expect(host.createInstallationOctokit).toHaveBeenCalledTimes(2);
     expect(host.request).toHaveBeenCalledTimes(2);
   });
+
+  it.each([401, 403, 404, 422])(
+    "does not classify token exchange status %i as repository denial",
+    async (status) => {
+      host.createInstallationOctokit.mockRejectedValueOnce({ status });
+      const transport = await createInstallationTransport(host, scope);
+      await expect(
+        transport({ path: "/repos/example/project/pulls", headers: {} }),
+      ).rejects.toMatchObject({ status });
+      expect(host.request).not.toHaveBeenCalled();
+    },
+  );
 
   it("does not mistake transport or abort failures for successful HTTP responses", async () => {
     const error = new DOMException("cancelled", "AbortError");

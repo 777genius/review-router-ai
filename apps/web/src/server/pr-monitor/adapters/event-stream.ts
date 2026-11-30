@@ -18,6 +18,8 @@ export function createPrMonitorEventStream(
   const signal = AbortSignal.any([ports.signal, lifetime.signal]);
   const encoder = new TextEncoder();
   let cancelled = false;
+  let cleanup = () => {};
+  const duration = ports.maxDurationMs ?? 55_000;
   return new ReadableStream<Uint8Array>({
     start(controller) {
       const send = (event: string, data: unknown) => {
@@ -28,15 +30,25 @@ export function createPrMonitorEventStream(
             ),
           );
       };
-      void pump(ports, signal, send).finally(() => {
-        if (!cancelled) {
-          cancelled = true;
-          controller.close();
-        }
-      });
+      const finish = () => {
+        if (cancelled) return;
+        cancelled = true;
+        cleanup();
+        lifetime.abort();
+        controller.close();
+      };
+      const timer = setTimeout(finish, duration);
+      cleanup = () => {
+        clearTimeout(timer);
+        ports.signal.removeEventListener("abort", finish);
+      };
+      ports.signal.addEventListener("abort", finish, { once: true });
+      if (ports.signal.aborted) finish();
+      else void pump(ports, signal, send).finally(finish);
     },
     cancel() {
       cancelled = true;
+      cleanup();
       lifetime.abort();
     },
   });
