@@ -19,7 +19,11 @@ export async function prepareActualWebEnvironment(input: {
   readonly producer: string; readonly keycloak: string; readonly javaHome: string;
   readonly logs: string; readonly signal: AbortSignal;
   readonly authorityPostgresVersion: string;
-  readonly lifecycle: OrdinaryLifecycleFixture;
+  readonly lifecycle: Pick<OrdinaryLifecycleFixture, "realmClient" | "identityClient" | "identityEnvironment">;
+  readonly jointGetTok?: {
+    readonly realmClients: readonly Record<string, unknown>[];
+    readonly identityClients: readonly Record<string, unknown>[];
+  };
 }) {
   const rrUrl = databaseUrl("RR_R0_DATABASE_URL", "review_router_identity_r0_test");
   const identityUrl = databaseUrl("RR_R0_IDENTITY_DATABASE_URL", "identity_test");
@@ -118,6 +122,16 @@ export async function prepareActualWebEnvironment(input: {
       kind: "workload", clientId: "review-router-r5-workload", consumerId,
     });
     realm.clients.push(input.lifecycle.realmClient);
+    if (input.jointGetTok !== undefined) {
+      assert.deepEqual(input.jointGetTok.realmClients.map((value) => value.clientId),
+        ["gettok-test-bff", "gettok-test-workload", "gettok-test-terminal"]);
+      assert.deepEqual(input.jointGetTok.identityClients.map((value) => [value.kind, value.clientId, value.consumerId]), [
+        ["human", "gettok-test-bff", "gettok"],
+        ["workload", "gettok-test-workload", "gettok"],
+        ["terminal-workload", "gettok-test-terminal", "gettok"],
+      ]);
+      realm.clients.push(...input.jointGetTok.realmClients);
+    }
     await writeFile(realmPath, JSON.stringify(realm, null, 2) + "\n", { mode: 0o600 });
     const providerUrl = new URL(keycloakUrl);
     const keycloakEnvironment: NodeJS.ProcessEnv = {
@@ -148,6 +162,7 @@ export async function prepareActualWebEnvironment(input: {
           { kind: "human", clientId, consumerId, providerControlPolicyId: policyId, policyVersion: "1" },
           { kind: "terminal-workload", clientId: terminalClientId, consumerId },
           input.lifecycle.identityClient,
+          ...(input.jointGetTok?.identityClients ?? []),
         ]),
       });
     children.push({ name: "identity", owner: authority });

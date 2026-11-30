@@ -129,6 +129,11 @@ jobs:
         scripts/identity-r0-e2e/src/closure-response-loss.ts
         scripts/identity-r0-e2e/src/closure.ts
         scripts/identity-r0-e2e/src/config.ts
+        scripts/identity-r0-e2e/src/joint-browser.ts
+        scripts/identity-r0-e2e/src/joint-ci.ts
+        scripts/identity-r0-e2e/src/joint-consumer-fixture.ts
+        scripts/identity-r0-e2e/src/joint-native.ts
+        scripts/identity-r0-e2e/src/joint-state.ts
         scripts/identity-r0-e2e/src/lifecycle-authority.ts
         scripts/identity-r0-e2e/src/lifecycle-delivery.ts
         scripts/identity-r0-e2e/src/lifecycle-exercise.ts
@@ -210,7 +215,7 @@ jobs:
           consumer = snapshot(root, os.environ["SOURCE_REVISION"])
           authority = snapshot(producer, os.environ["PRODUCER_REVISION"])
           paths = os.environ["FIXTURE_PATHS"].splitlines()
-          assert len(paths) == len(set(paths)) == 48
+          assert len(paths) == len(set(paths)) == 53
           assert all(path.startswith("scripts/identity-r0-e2e/") and ".." not in Path(path).parts for path in paths)
           lock_path = "scripts/identity-r0-e2e/pnpm-lock.yaml"
           native_paths = {lock_path, "scripts/identity-r0-e2e/next-env.d.ts", "scripts/identity-r0-e2e/tsconfig.tsbuildinfo"}
@@ -632,6 +637,7 @@ jobs:
     env:
       SOURCE_REVISION: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
       PRODUCER_REVISION: 5b51856e8936d2f345ff1219cfde548162c8208d
+      GETTOK_NATIVE_REVISION: f0930bf8508ad0319681c4c02337ca5f45f5e7da
       NEXT_TELEMETRY_DISABLED: "1"
       RR_R0_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5433/review_router_identity_r0_test
       RR_R0_IDENTITY_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/identity_test
@@ -667,6 +673,11 @@ jobs:
         scripts/identity-r0-e2e/src/closure-response-loss.ts
         scripts/identity-r0-e2e/src/closure.ts
         scripts/identity-r0-e2e/src/config.ts
+        scripts/identity-r0-e2e/src/joint-browser.ts
+        scripts/identity-r0-e2e/src/joint-ci.ts
+        scripts/identity-r0-e2e/src/joint-consumer-fixture.ts
+        scripts/identity-r0-e2e/src/joint-native.ts
+        scripts/identity-r0-e2e/src/joint-state.ts
         scripts/identity-r0-e2e/src/lifecycle-authority.ts
         scripts/identity-r0-e2e/src/lifecycle-delivery.ts
         scripts/identity-r0-e2e/src/lifecycle-exercise.ts
@@ -691,6 +702,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$SOURCE_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$GETTOK_NATIVE_REVISION" =~ ^[0-9a-f]{40}$ ]]
       - name: Check out the exact consumer source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -705,6 +717,37 @@ jobs:
           ref: 5b51856e8936d2f345ff1219cfde548162c8208d
           path: identity
           persist-credentials: false
+      - name: Check out the exact canonical GetTok joint TEST source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: get-tok/get-tok
+          ref: ${{ env.GETTOK_NATIVE_REVISION }}
+          path: gettok
+          persist-credentials: false
+      - name: Install GetTok's exact Go toolchain
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.4
+          check-latest: false
+          cache-dependency-path: gettok/backend/go.sum
+      - name: Install GetTok's exact Node runtime
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 26.12.1
+          check-latest: false
+      - name: Retain GetTok's explicit native executable paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'GETTOK_NATIVE_NODE=%s\nGETTOK_NATIVE_GO=%s\n' "$(command -v node)" "$(command -v go)" >> "$GITHUB_ENV"
+      - name: Install GetTok's exact package manager
+        id: gettok-pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.9.1
+          package_json_file: gettok/frontend/package.json
+          dest: ~/rr-joint-gettok-pnpm
+          run_install: false
       - name: Install the exact Node runtime
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -747,6 +790,8 @@ jobs:
         working-directory: review-router
         env:
           RR_R0_IDENTITY_ROOT: ${{ github.workspace }}/identity
+          GETTOK_NATIVE_REPOSITORY: ${{ github.workspace }}/gettok
+          GETTOK_NATIVE_PNPM: ${{ steps.gettok-pnpm.outputs.bin_dest }}/pnpm
           RR_R0_IDENTITY_PNPM: ${{ steps.producer-pnpm.outputs.bin_dest }}/pnpm
           RR_R0_CONSUMER_PNPM: ${{ steps.consumer-pnpm.outputs.bin_dest }}/pnpm
           CONSUMER_POSTGRES_CONTAINER: ${{ job.services.consumer-postgres.id }}

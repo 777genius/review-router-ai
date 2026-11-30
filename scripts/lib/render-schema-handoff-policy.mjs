@@ -381,6 +381,20 @@ const identityCheckoutExtension = Object.freeze([
   }),
 ]);
 
+// These main-only additions retain their independently reviewed predecessor profiles.
+const runtimeAuthorityCheckoutExtension = Object.freeze([
+  Object.freeze({
+    migrationName: "000169_review_resolution_repository_lock",
+    checksum:
+      "e485a42c7060276b6b8c303cc274370cef6a76c5fe68e5829f8286eae221c585",
+  }),
+  Object.freeze({
+    migrationName: "000170_installation_runtime_authority",
+    checksum:
+      "e3c97510a47608888643f068733e1b0aff4fb55a9a358e7bf0c913370eae8620",
+  }),
+]);
+
 export function partitionRenderSchemaHandoffCheckout(catalog) {
   if (
     !Array.isArray(catalog) ||
@@ -393,62 +407,62 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
-  // The current joined tree contains two independent additions from main and
-  // three Identity additions. Validate the complete sorted five-row union;
-  // never let one branch's historical 178/179 receipt stand in for this tree.
-  const joinedMigrationTail = [
-    {
-      migrationName: "000169_central_identity_sessions",
-      checksum: "e91efe3edd03346fe3ddbc928a69550308a217990f549ea4f0a1688fe5ed726d",
-    },
-    {
-      migrationName: "000169_review_resolution_repository_lock",
-      checksum: "e485a42c7060276b6b8c303cc274370cef6a76c5fe68e5829f8286eae221c585",
-    },
-    {
-      migrationName: "000170_github_connection_consent",
-      checksum: "d9dbf5ad0335fb258d303fcd233081006108a3ae4a0188d81ce4a05307dec001",
-    },
-    {
-      migrationName: "000170_installation_runtime_authority",
-      checksum: "e3c97510a47608888643f068733e1b0aff4fb55a9a358e7bf0c913370eae8620",
-    },
-    {
-      migrationName: "000171_gitlab_identity_instance_expand",
-      checksum: "b18623904838eb49e6ddc3772f62d5c2acf966179b0419eae0a126e2a9220e32",
-    },
-  ];
-  const completeJoinedMigrationTail = [
-    ...joinedMigrationTail,
-    {
-      migrationName: "000172_central_identity_lifecycle_inbox",
-      checksum: "3dec8270d46d6bbb2cda45d1499031393fc12409ffee630209109eb56ccb9113",
-    },
-  ];
-  if (
-    catalog.length === 182 &&
-    completeJoinedMigrationTail.every((expected, index) => {
-      const actual = catalog.at(-completeJoinedMigrationTail.length + index);
-      return (
-        actual?.migrationName === expected.migrationName &&
-        actual?.checksum === expected.checksum
-      );
-    })
-  )
-    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -6));
-  if (
-    catalog.length === 181 &&
-    joinedMigrationTail.every((expected, index) => {
-      const actual = catalog.at(-joinedMigrationTail.length + index);
-      return (
-        actual?.migrationName === expected.migrationName &&
-        actual?.checksum === expected.checksum
-      );
-    })
-  )
-    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -5));
-  // The R5 lifecycle inbox is an exact additive checkout-only tail over the
-  // unchanged namespace179 source; it never enters the managed deployment catalog.
+  // The joined182 checkout contains both complete reviewed additions. Their
+  // numeric prefixes interleave, so bind every sorted name and SQL checksum
+  // before removing only the two main rows and reusing the Identity180 gate.
+  const hasRuntimeAuthority = catalog.some((row) =>
+    runtimeAuthorityCheckoutExtension.some(
+      (extension) => extension.migrationName === row.migrationName,
+    ),
+  );
+  const hasIdentity = catalog.some(
+    (row) =>
+      identityCheckoutExtension.some(
+        (extension) => extension.migrationName === row.migrationName,
+      ) ||
+      row.migrationName === "000171_gitlab_identity_instance_expand" ||
+      row.migrationName === "000172_central_identity_lifecycle_inbox",
+  );
+  if (hasRuntimeAuthority && hasIdentity) {
+    const extension = [
+      ...identityCheckoutExtension,
+      ...runtimeAuthorityCheckoutExtension,
+      {
+        migrationName: "000171_gitlab_identity_instance_expand",
+        checksum:
+          "b18623904838eb49e6ddc3772f62d5c2acf966179b0419eae0a126e2a9220e32",
+      },
+      {
+        migrationName: "000172_central_identity_lifecycle_inbox",
+        checksum:
+          "3dec8270d46d6bbb2cda45d1499031393fc12409ffee630209109eb56ccb9113",
+      },
+    ].sort((left, right) =>
+      left.migrationName < right.migrationName ? -1 : 1,
+    );
+    const tail = catalog.slice(-extension.length);
+    if (
+      catalog.length !== 182 ||
+      extension.some((expected, index) => {
+        const row = tail[index];
+        return (
+          row.migrationName !== expected.migrationName ||
+          row.checksum !== expected.checksum
+        );
+      })
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(
+      catalog.filter(
+        (row) =>
+          !runtimeAuthorityCheckoutExtension.some(
+            (expected) => expected.migrationName === row.migrationName,
+          ),
+      ),
+    );
+  }
+  // Ordinary lifecycle receipts are a checkout-only exact tail over namespace179.
+  // Reuse the whole predecessor validator; no managed deployment catalog is extended.
   const centralLifecycleInbox = catalog.find(
     (row) => row.migrationName === "000172_central_identity_lifecycle_inbox",
   );
@@ -473,38 +487,6 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
       catalog.at(-1) !== gitlabInstanceExpansion ||
       gitlabInstanceExpansion.checksum !==
         "b18623904838eb49e6ddc3772f62d5c2acf966179b0419eae0a126e2a9220e32"
-    )
-      fail("checkout_extension");
-    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
-  }
-  // Retain the exact independent main runtime-authority history for old main
-  // checkouts while the joined 181-row union is handled above.
-  const installationAuthorityMigration = catalog.find(
-    (row) => row.migrationName === "000170_installation_runtime_authority",
-  );
-  if (installationAuthorityMigration) {
-    if (
-      ![175, 178].includes(catalog.length) ||
-      catalog.at(-1) !== installationAuthorityMigration ||
-      catalog.at(-2)?.migrationName !==
-        "000169_review_resolution_repository_lock" ||
-      installationAuthorityMigration.checksum !==
-        "e3c97510a47608888643f068733e1b0aff4fb55a9a358e7bf0c913370eae8620"
-    )
-      fail("checkout_extension");
-    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
-  }
-  const resolutionLockMigration = catalog.find(
-    (row) => row.migrationName === "000169_review_resolution_repository_lock",
-  );
-  if (resolutionLockMigration) {
-    if (
-      ![174, 177].includes(catalog.length) ||
-      catalog.at(-1) !== resolutionLockMigration ||
-      catalog.at(-2)?.migrationName !==
-        "000168_webhook_receipt_order_indexes" ||
-      resolutionLockMigration.checksum !==
-        "e485a42c7060276b6b8c303cc274370cef6a76c5fe68e5829f8286eae221c585"
     )
       fail("checkout_extension");
     return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
@@ -541,6 +523,38 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     return partitionRenderSchemaHandoffCheckout(
       catalog.slice(0, -identityCheckoutExtension.length),
     );
+  }
+  // Admit the exact installation authority tail in checkout175 and merged178.
+  const installationAuthorityMigration = catalog.find(
+    (row) => row.migrationName === "000170_installation_runtime_authority",
+  );
+  if (installationAuthorityMigration) {
+    if (
+      ![175, 178].includes(catalog.length) ||
+      catalog.at(-1) !== installationAuthorityMigration ||
+      catalog.at(-2)?.migrationName !==
+        "000169_review_resolution_repository_lock" ||
+      installationAuthorityMigration.checksum !==
+        "e3c97510a47608888643f068733e1b0aff4fb55a9a358e7bf0c913370eae8620"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
+  // Keep the complete receipt-order predecessor for both reviewed helper tails.
+  const resolutionLockMigration = catalog.find(
+    (row) => row.migrationName === "000169_review_resolution_repository_lock",
+  );
+  if (resolutionLockMigration) {
+    if (
+      ![174, 177].includes(catalog.length) ||
+      catalog.at(-1) !== resolutionLockMigration ||
+      catalog.at(-2)?.migrationName !==
+        "000168_webhook_receipt_order_indexes" ||
+      resolutionLockMigration.checksum !==
+        "e485a42c7060276b6b8c303cc274370cef6a76c5fe68e5829f8286eae221c585"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
   }
   // Native request retry is an independent, checksum-bound application tail.
   // Validate it before reusing the exact prior checkout and historical gates.

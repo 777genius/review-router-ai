@@ -11,6 +11,7 @@ import {
 } from "./src/actual-web-source.ts";
 import { sourceAfterNext } from "./src/actual-web-custody.ts";
 import { capturePhase, type CapturedPhase } from "./src/actual-host-ci-process.ts";
+import { runJointCi } from "./src/joint-ci.ts";
 
 const execute = promisify(execFile);
 const root = await realpath(resolve(dirname(fileURLToPath(import.meta.url)), "../.."));
@@ -36,6 +37,7 @@ let reviewed: ReviewedSource | undefined;
 let authority: ReviewedSource | undefined;
 let nativeResult: Record<string, unknown> | undefined;
 let lifecyclePostgres: Record<string, unknown> | undefined;
+let jointResult: Record<string, unknown> | undefined;
 let disposalEligible = false;
 let sourcePassed = false;
 let databasePassed = false;
@@ -247,6 +249,11 @@ try {
   assert.equal(workerBrowser.unexpectedExternalRequests, 0);
   assert.equal(workerBrowser.runtimeErrors, 0);
   assert.equal(workerBrowser.controlledPosterRequests, workerBrowser.fulfilledPosterRequests);
+  jointResult = await runJointCi({
+    root, fixture, artifact, temporary, producerContainer, consumerContainer,
+    consumerEnvironment, consumerPnpm, manifest, manifestDigest, browserExecutable: executable,
+    phase, sql, snapshot, git, json,
+  });
   await phase("fixture-strict-after", consumerPnpm, ["run", "check"], fixture);
   for (const [name, path] of [
     ["owning-tooling-strict-after", "tsconfig.tooling.json"],
@@ -293,7 +300,7 @@ try {
     assert.ok(disposalEligible);
     for (const [role, container, names] of [
       ["consumer", consumerContainer, ["review_router_identity_r0_test"]],
-      ["producer", producerContainer, ["identity_test", "keycloak_identity_r0_test"]],
+      ["producer", producerContainer, ["identity_test", "keycloak_identity_r0_test", "gettok_identity_test"]],
     ] as const) {
       const before: unknown = JSON.parse(await sql(role + "-cleanup-census", container, databaseNamesSql));
       assert.ok(Array.isArray(before) && before.every((name: unknown) =>
@@ -313,7 +320,7 @@ try {
 }
 await json(join(artifact, "database-census.json"), { passed: databasePassed, observations: databaseEvidence });
 await json(join(artifact, "native-results.json"), {
-  schemaVersion: 1, qualification: failure === null && sourcePassed && databasePassed ? "passed" : "failed",
+  schemaVersion: 1, qualification: failure === null && sourcePassed && databasePassed && jointResult !== undefined ? "passed" : "failed",
   sourceCommit: reviewed?.commit ?? null, identityCommit: authority?.commit ?? null,
   run: {
     repository: required("GITHUB_REPOSITORY"), commit: required("GITHUB_SHA"),
@@ -322,12 +329,13 @@ await json(join(artifact, "native-results.json"), {
   fullSourceCustody: sourcePassed, databaseDisposal: databasePassed,
   requiredCases: expectedCases, actualHost: nativeResult ?? null, failure,
   ordinaryLifecyclePostgres: lifecyclePostgres ?? null,
+  jointConsumers: jointResult ?? null,
   priorR3Qualification: "separate-needs-native-job",
   localMode: "NODE_ENV=test; real apps/web webpack build/start; existing native baseline development",
 });
 await copyRuntimeArtifact();
 await seal();
-if (failure !== null || !sourcePassed || !databasePassed) process.exitCode = 1;
+if (failure !== null || !sourcePassed || !databasePassed || jointResult === undefined) process.exitCode = 1;
 
 
 async function runLifecyclePostgres(): Promise<void> {
@@ -466,6 +474,6 @@ async function seal(): Promise<void> {
   files.sort((a, b) => a.path.localeCompare(b.path));
   await json(join(artifact, "manifest.json"), {
     schemaVersion: 1, kind: "actual-host-native-CI-closed-output", files,
-    complete: failure === null && sourcePassed && databasePassed,
+    complete: failure === null && sourcePassed && databasePassed && jointResult !== undefined,
   });
 }

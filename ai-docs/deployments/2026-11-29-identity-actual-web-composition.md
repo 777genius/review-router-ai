@@ -273,6 +273,47 @@ must remain explicit and retain its actual begin/callback boundary and all
 zero-unexpected-request assertions. It is not a fabricated central identity
 proof. A screenshot or HTTP status alone does not prove session/owner adoption.
 
+## One browser across ReviewRouter and GetTok
+
+After all 27 actual-host observations pass and their owned services stop,
+the same CI owner runs a separate joint stage. It reuses the reviewed Web
+build and the same two selected construction modules; it does not rerun the
+native R4 baseline or replace either product's authentication handlers.
+The three disposable RR/Identity/Keycloak databases are reset only after a
+zero-client census, then the complete current RR migration chain is applied.
+
+The joint source binds an exact canonical GetTok commit and builds its actual
+Vue assets and existing native BFF test with GetTok's own Node 26.12.1,
+pnpm 12.9.1 and Go 1.27.4. The RR fixture remains on Node 26.11.1 and
+Playwright 1.64.1. The same Chromium context visits both real applications;
+the result does not relabel GetTok's separate Playwright 1.65.1 qualification.
+
+One isolated Keycloak user enters credentials once. Real RR and GetTok
+callbacks use distinct BFF clients, state, nonce and S256, issue different
+local opaque cookies and preserve separate local owners with the same central
+AccountId. Actual UI logout in each product leaves the other issued session
+admitted. Subsequent sign-ins use the retained provider session rather than
+another credential form.
+
+Both final callbacks commit before intake starts. GetTok uses the existing
+production subscriber behind a fixed private child-protocol barrier; RR uses
+the actual worker entrypoint and retained batch. One NATS process keeps the
+two consumers in separate fixed accounts and durables. The existing producer
+lifecycle command performs one suspension. Both actual local inbox/status
+owners must apply it, and both original cookies must be refused before their
+original session deadlines. Stored issued facts are not rewritten to create
+that refusal. The worker's existing TEST control withholds the first eligibility ACK; its real redelivery must then settle
+through real redelivery before shutdown.
+
+The joint runner adds six named observations and four actual screenshots.
+The prior 27-case result remains separate. CI requires one selected GetTok Go
+test with no skip, all six browser observations, zero unexpected requests and
+page errors, complete source inventories for all three repositories, actual
+owned database disposal and joined shutdown. Private child output is parsed
+using closed records and never copied into public artifacts. This is ordinary
+TEST SSO; external social brokers, independent continuity, production
+activation and SDK publication retain their separate requirements.
+
 ## Evidence and remaining gates
 
 The eventual public record must bind final source commit/tree/count, original

@@ -92,15 +92,15 @@ preserved.
 [Identity R2 GitLab instance expansion](2026-11-29-identity-r2-gitlab-instance-expansion.md)
 adds nullable migration `000171`, trusted instance propagation and explicit
 legacy/foreign-instance refusal while retaining both global unique constraints.
-Native formatter, Prisma, strict/unit, 181-migration and affected R3/R4 runtime
+Native formatter, Prisma, strict/unit, 182-migration and affected R3/R4 runtime
 checks are pending on this new source. The current R3 acceptance grows to
 33 auth cases (30 real PostgreSQL plus three workspace unit); historical passes
 below keep their original counts. Production attribution, compatible fleet and
 later multi-instance contract remain separate environment-owned gates.
 
-The current joined PR candidate is `817fde7670198668a29ba0bec5065dbeed6ad8cc`, tree `3be468991f3ba9f82bfca12327472b2cce7897e2` (5,248 files, 181 migrations). Its exact-head CI, R3/R4, OCR and native browser checks are pending; no staging or production operation is recorded.
+The earlier joined source `817fde7670198668a29ba0bec5065dbeed6ad8cc`, tree `3be468991f3ba9f82bfca12327472b2cce7897e2`, contained 5,248 files and 181 migrations. The current combined candidate preserves that history, both incoming runtime-authority migrations and Identity lifecycle, for 182 migrations. Select its exact reviewed commit from PR #1039; its native and browser qualification remains pending. No staging or production operation is recorded.
 
-The last fully executed Identity consumer is `2365b0d69b8e58afc6213ba306fe0eb76121397d`,
+The historical fully executed Identity consumer below is `2365b0d69b8e58afc6213ba306fe0eb76121397d`,
 tree `bd88ed2d4c0accdf8ca6ded2da427ce2b8954cb3` (5,230 files, 178 migrations).
 Its [R3 ordinary receipt](2026-11-29-identity-r3-live-proof.md#latest-executed-source-consumer-2365)
 in run `46297744909` passed all 20 phases, 25 real PostgreSQL, three workspace

@@ -10,6 +10,8 @@ const ownedFiles = [
   "actual-web-environment.ts", "actual-web-custody.ts", "actual-web-evidence.ts",
   "lifecycle-fixture.ts", "lifecycle-exercise.ts", "lifecycle-nats.ts",
   "lifecycle-authority.ts", "lifecycle-delivery.ts", "process.ts",
+  "joint-browser.ts", "joint-native.ts", "joint-state.ts",
+  "joint-consumer-fixture.ts", "joint-ci.ts",
 ] as const;
 
 export function actualWebFailure(stage: string, error: unknown) {

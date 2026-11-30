@@ -67,6 +67,12 @@ const webhookDeliveryMigrationNames = [
   "000167_webhook_recovery_intent",
 ];
 const webhookReceiptOrderMigrationName = "000168_webhook_receipt_order_indexes";
+const applicationTailMigrationNames = [
+  nativeRetryMigrationName,
+  ...readScalingMigrationNames,
+  ...webhookDeliveryMigrationNames,
+  webhookReceiptOrderMigrationName,
+].sort();
 const resolutionLockMigrationName = "000169_review_resolution_repository_lock";
 const installationAuthorityMigrationName =
   "000170_installation_runtime_authority";
@@ -74,36 +80,44 @@ const runtimeAuthorityMigrationNames = [
   resolutionLockMigrationName,
   installationAuthorityMigrationName,
 ];
-const applicationTailMigrationNames = [
-  nativeRetryMigrationName,
-  ...readScalingMigrationNames,
-  ...webhookDeliveryMigrationNames,
-  webhookReceiptOrderMigrationName,
-].sort();
 const gitlabInstanceExpansionName = "000171_gitlab_identity_instance_expand";
 const centralLifecycleInboxName = "000172_central_identity_lifecycle_inbox";
+// Retain each previously reviewed fixture; full joined182 is exercised separately.
+const readLifecycleCheckout180Inventory = () =>
+  readRenderManagedCheckoutInventory().filter(
+    (row) => !runtimeAuthorityMigrationNames.includes(row.migrationName),
+  );
+const readNamespaceCheckout179Inventory = () =>
+  readLifecycleCheckout180Inventory().filter(
+    (row) => row.migrationName !== centralLifecycleInboxName,
+  );
+const readIdentityCheckout178Inventory = () =>
+  readNamespaceCheckout179Inventory().filter(
+    (row) => row.migrationName !== gitlabInstanceExpansionName,
+  );
 const identityCheckoutMigrationNames = [
   "000169_central_identity_sessions",
   "000170_github_connection_consent",
 ];
-const joinedFull = readRenderManagedCheckoutInventory();
-const lifecycleFull = joinedFull.filter(
-  (row) => !runtimeAuthorityMigrationNames.includes(row.migrationName),
-);
-const namespaceFull = lifecycleFull.filter(
-  (row) => row.migrationName !== centralLifecycleInboxName,
-);
-const currentFull = namespaceFull.filter(
-  (row) => row.migrationName !== gitlabInstanceExpansionName,
-);
-const readIdentityCheckout178Inventory = () => currentFull;
-const mainFull = currentFull.filter(
-  (row) => !identityCheckoutMigrationNames.includes(row.migrationName),
-);
-const readPreIdentityCheckoutInventory = () => mainFull;
-const readPreRuntimeAuthorityCheckoutInventory = () => mainFull;
+const readRuntimeAuthorityCheckoutInventory = () =>
+  readRenderManagedCheckoutInventory().filter(
+    (row) =>
+      !identityCheckoutMigrationNames.includes(row.migrationName) &&
+      row.migrationName !== gitlabInstanceExpansionName &&
+      row.migrationName !== centralLifecycleInboxName,
+  );
+const joinedCheckoutMigrationNames = [
+  ...identityCheckoutMigrationNames,
+  ...runtimeAuthorityMigrationNames,
+  gitlabInstanceExpansionName,
+  centralLifecycleInboxName,
+].sort();
+const readPreIdentityCheckoutInventory = () =>
+  readIdentityCheckout178Inventory().filter(
+    (row) => !identityCheckoutMigrationNames.includes(row.migrationName),
+  );
 const readHistoricalIdentityCheckoutInventory = () =>
-  currentFull.filter(
+  readIdentityCheckout178Inventory().filter(
     (row) =>
       row.migrationName !== nativeRetryMigrationName &&
       !readScalingMigrationNames.includes(row.migrationName),
@@ -283,9 +297,10 @@ const canonicalPrismaMigrationNames =
       name !== nativeConnectionMigrationName &&
       !reliabilityMigrationNames.includes(name) &&
       !applicationTailMigrationNames.includes(name) &&
-      !runtimeAuthorityMigrationNames.includes(name) &&
       !identityCheckoutMigrationNames.includes(name) &&
       name !== gitlabInstanceExpansionName &&
+      name !== centralLifecycleInboxName &&
+      !runtimeAuthorityMigrationNames.includes(name) &&
       name !== usageMemberReportIndexName &&
       name !== verifiedReplyMigrationName &&
       name !== gatewayAllocationsMigrationName &&
@@ -673,99 +688,83 @@ const canonicalPrefix = (count: number) =>
   canonicalPrismaMigrationNames.slice(0, count);
 
 describe("explicit checkout partition with an unchanged managed92 validator", () => {
-  it("admits the exact pre-lifecycle joined checkout181 over the Identity178 predecessor", () => {
-    const current = readRenderManagedCheckoutInventory().filter(
-      (row) => row.migrationName !== centralLifecycleInboxName,
-    );
-    expect(current).toHaveLength(181);
-    expect(current.slice(-5).map((row) => row.migrationName)).toEqual([
-      "000169_central_identity_sessions",
-      "000169_review_resolution_repository_lock",
-      "000170_github_connection_consent",
-      "000170_installation_runtime_authority",
-      gitlabInstanceExpansionName,
+  it("admits only the exact joined182 checkout before projecting either reviewed history", () => {
+    const current = readRenderManagedCheckoutInventory();
+    expect(current).toHaveLength(182);
+    expect(current.slice(-6)).toEqual([
+      {
+        migrationName: "000169_central_identity_sessions",
+        checksum: "e91efe3edd03346fe3ddbc928a69550308a217990f549ea4f0a1688fe5ed726d",
+      },
+      {
+        migrationName: resolutionLockMigrationName,
+        checksum: "e485a42c7060276b6b8c303cc274370cef6a76c5fe68e5829f8286eae221c585",
+      },
+      {
+        migrationName: "000170_github_connection_consent",
+        checksum: "d9dbf5ad0335fb258d303fcd233081006108a3ae4a0188d81ce4a05307dec001",
+      },
+      {
+        migrationName: installationAuthorityMigrationName,
+        checksum: "e3c97510a47608888643f068733e1b0aff4fb55a9a358e7bf0c913370eae8620",
+      },
+      {
+        migrationName: gitlabInstanceExpansionName,
+        checksum: "b18623904838eb49e6ddc3772f62d5c2acf966179b0419eae0a126e2a9220e32",
+      },
+      {
+        migrationName: centralLifecycleInboxName,
+        checksum: "3dec8270d46d6bbb2cda45d1499031393fc12409ffee630209109eb56ccb9113",
+      },
     ]);
-    const predecessor = readIdentityCheckout178Inventory();
-    expect(predecessor).toHaveLength(178);
-    expect(readPreIdentityCheckoutInventory()).toHaveLength(176);
     expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(catalog);
-    expect(() =>
-      partitionRenderSchemaHandoffCheckout(current.filter((row) => row.migrationName !== gitlabInstanceExpansionName)),
-    ).toThrow("checkout_extension");
-    for (const changed of [
-      current.map((row) =>
-        row.migrationName === gitlabInstanceExpansionName
-          ? { ...row, checksum: "0".repeat(64) }
-          : row,
-      ),
-      current.map((row) =>
-        row.migrationName === gitlabInstanceExpansionName
-          ? { ...row, migrationName: "000171_unknown" }
-          : row,
-      ),
-      ...[
-        ...identityCheckoutMigrationNames,
-        ...runtimeAuthorityMigrationNames,
-        ...applicationTailMigrationNames,
-        gitlabInstanceExpansionName,
-      ].map((name) => current.filter((row) => row.migrationName !== name)),
-      [
-        ...current,
-        { migrationName: "000172_unknown", checksum: "0".repeat(64) },
-      ],
-    ])
-      expect(() => partitionRenderSchemaHandoffCheckout(changed)).toThrow(
-        "checkout_extension",
-      );
+    expect(readLifecycleCheckout180Inventory()).toHaveLength(180);
+    expect(readRuntimeAuthorityCheckoutInventory()).toHaveLength(178);
+    expect(partitionRenderSchemaHandoffCheckout(readLifecycleCheckout180Inventory())).toEqual(catalog);
+    expect(partitionRenderSchemaHandoffCheckout(readRuntimeAuthorityCheckoutInventory())).toEqual(catalog);
   });
 
+  it.each([...joinedCheckoutMigrationNames, ...applicationTailMigrationNames])(
+    "rejects joined182 with an altered, missing or renamed required migration %s",
+    (migrationName) => {
+      const current = readRenderManagedCheckoutInventory();
+      for (const changed of [
+        current.map((row) => row.migrationName === migrationName
+          ? { ...row, checksum: "0".repeat(64) } : row),
+        current.filter((row) => row.migrationName !== migrationName),
+        current.map((row) => row.migrationName === migrationName
+          ? { ...row, migrationName: row.migrationName + "_unknown" } : row),
+      ])
+        expect(() => partitionRenderSchemaHandoffCheckout(changed)).toThrow("checkout_extension");
+    },
+  );
 
-
-  it("admits exact joined checkout182, lifecycle checkout180 and namespace179", () => {
-    const joined = readRenderManagedCheckoutInventory();
-    expect(joined).toHaveLength(182);
-    expect(joined.slice(-6).map((row) => row.migrationName)).toEqual([
-      "000169_central_identity_sessions",
-      resolutionLockMigrationName,
-      "000170_github_connection_consent",
-      installationAuthorityMigrationName,
-      gitlabInstanceExpansionName,
-      centralLifecycleInboxName,
-    ]);
-    expect(partitionRenderSchemaHandoffCheckout(joined)).toEqual(catalog);
-
-    const lifecycle = joined.filter(
-      (row) => !runtimeAuthorityMigrationNames.includes(row.migrationName),
-    );
-    expect(lifecycle).toHaveLength(180);
-    expect(lifecycle.at(-1)).toEqual({
-      migrationName: centralLifecycleInboxName,
-      checksum: "3dec8270d46d6bbb2cda45d1499031393fc12409ffee630209109eb56ccb9113",
-    });
-    expect(partitionRenderSchemaHandoffCheckout(lifecycle)).toEqual(catalog);
-
-    const namespace = lifecycle.filter(
-      (row) => row.migrationName !== centralLifecycleInboxName,
-    );
-    expect(namespace).toHaveLength(179);
-    expect(partitionRenderSchemaHandoffCheckout(namespace)).toEqual(catalog);
-    for (const changed of [
-      lifecycle.map((row) =>
-        row.migrationName === centralLifecycleInboxName
-          ? { ...row, checksum: "0".repeat(64) }
-          : row,
-      ),
-      joined.filter((row) => row.migrationName !== resolutionLockMigrationName),
-      joined.filter((row) => row.migrationName !== installationAuthorityMigrationName),
-      joined.filter((row) => row.migrationName !== centralLifecycleInboxName),
+  it("rejects unknown, reordered, duplicated and partial mixed joined182 tails", () => {
+    const current = readRenderManagedCheckoutInventory();
+    const first = current.at(-6);
+    const second = current.at(-5);
+    const last = current.at(-1);
+    if (!first || !second || !last) throw new Error("joined checkout is empty");
+    expect(() => partitionRenderSchemaHandoffCheckout([
+      ...current.slice(0, -6), second, first, ...current.slice(-4),
+    ])).toThrow("checkout_catalog");
+    expect(() => partitionRenderSchemaHandoffCheckout([...current, last]))
+      .toThrow("checkout_catalog");
+    expect(() => partitionRenderSchemaHandoffCheckout([
+      ...current, { migrationName: "000173_unknown", checksum: "0".repeat(64) },
+    ])).toThrow("checkout_extension");
+    for (const omitted of [
+      [gitlabInstanceExpansionName, centralLifecycleInboxName],
+      identityCheckoutMigrationNames,
+      [nativeRetryMigrationName, ...readScalingMigrationNames],
     ])
-      expect(() => partitionRenderSchemaHandoffCheckout(changed)).toThrow(
-        "checkout_extension",
-      );
+      expect(() => partitionRenderSchemaHandoffCheckout(
+        current.filter((row) => !omitted.includes(row.migrationName)),
+      )).toThrow("checkout_extension");
   });
 
   it("admits the exact runtime authority tail in checkout175 and merged checkout178", () => {
-    const merged = readPreIdentityCheckoutInventory();
+    const merged = readRuntimeAuthorityCheckoutInventory();
     const previous = merged.filter(
       (row) =>
         row.migrationName !== nativeRetryMigrationName &&
@@ -814,8 +813,109 @@ describe("explicit checkout partition with an unchanged managed92 validator", ()
     }
   });
 
+  it("rejects incomplete merged application groups beneath the runtime helpers", () => {
+    const merged = readRuntimeAuthorityCheckoutInventory();
+    for (const omitted of [
+      [nativeRetryMigrationName],
+      ...readScalingMigrationNames.map((name) => [name]),
+      readScalingMigrationNames,
+      [resolutionLockMigrationName, ...readScalingMigrationNames],
+      [webhookReceiptOrderMigrationName, ...readScalingMigrationNames],
+    ]) {
+      expect(() =>
+        partitionRenderSchemaHandoffCheckout(
+          merged.filter((row) => !omitted.includes(row.migrationName)),
+        ),
+      ).toThrow("checkout_extension");
+    }
+  });
+
+  it("admits only exact ordinary lifecycle checkout180 over namespace179", () => {
+    const current = readLifecycleCheckout180Inventory();
+    const predecessor = readNamespaceCheckout179Inventory();
+    expect(current).toHaveLength(180);
+    expect(predecessor).toHaveLength(179);
+    expect(current.slice(0, -1)).toEqual(predecessor);
+    expect(current.at(-1)).toEqual({
+      migrationName: centralLifecycleInboxName,
+      checksum: "3dec8270d46d6bbb2cda45d1499031393fc12409ffee630209109eb56ccb9113",
+    });
+    expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(catalog);
+    expect(partitionRenderSchemaHandoffCheckout(predecessor)).toEqual(catalog);
+    const tail = current.at(-1);
+    const namespace = current.at(-2);
+    if (!tail || !namespace) throw new Error("lifecycle checkout is empty");
+    for (const changed of [
+      current.map((row) => row.migrationName === centralLifecycleInboxName
+        ? { ...row, checksum: "0".repeat(64) } : row),
+      current.map((row) => row.migrationName === centralLifecycleInboxName
+        ? { ...row, migrationName: "000172_unknown" } : row),
+      ...[
+        gitlabInstanceExpansionName,
+        ...identityCheckoutMigrationNames,
+        ...applicationTailMigrationNames,
+      ].map((name) => current.filter((row) => row.migrationName !== name)),
+      [...current, { migrationName: "000173_unknown", checksum: "0".repeat(64) }],
+    ])
+      expect(() => partitionRenderSchemaHandoffCheckout(changed)).toThrow("checkout_extension");
+    for (const changed of [
+      [...current.slice(0, -2), tail, namespace],
+      [...current, tail],
+    ])
+      expect(() => partitionRenderSchemaHandoffCheckout(changed)).toThrow("checkout_catalog");
+  });
+
+  it("refuses the lifecycle tail on every incomplete Identity predecessor", () => {
+    const tail = readLifecycleCheckout180Inventory().at(-1);
+    if (!tail) throw new Error("lifecycle checkout is empty");
+    for (const predecessor of [
+      readIdentityCheckout178Inventory(),
+      readPreIdentityCheckoutInventory(),
+      readHistoricalIdentityCheckoutInventory(),
+    ])
+      expect(() => partitionRenderSchemaHandoffCheckout([...predecessor, tail]))
+        .toThrow("checkout_extension");
+  });
+
+  it("admits only exact namespace checkout179 over the complete Identity178 predecessor", () => {
+    const current = readNamespaceCheckout179Inventory();
+    expect(current).toHaveLength(179);
+    expect(current.at(-1)).toEqual({
+      migrationName: gitlabInstanceExpansionName,
+      checksum:
+        "b18623904838eb49e6ddc3772f62d5c2acf966179b0419eae0a126e2a9220e32",
+    });
+    const predecessor = readIdentityCheckout178Inventory();
+    expect(current.slice(0, -1)).toEqual(predecessor);
+    expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(catalog);
+    expect(partitionRenderSchemaHandoffCheckout(predecessor)).toEqual(catalog);
+    for (const changed of [
+      current.map((row) =>
+        row.migrationName === gitlabInstanceExpansionName
+          ? { ...row, checksum: "0".repeat(64) }
+          : row,
+      ),
+      current.map((row) =>
+        row.migrationName === gitlabInstanceExpansionName
+          ? { ...row, migrationName: "000171_unknown" }
+          : row,
+      ),
+      ...[
+        ...identityCheckoutMigrationNames,
+        ...applicationTailMigrationNames,
+      ].map((name) => current.filter((row) => row.migrationName !== name)),
+      [
+        ...current,
+        { migrationName: "000172_unknown", checksum: "0".repeat(64) },
+      ],
+    ])
+      expect(() => partitionRenderSchemaHandoffCheckout(changed)).toThrow(
+        "checkout_extension",
+      );
+  });
+
   it("rejects namespace expansion on the historical Identity175 checkout", () => {
-    const namespace = readRenderManagedCheckoutInventory().at(-1);
+    const namespace = readNamespaceCheckout179Inventory().at(-1);
     if (!namespace) throw new Error("namespace checkout is empty");
     const historical = readHistoricalIdentityCheckoutInventory();
     expect(historical).toHaveLength(175);
@@ -3529,12 +3629,7 @@ describe("complete filesystem checkout inventory", () => {
     for (const path of directories.splice(0))
       rmSync(path, { recursive: true, force: true });
   });
-  async function checkout(
-    count?: number,
-    withNamespaceExpansion = false,
-    withLifecycleInbox = false,
-    withRuntimeAuthority = withNamespaceExpansion,
-  ) {
+  async function checkout(count?: number, withNamespaceExpansion = false, withLifecycleInbox = false, withRuntimeAuthority = false) {
     const artifacts = join(
       tmpdir(),
       "rr-managed-catalog-partition-r1-artifacts",
@@ -3555,19 +3650,18 @@ describe("complete filesystem checkout inventory", () => {
       migrations,
       { recursive: true },
     );
-    // Existing history fixtures retain the immutable 176-row predecessor.
-    if (!withNamespaceExpansion) {
-      for (const name of [
-        ...identityCheckoutMigrationNames,
-        gitlabInstanceExpansionName,
-      ])
-        rmSync(join(migrations, name), { recursive: true });
-    }
-    if (!withLifecycleInbox)
-      rmSync(join(migrations, centralLifecycleInboxName), { recursive: true });
+    // Only joined182 fixtures retain the two new main additions.
     if (!withRuntimeAuthority)
       for (const name of runtimeAuthorityMigrationNames)
         rmSync(join(migrations, name), { recursive: true });
+    // Existing namespace/history fixtures retain their exact pre-lifecycle source.
+    if (!withLifecycleInbox)
+      rmSync(join(migrations, centralLifecycleInboxName), { recursive: true });
+    // Existing history fixtures intentionally retain their qualified178 source.
+    if (!withNamespaceExpansion)
+      rmSync(join(migrations, gitlabInstanceExpansionName), {
+        recursive: true,
+      });
     if (count !== undefined) {
       for (const name of identityCheckoutMigrationNames)
         rmSync(join(migrations, name), { recursive: true });
@@ -3684,27 +3778,78 @@ describe("complete filesystem checkout inventory", () => {
     };
   }
 
-  it("reads all exact joined and historical migration tails from real SQL", async () => {
-    const joined = await checkout(undefined, true, true, true);
-    expect(readdirSync(joined.migrations)).toHaveLength(182);
-    expect(joined.read()).toEqual(catalog);
+  it("reads the exact joined182 SQL checkout and both complete reviewed projections", async () => {
+    const fixture = await checkout(undefined, true, true, true);
+    const inventory = readdirSync(fixture.migrations).sort();
+    expect(inventory).toHaveLength(182);
+    expect(inventory).toEqual(fixture.canonical.canonicalPrismaMigrationNames);
+    expect(fixture.read()).toEqual(catalog);
+    for (const name of runtimeAuthorityMigrationNames)
+      rmSync(join(fixture.migrations, name), { recursive: true });
+    expect(readdirSync(fixture.migrations)).toHaveLength(180);
+    expect(fixture.read()).toEqual(catalog);
 
-    const lifecycle = await checkout(undefined, true, true, false);
-    expect(readdirSync(lifecycle.migrations)).toHaveLength(180);
-    expect(lifecycle.read()).toEqual(catalog);
+    const incoming = await checkout(undefined, true, true, true);
+    for (const name of [
+      ...identityCheckoutMigrationNames, gitlabInstanceExpansionName, centralLifecycleInboxName,
+    ])
+      rmSync(join(incoming.migrations, name), { recursive: true });
+    expect(readdirSync(incoming.migrations)).toHaveLength(178);
+    expect(incoming.read()).toEqual(catalog);
+    rmSync(join(incoming.migrations, installationAuthorityMigrationName), { recursive: true });
+    expect(readdirSync(incoming.migrations)).toHaveLength(177);
+    expect(incoming.read()).toEqual(catalog);
+  });
 
-    const runtime = await checkout(undefined, true, false, true);
-    expect(readdirSync(runtime.migrations)).toHaveLength(181);
-    expect(runtime.read()).toEqual(catalog);
+  it("checks every joined182 SQL tail before any historical projection", async () => {
+    const fixture = await checkout(undefined, true, true, true);
+    for (const name of joinedCheckoutMigrationNames) {
+      const sql = join(fixture.migrations, name, "migration.sql");
+      const original = readFileSync(sql);
+      writeFileSync(sql, Buffer.concat([original, Buffer.from("\n-- changed joined tail\n")]));
+      expect(() => fixture.read()).toThrow("checkout_extension");
+      rmSync(sql);
+      expect(() => fixture.read()).toThrow("checkout_inventory");
+      writeFileSync(sql, original);
+      expect(fixture.read()).toEqual(catalog);
+    }
+    rmSync(join(fixture.migrations, gitlabInstanceExpansionName), { recursive: true });
+    expect(() => fixture.read()).toThrow("checkout_extension");
+  });
 
-    const namespace = await checkout(undefined, true, false, false);
-    expect(readdirSync(namespace.migrations)).toHaveLength(179);
-    expect(namespace.read()).toEqual(catalog);
-    rmSync(join(namespace.migrations, gitlabInstanceExpansionName), {
+  it("reads lifecycle checkout180 then exact179 and178 from actual SQL", async () => {
+    const fixture = await checkout(undefined, true, true);
+    expect(readdirSync(fixture.migrations)).toHaveLength(180);
+    expect(fixture.read()).toEqual(catalog);
+    rmSync(join(fixture.migrations, centralLifecycleInboxName), { recursive: true });
+    expect(readdirSync(fixture.migrations)).toHaveLength(179);
+    expect(fixture.read()).toEqual(catalog);
+    rmSync(join(fixture.migrations, gitlabInstanceExpansionName), { recursive: true });
+    expect(readdirSync(fixture.migrations)).toHaveLength(178);
+    expect(fixture.read()).toEqual(catalog);
+  });
+
+  it("checks lifecycle SQL bytes and the full namespace predecessor before projection", async () => {
+    const fixture = await checkout(undefined, true, true);
+    const sql = join(fixture.migrations, centralLifecycleInboxName, "migration.sql");
+    const original = readFileSync(sql);
+    writeFileSync(sql, Buffer.concat([original, Buffer.from("\n-- changed lifecycle\n")]));
+    expect(() => fixture.read()).toThrow("checkout_extension");
+    writeFileSync(sql, original);
+    expect(fixture.read()).toEqual(catalog);
+    rmSync(join(fixture.migrations, gitlabInstanceExpansionName), { recursive: true });
+    expect(() => fixture.read()).toThrow("checkout_extension");
+  });
+
+  it("reads namespace checkout179 and its unchanged Identity178 predecessor from real SQL", async () => {
+    const fixture = await checkout(undefined, true);
+    expect(readdirSync(fixture.migrations)).toHaveLength(179);
+    expect(fixture.read()).toEqual(catalog);
+    rmSync(join(fixture.migrations, gitlabInstanceExpansionName), {
       recursive: true,
     });
-    expect(readdirSync(namespace.migrations)).toHaveLength(178);
-    expect(namespace.read()).toEqual(catalog);
+    expect(readdirSync(fixture.migrations)).toHaveLength(178);
+    expect(fixture.read()).toEqual(catalog);
   });
 
   it("rejects changed or missing namespace SQL before accepting historical projections", async () => {

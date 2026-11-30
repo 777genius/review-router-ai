@@ -545,3 +545,35 @@ require PostgreSQL 18.7 from the exact producer's runtime manifest. These are
 separate native servers; qualification does not substitute one for the other.
 Credentials and browser protocol data remain private; the final bounded report
 contains completed case names and source provenance, not cookies or tokens.
+
+## Actual applications and joint browser SSO
+
+The dependent actual-host job directly runs the real Web/worker qualification
+described in the [actual Web composition task](../../ai-docs/deployments/2026-11-29-identity-actual-web-composition.md).
+Its 27 named observations and 15 focused ordinary-lifecycle PostgreSQL cases
+remain separate from the isolated R3 compatibility result above.
+
+Only after all 27 actual-host observations pass and their processes stop does
+`actual-host-ci.ts` invoke `src/joint-native.ts`. That stage reuses the exact
+two selected construction modules and already-built Web app. It starts a fresh
+shared Keycloak/Identity user and two real BFF clients, builds canonical GetTok
+with its own pinned Node/pnpm/Go toolchains, and runs the existing Go-native BFF
+startup through `TestCentralJointBrowserSSO`. One RR-owned Chromium context
+visits actual RR and actual GetTok, enters provider credentials once and requires
+the second application to finish real SSO.
+
+Six joint cases require distinct cookies/local owners with the same AccountId,
+local logout isolation in both directions, both real lifecycle intakes and
+denial of both original sessions before their original deadlines. They do not
+replace the 27 preceding observations or the existing seven-case R5 exercise.
+The fixed homepage poster control remains local; every other unexpected
+external browser request and every page error fails qualification.
+
+The GetTok source revision must be an exact reviewed commit containing its
+joint TEST entrypoint. CI verifies all three source inventories, frozen
+dependencies, one selected Go test without skips, four actual screenshots,
+closed private-protocol results and joined process/database cleanup. The
+`GETTOK_NATIVE_*` executable paths keep GetTok's Node 26.12.1/pnpm 12.9.1/Go
+1.27.4 independent of RR's Node 26.11.1 and Playwright 1.64.1. This TEST result
+does not activate production, qualify real social brokerage or select a
+continuity/legacy ownership policy.

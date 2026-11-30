@@ -104,8 +104,8 @@ describe.skipIf(!enabled)(
         const names = (await readdir(migrations))
           .filter((name) => /^\d{6}_/.test(name))
           .sort();
-        // Replay all current migrations, including credential import and the
-        // native connection, reliability, webhook and identity namespace additions.
+        // Replay every current migration, including Identity lifecycle,
+        // webhook recovery, native retry, and runtime authority migrations.
         expect(names).toHaveLength(182);
         expect(names.slice(-43)).toEqual([
           "000138_pr_description",

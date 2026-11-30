@@ -17,9 +17,12 @@ export interface ActualWebContext {
 }
 
 /** Exact TEST poster response; every other off-origin request is refused. */
-export async function openActualWebContext(browser: Browser): Promise<ActualWebContext> {
+export async function openActualWebContext(
+  browser: Browser, jointGetTok = false,
+): Promise<ActualWebContext> {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 }, colorScheme: "light",
+    ...(jointGetTok ? { locale: "en-US" } : {}),
     serviceWorkers: "block",
   });
   context.setDefaultTimeout(30_000);
@@ -32,7 +35,8 @@ export async function openActualWebContext(browser: Browser): Promise<ActualWebC
   const failures: unknown[] = [];
   const local = (request: Request): boolean => {
     const url = new URL(request.url());
-    return url.protocol === "data:" || [origin, new URL(issuer).origin].includes(url.origin);
+    return url.protocol === "data:" || [origin, new URL(issuer).origin,
+      ...(jointGetTok ? ["http://127.0.0.1:18182"] : [])].includes(url.origin);
   };
   const controlled = (request: Request): boolean => {
     if (request.url() !== poster || request.method() !== "GET" ||

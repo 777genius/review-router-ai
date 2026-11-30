@@ -118,7 +118,9 @@ describe("canonical release migration transition", () => {
         name !== "000167_webhook_recovery_intent" &&
         name !== "000168_webhook_receipt_order_indexes" &&
         name !== "000169_central_identity_sessions" &&
+        name !== "000169_review_resolution_repository_lock" &&
         name !== "000170_github_connection_consent" &&
+        name !== "000170_installation_runtime_authority" &&
         name !== "000171_gitlab_identity_instance_expand" &&
         name !== "000172_central_identity_lifecycle_inbox",
     );

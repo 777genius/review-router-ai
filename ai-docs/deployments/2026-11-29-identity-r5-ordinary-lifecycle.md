@@ -160,7 +160,7 @@ The actual host materializer may replace only the reviewed Web construction and
 this one worker construction. It verifies their original blobs and seals the
 complete materialized source tree. The worker replacement is the fixed 235-byte
 TEST export `c531f62ddd576c5726e54ad1867e367b7159621a` over default blob
-`32d150e285e5bde5f16c5de41269bb386eb60841`. There is no environment
+`bbbcbfd903783334e90f60484c6c006d243a426f`. There is no environment
 activation flag, runtime setter, arbitrary registry or producer management RPC.
 
 The shared runner owns the actual Next build/start, worker process, Keycloak,

@@ -104,8 +104,8 @@ export class TestCentralLifecycleDelivery implements CentralLifecycleDeliveryPor
     active.addEventListener("abort", abort, { once: true });
     if (active.aborted) abort();
     let delivery: CentralLifecycleDelivery | undefined;
-    let operationFailure: CentralLifecycleFailure | undefined;
-    let cleanupFailed = false;
+    let failure: CentralLifecycleFailure | undefined;
+    let cleanupFailure: CentralLifecycleFailure | undefined;
     try {
       active.throwIfAborted();
       for await (const message of messages) {
@@ -150,19 +150,23 @@ export class TestCentralLifecycleDelivery implements CentralLifecycleDeliveryPor
       }
       if (delivery === undefined) active.throwIfAborted();
     } catch (error) {
-      operationFailure = new CentralLifecycleFailure(
+      failure = new CentralLifecycleFailure(
         error instanceof CentralLifecycleFailure ? error.reason : "delivery-incomplete",
       );
     } finally {
+      // Settle the owned pull before returning or throwing. Cleanup failure must
+      // not replace the original delivery reason.
       active.removeEventListener("abort", abort);
       const results = await Promise.allSettled([
         messages.close(), messages.closed(), abortClose,
       ]);
       this.pull = undefined;
-      cleanupFailed = results.some((result) => result.status === "rejected" || result.value instanceof Error);
+      if (results.some((result) => result.status === "rejected" || result.value instanceof Error)) {
+        cleanupFailure = new CentralLifecycleFailure("delivery-incomplete");
+      }
     }
-    if (cleanupFailed) throw new CentralLifecycleFailure("delivery-incomplete");
-    if (operationFailure !== undefined) throw operationFailure;
+    if (failure !== undefined) throw failure;
+    if (cleanupFailure !== undefined) throw cleanupFailure;
     return delivery;
   }
 

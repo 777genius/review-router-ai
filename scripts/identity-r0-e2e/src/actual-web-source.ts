@@ -17,7 +17,7 @@ export const actualHostConstructions = [
   { path: selectedPath, originalSha256, source: selectedSource },
   {
     path: "apps/worker/src/worker-identity-deployment.ts",
-    originalSha256: "d0bf0e6ef5d23db979769cf93656e8164611e290b06dbdec5093a3cee3bd885e",
+    originalSha256: "070dd3f06a571afed09902c020850189cbd21fa261528a5e2432a9369575132e",
     source: "// Closed TEST construction input; source custody pins this exact replacement.\n" +
       'export { createTestWorkerIdentityLifecycle as createWorkerIdentityLifecycle } from "../../../scripts/identity-r0-e2e/src/lifecycle-worker-construction.ts";\n',
   },
@@ -74,8 +74,7 @@ function readManifest(value: unknown): ReviewedSource {
     assert.ok(Number.isSafeInteger(entry.bytes) && entry.bytes >= 0);
     assert.ok(
       !entry.path.startsWith("/") &&
-      !entry.path.includes("\\") &&
-      !Array.from(entry.path).some((character) => character.charCodeAt(0) < 32) &&
+      [...entry.path].every((character) => character.charCodeAt(0) > 0x1f && character !== "\\") &&
       entry.path.split("/").every((part) => part !== "" && part !== "." && part !== "..") &&
       !paths.has(entry.path),
     );
@@ -161,7 +160,7 @@ export interface MaterializedWebSource extends ReviewedWebSource {
 }
 
 /** Verify the entire checked-in candidate before either real host is started. */
-export async function reviewActualWebSource(
+async function reviewManifest(
   manifestPath: string, manifestDigest: string,
 ): Promise<ReviewedWebSource> {
   assert.match(manifestDigest, /^[a-f0-9]{64}$/u);
@@ -183,8 +182,39 @@ export async function reviewActualWebSource(
   assert.deepEqual(tracked, manifest.files.map(({ path, mode, gitBlobSha }) =>
     ({ path, mode, gitBlobSha })).sort((a, b) => a.path.localeCompare(b.path)));
   assert.equal((await execute("git", ["ls-files", "--others", "--exclude-standard", "-z"], options)).stdout, "");
-  await verifyFiles(root, manifest.files);
   return { root, manifest, manifestDigest };
+}
+
+export async function reviewActualWebSource(
+  manifestPath: string, manifestDigest: string,
+): Promise<ReviewedWebSource> {
+  const reviewed = await reviewManifest(manifestPath, manifestDigest);
+  await verifyFiles(reviewed.root, reviewed.manifest.files);
+  return reviewed;
+}
+
+/**
+ * Reuse the exact two constructions left by the completed actual-host stage.
+ * The caller immediately verifies the one native Next declaration with
+ * sourceAfterNext before starting any joint runtime; every other byte is exact.
+ */
+export async function reviewMaterializedActualWebSource(
+  manifestPath: string, manifestDigest: string,
+): Promise<MaterializedWebSource> {
+  const reviewed = await reviewManifest(manifestPath, manifestDigest);
+  const materializedFiles = reviewed.manifest.files.map((file) => {
+    const construction = actualHostConstructions.find((value) => value.path === file.path);
+    if (construction === undefined) return file;
+    assert.equal(file.mode, "100644");
+    assert.equal(file.sha256, construction.originalSha256);
+    const bytes = Buffer.from(construction.source);
+    return { ...file, gitBlobSha: gitHash("blob", bytes), sha256: digest(bytes), bytes: bytes.length };
+  });
+  assert.equal(actualHostConstructions.length, 2);
+  assert.ok(actualHostConstructions.every((construction) =>
+    materializedFiles.some((file) => file.path === construction.path)));
+  await verifyFiles(reviewed.root, materializedFiles.filter((file) => file.path !== "apps/web/next-env.d.ts"));
+  return { ...reviewed, materializedFiles };
 }
 
 /**
