@@ -26,9 +26,9 @@ function authorizationParams(brokerHint?: string): Record<string, unknown> {
     brokerHint,
   );
   const provider = options.providers?.[0] as unknown as {
-    authorization?: { params?: Record<string, unknown> };
+    options?: { authorization?: { params?: Record<string, unknown> } };
   };
-  return provider.authorization?.params ?? {};
+  return provider.options?.authorization?.params ?? {};
 }
 
 describe("central Identity broker selection", () => {
