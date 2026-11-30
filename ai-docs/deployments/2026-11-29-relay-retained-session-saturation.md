@@ -9,7 +9,7 @@
 - Related: [#1002](https://github.com/777genius/review-router-ai/pull/1002),
   [#1028](https://github.com/777genius/review-router-ai/pull/1028),
   [#1041](https://github.com/777genius/review-router-ai/pull/1041).
-- Last updated: 2026-11-29.
+- Last updated: 2026-11-30.
 
 ## Environment status
 
@@ -32,7 +32,7 @@ installed. Preserve active capabilities and rollback.
 
 ## Ordered rollout and verification
 
-1. Obtain ordinary CI and independent review for the diagnostics; preserve
+1. Complete source self-review, address findings and obtain required exact-head CI through normal protected merge rules; preserve
    existing aggregate counters, exact closure identity and fail-closed release.
 2. In an authorized isolated environment, qualify 16 retained sessions / six
    exceptional closes, no model replay, no release on uncertainty and successful
@@ -53,7 +53,7 @@ installed. Preserve active capabilities and rollback.
 
 ## Applied close acknowledgement recovery
 
-The source candidate retains a validated remote `applied` close acknowledgement while the exact durable allocation cleanup write is retried. Qualification must prove that a failed local write followed by a successful idempotent retry does not issue a second Native close, re-read or re-prepare the remote operation, renew the original bearer, or dispatch inference. The PostgreSQL adapter check must show that a foreign binding cannot mark cleanup complete and that repeated exact writes preserve the original timestamp. This is source/test evidence only; staging and production remain pending.
+The implementation merged in [#1042](https://github.com/777genius/review-router-ai/pull/1042) at [`7ac412b8`](https://github.com/777genius/review-router-ai/commit/7ac412b8c46f16f287f42bffa414372b536ca24b) retains a validated remote `applied` close acknowledgement while the exact durable allocation cleanup write is retried. Exact-head [CI](https://github.com/777genius/review-router-ai/actions/runs/46400841101) passed 14 substantive jobs; the private PG16-to-PG17 rehearsal was intentionally skipped on the PR. The PostgreSQL 17 allocation regression passed 4/4 without skips. Qualification must prove that a failed local write followed by a successful idempotent retry does not issue a second Native close, re-read or re-prepare the remote operation, renew the original bearer, or dispatch inference. The PostgreSQL adapter check must show that a foreign binding cannot mark cleanup complete and that repeated exact writes preserve the original timestamp. This is source/test evidence only; staging and production remain pending.
 
 ## Retry and rollback
 
