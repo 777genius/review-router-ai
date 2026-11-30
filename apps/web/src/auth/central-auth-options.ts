@@ -18,6 +18,7 @@ export function createCentralAuthOptions(
   authority: CentralSessionAuthorityPort,
   owner: CentralSessionRequest,
   target: CentralRedirectTarget,
+  brokerHint?: string,
 ): NextAuthOptions {
   const secure = new URL(configuration.origin).protocol === "https:";
   return {
@@ -49,6 +50,7 @@ export function createCentralAuthOptions(
           params: {
             scope: "openid profile identity.resolve:self",
             response_mode: "query",
+            ...(brokerHint === undefined ? {} : { kc_idp_hint: brokerHint }),
           },
         },
         async profile(_profile, tokens) {

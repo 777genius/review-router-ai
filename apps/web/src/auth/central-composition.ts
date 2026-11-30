@@ -171,6 +171,7 @@ export function createCentralWebAuth(
       authority,
       owner,
       target,
+      signin ? hint ?? undefined : undefined,
     );
     try {
       // The selector belongs to this composition. Forward the same real method,
@@ -191,7 +192,10 @@ export function createCentralWebAuth(
           authorization.searchParams.get("client_id") !==
             configuration.clientId ||
           authorization.searchParams.get("redirect_uri") !==
-            configuration.origin + "/api/auth/callback/identity"
+            configuration.origin + "/api/auth/callback/identity" ||
+          (hint === null
+            ? authorization.searchParams.has("kc_idp_hint")
+            : authorization.searchParams.get("kc_idp_hint") !== hint)
         )
           return unavailable(401);
         const state = authorization.searchParams.get("state") ?? "";
