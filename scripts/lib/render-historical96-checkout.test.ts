@@ -20,10 +20,17 @@ const reader = vi.mocked(readRenderManagedCheckoutInventory);
 // Preserve old immutable-prefix fixtures through 000124 explicitly.
 // The complete current checkout is exercised separately.
 const gitlabInstanceExpansionName = "000171_gitlab_identity_instance_expand";
+const runtimeAuthorityMigrationNames = [
+  "000169_review_resolution_repository_lock",
+  "000170_installation_runtime_authority",
+];
 const namespaceFull = readRenderManagedCheckoutInventory();
-// Existing cases keep the exact qualified178 predecessor, including its negatives.
+// Keep the exact pre-expansion Identity178 predecessor while the joined tree
+// also carries the independent runtime-authority migrations from main.
 const currentFull = namespaceFull.filter(
-  (row) => row.migrationName !== gitlabInstanceExpansionName,
+  (row) =>
+    row.migrationName !== gitlabInstanceExpansionName &&
+    !runtimeAuthorityMigrationNames.includes(row.migrationName),
 );
 const nativeRetryMigrationName = "000165_attested_model_request_retry";
 const readScalingMigrationNames = [
@@ -144,9 +151,16 @@ beforeEach(() => reader.mockReturnValue(currentFull));
 afterEach(() => reader.mockReset());
 
 describe("trusted historical96 checkout reader", () => {
-  it("accepts exact namespace checkout179 without changing the frozen96 manifest", () => {
-    expect(namespaceFull).toHaveLength(179);
-    expect(namespaceFull.slice(0, -1)).toEqual(currentFull);
+  it("accepts the exact joined checkout181 without changing the frozen96 manifest", () => {
+    expect(namespaceFull).toHaveLength(181);
+    expect(namespaceFull.slice(-5).map((row) => row.migrationName)).toEqual([
+      "000169_central_identity_sessions",
+      "000169_review_resolution_repository_lock",
+      "000170_github_connection_consent",
+      "000170_installation_runtime_authority",
+      gitlabInstanceExpansionName,
+    ]);
+    expect(namespaceFull.filter((row) => row.migrationName !== gitlabInstanceExpansionName && !runtimeAuthorityMigrationNames.includes(row.migrationName))).toEqual(currentFull);
     reader.mockReturnValueOnce(namespaceFull);
     const result = readRenderHistorical96CheckoutInventory();
     expect(result).toEqual(historical);
@@ -178,8 +192,10 @@ describe("trusted historical96 checkout reader", () => {
   it.each([
     ...applicationTailMigrationNames,
     ...identityCheckoutMigrationNames,
+    ...runtimeAuthorityMigrationNames,
+    gitlabInstanceExpansionName,
   ])(
-    "rejects namespace checkout179 with missing predecessor %s",
+    "rejects joined checkout181 with missing predecessor %s",
     (migrationName) => {
       reader.mockReturnValueOnce(
         namespaceFull.filter((row) => row.migrationName !== migrationName),
@@ -190,7 +206,7 @@ describe("trusted historical96 checkout reader", () => {
     },
   );
 
-  it("rejects an unknown migration after namespace checkout179", () => {
+  it("rejects an unknown migration after joined checkout181", () => {
     reader.mockReturnValueOnce([
       ...namespaceFull,
       { migrationName: "000172_unknown", checksum: "0".repeat(64) },
@@ -287,6 +303,21 @@ describe("trusted historical96 checkout reader", () => {
     expect(currentFull.slice(-2).map((row) => row.migrationName)).toEqual(
       identityCheckoutMigrationNames,
     );
+    const mainCurrentFull = namespaceFull.filter(
+      (row) =>
+        !identityCheckoutMigrationNames.includes(row.migrationName) &&
+        row.migrationName !== gitlabInstanceExpansionName,
+    );
+    expect(mainCurrentFull).toHaveLength(178);
+    expect(mainCurrentFull.slice(-2).map((row) => row.migrationName)).toEqual(
+      runtimeAuthorityMigrationNames,
+    );
+    expect(mainFull).toHaveLength(176);
+    expect(checkout175).toHaveLength(175);
+    expect(checkout174).toHaveLength(174);
+    expect(mainFull.slice(-6).map((row) => row.migrationName)).toEqual(
+      applicationTailMigrationNames,
+    );
     expect(historicalIdentity175).toHaveLength(175);
     expect(checkout173).toHaveLength(173);
     expect(checkout173.at(-1)?.migrationName).toBe(
@@ -312,7 +343,9 @@ describe("trusted historical96 checkout reader", () => {
     );
     expect(Object.isFrozen(result)).toBe(true);
     expect(result.every(Object.isFrozen)).toBe(true);
-    expect(readRenderManagedCheckoutInventory()).toEqual(currentFull);
+    expect(readRenderManagedCheckoutInventory().slice(0, -2)).toEqual(
+      currentFull,
+    );
     expect(reader).toHaveBeenCalledWith();
     reader.mockReturnValue([
       ...currentFull,

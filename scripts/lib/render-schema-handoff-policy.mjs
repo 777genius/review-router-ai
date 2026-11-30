@@ -393,6 +393,42 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
+  // The current joined tree contains two independent additions from main and
+  // three Identity additions. Validate the complete sorted five-row union;
+  // never let one branch's historical 178/179 receipt stand in for this tree.
+  const joinedMigrationTail = [
+    {
+      migrationName: "000169_central_identity_sessions",
+      checksum: "e91efe3edd03346fe3ddbc928a69550308a217990f549ea4f0a1688fe5ed726d",
+    },
+    {
+      migrationName: "000169_review_resolution_repository_lock",
+      checksum: "e485a42c7060276b6b8c303cc274370cef6a76c5fe68e5829f8286eae221c585",
+    },
+    {
+      migrationName: "000170_github_connection_consent",
+      checksum: "d9dbf5ad0335fb258d303fcd233081006108a3ae4a0188d81ce4a05307dec001",
+    },
+    {
+      migrationName: "000170_installation_runtime_authority",
+      checksum: "e3c97510a47608888643f068733e1b0aff4fb55a9a358e7bf0c913370eae8620",
+    },
+    {
+      migrationName: "000171_gitlab_identity_instance_expand",
+      checksum: "b18623904838eb49e6ddc3772f62d5c2acf966179b0419eae0a126e2a9220e32",
+    },
+  ];
+  if (
+    catalog.length === 181 &&
+    joinedMigrationTail.every((expected, index) => {
+      const actual = catalog.at(-joinedMigrationTail.length + index);
+      return (
+        actual?.migrationName === expected.migrationName &&
+        actual?.checksum === expected.checksum
+      );
+    })
+  )
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -5));
   // Namespace expansion is admitted only on the complete joined Identity checkout.
   // Its predecessor keeps the existing migration and frozen-history validation.
   const gitlabInstanceExpansion = catalog.find(
@@ -404,6 +440,38 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
       catalog.at(-1) !== gitlabInstanceExpansion ||
       gitlabInstanceExpansion.checksum !==
         "b18623904838eb49e6ddc3772f62d5c2acf966179b0419eae0a126e2a9220e32"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
+  // Retain the exact independent main runtime-authority history for old main
+  // checkouts while the joined 181-row union is handled above.
+  const installationAuthorityMigration = catalog.find(
+    (row) => row.migrationName === "000170_installation_runtime_authority",
+  );
+  if (installationAuthorityMigration) {
+    if (
+      ![175, 178].includes(catalog.length) ||
+      catalog.at(-1) !== installationAuthorityMigration ||
+      catalog.at(-2)?.migrationName !==
+        "000169_review_resolution_repository_lock" ||
+      installationAuthorityMigration.checksum !==
+        "e3c97510a47608888643f068733e1b0aff4fb55a9a358e7bf0c913370eae8620"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
+  const resolutionLockMigration = catalog.find(
+    (row) => row.migrationName === "000169_review_resolution_repository_lock",
+  );
+  if (resolutionLockMigration) {
+    if (
+      ![174, 177].includes(catalog.length) ||
+      catalog.at(-1) !== resolutionLockMigration ||
+      catalog.at(-2)?.migrationName !==
+        "000168_webhook_receipt_order_indexes" ||
+      resolutionLockMigration.checksum !==
+        "e485a42c7060276b6b8c303cc274370cef6a76c5fe68e5829f8286eae221c585"
     )
       fail("checkout_extension");
     return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));

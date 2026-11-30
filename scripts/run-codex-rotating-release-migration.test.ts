@@ -32,6 +32,7 @@ import {
   rotatingEvidenceTables,
   runReleaseMigrationSubprocess,
   runtimeAuthorityReadOnlyTables,
+  runtimeAclGateStatements,
   runtimeGrantSql,
   stripAtomicMigrationEnvelope,
   workerOwnedMaintenanceCheckpointTable,
@@ -511,6 +512,49 @@ describe("application database release-authority isolation", () => {
 });
 
 describe("canonical exclusive release migration caller", () => {
+  it("denies installation helper execution in every closed gate path", () => {
+    const configuration = resolveReleaseMigrationConfiguration(environment());
+    const gate = runtimeAclGateStatements(configuration);
+    const boundary = gate.match(
+      /DO \$installation_runtime_gate_acl\$[\s\S]*?\$installation_runtime_gate_acl\$;/u,
+    )?.[0];
+    expect(boundary).toBeDefined();
+    expect(
+      boundary?.match(/pg_catalog\.to_regprocedure\('([^']+)'\)/gu),
+    ).toEqual([
+      "pg_catalog.to_regprocedure('public.rr_installation_inventory_advance(text,text,bigint)')",
+      "pg_catalog.to_regprocedure('public.rr_removed_installation_unselect_repositories(text)')",
+    ]);
+    expect(boundary).toContain("helper.proowner = current_user::regrole");
+    expect(boundary).toContain(
+      "pg_catalog.pg_has_role(current_user, helper.proowner, 'USAGE')",
+    );
+    expect(boundary).toContain("rolname = current_user AND rolsuper");
+    expect(boundary).toContain("REVOKE ALL ON FUNCTION %s FROM PUBLIC");
+    expect(boundary).toContain("REVOKE ALL ON FUNCTION %s FROM %I");
+    for (const { username } of configuration.roles)
+      expect(boundary).toContain(`'${username}'`);
+    expect(boundary).toContain("END IF;\n    -- A transferred legacy owner");
+    expect(boundary).toContain(
+      "pg_catalog.has_function_privilege('public', helper.oid, 'EXECUTE')",
+    );
+    expect(boundary).toContain(
+      "pg_catalog.has_function_privilege(runtime.role_name, helper.oid, 'EXECUTE')",
+    );
+    expect(boundary).toContain(
+      "installation runtime ACL gate requires owner-controlled EXECUTE revocation",
+    );
+    const closed = runtimeGrantSql(configuration, { gateClosed: true });
+    expect(closed).toContain(gate);
+    expect(closed.indexOf(gate)).toBeGreaterThan(
+      closed.indexOf("DO $installation_runtime_acl$"),
+    );
+    expect(runtimeGrantSql(configuration)).not.toContain(
+      "DO $installation_runtime_gate_acl$",
+    );
+    expect(roleProvisioningSql(configuration)).toContain(boundary);
+  });
+
   it("rejects role-attribute drift and non-canonical bootstrap topology", () => {
     const names = [
       "reviewrouter_api",
@@ -800,6 +844,27 @@ describe("canonical exclusive release migration caller", () => {
     expect(grants).toContain(
       "IF pg_catalog.to_regprocedure('public.rr_review_run_checkout_repository_lock(text,text)') IS NOT NULL THEN",
     );
+    expect(
+      [
+        ...grants.matchAll(
+          /GRANT EXECUTE ON FUNCTION public\.rr_review_resolution_repository_lock\(text,text\) TO %I', '([^']+)'/gu,
+        ),
+      ].map((match) => match[1]),
+    ).toEqual(["reviewrouter_api", "reviewrouter_worker"]);
+    expect(grants).toContain(
+      "IF pg_catalog.to_regprocedure('public.rr_review_resolution_repository_lock(text,text)') IS NOT NULL THEN",
+    );
+    expect(activationAuthorityProvisioningSql()).toContain(
+      "WHEN proname='rr_review_resolution_repository_lock' THEN role_kind IN ('api','worker') AND argument_types='text, text'",
+    );
+    expect(grants).toContain(
+      "DECLARE target regprocedure := pg_catalog.to_regprocedure('public.rr_installation_inventory_advance(text,text,bigint)');",
+    );
+    expect(grants).toContain(
+      "DECLARE target regprocedure := pg_catalog.to_regprocedure('public.rr_removed_installation_unselect_repositories(text)');",
+    );
+    expect(grants).toContain("target, 'reviewrouter_worker'");
+    expect(grants).toContain("target, 'reviewrouter_api'");
     const activationAuthority = activationAuthorityProvisioningSql();
     const atomicMigration = atomicMigrationAndGrantSql(configuration, {
       migrationPermit: migrationPermit(),
@@ -1658,9 +1723,7 @@ describe("canonical exclusive release migration caller", () => {
     );
     // Three runtime table grants/defaults plus the explicit WEB-only MCP table grant.
     expect(grants.match(/SELECT, INSERT, UPDATE, DELETE/g)).toHaveLength(7);
-    expect(grants).toContain(
-      "REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC",
-    );
+    expect(grants).toContain("REVOKE ALL ON FUNCTION %s FROM PUBLIC");
     expect(grants).not.toContain("GRANT reviewrouter_release_migration");
     expect(grants).not.toContain("GRANT EXECUTE ON FUNCTION public.digest");
     expect(grants).toContain("runtime CONNECT state mismatch for %");
@@ -1812,7 +1875,7 @@ describe("canonical exclusive release migration caller", () => {
     );
     expect(
       grants.indexOf(
-        "REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM reviewrouter_codex_effect_authority",
+        'REVOKE ALL ON FUNCTION %s FROM "reviewrouter_codex_effect_authority"',
       ),
     ).toBeLessThan(
       grants.indexOf(

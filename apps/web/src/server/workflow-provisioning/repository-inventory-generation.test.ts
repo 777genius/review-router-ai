@@ -66,7 +66,14 @@ describe("repository inventory ownership order", () => {
       $transaction: async (work: (client: typeof tx) => Promise<unknown>) =>
         work({
           ...tx,
-          $queryRaw: vi.fn(async () => [{ locked: 1 }]),
+          $queryRaw: vi.fn(
+            async (sql: { readonly text: string } | TemplateStringsArray) => {
+              const text = "text" in sql ? sql.text : sql.join("?");
+              return text.includes("rr_installation_inventory_advance")
+                ? [{ advanced: true }]
+                : [{ locked: 1 }];
+            },
+          ),
           gitHubInstallation: prisma.gitHubInstallation,
         } as typeof tx),
       gitHubInstallation: {

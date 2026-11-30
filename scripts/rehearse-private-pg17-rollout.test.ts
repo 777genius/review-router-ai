@@ -1302,10 +1302,12 @@ describe("disposable dual-version rehearsal", () => {
         name !== "000167_webhook_recovery_intent" &&
         name !== "000168_webhook_receipt_order_indexes" &&
         name !== "000169_central_identity_sessions" &&
+        name !== "000169_review_resolution_repository_lock" &&
         name !== "000170_github_connection_consent" &&
+        name !== "000170_installation_runtime_authority" &&
         name !== "000171_gitlab_identity_instance_expand",
     );
-    expect(migrationNames).toHaveLength(179);
+    expect(migrationNames).toHaveLength(181);
     const legacyMigrationNames = currentMigrationNames.filter(
       (name) =>
         name !== "000155_usage_member_report_index" &&
@@ -1689,7 +1691,9 @@ describe("disposable dual-version rehearsal", () => {
       "000167_webhook_recovery_intent",
       "000168_webhook_receipt_order_indexes",
       "000169_central_identity_sessions",
+      "000169_review_resolution_repository_lock",
       "000170_github_connection_consent",
+      "000170_installation_runtime_authority",
       "000171_gitlab_identity_instance_expand",
       "000150_skills_catalog_security",
       "000151_review_history",
@@ -2002,7 +2006,9 @@ describe("disposable dual-version rehearsal", () => {
     "000167_webhook_recovery_intent",
     "000168_webhook_receipt_order_indexes",
     "000169_central_identity_sessions",
+    "000169_review_resolution_repository_lock",
     "000170_github_connection_consent",
+    "000170_installation_runtime_authority",
     "000171_gitlab_identity_instance_expand",
   ])(
     "excludes %s only from the historical fixture and preserves current source bytes",
@@ -2097,7 +2103,9 @@ describe("disposable dual-version rehearsal", () => {
                 name !== "000167_webhook_recovery_intent" &&
                 name !== "000168_webhook_receipt_order_indexes" &&
                 name !== "000169_central_identity_sessions" &&
+                name !== "000169_review_resolution_repository_lock" &&
                 name !== "000170_github_connection_consent" &&
+                name !== "000170_installation_runtime_authority" &&
                 name !== "000171_gitlab_identity_instance_expand" &&
                 name !== "000155_usage_member_report_index" &&
                 name !== "000156_verified_thread_reply" &&

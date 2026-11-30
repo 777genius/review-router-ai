@@ -53,6 +53,7 @@ test("fenced installation webhook on isolated PostgreSQL", () => {
       CREATE TABLE "GitHubUserAuthorization" (id TEXT PRIMARY KEY, "userId" TEXT NOT NULL, "githubUserId" BIGINT NOT NULL);
       CREATE TABLE "WorkspaceMember" (id TEXT PRIMARY KEY, "workspaceId" TEXT, "userId" TEXT, "githubLogin" TEXT, role "WorkspaceRole", "createdAt" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP, UNIQUE("workspaceId","userId"), UNIQUE("workspaceId","githubLogin"));
       CREATE TABLE "RepositoryPermissionCache" ("githubInstallationId" BIGINT);
+      CREATE SEQUENCE "RepositoryInventoryGeneration" AS BIGINT;
       CREATE TABLE "RepositoryConnection" (id TEXT PRIMARY KEY, "workspaceId" TEXT, "installationId" TEXT, "scmRepositoryIdentityId" TEXT, selected BOOLEAN, "updatedAt" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP);
       INSERT INTO "RepositoryConnection" (id,"workspaceId","installationId",selected) VALUES ('r','w','i',true);
       CREATE TABLE "OutboxEvent" (id TEXT PRIMARY KEY, type TEXT NOT NULL, version INT NOT NULL, "idempotencyKey" TEXT UNIQUE NOT NULL, "workspaceId" TEXT, "repositoryId" TEXT, "aggregateId" TEXT, payload JSONB NOT NULL, status "OutboxEventStatus" DEFAULT 'pending', attempts INT DEFAULT 0, "maxAttempts" INT DEFAULT 5, "nextAttemptAt" TIMESTAMP(3), "claimId" TEXT, "claimVersion" BIGINT, "claimOwnerHash" TEXT, "claimUntil" TIMESTAMP(3), "processedAt" TIMESTAMP(3), "deadLetteredAt" TIMESTAMP(3), "lastErrorCode" TEXT, "safeLastErrorSummary" TEXT, "occurredAt" TIMESTAMP(3) NOT NULL, "createdAt" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP);
@@ -69,6 +70,20 @@ test("fenced installation webhook on isolated PostgreSQL", () => {
           "utf8",
         ),
       );
+    // Install the actual function bodies in this fixture's isolated schema.
+    // Production resolves them from its locked-down public search path.
+    const installationAuthority = await readFile(
+      new URL(
+        "../../../../platform/db/prisma/migrations/000170_installation_runtime_authority/migration.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    await pool.query(
+      installationAuthority
+        .slice(0, installationAuthority.indexOf("DO $owner_handoff$"))
+        .replaceAll("public.", `"${schema}".`) + "\nCOMMIT;",
+    );
   });
   afterAll(async () => {
     await prisma.$disconnect();

@@ -67,6 +67,17 @@ const webhookDeliveryMigrationNames = [
   "000167_webhook_recovery_intent",
 ];
 const webhookReceiptOrderMigrationName = "000168_webhook_receipt_order_indexes";
+const resolutionLockMigrationName = "000169_review_resolution_repository_lock";
+const installationAuthorityMigrationName =
+  "000170_installation_runtime_authority";
+const runtimeAuthorityMigrationNames = [
+  resolutionLockMigrationName,
+  installationAuthorityMigrationName,
+];
+const readPreRuntimeAuthorityCheckoutInventory = () =>
+  readRenderManagedCheckoutInventory().filter(
+    (row) => !runtimeAuthorityMigrationNames.includes(row.migrationName),
+  );
 const applicationTailMigrationNames = [
   nativeRetryMigrationName,
   ...readScalingMigrationNames,
@@ -74,21 +85,31 @@ const applicationTailMigrationNames = [
   webhookReceiptOrderMigrationName,
 ].sort();
 const gitlabInstanceExpansionName = "000171_gitlab_identity_instance_expand";
-// Preserve the exact existing Identity178 fixtures when a new checkout tail arrives.
-const readIdentityCheckout178Inventory = () =>
-  readRenderManagedCheckoutInventory().filter(
-    (row) => row.migrationName !== gitlabInstanceExpansionName,
-  );
+const resolutionLockMigrationName = "000169_review_resolution_repository_lock";
+const installationAuthorityMigrationName =
+  "000170_installation_runtime_authority";
+const runtimeAuthorityMigrationNames = [
+  resolutionLockMigrationName,
+  installationAuthorityMigrationName,
+];
 const identityCheckoutMigrationNames = [
   "000169_central_identity_sessions",
   "000170_github_connection_consent",
 ];
-const readPreIdentityCheckoutInventory = () =>
-  readIdentityCheckout178Inventory().filter(
-    (row) => !identityCheckoutMigrationNames.includes(row.migrationName),
-  );
+const namespaceFull = readRenderManagedCheckoutInventory();
+const currentFull = namespaceFull.filter(
+  (row) =>
+    row.migrationName !== gitlabInstanceExpansionName &&
+    !runtimeAuthorityMigrationNames.includes(row.migrationName),
+);
+const readIdentityCheckout178Inventory = () => currentFull;
+const mainFull = currentFull.filter(
+  (row) => !identityCheckoutMigrationNames.includes(row.migrationName),
+);
+const readPreIdentityCheckoutInventory = () => mainFull;
+const readPreRuntimeAuthorityCheckoutInventory = () => mainFull;
 const readHistoricalIdentityCheckoutInventory = () =>
-  readIdentityCheckout178Inventory().filter(
+  currentFull.filter(
     (row) =>
       row.migrationName !== nativeRetryMigrationName &&
       !readScalingMigrationNames.includes(row.migrationName),
@@ -268,6 +289,7 @@ const canonicalPrismaMigrationNames =
       name !== nativeConnectionMigrationName &&
       !reliabilityMigrationNames.includes(name) &&
       !applicationTailMigrationNames.includes(name) &&
+      !runtimeAuthorityMigrationNames.includes(name) &&
       !identityCheckoutMigrationNames.includes(name) &&
       name !== gitlabInstanceExpansionName &&
       name !== usageMemberReportIndexName &&
@@ -657,18 +679,23 @@ const canonicalPrefix = (count: number) =>
   canonicalPrismaMigrationNames.slice(0, count);
 
 describe("explicit checkout partition with an unchanged managed92 validator", () => {
-  it("admits only exact namespace checkout179 over the complete Identity178 predecessor", () => {
+  it("admits only the exact joined checkout181 over the Identity178 predecessor", () => {
     const current = readRenderManagedCheckoutInventory();
-    expect(current).toHaveLength(179);
-    expect(current.at(-1)).toEqual({
-      migrationName: gitlabInstanceExpansionName,
-      checksum:
-        "b18623904838eb49e6ddc3772f62d5c2acf966179b0419eae0a126e2a9220e32",
-    });
+    expect(current).toHaveLength(181);
+    expect(current.slice(-5).map((row) => row.migrationName)).toEqual([
+      "000169_central_identity_sessions",
+      "000169_review_resolution_repository_lock",
+      "000170_github_connection_consent",
+      "000170_installation_runtime_authority",
+      gitlabInstanceExpansionName,
+    ]);
     const predecessor = readIdentityCheckout178Inventory();
-    expect(current.slice(0, -1)).toEqual(predecessor);
+    expect(predecessor).toHaveLength(178);
+    expect(readPreIdentityCheckoutInventory()).toHaveLength(176);
     expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(catalog);
-    expect(partitionRenderSchemaHandoffCheckout(predecessor)).toEqual(catalog);
+    expect(() =>
+      partitionRenderSchemaHandoffCheckout(current.filter((row) => row.migrationName !== gitlabInstanceExpansionName)),
+    ).toThrow("checkout_extension");
     for (const changed of [
       current.map((row) =>
         row.migrationName === gitlabInstanceExpansionName
@@ -682,7 +709,9 @@ describe("explicit checkout partition with an unchanged managed92 validator", ()
       ),
       ...[
         ...identityCheckoutMigrationNames,
+        ...runtimeAuthorityMigrationNames,
         ...applicationTailMigrationNames,
+        gitlabInstanceExpansionName,
       ].map((name) => current.filter((row) => row.migrationName !== name)),
       [
         ...current,
@@ -692,6 +721,56 @@ describe("explicit checkout partition with an unchanged managed92 validator", ()
       expect(() => partitionRenderSchemaHandoffCheckout(changed)).toThrow(
         "checkout_extension",
       );
+  });
+
+  it("admits the exact runtime authority tail in checkout175 and merged checkout178", () => {
+    const merged = readPreIdentityCheckoutInventory();
+    const previous = merged.filter(
+      (row) =>
+        row.migrationName !== nativeRetryMigrationName &&
+        !readScalingMigrationNames.includes(row.migrationName),
+    );
+    expect(merged).toHaveLength(178);
+    expect(previous).toHaveLength(175);
+    for (const current of [previous, merged]) {
+      expect(current.slice(-2)).toEqual([
+        {
+          migrationName: resolutionLockMigrationName,
+          checksum:
+            "e485a42c7060276b6b8c303cc274370cef6a76c5fe68e5829f8286eae221c585",
+        },
+        {
+          migrationName: installationAuthorityMigrationName,
+          checksum:
+            "e3c97510a47608888643f068733e1b0aff4fb55a9a358e7bf0c913370eae8620",
+        },
+      ]);
+      expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(catalog);
+      expect(
+        partitionRenderSchemaHandoffCheckout(current.slice(0, -1)),
+      ).toEqual(catalog);
+      for (const migrationName of runtimeAuthorityMigrationNames) {
+        expect(() =>
+          partitionRenderSchemaHandoffCheckout(
+            current.map((row) =>
+              row.migrationName === migrationName
+                ? { ...row, checksum: "0".repeat(64) }
+                : row,
+            ),
+          ),
+        ).toThrow("checkout_extension");
+      }
+      for (const migrationName of [
+        resolutionLockMigrationName,
+        webhookReceiptOrderMigrationName,
+      ]) {
+        expect(() =>
+          partitionRenderSchemaHandoffCheckout(
+            current.filter((row) => row.migrationName !== migrationName),
+          ),
+        ).toThrow("checkout_extension");
+      }
+    }
   });
 
   it("rejects namespace expansion on the historical Identity175 checkout", () => {
@@ -3430,11 +3509,15 @@ describe("complete filesystem checkout inventory", () => {
       migrations,
       { recursive: true },
     );
-    // Existing history fixtures intentionally retain their qualified178 source.
-    if (!withNamespaceExpansion)
-      rmSync(join(migrations, gitlabInstanceExpansionName), {
-        recursive: true,
-      });
+    // Existing history fixtures retain the immutable 176-row predecessor.
+    if (!withNamespaceExpansion) {
+      for (const name of [
+        ...identityCheckoutMigrationNames,
+        ...runtimeAuthorityMigrationNames,
+        gitlabInstanceExpansionName,
+      ])
+        rmSync(join(migrations, name), { recursive: true });
+    }
     if (count !== undefined) {
       for (const name of identityCheckoutMigrationNames)
         rmSync(join(migrations, name), { recursive: true });

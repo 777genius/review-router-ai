@@ -90,7 +90,9 @@ const checkoutOnlyMigrations = Object.freeze([
   "000167_webhook_recovery_intent",
   "000168_webhook_receipt_order_indexes",
   "000169_central_identity_sessions",
+  "000169_review_resolution_repository_lock",
   "000170_github_connection_consent",
+  "000170_installation_runtime_authority",
   "000171_gitlab_identity_instance_expand",
 ]);
 

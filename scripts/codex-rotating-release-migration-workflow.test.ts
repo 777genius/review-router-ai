@@ -257,7 +257,7 @@ describe("Codex rotating release migration workflow", () => {
     );
     expect(workflow).toContain("canonicalPrismaMigrationCatalog");
     expect(canonicalPrismaMigrationCatalog).toEqual({
-      appliedMigrationCount: 179,
+      appliedMigrationCount: 181,
       latestMigration: "000171_gitlab_identity_instance_expand",
     });
     expect(workflow).toContain(".runtimeRoleCount == 5");
