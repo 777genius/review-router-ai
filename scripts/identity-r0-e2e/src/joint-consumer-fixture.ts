@@ -25,11 +25,13 @@ import {
   lifecycleSubject,
   lifecycleWorkloadClientId,
 } from "./lifecycle-wire.ts";
+import { TestCentralLifecycleDelivery } from "./lifecycle-delivery.ts";
 
 export const jointGetTokOrigin = "http://127.0.0.1:18182";
 export const jointGetTokCookie = "gettok-central-test";
 const gettok = Object.freeze({
   consumerId: "gettok",
+  deliveryUser: "gettok-delivery",
   stream: "GETTOK_IDENTITY",
   durable: "gettok_identity",
   subject: "identity.lifecycle.v1.gettok",
@@ -37,6 +39,7 @@ const gettok = Object.freeze({
 });
 const rr = Object.freeze({
   consumerId: lifecycleScope.consumerId,
+  deliveryUser: "reviewrouter-delivery",
   stream: lifecycleStream,
   durable: lifecycleDurable,
   subject: lifecycleSubject,
@@ -63,7 +66,10 @@ function account(
     publish: string[],
     subscribe: string[],
   ) => ({
-    user: scope.consumerId + "-" + suffix,
+    user:
+      suffix === "delivery"
+        ? scope.deliveryUser
+        : scope.consumerId + "-" + suffix,
     password,
     permissions: {
       publish: { allow: publish },
@@ -320,6 +326,14 @@ export async function prepareJointConsumerFixture(
         ),
       });
     }
+    // Admit the same restricted RR adapter before starting either application.
+    // This construction and close do not pull or acknowledge broker messages.
+    const delivery = await TestCentralLifecycleDelivery.create({
+      address: owner.address,
+      user: rr.deliveryUser,
+      password: rrSecrets.consumer,
+    });
+    await delivery.close();
     const recipients = [rr, gettok].map((scope, index) => ({
       consumerId: scope.consumerId,
       serverUrl: owner.address,
@@ -359,7 +373,7 @@ export async function prepareJointConsumerFixture(
       ],
       workerEnvironment: {
         RR_R5_NATS_URL: owner.address,
-        RR_R5_NATS_USER: rr.consumerId + "-delivery",
+        RR_R5_NATS_USER: rr.deliveryUser,
         RR_R5_NATS_PASSWORD: rrSecrets.consumer,
         RR_R5_STATUS_CLIENT_SECRET: clients.rrWorkload,
         REVIEW_ROUTER_WORKER_IDLE_MS: "250",
@@ -372,7 +386,7 @@ export async function prepareJointConsumerFixture(
         IDENTITY_TEST_WORKLOAD_SECRET: clients.gettokWorkload,
         IDENTITY_TEST_TERMINAL_SECRET: clients.gettokTerminal,
         GETTOK_NATIVE_NATS_URL: owner.address,
-        GETTOK_NATIVE_NATS_USER: gettok.consumerId + "-delivery",
+        GETTOK_NATIVE_NATS_USER: gettok.deliveryUser,
         GETTOK_NATIVE_NATS_PASSWORD: gettokSecrets.consumer,
         GETTOK_NATIVE_NATS_STREAM: gettok.stream,
         GETTOK_NATIVE_NATS_DURABLE: gettok.durable,
