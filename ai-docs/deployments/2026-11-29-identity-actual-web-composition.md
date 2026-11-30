@@ -42,16 +42,16 @@ environment feature flag, mutable global setter or central-to-native fallback.
 
 The selected composition is consumed by these real owners:
 
-| Owner | Responsibility |
-| --- | --- |
-| `app/api/auth/[...nextauth]/route.ts` | Calls the selected public NextAuth handler in the Node runtime. |
-| `app/layout.tsx` | Reads the selected session for the actual root/RSC presentation. |
-| `src/server/dashboard-principal.ts` | Maps the actual selected session to the one authenticated local principal and reads local ownership. |
-| `src/server/dashboard-mutations.ts` | Retains the existing mutation, workspace and repository permission checks and their public caller exports. |
-| `src/server/dashboard-repository-guards.ts` | Requires the same authenticated principal across an intervening authorization wait. |
-| `src/server/github-connection.ts` | Re-reads the selected principal for each existing consent boundary; central opaque sessions are never decoded as native JWTs. |
-| `src/server/dashboard-provider-selections.ts` | Keeps the native GitHub local-admin exception specific to native GitHub authority. |
-| `app/auth/signin/page.tsx` and its client buttons | Expose only the selected public sign-in capabilities and the explicit new-account choice. |
+| Owner                                             | Responsibility                                                                                                                |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `app/api/auth/[...nextauth]/route.ts`             | Calls the selected public NextAuth handler in the Node runtime.                                                               |
+| `app/layout.tsx`                                  | Reads the selected session for the actual root/RSC presentation.                                                              |
+| `src/server/dashboard-principal.ts`               | Maps the actual selected session to the one authenticated local principal and reads local ownership.                          |
+| `src/server/dashboard-mutations.ts`               | Retains the existing mutation, workspace and repository permission checks and their public caller exports.                    |
+| `src/server/dashboard-repository-guards.ts`       | Requires the same authenticated principal across an intervening authorization wait.                                           |
+| `src/server/github-connection.ts`                 | Re-reads the selected principal for each existing consent boundary; central opaque sessions are never decoded as native JWTs. |
+| `src/server/dashboard-provider-selections.ts`     | Keeps the native GitHub local-admin exception specific to native GitHub authority.                                            |
+| `app/auth/signin/page.tsx` and its client buttons | Expose only the selected public sign-in capabilities and the explicit new-account choice.                                     |
 
 The native composition captures the original verified JWT `exp` inside the
 existing session callback and retains that deadline after awaits. The pinned
@@ -248,24 +248,24 @@ eight closure-unit and 15 isolated-browser cases; those do not substitute for th
 
 ## Mandatory actual-host cases
 
-| Case | Required observation |
-| --- | --- |
-| Ordinary unbound denial | A real provider login using the ordinary choice creates no local user, binding, session or personal workspace. The response supplies no authenticated local cookie. |
-| Explicit new owner | The actual sign-in UI and real Keycloak/Identity callback create one new local owner, binding, personal workspace and session. No existing assets or native identity are adopted by email/login. |
-| Existing bound login | A subsequent real admission resolves the exact existing owner; no duplicate user/workspace/binding is created. |
-| Public callback controls | Missing/wrong CSRF, state, nonce, S256 and reused callback state cannot commit or deliver authentication. |
-| Query and form override controls | Forged client/scope/redirect/PKCE fields in query are refused; the same form-body fields cannot alter server-owned authorization values. Duplicate admission/state/hint and unsupported hints cannot change the selected choice. |
-| Route and RSC ownership | The actual auth API, root/layout RSC, dashboard status and connection principal accept the same newly issued session while its original proof is live. No TEST-only auth endpoint supplies a substitute principal. |
-| Original expiry | Repeated actual session/RSC reads do not change the SQL deadline; public session expiry equals that deadline and becomes unusable when the original live clock expires. |
-| Real restart | Stop and join the actual Next process group, start a new process with the same source/configuration, and reuse the browser's unchanged cookie while the SQL row is unexpired. Authentication is denied because the live proof was lost. |
-| New admission after restart | Only another actual provider/Identity admission restores login; reading SQL alone cannot do so. |
-| SQL negative gates after waits | Local revocation and a newer applicable lifecycle floor deny a fresh selected session/principal after an awaited owner read. The test must observe the real wait and committed denial, rather than inject a fake authenticated object. |
-| Actual consent principal | The real connection begin/callback owners read the central opaque session through the selected local principal and retain their existing state/owner/revision checks. The native JWT decoder is not used as central authority. |
-| Real logout | The existing public signout route, real CSRF and actual browser cookie exercise consent cancellation, local session revocation and cookie delivery. A failed owner operation does not report a successful signout. |
-| Adapter failure containment | A deferred real AuthSession insert failure rolls back user/binding/workspace/session creation and withholds authentication. A temporarily unavailable session-read column and a real revocation trigger failure return 503 without setting/deleting an authenticated cookie; every fixture fault is restored in finally. |
-| Native compatibility | The unchanged native construction retains current GitHub behavior and the reviewed GitLab instance rules through the ordinary Web/R4/accounts owners. |
-| Configuration mismatch | A different immutable runtime configuration cannot replace the process-owned live authority. No reset endpoint or global setter is introduced to make the test pass. |
-| Capability separation | SCM metadata cannot become sign-in authority or the native GitHub local-admin exception. Empty central broker capabilities do not fall back to native sign-in. |
+| Case                             | Required observation                                                                                                                                                                                                                                                                                                     |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Ordinary unbound denial          | A real provider login using the ordinary choice creates no local user, binding, session or personal workspace. The response supplies no authenticated local cookie.                                                                                                                                                      |
+| Explicit new owner               | The actual sign-in UI and real Keycloak/Identity callback create one new local owner, binding, personal workspace and session. No existing assets or native identity are adopted by email/login.                                                                                                                         |
+| Existing bound login             | A subsequent real admission resolves the exact existing owner; no duplicate user/workspace/binding is created.                                                                                                                                                                                                           |
+| Public callback controls         | Missing/wrong CSRF, state, nonce, S256 and reused callback state cannot commit or deliver authentication.                                                                                                                                                                                                                |
+| Query and form override controls | Forged client/scope/redirect/PKCE fields in query are refused; the same form-body fields cannot alter server-owned authorization values. Duplicate admission/state/hint and unsupported hints cannot change the selected choice.                                                                                         |
+| Route and RSC ownership          | The actual auth API, root/layout RSC, dashboard status and connection principal accept the same newly issued session while its original proof is live. No TEST-only auth endpoint supplies a substitute principal.                                                                                                       |
+| Original expiry                  | Repeated actual session/RSC reads do not change the SQL deadline; public session expiry equals that deadline and becomes unusable when the original live clock expires.                                                                                                                                                  |
+| Real restart                     | Stop and join the actual Next process group, start a new process with the same source/configuration, and reuse the browser's unchanged cookie while the SQL row is unexpired. Authentication is denied because the live proof was lost.                                                                                  |
+| New admission after restart      | Only another actual provider/Identity admission restores login; reading SQL alone cannot do so.                                                                                                                                                                                                                          |
+| SQL negative gates after waits   | Local revocation and a newer applicable lifecycle floor deny a fresh selected session/principal after an awaited owner read. The test must observe the real wait and committed denial, rather than inject a fake authenticated object.                                                                                   |
+| Actual consent principal         | The real connection begin/callback owners read the central opaque session through the selected local principal and retain their existing state/owner/revision checks. The native JWT decoder is not used as central authority.                                                                                           |
+| Real logout                      | The existing public signout route, real CSRF and actual browser cookie exercise consent cancellation, local session revocation and cookie delivery. A failed owner operation does not report a successful signout.                                                                                                       |
+| Adapter failure containment      | A deferred real AuthSession insert failure rolls back user/binding/workspace/session creation and withholds authentication. A temporarily unavailable session-read column and a real revocation trigger failure return 503 without setting/deleting an authenticated cookie; every fixture fault is restored in finally. |
+| Native compatibility             | The unchanged native construction retains current GitHub behavior and the reviewed GitLab instance rules through the ordinary Web/R4/accounts owners.                                                                                                                                                                    |
+| Configuration mismatch           | A different immutable runtime configuration cannot replace the process-owned live authority. No reset endpoint or global setter is introduced to make the test pass.                                                                                                                                                     |
+| Capability separation            | SCM metadata cannot become sign-in authority or the native GitHub local-admin exception. Empty central broker capabilities do not fall back to native sign-in.                                                                                                                                                           |
 
 Where the real UI reaches a provider-owned page, only the isolated reviewed
 Keycloak/Identity services are allowed. Any existing controlled SCM response

@@ -120,8 +120,12 @@ export function assertGatewayReviewActorUnchanged(
     original.githubUserId !== current.githubUserId ||
     (original.localPrincipal !== undefined &&
       (current.localPrincipal === undefined ||
-        !sameLocalPrincipal(original.localPrincipal, current.localPrincipal))) ||
-    (original.localPrincipal === undefined && current.localPrincipal !== undefined)
+        !sameLocalPrincipal(
+          original.localPrincipal,
+          current.localPrincipal,
+        ))) ||
+    (original.localPrincipal === undefined &&
+      current.localPrincipal !== undefined)
   )
     throw new Error("gateway_review_config_denied");
 }

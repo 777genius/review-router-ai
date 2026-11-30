@@ -21,11 +21,11 @@
 
 ## Environment status
 
-| Environment / target | Status | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker |
-| --- | --- | --- | --- | --- |
-| Isolated R5 qualification | `pending` | Not deployed | Not executed | Source is authored; native format, strict, unit, PostgreSQL and actual host execution are required on the final combined source. |
-| staging | `pending` | Not verified | Not verified | No production SDK, transport credentials, consumer construction or timing policy has been selected by this TEST increment. |
-| production | `pending` | Not verified | Not verified | Follow the existing release and environment approval procedure after qualification and explicit construction admission. |
+| Environment / target      | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker                                                                                                   |
+| ------------------------- | --------- | ------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Isolated R5 qualification | `pending` | Not deployed                    | Not executed        | Source is authored; native format, strict, unit, PostgreSQL and actual host execution are required on the final combined source. |
+| staging                   | `pending` | Not verified                    | Not verified        | No production SDK, transport credentials, consumer construction or timing policy has been selected by this TEST increment.       |
+| production                | `pending` | Not verified                    | Not verified        | Follow the existing release and environment approval procedure after qualification and explicit construction admission.          |
 
 The [status contract](README.md#status-contract) applies. `pending` means no
 verified completion is recorded. Source review, a native predecessor, an ordinary
@@ -52,12 +52,12 @@ as execution of R5.
 
 Durable source checkpoints, each read back byte-for-byte, are:
 
-| Source checkpoint | Git blob | Scope |
-| --- | --- | --- |
-| Core, 15 PG cases and actual transport/worker fixture | `554c5e6343ff2571d4cedfe586275a527747039a` | 37 declared source files on the earlier 2365 base; all preimages except the native-formatted schema match 739. |
-| Exact 180-catalog source | `ae4c8d7f41095f6dec692ef4feb5043a6ccdc2d0` | Nine catalog records and SQL172 remain exact. Its earlier schema assembly and subset tree are superseded by the corrected schema below. |
-| Corrected complete native-schema union | `5f5c54dad58a42aa956af5b5cf6e1f05cb5b5569` | Exact native 739 schema prefix plus only the two new models; 291 unique definitions. |
-| Domain/application/worker unit source | `5823445f7e838c7a9d1d78ac9af37326473e293e` | Four files with 23 new named unit cases and their complete static inventory. |
+| Source checkpoint                                     | Git blob                                   | Scope                                                                                                                                   |
+| ----------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Core, 15 PG cases and actual transport/worker fixture | `554c5e6343ff2571d4cedfe586275a527747039a` | 37 declared source files on the earlier 2365 base; all preimages except the native-formatted schema match 739.                          |
+| Exact 180-catalog source                              | `ae4c8d7f41095f6dec692ef4feb5043a6ccdc2d0` | Nine catalog records and SQL172 remain exact. Its earlier schema assembly and subset tree are superseded by the corrected schema below. |
+| Corrected complete native-schema union                | `5f5c54dad58a42aa956af5b5cf6e1f05cb5b5569` | Exact native 739 schema prefix plus only the two new models; 291 unique definitions.                                                    |
+| Domain/application/worker unit source                 | `5823445f7e838c7a9d1d78ac9af37326473e293e` | Four files with 23 new named unit cases and their complete static inventory.                                                            |
 
 The final publication manifest must compose these paths against 739, retain the
 GitLab namespace field and bind the separately authored actual Web construction,
@@ -229,15 +229,15 @@ All entries below are authored requirements, not completed runs:
    Bind full source, private-capture metadata and closed public evidence before
    reporting the result.
 
-| Actual worker case | Required independent witness |
-| --- | --- |
-| `actual-worker-attached-status-ack` | One genuine attached receipt, actual public status call and confirmed durable ACK. |
-| `lifecycle-apply-before-ack` | Applied SQL and local revocation while the first eligibility delivery remains unacknowledged. |
-| `suspended-web-denied-before-original-deadline` | Actual authenticated RSC denies the unchanged original cookie before the session's original deadline. |
-| `unacknowledged-commit-redelivered` | Real broker redelivery, unchanged committed receipt and no additional status call. |
-| `completed-replay-no-extra-status` | Exact original event bytes replayed through the broker, confirmed ACK, no new status/apply effect. |
-| `active-reconciliation-preserves-revocation` | Actual enable/status reconciliation leaves original revocation, session facts and browser denial intact. |
-| `reordered-delivery-preserves-floor` | Older attached delivery cannot regress the applied floor or restore a session. |
+| Actual worker case                              | Required independent witness                                                                             |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `actual-worker-attached-status-ack`             | One genuine attached receipt, actual public status call and confirmed durable ACK.                       |
+| `lifecycle-apply-before-ack`                    | Applied SQL and local revocation while the first eligibility delivery remains unacknowledged.            |
+| `suspended-web-denied-before-original-deadline` | Actual authenticated RSC denies the unchanged original cookie before the session's original deadline.    |
+| `unacknowledged-commit-redelivered`             | Real broker redelivery, unchanged committed receipt and no additional status call.                       |
+| `completed-replay-no-extra-status`              | Exact original event bytes replayed through the broker, confirmed ACK, no new status/apply effect.       |
+| `active-reconciliation-preserves-revocation`    | Actual enable/status reconciliation leaves original revocation, session facts and browser denial intact. |
+| `reordered-delivery-preserves-floor`            | Older attached delivery cannot regress the applied floor or restore a session.                           |
 
 The successful closed count oracle is three status requests, one intentionally
 withheld ACK, five confirmed ACKs and six broker delivery attempts. It is checked
@@ -296,7 +296,7 @@ a production recovery SLA.
 
 ## Execution log
 
-| Time (UTC) | Environment | Operator | Actual version / image | Step and observed result | Evidence | Next action |
-| --- | --- | --- | --- | --- | --- | --- |
-| 2026-11-29 | Source review | Agent team | Detached 739 base plus explicitly pending R5 source | Source packets and independent boundaries recorded; no R5 native or environment execution. | 554c / ae4c / 582344 immutable checkpoints above | Qualify the final joined source through its owning native and actual-host routes. |
-| Not executed | staging / production | Unassigned | Not verified | No deployment attempt recorded. | None | Follow the ordered rollout only when authorized. |
+| Time (UTC)   | Environment          | Operator   | Actual version / image                              | Step and observed result                                                                   | Evidence                                         | Next action                                                                       |
+| ------------ | -------------------- | ---------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------ | --------------------------------------------------------------------------------- |
+| 2026-11-29   | Source review        | Agent team | Detached 739 base plus explicitly pending R5 source | Source packets and independent boundaries recorded; no R5 native or environment execution. | 554c / ae4c / 582344 immutable checkpoints above | Qualify the final joined source through its owning native and actual-host routes. |
+| Not executed | staging / production | Unassigned | Not verified                                        | No deployment attempt recorded.                                                            | None                                             | Follow the ordered rollout only when authorized.                                  |

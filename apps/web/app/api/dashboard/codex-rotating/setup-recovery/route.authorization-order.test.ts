@@ -16,7 +16,9 @@ vi.mock("next-auth", async (importOriginal) => ({
     if (callback === undefined) throw new Error("session_callback_missing");
     // Model the public RSC projection from the original verified JWT deadline.
     const session: Session = {
-      expires: new Date((mocks.nativeExpirySeconds + 86_400) * 1_000).toISOString(),
+      expires: new Date(
+        (mocks.nativeExpirySeconds + 86_400) * 1_000,
+      ).toISOString(),
       user: {
         sourceProvider: "github",
         externalUserId: "123",

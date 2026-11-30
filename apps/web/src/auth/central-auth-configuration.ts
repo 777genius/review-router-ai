@@ -15,8 +15,10 @@ function absoluteOrigin(value: string): URL {
   const url = new URL(value);
   if (
     !["http:", "https:"].includes(url.protocol) ||
-    url.username !== "" || url.password !== "" ||
-    url.search !== "" || url.hash !== ""
+    url.username !== "" ||
+    url.password !== "" ||
+    url.search !== "" ||
+    url.hash !== ""
   )
     throw new Error("central_auth_configuration_invalid");
   return url;
@@ -33,7 +35,8 @@ export function validateCentralWebAuthConfiguration(
     origin.pathname !== "/" ||
     (origin.protocol !== "https:" && !loopback(origin)) ||
     (issuer.protocol !== "https:" && !loopback(issuer)) ||
-    !input.clientId.trim() || !input.clientSecret.trim() ||
+    !input.clientId.trim() ||
+    !input.clientSecret.trim() ||
     input.secret.length < 32 ||
     !/^[A-Za-z0-9_-]{1,128}$/u.test(input.sessionCookie) ||
     !Number.isSafeInteger(input.sessionMaxAgeSeconds) ||
@@ -41,7 +44,8 @@ export function validateCentralWebAuthConfiguration(
     !Number.isSafeInteger(input.intentMaxAgeSeconds) ||
     input.intentMaxAgeSeconds <= 0 ||
     !Number.isSafeInteger(input.maximumIntents) ||
-    input.maximumIntents < 1 || input.maximumIntents > 128
+    input.maximumIntents < 1 ||
+    input.maximumIntents > 128
   )
     throw new Error("central_auth_configuration_invalid");
   for (const hint of Object.values(input.brokerHints)) {

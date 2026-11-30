@@ -33,7 +33,9 @@ vi.mock("next-auth", async (importOriginal) => ({
     const projected = await callback({
       session: {
         ...session,
-        expires: new Date((h.nativeExpirySeconds + 86_400) * 1_000).toISOString(),
+        expires: new Date(
+          (h.nativeExpirySeconds + 86_400) * 1_000,
+        ).toISOString(),
       },
       token: {
         exp: h.nativeExpirySeconds,

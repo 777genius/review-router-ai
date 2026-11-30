@@ -97,7 +97,8 @@ export class PrismaCentralSessionStore implements CentralSessionStorePort {
     work: (transaction: CentralSessionTransactionPort) => Promise<boolean>,
   ): Promise<boolean> {
     return this.run(
-      async (transaction) => new PrismaLocalSessionTransaction(transaction, this.consumerId),
+      async (transaction) =>
+        new PrismaLocalSessionTransaction(transaction, this.consumerId),
       work,
     );
   }
@@ -217,7 +218,8 @@ export class PrismaCentralSessionStore implements CentralSessionStorePort {
           floor !== null &&
           (reference.closureRevision < floor.accountRevision ||
             reference.participantGeneration < floor.attachmentGeneration)
-        ) throw new CentralSessionFailure("stale-admission");
+        )
+          throw new CentralSessionFailure("stale-admission");
         const existing = await transaction.centralClosedAccountFence.findUnique(
           {
             where: accountWhere(reference),

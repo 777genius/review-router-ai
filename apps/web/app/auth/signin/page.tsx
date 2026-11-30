@@ -76,11 +76,18 @@ export default async function SignInPage({
   const callbackUrl = readSafeCallbackUrl(readParam(params.callbackUrl));
   const error = readParam(params.error);
   const configuration = webAuth.publicConfiguration();
-  if (configuration.kind === "central") return (
-    <CentralSignIn callbackUrl={callbackUrl} brokerHints={configuration.brokerHints} failed={error !== null && error !== ""} />
-  );
+  if (configuration.kind === "central")
+    return (
+      <CentralSignIn
+        callbackUrl={callbackUrl}
+        brokerHints={configuration.brokerHints}
+        failed={error !== null && error !== ""}
+      />
+    );
   const issue = error
-    ? (Object.hasOwn(signInIssues, error) ? signInIssues[error] : signInIssues.Configuration)
+    ? Object.hasOwn(signInIssues, error)
+      ? signInIssues[error]
+      : signInIssues.Configuration
     : null;
   const githubConfigured = configuration.github;
   const gitlabConfigured = configuration.gitlab;

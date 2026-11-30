@@ -1,4 +1,7 @@
-import { emptyOutboxBatchResult, readPositiveIntegerEnv } from "./worker-options";
+import {
+  emptyOutboxBatchResult,
+  readPositiveIntegerEnv,
+} from "./worker-options";
 import { createWorkerIdentityLifecycle } from "./worker-identity-deployment";
 import type { CentralLifecycleWorker } from "./central-lifecycle-worker-runtime";
 import { createOutboxFailureDiagnostics } from "./outbox-failure-diagnostics";
@@ -148,7 +151,10 @@ async function main(): Promise<void> {
   });
   let ownedIdentity: CentralLifecycleWorker | undefined;
   try {
-    const identity = await createWorkerIdentityLifecycle({ prisma, signal: shutdown.signal });
+    const identity = await createWorkerIdentityLifecycle({
+      prisma,
+      signal: shutdown.signal,
+    });
     ownedIdentity = identity;
     const clock = new SystemClock();
     const memoryRuntime = await createMemoryKnowledgeRuntime({

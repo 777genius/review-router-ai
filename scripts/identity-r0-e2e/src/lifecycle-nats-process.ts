@@ -10,7 +10,8 @@ import { promisify } from "node:util";
 
 const execute = promisify(execFile);
 const archiveName = "nats-server-v2.15.3-linux-amd64";
-const archiveDigest = "32e18c1e78d7ef4f86e483070eef3abb2647c3d4d67e29668077c7ad81da0797";
+const archiveDigest =
+  "32e18c1e78d7ef4f86e483070eef3abb2647c3d4d67e29668077c7ad81da0797";
 const archiveBytes = 7_379_211;
 
 export interface NativeNatsProcess {
@@ -20,7 +21,10 @@ export interface NativeNatsProcess {
 }
 
 /** Fetches only the pinned official binary into a new owned TEST directory. */
-async function prepare(directory: string, signal: AbortSignal): Promise<string> {
+async function prepare(
+  directory: string,
+  signal: AbortSignal,
+): Promise<string> {
   assert.equal(process.platform, "linux");
   assert.equal(process.arch, "x64");
   const response = await fetch(
@@ -29,19 +33,39 @@ async function prepare(directory: string, signal: AbortSignal): Promise<string> 
   );
   assert.equal(response.status, 200, "Pinned NATS release must be available");
   const archive = Buffer.from(await response.arrayBuffer());
-  assert.equal(archive.byteLength, archiveBytes, "Native NATS archive size differs");
-  assert.equal(createHash("sha256").update(archive).digest("hex"), archiveDigest);
+  assert.equal(
+    archive.byteLength,
+    archiveBytes,
+    "Native NATS archive size differs",
+  );
+  assert.equal(
+    createHash("sha256").update(archive).digest("hex"),
+    archiveDigest,
+  );
   const path = join(directory, "nats-server.tar.gz");
   await writeFile(path, archive, { flag: "wx", mode: 0o600 });
   await execute(
     "tar",
-    ["-xzf", path, "-C", directory, "--strip-components=1", `${archiveName}/nats-server`],
+    [
+      "-xzf",
+      path,
+      "-C",
+      directory,
+      "--strip-components=1",
+      `${archiveName}/nats-server`,
+    ],
     { timeout: 10_000, maxBuffer: 65_536, signal },
   );
   const binary = join(directory, "nats-server");
   const stat = await lstat(binary);
-  assert.ok(stat.isFile() && !stat.isSymbolicLink() && (stat.mode & 0o111) !== 0);
-  const version = await execute(binary, ["-v"], { timeout: 5_000, maxBuffer: 4_096, signal });
+  assert.ok(
+    stat.isFile() && !stat.isSymbolicLink() && (stat.mode & 0o111) !== 0,
+  );
+  const version = await execute(binary, ["-v"], {
+    timeout: 5_000,
+    maxBuffer: 4_096,
+    signal,
+  });
   assert.equal(version.stdout.trim(), "nats-server: v2.15.3");
   return binary;
 }
@@ -51,14 +75,23 @@ function signalGroup(pid: number, signal: NodeJS.Signals | 0): boolean {
     process.kill(-pid, signal);
     return true;
   } catch (error) {
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "ESRCH") {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "ESRCH"
+    ) {
       return false;
     }
     throw new Error("Native NATS group observation failed", { cause: error });
   }
 }
 
-async function drain(pid: number, closed: () => boolean, milliseconds: number): Promise<boolean> {
+async function drain(
+  pid: number,
+  closed: () => boolean,
+  milliseconds: number,
+): Promise<boolean> {
   const deadline = performance.now() + milliseconds;
   while (!closed() || signalGroup(pid, 0)) {
     if (performance.now() >= deadline) {
@@ -73,10 +106,15 @@ async function terminate(
   child: ChildProcess,
   pid: number,
   closed: () => boolean,
-  completion: Promise<{ readonly code: number | null; readonly signal: NodeJS.Signals | null }>,
+  completion: Promise<{
+    readonly code: number | null;
+    readonly signal: NodeJS.Signals | null;
+  }>,
 ): Promise<void> {
   const requested =
-    child.exitCode === null && child.signalCode === null && signalGroup(pid, "SIGTERM");
+    child.exitCode === null &&
+    child.signalCode === null &&
+    signalGroup(pid, "SIGTERM");
   if (!(await drain(pid, closed, 10_000))) {
     signalGroup(pid, "SIGKILL");
     await drain(pid, closed, 5_000);
@@ -100,7 +138,9 @@ export async function startNativeNatsProcess(
   signal: AbortSignal,
 ): Promise<NativeNatsProcess> {
   signal.throwIfAborted();
-  const directory = await mkdtemp(join(tmpdir(), "reviewrouter-r5-nats-native-"));
+  const directory = await mkdtemp(
+    join(tmpdir(), "reviewrouter-r5-nats-native-"),
+  );
   let acquired = false;
   try {
     const binary = await prepare(directory, signal);
@@ -125,19 +165,23 @@ export async function startNativeNatsProcess(
     let closed = false;
     let outputBytes = 0;
     let invalid = false;
-    const completion = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(
-      (resolve) => {
-        child.once("error", () => {
-          invalid = true;
-        });
-        child.once("close", (code, exitSignal) => {
-          closed = true;
-          resolve({ code, signal: exitSignal });
-        });
-      },
-    );
+    const completion = new Promise<{
+      code: number | null;
+      signal: NodeJS.Signals | null;
+    }>((resolve) => {
+      child.once("error", () => {
+        invalid = true;
+      });
+      child.once("close", (code, exitSignal) => {
+        closed = true;
+        resolve({ code, signal: exitSignal });
+      });
+    });
     const observe = (chunk: unknown): void => {
-      if (!Buffer.isBuffer(chunk) || (outputBytes += chunk.length) > 1_048_576) {
+      if (
+        !Buffer.isBuffer(chunk) ||
+        (outputBytes += chunk.length) > 1_048_576
+      ) {
         invalid = true;
       }
     };
@@ -164,7 +208,12 @@ export async function startNativeNatsProcess(
     return {
       address: "nats://127.0.0.1:18222",
       assertRunning: () => {
-        assert.ok(!invalid && !closed && child.exitCode === null && child.signalCode === null);
+        assert.ok(
+          !invalid &&
+            !closed &&
+            child.exitCode === null &&
+            child.signalCode === null,
+        );
       },
       stop,
     };

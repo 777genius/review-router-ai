@@ -21,9 +21,13 @@ export interface CapturedPhase {
 
 /** Closed CI process owner; runtime logs are never copied into public evidence. */
 export async function capturePhase(input: {
-  readonly name: string; readonly executable: string; readonly args: readonly string[];
-  readonly cwd: string; readonly environment: NodeJS.ProcessEnv;
-  readonly budgetMs: number; readonly privateOutput?: boolean;
+  readonly name: string;
+  readonly executable: string;
+  readonly args: readonly string[];
+  readonly cwd: string;
+  readonly environment: NodeJS.ProcessEnv;
+  readonly budgetMs: number;
+  readonly privateOutput?: boolean;
 }): Promise<{ phase: CapturedPhase; output: string }> {
   assert.match(input.name, /^[a-z0-9-]{1,80}$/u);
   const limit = 262_144;
@@ -37,21 +41,30 @@ export async function capturePhase(input: {
   let spawnFailed = false;
   let unexpectedDescendants = false;
   const child = spawn(input.executable, [...input.args], {
-    cwd: input.cwd, env: input.environment, detached: true,
+    cwd: input.cwd,
+    env: input.environment,
+    detached: true,
     stdio: ["ignore", "pipe", "pipe"],
   });
   const signal = (name: NodeJS.Signals): void => {
     if (child.pid === undefined) return;
-    try { process.kill(-child.pid, name); }
-    catch (error) {
-      assert.ok(error instanceof Error && "code" in error && error.code === "ESRCH");
+    try {
+      process.kill(-child.pid, name);
+    } catch (error) {
+      assert.ok(
+        error instanceof Error && "code" in error && error.code === "ESRCH",
+      );
     }
   };
   const exists = (): boolean => {
     if (child.pid === undefined) return false;
-    try { process.kill(-child.pid, 0); return true; }
-    catch (error) {
-      assert.ok(error instanceof Error && "code" in error && error.code === "ESRCH");
+    try {
+      process.kill(-child.pid, 0);
+      return true;
+    } catch (error) {
+      assert.ok(
+        error instanceof Error && "code" in error && error.code === "ESRCH",
+      );
       return false;
     }
   };
@@ -77,12 +90,21 @@ export async function capturePhase(input: {
   };
   child.stdout.on("data", receive);
   child.stderr.on("data", receive);
-  const timeout = setTimeout(() => { timedOut = true; terminate(); }, input.budgetMs);
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    terminate();
+  }, input.budgetMs);
   let lastTimer: ReturnType<typeof setTimeout> | undefined;
   try {
     await new Promise<void>((resolve, reject) => {
-      child.once("error", () => { spawnFailed = true; resolve(); });
-      child.once("close", () => { closed = true; resolve(); });
+      child.once("error", () => {
+        spawnFailed = true;
+        resolve();
+      });
+      child.once("close", () => {
+        closed = true;
+        resolve();
+      });
       lastTimer = setTimeout(() => {
         forcedKill = true;
         signal("SIGKILL");
@@ -107,17 +129,26 @@ export async function capturePhase(input: {
   }
   const captured = Buffer.concat(chunks);
   let validUtf8 = true;
-  try { new TextDecoder("utf-8", { fatal: true }).decode(captured); }
-  catch { validUtf8 = false; }
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(captured);
+  } catch {
+    validUtf8 = false;
+  }
   const output = captured.toString("utf8");
   const groupDrained = !exists();
   const phase: CapturedPhase = {
-    name: input.name, exitCode: child.exitCode, signalCode: child.signalCode,
-    durationMs: Math.round(performance.now() - before), logBytes: bytes,
+    name: input.name,
+    exitCode: child.exitCode,
+    signalCode: child.signalCode,
+    durationMs: Math.round(performance.now() - before),
+    logBytes: bytes,
     captureComplete: closed && !spawnFailed && !overflow && validUtf8,
     logSha256: createHash("sha256").update(captured).digest("hex"),
     unexpectedDescendants,
-    timedOut, overflow, forcedKill, groupDrained,
+    timedOut,
+    overflow,
+    forcedKill,
+    groupDrained,
     ...(input.privateOutput === true ? {} : { log: output }),
   };
   return { phase, output };

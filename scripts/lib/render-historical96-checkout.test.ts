@@ -177,41 +177,62 @@ describe("trusted historical96 checkout reader", () => {
     { name: "main178", rows: incomingMainFull, count: 178 },
     { name: "main177", rows: incomingMainFull.slice(0, -1), count: 177 },
     { name: "main175", rows: incomingHistoricalMain175, count: 175 },
-    { name: "main174", rows: incomingHistoricalMain175.slice(0, -1), count: 174 },
-  ])("validates $name before returning the unchanged frozen historical96", ({ rows, count }) => {
-    expect(rows).toHaveLength(count);
-    if (count === 182)
-      expect(rows.slice(-6).map((row) => row.migrationName)).toEqual(joinedCheckoutMigrationNames);
-    else if (count === 178 || count === 175)
-      expect(rows.slice(-2).map((row) => row.migrationName)).toEqual(runtimeAuthorityMigrationNames);
-    else
-      expect(rows.at(-1)?.migrationName).toBe(runtimeAuthorityMigrationNames[0]);
-    reader.mockReturnValueOnce(rows);
-    const result = readRenderHistorical96CheckoutInventory();
-    expect(result).toEqual(historical);
-    expect(result).toHaveLength(96);
-    expect(manifest(result)).toBe(
-      "sha256:5faad7059a2f57055086dd1571e87706c261a486e8952334401f1d91cc41c97b",
-    );
-    expect(Object.isFrozen(result)).toBe(true);
-    expect(result.every(Object.isFrozen)).toBe(true);
-  });
+    {
+      name: "main174",
+      rows: incomingHistoricalMain175.slice(0, -1),
+      count: 174,
+    },
+  ])(
+    "validates $name before returning the unchanged frozen historical96",
+    ({ rows, count }) => {
+      expect(rows).toHaveLength(count);
+      if (count === 182)
+        expect(rows.slice(-6).map((row) => row.migrationName)).toEqual(
+          joinedCheckoutMigrationNames,
+        );
+      else if (count === 178 || count === 175)
+        expect(rows.slice(-2).map((row) => row.migrationName)).toEqual(
+          runtimeAuthorityMigrationNames,
+        );
+      else
+        expect(rows.at(-1)?.migrationName).toBe(
+          runtimeAuthorityMigrationNames[0],
+        );
+      reader.mockReturnValueOnce(rows);
+      const result = readRenderHistorical96CheckoutInventory();
+      expect(result).toEqual(historical);
+      expect(result).toHaveLength(96);
+      expect(manifest(result)).toBe(
+        "sha256:5faad7059a2f57055086dd1571e87706c261a486e8952334401f1d91cc41c97b",
+      );
+      expect(Object.isFrozen(result)).toBe(true);
+      expect(result.every(Object.isFrozen)).toBe(true);
+    },
+  );
 
   it.each(joinedCheckoutMigrationNames)(
     "refuses altered or incomplete joined182 migration %s before returning historical96",
     (migrationName) => {
       for (const rows of [
-        joinedFull.map((row) => row.migrationName === migrationName
-          ? { ...row, checksum: "0".repeat(64) } : row),
-        joinedFull.map((row) => row.migrationName === migrationName
-          ? { ...row, migrationName: row.migrationName + "_unknown" } : row),
+        joinedFull.map((row) =>
+          row.migrationName === migrationName
+            ? { ...row, checksum: "0".repeat(64) }
+            : row,
+        ),
+        joinedFull.map((row) =>
+          row.migrationName === migrationName
+            ? { ...row, migrationName: row.migrationName + "_unknown" }
+            : row,
+        ),
       ]) {
         reader.mockReturnValueOnce(rows);
         expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
           "render_schema_handoff_rejected:checkout_extension",
         );
       }
-      reader.mockReturnValueOnce(joinedFull.filter((row) => row.migrationName !== migrationName));
+      reader.mockReturnValueOnce(
+        joinedFull.filter((row) => row.migrationName !== migrationName),
+      );
       expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
         "render_historical96_checkout_rejected:count",
       );
@@ -233,7 +254,8 @@ describe("trusted historical96 checkout reader", () => {
       );
     }
     reader.mockReturnValueOnce([
-      ...joinedFull, { migrationName: "000173_unknown", checksum: "0".repeat(64) },
+      ...joinedFull,
+      { migrationName: "000173_unknown", checksum: "0".repeat(64) },
     ]);
     expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
       "render_historical96_checkout_rejected:count",
@@ -245,7 +267,8 @@ describe("trusted historical96 checkout reader", () => {
     expect(lifecycleFull.slice(0, -1)).toEqual(namespaceFull);
     expect(lifecycleFull.at(-1)).toEqual({
       migrationName: centralLifecycleInboxName,
-      checksum: "3dec8270d46d6bbb2cda45d1499031393fc12409ffee630209109eb56ccb9113",
+      checksum:
+        "3dec8270d46d6bbb2cda45d1499031393fc12409ffee630209109eb56ccb9113",
     });
     reader.mockReturnValueOnce(lifecycleFull);
     const result = readRenderHistorical96CheckoutInventory();
@@ -263,8 +286,11 @@ describe("trusted historical96 checkout reader", () => {
     if (!tail || !namespace) throw new Error("lifecycle checkout is empty");
     for (const candidate of [
       {
-        rows: lifecycleFull.map((row) => row.migrationName === centralLifecycleInboxName
-          ? { ...row, checksum: "0".repeat(64) } : row),
+        rows: lifecycleFull.map((row) =>
+          row.migrationName === centralLifecycleInboxName
+            ? { ...row, checksum: "0".repeat(64) }
+            : row,
+        ),
         reason: "render_schema_handoff_rejected:checkout_extension",
       },
       {
@@ -280,12 +306,17 @@ describe("trusted historical96 checkout reader", () => {
         reason: "render_historical96_checkout_rejected:order",
       },
       {
-        rows: [...lifecycleFull, { migrationName: "000173_unknown", checksum: "0".repeat(64) }],
+        rows: [
+          ...lifecycleFull,
+          { migrationName: "000173_unknown", checksum: "0".repeat(64) },
+        ],
         reason: "render_historical96_checkout_rejected:count",
       },
     ]) {
       reader.mockReturnValueOnce(candidate.rows);
-      expect(() => readRenderHistorical96CheckoutInventory()).toThrow(candidate.reason);
+      expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+        candidate.reason,
+      );
     }
   });
 
@@ -293,14 +324,17 @@ describe("trusted historical96 checkout reader", () => {
     gitlabInstanceExpansionName,
     ...identityCheckoutMigrationNames,
     ...applicationTailMigrationNames,
-  ])("rejects lifecycle checkout180 with missing predecessor %s", (migrationName) => {
-    reader.mockReturnValueOnce(
-      lifecycleFull.filter((row) => row.migrationName !== migrationName),
-    );
-    expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
-      "render_schema_handoff_rejected:checkout_extension",
-    );
-  });
+  ])(
+    "rejects lifecycle checkout180 with missing predecessor %s",
+    (migrationName) => {
+      reader.mockReturnValueOnce(
+        lifecycleFull.filter((row) => row.migrationName !== migrationName),
+      );
+      expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+        "render_schema_handoff_rejected:checkout_extension",
+      );
+    },
+  );
 
   it("accepts exact namespace checkout179 without changing the frozen96 manifest", () => {
     expect(namespaceFull).toHaveLength(179);

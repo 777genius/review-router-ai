@@ -51,7 +51,8 @@ async function abandonRequest(owner: CentralSessionRequest): Promise<void> {
 async function authorizationUrl(response: Response): Promise<URL | null> {
   let value: unknown = response.headers.get("location");
   if (
-    value === null && response.status === 200 &&
+    value === null &&
+    response.status === 200 &&
     response.headers.get("content-type")?.startsWith("application/json")
   ) {
     const body: unknown = await response.clone().json();
@@ -70,24 +71,37 @@ async function authorizationUrl(response: Response): Promise<URL | null> {
 export function createCentralWebAuth(
   dependencies: CentralWebAuthDependencies,
 ): WebAuthComposition {
-  const configuration = validateCentralWebAuthConfiguration(dependencies.configuration);
+  const configuration = validateCentralWebAuthConfiguration(
+    dependencies.configuration,
+  );
   if (!/^[a-f0-9]{64}$/.test(dependencies.authorityConfigurationIdentity))
     throw new Error("central_auth_authority_identity_invalid");
   if (process.env.NEXTAUTH_URL !== configuration.origin)
     throw new Error("central_auth_origin_configuration_mismatch");
-  const identity = createHash("sha256").update(JSON.stringify({
-    configuration,
-    authority: dependencies.authorityConfigurationIdentity,
-  })).digest("hex");
-  const authority = prepareCentralSessionRuntime(identity, dependencies.createAuthority);
+  const identity = createHash("sha256")
+    .update(
+      JSON.stringify({
+        configuration,
+        authority: dependencies.authorityConfigurationIdentity,
+      }),
+    )
+    .digest("hex");
+  const authority = prepareCentralSessionRuntime(
+    identity,
+    dependencies.createAuthority,
+  );
   const intents = new CentralSignInIntents(
     configuration.maximumIntents,
     configuration.intentMaxAgeSeconds,
   );
   const ownerFor = (choice: CentralLoginChoice, target: string) =>
     new CentralSessionRequest(
-      dependencies.store, authority, choice, target,
-      configuration.sessionCookie, dependencies.cancelConsent,
+      dependencies.store,
+      authority,
+      choice,
+      target,
+      configuration.sessionCookie,
+      dependencies.cancelConsent,
     );
 
   async function handleRoute(
@@ -97,13 +111,25 @@ export function createCentralWebAuth(
     const { nextauth } = await context.params;
     const callback = nextauth[0] === "callback";
     const signin = nextauth[0] === "signin" && nextauth[1] === "identity";
-    if (request.nextUrl.origin !== configuration.origin) return unavailable(400);
-    if ((callback || (nextauth[0] === "signin" && nextauth[1] !== undefined)) && nextauth[1] !== "identity")
+    if (request.nextUrl.origin !== configuration.origin)
+      return unavailable(400);
+    if (
+      (callback || (nextauth[0] === "signin" && nextauth[1] !== undefined)) &&
+      nextauth[1] !== "identity"
+    )
       return unavailable(400);
     if (callback && request.method !== "GET") return unavailable(400);
     if (signin && request.method !== "POST") return unavailable(400);
     const allowed = callback
-      ? ["code", "state", "iss", "session_state", "error", "error_description", "error_uri"]
+      ? [
+          "code",
+          "state",
+          "iss",
+          "session_state",
+          "error",
+          "error_description",
+          "error_uri",
+        ]
       : ["admission", "kc_idp_hint", "callbackUrl"];
     if (signin || callback) {
       if (request.nextUrl.search.length > 8_192) return unavailable(400);
@@ -111,17 +137,21 @@ export function createCentralWebAuth(
         if (
           !allowed.includes(key) ||
           request.nextUrl.searchParams.getAll(key).length !== 1
-        ) return unavailable(400);
+        )
+          return unavailable(400);
       }
     }
-    const choice = request.nextUrl.searchParams.get("admission") ?? "existing-bound";
+    const choice =
+      request.nextUrl.searchParams.get("admission") ?? "existing-bound";
     if (signin && choice !== "existing-bound" && choice !== "explicit-new")
       return unavailable(400);
     const hint = request.nextUrl.searchParams.get("kc_idp_hint");
     if (
-      signin && hint !== null &&
+      signin &&
+      hint !== null &&
       !Object.values(configuration.brokerHints).includes(hint)
-    ) return unavailable(400);
+    )
+      return unavailable(400);
 
     let intent;
     try {
@@ -131,9 +161,17 @@ export function createCentralWebAuth(
     } catch {
       return unavailable(401);
     }
-    const owner = ownerFor(intent?.choice ?? "existing-bound", intent?.callbackUrl ?? configuration.origin);
+    const owner = ownerFor(
+      intent?.choice ?? "existing-bound",
+      intent?.callbackUrl ?? configuration.origin,
+    );
     const target = { value: configuration.origin };
-    const options = createCentralAuthOptions(configuration, authority, owner, target);
+    const options = createCentralAuthOptions(
+      configuration,
+      authority,
+      owner,
+      target,
+    );
     try {
       // The selector belongs to this composition. Forward the same real method,
       // body, cookies and CSRF token to the public handler without that selector.
@@ -150,10 +188,12 @@ export function createCentralWebAuth(
         if (
           authorization === null ||
           authorization.origin + authorization.pathname !== expected ||
-          authorization.searchParams.get("client_id") !== configuration.clientId ||
+          authorization.searchParams.get("client_id") !==
+            configuration.clientId ||
           authorization.searchParams.get("redirect_uri") !==
             configuration.origin + "/api/auth/callback/identity"
-        ) return unavailable(401);
+        )
+          return unavailable(401);
         const state = authorization.searchParams.get("state") ?? "";
         if (choice !== "existing-bound" && choice !== "explicit-new")
           return unavailable(400);
@@ -177,8 +217,10 @@ export function createCentralWebAuth(
       if (!(await owner.finish(true)) || !owner.canDeliver())
         throw new Error("central_session_unavailable");
       const facts = owner.authenticatedRead();
-      if ((session !== null && (!session.user || facts === null)) ||
-          (session === null && facts !== null))
+      if (
+        (session !== null && (!session.user || facts === null)) ||
+        (session === null && facts !== null)
+      )
         throw new Error("central_session_principal_unavailable");
       return {
         session,

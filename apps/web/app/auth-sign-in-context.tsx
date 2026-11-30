@@ -3,7 +3,8 @@
 import { createContext, useContext } from "react";
 import type { WebAuthPublicConfiguration } from "../src/auth/composition";
 
-const AuthSignInConfiguration = createContext<WebAuthPublicConfiguration | null>(null);
+const AuthSignInConfiguration =
+  createContext<WebAuthPublicConfiguration | null>(null);
 
 /** Public navigation capabilities only; this context carries no session authority. */
 export function AuthSignInProvider({
@@ -22,6 +23,7 @@ export function AuthSignInProvider({
 
 export function useAuthSignInConfiguration(): WebAuthPublicConfiguration {
   const configuration = useContext(AuthSignInConfiguration);
-  if (configuration === null) throw new Error("auth_signin_configuration_unavailable");
+  if (configuration === null)
+    throw new Error("auth_signin_configuration_unavailable");
   return configuration;
 }

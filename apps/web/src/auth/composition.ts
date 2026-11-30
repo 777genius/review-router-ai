@@ -33,6 +33,9 @@ export type WebAuthPublicConfiguration =
 export interface WebAuthComposition {
   environment(): AuthEnvironmentStatus;
   publicConfiguration(): WebAuthPublicConfiguration;
-  handleRoute(request: NextRequest, context: AuthRouteContext): Promise<Response>;
+  handleRoute(
+    request: NextRequest,
+    context: AuthRouteContext,
+  ): Promise<Response>;
   readSession(): Promise<WebAuthSession>;
 }

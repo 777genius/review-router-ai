@@ -98,7 +98,9 @@ export async function createCentralSessionTestDatabase(
       name,
       sql,
       prisma,
-      store: new PrismaCentralSessionStore(prisma, { consumerId: centralTestConsumerId }),
+      store: new PrismaCentralSessionStore(prisma, {
+        consumerId: centralTestConsumerId,
+      }),
       close,
     };
   } catch (error) {

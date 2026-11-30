@@ -46,7 +46,8 @@ function createTestAuthority(): CentralSessionAuthorityPort {
       return {
         facts,
         valid: () => proofs.live(admission.liveProof),
-        reserve: (digest, issued) => proofs.reserve(digest, issued, admission.liveProof),
+        reserve: (digest, issued) =>
+          proofs.reserve(digest, issued, admission.liveProof),
       };
     },
     use: (digest, facts) => proofs.use(digest, facts),
@@ -59,30 +60,37 @@ function createTestAuthority(): CentralSessionAuthorityPort {
  * inside the isolated TEST checkout. It does not select a production profile.
  */
 export function createActualWebTestAuth() {
-  const database = databaseUrl("RR_R0_DATABASE_URL", "review_router_identity_r0_test");
+  const database = databaseUrl(
+    "RR_R0_DATABASE_URL",
+    "review_router_identity_r0_test",
+  );
   assert.equal(process.env.DATABASE_URL, database);
   assert.equal(process.env.NEXTAUTH_URL, origin);
   const secret = required("RR_R0_AUTH_SECRET");
   const clientSecret = required("RR_R0_CLIENT_SECRET");
   assert.equal(process.env.AUTH_SECRET, secret);
-  const authorityConfigurationIdentity = createHash("sha256").update(JSON.stringify({
-    kind: "review-router-actual-web-test-v1",
-    identitySource,
-    database,
-    identityOrigin,
-    authorityId,
-    incarnation,
-    consumerId,
-    policyId,
-    localSessionMilliseconds,
-    clockUncertaintyMilliseconds,
-    maximumStatusAgeMilliseconds: 60_000,
-    maximumLiveSessions: 32,
-    issuer,
-    clientId,
-    clientSecret,
-    secret,
-  })).digest("hex");
+  const authorityConfigurationIdentity = createHash("sha256")
+    .update(
+      JSON.stringify({
+        kind: "review-router-actual-web-test-v1",
+        identitySource,
+        database,
+        identityOrigin,
+        authorityId,
+        incarnation,
+        consumerId,
+        policyId,
+        localSessionMilliseconds,
+        clockUncertaintyMilliseconds,
+        maximumStatusAgeMilliseconds: 60_000,
+        maximumLiveSessions: 32,
+        issuer,
+        clientId,
+        clientSecret,
+        secret,
+      }),
+    )
+    .digest("hex");
   const databaseOwner = getPrisma();
   return createCentralWebAuth({
     configuration: {

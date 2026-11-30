@@ -3,11 +3,13 @@ import type { NextAuthOptions, Session } from "next-auth";
 import { createNativeWebAuth } from "./native-composition";
 
 const library = vi.hoisted(() => ({
-  read: vi.fn<(options: NextAuthOptions) => Promise<Pick<Session, "user"> | null>>(),
+  read: vi.fn<
+    (options: NextAuthOptions) => Promise<Pick<Session, "user"> | null>
+  >(),
 }));
 
 vi.mock("next-auth", async (importOriginal) => ({
-  ...await importOriginal<typeof import("next-auth")>(),
+  ...(await importOriginal<typeof import("next-auth")>()),
   getServerSession: library.read,
 }));
 
@@ -25,7 +27,10 @@ const options: NextAuthOptions = {
  * This unit control is not actual Next/crypto verification; real Web/R4 remains
  * the owning library/browser gate.
  */
-function projectedRead(exp: number | undefined, projectedExpiry = expiry): void {
+function projectedRead(
+  exp: number | undefined,
+  projectedExpiry = expiry,
+): void {
   library.read.mockImplementationOnce(async (configuration) => {
     const callback = configuration.callbacks?.session;
     if (callback === undefined) throw new Error("session_callback_missing");
@@ -94,15 +99,18 @@ describe("native Web session authority after public RSC projection", () => {
     ["fractional", expiry + 0.5],
     ["nonpositive", 0],
     ["unsafe milliseconds", Number.MAX_SAFE_INTEGER],
-  ])("refuses a %s trusted expiry rather than substituting the presentation", async (_name, value) => {
-    // The table's two columns are narrowed without coercing caller input.
-    if (typeof value !== "number" && value !== undefined)
-      throw new Error("invalid_unit_expiry_fixture");
-    projectedRead(value, expiry + 86_400);
-    const read = await createNativeWebAuth(options).readSession();
+  ])(
+    "refuses a %s trusted expiry rather than substituting the presentation",
+    async (_name, value) => {
+      // The table's two columns are narrowed without coercing caller input.
+      if (typeof value !== "number" && value !== undefined)
+        throw new Error("invalid_unit_expiry_fixture");
+      projectedRead(value, expiry + 86_400);
+      const read = await createNativeWebAuth(options).readSession();
 
-    expect(read.authority?.valid()).toBe(false);
-  });
+      expect(read.authority?.valid()).toBe(false);
+    },
+  );
 
   it("preserves the existing session callback and its failure", async () => {
     const failure = new Error("owned_session_callback_failed");
@@ -116,7 +124,9 @@ describe("native Web session authority after public RSC projection", () => {
     };
     projectedRead(expiry);
 
-    await expect(createNativeWebAuth(withCallback).readSession()).rejects.toBe(failure);
+    await expect(createNativeWebAuth(withCallback).readSession()).rejects.toBe(
+      failure,
+    );
   });
 
   it("does not create authority for a signed-out library result", async () => {

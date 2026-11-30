@@ -24,7 +24,9 @@ export interface OwnedCentralLifecycleDelivery extends CentralLifecycleDeliveryP
 /** Checked-in native construction has no central authority activation or deployment policy. */
 export function createNativeCentralLifecycleWorker(): CentralLifecycleWorker {
   return {
-    async runMaintenance() { return "not-configured"; },
+    async runMaintenance() {
+      return "not-configured";
+    },
     async close() {},
   };
 }
@@ -52,7 +54,10 @@ export function createCentralLifecycleWorker(input: {
   async function consume(): Promise<"idle" | "acknowledged"> {
     try {
       const result = await consumeCentralLifecycle({
-        authority: input.authority, delivery: input.delivery, store: input.store, signal,
+        authority: input.authority,
+        delivery: input.delivery,
+        store: input.store,
+        signal,
       });
       if (result === "acknowledged") unresolved = undefined;
       if (result === "idle" && unresolved !== undefined) throw unresolved;
@@ -60,7 +65,9 @@ export function createCentralLifecycleWorker(input: {
     } catch (error) {
       // Only this closed public category reaches the existing worker diagnostics.
       unresolved = new CentralLifecycleFailure(
-        error instanceof CentralLifecycleFailure ? error.reason : "delivery-incomplete",
+        error instanceof CentralLifecycleFailure
+          ? error.reason
+          : "delivery-incomplete",
       );
       throw unresolved;
     }
@@ -69,16 +76,21 @@ export function createCentralLifecycleWorker(input: {
   return {
     runMaintenance() {
       if (closing !== undefined || signal.aborted) {
-        return Promise.reject(new CentralLifecycleFailure("delivery-incomplete"));
+        return Promise.reject(
+          new CentralLifecycleFailure("delivery-incomplete"),
+        );
       }
-      pending ??= consume().finally(() => { pending = undefined; });
+      pending ??= consume().finally(() => {
+        pending = undefined;
+      });
       return pending;
     },
     close() {
       closing ??= (async () => {
         stop.abort();
         const resources = await Promise.allSettled([
-          input.delivery.close(), input.authority.close(),
+          input.delivery.close(),
+          input.authority.close(),
         ]);
         // The batch owner reports the actual failed delivery. Close still joins it.
         await pending?.catch(() => undefined);

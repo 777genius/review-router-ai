@@ -76,7 +76,9 @@ function SourceSignInButton({
       onClick={() => {
         setPending(true);
         if (configuration.kind === "central") {
-          window.location.assign("/auth/signin?" + new URLSearchParams({ callbackUrl }));
+          window.location.assign(
+            "/auth/signin?" + new URLSearchParams({ callbackUrl }),
+          );
           return;
         }
         startSourceSignIn(provider, callbackUrl, () => {
@@ -84,8 +86,19 @@ function SourceSignInButton({
         });
       }}
     >
-      {pending ? <ButtonPendingLabel label={configuration.kind === "central" ? "Opening sign-in..." : pendingLabel} />
-        : configuration.kind === "central" ? "Sign in" : children}
+      {pending ? (
+        <ButtonPendingLabel
+          label={
+            configuration.kind === "central"
+              ? "Opening sign-in..."
+              : pendingLabel
+          }
+        />
+      ) : configuration.kind === "central" ? (
+        "Sign in"
+      ) : (
+        children
+      )}
     </Button>
   );
 }
@@ -118,7 +131,9 @@ export function GitHubSignInInlineButton({
       onClick={() => {
         setPending(true);
         if (configuration.kind === "central") {
-          window.location.assign("/auth/signin?" + new URLSearchParams({ callbackUrl }));
+          window.location.assign(
+            "/auth/signin?" + new URLSearchParams({ callbackUrl }),
+          );
           return;
         }
         startSourceSignIn("github", callbackUrl, () => {
@@ -132,10 +147,16 @@ export function GitHubSignInInlineButton({
             aria-hidden="true"
             className="h-3 w-3 animate-spin rounded-full border-2 border-current border-r-transparent"
           />
-          <span>{configuration.kind === "central" ? "Opening sign-in..." : "Opening GitHub..."}</span>
+          <span>
+            {configuration.kind === "central"
+              ? "Opening sign-in..."
+              : "Opening GitHub..."}
+          </span>
         </span>
+      ) : configuration.kind === "central" ? (
+        "Sign in"
       ) : (
-        configuration.kind === "central" ? "Sign in" : children
+        children
       )}
     </button>
   );

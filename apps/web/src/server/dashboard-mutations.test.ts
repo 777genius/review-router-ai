@@ -41,7 +41,9 @@ vi.mock("next-auth", async (importOriginal) => ({
     const projected = await callback({
       session: {
         ...session,
-        expires: new Date((mocks.nativeExpirySeconds + 86_400) * 1_000).toISOString(),
+        expires: new Date(
+          (mocks.nativeExpirySeconds + 86_400) * 1_000,
+        ).toISOString(),
       },
       token: {
         exp: mocks.nativeExpirySeconds,
@@ -622,7 +624,11 @@ describe("dashboard repository mutations", () => {
     mocks.getValidGitHubUserAccessToken.mockImplementationOnce(async () => {
       refreshStarted?.();
       await held;
-      return { status: "ready", accessToken: "ghu_expired_authority", refreshed: true };
+      return {
+        status: "ready",
+        accessToken: "ghu_expired_authority",
+        refreshed: true,
+      };
     });
 
     let outcome: Promise<void> | undefined;
@@ -660,7 +666,9 @@ describe("dashboard repository mutations", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    const octokit = await createGitHubUserOctokit(await readNativeActorForTest());
+    const octokit = await createGitHubUserOctokit(
+      await readNativeActorForTest(),
+    );
 
     await expect(
       octokit.request("PUT /repos/{owner}/{repo}/contents/{path}", {
@@ -745,9 +753,11 @@ describe("dashboard repository mutations", () => {
         githubLogin: "maintainer",
       },
     });
-    const localUserRead = vi.fn().mockRejectedValue(
-      new Error("native_cache_fixture_must_use_external_identity"),
-    );
+    const localUserRead = vi
+      .fn()
+      .mockRejectedValue(
+        new Error("native_cache_fixture_must_use_external_identity"),
+      );
     mocks.getPrisma.mockReturnValue({
       user: { findUnique: localUserRead },
       userExternalIdentity: { findUnique: defaultRead },

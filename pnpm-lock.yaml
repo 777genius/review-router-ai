@@ -546,6 +546,9 @@ importers:
       '@reviewrouter/features-audit-log':
         specifier: workspace:*
         version: link:../../packages/features/audit-log
+      '@reviewrouter/features-auth':
+        specifier: workspace:*
+        version: link:../../packages/features/auth
       '@reviewrouter/features-conflict-review':
         specifier: workspace:*
         version: link:../../packages/features/conflict-review

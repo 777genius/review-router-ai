@@ -8,20 +8,35 @@ import { origin, required, identitySource } from "./config.ts";
 import { command, ready, start, type OwnedProcess } from "./process.ts";
 import { session, token, missingEmail } from "./browser.ts";
 import {
-  reviewActualWebSource, materializeActualWebSource, sourceTree, verifyFiles,
-  type MaterializedWebSource, type SourceFile,
+  reviewActualWebSource,
+  materializeActualWebSource,
+  sourceTree,
+  verifyFiles,
+  type MaterializedWebSource,
+  type SourceFile,
 } from "./actual-web-source.ts";
-import { verifyActualWebPrerequisites, processEnvironment } from "./actual-web-prerequisites.ts";
+import {
+  verifyActualWebPrerequisites,
+  processEnvironment,
+} from "./actual-web-prerequisites.ts";
 import { runNativeWebBaseline, sourceAfterNext } from "./actual-web-custody.ts";
 import { prepareActualWebEnvironment } from "./actual-web-environment.ts";
 import { actualWebCases, exerciseActualWeb } from "./actual-web-browser.ts";
-import { openActualWebContext, type ActualWebContext } from "./actual-web-context.ts";
+import {
+  openActualWebContext,
+  type ActualWebContext,
+} from "./actual-web-context.ts";
 import { loginThroughUi, readActualSession } from "./actual-web-protocol.ts";
 import {
-  ordinaryLifecycleCases, prepareOrdinaryLifecycleFixture,
-  type OrdinaryLifecycleFixture, type OrdinaryLifecycleExerciseResult,
+  ordinaryLifecycleCases,
+  prepareOrdinaryLifecycleFixture,
+  type OrdinaryLifecycleFixture,
+  type OrdinaryLifecycleExerciseResult,
 } from "./lifecycle-fixture.ts";
-import { actualWebFailure, sealActualWebArtifact } from "./actual-web-evidence.ts";
+import {
+  actualWebFailure,
+  sealActualWebArtifact,
+} from "./actual-web-evidence.ts";
 
 async function run(): Promise<void> {
   const fixture = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -37,7 +52,8 @@ async function run(): Promise<void> {
   const screens = join(output, "public/screens");
   await mkdir(screens, { recursive: true, mode: 0o700 });
   const signalOwner = new AbortController();
-  const interrupt = (): void => signalOwner.abort(new Error("actual_web_interrupted"));
+  const interrupt = (): void =>
+    signalOwner.abort(new Error("actual_web_interrupted"));
   const timeout = setTimeout(interrupt, 1_200_000);
   timeout.unref();
   process.once("SIGINT", interrupt);
@@ -54,9 +70,13 @@ async function run(): Promise<void> {
   let source: MaterializedWebSource | undefined;
   let finalFiles: readonly SourceFile[] | undefined;
   let baseline: Awaited<ReturnType<typeof runNativeWebBaseline>> | undefined;
-  let environment: Awaited<ReturnType<typeof prepareActualWebEnvironment>> | undefined;
+  let environment:
+    | Awaited<ReturnType<typeof prepareActualWebEnvironment>>
+    | undefined;
   let lifecycle: OrdinaryLifecycleFixture | undefined;
-  let webObservations: Awaited<ReturnType<typeof exerciseActualWeb>> | undefined;
+  let webObservations:
+    | Awaited<ReturnType<typeof exerciseActualWeb>>
+    | undefined;
   let workerEvidence: OrdinaryLifecycleExerciseResult | undefined;
   let workerBrowser: ReturnType<ActualWebContext["observations"]> | undefined;
   let runtimeLeaf: { bytes: number; sha256: string } | undefined;
@@ -64,7 +84,9 @@ async function run(): Promise<void> {
   const complete = (name: string): void => {
     assert.ok(!completed.includes(name));
     completed.push(name);
-    process.stdout.write(JSON.stringify({ actualHostCase: name, result: "passed" }) + "\n");
+    process.stdout.write(
+      JSON.stringify({ actualHostCase: name, result: "passed" }) + "\n",
+    );
   };
   try {
     const reviewed = await reviewActualWebSource(manifestPath, manifestDigest);
@@ -73,41 +95,107 @@ async function run(): Promise<void> {
     const javaHome = resolve(required("JAVA_HOME"));
     stage = "native-prerequisites";
     const versions = await verifyActualWebPrerequisites({
-      root, fixture, producer, keycloak, javaHome, logs, signal,
+      root,
+      fixture,
+      producer,
+      keycloak,
+      javaHome,
+      logs,
+      signal,
     });
     stage = "auth-native-build";
-    await command("pnpm", ["--filter", "@reviewrouter/features-auth", "build"],
-      root, join(logs, "auth-native-build.log"), processEnvironment(root), 180_000, signal);
-    const leaf = await readFile(join(root, "packages/features/auth/dist/native/central-session-runtime.js"));
-    runtimeLeaf = { bytes: leaf.length, sha256: createHash("sha256").update(leaf).digest("hex") };
+    await command(
+      "pnpm",
+      ["--filter", "@reviewrouter/features-auth", "build"],
+      root,
+      join(logs, "auth-native-build.log"),
+      processEnvironment(root),
+      180_000,
+      signal,
+    );
+    const leaf = await readFile(
+      join(
+        root,
+        "packages/features/auth/dist/native/central-session-runtime.js",
+      ),
+    );
+    runtimeLeaf = {
+      bytes: leaf.length,
+      sha256: createHash("sha256").update(leaf).digest("hex"),
+    };
     assert.ok(runtimeLeaf.bytes > 0 && runtimeLeaf.bytes < 65_536);
     stage = "native-Web-baseline";
-    baseline = await runNativeWebBaseline({ reviewed, output: logs, logs, signal });
+    baseline = await runNativeWebBaseline({
+      reviewed,
+      output: logs,
+      logs,
+      signal,
+    });
     complete("native-Web-original-JWT-and-SCM-baseline");
 
     stage = "lifecycle-fixture";
-    lifecycle = await prepareOrdinaryLifecycleFixture({ root, producer, logs, signal });
+    lifecycle = await prepareOrdinaryLifecycleFixture({
+      root,
+      producer,
+      logs,
+      signal,
+    });
     const lifecycleOwner = lifecycle;
-    cleanups.push({ name: "lifecycle-fixture", close: () => lifecycleOwner.close() });
+    cleanups.push({
+      name: "lifecycle-fixture",
+      close: () => lifecycleOwner.close(),
+    });
     stage = "full-schema-and-authority";
     environment = await prepareActualWebEnvironment({
-      reviewed, producer, keycloak, javaHome, logs, signal, lifecycle,
+      reviewed,
+      producer,
+      keycloak,
+      javaHome,
+      logs,
+      signal,
+      lifecycle,
       authorityPostgresVersion: versions.authorityPostgresVersion,
     });
     const authorityOwner = environment;
-    cleanups.push({ name: "authority-environment", close: () => authorityOwner.close() });
+    cleanups.push({
+      name: "authority-environment",
+      close: () => authorityOwner.close(),
+    });
     process.env.RR_R0_USER_PASSWORD = environment.password;
     stage = "two-host-materialization";
     source = await materializeActualWebSource(reviewed);
     stage = "actual-Web-owning-build";
-    await command("pnpm", ["--filter", "@reviewrouter/web", "run", "build", "--webpack"],
-      root, join(logs, "actual-web-build.log"), environment.environment, 600_000, signal);
+    await command(
+      "pnpm",
+      ["--filter", "@reviewrouter/web", "run", "build", "--webpack"],
+      root,
+      join(logs, "actual-web-build.log"),
+      environment.environment,
+      600_000,
+      signal,
+    );
     finalFiles = await sourceAfterNext(root, source.materializedFiles);
-    const launchWeb = (log: string) => start(process.execPath, [
-      "--import", join(root, "scripts/provider-setup-visual/identity-connections-network.ts"),
-      join(root, "node_modules/next/dist/bin/next"), "start",
-      "--hostname", "127.0.0.1", "--port", "18184",
-    ], join(root, "apps/web"), join(logs, log), authorityOwner.environment, "next");
+    const launchWeb = (log: string) =>
+      start(
+        process.execPath,
+        [
+          "--import",
+          join(
+            root,
+            "scripts/provider-setup-visual/identity-connections-network.ts",
+          ),
+          join(root, "node_modules/next/dist/bin/next"),
+          "start",
+          "--hostname",
+          "127.0.0.1",
+          "--port",
+          "18184",
+        ],
+        join(root, "apps/web"),
+        join(logs, log),
+        authorityOwner.environment,
+        "next",
+      );
     stage = "actual-Web-start";
     web = await launchWeb("actual-web.log");
     cleanups.push({
@@ -122,15 +210,20 @@ async function run(): Promise<void> {
     });
     await ready(origin + "/api/auth/providers", web, signal);
     browser = await chromium.launch({
-      executablePath: required("RR_R0_BROWSER_EXECUTABLE"), headless: true,
+      executablePath: required("RR_R0_BROWSER_EXECUTABLE"),
+      headless: true,
       args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
     });
     const browserOwner = browser;
     cleanups.push({ name: "Chromium", close: () => browserOwner.close() });
     stage = "actual-Web-cases";
     webObservations = await exerciseActualWeb({
-      browser, database: environment.database,
-      authorityDatabase: environment.authorityDatabase, screens, signal, complete,
+      browser,
+      database: environment.database,
+      authorityDatabase: environment.authorityDatabase,
+      screens,
+      signal,
+      complete,
       async restart() {
         assert.ok(web !== undefined && web.child.pid !== undefined);
         const prior = web;
@@ -143,28 +236,47 @@ async function run(): Promise<void> {
         await ready(origin + "/api/auth/providers", web, signal, 10_000);
       },
     });
-    assert.deepEqual(completed, ["native-Web-original-JWT-and-SCM-baseline", ...actualWebCases]);
+    assert.deepEqual(completed, [
+      "native-Web-original-JWT-and-SCM-baseline",
+      ...actualWebCases,
+    ]);
 
     stage = "actual-worker-admission";
     const workerLog = join(logs, "actual-worker.log");
     const contextOwner = await openActualWebContext(browser);
     let workerFailure: { error: unknown } | undefined;
     try {
-      const { page, callbackStatus } = await loginThroughUi(contextOwner.context, "existing-bound");
+      const { page, callbackStatus } = await loginThroughUi(
+        contextOwner.context,
+        "existing-bound",
+      );
       assert.equal(callbackStatus, 302);
       const cookie = await token(contextOwner.context);
       const original = await session(environment.database, cookie);
-      missingEmail(await readActualSession(contextOwner.context), original.expires_at);
+      missingEmail(
+        await readActualSession(contextOwner.context),
+        original.expires_at,
+      );
       // Finish the genuine callback before worker intake can establish a pending
       // lifecycle floor. The original finite deadline is never extended.
       stage = "actual-worker-start";
-      worker = await start("pnpm", ["exec", "tsx", "apps/worker/src/worker.ts"],
-        root, workerLog, { ...environment.environment, ...lifecycle.workerEnvironment });
+      worker = await start(
+        "pnpm",
+        ["exec", "tsx", "apps/worker/src/worker.ts"],
+        root,
+        workerLog,
+        { ...environment.environment, ...lifecycle.workerEnvironment },
+      );
       const workerOwner = worker;
-      cleanups.push({ name: "actual-worker-process", close: () => workerOwner.stop() });
+      cleanups.push({
+        name: "actual-worker-process",
+        close: () => workerOwner.stop(),
+      });
       stage = "actual-worker-cases";
       workerEvidence = await lifecycle.exercise({
-        worker, workerLog, database: environment.database,
+        worker,
+        workerLog,
+        database: environment.database,
         producerDatabase: required("RR_R0_IDENTITY_DATABASE_URL"),
         tokenDigest: original.token_digest,
         async assertWebDenied() {
@@ -172,7 +284,11 @@ async function run(): Promise<void> {
           // deny the very same original opaque session.
           assert.equal(await token(contextOwner.context), cookie);
           await page.goto(origin + "/connections");
-          await page.getByText("Sign in to manage your source connections.", { exact: true }).waitFor();
+          await page
+            .getByText("Sign in to manage your source connections.", {
+              exact: true,
+            })
+            .waitFor();
           assert.equal(await token(contextOwner.context), cookie);
         },
       });
@@ -180,13 +296,15 @@ async function run(): Promise<void> {
       assert.equal(workerEvidence.originalSessionFactsUnchanged, true);
       for (const name of ordinaryLifecycleCases) complete(name);
       assert.deepEqual(await readActualSession(contextOwner.context), {});
-    } catch (error) { workerFailure = { error }; }
-    finally {
+    } catch (error) {
+      workerFailure = { error };
+    } finally {
       const closed = await Promise.allSettled([contextOwner.close()]);
       workerBrowser = contextOwner.observations();
       if (workerFailure === undefined) {
         const failed = closed.find((result) => result.status === "rejected");
-        if (failed?.status === "rejected") workerFailure = { error: failed.reason };
+        if (failed?.status === "rejected")
+          workerFailure = { error: failed.reason };
       }
     }
     if (workerFailure !== undefined) throw workerFailure.error;
@@ -198,15 +316,21 @@ async function run(): Promise<void> {
     }
     assert.equal(await readFile(environment.networkLog, "utf8"), "");
     assert.deepEqual(completed, [
-      "native-Web-original-JWT-and-SCM-baseline", ...actualWebCases, ...ordinaryLifecycleCases,
+      "native-Web-original-JWT-and-SCM-baseline",
+      ...actualWebCases,
+      ...ordinaryLifecycleCases,
     ]);
-  } catch (error) { failure = actualWebFailure(stage, error); }
-  finally {
+  } catch (error) {
+    failure = actualWebFailure(stage, error);
+  } finally {
     for (const owner of [...cleanups].reverse()) {
       const result = await Promise.allSettled([owner.close()]);
       const outcome = result[0];
       assert.ok(outcome !== undefined);
-      cleanup.push({ service: owner.name, passed: outcome.status === "fulfilled" });
+      cleanup.push({
+        service: owner.name,
+        passed: outcome.status === "fulfilled",
+      });
       if (outcome.status === "rejected" && failure === undefined)
         failure = actualWebFailure("cleanup", outcome.reason);
     }
@@ -220,47 +344,90 @@ async function run(): Promise<void> {
     if (source !== undefined && finalFiles !== undefined) {
       await verifyFiles(root, finalFiles);
       assert.deepEqual(await sourceAfterNext(root, finalFiles), finalFiles);
-      const leaf = await readFile(join(root, "packages/features/auth/dist/native/central-session-runtime.js"));
-      assert.deepEqual({
-        bytes: leaf.length, sha256: createHash("sha256").update(leaf).digest("hex"),
-      }, runtimeLeaf);
-      await writeFile(join(output, "source-after.json"), JSON.stringify({
-        sourceTree: sourceTree(finalFiles), files: finalFiles,
-      }, null, 2) + "\n", { flag: "wx", mode: 0o600 });
-    } else if (failure === undefined) throw new Error("actual_web_source_custody_incomplete");
-  } catch (error) { failure ??= actualWebFailure("source-custody", error); }
-  if (signal.aborted) failure ??= { stage: "interruption", errorClass: "Error" };
-  const passed = failure === undefined && cleanup.every((item) => item.passed) &&
-    source !== undefined && finalFiles !== undefined && workerEvidence !== undefined;
+      const leaf = await readFile(
+        join(
+          root,
+          "packages/features/auth/dist/native/central-session-runtime.js",
+        ),
+      );
+      assert.deepEqual(
+        {
+          bytes: leaf.length,
+          sha256: createHash("sha256").update(leaf).digest("hex"),
+        },
+        runtimeLeaf,
+      );
+      await writeFile(
+        join(output, "source-after.json"),
+        JSON.stringify(
+          {
+            sourceTree: sourceTree(finalFiles),
+            files: finalFiles,
+          },
+          null,
+          2,
+        ) + "\n",
+        { flag: "wx", mode: 0o600 },
+      );
+    } else if (failure === undefined)
+      throw new Error("actual_web_source_custody_incomplete");
+  } catch (error) {
+    failure ??= actualWebFailure("source-custody", error);
+  }
+  if (signal.aborted)
+    failure ??= { stage: "interruption", errorClass: "Error" };
+  const passed =
+    failure === undefined &&
+    cleanup.every((item) => item.passed) &&
+    source !== undefined &&
+    finalFiles !== undefined &&
+    workerEvidence !== undefined;
   await sealActualWebArtifact(output, {
-    schemaVersion: 1, actualHost: passed ? "passed" : "failed",
-    source: source === undefined ? null : {
-      commit: source.manifest.commit, originalTree: source.manifest.tree,
-      materializedTree: sourceTree(source.materializedFiles),
-      observedTree: finalFiles === undefined ? null : sourceTree(finalFiles),
-      fileCount: source.manifest.files.length, reviewedManifestSha256: source.manifestDigest,
-    },
+    schemaVersion: 1,
+    actualHost: passed ? "passed" : "failed",
+    source:
+      source === undefined
+        ? null
+        : {
+            commit: source.manifest.commit,
+            originalTree: source.manifest.tree,
+            materializedTree: sourceTree(source.materializedFiles),
+            observedTree:
+              finalFiles === undefined ? null : sourceTree(finalFiles),
+            fileCount: source.manifest.files.length,
+            reviewedManifestSha256: source.manifestDigest,
+          },
     identityCommit: identitySource,
     actualWebMode: "apps/web:webpack-build-and-start",
     actualWebNodeEnvironment: "test",
     nativeBaselineNodeEnvironment: "development",
     nativeBaselineMode: "apps/web:existing-webpack-development-fixture",
-    nativeBaseline: baseline ?? null, runtimeLeaf: runtimeLeaf ?? null,
+    nativeBaseline: baseline ?? null,
+    runtimeLeaf: runtimeLeaf ?? null,
     migrations: environment?.migrations ?? null,
-    requiredCases: ["native-Web-original-JWT-and-SCM-baseline", ...actualWebCases, ...ordinaryLifecycleCases],
-    completedCases: completed, browserObservations: webObservations ?? null,
-    worker: workerEvidence ?? null, workerBrowser: workerBrowser ?? null,
-    cleanup, authorityShutdown: environment?.shutdown ?? [],
+    requiredCases: [
+      "native-Web-original-JWT-and-SCM-baseline",
+      ...actualWebCases,
+      ...ordinaryLifecycleCases,
+    ],
+    completedCases: completed,
+    browserObservations: webObservations ?? null,
+    worker: workerEvidence ?? null,
+    workerBrowser: workerBrowser ?? null,
+    cleanup,
+    authorityShutdown: environment?.shutdown ?? [],
     failure: failure ?? null,
     databaseDisposal: "outer-isolated-service-owner-must-verify",
-    productionActivation: false, externalSocialBrokersQualified: false,
+    productionActivation: false,
+    externalSocialBrokersQualified: false,
     visualInspection: "pending-actual-image-review",
   });
   if (!passed) throw new Error("actual_host_qualification_failed");
 }
 
-try { await run(); }
-catch {
+try {
+  await run();
+} catch {
   process.stderr.write('{"actualHost":"failed","rawErrorRetained":false}\n');
   process.exitCode = 1;
 }

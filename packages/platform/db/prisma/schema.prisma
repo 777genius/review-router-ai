@@ -5299,44 +5299,44 @@ model GitHubWebhookRecoveryIntent {
 }
 
 model CentralLifecycleFloor {
-  authorityId             String   @db.VarChar(128)
-  authorityIncarnation    String   @db.VarChar(128)
-  accountId               String   @db.VarChar(128)
-  consumerId              String   @db.VarChar(128)
-  accountRevision         BigInt
-  securityEpoch           BigInt
-  attachmentGeneration    BigInt
-  appliedAccountRevision  BigInt?
-  eligibility             String?
-  statusAccountRevision   BigInt?
-  authenticationCutoff    DateTime? @db.Timestamptz(3)
-  reattachmentCutoff      DateTime? @db.Timestamptz(3)
-  statusObservedAt        DateTime? @db.Timestamptz(3)
-  createdAt               DateTime @db.Timestamptz(3)
-  factsRecordedAt         DateTime @db.Timestamptz(3)
-  inbox                   CentralLifecycleInbox[]
+  authorityId            String                  @db.VarChar(128)
+  authorityIncarnation   String                  @db.VarChar(128)
+  accountId              String                  @db.VarChar(128)
+  consumerId             String                  @db.VarChar(128)
+  accountRevision        BigInt
+  securityEpoch          BigInt
+  attachmentGeneration   BigInt
+  appliedAccountRevision BigInt?
+  eligibility            String?
+  statusAccountRevision  BigInt?
+  authenticationCutoff   DateTime?               @db.Timestamptz(3)
+  reattachmentCutoff     DateTime?               @db.Timestamptz(3)
+  statusObservedAt       DateTime?               @db.Timestamptz(3)
+  createdAt              DateTime                @db.Timestamptz(3)
+  factsRecordedAt        DateTime                @db.Timestamptz(3)
+  inbox                  CentralLifecycleInbox[]
 
   @@id([authorityId, authorityIncarnation, accountId])
   @@unique([authorityId, authorityIncarnation, accountId, consumerId], map: "CentralLifecycleFloor_consumer_key")
 }
 
 model CentralLifecycleInbox {
-  authorityId             String   @db.VarChar(128)
-  authorityIncarnation    String   @db.VarChar(128)
-  eventId                 String   @db.VarChar(36)
-  accountId               String   @db.VarChar(128)
-  consumerId              String   @db.VarChar(128)
-  contractName            String
-  contractVersion         Int
-  kind                    String
-  accountRevision         BigInt
-  securityEpoch           BigInt
-  attachmentGeneration    BigInt
-  occurredAt              DateTime @db.Timestamptz(3)
-  receivedAt              DateTime @db.Timestamptz(3)
-  appliedAt               DateTime? @db.Timestamptz(3)
-  appliedAccountRevision  BigInt?
-  floor                   CentralLifecycleFloor @relation(fields: [authorityId, authorityIncarnation, accountId, consumerId], references: [authorityId, authorityIncarnation, accountId, consumerId], onDelete: Restrict, onUpdate: Restrict, map: "CentralLifecycleInbox_floor_fkey")
+  authorityId            String                @db.VarChar(128)
+  authorityIncarnation   String                @db.VarChar(128)
+  eventId                String                @db.VarChar(36)
+  accountId              String                @db.VarChar(128)
+  consumerId             String                @db.VarChar(128)
+  contractName           String
+  contractVersion        Int
+  kind                   String
+  accountRevision        BigInt
+  securityEpoch          BigInt
+  attachmentGeneration   BigInt
+  occurredAt             DateTime              @db.Timestamptz(3)
+  receivedAt             DateTime              @db.Timestamptz(3)
+  appliedAt              DateTime?             @db.Timestamptz(3)
+  appliedAccountRevision BigInt?
+  floor                  CentralLifecycleFloor @relation(fields: [authorityId, authorityIncarnation, accountId, consumerId], references: [authorityId, authorityIncarnation, accountId, consumerId], onDelete: Restrict, onUpdate: Restrict, map: "CentralLifecycleInbox_floor_fkey")
 
   @@id([authorityId, authorityIncarnation, eventId])
   @@index([authorityId, authorityIncarnation, consumerId, appliedAt, receivedAt], map: "CentralLifecycleInbox_pending_idx")

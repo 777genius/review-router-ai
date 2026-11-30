@@ -22,9 +22,14 @@ import {
   type PrismaCentralSessionTransaction,
 } from "./central-session-records";
 import { assertLifecycleConsumer } from "./central-lifecycle-records";
-import { assertReconciledLifecycleStatus, assertSameLifecycleEvent } from "./central-lifecycle-reconciliation";
+import {
+  assertReconciledLifecycleStatus,
+  assertSameLifecycleEvent,
+} from "./central-lifecycle-reconciliation";
 
-function bindingCounters(binding: CentralAccountBinding): CentralLifecycleCounters {
+function bindingCounters(
+  binding: CentralAccountBinding,
+): CentralLifecycleCounters {
   return {
     accountRevision: binding.observedAccountRevision,
     securityEpoch: binding.observedSecurityEpoch,
@@ -45,9 +50,15 @@ function eventWhere(event: CentralLifecycleEvent) {
 /** Two bounded transactions borrow the existing pool; no transaction owns network IO. */
 export class PrismaCentralLifecycleStore implements CentralLifecycleStorePort {
   readonly scope: CentralLifecycleScope;
-  private readonly prisma: Pick<PrismaCentralSessionQueryClient, "$transaction">;
+  private readonly prisma: Pick<
+    PrismaCentralSessionQueryClient,
+    "$transaction"
+  >;
 
-  constructor(prisma: PrismaCentralSessionClientSource, scope: CentralLifecycleScope) {
+  constructor(
+    prisma: PrismaCentralSessionClientSource,
+    scope: CentralLifecycleScope,
+  ) {
     this.prisma = createCentralSessionQueryClient(prisma);
     this.scope = copyCentralLifecycleScope(scope);
   }
@@ -56,12 +67,15 @@ export class PrismaCentralLifecycleStore implements CentralLifecycleStorePort {
     reference: CentralLifecycleEvent,
     work: (transaction: PrismaCentralSessionTransaction) => Promise<T>,
   ): Promise<T> {
-    return this.prisma.$transaction(async (transaction) => {
-      await transaction.$executeRaw`SET LOCAL statement_timeout = '5s'`;
-      await transaction.$executeRaw`SET LOCAL lock_timeout = '5s'`;
-      await lockAccount(transaction, reference);
-      return work(transaction);
-    }, { maxWait: 5_000, timeout: 5_000, isolationLevel: "ReadCommitted" });
+    return this.prisma.$transaction(
+      async (transaction) => {
+        await transaction.$executeRaw`SET LOCAL statement_timeout = '5s'`;
+        await transaction.$executeRaw`SET LOCAL lock_timeout = '5s'`;
+        await lockAccount(transaction, reference);
+        return work(transaction);
+      },
+      { maxWait: 5_000, timeout: 5_000, isolationLevel: "ReadCommitted" },
+    );
   }
 
   /** Retain denial even when no local account binding or session has ever existed. */
@@ -77,14 +91,22 @@ export class PrismaCentralLifecycleStore implements CentralLifecycleStorePort {
         return existing.appliedAt === null ? "pending" : "applied";
       }
       const where = accountWhere(event);
-      const floor = await transaction.centralLifecycleFloor.findUnique({ where });
+      const floor = await transaction.centralLifecycleFloor.findUnique({
+        where,
+      });
       assertLifecycleConsumer(floor, this.scope.consumerId);
-      const binding = await transaction.centralAccountBinding.findUnique({ where });
+      const binding = await transaction.centralAccountBinding.findUnique({
+        where,
+      });
       let next: CentralLifecycleCounters = event;
-      if (binding !== null && compareCentralLifecycleCounters(next, bindingCounters(binding)) < 0) {
+      if (
+        binding !== null &&
+        compareCentralLifecycleCounters(next, bindingCounters(binding)) < 0
+      ) {
         next = bindingCounters(binding);
       }
-      if (floor !== null && compareCentralLifecycleCounters(next, floor) < 0) next = floor;
+      if (floor !== null && compareCentralLifecycleCounters(next, floor) < 0)
+        next = floor;
       const now = await databaseTime(transaction);
       const counters = {
         accountRevision: next.accountRevision,
@@ -128,26 +150,39 @@ export class PrismaCentralLifecycleStore implements CentralLifecycleStorePort {
     if (
       status.accountId !== event.accountId ||
       !Number.isSafeInteger(expiresAt.getTime()) ||
-      expiresAt <= status.observedAt || expiresAt > status.validUntil
-    ) throw new CentralLifecycleFailure("invalid-evidence");
+      expiresAt <= status.observedAt ||
+      expiresAt > status.validUntil
+    )
+      throw new CentralLifecycleFailure("invalid-evidence");
     await this.transaction(event, async (transaction) => {
       const receipt = await transaction.centralLifecycleInbox.findUnique({
         where: eventWhere(event),
       });
-      if (receipt === null) throw new CentralLifecycleFailure("receipt-missing");
+      if (receipt === null)
+        throw new CentralLifecycleFailure("receipt-missing");
       assertSameLifecycleEvent(receipt, event);
       if (receipt.appliedAt !== null) return;
       const where = accountWhere(event);
-      const floor = await transaction.centralLifecycleFloor.findUniqueOrThrow({ where });
+      const floor = await transaction.centralLifecycleFloor.findUniqueOrThrow({
+        where,
+      });
       assertLifecycleConsumer(floor, this.scope.consumerId);
       assertReconciledLifecycleStatus(floor, status);
-      const binding = await transaction.centralAccountBinding.findUnique({ where });
-      const fence = await transaction.centralClosedAccountFence.findUnique({ where });
+      const binding = await transaction.centralAccountBinding.findUnique({
+        where,
+      });
+      const fence = await transaction.centralClosedAccountFence.findUnique({
+        where,
+      });
       if (
         (fence !== null || binding?.closedAt != null) &&
         status.eligibility !== "closed"
-      ) throw new CentralLifecycleFailure("terminal-conflict");
-      if (binding !== null && compareCentralLifecycleCounters(status, bindingCounters(binding)) < 0) {
+      )
+        throw new CentralLifecycleFailure("terminal-conflict");
+      if (
+        binding !== null &&
+        compareCentralLifecycleCounters(status, bindingCounters(binding)) < 0
+      ) {
         throw new CentralLifecycleFailure("stale-status");
       }
       const assertLive = async (): Promise<Date> => {
@@ -199,7 +234,11 @@ export class PrismaCentralLifecycleStore implements CentralLifecycleStorePort {
               revokedAt: null,
               OR: [
                 { issuedSecurityEpoch: { not: status.securityEpoch } },
-                { issuedAttachmentGeneration: { not: status.attachmentGeneration } },
+                {
+                  issuedAttachmentGeneration: {
+                    not: status.attachmentGeneration,
+                  },
+                },
                 { authenticatedAt: { lte: status.authenticationCutoff } },
                 { authenticatedAt: { lte: status.reattachmentCutoff } },
               ],

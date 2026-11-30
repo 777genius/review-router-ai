@@ -42,20 +42,35 @@ export function observeCentralLifecycleStatus(
   const wall = clock.wallMilliseconds();
   const age = status.validUntil.getTime() - status.observedAt.getTime();
   if (
-    !Number.isSafeInteger(maximum) || maximum <= 0 || maximum > 60_000 ||
-    !Number.isSafeInteger(uncertainty) || uncertainty < 0 || uncertainty >= maximum ||
-    !Number.isFinite(requestStarted) || !Number.isFinite(received) || received < requestStarted ||
-    !Number.isSafeInteger(wall) || wall <= 0 ||
-    age <= uncertainty || age > maximum ||
+    !Number.isSafeInteger(maximum) ||
+    maximum <= 0 ||
+    maximum > 60_000 ||
+    !Number.isSafeInteger(uncertainty) ||
+    uncertainty < 0 ||
+    uncertainty >= maximum ||
+    !Number.isFinite(requestStarted) ||
+    !Number.isFinite(received) ||
+    received < requestStarted ||
+    !Number.isSafeInteger(wall) ||
+    wall <= 0 ||
+    age <= uncertainty ||
+    age > maximum ||
     status.observedAt.getTime() > wall + uncertainty
-  ) throw new CentralLifecycleFailure("invalid-evidence");
+  )
+    throw new CentralLifecycleFailure("invalid-evidence");
   const deadline = requestStarted + age - uncertainty;
   const absolute = status.validUntil.getTime() - uncertainty;
   const valid = (): boolean => {
     const current = clock.monotonicMilliseconds();
     const currentWall = clock.wallMilliseconds();
-    return Number.isFinite(current) && current >= received && current < deadline &&
-      Number.isSafeInteger(currentWall) && currentWall > 0 && currentWall < absolute;
+    return (
+      Number.isFinite(current) &&
+      current >= received &&
+      current < deadline &&
+      Number.isSafeInteger(currentWall) &&
+      currentWall > 0 &&
+      currentWall < absolute
+    );
   };
   if (!valid()) throw new CentralLifecycleFailure("expired-status");
   return Object.freeze({ status, expiresAt: new Date(absolute), valid });

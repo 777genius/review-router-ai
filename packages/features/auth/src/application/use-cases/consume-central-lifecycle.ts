@@ -33,8 +33,12 @@ export async function consumeCentralLifecycle(input: {
   const result = await input.store.receive(event);
   if (result === "pending") {
     input.signal.throwIfAborted();
-    const observation = await input.authority.getAccountStatus(event, input.signal);
-    if (!observation.valid()) throw new CentralLifecycleFailure("expired-status");
+    const observation = await input.authority.getAccountStatus(
+      event,
+      input.signal,
+    );
+    if (!observation.valid())
+      throw new CentralLifecycleFailure("expired-status");
     input.signal.throwIfAborted();
     await input.store.apply(event, observation);
   }

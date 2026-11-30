@@ -49,7 +49,6 @@ export type {
   DashboardWorkspaceScope,
 } from "./dashboard-principal";
 
-
 type GitHubRequester = {
   request: (
     route: string,

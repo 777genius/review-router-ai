@@ -20,8 +20,10 @@ import {
   readSessionSourceIdentity,
 } from "./dashboard-session-identity";
 
-export type DashboardIdentityReadClient =
-  Pick<PrismaClient, "user" | "userExternalIdentity">;
+export type DashboardIdentityReadClient = Pick<
+  PrismaClient,
+  "user" | "userExternalIdentity"
+>;
 
 export interface DashboardPrincipalRead {
   readonly principal: AuthenticatedPrincipal | null;
@@ -33,13 +35,17 @@ function live(input: WebAuthSession): void {
     throw new Error("dashboard_session_unavailable");
 }
 
-function sameCentralSession(before: WebAuthSession, after: WebAuthSession): void {
+function sameCentralSession(
+  before: WebAuthSession,
+  after: WebAuthSession,
+): void {
   live(before);
   live(after);
   const original = before.central?.session;
   const current = after.central?.session;
   if (
-    original === undefined || current === undefined ||
+    original === undefined ||
+    current === undefined ||
     original.userId !== current.userId ||
     original.sessionId !== current.sessionId ||
     original.tokenDigest !== current.tokenDigest ||
@@ -49,7 +55,8 @@ function sameCentralSession(before: WebAuthSession, after: WebAuthSession): void
     original.securityEpoch !== current.securityEpoch ||
     original.attachmentGeneration !== current.attachmentGeneration ||
     original.expiresAt.getTime() !== current.expiresAt.getTime()
-  ) throw new Error("dashboard_session_changed");
+  )
+    throw new Error("dashboard_session_changed");
 }
 
 /** Real session and local owner reads stay request-scoped, including injected SQL. */
@@ -121,12 +128,17 @@ export function sameLocalPrincipal(
     original.sessionId === current.sessionId &&
     original.nativeIdentity?.provider === current.nativeIdentity?.provider &&
     original.nativeIdentity?.instance === current.nativeIdentity?.instance &&
-    original.nativeIdentity?.externalUserId === current.nativeIdentity?.externalUserId &&
+    original.nativeIdentity?.externalUserId ===
+      current.nativeIdentity?.externalUserId &&
     original.centralBinding?.bindingId === current.centralBinding?.bindingId &&
-    original.centralBinding?.bindingRevision === current.centralBinding?.bindingRevision &&
-    original.centralBinding?.accountRevision === current.centralBinding?.accountRevision &&
-    original.centralBinding?.securityEpoch === current.centralBinding?.securityEpoch &&
-    original.centralBinding?.attachmentGeneration === current.centralBinding?.attachmentGeneration
+    original.centralBinding?.bindingRevision ===
+      current.centralBinding?.bindingRevision &&
+    original.centralBinding?.accountRevision ===
+      current.centralBinding?.accountRevision &&
+    original.centralBinding?.securityEpoch ===
+      current.centralBinding?.securityEpoch &&
+    original.centralBinding?.attachmentGeneration ===
+      current.centralBinding?.attachmentGeneration
   );
 }
 
@@ -138,20 +150,21 @@ type DashboardActorBase = {
   readonly accessSource?: DashboardMutationAccessSource;
 };
 
-export type DashboardMutationActor = DashboardActorBase & (
-  | {
-      readonly sourceProvider: "github" | "gitlab";
-      readonly externalUserId: string;
-      readonly sourceLogin: string;
-      readonly localPrincipal?: AuthenticatedPrincipal;
-    }
-  | {
-      readonly sourceProvider: null;
-      readonly externalUserId: null;
-      readonly sourceLogin: null;
-      readonly localPrincipal: AuthenticatedPrincipal;
-    }
-);
+export type DashboardMutationActor = DashboardActorBase &
+  (
+    | {
+        readonly sourceProvider: "github" | "gitlab";
+        readonly externalUserId: string;
+        readonly sourceLogin: string;
+        readonly localPrincipal?: AuthenticatedPrincipal;
+      }
+    | {
+        readonly sourceProvider: null;
+        readonly externalUserId: null;
+        readonly sourceLogin: null;
+        readonly localPrincipal: AuthenticatedPrincipal;
+      }
+  );
 export type DashboardWorkspaceAdminActor = DashboardMutationActor;
 export type DashboardGitHubMutationActor = DashboardMutationActor & {
   readonly githubUserId: string;
@@ -194,14 +207,16 @@ function actorFor(principal: AuthenticatedPrincipal): DashboardMutationActor {
     localPrincipal: principal,
   };
   const source = principal.nativeIdentity;
-  if (source !== null) return {
-    ...metadata,
-    sourceProvider: source.provider,
-    externalUserId: source.externalUserId,
-    sourceLogin: source.login,
-    actor: `user:${source.provider}:${source.login}`,
-  };
-  if (principal.centralBinding === null) throw new Error("dashboard_principal_invalid");
+  if (source !== null)
+    return {
+      ...metadata,
+      sourceProvider: source.provider,
+      externalUserId: source.externalUserId,
+      sourceLogin: source.login,
+      actor: `user:${source.provider}:${source.login}`,
+    };
+  if (principal.centralBinding === null)
+    throw new Error("dashboard_principal_invalid");
   return {
     ...metadata,
     sourceProvider: null,
@@ -216,7 +231,9 @@ export function dashboardLocalAdminGithubLogins(
 ): readonly string[] {
   if (actor.sourceProvider !== "github") return [];
   return (process.env.REVIEW_ROUTER_LOCAL_ADMIN_GITHUB_LOGINS ?? "")
-    .split(",").map((item) => item.trim()).filter(Boolean);
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
 }
 
 /** Central authority is re-read after waits; a previous cached snapshot is insufficient. */
@@ -230,7 +247,10 @@ export async function assertDashboardActorCurrent(
   const original = actor.localPrincipal;
   if (original === undefined) throw new Error("dashboard_session_changed");
   const current = await readDashboardPrincipal(prisma);
-  if (current.principal === null || !sameLocalPrincipal(original, current.principal))
+  if (
+    current.principal === null ||
+    !sameLocalPrincipal(original, current.principal)
+  )
     throw new Error("dashboard_session_changed");
 }
 
@@ -251,8 +271,13 @@ export async function getDashboardMutationStatus(): Promise<DashboardMutationSta
     githubUserId: principal?.githubUserId ?? null,
     githubLogin: principal?.githubLogin ?? null,
     githubAvatarUrl: source?.provider === "github" ? source.avatarUrl : null,
-    reason: !configured ? "auth_misconfigured"
-      : !enabled ? "disabled" : principal === null ? "signed_out" : "ready",
+    reason: !configured
+      ? "auth_misconfigured"
+      : !enabled
+        ? "disabled"
+        : principal === null
+          ? "signed_out"
+          : "ready",
   };
 }
 
@@ -260,34 +285,45 @@ export async function getDashboardSignedInActor(options?: {
   readonly readOnly?: boolean;
   readonly prisma?: DashboardIdentityReadClient;
 }): Promise<DashboardMutationActor | null> {
-  if (!webAuth.environment().configured || (!options?.readOnly && !dashboardMutationsEnabled()))
+  if (
+    !webAuth.environment().configured ||
+    (!options?.readOnly && !dashboardMutationsEnabled())
+  )
     return null;
   const { principal } = await readDashboardPrincipal(options?.prisma);
   return principal === null ? null : actorFor(principal);
 }
 
 export async function readDashboardMutationActor(): Promise<DashboardMutationActor> {
-  if (!webAuth.environment().configured) throw new Error("dashboard_auth_misconfigured");
+  if (!webAuth.environment().configured)
+    throw new Error("dashboard_auth_misconfigured");
   if (!dashboardMutationsEnabled())
     throw new DashboardMutationRefusedError("dashboard_mutations_disabled");
   const { principal, hasSession } = await readDashboardPrincipal();
   if (principal !== null) return actorFor(principal);
   if (hasSession) throw new Error("dashboard_mutation_requires_sign_in");
-  throw new DashboardMutationRefusedError("dashboard_mutation_requires_sign_in");
+  throw new DashboardMutationRefusedError(
+    "dashboard_mutation_requires_sign_in",
+  );
 }
 
 export function asDashboardGitHubActor(
   actor: DashboardMutationActor | null,
 ): DashboardGitHubMutationActor | null {
   if (!actor?.githubUserId || !actor.githubLogin) return null;
-  return { ...actor, githubUserId: actor.githubUserId, githubLogin: actor.githubLogin };
+  return {
+    ...actor,
+    githubUserId: actor.githubUserId,
+    githubLogin: actor.githubLogin,
+  };
 }
 
 export async function assertDashboardWorkspaceAdminAllowed(
   workspaceId: string,
   prisma?: DashboardIdentityReadClient & Pick<PrismaClient, "workspaceMember">,
 ): Promise<DashboardWorkspaceAdminActor> {
-  if (!webAuth.environment().configured) throw new Error("dashboard_auth_misconfigured");
+  if (!webAuth.environment().configured)
+    throw new Error("dashboard_auth_misconfigured");
   const { principal } = await readDashboardPrincipal(prisma);
   if (principal === null) throw new Error("dashboard_admin_requires_sign_in");
   const actor = actorFor(principal);
@@ -299,14 +335,19 @@ export async function assertDashboardWorkspaceAdminAllowed(
       githubLogin: actor.githubLogin ?? "",
       localAdminGithubLogins: dashboardLocalAdminGithubLogins(actor),
     },
-    { workspaceAccess: new PrismaWorkspaceAccessRepository(prisma ?? getPrisma()) },
+    {
+      workspaceAccess: new PrismaWorkspaceAccessRepository(
+        prisma ?? getPrisma(),
+      ),
+    },
   );
   await assertDashboardActorCurrent(actor, prisma);
   return actor;
 }
 
 export async function getDashboardWorkspaceScope(): Promise<DashboardWorkspaceScope> {
-  if (!webAuth.environment().configured) return { kind: "none", reason: "signed_out" };
+  if (!webAuth.environment().configured)
+    return { kind: "none", reason: "signed_out" };
   const { principal } = await readDashboardPrincipal();
   if (principal === null) return { kind: "none", reason: "signed_out" };
   const actor = actorFor(principal);

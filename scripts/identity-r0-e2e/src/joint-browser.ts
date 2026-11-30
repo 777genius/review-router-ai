@@ -2,103 +2,204 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium, type Browser, type BrowserContext, type Page, type Request } from "playwright-core";
+import {
+  chromium,
+  type Browser,
+  type BrowserContext,
+  type Page,
+  type Request,
+} from "playwright-core";
 import { Pool } from "pg";
 import { setTimeout as delay } from "node:timers/promises";
 import { readLifecycleMarkerCounts } from "./lifecycle-markers.ts";
 import {
-  clientId, databaseUrl, incarnation, issuer, origin, required, sessionCookie,
+  clientId,
+  databaseUrl,
+  incarnation,
+  issuer,
+  origin,
+  required,
+  sessionCookie,
 } from "./config.ts";
 import { session, token, missingEmail } from "./browser.ts";
 import { actualWebFailure } from "./actual-web-evidence.ts";
-import { openActualWebContext, type ActualWebContext } from "./actual-web-context.ts";
-import { loginThroughUi, readActualSession, readJson, assertNoSessionCookie } from "./actual-web-protocol.ts";
+import {
+  openActualWebContext,
+  type ActualWebContext,
+} from "./actual-web-context.ts";
+import {
+  loginThroughUi,
+  readActualSession,
+  readJson,
+  assertNoSessionCookie,
+} from "./actual-web-protocol.ts";
 import { command, start, type OwnedProcess } from "./process.ts";
-import { jointGetTokCookie, jointGetTokOrigin } from "./joint-consumer-fixture.ts";
-import { appliedJointState, gettokSession, waitForJointState, jointBrowserCases, assertJointOwners } from "./joint-state.ts";
-
-
+import {
+  jointGetTokCookie,
+  jointGetTokOrigin,
+} from "./joint-consumer-fixture.ts";
+import {
+  appliedJointState,
+  gettokSession,
+  waitForJointState,
+  jointBrowserCases,
+  assertJointOwners,
+} from "./joint-state.ts";
 
 async function gettokCookie(context: BrowserContext): Promise<string> {
-  const matches = (await context.cookies(jointGetTokOrigin)).filter((cookie) =>
-    cookie.name === jointGetTokCookie);
+  const matches = (await context.cookies(jointGetTokOrigin)).filter(
+    (cookie) => cookie.name === jointGetTokCookie,
+  );
   assert.equal(matches.length, 1);
   const cookie = matches[0];
-  assert.ok(cookie !== undefined && cookie.httpOnly && cookie.sameSite === "Lax" && cookie.path === "/");
+  assert.ok(
+    cookie !== undefined &&
+      cookie.httpOnly &&
+      cookie.sameSite === "Lax" &&
+      cookie.path === "/",
+  );
   assert.match(cookie.value, /^[a-f0-9]{64}$/u);
   return cookie.value;
 }
 
 async function gettokBootstrap(context: BrowserContext) {
-  const raw = await readJson(await context.request.get(jointGetTokOrigin + "/api/v1/auth/central/session", {
-    maxRedirects: 0, timeout: 5_000,
-  }));
-  assert.ok(raw !== null && typeof raw === "object" && "code" in raw && raw.code === 0 && "data" in raw);
+  const raw = await readJson(
+    await context.request.get(
+      jointGetTokOrigin + "/api/v1/auth/central/session",
+      {
+        maxRedirects: 0,
+        timeout: 5_000,
+      },
+    ),
+  );
+  assert.ok(
+    raw !== null &&
+      typeof raw === "object" &&
+      "code" in raw &&
+      raw.code === 0 &&
+      "data" in raw,
+  );
   const body = raw.data;
-  assert.ok(body !== null && typeof body === "object" &&
-    "auth_mode" in body && body.auth_mode === "central" &&
-    "csrf_token" in body && typeof body.csrf_token === "string" &&
-    "expires_at" in body && typeof body.expires_at === "string" && "user" in body);
+  assert.ok(
+    body !== null &&
+      typeof body === "object" &&
+      "auth_mode" in body &&
+      body.auth_mode === "central" &&
+      "csrf_token" in body &&
+      typeof body.csrf_token === "string" &&
+      "expires_at" in body &&
+      typeof body.expires_at === "string" &&
+      "user" in body,
+  );
   assert.match(body.csrf_token, /^[a-f0-9]{64}$/u);
   assert.ok(Number.isFinite(Date.parse(body.expires_at)));
   const user = body.user;
-  assert.ok(user !== null && typeof user === "object" && "id" in user &&
-    typeof user.id === "number" && Number.isSafeInteger(user.id) && user.id > 0 &&
-    "balance" in user && user.balance === 17);
-  assert.equal("access_token" in body || "refresh_token" in body || "password" in body, false);
-  return { csrf: body.csrf_token, expires: Date.parse(body.expires_at), userId: String(user.id) };
+  assert.ok(
+    user !== null &&
+      typeof user === "object" &&
+      "id" in user &&
+      typeof user.id === "number" &&
+      Number.isSafeInteger(user.id) &&
+      user.id > 0 &&
+      "balance" in user &&
+      user.balance === 17,
+  );
+  assert.equal(
+    "access_token" in body || "refresh_token" in body || "password" in body,
+    false,
+  );
+  return {
+    csrf: body.csrf_token,
+    expires: Date.parse(body.expires_at),
+    userId: String(user.id),
+  };
 }
 
 async function gettokLogin(page: Page, register: boolean): Promise<void> {
   await page.goto(jointGetTokOrigin + (register ? "/register" : "/login"));
   const callback = page.waitForResponse((response) => {
     const url = new URL(response.url());
-    return url.origin === jointGetTokOrigin && url.pathname === "/api/v1/auth/central/callback" &&
-      response.request().method() === "GET" && response.request().isNavigationRequest();
+    return (
+      url.origin === jointGetTokOrigin &&
+      url.pathname === "/api/v1/auth/central/callback" &&
+      response.request().method() === "GET" &&
+      response.request().isNavigationRequest()
+    );
   });
   const response = await Promise.all([
     callback,
-    page.getByRole("button", {
-      name: (register ? "Create an account with " : "Sign in with ") + "Agent Teams TEST",
-      exact: true,
-    }).click(),
+    page
+      .getByRole("button", {
+        name:
+          (register ? "Create an account with " : "Sign in with ") +
+          "Agent Teams TEST",
+        exact: true,
+      })
+      .click(),
   ]).then(([value]) => value);
   assert.equal(response.status(), 302);
-  await page.waitForURL((url) => url.origin === jointGetTokOrigin &&
-    url.pathname === "/dashboard" && url.search === "" && url.hash === "");
+  await page.waitForURL(
+    (url) =>
+      url.origin === jointGetTokOrigin &&
+      url.pathname === "/dashboard" &&
+      url.search === "" &&
+      url.hash === "",
+  );
   await page.getByRole("button", { name: "User menu", exact: true }).waitFor();
 }
 
 async function rrSso(page: Page): Promise<void> {
-  await page.goto(origin + "/auth/signin?callbackUrl=" + encodeURIComponent(origin + "/connections"));
+  await page.goto(
+    origin +
+      "/auth/signin?callbackUrl=" +
+      encodeURIComponent(origin + "/connections"),
+  );
   const callback = page.waitForResponse((response) => {
     const url = new URL(response.url());
-    return url.origin === origin && url.pathname === "/api/auth/callback/identity" &&
-      response.request().method() === "GET" && response.request().isNavigationRequest();
+    return (
+      url.origin === origin &&
+      url.pathname === "/api/auth/callback/identity" &&
+      response.request().method() === "GET" &&
+      response.request().isNavigationRequest()
+    );
   });
-  const response = await Promise.all([callback,
-    page.getByRole("button", { name: "Continue with Identity", exact: true }).click(),
+  const response = await Promise.all([
+    callback,
+    page
+      .getByRole("button", { name: "Continue with Identity", exact: true })
+      .click(),
   ]).then(([value]) => value);
   assert.equal(response.status(), 302);
   await page.waitForURL(origin + "/connections");
-  await page.getByRole("heading", { name: "Source connections", exact: true }).waitFor();
+  await page
+    .getByRole("heading", { name: "Source connections", exact: true })
+    .waitFor();
 }
 
 async function barrier(signal: AbortSignal): Promise<void> {
   signal.throwIfAborted();
-  const cancel = (): void => { process.stdin.destroy(new Error("joint_intake_cancelled")); };
+  const cancel = (): void => {
+    process.stdin.destroy(new Error("joint_intake_cancelled"));
+  };
   signal.addEventListener("abort", cancel, { once: true });
   try {
-  const chunks: Buffer[] = [];
-  let bytes = 0;
-  for await (const value of process.stdin) {
-    const chunk = Buffer.isBuffer(value) ? value : Buffer.from(value as string);
-    bytes += chunk.length;
-    assert.ok(bytes <= 256, "joint_intake_barrier_too_large");
-    chunks.push(chunk);
+    const chunks: Buffer[] = [];
+    let bytes = 0;
+    for await (const value of process.stdin) {
+      const chunk = Buffer.isBuffer(value)
+        ? value
+        : Buffer.from(value as string);
+      bytes += chunk.length;
+      assert.ok(bytes <= 256, "joint_intake_barrier_too_large");
+      chunks.push(chunk);
+    }
+    assert.equal(
+      Buffer.concat(chunks).toString("utf8"),
+      '{"jointHost":"intake-ready"}\n',
+    );
+  } finally {
+    signal.removeEventListener("abort", cancel);
   }
-  assert.equal(Buffer.concat(chunks).toString("utf8"), '{"jointHost":"intake-ready"}\n');
-  } finally { signal.removeEventListener("abort", cancel); }
 }
 
 async function run(): Promise<void> {
@@ -111,8 +212,11 @@ async function run(): Promise<void> {
   await mkdir(screens, { recursive: true, mode: 0o700 });
   const databaseName = required("GETTOK_JOINT_DATABASE_NAME");
   assert.match(databaseName, /^gettok_verification_[0-9a-f]{24}$/u);
-  await writeFile(join(logs, "gettok-database.json"), JSON.stringify({ database: databaseName }) + "\n",
-    { flag: "wx", mode: 0o600 });
+  await writeFile(
+    join(logs, "gettok-database.json"),
+    JSON.stringify({ database: databaseName }) + "\n",
+    { flag: "wx", mode: 0o600 },
+  );
   const gettokUrl = new URL(required("GETTOK_NATIVE_DATABASE_URL"));
   assert.ok(["postgres:", "postgresql:"].includes(gettokUrl.protocol));
   assert.equal(gettokUrl.hostname, "127.0.0.1");
@@ -120,12 +224,26 @@ async function run(): Promise<void> {
   assert.equal(gettokUrl.search, "?sslmode=disable");
   assert.equal(gettokUrl.hash, "");
   gettokUrl.pathname = "/" + databaseName;
-  const database = new Pool({ connectionString: databaseUrl("RR_R0_DATABASE_URL", "review_router_identity_r0_test"),
-    max: 2, connectionTimeoutMillis: 2_000, query_timeout: 5_000, application_name: "joint-browser-observer" });
-  const gettok = new Pool({ connectionString: gettokUrl.href,
-    max: 2, connectionTimeoutMillis: 2_000, query_timeout: 5_000, application_name: "joint-browser-observer" });
+  const database = new Pool({
+    connectionString: databaseUrl(
+      "RR_R0_DATABASE_URL",
+      "review_router_identity_r0_test",
+    ),
+    max: 2,
+    connectionTimeoutMillis: 2_000,
+    query_timeout: 5_000,
+    application_name: "joint-browser-observer",
+  });
+  const gettok = new Pool({
+    connectionString: gettokUrl.href,
+    max: 2,
+    connectionTimeoutMillis: 2_000,
+    query_timeout: 5_000,
+    application_name: "joint-browser-observer",
+  });
   const controller = new AbortController();
-  const interrupt = (): void => controller.abort(new Error("joint_browser_interrupted"));
+  const interrupt = (): void =>
+    controller.abort(new Error("joint_browser_interrupted"));
   const timer = setTimeout(interrupt, 80_000);
   timer.unref();
   process.once("SIGINT", interrupt);
@@ -137,7 +255,11 @@ async function run(): Promise<void> {
   let worker: OwnedProcess | undefined;
   let stage = "browser-start";
   let primary: ReturnType<typeof actualWebFailure> | undefined;
-  let observations: ReturnType<Awaited<ReturnType<typeof openActualWebContext>>["observations"]> | undefined;
+  let observations:
+    | ReturnType<
+        Awaited<ReturnType<typeof openActualWebContext>>["observations"]
+      >
+    | undefined;
   let credentialEntries = 0;
   let authorizationRequests = 0;
   let result: Record<string, unknown> | undefined;
@@ -148,27 +270,54 @@ async function run(): Promise<void> {
     try {
       const url = new URL(request.url());
       if (url.origin !== new URL(issuer).origin) return;
-      if (request.method() === "POST" && url.pathname === new URL(issuer).pathname + "/login-actions/authenticate")
+      if (
+        request.method() === "POST" &&
+        url.pathname ===
+          new URL(issuer).pathname + "/login-actions/authenticate"
+      )
         credentialEntries += 1;
-      if (request.method() !== "GET" || url.pathname !== new URL(issuer).pathname + "/protocol/openid-connect/auth")
+      if (
+        request.method() !== "GET" ||
+        url.pathname !==
+          new URL(issuer).pathname + "/protocol/openid-connect/auth"
+      )
         return;
       authorizationRequests += 1;
       const id = url.searchParams.get("client_id");
       assert.ok(id === clientId || id === "gettok-test-bff");
-      assert.equal(url.searchParams.get("redirect_uri"), id === clientId
-        ? origin + "/api/auth/callback/identity" : jointGetTokOrigin + "/api/v1/auth/central/callback");
+      assert.equal(
+        url.searchParams.get("redirect_uri"),
+        id === clientId
+          ? origin + "/api/auth/callback/identity"
+          : jointGetTokOrigin + "/api/v1/auth/central/callback",
+      );
       assert.equal(url.searchParams.get("response_type"), "code");
       assert.equal(url.searchParams.get("code_challenge_method"), "S256");
-      assert.match(url.searchParams.get("code_challenge") ?? "", /^[A-Za-z0-9_-]{43}$/u);
-      for (const key of ["client_id", "redirect_uri", "state", "nonce", "code_challenge"]) {
+      assert.match(
+        url.searchParams.get("code_challenge") ?? "",
+        /^[A-Za-z0-9_-]{43}$/u,
+      );
+      for (const key of [
+        "client_id",
+        "redirect_uri",
+        "state",
+        "nonce",
+        "code_challenge",
+      ]) {
         assert.equal(url.searchParams.getAll(key).length, 1);
-        assert.ok((url.searchParams.get(key)?.length ?? 0) >= (key === "state" || key === "nonce" ? 16 : 1));
+        assert.ok(
+          (url.searchParams.get(key)?.length ?? 0) >=
+            (key === "state" || key === "nonce" ? 16 : 1),
+        );
       }
-    } catch (error) { failures.push(error); }
+    } catch (error) {
+      failures.push(error);
+    }
   };
   try {
     browser = await chromium.launch({
-      executablePath: required("RR_R0_BROWSER_EXECUTABLE"), headless: true,
+      executablePath: required("RR_R0_BROWSER_EXECUTABLE"),
+      headless: true,
       args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
     });
     owner = await openActualWebContext(browser, true);
@@ -181,7 +330,9 @@ async function run(): Promise<void> {
     const firstRrCookie = await token(context);
     const firstRr = await session(database, firstRrCookie);
     missingEmail(await readActualSession(context), firstRr.expires_at);
-    await rrPage.getByRole("heading", { name: "Source connections", exact: true }).waitFor();
+    await rrPage
+      .getByRole("heading", { name: "Source connections", exact: true })
+      .waitFor();
     stage = "second-real-gettok-sso";
     const gettokPage = await context.newPage();
     await gettokLogin(gettokPage, true);
@@ -197,28 +348,53 @@ async function run(): Promise<void> {
     assert.notEqual(firstRrCookie, firstGettokCookie);
     assert.notEqual(firstRr.user_id, firstGettok.localUserId);
     assert.equal(await token(context), firstRrCookie);
-    await assertJointOwners(database, gettok, firstRr.user_id, firstGettok.localUserId);
+    await assertJointOwners(
+      database,
+      gettok,
+      firstRr.user_id,
+      firstGettok.localUserId,
+    );
     completed.push(jointBrowserCases[0], jointBrowserCases[1]);
-    await rrPage.screenshot({ path: join(screens, "reviewrouter-admitted.png"), fullPage: true });
-    await gettokPage.screenshot({ path: join(screens, "gettok-admitted.png"), fullPage: true });
+    await rrPage.screenshot({
+      path: join(screens, "reviewrouter-admitted.png"),
+      fullPage: true,
+    });
+    await gettokPage.screenshot({
+      path: join(screens, "gettok-admitted.png"),
+      fullPage: true,
+    });
 
     stage = "gettok-local-logout";
     const logout = gettokPage.waitForResponse((response) => {
       const url = new URL(response.url());
-      return url.origin === jointGetTokOrigin && url.pathname === "/api/v1/auth/central/logout" &&
-        response.request().method() === "POST";
+      return (
+        url.origin === jointGetTokOrigin &&
+        url.pathname === "/api/v1/auth/central/logout" &&
+        response.request().method() === "POST"
+      );
     });
-    await gettokPage.getByRole("button", { name: "User menu", exact: true }).click();
-    const [loggedOut] = await Promise.all([logout,
-      gettokPage.getByRole("button", { name: "Logout", exact: true }).click()]);
+    await gettokPage
+      .getByRole("button", { name: "User menu", exact: true })
+      .click();
+    const [loggedOut] = await Promise.all([
+      logout,
+      gettokPage.getByRole("button", { name: "Logout", exact: true }).click(),
+    ]);
     assert.equal(loggedOut.status(), 200);
     await gettokPage.waitForURL(jointGetTokOrigin + "/login");
-    assert.equal((await context.cookies()).some((cookie) => cookie.name === jointGetTokCookie), false);
+    assert.equal(
+      (await context.cookies()).some(
+        (cookie) => cookie.name === jointGetTokCookie,
+      ),
+      false,
+    );
     assert.equal(await token(context), firstRrCookie);
     assert.deepEqual(await session(database, firstRrCookie), firstRr);
     assert.ok(Date.now() < firstRr.expires_at.getTime());
     missingEmail(await readActualSession(context), firstRr.expires_at);
-    assert.ok((await gettokSession(gettok, firstGettokCookie)).revokedAt !== null);
+    assert.ok(
+      (await gettokSession(gettok, firstGettokCookie)).revokedAt !== null,
+    );
     completed.push(jointBrowserCases[2]);
     await gettokLogin(gettokPage, false);
     const retainedGettokCookie = await gettokCookie(context);
@@ -227,18 +403,33 @@ async function run(): Promise<void> {
     assert.equal(retainedGettok.localUserId, firstGettok.localUserId);
 
     stage = "reviewrouter-local-logout";
-    await rrPage.getByRole("button", { name: "Open profile menu for Your account", exact: true }).click();
+    await rrPage
+      .getByRole("button", {
+        name: "Open profile menu for Your account",
+        exact: true,
+      })
+      .click();
     const [rrLogout] = await Promise.all([
-      rrPage.waitForResponse((response) => new URL(response.url()).origin === origin &&
-        new URL(response.url()).pathname === "/api/auth/signout" && response.request().method() === "POST"),
+      rrPage.waitForResponse(
+        (response) =>
+          new URL(response.url()).origin === origin &&
+          new URL(response.url()).pathname === "/api/auth/signout" &&
+          response.request().method() === "POST",
+      ),
       rrPage.getByRole("menuitem", { name: "Sign out", exact: true }).click(),
     ]);
     assert.equal(rrLogout.status(), 200);
     await rrPage.waitForURL(origin + "/");
     await assertNoSessionCookie(context);
     assert.equal(await gettokCookie(context), retainedGettokCookie);
-    assert.deepEqual(await gettokSession(gettok, retainedGettokCookie), retainedGettok);
-    assert.equal((await gettokBootstrap(context)).userId, firstGettok.localUserId);
+    assert.deepEqual(
+      await gettokSession(gettok, retainedGettokCookie),
+      retainedGettok,
+    );
+    assert.equal(
+      (await gettokBootstrap(context)).userId,
+      firstGettok.localUserId,
+    );
     completed.push(jointBrowserCases[3]);
 
     stage = "fresh-final-reviewrouter-sso";
@@ -250,7 +441,11 @@ async function run(): Promise<void> {
     assert.notEqual(rrCookie, firstRrCookie);
     const gettokPublic = await gettokBootstrap(context);
     assert.equal(gettokPublic.expires, retainedGettok.expiresAt.getTime());
-    const originalDeadline = Math.min(rrSession.expires_at.getTime(), retainedGettok.expiresAt.getTime()) - 2_000;
+    const originalDeadline =
+      Math.min(
+        rrSession.expires_at.getTime(),
+        retainedGettok.expiresAt.getTime(),
+      ) - 2_000;
     assert.ok(Date.now() < originalDeadline);
     assert.equal(credentialEntries, 1);
     assert.equal(authorizationRequests, 4);
@@ -260,54 +455,125 @@ async function run(): Promise<void> {
     await barrier(signal);
     signal.throwIfAborted();
     const workerLog = join(logs, "joint-worker.log");
-    worker = await start("pnpm", ["exec", "tsx", "apps/worker/src/worker.ts"],
-      root, workerLog, process.env);
+    worker = await start(
+      "pnpm",
+      ["exec", "tsx", "apps/worker/src/worker.ts"],
+      root,
+      workerLog,
+      process.env,
+    );
     const alive = (): void => {
       assert.ok(worker !== undefined);
       assert.equal(worker.child.exitCode, null);
       assert.equal(worker.child.signalCode, null);
       signal.throwIfAborted();
     };
-    const observeState = () => appliedJointState(database, gettok, rrSession.account_id);
-    const initial = await waitForJointState(observeState, "active", originalDeadline, signal, alive);
+    const observeState = () =>
+      appliedJointState(database, gettok, rrSession.account_id);
+    const initial = await waitForJointState(
+      observeState,
+      "active",
+      originalDeadline,
+      signal,
+      alive,
+    );
     assert.equal(initial.rr.revision, initial.gettok.revision);
     stage = "one-authoritative-suspension";
-    const transition = await command(process.execPath, [
-      ".test-build/packages/identity/tests/features/account/account-lifecycle.native.js",
-      rrSession.account_id, incarnation, "suspend", initial.rr.revision,
-    ], producer, join(logs, "joint-suspend.log"),
-    { ...process.env, IDENTITY_TEST_DATABASE_URL: required("RR_R0_IDENTITY_DATABASE_URL") }, 15_000, signal);
-    assert.deepEqual(JSON.parse(transition), { action: "suspend", committed: true });
-    const suspended = await waitForJointState(observeState, "suspended", originalDeadline, signal, alive);
+    const transition = await command(
+      process.execPath,
+      [
+        ".test-build/packages/identity/tests/features/account/account-lifecycle.native.js",
+        rrSession.account_id,
+        incarnation,
+        "suspend",
+        initial.rr.revision,
+      ],
+      producer,
+      join(logs, "joint-suspend.log"),
+      {
+        ...process.env,
+        IDENTITY_TEST_DATABASE_URL: required("RR_R0_IDENTITY_DATABASE_URL"),
+      },
+      15_000,
+      signal,
+    );
+    assert.deepEqual(JSON.parse(transition), {
+      action: "suspend",
+      committed: true,
+    });
+    const suspended = await waitForJointState(
+      observeState,
+      "suspended",
+      originalDeadline,
+      signal,
+      alive,
+    );
     assert.equal(suspended.rr.revision, suspended.gettok.revision);
     assert.ok(BigInt(suspended.rr.revision) > BigInt(initial.rr.revision));
     completed.push(jointBrowserCases[4]);
     stage = "both-original-sessions-denied";
     const changedRr = await session(database, rrCookie);
-    assert.ok(changedRr.revoked_at !== null && changedRr.revoked_at.getTime() < originalDeadline);
+    assert.ok(
+      changedRr.revoked_at !== null &&
+        changedRr.revoked_at.getTime() < originalDeadline,
+    );
     assert.deepEqual({ ...changedRr, revoked_at: null }, rrSession);
-    assert.deepEqual(await gettokSession(gettok, retainedGettokCookie), retainedGettok);
+    assert.deepEqual(
+      await gettokSession(gettok, retainedGettokCookie),
+      retainedGettok,
+    );
     assert.equal(await token(context), rrCookie);
     assert.equal(await gettokCookie(context), retainedGettokCookie);
     await rrPage.goto(origin + "/connections");
-    await rrPage.getByText("Sign in to manage your source connections.", { exact: true }).waitFor();
+    await rrPage
+      .getByText("Sign in to manage your source connections.", { exact: true })
+      .waitFor();
     assert.equal(await token(context), rrCookie);
     assert.ok(Date.now() < originalDeadline);
-    const denied = await context.request.get(jointGetTokOrigin + "/api/v1/auth/me", {
-      headers: { "X-CSRF-Token": gettokPublic.csrf }, maxRedirects: 0, timeout: 5_000,
-    });
-    try { assert.equal(denied.status(), 401); }
-    finally { await denied.dispose(); }
+    const denied = await context.request.get(
+      jointGetTokOrigin + "/api/v1/auth/me",
+      {
+        headers: { "X-CSRF-Token": gettokPublic.csrf },
+        maxRedirects: 0,
+        timeout: 5_000,
+      },
+    );
+    try {
+      assert.equal(denied.status(), 401);
+    } finally {
+      await denied.dispose();
+    }
     assert.ok(Date.now() < originalDeadline);
-    assert.deepEqual(await gettokSession(gettok, retainedGettokCookie), retainedGettok);
+    assert.deepEqual(
+      await gettokSession(gettok, retainedGettokCookie),
+      retainedGettok,
+    );
     await gettokPage.goto(jointGetTokOrigin + "/dashboard");
-    await gettokPage.waitForURL((url) => url.origin === jointGetTokOrigin && url.pathname === "/login");
-    await gettokPage.getByRole("button", { name: "Sign in with Agent Teams TEST", exact: true }).waitFor();
-    await rrPage.screenshot({ path: join(screens, "reviewrouter-denied.png"), fullPage: true });
-    await gettokPage.screenshot({ path: join(screens, "gettok-denied.png"), fullPage: true });
+    await gettokPage.waitForURL(
+      (url) => url.origin === jointGetTokOrigin && url.pathname === "/login",
+    );
+    await gettokPage
+      .getByRole("button", {
+        name: "Sign in with Agent Teams TEST",
+        exact: true,
+      })
+      .waitFor();
+    await rrPage.screenshot({
+      path: join(screens, "reviewrouter-denied.png"),
+      fullPage: true,
+    });
+    await gettokPage.screenshot({
+      path: join(screens, "gettok-denied.png"),
+      fullPage: true,
+    });
     assert.equal(credentialEntries, 1);
     assert.equal(failures.length, 0);
-    await assertJointOwners(database, gettok, firstRr.user_id, firstGettok.localUserId);
+    await assertJointOwners(
+      database,
+      gettok,
+      firstRr.user_id,
+      firstGettok.localUserId,
+    );
     completed.push(jointBrowserCases[5]);
     // The existing TEST worker withholds the first eligibility ACK. Its real
     // redelivery must settle before shutdown; expiry cannot alter the already
@@ -318,22 +584,47 @@ async function run(): Promise<void> {
       alive();
       const markers = await readLifecycleMarkerCounts(workerLog);
       if (markers.ackConfirmed === 2 && markers.ackWithheld === 1) break;
-      assert.ok(performance.now() < deliveryDeadline, "joint_worker_delivery_expired");
+      assert.ok(
+        performance.now() < deliveryDeadline,
+        "joint_worker_delivery_expired",
+      );
       await delay(25, undefined, { signal });
     }
     assert.deepEqual(completed, jointBrowserCases);
     result = {
-      jointBrowser: "passed", credentialEntries: 1, twoApplications: true, sameAccount: true,
-      separateLocalSessions: true, localLogoutIsolation: true,
-      lifecycleDenialBeforeExpiry: true, noExternalRequests: true, noPageErrors: true,
+      jointBrowser: "passed",
+      credentialEntries: 1,
+      twoApplications: true,
+      sameAccount: true,
+      separateLocalSessions: true,
+      localLogoutIsolation: true,
+      lifecycleDenialBeforeExpiry: true,
+      noExternalRequests: true,
+      noPageErrors: true,
     };
-  } catch (error) { primary = actualWebFailure(stage, error); }
-  finally {
+  } catch (error) {
+    primary = actualWebFailure(stage, error);
+  } finally {
     context?.off("request", observe);
     for (const [service, close] of [
-      ["worker", async () => { if (worker !== undefined) await worker.stop(); }],
-      ["browser-context", async () => { if (owner !== undefined) await owner.close(); }],
-      ["Chromium", async () => { if (browser !== undefined) await browser.close(); }],
+      [
+        "worker",
+        async () => {
+          if (worker !== undefined) await worker.stop();
+        },
+      ],
+      [
+        "browser-context",
+        async () => {
+          if (owner !== undefined) await owner.close();
+        },
+      ],
+      [
+        "Chromium",
+        async () => {
+          if (browser !== undefined) await browser.close();
+        },
+      ],
       ["ReviewRouter-observer", () => database.end()],
       ["GetTok-observer", () => gettok.end()],
     ] as const) {
@@ -347,20 +638,41 @@ async function run(): Promise<void> {
     process.removeListener("SIGINT", interrupt);
     process.removeListener("SIGTERM", interrupt);
   }
-  if (signal.aborted || failures.length > 0) primary ??= { stage: "interruption-or-observer", errorClass: "Error" };
+  if (signal.aborted || failures.length > 0)
+    primary ??= { stage: "interruption-or-observer", errorClass: "Error" };
   const passed = primary === undefined && result !== undefined;
-  await writeFile(join(output, "public/browser-result.json"), JSON.stringify({
-    schemaVersion: 1, jointBrowser: passed ? "passed" : "failed",
-    requiredCases: jointBrowserCases, completedCases: completed, credentialEntries,
-    authorizationRequests, observations, cleanup, failure: primary ?? null,
-    oneBrowserContext: true, externalSocialBrokersQualified: false, productionActivation: false,
-  }, null, 2) + "\n", { flag: "wx", mode: 0o600 });
-  assert.ok(passed && result !== undefined, "joint_browser_qualification_failed");
+  await writeFile(
+    join(output, "public/browser-result.json"),
+    JSON.stringify(
+      {
+        schemaVersion: 1,
+        jointBrowser: passed ? "passed" : "failed",
+        requiredCases: jointBrowserCases,
+        completedCases: completed,
+        credentialEntries,
+        authorizationRequests,
+        observations,
+        cleanup,
+        failure: primary ?? null,
+        oneBrowserContext: true,
+        externalSocialBrokersQualified: false,
+        productionActivation: false,
+      },
+      null,
+      2,
+    ) + "\n",
+    { flag: "wx", mode: 0o600 },
+  );
+  assert.ok(
+    passed && result !== undefined,
+    "joint_browser_qualification_failed",
+  );
   process.stdout.write(JSON.stringify(result) + "\n");
 }
 
-try { await run(); }
-catch {
+try {
+  await run();
+} catch {
   process.stderr.write('{"jointBrowser":"failed","rawErrorRetained":false}\n');
   process.exitCode = 1;
 }

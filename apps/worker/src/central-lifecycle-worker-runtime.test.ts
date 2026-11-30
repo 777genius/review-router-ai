@@ -13,8 +13,12 @@ import {
 
 /** Unit ownership barriers settle explicitly; they do not emulate broker or database IO. */
 function barrier() {
-  let resolve = (): void => { throw new Error("Barrier is not initialized"); };
-  const promise = new Promise<void>((complete) => { resolve = complete; });
+  let resolve = (): void => {
+    throw new Error("Barrier is not initialized");
+  };
+  const promise = new Promise<void>((complete) => {
+    resolve = complete;
+  });
   return { promise, resolve };
 }
 
@@ -30,13 +34,19 @@ function fixture() {
     ...scope,
     accountId: "00000000-0000-0000-0000-000000000001",
     eventId: "00000000-0000-0000-0000-000000000002",
-    contractName: "identity.account.lifecycle", contractVersion: 1, kind: "attached",
-    accountRevision: 1n, securityEpoch: 1n, attachmentGeneration: 1n,
+    contractName: "identity.account.lifecycle",
+    contractVersion: 1,
+    kind: "attached",
+    accountRevision: 1n,
+    securityEpoch: 1n,
+    attachmentGeneration: 1n,
     occurredAt: new Date(100_000),
   };
   const message: CentralLifecycleDelivery = {
     event,
-    async acknowledgeConfirmed() { calls.push("ack"); },
+    async acknowledgeConfirmed() {
+      calls.push("ack");
+    },
   };
   const authority: OwnedCentralLifecycleAuthority = {
     scope,
@@ -44,30 +54,50 @@ function fixture() {
       calls.push("status");
       return {
         status: {
-          ...scope, accountId: event.accountId, eligibility: "active",
-          accountRevision: 1n, securityEpoch: 1n, attachmentGeneration: 1n,
-          authenticationCutoff: new Date(0), reattachmentCutoff: new Date(0),
-          observedAt: new Date(100_000), validUntil: new Date(101_000),
+          ...scope,
+          accountId: event.accountId,
+          eligibility: "active",
+          accountRevision: 1n,
+          securityEpoch: 1n,
+          attachmentGeneration: 1n,
+          authenticationCutoff: new Date(0),
+          reattachmentCutoff: new Date(0),
+          observedAt: new Date(100_000),
+          validUntil: new Date(101_000),
         },
         expiresAt: new Date(101_000),
         valid: () => true,
       };
     },
-    async close() { calls.push("authority-close"); },
+    async close() {
+      calls.push("authority-close");
+    },
   };
   const delivery: OwnedCentralLifecycleDelivery = {
     scope,
-    async next() { calls.push("pull"); return message; },
-    async close() { calls.push("delivery-close"); },
+    async next() {
+      calls.push("pull");
+      return message;
+    },
+    async close() {
+      calls.push("delivery-close");
+    },
   };
   const store: CentralLifecycleStorePort = {
     scope,
-    async receive() { calls.push("receive"); return "pending"; },
-    async apply() { calls.push("apply"); },
+    async receive() {
+      calls.push("receive");
+      return "pending";
+    },
+    async apply() {
+      calls.push("apply");
+    },
   };
   const controller = new AbortController();
   return {
-    calls, message, controller,
+    calls,
+    message,
+    controller,
     input: { authority, delivery, store, signal: controller.signal },
   };
 }
@@ -127,13 +157,18 @@ describe("fixed central lifecycle worker ownership", () => {
     f.message.acknowledgeConfirmed = async () => {
       f.calls.push("ack");
       acknowledgements += 1;
-      if (acknowledgements === 1) throw new Error("private transport response unavailable");
+      if (acknowledgements === 1)
+        throw new Error("private transport response unavailable");
     };
     const worker = createCentralLifecycleWorker(f.input);
     try {
-      await expect(worker.runMaintenance()).rejects.toMatchObject({ reason: "delivery-incomplete" });
+      await expect(worker.runMaintenance()).rejects.toMatchObject({
+        reason: "delivery-incomplete",
+      });
       expect(committed).toBe(true);
-      await expect(worker.runMaintenance()).rejects.toMatchObject({ reason: "delivery-incomplete" });
+      await expect(worker.runMaintenance()).rejects.toMatchObject({
+        reason: "delivery-incomplete",
+      });
       expect(acknowledgements).toBe(1);
       await expect(worker.runMaintenance()).resolves.toBe("acknowledged");
       await expect(worker.runMaintenance()).resolves.toBe("idle");
@@ -178,7 +213,9 @@ describe("fixed central lifecycle worker ownership", () => {
     const closing = worker.close();
     expect(worker.close()).toBe(closing);
     let closed = false;
-    const settledClose = closing.then(() => { closed = true; });
+    const settledClose = closing.then(() => {
+      closed = true;
+    });
     try {
       await Promise.all([deliveryClosing.promise, authorityClosing.promise]);
       expect(closed).toBe(false);
@@ -186,10 +223,14 @@ describe("fixed central lifecycle worker ownership", () => {
       releaseAuthority.resolve();
       expect(closed).toBe(false);
       releasePull.resolve();
-      await expect(settledOperation).resolves.toMatchObject({ reason: "delivery-incomplete" });
+      await expect(settledOperation).resolves.toMatchObject({
+        reason: "delivery-incomplete",
+      });
       await settledClose;
       expect(closed).toBe(true);
-      await expect(worker.runMaintenance()).rejects.toMatchObject({ reason: "delivery-incomplete" });
+      await expect(worker.runMaintenance()).rejects.toMatchObject({
+        reason: "delivery-incomplete",
+      });
     } finally {
       releasePull.resolve();
       releaseDelivery.resolve();
@@ -205,10 +246,13 @@ describe("fixed central lifecycle worker ownership", () => {
     f.input.delivery.close = async () => {
       throw new Error("postgresql://private-user:private-password@host/db");
     };
-    f.input.authority.close = async () => { otherClosed = true; };
+    f.input.authority.close = async () => {
+      otherClosed = true;
+    };
     const worker = createCentralLifecycleWorker(f.input);
     await expect(worker.close()).rejects.toMatchObject({
-      name: "CentralLifecycleFailure", message: "central-lifecycle:delivery-incomplete",
+      name: "CentralLifecycleFailure",
+      message: "central-lifecycle:delivery-incomplete",
     });
     expect(otherClosed).toBe(true);
   });

@@ -18,7 +18,10 @@ export interface CentralLifecycleStorePort {
   /** Transaction one retains the immutable delivery and advances denial before external IO. */
   receive(event: CentralLifecycleEvent): Promise<"pending" | "applied">;
   /** Transaction two rechecks the original observation after locks and commits before returning. */
-  apply(event: CentralLifecycleEvent, observation: CentralLifecycleObservation): Promise<void>;
+  apply(
+    event: CentralLifecycleEvent,
+    observation: CentralLifecycleObservation,
+  ): Promise<void>;
 }
 
 export interface CentralLifecycleDelivery {

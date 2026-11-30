@@ -405,16 +405,14 @@ describe.skipIf(!adminUrl)("central auth persistence on PostgreSQL", () => {
       transaction?: CentralLoginTransactionPort;
       facts?: CentralSessionFacts;
     } = {};
-    const pending = new PrismaCentralSessionStore(extended, { consumerId: centralTestConsumerId }).withLogin(
-      admission,
-      "explicit-new",
-      async (transaction) => {
-        state.transaction = transaction;
-        state.facts = await issued(transaction);
-        holdVerification = true;
-        return true;
-      },
-    );
+    const pending = new PrismaCentralSessionStore(extended, {
+      consumerId: centralTestConsumerId,
+    }).withLogin(admission, "explicit-new", async (transaction) => {
+      state.transaction = transaction;
+      state.facts = await issued(transaction);
+      holdVerification = true;
+      return true;
+    });
     try {
       await Promise.race([
         entered,

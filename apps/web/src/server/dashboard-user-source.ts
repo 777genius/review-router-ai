@@ -40,7 +40,9 @@ export async function readDashboardUserBySource(
     (typeof sourceInstance !== "string" || sourceInstance.trim().length === 0)
   )
     return null;
-  const identity = await (prisma ?? getPrisma()).userExternalIdentity.findUnique({
+  const identity = await (
+    prisma ?? getPrisma()
+  ).userExternalIdentity.findUnique({
     where: {
       provider_externalUserId: { provider: sourceProvider, externalUserId },
       ...(sourceProvider === "gitlab"
@@ -66,7 +68,9 @@ function dashboardUserSelection() {
 }
 
 function dashboardUser(
-  user: Prisma.UserGetPayload<{ select: ReturnType<typeof dashboardUserSelection> }>,
+  user: Prisma.UserGetPayload<{
+    select: ReturnType<typeof dashboardUserSelection>;
+  }>,
 ) {
   const association = user.githubAuthorizations?.[0];
   if (
@@ -81,9 +85,7 @@ function dashboardUser(
     githubUserId: githubUserId?.toString() ?? null,
     githubLogin:
       association?.githubLogin ??
-      (githubUserId === user.githubUserId
-        ? user.githubLogin
-        : null),
+      (githubUserId === user.githubUserId ? user.githubLogin : null),
   };
 }
 

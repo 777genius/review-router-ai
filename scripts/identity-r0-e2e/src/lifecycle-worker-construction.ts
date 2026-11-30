@@ -14,7 +14,9 @@ export async function createTestWorkerIdentityLifecycle(input: {
   readonly prisma: ReturnType<typeof createPrismaClient>;
   readonly signal: AbortSignal;
 }): Promise<CentralLifecycleWorker> {
-  const authority = new TestCentralLifecycleAuthority(required("RR_R5_STATUS_CLIENT_SECRET"));
+  const authority = new TestCentralLifecycleAuthority(
+    required("RR_R5_STATUS_CLIENT_SECRET"),
+  );
   let delivery: TestCentralLifecycleDelivery | undefined;
   try {
     delivery = await TestCentralLifecycleDelivery.create({
@@ -24,7 +26,8 @@ export async function createTestWorkerIdentityLifecycle(input: {
     });
     input.signal.throwIfAborted();
     return createCentralLifecycleWorker({
-      authority, delivery,
+      authority,
+      delivery,
       store: new PrismaCentralLifecycleStore(input.prisma, lifecycleScope),
       signal: input.signal,
     });

@@ -26,24 +26,34 @@ export function assertAdmissionFloor(
 ): void {
   assertLifecycleConsumer(floor, consumerId);
   if (floor === null) return;
-  if (floor.eligibility === "closed") throw new CentralSessionFailure("repair-required");
+  if (floor.eligibility === "closed")
+    throw new CentralSessionFailure("repair-required");
   // A delivery's pending denial is discharged only by authenticated status apply.
   // A positive human proof must not silently complete the inbox's reconciliation.
   if (
     floor.appliedAccountRevision !== floor.accountRevision ||
     floor.eligibility !== "active"
-  ) throw new CentralSessionFailure("stale-admission");
-  const direction = admission.accountRevision === floor.accountRevision
-    ? 0 : admission.accountRevision > floor.accountRevision ? 1 : -1;
+  )
+    throw new CentralSessionFailure("stale-admission");
+  const direction =
+    admission.accountRevision === floor.accountRevision
+      ? 0
+      : admission.accountRevision > floor.accountRevision
+        ? 1
+        : -1;
   if (
     direction < 0 ||
     admission.securityEpoch < floor.securityEpoch ||
     admission.attachmentGeneration < floor.attachmentGeneration ||
-    (direction === 0 && (admission.securityEpoch !== floor.securityEpoch ||
-      admission.attachmentGeneration !== floor.attachmentGeneration)) ||
-    (floor.authenticationCutoff !== null && admission.authenticatedAt <= floor.authenticationCutoff) ||
-    (floor.reattachmentCutoff !== null && admission.authenticatedAt <= floor.reattachmentCutoff)
-  ) throw new CentralSessionFailure("stale-admission");
+    (direction === 0 &&
+      (admission.securityEpoch !== floor.securityEpoch ||
+        admission.attachmentGeneration !== floor.attachmentGeneration)) ||
+    (floor.authenticationCutoff !== null &&
+      admission.authenticatedAt <= floor.authenticationCutoff) ||
+    (floor.reattachmentCutoff !== null &&
+      admission.authenticatedAt <= floor.reattachmentCutoff)
+  )
+    throw new CentralSessionFailure("stale-admission");
 }
 
 /**
@@ -99,7 +109,8 @@ export function lifecycleAllowsLocalSession(
   row: SessionRecord,
 ): boolean {
   assertLifecycleConsumer(floor, consumerId);
-  return floor !== null &&
+  return (
+    floor !== null &&
     floor.eligibility === "active" &&
     floor.appliedAccountRevision === floor.accountRevision &&
     row.binding.observedAccountRevision === floor.accountRevision &&
@@ -108,6 +119,9 @@ export function lifecycleAllowsLocalSession(
     row.issuedAccountRevision <= floor.accountRevision &&
     row.issuedSecurityEpoch === floor.securityEpoch &&
     row.issuedAttachmentGeneration === floor.attachmentGeneration &&
-    (floor.authenticationCutoff === null || row.authenticatedAt > floor.authenticationCutoff) &&
-    (floor.reattachmentCutoff === null || row.authenticatedAt > floor.reattachmentCutoff);
+    (floor.authenticationCutoff === null ||
+      row.authenticatedAt > floor.authenticationCutoff) &&
+    (floor.reattachmentCutoff === null ||
+      row.authenticatedAt > floor.reattachmentCutoff)
+  );
 }

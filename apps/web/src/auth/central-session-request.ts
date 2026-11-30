@@ -58,10 +58,12 @@ export class CentralSessionRequest {
     let fail: (reason: unknown) => void = () => {
       throw new Error("central_session_transaction_uninitialized");
     };
-    const opened = new Promise<CentralSessionTransactionPort>((resolve, reject) => {
-      deliver = resolve;
-      fail = reject;
-    });
+    const opened = new Promise<CentralSessionTransactionPort>(
+      (resolve, reject) => {
+        deliver = resolve;
+        fail = reject;
+      },
+    );
     const consent = new Promise<boolean>((resolve) => {
       this.complete = resolve;
     });
@@ -100,7 +102,7 @@ export class CentralSessionRequest {
     this.require(this.connection === undefined && this.proof === undefined);
     this.require(proof.valid());
     this.proof = proof;
-    const choice = await this.store.hasBinding(proof.facts)
+    const choice = (await this.store.hasBinding(proof.facts))
       ? "existing-bound"
       : this.choice;
     this.require(this.authorityLive());
@@ -140,9 +142,13 @@ export class CentralSessionRequest {
     const tokens = response.headers
       .getSetCookie()
       .filter((cookie) => cookie.startsWith(this.sessionCookie + "="))
-      .map((cookie) => cookie.slice(this.sessionCookie.length + 1).split(";")[0]);
+      .map(
+        (cookie) => cookie.slice(this.sessionCookie.length + 1).split(";")[0],
+      );
     if (tokens.length !== 1 || tokens[0] !== issued.sessionToken) return false;
-    const adopted = await (await this.login()).isIssuedSession({
+    const adopted = await (
+      await this.login()
+    ).isIssuedSession({
       tokenDigest: centralSessionDigest(issued.sessionToken),
       userId: issued.userId,
       expiresAt: issued.expires,

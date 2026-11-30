@@ -3,8 +3,16 @@ import { fromBinary } from "@bufbuild/protobuf";
 import { AccountLifecycleEventSchema } from "@agent-teams/identity-contracts";
 import { connect, type NatsConnection } from "@nats-io/transport-node";
 import {
-  AckPolicy, DeliverPolicy, DiscardPolicy, ReplayPolicy, RetentionPolicy, StorageType,
-  jetstream, jetstreamManager, type Consumer, type ConsumerMessages,
+  AckPolicy,
+  DeliverPolicy,
+  DiscardPolicy,
+  ReplayPolicy,
+  RetentionPolicy,
+  StorageType,
+  jetstream,
+  jetstreamManager,
+  type Consumer,
+  type ConsumerMessages,
 } from "@nats-io/jetstream";
 import {
   CentralLifecycleFailure,
@@ -12,8 +20,12 @@ import {
   type CentralLifecycleDeliveryPort,
 } from "@reviewrouter/features-auth/central-session";
 import {
-  decodeLifecycleEvent, lifecycleConsumerInbox, lifecycleDurable,
-  lifecycleScope, lifecycleStream, lifecycleSubject,
+  decodeLifecycleEvent,
+  lifecycleConsumerInbox,
+  lifecycleDurable,
+  lifecycleScope,
+  lifecycleStream,
+  lifecycleSubject,
 } from "./lifecycle-wire.ts";
 import { writeLifecycleMarker } from "./lifecycle-markers.ts";
 
@@ -32,7 +44,9 @@ export class TestCentralLifecycleDelivery implements CentralLifecycleDeliveryPor
   ) {}
 
   static async create(input: {
-    readonly address: string; readonly user: string; readonly password: string;
+    readonly address: string;
+    readonly user: string;
+    readonly password: string;
   }): Promise<TestCentralLifecycleDelivery> {
     const address = new URL(input.address);
     assert.equal(address.origin, "null");
@@ -40,18 +54,29 @@ export class TestCentralLifecycleDelivery implements CentralLifecycleDeliveryPor
     assert.equal(address.hostname, "127.0.0.1");
     assert.equal(address.port, "18222");
     assert.ok(address.pathname === "" || address.pathname === "/");
-    assert.equal(address.username + address.password + address.search + address.hash, "");
+    assert.equal(
+      address.username + address.password + address.search + address.hash,
+      "",
+    );
     assert.equal(input.user, "reviewrouter-delivery");
     assert.match(input.password, /^[0-9a-f]{64}$/u);
     const connection = await connect({
-      servers: input.address, user: input.user, pass: input.password,
+      servers: input.address,
+      user: input.user,
+      pass: input.password,
       inboxPrefix: lifecycleConsumerInbox,
-      timeout: 3_000, reconnect: false, ignoreClusterUpdates: true,
-      pingInterval: 5_000, maxPingOut: 2,
+      timeout: 3_000,
+      reconnect: false,
+      ignoreClusterUpdates: true,
+      pingInterval: 5_000,
+      maxPingOut: 2,
     });
     try {
       // The restricted credential can inspect only its declared stream and durable.
-      const manager = await jetstreamManager(connection, { timeout: 3_000, checkAPI: false });
+      const manager = await jetstreamManager(connection, {
+        timeout: 3_000,
+        checkAPI: false,
+      });
       const stream = (await manager.streams.info(lifecycleStream)).config;
       assert.deepEqual(stream.subjects, [lifecycleSubject]);
       assert.equal(stream.storage, StorageType.File);
@@ -62,8 +87,9 @@ export class TestCentralLifecycleDelivery implements CentralLifecycleDeliveryPor
       assert.equal(stream.max_msg_size, 8_192);
       assert.equal(stream.max_age, 0);
       assert.equal(stream.num_replicas, 1);
-      const consumer = await jetstream(connection, { timeout: 3_000 })
-        .consumers.get(lifecycleStream, lifecycleDurable);
+      const consumer = await jetstream(connection, {
+        timeout: 3_000,
+      }).consumers.get(lifecycleStream, lifecycleDurable);
       const config = (await consumer.info()).config;
       assert.equal(config.durable_name, lifecycleDurable);
       assert.equal(config.filter_subject, lifecycleSubject);
@@ -89,18 +115,27 @@ export class TestCentralLifecycleDelivery implements CentralLifecycleDeliveryPor
     if (this.pending !== undefined || this.closing !== undefined) {
       return Promise.reject(new CentralLifecycleFailure("delivery-incomplete"));
     }
-    const work = this.read(signal).finally(() => { this.pending = undefined; });
+    const work = this.read(signal).finally(() => {
+      this.pending = undefined;
+    });
     this.pending = work;
     return work;
   }
 
-  private async read(signal: AbortSignal): Promise<CentralLifecycleDelivery | undefined> {
+  private async read(
+    signal: AbortSignal,
+  ): Promise<CentralLifecycleDelivery | undefined> {
     const active = AbortSignal.any([signal, this.stop.signal]);
     active.throwIfAborted();
-    const messages = await this.consumer.fetch({ max_messages: 1, expires: 2_000 });
+    const messages = await this.consumer.fetch({
+      max_messages: 1,
+      expires: 2_000,
+    });
     this.pull = messages;
     let abortClose: Promise<void | Error> | undefined;
-    const abort = (): void => { abortClose ??= messages.close(); };
+    const abort = (): void => {
+      abortClose ??= messages.close();
+    };
     active.addEventListener("abort", abort, { once: true });
     if (active.aborted) abort();
     let delivery: CentralLifecycleDelivery | undefined;
@@ -110,21 +145,32 @@ export class TestCentralLifecycleDelivery implements CentralLifecycleDeliveryPor
       active.throwIfAborted();
       for await (const message of messages) {
         active.throwIfAborted();
-        if (message.subject !== lifecycleSubject || message.data.length < 1 || message.data.length > 4_096) {
+        if (
+          message.subject !== lifecycleSubject ||
+          message.data.length < 1 ||
+          message.data.length > 4_096
+        ) {
           throw new CentralLifecycleFailure("invalid-evidence");
         }
-        const event = decodeLifecycleEvent(fromBinary(AccountLifecycleEventSchema, message.data));
+        const event = decodeLifecycleEvent(
+          fromBinary(AccountLifecycleEventSchema, message.data),
+        );
         let attempted = false;
         const withhold = (): boolean => {
-          if (event.kind !== "eligibility-changed" || message.redelivered ||
-            !this.withholdFirstEligibilityAcknowledgement) return false;
+          if (
+            event.kind !== "eligibility-changed" ||
+            message.redelivered ||
+            !this.withholdFirstEligibilityAcknowledgement
+          )
+            return false;
           this.withholdFirstEligibilityAcknowledgement = false;
           return true;
         };
         delivery = Object.freeze({
           event,
           async acknowledgeConfirmed(ackSignal: AbortSignal): Promise<void> {
-            if (attempted) throw new CentralLifecycleFailure("delivery-incomplete");
+            if (attempted)
+              throw new CentralLifecycleFailure("delivery-incomplete");
             attempted = true;
             ackSignal.throwIfAborted();
             active.throwIfAborted();
@@ -135,7 +181,7 @@ export class TestCentralLifecycleDelivery implements CentralLifecycleDeliveryPor
               throw new CentralLifecycleFailure("delivery-incomplete");
             }
             try {
-              if (!await message.ackAck({ timeout: 3_000 })) {
+              if (!(await message.ackAck({ timeout: 3_000 }))) {
                 throw new CentralLifecycleFailure("delivery-incomplete");
               }
               ackSignal.throwIfAborted();
@@ -151,17 +197,26 @@ export class TestCentralLifecycleDelivery implements CentralLifecycleDeliveryPor
       if (delivery === undefined) active.throwIfAborted();
     } catch (error) {
       failure = new CentralLifecycleFailure(
-        error instanceof CentralLifecycleFailure ? error.reason : "delivery-incomplete",
+        error instanceof CentralLifecycleFailure
+          ? error.reason
+          : "delivery-incomplete",
       );
     } finally {
       // Settle the owned pull before returning or throwing. Cleanup failure must
       // not replace the original delivery reason.
       active.removeEventListener("abort", abort);
       const results = await Promise.allSettled([
-        messages.close(), messages.closed(), abortClose,
+        messages.close(),
+        messages.closed(),
+        abortClose,
       ]);
       this.pull = undefined;
-      if (results.some((result) => result.status === "rejected" || result.value instanceof Error)) {
+      if (
+        results.some(
+          (result) =>
+            result.status === "rejected" || result.value instanceof Error,
+        )
+      ) {
         cleanupFailure = new CentralLifecycleFailure("delivery-incomplete");
       }
     }

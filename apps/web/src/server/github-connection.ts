@@ -48,7 +48,8 @@ export function createGitHubConnectionDependencies(
           token.sourceProvider !== actor.sourceProvider ||
           token.externalUserId !== actor.externalUserId ||
           (actor.sourceProvider === "gitlab" &&
-            token.sourceInstance !== actor.localPrincipal?.nativeIdentity?.instance)
+            token.sourceInstance !==
+              actor.localPrincipal?.nativeIdentity?.instance)
         )
           return null;
         return { userId: actor.userId, sessionId: token.scmSessionId };

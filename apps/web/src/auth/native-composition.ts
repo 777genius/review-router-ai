@@ -26,9 +26,11 @@ export function createNativeWebAuth(
           const expiry = "token" in input ? input.token.exp : undefined;
           if (
             typeof expiry === "number" &&
-            Number.isSafeInteger(expiry) && expiry > 0 &&
+            Number.isSafeInteger(expiry) &&
+            expiry > 0 &&
             Number.isSafeInteger(expiry * 1_000)
-          ) expiresAtMilliseconds = expiry * 1_000;
+          )
+            expiresAtMilliseconds = expiry * 1_000;
           if (
             "token" in input &&
             typeof input.token.scmSessionId === "string" &&
@@ -45,9 +47,14 @@ export function createNativeWebAuth(
       session,
       sessionId,
       central: null,
-      authority: session === null ? null : {
-        valid: () => expiresAtMilliseconds !== undefined && expiresAtMilliseconds > Date.now(),
-      },
+      authority:
+        session === null
+          ? null
+          : {
+              valid: () =>
+                expiresAtMilliseconds !== undefined &&
+                expiresAtMilliseconds > Date.now(),
+            },
     };
   });
   return {
@@ -57,7 +64,8 @@ export function createNativeWebAuth(
       github: isGitHubAuthConfigured(),
       gitlab: isGitLabAuthConfigured(),
     }),
-    handleRoute: (request, context) => handleAuthRoute(request, context, options),
+    handleRoute: (request, context) =>
+      handleAuthRoute(request, context, options),
     readSession,
   };
 }

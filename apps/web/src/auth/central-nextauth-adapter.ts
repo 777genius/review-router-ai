@@ -24,10 +24,13 @@ function user(facts: CentralUserFacts): AdapterUser {
   };
 }
 
-function requireAccount(account: {
-  readonly provider: string;
-  readonly providerAccountId: string;
-}, owner: CentralSessionRequest): void {
+function requireAccount(
+  account: {
+    readonly provider: string;
+    readonly providerAccountId: string;
+  },
+  owner: CentralSessionRequest,
+): void {
   if (
     account.provider !== "identity" ||
     account.providerAccountId !== owner.admission().facts.accountId
@@ -38,7 +41,8 @@ function requireAccount(account: {
 export function createCentralNextAuthAdapter(
   owner: CentralSessionRequest,
 ): Adapter {
-  const read = (token: string) => owner.readSession(centralSessionDigest(token));
+  const read = (token: string) =>
+    owner.readSession(centralSessionDigest(token));
   return {
     async getUser(id) {
       return owner.operation(async () => {
@@ -71,7 +75,9 @@ export function createCentralNextAuthAdapter(
     },
     async createSession(input) {
       return owner.operation(async () => {
-        const facts = await (await owner.login()).issueSession({
+        const facts = await (
+          await owner.login()
+        ).issueSession({
           tokenDigest: centralSessionDigest(input.sessionToken),
           userId: input.userId,
           requestedExpiresAt: input.expires,
@@ -88,14 +94,16 @@ export function createCentralNextAuthAdapter(
     async getSessionAndUser(token) {
       return owner.operation(async () => {
         const facts = await read(token);
-        return facts === null ? null : {
-          user: user(facts.user),
-          session: {
-            sessionToken: token,
-            userId: facts.session.userId,
-            expires: facts.session.expiresAt,
-          },
-        };
+        return facts === null
+          ? null
+          : {
+              user: user(facts.user),
+              session: {
+                sessionToken: token,
+                userId: facts.session.userId,
+                expires: facts.session.expiresAt,
+              },
+            };
       });
     },
     async updateSession(input) {

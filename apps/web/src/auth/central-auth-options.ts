@@ -57,7 +57,12 @@ export function createCentralAuthOptions(
           // Resolver/provider IO ends before the request opens a SQL transaction.
           const proof = await authority.resolve(tokens.access_token);
           await owner.admit(proof);
-          return { id: proof.facts.accountId, name: null, email: null, image: null };
+          return {
+            id: proof.facts.accountId,
+            name: null,
+            email: null,
+            image: null,
+          };
         },
       }),
     ],
