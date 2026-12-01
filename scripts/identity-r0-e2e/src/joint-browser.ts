@@ -399,6 +399,22 @@ async function run(): Promise<void> {
     context = owner.context;
     context.on("request", observe);
     stage = "first-real-reviewrouter-login";
+    // Only the authority may have a prepared account. Both products must create
+    // their local owners, bindings and sessions through these real callbacks.
+    const initialOwners = await Promise.all([
+      database.query<{ users: number; bindings: number; sessions: number }>(
+        'SELECT (SELECT count(*)::int FROM "User") AS users, ' +
+          '(SELECT count(*)::int FROM "CentralAccountBinding") AS bindings, ' +
+          '(SELECT count(*)::int FROM "AuthSession") AS sessions',
+      ),
+      gettok.query<{ users: number; bindings: number; sessions: number }>(
+        "SELECT (SELECT count(*)::int FROM users) AS users, " +
+          "(SELECT count(*)::int FROM central_identity_bindings) AS bindings, " +
+          "(SELECT count(*)::int FROM central_identity_sessions) AS sessions",
+      ),
+    ]);
+    for (const result of initialOwners)
+      assert.deepEqual(result.rows, [{ users: 0, bindings: 0, sessions: 0 }]);
     const admitted =
       provider === "native"
         ? await loginThroughUi(context, "explicit-new")

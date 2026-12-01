@@ -91,6 +91,17 @@ Each broker run requires one authorization, token exchange and profile read
 for both real applications, local logout isolation and lifecycle denial.
 Both applications must send the selected broker hint on their shortcut.
 
+The GitHub and Google joint profiles import one already email-verified Keycloak
+account with an explicit federated binding to the controlled provider's stable
+subject before startup. The imported email and subject come from the same
+fixture identity used by the provider peer. Both product databases must contain
+zero users, central bindings and sessions before the first browser login; the
+real callbacks then create their separate local owners. GetTok still requires
+verified email, and every broker keeps `trustEmail=false`. The separate native
+and actual-host first-broker cases remain fresh. Joint SSO qualifies login with
+an existing verified authority account, not mailbox verification or first-ever
+upstream account enrollment.
+
 The exact producer is `e6f8d865036f56fb5f2405ad58a85597755e88a1`; the paired
 GetTok source is `63ed519fc356d27b0c6857ec3a537fd7b049d528`. Earlier receipts
 retain their original revisions. New native execution and visual review remain

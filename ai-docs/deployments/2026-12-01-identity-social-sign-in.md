@@ -11,7 +11,7 @@
   This is source provenance, not merge, deployment or activation evidence.
 - Dependencies: [central Web composition](2026-11-29-identity-actual-web-composition.md)
   and the existing Identity SDK, session, ownership and central-activation gates.
-- Last updated: `2026-12-01`.
+- Last updated: `2026-12-02`.
 
 ## Environment status
 
@@ -48,6 +48,9 @@ self-hosted instances, a new SCM flow, a feature flag or new dependencies.
    exact callback allowlist and fixed
    first-login flow. Keep secrets out of evidence. Do not enable automatic
    linking of pre-existing owners by email or provider login.
+   A GetTok environment requiring email on third-party signup also requires a
+   legitimately verified central email. Its onboarding must supply that proof;
+   the joint fixture's prepared account does not qualify real mailbox verification.
 3. Follow the [release process](../operations/07-environments-and-release-management.md)
    to deploy Web. No migration, backfill or data conversion belongs to this change.
 4. For an independently approved central environment, construct the matching
@@ -101,6 +104,16 @@ Four added Google joint screenshots bring the required visual review to 38
 images. The four sign-in images now include Google. Google also requires native
 signing-key retrieval; GitHub/GitLab witnesses retain their four-counter shape.
 These are implementation prerequisites, not a recorded native-run pass.
+
+The GitHub and Google joint runs start with an explicitly pre-existing,
+email-verified Keycloak account and its exact provider-ID federated binding,
+imported before startup. The same provider fixture identity supplies its email
+and stable subject. Before browser login, both product databases must have zero
+users, central bindings and sessions; real callbacks still create both local
+owners. The strict GetTok verified-email rule and `trustEmail=false` are retained.
+Separate native and actual-host first-broker cases remain fresh. This bounded
+joint proof does not cover mailbox verification or new upstream-account
+onboarding. Real external-provider acceptance remains pending.
 
 Completion requires an actual ReviewRouter button through Keycloak's built-in
 broker and Identity back to the actual application callback; explicit new local

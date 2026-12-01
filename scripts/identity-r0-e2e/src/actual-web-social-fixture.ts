@@ -40,7 +40,14 @@ export async function prepareActualWebBrokers(
   producer: string,
   profile: SocialProfile,
   realm: Record<string, unknown>,
+  verifiedJointProvider?: "github" | "google",
 ) {
+  if (verifiedJointProvider !== undefined) {
+    assert.ok(
+      verifiedJointProvider === "github" || verifiedJointProvider === "google",
+    );
+    assert.equal(profile, verifiedJointProvider);
+  }
   const owners: {
     alias: "github" | "gitlab" | "google";
     fixture: ProviderFixture;
@@ -121,12 +128,47 @@ export async function prepareActualWebBrokers(
         assert.equal(address.protocol, "http:");
         assert.equal(address.hostname, "127.0.0.1");
         assert.equal(address.origin, fixture.origin);
-        fixture.setIdentity({
+        const identity = {
           id: alias === "github" ? 51011 : alias === "gitlab" ? 51012 : 51013,
           login: alias + "-reviewrouter-fixture",
           name: "Social Fixture",
           email: alias + "-reviewrouter-fixture@example.test",
-        });
+        };
+        fixture.setIdentity(identity);
+        if (verifiedJointProvider === alias) {
+          // Joint SSO starts from an already verified authority account. Its
+          // explicit provider-ID binding is imported before Keycloak starts;
+          // no browser callback or first-broker flow grants email verification.
+          const users = realm.users;
+          assert.ok(Array.isArray(users) && users.length === 1);
+          const ordinary: unknown = users[0];
+          assert.ok(
+            ordinary !== null &&
+              typeof ordinary === "object" &&
+              "username" in ordinary &&
+              ordinary.username === "fixture-r0" &&
+              "email" in ordinary &&
+              ordinary.email === "fixture-r0@example.invalid" &&
+              !("federatedIdentities" in ordinary),
+            "joint_verified_broker_requires_untouched_ordinary_realm",
+          );
+          users.push({
+            username: identity.login,
+            enabled: true,
+            email: identity.email,
+            emailVerified: true,
+            firstName: "Social",
+            lastName: "Fixture",
+            requiredActions: [],
+            federatedIdentities: [
+              {
+                identityProvider: alias,
+                userId: String(identity.id),
+                userName: alias === "google" ? identity.email : identity.login,
+              },
+            ],
+          });
+        }
         browserOrigins[alias] = fixture.origin;
         const retained = providers.filter(
           (provider: unknown) =>

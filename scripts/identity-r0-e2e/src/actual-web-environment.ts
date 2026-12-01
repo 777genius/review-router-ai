@@ -258,6 +258,10 @@ export async function prepareActualWebEnvironment(input: {
       input.producer,
       input.socialProfile ?? "none",
       realm,
+      input.jointGetTok !== undefined &&
+        (input.socialProfile === "github" || input.socialProfile === "google")
+        ? input.socialProfile
+        : undefined,
     );
     environment.RR_R0_SOCIAL_PROFILE = social.profile;
     environment.RR_R0_GITHUB_FIXTURE_ORIGIN = social.browserOrigins.github;

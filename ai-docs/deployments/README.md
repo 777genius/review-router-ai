@@ -66,7 +66,7 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
-[Identity GitHub/GitLab.com/Google sign-in](2026-12-01-identity-social-sign-in.md) — optional central broker capabilities and actual-host qualification; native production selection and existing activation gates remain unchanged. Staging and production are pending.
+[Identity GitHub/GitLab.com/Google sign-in](2026-12-01-identity-social-sign-in.md) — optional central broker capabilities and actual-host qualification; joint SSO uses an existing verified authority fixture while first-broker cases stay fresh. Native production selection and existing activation gates remain unchanged. Staging and production are pending.
 
 [Coordinated Action 1.0.246 release](2026-12-01-paired-action-246.md) — exact paired-source CI and controlled staging/production rollout pending.
 
