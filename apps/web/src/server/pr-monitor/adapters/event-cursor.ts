@@ -3,7 +3,9 @@ import type { PrMonitorScope } from "./access";
 /** Read only committed signed delivery identity for this installation and immutable repository. */
 export async function readPrMonitorRevision(
   scope: PrMonitorScope,
+  signal?: AbortSignal,
 ): Promise<string | null> {
+  signal?.throwIfAborted();
   const row = await scope.prisma.gitHubWebhookDelivery.findFirst({
     where: {
       installationId: scope.repository.installation.githubInstallationId,
@@ -30,5 +32,6 @@ export async function readPrMonitorRevision(
     orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
     select: { id: true, updatedAt: true },
   });
+  signal?.throwIfAborted();
   return row === null ? null : `${row.updatedAt.toISOString()}:${row.id}`;
 }

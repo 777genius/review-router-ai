@@ -38,6 +38,7 @@ export async function loadPrMonitorList(
     host,
     workspaceId,
     repositoryId,
+    signal,
   );
   if (expectedActor && !samePrMonitorActor(expectedActor, scope.actor))
     throw new PrMonitorAccessError(403);
@@ -53,7 +54,7 @@ export async function loadPrMonitorList(
     page,
     ...(signal ? { signal } : {}),
   });
-  await revalidatePrMonitorScope(host, scope);
+  await revalidatePrMonitorScope(host, scope, signal);
   return { scope: publicPrMonitorScope(scope), result };
 }
 
@@ -68,6 +69,7 @@ export async function loadPrMonitorSnapshot(
     host,
     workspaceId,
     repositoryId,
+    signal,
   );
   const reader = await createPrMonitorReader(
     await createInstallationTransport(host, scope),
@@ -100,7 +102,7 @@ export async function loadPrMonitorSnapshot(
       result = { ok: false, error: probe.error };
     }
   }
-  await revalidatePrMonitorScope(host, scope);
+  await revalidatePrMonitorScope(host, scope, signal);
   return { scope: publicPrMonitorScope(scope), result };
 }
 

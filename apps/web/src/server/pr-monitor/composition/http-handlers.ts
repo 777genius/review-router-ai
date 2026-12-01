@@ -34,6 +34,7 @@ async function authorizeEventScope(host: PrMonitorHost, request: NextRequest) {
     host,
     params.get("workspaceId") ?? "",
     params.get("repositoryId") ?? "",
+    request.signal,
   );
   if (params.get("actorId") !== scope.actor.userId)
     throw new PrMonitorAccessError(403);
@@ -90,8 +91,8 @@ export function createPrMonitorHandlers(host: PrMonitorHost) {
         const scope = await authorizeEventScope(host, request);
         return new Response(
           createPrMonitorEventStream({
-            authorize: () => revalidatePrMonitorScope(host, scope),
-            readRevision: () => readPrMonitorRevision(scope),
+            authorize: (signal) => revalidatePrMonitorScope(host, scope, signal),
+            readRevision: (signal) => readPrMonitorRevision(scope, signal),
             signal: request.signal,
             maxDurationMs: Math.max(
               0,

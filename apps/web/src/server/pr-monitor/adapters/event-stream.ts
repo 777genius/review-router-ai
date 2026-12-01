@@ -5,8 +5,8 @@ import { prMonitorErrorStatus } from "./errors";
 export const prMonitorStreamDurationMs = 55_000;
 
 export interface PrMonitorStreamPorts {
-  readonly authorize: () => Promise<void>;
-  readonly readRevision: () => Promise<string | null>;
+  readonly authorize: (signal: AbortSignal) => Promise<void>;
+  readonly readRevision: (signal: AbortSignal) => Promise<string | null>;
   readonly signal: AbortSignal;
   /** Host/test policy only; clients cannot select these values. */
   readonly intervalMs?: number;
@@ -57,6 +57,26 @@ export function createPrMonitorEventStream(
   });
 }
 
+/** Stop waiting for a port immediately when the stream is cancelled or expires. */
+function awaitWithAbort<T>(
+  operation: () => Promise<T>,
+  signal: AbortSignal,
+): Promise<T> {
+  signal.throwIfAborted();
+  let onAbort: () => void = () => undefined;
+  const aborted = new Promise<never>((_resolve, reject) => {
+    onAbort = () => reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+  const pending = Promise.resolve().then(() => {
+    signal.throwIfAborted();
+    return operation();
+  });
+  return Promise.race([pending, aborted]).finally(() => {
+    signal.removeEventListener("abort", onAbort);
+  });
+}
+
 async function pump(
   ports: PrMonitorStreamPorts,
   signal: AbortSignal,
@@ -67,9 +87,12 @@ async function pump(
   let previous: string | null | undefined;
   try {
     while (!signal.aborted && performance.now() < until) {
-      const revision = await ports.readRevision();
+      const revision = await awaitWithAbort(
+        () => ports.readRevision(signal),
+        signal,
+      );
       signal.throwIfAborted();
-      await ports.authorize();
+      await awaitWithAbort(() => ports.authorize(signal), signal);
       signal.throwIfAborted();
       if (revision !== previous) {
         send("invalidate", { revision: revision ?? "initial" });

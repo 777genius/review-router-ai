@@ -99,15 +99,20 @@ describe("PR Monitor scoped event stream", () => {
       release = resolve;
     });
     let authorizations = 0;
+    let cursorSignal: AbortSignal | undefined;
     const stream = createPrMonitorEventStream({
       authorize: async () => {
         authorizations++;
       },
-      readRevision: () => pending,
+      readRevision: (signal) => {
+        cursorSignal = signal;
+        return pending;
+      },
       signal: new AbortController().signal,
       maxDurationMs: 20,
     }).getReader();
     expect((await stream.read()).done).toBe(true);
+    expect(cursorSignal?.aborted).toBe(true);
     release("too-late");
     await Promise.resolve();
     expect(authorizations).toBe(0);

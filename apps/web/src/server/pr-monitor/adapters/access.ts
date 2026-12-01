@@ -5,10 +5,13 @@ import { PrMonitorAccessError, requireMonitorId } from "./errors";
 export async function authorizePrMonitorWorkspace(
   host: PrMonitorAccessHost,
   workspaceId: string,
+  signal?: AbortSignal,
 ) {
   requireMonitorId(workspaceId);
+  signal?.throwIfAborted();
   const prisma = host.getPrisma();
   const actor = await host.getSignedInActor({ readOnly: true, prisma });
+  signal?.throwIfAborted();
   if (actor === null) throw new PrMonitorAccessError(401);
   const workspace = await prisma.workspace.findFirst({
     where: {
@@ -24,6 +27,7 @@ export async function authorizePrMonitorWorkspace(
     },
     select: { id: true },
   });
+  signal?.throwIfAborted();
   if (workspace === null) throw new PrMonitorAccessError(403);
   return { actor, prisma, workspaceId };
 }
@@ -32,9 +36,11 @@ export async function authorizePrMonitorRepository(
   host: PrMonitorAccessHost,
   workspaceId: string,
   repositoryId: string,
+  signal?: AbortSignal,
 ) {
   requireMonitorId(repositoryId);
-  const authorized = await authorizePrMonitorWorkspace(host, workspaceId);
+  signal?.throwIfAborted();
+  const authorized = await authorizePrMonitorWorkspace(host, workspaceId, signal);
   let repository;
   try {
     repository = await host.loadRepository({
@@ -42,6 +48,7 @@ export async function authorizePrMonitorRepository(
       workspaceId,
       repositoryId,
     });
+    signal?.throwIfAborted();
   } catch (error) {
     if (error instanceof Error && error.message === "repository_not_found")
       throw new PrMonitorAccessError(403);
@@ -53,6 +60,7 @@ export async function authorizePrMonitorRepository(
     repository.installation.status !== "active"
   )
     throw new PrMonitorAccessError(403);
+  signal?.throwIfAborted();
   const installation = await authorized.prisma.gitHubInstallation.findFirst({
     where: {
       githubInstallationId: repository.installation.githubInstallationId,
@@ -61,6 +69,7 @@ export async function authorizePrMonitorRepository(
     },
     select: { id: true },
   });
+  signal?.throwIfAborted();
   if (installation === null) throw new PrMonitorAccessError(403);
   return { ...authorized, repository };
 }
@@ -85,11 +94,13 @@ export function samePrMonitorActor(
 export async function revalidatePrMonitorScope(
   host: PrMonitorAccessHost,
   original: PrMonitorScope,
+  signal?: AbortSignal,
 ): Promise<void> {
   const current = await authorizePrMonitorRepository(
     host,
     original.workspaceId,
     original.repository.id,
+    signal,
   );
   if (
     !samePrMonitorActor(original.actor, current.actor) ||
