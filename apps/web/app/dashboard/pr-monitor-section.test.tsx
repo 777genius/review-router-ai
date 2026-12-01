@@ -94,6 +94,20 @@ it.each([
     expectedNumber: null,
   },
   {
+    label: "accepts the largest snapshot endpoint number",
+    repositoryId: ["TEST-first-repository"],
+    prNumber: ["999999999"],
+    expectedRepository: "TEST-first-repository",
+    expectedNumber: 999999999,
+  },
+  {
+    label: "rejects a number outside the snapshot endpoint bound",
+    repositoryId: ["TEST-first-repository"],
+    prNumber: ["1000000000"],
+    expectedRepository: "TEST-first-repository",
+    expectedNumber: null,
+  },
+  {
     label: "treats empty repeated parameters as absent",
     repositoryId: [],
     prNumber: [],

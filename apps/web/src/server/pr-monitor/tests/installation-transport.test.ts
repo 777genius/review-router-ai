@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrMonitorScope } from "../adapters/access";
 
-const host = { createInstallationOctokit: vi.fn(), request: vi.fn() };
+let host = { createInstallationOctokit: vi.fn(), request: vi.fn() };
 import { createInstallationTransport } from "../adapters/installation-transport";
 
 const scope = {
@@ -14,7 +14,7 @@ const scope = {
 } as PrMonitorScope;
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  host = { createInstallationOctokit: vi.fn(), request: vi.fn() };
   host.createInstallationOctokit.mockResolvedValue({ request: host.request });
 });
 
@@ -103,6 +103,39 @@ describe("PR Monitor existing GitHub App transport", () => {
       headers: { "x-ratelimit-remaining": "50" },
       body: null,
     });
+  });
+
+  it("honors Retry-After across fresh readers without sharing repository data", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const request = { path: "/repos/example/project/pulls", headers: {} };
+      host.request.mockRejectedValueOnce({
+        status: 429,
+        response: { headers: { "retry-after": "60" } },
+      });
+      const original = await createInstallationTransport(host, scope);
+      expect((await original(request)).status).toBe(429);
+      const fresh = await createInstallationTransport(host, scope);
+      vi.setSystemTime(Date.now() + 20_000);
+      expect(await fresh(request)).toEqual({
+        status: 429,
+        headers: { "retry-after": "40" },
+        body: null,
+      });
+      expect(host.request).toHaveBeenCalledTimes(1);
+      expect(host.createInstallationOctokit).toHaveBeenCalledTimes(1);
+
+      host.request.mockResolvedValue({ status: 200, headers: {}, data: [] });
+      const other = await createInstallationTransport(host, {
+        repository: { ...scope.repository, githubRepositoryId: 20n },
+      });
+      expect((await other(request)).status).toBe(200);
+      vi.setSystemTime(Date.now() + 40_000);
+      expect((await fresh(request)).status).toBe(200);
+      expect(host.request).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("retries a rejected token exchange and reuses the recovered client", async () => {

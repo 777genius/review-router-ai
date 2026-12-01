@@ -56,6 +56,39 @@ function providerFailure(error: unknown): GitHubResponse {
   return { status: secondaryLimit ? 429 : error.status, headers, body: null };
 }
 
+// Only provider retry deadlines, never credentials or observations, survive a
+// reader request. The host instance owns the metadata; authorization still
+// runs before any transport is constructed.
+const cooldowns = new WeakMap<object, Map<string, number>>();
+
+function activeDeadline(entries: Map<string, number>, key: string): number {
+  const now = Date.now();
+  for (const [id, deadline] of entries)
+    if (deadline <= now) entries.delete(id);
+  return entries.get(key) ?? 0;
+}
+
+function retryDeadline(response: GitHubResponse): number {
+  const headers = response.headers;
+  const exhausted = headers["x-ratelimit-remaining"] === "0";
+  if (response.status !== 429 && !(response.status === 403 && exhausted))
+    return 0;
+  const retry = headers["retry-after"];
+  const now = Date.now();
+  const retryAt = retry
+    ? /^\d+$/.test(retry)
+      ? now + Number(retry) * 1000
+      : Date.parse(retry)
+    : 0;
+  const resetAt = exhausted
+    ? Number(headers["x-ratelimit-reset"]) * 1000
+    : 0;
+  return Math.max(
+    Number.isSafeInteger(retryAt) ? retryAt : 0,
+    Number.isSafeInteger(resetAt) ? resetAt : 0,
+  );
+}
+
 /** Reuse the host App's authentication and guarded transport; credentials never cross this port. */
 export async function createInstallationTransport(
   host: Pick<PrMonitorHost, "createInstallationOctokit">,
@@ -65,6 +98,13 @@ export async function createInstallationTransport(
     | ReturnType<PrMonitorHost["createInstallationOctokit"]>
     | undefined;
   const prefix = `/repos/${scope.repository.owner}/${scope.repository.name}/`;
+  const key = `${scope.repository.installation.githubInstallationId}:${scope.repository.githubRepositoryId}`;
+  let entries = cooldowns.get(host);
+  if (!entries) {
+    entries = new Map();
+    cooldowns.set(host, entries);
+  }
+  const deadlines = entries;
   return async (request) => {
     if (!request.path.startsWith(prefix) || !isGitHubReadPath(request.path))
       throw new Error("PR Monitor repository boundary violated");
@@ -72,6 +112,15 @@ export async function createInstallationTransport(
       ? AbortSignal.any([request.signal, AbortSignal.timeout(20_000)])
       : AbortSignal.timeout(20_000);
     return withAbort(signal, async () => {
+      const deadline = activeDeadline(deadlines, key);
+      if (deadline > Date.now())
+        return {
+          status: 429,
+          headers: {
+            "retry-after": String(Math.ceil((deadline - Date.now()) / 1000)),
+          },
+          body: null,
+        };
       client ??= host
         .createInstallationOctokit(
           scope.repository.installation.githubInstallationId.toString(),
@@ -99,7 +148,11 @@ export async function createInstallationTransport(
         };
       } catch (error) {
         signal.throwIfAborted();
-        return providerFailure(error);
+        const response = providerFailure(error);
+        const deadline = retryDeadline(response);
+        if (deadline > Date.now())
+          deadlines.set(key, Math.max(deadlines.get(key) ?? 0, deadline));
+        return response;
       }
     });
   };
