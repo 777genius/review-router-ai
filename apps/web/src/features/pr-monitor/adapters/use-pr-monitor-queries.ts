@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   useInfiniteQuery,
   useQuery,
@@ -164,8 +164,10 @@ export function usePrMonitorQueries(options: {
       prMonitorPollDelay(blockedError() ?? query.state.error),
     refetchIntervalInBackground: false,
   });
+  const reconciling = useRef(0);
+  const [isReconciling, setIsReconciling] = useState(false);
   const refresh = useCallback(() => {
-    if (!access.isActive() || blockedError()) return;
+    if (!access.isActive() || blockedError() || reconciling.current > 0) return;
     // Burst events share the in-flight read; a reconnect must not repeatedly
     // cancel a slower provider request. Periodic reconciliation catches later changes.
     return client.invalidateQueries(
@@ -173,10 +175,10 @@ export function usePrMonitorQueries(options: {
       { cancelRefetch: false },
     );
   }, [client, repositoryKey, access.isActive, blockedError]);
-  const reconciling = useRef(0);
   const reconcile = useCallback(async () => {
     if (!access.isActive() || blockedError()) return false;
     reconciling.current++;
+    setIsReconciling(true);
     try {
       // Let reads already in flight finish without aborting the provider.
       // Then request a fresh observation for this invalidation.
@@ -204,6 +206,7 @@ export function usePrMonitorQueries(options: {
       );
     } finally {
       reconciling.current--;
+      if (reconciling.current === 0) setIsReconciling(false);
     }
   }, [client, repositoryKey, access.isActive, blockedError]);
   const { state: live, reconciledRevision } = usePrMonitorEvents(
@@ -221,6 +224,8 @@ export function usePrMonitorQueries(options: {
     list,
     snapshot,
     error,
+    listError: list.error ?? (!list.data ? initialError : null),
+    isReconciling,
     live,
     reconciledRevision,
     refresh,

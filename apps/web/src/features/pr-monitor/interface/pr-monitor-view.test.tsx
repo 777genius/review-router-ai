@@ -411,7 +411,9 @@ describe("PR Monitor interactions", () => {
     expect(screen.getByRole("button", { name: "Reload access" })).toBeTruthy();
   });
   it("lets an in-flight read finish when multiple stream events arrive", async () => {
-    setup();
+    const view = setup({
+      initialPage: { ok: true, value: { ...page(), nextPage: 2 } },
+    });
     fireEvent.click(
       screen.getByRole("button", {
         name: "Open pull request #3: TEST pull request 3 (Open)",
@@ -429,7 +431,8 @@ describe("PR Monitor interactions", () => {
     let detailReads = 0;
     let activeSignal: AbortSignal | undefined;
     fetcher.mockImplementation(async (url: string, init: RequestInit) => {
-      if (!url.includes("/snapshot?")) return response(page());
+      if (!url.includes("/snapshot?"))
+        return response({ ...page(), nextPage: 2 });
       detailReads++;
       if (detailReads > 1)
         return new Promise<Response>((resolve) => {
@@ -446,6 +449,15 @@ describe("PR Monitor interactions", () => {
       }),
     );
     await waitFor(() => expect(detailReads).toBe(1));
+    await waitFor(() =>
+      expect(
+        view.client.getQueryState(prMonitorListKey(scope, "seed-a"))
+          ?.fetchStatus,
+      ).toBe("idle"),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: /load more/i })).toBeNull(),
+    );
     act(() =>
       FixtureEvents.instances[0]!.emit("invalidate", {
         revision: "while-reading-2",
@@ -483,6 +495,7 @@ describe("PR Monitor interactions", () => {
       ).toBeTruthy(),
     );
     expect(detailReads).toBe(2);
+    await screen.findByRole("button", { name: /load more/i });
     await waitFor(() =>
       expect(
         document
@@ -683,6 +696,33 @@ describe("PR Monitor interactions", () => {
       expect(document.body.textContent).not.toContain("SECRET_PROVIDER");
     },
   );
+  it("keeps an empty authorized list distinct from a missing selected pull request", async () => {
+    fetcher.mockImplementation(async (url: string) =>
+      url.includes("/snapshot?")
+        ? new Response(
+            JSON.stringify({
+              scope,
+              result: {
+                ok: false,
+                error: { kind: "not_found", message: "", retryAt: null },
+              },
+            }),
+          )
+        : response({ ...page(), items: [] }),
+    );
+    setup({
+      initialNumber: 999,
+      initialPage: { ok: true, value: { ...page(), items: [] } },
+    });
+    await screen.findByText(
+      /This pull request or repository is no longer available/,
+    );
+    expect(
+      screen.getByText("No open pull requests in this repository."),
+    ).toBeTruthy();
+    expect(screen.queryByText("Pull requests could not be loaded.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reload access" })).toBeNull();
+  });
   it("retains the authorized PR with explicit incomplete history when an old attempt disappears", async () => {
     passed = true;
     setup();

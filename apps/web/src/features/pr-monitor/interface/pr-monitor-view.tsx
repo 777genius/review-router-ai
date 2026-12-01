@@ -153,21 +153,28 @@ function RepositoryMonitor(
     onSelect: (number: number) => void;
   },
 ) {
-  const { list, snapshot, error, live, reconciledRevision, refresh, loadMore } =
-    usePrMonitorQueries({
-      scope: {
-        actorId: props.actorId,
-        workspaceId: props.workspaceId,
-        repositoryId: props.repositoryId,
-      },
-      seedId: props.seedId,
-      selectedNumber: props.selectedNumber,
-      access: props.access,
-      initialPage:
-        props.repositoryId === props.initialRepositoryId
-          ? props.initialPage
-          : null,
-    });
+  const {
+    list,
+    snapshot,
+    error,
+    listError,
+    isReconciling,
+    live,
+    reconciledRevision,
+    refresh,
+    loadMore,
+  } = usePrMonitorQueries({
+    scope: {
+      actorId: props.actorId,
+      workspaceId: props.workspaceId,
+      repositoryId: props.repositoryId,
+    },
+    seedId: props.seedId,
+    selectedNumber: props.selectedNumber,
+    access: props.access,
+    initialPage:
+      props.repositoryId === props.initialRepositoryId ? props.initialPage : null,
+  });
   const [now, setNow] = useState(props.now);
   useEffect(() => {
     setNow(new Date().toISOString());
@@ -204,7 +211,9 @@ function RepositoryMonitor(
           variant="outline"
           size="sm"
           onClick={refresh}
-          disabled={list.isFetching || snapshot.isFetching || blocked}
+          disabled={
+            list.isFetching || snapshot.isFetching || blocked || isReconciling
+          }
         >
           Refresh
         </Button>
@@ -234,8 +243,12 @@ function RepositoryMonitor(
             selectedNumber={props.selectedNumber ?? undefined}
             onSelect={(item) => props.onSelect(item.number)}
             loading={list.isFetching}
-            error={problem}
-            onLoadMore={list.hasNextPage && !blocked ? loadMore : undefined}
+            error={listError ? safePrMonitorError(listError) : null}
+            onLoadMore={
+              list.hasNextPage && !blocked && !isReconciling
+                ? loadMore
+                : undefined
+            }
           />
         </div>
         <div className={styles.detail}>
