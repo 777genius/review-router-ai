@@ -512,12 +512,13 @@ describe.skipIf(!adminUrl)(
         123n,
         env.GITHUB_APP_SLUG,
       );
+      expect(observed).not.toBeNull();
+      if (observed === null)
+        throw new Error("non_expiring_grant_snapshot_required");
       expect(observed).toMatchObject({
         accessTokenExpiresAt: null,
         eligible: true,
       });
-      if (observed === null)
-        throw new Error("non_expiring_grant_snapshot_required");
       expect(
         await database.prisma.$transaction((tx) =>
           applyGitHubUserAuthorizationTokenCheckInTransaction(
