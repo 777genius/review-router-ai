@@ -10,6 +10,8 @@ Proposed central identity integration: [Unified Identity login and separate SCM 
 
 Planning review evidence: [Identity integration review record](./plans/2026-11-26-unified-identity-review.md).
 
+Product ideas: [PR assessments and explanation workflow](./product/11-pr-assessment-and-explainer-ideas.md) — scope alignment, avoidable complexity, deterministic evidence, model-quality evaluation and Martian Explainer references. Recorded for evaluation; not an accepted implementation plan.
+
 ## Reading Order
 
 1. [Agent Start Here](./AGENT_START_HERE.md)
