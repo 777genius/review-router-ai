@@ -283,6 +283,7 @@ function fixture(overrides: Partial<GitHubUserAuthorization> = {}) {
     id: "auth_1",
     userId: "user_1",
     githubUserId: 123n,
+    githubLogin: null,
     appSlug: env.GITHUB_APP_SLUG,
     encryptedAccessToken: encryptServerToken("ghu_old", env),
     encryptedRefreshToken: encryptServerToken("ghr_old", env),
@@ -304,9 +305,9 @@ function fixture(overrides: Partial<GitHubUserAuthorization> = {}) {
   };
   const deleteMany = vi.fn().mockResolvedValue({ count: 1 });
   const db = {
-    user: { findMany: vi.fn().mockResolvedValue([{ id: "user_1" }]) },
     repositoryPermissionCache: { deleteMany },
     gitHubUserAuthorization: {
+      findMany: vi.fn().mockResolvedValue([{ userId: "user_1" }]),
       findUnique: vi.fn().mockImplementation(() => Promise.resolve({ ...row })),
       upsert: vi.fn().mockImplementation(({ update }: { update: Update }) => {
         apply(update);

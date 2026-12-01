@@ -11,10 +11,10 @@
   decouples product repository authority from the last login provider.
 - Implementation reference: `aef6175ad8b8fa9abc0e1f2304682ca8e1bb5e1c`; this identifies the
   implementation, not its merge or installation.
-- Dependencies: pinned TEST Identity contracts/runtime
-  `a5cb13ddcf8208aba4aafea4cb5e42aa7fff70e6`, the consumer's committed native
-  fixture lock, and the repository's ordinary required checks.
-- Last updated: `2026-11-28`.
+- Dependencies: the exact TEST Identity contracts/runtime pinned by the
+  [current consumer workflow](../../.github/workflows/identity-r0-e2e.yml), its
+  committed native fixture lock, and the repository's ordinary required checks.
+- Last updated: `2026-11-29`.
 
 ## Environment status
 
@@ -42,20 +42,27 @@ checksum-verified runtime manifest. This is an isolated TEST account and databas
 profile. Public contract exports are built and packed from the exact producer;
 the pack is a TEST candidate, not evidence of a published production SDK.
 
-The native `pnpm-lock.yaml` is committed unchanged from the successful
-qualification artifact. Its SHA-256 is
-`13e254ab3ee73956052142d3056feee0a82527173e4de224bd6e9746b8d94d24`.
-Ordinary CI installs it with `--frozen-lockfile`; it does not regenerate the lock
-or overlay external source files.
+The [committed native fixture lock](../../scripts/identity-r0-e2e/pnpm-lock.yaml)
+belongs to the current workflow's exact producer and source. Ordinary CI installs
+it with `--frozen-lockfile`; it does not regenerate the lock or overlay external
+source files. The original R0 producer, lock and nine-case result are historical
+evidence recorded below; they do not replace the current acceptance contract.
 
 ## Ordered rollout
 
 1. Review the fixture, native lock and permanent workflow as one source change.
    Run the existing static/architecture gates and the new native workflow on the
    exact PR head. Preserve every required check and protection.
-2. Require strict TypeScript 7.0.2 before runtime, all nine native cases, complete
-   owned-process cleanup, strict checking after Next generates types, and source
-   custody verification. Inspect the bounded artifact before accepting success.
+2. Require the current workflow's exact inputs and complete named acceptance
+   set: strict TypeScript 7.0.2, all 15 browser cases, 25 real PostgreSQL cases
+   (13 central-session and 12 native-user), three workspace unit cases and eight
+   closure application unit cases, owned-process cleanup, strict checking after
+   Next generates types, and source custody. The 28 auth cases exclude the five
+   new GitLab namespace cases removed from this delivery. The earlier
+   25-PostgreSQL suite, including successful-overlap rollback, passed on consumer
+   `2365b0d6` in ordinary run `46297744909`; that receipt and historical 33-case
+   namespace results retain their exact source scope. Current-source execution
+   remains required.
 3. Merge through the ordinary protected path. Observe the natural main run and
    record its exact commit, job, artifact and outcome. Do not dispatch another
    copy of an already successful exact-source run.
@@ -66,6 +73,18 @@ or overlay external source files.
 See the [fixture runbook](../../scripts/identity-r0-e2e/README.md) for setup,
 ownership and the named checks. Existing
 [quality gates](../operations/03-quality-gates.md) remain authoritative.
+
+## Latest executed source
+
+The [current R3 record](2026-11-29-identity-r3-live-proof.md#latest-executed-source-consumer-2365)
+records ordinary run `46297744909`, job `141455455089`, artifact `15325679462`
+and durable verification blob `d86517413a6718feaec2004d02c46993878b3166`.
+Consumer `2365b0d69b8e58afc6213ba306fe0eb76121397d` passed all 20 phases:
+25 real PostgreSQL, three workspace unit, eight closure unit and 15 browser
+cases, strict checks, mandatory cleanup and full source custody. The successful
+overlap regression has executed. The original nine-case result below remains
+historical; it does not replace this current receipt or a later changed source's
+required checks. Natural resulting-main verification remains a separate gate.
 
 ## Verification and completion
 
@@ -80,7 +99,11 @@ The native workflow must report all of the following:
 - keep the original absolute session deadline across repeated reads and reject
   the original cookie after expiry;
 - report failed durable logout as failure without falsely clearing the cookie;
-- revoke a live local session so the same original cookie is rejected.
+- revoke a live local session so the same original cookie is rejected;
+- deny an explicitly replayed cookie after actual process restart while its
+  original facts and proof window remain live, then accept a new genuine login;
+- qualify the four terminal closure, lost-response and replay cases while
+  preserving local ownership and the original proof/deadline bounds.
 
 The admission's network calls precede the local transaction. The database and
 adapter own local session admission and revocation; no product grant or native
@@ -128,6 +151,15 @@ reviewed revert and retain its evidence and required repository protections.
 | Time (UTC) | Environment                   | Operator                      | Actual version / image                                                                                                                                     | Step and observed result                                                                                                           | Evidence                                                                                                                  | Next action                                                                             |
 | ---------- | ----------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | 2026-11-28 | Isolated pre-publication TEST | Owner-directed implementation | RR base `788c0f5b64057366abb72f3aad8a8fad7932e48f`; Identity `a5cb13ddcf8208aba4aafea4cb5e42aa7fff70e6`; helper `1da52ce80f718faf562a288da857a2edcabd1685` | All nine native cases, strict TypeScript before/after Next, complete cleanup and source custody passed on the reviewed V5 fixture. | Run `46190374763`, artifact `15280549427`; ZIP SHA-256 `a1ece43db2578ad669a37e7de69746a436acc434016707c3f1525eec023bab5d` | Qualify the committed fixture through the consumer workflow and ordinary repository CI. |
+
+The original R0 receipt above used Identity
+`a5cb13ddcf8208aba4aafea4cb5e42aa7fff70e6`, nine browser cases and native lock
+SHA-256 `13e254ab3ee73956052142d3056feee0a82527173e4de224bd6e9746b8d94d24`.
+The later [R3 predecessor receipt](2026-11-29-identity-r3-live-proof.md#execution-log)
+records 15 browser, 27 auth cases (24 real PostgreSQL and three workspace unit)
+and eight application cases on its own exact producer and committed lock. Those
+receipts do not qualify later source; the 28-auth-case consumer `2365b0d6` has
+the independent ordinary receipt above.
 
 The pre-publication run used a sealed source overlay for qualification. The
 permanent consumer workflow uses only its checked-in source and frozen lock.

@@ -7,7 +7,7 @@ import {
 } from "./github-user-authorization-authority";
 
 export { resolveGitHubUserAuthorizationAppSlug } from "./github-user-authorization-authority";
-import type { AuthenticatedPrincipal } from "../../domain/authenticated-principal";
+import type { NativeIdentityLinkResult } from "../../domain/authenticated-principal";
 import {
   decryptServerToken,
   encryptServerToken,
@@ -53,7 +53,7 @@ type FetchLike = typeof fetch;
 
 export async function saveGitHubUserAuthorizationFromAccount(input: {
   readonly prisma: PrismaClient;
-  readonly principal: AuthenticatedPrincipal;
+  readonly principal: NativeIdentityLinkResult;
   readonly account: GitHubOAuthAccountTokenInput;
   readonly env?: GitHubUserAuthorizationEnvironment;
   readonly now?: Date;
@@ -333,16 +333,17 @@ export async function revokeGitHubUserAuthorization(input: {
   const appSlug =
     input.authority?.appSlug ??
     resolveGitHubUserAuthorizationAppSlug(input.env);
-  const users = await input.prisma.user.findMany({
-    where: { githubUserId: BigInt(input.githubUserId) },
-    select: { id: true },
+  const authorizations = await input.prisma.gitHubUserAuthorization.findMany({
+    where: { githubUserId: BigInt(input.githubUserId), appSlug },
+    select: { userId: true },
   });
-  if (users.length === 0) return false;
-  const userIds = users.map((user) => user.id);
+  if (authorizations.length === 0) return false;
+  const userIds = authorizations.map((authorization) => authorization.userId);
   return input.prisma.$transaction(async (tx) => {
     const changed = await tx.gitHubUserAuthorization.updateMany({
       where: {
         appSlug,
+        githubUserId: BigInt(input.githubUserId),
         userId: { in: userIds },
         revokedAt: null,
         ...(input.authority

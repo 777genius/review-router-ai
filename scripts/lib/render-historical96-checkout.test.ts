@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readRenderHistorical96CheckoutInventory } from "./render-historical96-checkout.mjs";
 import {
   partitionRenderSchemaHandoffCheckout,
@@ -19,12 +19,32 @@ vi.mock("./render-schema-handoff-policy.mjs", async (importOriginal) => {
 const reader = vi.mocked(readRenderManagedCheckoutInventory);
 // Preserve old immutable-prefix fixtures through 000124 explicitly.
 // The complete current checkout is exercised separately.
-const currentCheckout = readRenderManagedCheckoutInventory();
-const currentFull = currentCheckout.filter(
+const centralLifecycleInboxName = "000172_central_identity_lifecycle_inbox";
+const withdrawnGitLabMigrations = [
+  {
+    migrationName: "000171_gitlab_identity_instance_expand",
+    checksum:
+      "b18623904838eb49e6ddc3772f62d5c2acf966179b0419eae0a126e2a9220e32",
+  },
+  {
+    migrationName: "000173_gitlab_product_consent",
+    checksum:
+      "2601fc81e067cb0804f5e74011c3ac2e22af64da65880ecac144eca5dda35e4a",
+  },
+];
+const repositoryWebhookAuthorityMigrationName =
+  "000171_repository_webhook_mutation_authority";
+const runtimeAuthorityMigrationNames = [
+  "000169_review_resolution_repository_lock",
+  "000170_installation_runtime_authority",
+];
+const joinedFull = readRenderManagedCheckoutInventory();
+// Existing cases keep the exact qualified178 predecessor, including its negatives.
+const currentFull = joinedFull.filter(
   (row) =>
-    row.migrationName !== "000169_review_resolution_repository_lock" &&
-    row.migrationName !== "000170_installation_runtime_authority" &&
-    row.migrationName !== "000171_repository_webhook_mutation_authority",
+    !runtimeAuthorityMigrationNames.includes(row.migrationName) &&
+    row.migrationName !== repositoryWebhookAuthorityMigrationName &&
+    row.migrationName !== centralLifecycleInboxName,
 );
 const nativeRetryMigrationName = "000165_attested_model_request_retry";
 const readScalingMigrationNames = [
@@ -42,7 +62,45 @@ const applicationTailMigrationNames = [
   ...webhookDeliveryMigrationNames,
   webhookReceiptOrderMigrationName,
 ].sort();
-const checkout175 = currentFull.filter(
+const identityCheckoutMigrationNames = [
+  "000169_central_identity_sessions",
+  "000170_github_connection_consent",
+];
+const incomingWebhookMain179 = joinedFull.filter(
+  (row) =>
+    !identityCheckoutMigrationNames.includes(row.migrationName) &&
+    row.migrationName !== centralLifecycleInboxName,
+);
+const incomingMainFull = incomingWebhookMain179.filter(
+  (row) => row.migrationName !== repositoryWebhookAuthorityMigrationName,
+);
+const incomingWebhookHistoricalMain176 = incomingWebhookMain179.filter(
+  (row) =>
+    row.migrationName !== nativeRetryMigrationName &&
+    !readScalingMigrationNames.includes(row.migrationName),
+);
+const incomingHistoricalMain175 = incomingMainFull.filter(
+  (row) =>
+    row.migrationName !== nativeRetryMigrationName &&
+    !readScalingMigrationNames.includes(row.migrationName),
+);
+const joinedCheckoutMigrationNames = [
+  ...identityCheckoutMigrationNames,
+  ...runtimeAuthorityMigrationNames,
+  repositoryWebhookAuthorityMigrationName,
+  centralLifecycleInboxName,
+].sort();
+const mainFull = currentFull.filter(
+  (row) => !identityCheckoutMigrationNames.includes(row.migrationName),
+);
+const historicalIdentity175 = currentFull.filter(
+  (row) =>
+    row.migrationName !== nativeRetryMigrationName &&
+    !readScalingMigrationNames.includes(row.migrationName),
+);
+const checkout173 = historicalIdentity175.slice(0, -2);
+const checkout172 = checkout173.slice(0, -1);
+const checkout175 = mainFull.filter(
   (row) => row.migrationName !== nativeRetryMigrationName,
 );
 const checkout174 = checkout175.filter(
@@ -127,29 +185,164 @@ const manifest = (rows: typeof full) =>
   `sha256:${createHash("sha256")
     .update(rows.map((row) => `${row.migrationName}:${row.checksum}`).join(","))
     .digest("hex")}`;
+beforeEach(() => reader.mockReturnValue(currentFull));
 afterEach(() => reader.mockReset());
 
 describe("trusted historical96 checkout reader", () => {
   it("validates checkout179 and runtime predecessors before retaining historical96", () => {
-    expect(currentCheckout).toHaveLength(179);
-    for (const removed of [0, 1, 2, 3]) {
-      reader.mockReturnValueOnce(
-        currentCheckout.slice(0, currentCheckout.length - removed),
-      );
-      expect(readRenderHistorical96CheckoutInventory()).toEqual(historical);
-    }
-    for (const migrationName of [
-      "000169_review_resolution_repository_lock",
-      "000170_installation_runtime_authority",
-      "000171_repository_webhook_mutation_authority",
+    expect(incomingWebhookMain179).toHaveLength(179);
+    expect(incomingWebhookHistoricalMain176).toHaveLength(176);
+    for (const current of [
+      incomingWebhookMain179,
+      incomingWebhookHistoricalMain176,
     ]) {
-      reader.mockReturnValueOnce(
-        currentCheckout.map((row) =>
+      for (const removed of [0, 1, 2, 3]) {
+        reader.mockReturnValueOnce(current.slice(0, current.length - removed));
+        expect(readRenderHistorical96CheckoutInventory()).toEqual(historical);
+      }
+      for (const migrationName of [
+        "000169_review_resolution_repository_lock",
+        "000170_installation_runtime_authority",
+        "000171_repository_webhook_mutation_authority",
+      ]) {
+        reader.mockReturnValueOnce(
+          current.map((row) =>
+            row.migrationName === migrationName
+              ? { ...row, checksum: "0".repeat(64) }
+              : row,
+          ),
+        );
+        expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+          "render_schema_handoff_rejected:checkout_extension",
+        );
+      }
+    }
+  });
+
+  it.each([
+    { name: "central182", rows: joinedFull, count: 182 },
+    { name: "main178", rows: incomingMainFull, count: 178 },
+    { name: "main177", rows: incomingMainFull.slice(0, -1), count: 177 },
+    { name: "main175", rows: incomingHistoricalMain175, count: 175 },
+    {
+      name: "main174",
+      rows: incomingHistoricalMain175.slice(0, -1),
+      count: 174,
+    },
+  ])(
+    "validates $name before returning the unchanged frozen historical96",
+    ({ rows, count }) => {
+      expect(rows).toHaveLength(count);
+      if (count === 182)
+        expect(rows.slice(-6).map((row) => row.migrationName)).toEqual(
+          joinedCheckoutMigrationNames,
+        );
+      else if (count === 178 || count === 175)
+        expect(rows.slice(-2).map((row) => row.migrationName)).toEqual(
+          runtimeAuthorityMigrationNames,
+        );
+      else
+        expect(rows.at(-1)?.migrationName).toBe(
+          runtimeAuthorityMigrationNames[0],
+        );
+      reader.mockReturnValueOnce(rows);
+      const result = readRenderHistorical96CheckoutInventory();
+      expect(result).toEqual(historical);
+      expect(result).toHaveLength(96);
+      expect(manifest(result)).toBe(
+        "sha256:5faad7059a2f57055086dd1571e87706c261a486e8952334401f1d91cc41c97b",
+      );
+      expect(Object.isFrozen(result)).toBe(true);
+      expect(result.every(Object.isFrozen)).toBe(true);
+    },
+  );
+
+  it.each(withdrawnGitLabMigrations)(
+    "refuses withdrawn $migrationName before historical filtering",
+    (extension) => {
+      for (const predecessor of [
+        {
+          rows: joinedFull,
+          reason: "render_historical96_checkout_rejected:count",
+        },
+        {
+          rows: currentFull,
+          reason: "render_schema_handoff_rejected:checkout_extension",
+        },
+        {
+          rows: historicalIdentity175,
+          reason: "render_schema_handoff_rejected:checkout_extension",
+        },
+      ]) {
+        reader.mockReturnValueOnce(
+          [...predecessor.rows, extension].sort((left, right) =>
+            left.migrationName < right.migrationName ? -1 : 1,
+          ),
+        );
+        expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+          predecessor.reason,
+        );
+      }
+    },
+  );
+
+  it.each(joinedCheckoutMigrationNames)(
+    "refuses altered or incomplete joined182 migration %s before returning historical96",
+    (migrationName) => {
+      for (const rows of [
+        joinedFull.map((row) =>
           row.migrationName === migrationName
             ? { ...row, checksum: "0".repeat(64) }
             : row,
         ),
+        joinedFull.map((row) =>
+          row.migrationName === migrationName
+            ? { ...row, migrationName: row.migrationName + "_unknown" }
+            : row,
+        ),
+      ]) {
+        reader.mockReturnValueOnce(rows);
+        expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+          "render_schema_handoff_rejected:checkout_extension",
+        );
+      }
+      reader.mockReturnValueOnce(
+        joinedFull.filter((row) => row.migrationName !== migrationName),
       );
+      expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+        "render_historical96_checkout_rejected:count",
+      );
+    },
+  );
+
+  it("rejects reordered, duplicated and unknown joined182 tails before historical filtering", () => {
+    const first = joinedFull.at(-6);
+    const second = joinedFull.at(-5);
+    const last = joinedFull.at(-1);
+    if (!first || !second || !last) throw new Error("joined checkout is empty");
+    for (const rows of [
+      [...joinedFull.slice(0, -6), second, first, ...joinedFull.slice(-4)],
+      [...joinedFull, last],
+    ]) {
+      reader.mockReturnValueOnce(rows);
+      expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+        "render_historical96_checkout_rejected:order",
+      );
+    }
+    reader.mockReturnValueOnce([
+      ...joinedFull,
+      { migrationName: "000173_unknown", checksum: "0".repeat(64) },
+    ]);
+    expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+      "render_historical96_checkout_rejected:count",
+    );
+  });
+
+  it("refuses lifecycle receipts on incomplete historical Identity predecessors", () => {
+    const tail = joinedFull.at(-1);
+    if (!tail) throw new Error("lifecycle checkout is empty");
+    for (const predecessor of [currentFull, historicalIdentity175, mainFull]) {
+      reader.mockReturnValueOnce([...predecessor, tail]);
       expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
         "render_schema_handoff_rejected:checkout_extension",
       );
@@ -239,16 +432,20 @@ describe("trusted historical96 checkout reader", () => {
     expect(full[96]?.migrationName).toBe(
       "000098_certified_fork_effect_archive",
     );
-    expect(currentCheckout).toHaveLength(179);
-    expect(currentCheckout.slice(-3).map((row) => row.migrationName)).toEqual([
-      "000169_review_resolution_repository_lock",
-      "000170_installation_runtime_authority",
-      "000171_repository_webhook_mutation_authority",
-    ]);
-    expect(currentFull).toHaveLength(176);
+    expect(currentFull).toHaveLength(178);
+    expect(currentFull.slice(-2).map((row) => row.migrationName)).toEqual(
+      identityCheckoutMigrationNames,
+    );
+    expect(historicalIdentity175).toHaveLength(175);
+    expect(checkout173).toHaveLength(173);
+    expect(checkout173.at(-1)?.migrationName).toBe(
+      webhookReceiptOrderMigrationName,
+    );
+    expect(checkout172).toHaveLength(172);
+    expect(mainFull).toHaveLength(176);
     expect(checkout175).toHaveLength(175);
     expect(checkout174).toHaveLength(174);
-    expect(currentFull.slice(-6).map((row) => row.migrationName)).toEqual(
+    expect(mainFull.slice(-6).map((row) => row.migrationName)).toEqual(
       applicationTailMigrationNames,
     );
     const result = readRenderHistorical96CheckoutInventory();
@@ -264,20 +461,21 @@ describe("trusted historical96 checkout reader", () => {
     );
     expect(Object.isFrozen(result)).toBe(true);
     expect(result.every(Object.isFrozen)).toBe(true);
-    expect(readRenderManagedCheckoutInventory().slice(0, -3)).toEqual(
-      currentFull,
-    );
+    expect(readRenderManagedCheckoutInventory()).toEqual(currentFull);
     expect(reader).toHaveBeenCalledWith();
     reader.mockReturnValue([
       ...currentFull,
-      { migrationName: "000169_unknown", checksum: "0".repeat(64) },
+      { migrationName: "000171_unknown", checksum: "0".repeat(64) },
     ]);
     expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
       "render_schema_handoff_rejected:checkout_extension",
     );
   });
 
-  it.each(applicationTailMigrationNames)(
+  it.each([
+    ...applicationTailMigrationNames,
+    ...identityCheckoutMigrationNames,
+  ])(
     "rejects altered checkout-only migration %s before returning historical96",
     (migrationName) => {
       reader.mockReturnValueOnce(
@@ -297,7 +495,7 @@ describe("trusted historical96 checkout reader", () => {
     "rejects partial checkout176 after removing %s",
     (migrationName) => {
       reader.mockReturnValueOnce(
-        currentFull.filter((row) => row.migrationName !== migrationName),
+        mainFull.filter((row) => row.migrationName !== migrationName),
       );
       expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
         "render_schema_handoff_rejected:checkout_extension",
@@ -305,9 +503,23 @@ describe("trusted historical96 checkout reader", () => {
     },
   );
 
+  it.each([
+    ...applicationTailMigrationNames,
+    ...identityCheckoutMigrationNames,
+  ])("rejects partial checkout178 after removing %s", (migrationName) => {
+    reader.mockReturnValueOnce(
+      currentFull.filter((row) => row.migrationName !== migrationName),
+    );
+    // The valid main177 profile shares this count; the full owner still refuses
+    // every incomplete Identity predecessor before historical filtering.
+    expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+      "render_schema_handoff_rejected:checkout_extension",
+    );
+  });
+
   it("rejects receipt-order indexes without the complete webhook group", () => {
     reader.mockReturnValueOnce(
-      currentFull.filter(
+      mainFull.filter(
         (row) => !webhookDeliveryMigrationNames.includes(row.migrationName),
       ),
     );
@@ -317,8 +529,12 @@ describe("trusted historical96 checkout reader", () => {
   });
 
   it.each([
+    { checkout: currentFull },
+    { checkout: historicalIdentity175 },
+    { checkout: checkout173 },
+    { checkout: checkout172 },
     ...[0, 1, 10, 11, 20, 21, 30, 31, 52, 53, 62, 63].map((mask) => ({
-      checkout: currentFull.filter((row) => {
+      checkout: mainFull.filter((row) => {
         const index = applicationTailMigrationNames.indexOf(row.migrationName);
         return index < 0 || (mask & (1 << index)) !== 0;
       }),

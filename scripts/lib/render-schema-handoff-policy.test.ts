@@ -67,28 +67,78 @@ const webhookDeliveryMigrationNames = [
   "000167_webhook_recovery_intent",
 ];
 const webhookReceiptOrderMigrationName = "000168_webhook_receipt_order_indexes";
-const resolutionLockMigrationName = "000169_review_resolution_repository_lock";
-const installationAuthorityMigrationName =
-  "000170_installation_runtime_authority";
-const repositoryWebhookAuthorityMigrationName =
-  "000171_repository_webhook_mutation_authority";
-const runtimeAuthorityMigrationNames = [
-  resolutionLockMigrationName,
-  installationAuthorityMigrationName,
-  repositoryWebhookAuthorityMigrationName,
-];
-const readPreRuntimeAuthorityCheckoutInventory = () =>
-  readRenderManagedCheckoutInventory().filter(
-    (row) => !runtimeAuthorityMigrationNames.includes(row.migrationName),
-  );
 const applicationTailMigrationNames = [
   nativeRetryMigrationName,
   ...readScalingMigrationNames,
   ...webhookDeliveryMigrationNames,
   webhookReceiptOrderMigrationName,
 ].sort();
+const resolutionLockMigrationName = "000169_review_resolution_repository_lock";
+const installationAuthorityMigrationName =
+  "000170_installation_runtime_authority";
+const runtimeAuthorityMigrationNames = [
+  resolutionLockMigrationName,
+  installationAuthorityMigrationName,
+];
+const repositoryWebhookAuthorityMigrationName =
+  "000171_repository_webhook_mutation_authority";
+const centralLifecycleInboxName = "000172_central_identity_lifecycle_inbox";
+const identityCheckoutMigrationNames = [
+  "000169_central_identity_sessions",
+  "000170_github_connection_consent",
+];
+const centralIdentityMigrationNames = [
+  ...identityCheckoutMigrationNames,
+  centralLifecycleInboxName,
+];
+const withdrawnGitLabMigrations = [
+  {
+    migrationName: "000171_gitlab_identity_instance_expand",
+    checksum:
+      "b18623904838eb49e6ddc3772f62d5c2acf966179b0419eae0a126e2a9220e32",
+  },
+  {
+    migrationName: "000173_gitlab_product_consent",
+    checksum:
+      "2601fc81e067cb0804f5e74011c3ac2e22af64da65880ecac144eca5dda35e4a",
+  },
+];
+const readJoinedCheckout182Inventory = () =>
+  readRenderManagedCheckoutInventory();
+// Preserve the qualified Identity178 and main179 predecessors by their exact names.
+const readIdentityCheckout178Inventory = () =>
+  readJoinedCheckout182Inventory().filter(
+    (row) =>
+      !runtimeAuthorityMigrationNames.includes(row.migrationName) &&
+      row.migrationName !== repositoryWebhookAuthorityMigrationName &&
+      row.migrationName !== centralLifecycleInboxName,
+  );
+const readRepositoryWebhookRuntimeCheckoutInventory = () =>
+  readJoinedCheckout182Inventory().filter(
+    (row) => !centralIdentityMigrationNames.includes(row.migrationName),
+  );
+const readRuntimeAuthorityCheckoutInventory = () =>
+  readRepositoryWebhookRuntimeCheckoutInventory().filter(
+    (row) => row.migrationName !== repositoryWebhookAuthorityMigrationName,
+  );
+const joinedCheckoutMigrationNames = [
+  ...identityCheckoutMigrationNames,
+  ...runtimeAuthorityMigrationNames,
+  repositoryWebhookAuthorityMigrationName,
+  centralLifecycleInboxName,
+].sort();
+const readPreIdentityCheckoutInventory = () =>
+  readIdentityCheckout178Inventory().filter(
+    (row) => !identityCheckoutMigrationNames.includes(row.migrationName),
+  );
+const readHistoricalIdentityCheckoutInventory = () =>
+  readIdentityCheckout178Inventory().filter(
+    (row) =>
+      row.migrationName !== nativeRetryMigrationName &&
+      !readScalingMigrationNames.includes(row.migrationName),
+  );
 const readReliabilityCheckoutInventory = () =>
-  readPreRuntimeAuthorityCheckoutInventory().filter(
+  readPreIdentityCheckoutInventory().filter(
     (row) => !applicationTailMigrationNames.includes(row.migrationName),
   );
 const readPreIndexCheckoutInventory = () =>
@@ -262,6 +312,9 @@ const canonicalPrismaMigrationNames =
       name !== nativeConnectionMigrationName &&
       !reliabilityMigrationNames.includes(name) &&
       !applicationTailMigrationNames.includes(name) &&
+      !identityCheckoutMigrationNames.includes(name) &&
+      name !== repositoryWebhookAuthorityMigrationName &&
+      name !== centralLifecycleInboxName &&
       !runtimeAuthorityMigrationNames.includes(name) &&
       name !== usageMemberReportIndexName &&
       name !== verifiedReplyMigrationName &&
@@ -650,8 +703,133 @@ const canonicalPrefix = (count: number) =>
   canonicalPrismaMigrationNames.slice(0, count);
 
 describe("explicit checkout partition with an unchanged managed92 validator", () => {
+  it.each(withdrawnGitLabMigrations)(
+    "rejects withdrawn $migrationName on current and historical checkouts",
+    (extension) => {
+      for (const predecessor of [
+        readJoinedCheckout182Inventory(),
+        readRepositoryWebhookRuntimeCheckoutInventory(),
+        readIdentityCheckout178Inventory(),
+        readHistoricalIdentityCheckoutInventory(),
+      ]) {
+        const candidate = [...predecessor, extension].sort((left, right) =>
+          left.migrationName < right.migrationName ? -1 : 1,
+        );
+        expect(() => partitionRenderSchemaHandoffCheckout(candidate)).toThrow(
+          "checkout_extension",
+        );
+      }
+    },
+  );
+
+  it("admits only the exact joined182 checkout before projecting either reviewed history", () => {
+    const current = readJoinedCheckout182Inventory();
+    expect(current).toHaveLength(182);
+    expect(current.slice(-6)).toEqual([
+      {
+        migrationName: "000169_central_identity_sessions",
+        checksum:
+          "e91efe3edd03346fe3ddbc928a69550308a217990f549ea4f0a1688fe5ed726d",
+      },
+      {
+        migrationName: resolutionLockMigrationName,
+        checksum:
+          "e485a42c7060276b6b8c303cc274370cef6a76c5fe68e5829f8286eae221c585",
+      },
+      {
+        migrationName: "000170_github_connection_consent",
+        checksum:
+          "d9dbf5ad0335fb258d303fcd233081006108a3ae4a0188d81ce4a05307dec001",
+      },
+      {
+        migrationName: installationAuthorityMigrationName,
+        checksum:
+          "e3c97510a47608888643f068733e1b0aff4fb55a9a358e7bf0c913370eae8620",
+      },
+      {
+        migrationName: repositoryWebhookAuthorityMigrationName,
+        checksum:
+          "9d6efe05155843520a4cad347e0827f65f76b9adcbb07965e6803fef7bb47ae2",
+      },
+      {
+        migrationName: centralLifecycleInboxName,
+        checksum:
+          "3dec8270d46d6bbb2cda45d1499031393fc12409ffee630209109eb56ccb9113",
+      },
+    ]);
+    expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(catalog);
+    expect(readIdentityCheckout178Inventory()).toHaveLength(178);
+    expect(readRepositoryWebhookRuntimeCheckoutInventory()).toHaveLength(179);
+    expect(
+      partitionRenderSchemaHandoffCheckout(readIdentityCheckout178Inventory()),
+    ).toEqual(catalog);
+    expect(
+      partitionRenderSchemaHandoffCheckout(
+        readRepositoryWebhookRuntimeCheckoutInventory(),
+      ),
+    ).toEqual(catalog);
+  });
+
+  it.each([...joinedCheckoutMigrationNames, ...applicationTailMigrationNames])(
+    "rejects joined182 with an altered, missing or renamed required migration %s",
+    (migrationName) => {
+      const current = readJoinedCheckout182Inventory();
+      for (const changed of [
+        current.map((row) =>
+          row.migrationName === migrationName
+            ? { ...row, checksum: "0".repeat(64) }
+            : row,
+        ),
+        current.filter((row) => row.migrationName !== migrationName),
+        current.map((row) =>
+          row.migrationName === migrationName
+            ? { ...row, migrationName: row.migrationName + "_unknown" }
+            : row,
+        ),
+      ])
+        expect(() => partitionRenderSchemaHandoffCheckout(changed)).toThrow(
+          "checkout_extension",
+        );
+    },
+  );
+
+  it("rejects unknown, reordered, duplicated and partial mixed joined182 tails", () => {
+    const current = readJoinedCheckout182Inventory();
+    const first = current.at(-6);
+    const second = current.at(-5);
+    const last = current.at(-1);
+    if (!first || !second || !last) throw new Error("joined checkout is empty");
+    expect(() =>
+      partitionRenderSchemaHandoffCheckout([
+        ...current.slice(0, -6),
+        second,
+        first,
+        ...current.slice(-4),
+      ]),
+    ).toThrow("checkout_catalog");
+    expect(() =>
+      partitionRenderSchemaHandoffCheckout([...current, last]),
+    ).toThrow("checkout_catalog");
+    expect(() =>
+      partitionRenderSchemaHandoffCheckout([
+        ...current,
+        { migrationName: "000173_unknown", checksum: "0".repeat(64) },
+      ]),
+    ).toThrow("checkout_extension");
+    for (const omitted of [
+      [repositoryWebhookAuthorityMigrationName, centralLifecycleInboxName],
+      identityCheckoutMigrationNames,
+      [nativeRetryMigrationName, ...readScalingMigrationNames],
+    ])
+      expect(() =>
+        partitionRenderSchemaHandoffCheckout(
+          current.filter((row) => !omitted.includes(row.migrationName)),
+        ),
+      ).toThrow("checkout_extension");
+  });
+
   it("admits exact checkout176 and merged checkout179 with every qualified runtime predecessor", () => {
-    const merged = readRenderManagedCheckoutInventory();
+    const merged = readRepositoryWebhookRuntimeCheckoutInventory();
     const previous = merged.filter(
       (row) =>
         row.migrationName !== nativeRetryMigrationName &&
@@ -684,7 +862,10 @@ describe("explicit checkout partition with an unchanged managed92 validator", ()
           ),
         ).toEqual(catalog);
       }
-      for (const migrationName of runtimeAuthorityMigrationNames) {
+      for (const migrationName of [
+        ...runtimeAuthorityMigrationNames,
+        repositoryWebhookAuthorityMigrationName,
+      ]) {
         expect(() =>
           partitionRenderSchemaHandoffCheckout(
             current.map((row) =>
@@ -709,26 +890,262 @@ describe("explicit checkout partition with an unchanged managed92 validator", ()
     }
   });
 
-  it("rejects incomplete merged application groups beneath the runtime helpers", () => {
-    const merged = readRenderManagedCheckoutInventory();
-    for (const omitted of [
-      [nativeRetryMigrationName],
-      ...readScalingMigrationNames.map((name) => [name]),
-      readScalingMigrationNames,
-      [resolutionLockMigrationName, ...readScalingMigrationNames],
-      [installationAuthorityMigrationName, ...readScalingMigrationNames],
-      [webhookReceiptOrderMigrationName, ...readScalingMigrationNames],
-    ]) {
-      expect(() =>
-        partitionRenderSchemaHandoffCheckout(
-          merged.filter((row) => !omitted.includes(row.migrationName)),
-        ),
-      ).toThrow("checkout_extension");
+  it("admits the exact runtime authority tail in checkout175 and merged checkout178", () => {
+    const merged = readRuntimeAuthorityCheckoutInventory();
+    const previous = merged.filter(
+      (row) =>
+        row.migrationName !== nativeRetryMigrationName &&
+        !readScalingMigrationNames.includes(row.migrationName),
+    );
+    expect(merged).toHaveLength(178);
+    expect(previous).toHaveLength(175);
+    for (const current of [previous, merged]) {
+      expect(current.slice(-2)).toEqual([
+        {
+          migrationName: resolutionLockMigrationName,
+          checksum:
+            "e485a42c7060276b6b8c303cc274370cef6a76c5fe68e5829f8286eae221c585",
+        },
+        {
+          migrationName: installationAuthorityMigrationName,
+          checksum:
+            "e3c97510a47608888643f068733e1b0aff4fb55a9a358e7bf0c913370eae8620",
+        },
+      ]);
+      expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(catalog);
+      expect(
+        partitionRenderSchemaHandoffCheckout(current.slice(0, -1)),
+      ).toEqual(catalog);
+      for (const migrationName of runtimeAuthorityMigrationNames) {
+        expect(() =>
+          partitionRenderSchemaHandoffCheckout(
+            current.map((row) =>
+              row.migrationName === migrationName
+                ? { ...row, checksum: "0".repeat(64) }
+                : row,
+            ),
+          ),
+        ).toThrow("checkout_extension");
+      }
+      for (const migrationName of [
+        resolutionLockMigrationName,
+        webhookReceiptOrderMigrationName,
+      ]) {
+        expect(() =>
+          partitionRenderSchemaHandoffCheckout(
+            current.filter((row) => row.migrationName !== migrationName),
+          ),
+        ).toThrow("checkout_extension");
+      }
     }
   });
 
+  it("rejects incomplete merged application groups beneath the runtime helpers", () => {
+    for (const merged of [
+      readRuntimeAuthorityCheckoutInventory(),
+      readRepositoryWebhookRuntimeCheckoutInventory(),
+    ]) {
+      for (const omitted of [
+        [nativeRetryMigrationName],
+        ...readScalingMigrationNames.map((name) => [name]),
+        readScalingMigrationNames,
+        [resolutionLockMigrationName, ...readScalingMigrationNames],
+        [installationAuthorityMigrationName, ...readScalingMigrationNames],
+        [webhookReceiptOrderMigrationName, ...readScalingMigrationNames],
+      ]) {
+        expect(() =>
+          partitionRenderSchemaHandoffCheckout(
+            merged.filter((row) => !omitted.includes(row.migrationName)),
+          ),
+        ).toThrow("checkout_extension");
+      }
+    }
+  });
+
+  it("refuses the lifecycle tail on every incomplete Identity predecessor", () => {
+    const tail = readJoinedCheckout182Inventory().at(-1);
+    if (!tail) throw new Error("lifecycle checkout is empty");
+    for (const predecessor of [
+      readIdentityCheckout178Inventory(),
+      readPreIdentityCheckoutInventory(),
+      readHistoricalIdentityCheckoutInventory(),
+    ])
+      expect(() =>
+        partitionRenderSchemaHandoffCheckout([...predecessor, tail]),
+      ).toThrow("checkout_extension");
+  });
+
+  it.each([false, true])(
+    "admits only the exact identity checkout with main additions %s",
+    (withMain) => {
+      const current = withMain
+        ? readIdentityCheckout178Inventory()
+        : readHistoricalIdentityCheckoutInventory();
+      expect(current).toHaveLength(withMain ? 178 : 175);
+      expect(current.slice(-2)).toEqual([
+        {
+          migrationName: "000169_central_identity_sessions",
+          checksum:
+            "e91efe3edd03346fe3ddbc928a69550308a217990f549ea4f0a1688fe5ed726d",
+        },
+        {
+          migrationName: "000170_github_connection_consent",
+          checksum:
+            "d9dbf5ad0335fb258d303fcd233081006108a3ae4a0188d81ce4a05307dec001",
+        },
+      ]);
+      expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(catalog);
+      const predecessor = current.slice(0, -2);
+      expect(predecessor).toHaveLength(withMain ? 176 : 173);
+      expect(partitionRenderSchemaHandoffCheckout(predecessor)).toEqual(
+        catalog,
+      );
+      for (const changed of [
+        ...identityCheckoutMigrationNames.map((migrationName) =>
+          current.map((row) =>
+            row.migrationName === migrationName
+              ? { ...row, checksum: "0".repeat(64) }
+              : row,
+          ),
+        ),
+        ...identityCheckoutMigrationNames.map((migrationName) =>
+          current.filter((row) => row.migrationName !== migrationName),
+        ),
+        ...identityCheckoutMigrationNames.map((migrationName) =>
+          current.map((row) =>
+            row.migrationName === migrationName
+              ? {
+                  ...row,
+                  migrationName: `${migrationName.slice(0, 6)}_unknown`,
+                }
+              : row,
+          ),
+        ),
+        current.map((row) =>
+          row.migrationName === webhookReceiptOrderMigrationName
+            ? { ...row, checksum: "0".repeat(64) }
+            : row,
+        ),
+        [
+          ...current,
+          { migrationName: "000171_unknown", checksum: "0".repeat(64) },
+        ],
+      ])
+        expect(() => partitionRenderSchemaHandoffCheckout(changed)).toThrow(
+          "checkout_extension",
+        );
+      expect(() =>
+        partitionRenderSchemaHandoffCheckout([
+          ...predecessor,
+          ...current.slice(-2).reverse(),
+        ]),
+      ).toThrow("checkout_catalog");
+    },
+  );
+
+  it("rejects a different known checkout173 beneath the historical identity pair", () => {
+    const alternative = readPreIdentityCheckoutInventory().filter(
+      (row) =>
+        !webhookDeliveryMigrationNames.includes(row.migrationName) &&
+        row.migrationName !== webhookReceiptOrderMigrationName,
+    );
+    expect(alternative).toHaveLength(173);
+    expect(partitionRenderSchemaHandoffCheckout(alternative)).toEqual(catalog);
+    const substituted = [
+      ...alternative,
+      ...readIdentityCheckout178Inventory().slice(-2),
+    ];
+    expect(substituted).toHaveLength(175);
+    expect(() => partitionRenderSchemaHandoffCheckout(substituted)).toThrow(
+      "checkout_extension",
+    );
+  });
+
+  it("admits only the exact receipt-order checkout173 and retains checkout172", () => {
+    const current = readHistoricalIdentityCheckoutInventory().slice(0, -2);
+    expect(current).toHaveLength(173);
+    expect(current.at(-1)).toEqual({
+      migrationName: webhookReceiptOrderMigrationName,
+      checksum:
+        "4fe16668e4bc946a9f26f59835f3e7c6072b8ce4cc4ffcd39d667c5faa68c68b",
+    });
+    expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(catalog);
+    const predecessor = current.slice(0, -1);
+    expect(predecessor).toHaveLength(172);
+    expect(partitionRenderSchemaHandoffCheckout(predecessor)).toEqual(catalog);
+    for (const changed of [
+      current.map((row) =>
+        row.migrationName === webhookReceiptOrderMigrationName
+          ? { ...row, checksum: "0".repeat(64) }
+          : row,
+      ),
+      ...webhookDeliveryMigrationNames.map((migrationName) =>
+        current.filter((row) => row.migrationName !== migrationName),
+      ),
+      [
+        ...current,
+        { migrationName: "000169_unknown", checksum: "0".repeat(64) },
+      ],
+      [
+        ...predecessor,
+        { migrationName: "000168_unknown", checksum: "0".repeat(64) },
+      ],
+    ])
+      expect(() => partitionRenderSchemaHandoffCheckout(changed)).toThrow(
+        "checkout_extension",
+      );
+  });
+
+  it("admits only the exact webhook-delivery checkout172", () => {
+    const current = readHistoricalIdentityCheckoutInventory().slice(0, -3);
+    expect(current).toHaveLength(172);
+    expect(current.slice(-2)).toEqual([
+      {
+        migrationName: "000165_webhook_effect_fence",
+        checksum:
+          "d3f747f018080ca863c0f84f695d6fcd96bd6ef4cd4a5ef5cb2fdc84bc9674f5",
+      },
+      {
+        migrationName: "000167_webhook_recovery_intent",
+        checksum:
+          "e207c11ca7dd836031b8849daf531eb8e56d0f62cc1f34c5c049c60f366d7124",
+      },
+    ]);
+    expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(catalog);
+    for (const migrationName of [
+      ...webhookDeliveryMigrationNames,
+      credentialImportMigrationName,
+    ]) {
+      expect(() =>
+        partitionRenderSchemaHandoffCheckout(
+          current.map((row) =>
+            row.migrationName === migrationName
+              ? { ...row, checksum: "0".repeat(64) }
+              : row,
+          ),
+        ),
+      ).toThrow("checkout_extension");
+    }
+    for (const migrationName of [
+      ...webhookDeliveryMigrationNames,
+      nativeConnectionMigrationName,
+    ]) {
+      expect(() =>
+        partitionRenderSchemaHandoffCheckout(
+          current.filter((row) => row.migrationName !== migrationName),
+        ),
+      ).toThrow("checkout_extension");
+    }
+    expect(() =>
+      partitionRenderSchemaHandoffCheckout([
+        ...current,
+        { migrationName: "000168_unknown", checksum: "0".repeat(64) },
+      ]),
+    ).toThrow("checkout_extension");
+  });
+
   it("admits complete application groups with independent native retry through checkout176", () => {
-    const complete = readPreRuntimeAuthorityCheckoutInventory();
+    const complete = readPreIdentityCheckoutInventory();
     expect(complete).toHaveLength(176);
     expect(complete.slice(-6)).toEqual([
       {
@@ -842,7 +1259,7 @@ describe("explicit checkout partition with an unchanged managed92 validator", ()
       const selected = applicationTailMigrationNames.filter(
         (_, index) => (mask & (1 << index)) !== 0,
       );
-      const current = readPreRuntimeAuthorityCheckoutInventory().filter(
+      const current = readPreIdentityCheckoutInventory().filter(
         (row) =>
           !applicationTailMigrationNames.includes(row.migrationName) ||
           selected.includes(row.migrationName),
@@ -3263,7 +3680,7 @@ describe("complete filesystem checkout inventory", () => {
     for (const path of directories.splice(0))
       rmSync(path, { recursive: true, force: true });
   });
-  async function checkout(count?: number) {
+  async function checkout(count?: number, withCurrentCheckout = false) {
     const artifacts = join(
       tmpdir(),
       "rr-managed-catalog-partition-r1-artifacts",
@@ -3284,12 +3701,17 @@ describe("complete filesystem checkout inventory", () => {
       migrations,
       { recursive: true },
     );
-    // Historical filesystem fixtures retain the application checkout176.
-    // The full checkout179 and prior helper tails are validated separately.
-    for (const migrationName of runtimeAuthorityMigrationNames) {
-      rmSync(join(migrations, migrationName), { recursive: true });
-    }
+    // Existing history fixtures intentionally retain their qualified Identity178 source.
+    if (!withCurrentCheckout)
+      for (const name of [
+        ...runtimeAuthorityMigrationNames,
+        repositoryWebhookAuthorityMigrationName,
+        centralLifecycleInboxName,
+      ])
+        rmSync(join(migrations, name), { recursive: true });
     if (count !== undefined) {
+      for (const name of identityCheckoutMigrationNames)
+        rmSync(join(migrations, name), { recursive: true });
       for (const name of applicationTailMigrationNames)
         rmSync(join(migrations, name), { recursive: true });
       rmSync(join(migrations, nativeConnectionMigrationName), {
@@ -3403,11 +3825,70 @@ describe("complete filesystem checkout inventory", () => {
     };
   }
 
+  it("reads the exact current182 SQL checkout with its canonical inventory", async () => {
+    const fixture = await checkout(undefined, true);
+    const inventory = readdirSync(fixture.migrations).sort();
+    expect(inventory).toHaveLength(182);
+    expect(inventory).toEqual(fixture.canonical.canonicalPrismaMigrationNames);
+    expect(fixture.read()).toEqual(catalog);
+    expect(
+      inventory.filter((name) =>
+        withdrawnGitLabMigrations.some((row) => row.migrationName === name),
+      ),
+    ).toEqual([]);
+  });
+
+  it("preserves main179 and Identity178 from the complete current182 SQL checkout", async () => {
+    const incoming = await checkout(undefined, true);
+    for (const name of centralIdentityMigrationNames)
+      rmSync(join(incoming.migrations, name), { recursive: true });
+    expect(readdirSync(incoming.migrations)).toHaveLength(179);
+    expect(incoming.read()).toEqual(catalog);
+    rmSync(join(incoming.migrations, repositoryWebhookAuthorityMigrationName), {
+      recursive: true,
+    });
+    expect(readdirSync(incoming.migrations)).toHaveLength(178);
+    expect(incoming.read()).toEqual(catalog);
+    rmSync(join(incoming.migrations, installationAuthorityMigrationName), {
+      recursive: true,
+    });
+    expect(readdirSync(incoming.migrations)).toHaveLength(177);
+    expect(incoming.read()).toEqual(catalog);
+
+    const identity = await checkout();
+    expect(readdirSync(identity.migrations)).toHaveLength(178);
+    expect(identity.read()).toEqual(catalog);
+  });
+
+  it("checks every current182 SQL tail before any historical projection", async () => {
+    const fixture = await checkout(undefined, true);
+    for (const name of joinedCheckoutMigrationNames) {
+      const sql = join(fixture.migrations, name, "migration.sql");
+      const original = readFileSync(sql);
+      writeFileSync(
+        sql,
+        Buffer.concat([original, Buffer.from("\n-- changed joined tail\n")]),
+      );
+      expect(() => fixture.read()).toThrow("checkout_extension");
+      rmSync(sql);
+      expect(() => fixture.read()).toThrow("checkout_inventory");
+      writeFileSync(sql, original);
+      expect(fixture.read()).toEqual(catalog);
+    }
+    rmSync(join(fixture.migrations, centralLifecycleInboxName), {
+      recursive: true,
+    });
+    expect(() => fixture.read()).toThrow("checkout_extension");
+  });
+
   it("reads standalone native retry checkout171 as identical frozen92 rows", async () => {
     const fixture = await checkout();
-    for (const name of applicationTailMigrationNames.filter(
-      (name) => name !== nativeRetryMigrationName,
-    ))
+    for (const name of [
+      ...identityCheckoutMigrationNames,
+      ...applicationTailMigrationNames.filter(
+        (name) => name !== nativeRetryMigrationName,
+      ),
+    ])
       rmSync(join(fixture.migrations, name), { recursive: true });
     expect(readdirSync(fixture.migrations)).toHaveLength(171);
     expect(fixture.read()).toEqual(catalog);
@@ -3416,6 +3897,7 @@ describe("complete filesystem checkout inventory", () => {
   it("reads standalone index checkout172 as identical frozen92 rows", async () => {
     const fixture = await checkout();
     for (const name of [
+      ...identityCheckoutMigrationNames,
       nativeRetryMigrationName,
       ...webhookDeliveryMigrationNames,
       webhookReceiptOrderMigrationName,
@@ -3427,17 +3909,37 @@ describe("complete filesystem checkout inventory", () => {
 
   it("reads standalone webhook checkout173 as identical frozen92 rows", async () => {
     const fixture = await checkout();
-    for (const name of [nativeRetryMigrationName, ...readScalingMigrationNames])
+    for (const name of [
+      ...identityCheckoutMigrationNames,
+      nativeRetryMigrationName,
+      ...readScalingMigrationNames,
+    ])
       rmSync(join(fixture.migrations, name), { recursive: true });
     expect(readdirSync(fixture.migrations)).toHaveLength(173);
     expect(fixture.read()).toEqual(catalog);
   });
 
-  it("reads merged checkout176 and every previous checkout as identical frozen92 rows", async () => {
+  it("reads historical identity checkout175 and its exact checkout173 predecessor", async () => {
+    const fixture = await checkout();
+    for (const name of [nativeRetryMigrationName, ...readScalingMigrationNames])
+      rmSync(join(fixture.migrations, name), { recursive: true });
+    expect(readdirSync(fixture.migrations)).toHaveLength(175);
+    expect(fixture.read()).toEqual(catalog);
+    for (const name of identityCheckoutMigrationNames)
+      rmSync(join(fixture.migrations, name), { recursive: true });
+    expect(readdirSync(fixture.migrations)).toHaveLength(173);
+    expect(fixture.read()).toEqual(catalog);
+  });
+
+  it("reads merged checkout178 and every previous checkout as identical frozen92 rows", async () => {
     const fixture = await checkout();
     const inventory = readdirSync(fixture.migrations).sort();
     expect(inventory).toEqual(fixture.canonical.canonicalPrismaMigrationNames);
-    expect(inventory).toHaveLength(176);
+    expect(inventory).toHaveLength(178);
+    expect(fixture.read()).toEqual(catalog);
+    for (const name of identityCheckoutMigrationNames)
+      rmSync(join(fixture.migrations, name), { recursive: true });
+    expect(readdirSync(fixture.migrations)).toHaveLength(176);
     expect(fixture.read()).toEqual(catalog);
     rmSync(join(fixture.migrations, nativeRetryMigrationName), {
       recursive: true,
@@ -3946,6 +4448,7 @@ describe("complete filesystem checkout inventory", () => {
       ) {
         expect(() => fixture.read()).toThrow("checkout_extension");
         const extensions = [
+          ...identityCheckoutMigrationNames,
           ...applicationTailMigrationNames,
           ...(name === nativeConnectionMigrationName
             ? []
@@ -3980,8 +4483,22 @@ describe("complete filesystem checkout inventory", () => {
         name === nativeRetryMigrationName ||
         name === webhookReceiptOrderMigrationName
       ) {
-        // Either independent optional tail can be removed without a partial group.
+        // Identity checkout178 binds the complete reviewed predecessor.
+        expect(() => fixture.read()).toThrow("checkout_extension");
+        const identityRows = identityCheckoutMigrationNames.map(
+          (migrationName) => {
+            const path = join(fixture.migrations, migrationName);
+            const bytes = readFileSync(join(path, "migration.sql"));
+            rmSync(path, { recursive: true });
+            return { path, bytes };
+          },
+        );
+        // Without identity, either main optional tail retains its prior admission.
         expect(fixture.read()).toEqual(catalog);
+        for (const { path, bytes } of identityRows) {
+          mkdirSync(path);
+          writeFileSync(join(path, "migration.sql"), bytes);
+        }
       } else expect(() => fixture.read()).toThrow();
       mkdirSync(directory);
       writeFileSync(sql, bytes);

@@ -1,15 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { NextAuthOptions, Session } from "next-auth";
 
 const mocks = vi.hoisted(() => ({
   events: [] as string[],
+  nativeExpirySeconds: 0,
   inspectStatus: vi.fn(),
   recoverAndIssue: vi.fn(),
   updatePermissionCache: vi.fn(),
 }));
 
-vi.mock("next-auth", () => ({
-  getServerSession: () =>
-    Promise.resolve({
+vi.mock("next-auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next-auth")>()),
+  async getServerSession(options: NextAuthOptions) {
+    const callback = options.callbacks?.session;
+    if (callback === undefined) throw new Error("session_callback_missing");
+    // Model the public RSC projection from the original verified JWT deadline.
+    const session: Session = {
+      expires: new Date(
+        (mocks.nativeExpirySeconds + 86_400) * 1_000,
+      ).toISOString(),
       user: {
         sourceProvider: "github",
         externalUserId: "123",
@@ -17,9 +26,26 @@ vi.mock("next-auth", () => ({
         githubUserId: "123",
         githubLogin: "maintainer",
       },
-    }),
+    };
+    const projected = await callback({
+      session,
+      token: {
+        exp: mocks.nativeExpirySeconds,
+        scmSessionId: "native-recovery-session-generation",
+      },
+      user: {
+        id: "user_1",
+        email: "fixture@example.invalid",
+        emailVerified: null,
+      },
+      newSession: undefined,
+      trigger: "update",
+    });
+    return { user: projected.user };
+  },
 }));
 vi.mock("@reviewrouter/features-auth", () => ({
+  resolveGitHubUserAuthorizationAppSlug: () => "reviewrouter-test",
   assertWorkspaceMutationAllowed: () =>
     Promise.reject(new Error("workspace_mutation_forbidden:missing_role")),
   listVisibleWorkspaceScope: vi.fn(),
@@ -102,6 +128,7 @@ describe("dashboard recovery authorization ordering", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.events.length = 0;
+    mocks.nativeExpirySeconds = Math.floor(Date.now() / 1_000) + 60;
     vi.stubEnv("GITHUB_APP_ID", "12345");
     vi.stubEnv("REVIEW_ROUTER_ENABLE_DASHBOARD_MUTATIONS", "1");
     mocks.inspectStatus.mockImplementation(() => {

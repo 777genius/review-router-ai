@@ -1,16 +1,20 @@
 import type { PrismaClient } from "@prisma/client";
-import type { AuthenticatedPrincipal } from "../../domain/authenticated-principal";
+import type { NativeIdentityLinkResult } from "../../domain/authenticated-principal";
 import type { ExternalIdentity } from "../../domain/external-identity";
 import type { GitHubExternalIdentity } from "../../domain/github-external-identity";
 import { gitHubIdentityToExternalIdentity } from "../../domain/github-external-identity";
 import type { UserRepositoryPort } from "../../application/ports/user-repository-port";
+import {
+  assertGitHubIdentityOwner,
+  lockExternalIdentityOwner,
+} from "./external-identity-owner";
 
 export class PrismaUserRepository implements UserRepositoryPort {
   constructor(private readonly prisma: PrismaClient) {}
 
   async upsertExternalIdentity(
     identity: ExternalIdentity,
-  ): Promise<AuthenticatedPrincipal> {
+  ): Promise<NativeIdentityLinkResult> {
     // Keep one immutable request across the lock wait and all persistence reads.
     const snapshot: ExternalIdentity = {
       provider: identity.provider,
@@ -26,22 +30,18 @@ export class PrismaUserRepository implements UserRepositoryPort {
       provider: snapshot.provider,
       externalUserId: snapshot.externalUserId,
     };
-    const lockKey = `auth-external-identity-v1:${JSON.stringify([
-      key.provider,
-      key.externalUserId,
-    ])}`;
 
     return this.prisma.$transaction(
       async (tx) => {
         // The identity may not exist yet. Serialize its creation, then reread
         // at ReadCommitted so a waiter observes the preceding owner's commit.
-        await tx.$queryRaw`
-          SELECT 1 AS "locked"
-          FROM pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))
-        `;
+        await lockExternalIdentityOwner(tx, key.provider, key.externalUserId);
         const existingIdentity = await tx.userExternalIdentity.findUnique({
           where: { provider_externalUserId: key },
-          select: { userId: true, user: { select: { githubUserId: true } } },
+          select: {
+            userId: true,
+            user: { select: { githubUserId: true } },
+          },
         });
         if (
           snapshot.provider === "github" &&
@@ -49,6 +49,21 @@ export class PrismaUserRepository implements UserRepositoryPort {
           existingIdentity.user.githubUserId !== BigInt(snapshot.externalUserId)
         ) {
           throw new Error("external_identity_owner_conflict");
+        }
+        if (snapshot.provider === "github") {
+          const knownUserId =
+            existingIdentity?.userId ??
+            (
+              await tx.user.findUnique({
+                where: { githubUserId: BigInt(snapshot.externalUserId) },
+                select: { id: true },
+              })
+            )?.id;
+          await assertGitHubIdentityOwner(
+            tx,
+            BigInt(snapshot.externalUserId),
+            knownUserId,
+          );
         }
 
         const user = existingIdentity
@@ -74,8 +89,14 @@ export class PrismaUserRepository implements UserRepositoryPort {
         const persistedIdentity = await tx.userExternalIdentity.upsert({
           where: { provider_externalUserId: key },
           update: metadata,
-          create: { ...key, ...metadata, userId: user.id },
-          select: { user: true },
+          create: {
+            ...key,
+            ...metadata,
+            userId: user.id,
+          },
+          select: {
+            user: true,
+          },
         });
         // An external identity can never adopt a different User through retry
         // or metadata refresh, including a conflicting noncooperating writer.
@@ -90,7 +111,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
 
   async upsertGitHubUser(
     identity: GitHubExternalIdentity,
-  ): Promise<AuthenticatedPrincipal> {
+  ): Promise<NativeIdentityLinkResult> {
     return this.upsertExternalIdentity(
       gitHubIdentityToExternalIdentity(identity),
     );
@@ -121,7 +142,7 @@ function principalFromIdentity(
     readonly avatarUrl: string | null;
   },
   identity: ExternalIdentity,
-): AuthenticatedPrincipal {
+): NativeIdentityLinkResult {
   return {
     userId: user.id,
     provider: identity.provider,

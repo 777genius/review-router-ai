@@ -129,7 +129,7 @@ describe.skipIf(!adminUrl)(
       const setup = new pg.Client({ connectionString: dbUrl });
       await setup.connect();
       try {
-        // The two owning migrations run unchanged. Only unrelated referenced
+        // The owning migrations run unchanged. Only unrelated referenced
         // tables are reduced to the columns used by this authorization journey.
         await setup.query(`
         CREATE TYPE "ScmProvider" AS ENUM ('github', 'gitlab');
@@ -174,6 +174,15 @@ describe.skipIf(!adminUrl)(
             )
           ).rows[0].count,
         ).toBe(0);
+        await setup.query(
+          await readFile(
+            new URL(
+              "../../../../packages/platform/db/prisma/migrations/000170_github_connection_consent/migration.sql",
+              import.meta.url,
+            ),
+            "utf8",
+          ),
+        );
       } finally {
         await setup.end();
       }

@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { NextRequest } from "next/server";
+import type { CentralSessionAuthorityPort } from "@reviewrouter/features-auth/central-session";
+import { createCentralAuthOptions } from "./central-auth-options";
+import {
+  centralRequestOriginMatches,
+  type CentralWebAuthConfiguration,
+} from "./central-auth-configuration";
+import type { CentralSessionRequest } from "./central-session-request";
+
+const configuration: CentralWebAuthConfiguration = {
+  origin: "http://127.0.0.1:18184",
+  issuer: "http://127.0.0.1:18080/realms/reviewrouter-test",
+  clientId: "reviewrouter-web-test",
+  clientSecret: "test-client-secret",
+  secret: "a".repeat(32),
+  sessionCookie: "rr-central-test",
+  sessionMaxAgeSeconds: 300,
+  intentMaxAgeSeconds: 300,
+  maximumIntents: 16,
+  brokerHints: { github: "github" },
+};
+
+function authorizationParams(brokerHint?: string): Record<string, unknown> {
+  const options = createCentralAuthOptions(
+    configuration,
+    {} as CentralSessionAuthorityPort,
+    {} as CentralSessionRequest,
+    { value: configuration.origin },
+    brokerHint,
+  );
+  const provider = options.providers?.[0] as unknown as {
+    options?: { authorization?: { params?: Record<string, unknown> } };
+  };
+  return provider.options?.authorization?.params ?? {};
+}
+
+describe("central Identity broker selection", () => {
+  it("forwards only the configured GitHub broker hint", () => {
+    expect(authorizationParams("github").kc_idp_hint).toBe("github");
+    expect(authorizationParams().kc_idp_hint).toBeUndefined();
+  });
+});
+
+describe("central Identity request origin", () => {
+  it("matches the normalized Next loopback origin without accepting a different wire host", () => {
+    const request = (url: string, host?: string) =>
+      new NextRequest(url + "/api/auth/providers", {
+        headers: host === undefined ? {} : { host },
+      });
+
+    const loopback = configuration.origin;
+    const wireHost = "127.0.0.1:18184";
+    const matching = request(loopback, wireHost);
+    expect(matching.nextUrl.origin).toBe("http://localhost:18184");
+    expect(centralRequestOriginMatches(matching, loopback)).toBe(true);
+
+    const differentHosts = [
+      "localhost:18184",
+      "127.0.0.2:18184",
+      "127.0.0.1:18185",
+      undefined,
+    ];
+    for (const host of differentHosts) {
+      const wrongHost = request(loopback, host);
+      expect(centralRequestOriginMatches(wrongHost, loopback)).toBe(false);
+    }
+    const wrongScheme = request("https://127.0.0.1:18184", wireHost);
+    expect(centralRequestOriginMatches(wrongScheme, loopback)).toBe(false);
+
+    const ipv6 = "http://[::1]:18184";
+    const ipv6Request = request(ipv6, "[::1]:18184");
+    expect(centralRequestOriginMatches(ipv6Request, ipv6)).toBe(true);
+
+    const publicOrigin = "https://reviewrouter.example";
+    const publicHost = "reviewrouter.example";
+    const publicReq = request(publicOrigin, publicHost);
+    const publicMatch = centralRequestOriginMatches(publicReq, publicOrigin);
+    expect(publicMatch).toBe(true);
+    const wrongOrigin = request("https://other.example", publicHost);
+    expect(centralRequestOriginMatches(wrongOrigin, publicOrigin)).toBe(false);
+  });
+});

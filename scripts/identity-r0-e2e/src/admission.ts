@@ -1,21 +1,15 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
-import {
-  AccountEligibility,
-  AdmissionProfile,
-  IdentityService,
-} from "@agent-teams/identity-contracts";
+import { IdentityService } from "@agent-teams/identity-contracts";
 import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-node";
 import {
-  consumerId,
   clockUncertaintyMilliseconds,
   identityOrigin,
   incarnation,
   localSessionMilliseconds,
-  policyId,
 } from "./config.ts";
+import type { LiveProof, LiveProofs } from "./live-proof.ts";
 
 export interface Admission {
   readonly accountId: string;
@@ -27,6 +21,7 @@ export interface Admission {
   readonly authenticatedAt: Date;
   readonly admissionExpiresAt: Date;
   readonly expiresAt: Date;
+  readonly liveProof: LiveProof;
 }
 
 function date(value: Timestamp | undefined): Date {
@@ -45,8 +40,9 @@ function positive(value: bigint): bigint {
 /** Only a verified provider callback can supply this short-lived credential. */
 export async function resolveAdmission(
   accessToken: string,
+  proofs: LiveProofs,
 ): Promise<Admission> {
-  const started = Date.now();
+  const attempt = proofs.begin();
   const client = createClient(
     IdentityService,
     createConnectTransport({
@@ -57,63 +53,47 @@ export async function resolveAdmission(
     }),
   );
   const result = await client.resolveSelf(
-    { idempotencyKey: randomUUID() },
+    { idempotencyKey: attempt.idempotencyKey },
     {
       headers: { authorization: `Bearer ${accessToken}` },
       timeoutMs: 5_000,
     },
   );
+  const liveProof = proofs.pin(result, attempt);
   const { status, admission } = result;
-  assert.ok(status !== undefined && admission !== undefined);
-  assert.ok(status.account !== undefined);
+  assert.ok(status?.account !== undefined && admission !== undefined);
   assert.equal(status.account.authorityIncarnation, incarnation);
   assert.match(
     status.account.accountId,
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u,
   );
-  assert.equal(status.consumerId, consumerId);
-  assert.equal(status.eligibility, AccountEligibility.ACTIVE);
-  assert.equal(admission.profile, AdmissionProfile.PROVIDER_SESSION_CONTROL_V1);
-  assert.equal(admission.policyId, policyId);
-  assert.equal(admission.policyVersion, 1);
   assert.ok(
     admission.authoritySessionId.length > 0 &&
       admission.authoritySessionId.length <= 256 &&
       admission.authoritySessionId === admission.authoritySessionId.trim(),
   );
-  const now = Date.now();
-  const observedAt = date(status.observedAt);
-  const statusUntil = date(status.validUntil);
   const authenticatedAt = date(admission.authenticatedAt);
   const admissionUntil = date(admission.validUntil);
+  const now = Date.now();
+  const observedAt = date(status.observedAt);
   assert.ok(
     observedAt.getTime() > 0 &&
       observedAt.getTime() <= now + clockUncertaintyMilliseconds,
   );
-  assert.ok(statusUntil.getTime() > observedAt.getTime());
-  assert.ok(statusUntil.getTime() - observedAt.getTime() <= 60_000);
   assert.ok(
     authenticatedAt.getTime() > 0 &&
       authenticatedAt.getTime() <= now + clockUncertaintyMilliseconds,
   );
-  for (const cutoff of [
-    status.authenticationCutoff,
-    status.reattachmentCutoff,
-  ]) {
-    assert.ok(
-      cutoff === undefined ||
-        authenticatedAt.getTime() >
-          date(cutoff).getTime() + clockUncertaintyMilliseconds,
-    );
-  }
+  // Persisted dates remain negative ceilings; only the retained live pin can
+  // authorize use. Neither these dates nor a database row reconstruct its clock.
   const expiresAt = new Date(
     Math.min(
-      statusUntil.getTime() - clockUncertaintyMilliseconds,
+      date(status.validUntil).getTime() - clockUncertaintyMilliseconds,
       admissionUntil.getTime() - clockUncertaintyMilliseconds,
-      started + localSessionMilliseconds,
+      attempt.startedWallMilliseconds + localSessionMilliseconds,
     ),
   );
-  assert.ok(expiresAt.getTime() > now);
+  assert.ok(expiresAt.getTime() > Date.now() && proofs.live(liveProof));
   return {
     accountId: status.account.accountId,
     incarnation,
@@ -124,5 +104,6 @@ export async function resolveAdmission(
     authenticatedAt,
     admissionExpiresAt: admissionUntil,
     expiresAt,
+    liveProof,
   };
 }

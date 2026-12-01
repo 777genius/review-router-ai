@@ -1,18 +1,10 @@
 import { App } from "@octokit/app";
-import type { PrismaClient } from "@prisma/client";
 import { githubAppTestTransport } from "./github-app-test-transport";
-import { getServerSession } from "next-auth";
-import { cache } from "react";
 import {
-  assertWorkspaceAdminAllowed,
   assertWorkspaceMutationAllowed,
-  listVisibleWorkspaceScope,
   PrismaWorkspaceAccessRepository,
-  type VisibleWorkspaceScope,
 } from "@reviewrouter/features-auth";
 import { requireGitHubAppPrivateKey } from "@reviewrouter/platform-config";
-import { getAuthEnvironmentStatus } from "../auth/auth-env";
-import { authOptions } from "../auth/auth-options";
 import {
   repositoryPermissionAllowsCapability,
   repositoryPermissionAllowsRepoManagement,
@@ -26,87 +18,36 @@ import { readDashboardRepositoryPermissionFacts } from "./dashboard-repository-p
 import { updateRepositoryPermissionCacheFromLiveCheck } from "./github-user-repository-access";
 import { getPrisma } from "./prisma";
 import {
-  localIdentityMatchesSession,
-  readSessionSourceIdentity,
-} from "./dashboard-session-identity";
-import {
   DashboardMutationRefusedError,
   repositoryAccessRefreshErrorCode,
 } from "./dashboard-mutation-errors";
 export { repositoryAccessRefreshErrorCode } from "./dashboard-mutation-errors";
-
-// Both the persistent shell and the section ask for identity during one RSC
-// request. React's request-scoped cache avoids repeating the session and
-// identity database reads without sharing authorization state across users.
-const getDashboardServerSession = cache(() => getServerSession(authOptions));
-async function readDashboardUserBySource(
-  sourceProvider: "github" | "gitlab",
-  externalUserId: string,
-  prisma: Pick<PrismaClient, "userExternalIdentity"> = getPrisma(),
-) {
-  const identity = await prisma.userExternalIdentity.findUnique({
-    where: {
-      provider_externalUserId: {
-        provider: sourceProvider,
-        externalUserId,
-      },
-    },
-    select: {
-      user: { select: { id: true, githubUserId: true, githubLogin: true } },
-    },
-  });
-  return identity
-    ? {
-        id: identity.user.id,
-        githubUserId: identity.user.githubUserId?.toString() ?? null,
-        githubLogin: identity.user.githubLogin,
-      }
-    : null;
-}
-const findDashboardUserBySource = cache(readDashboardUserBySource);
-
-export type DashboardMutationActor = {
-  readonly userId: string;
-  readonly sourceProvider: "github" | "gitlab";
-  readonly externalUserId: string;
-  readonly sourceLogin: string;
-  readonly githubUserId: string | null;
-  readonly githubLogin: string | null;
-  readonly actor: string;
-  readonly accessSource?: DashboardMutationAccessSource;
-};
-
-export type DashboardWorkspaceAdminActor = DashboardMutationActor;
-export type DashboardGitHubMutationActor = DashboardMutationActor & {
-  readonly githubUserId: string;
-  readonly githubLogin: string;
-};
-
-export type DashboardMutationAccessSource =
-  | { readonly source: "workspace_admin" }
-  | {
-      readonly source: "repo_manager";
-      readonly capability: DashboardRepositoryCapability;
-      readonly permission: string | null;
-      readonly roleName: string | null;
-    };
-
-export type DashboardMutationStatus = {
-  readonly enabled: boolean;
-  readonly signedIn: boolean;
-  readonly sourceProvider: "github" | "gitlab" | null;
-  readonly externalUserId: string | null;
-  readonly sourceLogin: string | null;
-  readonly sourceAvatarUrl: string | null;
-  readonly githubUserId: string | null;
-  readonly githubLogin: string | null;
-  readonly githubAvatarUrl: string | null;
-  readonly reason: "ready" | "disabled" | "signed_out" | "auth_misconfigured";
-};
-
-export type DashboardWorkspaceScope =
-  | { readonly kind: "none"; readonly reason: "signed_out" }
-  | VisibleWorkspaceScope;
+import {
+  asDashboardGitHubActor,
+  assertDashboardActorCurrent,
+  assertDashboardWorkspaceAdminAllowed,
+  dashboardLocalAdminGithubLogins,
+  dashboardMutationsEnabled,
+  readDashboardMutationActor,
+  type DashboardMutationActor,
+  type DashboardMutationAccessSource,
+  type DashboardWorkspaceAdminActor,
+} from "./dashboard-principal";
+export {
+  asDashboardGitHubActor,
+  assertDashboardWorkspaceAdminAllowed,
+  getDashboardMutationStatus,
+  getDashboardSignedInActor,
+  getDashboardWorkspaceScope,
+} from "./dashboard-principal";
+export type {
+  DashboardMutationActor,
+  DashboardMutationAccessSource,
+  DashboardMutationStatus,
+  DashboardWorkspaceAdminActor,
+  DashboardGitHubMutationActor,
+  DashboardWorkspaceScope,
+} from "./dashboard-principal";
 
 type GitHubRequester = {
   request: (
@@ -114,68 +55,6 @@ type GitHubRequester = {
     parameters?: Record<string, unknown>,
   ) => Promise<{ data: unknown }>;
 };
-
-export async function getDashboardMutationStatus(): Promise<DashboardMutationStatus> {
-  if (!getAuthEnvironmentStatus().configured) {
-    return {
-      enabled: false,
-      signedIn: false,
-      sourceProvider: null,
-      externalUserId: null,
-      sourceLogin: null,
-      sourceAvatarUrl: null,
-      githubUserId: null,
-      githubLogin: null,
-      githubAvatarUrl: null,
-      reason: "auth_misconfigured",
-    };
-  }
-
-  const session = await getDashboardServerSession();
-  const identity = readSessionSourceIdentity(session);
-  const signedIn = Boolean(identity);
-  if (!dashboardMutationsEnabled()) {
-    return {
-      enabled: false,
-      signedIn,
-      sourceProvider: identity?.sourceProvider ?? null,
-      externalUserId: identity?.externalUserId ?? null,
-      sourceLogin: identity?.sourceLogin ?? null,
-      sourceAvatarUrl: identity?.sourceAvatarUrl ?? null,
-      githubUserId: session?.user?.githubUserId ?? null,
-      githubLogin: session?.user?.githubLogin ?? null,
-      githubAvatarUrl: session?.user?.githubAvatarUrl ?? null,
-      reason: "disabled",
-    };
-  }
-  if (!signedIn) {
-    return {
-      enabled: false,
-      signedIn: false,
-      sourceProvider: null,
-      externalUserId: null,
-      sourceLogin: null,
-      sourceAvatarUrl: null,
-      githubUserId: null,
-      githubLogin: null,
-      githubAvatarUrl: null,
-      reason: "signed_out",
-    };
-  }
-
-  return {
-    enabled: true,
-    signedIn: true,
-    sourceProvider: identity?.sourceProvider ?? null,
-    externalUserId: identity?.externalUserId ?? null,
-    sourceLogin: identity?.sourceLogin ?? null,
-    sourceAvatarUrl: identity?.sourceAvatarUrl ?? null,
-    githubUserId: session?.user?.githubUserId ?? null,
-    githubLogin: session?.user?.githubLogin ?? null,
-    githubAvatarUrl: session?.user?.githubAvatarUrl ?? null,
-    reason: "ready",
-  };
-}
 
 export async function assertDashboardMutationAllowed(
   workspaceId: string,
@@ -305,37 +184,6 @@ export async function assertDashboardRepositoryConfigMutationAllowed(
   return withRepositoryAccess(actor, repositoryAccess);
 }
 
-export async function getDashboardSignedInActor(options?: {
-  readonly readOnly?: boolean;
-  readonly prisma?: Pick<PrismaClient, "userExternalIdentity">;
-}): Promise<DashboardMutationActor | null> {
-  if (
-    !getAuthEnvironmentStatus().configured ||
-    (!options?.readOnly && !dashboardMutationsEnabled())
-  ) {
-    return null;
-  }
-
-  const session = await getDashboardServerSession();
-  const identity = readSessionSourceIdentity(session);
-  if (!identity) {
-    return null;
-  }
-
-  const user = await findUserForSourceIdentity(identity, options?.prisma);
-  if (!user || !localIdentityMatchesSession(identity, user)) return null;
-
-  return {
-    userId: user.id,
-    sourceProvider: identity.sourceProvider,
-    externalUserId: identity.externalUserId,
-    sourceLogin: identity.sourceLogin,
-    githubUserId: user.githubUserId,
-    githubLogin: user.githubLogin,
-    actor: `user:${identity.sourceProvider}:${identity.sourceLogin}`,
-  };
-}
-
 export async function canDashboardActorMutateRepository(input: {
   readonly actor: DashboardMutationActor;
   readonly repository: {
@@ -417,55 +265,6 @@ export async function canDashboardActorConfigureRepository(input: {
   }
 }
 
-export function asDashboardGitHubActor(
-  actor: DashboardMutationActor | null,
-): DashboardGitHubMutationActor | null {
-  if (!actor || !actor.githubUserId || !actor.githubLogin) {
-    return null;
-  }
-
-  return actor as DashboardGitHubMutationActor;
-}
-
-async function readDashboardMutationActor(): Promise<DashboardMutationActor> {
-  if (!getAuthEnvironmentStatus().configured) {
-    throw new Error("dashboard_auth_misconfigured");
-  }
-
-  if (!dashboardMutationsEnabled()) {
-    throw new DashboardMutationRefusedError("dashboard_mutations_disabled");
-  }
-
-  const session = await getDashboardServerSession();
-  const identity = readSessionSourceIdentity(session);
-  if (!identity) {
-    // Only successful session absence proves sign-out. A malformed present
-    // session is missing authority facts and remains an uncertain failure.
-    if (session === null)
-      throw new DashboardMutationRefusedError(
-        "dashboard_mutation_requires_sign_in",
-      );
-    throw new Error("dashboard_mutation_requires_sign_in");
-  }
-
-  const user = await findUserForSourceIdentity(identity);
-  if (!user || !localIdentityMatchesSession(identity, user)) {
-    throw new DashboardMutationRefusedError(
-      "dashboard_mutation_requires_sign_in",
-    );
-  }
-
-  return {
-    userId: user.id,
-    sourceProvider: identity.sourceProvider,
-    externalUserId: identity.externalUserId,
-    sourceLogin: identity.sourceLogin,
-    githubUserId: user.githubUserId,
-    githubLogin: user.githubLogin,
-    actor: `user:${identity.sourceProvider}:${identity.sourceLogin}`,
-  };
-}
-
 async function assertWorkspaceMutationAllowedForActor(
   workspaceId: string,
   actor: DashboardMutationActor,
@@ -476,15 +275,13 @@ async function assertWorkspaceMutationAllowedForActor(
       userId: actor.userId,
       githubUserId: actor.githubUserId ?? "",
       githubLogin: actor.githubLogin ?? "",
-      localAdminGithubLogins:
-        actor.sourceProvider === "github"
-          ? readCsvEnv("REVIEW_ROUTER_LOCAL_ADMIN_GITHUB_LOGINS")
-          : [],
+      localAdminGithubLogins: dashboardLocalAdminGithubLogins(actor),
     },
     {
       workspaceAccess: new PrismaWorkspaceAccessRepository(getPrisma()),
     },
   );
+  await assertDashboardActorCurrent(actor);
 }
 
 async function assertRepositoryWritePermissionForActor(input: {
@@ -548,6 +345,7 @@ async function assertRepositoryPermissionForActor(input: {
   } catch (error) {
     const status = githubApiStatus(error);
     if (status === 401 || status === 403 || status === 404) {
+      await assertDashboardActorCurrent(input.actor);
       if (input.repository.id && input.permissionCacheMode !== "read_only") {
         await updateRepositoryPermissionCacheFromLiveCheck({
           prisma: getPrisma(),
@@ -605,6 +403,7 @@ async function assertRepositoryPermissionForActor(input: {
         : "repository_mutation_forbidden",
     );
   }
+  await assertDashboardActorCurrent(input.actor);
   if (input.repository.id && input.permissionCacheMode !== "read_only") {
     const published = await updateRepositoryPermissionCacheFromLiveCheck({
       prisma: getPrisma(),
@@ -625,6 +424,7 @@ async function assertRepositoryPermissionForActor(input: {
       "repository_config_mutation_forbidden",
     );
 
+  await assertDashboardActorCurrent(input.actor);
   return {
     source: "repo_manager",
     capability: input.capability,
@@ -669,54 +469,6 @@ function githubApiStatus(error: unknown): number | null {
   return null;
 }
 
-export async function assertDashboardWorkspaceAdminAllowed(
-  workspaceId: string,
-  prisma?: Pick<PrismaClient, "userExternalIdentity" | "workspaceMember">,
-): Promise<DashboardWorkspaceAdminActor> {
-  if (!getAuthEnvironmentStatus().configured) {
-    throw new Error("dashboard_auth_misconfigured");
-  }
-
-  const session = await getDashboardServerSession();
-  const identity = readSessionSourceIdentity(session);
-  if (!identity) {
-    throw new Error("dashboard_admin_requires_sign_in");
-  }
-
-  const user = await findUserForSourceIdentity(identity, prisma);
-  if (!user || !localIdentityMatchesSession(identity, user)) {
-    throw new Error("dashboard_admin_requires_sign_in");
-  }
-
-  await assertWorkspaceAdminAllowed(
-    {
-      workspaceId,
-      userId: user.id,
-      githubUserId: user.githubUserId ?? "",
-      githubLogin: user.githubLogin ?? "",
-      localAdminGithubLogins:
-        identity.sourceProvider === "github"
-          ? readCsvEnv("REVIEW_ROUTER_LOCAL_ADMIN_GITHUB_LOGINS")
-          : [],
-    },
-    {
-      workspaceAccess: new PrismaWorkspaceAccessRepository(
-        prisma ?? getPrisma(),
-      ),
-    },
-  );
-
-  return {
-    userId: user.id,
-    sourceProvider: identity.sourceProvider,
-    externalUserId: identity.externalUserId,
-    sourceLogin: identity.sourceLogin,
-    githubUserId: user.githubUserId,
-    githubLogin: user.githubLogin,
-    actor: `user:${identity.sourceProvider}:${identity.sourceLogin}`,
-  };
-}
-
 /**
  * The owner/admin gate of a write that does not go through the dashboard's
  * other mutation gates (managed key uploads): refused like every dashboard
@@ -728,35 +480,6 @@ export async function assertDashboardWorkspaceAdminMutationAllowed(
   if (!dashboardMutationsEnabled())
     throw new DashboardMutationRefusedError("dashboard_mutations_disabled");
   return assertDashboardWorkspaceAdminAllowed(workspaceId);
-}
-
-export async function getDashboardWorkspaceScope(): Promise<DashboardWorkspaceScope> {
-  if (!getAuthEnvironmentStatus().configured) {
-    return { kind: "none", reason: "signed_out" };
-  }
-
-  const session = await getDashboardServerSession();
-  const identity = readSessionSourceIdentity(session);
-  if (!identity) {
-    return { kind: "none", reason: "signed_out" };
-  }
-  const user = await findUserForSourceIdentity(identity);
-  if (!user || !localIdentityMatchesSession(identity, user)) {
-    return { kind: "none", reason: "signed_out" };
-  }
-
-  return listVisibleWorkspaceScope(
-    {
-      userId: user.id,
-      githubUserId: user.githubUserId ?? "",
-      githubLogin: user.githubLogin ?? "",
-      localAdminGithubLogins:
-        identity.sourceProvider === "github"
-          ? readCsvEnv("REVIEW_ROUTER_LOCAL_ADMIN_GITHUB_LOGINS")
-          : [],
-    },
-    { workspaceAccess: new PrismaWorkspaceAccessRepository(getPrisma()) },
-  );
 }
 
 export async function createGitHubAppInstallationOctokit(
@@ -849,6 +572,7 @@ export async function createGitHubUserOctokit(
     );
   }
 
+  await assertDashboardActorCurrent(actor);
   return new GitHubUserTokenRequester(token.accessToken);
 }
 
@@ -975,33 +699,6 @@ class GitHubUserTokenRequestError extends Error {
   ) {
     super(`github_user_token_request_failed:${status}`);
   }
-}
-
-async function findUserForSourceIdentity(
-  input: {
-    readonly sourceProvider: "github" | "gitlab";
-    readonly externalUserId: string;
-  },
-  prisma?: Pick<PrismaClient, "userExternalIdentity">,
-): ReturnType<typeof readDashboardUserBySource> {
-  return prisma
-    ? readDashboardUserBySource(
-        input.sourceProvider,
-        input.externalUserId,
-        prisma,
-      )
-    : findDashboardUserBySource(input.sourceProvider, input.externalUserId);
-}
-
-function dashboardMutationsEnabled(): boolean {
-  return process.env.REVIEW_ROUTER_ENABLE_DASHBOARD_MUTATIONS === "1";
-}
-
-function readCsvEnv(name: string): readonly string[] {
-  return (process.env[name] ?? "")
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
 }
 
 function requiredEnv(name: string): string {

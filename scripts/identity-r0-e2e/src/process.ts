@@ -53,7 +53,7 @@ export async function start(
   cwd: string,
   log: string,
   environment: NodeJS.ProcessEnv,
-  termination: "signal" | "keycloak" = "signal",
+  termination: "signal" | "keycloak" | "next" = "signal",
 ): Promise<OwnedProcess> {
   const output = await open(log, "wx", 0o600);
   let child: ChildProcess;
@@ -110,7 +110,7 @@ export async function start(
     child,
     async stop() {
       // This Linux-only fixture owns the detached process group, including the
-      // real Next development server child. No unrelated PID is selected.
+      // real Next server. No unrelated PID is selected.
       const wasRunning = child.exitCode === null && child.signalCode === null;
       const sentTermination = signal("SIGTERM");
       // A successful leader exit does not prove its descendants have stopped.
@@ -125,13 +125,14 @@ export async function start(
           "R0 child required forced termination; cleanup was incomplete",
         );
       }
-      // The pinned Keycloak kc.sh trap forwards our TERM, waits for Java, and
-      // returns 143. This exception never accepts a prior exit or a live group.
+      // The pinned Keycloak trap and Next start-server cleanup return 143 after
+      // our TERM. Their explicit modes never accept a prior exit or a live group.
       const expectedTermination =
         wasRunning &&
         sentTermination &&
         (child.signalCode === "SIGTERM" ||
-          (termination === "keycloak" && child.exitCode === 143));
+          ((termination === "keycloak" || termination === "next") &&
+            child.exitCode === 143));
       assert.ok(
         child.exitCode === 0 || expectedTermination,
         "R0 child reported unsuccessful shutdown",

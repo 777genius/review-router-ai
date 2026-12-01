@@ -13,6 +13,8 @@ import { fileURLToPath } from "node:url";
 import { chromium, type Browser } from "playwright-core";
 import { Pool } from "pg";
 import { exerciseBrowser } from "./browser.ts";
+import { exerciseClosure } from "./closure.ts";
+import { exerciseLiveProofRestart } from "./live-proof-restart.ts";
 import {
   clientId,
   consumerId,
@@ -24,6 +26,7 @@ import {
   origin,
   policyId,
   required,
+  terminalClientId,
 } from "./config.ts";
 import { command, ready, start, type OwnedProcess } from "./process.ts";
 import { writeRealm } from "./realm.ts";
@@ -53,7 +56,7 @@ function sourceLocation(error: unknown): string | undefined {
     .slice(1, 33)
     .flatMap((line) => {
       const match =
-        /^\s+at .+\/scripts\/identity-r0-e2e\/(src\/(?:adapter|admission|auth-options|browser|config|native|process|realm|source-custody|transaction)\.ts:\d{1,5}:\d{1,4})\)?$/u.exec(
+        /^\s+at .+\/scripts\/identity-r0-e2e\/(src\/(?:adapter|admission|auth-options|browser|closure|closure-authority|closure-response-loss|config|live-proof|live-proof-restart|native|process|realm|source-custody|transaction)\.ts:\d{1,5}:\d{1,4})\)?$/u.exec(
           line,
         );
       return match?.[1] === undefined ? [] : [match[1]];
@@ -89,7 +92,7 @@ async function runNative(): Promise<void> {
     new Pool({
       connectionString: databaseUrl(
         "RR_R0_IDENTITY_DATABASE_URL",
-        "identity_r0_test",
+        "identity_test",
       ),
       max: 1,
       connectionTimeoutMillis: 2_000,
@@ -180,6 +183,7 @@ async function runNative(): Promise<void> {
     );
     for (const path of [
       "index.js",
+      "features/protocol/contracts/consumer-status.js",
       "features/protocol/contracts/gen/identity/v1/identity_pb.js",
     ]) {
       assert.deepEqual(
@@ -256,6 +260,13 @@ async function runNative(): Promise<void> {
       );
     }
     stage = "isolated-schema";
+    for (const path of [
+      "packages/features/auth/src/tests/fixtures/central-session-base.sql",
+      "packages/platform/db/prisma/migrations/000169_central_identity_sessions/migration.sql",
+      "packages/platform/db/prisma/migrations/000172_central_identity_lifecycle_inbox/migration.sql",
+    ]) {
+      await database.query(await readFile(join(root, path), "utf8"));
+    }
     await database.query(
       await readFile(join(fixture, "src/schema.sql"), "utf8"),
     );
@@ -276,9 +287,16 @@ async function runNative(): Promise<void> {
       "Keycloak must have its own fresh TEST import directory",
     );
     const clientSecret = randomBytes(32).toString("hex");
+    const terminalSecret = randomBytes(32).toString("hex");
     const password = randomBytes(32).toString("hex");
     const createdRealmPath = join(imported, "identity-r0-test-realm.json");
-    await writeRealm(producer, createdRealmPath, clientSecret, password);
+    await writeRealm(
+      producer,
+      createdRealmPath,
+      clientSecret,
+      password,
+      terminalSecret,
+    );
     realmPath = createdRealmPath;
     const providerUrl = new URL(required("RR_R0_KEYCLOAK_DATABASE_URL"));
     const environment = {
@@ -349,6 +367,7 @@ async function runNative(): Promise<void> {
             providerControlPolicyId: policyId,
             policyVersion: "1",
           },
+          { kind: "terminal-workload", clientId: terminalClientId, consumerId },
         ]),
       },
     );
@@ -358,22 +377,37 @@ async function runNative(): Promise<void> {
       authority,
       interruption.signal,
     );
-    stage = "next-start";
-    const web = await start(
+    stage = "next-build";
+    // Build before any admission: dev HMR discards route modules and their live
+    // proof owner when another page compiles. The public production server keeps
+    // that owner until the actual process restart exercised below.
+    await command(
       process.execPath,
-      [
-        "node_modules/next/dist/bin/next",
-        "dev",
-        "--webpack",
-        "--hostname",
-        "127.0.0.1",
-        "--port",
-        "18184",
-      ],
+      ["node_modules/next/dist/bin/next", "build", "--webpack"],
       fixture,
-      join(logs, "next.log"),
+      join(logs, "next-build.log"),
       environment,
+      180_000,
+      interruption.signal,
     );
+    stage = "next-start";
+    const launchWeb = (log: "next.log" | "next-restarted.log") =>
+      start(
+        process.execPath,
+        [
+          "node_modules/next/dist/bin/next",
+          "start",
+          "--hostname",
+          "127.0.0.1",
+          "--port",
+          "18184",
+        ],
+        fixture,
+        join(logs, log),
+        environment,
+        "next",
+      );
+    let web = await launchWeb("next.log");
     processes.push(web);
     await ready(`${origin}/api/auth/providers`, web, interruption.signal);
     browser = await chromium.launch({
@@ -383,7 +417,51 @@ async function runNative(): Promise<void> {
     });
     stage = "browser-cases";
     interruption.signal.throwIfAborted();
-    const executing = exerciseBrowser(browser, database);
+    const executingBrowser = browser;
+    const executing = (async () => {
+      const originalCases = await exerciseBrowser(executingBrowser, database);
+      stage = "live-proof-cases";
+      const proofCases = await exerciseLiveProofRestart(
+        executingBrowser,
+        database,
+        identityDatabase,
+        async () => {
+          assert.equal(processes.length, 3);
+          assert.equal(processes[2], web);
+          assert.equal(web.child.exitCode, null);
+          assert.equal(web.child.signalCode, null);
+          const previousPid = web.child.pid;
+          assert.ok(previousPid !== undefined && previousPid > 0);
+          // Reuse the existing actual process-group owner and identical env.
+          // No clock injection or cache-reset endpoint stands in for a restart.
+          await web.stop();
+          assert.equal(processes.pop(), web);
+          web = await launchWeb("next-restarted.log");
+          processes.push(web);
+          assert.ok(web.child.pid !== undefined && web.child.pid > 0);
+          assert.notEqual(web.child.pid, previousPid);
+          await ready(
+            `${origin}/api/auth/providers`,
+            web,
+            interruption.signal,
+            10_000,
+          );
+        },
+      );
+      stage = "closure-cases";
+      const closureCases = await exerciseClosure(
+        executingBrowser,
+        database,
+        identityDatabase,
+        {
+          producer,
+          logs,
+          secret: terminalSecret,
+          signal: interruption.signal,
+        },
+      );
+      return [...originalCases, ...proofCases, ...closureCases];
+    })();
     try {
       completed = await Promise.race([
         executing,
@@ -398,9 +476,14 @@ async function runNative(): Promise<void> {
         }),
       ]);
     } finally {
-      await browser.close();
-      browser = undefined;
-      await executing.catch(() => undefined);
+      try {
+        await browser.close();
+        browser = undefined;
+      } finally {
+        // A failed close must still join a restart before the outer owner takes
+        // its process snapshot. Every replacement is then present for cleanup.
+        await executing.catch(() => undefined);
+      }
     }
     assert.deepEqual(completed, [
       "nonce-rejected",
@@ -412,6 +495,12 @@ async function runNative(): Promise<void> {
       "absolute-session-expiry",
       "failed-logout-not-acknowledged",
       "live-local-logout",
+      "process-restart-lost-origin",
+      "fresh-login-after-process-restart",
+      "closure-lost-report-fenced",
+      "closure-repair-reconciled",
+      "closure-replay-stable",
+      "closed-account-login-rejected",
     ]);
     for (const child of processes) {
       assert.equal(
@@ -464,6 +553,7 @@ async function runNative(): Promise<void> {
       }
     }
   }
+  interruption.signal.throwIfAborted();
   if (failures.length > 0)
     throw new AggregateError(
       failures,
@@ -480,6 +570,7 @@ async function runNative(): Promise<void> {
     next: "16.4.6",
     rrPostgresql: "17.5",
     fixture: "actual-nextauth-keycloak-postgresql-connect-and-chromium",
+    localPersistence: "reviewrouter-auth-prisma",
     cases: completed,
     upstreamBrokers: "not-qualified",
     productionPolicy: "not-selected",

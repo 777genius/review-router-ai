@@ -366,6 +366,35 @@ const webhookDeliveryCheckoutExtension = Object.freeze([
   }),
 ]);
 
+// Identity sessions and GitHub consent use ordinary Prisma deployment. Bind both
+// additions before reusing the reviewed predecessor and frozen history validators.
+const identityCheckoutExtension = Object.freeze([
+  Object.freeze({
+    migrationName: "000169_central_identity_sessions",
+    checksum:
+      "e91efe3edd03346fe3ddbc928a69550308a217990f549ea4f0a1688fe5ed726d",
+  }),
+  Object.freeze({
+    migrationName: "000170_github_connection_consent",
+    checksum:
+      "d9dbf5ad0335fb258d303fcd233081006108a3ae4a0188d81ce4a05307dec001",
+  }),
+]);
+
+// These main-only additions retain their independently reviewed predecessor profiles.
+const runtimeAuthorityCheckoutExtension = Object.freeze([
+  Object.freeze({
+    migrationName: "000169_review_resolution_repository_lock",
+    checksum:
+      "e485a42c7060276b6b8c303cc274370cef6a76c5fe68e5829f8286eae221c585",
+  }),
+  Object.freeze({
+    migrationName: "000170_installation_runtime_authority",
+    checksum:
+      "e3c97510a47608888643f068733e1b0aff4fb55a9a358e7bf0c913370eae8620",
+  }),
+]);
+
 export function partitionRenderSchemaHandoffCheckout(catalog) {
   if (
     !Array.isArray(catalog) ||
@@ -378,6 +407,61 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
+  // The current checkout adds only central sessions, GitHub consent and lifecycle
+  // receipts to the exact main179 catalog. Bind all interleaved tail rows before
+  // projecting only those three additions; managed92 and historical gates stay fixed.
+  const centralLifecycleInbox = catalog.find(
+    (row) => row.migrationName === "000172_central_identity_lifecycle_inbox",
+  );
+  const hasRuntimeAuthority = catalog.some((row) =>
+    runtimeAuthorityCheckoutExtension.some(
+      (extension) => extension.migrationName === row.migrationName,
+    ),
+  );
+  const hasIdentity = catalog.some((row) =>
+    identityCheckoutExtension.some(
+      (extension) => extension.migrationName === row.migrationName,
+    ),
+  );
+  if (centralLifecycleInbox || (hasRuntimeAuthority && hasIdentity)) {
+    const extension = [
+      ...identityCheckoutExtension,
+      ...runtimeAuthorityCheckoutExtension,
+      {
+        migrationName: "000171_repository_webhook_mutation_authority",
+        checksum:
+          "9d6efe05155843520a4cad347e0827f65f76b9adcbb07965e6803fef7bb47ae2",
+      },
+      {
+        migrationName: "000172_central_identity_lifecycle_inbox",
+        checksum:
+          "3dec8270d46d6bbb2cda45d1499031393fc12409ffee630209109eb56ccb9113",
+      },
+    ].sort((left, right) =>
+      left.migrationName < right.migrationName ? -1 : 1,
+    );
+    const tail = catalog.slice(-extension.length);
+    if (
+      catalog.length !== 182 ||
+      extension.some((expected, index) => {
+        const row = tail[index];
+        return (
+          row.migrationName !== expected.migrationName ||
+          row.checksum !== expected.checksum
+        );
+      })
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(
+      catalog.filter(
+        (row) =>
+          row !== centralLifecycleInbox &&
+          !identityCheckoutExtension.some(
+            (expected) => expected.migrationName === row.migrationName,
+          ),
+      ),
+    );
+  }
   // Admit the exact repository webhook tail only after installation authority.
   const repositoryWebhookAuthorityMigration = catalog.find(
     (row) =>
@@ -394,6 +478,39 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
       fail("checkout_extension");
     return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
+  if (
+    catalog.some((row) =>
+      identityCheckoutExtension.some(
+        (extension) => extension.migrationName === row.migrationName,
+      ),
+    )
+  ) {
+    const tail = catalog.slice(-identityCheckoutExtension.length);
+    if (
+      ![175, 178].includes(catalog.length) ||
+      // The historical identity checkout175 binds the original checkout173.
+      // New application groups cannot substitute a different 173-row predecessor.
+      (catalog.length === 175 &&
+        catalog.some(
+          (row) =>
+            row.migrationName === "000165_attested_model_request_retry" ||
+            readScalingCheckoutExtension.some(
+              (extension) => extension.migrationName === row.migrationName,
+            ),
+        )) ||
+      identityCheckoutExtension.some((extension, index) => {
+        const row = tail[index];
+        return (
+          row.migrationName !== extension.migrationName ||
+          row.checksum !== extension.checksum
+        );
+      })
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(
+      catalog.slice(0, -identityCheckoutExtension.length),
+    );
   }
   // Admit the exact installation authority tail in checkout175 and merged178.
   const installationAuthorityMigration = catalog.find(

@@ -38,6 +38,14 @@ The bounded retry consumer requires additive migration `000165`, compatible
 readers and the new immutable producer policy in the recorded order; legacy
 and capacity128 producer identities retain their meanings.
 
+Identity R2: [auth-owned local session and binding persistence](2026-11-28-identity-r2-persistence.md)
+tracks additive migration `000169` and the public auth transaction port. Native
+qualification on consumer `2365b0d6` passed 25 real PostgreSQL cases, three
+workspace unit cases, eight closure unit cases and 15 browser cases in ordinary
+run `46297744909`, with strict and source custody. The original 27-auth/nine-browser
+receipt remains historical. Protected merge, natural main checks, staging and
+production remain separately required.
+
 <a id="current-coordinated-rollout-reconciliation-2026-11-14"></a>
 
 ## Current coordinated rollout reconciliation (2026-11-15)
@@ -60,7 +68,189 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 [Production incident diagnostics](2026-11-29-production-incident-diagnostics.md) — worker, Gateway and native diagnostics published on main; Gateway/native profile CI and all 24 earlier Skills browser cases passed. The dependent verifier, API diagnostics and additive repository-webhook authority fix now include the owner f867 recovery-main integration. Fresh combined 179-migration HTTP/fenced/handler 110, API/privacy/relay 249 executed assertions, release/catalog 518 and a separate 50-checkpoint modern/legacy/closed-gate/tamper grant contract passed. 38 additional API/relay cases were not executed. Exact published-head CI and normal main adoption are tracked on PR #1041; earlier 176/106, 102, 370 and 18-verifier-PG evidence retain their own source boundaries. Staging and production are `pending`. Adopt #1040 migrations 169/170, then this task's 171 and canonical grants before the new API/verifier.
 
-[Identity R0 compatibility](2026-11-28-identity-r0-compatibility.md) — isolated NextAuth/Keycloak/PostgreSQL/Connect/Chromium qualification passed all nine native cases, strict TypeScript before/after Next and owned-process cleanup. The permanent consumer workflow uses checked-in source and its native frozen lock; ordinary PR/main qualification remains pending. Repository CI only, with no application rollout or production policy selection.
+[Identity actual Web central-auth composition](2026-11-29-identity-actual-web-composition.md)
+connects the selected auth owner to the real Web routes, RSC readers, dashboard,
+and worker. Current completion requires 27 actual-host observations (19 central
+Web, seven lifecycle and one existing native baseline), six joint GetTok/RR
+cases, 15 lifecycle PostgreSQL cases and 26 actual screenshots. Only the
+`identity` scope is accepted; the removed full GitLab profile is not executable.
+The native auth gate requires 28 cases (13 central-session PG, 12 native-user PG,
+three workspace units), with eight closure units and 15 isolated browser cases.
+Focused source qualification selects 17 unit files/595 cases. Current-source
+native and runtime qualification remain required; no old receipt certifies this
+changed input. The disposable TEST checkout selects exactly two construction
+modules; checked-in activation defaults, production deployment and the published
+SDK gate are unchanged.
+
+[Identity R5 ordinary lifecycle inbox and denial floor](2026-11-29-identity-r5-ordinary-lifecycle.md)
+is a source-only successor of native namespace source `739f3dd6` (tree
+`71ac9490`, 5,240 files). It adds exact additive SQL172, immutable
+consumer-scoped receipts, a tuple-keyed monotonic denial floor and authenticated
+status reconciliation through two transactions, followed by confirmed broker
+ACK. Pending denial cannot be discharged by a human login; ACTIVE status cannot
+renew original session facts or rehydrate lost proof. The fixed worker operation
+and explicit TEST-only Web/worker construction use actual public Connect and
+NATS adapters without changing checked-in activation defaults.
+Its 23 new unit cases, 15 PG cases, 16 catalog additions, seven actual-worker
+cases and complete joined-host execution are authored but not run. The native
+predecessor's 22 phases/608 selected units and earlier R3/R4 results remain bound
+to their original source; they do not qualify this successor. Native locks,
+full strict/lint, migration/PG, actual Web/RSC/restart and worker evidence,
+ordinary CI, deployment and production policy admission remain pending.
+The separate terminal closure record and all historical entries below are
+preserved.
+
+The earlier joined source `817fde7670198668a29ba0bec5065dbeed6ad8cc`, tree `3be468991f3ba9f82bfca12327472b2cce7897e2`, contained 5,248 files and 181 migrations. The current source preserves all 179 main migrations and adds only `000169_central_identity_sessions`, `000170_github_connection_consent` and `000172_central_identity_lifecycle_inbox`, for 182 SQL migrations. The removed GitLab namespace/product-consent candidate does not alter existing GitLab behavior. Select its exact reviewed commit from PR #1039; its native and browser qualification remains pending. No staging or production operation is recorded.
+
+The historical fully executed Identity consumer below is `2365b0d69b8e58afc6213ba306fe0eb76121397d`,
+tree `bd88ed2d4c0accdf8ca6ded2da427ce2b8954cb3` (5,230 files, 178 migrations).
+Its [R3 ordinary receipt](2026-11-29-identity-r3-live-proof.md#latest-executed-source-consumer-2365)
+in run `46297744909` passed all 20 phases, 25 real PostgreSQL, three workspace
+unit, eight closure unit and 15 browser cases. Its [R4 native/UI receipt](2026-11-29-identity-r4-github-consent.md#latest-executed-source-consumer-2365)
+in run `46297964828` passed all 45 phases, 52 PostgreSQL / 40 unit cases,
+the full migration chain, six viewport/theme contexts, 200% text witness,
+18 inspected images and cleanup. Independent durable verification bundles are
+`d86517413a6718feaec2004d02c46993878b3166` (R3) and
+`496ce46530954cfaac7a37bac403c8e8b318b393` (R4).
+These receipts remain exact-source evidence as further implementation proceeds.
+Actual-Web central authentication, ongoing lifecycle delivery, selected
+legacy-owner proof and R6 production readiness retain their own accepted-plan
+gates. New GitLab instance/product-consent work is outside this delivery; its
+historical receipts and failures keep their original scope and outcomes. Protected merge and natural main checks remain separate
+from TEST qualification and application deployment. Earlier records follow.
+
+[Identity R4 explicit GitHub consent](2026-11-29-identity-r4-github-consent.md)
+has an earlier complete source/UI qualification on joined consumer `840212f1`
+(main `661c8dd3`, native merged lock `df33cc52`, shared toast-title correction)
+plus six-file fixture `c6d559a4`. Run `46277398834`, job `141391623600`,
+passed all 45 phases and all 52 PostgreSQL / 40 unit cases, full migrations,
+six viewport/theme contexts, 200% text witness and cleanup. All 18 actual PNGs
+were inspected: light/dark error titles are legible, the long account label
+wraps, controls and focus stay visible. Artifact `15316259841` has SHA-256
+`a01062fdb0b2d6f22921bbd91cd6821f113308bb6c18c305ed9ad54791e1b474`.
+The exact fixed homepage poster was locally fulfilled six times, once per
+context; unexpected external requests and runtime errors were zero. The
+executed six-file fixture is preserved byte-for-byte; the four later doc
+updates do not change its executed source scope. Separate fresh R3 on the same
+consumer also passed, as recorded below. Final ordinary
+[PR #1039 checks](https://github.com/777genius/review-router-ai/pull/1039/checks)
+remain separately owned. Staging/production and real provider registration
+remain pending; hosted Actions now execute and the billing interruption is historical.
+
+The following R4 history retains each original source boundary. The increment
+separates sign-in from repository grants and adds migration `000170`, revision-fenced
+reconnect/disconnect and consent-only logout generations. Historical R4
+`f7ce5f86` passed 30 preparation phases and 50 PostgreSQL / 29 unit cases in
+run `46234674625`. Historical source `59ee5bfa` passed all 52 PostgreSQL /
+40 unit cases, owning static/strict gates, full migrations and cleanup in run
+`46251107938`. That first browser attempt stopped before any screenshot.
+UI run `46253891178` retained the exact source proof, passed 37 fresh phases
+and produced one missing/390/light PNG before the controlled consent redirect
+timed out. With the corrected fixture, run `46256873158` passed 37 fresh
+phases with zero external browser requests and runtime errors, then failed
+the viewport assertion before the connected screenshot; numeric geometry was
+not retained. Product `43463c0c` adds one paragraph-wrapping class. Its fresh
+run `46258379066` passed all 52 PG / 40 unit cases, owning static/strict gates,
+full migrations, cleanup and source custody. Its browser attempt stopped inside
+the text-geometry callback before clipping assertions, with zero external
+requests/runtime errors and one inspected missing/390/light image. Later run
+`46264316645` retained those exact 92 source cases and passed 37 of 38 executed
+fresh phases, then located the missing second-tab Disconnect target after the
+first real disconnect and its database/session assertions. Its two PNGs match
+the inspected missing/connected images; no DOM/navigation cause was retained.
+Separate `46263975478` failed metadata preflight before native/browser execution.
+The held-request run `46266229420` then timed out at its expired-URL/default-load
+wait without retaining an HTTP response or cause. Run `46268316047` observed that
+the exact original Request produced no Response object before the later load
+check. Both retained the same two PNGs, zero external/runtime errors, 37 of 38
+fresh phase passes and the exact current-source 92 cases; neither completed UI.
+The pre-browser OPTIONS readiness run `46270141856` then passed the exact
+original-POST 303/expired and stale-tab recovery checks before the immediate
+End-key Sign out focus assertion failed at journey line 603. It passed 37 of
+38 executed fresh phases; `actual-ui` failed after 26,028 ms. Closed 14 files/
+all 13 outputs, source custody, retained 92 cases, migrations and cleanup were
+verified. The same two PNGs and zero completed contexts do not complete the
+six-context/18-image matrix or 200% text witness. Run `46271696443` then passed
+the focus and synthetic signout-failure/cookie/SQL checks, but timed out at the
+page-heading wait with the menu open before the error-state capture. It passed
+37 of 38 fresh phases; the 58,541 ms UI failure retains two PNGs and zero
+completed contexts, with source custody, migrations and cleanup verified.
+Separate visual run `46273210651` completed six progress contexts and all 18
+images, but its final assertion failed on six unexpected external requests.
+Those URLs were not retained. Actual light-theme error images exposed a pale
+notification title; the follow-up adopts the body's existing theme-aware text
+class. That new source and the local poster fixture were subsequently qualified
+by the exact `840212f1` run recorded above; no full UI pass is claimed for the
+earlier candidate. Earlier transport causes and unrecorded external destinations
+remain unknown. The published join `65ec60fa` with main `661c8dd3` changed
+shared runtime and the root lock, requiring fresh R3, ordinary CI and all
+45 R4/UI phases including 52 PostgreSQL and 40 unit cases. The current R4
+run satisfies its fresh qualification requirement. Exact-`43463c0c` proof
+`14c74682` cannot qualify that new baseline and was not substituted for
+the fresh reports. Prior RR59 and `43463c0c` passes retain their scope.
+Callback registration, ordinary rollout and environment evidence remain pending;
+the existing GitLab connection path is unchanged by this increment.
+
+The [durable R4 receipt](https://api.github.com/repos/777genius/review-router-ai/git/blobs/1c57a2530d0fc0180ed9801698f45ab735531a9d)
+retains the sealed manifest, exact 52/40 projections and both full independent
+audits plus the all-18-image review. The six-file README remains its immutable
+prequalification note, now satisfied by actual `55df5b6e`. Three subsequent
+ordinary-CI TEST-harness corrections address the provider-accounts loader/public
+auth bridge and strict 175-entry migration inventory. Product code and the six
+UI blobs stay exact; these later test inputs require separate validation and
+ordinary final-head/resulting-main CI.
+
+The later [catalog and runtime follow-up](2026-11-29-identity-r4-github-consent.md#current-catalog-admission-and-generated-runtime-follow-up)
+records actual C1 qualification (48 unit / 27 PostgreSQL cases) and both Operator S
+cases on `a518fed7` in run `46284600066`; the separate existing H-mode skip
+remains explicit. Ordinary CI then exposed checkout admission limited to 173
+migrations and a stale generated conflict runtime. The checksum-bound correction
+preserves historical catalogs, and native run `46289892447` passed all 342
+targeted cases, owning formatting, runtime generation/parity and Action smoke.
+
+The six later TEST fixture corrections passed all 84 existing cases in [native qualification](https://github.com/agent-teams-ai/identity/actions/runs/46291971079) on helper `ccf924b1b7b86d1b6924e677860b7cdc19d89b0a`, with zero failures, skips or todos. Native formatting and source closure were also verified; product auth code remains unchanged.
+
+The ordinary final-head and resulting-main checks retain their own scope.
+Staging and production remain pending.
+
+[Identity R3 TEST live proof](2026-11-29-identity-r3-live-proof.md)
+retains the earlier qualification on joined consumer `840212f1` and producer
+`5b51856e`. Run `46279056085`, job `141396835011`, through Identity caller
+`1898c00b` passed all 20 phases, 28 auth cases (25 real PostgreSQL plus three
+workspace unit), eight closure application and 15 actual browser cases,
+strict, mandatory cleanup and complete source custody. Artifact `15316714180`
+is 463,650 bytes, SHA-256
+`192741dbeb5b4a01a4819f7d414dc50b35880178262126bf8f57bd772714d279`;
+the closed 12 files/all 11 outputs and full consumer/producer trees were verified.
+The running host is the checked-in isolated TEST composition; this does not
+enable central authentication in product Web or publish its TEST SDK.
+
+The fixture
+retains the public P5 pin in the isolated Next host and qualifies process-restart
+denial while original facts remain live, followed by a new genuine login.
+Historically qualified R3 consumer `59ee5bfa` with Identity `5b51856e` passed all 20 phases in
+the R3 job of run `46245053148`: 28 mandatory auth cases (25 real PostgreSQL and three mocked
+workspace unit cases), eight closure application cases, 15 browser cases,
+strict, mandatory cleanup and source custody. Its SDK and frozen lock reproduce
+preparation run `46242751556` on `25d62051`.
+Predecessor `fad4e23b`, using Identity `5d8a3e62`, passed 15 browser,
+27 auth cases (24 real PostgreSQL and three workspace unit) and eight application
+cases in run `46219450725`; that remains historical evidence.
+The earlier `43463c0c` + main `661c8dd3` join is consumer `840212f1`
+with changed shared runtime and root lock. The fresh owning R3 result above
+fulfills its original case, strict, cleanup and source-custody requirements.
+The fresh R4/UI run is a separate result and did not run R3. Final ordinary
+PR gates remain distinct. No production authentication activation or
+deployment is included.
+
+[Identity R5 terminal participation](2026-11-29-identity-r5-terminal-closure.md)
+adds a bounded auth-owned closure use case and TEST loss/reconciliation cases.
+Exact consumer `2365b0d6` passed the ordinary R3 suite above. Protected merge,
+natural main checks and ordinary application rollout remain separate. It reports
+only `repair-required`; ongoing product lifecycle delivery and physical erasure
+are not established by this terminal-participant receipt.
+
+[Identity R0 compatibility](2026-11-28-identity-r0-compatibility.md) — the original nine-case qualification remains historical. Ordinary run `46297744909` on consumer `2365b0d6` passed the current 15-browser, 25-PostgreSQL, three-workspace-unit and eight-closure-unit contract, strict before/after Next, owned cleanup and full source custody using checked-in source and the frozen lock. Natural resulting-main verification remains required. This task installs repository CI; it does not select production policy or activate application authentication.
 
 [Landing walkthrough update](2026-11-28-landing-video-update.md) — new Mux asset, Web rollout and production playback verification pending.
 
@@ -183,7 +373,7 @@ Repositories page without a reload after setup confirmations: [the repository ro
 
 - [Relay stale close capability recovery](2026-11-27-relay-stale-close-capability.md): exact pre-expiry retry after a definite 401; production installed on `6271ebe1`, live recovery verification and staging pending.
 - [PostgreSQL automatic restart deferral](2026-11-27-postgresql-maintenance-deferral.md): production override installed; actual unattended-upgrade observation and staging pending.
-- [Durable GitHub webhook delivery](2026-11-27-webhook-effect-fence.md): all six production paths and bounded known-delivery recovery implemented; recorded checkpoint `7bb2a59d` passed PostgreSQL 160/160 and matched the 127-test unit inputs. The final-source follow-up preserves live lease duration, rejects malformed pagination relations and qualifies exact race/rollback and pre-admission query work; native and current-head CI gates remain required. The combined catalog has 176 migrations. Staging and production remain `pending`; controlled writer drain includes index construction, with no operational rollout or replay performed.
+- [Durable GitHub webhook delivery](2026-11-27-webhook-effect-fence.md): all six production paths and bounded known-delivery recovery implemented; recorded checkpoint `7bb2a59d` passed PostgreSQL 160/160 and matched the 127-test unit inputs. The final-source follow-up preserves live lease duration, rejects malformed pagination relations and qualifies exact race/rollback and pre-admission query work; native and current-head CI gates remain required. The PR #1021 catalog has 176 migrations; the joined Identity checkout has 178. Staging and production remain `pending`; controlled writer drain includes index construction, with no operational rollout or replay performed.
 - [Unconfirmed webhook acknowledgement](2026-11-27-webhook-unconfirmed-delivery.md): do not acknowledge an unfinished delivery as successfully processed; staging and production pending.
 - [Relay close and pressure-batch diagnostics](2026-11-22-relay-close-diagnostics.md): #962 preparation observations plus an aggregate continuation; API observability is pending staging and production rollout.
 

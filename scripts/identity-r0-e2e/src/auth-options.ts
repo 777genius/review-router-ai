@@ -6,8 +6,12 @@ import { createAdapter } from "./adapter.ts";
 import { resolveAdmission } from "./admission.ts";
 import { clientId, issuer, origin, required, sessionCookie } from "./config.ts";
 import type { CallbackTransaction } from "./transaction.ts";
+import type { LiveProofs } from "./live-proof.ts";
 
-export function authOptions(owner: CallbackTransaction): NextAuthOptions {
+export function authOptions(
+  owner: CallbackTransaction,
+  proofs: LiveProofs,
+): NextAuthOptions {
   return {
     secret: required("RR_R0_AUTH_SECRET"),
     useSecureCookies: false,
@@ -44,7 +48,7 @@ export function authOptions(owner: CallbackTransaction): NextAuthOptions {
               tokens.access_token.length > 0,
           );
           // All provider and Identity IO completes before the first SQL BEGIN.
-          const proof = await resolveAdmission(tokens.access_token);
+          const proof = await resolveAdmission(tokens.access_token, proofs);
           await owner.admit(proof);
           return {
             id: proof.accountId,

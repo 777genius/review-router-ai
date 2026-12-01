@@ -1,6 +1,14 @@
-import NextAuth from "next-auth";
-import { authOptions } from "../../../../src/auth/auth-options";
+import type { NextRequest } from "next/server";
+import { webAuth } from "../../../../src/auth/auth-deployment";
+import type { AuthRouteContext } from "../../../../src/auth/auth-route";
 
-const handler = NextAuth(authOptions);
+export const runtime = "nodejs";
+
+function handler(
+  request: NextRequest,
+  context: AuthRouteContext,
+): Promise<Response> {
+  return webAuth.handleRoute(request, context);
+}
 
 export { handler as GET, handler as POST };

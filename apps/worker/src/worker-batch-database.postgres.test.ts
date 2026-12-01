@@ -124,6 +124,7 @@ describe.skipIf(!adminUrl)(
                 staleClaims: 0,
               };
             },
+            centralIdentityLifecycle: noop,
             pruneRateLimits: noop,
             pruneActionOidcReplayNonces: noop,
             pruneReviewSnapshots: noop,
