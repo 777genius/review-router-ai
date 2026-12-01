@@ -24,7 +24,7 @@ interface ProviderFixture {
     emails: number;
     jwks: number;
   };
-  readonly keycloakEnvironment?: NodeJS.ProcessEnv;
+  readonly keycloakEnvironment?: Partial<NodeJS.ProcessEnv>;
   setIdentity(identity: {
     id: number;
     login: string;
@@ -57,7 +57,8 @@ export async function prepareActualWebBrokers(
   };
   const browserOrigins: { github?: string; gitlab?: string; google?: string } =
     {};
-  const keycloakEnvironment: NodeJS.ProcessEnv = {};
+  // Broker settings overlay the launcher's complete process environment.
+  const keycloakEnvironment: Partial<NodeJS.ProcessEnv> = {};
   try {
     if (profile !== "none") {
       const fixtures = (await import(
@@ -69,7 +70,7 @@ export async function prepareActualWebBrokers(
         keycloakBrokerFixtureEnvironment(input: {
           gitlab?: ProviderFixture;
           google?: ProviderFixture;
-        }): NodeJS.ProcessEnv;
+        }): Partial<NodeJS.ProcessEnv>;
       };
       const flow = (await import(
         pathToFileURL(join(producer, "tools/provision-keycloak-brokers.ts"))
