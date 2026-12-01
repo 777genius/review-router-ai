@@ -26,6 +26,7 @@ export type WebAuthPublicConfiguration =
       readonly brokerHints: Readonly<{
         github?: string;
         gitlab?: string;
+        google?: string;
       }>;
     };
 

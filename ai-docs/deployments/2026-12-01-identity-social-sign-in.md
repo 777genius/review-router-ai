@@ -1,8 +1,9 @@
 # Identity social sign-in: deployment
 
 - Task ID: `2026-12-01-identity-social-sign-in`.
-- Goal: a selected central ReviewRouter deployment offers configured GitHub and
-  GitLab.com sign-in through its existing Identity account authority.
+- Goal: a selected central ReviewRouter deployment offers configured GitHub,
+  GitLab.com and Google sign-in through its existing Agent Teams AI Identity
+  account authority.
 - Affected services/targets: Web and the separately operated Keycloak broker
   configuration. No API, worker, database or SCM migration is introduced here.
 - Implementation PR: [#1047](https://github.com/777genius/review-router-ai/pull/1047).
@@ -24,8 +25,8 @@ particular deployment or provider configuration is absent.
 
 ## Scope and applicability
 
-The Web change extends its existing optional broker capabilities with GitLab.
-The page uses the configured alias and the existing `identity` provider. Both
+The Web change extends its existing optional broker capabilities with GitLab
+and Google. The page uses the configured alias and the existing `identity` provider. All
 provider shortcuts retain `existing-bound`; creating a separate local owner
 remains an explicit choice. Email, provider login and SCM metadata do not transfer
 ownership. Source connections and consent retain their existing owners.
@@ -43,7 +44,8 @@ self-hosted instances, a new SCM flow, a feature flag or new dependencies.
    Confirm the existing central SDK, consumer/session lifecycle, ownership and
    environment prerequisites in the linked central Web deployment task.
 2. Through the Identity-owned broker procedure, verify the intended existing
-   GitHub application and GitLab.com client, exact callback allowlist and fixed
+   GitHub application, GitLab.com client and shared Agent Teams AI Google client,
+   exact callback allowlist and fixed
    first-login flow. Keep secrets out of evidence. Do not enable automatic
    linking of pre-existing owners by email or provider login.
 3. Follow the [release process](../operations/07-environments-and-release-management.md)
@@ -64,6 +66,22 @@ Local TypeScript syntax parsing, Python exporter compilation, and construction /
 cleanup checks for all three fixture profiles also passed. Full native CI and
 actual-host social brokerage qualification remain pending; ordinary Keycloak/SSO
 receipts do not qualify new social providers.
+
+The authorized Google extension adds its optional alias to construction and
+public configuration, the existing central sign-in component, and configured
+hint coverage. It uses the shared Identity authority, with no Google client
+secret in ReviewRouter. Google native browser qualification is still pending
+at this source checkpoint; its producer-owned fixture and the actual-host
+cases must be selected together before it is qualified.
+
+The Google control uses approved action text and the unchanged official
+[gradient G asset](https://developers.google.com/static/identity/images/g-logo.png)
+under the [Google button guidance](https://developers.google.com/identity/branding-guidelines).
+The existing shared button keeps its interaction and focus behavior, with the
+official light colors and HTML configurator's font fallback; no remote font or
+Google frontend authentication SDK is loaded. Shared Identity branding is
+explained outside the button. Asset SHA-256:
+`d1ce9c2af0b10a7333abc99bc706f9a6a199e5b65bf3e3009624f076b8638e6a`.
 
 The existing actual-host runner now requires four additional broker cases and a
 separate six-case GitHub joint SSO run, retaining its original 27 observations
