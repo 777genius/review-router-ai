@@ -951,7 +951,8 @@ boundaries:
       - apps/web/src/server/pr-monitor/adapters/http.ts
       - apps/web/src/server/pr-monitor/adapters/installation-transport.ts
     allow:
-      boundaries: []
+      boundaries:
+        - "pr-monitor.shared-domain"
       packages:
         - "@pr-monitor/github"
         - "@prisma/client"
@@ -1030,7 +1031,7 @@ boundaries:
       builtins: []
       runtimeReferences: []
     dependencyMode: development
-  - id: pr-monitor.client-domain
+  - id: pr-monitor.shared-domain
     roots:
       - apps/web/src/features/pr-monitor/domain
     entrypoints:
@@ -1065,7 +1066,7 @@ boundaries:
     allow:
       boundaries:
         - "pr-monitor.client-adapters"
-        - "pr-monitor.client-domain"
+        - "pr-monitor.shared-domain"
         - "private-query-scope.public"
       packages:
         - "@pr-monitor/core"
