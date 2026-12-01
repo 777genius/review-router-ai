@@ -6,6 +6,7 @@ import { Button, SelectField } from "@reviewrouter/ui";
 import { PullRequestList, PullRequestTimeline } from "@pr-monitor/react";
 import type { PullRequestPage, ReaderResult } from "@pr-monitor/core";
 import { usePrivateQueryScope } from "../../../private-query-scope";
+import { isPrMonitorPullRequestNumber } from "../domain/limits";
 import {
   isPrMonitorAccessFailure,
   isPrMonitorScopeMismatch,
@@ -68,7 +69,9 @@ function PrMonitorInstance(props: PrMonitorViewProps) {
   );
   const [repositoryId, setRepositoryId] = useState(props.initialRepositoryId);
   const [selectedNumber, setSelectedNumber] = useState(
-    props.initialNumber ?? null,
+    isPrMonitorPullRequestNumber(props.initialNumber)
+      ? props.initialNumber
+      : null,
   );
   const chooseRepository = (value: string) => {
     if (!props.repositories.some((repository) => repository.id === value))

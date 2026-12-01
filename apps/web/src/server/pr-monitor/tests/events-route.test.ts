@@ -19,6 +19,7 @@ import { createPrMonitorHandlers } from "../composition/http-handlers";
 const handlers = createPrMonitorHandlers({} as PrMonitorHost);
 const GET = handlers.events;
 const HEAD = handlers.eventAccess;
+const SNAPSHOT = handlers.snapshot;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -29,6 +30,16 @@ const request = () =>
   );
 
 describe("PR Monitor EventSource authentication handshake", () => {
+  it("rejects PR numbers above the shared nine-digit bound before authorization", async () => {
+    const response = await SNAPSHOT(
+      new NextRequest(
+        "https://host.example/api/dashboard/pr-monitor/snapshot?actorId=actor_a&workspaceId=team_a&repositoryId=repository_a&number=1000000000",
+      ),
+    );
+    expect(response.status).toBe(400);
+    expect(boundary.authorize).not.toHaveBeenCalled();
+  });
+
   it.each([401, 403] as const)(
     "communicates initial authorization denial %i before any provider or cursor read",
     async (status) => {

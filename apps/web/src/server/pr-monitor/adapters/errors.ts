@@ -1,3 +1,5 @@
+import { prMonitorPullRequestNumberMax } from "../../../features/pr-monitor/domain/limits";
+
 export class PrMonitorAccessError extends Error {
   constructor(readonly status: 400 | 401 | 403) {
     super("PR Monitor access is unavailable");
@@ -19,7 +21,10 @@ export function monitorInteger(
   fallback?: number,
 ): number {
   if (value === null && fallback !== undefined) return fallback;
-  if (value === null || !/^[1-9]\d{0,8}$/.test(value))
+  if (value === null || !/^[1-9]\d*$/.test(value))
     throw new PrMonitorAccessError(400);
-  return Number(value);
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed > prMonitorPullRequestNumberMax)
+    throw new PrMonitorAccessError(400);
+  return parsed;
 }

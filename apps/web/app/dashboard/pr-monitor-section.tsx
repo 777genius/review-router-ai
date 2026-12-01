@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { PrMonitorRetry, PrMonitorView } from "../../src/features/pr-monitor";
+import { parsePrMonitorPullRequestNumber } from "../../src/features/pr-monitor/domain/limits";
 import { prMonitorHost } from "../../src/server/pr-monitor-host";
 import {
   loadPrMonitorBootstrap,
@@ -26,7 +27,7 @@ export async function PrMonitorSection({
       readDashboardSearchParam(params.repositoryId) || undefined,
     );
     const rawNumber = readDashboardSearchParam(params.prNumber);
-    const number = /^[1-9]\d{0,8}$/.test(rawNumber) ? Number(rawNumber) : null;
+    const number = parsePrMonitorPullRequestNumber(rawNumber);
     return (
       <PrMonitorView
         {...initial}

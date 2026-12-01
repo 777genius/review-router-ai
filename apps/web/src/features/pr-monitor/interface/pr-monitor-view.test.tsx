@@ -199,6 +199,16 @@ afterEach(() => {
 });
 
 describe("PR Monitor interactions", () => {
+  it("ignores an initial PR number outside the snapshot route bound", async () => {
+    setup({ initialNumber: 2_147_483_647 });
+    await screen.findByRole("button", {
+      name: "Open pull request #3: TEST pull request 3 (Open)",
+    });
+    expect(
+      fetcher.mock.calls.some(([url]) => String(url).includes("/snapshot?")),
+    ).toBe(false);
+    expect(screen.queryByRole("region", { name: "CI lane" })).toBeNull();
+  });
   it("preserves an uncached list retry deadline when the repository remounts", async () => {
     const retryAt = new Date(Date.now() + 120_000).toISOString();
     let limitedReads = 0;
