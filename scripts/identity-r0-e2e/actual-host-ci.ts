@@ -265,7 +265,7 @@ try {
   assert.equal(process.platform, "linux");
   reviewed = await snapshot(root, required("SOURCE_REVISION"));
   authority = await snapshot(producer, required("PRODUCER_REVISION"));
-  assert.equal(authority.commit, "e6f8d865036f56fb5f2405ad58a85597755e88a1");
+  assert.equal(authority.commit, "4ddfb9e96fb8bfd0ff88a71eb217372f7ad99bc3");
   const listed = required("FIXTURE_PATHS").split("\n").filter(Boolean).sort();
   assert.equal(new Set(listed).size, listed.length);
   const nativePaths = new Set([
