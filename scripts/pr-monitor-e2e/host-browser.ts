@@ -619,7 +619,7 @@ async function browserFlow(
     .getByLabel(`Head commit ${"b".repeat(40)}`)
     .first()
     .waitFor();
-  provider.setPhase("limited");
+  provider.setRateLimited(true);
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await page
     .getByText(/GitHub has temporarily limited requests/)
@@ -681,10 +681,22 @@ async function browserFlow(
     await page.getByRole("button", { name: /Open pull request/ }).count(),
     0,
   );
+  const revokedReload = await page.reload({ waitUntil: "domcontentloaded" });
+  assert(revokedReload, "Revoked dashboard reload must return a response");
+  assert(
+    !(await revokedReload.text()).includes(
+      "TEST pull request with a deliberately long title",
+    ),
+    "Revoked Next dashboard must not serialize the private PR seed",
+  );
+  assert.equal(
+    await page.getByRole("button", { name: /Open pull request #3:/ }).count(),
+    0,
+  );
   assert.deepEqual(pageErrors, []);
   assert.deepEqual(externalRequests, []);
   receipt.checks.push(
-    "New SHA invalidates prior success; successful cooldown webhook is observed by real EventSource, then Retry-After blocks browser/provider reads while retaining the saved snapshot; DB membership revocation still clears private UI; responsive screenshots and no renderer/external-request errors",
+    "New SHA invalidates prior success; successful cooldown webhook is observed by real EventSource, then Retry-After blocks browser/provider reads while retaining the saved snapshot; DB membership revocation clears private UI and Next reload omits the private seed; responsive screenshots and no renderer/external-request errors",
   );
 }
 

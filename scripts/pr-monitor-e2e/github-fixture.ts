@@ -1,12 +1,13 @@
 /** GitHub is the only provider fixture; responses pass through the shipped SDK. */
 import type { createPrMonitorReader } from "../../apps/web/src/server/pr-monitor/composition/pr-monitor-reader.root.ts";
 
-type FixturePhase = "queued" | "passed" | "pushed" | "limited";
+type FixturePhase = "queued" | "passed" | "pushed";
 
 export function createGitHubFixture(
   repository = { owner: "fixture", repo: "sample" },
 ) {
   let phase: FixturePhase = "queued";
+  let rateLimited = false;
   let calls = 0;
   const fullName = `${repository.owner}/${repository.repo}`;
   const githubUrl = `https://github.com/${fullName}`;
@@ -21,7 +22,7 @@ export function createGitHubFixture(
     const url = new URL(request.path, "https://api.github.com");
     if (!url.pathname.startsWith(`/repos/${fullName}/`))
       throw new Error("Wrong fixture repository");
-    if (phase === "limited")
+    if (rateLimited)
       return {
         status: 429,
         headers: { "retry-after": "120" },
@@ -88,8 +89,8 @@ export function createGitHubFixture(
           },
         ],
       };
-    } else if (endpoint.endsWith("/statuses")) body = [];
-    else if (endpoint.endsWith("/reviews"))
+    } else if (endpoint.endsWith(`/commits/${head}/statuses`)) body = [];
+    else if (endpoint === `/repos/${fullName}/pulls/3/reviews`)
       body = [
         {
           id: 8,
@@ -157,6 +158,9 @@ export function createGitHubFixture(
     },
     setPhase(value: FixturePhase) {
       phase = value;
+    },
+    setRateLimited(value: boolean) {
+      rateLimited = value;
     },
     calls: () => calls,
   };

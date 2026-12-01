@@ -498,7 +498,7 @@ async function run() {
   receipt.checks.push(
     "New head invalidates previous success; hostile title stays escaped; six responsive light/dark views have no viewport overflow",
   );
-  fixture.setPhase("limited");
+  fixture.setRateLimited(true);
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await page
     .getByText(/GitHub has temporarily limited requests/)
@@ -509,8 +509,10 @@ async function run() {
   const before = fixture.calls();
   const beforeReads = observed.reads();
   const beforeRevision = await observed.revision();
-  assert.equal((await webhook(base)).status, 200);
-  await observed.received(beforeRevision);
+  const cooldownDelivery = await webhook(base);
+  assert.equal(cooldownDelivery.status, 200);
+  assert.equal(revision, cooldownDelivery.deliveryId);
+  await observed.received(beforeRevision, cooldownDelivery.deliveryId);
   // Observe a full debounce window: cooldown hints must not trigger a read.
   await page.waitForTimeout(500);
   assert.equal(fixture.calls(), before);

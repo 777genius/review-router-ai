@@ -29,9 +29,11 @@ async function consumeGit(
 export async function worktreeDigest(root: string, head: string) {
   const hash = createHash("sha256");
   const diff = createHash("sha256");
-  await consumeGit(root, ["diff", "--binary", "--no-ext-diff", head], (chunk) => {
-    diff.update(chunk);
-  });
+  await consumeGit(
+    root,
+    ["diff", "--binary", "--no-ext-diff", "--no-textconv", head],
+    (chunk) => diff.update(chunk),
+  );
   hash.update(diff.digest());
   const chunks: Buffer[] = [];
   await consumeGit(
@@ -52,7 +54,12 @@ export async function worktreeDigest(root: string, head: string) {
       process.platform === "win32"
         ? path.join(root, file.toString("utf8"))
         : Buffer.concat([Buffer.from(path.resolve(root) + path.sep), file]);
-    const symlink = (await lstat(filePath)).isSymbolicLink();
+    const stat = await lstat(filePath);
+    const symlink = stat.isSymbolicLink();
+    if (!symlink && !stat.isFile())
+      throw new Error(
+        `Unsupported untracked entry ${JSON.stringify(file.toString("utf8"))}; move or ignore it before qualification`,
+      );
     const bytes = symlink
       ? await readlink(filePath, { encoding: "buffer" })
       : await readFile(filePath);

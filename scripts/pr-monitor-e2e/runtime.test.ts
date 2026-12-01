@@ -1,10 +1,18 @@
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm, symlink, unlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  rm,
+  symlink,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { setImmediate } from "node:timers/promises";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createGitHubFixture } from "./github-fixture.ts";
 import { worktreeDigest } from "./source-fingerprint.ts";
 import {
   cleanupFixture,
@@ -216,12 +224,47 @@ async function withFingerprintRepo(run: (root: string) => Promise<void>) {
     git("config", "user.name", "Fixture");
     await writeFile(path.join(root, "tracked"), "base\n");
     git("add", "tracked");
-    git("commit", "-qm", "base");
+    const hooks = path.join(root, ".git", "empty-fixture-hooks");
+    await mkdir(hooks);
+    git("-c", `core.hooksPath=${hooks}`, "commit", "-qm", "base");
     await run(root);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
 }
+
+describe("PR Monitor GitHub fixture", () => {
+  it("keeps the pushed check identity during rate limiting and rejects wrong refs", async () => {
+    const fixture = createGitHubFixture();
+    fixture.setPhase("pushed");
+    const head = "b".repeat(40);
+    const request = (suffix: string) =>
+      fixture.transport({
+        path: `/repos/fixture/sample/${suffix}`,
+        headers: {},
+      });
+    expect((await request(`commits/${head}/statuses`)).status).toBe(200);
+    await expect(request(`commits/${"a".repeat(40)}/statuses`)).rejects.toThrow(
+      "Unexpected fixture endpoint",
+    );
+    expect((await request("pulls/3/reviews")).status).toBe(200);
+    await expect(request("pulls/4/reviews")).rejects.toThrow(
+      "Unexpected fixture endpoint",
+    );
+    fixture.setRateLimited(true);
+    expect(await request(`commits/${head}/check-runs`)).toMatchObject({
+      status: 429,
+      headers: { "retry-after": "120" },
+    });
+    expect(
+      fixture.checkRunEvent({ installationId: 1, repositoryId: 2 }),
+    ).toMatchObject({
+      check_run: { id: 9, head_sha: head, status: "queued", conclusion: null },
+    });
+    fixture.setRateLimited(false);
+    expect((await request(`commits/${head}/check-runs`)).status).toBe(200);
+  });
+});
 
 describe("PR Monitor worktree fingerprint", () => {
   it("hashes a tracked diff larger than the subprocess default buffer", async () => {
@@ -237,6 +280,24 @@ describe("PR Monitor worktree fingerprint", () => {
       await expect(worktreeDigest(root, "not-a-real-revision")).rejects.toThrow(
         "git diff failed",
       );
+    });
+  });
+
+  it("does not let a text conversion filter hide a tracked change", async () => {
+    await withFingerprintRepo(async (root) => {
+      await writeFile(path.join(root, ".gitattributes"), "tracked diff=fixture\n");
+      execFileSync(
+        "git",
+        ["config", "diff.fixture.textconv", "echo constant #"],
+        { cwd: root },
+      );
+      const before = await worktreeDigest(root, "HEAD");
+      await writeFile(path.join(root, "tracked"), "changed\n");
+      expect(
+        execFileSync("git", ["diff", "--textconv", "HEAD"], { cwd: root })
+          .length,
+      ).toBe(0);
+      expect(await worktreeDigest(root, "HEAD")).not.toBe(before);
     });
   });
 
