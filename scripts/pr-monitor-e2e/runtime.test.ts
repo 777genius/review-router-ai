@@ -1,6 +1,11 @@
+import { execFileSync } from "node:child_process";
+import { mkdtemp, rm, symlink, unlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { setImmediate } from "node:timers/promises";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { worktreeDigest } from "./source-fingerprint.ts";
 import {
   cleanupFixture,
   withDeadline,
@@ -200,4 +205,62 @@ describe("PR Monitor fixture cleanup", () => {
     expect(receipt.failures).toEqual(["browser", "source evidence"]);
     expect(receipt.error).toBe("original phase failure");
   });
+});
+
+async function withFingerprintRepo(run: (root: string) => Promise<void>) {
+  const root = await mkdtemp(path.join(tmpdir(), "pr-monitor-fingerprint-"));
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: root });
+  try {
+    git("init", "-q");
+    git("config", "user.email", "fixture@example.invalid");
+    git("config", "user.name", "Fixture");
+    await writeFile(path.join(root, "tracked"), "base\n");
+    git("add", "tracked");
+    git("commit", "-qm", "base");
+    await run(root);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+describe("PR Monitor worktree fingerprint", () => {
+  it("hashes a tracked diff larger than the subprocess default buffer", async () => {
+    await withFingerprintRepo(async (root) => {
+      const base = await worktreeDigest(root, "HEAD");
+      await writeFile(
+        path.join(root, "tracked"),
+        "x".repeat(2 * 1024 * 1024) + "\n",
+      );
+      const changed = await worktreeDigest(root, "HEAD");
+      expect(changed).not.toBe(base);
+      expect(await worktreeDigest(root, "HEAD")).toBe(changed);
+      await expect(worktreeDigest(root, "not-a-real-revision")).rejects.toThrow(
+        "git diff failed",
+      );
+    });
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "distinguishes raw filename bytes and hashes dangling symlink targets",
+    async () => {
+      await withFingerprintRepo(async (root) => {
+        const raw = Buffer.concat([
+          Buffer.from(root + path.sep),
+          Buffer.from([255]),
+        ]);
+        await writeFile(raw, "one");
+        await writeFile(path.join(root, "\uFFFD"), "other");
+        const before = await worktreeDigest(root, "HEAD");
+        await writeFile(raw, "two");
+        expect(await worktreeDigest(root, "HEAD")).not.toBe(before);
+
+        const link = path.join(root, "link");
+        await symlink("missing-one", link);
+        const linked = await worktreeDigest(root, "HEAD");
+        await unlink(link);
+        await symlink("missing-two", link);
+        expect(await worktreeDigest(root, "HEAD")).not.toBe(linked);
+      });
+    },
+  );
 });

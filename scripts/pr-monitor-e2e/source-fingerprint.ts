@@ -1,26 +1,67 @@
-import { execFileSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { lstat, readFile, readlink } from "node:fs/promises";
 import path from "node:path";
 
-/** Bind both E2E receipts to tracked changes and untracked file identities. */
+async function consumeGit(
+  root: string,
+  args: string[],
+  consume: (chunk: Buffer) => void,
+) {
+  const child = spawn("git", args, {
+    cwd: root,
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  const exited = new Promise<void>((resolve, reject) => {
+    child.once("error", reject);
+    child.once("close", (code, signal) => {
+      if (code === 0) resolve();
+      else reject(new Error(`git ${args[0]} failed: ${code ?? signal}`));
+    });
+  });
+  const drained = async () => {
+    for await (const chunk of child.stdout) consume(chunk);
+  };
+  await Promise.all([exited, drained()]);
+}
+
+/** Compare the tracked diff and untracked identities at two points in time. */
 export async function worktreeDigest(root: string, head: string) {
   const hash = createHash("sha256");
-  const diff = execFileSync("git", ["diff", "--binary", head], { cwd: root });
-  hash.update(createHash("sha256").update(diff).digest());
-  const files = execFileSync(
-    "git",
+  const diff = createHash("sha256");
+  await consumeGit(root, ["diff", "--binary", "--no-ext-diff", head], (chunk) => {
+    diff.update(chunk);
+  });
+  hash.update(diff.digest());
+  const chunks: Buffer[] = [];
+  await consumeGit(
+    root,
     ["ls-files", "--others", "--exclude-standard", "-z"],
-    { cwd: root, encoding: "utf8" },
-  )
-    .split("\0")
-    .filter(Boolean)
-    .sort();
-  for (const file of files) {
-    const digest = createHash("sha256")
-      .update(await readFile(path.join(root, file)))
-      .digest();
-    hash.update(file + "\0").update(digest);
+    (chunk) => chunks.push(chunk),
+  );
+  const listing = Buffer.concat(chunks);
+  const files: Buffer[] = [];
+  for (let start = 0; start < listing.length; ) {
+    const end = listing.indexOf(0, start);
+    if (end < 0) throw new Error("Incomplete Git filename listing");
+    files.push(listing.subarray(start, end));
+    start = end + 1;
+  }
+  for (const file of files.sort(Buffer.compare)) {
+    const filePath =
+      process.platform === "win32"
+        ? path.join(root, file.toString("utf8"))
+        : Buffer.concat([Buffer.from(path.resolve(root) + path.sep), file]);
+    const symlink = (await lstat(filePath)).isSymbolicLink();
+    const bytes = symlink
+      ? await readlink(filePath, { encoding: "buffer" })
+      : await readFile(filePath);
+    const digest = createHash("sha256").update(bytes).digest();
+    hash
+      .update(file)
+      .update("\0")
+      .update(symlink ? "L" : "F")
+      .update(digest);
   }
   return hash.digest("hex");
 }
