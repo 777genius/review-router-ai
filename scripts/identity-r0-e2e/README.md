@@ -78,7 +78,6 @@ and cleanup were verified. Two PNGs and zero completed contexts do not
 complete the matrix. Earlier R0/R2/R5 and R3 predecessor results retain their
 original source scope.
 
-
 ## Social broker increment — 2026-12-01
 
 The current source adds GitHub and GitLab.com through the existing central
@@ -114,7 +113,6 @@ The closed exporter adds four desktop/mobile sign-in images and four GitHub
 joint images, for 34 screenshots total. Existing observations and screenshots
 retain their names and counts. OAuth values, cookies, client secrets and
 temporary certificates stay out of public evidence.
-
 
 ## Qualification after current-main integration
 

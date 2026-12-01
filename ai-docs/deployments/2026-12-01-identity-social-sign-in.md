@@ -14,10 +14,10 @@
 
 ## Environment status
 
-| Environment / target | Status | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker |
-| --- | --- | --- | --- | --- |
-| staging | `pending` | Not verified | Not verified | Qualify the broker increment and retain existing central-activation gates. |
-| production | `pending` | Not verified | Not verified | No central activation or social-provider configuration is recorded by this task. |
+| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker                                                   |
+| -------------------- | --------- | ------------------------------- | ------------------- | -------------------------------------------------------------------------------- |
+| staging              | `pending` | Not verified                    | Not verified        | Qualify the broker increment and retain existing central-activation gates.       |
+| production           | `pending` | Not verified                    | Not verified        | No central activation or social-provider configuration is recorded by this task. |
 
 `pending` means no verified completion is recorded; it does not assert that a
 particular deployment or provider configuration is absent.
@@ -100,6 +100,6 @@ by this task. Production native auth is unchanged by the source increment.
 
 ## Execution log
 
-| Time (UTC) | Environment | Operator | Actual version / image | Step and observed result | Evidence | Next action |
-| --- | --- | --- | --- | --- | --- | --- |
-| Not executed | staging / production | Unassigned | Not verified | Source implementation and qualification work only; no deployment was performed. | PR #1047 | Complete qualification, then follow existing environment gates. |
+| Time (UTC)   | Environment          | Operator   | Actual version / image | Step and observed result                                                        | Evidence | Next action                                                     |
+| ------------ | -------------------- | ---------- | ---------------------- | ------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------- |
+| Not executed | staging / production | Unassigned | Not verified           | Source implementation and qualification work only; no deployment was performed. | PR #1047 | Complete qualification, then follow existing environment gates. |

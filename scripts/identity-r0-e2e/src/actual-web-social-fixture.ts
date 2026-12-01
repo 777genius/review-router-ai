@@ -27,9 +27,7 @@ interface ProviderFixture {
   }): void;
   close(): Promise<void>;
 }
-type StartFixture = (input: {
-  callback: string;
-}) => Promise<ProviderFixture>;
+type StartFixture = (input: { callback: string }) => Promise<ProviderFixture>;
 
 /** Exact producer-owned peers; the real built-in Keycloak brokers own OAuth. */
 export async function prepareActualWebBrokers(
@@ -59,7 +57,8 @@ export async function prepareActualWebBrokers(
         startGitlabBrokerFixture: StartFixture;
       };
       const flow = (await import(
-        pathToFileURL(join(producer, "tools/provision-keycloak-brokers.ts")).href
+        pathToFileURL(join(producer, "tools/provision-keycloak-brokers.ts"))
+          .href
       )) as {
         BROKER_LOGIN_FLOW: string;
         brokerLoginFlow(): Record<string, unknown>;
@@ -123,7 +122,8 @@ export async function prepareActualWebBrokers(
           config: {
             clientId: fixture.clientId,
             clientSecret: fixture.clientSecret,
-            defaultScope: alias === "github" ? "user:email" : "read_user openid",
+            defaultScope:
+              alias === "github" ? "user:email" : "read_user openid",
             ...(alias === "github"
               ? {
                   githubJsonFormat: "true",
