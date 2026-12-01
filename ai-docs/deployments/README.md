@@ -66,6 +66,8 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
+[Identity GitHub/GitLab.com sign-in](2026-12-01-identity-social-sign-in.md) — optional central broker capabilities and actual-host qualification; native production selection and existing activation gates remain unchanged. Staging and production are pending.
+
 [Coordinated Action 1.0.246 release](2026-12-01-paired-action-246.md) — exact paired-source CI and controlled staging/production rollout pending.
 
 [Production incident diagnostics](2026-11-29-production-incident-diagnostics.md) — worker, Gateway and native diagnostics published on main; Gateway/native profile CI and all 24 earlier Skills browser cases passed. The dependent verifier, API diagnostics and additive repository-webhook authority fix now include the owner f867 recovery-main integration. Fresh combined 179-migration HTTP/fenced/handler 110, API/privacy/relay 249 executed assertions, release/catalog 518 and a separate 50-checkpoint modern/legacy/closed-gate/tamper grant contract passed. 38 additional API/relay cases were not executed. Exact published-head CI and normal main adoption are tracked on PR #1041; earlier 176/106, 102, 370 and 18-verifier-PG evidence retain their own source boundaries. Staging and production are `pending`. Adopt #1040 migrations 169/170, then this task's 171 and canonical grants before the new API/verifier.
