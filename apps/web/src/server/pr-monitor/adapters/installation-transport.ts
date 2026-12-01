@@ -71,22 +71,38 @@ function activeDeadline(entries: Map<string, number>, key: string): number {
 function retryDeadline(response: GitHubResponse): number {
   const headers = response.headers;
   const exhausted = headers["x-ratelimit-remaining"] === "0";
-  if (response.status !== 429 && !(response.status === 403 && exhausted))
-    return 0;
   const retry = headers["retry-after"];
+  if (
+    response.status !== 429 &&
+    !(response.status === 403 && (exhausted || retry !== undefined))
+  )
+    return 0;
   const now = Date.now();
-  const retryAt = retry
-    ? /^\d+$/.test(retry)
-      ? now + Number(retry) * 1000
-      : Date.parse(retry)
-    : 0;
-  const resetAt = exhausted
-    ? Number(headers["x-ratelimit-reset"]) * 1000
-    : 0;
-  return Math.max(
-    Number.isSafeInteger(retryAt) ? retryAt : 0,
-    Number.isSafeInteger(resetAt) ? resetAt : 0,
+  const seconds = Number(retry);
+  const retryAt =
+    Number.isFinite(seconds) && seconds > 0
+      ? now + seconds * 1000
+      : retry && Number.isNaN(seconds)
+        ? Date.parse(retry)
+        : 0;
+  const resetAt = exhausted ? Number(headers["x-ratelimit-reset"]) * 1000 : 0;
+  const deadline = Math.max(
+    Number.isFinite(retryAt) && retryAt < 8.64e15 ? retryAt : 0,
+    Number.isFinite(resetAt) && resetAt < 8.64e15 ? resetAt : 0,
   );
+  // Match the pinned reader's fallback when GitHub omits a usable deadline.
+  return deadline > now ? deadline : now + 60_000;
+}
+
+function blockedResponse(deadlines: Map<string, number>, key: string) {
+  const remaining = activeDeadline(deadlines, key) - Date.now();
+  return remaining > 0
+    ? {
+        status: 429,
+        headers: { "retry-after": String(Math.ceil(remaining / 1000)) },
+        body: null,
+      }
+    : null;
 }
 
 /** Reuse the host App's authentication and guarded transport; credentials never cross this port. */
@@ -112,15 +128,8 @@ export async function createInstallationTransport(
       ? AbortSignal.any([request.signal, AbortSignal.timeout(20_000)])
       : AbortSignal.timeout(20_000);
     return withAbort(signal, async () => {
-      const deadline = activeDeadline(deadlines, key);
-      if (deadline > Date.now())
-        return {
-          status: 429,
-          headers: {
-            "retry-after": String(Math.ceil((deadline - Date.now()) / 1000)),
-          },
-          body: null,
-        };
+      const blocked = blockedResponse(deadlines, key);
+      if (blocked) return blocked;
       client ??= host
         .createInstallationOctokit(
           scope.repository.installation.githubInstallationId.toString(),
@@ -135,6 +144,9 @@ export async function createInstallationTransport(
         });
       const octokit = await client;
       signal.throwIfAborted();
+      // A concurrent reader can learn a deadline during the token exchange.
+      const blockedAfterAuthentication = blockedResponse(deadlines, key);
+      if (blockedAfterAuthentication) return blockedAfterAuthentication;
       try {
         const response = await octokit.request(`GET ${request.path}`, {
           headers: request.headers,

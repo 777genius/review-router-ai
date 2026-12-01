@@ -657,6 +657,24 @@ async function browserFlow(
       .getByRole("button", { name: "Refresh", exact: true })
       .isDisabled(),
   );
+  // A fresh authenticated HTML request runs the actual Next bootstrap,
+  // without the mounted browser's React Query cooldown cache.
+  const bootstrap = await context.request.get(page.url(), { timeout: 15_000 });
+  assert.equal(bootstrap.status(), 200);
+  const bootstrapHtml = await bootstrap.text();
+  assert(
+    !bootstrapHtml.includes("TEST pull request with a deliberately long title"),
+    "A rate-limited bootstrap must not serialize old private observations",
+  );
+  assert(
+    bootstrapHtml.includes("rate_limited"),
+    "A rate-limited bootstrap must carry the provider cooldown",
+  );
+  assert.equal(provider.calls(), before);
+  await bootstrap.dispose();
+  receipt.checks.push(
+    "A fresh authenticated Next dashboard bootstrap honors the server Retry-After without another GitHub data read",
+  );
   await withDatabase(
     database.databaseUrl,
     async (client) => {

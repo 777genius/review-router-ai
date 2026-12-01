@@ -43,7 +43,13 @@ The server-rendered bootstrap supplies the first 100 selected active repositorie
 plus an explicitly requested authorized repository if it falls beyond that bound,
 and the first list page. It refreshes the entire returned chooser after provider
 reads so changed installation bindings cannot leave stale repository metadata.
-React Query owns subsequent list, page and snapshot reads.
+React Query owns subsequent list, page and snapshot reads. The installation
+transport retains only active provider retry deadlines by immutable installation
+and repository IDs within its host instance, before creating or using a GitHub
+client. New readers, including an authenticated dashboard reload, honor those
+deadlines. Expired entries are removed; no credentials, PR observations or
+authorization results are shared. This is process-local admission metadata,
+not a distributed cooldown across independently restarted or replicated hosts.
 
 ## Realtime behavior
 

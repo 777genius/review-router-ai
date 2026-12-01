@@ -138,6 +138,31 @@ describe("PR Monitor existing GitHub App transport", () => {
     }
   });
 
+  it.each([
+    { status: 403, headers: { "retry-after": "30" }, seconds: 30 },
+    { status: 429, headers: {}, seconds: 60 },
+  ])("keeps a server cooldown for rate limit $status", async (testCase) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const request = { path: "/repos/example/project/pulls", headers: {} };
+      host.request.mockRejectedValueOnce({
+        status: testCase.status,
+        response: { headers: testCase.headers },
+      });
+      const original = await createInstallationTransport(host, scope);
+      expect((await original(request)).status).toBe(testCase.status);
+      const fresh = await createInstallationTransport(host, scope);
+      expect(await fresh(request)).toEqual({
+        status: 429,
+        headers: { "retry-after": String(testCase.seconds) },
+        body: null,
+      });
+      expect(host.request).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("retries a rejected token exchange and reuses the recovered client", async () => {
     host.createInstallationOctokit.mockRejectedValueOnce({ status: 503 });
     host.request.mockResolvedValue({ status: 200, headers: {}, data: [] });
