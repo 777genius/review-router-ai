@@ -387,7 +387,9 @@ async function run() {
         { timeout: deadline.remaining() },
       ),
     );
+    await deadline.wait(() => observed.settled());
     const beforeSignedReads = observed.reads();
+    await deadline.wait(() => observed.watchFirstPassed());
     fixture.setPhase("passed");
     assert.equal(
       (
@@ -439,6 +441,20 @@ async function run() {
       ci
         .getByText("Passed", { exact: true })
         .waitFor({ timeout: deadline.remaining(15_000) }),
+    );
+    assert.equal(
+      await deadline.wait(() => observed.firstPassedRevision()),
+      verified.deliveryId,
+      "Passed must first appear after the exact signed revision is received",
+    );
+    const snapshotStarts = await deadline.wait(() =>
+      observed.firstPassedSnapshotStarts(),
+    );
+    assert(
+      snapshotStarts &&
+        snapshotStarts.length > 0 &&
+        snapshotStarts.every((revision) => revision === verified.deliveryId),
+      "Every snapshot request preceding the first Passed render must start after the exact signed delivery",
     );
   });
   receipt.signedUpdateElapsedMs = performance.now() - signedUpdateStartedAt;

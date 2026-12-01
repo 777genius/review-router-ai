@@ -122,28 +122,32 @@ export async function observeMonitor(
         delete state.__prMonitorFirstPassedRevision;
         delete state.__prMonitorFirstPassedStarts;
         state.__prMonitorSnapshotStarts = [];
-        const inspect = () => {
-          const lane = document.querySelector('[aria-label="CI lane"]');
-          if (
-            Array.from(lane?.querySelectorAll("*") ?? []).some(
-              (element) => element.textContent?.trim() === "Passed",
-            )
-          ) {
-            state.__prMonitorFirstPassedRevision =
-              state.__prMonitorRevision ?? null;
-            state.__prMonitorFirstPassedStarts = [
-              ...(state.__prMonitorSnapshotStarts ?? []),
-            ];
-            observer.disconnect();
-          }
+        // A method has an intrinsic name; a locally named arrow can acquire
+        // a tsx/esbuild __name helper that is absent in the browser realm.
+        const inspection = {
+          inspect() {
+            const lane = document.querySelector('[aria-label="CI lane"]');
+            if (
+              Array.from(lane?.querySelectorAll("*") ?? []).some(
+                (element) => element.textContent?.trim() === "Passed",
+              )
+            ) {
+              state.__prMonitorFirstPassedRevision =
+                state.__prMonitorReceivedRevision ?? null;
+              state.__prMonitorFirstPassedStarts = [
+                ...(state.__prMonitorSnapshotStarts ?? []),
+              ];
+              observer.disconnect();
+            }
+          },
         };
-        const observer = new globalThis.MutationObserver(inspect);
+        const observer = new globalThis.MutationObserver(inspection.inspect);
         observer.observe(document.body, {
           childList: true,
           subtree: true,
           characterData: true,
         });
-        inspect();
+        inspection.inspect();
       });
     },
     firstPassedRevision: () =>
