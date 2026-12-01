@@ -1,7 +1,8 @@
-import { act, renderHook } from "@testing-library/react";
+// @vitest-environment jsdom
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { privateSeedKey, usePrivateQueryScope } from "./index.ts";
 
 const identity = {
@@ -39,6 +40,8 @@ async function flushSeedCleanup() {
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
   });
 }
+
+afterEach(cleanup);
 
 describe("private query seed marker lifecycle", () => {
   it("keeps cached remounts untrusted while retiring private data after the final lease", async () => {

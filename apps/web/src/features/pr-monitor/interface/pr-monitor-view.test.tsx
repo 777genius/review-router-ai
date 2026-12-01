@@ -227,12 +227,26 @@ describe("PR Monitor interactions", () => {
       );
     });
     const view = setup({ repositories, initialPage: null });
-    await screen.findByText(/GitHub has temporarily limited requests/);
+    const retryNotice = await screen.findByText(/Updates resume after/);
+    expect(retryNotice.closest('[role="alert"]')?.textContent).toContain(
+      "GitHub has temporarily limited requests",
+    );
+    expect(retryNotice.querySelector("time")?.dateTime).toBe(retryAt);
+    expect(
+      screen.getByRole("button", { name: "Refresh" }).hasAttribute("disabled"),
+    ).toBe(true);
     await waitFor(() => expect(view.client.isFetching()).toBe(0));
     await chooseRepository("fixture/other");
     await screen.findByRole("button", { name: /Open pull request #4:/ });
     await chooseRepository("fixture/sample");
-    await screen.findByText(/GitHub has temporarily limited requests/);
+    const remountNotice = await screen.findByText(/Updates resume after/);
+    expect(remountNotice.closest('[role="alert"]')?.textContent).toContain(
+      "GitHub has temporarily limited requests",
+    );
+    expect(remountNotice.querySelector("time")?.dateTime).toBe(retryAt);
+    expect(
+      screen.getByRole("button", { name: "Refresh" }).hasAttribute("disabled"),
+    ).toBe(true);
     await waitFor(() => expect(view.client.isFetching()).toBe(0));
     expect(limitedReads).toBe(1);
   });

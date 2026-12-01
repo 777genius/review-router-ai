@@ -283,8 +283,12 @@ describe("trusted historical96 checkout reader", () => {
     (extension) => {
       for (const predecessor of [
         {
-          rows: joinedFull,
+          rows: currentCheckout,
           reason: "render_historical96_checkout_rejected:count",
+        },
+        {
+          rows: joinedFull,
+          reason: "render_schema_handoff_rejected:checkout_extension",
         },
         {
           rows: currentFull,

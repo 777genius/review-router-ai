@@ -197,8 +197,8 @@ it.each([401, 403])(
 it("ignores a late denial from a replaced stream and aborts its probe", async () => {
   const view = setup();
   let complete!: (response: Response) => void;
-  const probe = vi.fn(
-    (_url: string, _options: RequestInit) =>
+  const probe = vi.fn<(url: string, options: RequestInit) => Promise<Response>>(
+    () =>
       new Promise<Response>((resolve) => {
         complete = resolve;
       }),
