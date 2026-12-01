@@ -19,6 +19,8 @@ declare module "next-auth" {
 
 declare module "next-auth/jwt" {
   interface JWT {
+    /** Stable per successful login, distinct from the rolling encoded JWT jti. */
+    scmSessionId?: string;
     sourceProvider?: "github" | "gitlab" | null;
     externalUserId?: string | null;
     sourceLogin?: string | null;

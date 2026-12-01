@@ -39,7 +39,14 @@ class FakeOwnerGrantPrisma {
       this.installations.get(String(input.where.githubInstallationId)) ?? null,
   };
 
+  public readonly gitHubUserAuthorization = {
+    findFirst: async () => null,
+  };
+
   public readonly user = {
+    findUnique: async (input: {
+      readonly where: { readonly githubUserId: bigint };
+    }) => this.users.get(String(input.where.githubUserId)) ?? null,
     upsert: async (input: {
       readonly where: { readonly githubUserId: bigint };
       readonly update: {

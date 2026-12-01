@@ -25,14 +25,16 @@ export async function readGitHubUserAuthorizationTokenSnapshot(
       SELECT a.id, a."userId", a."appSlug", a."githubUserId", a.revision,
         a."encryptedAccessToken", a."accessTokenExpiresAt", a."revokedAt", a."refreshAttemptId",
         (a."githubUserId" = ${githubUserId} AND a."revokedAt" IS NULL
+          AND (u."githubUserId" IS NULL OR u."githubUserId" = a."githubUserId")
           AND a."refreshAttemptId" IS NULL AND a."accessTokenExpiresAt" IS NOT NULL
           AND a."accessTokenExpiresAt" > (clock_timestamp() AT TIME ZONE 'UTC') +
             ${githubUserAccessTokenRefreshSkewMs} * interval '1 millisecond') AS eligible
       FROM "GitHubUserAuthorization" a JOIN "User" u ON u.id = a."userId"
-      WHERE u."githubUserId" = ${githubUserId} AND a."appSlug" = ${appSlug}
+      WHERE a."githubUserId" = ${githubUserId} AND a."appSlug" = ${appSlug}
+      LIMIT 2
     `,
   );
-  return rows[0] ?? null;
+  return rows.length === 1 ? (rows[0] ?? null) : null;
 }
 
 /** The caller owns the transaction; an observed refusal belongs to this token only. */

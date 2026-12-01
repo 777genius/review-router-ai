@@ -5,6 +5,8 @@ import {
   authorizePrMonitorWorkspace,
   publicPrMonitorScope,
   revalidatePrMonitorScope,
+  samePrMonitorActor,
+  type PrMonitorScope,
 } from "../adapters/access";
 import { PrMonitorAccessError, requireMonitorId } from "../adapters/errors";
 import { createInstallationTransport } from "../adapters/installation-transport";
@@ -30,12 +32,15 @@ export async function loadPrMonitorList(
   repositoryId: string,
   page = 1,
   signal?: AbortSignal,
+  expectedActor?: PrMonitorScope["actor"],
 ) {
   const scope = await authorizePrMonitorRepository(
     host,
     workspaceId,
     repositoryId,
   );
+  if (expectedActor && !samePrMonitorActor(expectedActor, scope.actor))
+    throw new PrMonitorAccessError(403);
   const reader = await createPrMonitorReader(
     await createInstallationTransport(host, scope),
   );
@@ -150,7 +155,14 @@ export async function loadPrMonitorBootstrap(
   const initial =
     initialRepositoryId === null
       ? null
-      : await loadPrMonitorList(host, workspaceId, initialRepositoryId);
+      : await loadPrMonitorList(
+          host,
+          workspaceId,
+          initialRepositoryId,
+          1,
+          undefined,
+          authorized.actor,
+        );
   // Refresh every returned row after the provider await, including an explicit
   // selection beyond the bounded chooser, before checking the final actor.
   const repositories = await bootstrapRepositories(
@@ -160,10 +172,7 @@ export async function loadPrMonitorBootstrap(
   );
   const current = await authorizePrMonitorWorkspace(host, workspaceId);
   if (
-    current.actor.userId !== authorized.actor.userId ||
-    current.actor.sourceProvider !== authorized.actor.sourceProvider ||
-    current.actor.externalUserId !== authorized.actor.externalUserId ||
-    current.actor.githubUserId !== authorized.actor.githubUserId ||
+    !samePrMonitorActor(authorized.actor, current.actor) ||
     (initial !== null && initial.scope.actorId !== authorized.actor.userId)
   )
     throw new PrMonitorAccessError(403);

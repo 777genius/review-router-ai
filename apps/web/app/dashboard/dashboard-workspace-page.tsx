@@ -166,7 +166,6 @@ import {
 } from "../../src/server/openrouter-model-catalog";
 import { FormSubmitButton } from "../form-submit-button";
 import { GitHubAccountAvatar } from "../github-account-avatar";
-import { GitHubSignInButton } from "../github-sign-in-button";
 import { ActionToast } from "../action-toast";
 import { ConnectSourceDialog } from "../connect-source-dialog";
 import { RepositoryVisibilityBadge } from "../repository-visibility-badge";
@@ -1089,14 +1088,14 @@ function DashboardEmptyAccessState({
             </LinkButton>
           ) : null}
           {copy.reconnect ? (
-            <GitHubSignInButton
-              callbackUrl="/dashboard"
+            <LinkButton
+              href="/connections"
               variant="solid"
               size="lg"
               className="rounded-2xl"
             >
               <SourceProviderLabel provider="github" label="Reconnect GitHub" />
-            </GitHubSignInButton>
+            </LinkButton>
           ) : null}
           <ConnectSourceDialog
             appInstallUrl={appInstallUrl}
@@ -1199,14 +1198,14 @@ function RepositoryAccessRefreshNotice({
           </LinkButton>
         ) : null}
         {copy.reconnect ? (
-          <GitHubSignInButton
-            callbackUrl={dashboardSectionHref(selectedSection, workspaceKey)}
+          <LinkButton
+            href="/connections"
             variant="solid"
             size="sm"
             className="w-full rounded-xl sm:w-auto"
           >
             Reconnect GitHub
-          </GitHubSignInButton>
+          </LinkButton>
         ) : null}
         {copy.canRefresh ? (
           <RepositoryAccessRefreshForm

@@ -47,55 +47,16 @@ export function ActionToast({
   );
 
   useEffect(() => {
-    toast.custom(
-      (id) => (
-        <div
-          className={`max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-2xl border p-4 shadow-[0_20px_70px_rgba(0,0,0,0.45)] backdrop-blur-2xl ${toneClassNames[tone]}`}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="font-mono text-[0.68rem] font-semibold uppercase tracking-[0.16em] opacity-80">
-                {title}
-              </p>
-              <p className="mt-2 text-sm leading-6 text-slate-100">{body}</p>
-            </div>
-            <button
-              type="button"
-              aria-label="Dismiss notification"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/10 text-slate-200 transition hover:border-cyan-300/35 hover:bg-white/[0.08] hover:text-cyan-50"
-              onClick={() => toast.dismiss(id)}
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 16 16"
-                className="h-3.5 w-3.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-              >
-                <path d="M4 4l8 8M12 4l-8 8" />
-              </svg>
-            </button>
-          </div>
-          {actionUrl || secondaryAction ? (
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              {secondaryAction}
-              {actionUrl ? (
-                <a
-                  href={actionUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-sm font-semibold text-cyan-100 underline decoration-cyan-300/55 underline-offset-4 transition hover:text-cyan-50 hover:decoration-cyan-100"
-                >
-                  {actionLabel}
-                </a>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      ),
-      secondaryAction ? { id: toastId, duration: Infinity } : { id: toastId },
+    showActionToast(
+      {
+        tone,
+        title,
+        body,
+        actionUrl,
+        actionLabel,
+        secondaryAction,
+      },
+      toastId,
     );
 
     cleanCurrentUrlSearchParams({
@@ -128,6 +89,73 @@ export function ActionToast({
   }, [autoOpenStorageKey, autoOpenUrl]);
 
   return null;
+}
+
+/** Reuse the existing notification surface for failures from imperative actions. */
+export function showActionToast(
+  {
+    tone,
+    title,
+    body,
+    actionUrl,
+    actionLabel = "Open",
+    secondaryAction,
+  }: Pick<
+    ActionToastProps,
+    "tone" | "title" | "body" | "actionUrl" | "actionLabel" | "secondaryAction"
+  >,
+  toastId = `action-toast:${tone}|${title}|${body}|${actionUrl ?? ""}`,
+): void {
+  toast.custom(
+    (id) => (
+      <div
+        className={`max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-2xl border p-4 shadow-[0_20px_70px_rgba(0,0,0,0.45)] backdrop-blur-2xl ${toneClassNames[tone]}`}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-mono text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-slate-100 opacity-80">
+              {title}
+            </p>
+            <p className="mt-2 text-sm leading-6 text-slate-100">{body}</p>
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/10 text-slate-200 transition hover:border-cyan-300/35 hover:bg-white/[0.08] hover:text-cyan-50"
+            onClick={() => toast.dismiss(id)}
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 16 16"
+              className="h-3.5 w-3.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+            >
+              <path d="M4 4l8 8M12 4l-8 8" />
+            </svg>
+          </button>
+        </div>
+        {actionUrl || secondaryAction ? (
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            {secondaryAction}
+            {actionUrl ? (
+              <a
+                href={actionUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm font-semibold text-cyan-100 underline decoration-cyan-300/55 underline-offset-4 transition hover:text-cyan-50 hover:decoration-cyan-100"
+              >
+                {actionLabel}
+              </a>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    ),
+    secondaryAction ? { id: toastId, duration: Infinity } : { id: toastId },
+  );
 }
 
 function cleanCurrentUrlSearchParams(input: {

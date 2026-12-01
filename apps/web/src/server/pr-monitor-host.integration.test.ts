@@ -41,6 +41,24 @@ const actor = {
   githubLogin: "actor-a",
   actor: "user:actor_a",
 };
+const centralActor = {
+  ...actor,
+  sourceProvider: null,
+  externalUserId: null,
+  sourceLogin: null,
+  localPrincipal: {
+    userId: actor.userId,
+    sessionId: "session_a",
+    nativeIdentity: null,
+    centralBinding: {
+      bindingId: "binding_a",
+      bindingRevision: "1",
+      accountRevision: "1",
+      securityEpoch: "1",
+      attachmentGeneration: "1",
+    },
+  },
+};
 let fixture: Awaited<ReturnType<typeof createPrMonitorDatabase>>;
 
 beforeAll(async () => {
@@ -146,6 +164,38 @@ describe("PR Monitor live workspace and repository authority on PostgreSQL", () 
       });
     },
   );
+
+  it("accepts a central actor and rejects a changed session or binding for the same local user", async () => {
+    identity.actor.mockResolvedValue(centralActor);
+    const scope = await authorizePrMonitorRepository(
+      prMonitorHost,
+      "team_a",
+      "repository_a",
+    );
+    await expect(revalidatePrMonitorScope(prMonitorHost, scope)).resolves.toBe(
+      undefined,
+    );
+    identity.actor.mockResolvedValue({
+      ...centralActor,
+      localPrincipal: { ...centralActor.localPrincipal, sessionId: "session_b" },
+    });
+    await expect(
+      revalidatePrMonitorScope(prMonitorHost, scope),
+    ).rejects.toMatchObject({ status: 403 });
+    identity.actor.mockResolvedValue({
+      ...centralActor,
+      localPrincipal: {
+        ...centralActor.localPrincipal,
+        centralBinding: {
+          ...centralActor.localPrincipal.centralBinding,
+          securityEpoch: "2",
+        },
+      },
+    });
+    await expect(
+      revalidatePrMonitorScope(prMonitorHost, scope),
+    ).rejects.toMatchObject({ status: 403 });
+  });
 
   it("rejects a changed repository identity or signed-in identity after a read", async () => {
     const scope = await authorizePrMonitorRepository(
@@ -296,6 +346,22 @@ describe("PR Monitor bounded bootstrap authority on PostgreSQL", () => {
       release.resolve();
     }
     await denied;
+  });
+
+  it("denies bootstrap before provider reads if the central session changes", async () => {
+    identity.actor
+      .mockResolvedValueOnce(centralActor)
+      .mockResolvedValueOnce({
+        ...centralActor,
+        localPrincipal: {
+          ...centralActor.localPrincipal,
+          sessionId: "session_b",
+        },
+      });
+    await expect(
+      loadPrMonitorBootstrap(prMonitorHost, "team_a", "repository_a"),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(identity.octokit).not.toHaveBeenCalled();
   });
 
   it("checks the full signed-in identity again after refreshing the chooser", async () => {

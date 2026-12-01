@@ -110,6 +110,7 @@ export function dashboardProviderActor(
     userId: actor.userId,
     auditActor: actor.actor,
     localAdminOverride:
+      actor.sourceProvider === "github" &&
       canAdminWorkspace({
         role: null,
         githubLogin: actor.githubLogin ?? "",

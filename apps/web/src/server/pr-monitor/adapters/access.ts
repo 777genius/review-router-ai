@@ -69,6 +69,19 @@ export type PrMonitorScope = Awaited<
   ReturnType<typeof authorizePrMonitorRepository>
 >;
 
+export function samePrMonitorActor(
+  original: PrMonitorScope["actor"],
+  current: PrMonitorScope["actor"],
+): boolean {
+  return (
+    current.userId === original.userId &&
+    current.sourceProvider === original.sourceProvider &&
+    current.externalUserId === original.externalUserId &&
+    current.githubUserId === original.githubUserId &&
+    current.authorityKey === original.authorityKey
+  );
+}
+
 export async function revalidatePrMonitorScope(
   host: PrMonitorAccessHost,
   original: PrMonitorScope,
@@ -79,10 +92,7 @@ export async function revalidatePrMonitorScope(
     original.repository.id,
   );
   if (
-    current.actor.userId !== original.actor.userId ||
-    current.actor.sourceProvider !== original.actor.sourceProvider ||
-    current.actor.externalUserId !== original.actor.externalUserId ||
-    current.actor.githubUserId !== original.actor.githubUserId ||
+    !samePrMonitorActor(original.actor, current.actor) ||
     current.repository.githubRepositoryId !==
       original.repository.githubRepositoryId ||
     current.repository.installation.githubInstallationId !==

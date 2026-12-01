@@ -1,16 +1,32 @@
 import assert from "node:assert/strict";
 
-export const identitySource = "a5cb13ddcf8208aba4aafea4cb5e42aa7fff70e6";
+export const identitySource = "5b51856e8936d2f345ff1219cfde548162c8208d";
 export const origin = "http://127.0.0.1:18184";
 export const issuer = "http://127.0.0.1:18080/realms/identity-r0-test";
 export const identityOrigin = "http://127.0.0.1:18183";
 export const consumerId = "review-router-r0";
 export const clientId = "review-router-r0-bff";
-export const incarnation = "identity-r0-test-v1";
+export const authorityId = "identity-r0";
+export const terminalClientId = "review-router-r0-terminal";
+export const incarnation = "keycloak-test-v1";
 export const policyId = "review-router-r0-ordinary";
 export const sessionCookie = "rr-r0-session";
 export const localSessionMilliseconds = 20_000;
 export const clockUncertaintyMilliseconds = 2_000;
+
+export type ActualHostScope = "identity";
+
+/** This delivery qualifies Identity; deferred providers are not executable profiles. */
+export function actualHostScope(value: string | undefined): ActualHostScope {
+  const scope = value ?? "identity";
+  assert.ok(scope === "identity");
+  return scope;
+}
+
+/** NATS omits the zero inactive_threshold of a durable in ConsumerInfo. */
+export function isInactiveThresholdDisabled(value: unknown): boolean {
+  return value === undefined || value === 0;
+}
 
 export function required(name: string): string {
   const value = process.env[name];

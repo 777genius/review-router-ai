@@ -72,7 +72,7 @@ afterEach(() => {
 });
 
 describe("ConnectSourceDialog", () => {
-  it("offers GitHub App onboarding and a disabled GitLab beta CTA", () => {
+  it("offers separate GitHub consent and a disabled GitLab beta CTA", () => {
     render(
       <ConnectSourceDialog
         appInstallUrl="https://github.com/apps/reviewrouter/installations/new"
@@ -89,9 +89,9 @@ describe("ConnectSourceDialog", () => {
     expect(within(dialog).getByText("GitLab")).toBeTruthy();
     expect(
       within(dialog)
-        .getByRole("link", { name: "Continue with GitHub App" })
+        .getByRole("link", { name: "Connect GitHub" })
         .getAttribute("href"),
-    ).toBe("https://github.com/apps/reviewrouter/installations/new");
+    ).toBe("/connections");
 
     const gitLabButton = within(dialog).getByRole("button", {
       name: "Continue with GitLab (In development, unavailable)",
@@ -102,7 +102,7 @@ describe("ConnectSourceDialog", () => {
     expect(document.body.innerHTML).not.toContain("/setup/gitlab");
   });
 
-  it("keeps the GitLab beta CTA visible when the GitHub App URL is not configured", () => {
+  it("keeps source consent available when the GitHub App installation URL is not configured", () => {
     render(<ConnectSourceDialog appInstallUrl={null} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Connect source" }));
@@ -111,8 +111,13 @@ describe("ConnectSourceDialog", () => {
       name: "Add repositories from GitHub or GitLab",
     });
     expect(
-      within(dialog).getByText("GitHub App URL is not configured"),
-    ).toBeTruthy();
+      within(dialog)
+        .getByRole("link", { name: "Connect GitHub" })
+        .getAttribute("href"),
+    ).toBe("/connections");
+    expect(
+      within(dialog).queryByText("GitHub App URL is not configured"),
+    ).toBeNull();
     expect(
       within(dialog).getByRole("button", {
         name: "Continue with GitLab (In development, unavailable)",

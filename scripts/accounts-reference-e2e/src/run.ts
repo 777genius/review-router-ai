@@ -342,6 +342,17 @@ async function verifyBoot(
   )
     throw new Error("accounts_reference_e2e_generated_session_not_authorized");
   checks.push("generated-session-ok");
+  if (process.argv.includes("--limits-fixture")) {
+    // Limits uses the same setup route as the authenticated boot request.
+    // Drain its client scripts before browser readiness deadlines start.
+    await warmNextClientScripts(
+      viewerHtml,
+      appUrl,
+      AbortSignal.timeout(120_000),
+      new Set<string>(),
+    );
+    checks.push("limits-setup-client-scripts-warmed");
+  }
   if (process.argv.includes("--subscription-fixture")) {
     // The initial Connections render requests both routes. Compile them within
     // the existing setup budget so a cold limits route cannot stall summaries.

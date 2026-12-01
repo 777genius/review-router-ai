@@ -7,7 +7,7 @@ import { digest } from "./transaction.ts";
 
 type Alteration = "none" | "nonce" | "state" | "pkce-downgrade";
 
-interface SessionRow {
+export interface SessionRow {
   readonly id: string;
   readonly user_id: string;
   readonly token_digest: string;
@@ -20,6 +20,12 @@ interface SessionRow {
   readonly authenticated_at: Date;
   readonly admission_expires_at: Date;
   readonly created_at: Date;
+  readonly binding_id: string;
+  readonly issued_binding_revision: string;
+  readonly authority_id: string;
+  readonly authority_incarnation: string;
+  readonly account_id: string;
+  readonly session_deadline: Date;
 }
 
 async function csrf(context: BrowserContext): Promise<string> {
@@ -34,7 +40,7 @@ async function csrf(context: BrowserContext): Promise<string> {
   return value.csrfToken;
 }
 
-async function signIn(
+export async function signIn(
   context: BrowserContext,
   alteration: Alteration,
 ): Promise<Page> {
@@ -93,17 +99,41 @@ async function counts(database: Pool): Promise<void> {
     users: number;
     bindings: number;
     sessions: number;
+    workspaces: number;
+    memberships: number;
   }>(
-    `SELECT (SELECT count(*)::int FROM r0_users) AS users,
-            (SELECT count(*)::int FROM r0_bindings) AS bindings,
-            (SELECT count(*)::int FROM r0_sessions) AS sessions`,
+    `SELECT (SELECT count(*)::int FROM "User") AS users,
+            (SELECT count(*)::int FROM "CentralAccountBinding") AS bindings,
+            (SELECT count(*)::int FROM "AuthSession") AS sessions,
+            (SELECT count(*)::int FROM "Workspace") AS workspaces,
+            (SELECT count(*)::int FROM "WorkspaceMember") AS memberships`,
   );
-  assert.deepEqual(result.rows, [{ users: 0, bindings: 0, sessions: 0 }]);
+  assert.deepEqual(result.rows, [
+    { users: 0, bindings: 0, sessions: 0, workspaces: 0, memberships: 0 },
+  ]);
 }
 
-async function session(database: Pool, token: string): Promise<SessionRow> {
+export async function session(
+  database: Pool,
+  token: string,
+): Promise<SessionRow> {
   const result = await database.query<SessionRow>(
-    "SELECT * FROM r0_sessions WHERE token_digest=$1",
+    `SELECT s."id", s."userId" AS user_id, s."tokenDigest" AS token_digest,
+            s."expiresAt" AS expires_at, s."revokedAt" AS revoked_at,
+            s."issuedAccountRevision"::text AS issued_revision,
+            s."issuedSecurityEpoch"::text AS issued_epoch,
+            s."issuedAttachmentGeneration"::text AS issued_generation,
+            s."authoritySessionId" AS authority_session_id,
+            s."authenticatedAt" AS authenticated_at,
+            s."admissionExpiresAt" AS admission_expires_at,
+            s."createdAt" AS created_at, s."bindingId" AS binding_id,
+            s."issuedBindingRevision"::text AS issued_binding_revision,
+            s."sessionDeadline" AS session_deadline,
+            b."authorityId" AS authority_id,
+            b."authorityIncarnation" AS authority_incarnation,
+            b."accountId" AS account_id
+       FROM "AuthSession" s JOIN "CentralAccountBinding" b ON b."id"=s."bindingId"
+      WHERE s."tokenDigest"=$1`,
     [digest(token)],
   );
   assert.equal(result.rows.length, 1);
@@ -112,7 +142,7 @@ async function session(database: Pool, token: string): Promise<SessionRow> {
   return row;
 }
 
-async function publicSession(
+export async function publicSession(
   context: BrowserContext,
   token?: string,
 ): Promise<unknown> {
@@ -126,7 +156,7 @@ async function publicSession(
   return value;
 }
 
-async function token(context: BrowserContext): Promise<string> {
+export async function token(context: BrowserContext): Promise<string> {
   const values = (await context.cookies(origin)).filter(
     (cookie) => cookie.name === sessionCookie,
   );
@@ -139,7 +169,7 @@ async function token(context: BrowserContext): Promise<string> {
   return cookie.value;
 }
 
-function missingEmail(value: unknown, expires: Date): void {
+export function missingEmail(value: unknown, expires: Date): void {
   assert.ok(
     value !== null &&
       typeof value === "object" &&
@@ -186,7 +216,7 @@ export async function exerciseBrowser(
   await database.query(`
     CREATE FUNCTION r0_reject_session() RETURNS trigger LANGUAGE plpgsql AS
     $$ BEGIN RAISE EXCEPTION 'R0 injected session storage failure'; END $$;
-    CREATE TRIGGER r0_reject_session BEFORE INSERT ON r0_sessions
+    CREATE TRIGGER r0_reject_session BEFORE INSERT ON "AuthSession"
       FOR EACH ROW EXECUTE FUNCTION r0_reject_session()`);
   const rejected = await browser.newContext();
   try {
@@ -201,7 +231,7 @@ export async function exerciseBrowser(
   } finally {
     await rejected.close();
     await database.query(
-      "DROP TRIGGER r0_reject_session ON r0_sessions; DROP FUNCTION r0_reject_session()",
+      'DROP TRIGGER r0_reject_session ON "AuthSession"; DROP FUNCTION r0_reject_session()',
     );
   }
   const context = await browser.newContext();
@@ -211,9 +241,17 @@ export async function exerciseBrowser(
     const originalToken = await token(context);
     const original = await session(database, originalToken);
     const owner = await database.query<{ id: string; email: null }>(
-      "SELECT id,email FROM r0_users",
+      'SELECT "id", "primaryEmail" AS email FROM "User"',
     );
     assert.deepEqual(owner.rows, [{ id: original.user_id, email: null }]);
+    const personal = await database.query<{ user_id: string; role: string }>(
+      `SELECT w."personalOwnerUserId" AS user_id, m."role"
+         FROM "Workspace" w JOIN "WorkspaceMember" m ON m."workspaceId"=w."id"
+        WHERE m."userId"=w."personalOwnerUserId"`,
+    );
+    assert.deepEqual(personal.rows, [
+      { user_id: original.user_id, role: "owner" },
+    ]);
     missingEmail(await publicSession(context), original.expires_at);
     complete("missing-email-resolved");
 
@@ -260,7 +298,7 @@ export async function exerciseBrowser(
     await database.query(`
       CREATE FUNCTION r0_reject_logout() RETURNS trigger LANGUAGE plpgsql AS
       $$ BEGIN RAISE EXCEPTION 'R0 injected logout storage failure'; END $$;
-      CREATE TRIGGER r0_reject_logout BEFORE UPDATE OF revoked_at ON r0_sessions
+      CREATE TRIGGER r0_reject_logout BEFORE UPDATE OF "revokedAt" ON "AuthSession"
         FOR EACH ROW EXECUTE FUNCTION r0_reject_logout()`);
     try {
       const failedLogout = await context.request.post(
@@ -281,7 +319,7 @@ export async function exerciseBrowser(
       complete("failed-logout-not-acknowledged");
     } finally {
       await database.query(
-        "DROP TRIGGER r0_reject_logout ON r0_sessions; DROP FUNCTION r0_reject_logout()",
+        'DROP TRIGGER r0_reject_logout ON "AuthSession"; DROP FUNCTION r0_reject_logout()',
       );
     }
     const logout = await context.request.post(`${origin}/api/auth/signout`, {
@@ -303,7 +341,7 @@ export async function exerciseBrowser(
     assert.deepEqual(await publicSession(context, nextToken), {});
     assert.deepEqual(
       await database
-        .query<{ count: number }>("SELECT count(*)::int FROM r0_users")
+        .query<{ count: number }>('SELECT count(*)::int FROM "User"')
         .then((r) => r.rows),
       [{ count: 1 }],
     );

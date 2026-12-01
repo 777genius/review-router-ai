@@ -1,6 +1,6 @@
-# Qualify the checked-in isolated R0 fixture against a pinned Identity producer.
-# Both repositories retain complete tracked-source custody; native dependencies
-# install from the committed fixture lock and no source overlay is accepted.
+# Qualify the checked-in isolated R0 fixture and the actual Web/worker TEST hosts.
+# Native R3 accepts no source overlay. The dependent actual-host job records only
+# two exact construction substitutions plus the owning native Next declaration.
 name: Identity R0 compatibility E2E
 
 on:
@@ -8,7 +8,19 @@ on:
     paths:
       - .github/workflows/identity-r0-e2e.yml
       - scripts/identity-r0-e2e/**
+      - apps/web/**
+      - apps/worker/**
+      - packages/platform/config/**
       - scripts/local-checks/**
+      - scripts/generate-prisma-offline.mjs
+      - scripts/rewrite-dist-esm-imports.mjs
+      - scripts/check-architecture-boundaries.mjs
+      - scripts/architecture-boundaries/**
+      - packages/features/auth/**
+      - packages/features/github-installations/**
+      - packages/platform/db/**
+      - packages/shared/**
+      - vitest.config.ts
       - package.json
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
@@ -20,7 +32,19 @@ on:
     paths:
       - .github/workflows/identity-r0-e2e.yml
       - scripts/identity-r0-e2e/**
+      - apps/web/**
+      - apps/worker/**
+      - packages/platform/config/**
       - scripts/local-checks/**
+      - scripts/generate-prisma-offline.mjs
+      - scripts/rewrite-dist-esm-imports.mjs
+      - scripts/check-architecture-boundaries.mjs
+      - scripts/architecture-boundaries/**
+      - packages/features/auth/**
+      - packages/features/github-installations/**
+      - packages/platform/db/**
+      - packages/shared/**
+      - vitest.config.ts
       - package.json
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
@@ -32,6 +56,11 @@ on:
       source-sha:
         description: Exact Review Router commit containing the checked-in R0 fixture and native lock
         required: true
+        type: string
+      actual-host-scope:
+        description: Identity delivery scope; deferred providers are not part of this workflow
+        required: false
+        default: identity
         type: string
 
 permissions:
@@ -62,30 +91,67 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: identity_r0_test
+          POSTGRES_DB: identity_test
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U postgres -d identity_r0_test"
+          --health-cmd "pg_isready -U postgres -d identity_test"
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       SOURCE_REVISION: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
-      PRODUCER_REVISION: a5cb13ddcf8208aba4aafea4cb5e42aa7fff70e6
+      PRODUCER_REVISION: 5b51856e8936d2f345ff1219cfde548162c8208d
       NEXT_TELEMETRY_DISABLED: "1"
       RR_R0_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5433/review_router_identity_r0_test
-      RR_R0_IDENTITY_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/identity_r0_test
+      RR_R0_IDENTITY_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/identity_test
       RR_R0_KEYCLOAK_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/keycloak_identity_r0_test
       FIXTURE_PATHS: |
         scripts/identity-r0-e2e/README.md
+        scripts/identity-r0-e2e/actual-host-ci.ts
+        scripts/identity-r0-e2e/actual-web-diagnostics.test.ts
         scripts/identity-r0-e2e/app/api/auth/[...nextauth]/route.ts
         scripts/identity-r0-e2e/app/layout.tsx
         scripts/identity-r0-e2e/app/page.tsx
+        scripts/identity-r0-e2e/export-actual-host-evidence.py
+        scripts/identity-r0-e2e/next.config.ts
         scripts/identity-r0-e2e/package.json
         scripts/identity-r0-e2e/prepare-contracts.ts
+        scripts/identity-r0-e2e/src/actual-host-ci-process.ts
+        scripts/identity-r0-e2e/src/actual-web-browser.ts
+        scripts/identity-r0-e2e/src/actual-web-consent.ts
+        scripts/identity-r0-e2e/src/actual-web-context.ts
+        scripts/identity-r0-e2e/src/actual-web-custody.ts
+        scripts/identity-r0-e2e/src/actual-web-database.ts
+        scripts/identity-r0-e2e/src/actual-web-environment.ts
+        scripts/identity-r0-e2e/src/actual-web-evidence.ts
+        scripts/identity-r0-e2e/src/actual-web-faults.ts
+        scripts/identity-r0-e2e/src/actual-web-native.ts
+        scripts/identity-r0-e2e/src/actual-web-prerequisites.ts
+        scripts/identity-r0-e2e/src/actual-web-protocol.ts
+        scripts/identity-r0-e2e/src/actual-web-source.ts
+        scripts/identity-r0-e2e/src/actual-web-test-auth.ts
         scripts/identity-r0-e2e/src/adapter.ts
         scripts/identity-r0-e2e/src/admission.ts
         scripts/identity-r0-e2e/src/auth-options.ts
         scripts/identity-r0-e2e/src/browser.ts
+        scripts/identity-r0-e2e/src/closure-authority.ts
+        scripts/identity-r0-e2e/src/closure-response-loss.ts
+        scripts/identity-r0-e2e/src/closure.ts
         scripts/identity-r0-e2e/src/config.ts
+        scripts/identity-r0-e2e/src/joint-browser.ts
+        scripts/identity-r0-e2e/src/joint-ci.ts
+        scripts/identity-r0-e2e/src/joint-consumer-fixture.ts
+        scripts/identity-r0-e2e/src/joint-native.ts
+        scripts/identity-r0-e2e/src/joint-state.ts
+        scripts/identity-r0-e2e/src/lifecycle-authority.ts
+        scripts/identity-r0-e2e/src/lifecycle-delivery.ts
+        scripts/identity-r0-e2e/src/lifecycle-exercise.ts
+        scripts/identity-r0-e2e/src/lifecycle-fixture.ts
+        scripts/identity-r0-e2e/src/lifecycle-markers.ts
+        scripts/identity-r0-e2e/src/lifecycle-nats-process.ts
+        scripts/identity-r0-e2e/src/lifecycle-nats.ts
+        scripts/identity-r0-e2e/src/lifecycle-wire.ts
+        scripts/identity-r0-e2e/src/lifecycle-worker-construction.ts
+        scripts/identity-r0-e2e/src/live-proof-restart.ts
+        scripts/identity-r0-e2e/src/live-proof.ts
         scripts/identity-r0-e2e/src/native.ts
         scripts/identity-r0-e2e/src/process.ts
         scripts/identity-r0-e2e/src/realm.ts
@@ -110,7 +176,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agent-teams-ai/identity
-          ref: a5cb13ddcf8208aba4aafea4cb5e42aa7fff70e6
+          ref: 5b51856e8936d2f345ff1219cfde548162c8208d
           path: identity
           persist-credentials: false
       - name: Verify complete checked-in source custody and the fixture lock
@@ -156,7 +222,7 @@ jobs:
           consumer = snapshot(root, os.environ["SOURCE_REVISION"])
           authority = snapshot(producer, os.environ["PRODUCER_REVISION"])
           paths = os.environ["FIXTURE_PATHS"].splitlines()
-          assert len(paths) == len(set(paths)) == 18
+          assert len(paths) == len(set(paths)) == 55
           assert all(path.startswith("scripts/identity-r0-e2e/") and ".." not in Path(path).parts for path in paths)
           lock_path = "scripts/identity-r0-e2e/pnpm-lock.yaml"
           native_paths = {lock_path, "scripts/identity-r0-e2e/next-env.d.ts", "scripts/identity-r0-e2e/tsconfig.tsbuildinfo"}
@@ -255,7 +321,23 @@ jobs:
           producer_pnpm = os.environ["RR_R0_IDENTITY_PNPM"]
           consumer_pnpm = os.environ["RR_R0_CONSUMER_PNPM"]
           producer_environment = dict(os.environ, PATH=str(Path(producer_pnpm).parent) + os.pathsep + os.environ["PATH"])
-          expected_cases = ["nonce-rejected", "state-rejected", "pkce-downgrade-rejected", "atomic-callback-rollback", "missing-email-resolved", "existing-cookie-not-reauthenticated", "absolute-session-expiry", "failed-logout-not-acknowledged", "live-local-logout"]
+          consumer_environment = dict(os.environ, PATH=str(Path(consumer_pnpm).parent) + os.pathsep + os.environ["PATH"])
+          expected_cases = ["nonce-rejected", "state-rejected", "pkce-downgrade-rejected", "atomic-callback-rollback", "missing-email-resolved", "existing-cookie-not-reauthenticated", "absolute-session-expiry", "failed-logout-not-acknowledged", "live-local-logout", "process-restart-lost-origin", "fresh-login-after-process-restart", "closure-lost-report-fenced", "closure-repair-reconciled", "closure-replay-stable", "closed-account-login-rejected"]
+          expected_postgres_cases = [
+              "concurrent explicit first logins commit one stable owner and personal workspace",
+              "keeps legacy native ownership separate and never provisions on missing existing binding",
+              "rolls back User binding workspace and session when an adapter error is swallowed",
+              "rolls back overlapping session issuance even when the caller catches the conflict",
+              "caps original session facts and rejects older account or attachment observations",
+              "rolls back a caught adapter error that arrives during final verification",
+              "rolls back a successful adapter operation completed during final verification",
+              "keeps first local revocation and refuses restoring an old session",
+              "checks the original deadline after a real account lock wait",
+              "checks expiry again after local framework response preparation before commit",
+              "serializes closure behind concurrent login and keeps the exact immutable fence",
+              "fences an unprovisioned account without creating a User or adopting another owner",
+              "expands a prior schema without changing legacy rows or compatible reads",
+          ]
 
           def save():
               data = (json.dumps(results, indent=2) + "\n").encode()
@@ -283,12 +365,12 @@ jobs:
                               continue
                           if isinstance(value, dict) and value.get("identityR0") in {"passed", "failed"}:
                               if value["identityR0"] == "failed":
-                                  allowed = {"configuration", "source-provenance", "native-prerequisites", "isolated-schema", "keycloak-start", "identity-start", "next-start", "browser-cases", "native-cleanup", "source-custody"}
+                                  allowed = {"configuration", "source-provenance", "native-prerequisites", "isolated-schema", "keycloak-start", "identity-start", "next-build", "next-start", "browser-cases", "live-proof-cases", "closure-cases", "native-cleanup", "source-custody"}
                                   status = {"identityR0": "failed", "stage": value.get("stage") if value.get("stage") in allowed else "unknown"}
                                   if value.get("primaryStage") in allowed:
                                       status["primaryStage"] = value["primaryStage"]
                                   location = value.get("primaryLocation")
-                                  if isinstance(location, str) and re.fullmatch(r"src/(?:adapter|admission|auth-options|browser|config|native|process|realm|source-custody|transaction)\.ts:[0-9]{1,5}:[0-9]{1,4}", location):
+                                  if isinstance(location, str) and re.fullmatch(r"src/(?:adapter|admission|auth-options|browser|closure|closure-authority|closure-response-loss|config|live-proof|live-proof-restart|native|process|realm|source-custody|transaction)\.ts:[0-9]{1,5}:[0-9]{1,4}", location):
                                       status["primaryLocation"] = location
                                   shutdown = value.get("shutdown")
                                   if isinstance(shutdown, list) and len(shutdown) <= 3:
@@ -305,7 +387,7 @@ jobs:
                                               continue
                                           observed = {key: child[key] for key in ["service", "runningBeforeStop", "exitCode", "signalCode", "result"]}
                                           location = child.get("location")
-                                          if isinstance(location, str) and re.fullmatch(r"src/(?:adapter|admission|auth-options|browser|config|native|process|realm|source-custody|transaction)\.ts:[0-9]{1,5}:[0-9]{1,4}", location):
+                                          if isinstance(location, str) and re.fullmatch(r"src/(?:adapter|admission|auth-options|browser|closure|closure-authority|closure-response-loss|config|live-proof|live-proof-restart|native|process|realm|source-custody|transaction)\.ts:[0-9]{1,5}:[0-9]{1,4}", location):
                                               observed["location"] = location
                                           status["shutdown"].append(observed)
                                   statuses.append(status)
@@ -338,13 +420,75 @@ jobs:
               phase("producer-install", [producer_pnpm, "install", "--frozen-lockfile", "--ignore-scripts"], producer, environment=producer_environment)
               phase("producer-build-and-pack", ["node", "scripts/identity-r0-e2e/prepare-contracts.ts"], root, 900, environment=producer_environment)
               phase("native-compiler-install", [consumer_pnpm, "install", "--ignore-workspace", "--frozen-lockfile", "--ignore-scripts"], root / "scripts/local-checks/native")
+              assert not any(os.environ.get(name) for name in ["SUBSCRIPTION_RUNTIME_DEPLOY_KEY_B64", "GIT_SSH_COMMAND", "GIT_SSH_VARIANT"])
+              # The same strict fixture now includes actual Web/worker callers.
+              # Resolve their declared workspace graph without weakening strict.
+              phase("auth-workspace-install", [consumer_pnpm, "install", "--frozen-lockfile", "--ignore-scripts"], root, 900, environment=consumer_environment)
+              phase("accounts-reference-frozen-install", [consumer_pnpm, "install", "--frozen-lockfile", "--ignore-scripts"], root / "scripts/accounts-reference-e2e", 600, environment=consumer_environment)
+              phase("subscription-runtime-prepare", [consumer_pnpm, "subscription-runtime:prepare"], root, 600, environment=consumer_environment)
+              phase("protocol-bootstrap", [consumer_pnpm, "protocol:bootstrap"], root, 180, environment=consumer_environment)
+              phase("prisma-native-engines", [consumer_pnpm, "rebuild", "@prisma/engines", "prisma", "esbuild"], root, environment=consumer_environment)
+              phase("prisma-offline-generation", [consumer_pnpm, "run", "db:generate:offline"], root, 180, environment=consumer_environment)
+              for project in ["packages/shared", "packages/platform/db", "packages/features/auth"]:
+                  phase(project.replace("packages/", "").replace("/", "-") + "-native-build", ["node", "scripts/local-checks/compiler-cli.ts", "--native", "-p", project + "/tsconfig.build.json"], root, 180, environment=consumer_environment)
+              phase("public-dist-esm-imports", ["node", "scripts/rewrite-dist-esm-imports.mjs"], root, 60, environment=consumer_environment)
+              phase("auth-native-typecheck", [consumer_pnpm, "--filter", "@reviewrouter/features-auth", "typecheck"], root, 180, environment=consumer_environment)
+              phase("auth-layer-boundaries", ["node", "scripts/check-architecture-boundaries.mjs"], root, 60, environment=consumer_environment)
+              postgres_report = temporary / "rr-r0-auth-postgres.json"
+              postgres_environment = dict(consumer_environment, AUTH_TEST_POSTGRES_ADMIN_URL="postgres://postgres:postgres@127.0.0.1:5433/postgres")
+              phase("auth-postgres", [consumer_pnpm, "exec", "vitest", "run", "packages/features/auth/src/tests/prisma-central-session-store.postgres.test.ts", "packages/features/auth/src/tests/prisma-user-repository.postgres.test.ts", "packages/features/auth/src/tests/prisma-workspace-membership-repository.test.ts", "--reporter=json", "--outputFile=" + str(postgres_report)], root, 180, environment=postgres_environment)
+              assert 0 < postgres_report.stat().st_size <= 1_048_576
+              postgres = json.loads(postgres_report.read_bytes())
+              assertions = [case for suite in postgres["testResults"] for case in suite["assertionResults"]]
+              assert postgres["success"] is True and assertions
+              assert postgres["numPendingTests"] == 0 and postgres["numTodoTests"] == 0
+              assert postgres["numPassedTests"] == postgres["numTotalTests"] == len(assertions)
+              assert all(case["status"] == "passed" for case in assertions)
+              required_files = {
+                  "packages/features/auth/src/tests/prisma-central-session-store.postgres.test.ts": 13,
+                  "packages/features/auth/src/tests/prisma-user-repository.postgres.test.ts": 12,
+                  "packages/features/auth/src/tests/prisma-workspace-membership-repository.test.ts": 3,
+              }
+              observed_files = {}
+              for suite in postgres["testResults"]:
+                  path = str(Path(suite["name"]).relative_to(root))
+                  assert path in required_files and path not in observed_files and suite["status"] == "passed"
+                  observed_files[path] = len(suite["assertionResults"])
+              assert observed_files == required_files and len(assertions) == 28
+              central = [case["title"] for case in assertions if case["fullName"].startswith("central auth persistence on PostgreSQL ")]
+              assert sorted(central) == sorted(expected_postgres_cases)
+              (artifact / "auth-postgres.json").write_bytes(postgres_report.read_bytes())
+              results["authPostgres"] = {"centralCases": len(central), "passedTests": len(assertions), "pendingTests": 0}
+              closure_report = temporary / "rr-r0-auth-closure-unit.json"
+              phase("auth-closure-unit", [consumer_pnpm, "exec", "vitest", "run", "packages/features/auth/src/tests/consume-central-closures.test.ts", "--reporter=json", "--outputFile=" + str(closure_report)], root, 60, environment=consumer_environment)
+              assert 0 < closure_report.stat().st_size <= 1_048_576
+              closure = json.loads(closure_report.read_bytes())
+              closure_cases = [case for suite in closure["testResults"] for case in suite["assertionResults"]]
+              assert closure["success"] is True and closure["numPassedTests"] == closure["numTotalTests"] == len(closure_cases) == 8
+              assert closure["numPendingTests"] == closure["numTodoTests"] == 0
+              assert len(closure["testResults"]) == 1 and Path(closure["testResults"][0]["name"]).relative_to(root).as_posix() == "packages/features/auth/src/tests/consume-central-closures.test.ts"
+              assert all(case["status"] == "passed" for case in closure_cases)
+              results["authClosureUnit"] = {"passedTests": len(closure_cases), "pendingTests": 0}
               lock_digest = hashlib.sha256((fixture / "pnpm-lock.yaml").read_bytes()).hexdigest()
               phase("fixture-frozen-install", [consumer_pnpm, "install", "--ignore-workspace", "--ignore-scripts", "--frozen-lockfile"], fixture)
               assert hashlib.sha256((fixture / "pnpm-lock.yaml").read_bytes()).hexdigest() == lock_digest
               results["nativeLockSha256"] = lock_digest
               package = json.loads((fixture / "package.json").read_bytes())
+              workspace_links = {
+                  "@reviewrouter/features-auth": "packages/features/auth",
+                  "@reviewrouter/platform-db": "packages/platform/db",
+              }
               for name, expected in {**package["dependencies"], **package["devDependencies"]}.items():
+                  if name in workspace_links:
+                      assert expected == "link:../../" + workspace_links[name]
+                      target = fixture / "node_modules" / name
+                      assert target.resolve() == root / workspace_links[name]
+                      actual = json.loads((target / "package.json").read_bytes())
+                      assert actual["name"] == name and actual["version"] == "0.0.0"
+                      versions[name] = {"version": actual["version"], "checkedInPath": workspace_links[name]}
+                      continue
                   if expected.startswith("file:"):
+                      assert name == "@agent-teams/identity-contracts" and expected == "file:../../tmp/identity-r0/identity-contracts.tgz"
                       continue
                   actual = json.loads((fixture / "node_modules" / name / "package.json").read_bytes())
                   assert actual["version"] == expected
@@ -358,6 +502,7 @@ jobs:
               phase("native-browser-e2e", [consumer_pnpm, "run", "e2e"], fixture, 900, private=True)
               native = json.loads((root / "tmp/identity-r0/native-result.json").read_bytes())
               assert native["identityR0"] == "passed" and native["cases"] == expected_cases
+              assert native["localPersistence"] == "reviewrouter-auth-prisma"
               assert native["identityCommit"] == os.environ["PRODUCER_REVISION"]
               assert native["reviewedManifestSha256"] == os.environ["RR_R0_REVIEWED_INPUTS_SHA256"]
               assert native["upstreamBrokers"] == "not-qualified" and native["productionPolicy"] == "not-selected"
@@ -469,3 +614,261 @@ jobs:
           path: ${{ runner.temp }}/rr-r0-native-artifact/
           if-no-files-found: error
           retention-days: 7
+
+  actual-host:
+    needs: native
+    outputs:
+      artifact-id: ${{ steps.actual-artifact.outputs.artifact-id }}
+      artifact-digest: ${{ steps.actual-artifact.outputs.artifact-digest }}
+      source-revision: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
+      actual-outcome: ${{ steps.actual.outcome }}
+    if: github.repository == '777genius/review-router-ai' || github.repository == 'agent-teams-ai/identity'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 101
+    services:
+      consumer-postgres:
+        image: postgres:17.5-bookworm@sha256:fbcea1bd13b6a882cd6caa6b58db3ae5c102efe50ec625b3e2a5cbc50db5bfe4
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: review_router_identity_r0_test
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d review_router_identity_r0_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      producer-postgres:
+        image: postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: identity_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d identity_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      SOURCE_REVISION: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
+      PRODUCER_REVISION: 5b51856e8936d2f345ff1219cfde548162c8208d
+      GETTOK_NATIVE_REVISION: f0930bf8508ad0319681c4c02337ca5f45f5e7da
+      RR_R0_ACTUAL_HOST_SCOPE: ${{ inputs.actual-host-scope || 'identity' }}
+      NEXT_TELEMETRY_DISABLED: "1"
+      RR_R0_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5433/review_router_identity_r0_test
+      RR_R0_IDENTITY_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/identity_test
+      RR_R0_KEYCLOAK_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/keycloak_identity_r0_test
+      FIXTURE_PATHS: |
+        scripts/identity-r0-e2e/README.md
+        scripts/identity-r0-e2e/actual-host-ci.ts
+        scripts/identity-r0-e2e/actual-web-diagnostics.test.ts
+        scripts/identity-r0-e2e/app/api/auth/[...nextauth]/route.ts
+        scripts/identity-r0-e2e/app/layout.tsx
+        scripts/identity-r0-e2e/app/page.tsx
+        scripts/identity-r0-e2e/export-actual-host-evidence.py
+        scripts/identity-r0-e2e/next.config.ts
+        scripts/identity-r0-e2e/package.json
+        scripts/identity-r0-e2e/prepare-contracts.ts
+        scripts/identity-r0-e2e/src/actual-host-ci-process.ts
+        scripts/identity-r0-e2e/src/actual-web-browser.ts
+        scripts/identity-r0-e2e/src/actual-web-consent.ts
+        scripts/identity-r0-e2e/src/actual-web-context.ts
+        scripts/identity-r0-e2e/src/actual-web-custody.ts
+        scripts/identity-r0-e2e/src/actual-web-database.ts
+        scripts/identity-r0-e2e/src/actual-web-environment.ts
+        scripts/identity-r0-e2e/src/actual-web-evidence.ts
+        scripts/identity-r0-e2e/src/actual-web-faults.ts
+        scripts/identity-r0-e2e/src/actual-web-native.ts
+        scripts/identity-r0-e2e/src/actual-web-prerequisites.ts
+        scripts/identity-r0-e2e/src/actual-web-protocol.ts
+        scripts/identity-r0-e2e/src/actual-web-source.ts
+        scripts/identity-r0-e2e/src/actual-web-test-auth.ts
+        scripts/identity-r0-e2e/src/adapter.ts
+        scripts/identity-r0-e2e/src/admission.ts
+        scripts/identity-r0-e2e/src/auth-options.ts
+        scripts/identity-r0-e2e/src/browser.ts
+        scripts/identity-r0-e2e/src/closure-authority.ts
+        scripts/identity-r0-e2e/src/closure-response-loss.ts
+        scripts/identity-r0-e2e/src/closure.ts
+        scripts/identity-r0-e2e/src/config.ts
+        scripts/identity-r0-e2e/src/joint-browser.ts
+        scripts/identity-r0-e2e/src/joint-ci.ts
+        scripts/identity-r0-e2e/src/joint-consumer-fixture.ts
+        scripts/identity-r0-e2e/src/joint-native.ts
+        scripts/identity-r0-e2e/src/joint-state.ts
+        scripts/identity-r0-e2e/src/lifecycle-authority.ts
+        scripts/identity-r0-e2e/src/lifecycle-delivery.ts
+        scripts/identity-r0-e2e/src/lifecycle-exercise.ts
+        scripts/identity-r0-e2e/src/lifecycle-fixture.ts
+        scripts/identity-r0-e2e/src/lifecycle-markers.ts
+        scripts/identity-r0-e2e/src/lifecycle-nats-process.ts
+        scripts/identity-r0-e2e/src/lifecycle-nats.ts
+        scripts/identity-r0-e2e/src/lifecycle-wire.ts
+        scripts/identity-r0-e2e/src/lifecycle-worker-construction.ts
+        scripts/identity-r0-e2e/src/live-proof-restart.ts
+        scripts/identity-r0-e2e/src/live-proof.ts
+        scripts/identity-r0-e2e/src/native.ts
+        scripts/identity-r0-e2e/src/process.ts
+        scripts/identity-r0-e2e/src/realm.ts
+        scripts/identity-r0-e2e/src/schema.sql
+        scripts/identity-r0-e2e/src/source-custody.ts
+        scripts/identity-r0-e2e/src/transaction.ts
+        scripts/identity-r0-e2e/tsconfig.json
+    steps:
+      - name: Require an immutable consumer source revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$GETTOK_NATIVE_REVISION" =~ ^[0-9a-f]{40}$ ]]
+      - name: Check out the exact consumer source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: 777genius/review-router-ai
+          ref: ${{ env.SOURCE_REVISION }}
+          path: review-router
+          persist-credentials: false
+      - name: Check out the qualified Identity producer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: agent-teams-ai/identity
+          ref: 5b51856e8936d2f345ff1219cfde548162c8208d
+          path: identity
+          persist-credentials: false
+      - name: Check out the exact canonical GetTok joint TEST source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: get-tok/get-tok
+          ref: ${{ env.GETTOK_NATIVE_REVISION }}
+          path: gettok
+          persist-credentials: false
+      - name: Install GetTok's exact Go toolchain
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.4
+          check-latest: false
+          cache-dependency-path: gettok/backend/go.sum
+      - name: Install GetTok's exact Node runtime
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 26.12.1
+          check-latest: false
+      - name: Retain GetTok's explicit native executable paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'GETTOK_NATIVE_NODE=%s\nGETTOK_NATIVE_GO=%s\n' "$(command -v node)" "$(command -v go)" >> "$GITHUB_ENV"
+      - name: Install GetTok's exact package manager
+        id: gettok-pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.9.1
+          package_json_file: gettok/frontend/package.json
+          dest: ~/rr-joint-gettok-pnpm
+          run_install: false
+      - name: Install the exact Node runtime
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 26.11.1
+          check-latest: false
+      - name: Install the exact producer package manager
+        id: producer-pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.20.0
+          package_json_file: identity/package.json
+          dest: ~/rr-r0-producer-pnpm
+          run_install: false
+      - name: Install the exact consumer package manager
+        id: consumer-pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.28.7
+          package_json_file: review-router/package.json
+          dest: ~/rr-r0-consumer-pnpm
+          run_install: false
+      - name: Install the qualified Keycloak and Java archives
+        working-directory: identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime_root="$(mktemp -d "${RUNNER_TEMP}/rr-r0-native.XXXXXX")"
+          for name in java keycloak; do
+            url="$(jq -er --arg name "$name" '.[$name].archiveUrl' deploy/keycloak/runtime.json)"
+            digest="$(jq -er --arg name "$name" '.[$name].archiveSha256' deploy/keycloak/runtime.json)"
+            archive="${runtime_root}/${name}.tar.gz"
+            curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' --tlsv1.2 --output "$archive" -- "$url"
+            printf '%s  %s\n' "$digest" "$archive" | sha256sum --check --strict
+            mkdir "${runtime_root}/${name}"
+            tar -xzf "$archive" -C "${runtime_root}/${name}" --strip-components=1
+          done
+          printf 'JAVA_HOME=%s/java\nKEYCLOAK_HOME=%s/keycloak\n' "$runtime_root" "$runtime_root" >> "$GITHUB_ENV"
+      - name: Qualify the actual Web and worker with full source custody
+        id: actual
+        working-directory: review-router
+        env:
+          RR_R0_IDENTITY_ROOT: ${{ github.workspace }}/identity
+          GETTOK_NATIVE_REPOSITORY: ${{ github.workspace }}/gettok
+          GETTOK_NATIVE_PNPM: ${{ steps.gettok-pnpm.outputs.bin_dest }}/pnpm
+          RR_R0_IDENTITY_PNPM: ${{ steps.producer-pnpm.outputs.bin_dest }}/pnpm
+          RR_R0_CONSUMER_PNPM: ${{ steps.consumer-pnpm.outputs.bin_dest }}/pnpm
+          CONSUMER_POSTGRES_CONTAINER: ${{ job.services.consumer-postgres.id }}
+          PRODUCER_POSTGRES_CONTAINER: ${{ job.services.producer-postgres.id }}
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/rr-actual-host-browsers
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/identity-r0-e2e/actual-host-ci.ts
+      - name: Retain closed actual-host source, runtime, and cleanup evidence
+        id: actual-artifact
+        if: ${{ !cancelled() && steps.actual.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: rr-identity-actual-host-${{ env.SOURCE_REVISION }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rr-actual-host-artifact/
+          if-no-files-found: error
+          retention-days: 7
+
+  evidence-export:
+    name: Actual-host public evidence shard ${{ matrix.shard }}
+    needs: actual-host
+    if: >-
+      ${{ !cancelled() &&
+          (github.repository == '777genius/review-router-ai' || github.repository == 'agent-teams-ai/identity') &&
+          (needs.actual-host.result == 'success' || needs.actual-host.result == 'failure') &&
+          needs.actual-host.outputs.artifact-id != '' && needs.actual-host.outputs.artifact-digest != '' }}
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RR_EXPORT_SHARD: ${{ matrix.shard }}
+      RR_EXPORT_ACTUAL_HOST_SCOPE: ${{ inputs.actual-host-scope || 'identity' }}
+      RR_EXPORT_SOURCE_REVISION: ${{ needs.actual-host.outputs.source-revision }}
+      RR_EXPORT_ARTIFACT_ID: ${{ needs.actual-host.outputs.artifact-id }}
+      RR_EXPORT_ARTIFACT_DIGEST: ${{ needs.actual-host.outputs.artifact-digest }}
+      RR_EXPORT_OWNER_OUTCOME: ${{ needs.actual-host.outputs.actual-outcome }}
+      RR_EXPORT_JOB_OUTCOME: ${{ needs.actual-host.result }}
+      RR_EXPORT_RUN_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      RR_EXPORT_RUN_BRANCH: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - name: Read the exact fixture-owned evidence exporter
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: 777genius/review-router-ai
+          ref: ${{ needs.actual-host.outputs.source-revision }}
+          path: review-router
+          persist-credentials: false
+          show-progress: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            scripts/identity-r0-e2e/export-actual-host-evidence.py
+      - name: Verify and export one bounded public evidence shard
+        working-directory: review-router
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I scripts/identity-r0-e2e/export-actual-host-evidence.py

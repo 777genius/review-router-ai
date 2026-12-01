@@ -8,20 +8,32 @@ import {
 
 describe("review resolution lock migration catalog", () => {
   it("accepts the exact extension and its predecessor but rejects altered bytes", () => {
-    const catalog = readRenderManagedCheckoutInventory();
+    const checkout = readRenderManagedCheckoutInventory();
+    expect(checkout).toHaveLength(183);
+    expect(() => partitionRenderSchemaHandoffCheckout(checkout)).not.toThrow();
+    // Preserve the installation-authority predecessor proof within the joined checkout.
+    const webhookCatalog = checkout.filter(
+      (row) =>
+        ![
+          "000169_central_identity_sessions",
+          "000170_github_connection_consent",
+          "000172_central_identity_lifecycle_inbox",
+          "000172_pr_monitor_revision_index",
+        ].includes(row.migrationName),
+    );
+    expect(webhookCatalog).toHaveLength(179);
     const extensions = [
       "000169_review_resolution_repository_lock",
       "000170_installation_runtime_authority",
       "000171_repository_webhook_mutation_authority",
-      "000172_pr_monitor_revision_index",
     ];
     expect(
-      catalog.slice(-extensions.length).map((row) => row.migrationName),
+      webhookCatalog.slice(-extensions.length).map((row) => row.migrationName),
     ).toEqual(extensions);
     for (let index = 0; index < extensions.length; index += 1) {
-      const prefix = catalog.slice(
+      const prefix = webhookCatalog.slice(
         0,
-        catalog.length - extensions.length + index + 1,
+        webhookCatalog.length - extensions.length + index + 1,
       );
       expect(() => partitionRenderSchemaHandoffCheckout(prefix)).not.toThrow();
       const altered = prefix.map((row, rowIndex) =>
@@ -35,12 +47,30 @@ describe("review resolution lock migration catalog", () => {
     }
     expect(() =>
       partitionRenderSchemaHandoffCheckout(
-        catalog.filter(
+        webhookCatalog.filter(
           (row) =>
             row.migrationName !== "000170_installation_runtime_authority",
         ),
       ),
     ).toThrow("checkout_extension");
+    const catalog = webhookCatalog.filter(
+      (row) =>
+        row.migrationName !== "000171_repository_webhook_mutation_authority",
+    );
+    expect(catalog).toHaveLength(178);
+    expect(catalog.at(-1)?.migrationName).toBe(
+      "000170_installation_runtime_authority",
+    );
+    expect(() => partitionRenderSchemaHandoffCheckout(catalog)).not.toThrow();
+    expect(() =>
+      partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1)),
+    ).not.toThrow();
+    const altered = catalog.map((row, index) =>
+      index === catalog.length - 1 ? { ...row, checksum: "0".repeat(64) } : row,
+    );
+    expect(() => partitionRenderSchemaHandoffCheckout(altered)).toThrow(
+      "checkout_extension",
+    );
   });
   it("binds both installation helpers to the application's global scope fence", () => {
     const guard = readFileSync(

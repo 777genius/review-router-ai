@@ -10,31 +10,31 @@ datasource db {
 // result may contain only an unresolved reply, purged on terminal publication.
 // Source transcript, code, prompts and raw model events never belong in this row.
 model ConversationProcessing {
-  id String @id @default(uuid())
-  workspaceId String
-  repositoryId String
+  id                 String   @id @default(uuid())
+  workspaceId        String
+  repositoryId       String
   repositoryStableId String
   repositoryFullName String
-  pullRequestNumber Int
-  threadId String
-  sourceId String
-  sourceCommentId String
-  sourceRevision String
-  sourceUpdatedAt DateTime
-  sourceActorId String
-  sourceActorLogin String
-  sourceActorKind String
-  purpose String @default("conversation-v1")
-  deadlineAt DateTime
-  boundManifest String?
-  modelDispatched Boolean @default(false)
-  observedModel String?
-  observedUsage Json?
-  requestEffect String?
-  status String @default("processing")
-  result Json
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  pullRequestNumber  Int
+  threadId           String
+  sourceId           String
+  sourceCommentId    String
+  sourceRevision     String
+  sourceUpdatedAt    DateTime
+  sourceActorId      String
+  sourceActorLogin   String
+  sourceActorKind    String
+  purpose            String   @default("conversation-v1")
+  deadlineAt         DateTime
+  boundManifest      String?
+  modelDispatched    Boolean  @default(false)
+  observedModel      String?
+  observedUsage      Json?
+  requestEffect      String?
+  status             String   @default("processing")
+  result             Json
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   @@unique([repositoryStableId, threadId, sourceId, sourceRevision, purpose], map: "ConversationProcessing_source_revision_key")
   @@index([workspaceId, repositoryId, id])
@@ -42,29 +42,29 @@ model ConversationProcessing {
 
 model Workspace {
   reviewSkillImportCandidates ReviewSkillImportCandidate[]
-  reviewSkills ReviewSkill[]
-  reviewSkillGrants ReviewSkillGrant[]
-  reviewSkillLinks ReviewSkillLink[]
-  id        String   @id @default(cuid())
-  slug      String   @unique
-  name      String
-  reviewDraftPullRequests Boolean @default(true)
+  reviewSkills                ReviewSkill[]
+  reviewSkillGrants           ReviewSkillGrant[]
+  reviewSkillLinks            ReviewSkillLink[]
+  id                          String                       @id @default(cuid())
+  slug                        String                       @unique
+  name                        String
+  reviewDraftPullRequests     Boolean                      @default(true)
   // Access rights: only owners and admins manage provider profiles and selections.
-  providerManagementAdminOnly Boolean @default(false)
-  deletionState WorkspaceDeletionState @default(active)
-  deletionRevision Int @default(1)
-  deletionTombstonedAt DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  providerManagementAdminOnly Boolean                      @default(false)
+  deletionState               WorkspaceDeletionState       @default(active)
+  deletionRevision            Int                          @default(1)
+  deletionTombstonedAt        DateTime?
+  createdAt                   DateTime                     @default(now())
+  updatedAt                   DateTime                     @updatedAt
 
   // Stable identity only; personal account management/use remains disabled.
-  personalOwnerUserId String? @unique
-  personalOwnerUser User? @relation("PersonalWorkspaceOwner", fields: [personalOwnerUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  personalOwnerUserId             String?                     @unique
+  personalOwnerUser               User?                       @relation("PersonalWorkspaceOwner", fields: [personalOwnerUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   ownedProviderAccountConnections ProviderAccountConnection[] @relation("WorkspaceProviderAccountOwner")
-  accountBindings WorkspaceAccountBinding[]
-  personalAccountOperationScopes PersonalAccountOperation[] @relation("PersonalOperationScope")
-  owningAccountOperations PersonalAccountOperation[] @relation("OwningWorkspaceAccountOperation")
-  personalAccountOperationTargets PersonalAccountOperation[] @relation("PersonalOperationTarget")
+  accountBindings                 WorkspaceAccountBinding[]
+  personalAccountOperationScopes  PersonalAccountOperation[]  @relation("PersonalOperationScope")
+  owningAccountOperations         PersonalAccountOperation[]  @relation("OwningWorkspaceAccountOperation")
+  personalAccountOperationTargets PersonalAccountOperation[]  @relation("PersonalOperationTarget")
 
   members                      WorkspaceMember[]
   installations                GitHubInstallation[]
@@ -91,8 +91,8 @@ model Workspace {
   hostedCodexDeviceLogins      HostedCodexDeviceLogin[]
   providerApiKeyConnections    ProviderApiKeyConnection[]
   providerApiKeyGrants         ProviderApiKeyWorkspaceGrant[]
-  deletionOperations          WorkspaceDeletionOperation[]
-  providerProfiles            WorkspaceProviderProfile[]
+  deletionOperations           WorkspaceDeletionOperation[]
+  providerProfiles             WorkspaceProviderProfile[]
 }
 
 model User {
@@ -104,41 +104,43 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  memberships                WorkspaceMember[]
-  externalIdentities         UserExternalIdentity[]
-  githubAuthorizations       GitHubUserAuthorization[]
-  gitLabInstallations        GitLabInstallation[]
-  repositoryPermissionCaches RepositoryPermissionCache[]
-  memoryItems                MemoryItem[]
-  memorySuggestions          MemorySuggestion[]
-  personalWorkspaces Workspace? @relation("PersonalWorkspaceOwner")
+  memberships                     WorkspaceMember[]
+  externalIdentities              UserExternalIdentity[]
+  centralAccountBindings          CentralAccountBinding[]
+  githubAuthorizations            GitHubUserAuthorization[]
+  githubConnectionIntents         GitHubConnectionIntent[]
+  gitLabInstallations             GitLabInstallation[]
+  repositoryPermissionCaches      RepositoryPermissionCache[]
+  memoryItems                     MemoryItem[]
+  memorySuggestions               MemorySuggestion[]
+  personalWorkspaces              Workspace?                  @relation("PersonalWorkspaceOwner")
   ownedProviderAccountConnections ProviderAccountConnection[] @relation("UserProviderAccountOwner")
-  personalAccountOperations PersonalAccountOperation[]
-  createdProviderProfiles WorkspaceProviderProfile[]
+  personalAccountOperations       PersonalAccountOperation[]
+  createdProviderProfiles         WorkspaceProviderProfile[]
 
   @@index([githubLogin])
 }
 
 // Product ownership and safe gateway status only; credentials stay in the gateway.
 model ProviderAccountConnection {
-  id String @id @default(cuid())
-  ownerUserId String?
-  ownerWorkspaceId String?
-  gatewayAccountRef String @unique
-  gatewayOperationRef String?
-  profileRef String?
-  displayName String
-  state ProviderAccountConnectionState @default(unknown)
-  metadataRevision Int @default(1)
+  id                       String                         @id @default(cuid())
+  ownerUserId              String?
+  ownerWorkspaceId         String?
+  gatewayAccountRef        String                         @unique
+  gatewayOperationRef      String?
+  profileRef               String?
+  displayName              String
+  state                    ProviderAccountConnectionState @default(unknown)
+  metadataRevision         Int                            @default(1)
   authorizationEpochMirror BigInt?
-  pendingSourceOperationId String? @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  pendingSourceOperationId String?                        @unique
+  createdAt                DateTime                       @default(now())
+  updatedAt                DateTime                       @updatedAt
 
-  ownerUser User? @relation("UserProviderAccountOwner", fields: [ownerUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  ownerWorkspace Workspace? @relation("WorkspaceProviderAccountOwner", fields: [ownerWorkspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  bindings WorkspaceAccountBinding[]
-  pendingSourceOperation PersonalAccountOperation? @relation("PendingPersonalOperation", fields: [pendingSourceOperationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  ownerUser                User?                      @relation("UserProviderAccountOwner", fields: [ownerUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  ownerWorkspace           Workspace?                 @relation("WorkspaceProviderAccountOwner", fields: [ownerWorkspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  bindings                 WorkspaceAccountBinding[]
+  pendingSourceOperation   PersonalAccountOperation?  @relation("PendingPersonalOperation", fields: [pendingSourceOperationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   personalOperationIntents PersonalAccountOperation[] @relation("PersonalOperationSource")
   personalOperationResults PersonalAccountOperation[] @relation("PersonalOperationResultSource")
 
@@ -147,52 +149,52 @@ model ProviderAccountConnection {
 }
 
 model WorkspaceAccountBinding {
-  id String @id @default(cuid())
-  workspaceId String
-  connectionId String
-  state WorkspaceAccountBindingState
-  revision Int @default(1)
-  policyRevision Int @default(1)
-  pendingFenceOperationId String?
-  pendingFencePolicySubject String?
+  id                         String                       @id @default(cuid())
+  workspaceId                String
+  connectionId               String
+  state                      WorkspaceAccountBindingState
+  revision                   Int                          @default(1)
+  policyRevision             Int                          @default(1)
+  pendingFenceOperationId    String?
+  pendingFencePolicySubject  String?
   pendingFencePolicyRevision Int?
-  fenceAckOperationId String?
-  fenceAckPolicyRevision Int?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  fenceAckOperationId        String?
+  fenceAckPolicyRevision     Int?
+  createdAt                  DateTime                     @default(now())
+  updatedAt                  DateTime                     @updatedAt
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  workspace  Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   connection ProviderAccountConnection @relation(fields: [connectionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   personalOperationPredecessors PersonalAccountOperation[] @relation("PersonalOperationPredecessor")
-  personalOperationSelectors PersonalAccountOperation[] @relation("PersonalOperationBinding")
-  personalOperationResults PersonalAccountOperation[] @relation("PersonalOperationResultBinding")
+  personalOperationSelectors    PersonalAccountOperation[] @relation("PersonalOperationBinding")
+  personalOperationResults      PersonalAccountOperation[] @relation("PersonalOperationResultBinding")
 
   reviewConfigurationVersions ReviewConfigurationVersion[] @relation("PrimaryGatewayBinding")
-  providerProfiles WorkspaceProviderProfile[]
+  providerProfiles            WorkspaceProviderProfile[]
 
-  // Active pair uniqueness is a partial SQL index in 000124. Retired IDs remain.
-  @@index([workspaceId, connectionId, state])
   // Configuration pointers enforce the workspace through a composite FK.
   @@unique([id, workspaceId])
+  // Active pair uniqueness is a partial SQL index in 000124. Retired IDs remain.
+  @@index([workspaceId, connectionId, state])
 }
 
 // Stable RR owner/workspace deletion custody. Physical identity and all
 // historical FKs remain; only access is removed at terminal tombstoning.
 model WorkspaceDeletionOperation {
-  id                       String   @id
-  workspaceId              String   @unique
+  id                        String                 @id
+  workspaceId               String                 @unique
   expectedWorkspaceRevision Int
-  normalizedIntentHash     String
-  actorRef                 String
-  stage                    WorkspaceDeletionStage
-  stageReason              String
-  targets                  Json
-  createdAt                DateTime @default(now())
-  updatedAt                DateTime @updatedAt
-  completedAt              DateTime?
+  normalizedIntentHash      String
+  actorRef                  String
+  stage                     WorkspaceDeletionStage
+  stageReason               String
+  targets                   Json
+  createdAt                 DateTime               @default(now())
+  updatedAt                 DateTime               @updatedAt
+  completedAt               DateTime?
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  workspace Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   facts     WorkspaceDeletionFact[]
 
   @@index([stage, updatedAt])
@@ -200,14 +202,14 @@ model WorkspaceDeletionOperation {
 
 // Immutable safe lifecycle references. No credential/native wire or SQL proof.
 model WorkspaceDeletionFact {
-  id          String   @id @default(cuid())
+  id          String                    @id @default(cuid())
   operationId String
   kind        WorkspaceDeletionFactKind
   subjectRef  String
   proofRef    String
   detail      Json
   digest      String
-  createdAt   DateTime @default(now())
+  createdAt   DateTime                  @default(now())
 
   operation WorkspaceDeletionOperation @relation(fields: [operationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
@@ -217,51 +219,51 @@ model WorkspaceDeletionFact {
 
 // Safe, finite disabled personal operations. No credential or arbitrary payload.
 model PersonalAccountOperation {
-  id String @id
-  actorUserId String
-  clientOperationId String
-  action String
-  personalWorkspaceId String?
-  owningWorkspaceId String?
-  proposedSourceId String? @unique // Reservation scalar: the source does not exist yet.
-  sourceId String?
-  originalOperationId String?
-  targetWorkspaceId String?
-  profileId String?
-  displayName String?
-  ingress String?
-  oauthMethod String? // Only device_code; null preserves legacy browser identity.
-  credentialImportMethod String? // Safe selected method, never imported bytes or fingerprints.
-  nativeConnection Json? // Versioned native method selection; no inputs or challenge values.
-  normalizedIntentHash String
+  id                             String   @id
+  actorUserId                    String
+  clientOperationId              String
+  action                         String
+  personalWorkspaceId            String?
+  owningWorkspaceId              String?
+  proposedSourceId               String?  @unique // Reservation scalar: the source does not exist yet.
+  sourceId                       String?
+  originalOperationId            String?
+  targetWorkspaceId              String?
+  profileId                      String?
+  displayName                    String?
+  ingress                        String?
+  oauthMethod                    String? // Only device_code; null preserves legacy browser identity.
+  credentialImportMethod         String? // Safe selected method, never imported bytes or fingerprints.
+  nativeConnection               Json? // Versioned native method selection; no inputs or challenge values.
+  normalizedIntentHash           String
   expectedSourceMetadataRevision Int?
-  expectedGatewayRevision BigInt?
-  expectedAuthorizationEpoch BigInt? // Original Gateway epoch, never metadata revision.
-  predecessorBindingId String?
-  expectedPredecessorRevision Int?
-  bindingId String?
-  expectedBindingRevision Int?
-  resultSourceId String?
-  resultBindingId String?
-  noEffectRejectionProofRef String?
+  expectedGatewayRevision        BigInt?
+  expectedAuthorizationEpoch     BigInt? // Original Gateway epoch, never metadata revision.
+  predecessorBindingId           String?
+  expectedPredecessorRevision    Int?
+  bindingId                      String?
+  expectedBindingRevision        Int?
+  resultSourceId                 String?
+  resultBindingId                String?
+  noEffectRejectionProofRef      String?
   deleteRemoteRetirementProofRef String?
-  deleteBindingErasureProofRef String?
+  deleteBindingErasureProofRef   String?
   deleteTransportErasureProofRef String?
-  deleteNativeErasureProofRef String?
-  phase String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  deleteNativeErasureProofRef    String?
+  phase                          String
+  createdAt                      DateTime @default(now())
+  updatedAt                      DateTime @updatedAt
 
-  actor User @relation(fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  personalWorkspace Workspace? @relation("PersonalOperationScope", fields: [personalWorkspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  owningWorkspace Workspace? @relation("OwningWorkspaceAccountOperation", fields: [owningWorkspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  targetWorkspace Workspace? @relation("PersonalOperationTarget", fields: [targetWorkspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  source ProviderAccountConnection? @relation("PersonalOperationSource", fields: [sourceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  resultSource ProviderAccountConnection? @relation("PersonalOperationResultSource", fields: [resultSourceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  predecessor WorkspaceAccountBinding? @relation("PersonalOperationPredecessor", fields: [predecessorBindingId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  binding WorkspaceAccountBinding? @relation("PersonalOperationBinding", fields: [bindingId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  resultBinding WorkspaceAccountBinding? @relation("PersonalOperationResultBinding", fields: [resultBindingId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  pendingSources ProviderAccountConnection[] @relation("PendingPersonalOperation")
+  actor             User                        @relation(fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  personalWorkspace Workspace?                  @relation("PersonalOperationScope", fields: [personalWorkspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  owningWorkspace   Workspace?                  @relation("OwningWorkspaceAccountOperation", fields: [owningWorkspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  targetWorkspace   Workspace?                  @relation("PersonalOperationTarget", fields: [targetWorkspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  source            ProviderAccountConnection?  @relation("PersonalOperationSource", fields: [sourceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  resultSource      ProviderAccountConnection?  @relation("PersonalOperationResultSource", fields: [resultSourceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  predecessor       WorkspaceAccountBinding?    @relation("PersonalOperationPredecessor", fields: [predecessorBindingId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  binding           WorkspaceAccountBinding?    @relation("PersonalOperationBinding", fields: [bindingId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  resultBinding     WorkspaceAccountBinding?    @relation("PersonalOperationResultBinding", fields: [resultBindingId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  pendingSources    ProviderAccountConnection[] @relation("PendingPersonalOperation")
 
   @@unique([actorUserId, clientOperationId])
 }
@@ -304,6 +306,67 @@ enum WorkspaceDeletionFactKind {
   final_scope
 }
 
+// Central ownership is separate from native SCM identity and keeps the existing User.id.
+model CentralAccountBinding {
+  id                           String    @id @default(cuid())
+  authorityId                  String    @db.VarChar(128)
+  authorityIncarnation         String    @db.VarChar(128)
+  accountId                    String    @db.VarChar(128)
+  userId                       String
+  bindingRevision              BigInt    @default(1)
+  observedAccountRevision      BigInt
+  observedSecurityEpoch        BigInt
+  observedAttachmentGeneration BigInt
+  createdAt                    DateTime  @db.Timestamptz(3)
+  factsRecordedAt              DateTime  @db.Timestamptz(3)
+  closedAt                     DateTime? @db.Timestamptz(3)
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sessions AuthSession[]
+
+  @@unique([authorityId, authorityIncarnation, accountId], map: "central_binding_account_key")
+  // Ordinary login cannot replace even a retired owner's binding.
+  @@unique([authorityId, userId])
+  @@unique([id, userId])
+  @@index([userId])
+}
+
+// The standard session adapter projects these records; no parallel human session ledger.
+model AuthSession {
+  id                         String    @id @default(cuid())
+  tokenDigest                String    @unique @db.Char(64)
+  bindingId                  String
+  userId                     String
+  issuedBindingRevision      BigInt
+  issuedAccountRevision      BigInt
+  issuedSecurityEpoch        BigInt
+  issuedAttachmentGeneration BigInt
+  authoritySessionId         String    @db.VarChar(256)
+  authenticatedAt            DateTime  @db.Timestamptz(3)
+  admissionExpiresAt         DateTime  @db.Timestamptz(3)
+  sessionDeadline            DateTime  @db.Timestamptz(3)
+  createdAt                  DateTime  @db.Timestamptz(3)
+  expiresAt                  DateTime  @db.Timestamptz(3)
+  revokedAt                  DateTime? @db.Timestamptz(3)
+
+  binding CentralAccountBinding @relation(fields: [bindingId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([bindingId, expiresAt])
+}
+
+// No User FK: cleanup membership remains fenced even when no local user was provisioned.
+model CentralClosedAccountFence {
+  authorityId           String   @db.VarChar(128)
+  authorityIncarnation  String   @db.VarChar(128)
+  accountId             String   @db.VarChar(128)
+  closureRevision       BigInt
+  participantGeneration BigInt
+  manifestVersion       Int
+  recordedAt            DateTime @db.Timestamptz(3)
+
+  @@id([authorityId, authorityIncarnation, accountId])
+}
+
 model UserExternalIdentity {
   id             String      @id @default(cuid())
   userId         String
@@ -322,10 +385,41 @@ model UserExternalIdentity {
   @@index([provider, login])
 }
 
+// A logout generation cannot create new SCM consent after pending work is cancelled.
+// Retain this denial independently from identity sessions and established grants.
+model GitHubConsentSessionFence {
+  sessionDigest String   @id @db.Char(64)
+  closedAt      DateTime @db.Timestamptz(3)
+}
+
+// Finite, one-use product consent; it never authenticates or creates a User.
+model GitHubConnectionIntent {
+  stateDigest          String    @id @db.Char(64)
+  userId               String
+  sessionDigest        String    @db.Char(64)
+  appSlug              String    @db.VarChar(256)
+  clientId             String    @db.VarChar(256)
+  callbackUrl          String    @db.VarChar(2048)
+  purpose              String    @db.VarChar(32)
+  expectedRevision     Int?
+  expectedGithubUserId BigInt?
+  encryptedVerifier    String?
+  status               String    @db.VarChar(16)
+  createdAt            DateTime  @db.Timestamptz(3)
+  expiresAt            DateTime  @db.Timestamptz(3)
+  claimedAt            DateTime? @db.Timestamptz(3)
+  completedAt          DateTime? @db.Timestamptz(3)
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId, appSlug, expiresAt])
+  @@index([sessionDigest, status])
+}
+
 model GitHubUserAuthorization {
   id                    String    @id @default(cuid())
   userId                String
   githubUserId          BigInt
+  githubLogin           String?
   appSlug               String
   revision              Int       @default(0)
   refreshAttemptId      String?
@@ -407,36 +501,36 @@ model GitLabInstallation {
 }
 
 model RepositoryConnection {
-  resolutionGuards ReviewThreadResolutionGuardV1[]
-  reviewSkillBindings ReviewSkillBinding[]
-  reviewSkillSource ReviewSkillRepositorySource?
-  id                      String                @id @default(cuid())
-  workspaceId             String
-  provider                ScmProvider           @default(github)
-  sourceBaseUrl           String                @default("https://github.com")
-  externalRepositoryId    String
-  scmRepositoryIdentityId String?
-  installationId          String?
-  githubRepositoryId      BigInt?               @unique
-  gitlabInstallationId    String?
-  owner                   String
-  name                    String
-  fullName                String
-  defaultBranch           String
-  visibility              RepositoryVisibility
-  selected                Boolean               @default(true)
-  archived                Boolean               @default(false)
-  stargazersCount         Int                   @default(0)
-  setupStatus             RepositorySetupStatus @default(not_configured)
-  inventoryGeneration     BigInt                @default(0)
-  lifecycleResolutionMode String                @default("legacy_open")
-  lifecycleResolutionActivatedAt DateTime?
-  lifecycleResolutionActivationVersion Int      @default(0)
-  lifecycleResolutionWriterDigest String?
-  lifecycleResolutionBootstrapJson Json?
-  lastSyncedAt            DateTime?
-  createdAt               DateTime              @default(now())
-  updatedAt               DateTime              @updatedAt
+  resolutionGuards                     ReviewThreadResolutionGuardV1[]
+  reviewSkillBindings                  ReviewSkillBinding[]
+  reviewSkillSource                    ReviewSkillRepositorySource?
+  id                                   String                          @id @default(cuid())
+  workspaceId                          String
+  provider                             ScmProvider                     @default(github)
+  sourceBaseUrl                        String                          @default("https://github.com")
+  externalRepositoryId                 String
+  scmRepositoryIdentityId              String?
+  installationId                       String?
+  githubRepositoryId                   BigInt?                         @unique
+  gitlabInstallationId                 String?
+  owner                                String
+  name                                 String
+  fullName                             String
+  defaultBranch                        String
+  visibility                           RepositoryVisibility
+  selected                             Boolean                         @default(true)
+  archived                             Boolean                         @default(false)
+  stargazersCount                      Int                             @default(0)
+  setupStatus                          RepositorySetupStatus           @default(not_configured)
+  inventoryGeneration                  BigInt                          @default(0)
+  lifecycleResolutionMode              String                          @default("legacy_open")
+  lifecycleResolutionActivatedAt       DateTime?
+  lifecycleResolutionActivationVersion Int                             @default(0)
+  lifecycleResolutionWriterDigest      String?
+  lifecycleResolutionBootstrapJson     Json?
+  lastSyncedAt                         DateTime?
+  createdAt                            DateTime                        @default(now())
+  updatedAt                            DateTime                        @updatedAt
 
   workspace                    Workspace                      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   installation                 GitHubInstallation?            @relation(fields: [installationId], references: [id], onDelete: Cascade)
@@ -457,8 +551,8 @@ model RepositoryConnection {
   codexOAuthSetupPayloadClaims CodexOAuthSetupPayloadClaim[]
   reviewSnapshots              ReviewSnapshot[]
   reviewExecutionCheckpoints   ReviewExecutionCheckpoint[]
-  statisticsReviews           ReviewStatisticsReviewFact[]
-  statisticsIssues            ReviewStatisticsIssueFact[]
+  statisticsReviews            ReviewStatisticsReviewFact[]
+  statisticsIssues             ReviewStatisticsIssueFact[]
   hostedCodexBindings          HostedCodexRepositoryBinding[]
   providerApiKeyLinks          ProviderApiKeyRepositoryLink[]
   providerProfiles             WorkspaceProviderProfile[]
@@ -483,8 +577,8 @@ model ProviderApiKeyConnection {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  workspace       Workspace                      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  repositoryLinks ProviderApiKeyRepositoryLink[]
+  workspace        Workspace                      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  repositoryLinks  ProviderApiKeyRepositoryLink[]
   providerProfiles WorkspaceProviderProfile[]
 
   @@unique([workspaceId, providerType])
@@ -531,19 +625,19 @@ model ProviderApiKeyRepositoryLink {
 }
 
 model RepositoryPermissionCache {
-  id                   String   @id @default(cuid())
-  userId               String
-  repositoryId         String
-  githubInstallationId BigInt
-  authorizationAppSlug String?
+  id                    String   @id @default(cuid())
+  userId                String
+  repositoryId          String
+  githubInstallationId  BigInt
+  authorizationAppSlug  String?
   authorizationRevision Int?
-  permission           String?
-  roleName             String?
-  canManage            Boolean
-  checkedAt            DateTime
-  expiresAt            DateTime
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  permission            String?
+  roleName              String?
+  canManage             Boolean
+  checkedAt             DateTime
+  expiresAt             DateTime
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
   user       User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   repository RepositoryConnection @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
@@ -599,13 +693,13 @@ model ReviewConfigurationVersion {
   investigationProductionEffectsEnabled   Boolean  @default(false)
   createdAt                               DateTime @default(now())
 
-  configuration ReviewConfiguration @relation(fields: [configurationId, workspaceId], references: [id, workspaceId], onDelete: Cascade, onUpdate: Restrict)
+  configuration  ReviewConfiguration      @relation(fields: [configurationId, workspaceId], references: [id, workspaceId], onDelete: Cascade, onUpdate: Restrict)
   gatewayBinding WorkspaceAccountBinding? @relation("PrimaryGatewayBinding", fields: [gatewayBindingId, workspaceId], references: [id, workspaceId], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([id, workspaceId])
-  @@index([gatewayBindingId, workspaceId])
   @@unique([configurationId, version])
   @@unique([configurationId, operationId])
+  @@index([gatewayBindingId, workspaceId])
   @@index([configurationId, createdAt])
 }
 
@@ -1181,11 +1275,11 @@ model ReviewOperationalSloProfileV2 {
 
 model ProducerRelease {
   reviewerPlanProfile                    Json?
-  contextToolsProfile                     Json?
-  prDescriptionProfile                    Json?
-  lifecycleVerificationProfile            Json?
-  modelDispatchProfile                    Json?
-  agentProfilesJson                       String?
+  contextToolsProfile                    Json?
+  prDescriptionProfile                   Json?
+  lifecycleVerificationProfile           Json?
+  modelDispatchProfile                   Json?
+  agentProfilesJson                      String?
   producerReleaseId                      String                     @id
   distributionKind                       ProducerDistributionKindV2
   actionCommitSha                        String
@@ -1289,9 +1383,9 @@ model ReviewSafetyEmergencyControl {
 }
 
 model ReviewRunAuthorization {
-  gatewayAllocationExecutions ReviewRunGatewayAllocationExecution[]
-  authorizationId                                         String                        @id
-  version                                                 Int                           @default(1)
+  gatewayAllocationExecutions                             ReviewRunGatewayAllocationExecution[]
+  authorizationId                                         String                                @id
+  version                                                 Int                                   @default(1)
   workspaceId                                             String
   repositoryConnectionId                                  String
   scmRepositoryIdentityId                                 String
@@ -1317,11 +1411,11 @@ model ReviewRunAuthorization {
   reviewInvestigationAuthorizationDescriptorCanonicalJson String?
   authorizationSafetyDecisionHash                         String
   protocolOfferHash                                       String
-  oidcReplayKeyHash                                       String                        @unique
+  oidcReplayKeyHash                                       String                                @unique
   tokenSigningKeyId                                       String
   tokenIssuer                                             String
   tokenAudience                                           String
-  state                                                   ReviewRunAuthorizationStateV2 @default(active)
+  state                                                   ReviewRunAuthorizationStateV2         @default(active)
   expiresAt                                               DateTime
   maxExpiresAt                                            DateTime
   createdAt                                               DateTime
@@ -1334,13 +1428,13 @@ model ReviewRunAuthorization {
 }
 
 model ReviewRunGatewayAllocationExecution {
-  authorizationId String
-  allocationId String
+  authorizationId               String
+  allocationId                  String
   gatewayExecutionCanonicalJson String
-  createdAt DateTime @default(now())
-  cleanupCompletedAt DateTime?
-  providerQuotaExhaustedAt DateTime?
-  authorization ReviewRunAuthorization @relation(fields: [authorizationId], references: [authorizationId], onDelete: Cascade, onUpdate: NoAction)
+  createdAt                     DateTime               @default(now())
+  cleanupCompletedAt            DateTime?
+  providerQuotaExhaustedAt      DateTime?
+  authorization                 ReviewRunAuthorization @relation(fields: [authorizationId], references: [authorizationId], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([authorizationId, allocationId])
   @@index([cleanupCompletedAt, authorizationId])
@@ -1855,7 +1949,7 @@ model HostedHistoricalScopePolicy {
 }
 
 model HostedHistoricalUnknownScope {
-  id                            String @id
+  id                            String                       @id
   githubRepositoryId            BigInt
   pullRequestNumber             Int
   headSha                       String
@@ -1874,8 +1968,8 @@ model HostedHistoricalUnknownScope {
   sourceBindingRevision         BigInt
   sourceRuntimeAuthzEpoch       BigInt?
   sourceDatabaseIncarnation     String?
-  sourceRelayId                 String @unique
-  sourceAttemptId               String? @unique
+  sourceRelayId                 String                       @unique
+  sourceAttemptId               String?                      @unique
   cohort                        String
   receiptDigest                 String
   aliases                       HostedHistoricalScopeAlias[]
@@ -2212,50 +2306,50 @@ model HostedCodexRepositoryBinding {
 }
 
 model HostedCodexInvocationGrant {
-  id                        String                           @id @default(cuid())
-  authorityKind             String                           @default("v1_comment")
-  v4TurnKey                 String?                          @unique
-  v4ScopeHash               String?
-  invocationId              String                           @unique
-  workspaceId               String
-  poolId                    String
-  repositoryConnectionId    String
-  repositoryBindingId       String
-  activeAccountId           String
-  primaryAccountId          String
-  backupAccountId           String?
-  reviewRequestId           String
-  providerInvocationKey     String
+  id                           String                           @id @default(cuid())
+  authorityKind                String                           @default("v1_comment")
+  v4TurnKey                    String?                          @unique
+  v4ScopeHash                  String?
+  invocationId                 String                           @unique
+  workspaceId                  String
+  poolId                       String
+  repositoryConnectionId       String
+  repositoryBindingId          String
+  activeAccountId              String
+  primaryAccountId             String
+  backupAccountId              String?
+  reviewRequestId              String
+  providerInvocationKey        String
   historicalGithubRepositoryId BigInt?
   historicalPullRequestNumber  Int?
   historicalHeadSha            String?
-  runId                     String
-  runAttempt                Int
-  model                     String
-  policyVersion             String
-  policyFingerprint         String
-  runtimeConfigVersion      Int
-  bindingRevision           BigInt
-  authzEpoch                BigInt
-  runtimeAuthzEpoch         BigInt?
-  capabilityTokenHash       String                           @unique
-  status                    HostedCodexInvocationGrantStatus @default(issued)
-  issuedAt                  DateTime                         @default(now())
-  expiresAt                 DateTime
-  maxRequests               Int
-  maxConcurrentRequests     Int
-  maxRequestBytes           Int
-  maxResponseBytes          Int                              @default(8000000)
-  maxOutputTokens           Int                              @default(32768)
-  requestCount              Int                              @default(0)
-  inFlight                  Int                              @default(0)
-  firstSuccessfulResponseAt DateTime?
-  failoverCount             Int                              @default(0)
-  failoverRequestId         String?                          @unique
-  revision                  BigInt                           @default(1)
-  revokedAt                 DateTime?
-  createdAt                 DateTime                         @default(now())
-  updatedAt                 DateTime                         @updatedAt
+  runId                        String
+  runAttempt                   Int
+  model                        String
+  policyVersion                String
+  policyFingerprint            String
+  runtimeConfigVersion         Int
+  bindingRevision              BigInt
+  authzEpoch                   BigInt
+  runtimeAuthzEpoch            BigInt?
+  capabilityTokenHash          String                           @unique
+  status                       HostedCodexInvocationGrantStatus @default(issued)
+  issuedAt                     DateTime                         @default(now())
+  expiresAt                    DateTime
+  maxRequests                  Int
+  maxConcurrentRequests        Int
+  maxRequestBytes              Int
+  maxResponseBytes             Int                              @default(8000000)
+  maxOutputTokens              Int                              @default(32768)
+  requestCount                 Int                              @default(0)
+  inFlight                     Int                              @default(0)
+  firstSuccessfulResponseAt    DateTime?
+  failoverCount                Int                              @default(0)
+  failoverRequestId            String?                          @unique
+  revision                     BigInt                           @default(1)
+  revokedAt                    DateTime?
+  createdAt                    DateTime                         @default(now())
+  updatedAt                    DateTime                         @updatedAt
 
   binding                  HostedCodexRepositoryBinding         @relation(fields: [repositoryBindingId, workspaceId, poolId, repositoryConnectionId, bindingRevision], references: [id, workspaceId, poolId, repositoryConnectionId, revision], onDelete: Restrict, map: "HostedCodexInvocationGrant_binding_tenant_fkey")
   account                  HostedCodexAccount                   @relation("HostedCodexGrantAccount", fields: [activeAccountId, workspaceId, poolId], references: [id, workspaceId, poolId], onDelete: Restrict, map: "HostedCodexInvocationGrant_account_tenant_fkey")
@@ -2343,24 +2437,26 @@ model HostedCodexUpstreamEffectAttempt {
   @@index([workspaceId, poolId, accountId, state], map: "HostedCodexUpstreamEffectAttempt_account_idx")
 }
 
-/** Sticky logical turn record survives grant replacement and unknown effect recovery. */
+/**
+ * Sticky logical turn record survives grant replacement and unknown effect recovery.
+ */
 model HostedCodexV4RelayTurn {
-  logicalTurnKey  String   @id
-  scopeHash       String
-  scopeCanonical  String   @db.Text
-  expiresAt       DateTime
-  maxRequests     Int
-  maxRequestBytes Int
+  logicalTurnKey   String                      @id
+  scopeHash        String
+  scopeCanonical   String                      @db.Text
+  expiresAt        DateTime
+  maxRequests      Int
+  maxRequestBytes  Int
   maxResponseBytes Int
-  maxOutputTokens Int
-  authorizationId String
-  investigationId String
-  turnId          String
-  state           String   @default("open")
-  unknownAt       DateTime?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  grant           HostedCodexInvocationGrant?
+  maxOutputTokens  Int
+  authorizationId  String
+  investigationId  String
+  turnId           String
+  state            String                      @default("open")
+  unknownAt        DateTime?
+  createdAt        DateTime                    @default(now())
+  updatedAt        DateTime                    @updatedAt
+  grant            HostedCodexInvocationGrant?
 
   @@unique([investigationId, turnId], map: "HostedCodexV4RelayTurn_scope_key")
   @@index([state, unknownAt], map: "HostedCodexV4RelayTurn_state_unknown_idx")
@@ -2463,21 +2559,21 @@ model HostedCodexGenerationReceipt {
 }
 
 model HostedCodexDeviceLogin {
-  id              String                       @id
-  workspaceId     String
-  actor           String
-  label           String
-  priority        Int
-  userCode        String
-  verificationUrl String
-  deviceAuthId    String?
-  targetAccountId String?
-  targetGeneration BigInt?
+  id                  String                       @id
+  workspaceId         String
+  actor               String
+  label               String
+  priority            Int
+  userCode            String
+  verificationUrl     String
+  deviceAuthId        String?
+  targetAccountId     String?
+  targetGeneration    BigInt?
   targetHealthVersion BigInt?
-  status          HostedCodexDeviceLoginStatus @default(pending)
-  expiresAt       DateTime
-  createdAt       DateTime                     @default(now())
-  updatedAt       DateTime                     @updatedAt
+  status              HostedCodexDeviceLoginStatus @default(pending)
+  expiresAt           DateTime
+  createdAt           DateTime                     @default(now())
+  updatedAt           DateTime                     @updatedAt
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
 
@@ -3197,27 +3293,27 @@ model ConflictReviewPostingIntent {
 }
 
 model WorkflowProvisioning {
-  id                 String                     @id @default(cuid())
-  attemptId          String                     @default(cuid())
-  revision           Int                        @default(0)
-  installationId     String?
-  workspaceId        String
-  repositoryId       String
-  status             WorkflowProvisioningStatus @default(not_started)
-  branch             String
-  workflowPath       String
-  workflowStyle      String                     @default("explicit")
-  actionVersion      String
-  pullRequestHeadSha String?
-  pullRequestUrl     String?
-  errorMessage       String?
+  id                           String                     @id @default(cuid())
+  attemptId                    String                     @default(cuid())
+  revision                     Int                        @default(0)
+  installationId               String?
+  workspaceId                  String
+  repositoryId                 String
+  status                       WorkflowProvisioningStatus @default(not_started)
+  branch                       String
+  workflowPath                 String
+  workflowStyle                String                     @default("explicit")
+  actionVersion                String
+  pullRequestHeadSha           String?
+  pullRequestUrl               String?
+  errorMessage                 String?
   // What the current attempt's workflow and the workflow last confirmed
   // installed are rendered for (transport plus provider kinds, e.g.
   // ci_secrets+claude). NULL means unknown (rows before 000145).
   attemptWorkflowRequirement   String?
   installedWorkflowRequirement String?
-  createdAt          DateTime                   @default(now())
-  updatedAt          DateTime                   @updatedAt
+  createdAt                    DateTime                   @default(now())
+  updatedAt                    DateTime                   @updatedAt
 
   workspace  Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   repository RepositoryConnection @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
@@ -3228,34 +3324,34 @@ model WorkflowProvisioning {
 }
 
 model OrgRulesetProvisioning {
-  id                       String                       @id @default(cuid())
-  workspaceId              String
-  installationId           String
-  githubInstallationId     BigInt
-  organizationLogin        String
-  revision                 Int                          @default(1)
-  status                   OrgRulesetProvisioningStatus @default(requested)
-  scope                    OrgRulesetScope
-  enforcement              OrgRulesetEnforcement
-  sourceRepositoryId       String?
-  sourceGithubRepositoryId BigInt?
-  sourceRepositoryFullName String?
-  sourceWorkflowPath       String
-  sourceWorkflowRef        String
-  sourceWorkflowSha        String?
-  rulesetId                BigInt?
-  rulesetUrl               String?
+  id                               String                       @id @default(cuid())
+  workspaceId                      String
+  installationId                   String
+  githubInstallationId             BigInt
+  organizationLogin                String
+  revision                         Int                          @default(1)
+  status                           OrgRulesetProvisioningStatus @default(requested)
+  scope                            OrgRulesetScope
+  enforcement                      OrgRulesetEnforcement
+  sourceRepositoryId               String?
+  sourceGithubRepositoryId         BigInt?
+  sourceRepositoryFullName         String?
+  sourceWorkflowPath               String
+  sourceWorkflowRef                String
+  sourceWorkflowSha                String?
+  rulesetId                        BigInt?
+  rulesetUrl                       String?
   pendingRulesetCreateOrganization String?
-  pendingRemoteAttemptId String?
-  targetRepositoryIds      Json
-  safeErrorCode            String?
-  safeErrorSummary         String?
-  requestedBy              String
-  requestedAt              DateTime
-  lastAttemptAt            DateTime?
-  configuredAt             DateTime?
-  createdAt                DateTime                     @default(now())
-  updatedAt                DateTime                     @updatedAt
+  pendingRemoteAttemptId           String?
+  targetRepositoryIds              Json
+  safeErrorCode                    String?
+  safeErrorSummary                 String?
+  requestedBy                      String
+  requestedAt                      DateTime
+  lastAttemptAt                    DateTime?
+  configuredAt                     DateTime?
+  createdAt                        DateTime                     @default(now())
+  updatedAt                        DateTime                     @updatedAt
 
   workspace        Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   installation     GitHubInstallation    @relation(fields: [installationId], references: [id], onDelete: Cascade)
@@ -3309,14 +3405,14 @@ model GitHubWebhookDelivery {
 // Preparation for effect-level fencing. A fence row is created only by the
 // new protocol; its absence must never authorize takeover of legacy processing.
 model GitHubWebhookFence {
-  deliveryId String                @id
-  ownerHash  String
-  appIdentityHash String
-  generation BigInt
-  leaseUntil DateTime              @db.Timestamptz(3)
+  deliveryId          String                @id
+  ownerHash           String
+  appIdentityHash     String
+  generation          BigInt
+  leaseUntil          DateTime              @db.Timestamptz(3)
   effectTransactionId BigInt?
-  signatureHash String?
-  delivery   GitHubWebhookDelivery @relation(fields: [deliveryId], references: [deliveryId], onDelete: Cascade)
+  signatureHash       String?
+  delivery            GitHubWebhookDelivery @relation(fields: [deliveryId], references: [deliveryId], onDelete: Cascade)
 }
 
 model OutboxEvent {
@@ -3343,14 +3439,14 @@ model OutboxEvent {
   occurredAt           DateTime
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @default(now()) @updatedAt
+  // 000165: partial latest-request index for installation.sync_requested v1:
+  // (aggregateId, createdAt DESC, id DESC). Other event types are not indexed.
 
   @@index([status, nextAttemptAt])
   @@index([status, claimUntil])
   @@index([workspaceId, status])
   @@index([repositoryId, status])
   @@index([type, version, status])
-  // 000165: partial latest-request index for installation.sync_requested v1:
-  // (aggregateId, createdAt DESC, id DESC). Other event types are not indexed.
 }
 
 model OutboxFencingControl {
@@ -3408,7 +3504,7 @@ model MemoryKnowledgeEntry {
 }
 
 model MemoryKnowledgeCommand {
-  id                      String   @id
+  id                      String    @id
   generation              String
   scopeKey                String
   workspaceId             String
@@ -3428,10 +3524,10 @@ model MemoryKnowledgeCommand {
   claimId                 String?
   claimUntil              DateTime?
   firstDispatchedAt       DateTime?
-  deliveryAttempt         Int      @default(0)
+  deliveryAttempt         Int       @default(0)
   cleanupReceiptId        String?
-  createdAt               DateTime @default(now())
-  updatedAt               DateTime @default(now()) @updatedAt
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @default(now()) @updatedAt
 
   @@unique([generation, scopeKey, entryId, revision])
   @@index([generation, scopeKey, entryId, state])
@@ -3450,8 +3546,8 @@ model MemoryKnowledgeBundleReceipt {
   expiresAt        DateTime
   createdAt        DateTime @default(now())
 
-  @@index([expiresAt])
   @@unique([authorizationId, snapshotHash])
+  @@index([expiresAt])
 }
 
 model MemoryKnowledgeMaintenanceFence {
@@ -3464,23 +3560,25 @@ model MemoryKnowledgeMaintenanceFence {
 
 // Bodyless, generation-independent source lineage. Raw source text is never stored.
 model MemoryAutomaticSource {
-  lineageKey String @id
+  lineageKey  String   @id
   workspaceId String
-  scopeKey String
-  state Json
-  updatedAt DateTime @default(now()) @updatedAt
+  scopeKey    String
+  state       Json
+  updatedAt   DateTime @default(now()) @updatedAt
+
   @@index([workspaceId, scopeKey])
 }
 
 model MemoryAutomaticEntry {
   generation String
-  scopeKey String
-  entryId String
+  scopeKey   String
+  entryId    String
   lineageKey String
-  cohortId String
-  epoch String
+  cohortId   String
+  epoch      String
   bodyDigest String
-  ownership String
+  ownership  String
+
   @@id([generation, scopeKey, entryId])
   @@index([lineageKey, cohortId])
 }
@@ -3525,9 +3623,9 @@ model MemoryItem {
   indexState          MemoryIndexState     @default(index_pending)
   indexVersion        Int?
 
-  workspace   Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  repository  RepositoryConnection? @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
-  user        User?                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace  Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  repository RepositoryConnection? @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  user       User?                 @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId, scope, status, updatedAt])
   @@index([workspaceId, repositoryId, status, updatedAt])
@@ -3541,7 +3639,7 @@ model MemoryItem {
 // Derived search lifecycle metadata deliberately survives canonical cascades.
 // Never add memory bodies, queries, credentials or provider errors to this model.
 model MemoryProjectionReceipt {
-  id               String   @id @default(uuid())
+  id               String    @id @default(uuid())
   indexIdentity    String
   workspaceId      String
   memoryItemId     String
@@ -3550,15 +3648,15 @@ model MemoryProjectionReceipt {
   scope            String
   bodyVersion      Int
   bodyHash         String
-  sequenceOrdinal  Int      @unique @default(autoincrement())
-  state            String   @default("reserved")
+  sequenceOrdinal  Int       @unique @default(autoincrement())
+  state            String    @default("reserved")
   remoteDocumentId String?
-  deleteRequested  Boolean  @default(false)
-  nextAttemptAt    DateTime @default(now())
+  deleteRequested  Boolean   @default(false)
+  nextAttemptAt    DateTime  @default(now())
   lastErrorCode    String?
   retiredAt        DateTime?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @default(now()) @updatedAt
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @default(now()) @updatedAt
 
   @@unique([indexIdentity, workspaceId, memoryItemId, bodyVersion, bodyHash], map: "MemoryProjectionReceipt_revision_key")
   @@index([indexIdentity, state, nextAttemptAt], map: "MemoryProjectionReceipt_due_idx")
@@ -4469,10 +4567,10 @@ model SdkGrowthAuthorityRecord {
 
 // Complete immutable canonical authority epochs, independent of receipt fences.
 model SdkGrowthCurrentAuthority {
-  scopeKey String                    @id
-  epoch    BigInt
+  scopeKey     String                    @id
+  epoch        BigInt
   lastWriteXid BigInt?
-  bindings SdkGrowthBindingVersion[]
+  bindings     SdkGrowthBindingVersion[]
 }
 
 // Append-only G1 administrative facts, written with an authority epoch advance.
@@ -4481,18 +4579,18 @@ model SdkGrowthApprovalFact {
   epoch                BigInt
   action               String
   approvalEpoch        BigInt?
-  proposalReference    String?   @db.VarChar(256)
-  credentialId         String    @db.VarChar(64)
+  proposalReference    String?                      @db.VarChar(256)
+  credentialId         String                       @db.VarChar(64)
   credentialGeneration BigInt
-  bindingDigest        String    @db.VarChar(71)
-  decisionDigest       String    @db.VarChar(71)
+  bindingDigest        String                       @db.VarChar(71)
+  decisionDigest       String                       @db.VarChar(71)
   record               Json?
-  v3ManifestId         String?   @db.VarChar(64)
-  recordedAt           DateTime  @default(now()) @db.Timestamptz(6)
-  owner                SdkGrowthOwnerVersion @relation(fields: [scopeKey, epoch], references: [scopeKey, epoch], onDelete: Restrict, onUpdate: NoAction)
-  credential           SdkGrowthOperatorCredential @relation(fields: [credentialId], references: [credentialId], onDelete: Restrict, onUpdate: NoAction)
-  approval             SdkGrowthApprovalFact? @relation("SdkGrowthApprovalRevocations", fields: [scopeKey, approvalEpoch], references: [scopeKey, epoch], onDelete: Restrict, onUpdate: NoAction)
-  revocations          SdkGrowthApprovalFact[] @relation("SdkGrowthApprovalRevocations")
+  v3ManifestId         String?                      @db.VarChar(64)
+  recordedAt           DateTime                     @default(now()) @db.Timestamptz(6)
+  owner                SdkGrowthOwnerVersion        @relation(fields: [scopeKey, epoch], references: [scopeKey, epoch], onDelete: Restrict, onUpdate: NoAction)
+  credential           SdkGrowthOperatorCredential  @relation(fields: [credentialId], references: [credentialId], onDelete: Restrict, onUpdate: NoAction)
+  approval             SdkGrowthApprovalFact?       @relation("SdkGrowthApprovalRevocations", fields: [scopeKey, approvalEpoch], references: [scopeKey, epoch], onDelete: Restrict, onUpdate: NoAction)
+  revocations          SdkGrowthApprovalFact[]      @relation("SdkGrowthApprovalRevocations")
   v3Manifest           SdkGrowthV3ApprovedManifest? @relation(fields: [v3ManifestId], references: [manifestId], onDelete: Restrict, onUpdate: NoAction)
 
   @@id([scopeKey, epoch])
@@ -4500,22 +4598,22 @@ model SdkGrowthApprovalFact {
 }
 
 model SdkGrowthV3ApprovedManifest {
-  manifestId                   String   @id @db.VarChar(64)
+  manifestId                   String                  @id @db.VarChar(64)
   scopeKey                     String
   epoch                        BigInt
-  manifestVersion              Int      @default(1)
+  manifestVersion              Int                     @default(1)
   manifestWire                 Bytes
   manifestByteLength           Int
-  manifestSha256               String   @db.VarChar(71)
+  manifestSha256               String                  @db.VarChar(71)
   requestWire                  Bytes
   requestByteLength            Int
-  requestWireSha256            String   @db.VarChar(71)
+  requestWireSha256            String                  @db.VarChar(71)
   validationEvidenceWire       Bytes
   validationEvidenceByteLength Int
-  validationEvidenceSha256     String   @db.VarChar(71)
-  toolArtifactId               String   @db.VarChar(64)
-  recordedAt                   DateTime @default(now()) @db.Timestamptz(6)
-  owner                        SdkGrowthOwnerVersion @relation(fields: [scopeKey, epoch], references: [scopeKey, epoch], onDelete: Restrict, onUpdate: NoAction)
+  validationEvidenceSha256     String                  @db.VarChar(71)
+  toolArtifactId               String                  @db.VarChar(64)
+  recordedAt                   DateTime                @default(now()) @db.Timestamptz(6)
+  owner                        SdkGrowthOwnerVersion   @relation(fields: [scopeKey, epoch], references: [scopeKey, epoch], onDelete: Restrict, onUpdate: NoAction)
   toolArtifact                 SdkGrowthV3ToolArtifact @relation(fields: [toolArtifactId], references: [artifactId], onDelete: Restrict, onUpdate: NoAction)
   approvalFacts                SdkGrowthApprovalFact[]
 
@@ -4525,18 +4623,18 @@ model SdkGrowthV3ApprovedManifest {
 // Dormant G1 operator identity. Only a verifier is durable; later authority
 // mutations must lock and recheck credential generation and disabled state.
 model SdkGrowthOperatorCredential {
-  credentialId       String   @id @db.VarChar(64)
+  credentialId       String                  @id @db.VarChar(64)
   generation         BigInt
-  verifierSha256     String   @db.VarChar(64)
-  disabled           Boolean  @default(true)
+  verifierSha256     String                  @db.VarChar(64)
+  disabled           Boolean                 @default(true)
   expiresAtMs        BigInt
-  tenantId           String   @db.VarChar(256)
-  repositoryId       String   @db.VarChar(256)
+  tenantId           String                  @db.VarChar(256)
+  repositoryId       String                  @db.VarChar(256)
   pullRequest        BigInt
-  githubRepositoryId String   @db.VarChar(256)
-  installationId     String   @db.VarChar(256)
-  issuer             String   @db.VarChar(256)
-  subject            String   @db.VarChar(256)
+  githubRepositoryId String                  @db.VarChar(256)
+  installationId     String                  @db.VarChar(256)
+  issuer             String                  @db.VarChar(256)
+  subject            String                  @db.VarChar(256)
   allowedOperations  String[]
   approvalFacts      SdkGrowthApprovalFact[]
 
@@ -4544,12 +4642,12 @@ model SdkGrowthOperatorCredential {
 }
 
 model SdkGrowthBindingVersion {
-  scopeKey String
-  epoch    BigInt
-  binding  Json
+  scopeKey     String
+  epoch        BigInt
+  binding      Json
   lastWriteXid BigInt?
-  current  SdkGrowthCurrentAuthority @relation(fields: [scopeKey], references: [scopeKey], onDelete: Restrict, onUpdate: NoAction)
-  owner    SdkGrowthOwnerVersion?
+  current      SdkGrowthCurrentAuthority @relation(fields: [scopeKey], references: [scopeKey], onDelete: Restrict, onUpdate: NoAction)
+  owner        SdkGrowthOwnerVersion?
 
   @@id([scopeKey, epoch])
 }
@@ -4563,7 +4661,7 @@ model SdkGrowthOwnerVersion {
   verifierActive     Boolean
   reason             String
   lastWriteXid       BigInt?
-  binding            SdkGrowthBindingVersion @relation(fields: [scopeKey, epoch], references: [scopeKey, epoch], onDelete: Restrict, onUpdate: NoAction)
+  binding            SdkGrowthBindingVersion      @relation(fields: [scopeKey, epoch], references: [scopeKey, epoch], onDelete: Restrict, onUpdate: NoAction)
   approvalFact       SdkGrowthApprovalFact?
   v3Manifest         SdkGrowthV3ApprovedManifest?
 
@@ -4638,66 +4736,66 @@ model SdkGrowthPublicationEffect {
 
 // Verifier-owned immutable producer custody. The authority API has read access only.
 model SdkGrowthVerifierAssignment {
-  assignmentId String    @id
-  jobKey       String    @db.VarChar(64)
-  execution    Json
-  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
-  expiresAt    DateTime  @db.Timestamptz(3)
-  revokedAt    DateTime? @db.Timestamptz(3)
-  efToolArtifactId String? @db.VarChar(64)
-  efToolArtifact SdkGrowthV3ToolArtifact? @relation(fields: [efToolArtifactId], references: [artifactId], onDelete: Restrict, onUpdate: Restrict)
+  assignmentId     String                   @id
+  jobKey           String                   @db.VarChar(64)
+  execution        Json
+  createdAt        DateTime                 @default(now()) @db.Timestamptz(3)
+  expiresAt        DateTime                 @db.Timestamptz(3)
+  revokedAt        DateTime?                @db.Timestamptz(3)
+  efToolArtifactId String?                  @db.VarChar(64)
+  efToolArtifact   SdkGrowthV3ToolArtifact? @relation(fields: [efToolArtifactId], references: [artifactId], onDelete: Restrict, onUpdate: Restrict)
+  // SQL migration has a partial unique index on jobKey WHERE revokedAt IS NULL.
 
   @@index([expiresAt], map: "SdkGrowthVerifierAssignment_expires_idx")
-  // SQL migration has a partial unique index on jobKey WHERE revokedAt IS NULL.
 }
 
 model SdkGrowthV3ToolArtifact {
-  artifactId                  String   @id @db.VarChar(64)
-  packageName                 String   @db.VarChar(128)
-  packageVersion              String   @db.VarChar(128)
-  sourceCommit                String   @db.VarChar(40)
-  sourceTree                  String   @db.VarChar(40)
-  installedDistributionDigest String   @db.VarChar(71)
-  provenanceKind              String   @db.VarChar(32)
+  artifactId                  String                        @id @db.VarChar(64)
+  packageName                 String                        @db.VarChar(128)
+  packageVersion              String                        @db.VarChar(128)
+  sourceCommit                String                        @db.VarChar(40)
+  sourceTree                  String                        @db.VarChar(40)
+  installedDistributionDigest String                        @db.VarChar(71)
+  provenanceKind              String                        @db.VarChar(32)
   archive                     Bytes
   archiveByteLength           Int
-  archiveSha256               String   @db.VarChar(71)
-  archiveSha512Sri            String   @db.VarChar(128)
-  recordedAt                  DateTime @default(now()) @db.Timestamptz(6)
+  archiveSha256               String                        @db.VarChar(71)
+  archiveSha512Sri            String                        @db.VarChar(128)
+  recordedAt                  DateTime                      @default(now()) @db.Timestamptz(6)
   assignments                 SdkGrowthVerifierAssignment[]
   manifests                   SdkGrowthV3ApprovedManifest[]
 }
 
 model SdkGrowthVerifierEvidence {
-  evidenceId                   String   @id
-  tenantId                    String   @db.VarChar(256)
-  repositoryId                String   @db.VarChar(256)
+  evidenceId                  String                             @id
+  tenantId                    String                             @db.VarChar(256)
+  repositoryId                String                             @db.VarChar(256)
   pullRequest                 BigInt
-  githubRepositoryId          String   @db.VarChar(256)
-  installationId              String   @db.VarChar(256)
-  subject                     String   @db.VarChar(256)
-  runId                       String   @db.VarChar(256)
-  runAttempt                  String   @db.VarChar(256)
-  verifierRevision            String   @db.VarChar(40)
-  sourceCommit                String   @db.VarChar(40)
-  sourceTree                  String   @db.VarChar(40)
+  githubRepositoryId          String                             @db.VarChar(256)
+  installationId              String                             @db.VarChar(256)
+  subject                     String                             @db.VarChar(256)
+  runId                       String                             @db.VarChar(256)
+  runAttempt                  String                             @db.VarChar(256)
+  verifierRevision            String                             @db.VarChar(40)
+  sourceCommit                String                             @db.VarChar(40)
+  sourceTree                  String                             @db.VarChar(40)
   sourceBinding               Json?
   producer                    String
-  candidateWritable           Boolean  @default(false)
+  candidateWritable           Boolean                            @default(false)
   authorityBinding            Json
   candidateArchive            Bytes
-  candidateArchiveSha256      String   @db.VarChar(71)
-  candidateArchiveSha512Sri   String   @db.VarChar(95)
+  candidateArchiveSha256      String                             @db.VarChar(71)
+  candidateArchiveSha512Sri   String                             @db.VarChar(95)
   releasedArchive             Bytes
-  releasedArchiveSha256       String   @db.VarChar(71)
-  releasedArchiveSha512Sri    String   @db.VarChar(95)
+  releasedArchiveSha256       String                             @db.VarChar(71)
+  releasedArchiveSha512Sri    String                             @db.VarChar(95)
   toolArchive                 Bytes
-  toolArchiveSha256           String   @db.VarChar(71)
-  toolArchiveSha512Sri        String   @db.VarChar(95)
+  toolArchiveSha256           String                             @db.VarChar(71)
+  toolArchiveSha512Sri        String                             @db.VarChar(95)
   installedDistributionWire   Bytes
-  installedDistributionDigest String   @db.VarChar(71)
-  createdAt                    DateTime @default(now()) @db.Timestamptz(3)
-  reports                      SdkGrowthFinalizedReportEvidence[]
+  installedDistributionDigest String                             @db.VarChar(71)
+  createdAt                   DateTime                           @default(now()) @db.Timestamptz(3)
+  reports                     SdkGrowthFinalizedReportEvidence[]
 
   @@index([tenantId, repositoryId, pullRequest, runId, runAttempt], map: "SdkGrowthVerifierEvidence_execution_idx")
 }
@@ -4721,147 +4819,153 @@ model SdkGrowthFinalizedReportEvidence {
   phases            Json
   createdAt         DateTime                  @default(now()) @db.Timestamptz(3)
   evidence          SdkGrowthVerifierEvidence @relation(fields: [evidenceId], references: [evidenceId], onDelete: Restrict, onUpdate: Restrict)
-
 }
 
 // Explicit user-managed instructions. Repository skill bytes never enter these tables.
 model ReviewSkill {
-  catalogImports ReviewSkillImportCandidate[]
-  id String @id
+  catalogImports    ReviewSkillImportCandidate[]
+  id                String                       @id
   sourceWorkspaceId String
-  authorUserId String
+  authorUserId      String
   createOperationId String?
-  headRevisionId String
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime @default(now()) @db.Timestamptz(3)
-  deletedAt DateTime? @db.Timestamptz(3)
-  sourceWorkspace Workspace @relation(fields: [sourceWorkspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  headRevision ReviewSkillRevision @relation("ReviewSkillHead", fields: [headRevisionId, id], references: [id, skillId], onDelete: Restrict, onUpdate: Restrict)
-  revisions ReviewSkillRevision[] @relation("ReviewSkillRevisions")
-  grants ReviewSkillGrant[]
-  links ReviewSkillLink[]
-  bindings ReviewSkillBinding[]
-  @@index([sourceWorkspaceId, id])
+  headRevisionId    String
+  createdAt         DateTime                     @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime                     @default(now()) @db.Timestamptz(3)
+  deletedAt         DateTime?                    @db.Timestamptz(3)
+  sourceWorkspace   Workspace                    @relation(fields: [sourceWorkspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  headRevision      ReviewSkillRevision          @relation("ReviewSkillHead", fields: [headRevisionId, id], references: [id, skillId], onDelete: Restrict, onUpdate: Restrict)
+  revisions         ReviewSkillRevision[]        @relation("ReviewSkillRevisions")
+  grants            ReviewSkillGrant[]
+  links             ReviewSkillLink[]
+  bindings          ReviewSkillBinding[]
+
   @@unique([sourceWorkspaceId, authorUserId, createOperationId])
+  @@index([sourceWorkspaceId, id])
 }
 
 model ReviewSkillRevision {
-  id String @id
-  skillId String
+  id             String        @id
+  skillId        String
   revisionNumber Int
-  name String
-  description String
-  instructions String
-  contentDigest String @db.VarChar(71)
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  skill ReviewSkill @relation("ReviewSkillRevisions", fields: [skillId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  headFor ReviewSkill[] @relation("ReviewSkillHead")
+  name           String
+  description    String
+  instructions   String
+  contentDigest  String        @db.VarChar(71)
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+  skill          ReviewSkill   @relation("ReviewSkillRevisions", fields: [skillId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  headFor        ReviewSkill[] @relation("ReviewSkillHead")
+
   @@unique([id, skillId])
   @@unique([skillId, revisionNumber])
 }
 
 model ReviewSkillGrant {
-  skillId String
+  skillId                String
   destinationWorkspaceId String
-  grantedBy String
-  grantedAt DateTime @default(now()) @db.Timestamptz(3)
-  revokedAt DateTime? @db.Timestamptz(3)
-  version Int @default(1)
-  skill ReviewSkill @relation(fields: [skillId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  destinationWorkspace Workspace @relation(fields: [destinationWorkspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  grantedBy              String
+  grantedAt              DateTime    @default(now()) @db.Timestamptz(3)
+  revokedAt              DateTime?   @db.Timestamptz(3)
+  version                Int         @default(1)
+  skill                  ReviewSkill @relation(fields: [skillId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  destinationWorkspace   Workspace   @relation(fields: [destinationWorkspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
   @@id([skillId, destinationWorkspaceId])
   @@index([destinationWorkspaceId, skillId])
 }
 
 model ReviewSkillLink {
-  workspaceId String
-  skillId String
+  workspaceId          String
+  skillId              String
   acceptedGrantVersion Int
-  acceptedBy String
-  acceptedAt DateTime @default(now()) @db.Timestamptz(3)
-  unlinkedAt DateTime? @db.Timestamptz(3)
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  skill ReviewSkill @relation(fields: [skillId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  acceptedBy           String
+  acceptedAt           DateTime    @default(now()) @db.Timestamptz(3)
+  unlinkedAt           DateTime?   @db.Timestamptz(3)
+  workspace            Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  skill                ReviewSkill @relation(fields: [skillId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
   @@id([workspaceId, skillId])
 }
 
 model ReviewSkillBinding {
-  workspaceId String
+  workspaceId            String
   repositoryConnectionId String
-  skillId String
-  includePaths Json
-  excludePaths Json
-  generation String @default(dbgenerated("gen_random_uuid()::text"))
-  version Int @default(1)
-  repository RepositoryConnection @relation(fields: [repositoryConnectionId, workspaceId], references: [id, workspaceId], onDelete: Restrict, onUpdate: Restrict)
-  skill ReviewSkill @relation(fields: [skillId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  skillId                String
+  includePaths           Json
+  excludePaths           Json
+  generation             String               @default(dbgenerated("gen_random_uuid()::text"))
+  version                Int                  @default(1)
+  repository             RepositoryConnection @relation(fields: [repositoryConnectionId, workspaceId], references: [id, workspaceId], onDelete: Restrict, onUpdate: Restrict)
+  skill                  ReviewSkill          @relation(fields: [skillId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
   @@id([repositoryConnectionId, skillId])
   @@index([workspaceId, skillId])
 }
 
 model ReviewSkillRepositorySource {
-  repositoryConnectionId String @id
-  roots Json
-  version Int @default(1)
-  repository RepositoryConnection @relation(fields: [repositoryConnectionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  repositoryConnectionId String               @id
+  roots                  Json
+  version                Int                  @default(1)
+  repository             RepositoryConnection @relation(fields: [repositoryConnectionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 }
 
 model ReviewSkillImportCandidate {
-  id String @id
-  workspaceId String
-  actorUserId String
-  name String
-  description String
-  instructions String
-  canonicalText String
-  contentDigest String @db.VarChar(71)
-  sourceRepository String
-  sourceCommit String @db.VarChar(40)
-  sourcePath String
-  sourceDigest String @db.VarChar(71)
-  omittedFields Json
-  hasResources Boolean
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  expiresAt DateTime @db.Timestamptz(3)
-  importedSkillId String?
-  importedScanId String?
-  importIntentDigest String? @db.VarChar(71)
-  importedAt DateTime? @db.Timestamptz(3)
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  importedSkill ReviewSkill? @relation(fields: [importedSkillId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  scans ReviewSkillScan[] @relation("CatalogCandidateScans")
+  id                 String            @id
+  workspaceId        String
+  actorUserId        String
+  name               String
+  description        String
+  instructions       String
+  canonicalText      String
+  contentDigest      String            @db.VarChar(71)
+  sourceRepository   String
+  sourceCommit       String            @db.VarChar(40)
+  sourcePath         String
+  sourceDigest       String            @db.VarChar(71)
+  omittedFields      Json
+  hasResources       Boolean
+  createdAt          DateTime          @default(now()) @db.Timestamptz(3)
+  expiresAt          DateTime          @db.Timestamptz(3)
+  importedSkillId    String?
+  importedScanId     String?
+  importIntentDigest String?           @db.VarChar(71)
+  importedAt         DateTime?         @db.Timestamptz(3)
+  workspace          Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  importedSkill      ReviewSkill?      @relation(fields: [importedSkillId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  scans              ReviewSkillScan[] @relation("CatalogCandidateScans")
+
   @@unique([id, workspaceId, actorUserId])
   @@index([workspaceId, actorUserId, createdAt])
   @@index([expiresAt])
 }
 
 model ReviewSkillScan {
-  id String @id
-  workspaceId String
-  actorUserId String
-  candidateId String
-  operationId String
-  requestDigest String @db.VarChar(71)
-  contentDigest String @db.VarChar(71)
-  mode String
-  profile Json
-  profileFingerprint String @db.VarChar(71)
-  reuseOfScanId String?
-  status String
-  report Json?
-  budgetUnits Int
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  startedAt DateTime? @db.Timestamptz(3)
-  completedAt DateTime? @db.Timestamptz(3)
-  expiresAt DateTime @db.Timestamptz(3)
-  claimId String?
-  claimVersion BigInt?
-  claimUntil DateTime? @db.Timestamptz(3)
-  executionDeadlineAt DateTime? @db.Timestamptz(3)
-  slotUntil DateTime? @db.Timestamptz(3)
-  candidate ReviewSkillImportCandidate @relation("CatalogCandidateScans", fields: [candidateId, workspaceId, actorUserId], references: [id, workspaceId, actorUserId], onDelete: Restrict, onUpdate: Restrict)
-  reuseOf ReviewSkillScan? @relation("ScanReuse", fields: [reuseOfScanId, workspaceId, contentDigest, profileFingerprint], references: [id, workspaceId, contentDigest, profileFingerprint], onDelete: Restrict, onUpdate: Restrict)
-  reusedBy ReviewSkillScan[] @relation("ScanReuse")
+  id                  String                     @id
+  workspaceId         String
+  actorUserId         String
+  candidateId         String
+  operationId         String
+  requestDigest       String                     @db.VarChar(71)
+  contentDigest       String                     @db.VarChar(71)
+  mode                String
+  profile             Json
+  profileFingerprint  String                     @db.VarChar(71)
+  reuseOfScanId       String?
+  status              String
+  report              Json?
+  budgetUnits         Int
+  createdAt           DateTime                   @default(now()) @db.Timestamptz(3)
+  startedAt           DateTime?                  @db.Timestamptz(3)
+  completedAt         DateTime?                  @db.Timestamptz(3)
+  expiresAt           DateTime                   @db.Timestamptz(3)
+  claimId             String?
+  claimVersion        BigInt?
+  claimUntil          DateTime?                  @db.Timestamptz(3)
+  executionDeadlineAt DateTime?                  @db.Timestamptz(3)
+  slotUntil           DateTime?                  @db.Timestamptz(3)
+  candidate           ReviewSkillImportCandidate @relation("CatalogCandidateScans", fields: [candidateId, workspaceId, actorUserId], references: [id, workspaceId, actorUserId], onDelete: Restrict, onUpdate: Restrict)
+  reuseOf             ReviewSkillScan?           @relation("ScanReuse", fields: [reuseOfScanId, workspaceId, contentDigest, profileFingerprint], references: [id, workspaceId, contentDigest, profileFingerprint], onDelete: Restrict, onUpdate: Restrict)
+  reusedBy            ReviewSkillScan[]          @relation("ScanReuse")
+
   @@unique([workspaceId, actorUserId, operationId])
   @@unique([id, workspaceId, contentDigest, profileFingerprint])
   @@index([workspaceId, contentDigest, profileFingerprint, createdAt])
@@ -4875,7 +4979,7 @@ model ReviewContextConnection {
   revision         Int
   definition       Json
   encryptedSecrets String?  @db.Text
-  enabled          Boolean @default(true)
+  enabled          Boolean  @default(true)
   updatedAt        DateTime @default(now()) @updatedAt @db.Timestamptz(3)
 
   @@id([workspaceId, connectionId])
@@ -4884,163 +4988,177 @@ model ReviewContextConnection {
 // Provider usage facts are immutable. JSON holds only the versioned safe RR DTO.
 model UsageSourceFact {
   sourceInstance String
-  eventId String
-  revision Int
-  hash String
-  callId String
-  workspaceId String
-  fact Json
-  occurredAt DateTime @db.Timestamptz(3)
-  receivedAt DateTime @default(now()) @db.Timestamptz(3)
+  eventId        String
+  revision       Int
+  hash           String
+  callId         String
+  workspaceId    String
+  fact           Json
+  occurredAt     DateTime @db.Timestamptz(3)
+  receivedAt     DateTime @default(now()) @db.Timestamptz(3)
+
   @@id([sourceInstance, eventId, revision])
   @@index([callId])
   @@index([receivedAt])
 }
+
 model UsageCall {
-  callId String @id
-  workspaceId String
-  actorId String?
-  provider String
-  actualModel String?
-  route String
-  bindingId String?
-  runId String?
-  purpose String
-  occurredAt DateTime @db.Timestamptz(3)
+  callId       String   @id
+  workspaceId  String
+  actorId      String?
+  provider     String
+  actualModel  String?
+  route        String
+  bindingId    String?
+  runId        String?
+  purpose      String
+  occurredAt   DateTime @db.Timestamptz(3)
   identityHash String
-  projection Json
-  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  projection   Json
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
   @@index([workspaceId, occurredAt, provider, actualModel])
   @@index([workspaceId, actorId, occurredAt])
   @@index([occurredAt])
 }
+
 model UsageDedupeTombstone {
   sourceInstance String
-  eventId String
-  callId String
-  workspaceId String
-  identityHash String
-  lastRevision Int
-  lastHash String
+  eventId        String
+  callId         String
+  workspaceId    String
+  identityHash   String
+  lastRevision   Int
+  lastHash       String
   lastAcceptedAt DateTime @db.Timestamptz(3)
-  expiresAt DateTime @db.Timestamptz(3)
+  expiresAt      DateTime @db.Timestamptz(3)
+
   @@id([sourceInstance, eventId])
   @@index([expiresAt])
 }
+
 model UsageSourceCheckpoint {
-  failureCount Int @default(0)
-  nextAttemptAt DateTime? @db.Timestamptz(3)
+  failureCount   Int       @default(0)
+  nextAttemptAt  DateTime? @db.Timestamptz(3)
   deadLetteredAt DateTime? @db.Timestamptz(3)
-  lastErrorCode String?
-  sourceInstance String @id
-  workspaceId String
-  cursor String?
-  highWaterMark String?
-  fence BigInt @default(0)
-  leaseOwner String?
-  leaseUntil DateTime? @db.Timestamptz(3)
-  coveredFrom DateTime @db.Timestamptz(3)
-  asOf DateTime? @db.Timestamptz(3)
-  disabledAt DateTime? @db.Timestamptz(3)
+  lastErrorCode  String?
+  sourceInstance String    @id
+  workspaceId    String
+  cursor         String?
+  highWaterMark  String?
+  fence          BigInt    @default(0)
+  leaseOwner     String?
+  leaseUntil     DateTime? @db.Timestamptz(3)
+  coveredFrom    DateTime  @db.Timestamptz(3)
+  asOf           DateTime? @db.Timestamptz(3)
+  disabledAt     DateTime? @db.Timestamptz(3)
+
   @@index([workspaceId])
 }
+
 model UsageIngestionConflict {
-  id String @id
-  workspaceId String
+  id             String   @id
+  workspaceId    String
   sourceInstance String
-  eventId String
-  revision Int
-  code String
-  incomingHash String
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  eventId        String
+  revision       Int
+  code           String
+  incomingHash   String
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
   @@index([workspaceId, createdAt])
 }
+
 model ProviderUsageGrant {
-  purpose String @default("review")
-  bootstrapLeaseId String?
-  bootstrapScope Json?
-  actionSessionScope Json?
-  producerCoverage Json?
-  priceSnapshot Json?
-  githubInstallationId String?
-  repositoryFullName String?
-  artifactDeletedAt DateTime? @db.Timestamptz(3)
-  recoveryClaimToken String?
-  recoveryClaimUntil DateTime? @db.Timestamptz(3)
+  purpose               String    @default("review")
+  bootstrapLeaseId      String?
+  bootstrapScope        Json?
+  actionSessionScope    Json?
+  producerCoverage      Json?
+  priceSnapshot         Json?
+  githubInstallationId  String?
+  repositoryFullName    String?
+  artifactDeletedAt     DateTime? @db.Timestamptz(3)
+  recoveryClaimToken    String?
+  recoveryClaimUntil    DateTime? @db.Timestamptz(3)
   recoveryNextAttemptAt DateTime? @db.Timestamptz(3)
-  recoveredAt DateTime? @db.Timestamptz(3)
-  id String @id
-  tokenHash String @unique
-  workspaceId String
-  invocationId String
-  repositoryId String
-  runId String
-  runAttempt Int
-  authorizationId String
-  actorId String?
-  bindingId String?
-  producerDigest String
-  workflowIdentity String
-  jobIdentity String
-  publicKey String
-  issuedAt DateTime @db.Timestamptz(3)
-  expiresAt DateTime @db.Timestamptz(3)
-  closedAt DateTime? @db.Timestamptz(3)
-  revokedAt DateTime? @db.Timestamptz(3)
+  recoveredAt           DateTime? @db.Timestamptz(3)
+  id                    String    @id
+  tokenHash             String    @unique
+  workspaceId           String
+  invocationId          String
+  repositoryId          String
+  runId                 String
+  runAttempt            Int
+  authorizationId       String
+  actorId               String?
+  bindingId             String?
+  producerDigest        String
+  workflowIdentity      String
+  jobIdentity           String
+  publicKey             String
+  issuedAt              DateTime  @db.Timestamptz(3)
+  expiresAt             DateTime  @db.Timestamptz(3)
+  closedAt              DateTime? @db.Timestamptz(3)
+  revokedAt             DateTime? @db.Timestamptz(3)
+
   @@index([workspaceId, invocationId])
-  @@index([workspaceId,actorId])
-  @@index([revokedAt,artifactDeletedAt])
-  @@index([recoveredAt,recoveryNextAttemptAt])
-}
-model UsageUnattributedObservation {
-  nextResolutionAt DateTime @default(now()) @db.Timestamptz(3)
-  sourceInstance String
-  eventId String
-  revision Int
-  hash String
-  payload Json
-  workspaceId String?
-  observedAt DateTime @db.Timestamptz(3)
-  receivedAt DateTime @default(now()) @db.Timestamptz(3)
-  reason String
-  resolvedAt DateTime? @db.Timestamptz(3)
-  @@id([sourceInstance,eventId,revision])
-  @@index([receivedAt])
-  @@index([resolvedAt,nextResolutionAt])
+  @@index([workspaceId, actorId])
+  @@index([revokedAt, artifactDeletedAt])
+  @@index([recoveredAt, recoveryNextAttemptAt])
 }
 
+model UsageUnattributedObservation {
+  nextResolutionAt DateTime  @default(now()) @db.Timestamptz(3)
+  sourceInstance   String
+  eventId          String
+  revision         Int
+  hash             String
+  payload          Json
+  workspaceId      String?
+  observedAt       DateTime  @db.Timestamptz(3)
+  receivedAt       DateTime  @default(now()) @db.Timestamptz(3)
+  reason           String
+  resolvedAt       DateTime? @db.Timestamptz(3)
+
+  @@id([sourceInstance, eventId, revision])
+  @@index([receivedAt])
+  @@index([resolvedAt, nextResolutionAt])
+}
 
 // Durable compact statistics; deliberately independent of operational retention.
 model ReviewStatisticsCoverage {
-  id String @id
+  id          String   @id
   activatedAt DateTime @db.Timestamp(3)
 }
 
 model ReviewStatisticsReviewFact {
-  executionId String @id
-  workspaceId String
-  repositoryConnectionId String
+  executionId             String               @id
+  workspaceId             String
+  repositoryConnectionId  String
   scmRepositoryIdentityId String
-  pullRequestNumber Int
-  settledAt DateTime @db.Timestamp(3)
-  payloadHash String
-  repository RepositoryConnection @relation(fields: [repositoryConnectionId, workspaceId], references: [id, workspaceId], onDelete: Cascade, onUpdate: Restrict, map: "ReviewStatisticsReviewFact_repository_tenant_fkey")
+  pullRequestNumber       Int
+  settledAt               DateTime             @db.Timestamp(3)
+  payloadHash             String
+  repository              RepositoryConnection @relation(fields: [repositoryConnectionId, workspaceId], references: [id, workspaceId], onDelete: Cascade, onUpdate: Restrict, map: "ReviewStatisticsReviewFact_repository_tenant_fkey")
+
   @@index([workspaceId, settledAt, executionId], map: "statistics_review_workspace_time_idx")
   @@index([repositoryConnectionId, workspaceId], map: "statistics_review_repository_idx")
 }
 
 model ReviewStatisticsIssueFact {
-  id String @id
-  workspaceId String
-  repositoryConnectionId String
+  id                      String               @id
+  workspaceId             String
+  repositoryConnectionId  String
   scmRepositoryIdentityId String
-  pullRequestNumber Int
-  lineageId String
-  severity String
-  title String
-  caughtAt DateTime @db.Timestamp(3)
-  sourceExecutionId String
-  repository RepositoryConnection @relation(fields: [repositoryConnectionId, workspaceId], references: [id, workspaceId], onDelete: Cascade, onUpdate: Restrict, map: "ReviewStatisticsIssueFact_repository_tenant_fkey")
+  pullRequestNumber       Int
+  lineageId               String
+  severity                String
+  title                   String
+  caughtAt                DateTime             @db.Timestamp(3)
+  sourceExecutionId       String
+  repository              RepositoryConnection @relation(fields: [repositoryConnectionId, workspaceId], references: [id, workspaceId], onDelete: Cascade, onUpdate: Restrict, map: "ReviewStatisticsIssueFact_repository_tenant_fkey")
+
   @@unique([workspaceId, scmRepositoryIdentityId, pullRequestNumber, lineageId], map: "ReviewStatisticsIssueFact_lineage_key")
   @@index([workspaceId, caughtAt, id], map: "statistics_issue_workspace_time_idx")
   @@index([workspaceId, severity, caughtAt, id], map: "statistics_issue_severity_time_idx")
@@ -5052,36 +5170,36 @@ model ReviewStatisticsIssueFact {
 // V1 retains one companion request per slot. V2 accounts every model request
 // under the original run, including discovery, without storing provider bytes.
 model ReviewRunCompanionDispatchV1 {
-  authorizationId String
-  dispatchId String
-  role String
-  executionId String
-  workSlotId String
-  attemptOrdinal Int
-  dispatchVersion Int @default(1)
-  requestOrdinal Int @default(1)
-  leaseId String
-  fencingToken BigInt
-  preparedManifestKey String
+  authorizationId             String
+  dispatchId                  String
+  role                        String
+  executionId                 String
+  workSlotId                  String
+  attemptOrdinal              Int
+  dispatchVersion             Int       @default(1)
+  requestOrdinal              Int       @default(1)
+  leaseId                     String
+  fencingToken                BigInt
+  preparedManifestKey         String
   providerRequestEnvelopeHash String
-  routeIdentityHash String?
-  requestBytes Int?
-  maxOutputTokens Int?
-  terminalReceiptJson Json?
-  receiptTokenHash String? @unique(map: "ReviewRunModelDispatch_receipt_token_key")
-  forwardedAt DateTime?
-  nativeEffectState String?
-  nativeRetryProofJson Json?
-  retryOfDispatchId String?
-  nativeRequestRef String
-  state String
-  usageHash String?
-  resultHash String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  claimedAt DateTime
-  completedAt DateTime?
-  retainUntil DateTime
+  routeIdentityHash           String?
+  requestBytes                Int?
+  maxOutputTokens             Int?
+  terminalReceiptJson         Json?
+  receiptTokenHash            String?   @unique(map: "ReviewRunModelDispatch_receipt_token_key")
+  forwardedAt                 DateTime?
+  nativeEffectState           String?
+  nativeRetryProofJson        Json?
+  retryOfDispatchId           String?
+  nativeRequestRef            String
+  state                       String
+  usageHash                   String?
+  resultHash                  String?
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+  claimedAt                   DateTime
+  completedAt                 DateTime?
+  retainUntil                 DateTime
 
   @@id([authorizationId, dispatchId])
   @@unique([authorizationId, workSlotId, attemptOrdinal, requestOrdinal], map: "ReviewRunModelDispatch_scope_ordinal_key")
@@ -5091,42 +5209,41 @@ model ReviewRunCompanionDispatchV1 {
 
 // Compact target history deliberately outlives detailed publication receipts.
 model ReviewThreadResolutionGuardV1 {
-  workspaceId String
-  repositoryConnectionId String
+  workspaceId             String
+  repositoryConnectionId  String
   scmRepositoryIdentityId String
-  pullRequestNumber Int
-  threadId String
-  version Int @default(0)
-  confirmedFactJson Json?
-  pendingFactsJson Json?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  pullRequestNumber       Int
+  threadId                String
+  version                 Int      @default(0)
+  confirmedFactJson       Json?
+  pendingFactsJson        Json?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
 
   repositoryConnection RepositoryConnection @relation(fields: [repositoryConnectionId], references: [id], onDelete: Cascade)
 
   @@id([workspaceId, repositoryConnectionId, scmRepositoryIdentityId, pullRequestNumber, threadId])
 }
 
-
 model ReviewHistoryCoverage {
-  id String @id
+  id            String   @id
   coverageSince DateTime
 }
 
 model ReviewHistoryPullRequest {
-  id String @id
-  workspaceId String
-  scmRepositoryIdentityId String
-  pullRequestNumber Int
-  lastAllocatedRunSequence BigInt @default(0)
-  latestRootRequestId String?
-  latestRunSequence BigInt?
-  latestRequestedAt DateTime?
-  latestStatus String?
-  repositoryFullName String?
-  pullRequestTitle String?
-  sourceBaseUrl String?
-  projectedAt DateTime?
+  id                       String    @id
+  workspaceId              String
+  scmRepositoryIdentityId  String
+  pullRequestNumber        Int
+  lastAllocatedRunSequence BigInt    @default(0)
+  latestRootRequestId      String?
+  latestRunSequence        BigInt?
+  latestRequestedAt        DateTime?
+  latestStatus             String?
+  repositoryFullName       String?
+  pullRequestTitle         String?
+  sourceBaseUrl            String?
+  projectedAt              DateTime?
 
   @@unique([workspaceId, scmRepositoryIdentityId, pullRequestNumber])
   @@index([workspaceId, latestRequestedAt, id])
@@ -5136,29 +5253,29 @@ model ReviewHistoryPullRequest {
 }
 
 model ReviewHistoryRun {
-  rootRequestId String @id
-  pullRequestId String
-  workspaceId String
-  scmRepositoryIdentityId String
-  pullRequestNumber Int
+  rootRequestId                  String    @id
+  pullRequestId                  String
+  workspaceId                    String
+  scmRepositoryIdentityId        String
+  pullRequestNumber              Int
   originalRepositoryConnectionId String
-  runSequence BigInt
-  requestedAt DateTime
-  triggerKind String
-  headSha String
-  reviewRevisionHash String
-  repositoryFullName String?
-  pullRequestTitle String?
-  sourceBaseUrl String
-  boundExecutionId String?
-  boundDispatchAttempt Int?
-  selectedDispatchAttempt Int @default(0)
-  intentCursor Json?
-  executionCursor Json?
-  completionCursor Json?
-  status String?
-  projectedAt DateTime?
-  updatedAt DateTime
+  runSequence                    BigInt
+  requestedAt                    DateTime
+  triggerKind                    String
+  headSha                        String
+  reviewRevisionHash             String
+  repositoryFullName             String?
+  pullRequestTitle               String?
+  sourceBaseUrl                  String
+  boundExecutionId               String?
+  boundDispatchAttempt           Int?
+  selectedDispatchAttempt        Int       @default(0)
+  intentCursor                   Json?
+  executionCursor                Json?
+  completionCursor               Json?
+  status                         String?
+  projectedAt                    DateTime?
+  updatedAt                      DateTime
 
   @@unique([workspaceId, scmRepositoryIdentityId, pullRequestNumber, runSequence])
   @@index([workspaceId, pullRequestId, runSequence])
@@ -5166,16 +5283,61 @@ model ReviewHistoryRun {
 
 // Draft recovery custody only. No automatic GitHub redelivery is enabled.
 model GitHubWebhookRecoveryIntent {
-  appIdentityHash String
-  deliveryGuid String
+  appIdentityHash  String
+  deliveryGuid     String
   githubDeliveryId BigInt
-  eventName String
-  action String?
-  installationId BigInt?
-  payloadHash String
-  state String @default("prepared")
-  attemptHash String?
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime @default(now()) @db.Timestamptz(3)
+  eventName        String
+  action           String?
+  installationId   BigInt?
+  payloadHash      String
+  state            String   @default("prepared")
+  attemptHash      String?
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime @default(now()) @db.Timestamptz(3)
+
   @@id([appIdentityHash, deliveryGuid])
+}
+
+model CentralLifecycleFloor {
+  authorityId            String                  @db.VarChar(128)
+  authorityIncarnation   String                  @db.VarChar(128)
+  accountId              String                  @db.VarChar(128)
+  consumerId             String                  @db.VarChar(128)
+  accountRevision        BigInt
+  securityEpoch          BigInt
+  attachmentGeneration   BigInt
+  appliedAccountRevision BigInt?
+  eligibility            String?
+  statusAccountRevision  BigInt?
+  authenticationCutoff   DateTime?               @db.Timestamptz(3)
+  reattachmentCutoff     DateTime?               @db.Timestamptz(3)
+  statusObservedAt       DateTime?               @db.Timestamptz(3)
+  createdAt              DateTime                @db.Timestamptz(3)
+  factsRecordedAt        DateTime                @db.Timestamptz(3)
+  inbox                  CentralLifecycleInbox[]
+
+  @@id([authorityId, authorityIncarnation, accountId])
+  @@unique([authorityId, authorityIncarnation, accountId, consumerId], map: "CentralLifecycleFloor_consumer_key")
+}
+
+model CentralLifecycleInbox {
+  authorityId            String                @db.VarChar(128)
+  authorityIncarnation   String                @db.VarChar(128)
+  eventId                String                @db.VarChar(36)
+  accountId              String                @db.VarChar(128)
+  consumerId             String                @db.VarChar(128)
+  contractName           String
+  contractVersion        Int
+  kind                   String
+  accountRevision        BigInt
+  securityEpoch          BigInt
+  attachmentGeneration   BigInt
+  occurredAt             DateTime              @db.Timestamptz(3)
+  receivedAt             DateTime              @db.Timestamptz(3)
+  appliedAt              DateTime?             @db.Timestamptz(3)
+  appliedAccountRevision BigInt?
+  floor                  CentralLifecycleFloor @relation(fields: [authorityId, authorityIncarnation, accountId, consumerId], references: [authorityId, authorityIncarnation, accountId, consumerId], onDelete: Restrict, onUpdate: Restrict, map: "CentralLifecycleInbox_floor_fkey")
+
+  @@id([authorityId, authorityIncarnation, eventId])
+  @@index([authorityId, authorityIncarnation, consumerId, appliedAt, receivedAt], map: "CentralLifecycleInbox_pending_idx")
 }

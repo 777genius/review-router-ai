@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { NextAuthOptions, Session } from "next-auth";
 import type { ReviewSkillsRepositoryAccessPort } from "@reviewrouter/features-review-skills";
 
 const h = vi.hoisted(() => ({
@@ -6,7 +7,8 @@ const h = vi.hoisted(() => ({
   membership: vi.fn(),
   repositories: vi.fn(),
   identity: vi.fn(),
-  session: vi.fn(),
+  session: vi.fn<() => Promise<Pick<Session, "user"> | null>>(),
+  nativeExpirySeconds: 0,
   permission: vi.fn(),
   cachePermission: vi.fn(),
 }));
@@ -20,8 +22,38 @@ vi.mock("./prisma", () => ({
     userExternalIdentity: { findUnique: h.identity },
   }),
 }));
-vi.mock("next-auth", () => ({ getServerSession: h.session }));
+vi.mock("next-auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next-auth")>()),
+  async getServerSession(options: NextAuthOptions) {
+    const session = await h.session();
+    if (session === null) return null;
+    const callback = options.callbacks?.session;
+    if (callback === undefined) throw new Error("session_callback_missing");
+    // Run the real composition's callback before the public RSC expiry removal.
+    const projected = await callback({
+      session: {
+        ...session,
+        expires: new Date(
+          (h.nativeExpirySeconds + 86_400) * 1_000,
+        ).toISOString(),
+      },
+      token: {
+        exp: h.nativeExpirySeconds,
+        scmSessionId: "native-review-skills-session-generation",
+      },
+      user: {
+        id: "user-1",
+        email: "fixture@example.invalid",
+        emailVerified: null,
+      },
+      newSession: undefined,
+      trigger: "update",
+    });
+    return { user: projected.user };
+  },
+}));
 vi.mock("@reviewrouter/features-auth", () => ({
+  resolveGitHubUserAuthorizationAppSlug: () => "reviewrouter-test",
   readGitHubUserAuthorizationAuthority: async () => ({
     appSlug: "reviewrouter-test",
     revision: 0,
@@ -81,6 +113,7 @@ async function authorize(repositoryIds = ["repo-write", "repo-read"]) {
 describe("production Skills repository proof adapter", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    h.nativeExpirySeconds = Math.floor(Date.now() / 1_000) + 60;
     h.membership.mockResolvedValue({ role: "member" });
     h.repositories.mockResolvedValue([
       repository("repo-write"),

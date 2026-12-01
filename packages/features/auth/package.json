@@ -8,11 +8,26 @@
       "types": "./src/index.ts",
       "production": "./dist/index.js",
       "default": "./src/index.ts"
+    },
+    "./central-session": {
+      "types": "./src/central-session.ts",
+      "production": "./dist/central-session.js",
+      "default": "./src/central-session.ts"
+    },
+    "./github-connection": {
+      "types": "./src/github-connection.ts",
+      "production": "./dist/github-connection.js",
+      "default": "./src/github-connection.ts"
+    },
+    "./native/central-session-runtime": {
+      "types": "./src/native/central-session-runtime.ts",
+      "default": "./dist/native/central-session-runtime.js"
     }
   },
   "dependencies": {
     "@prisma/client": "7.9.0",
     "@reviewrouter/shared": "workspace:*",
+    "openid-client": "5.7.1",
     "zod": "^4.4.2"
   },
   "scripts": {

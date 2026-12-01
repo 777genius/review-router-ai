@@ -14,6 +14,7 @@ function fixture() {
   const tx = {
     $queryRaw: vi.fn().mockResolvedValue([{ locked: 1 }]),
     user: {
+      findUnique: vi.fn().mockResolvedValue({ id: user.id }),
       create: vi.fn().mockResolvedValue(user),
       update: vi.fn().mockResolvedValue(user),
       upsert: vi.fn().mockResolvedValue(user),
@@ -21,6 +22,9 @@ function fixture() {
     userExternalIdentity: {
       findUnique: vi.fn().mockResolvedValue(null),
       upsert: vi.fn().mockResolvedValue({ user }),
+    },
+    gitHubUserAuthorization: {
+      findFirst: vi.fn().mockResolvedValue(null),
     },
   };
   const prisma = {

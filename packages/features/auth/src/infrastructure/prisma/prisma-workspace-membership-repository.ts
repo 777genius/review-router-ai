@@ -1,68 +1,30 @@
-import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
-import type { AuthenticatedPrincipal } from "../../domain/authenticated-principal";
+import type { NativeIdentityLinkResult } from "../../domain/authenticated-principal";
 import type {
   WorkspaceMembership,
   WorkspaceMembershipRepositoryPort,
 } from "../../application/ports/workspace-membership-repository-port";
+import { ensurePersonalWorkspaceOwner } from "./personal-workspace";
 
 export class PrismaWorkspaceMembershipRepository implements WorkspaceMembershipRepositoryPort {
   constructor(private readonly prisma: PrismaClient) {}
 
   async ensurePersonalWorkspaceOwner(
-    principal: AuthenticatedPrincipal,
+    principal: NativeIdentityLinkResult,
   ): Promise<WorkspaceMembership> {
     const githubLogin =
       principal.provider === "github" ? (principal.githubLogin ?? null) : null;
-    return this.prisma.$transaction(async (tx) => {
-      // Lock the persisted stable authority, including when no P exists yet.
-      const users = await tx.$queryRaw<{ id: string }[]>`
-        SELECT "id" FROM "User" WHERE "id" = ${principal.userId} FOR UPDATE
-      `;
-      if (users.length !== 1)
-        throw new Error("personal_workspace_user_not_found");
-      const existing = await tx.workspace.findUnique({
-        where: { personalOwnerUserId: principal.userId },
-      });
-      const workspace = existing
-        ? await tx.workspace.update({
-            where: { id: existing.id },
-            data: { name: `@${principal.login}` },
-          })
-        : await tx.workspace.create({
-            data: {
-              personalOwnerUserId: principal.userId,
-              slug: `personal-${randomUUID()}`,
-              name: `@${principal.login}`,
-            },
-          });
-      const member = await tx.workspaceMember.upsert({
-        where: {
-          workspaceId_userId: {
-            workspaceId: workspace.id,
-            userId: principal.userId,
-          },
-        },
-        // Repeated login preserves an existing membership's actual role.
-        update: {},
-        create: {
-          workspaceId: workspace.id,
-          userId: principal.userId,
-          githubLogin,
-          role: "owner",
-        },
-      });
-      return {
-        workspaceId: workspace.id,
-        workspaceSlug: workspace.slug,
-        role: member.role,
-        source: "personal",
-      };
-    });
+    return this.prisma.$transaction((transaction) =>
+      ensurePersonalWorkspaceOwner(transaction, {
+        userId: principal.userId,
+        githubLogin,
+        name: `@${principal.login}`,
+      }),
+    );
   }
 
   async ensureGitHubUserInstallationWorkspaceOwners(
-    principal: AuthenticatedPrincipal,
+    principal: NativeIdentityLinkResult,
   ): Promise<readonly WorkspaceMembership[]> {
     if (principal.provider !== "github" || !principal.githubLogin) {
       return [];

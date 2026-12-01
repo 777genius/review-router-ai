@@ -9,8 +9,10 @@ export interface PrMonitorHost {
     readonly prisma: PrismaClient;
   }): Promise<{
     readonly userId: string;
-    readonly sourceProvider: "github" | "gitlab";
-    readonly externalUserId: string;
+    readonly sourceProvider: "github" | "gitlab" | null;
+    readonly externalUserId: string | null;
+    /** Private server-side session/binding identity, never serialized to the browser. */
+    readonly authorityKey?: string;
     readonly githubUserId: string | null;
   } | null>;
   loadRepository(input: {
