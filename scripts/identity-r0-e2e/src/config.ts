@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-export const identitySource = "0242fd2a3cbd963afd3fbec5c196e71a3a3f9217";
+export const identitySource = "96e1591f8f944d6fb6868918529ad3ae44a59e97";
 export const origin = "http://127.0.0.1:18184";
 export const issuer = "http://127.0.0.1:18080/realms/identity-r0-test";
 export const identityOrigin = "http://127.0.0.1:18183";
