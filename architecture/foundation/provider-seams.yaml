@@ -1015,6 +1015,31 @@ boundaries:
         - "@tanstack/react-query"
       builtins: []
       runtimeReferences: []
+  - id: private-query-scope.tests
+    roots:
+      - apps/web/src/private-query-scope/index.test.tsx
+    entrypoints: []
+    allow:
+      boundaries:
+        - "private-query-scope.public"
+      packages:
+        - "vitest"
+        - "@testing-library/react"
+        - "@tanstack/react-query"
+        - "react"
+      builtins: []
+      runtimeReferences: []
+    dependencyMode: development
+  - id: pr-monitor.client-domain
+    roots:
+      - apps/web/src/features/pr-monitor/domain
+    entrypoints:
+      - apps/web/src/features/pr-monitor/domain/limits.ts
+    allow:
+      boundaries: []
+      packages: []
+      builtins: []
+      runtimeReferences: []
   - id: pr-monitor.client-adapters
     roots:
       - apps/web/src/features/pr-monitor/adapters
@@ -1040,6 +1065,7 @@ boundaries:
     allow:
       boundaries:
         - "pr-monitor.client-adapters"
+        - "pr-monitor.client-domain"
         - "private-query-scope.public"
       packages:
         - "@pr-monitor/core"
