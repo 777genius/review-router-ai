@@ -46,7 +46,6 @@ const recoveryKey = (
     scope.workspaceId,
   ] as const;
 
-const markerGcTimeMs = 5 * 60_000;
 const activeSeedLeases = new WeakMap<QueryClient, Map<string, number>>();
 
 function seedLeaseId(scope: Identity): string {
@@ -79,17 +78,13 @@ function releaseSeed(client: QueryClient, scope: Identity): number {
 }
 
 function configureMarkerDefaults(client: QueryClient): void {
+  // Cached router seeds can outlive an unmount or any fixed TTL. Keep their
+  // boolean trust markers for the QueryClient lifetime, not the private data.
   // Prefix defaults avoid one QueryClient defaults entry per server-render UUID.
-  client.setQueryDefaults(["private-query-consumed-seed"], {
-    gcTime: markerGcTimeMs,
-  });
-  client.setQueryDefaults(["private-query-denied-seed"], {
-    gcTime: markerGcTimeMs,
-  });
+  client.setQueryDefaults(["private-query-consumed-seed"], { gcTime: Infinity });
+  client.setQueryDefaults(["private-query-denied-seed"], { gcTime: Infinity });
   client.setQueryDefaults(["private-query-had-denial"], { gcTime: Infinity });
-  client.setQueryDefaults(["private-query-recovery"], {
-    gcTime: markerGcTimeMs,
-  });
+  client.setQueryDefaults(["private-query-recovery"], { gcTime: Infinity });
 }
 
 /** Only trust markers and request lifetime; feature adapters own HTTP and query policy. */
@@ -117,8 +112,7 @@ export function usePrivateQueryScope(
     const scope = { namespace, actorId, workspaceId, seedId, effectiveAccess };
     configureMarkerDefaults(client);
     // Each mounted view owns a lease. Strict Mode replay and a same-tick remount
-    // acquire the next lease before the previous cleanup is allowed to retire
-    // this seed's data and one-shot markers.
+    // acquire the next lease before the previous cleanup retires private data.
     retainSeed(client, scope);
     client.setQueryData(consumedKey(scope), true);
     return () => {
@@ -128,8 +122,6 @@ export function usePrivateQueryScope(
         const queryKey = privateSeedKey(scope);
         void client.cancelQueries({ queryKey, type: "inactive" });
         client.removeQueries({ queryKey, type: "inactive" });
-        client.removeQueries({ queryKey: consumedKey(scope), exact: true });
-        client.removeQueries({ queryKey: deniedKey(scope), exact: true });
       });
     };
   }, [namespace, actorId, workspaceId, seedId, effectiveAccess, client]);

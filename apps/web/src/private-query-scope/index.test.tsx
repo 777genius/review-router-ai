@@ -1,14 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
-import {
-  QueryClient,
-  QueryClientProvider,
-} from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
-import {
-  privateSeedKey,
-  usePrivateQueryScope,
-} from "./index.ts";
+import { privateSeedKey, usePrivateQueryScope } from "./index.ts";
 
 const identity = {
   namespace: "pr-monitor" as const,
@@ -47,7 +41,7 @@ async function flushSeedCleanup() {
 }
 
 describe("private query seed marker lifecycle", () => {
-  it("keeps a same-tick remount protected and retires per-seed markers after the final lease", async () => {
+  it("keeps cached remounts untrusted while retiring private data after the final lease", async () => {
     const client = new QueryClient();
     const wrapper = wrapperFor(client);
     const first = renderHook(
@@ -69,13 +63,21 @@ describe("private query seed marker lifecycle", () => {
 
     second.unmount();
     await flushSeedCleanup();
-    expect(client.getQueryData(consumedKey)).toBeUndefined();
+    expect(client.getQueryData(consumedKey)).toBe(true);
     expect(client.getQueryData(deniedKey)).toBeUndefined();
     expect(client.getQueryData(privateSeedKey(identity))).toBeUndefined();
+
+    const later = renderHook(
+      () => usePrivateQueryScope(identity, () => false, () => false),
+      { wrapper },
+    );
+    expect(later.result.current.seedTrusted).toBe(false);
+    later.unmount();
+    await flushSeedCleanup();
     client.clear();
   });
 
-  it("retains the scope-level denial barrier after retiring the per-seed marker", async () => {
+  it("retains both denial barriers on a cached seed and requires fresh authorization", async () => {
     const client = new QueryClient();
     const wrapper = wrapperFor(client);
     const first = renderHook(
@@ -88,15 +90,34 @@ describe("private query seed marker lifecycle", () => {
     expect(client.getQueryData(hadDenialKey)).toBe(true);
     first.unmount();
     await flushSeedCleanup();
-    expect(client.getQueryData(deniedKey)).toBeUndefined();
+    expect(client.getQueryData(deniedKey)).toBe(true);
     expect(client.getQueryData(hadDenialKey)).toBe(true);
 
     const next = renderHook(
       () => usePrivateQueryScope(identity, () => false, () => false),
       { wrapper },
     );
+    expect(next.result.current.denied).toBe(true);
     expect(next.result.current.seedTrusted).toBe(false);
     next.unmount();
+    await flushSeedCleanup();
+
+    const fresh = renderHook(
+      () =>
+        usePrivateQueryScope(
+          { ...identity, seedId: "fresh_seed" },
+          () => false,
+          () => false,
+        ),
+      { wrapper },
+    );
+    expect(fresh.result.current.denied).toBe(false);
+    expect(fresh.result.current.seedTrusted).toBe(false);
+    await act(async () => {
+      await fresh.result.current.request(async () => ({ authorized: true }));
+    });
+    expect(fresh.result.current.seedTrusted).toBe(true);
+    fresh.unmount();
     await flushSeedCleanup();
     client.clear();
   });
