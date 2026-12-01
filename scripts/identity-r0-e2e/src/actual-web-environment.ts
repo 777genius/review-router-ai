@@ -261,6 +261,7 @@ export async function prepareActualWebEnvironment(input: {
     );
     environment.RR_R0_SOCIAL_PROFILE = social.profile;
     environment.RR_R0_GITHUB_FIXTURE_ORIGIN = social.browserOrigins.github;
+    environment.RR_R0_GOOGLE_FIXTURE_ORIGIN = social.browserOrigins.google;
     await writeFile(realmPath, JSON.stringify(realm, null, 2) + "\n", {
       mode: 0o600,
     });

@@ -45,9 +45,9 @@ async function run(): Promise<void> {
   const fixture = join(root, "scripts/identity-r0-e2e");
   const output = join(
     root,
-    providerMode === "github"
-      ? "tmp/identity-joint-github-browser"
-      : "tmp/identity-joint-browser",
+    providerMode === "native"
+      ? "tmp/identity-joint-browser"
+      : "tmp/identity-joint-" + providerMode + "-browser",
   );
   const logs = join(output, "private");
   await mkdir(output, { mode: 0o700 });
@@ -168,7 +168,7 @@ async function run(): Promise<void> {
       logs,
       signal,
       authorityPostgresVersion: String(postgres.versionNumber),
-      socialProfile: providerMode === "github" ? "github" : "none",
+      socialProfile: providerMode === "native" ? "none" : providerMode,
       lifecycle: broker,
       jointGetTok: {
         realmClients: broker.gettokRealmClients,
@@ -244,7 +244,8 @@ async function run(): Promise<void> {
       IDENTITY_TEST_ISSUER: issuer,
       GETTOK_NATIVE_IDENTITY_URL: identityOrigin,
       GETTOK_NATIVE_DATABASE_URL: required("GETTOK_NATIVE_DATABASE_URL"),
-      GETTOK_NATIVE_JOINT_PROVIDER: providerMode === "github" ? "github" : "",
+      GETTOK_NATIVE_JOINT_PROVIDER:
+        providerMode === "native" ? "" : providerMode,
       GETTOK_NATIVE_JOINT_BROWSER_COMMAND: JSON.stringify([
         process.execPath,
         "--import",
@@ -334,15 +335,15 @@ async function run(): Promise<void> {
     assert.equal(browserResult.providerMode, providerMode);
     assert.equal(
       browserResult.credentialEntries,
-      providerMode === "github" ? 0 : 1,
+      providerMode === "native" ? 1 : 0,
     );
     assert.equal(
       browserResult.brokerAuthentications,
-      providerMode === "github" ? 1 : 0,
+      providerMode === "native" ? 0 : 1,
     );
     assert.equal(
       browserResult.brokerCallbacks,
-      providerMode === "github" ? 1 : 0,
+      providerMode === "native" ? 0 : 1,
     );
     if (providerMode === "github") {
       const witness = environment.social.inspect().github;
@@ -353,6 +354,18 @@ async function run(): Promise<void> {
         profiles: 1,
         emails: 1,
       });
+    } else if (providerMode === "google") {
+      const witness = environment.social.inspect().google;
+      assert.ok(witness !== undefined);
+      assert.equal(witness.authorizations, 1);
+      assert.equal(witness.tokens, 1);
+      assert.equal(witness.profiles, 1);
+      assert.equal(witness.emails, 0);
+      assert.ok(
+        typeof witness.jwks === "number" &&
+          Number.isSafeInteger(witness.jwks) &&
+          witness.jwks >= 1,
+      );
     }
     assert.equal(browserResult.oneBrowserContext, true);
     assert.equal(browserResult.failure, null);

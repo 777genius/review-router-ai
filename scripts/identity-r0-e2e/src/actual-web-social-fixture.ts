@@ -3,10 +3,15 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { issuer } from "./config.ts";
 
-export type SocialProfile = "none" | "github" | "github-and-gitlab";
+export type SocialProfile =
+  | "none"
+  | "github"
+  | "google"
+  | "github-gitlab-google";
 export interface SocialBrowserOrigins {
   readonly github?: string;
   readonly gitlab?: string;
+  readonly google?: string;
 }
 interface ProviderFixture {
   readonly origin: string;
@@ -17,6 +22,7 @@ interface ProviderFixture {
     tokens: number;
     profiles: number;
     emails: number;
+    jwks: number;
   };
   readonly keycloakEnvironment?: NodeJS.ProcessEnv;
   setIdentity(identity: {
@@ -35,7 +41,10 @@ export async function prepareActualWebBrokers(
   profile: SocialProfile,
   realm: Record<string, unknown>,
 ) {
-  const owners: { alias: "github" | "gitlab"; fixture: ProviderFixture }[] = [];
+  const owners: {
+    alias: "github" | "gitlab" | "google";
+    fixture: ProviderFixture;
+  }[] = [];
   const close = async (): Promise<void> => {
     const failures: unknown[] = [];
     for (const owner of [...owners].reverse()) {
@@ -46,7 +55,8 @@ export async function prepareActualWebBrokers(
     if (failures.length)
       throw new AggregateError(failures, "social_fixture_cleanup_failed");
   };
-  const browserOrigins: { github?: string; gitlab?: string } = {};
+  const browserOrigins: { github?: string; gitlab?: string; google?: string } =
+    {};
   const keycloakEnvironment: NodeJS.ProcessEnv = {};
   try {
     if (profile !== "none") {
@@ -55,6 +65,11 @@ export async function prepareActualWebBrokers(
       )) as {
         startGithubBrokerFixture: StartFixture;
         startGitlabBrokerFixture: StartFixture;
+        startGoogleBrokerFixture: StartFixture;
+        keycloakBrokerFixtureEnvironment(input: {
+          gitlab?: ProviderFixture;
+          google?: ProviderFixture;
+        }): NodeJS.ProcessEnv;
       };
       const flow = (await import(
         pathToFileURL(join(producer, "tools/provision-keycloak-brokers.ts"))
@@ -62,6 +77,9 @@ export async function prepareActualWebBrokers(
       )) as {
         BROKER_LOGIN_FLOW: string;
         brokerLoginFlow(): Record<string, unknown>;
+        brokerProviderSettings(
+          alias: "google",
+        ): Readonly<Record<string, string>>;
       };
       const existingFlows = realm.authenticationFlows ?? [];
       assert.ok(Array.isArray(existingFlows));
@@ -79,14 +97,21 @@ export async function prepareActualWebBrokers(
       ];
       const providers = realm.identityProviders ?? [];
       assert.ok(Array.isArray(providers));
-      const selected = profile === "github" ? ["github"] : ["github", "gitlab"];
+      const selected =
+        profile === "github" || profile === "google"
+          ? [profile]
+          : ["github", "gitlab", "google"];
       for (const value of selected) {
-        assert.ok(value === "github" || value === "gitlab");
+        assert.ok(
+          value === "github" || value === "gitlab" || value === "google",
+        );
         const alias = value;
         const start =
           alias === "github"
             ? fixtures.startGithubBrokerFixture
-            : fixtures.startGitlabBrokerFixture;
+            : alias === "gitlab"
+              ? fixtures.startGitlabBrokerFixture
+              : fixtures.startGoogleBrokerFixture;
         const fixture = await start({
           callback: issuer + "/broker/" + alias + "/endpoint",
         });
@@ -96,13 +121,12 @@ export async function prepareActualWebBrokers(
         assert.equal(address.hostname, "127.0.0.1");
         assert.equal(address.origin, fixture.origin);
         fixture.setIdentity({
-          id: alias === "github" ? 51011 : 51012,
+          id: alias === "github" ? 51011 : alias === "gitlab" ? 51012 : 51013,
           login: alias + "-reviewrouter-fixture",
           name: "Social Fixture",
           email: alias + "-reviewrouter-fixture@example.test",
         });
         browserOrigins[alias] = fixture.origin;
-        Object.assign(keycloakEnvironment, fixture.keycloakEnvironment);
         const retained = providers.filter(
           (provider: unknown) =>
             !(
@@ -122,8 +146,12 @@ export async function prepareActualWebBrokers(
           config: {
             clientId: fixture.clientId,
             clientSecret: fixture.clientSecret,
-            defaultScope:
-              alias === "github" ? "user:email" : "read_user openid",
+            ...(alias === "google"
+              ? flow.brokerProviderSettings("google")
+              : {
+                  defaultScope:
+                    alias === "github" ? "user:email" : "read_user openid",
+                }),
             ...(alias === "github"
               ? {
                   githubJsonFormat: "true",
@@ -134,6 +162,16 @@ export async function prepareActualWebBrokers(
           },
         });
       }
+      const gitlab = owners.find((owner) => owner.alias === "gitlab")?.fixture;
+      const google = owners.find((owner) => owner.alias === "google")?.fixture;
+      if (gitlab !== undefined || google !== undefined)
+        Object.assign(
+          keycloakEnvironment,
+          fixtures.keycloakBrokerFixtureEnvironment({
+            ...(gitlab === undefined ? {} : { gitlab }),
+            ...(google === undefined ? {} : { google }),
+          }),
+        );
       realm.identityProviders = providers;
     }
     return {
@@ -142,7 +180,19 @@ export async function prepareActualWebBrokers(
       keycloakEnvironment,
       inspect: () =>
         Object.fromEntries(
-          owners.map(({ alias, fixture }) => [alias, { ...fixture.counts }]),
+          owners.map(
+            ({ alias, fixture }) =>
+              [
+                alias,
+                {
+                  authorizations: fixture.counts.authorizations,
+                  tokens: fixture.counts.tokens,
+                  profiles: fixture.counts.profiles,
+                  emails: fixture.counts.emails,
+                  ...(alias === "google" ? { jwks: fixture.counts.jwks } : {}),
+                },
+              ] as const,
+          ),
         ),
       close,
     };

@@ -79,7 +79,7 @@ async function resetForJoint(
   input: JointCiInput,
   provider: JointProvider,
 ): Promise<void> {
-  const prefix = provider === "github" ? "joint-github" : "joint";
+  const prefix = provider === "native" ? "joint" : "joint-" + provider;
   for (const [role, container, names] of [
     ["consumer", input.consumerContainer, ["review_router_identity_r0_test"]],
     [
@@ -100,7 +100,7 @@ async function resetForJoint(
       [
         ...basics,
         ...names,
-        ...(role === "producer" && provider === "github"
+        ...(role === "producer" && provider !== "native"
           ? ["gettok_identity_test"]
           : []),
       ].sort(),
@@ -128,7 +128,7 @@ async function resetForJoint(
       );
     }
   }
-  if (provider === "github") {
+  if (provider !== "native") {
     assert.equal(
       await input.sql(
         prefix + "-gettok-clients",
@@ -182,6 +182,7 @@ export async function runJointCi(
   let primary: { error: unknown } | undefined;
   let result: Record<string, unknown> | undefined;
   let githubResult: Record<string, unknown> | undefined;
+  let googleResult: Record<string, unknown> | undefined;
   let sourcePassed = false;
   let databasePassed = false;
   try {
@@ -278,16 +279,16 @@ export async function runJointCi(
     assert.ok(bytes.length > 0);
     await verifyFiles(gettok, source.files);
     assert.equal(await input.git(gettok, ["status", "--porcelain"]), "");
-    for (const provider of ["native", "github"] as const) {
+    for (const provider of ["native", "github", "google"] as const) {
       await resetForJoint(input, provider);
       const directory =
-        provider === "github"
-          ? "identity-joint-github-browser"
-          : "identity-joint-browser";
+        provider === "native"
+          ? "identity-joint-browser"
+          : "identity-joint-" + provider + "-browser";
       await input.phase(
-        provider === "github"
-          ? "joint-github-real-consumer-browser"
-          : "joint-real-consumer-browser",
+        provider === "native"
+          ? "joint-real-consumer-browser"
+          : "joint-" + provider + "-real-consumer-browser",
         input.consumerPnpm,
         [
           "exec",
@@ -306,7 +307,7 @@ export async function runJointCi(
           GETTOK_NATIVE_REPOSITORY: gettok,
           GETTOK_NATIVE_REVISION: revision,
           GETTOK_NATIVE_GO: go,
-          GETTOK_NATIVE_JOINT_PROVIDER: provider === "github" ? "github" : "",
+          GETTOK_NATIVE_JOINT_PROVIDER: provider === "native" ? "" : provider,
           GETTOK_JOINT_BINARY: binary,
           GETTOK_JOINT_BINARY_SHA256: createHash("sha256")
             .update(bytes)
@@ -343,6 +344,7 @@ export async function runJointCi(
         passed: true,
       });
       if (provider === "github") githubResult = observed;
+      else if (provider === "google") googleResult = observed;
       else result = observed;
     }
   } catch (error) {
@@ -399,6 +401,7 @@ export async function runJointCi(
     try {
       await copyJointOutput(input, result !== undefined, "native");
       await copyJointOutput(input, githubResult !== undefined, "github");
+      await copyJointOutput(input, googleResult !== undefined, "google");
     } catch (error) {
       primary ??= { error };
     }
@@ -408,7 +411,8 @@ export async function runJointCi(
         primary === undefined &&
         sourcePassed &&
         databasePassed &&
-        githubResult !== undefined
+        githubResult !== undefined &&
+        googleResult !== undefined
           ? "passed"
           : "failed",
       gettokCommit: revision,
@@ -416,6 +420,7 @@ export async function runJointCi(
       gettokOwnedDatabaseDisposed: databasePassed,
       runtime: result ?? null,
       githubRuntime: githubResult ?? null,
+      googleRuntime: googleResult ?? null,
       toolchains: {
         reviewRouterNode: "26.11.1",
         gettokNode: "26.12.1",
@@ -426,6 +431,7 @@ export async function runJointCi(
       priorActualHostCases: priorActualHostCaseCount(scope),
       jointCases: jointBrowserCases,
       githubJointCases: selectedJointCases("github"),
+      googleJointCases: selectedJointCases("google"),
       browserOwner: "ReviewRouter playwright-core@1.64.1 Chromium; one context",
       actualRuntimeLogs: "private; omitted from artifact",
     });
@@ -434,10 +440,11 @@ export async function runJointCi(
   assert.ok(
     result !== undefined &&
       githubResult !== undefined &&
+      googleResult !== undefined &&
       sourcePassed &&
       databasePassed,
   );
-  return { native: result, github: githubResult };
+  return { native: result, github: githubResult, google: googleResult };
 }
 
 async function copyJointOutput(
@@ -445,12 +452,12 @@ async function copyJointOutput(
   passed: boolean,
   provider: JointProvider,
 ): Promise<void> {
-  const name = provider === "github" ? "joint-github" : "joint";
+  const name = provider === "native" ? "joint" : "joint-" + provider;
   const source = join(
     input.root,
-    provider === "github"
-      ? "tmp/identity-joint-github-browser/public"
-      : "tmp/identity-joint-browser/public",
+    provider === "native"
+      ? "tmp/identity-joint-browser/public"
+      : "tmp/identity-joint-" + provider + "-browser/public",
   );
   const names = new Set([
     "browser-result.json",

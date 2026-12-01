@@ -265,7 +265,7 @@ try {
   assert.equal(process.platform, "linux");
   reviewed = await snapshot(root, required("SOURCE_REVISION"));
   authority = await snapshot(producer, required("PRODUCER_REVISION"));
-  assert.equal(authority.commit, "d6c86bc3c3c58cb27578463c8723ac5f604ad700");
+  assert.equal(authority.commit, "ed146e36afdaef38582f248f886c2e08bc07218a");
   const listed = required("FIXTURE_PATHS").split("\n").filter(Boolean).sort();
   assert.equal(new Set(listed).size, listed.length);
   const nativePaths = new Set([
@@ -555,12 +555,20 @@ try {
   assert.equal(social.nativeKeycloakBrokers, true);
   assert.equal(social.externalProviderAcceptance, false);
   const witnesses = record(social.providerWitnesses);
-  for (const alias of ["github", "gitlab"]) {
+  for (const alias of ["github", "gitlab", "google"]) {
     const witness = record(witnesses[alias]);
     assert.equal(witness.authorizations, 2);
     assert.equal(witness.tokens, 2);
     assert.equal(witness.profiles, 2);
     if (alias === "github") assert.equal(witness.emails, 2);
+    if (alias === "google") {
+      assert.equal(witness.emails, 0);
+      assert.ok(
+        typeof witness.jwks === "number" &&
+          Number.isSafeInteger(witness.jwks) &&
+          witness.jwks >= 1,
+      );
+    }
   }
   const worker = record(nativeResult.worker);
   assert.deepEqual(worker.cases, lifecycleCases);

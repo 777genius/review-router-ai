@@ -181,7 +181,7 @@ async function run(): Promise<void> {
       signal,
       lifecycle,
       authorityPostgresVersion: versions.authorityPostgresVersion,
-      socialProfile: "github-and-gitlab",
+      socialProfile: "github-gitlab-google",
     });
     const authorityOwner = environment;
     cleanups.push({

@@ -72,7 +72,8 @@ export function createActualWebTestAuth() {
   assert.ok(
     socialProfile === "none" ||
       socialProfile === "github" ||
-      socialProfile === "github-and-gitlab",
+      socialProfile === "google" ||
+      socialProfile === "github-gitlab-google",
   );
   assert.equal(process.env.AUTH_SECRET, secret);
   const authorityConfigurationIdentity = createHash("sha256")
@@ -112,12 +113,14 @@ export function createActualWebTestAuth() {
       brokerHints:
         socialProfile === "none"
           ? {}
-          : {
-              github: "github",
-              ...(socialProfile === "github-and-gitlab"
-                ? { gitlab: "gitlab" }
-                : {}),
-            },
+          : socialProfile === "google"
+            ? { google: "google" }
+            : {
+                github: "github",
+                ...(socialProfile === "github-gitlab-google"
+                  ? { gitlab: "gitlab", google: "google" }
+                  : {}),
+              },
     },
     authorityConfigurationIdentity,
     createAuthority: createTestAuthority,

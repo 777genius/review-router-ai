@@ -30,21 +30,26 @@ SOCIAL_PNG_NAMES = [
     "runtime/screens/social-signin-" + str(width) + "-" + theme + ".png"
     for width in (390, 1440) for theme in ("light", "dark")
 ]
-GITHUB_JOINT_JSON_NAMES = [
-    "joint-github/" + name for name in ("browser-result.json", "native-result.json", "manifest.json")
+BROKER_JOINT_JSON_NAMES = [
+    "joint-" + provider + "/" + name
+    for provider in ("github", "google")
+    for name in ("browser-result.json", "native-result.json", "manifest.json")
 ]
-GITHUB_JOINT_PNG_NAMES = [
-    "joint-github/screens/" + name + ".png"
+BROKER_JOINT_PNG_NAMES = [
+    "joint-" + provider + "/screens/" + name + ".png"
+    for provider in ("github", "google")
     for name in ("reviewrouter-admitted", "gettok-admitted", "reviewrouter-denied", "gettok-denied")
 ]
-ALLOWED_MEMBERS.update(SOCIAL_PNG_NAMES + GITHUB_JOINT_JSON_NAMES + GITHUB_JOINT_PNG_NAMES)
-JSON_NAMES += GITHUB_JOINT_JSON_NAMES
-PNG_NAMES += SOCIAL_PNG_NAMES + GITHUB_JOINT_PNG_NAMES
+ALLOWED_MEMBERS.update(SOCIAL_PNG_NAMES + BROKER_JOINT_JSON_NAMES + BROKER_JOINT_PNG_NAMES)
+JSON_NAMES += BROKER_JOINT_JSON_NAMES
+PNG_NAMES += SOCIAL_PNG_NAMES + BROKER_JOINT_PNG_NAMES
 SOCIAL_CASES = [
     "github-explicit-new-owner-through-built-in-broker",
     "github-existing-bound-owner-retained-no-scm-grant",
     "gitlab-explicit-new-owner-through-built-in-broker",
     "gitlab-existing-bound-owner-retained-no-scm-grant",
+    "google-explicit-new-owner-through-built-in-broker",
+    "google-existing-bound-owner-retained-no-scm-grant",
 ]
 CARRIED_NAMES = JSON_NAMES + PNG_NAMES
 OPTIONAL_SUCCESS_MEMBERS = {
@@ -59,11 +64,11 @@ MAX_CARRIER_BYTES_PER_SHARD = 1900000
 ARCHIVE_LIMIT = 75497472
 SOURCE_FILE_LIMIT = 8192
 EXPORTER_PATH = "scripts/identity-r0-e2e/export-actual-host-evidence.py"
-PRODUCER_REVISION = "d6c86bc3c3c58cb27578463c8723ac5f604ad700"
-PRODUCER_TREE = "311bc99f0b8f82bfb0a9a77645caf1de54cdbd8d"
-PRODUCER_COUNT = 211
-GETTOK_REVISION = "9eaf935f21809c024435591980b14639a08ce423"
-GETTOK_TREE = "19ecfbb2a0b217bb5f7d6d70955ae48e7ca99d45"
+PRODUCER_REVISION = "ed146e36afdaef38582f248f886c2e08bc07218a"
+PRODUCER_TREE = "a55b699bf0c69274c79c844c963e91031d5589cd"
+PRODUCER_COUNT = 212
+GETTOK_REVISION = "67df757a708b15e82b68d4706df803f32057db49"
+GETTOK_TREE = "7ab82fb5c0c9386b464a51b34a9f83c7d46addf7"
 GETTOK_FILE_LIMIT = 12000
 DEADLINE = time.monotonic() + 180
 PHASE = "initialization"
@@ -523,12 +528,15 @@ def validate_diagnostics(files, manifest):
              and social.get("externalProviderAcceptance") is False,
              "successful-native-social-brokers")
         witnesses = social.get("providerWitnesses")
-        need(isinstance(witnesses, dict) and set(witnesses) == {"github", "gitlab"}, "social-witnesses")
-        for alias in ("github", "gitlab"):
+        need(isinstance(witnesses, dict) and set(witnesses) == {"github", "gitlab", "google"}, "social-witnesses")
+        for alias in ("github", "gitlab", "google"):
             witness = witnesses[alias]
             need(isinstance(witness, dict)
                  and witness.get("authorizations") == witness.get("tokens") == witness.get("profiles") == 2
                  and (alias != "github" or witness.get("emails") == 2), "social-native-provider-counts")
+            if alias == "google":
+                need(witness.get("emails") == 0 and type(witness.get("jwks")) is int
+                     and witness["jwks"] >= 1, "social-google-jwks-count")
     else:
         need(failure is None or (isinstance(failure, dict) and set(failure) == {"stage", "errorClass"}
              and isinstance(failure["stage"], str) and re.fullmatch(r"[a-z0-9-]{1,80}", failure["stage"])
@@ -562,7 +570,7 @@ def validate_diagnostics(files, manifest):
             need(all(type(phase[key]) is bool for key in
                      ("captureComplete", "unexpectedDescendants", "timedOut", "overflow", "forcedKill", "groupDrained")),
                  "phase-booleans")
-            if phase["name"] in {"ordinary-lifecycle-postgres", "gitlab-product-consent-postgres", "actual-web-and-worker", "joint-real-consumer-browser", "joint-github-real-consumer-browser"}:
+            if phase["name"] in {"ordinary-lifecycle-postgres", "gitlab-product-consent-postgres", "actual-web-and-worker", "joint-real-consumer-browser", "joint-github-real-consumer-browser", "joint-google-real-consumer-browser"}:
                 need("log" not in phase, "private-runtime-log-exclusion")
             if "log" in phase:
                 need(isinstance(phase["log"], str) and len(phase["log"].encode()) <= 786432, "public-log-bound")
@@ -633,7 +641,7 @@ def validate_diagnostics(files, manifest):
                  and joint.get("priorActualHostCases") == case_count
                  and joint.get("fullGetTokSourceCustody") is True
                  and joint.get("gettokOwnedDatabaseDisposed") is True, "successful-joint-custody")
-            for key, mode in (("runtime", "native"), ("githubRuntime", "github")):
+            for key, mode in (("runtime", "native"), ("githubRuntime", "github"), ("googleRuntime", "google")):
                 runtime = joint.get(key)
                 need(isinstance(runtime, dict) and runtime.get("jointQualification") == "passed"
                      and runtime.get("providerMode") == mode
@@ -648,12 +656,24 @@ def validate_diagnostics(files, manifest):
                          and runtime.get("socialBrokerWitnesses") == {"github": {
                              "authorizations": 1, "tokens": 1, "profiles": 1, "emails": 1,
                          }}, "joint-github-native-witness")
-            github_browser = parsed(files["joint-github/browser-result.json"])
-            need(isinstance(github_browser, dict) and github_browser.get("jointBrowser") == "passed"
-                 and github_browser.get("providerMode") == "github"
-                 and github_browser.get("credentialEntries") == 0
-                 and github_browser.get("brokerAuthentications") == github_browser.get("brokerCallbacks") == 1
-                 and github_browser.get("failure") is None, "joint-github-browser-witness")
+                if mode == "google":
+                    witnesses = runtime.get("socialBrokerWitnesses")
+                    need(runtime["requiredCases"][0] == "one-google-authentication-two-real-applications"
+                         and isinstance(witnesses, dict) and set(witnesses) == {"google"},
+                         "joint-google-native-witness")
+                    witness = witnesses["google"]
+                    need(isinstance(witness, dict)
+                         and set(witness) == {"authorizations", "tokens", "profiles", "emails", "jwks"}
+                         and witness["authorizations"] == witness["tokens"] == witness["profiles"] == 1
+                         and witness["emails"] == 0 and type(witness["jwks"]) is int
+                         and witness["jwks"] >= 1, "joint-google-native-counts")
+            for mode in ("github", "google"):
+                browser = parsed(files["joint-" + mode + "/browser-result.json"])
+                need(isinstance(browser, dict) and browser.get("jointBrowser") == "passed"
+                     and browser.get("providerMode") == mode
+                     and browser.get("credentialEntries") == 0
+                     and browser.get("brokerAuthentications") == browser.get("brokerCallbacks") == 1
+                     and browser.get("failure") is None, "joint-" + mode + "-browser-witness")
     if OWNER_OUTCOME == "success":
         need(phase_summary["retained"] and not phase_summary["nonzeroOrIncomplete"]
              and "before" in source and "after" in source

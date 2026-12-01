@@ -19,7 +19,7 @@ export interface ActualWebContext {
   close(): Promise<void>;
 }
 
-/** Exact TEST poster response; every other off-origin request is refused. */
+/** Exact TEST poster and broker responses; other off-origin requests are refused. */
 export async function openActualWebContext(
   browser: Browser,
   jointGetTok = false,
@@ -79,20 +79,33 @@ export async function openActualWebContext(
       return false;
     }
   };
-  const gitlabAuthorization = (request: Request): boolean => {
+  const brokerAuthorization = (
+    request: Request,
+  ): { origin: string; alias: "gitlab" | "google" } | undefined => {
     const url = new URL(request.url());
-    return (
+    if (
+      request.method() !== "GET" ||
+      request.postData() !== null ||
+      !request.isNavigationRequest()
+    )
+      return undefined;
+    if (
       social.gitlab !== undefined &&
       url.origin === "https://gitlab.com" &&
-      url.pathname === "/oauth/authorize" &&
-      request.method() === "GET" &&
-      request.postData() === null &&
-      request.isNavigationRequest()
-    );
+      url.pathname === "/oauth/authorize"
+    )
+      return { origin: social.gitlab, alias: "gitlab" };
+    if (
+      social.google !== undefined &&
+      url.origin === "https://accounts.google.com" &&
+      url.pathname === "/o/oauth2/v2/auth"
+    )
+      return { origin: social.google, alias: "google" };
+    return undefined;
   };
   context.on("request", (request) => {
     if (controlled(request)) controlledPosterRequests += 1;
-    else if (!local(request) && !gitlabAuthorization(request))
+    else if (!local(request) && brokerAuthorization(request) === undefined)
       unexpectedExternalRequests += 1;
   });
   context.on("page", (page) =>
@@ -103,6 +116,7 @@ export async function openActualWebContext(
   const handler = (route: Route): void => {
     const work = (async () => {
       const request = route.request();
+      const broker = brokerAuthorization(request);
       if (controlled(request)) {
         await route.fulfill({
           status: 200,
@@ -110,10 +124,10 @@ export async function openActualWebContext(
           body: image,
         });
         fulfilledPosterRequests += 1;
-      } else if (gitlabAuthorization(request)) {
+      } else if (broker !== undefined) {
         const source = new URL(request.url());
         const response = await route.fetch({
-          url: social.gitlab + source.pathname + source.search,
+          url: broker.origin + source.pathname + source.search,
           maxRedirects: 0,
           timeout: 5_000,
         });
@@ -122,7 +136,7 @@ export async function openActualWebContext(
           const target = new URL(response.headers().location ?? "");
           assert.equal(
             target.origin + target.pathname,
-            issuer + "/broker/gitlab/endpoint",
+            issuer + "/broker/" + broker.alias + "/endpoint",
           );
           await route.fulfill({ response });
         } finally {

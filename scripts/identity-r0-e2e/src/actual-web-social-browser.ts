@@ -17,12 +17,14 @@ export const socialBrokerCases = [
   "github-existing-bound-owner-retained-no-scm-grant",
   "gitlab-explicit-new-owner-through-built-in-broker",
   "gitlab-existing-bound-owner-retained-no-scm-grant",
+  "google-explicit-new-owner-through-built-in-broker",
+  "google-existing-bound-owner-retained-no-scm-grant",
 ] as const;
 
 /** Real product choices and Keycloak broker link; no callback is fabricated. */
 export async function loginThroughSocialBroker(
   context: BrowserContext,
-  provider: "github" | "gitlab",
+  provider: "github" | "gitlab" | "google",
   choice: "existing-bound" | "explicit-new",
 ) {
   const page = await context.newPage();
@@ -73,7 +75,9 @@ export async function loginThroughSocialBroker(
               name:
                 provider === "github"
                   ? "Continue with GitHub through Identity"
-                  : "Continue with GitLab.com through Identity",
+                  : provider === "gitlab"
+                    ? "Continue with GitLab.com through Identity"
+                    : "Continue with Google",
               exact: true,
             })
             .press("Enter");
@@ -135,6 +139,14 @@ export async function exerciseSocialBrokers(input: {
             exact: true,
           })
           .waitFor();
+        await page
+          .getByRole("button", { name: "Continue with Google", exact: true })
+          .locator("img")
+          .evaluate(async (element) => {
+            if (!(element instanceof HTMLImageElement))
+              throw new Error("google_signin_image_missing");
+            await element.decode();
+          });
         assert.equal(
           await page.evaluate(
             () => document.documentElement.scrollWidth > window.innerWidth,
@@ -151,8 +163,10 @@ export async function exerciseSocialBrokers(input: {
       }
     }
   });
-  for (const [index, provider] of ["github", "gitlab"].entries()) {
-    assert.ok(provider === "github" || provider === "gitlab");
+  for (const [index, provider] of ["github", "gitlab", "google"].entries()) {
+    assert.ok(
+      provider === "github" || provider === "gitlab" || provider === "google",
+    );
     const initial = await ownerCounts(input.database);
     const original = await inContext(async (context) => {
       await loginThroughSocialBroker(context, provider, "explicit-new");
@@ -199,6 +213,14 @@ export async function exerciseSocialBrokers(input: {
     assert.equal(counts.tokens, 2);
     assert.equal(counts.profiles, 2);
     if (provider === "github") assert.equal(counts.emails, 2);
+    if (provider === "google") {
+      assert.equal(counts.emails, 0);
+      assert.ok(
+        typeof counts.jwks === "number" &&
+          Number.isSafeInteger(counts.jwks) &&
+          counts.jwks >= 1,
+      );
+    }
     const retainedCase = socialBrokerCases[index * 2 + 1];
     assert.ok(retainedCase !== undefined);
     completed.push(retainedCase);
@@ -214,7 +236,8 @@ export async function exerciseSocialBrokers(input: {
   };
 }
 
-export function jointGithubOrigins(
+export function jointBrokerOrigins(
+  provider: "github" | "google",
   value: string | undefined,
 ): SocialBrowserOrigins {
   assert.ok(value !== undefined);
@@ -222,5 +245,5 @@ export function jointGithubOrigins(
   assert.equal(url.protocol, "http:");
   assert.equal(url.hostname, "127.0.0.1");
   assert.equal(url.origin, value);
-  return { github: value };
+  return { [provider]: value };
 }

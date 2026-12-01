@@ -70,9 +70,17 @@ receipts do not qualify new social providers.
 The authorized Google extension adds its optional alias to construction and
 public configuration, the existing central sign-in component, and configured
 hint coverage. It uses the shared Identity authority, with no Google client
-secret in ReviewRouter. Google native browser qualification is still pending
-at this source checkpoint; its producer-owned fixture and the actual-host
-cases must be selected together before it is qualified.
+secret in ReviewRouter. Google native browser qualification remains pending
+until its selected producer-owned fixture and actual-host cases complete with
+verified evidence.
+
+The Google increment's bounded local checks passed: five assertions against
+the actual configuration module; construction and joined cleanup of all four
+TEST profiles; the three exact joint modes and rejection of unsupported input;
+and a complete 67-member archive / 66-row manifest round trip with the 38-image
+closed roster. The fixture passed a strict TypeScript 7.0.2 check with cached
+Node 26 types under local Node 24. These checks and the pinned formatter do not
+replace the required Node 26.11.1 project checks and real browser qualification.
 
 The Google control uses approved action text and the unchanged official
 [gradient G asset](https://developers.google.com/static/identity/images/g-logo.png)
@@ -83,12 +91,15 @@ Google frontend authentication SDK is loaded. Shared Identity branding is
 explained outside the button. Asset SHA-256:
 `d1ce9c2af0b10a7333abc99bc706f9a6a199e5b65bf3e3009624f076b8638e6a`.
 
-The existing actual-host runner now requires four additional broker cases and a
-separate six-case GitHub joint SSO run, retaining its original 27 observations
+The existing actual-host runner now requires six additional broker cases and
+separate six-case GitHub and Google joint SSO runs, retaining its original 27 observations
 and six generic joint cases. The exact selected fixture producer is
-`d6c86bc3c3c58cb27578463c8723ac5f604ad700` and GetTok is
-`9eaf935f21809c024435591980b14639a08ce423`. The closed artifact includes the
-new broker witnesses and eight additional PNGs; all 34 screenshots need review.
+`ed146e36afdaef38582f248f886c2e08bc07218a` and GetTok is
+`67df757a708b15e82b68d4706df803f32057db49`. The closed artifact includes the
+three providers' native broker witnesses and retains all 34 existing image paths.
+Four added Google joint screenshots bring the required visual review to 38
+images. The four sign-in images now include Google. Google also requires native
+signing-key retrieval; GitHub/GitLab witnesses retain their four-counter shape.
 These are implementation prerequisites, not a recorded native-run pass.
 
 Completion requires an actual ReviewRouter button through Keycloak's built-in

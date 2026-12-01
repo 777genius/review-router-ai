@@ -6,7 +6,7 @@ Its current R2 extension consumes auth-owned Prisma persistence through public
 package exports. Production providers, cookies, principal and login defaults
 remain unchanged. It uses the public NextAuth 4.24.15 API,
 the existing Next 16.4.6 runtime, real Keycloak, real PostgreSQL and reviewed
-Identity candidate `d6c86bc3c3c58cb27578463c8723ac5f604ad700`.
+Identity candidate `ed146e36afdaef38582f248f886c2e08bc07218a`.
 The owning native build/pack, full auth and fixture strict checks, targeted lint
 for thirteen TypeScript files and matching fixture-lock generation passed on
 consumer `25d62051` in
@@ -80,38 +80,48 @@ original source scope.
 
 ## Social broker increment — 2026-12-01
 
-The current source adds GitHub and GitLab.com through the existing central
+The current source adds GitHub, GitLab.com and Google through the existing central
 Identity/Keycloak flow. All 27 actual-host observations and six ordinary joint
-SSO cases remain required. Four additional `socialBrokers` cases exercise the
+SSO cases remain required. Six additional `socialBrokers` cases exercise the
 real application choices, built-in Keycloak broker exchanges, explicit-new
 ownership and subsequent admission to the same local owner without an SCM grant.
-The existing joint owner also runs its six cases in a fresh GitHub fixture
-profile, requiring one broker authorization, token exchange and profile read
+The existing joint owner also runs its six cases in fresh GitHub and Google
+fixture profiles, using the same built applications after the ordinary run.
+Each broker run requires one authorization, token exchange and profile read
 for both real applications, local logout isolation and lifecycle denial.
+Both applications must send the selected broker hint on their shortcut.
 
-The exact producer is `d6c86bc3c3c58cb27578463c8723ac5f604ad700`; the paired
-GetTok source is `9eaf935f21809c024435591980b14639a08ce423`. Earlier receipts
+The exact producer is `ed146e36afdaef38582f248f886c2e08bc07218a`; the paired
+GetTok source is `67df757a708b15e82b68d4706df803f32057db49`. Earlier receipts
 retain their original revisions. New native execution and visual review remain
 pending until this increment's run artifacts are inspected.
 
-The reviewed Identity checkout owns both provider peers. GitHub uses its native
-adapter's local base/API URLs. GitLab's native server requests use a temporary
-hostname-verified TLS peer and exact `gitlab.com` proxy mapping; the browser
-routes only its authorization GET to the local peer. No external request is
-forwarded. Provider witnesses, source custody, zero unexpected browser requests
+The reviewed Identity checkout owns all three provider peers. GitHub uses its
+native adapter's local base/API URLs. GitLab and Google use temporary,
+hostname-verified TLS peers with fixed upstream host mappings. The producer
+combines their certificate and proxy settings so neither peer overwrites the
+other. The browser routes only each provider's exact authorization GET to its
+local peer. No external request is forwarded. Provider witnesses, source custody,
+zero unexpected browser requests
 and joined cleanup are mandatory. This qualifies controlled fixtures; live
 provider acceptance and production activation need separate environment evidence.
+Google additionally requires native signature validation and retrieval of the
+fixture's public signing keys. The producer owns provider cancellation,
+email-conflict and bad-signature qualification. Existing GitHub/GitLab witnesses
+retain their four public counters; Google also records signing-key retrieval.
 
 `RR_R0_SOCIAL_PROFILE` is a closed input of the disposable TEST construction:
-`none`, `github`, or `github-and-gitlab`. Native production auth does not read
-it. Ordinary joint SSO uses `none`; the GitHub joint run uses the same GetTok
-test with `GETTOK_NATIVE_JOINT_PROVIDER=github`. Its existing two-record
-protocol reports `brokerAuthentications: 1`; ordinary login retains
+`none`, `github`, `google`, or `github-gitlab-google`. Native production auth
+does not read it. Ordinary joint SSO uses `none`; the GitHub and Google runs use
+the same GetTok test with `GETTOK_NATIVE_JOINT_PROVIDER` equal to the selected
+alias. The existing two-record, nine-field protocol reports
+`brokerAuthentications: 1`; ordinary login retains
 `credentialEntries: 1`. The auto-consenting fixture does not claim password entry.
 
-The closed exporter adds four desktop/mobile sign-in images and four GitHub
-joint images, for 34 screenshots total. Existing observations and screenshots
-retain their names and counts. OAuth values, cookies, client secrets and
+The closed exporter retains the existing 34 image paths, including four
+desktop/mobile sign-in images showing all three configured providers, and adds
+four Google joint images for 38 screenshots total. Existing observations and
+screenshots retain their names. OAuth values, cookies, client secrets and
 temporary certificates stay out of public evidence.
 
 ## Qualification after current-main integration
@@ -512,10 +522,11 @@ and are not selected. The fixture's two local package links must resolve to the
 exact checked-in auth and platform-db paths. Current-source execution remains
 required; historical receipts retain their original counts and source bounds.
 
-The focused source qualification selects 18 unit files and 607 cases: 547 catalog
+The focused source qualification selects 18 unit files and 611 cases: 547 catalog
 cases, 18 worker cases, three user-repository cases, 21 existing GitLab cases,
 nine actual-host diagnostic/configuration cases, one central-session freshness
-case, one configured-broker forwarding case, one Next loopback-origin regression and six
+case, three configured-broker forwarding cases, two optional-capability/immutable
+configuration cases, one Next loopback-origin regression and six
 GitHub consent dependency cases. It additionally requires all 15 real PostgreSQL
 GitHub consent cases, including the persisted central session generation and
 logout fence, alongside the 28 baseline auth cases (43 total). Native JWT
