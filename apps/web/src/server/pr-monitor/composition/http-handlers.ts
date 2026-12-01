@@ -24,6 +24,19 @@ const streamHeaders = {
   "x-accel-buffering": "no",
 };
 
+// The actor in the URL is a binding assertion, never an authority source.
+async function authorizeEventScope(host: PrMonitorHost, request: NextRequest) {
+  const params = request.nextUrl.searchParams;
+  const scope = await authorizePrMonitorRepository(
+    host,
+    params.get("workspaceId") ?? "",
+    params.get("repositoryId") ?? "",
+  );
+  if (params.get("actorId") !== scope.actor.userId)
+    throw new PrMonitorAccessError(403);
+  return scope;
+}
+
 /** Framework entrypoints supply existing host callbacks; all request policy stays here. */
 export function createPrMonitorHandlers(host: PrMonitorHost) {
   return {
@@ -51,16 +64,26 @@ export function createPrMonitorHandlers(host: PrMonitorHost) {
         ),
       );
     },
+    // A new HTTP request sees the browser's current session cookie, unlike
+    // authorization ticks inside an already-open request.
+    eventAccess: async (request: NextRequest) => {
+      try {
+        await authorizeEventScope(host, request);
+        return new Response(null, {
+          status: 204,
+          headers: prMonitorPrivateHeaders,
+        });
+      } catch (error) {
+        const response = prMonitorErrorResponse(error);
+        return new Response(null, {
+          status: response.status,
+          headers: prMonitorPrivateHeaders,
+        });
+      }
+    },
     events: async (request: NextRequest) => {
       try {
-        const params = request.nextUrl.searchParams;
-        const scope = await authorizePrMonitorRepository(
-          host,
-          params.get("workspaceId") ?? "",
-          params.get("repositoryId") ?? "",
-        );
-        if (params.get("actorId") !== scope.actor.userId)
-          throw new PrMonitorAccessError(403);
+        const scope = await authorizeEventScope(host, request);
         return new Response(
           createPrMonitorEventStream({
             authorize: () => revalidatePrMonitorScope(host, scope),

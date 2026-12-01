@@ -203,8 +203,21 @@ async function routes(
       }
     },
   );
+  app.head<{ Querystring: MonitorQuery }>(
+    "/api/dashboard/pr-monitor/events",
+    async (request, reply) => {
+      reply.header("cache-control", "no-store");
+      try {
+        await authorize(request);
+        return reply.code(204).send();
+      } catch {
+        return reply.code(403).send();
+      }
+    },
+  );
   app.get<{ Querystring: MonitorQuery }>(
     "/api/dashboard/pr-monitor/events",
+    { exposeHeadRoute: false },
     async (request, reply) => {
       const lifetime = new globalThis.AbortController();
       reply.raw.on("close", () => lifetime.abort());

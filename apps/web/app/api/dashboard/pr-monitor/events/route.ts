@@ -4,4 +4,6 @@ import { createPrMonitorHandlers } from "../../../../../src/server/pr-monitor/co
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 60;
-export const GET = createPrMonitorHandlers(prMonitorHost).events;
+const handlers = createPrMonitorHandlers(prMonitorHost);
+export const GET = handlers.events;
+export const HEAD = handlers.eventAccess;

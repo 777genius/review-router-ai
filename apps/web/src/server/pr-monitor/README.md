@@ -27,6 +27,7 @@ around every delivery cursor read. Read endpoints use private, no-store response
 | `GET /api/dashboard/pr-monitor`          | `workspaceId`, `repositoryId`, optional positive `page` | Scoped `ReaderResult<PullRequestPage>`     |
 | `GET /api/dashboard/pr-monitor/snapshot` | `workspaceId`, `repositoryId`, positive `number`        | Scoped `ReaderResult<PullRequestSnapshot>` |
 | `GET /api/dashboard/pr-monitor/events`   | `workspaceId`, `repositoryId`, `actorId`                | Authorized SSE invalidation hints          |
+| `HEAD /api/dashboard/pr-monitor/events`  | `workspaceId`, `repositoryId`, `actorId`                | Fresh session authority, no GitHub reads   |
 
 Successful reads return `{ scope: { actorId, workspaceId, repositoryId }, result }`.
 The events caller must supply the actor ID from its current authorized scope;
@@ -69,7 +70,11 @@ only a bounded revision string. `denied` removes private browser state;
 `unavailable` permits normal reconnect. Connections end after approximately
 55 seconds, and reconnect starts with a fresh reconciliation hint. The browser
 also reconciles every 30 seconds, respects API retry deadlines and pauses while
-hidden. This design uses database polling to feed an SSE stream; it does not
+hidden. A visible browser also checks fresh local session and repository authority
+through a bodyless HEAD request every ten seconds (with a five-second request
+deadline), independently of GitHub cooldown. An open SSE request retains its
+original cookies; a fresh 401 or 403 closes it and clears private data. This
+design uses database polling to feed an SSE stream; it does not
 claim immediate webhook-bus delivery.
 
 The UI treats stream messages as hints and obtains all private state through the

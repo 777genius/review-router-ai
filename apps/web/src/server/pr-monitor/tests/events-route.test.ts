@@ -16,7 +16,9 @@ vi.mock("../adapters/event-cursor", () => ({
   readPrMonitorRevision: boundary.revision,
 }));
 import { createPrMonitorHandlers } from "../composition/http-handlers";
-const GET = createPrMonitorHandlers({} as PrMonitorHost).events;
+const handlers = createPrMonitorHandlers({} as PrMonitorHost);
+const GET = handlers.events;
+const HEAD = handlers.eventAccess;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -64,4 +66,29 @@ describe("PR Monitor EventSource authentication handshake", () => {
     expect(await response.json()).toEqual({ error: "pr_monitor_unavailable" });
     expect(boundary.revision).not.toHaveBeenCalled();
   });
+});
+
+describe("PR Monitor fresh browser session probe", () => {
+  it("authorizes only the bound actor and never reads a delivery cursor", async () => {
+    boundary.authorize.mockResolvedValueOnce({ actor: { userId: "actor_a" } });
+    const response = await HEAD(request());
+    expect(response.status).toBe(204);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(await response.text()).toBe("");
+    boundary.authorize.mockResolvedValueOnce({ actor: { userId: "actor_b" } });
+    expect((await HEAD(request())).status).toBe(403);
+    expect(boundary.revalidate).not.toHaveBeenCalled();
+    expect(boundary.revision).not.toHaveBeenCalled();
+  });
+
+  it.each([401, 403] as const)(
+    "returns bodyless denial %i to the fresh request",
+    async (status) => {
+      boundary.authorize.mockRejectedValueOnce(new PrMonitorAccessError(status));
+      const response = await HEAD(request());
+      expect(response.status).toBe(status);
+      expect(await response.text()).toBe("");
+      expect(boundary.revision).not.toHaveBeenCalled();
+    },
+  );
 });

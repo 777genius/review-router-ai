@@ -426,6 +426,39 @@ async function browserFlow(
   await ci.getByText("Queued", { exact: true }).waitFor();
   await page.getByText("Live updates connected", { exact: true }).waitFor();
   await observed.after(undefined);
+  // The existing SSE request still has its original signed cookie. Require
+  // a fresh authority-only request to revoke the visible private data.
+  const sessionDenied = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/dashboard/pr-monitor/events" &&
+      response.request().method() === "HEAD" &&
+      response.status() === 401,
+    { timeout: 20_000 },
+  );
+  await context.clearCookies({ name: viewer.name });
+  await sessionDenied;
+  await page.getByRole("button", { name: "Reload access" }).waitFor();
+  assert.equal(await ci.count(), 0);
+  assert.equal(
+    await page.getByRole("button", { name: /Open pull request/ }).count(),
+    0,
+  );
+  await context.addCookies([
+    {
+      name: viewer.name,
+      value: viewer.value,
+      url: app.url,
+      httpOnly: true,
+      sameSite: "Lax",
+    },
+  ]);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await ci.getByText("Queued", { exact: true }).waitFor();
+  await page.getByText("Live updates connected", { exact: true }).waitFor();
+  await observed.after(undefined);
+  receipt.checks.push(
+    "A fresh session-authority HEAD request revokes visible private data after the browser cookie is removed while its original SSE request is open; restoring the signed session and reloading recovers the timeline",
+  );
   // Bound all HTTP and DB awaits, exclude pre-delivery reads, and require
   // reconciliation of the exact committed signed delivery.
   const signedUpdateStartedAt = performance.now();

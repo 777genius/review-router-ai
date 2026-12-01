@@ -26,6 +26,13 @@ export function usePrMonitorEvents(
     let stream: EventSource | null = null;
     let pending: ReturnType<typeof setTimeout> | undefined;
     let reconnect: ReturnType<typeof setTimeout> | undefined;
+    let probeTimer: ReturnType<typeof setTimeout> | undefined;
+    let probeController: AbortController | undefined;
+    const stopProbe = () => {
+      clearTimeout(probeTimer);
+      probeController?.abort();
+      probeController = undefined;
+    };
     let failures = 0;
     let stopped = false;
     let revision: string | null = null;
@@ -47,6 +54,7 @@ export function usePrMonitorEvents(
     };
     const connect = () => {
       clearTimeout(reconnect);
+      stopProbe();
       stream?.close();
       stream = null;
       if (document.hidden) {
@@ -58,11 +66,52 @@ export function usePrMonitorEvents(
         return;
       }
       setState("connecting");
-      const source = new EventSource(
-        prMonitorEventsUrl({ actorId, workspaceId, repositoryId }),
-      );
+      const url = prMonitorEventsUrl({ actorId, workspaceId, repositoryId });
+      const source = new EventSource(url);
       stream = source;
       const current = () => !stopped && stream === source;
+      const deny = () => {
+        if (!current()) return;
+        stopped = true;
+        clearTimeout(pending);
+        clearTimeout(reconnect);
+        stopProbe();
+        source.close();
+        stream = null;
+        onDenied();
+      };
+      // A live SSE request retains its original cookies. Probe local authority
+      // with a fresh request independently of the GitHub Retry-After deadline.
+      const scheduleProbe = () => {
+        probeTimer = setTimeout(async () => {
+          if (!current()) return;
+          const controller = new AbortController();
+          probeController = controller;
+          const timeout = setTimeout(() => controller.abort(), 5_000);
+          try {
+            const response = await fetch(url, {
+              method: "HEAD",
+              credentials: "same-origin",
+              cache: "no-store",
+              signal: controller.signal,
+            });
+            if (
+              !controller.signal.aborted &&
+              (response.status === 401 || response.status === 403)
+            )
+              deny();
+          } catch {
+            // Transient transport failures do not establish access loss.
+          } finally {
+            clearTimeout(timeout);
+            if (probeController === controller) {
+              probeController = undefined;
+              if (current()) scheduleProbe();
+            }
+          }
+        }, 10_000);
+      };
+      scheduleProbe();
       source.addEventListener("open", () => {
         if (!current()) return;
         failures = 0;
@@ -91,15 +140,7 @@ export function usePrMonitorEvents(
           /* Ignore malformed hints; periodic reads still reconcile. */
         }
       });
-      source.addEventListener("denied", () => {
-        if (!current()) return;
-        stopped = true;
-        clearTimeout(pending);
-        clearTimeout(reconnect);
-        source.close();
-        stream = null;
-        onDenied();
-      });
+      source.addEventListener("denied", deny);
       source.addEventListener("unavailable", () => {
         if (current()) setState("reconnecting");
       });
@@ -111,6 +152,7 @@ export function usePrMonitorEvents(
         // 503 leave CLOSED streams that need a bounded replacement.
         if (source.readyState === EventSource.CLOSED) {
           stream = null;
+          stopProbe();
           source.close();
           reconnect = setTimeout(
             () => {
@@ -131,6 +173,7 @@ export function usePrMonitorEvents(
       stopped = true;
       clearTimeout(pending);
       clearTimeout(reconnect);
+      stopProbe();
       stream?.close();
       document.removeEventListener("visibilitychange", visibility);
     };

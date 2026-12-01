@@ -25,6 +25,10 @@ beforeEach(() => {
   vi.useFakeTimers();
   FixtureEvents.instances = [];
   vi.stubGlobal("EventSource", FixtureEvents);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(null, { status: 204 })),
+  );
   Object.defineProperty(document, "hidden", {
     configurable: true,
     value: false,
@@ -155,4 +159,54 @@ it("does not acknowledge a synchronous reconciliation failure and recovers", asy
     await vi.advanceTimersByTimeAsync(120);
   });
   expect(view.result.current.reconciledRevision).toBe("recovered");
+});
+
+it.each([401, 403])(
+  "revokes a still-open stream on fresh session denial %i without a provider reconciliation",
+  async (status) => {
+    const view = setup();
+    const source = FixtureEvents.instances[0]!;
+    const probe = vi.fn(async () => new Response(null, { status }));
+    vi.stubGlobal("fetch", probe);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(probe).toHaveBeenCalledOnce();
+    expect(probe).toHaveBeenCalledWith(
+      source.url,
+      expect.objectContaining({
+        method: "HEAD",
+        credentials: "same-origin",
+        cache: "no-store",
+      }),
+    );
+    expect(view.denied).toHaveBeenCalledOnce();
+    expect(view.invalidate).not.toHaveBeenCalled();
+    expect(source.readyState).toBe(FixtureEvents.CLOSED);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(probe).toHaveBeenCalledOnce();
+  },
+);
+
+it("ignores a late denial from a replaced stream and aborts its probe", async () => {
+  const view = setup();
+  let complete!: (response: Response) => void;
+  const probe = vi.fn(
+    (_url: string, _options: RequestInit) =>
+      new Promise<Response>((resolve) => {
+        complete = resolve;
+      }),
+  );
+  vi.stubGlobal("fetch", probe);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(10_000);
+  });
+  const signal = probe.mock.calls[0]![1].signal;
+  act(() => document.dispatchEvent(new Event("visibilitychange")));
+  expect(signal?.aborted).toBe(true);
+  await act(async () => complete(new Response(null, { status: 403 })));
+  expect(view.denied).not.toHaveBeenCalled();
+  expect(FixtureEvents.instances).toHaveLength(2);
 });
