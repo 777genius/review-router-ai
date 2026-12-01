@@ -25,6 +25,26 @@ export const jointBrowserCases = [
   "both-original-sessions-denied-before-original-expiry",
 ] as const;
 
+export type JointProvider = "native" | "github";
+
+export function jointProvider(value: string | undefined): JointProvider {
+  assert.ok(value === undefined || value === "" || value === "github");
+  return value === "github" ? "github" : "native";
+}
+
+export function selectedJointCases(provider: JointProvider) {
+  return [
+    provider === "github"
+      ? "one-github-authentication-two-real-applications"
+      : jointBrowserCases[0],
+    jointBrowserCases[1],
+    jointBrowserCases[2],
+    jointBrowserCases[3],
+    jointBrowserCases[4],
+    jointBrowserCases[5],
+  ] as const;
+}
+
 export interface GetTokSession {
   readonly tokenHash: string;
   readonly localUserId: string;

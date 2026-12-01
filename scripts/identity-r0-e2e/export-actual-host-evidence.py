@@ -26,6 +26,26 @@ ALLOWED_MEMBERS = set(["database-census.json","joint-gettok-source-after.json","
 REQUIRED_MEMBERS = {"manifest.json", "native-results.json", "database-census.json"}
 JSON_NAMES = ["manifest.json","native-results.json","native-phases.json","database-census.json","ordinary-lifecycle-postgres.json","runtime/native-result.json","runtime/manifest.json","runtime/native/manifest.json","runtime/native/browser-progress.json","joint-qualification.json","joint/native-result.json","joint/browser-result.json","joint/manifest.json"]
 PNG_NAMES = ["joint/screens/gettok-admitted.png","joint/screens/gettok-denied.png","joint/screens/reviewrouter-admitted.png","joint/screens/reviewrouter-denied.png","runtime/native/screens/connected-1440-dark.png","runtime/native/screens/connected-1440-light.png","runtime/native/screens/connected-390-dark.png","runtime/native/screens/connected-390-light.png","runtime/native/screens/connected-900-dark.png","runtime/native/screens/connected-900-light.png","runtime/native/screens/missing-1440-dark.png","runtime/native/screens/missing-1440-light.png","runtime/native/screens/missing-390-dark.png","runtime/native/screens/missing-390-light.png","runtime/native/screens/missing-900-dark.png","runtime/native/screens/missing-900-light.png","runtime/native/screens/signout-error-1440-dark.png","runtime/native/screens/signout-error-1440-light.png","runtime/native/screens/signout-error-390-dark.png","runtime/native/screens/signout-error-390-light.png","runtime/native/screens/signout-error-900-dark.png","runtime/native/screens/signout-error-900-light.png","runtime/screens/central-connections.png","runtime/screens/central-dashboard.png","runtime/screens/central-home.png","runtime/screens/restart-denied.png"]
+SOCIAL_PNG_NAMES = [
+    "runtime/screens/social-signin-" + str(width) + "-" + theme + ".png"
+    for width in (390, 1440) for theme in ("light", "dark")
+]
+GITHUB_JOINT_JSON_NAMES = [
+    "joint-github/" + name for name in ("browser-result.json", "native-result.json", "manifest.json")
+]
+GITHUB_JOINT_PNG_NAMES = [
+    "joint-github/screens/" + name + ".png"
+    for name in ("reviewrouter-admitted", "gettok-admitted", "reviewrouter-denied", "gettok-denied")
+]
+ALLOWED_MEMBERS.update(SOCIAL_PNG_NAMES + GITHUB_JOINT_JSON_NAMES + GITHUB_JOINT_PNG_NAMES)
+JSON_NAMES += GITHUB_JOINT_JSON_NAMES
+PNG_NAMES += SOCIAL_PNG_NAMES + GITHUB_JOINT_PNG_NAMES
+SOCIAL_CASES = [
+    "github-explicit-new-owner-through-built-in-broker",
+    "github-existing-bound-owner-retained-no-scm-grant",
+    "gitlab-explicit-new-owner-through-built-in-broker",
+    "gitlab-existing-bound-owner-retained-no-scm-grant",
+]
 CARRIED_NAMES = JSON_NAMES + PNG_NAMES
 OPTIONAL_SUCCESS_MEMBERS = {
     "runtime/native/manifest.json", "runtime/native/browser-progress.json",
@@ -39,11 +59,11 @@ MAX_CARRIER_BYTES_PER_SHARD = 1900000
 ARCHIVE_LIMIT = 75497472
 SOURCE_FILE_LIMIT = 8192
 EXPORTER_PATH = "scripts/identity-r0-e2e/export-actual-host-evidence.py"
-PRODUCER_REVISION = "5b51856e8936d2f345ff1219cfde548162c8208d"
-PRODUCER_TREE = "05c6233e6c8890dc1b8868c95735ac55772578d6"
-PRODUCER_COUNT = 210
-GETTOK_REVISION = "f0930bf8508ad0319681c4c02337ca5f45f5e7da"
-GETTOK_TREE = "002013c41da7bf26b8fd161e401e58b8f665568a"
+PRODUCER_REVISION = "0242fd2a3cbd963afd3fbec5c196e71a3a3f9217"
+PRODUCER_TREE = "e3b071101fb5199609819b49374be3266eccd53c"
+PRODUCER_COUNT = 211
+GETTOK_REVISION = "b20b75329563e2d3075be0990cf9a4b4974676f2"
+GETTOK_TREE = "889479082e38197261e8cad1098fb83ccd8c53f5"
 GETTOK_FILE_LIMIT = 12000
 DEADLINE = time.monotonic() + 180
 PHASE = "initialization"
@@ -496,6 +516,19 @@ def validate_diagnostics(files, manifest):
              and actual["requiredCases"] == actual.get("completedCases") == result.get("requiredCases")
              and actual.get("gitlabProductOAuthQualified") is False,
              "successful-scoped-actual-host")
+        social = actual.get("socialBrokers")
+        need(isinstance(social, dict)
+             and social.get("requiredCases") == social.get("completedCases") == SOCIAL_CASES
+             and social.get("nativeKeycloakBrokers") is True
+             and social.get("externalProviderAcceptance") is False,
+             "successful-native-social-brokers")
+        witnesses = social.get("providerWitnesses")
+        need(isinstance(witnesses, dict) and set(witnesses) == {"github", "gitlab"}, "social-witnesses")
+        for alias in ("github", "gitlab"):
+            witness = witnesses[alias]
+            need(isinstance(witness, dict)
+                 and witness.get("authorizations") == witness.get("tokens") == witness.get("profiles") == 2
+                 and (alias != "github" or witness.get("emails") == 2), "social-native-provider-counts")
     else:
         need(failure is None or (isinstance(failure, dict) and set(failure) == {"stage", "errorClass"}
              and isinstance(failure["stage"], str) and re.fullmatch(r"[a-z0-9-]{1,80}", failure["stage"])
@@ -529,7 +562,7 @@ def validate_diagnostics(files, manifest):
             need(all(type(phase[key]) is bool for key in
                      ("captureComplete", "unexpectedDescendants", "timedOut", "overflow", "forcedKill", "groupDrained")),
                  "phase-booleans")
-            if phase["name"] in {"ordinary-lifecycle-postgres", "gitlab-product-consent-postgres", "actual-web-and-worker", "joint-real-consumer-browser"}:
+            if phase["name"] in {"ordinary-lifecycle-postgres", "gitlab-product-consent-postgres", "actual-web-and-worker", "joint-real-consumer-browser", "joint-github-real-consumer-browser"}:
                 need("log" not in phase, "private-runtime-log-exclusion")
             if "log" in phase:
                 need(isinstance(phase["log"], str) and len(phase["log"].encode()) <= 786432, "public-log-bound")
@@ -600,6 +633,27 @@ def validate_diagnostics(files, manifest):
                  and joint.get("priorActualHostCases") == case_count
                  and joint.get("fullGetTokSourceCustody") is True
                  and joint.get("gettokOwnedDatabaseDisposed") is True, "successful-joint-custody")
+            for key, mode in (("runtime", "native"), ("githubRuntime", "github")):
+                runtime = joint.get(key)
+                need(isinstance(runtime, dict) and runtime.get("jointQualification") == "passed"
+                     and runtime.get("providerMode") == mode
+                     and runtime.get("gettokCommit") == GETTOK_REVISION
+                     and runtime.get("identityCommit") == PRODUCER_REVISION
+                     and isinstance(runtime.get("requiredCases"), list)
+                     and len(runtime["requiredCases"]) == 6
+                     and runtime["requiredCases"] == runtime.get("completedCases")
+                     and runtime.get("failure") is None, "joint-provider-qualified")
+                if mode == "github":
+                    need(runtime["requiredCases"][0] == "one-github-authentication-two-real-applications"
+                         and runtime.get("socialBrokerWitnesses") == {"github": {
+                             "authorizations": 1, "tokens": 1, "profiles": 1, "emails": 1,
+                         }}, "joint-github-native-witness")
+            github_browser = parsed(files["joint-github/browser-result.json"])
+            need(isinstance(github_browser, dict) and github_browser.get("jointBrowser") == "passed"
+                 and github_browser.get("providerMode") == "github"
+                 and github_browser.get("credentialEntries") == 0
+                 and github_browser.get("brokerAuthentications") == github_browser.get("brokerCallbacks") == 1
+                 and github_browser.get("failure") is None, "joint-github-browser-witness")
     if OWNER_OUTCOME == "success":
         need(phase_summary["retained"] and not phase_summary["nonzeroOrIncomplete"]
              and "before" in source and "after" in source
@@ -636,7 +690,7 @@ def verify_png(path, value):
             width, height, depth, color, compression, filtering, interlace = struct.unpack(
                 ">IIBBBBB", value[offset + 8:offset + 21])
             expected_width = 1440
-            if path.startswith("runtime/native/screens/"):
+            if path.startswith("runtime/native/screens/") or path.startswith("runtime/screens/social-signin-"):
                 match = re.search(r"-(390|900|1440)-(light|dark)\.png$", path)
                 need(match is not None, "png-matrix-name")
                 expected_width = int(match[1])

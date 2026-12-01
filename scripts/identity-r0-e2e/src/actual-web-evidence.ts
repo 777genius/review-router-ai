@@ -309,6 +309,10 @@ const centralNames = [
   "central-dashboard.png",
   "central-home.png",
   "restart-denied.png",
+  "social-signin-390-light.png",
+  "social-signin-390-dark.png",
+  "social-signin-1440-light.png",
+  "social-signin-1440-dark.png",
 ].map((name) => "screens/" + name);
 const nativeJson = [
   "manifest.json",

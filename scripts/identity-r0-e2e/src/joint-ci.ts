@@ -14,7 +14,12 @@ import {
   verifyFiles,
   type ReviewedSource,
 } from "./actual-web-source.ts";
-import { jointBrowserCases, priorActualHostCaseCount } from "./joint-state.ts";
+import {
+  jointBrowserCases,
+  selectedJointCases,
+  priorActualHostCaseCount,
+  type JointProvider,
+} from "./joint-state.ts";
 import { actualHostScope } from "./config.ts";
 
 type Phase = (
@@ -70,7 +75,11 @@ const databaseNamesSql =
 const basics = ["postgres", "template0", "template1"];
 
 /** Reset only the three isolated databases after the preceding actual-host owners stop. */
-async function resetForJoint(input: JointCiInput): Promise<void> {
+async function resetForJoint(
+  input: JointCiInput,
+  provider: JointProvider,
+): Promise<void> {
+  const prefix = provider === "github" ? "joint-github" : "joint";
   for (const [role, container, names] of [
     ["consumer", input.consumerContainer, ["review_router_identity_r0_test"]],
     [
@@ -80,12 +89,25 @@ async function resetForJoint(input: JointCiInput): Promise<void> {
     ],
   ] as const) {
     const before: unknown = JSON.parse(
-      await input.sql("joint-" + role + "-before", container, databaseNamesSql),
+      await input.sql(
+        prefix + "-" + role + "-before",
+        container,
+        databaseNamesSql,
+      ),
     );
-    assert.deepEqual(before, [...basics, ...names].sort());
+    assert.deepEqual(
+      before,
+      [
+        ...basics,
+        ...names,
+        ...(role === "producer" && provider === "github"
+          ? ["gettok_identity_test"]
+          : []),
+      ].sort(),
+    );
     assert.equal(
       await input.sql(
-        "joint-" + role + "-clients",
+        prefix + "-" + role + "-clients",
         container,
         "SELECT count(*) FROM pg_stat_activity WHERE datname IN (" +
           names.map((name) => "'" + name + "'").join(",") +
@@ -95,19 +117,34 @@ async function resetForJoint(input: JointCiInput): Promise<void> {
     );
     for (const name of names) {
       await input.sql(
-        "joint-drop-" + name.replaceAll("_", "-"),
+        prefix + "-drop-" + name.replaceAll("_", "-"),
         container,
         "DROP DATABASE " + name,
       );
       await input.sql(
-        "joint-create-" + name.replaceAll("_", "-"),
+        prefix + "-create-" + name.replaceAll("_", "-"),
         container,
         "CREATE DATABASE " + name,
       );
     }
   }
+  if (provider === "github") {
+    assert.equal(
+      await input.sql(
+        prefix + "-gettok-clients",
+        input.producerContainer,
+        "SELECT count(*) FROM pg_stat_activity WHERE datname='gettok_identity_test' AND pid<>pg_backend_pid()",
+      ),
+      "0",
+    );
+    await input.sql(
+      prefix + "-gettok-drop",
+      input.producerContainer,
+      "DROP DATABASE gettok_identity_test",
+    );
+  }
   await input.sql(
-    "joint-gettok-database",
+    prefix + "-gettok-database",
     input.producerContainer,
     "CREATE DATABASE gettok_identity_test",
   );
@@ -144,6 +181,7 @@ export async function runJointCi(
   let source: ReviewedSource | undefined;
   let primary: { error: unknown } | undefined;
   let result: Record<string, unknown> | undefined;
+  let githubResult: Record<string, unknown> | undefined;
   let sourcePassed = false;
   let databasePassed = false;
   try {
@@ -240,64 +278,73 @@ export async function runJointCi(
     assert.ok(bytes.length > 0);
     await verifyFiles(gettok, source.files);
     assert.equal(await input.git(gettok, ["status", "--porcelain"]), "");
-    await resetForJoint(input);
-    await input.phase(
-      "joint-real-consumer-browser",
-      input.consumerPnpm,
-      [
-        "exec",
-        "node",
-        "--import",
-        "tsx",
-        "src/joint-native.ts",
-        input.manifest,
-        input.manifestDigest,
-      ],
-      input.fixture,
-      390_000,
-      {
-        ...input.consumerEnvironment,
-        RR_R0_BROWSER_EXECUTABLE: input.browserExecutable,
-        GETTOK_NATIVE_REPOSITORY: gettok,
-        GETTOK_NATIVE_REVISION: revision,
-        GETTOK_NATIVE_GO: go,
-        GETTOK_JOINT_BINARY: binary,
-        GETTOK_JOINT_BINARY_SHA256: createHash("sha256")
-          .update(bytes)
-          .digest("hex"),
-        GETTOK_NATIVE_DATABASE_URL:
-          "postgres://postgres:postgres@127.0.0.1:5432/gettok_identity_test?sslmode=disable",
-      },
-      true,
-    );
-    result = record(
-      JSON.parse(
-        await readFile(
-          join(
-            input.root,
-            "tmp/identity-joint-browser/public/native-result.json",
+    for (const provider of ["native", "github"] as const) {
+      await resetForJoint(input, provider);
+      const directory =
+        provider === "github"
+          ? "identity-joint-github-browser"
+          : "identity-joint-browser";
+      await input.phase(
+        provider === "github"
+          ? "joint-github-real-consumer-browser"
+          : "joint-real-consumer-browser",
+        input.consumerPnpm,
+        [
+          "exec",
+          "node",
+          "--import",
+          "tsx",
+          "src/joint-native.ts",
+          input.manifest,
+          input.manifestDigest,
+        ],
+        input.fixture,
+        390_000,
+        {
+          ...input.consumerEnvironment,
+          RR_R0_BROWSER_EXECUTABLE: input.browserExecutable,
+          GETTOK_NATIVE_REPOSITORY: gettok,
+          GETTOK_NATIVE_REVISION: revision,
+          GETTOK_NATIVE_GO: go,
+          GETTOK_NATIVE_JOINT_PROVIDER: provider === "github" ? "github" : "",
+          GETTOK_JOINT_BINARY: binary,
+          GETTOK_JOINT_BINARY_SHA256: createHash("sha256")
+            .update(bytes)
+            .digest("hex"),
+          GETTOK_NATIVE_DATABASE_URL:
+            "postgres://postgres:postgres@127.0.0.1:5432/gettok_identity_test?sslmode=disable",
+        },
+        true,
+      );
+      const observed = record(
+        JSON.parse(
+          await readFile(
+            join(input.root, "tmp", directory, "public/native-result.json"),
+            "utf8",
           ),
-          "utf8",
         ),
-      ),
-    );
-    assert.equal(result.jointQualification, "passed");
-    assert.equal(result.gettokCommit, revision);
-    assert.deepEqual(result.requiredCases, jointBrowserCases);
-    assert.deepEqual(result.completedCases, jointBrowserCases);
-    assert.equal(result.actualHostScope, scope);
-    assert.equal(
-      result.previousActualHostCases,
-      priorActualHostCaseCount(scope),
-    );
-    assert.equal(result.actualWebNodeEnvironment, "test");
-    assert.equal(result.productionActivation, false);
-    assert.equal(result.externalSocialBrokersQualified, false);
-    assert.equal(result.failure, null);
-    assert.deepEqual(result.nativeGetTokCase, {
-      name: "TestCentralJointBrowserSSO",
-      passed: true,
-    });
+      );
+      assert.equal(observed.jointQualification, "passed");
+      assert.equal(observed.gettokCommit, revision);
+      assert.equal(observed.providerMode, provider);
+      assert.deepEqual(observed.requiredCases, selectedJointCases(provider));
+      assert.deepEqual(observed.completedCases, selectedJointCases(provider));
+      assert.equal(observed.actualHostScope, scope);
+      assert.equal(
+        observed.previousActualHostCases,
+        priorActualHostCaseCount(scope),
+      );
+      assert.equal(observed.actualWebNodeEnvironment, "test");
+      assert.equal(observed.productionActivation, false);
+      assert.equal(observed.externalSocialBrokersQualified, false);
+      assert.equal(observed.failure, null);
+      assert.deepEqual(observed.nativeGetTokCase, {
+        name: "TestCentralJointBrowserSSO",
+        passed: true,
+      });
+      if (provider === "github") githubResult = observed;
+      else result = observed;
+    }
   } catch (error) {
     primary = { error };
   } finally {
@@ -350,20 +397,25 @@ export async function runJointCi(
       primary ??= { error };
     }
     try {
-      await copyJointOutput(input, primary === undefined);
+      await copyJointOutput(input, result !== undefined, "native");
+      await copyJointOutput(input, githubResult !== undefined, "github");
     } catch (error) {
       primary ??= { error };
     }
     await input.json(join(input.artifact, "joint-qualification.json"), {
       schemaVersion: 1,
       qualification:
-        primary === undefined && sourcePassed && databasePassed
+        primary === undefined &&
+        sourcePassed &&
+        databasePassed &&
+        githubResult !== undefined
           ? "passed"
           : "failed",
       gettokCommit: revision,
       fullGetTokSourceCustody: sourcePassed,
       gettokOwnedDatabaseDisposed: databasePassed,
       runtime: result ?? null,
+      githubRuntime: githubResult ?? null,
       toolchains: {
         reviewRouterNode: "26.11.1",
         gettokNode: "26.12.1",
@@ -373,20 +425,33 @@ export async function runJointCi(
       actualHostScope: scope,
       priorActualHostCases: priorActualHostCaseCount(scope),
       jointCases: jointBrowserCases,
+      githubJointCases: selectedJointCases("github"),
       browserOwner: "ReviewRouter playwright-core@1.64.1 Chromium; one context",
       actualRuntimeLogs: "private; omitted from artifact",
     });
   }
   if (primary !== undefined) throw primary.error;
-  assert.ok(result !== undefined && sourcePassed && databasePassed);
-  return result;
+  assert.ok(
+    result !== undefined &&
+      githubResult !== undefined &&
+      sourcePassed &&
+      databasePassed,
+  );
+  return { native: result, github: githubResult };
 }
 
 async function copyJointOutput(
   input: JointCiInput,
   passed: boolean,
+  provider: JointProvider,
 ): Promise<void> {
-  const source = join(input.root, "tmp/identity-joint-browser/public");
+  const name = provider === "github" ? "joint-github" : "joint";
+  const source = join(
+    input.root,
+    provider === "github"
+      ? "tmp/identity-joint-github-browser/public"
+      : "tmp/identity-joint-browser/public",
+  );
   const names = new Set([
     "browser-result.json",
     "native-result.json",
@@ -417,7 +482,7 @@ async function copyJointOutput(
         assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
         assert.equal(bytes.readUInt32BE(16), 1440);
       }
-      const target = join(input.artifact, "joint", relative);
+      const target = join(input.artifact, name, relative);
       await mkdir(dirname(target), { recursive: true, mode: 0o700 });
       await copyFile(path, target);
       files.push({
@@ -439,10 +504,11 @@ async function copyJointOutput(
   }
   if (passed)
     assert.deepEqual(files.map((file) => file.path).sort(), [...names].sort());
-  await mkdir(join(input.artifact, "joint"), { recursive: true, mode: 0o700 });
-  await input.json(join(input.artifact, "joint/manifest.json"), {
+  await mkdir(join(input.artifact, name), { recursive: true, mode: 0o700 });
+  await input.json(join(input.artifact, name, "manifest.json"), {
     schemaVersion: 1,
     kind: "joint-two-real-consumer-browser",
+    providerMode: provider,
     files: files.sort((a, b) => a.path.localeCompare(b.path)),
     complete: passed,
   });

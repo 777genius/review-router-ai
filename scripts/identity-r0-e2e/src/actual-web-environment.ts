@@ -24,6 +24,10 @@ import {
 } from "./actual-web-prerequisites.ts";
 import type { ReviewedWebSource } from "./actual-web-source.ts";
 import type { OrdinaryLifecycleFixture } from "./lifecycle-fixture.ts";
+import {
+  prepareActualWebBrokers,
+  type SocialProfile,
+} from "./actual-web-social-fixture.ts";
 
 export async function prepareActualWebEnvironment(input: {
   readonly reviewed: ReviewedWebSource;
@@ -33,6 +37,7 @@ export async function prepareActualWebEnvironment(input: {
   readonly logs: string;
   readonly signal: AbortSignal;
   readonly authorityPostgresVersion: string;
+  readonly socialProfile?: SocialProfile;
   readonly lifecycle: Pick<
     OrdinaryLifecycleFixture,
     "realmClient" | "identityClient" | "identityEnvironment"
@@ -70,6 +75,7 @@ export async function prepareActualWebEnvironment(input: {
   const children: { name: "identity" | "keycloak"; owner: OwnedProcess }[] = [];
   const shutdown: { service: string; passed: boolean }[] = [];
   let realmPath: string | undefined;
+  let social: Awaited<ReturnType<typeof prepareActualWebBrokers>> | undefined;
   let closed = false;
   const close = async (): Promise<void> => {
     if (closed) return;
@@ -84,6 +90,11 @@ export async function prepareActualWebEnvironment(input: {
         passed: outcome.status === "fulfilled",
       });
       if (outcome.status === "rejected") failures.push(outcome.reason);
+    }
+    if (social !== undefined) {
+      const results = await Promise.allSettled([social.close()]);
+      for (const result of results)
+        if (result.status === "rejected") failures.push(result.reason);
     }
     for (const pool of pools) {
       const result = await Promise.allSettled([
@@ -243,6 +254,13 @@ export async function prepareActualWebEnvironment(input: {
       );
       realm.clients.push(...input.jointGetTok.realmClients);
     }
+    social = await prepareActualWebBrokers(
+      input.producer,
+      input.socialProfile ?? "none",
+      realm,
+    );
+    environment.RR_R0_SOCIAL_PROFILE = social.profile;
+    environment.RR_R0_GITHUB_FIXTURE_ORIGIN = social.browserOrigins.github;
     await writeFile(realmPath, JSON.stringify(realm, null, 2) + "\n", {
       mode: 0o600,
     });
@@ -262,6 +280,7 @@ export async function prepareActualWebEnvironment(input: {
       KC_HTTP_PORT: "18080",
       KC_HOSTNAME: new URL(issuer).origin,
       KC_CACHE: "local",
+      ...social.keycloakEnvironment,
     };
     stage = "keycloak-build";
     await command(
@@ -332,6 +351,7 @@ export async function prepareActualWebEnvironment(input: {
       networkLog,
       catalogFixtureLog,
       password,
+      social,
       shutdown,
       close,
       assertRunning() {

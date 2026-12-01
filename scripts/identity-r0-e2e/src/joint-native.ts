@@ -26,10 +26,16 @@ import {
   verifyFiles,
 } from "./actual-web-source.ts";
 import { prepareJointConsumerFixture } from "./joint-consumer-fixture.ts";
-import { jointBrowserCases, priorActualHostCaseCount } from "./joint-state.ts";
+import {
+  jointProvider,
+  selectedJointCases,
+  priorActualHostCaseCount,
+} from "./joint-state.ts";
 
 async function run(): Promise<void> {
   const scope = actualHostScope(process.env.RR_R0_ACTUAL_HOST_SCOPE);
+  const providerMode = jointProvider(process.env.GETTOK_NATIVE_JOINT_PROVIDER);
+  const jointBrowserCases = selectedJointCases(providerMode);
   assert.equal(process.version, "v26.11.1");
   assert.equal(process.argv.length, 4);
   const manifestPath = process.argv[2];
@@ -37,7 +43,12 @@ async function run(): Promise<void> {
   assert.ok(manifestPath !== undefined && manifestDigest !== undefined);
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
   const fixture = join(root, "scripts/identity-r0-e2e");
-  const output = join(root, "tmp/identity-joint-browser");
+  const output = join(
+    root,
+    providerMode === "github"
+      ? "tmp/identity-joint-github-browser"
+      : "tmp/identity-joint-browser",
+  );
   const logs = join(output, "private");
   await mkdir(output, { mode: 0o700 });
   await mkdir(logs, { mode: 0o700 });
@@ -157,6 +168,7 @@ async function run(): Promise<void> {
       logs,
       signal,
       authorityPostgresVersion: String(postgres.versionNumber),
+      socialProfile: providerMode === "github" ? "github" : "none",
       lifecycle: broker,
       jointGetTok: {
         realmClients: broker.gettokRealmClients,
@@ -232,6 +244,7 @@ async function run(): Promise<void> {
       IDENTITY_TEST_ISSUER: issuer,
       GETTOK_NATIVE_IDENTITY_URL: identityOrigin,
       GETTOK_NATIVE_DATABASE_URL: required("GETTOK_NATIVE_DATABASE_URL"),
+      GETTOK_NATIVE_JOINT_PROVIDER: providerMode === "github" ? "github" : "",
       GETTOK_NATIVE_JOINT_BROWSER_COMMAND: JSON.stringify([
         process.execPath,
         "--import",
@@ -318,7 +331,29 @@ async function run(): Promise<void> {
     assert.equal(browserResult.jointBrowser, "passed");
     assert.deepEqual(browserResult.requiredCases, jointBrowserCases);
     assert.deepEqual(browserResult.completedCases, jointBrowserCases);
-    assert.equal(browserResult.credentialEntries, 1);
+    assert.equal(browserResult.providerMode, providerMode);
+    assert.equal(
+      browserResult.credentialEntries,
+      providerMode === "github" ? 0 : 1,
+    );
+    assert.equal(
+      browserResult.brokerAuthentications,
+      providerMode === "github" ? 1 : 0,
+    );
+    assert.equal(
+      browserResult.brokerCallbacks,
+      providerMode === "github" ? 1 : 0,
+    );
+    if (providerMode === "github") {
+      const witness = environment.social.inspect().github;
+      assert.ok(witness !== undefined);
+      assert.deepEqual(witness, {
+        authorizations: 1,
+        tokens: 1,
+        profiles: 1,
+        emails: 1,
+      });
+    }
     assert.equal(browserResult.oneBrowserContext, true);
     assert.equal(browserResult.failure, null);
     stage = "broker-drained";
@@ -392,6 +427,8 @@ async function run(): Promise<void> {
         identityCommit: identitySource,
         actualWebNodeEnvironment: "test",
         actualHostScope: scope,
+        providerMode,
+        socialBrokerWitnesses: authority?.social.inspect() ?? null,
         previousActualHostCases: priorActualHostCaseCount(scope),
         requiredCases: jointBrowserCases,
         completedCases: browserResult?.completedCases ?? [],

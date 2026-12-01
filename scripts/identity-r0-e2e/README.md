@@ -6,7 +6,7 @@ Its current R2 extension consumes auth-owned Prisma persistence through public
 package exports. Production providers, cookies, principal and login defaults
 remain unchanged. It uses the public NextAuth 4.24.15 API,
 the existing Next 16.4.6 runtime, real Keycloak, real PostgreSQL and reviewed
-Identity candidate `5b51856e8936d2f345ff1219cfde548162c8208d`.
+Identity candidate `0242fd2a3cbd963afd3fbec5c196e71a3a3f9217`.
 The owning native build/pack, full auth and fixture strict checks, targeted lint
 for thirteen TypeScript files and matching fixture-lock generation passed on
 consumer `25d62051` in
@@ -77,6 +77,44 @@ The closed 14/all 13 artifact, source census, retained 92 cases, migrations
 and cleanup were verified. Two PNGs and zero completed contexts do not
 complete the matrix. Earlier R0/R2/R5 and R3 predecessor results retain their
 original source scope.
+
+
+## Social broker increment — 2026-12-01
+
+The current source adds GitHub and GitLab.com through the existing central
+Identity/Keycloak flow. All 27 actual-host observations and six ordinary joint
+SSO cases remain required. Four additional `socialBrokers` cases exercise the
+real application choices, built-in Keycloak broker exchanges, explicit-new
+ownership and subsequent admission to the same local owner without an SCM grant.
+The existing joint owner also runs its six cases in a fresh GitHub fixture
+profile, requiring one broker authorization, token exchange and profile read
+for both real applications, local logout isolation and lifecycle denial.
+
+The exact producer is `0242fd2a3cbd963afd3fbec5c196e71a3a3f9217`; the paired
+GetTok source is `b20b75329563e2d3075be0990cf9a4b4974676f2`. Earlier receipts
+retain their original revisions. New native execution and visual review remain
+pending until this increment's run artifacts are inspected.
+
+The reviewed Identity checkout owns both provider peers. GitHub uses its native
+adapter's local base/API URLs. GitLab's native server requests use a temporary
+hostname-verified TLS peer and exact `gitlab.com` proxy mapping; the browser
+routes only its authorization GET to the local peer. No external request is
+forwarded. Provider witnesses, source custody, zero unexpected browser requests
+and joined cleanup are mandatory. This qualifies controlled fixtures; live
+provider acceptance and production activation need separate environment evidence.
+
+`RR_R0_SOCIAL_PROFILE` is a closed input of the disposable TEST construction:
+`none`, `github`, or `github-and-gitlab`. Native production auth does not read
+it. Ordinary joint SSO uses `none`; the GitHub joint run uses the same GetTok
+test with `GETTOK_NATIVE_JOINT_PROVIDER=github`. Its existing two-record
+protocol reports `brokerAuthentications: 1`; ordinary login retains
+`credentialEntries: 1`. The auto-consenting fixture does not claim password entry.
+
+The closed exporter adds four desktop/mobile sign-in images and four GitHub
+joint images, for 34 screenshots total. Existing observations and screenshots
+retain their names and counts. OAuth values, cookies, client secrets and
+temporary certificates stay out of public evidence.
+
 
 ## Qualification after current-main integration
 

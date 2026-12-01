@@ -60,8 +60,18 @@ self-hosted instances, a new SCM flow, a feature flag or new dependencies.
 The initial source has four local focused configuration assertions covering the
 empty capability set, both aliases and defensive copying/freezing. The committed
 Vitest coverage additionally exercises GitHub/GitLab authorization hint forwarding.
-Full native CI and actual-host social brokerage qualification remain pending;
-existing ordinary Keycloak/SSO receipts do not qualify new social providers.
+Local TypeScript syntax parsing, Python exporter compilation, and construction /
+cleanup checks for all three fixture profiles also passed. Full native CI and
+actual-host social brokerage qualification remain pending; ordinary Keycloak/SSO
+receipts do not qualify new social providers.
+
+The existing actual-host runner now requires four additional broker cases and a
+separate six-case GitHub joint SSO run, retaining its original 27 observations
+and six generic joint cases. The exact selected fixture producer is
+`0242fd2a3cbd963afd3fbec5c196e71a3a3f9217` and GetTok is
+`b20b75329563e2d3075be0990cf9a4b4974676f2`. The closed artifact includes the
+new broker witnesses and eight additional PNGs; all 34 screenshots need review.
+These are implementation prerequisites, not a recorded native-run pass.
 
 Completion requires an actual ReviewRouter button through Keycloak's built-in
 broker and Identity back to the actual application callback; explicit new local

@@ -34,6 +34,11 @@ import {
   assertNoSessionCookie,
 } from "./actual-web-protocol.ts";
 import { command, start, type OwnedProcess } from "./process.ts";
+import type { SocialBrowserOrigins } from "./actual-web-social-fixture.ts";
+import {
+  jointGithubOrigins,
+  loginThroughSocialBroker,
+} from "./actual-web-social-browser.ts";
 import {
   jointGetTokCookie,
   jointGetTokOrigin,
@@ -42,7 +47,8 @@ import {
   appliedJointState,
   gettokSession,
   waitForJointState,
-  jointBrowserCases,
+  jointProvider,
+  selectedJointCases,
   assertJointOwners,
 } from "./joint-state.ts";
 
@@ -115,7 +121,11 @@ async function gettokBootstrap(context: BrowserContext) {
   };
 }
 
-async function gettokLogin(page: Page, register: boolean): Promise<void> {
+async function gettokLogin(
+  page: Page,
+  register: boolean,
+  provider: "native" | "github",
+): Promise<void> {
   await page.goto(jointGetTokOrigin + (register ? "/register" : "/login"));
   const callback = page.waitForResponse((response) => {
     const url = new URL(response.url());
@@ -132,7 +142,7 @@ async function gettokLogin(page: Page, register: boolean): Promise<void> {
       .getByRole("button", {
         name:
           (register ? "Create an account with " : "Sign in with ") +
-          "Agent Teams TEST",
+          (provider === "github" ? "GitHub" : "Agent Teams TEST"),
         exact: true,
       })
       .click(),
@@ -148,7 +158,7 @@ async function gettokLogin(page: Page, register: boolean): Promise<void> {
   await page.getByRole("button", { name: "User menu", exact: true }).waitFor();
 }
 
-async function rrSso(page: Page): Promise<void> {
+async function rrSso(page: Page, provider: "native" | "github"): Promise<void> {
   await page.goto(
     origin +
       "/auth/signin?callbackUrl=" +
@@ -166,7 +176,13 @@ async function rrSso(page: Page): Promise<void> {
   const response = await Promise.all([
     callback,
     page
-      .getByRole("button", { name: "Continue with Identity", exact: true })
+      .getByRole("button", {
+        name:
+          provider === "github"
+            ? "Continue with GitHub through Identity"
+            : "Continue with Identity",
+        exact: true,
+      })
       .click(),
   ]).then(([value]) => value);
   assert.equal(response.status(), 302);
@@ -203,10 +219,24 @@ async function barrier(signal: AbortSignal): Promise<void> {
 }
 
 async function run(): Promise<void> {
+  const provider = jointProvider(process.env.GETTOK_NATIVE_JOINT_PROVIDER);
+  const jointBrowserCases = selectedJointCases(provider);
+  const social: SocialBrowserOrigins =
+    provider === "github"
+      ? jointGithubOrigins(process.env.RR_R0_GITHUB_FIXTURE_ORIGIN)
+      : {};
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
   const producer = resolve(required("RR_R0_IDENTITY_ROOT"));
   const output = resolve(required("RR_JOINT_OUTPUT"));
-  assert.equal(output, join(root, "tmp/identity-joint-browser"));
+  assert.equal(
+    output,
+    join(
+      root,
+      provider === "github"
+        ? "tmp/identity-joint-github-browser"
+        : "tmp/identity-joint-browser",
+    ),
+  );
   const logs = join(output, "private");
   const screens = join(output, "public/screens");
   await mkdir(screens, { recursive: true, mode: 0o700 });
@@ -261,6 +291,13 @@ async function run(): Promise<void> {
       >
     | undefined;
   let credentialEntries = 0;
+  let brokerAuthentications = 0;
+  let brokerCallbacks = 0;
+  const assertOneAuthentication = (): void => {
+    assert.equal(credentialEntries, provider === "github" ? 0 : 1);
+    assert.equal(brokerAuthentications, provider === "github" ? 1 : 0);
+    assert.equal(brokerCallbacks, provider === "github" ? 1 : 0);
+  };
   let authorizationRequests = 0;
   let result: Record<string, unknown> | undefined;
   let browser: Browser | undefined;
@@ -269,7 +306,21 @@ async function run(): Promise<void> {
   const observe = (request: Request): void => {
     try {
       const url = new URL(request.url());
+      if (
+        provider === "github" &&
+        url.origin === social.github &&
+        url.pathname === "/login/oauth/authorize" &&
+        request.method() === "GET"
+      )
+        brokerAuthentications += 1;
       if (url.origin !== new URL(issuer).origin) return;
+      if (
+        provider === "github" &&
+        url.pathname === new URL(issuer).pathname + "/broker/github/endpoint" &&
+        request.method() === "GET" &&
+        url.searchParams.has("code")
+      )
+        brokerCallbacks += 1;
       if (
         request.method() === "POST" &&
         url.pathname ===
@@ -285,6 +336,16 @@ async function run(): Promise<void> {
       authorizationRequests += 1;
       const id = url.searchParams.get("client_id");
       assert.ok(id === clientId || id === "gettok-test-bff");
+      const expectedHint =
+        provider === "github" &&
+        (id === "gettok-test-bff" || authorizationRequests > 1)
+          ? "github"
+          : null;
+      assert.equal(url.searchParams.get("kc_idp_hint"), expectedHint);
+      assert.equal(
+        url.searchParams.getAll("kc_idp_hint").length,
+        expectedHint === null ? 0 : 1,
+      );
       assert.equal(
         url.searchParams.get("redirect_uri"),
         id === clientId
@@ -320,11 +381,14 @@ async function run(): Promise<void> {
       headless: true,
       args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
     });
-    owner = await openActualWebContext(browser, true);
+    owner = await openActualWebContext(browser, true, social);
     context = owner.context;
     context.on("request", observe);
     stage = "first-real-reviewrouter-login";
-    const admitted = await loginThroughUi(context, "explicit-new");
+    const admitted =
+      provider === "github"
+        ? await loginThroughSocialBroker(context, "github", "explicit-new")
+        : await loginThroughUi(context, "explicit-new");
     assert.equal(admitted.callbackStatus, 302);
     const rrPage = admitted.page;
     const firstRrCookie = await token(context);
@@ -335,13 +399,13 @@ async function run(): Promise<void> {
       .waitFor();
     stage = "second-real-gettok-sso";
     const gettokPage = await context.newPage();
-    await gettokLogin(gettokPage, true);
+    await gettokLogin(gettokPage, true, provider);
     const firstGettokCookie = await gettokCookie(context);
     const firstGettok = await gettokSession(gettok, firstGettokCookie);
     const firstBootstrap = await gettokBootstrap(context);
     assert.equal(firstBootstrap.userId, firstGettok.localUserId);
     assert.equal(firstBootstrap.expires, firstGettok.expiresAt.getTime());
-    assert.equal(credentialEntries, 1);
+    assertOneAuthentication();
     assert.equal(firstRr.account_id, firstGettok.accountId);
     assert.equal(firstRr.authority_incarnation, firstGettok.incarnation);
     assert.notEqual(sessionCookie, jointGetTokCookie);
@@ -409,7 +473,7 @@ async function run(): Promise<void> {
       (await gettokSession(gettok, firstGettokCookie)).revokedAt !== null,
     );
     completed.push(jointBrowserCases[2]);
-    await gettokLogin(gettokPage, false);
+    await gettokLogin(gettokPage, false, provider);
     const retainedGettokCookie = await gettokCookie(context);
     const retainedGettok = await gettokSession(gettok, retainedGettokCookie);
     assert.notEqual(retainedGettokCookie, firstGettokCookie);
@@ -446,7 +510,7 @@ async function run(): Promise<void> {
     completed.push(jointBrowserCases[3]);
 
     stage = "fresh-final-reviewrouter-sso";
-    await rrSso(rrPage);
+    await rrSso(rrPage, provider);
     const rrCookie = await token(context);
     const rrSession = await session(database, rrCookie);
     assert.equal(rrSession.user_id, firstRr.user_id);
@@ -460,7 +524,7 @@ async function run(): Promise<void> {
         retainedGettok.expiresAt.getTime(),
       ) - 2_000;
     assert.ok(Date.now() < originalDeadline);
-    assert.equal(credentialEntries, 1);
+    assertOneAuthentication();
     assert.equal(authorizationRequests, 4);
     assert.equal(failures.length, 0);
     process.stdout.write('{"jointBrowser":"admitted"}\n');
@@ -567,7 +631,10 @@ async function run(): Promise<void> {
     );
     await gettokPage
       .getByRole("button", {
-        name: "Sign in with Agent Teams TEST",
+        name:
+          provider === "github"
+            ? "Sign in with GitHub"
+            : "Sign in with Agent Teams TEST",
         exact: true,
       })
       .waitFor();
@@ -579,7 +646,7 @@ async function run(): Promise<void> {
       path: join(screens, "gettok-denied.png"),
       fullPage: true,
     });
-    assert.equal(credentialEntries, 1);
+    assertOneAuthentication();
     assert.equal(failures.length, 0);
     await assertJointOwners(
       database,
@@ -606,7 +673,9 @@ async function run(): Promise<void> {
     assert.deepEqual(completed, jointBrowserCases);
     result = {
       jointBrowser: "passed",
-      credentialEntries: 1,
+      ...(provider === "github"
+        ? { brokerAuthentications: 1 }
+        : { credentialEntries: 1 }),
       twoApplications: true,
       sameAccount: true,
       separateLocalSessions: true,
@@ -662,7 +731,10 @@ async function run(): Promise<void> {
         jointBrowser: passed ? "passed" : "failed",
         requiredCases: jointBrowserCases,
         completedCases: completed,
+        providerMode: provider,
         credentialEntries,
+        brokerAuthentications,
+        brokerCallbacks,
         authorizationRequests,
         observations,
         cleanup,

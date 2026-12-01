@@ -22,6 +22,7 @@ import {
 import { runNativeWebBaseline, sourceAfterNext } from "./actual-web-custody.ts";
 import { prepareActualWebEnvironment } from "./actual-web-environment.ts";
 import { actualWebCases, exerciseActualWeb } from "./actual-web-browser.ts";
+import { exerciseSocialBrokers } from "./actual-web-social-browser.ts";
 import {
   openActualWebContext,
   type ActualWebContext,
@@ -83,6 +84,9 @@ async function run(): Promise<void> {
     | Awaited<ReturnType<typeof exerciseActualWeb>>
     | undefined;
   let workerEvidence: OrdinaryLifecycleExerciseResult | undefined;
+  let socialEvidence:
+    | Awaited<ReturnType<typeof exerciseSocialBrokers>>
+    | undefined;
   let workerBrowser: ReturnType<ActualWebContext["observations"]> | undefined;
   let runtimeLeaf: { bytes: number; sha256: string } | undefined;
   let serverNetwork: ReturnType<typeof readServerNetworkEvidence> | undefined;
@@ -177,6 +181,7 @@ async function run(): Promise<void> {
       signal,
       lifecycle,
       authorityPostgresVersion: versions.authorityPostgresVersion,
+      socialProfile: "github-and-gitlab",
     });
     const authorityOwner = environment;
     cleanups.push({
@@ -340,6 +345,14 @@ async function run(): Promise<void> {
       assert.equal(owner.child.exitCode, null);
       assert.equal(owner.child.signalCode, null);
     }
+    stage = "actual-social-broker-cases";
+    socialEvidence = await exerciseSocialBrokers({
+      browser,
+      database: environment.database,
+      screens,
+      signal,
+      social: environment.social,
+    });
     checkNetwork("server-network-final");
     assert.deepEqual(completed, [
       "native-Web-original-JWT-and-SCM-baseline",
@@ -419,6 +432,7 @@ async function run(): Promise<void> {
     source !== undefined &&
     finalFiles !== undefined &&
     workerEvidence !== undefined &&
+    socialEvidence !== undefined &&
     serverNetwork?.attempts === 0;
   await sealActualWebArtifact(output, {
     schemaVersion: 1,
@@ -451,6 +465,7 @@ async function run(): Promise<void> {
     ],
     completedCases: completed,
     browserObservations: webObservations ?? null,
+    socialBrokers: socialEvidence ?? null,
     worker: workerEvidence ?? null,
     gitlab: null,
     gitlabFixture: null,
