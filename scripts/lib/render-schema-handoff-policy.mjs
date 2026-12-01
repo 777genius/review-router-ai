@@ -378,6 +378,22 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
+  // The PR Monitor read index is checkout-only; preserve the frozen repair SQL.
+  const prMonitorRevisionIndex = catalog.find(
+    (row) => row.migrationName === "000172_pr_monitor_revision_index",
+  );
+  if (prMonitorRevisionIndex) {
+    if (
+      catalog.length !== 180 ||
+      catalog.at(-1) !== prMonitorRevisionIndex ||
+      catalog.at(-2)?.migrationName !==
+        "000171_repository_webhook_mutation_authority" ||
+      prMonitorRevisionIndex.checksum !==
+        "d231393749b199441572ffa600b4f1051badadcd1813bcb2cd9613decc1ab278"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
   // Admit the exact repository webhook tail only after installation authority.
   const repositoryWebhookAuthorityMigration = catalog.find(
     (row) =>

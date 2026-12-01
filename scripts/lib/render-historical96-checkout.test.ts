@@ -24,7 +24,8 @@ const currentFull = currentCheckout.filter(
   (row) =>
     row.migrationName !== "000169_review_resolution_repository_lock" &&
     row.migrationName !== "000170_installation_runtime_authority" &&
-    row.migrationName !== "000171_repository_webhook_mutation_authority",
+    row.migrationName !== "000171_repository_webhook_mutation_authority" &&
+    row.migrationName !== "000172_pr_monitor_revision_index",
 );
 const nativeRetryMigrationName = "000165_attested_model_request_retry";
 const readScalingMigrationNames = [
@@ -130,9 +131,9 @@ const manifest = (rows: typeof full) =>
 afterEach(() => reader.mockReset());
 
 describe("trusted historical96 checkout reader", () => {
-  it("validates checkout179 and runtime predecessors before retaining historical96", () => {
-    expect(currentCheckout).toHaveLength(179);
-    for (const removed of [0, 1, 2, 3]) {
+  it("validates checkout180 and runtime predecessors before retaining historical96", () => {
+    expect(currentCheckout).toHaveLength(180);
+    for (const removed of [0, 1, 2, 3, 4]) {
       reader.mockReturnValueOnce(
         currentCheckout.slice(0, currentCheckout.length - removed),
       );
@@ -142,6 +143,7 @@ describe("trusted historical96 checkout reader", () => {
       "000169_review_resolution_repository_lock",
       "000170_installation_runtime_authority",
       "000171_repository_webhook_mutation_authority",
+      "000172_pr_monitor_revision_index",
     ]) {
       reader.mockReturnValueOnce(
         currentCheckout.map((row) =>
@@ -239,11 +241,12 @@ describe("trusted historical96 checkout reader", () => {
     expect(full[96]?.migrationName).toBe(
       "000098_certified_fork_effect_archive",
     );
-    expect(currentCheckout).toHaveLength(179);
-    expect(currentCheckout.slice(-3).map((row) => row.migrationName)).toEqual([
+    expect(currentCheckout).toHaveLength(180);
+    expect(currentCheckout.slice(-4).map((row) => row.migrationName)).toEqual([
       "000169_review_resolution_repository_lock",
       "000170_installation_runtime_authority",
       "000171_repository_webhook_mutation_authority",
+      "000172_pr_monitor_revision_index",
     ]);
     expect(currentFull).toHaveLength(176);
     expect(checkout175).toHaveLength(175);
@@ -264,7 +267,7 @@ describe("trusted historical96 checkout reader", () => {
     );
     expect(Object.isFrozen(result)).toBe(true);
     expect(result.every(Object.isFrozen)).toBe(true);
-    expect(readRenderManagedCheckoutInventory().slice(0, -3)).toEqual(
+    expect(readRenderManagedCheckoutInventory().slice(0, -4)).toEqual(
       currentFull,
     );
     expect(reader).toHaveBeenCalledWith();

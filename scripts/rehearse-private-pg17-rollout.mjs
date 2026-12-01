@@ -382,6 +382,7 @@ const preReleaseMigrationBoundary = Object.freeze({
     "000169_review_resolution_repository_lock",
     "000170_installation_runtime_authority",
     "000171_repository_webhook_mutation_authority",
+    "000172_pr_monitor_revision_index",
     "000150_skills_catalog_security",
     "000151_review_history",
     "000152_memory_automatic_source",

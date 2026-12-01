@@ -13,6 +13,7 @@ describe("review resolution lock migration catalog", () => {
       "000169_review_resolution_repository_lock",
       "000170_installation_runtime_authority",
       "000171_repository_webhook_mutation_authority",
+      "000172_pr_monitor_revision_index",
     ];
     expect(
       catalog.slice(-extensions.length).map((row) => row.migrationName),

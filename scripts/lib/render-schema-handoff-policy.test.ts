@@ -72,10 +72,12 @@ const installationAuthorityMigrationName =
   "000170_installation_runtime_authority";
 const repositoryWebhookAuthorityMigrationName =
   "000171_repository_webhook_mutation_authority";
+const prMonitorRevisionIndexName = "000172_pr_monitor_revision_index";
 const runtimeAuthorityMigrationNames = [
   resolutionLockMigrationName,
   installationAuthorityMigrationName,
   repositoryWebhookAuthorityMigrationName,
+  prMonitorRevisionIndexName,
 ];
 const readPreRuntimeAuthorityCheckoutInventory = () =>
   readRenderManagedCheckoutInventory().filter(
@@ -650,8 +652,36 @@ const canonicalPrefix = (count: number) =>
   canonicalPrismaMigrationNames.slice(0, count);
 
 describe("explicit checkout partition with an unchanged managed92 validator", () => {
+  it("admits only the exact PR Monitor index after checkout179", () => {
+    const current = readRenderManagedCheckoutInventory();
+    expect(current).toHaveLength(180);
+    expect(current.at(-1)).toEqual({
+      migrationName: prMonitorRevisionIndexName,
+      checksum:
+        "d231393749b199441572ffa600b4f1051badadcd1813bcb2cd9613decc1ab278",
+    });
+    expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(catalog);
+    expect(partitionRenderSchemaHandoffCheckout(current.slice(0, -1))).toEqual(
+      catalog,
+    );
+    expect(() =>
+      partitionRenderSchemaHandoffCheckout([
+        ...current.slice(0, -1),
+        { ...current.at(-1)!, checksum: "0".repeat(64) },
+      ]),
+    ).toThrow("checkout_extension");
+    expect(() =>
+      partitionRenderSchemaHandoffCheckout(
+        current.filter(
+          (row) => row.migrationName !== repositoryWebhookAuthorityMigrationName,
+        ),
+      ),
+    ).toThrow("checkout_extension");
+  });
   it("admits exact checkout176 and merged checkout179 with every qualified runtime predecessor", () => {
-    const merged = readRenderManagedCheckoutInventory();
+    const merged = readRenderManagedCheckoutInventory().filter(
+      (row) => row.migrationName !== prMonitorRevisionIndexName,
+    );
     const previous = merged.filter(
       (row) =>
         row.migrationName !== nativeRetryMigrationName &&
@@ -684,7 +714,7 @@ describe("explicit checkout partition with an unchanged managed92 validator", ()
           ),
         ).toEqual(catalog);
       }
-      for (const migrationName of runtimeAuthorityMigrationNames) {
+      for (const migrationName of runtimeAuthorityMigrationNames.slice(0, -1)) {
         expect(() =>
           partitionRenderSchemaHandoffCheckout(
             current.map((row) =>
@@ -710,7 +740,9 @@ describe("explicit checkout partition with an unchanged managed92 validator", ()
   });
 
   it("rejects incomplete merged application groups beneath the runtime helpers", () => {
-    const merged = readRenderManagedCheckoutInventory();
+    const merged = readRenderManagedCheckoutInventory().filter(
+      (row) => row.migrationName !== prMonitorRevisionIndexName,
+    );
     for (const omitted of [
       [nativeRetryMigrationName],
       ...readScalingMigrationNames.map((name) => [name]),
