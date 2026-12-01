@@ -169,7 +169,11 @@ it.each([401, 403])(
     const probe = vi.fn(async () => new Response(null, { status }));
     vi.stubGlobal("fetch", probe);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(1_999);
+    });
+    expect(probe).not.toHaveBeenCalled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
     });
     expect(probe).toHaveBeenCalledOnce();
     expect(probe).toHaveBeenCalledWith(

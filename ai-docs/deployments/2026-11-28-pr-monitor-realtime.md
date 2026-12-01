@@ -130,7 +130,11 @@ before the 30-second reconciliation poll. Do not count a periodic read alone as
 realtime success. The Web connection
 uses SSE, while the server observes committed delivery rows every **two seconds**.
 The client also reconciles with the GitHub API every **30 seconds**, honors retry
-deadlines, pauses when hidden and reconciles on reconnect. This is durable-row
+deadlines, pauses when hidden and reconciles on reconnect. A separate same-origin
+HEAD request checks the currently signed-in actor every **two seconds**; this
+revokes an open stream after an identity change without waiting for its
+55-second lifetime. Transient transport failures do not establish access loss
+and are retried by the next probe. This is durable-row
 polling feeding browser push, not a new webhook push bus. No webhook history is
 replayed through EventSource; each connection begins with a reconciliation hint.
 

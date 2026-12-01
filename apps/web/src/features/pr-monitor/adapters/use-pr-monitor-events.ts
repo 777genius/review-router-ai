@@ -80,8 +80,10 @@ export function usePrMonitorEvents(
         stream = null;
         onDenied();
       };
-      // A live SSE request retains its original cookies. Probe local authority
-      // with a fresh request independently of the GitHub Retry-After deadline.
+      // A live SSE request retains its original cookies. Probe current local
+      // authority with a fresh request every two seconds, independently of the
+      // GitHub Retry-After deadline. Transport failures retry; they do not prove
+      // that the signed-in actor lost access.
       const scheduleProbe = () => {
         probeTimer = setTimeout(async () => {
           if (!current()) return;
@@ -109,7 +111,7 @@ export function usePrMonitorEvents(
               if (current()) scheduleProbe();
             }
           }
-        }, 10_000);
+        }, 2_000);
       };
       scheduleProbe();
       source.addEventListener("open", () => {

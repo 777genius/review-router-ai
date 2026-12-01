@@ -67,8 +67,6 @@ async function pump(
   let previous: string | null | undefined;
   try {
     while (!signal.aborted && performance.now() < until) {
-      await ports.authorize();
-      signal.throwIfAborted();
       const revision = await ports.readRevision();
       signal.throwIfAborted();
       await ports.authorize();

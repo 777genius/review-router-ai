@@ -32,8 +32,10 @@ describe("PR Monitor scoped event stream", () => {
 
   it("rechecks scope after reading the cursor so a race cannot publish an invalidation", async () => {
     let allowed = true;
+    let authorizations = 0;
     const stream = createPrMonitorEventStream({
       authorize: async () => {
+        authorizations++;
         if (!allowed) throw new PrMonitorAccessError(403);
       },
       readRevision: async () => {
@@ -46,6 +48,7 @@ describe("PR Monitor scoped event stream", () => {
     const output = new TextDecoder().decode((await stream.read()).value);
     expect(output).toContain("event: denied");
     expect(output).not.toContain("wrong-scope");
+    expect(authorizations).toBe(1);
     expect((await stream.read()).done).toBe(true);
   });
 
@@ -84,8 +87,8 @@ describe("PR Monitor scoped event stream", () => {
       await stream.cancel();
       release();
       await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(authorizations).toBe(1);
-      expect(reads).toBe(pendingOperation === "authorization" ? 0 : 1);
+      expect(authorizations).toBe(pendingOperation === "authorization" ? 1 : 0);
+      expect(reads).toBe(1);
       expect((await stream.read()).done).toBe(true);
     },
   );
@@ -107,7 +110,7 @@ describe("PR Monitor scoped event stream", () => {
     expect((await stream.read()).done).toBe(true);
     release("too-late");
     await Promise.resolve();
-    expect(authorizations).toBe(1);
+    expect(authorizations).toBe(0);
   });
 
   it("stops work when the client disconnects and never exposes a thrown provider message", async () => {
