@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   privateSeedKey,
   usePrivateQueryScope,
-} from "./private-query-scope/index.ts";
+} from "./index.ts";
 
 const identity = {
   namespace: "pr-monitor" as const,
