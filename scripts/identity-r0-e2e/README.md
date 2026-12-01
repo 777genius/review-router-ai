@@ -103,7 +103,7 @@ an existing verified authority account, not mailbox verification or first-ever
 upstream account enrollment.
 
 The exact producer is `e6f8d865036f56fb5f2405ad58a85597755e88a1`; the paired
-GetTok source is `63ed519fc356d27b0c6857ec3a537fd7b049d528`. Earlier receipts
+GetTok source is `126caec24d9fbb6eb9b90d1c9e8f70ac5697c70f`. Earlier receipts
 retain their original revisions. New native execution and visual review remain
 pending until this increment's run artifacts are inspected.
 

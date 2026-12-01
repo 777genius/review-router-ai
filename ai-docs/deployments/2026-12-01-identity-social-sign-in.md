@@ -98,7 +98,7 @@ The existing actual-host runner now requires six additional broker cases and
 separate six-case GitHub and Google joint SSO runs, retaining its original 27 observations
 and six generic joint cases. The exact selected fixture producer is
 `e6f8d865036f56fb5f2405ad58a85597755e88a1` and GetTok is
-`63ed519fc356d27b0c6857ec3a537fd7b049d528`. The closed artifact includes the
+`126caec24d9fbb6eb9b90d1c9e8f70ac5697c70f`. The closed artifact includes the
 three providers' native broker witnesses and retains all 34 existing image paths.
 Four added Google joint screenshots bring the required visual review to 38
 images. The four sign-in images now include Google. Google also requires native
