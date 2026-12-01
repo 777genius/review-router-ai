@@ -83,8 +83,11 @@ describe("Skills GitHub HTTP fixture", () => {
     const sent = new Promise<void>((resolve) => {
       bodySent = resolve;
     });
+    let sentChunk = false;
     const body = new ReadableStream<Uint8Array>({
       pull(stream) {
+        if (sentChunk) return;
+        sentChunk = true;
         stream.enqueue(new TextEncoder().encode('{"permissions":'));
         bodySent();
       },
