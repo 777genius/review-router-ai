@@ -207,7 +207,7 @@ def verify_zip(data, records, expected_bytes, expected_digest):
              and re.fullmatch(r"[0-9a-f]{64}", row["sha256"])
              and re.fullmatch(r"[0-9a-f]{40}", row["gitBlobSha"]), "record-bound")
         expected[path] = row
-    need(3 <= len(expected) <= 49 and "manifest.json" in expected and set(expected) <= ALLOWED_MEMBERS and REQUIRED_MEMBERS <= set(expected), "record-count")
+    need(3 <= len(expected) <= len(ALLOWED_MEMBERS) and "manifest.json" in expected and set(expected) <= ALLOWED_MEMBERS and REQUIRED_MEMBERS <= set(expected), "record-count")
     need(sum(row["bytes"] for row in records) <= 71303168, "archive-expanded-bound")
     allowed_directories = set()
     for path in expected:
@@ -401,7 +401,7 @@ def archive_records(data):
              and manifest.get("kind") == "actual-host-native-CI-closed-output"
              and type(manifest.get("complete")) is bool, "manifest-binding")
         rows = manifest.get("files")
-        need(isinstance(rows, list) and 2 <= len(rows) <= 53
+        need(isinstance(rows, list) and 2 <= len(rows) <= len(ALLOWED_MEMBERS) - 1
              and all(isinstance(row, dict) and set(row) == {"path", "bytes", "sha256"}
                      for row in rows), "manifest-records")
         need(all(isinstance(row["path"], str) for row in rows)
