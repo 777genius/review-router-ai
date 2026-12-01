@@ -6,7 +6,7 @@ Its current R2 extension consumes auth-owned Prisma persistence through public
 package exports. Production providers, cookies, principal and login defaults
 remain unchanged. It uses the public NextAuth 4.24.15 API,
 the existing Next 16.4.6 runtime, real Keycloak, real PostgreSQL and reviewed
-Identity candidate `96e1591f8f944d6fb6868918529ad3ae44a59e97`.
+Identity candidate `d6c86bc3c3c58cb27578463c8723ac5f604ad700`.
 The owning native build/pack, full auth and fixture strict checks, targeted lint
 for thirteen TypeScript files and matching fixture-lock generation passed on
 consumer `25d62051` in
@@ -89,7 +89,7 @@ The existing joint owner also runs its six cases in a fresh GitHub fixture
 profile, requiring one broker authorization, token exchange and profile read
 for both real applications, local logout isolation and lifecycle denial.
 
-The exact producer is `96e1591f8f944d6fb6868918529ad3ae44a59e97`; the paired
+The exact producer is `d6c86bc3c3c58cb27578463c8723ac5f604ad700`; the paired
 GetTok source is `9eaf935f21809c024435591980b14639a08ce423`. Earlier receipts
 retain their original revisions. New native execution and visual review remain
 pending until this increment's run artifacts are inspected.

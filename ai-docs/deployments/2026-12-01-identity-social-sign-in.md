@@ -68,7 +68,7 @@ receipts do not qualify new social providers.
 The existing actual-host runner now requires four additional broker cases and a
 separate six-case GitHub joint SSO run, retaining its original 27 observations
 and six generic joint cases. The exact selected fixture producer is
-`96e1591f8f944d6fb6868918529ad3ae44a59e97` and GetTok is
+`d6c86bc3c3c58cb27578463c8723ac5f604ad700` and GetTok is
 `9eaf935f21809c024435591980b14639a08ce423`. The closed artifact includes the
 new broker witnesses and eight additional PNGs; all 34 screenshots need review.
 These are implementation prerequisites, not a recorded native-run pass.
