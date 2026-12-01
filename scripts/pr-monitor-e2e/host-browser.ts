@@ -69,6 +69,7 @@ type Receipt = {
   cleanupFailure?: boolean;
   cleanupFailures?: string[];
   worktreeDeltaSha256?: string;
+  readonly sourceEvidence: string;
   githubRequests?: GitHubFixture["requests"];
   externalRequests?: readonly string[];
   failedNavigations?: readonly string[];
@@ -142,6 +143,7 @@ const receipt: Receipt = {
   passed: false,
   output,
   checks: [],
+  sourceEvidence: "HEAD and start/end worktree fingerprints only; not immutable build-input attestation",
   databaseMode: databaseUrl
     ? "explicit-test-postgresql"
     : "isolated-pglite-development",
@@ -913,6 +915,7 @@ try {
             await worktreeDigest(root, head),
             originalWorktreeDigest,
           );
+          receipt.checks.push("HEAD and start/end worktree fingerprints only; not immutable build-input attestation");
         },
       ],
       [

@@ -36,6 +36,7 @@ type Receipt = {
   error?: string;
   head?: string;
   worktreeDeltaSha256?: string;
+  readonly sourceEvidence: string;
   signedUpdateElapsedMs?: number;
   cleanupFailures?: string[];
 };
@@ -78,6 +79,7 @@ const receipt: Receipt = {
   passed: false,
   checks: [],
   output,
+  sourceEvidence: "HEAD and start/end worktree fingerprints only; not immutable build-input attestation",
 };
 
 async function sourceIdentity() {
@@ -589,7 +591,7 @@ try {
             "Source changed during PR Monitor browser qualification",
           );
           receipt.checks.push(
-            "HEAD and worktree fingerprints match at start and end",
+            "HEAD and start/end worktree fingerprints only; not immutable build-input attestation",
           );
         },
       ],

@@ -117,7 +117,11 @@ Open a selected repository as an authorized workspace member. Confirm that the
 three timeline lanes remain independent, earlier failed workflow attempts remain
 visible, and a new head does not retain the previous head's success. The host
 bounds each source to one page and expands two workflow runs with two attempts;
-the SDK explicitly represents unavailable or incomplete sources.
+the SDK explicitly represents unavailable or incomplete sources. The actual-host
+browser gate has a 25-second deadline and requires the exact signed revision to
+arrive through the scoped SSE stream; every snapshot request preceding the first
+visible Passed state must start after that revision. The 30-second periodic
+reconciliation cannot satisfy this gate.
 
 Deliver a real signed App check or workflow event to a disposable repository and
 record the committed delivery revision and its exact scoped SSE invalidation,
@@ -194,5 +198,8 @@ effects to repair the dashboard.
 Configuration receipt recorded at `2026-11-28 22:02 UTC`: authenticated settings
 update on existing ReviewRouterAI App `3599233`; success notification and saved
 checkbox readback confirmed `check_suite` and `pull_request_review`. Webhook and
-permission counts remained unchanged. This receipt does not change either
-environment's `pending` deployment status.
+permission counts remained unchanged. The secret-free [settings readback receipt](./evidence/2026-11-28-review-router-app-subscriptions.json)
+preserves the verified values. The original browser-complete artifact URL was
+not retained, so this is an explicitly secondary summary rather than a raw
+screenshot or API response. This receipt does not change either environment's
+`pending` deployment status.
