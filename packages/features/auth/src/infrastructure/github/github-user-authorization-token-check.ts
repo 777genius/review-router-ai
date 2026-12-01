@@ -26,9 +26,9 @@ export async function readGitHubUserAuthorizationTokenSnapshot(
         a."encryptedAccessToken", a."accessTokenExpiresAt", a."revokedAt", a."refreshAttemptId",
         (a."githubUserId" = ${githubUserId} AND a."revokedAt" IS NULL
           AND (u."githubUserId" IS NULL OR u."githubUserId" = a."githubUserId")
-          AND a."refreshAttemptId" IS NULL AND a."accessTokenExpiresAt" IS NOT NULL
-          AND a."accessTokenExpiresAt" > (clock_timestamp() AT TIME ZONE 'UTC') +
-            ${githubUserAccessTokenRefreshSkewMs} * interval '1 millisecond') AS eligible
+          AND a."refreshAttemptId" IS NULL
+          AND (a."accessTokenExpiresAt" IS NULL OR a."accessTokenExpiresAt" > (clock_timestamp() AT TIME ZONE 'UTC') +
+            ${githubUserAccessTokenRefreshSkewMs} * interval '1 millisecond')) AS eligible
       FROM "GitHubUserAuthorization" a JOIN "User" u ON u.id = a."userId"
       WHERE a."githubUserId" = ${githubUserId} AND a."appSlug" = ${appSlug}
       LIMIT 2
@@ -55,9 +55,8 @@ export async function applyGitHubUserAuthorizationTokenCheckInTransaction(
     AND a."encryptedAccessToken" = ${snapshot.encryptedAccessToken}
     AND a."accessTokenExpiresAt" IS NOT DISTINCT FROM ${snapshot.accessTokenExpiresAt}
     AND a."revokedAt" IS NULL AND a."refreshAttemptId" IS NULL
-    AND a."accessTokenExpiresAt" IS NOT NULL
-    AND a."accessTokenExpiresAt" > (clock_timestamp() AT TIME ZONE 'UTC') +
-      ${githubUserAccessTokenRefreshSkewMs} * interval '1 millisecond'
+    AND (a."accessTokenExpiresAt" IS NULL OR a."accessTokenExpiresAt" > (clock_timestamp() AT TIME ZONE 'UTC') +
+      ${githubUserAccessTokenRefreshSkewMs} * interval '1 millisecond')
   `;
   if (tokenStatus === "valid") {
     const rows = await transaction.$queryRaw<Array<{ current: boolean }>>(
