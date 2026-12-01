@@ -101,11 +101,30 @@ export function createGitHubFixture(
           html_url: `${githubUrl}/pull/3#review-8`,
         },
       ];
-    else if (endpoint.endsWith("/actions/runs"))
-      body = { total_count: 1, workflow_runs: [run] };
-    else if (!pushed && endpoint.endsWith("/actions/runs/50/attempts/1"))
+    else if (endpoint.endsWith("/actions/runs")) {
+      const runs = pushed
+        ? [
+            run,
+            {
+              ...run,
+              id: 50,
+              run_attempt: 2,
+              head_sha: "a".repeat(40),
+              status: "completed",
+              conclusion: "success",
+              run_started_at: "2026-11-28T12:01:00.000Z",
+            },
+          ]
+        : [run];
+      const sha = url.searchParams.get("head_sha");
+      const matching =
+        sha === null ? runs : runs.filter((item) => item.head_sha === sha);
+      body = { total_count: matching.length, workflow_runs: matching };
+    } else if (endpoint.endsWith("/actions/runs/50/attempts/1"))
       body = {
         ...run,
+        id: 50,
+        head_sha: "a".repeat(40),
         run_attempt: 1,
         status: "completed",
         conclusion: "failure",
@@ -115,23 +134,27 @@ export function createGitHubFixture(
       endpoint.endsWith(
         `/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`,
       ) ||
-      (!pushed && endpoint.endsWith("/actions/runs/50/attempts/1/jobs"))
+      endpoint.endsWith("/actions/runs/50/attempts/1/jobs") ||
+      endpoint.endsWith("/actions/runs/50/attempts/2/jobs")
     ) {
-      const previous = !pushed && endpoint.endsWith("/attempts/1/jobs");
-      const jobId = pushed ? 93 : previous ? 91 : 92;
+      const previous = endpoint.endsWith("/attempts/1/jobs");
+      const oldRun = endpoint.includes("/actions/runs/50/");
+      const jobId = oldRun ? (previous ? 91 : 92) : 93;
+      const jobQueued = queued && !(pushed && oldRun);
       body = {
         total_count: 1,
         jobs: [
           {
             id: jobId,
             name: "TEST matrix / Linux / Node 26",
-            status: previous || !queued ? "completed" : "queued",
-            conclusion: previous ? "failure" : queued ? null : "success",
+            status: previous || !jobQueued ? "completed" : "queued",
+            conclusion: previous ? "failure" : jobQueued ? null : "success",
             created_at: "2026-11-28T12:00:00.000Z",
-            started_at: previous || !queued ? "2026-11-28T12:00:20.000Z" : null,
+            started_at:
+              previous || !jobQueued ? "2026-11-28T12:00:20.000Z" : null,
             completed_at:
-              previous || !queued ? "2026-11-28T12:03:00.000Z" : null,
-            html_url: `${githubUrl}/actions/runs/${run.id}/job/${jobId}`,
+              previous || !jobQueued ? "2026-11-28T12:03:00.000Z" : null,
+            html_url: `${githubUrl}/actions/runs/${oldRun ? 50 : run.id}/job/${jobId}`,
           },
         ],
       };

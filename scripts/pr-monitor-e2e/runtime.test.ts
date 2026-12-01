@@ -240,6 +240,21 @@ describe("PR Monitor GitHub fixture", () => {
     await expect(request("pulls/4/reviews")).rejects.toThrow(
       "Unexpected fixture endpoint",
     );
+    expect(await request(`actions/runs?head_sha=${head}`)).toMatchObject({
+      body: { total_count: 1, workflow_runs: [{ id: 51, head_sha: head }] },
+    });
+    const oldHead = "a".repeat(40);
+    expect(await request(`actions/runs?head_sha=${oldHead}`)).toMatchObject({
+      body: {
+        total_count: 1,
+        workflow_runs: [{ id: 50, head_sha: oldHead, conclusion: "success" }],
+      },
+    });
+    expect(
+      await request(`actions/runs?head_sha=${"c".repeat(40)}`),
+    ).toMatchObject({
+      body: { total_count: 0, workflow_runs: [] },
+    });
     fixture.setRateLimited(true);
     expect(await request(`commits/${head}/check-runs`)).toMatchObject({
       status: 429,

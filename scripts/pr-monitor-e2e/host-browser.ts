@@ -491,6 +491,7 @@ async function browserFlow(
         { timeout: deadline.remaining() },
       ),
     );
+    await deadline.wait(() => observed.settled());
     const beforeSignedReads = observed.reads();
     await deadline.wait(() => observed.watchFirstPassed());
     provider.setPhase("passed");
@@ -583,6 +584,21 @@ async function browserFlow(
       await deadline.wait(() => observed.firstPassedRevision()),
       `${stored.updatedAt.toISOString()}:${stored.id}`,
       "Passed must first appear after the exact signed revision is received",
+    );
+    const signedRevision = `${stored.updatedAt.toISOString()}:${stored.id}`;
+    const snapshotStarts = await deadline.wait(() =>
+      observed.firstPassedSnapshotStarts(),
+    );
+    assert(
+      snapshotStarts &&
+        snapshotStarts.length > 0 &&
+        snapshotStarts.every((revision) => revision === signedRevision),
+      "Every snapshot request preceding the first Passed render must start after the exact signed delivery",
+    );
+    const history = await deadline.wait(() => observed.revisionHistory());
+    assert(
+      !history.some((revision) => revision.endsWith(`:${foreignStored.id}`)),
+      "The foreign durable delivery must never appear on the scoped stream",
     );
   });
   receipt.signedUpdateElapsedMs = performance.now() - signedUpdateStartedAt;

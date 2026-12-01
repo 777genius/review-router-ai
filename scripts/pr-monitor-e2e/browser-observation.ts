@@ -4,6 +4,10 @@ import { withDeadline } from "./runtime.ts";
 type ObservationWindow = Window & {
   __prMonitorRevision?: string;
   __prMonitorFirstPassedRevision?: string | null;
+  __prMonitorReceivedRevision?: string;
+  __prMonitorRevisionHistory?: string[];
+  __prMonitorSnapshotStarts?: (string | null)[];
+  __prMonitorFirstPassedStarts?: (string | null)[];
 };
 
 /** Observe genuine scoped EventSource delivery without emitting or replacing events. */
@@ -12,6 +16,26 @@ export async function observeMonitor(
   scope: { readonly workspaceId: string; readonly repositoryId: string },
 ) {
   await page.addInitScript((expected) => {
+    const state = window as ObservationWindow;
+    const nativeFetch = globalThis.fetch;
+    globalThis.fetch = (input, init) => {
+      if (state.__prMonitorSnapshotStarts) {
+        const url = new URL(
+          typeof input === "string" || input instanceof URL ? input : input.url,
+          location.href,
+        );
+        if (
+          url.origin === location.origin &&
+          url.pathname === "/api/dashboard/pr-monitor/snapshot" &&
+          url.searchParams.get("workspaceId") === expected.workspaceId &&
+          url.searchParams.get("repositoryId") === expected.repositoryId
+        )
+          state.__prMonitorSnapshotStarts.push(
+            state.__prMonitorReceivedRevision ?? null,
+          );
+      }
+      return nativeFetch(input, init);
+    };
     const NativeEventSource = globalThis.EventSource;
     globalThis.EventSource = class extends NativeEventSource {
       constructor(url: string | URL, options?: EventSourceInit) {
@@ -39,6 +63,10 @@ export async function observeMonitor(
             )
               return;
             const revision = value.revision;
+            // Record delivery synchronously, before the application listener
+            // can issue a fetch. Keep the delayed marker for existing waits.
+            state.__prMonitorReceivedRevision = revision;
+            (state.__prMonitorRevisionHistory ??= []).push(revision);
             // The following task runs after the application's event listener.
             setTimeout(() => {
               (window as ObservationWindow).__prMonitorRevision = revision;
@@ -75,6 +103,8 @@ export async function observeMonitor(
       await page.evaluate(() => {
         const state = window as ObservationWindow;
         delete state.__prMonitorFirstPassedRevision;
+        delete state.__prMonitorFirstPassedStarts;
+        state.__prMonitorSnapshotStarts = [];
         const inspect = () => {
           const lane = document.querySelector('[aria-label="CI lane"]');
           if (
@@ -84,6 +114,9 @@ export async function observeMonitor(
           ) {
             state.__prMonitorFirstPassedRevision =
               state.__prMonitorRevision ?? null;
+            state.__prMonitorFirstPassedStarts = [
+              ...(state.__prMonitorSnapshotStarts ?? []),
+            ];
             observer.disconnect();
           }
         };
@@ -99,6 +132,14 @@ export async function observeMonitor(
     firstPassedRevision: () =>
       page.evaluate(
         () => (window as ObservationWindow).__prMonitorFirstPassedRevision,
+      ),
+    firstPassedSnapshotStarts: () =>
+      page.evaluate(
+        () => (window as ObservationWindow).__prMonitorFirstPassedStarts,
+      ),
+    revisionHistory: () =>
+      page.evaluate(
+        () => (window as ObservationWindow).__prMonitorRevisionHistory ?? [],
       ),
     async after(
       previous: string | undefined,
