@@ -177,11 +177,13 @@ export async function fetchPrMonitorSnapshot(
     signal,
   );
   for (const issue of snapshot.issues) {
-    // Missing historical attempts/jobs are partial observations. But the host
-    // requires a verified repository-scoped grant for Actions, checks, pull
-    // requests and statuses. An explicit denial after that grant cannot prove
-    // continued access, even in an otherwise optional observation section.
-    if (issue.code === "unauthorized" || issue.code === "forbidden")
+    // Checks, workflows, jobs and reviews are optional evidence. A denied
+    // optional endpoint must not erase an otherwise authorized PR snapshot.
+    // Only failed final-head verification demonstrates lost PR access.
+    if (
+      issue.section === "head" &&
+      (issue.code === "unauthorized" || issue.code === "forbidden")
+    )
       throw readerFailure({
         kind: issue.code,
         message: issue.message,

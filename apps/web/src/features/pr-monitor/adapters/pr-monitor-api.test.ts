@@ -117,8 +117,8 @@ describe("PR Monitor browser boundary", () => {
       fetchPrMonitorSnapshot(scope, 999, new AbortController().signal),
     ).rejects.toMatchObject({ status: 404 });
   });
-  it.each(["reviews", "workflows"])(
-    "rejects private snapshots with authorization-related partial issues in %s",
+  it.each(["checks", "workflows", "jobs", "reviews"] as const)(
+    "retains an authorized PR snapshot when optional %s evidence is forbidden",
     async (section) => {
       vi.stubGlobal(
         "fetch",
@@ -145,9 +145,39 @@ describe("PR Monitor browser boundary", () => {
       );
       await expect(
         fetchPrMonitorSnapshot(scope, 3, new AbortController().signal),
-      ).rejects.toMatchObject({ status: 403 });
+      ).resolves.toMatchObject({
+        issues: [{ section, code: "forbidden" }],
+      });
     },
   );
+  it("clears an authorized PR snapshot when final head verification is forbidden", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            scope,
+            result: {
+              ok: true,
+              value: {
+                issues: [
+                  {
+                    section: "head",
+                    code: "forbidden",
+                    message: "SECRET_PROVIDER",
+                    retryAt: null,
+                  },
+                ],
+              },
+            },
+          }),
+        ),
+      ),
+    );
+    await expect(
+      fetchPrMonitorSnapshot(scope, 3, new AbortController().signal),
+    ).rejects.toMatchObject({ status: 403 });
+  });
   it("preserves a valid rate-limit deadline and bounds timers without shortening the deadline", () => {
     const error = new PrMonitorRequestError(502, {
       kind: "rate_limited",
