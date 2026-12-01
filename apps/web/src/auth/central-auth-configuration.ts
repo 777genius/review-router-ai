@@ -10,7 +10,7 @@ export interface CentralWebAuthConfiguration {
   readonly sessionMaxAgeSeconds: number;
   readonly intentMaxAgeSeconds: number;
   readonly maximumIntents: number;
-  readonly brokerHints: Readonly<{ github?: string }>;
+  readonly brokerHints: Readonly<{ github?: string; gitlab?: string }>;
 }
 
 function absoluteOrigin(value: string): URL {

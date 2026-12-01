@@ -8,7 +8,7 @@ export function CentralSignIn({
   failed,
 }: {
   readonly callbackUrl: string;
-  readonly brokerHints: Readonly<{ github?: string }>;
+  readonly brokerHints: Readonly<{ github?: string; gitlab?: string }>;
   readonly failed: boolean;
 }): React.ReactElement {
   return (
@@ -45,6 +45,15 @@ export function CentralSignIn({
               brokerHint={brokerHints.github}
             >
               Continue with GitHub through Identity
+            </CentralSignInButton>
+          ) : null}
+          {brokerHints.gitlab ? (
+            <CentralSignInButton
+              callbackUrl={callbackUrl}
+              choice="existing-bound"
+              brokerHint={brokerHints.gitlab}
+            >
+              Continue with GitLab.com through Identity
             </CentralSignInButton>
           ) : null}
         </div>

@@ -4,6 +4,7 @@ import type { CentralSessionAuthorityPort } from "@reviewrouter/features-auth/ce
 import { createCentralAuthOptions } from "./central-auth-options";
 import {
   centralRequestOriginMatches,
+  validateCentralWebAuthConfiguration,
   type CentralWebAuthConfiguration,
 } from "./central-auth-configuration";
 import type { CentralSessionRequest } from "./central-session-request";
@@ -18,7 +19,7 @@ const configuration: CentralWebAuthConfiguration = {
   sessionMaxAgeSeconds: 300,
   intentMaxAgeSeconds: 300,
   maximumIntents: 16,
-  brokerHints: { github: "github" },
+  brokerHints: { github: "github", gitlab: "gitlab" },
 };
 
 function authorizationParams(brokerHint?: string): Record<string, unknown> {
@@ -36,9 +37,35 @@ function authorizationParams(brokerHint?: string): Record<string, unknown> {
 }
 
 describe("central Identity broker selection", () => {
-  it("forwards only the configured GitHub broker hint", () => {
-    expect(authorizationParams("github").kc_idp_hint).toBe("github");
+  it.each(["github", "gitlab"])(
+    "forwards the selected %s broker hint",
+    (hint) => {
+      expect(authorizationParams(hint).kc_idp_hint).toBe(hint);
+    },
+  );
+
+  it("keeps ordinary central sign-in independent of optional brokers", () => {
     expect(authorizationParams().kc_idp_hint).toBeUndefined();
+    expect(
+      validateCentralWebAuthConfiguration({
+        ...configuration,
+        brokerHints: {},
+      }).brokerHints,
+    ).toEqual({});
+  });
+
+  it("preserves both deployment-owned aliases in immutable configuration", () => {
+    const hints = { github: "github-app", gitlab: "gitlab-com" };
+    const selected = validateCentralWebAuthConfiguration({
+      ...configuration,
+      brokerHints: hints,
+    });
+    hints.gitlab = "changed-after-construction";
+    expect(selected.brokerHints).toEqual({
+      github: "github-app",
+      gitlab: "gitlab-com",
+    });
+    expect(Object.isFrozen(selected.brokerHints)).toBe(true);
   });
 });
 
