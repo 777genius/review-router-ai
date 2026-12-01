@@ -27,35 +27,43 @@ and review rules in one dashboard.
 
 ## ReviewRouter vs PR-Agent
 
-ReviewRouter combines a specialized agentic review engine with a centralized
-platform for bringing your own AI accounts, sharing review knowledge and managing
-multiple reviewers.
+**A specialized review engine, your existing AI accounts, and a shared review
+platform.** ReviewRouter combines OpenCodeReview's deterministic review pipeline
+with parallel reviewers, reusable team knowledge and centralized management.
+Use supported subscription accounts or your own API keys; subscription
+availability and usage remain subject to provider plans and authorization.
 
-| Capability                          | ReviewRouter                                                                      | [PR-Agent](https://github.com/The-PR-Agent/pr-agent) |
-| ----------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| Review engine                       | **OpenCodeReview: deterministic pipeline + tool-using agents**                    | Diff-based LLM review via LiteLLM                    |
-| Dynamic repository investigation    | :white_check_mark: **Agents read and search relevant source code**                | Preselected repository context                       |
-| Large pull requests                 | :white_check_mark: **Related-file bundles with isolated agent contexts**          | Optional diff chunking                               |
-| Multiple independent reviewers      | :white_check_mark: **Parallel models/accounts with configurable agreement**       | Model routing and fallback                           |
-| Subscription-account authentication | :white_check_mark: **Codex and Claude sign-in, plus supported coding plans**      | Primarily API endpoints and keys                     |
-| Review instructions and skills      | :white_check_mark: **Versioned, shareable skills with a dashboard catalog**       | Text skills and repository instructions              |
-| MCP context tools                   | :white_check_mark: **Approved remote tools for compatible reviews**               | No comparable tool-use loop in standard review       |
-| Persistent review memory            | :white_check_mark: **Hindsight with workspace, repository and user scopes**       | Previous finding state and repository rules          |
-| Central dashboard                   | :white_check_mark: **Manage repositories, providers, models and review settings** | Repository configuration and PR comments             |
-| Usage and review analytics          | :white_check_mark: **Tokens, costs, review history and severity trends**          | Run-level output and reporting                       |
-| Git platforms                       | GitHub; GitLab in development                                                     | GitHub, GitLab, Bitbucket, Azure DevOps, Gitea       |
-| Open source and self-hosting        | Yes                                                                               | Yes                                                  |
+| Capability                   | ReviewRouter                                                                           | [PR-Agent](https://github.com/The-PR-Agent/pr-agent) |
+| ---------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Review engine                | :white_check_mark: **OpenCodeReview: specialized tool-using agents**                   | Diff-based LLM review via LiteLLM                    |
+| Codebase investigation       | :white_check_mark: **Agents read full files and search related code on demand**        | Preselected repository context                       |
+| Large and complex PRs        | :white_check_mark: **Parallel related-file bundles with isolated context**             | Optional diff chunking                               |
+| Review precision controls    | :white_check_mark: **File-specific rules, comment reflection and line positioning**    | Prompt guidance and output validation                |
+| Independent reviewers        | :white_check_mark: **Run multiple models/accounts in parallel; require agreement**     | Model routing and fallback                           |
+| Use your AI subscriptions    | :white_check_mark: **Codex and Claude account sign-in, plus supported coding plans**   | API-first access via LiteLLM                         |
+| Persistent team memory       | :white_check_mark: **Hindsight: approved, scoped knowledge across reviews**            | Previous finding state and repository rules          |
+| Review skills                | :white_check_mark: **Versioned, shareable skills and a dashboard catalog**             | Text skills and repository instructions              |
+| MCP context tools            | :white_check_mark: **Approved remote tools for compatible review runtimes**            | No comparable tool-use loop in standard review       |
+| Central management           | :white_check_mark: **One dashboard for repositories, AI accounts and review policies** | Repository configuration and PR comments             |
+| Cost and review analytics    | :white_check_mark: **Track tokens, costs, history, severity trends and findings**      | Run-level output and reporting                       |
+| Open source and self-hosting | Yes                                                                                    | Yes                                                  |
 
-:white_check_mark: marks a ReviewRouter differentiator, not a measured quality ranking.
-
-ReviewRouter availability varies by provider and deployment; see
-[capabilities and limits](./docs/capabilities.md). The [OpenCodeReview benchmark](https://github.com/alibaba/open-code-review#benchmark)
-compares OCR with general-purpose agents, not PR-Agent directly. No head-to-head
-speed or accuracy claim is made here.
+:white_check_mark: marks a ReviewRouter differentiator. The
+[OpenCodeReview benchmark](https://github.com/alibaba/open-code-review#benchmark)
+evaluates review quality, runtime and token usage on real pull requests against
+general-purpose agents, not PR-Agent directly. Availability varies by provider
+and deployment; see [capabilities and limits](./docs/capabilities.md).
 
 Comparison based on PR-Agent's [review pipeline](https://github.com/The-PR-Agent/pr-agent/blob/e34269a5faca6de7c5ef29b0a8eee417ee3019d0/pr_agent/commands/pr_reviewer.py),
 [skills implementation](https://github.com/The-PR-Agent/pr-agent/blob/e34269a5faca6de7c5ef29b0a8eee417ee3019d0/pr_agent/algo/skills_loader.py)
 and [documented capabilities](https://github.com/The-PR-Agent/pr-agent/blob/e34269a5faca6de7c5ef29b0a8eee417ee3019d0/README.md).
+
+**Trade-offs**
+
+- Git platform coverage: ReviewRouter focuses on GitHub, with GitLab in development.
+  PR-Agent already supports additional Git platforms.
+- For a one-off review, PR-Agent's CLI can be quicker to set up; ReviewRouter's
+  managed GitHub experience requires initial App and workflow approval.
 
 ## Features
 
