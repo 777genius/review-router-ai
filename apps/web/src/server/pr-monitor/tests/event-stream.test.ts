@@ -114,7 +114,7 @@ describe("PR Monitor scoped event stream", () => {
     expect((await stream.read()).done).toBe(true);
     expect(cursorSignal?.aborted).toBe(true);
     release("too-late");
-    await Promise.resolve();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
     expect(authorizations).toBe(0);
   });
 

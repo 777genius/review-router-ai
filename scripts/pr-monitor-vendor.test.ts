@@ -26,6 +26,7 @@ describe("PR Monitor source-bound archive cohort", () => {
     const web = JSON.parse(readFileSync("apps/web/package.json", "utf8")) as {
       dependencies: Record<string, string>;
     };
+    const workspace = readFileSync("pnpm-workspace.yaml", "utf8");
     expect(web.dependencies.react).toBe("^19.2.5");
     expect(web.dependencies["react-dom"]).toBe("^19.2.5");
     expect(
@@ -41,6 +42,9 @@ describe("PR Monitor source-bound archive cohort", () => {
         .replace("-0.1.0.tgz", "");
       expect(web.dependencies[name]).toBe(
         `file:../../vendor/pr-monitor/${artifact.file}`,
+      );
+      expect(workspace).toContain(
+        `  "${name}": "file:vendor/pr-monitor/${artifact.file}"`,
       );
       expect(
         createHash("sha256")

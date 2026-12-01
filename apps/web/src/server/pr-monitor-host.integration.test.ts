@@ -383,6 +383,7 @@ describe("PR Monitor bounded bootstrap authority on PostgreSQL", () => {
     await expect(
       loadPrMonitorBootstrap(prMonitorHost, "team_a", "repository_a"),
     ).rejects.toMatchObject({ status: 403 });
+    expect(identity.actor).toHaveBeenCalledTimes(4);
   });
 });
 
