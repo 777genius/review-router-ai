@@ -255,6 +255,21 @@ describe("PR Monitor GitHub fixture", () => {
     ).toMatchObject({
       body: { total_count: 0, workflow_runs: [] },
     });
+    expect(await request("actions/runs/51/attempts/1/jobs")).toMatchObject({
+      body: {
+        jobs: [{ id: 93, status: "queued", conclusion: null }],
+      },
+    });
+    expect(await request("actions/runs/50/attempts/1/jobs")).toMatchObject({
+      body: {
+        jobs: [{ id: 91, status: "completed", conclusion: "failure" }],
+      },
+    });
+    expect(await request("actions/runs/50/attempts/2/jobs")).toMatchObject({
+      body: {
+        jobs: [{ id: 92, status: "completed", conclusion: "success" }],
+      },
+    });
     fixture.setRateLimited(true);
     expect(await request(`commits/${head}/check-runs`)).toMatchObject({
       status: 429,

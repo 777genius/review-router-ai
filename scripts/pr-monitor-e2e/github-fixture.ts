@@ -137,8 +137,8 @@ export function createGitHubFixture(
       endpoint.endsWith("/actions/runs/50/attempts/1/jobs") ||
       endpoint.endsWith("/actions/runs/50/attempts/2/jobs")
     ) {
-      const previous = endpoint.endsWith("/attempts/1/jobs");
       const oldRun = endpoint.includes("/actions/runs/50/");
+      const previous = oldRun && endpoint.endsWith("/attempts/1/jobs");
       const jobId = oldRun ? (previous ? 91 : 92) : 93;
       const jobQueued = queued && !(pushed && oldRun);
       body = {
