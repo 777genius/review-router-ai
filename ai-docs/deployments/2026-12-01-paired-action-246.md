@@ -10,10 +10,10 @@
 
 ## Environment status
 
-| Environment | Status | Actual version | Evidence / next step |
-| --- | --- | --- | --- |
-| staging | pending | Not verified | Exact paired source checks, dependency qualification and staging rollout remain. |
-| production | pending | Not deployed by this task | Reconcile fleet and complete the ordered prerequisites before release. |
+| Environment | Status  | Actual version            | Evidence / next step                                                             |
+| ----------- | ------- | ------------------------- | -------------------------------------------------------------------------------- |
+| staging     | pending | Not verified              | Exact paired source checks, dependency qualification and staging rollout remain. |
+| production  | pending | Not deployed by this task | Reconcile fleet and complete the ordered prerequisites before release.           |
 
 `pending` does not imply older related code is absent. A merge or green CI is not deployment.
 
@@ -23,6 +23,6 @@ Follow the [release process](../operations/07-environments-and-release-managemen
 
 ## Execution log
 
-| Time (UTC) | Environment | Actual version | Result | Next action |
-| --- | --- | --- | --- | --- |
-| Not executed | staging / production | Not verified | No rollout attempted. | Qualify and execute the ordered release. |
+| Time (UTC)   | Environment          | Actual version | Result                | Next action                              |
+| ------------ | -------------------- | -------------- | --------------------- | ---------------------------------------- |
+| Not executed | staging / production | Not verified   | No rollout attempted. | Qualify and execute the ordered release. |
