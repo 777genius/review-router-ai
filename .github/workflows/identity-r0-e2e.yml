@@ -98,7 +98,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       SOURCE_REVISION: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
-      PRODUCER_REVISION: ed146e36afdaef38582f248f886c2e08bc07218a
+      PRODUCER_REVISION: e6f8d865036f56fb5f2405ad58a85597755e88a1
       NEXT_TELEMETRY_DISABLED: "1"
       RR_R0_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5433/review_router_identity_r0_test
       RR_R0_IDENTITY_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/identity_test
@@ -178,7 +178,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agent-teams-ai/identity
-          ref: ed146e36afdaef38582f248f886c2e08bc07218a
+          ref: e6f8d865036f56fb5f2405ad58a85597755e88a1
           path: identity
           persist-credentials: false
       - name: Verify complete checked-in source custody and the fixture lock
@@ -650,8 +650,8 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       SOURCE_REVISION: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
-      PRODUCER_REVISION: ed146e36afdaef38582f248f886c2e08bc07218a
-      GETTOK_NATIVE_REVISION: 67df757a708b15e82b68d4706df803f32057db49
+      PRODUCER_REVISION: e6f8d865036f56fb5f2405ad58a85597755e88a1
+      GETTOK_NATIVE_REVISION: 63ed519fc356d27b0c6857ec3a537fd7b049d528
       RR_R0_ACTUAL_HOST_SCOPE: ${{ inputs.actual-host-scope || 'identity' }}
       NEXT_TELEMETRY_DISABLED: "1"
       RR_R0_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5433/review_router_identity_r0_test
@@ -733,7 +733,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agent-teams-ai/identity
-          ref: ed146e36afdaef38582f248f886c2e08bc07218a
+          ref: e6f8d865036f56fb5f2405ad58a85597755e88a1
           path: identity
           persist-credentials: false
       - name: Check out the exact canonical GetTok joint TEST source
