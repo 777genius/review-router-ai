@@ -254,7 +254,12 @@ describe("real Octokit repository-scoped installation reads", () => {
         outcome = error;
       },
     );
-    const tokenSignal = await entered.promise;
+    const tokenSignal = await Promise.race([
+      entered.promise,
+      pending.then(() => {
+        throw new Error("Transport settled before the fixture token request");
+      }),
+    ]);
     const second = await createInstallationTransport(host, scope());
     const secondPending = second({ path: readPath, headers: {} });
     await setImmediate();
@@ -288,7 +293,12 @@ describe("real Octokit repository-scoped installation reads", () => {
       headers: {},
       signal: firstController.signal,
     });
-    const tokenSignal = await entered.promise;
+    const tokenSignal = await Promise.race([
+      entered.promise,
+      firstPending.then(() => {
+        throw new Error("Transport settled before the fixture token request");
+      }),
+    ]);
     const secondController = new AbortController();
     const second = await createInstallationTransport(host, scope());
     let outcome: unknown = "pending";
@@ -346,7 +356,12 @@ describe("real Octokit repository-scoped installation reads", () => {
     };
     const transport = await createInstallationTransport(host, scope());
     const pending = transport({ path: readPath, headers: {} });
-    const tokenSignal = await entered.promise;
+    const tokenSignal = await Promise.race([
+      entered.promise,
+      pending.then(() => {
+        throw new Error("Transport settled before the fixture token request");
+      }),
+    ]);
     const reason = new DOMException("Read deadline exceeded", "TimeoutError");
     const rejected = expect(pending).rejects.toBe(reason);
     deadline.abort(reason);
@@ -377,7 +392,12 @@ describe("real Octokit repository-scoped installation reads", () => {
       headers: {},
       signal: controller.signal,
     });
-    const signal = await entered.promise;
+    const signal = await Promise.race([
+      entered.promise,
+      pending.then(() => {
+        throw new Error("Transport settled before the fixture GET request");
+      }),
+    ]);
     if (!signal) throw new Error("SDK GET must receive the caller signal");
     const remove = vi.spyOn(signal, "removeEventListener");
     let outcome: unknown = "pending";

@@ -5,7 +5,10 @@ import {
   revalidatePrMonitorScope,
 } from "../adapters/access";
 import { readPrMonitorRevision } from "../adapters/event-cursor";
-import { createPrMonitorEventStream } from "../adapters/event-stream";
+import {
+  createPrMonitorEventStream,
+  prMonitorStreamDurationMs,
+} from "../adapters/event-stream";
 import {
   monitorInteger,
   PrMonitorAccessError,
@@ -82,6 +85,7 @@ export function createPrMonitorHandlers(host: PrMonitorHost) {
       }
     },
     events: async (request: NextRequest) => {
+      const startedAt = performance.now();
       try {
         const scope = await authorizeEventScope(host, request);
         return new Response(
@@ -89,6 +93,10 @@ export function createPrMonitorHandlers(host: PrMonitorHost) {
             authorize: () => revalidatePrMonitorScope(host, scope),
             readRevision: () => readPrMonitorRevision(scope),
             signal: request.signal,
+            maxDurationMs: Math.max(
+              0,
+              prMonitorStreamDurationMs - (performance.now() - startedAt),
+            ),
           }),
           { headers: streamHeaders },
         );

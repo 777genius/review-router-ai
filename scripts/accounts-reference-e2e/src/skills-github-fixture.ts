@@ -71,10 +71,14 @@ export async function startSkillsGitHubFixture(
         return json(401, { message: "Invalid fixture App JWT" });
       let body = "";
       try {
-        for await (const chunk of request) {
+        for await (const chunk of request.iterator({ destroyOnReturn: false })) {
           body += String(chunk);
           if (body.length > 4096)
-            return json(422, { message: "Fixture token request too large" });
+            return json(
+              422,
+              { message: "Fixture token request too large" },
+              { connection: "close" },
+            );
         }
       } catch {
         if (request.destroyed) return;

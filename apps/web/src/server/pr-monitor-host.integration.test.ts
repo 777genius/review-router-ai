@@ -306,7 +306,12 @@ describe("PR Monitor bounded bootstrap authority on PostgreSQL", () => {
       "team_a",
       "repository_a",
     );
-    await started.promise;
+    await Promise.race([
+      started.promise,
+      pending.then(() => {
+        throw new Error("Bootstrap settled before the fixture provider call");
+      }),
+    ]);
     try {
       await fixture.database.exec(
         `UPDATE "GitHubInstallation" SET "workspaceId"='team_b' WHERE id='bootstrap_installation'`,
@@ -336,8 +341,13 @@ describe("PR Monitor bounded bootstrap authority on PostgreSQL", () => {
       "team_a",
       "repository_a",
     );
+    await Promise.race([
+      started.promise,
+      pending.then(() => {
+        throw new Error("Bootstrap settled before the fixture provider call");
+      }),
+    ]);
     const denied = expect(pending).rejects.toMatchObject({ status: 403 });
-    await started.promise;
     try {
       await fixture.database.exec(
         `UPDATE "RepositoryConnection" SET selected=false WHERE id='repository_a'`,

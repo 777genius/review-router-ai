@@ -515,7 +515,12 @@ async function browserFlow(
       installationId: String(installationId),
       repositoryId: String(repositoryId + 1),
     });
-    await deadline.wait(() => page.waitForTimeout(2_250));
+    // Observe complete cursor cycles after the foreign delivery has committed.
+    // The first heartbeat may have been in flight at the time of the commit.
+    const heartbeatCount = await deadline.wait(() => observed.heartbeatCount());
+    await deadline.wait(() =>
+      observed.waitForHeartbeats(heartbeatCount + 2, deadline.remaining(10_000)),
+    );
     assert.equal(
       await deadline.wait(() =>
         ci.getByText("Queued", { exact: true }).count(),
@@ -833,6 +838,7 @@ async function run() {
     secrets,
     browserExecutable: executablePath,
     lowMemoryWebpack: receipt.compilerProfile === "low-memory-webpack",
+    isolateNextOutput: true,
     skillsGitHub: github,
   });
   const viewer = await authorizedRoutes();

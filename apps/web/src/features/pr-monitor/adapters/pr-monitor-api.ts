@@ -177,8 +177,10 @@ export async function fetchPrMonitorSnapshot(
     signal,
   );
   for (const issue of snapshot.issues) {
-    // Missing historical attempts/jobs are partial observations, not evidence
-    // that the currently authorized pull request lost access.
+    // Missing historical attempts/jobs are partial observations. But the host
+    // requires a verified repository-scoped grant for Actions, checks, pull
+    // requests and statuses. An explicit denial after that grant cannot prove
+    // continued access, even in an otherwise optional observation section.
     if (issue.code === "unauthorized" || issue.code === "forbidden")
       throw readerFailure({
         kind: issue.code,

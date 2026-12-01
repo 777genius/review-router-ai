@@ -6,6 +6,7 @@ type ObservationWindow = Window & {
   __prMonitorFirstPassedRevision?: string | null;
   __prMonitorReceivedRevision?: string;
   __prMonitorRevisionHistory?: string[];
+  __prMonitorHeartbeatCount?: number;
   __prMonitorSnapshotStarts?: (string | null)[];
   __prMonitorFirstPassedStarts?: (string | null)[];
 };
@@ -48,6 +49,10 @@ export async function observeMonitor(
           endpoint.searchParams.get("repositoryId") !== expected.repositoryId
         )
           return;
+        this.addEventListener("heartbeat", () => {
+          state.__prMonitorHeartbeatCount =
+            (state.__prMonitorHeartbeatCount ?? 0) + 1;
+        });
         this.addEventListener("invalidate", (event) => {
           if (!(event instanceof MessageEvent)) return;
           const data: unknown = event.data;
@@ -99,6 +104,18 @@ export async function observeMonitor(
     reads: () => reads,
     revision: () =>
       page.evaluate(() => (window as ObservationWindow).__prMonitorRevision),
+    heartbeatCount: () =>
+      page.evaluate(
+        () => (window as ObservationWindow).__prMonitorHeartbeatCount ?? 0,
+      ),
+    async waitForHeartbeats(minimum: number, timeout: number) {
+      await page.waitForFunction(
+        (count) =>
+          ((window as ObservationWindow).__prMonitorHeartbeatCount ?? 0) >= count,
+        minimum,
+        { timeout },
+      );
+    },
     async watchFirstPassed() {
       await page.evaluate(() => {
         const state = window as ObservationWindow;

@@ -55,6 +55,24 @@ describe("PR Monitor EventSource authentication handshake", () => {
     expect(boundary.revision).not.toHaveBeenCalled();
   });
 
+  it("does not start cursor reads when authorization consumes the stream budget", async () => {
+    let now = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    try {
+      boundary.authorize.mockImplementationOnce(async () => {
+        now = 55_001;
+        return { actor: { userId: "actor_a" } };
+      });
+      const response = await GET(request());
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe("");
+      expect(boundary.revalidate).not.toHaveBeenCalled();
+      expect(boundary.revision).not.toHaveBeenCalled();
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("keeps validation and infrastructure failures distinct without exposing their message", async () => {
     boundary.authorize.mockRejectedValueOnce(new PrMonitorAccessError(400));
     expect((await GET(request())).status).toBe(400);

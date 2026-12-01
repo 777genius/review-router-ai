@@ -1,6 +1,9 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { prMonitorErrorStatus } from "./errors";
 
+// Keep a five-second cleanup margin below the route's 60-second limit.
+export const prMonitorStreamDurationMs = 55_000;
+
 export interface PrMonitorStreamPorts {
   readonly authorize: () => Promise<void>;
   readonly readRevision: () => Promise<string | null>;
@@ -19,7 +22,7 @@ export function createPrMonitorEventStream(
   const encoder = new TextEncoder();
   let cancelled = false;
   let cleanup = () => {};
-  const duration = ports.maxDurationMs ?? 55_000;
+  const duration = ports.maxDurationMs ?? prMonitorStreamDurationMs;
   return new ReadableStream<Uint8Array>({
     start(controller) {
       const send = (event: string, data: unknown) => {
@@ -59,7 +62,8 @@ async function pump(
   signal: AbortSignal,
   send: (event: string, data: unknown) => void,
 ): Promise<void> {
-  const until = performance.now() + (ports.maxDurationMs ?? 55_000);
+  const until =
+    performance.now() + (ports.maxDurationMs ?? prMonitorStreamDurationMs);
   let previous: string | null | undefined;
   try {
     while (!signal.aborted && performance.now() < until) {

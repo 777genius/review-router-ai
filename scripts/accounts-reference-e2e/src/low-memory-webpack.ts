@@ -10,8 +10,9 @@ if (process.env.NODE_ENV !== "development") {
 assertExplicitTestDatabaseUrl(process.env.DATABASE_URL ?? "");
 
 installLowMemoryNextConfig({
-  // startNextApp supplies a private per-run directory for every fixture.
-  ...(process.env.TMPDIR
+  // Only the runner that restores generated Next metadata owns this override.
+  ...(process.env.REVIEW_ROUTER_E2E_ISOLATE_NEXT_OUTPUT === "1" &&
+  process.env.TMPDIR
     ? { distDir: relative(process.cwd(), join(process.env.TMPDIR, "next")) }
     : {}),
   onApplied(isServer) {

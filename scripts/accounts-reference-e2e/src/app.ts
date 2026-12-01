@@ -24,6 +24,7 @@ export async function startNextApp(input: {
   readonly secrets: FixtureSecrets;
   readonly browserExecutable: string | null;
   readonly lowMemoryWebpack?: boolean;
+  readonly isolateNextOutput?: boolean;
   readonly skillCatalog?: {
     readonly environment: Readonly<Record<string, string>>;
   };
@@ -60,6 +61,8 @@ export async function startNextApp(input: {
     tmpDir: join(input.workDir, "app-tmp"),
   });
   if (input.lowMemoryWebpack) {
+    if (input.isolateNextOutput)
+      environment.REVIEW_ROUTER_E2E_ISOLATE_NEXT_OUTPUT = "1";
     const preload = pathToFileURL(
       join(
         input.repoRoot,

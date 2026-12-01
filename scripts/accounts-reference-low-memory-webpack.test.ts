@@ -15,6 +15,7 @@ beforeEach(() => {
   vi.stubEnv("NODE_ENV", "development");
   vi.stubEnv("DATABASE_URL", databaseUrl);
   vi.stubEnv("TMPDIR", "");
+  vi.stubEnv("REVIEW_ROUTER_E2E_ISOLATE_NEXT_OUTPUT", "");
 });
 
 afterEach(() => {
@@ -27,9 +28,16 @@ it("installs the shared compiler policy only for the disposable development fixt
   expect(install).toHaveBeenCalledWith({ onApplied: expect.any(Function) });
 });
 
+it("keeps the default Next output unless the owning runner opts in", async () => {
+  vi.stubEnv("TMPDIR", resolve("tmp", "TEST-fixture", "app-tmp"));
+  await import("./accounts-reference-e2e/src/low-memory-webpack.ts");
+  expect(install).toHaveBeenCalledWith({ onApplied: expect.any(Function) });
+});
+
 it("keeps Next output in the fixture's owned temporary directory", async () => {
   const directory = resolve("tmp", "TEST-fixture", "app-tmp");
   vi.stubEnv("TMPDIR", directory);
+  vi.stubEnv("REVIEW_ROUTER_E2E_ISOLATE_NEXT_OUTPUT", "1");
   await import("./accounts-reference-e2e/src/low-memory-webpack.ts");
   expect(install).toHaveBeenCalledWith({
     distDir: relative(process.cwd(), join(directory, "next")),
