@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { writeSync } from "node:fs";
 import { access, mkdir, open } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
@@ -137,7 +138,8 @@ export async function startNextApp(input: {
   child.once("exit", (code, signal) => {
     stopped = true;
     try {
-      process.stderr.write(
+      writeSync(
+        2,
         JSON.stringify({
           event: "accounts_reference_e2e_next_exit",
           at: new Date().toISOString(),

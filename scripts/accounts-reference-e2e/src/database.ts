@@ -61,6 +61,7 @@ export async function createDatabaseFixture(input: {
       connectionString: databaseUrl,
       application_name: "reviewrouter-accounts-reference-e2e-fixture",
       connectionTimeoutMillis: 5_000,
+      query_timeout: 30_000,
     });
     await client.connect();
     try {

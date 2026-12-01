@@ -93,11 +93,6 @@ export async function startSkillsGitHubFixture(
         options.readPermissions ?? { metadata: "read", contents: "read" };
       const repositoryIds = requested.repository_ids;
       const permissions = requested.permissions;
-      // Record only the non-secret scope fields, never arbitrary request bodies.
-      entry.tokenRequest = {
-        repository_ids: repositoryIds,
-        permissions,
-      };
       if (
         (repositoryIds !== undefined ||
           options.readRepositoryIds !== undefined) &&
@@ -132,6 +127,11 @@ export async function startSkillsGitHubFixture(
       ) {
         return json(422, { message: "Wrong fixture permission scope" });
       }
+      // Record only the non-secret scope fields, never arbitrary request bodies.
+      entry.tokenRequest = {
+        repository_ids: repositoryIds,
+        permissions,
+      };
       return json(201, {
         token,
         expires_at: new Date(Date.now() + 3600000).toISOString(),
