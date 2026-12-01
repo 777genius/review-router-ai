@@ -23,6 +23,7 @@ export async function startSkillsGitHubFixture(
     method: string;
     path: string;
     tokenRequest?: Record<string, unknown>;
+    bodyChunks?: number;
   }[] = [];
   const server = createServer(async (request, response) => {
     const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
@@ -72,6 +73,7 @@ export async function startSkillsGitHubFixture(
       let body = "";
       try {
         for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+          entry.bodyChunks = (entry.bodyChunks ?? 0) + 1;
           body += String(chunk);
           if (body.length > 4096)
             return json(

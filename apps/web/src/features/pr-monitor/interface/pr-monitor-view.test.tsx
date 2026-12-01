@@ -661,7 +661,7 @@ describe("PR Monitor interactions", () => {
                   ...snapshot(),
                   issues: [
                     {
-                      section: "checks",
+                      section: "head",
                       code: "forbidden",
                       message: "SECRET_PROVIDER",
                       retryAt: null,

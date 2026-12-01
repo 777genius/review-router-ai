@@ -1,6 +1,5 @@
 import { sign } from "node:crypto";
-import { setTimeout as delay } from "node:timers/promises";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { startSkillsGitHubFixture } from "./accounts-reference-e2e/src/skills-github-fixture.ts";
 
 let stop: (() => Promise<void>) | undefined;
@@ -106,7 +105,10 @@ describe("Skills GitHub HTTP fixture", () => {
       },
     );
     await sent;
-    await delay(20);
+    await vi.waitFor(
+      () => expect(fixture.requests[0]?.bodyChunks).toBe(1),
+      { timeout: 5_000 },
+    );
     controller.abort();
     await expect(pending).rejects.toBeDefined();
 
