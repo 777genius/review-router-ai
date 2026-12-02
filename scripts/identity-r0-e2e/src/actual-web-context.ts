@@ -187,12 +187,12 @@ export async function openActualWebContext(
             await previous.dispose();
             target = location();
           }
-          assert.equal(response.status(), 302);
           const authorization =
             navigation.alias === "gitlab"
               ? "https://gitlab.com/oauth/authorize"
               : "https://accounts.google.com/o/oauth2/v2/auth";
           if (target.origin + target.pathname === authorization) {
+            assert.equal(response.status(), 303);
             // Preserve the broker's query and response cookies. The browser,
             // controlled peer and real Keycloak callback still own OAuth.
             await route.fulfill({
@@ -203,6 +203,7 @@ export async function openActualWebContext(
               },
             });
           } else {
+            assert.equal(response.status(), 302);
             // An existing authority session may skip the provider entirely.
             // Its product callback is consumed once by the browser, never here.
             assert.ok(
