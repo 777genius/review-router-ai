@@ -225,7 +225,9 @@ describe("trusted historical96 checkout reader", () => {
 
   it("admits the exact checkout183 PR Monitor index before frozen historical96", () => {
     expect(currentCheckout).toHaveLength(183);
-    expect(currentCheckout.at(-1)?.migrationName).toBe(prMonitorRevisionIndexName);
+    expect(currentCheckout.at(-1)?.migrationName).toBe(
+      prMonitorRevisionIndexName,
+    );
     reader.mockReturnValueOnce(currentCheckout);
     expect(readRenderHistorical96CheckoutInventory()).toEqual(historical);
     reader.mockReturnValueOnce(

@@ -72,7 +72,9 @@ export async function startSkillsGitHubFixture(
         return json(401, { message: "Invalid fixture App JWT" });
       let body = "";
       try {
-        for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+        for await (const chunk of request.iterator({
+          destroyOnReturn: false,
+        })) {
           entry.bodyChunks = (entry.bodyChunks ?? 0) + 1;
           body += String(chunk);
           if (body.length > 4096)

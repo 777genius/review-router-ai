@@ -143,7 +143,8 @@ const receipt: Receipt = {
   passed: false,
   output,
   checks: [],
-  sourceEvidence: "HEAD and start/end worktree fingerprints only; not immutable build-input attestation",
+  sourceEvidence:
+    "HEAD and start/end worktree fingerprints only; not immutable build-input attestation",
   databaseMode: databaseUrl
     ? "explicit-test-postgresql"
     : "isolated-pglite-development",
@@ -521,7 +522,10 @@ async function browserFlow(
     // The first heartbeat may have been in flight at the time of the commit.
     const heartbeatCount = await deadline.wait(() => observed.heartbeatCount());
     await deadline.wait(() =>
-      observed.waitForHeartbeats(heartbeatCount + 2, deadline.remaining(10_000)),
+      observed.waitForHeartbeats(
+        heartbeatCount + 2,
+        deadline.remaining(10_000),
+      ),
     );
     assert.equal(
       await deadline.wait(() =>
@@ -915,7 +919,9 @@ try {
             await worktreeDigest(root, head),
             originalWorktreeDigest,
           );
-          receipt.checks.push("HEAD and start/end worktree fingerprints only; not immutable build-input attestation");
+          receipt.checks.push(
+            "HEAD and start/end worktree fingerprints only; not immutable build-input attestation",
+          );
         },
       ],
       [

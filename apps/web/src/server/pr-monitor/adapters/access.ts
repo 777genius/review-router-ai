@@ -40,7 +40,11 @@ export async function authorizePrMonitorRepository(
 ) {
   requireMonitorId(repositoryId);
   signal?.throwIfAborted();
-  const authorized = await authorizePrMonitorWorkspace(host, workspaceId, signal);
+  const authorized = await authorizePrMonitorWorkspace(
+    host,
+    workspaceId,
+    signal,
+  );
   let repository;
   try {
     repository = await host.loadRepository({

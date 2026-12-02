@@ -63,8 +63,7 @@ const cooldowns = new WeakMap<object, Map<string, number>>();
 
 function activeDeadline(entries: Map<string, number>, key: string): number {
   const now = Date.now();
-  for (const [id, deadline] of entries)
-    if (deadline <= now) entries.delete(id);
+  for (const [id, deadline] of entries) if (deadline <= now) entries.delete(id);
   return entries.get(key) ?? 0;
 }
 

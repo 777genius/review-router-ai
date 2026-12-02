@@ -105,10 +105,9 @@ describe("Skills GitHub HTTP fixture", () => {
       },
     );
     await sent;
-    await vi.waitFor(
-      () => expect(fixture.requests[0]?.bodyChunks).toBe(1),
-      { timeout: 5_000 },
-    );
+    await vi.waitFor(() => expect(fixture.requests[0]?.bodyChunks).toBe(1), {
+      timeout: 5_000,
+    });
     controller.abort();
     await expect(pending).rejects.toBeDefined();
 

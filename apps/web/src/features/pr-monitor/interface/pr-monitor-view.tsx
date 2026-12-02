@@ -176,7 +176,9 @@ function RepositoryMonitor(
     selectedNumber: props.selectedNumber,
     access: props.access,
     initialPage:
-      props.repositoryId === props.initialRepositoryId ? props.initialPage : null,
+      props.repositoryId === props.initialRepositoryId
+        ? props.initialPage
+        : null,
   });
   const [now, setNow] = useState(props.now);
   useEffect(() => {

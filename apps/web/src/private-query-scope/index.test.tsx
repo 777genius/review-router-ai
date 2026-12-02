@@ -48,7 +48,12 @@ describe("private query seed marker lifecycle", () => {
     const client = new QueryClient();
     const wrapper = wrapperFor(client);
     const first = renderHook(
-      () => usePrivateQueryScope(identity, () => false, () => false),
+      () =>
+        usePrivateQueryScope(
+          identity,
+          () => false,
+          () => false,
+        ),
       { wrapper },
     );
     expect(first.result.current.seedTrusted).toBe(true);
@@ -57,7 +62,12 @@ describe("private query seed marker lifecycle", () => {
 
     first.unmount();
     const second = renderHook(
-      () => usePrivateQueryScope(identity, () => false, () => false),
+      () =>
+        usePrivateQueryScope(
+          identity,
+          () => false,
+          () => false,
+        ),
       { wrapper },
     );
     expect(second.result.current.seedTrusted).toBe(false);
@@ -71,7 +81,12 @@ describe("private query seed marker lifecycle", () => {
     expect(client.getQueryData(privateSeedKey(identity))).toBeUndefined();
 
     const later = renderHook(
-      () => usePrivateQueryScope(identity, () => false, () => false),
+      () =>
+        usePrivateQueryScope(
+          identity,
+          () => false,
+          () => false,
+        ),
       { wrapper },
     );
     expect(later.result.current.seedTrusted).toBe(false);
@@ -84,7 +99,12 @@ describe("private query seed marker lifecycle", () => {
     const client = new QueryClient();
     const wrapper = wrapperFor(client);
     const first = renderHook(
-      () => usePrivateQueryScope(identity, () => false, () => false),
+      () =>
+        usePrivateQueryScope(
+          identity,
+          () => false,
+          () => false,
+        ),
       { wrapper },
     );
     act(() => {
@@ -97,7 +117,12 @@ describe("private query seed marker lifecycle", () => {
     expect(client.getQueryData(hadDenialKey)).toBe(true);
 
     const next = renderHook(
-      () => usePrivateQueryScope(identity, () => false, () => false),
+      () =>
+        usePrivateQueryScope(
+          identity,
+          () => false,
+          () => false,
+        ),
       { wrapper },
     );
     expect(next.result.current.denied).toBe(true);

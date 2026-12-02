@@ -113,7 +113,9 @@ describe("PR Monitor fresh browser session probe", () => {
   it.each([401, 403] as const)(
     "returns bodyless denial %i to the fresh request",
     async (status) => {
-      boundary.authorize.mockRejectedValueOnce(new PrMonitorAccessError(status));
+      boundary.authorize.mockRejectedValueOnce(
+        new PrMonitorAccessError(status),
+      );
       const response = await HEAD(request());
       expect(response.status).toBe(status);
       expect(await response.text()).toBe("");

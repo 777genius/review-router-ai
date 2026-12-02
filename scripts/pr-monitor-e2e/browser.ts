@@ -79,7 +79,8 @@ const receipt: Receipt = {
   passed: false,
   checks: [],
   output,
-  sourceEvidence: "HEAD and start/end worktree fingerprints only; not immutable build-input attestation",
+  sourceEvidence:
+    "HEAD and start/end worktree fingerprints only; not immutable build-input attestation",
 };
 
 async function sourceIdentity() {

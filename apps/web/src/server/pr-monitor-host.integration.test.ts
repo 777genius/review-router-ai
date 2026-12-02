@@ -177,7 +177,10 @@ describe("PR Monitor live workspace and repository authority on PostgreSQL", () 
     );
     identity.actor.mockResolvedValue({
       ...centralActor,
-      localPrincipal: { ...centralActor.localPrincipal, sessionId: "session_b" },
+      localPrincipal: {
+        ...centralActor.localPrincipal,
+        sessionId: "session_b",
+      },
     });
     await expect(
       revalidatePrMonitorScope(prMonitorHost, scope),
@@ -359,15 +362,13 @@ describe("PR Monitor bounded bootstrap authority on PostgreSQL", () => {
   });
 
   it("denies bootstrap before provider reads if the central session changes", async () => {
-    identity.actor
-      .mockResolvedValueOnce(centralActor)
-      .mockResolvedValueOnce({
-        ...centralActor,
-        localPrincipal: {
-          ...centralActor.localPrincipal,
-          sessionId: "session_b",
-        },
-      });
+    identity.actor.mockResolvedValueOnce(centralActor).mockResolvedValueOnce({
+      ...centralActor,
+      localPrincipal: {
+        ...centralActor.localPrincipal,
+        sessionId: "session_b",
+      },
+    });
     await expect(
       loadPrMonitorBootstrap(prMonitorHost, "team_a", "repository_a"),
     ).rejects.toMatchObject({ status: 403 });

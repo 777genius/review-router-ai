@@ -81,7 +81,9 @@ function configureMarkerDefaults(client: QueryClient): void {
   // Cached router seeds can outlive an unmount or any fixed TTL. Keep their
   // boolean trust markers for the QueryClient lifetime, not the private data.
   // Prefix defaults avoid one QueryClient defaults entry per server-render UUID.
-  client.setQueryDefaults(["private-query-consumed-seed"], { gcTime: Infinity });
+  client.setQueryDefaults(["private-query-consumed-seed"], {
+    gcTime: Infinity,
+  });
   client.setQueryDefaults(["private-query-denied-seed"], { gcTime: Infinity });
   client.setQueryDefaults(["private-query-had-denial"], { gcTime: Infinity });
   client.setQueryDefaults(["private-query-recovery"], { gcTime: Infinity });

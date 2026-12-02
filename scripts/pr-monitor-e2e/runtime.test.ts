@@ -1,5 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, rm, symlink, unlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  rm,
+  symlink,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
@@ -7,7 +14,11 @@ import { setImmediate } from "node:timers/promises";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createGitHubFixture } from "./github-fixture.ts";
 import { worktreeDigest } from "./source-fingerprint.ts";
-import { cleanupFixture, withDeadline, type FixtureDeadline } from "./runtime.ts";
+import {
+  cleanupFixture,
+  withDeadline,
+  type FixtureDeadline,
+} from "./runtime.ts";
 
 describe("PR Monitor fixture phase deadline", () => {
   afterEach(() => vi.restoreAllMocks());
@@ -304,7 +315,10 @@ describe("PR Monitor worktree fingerprint", () => {
 
   it("does not let a text conversion filter hide a tracked change", async () => {
     await withFingerprintRepo(async (root) => {
-      await writeFile(path.join(root, ".gitattributes"), "tracked diff=fixture\n");
+      await writeFile(
+        path.join(root, ".gitattributes"),
+        "tracked diff=fixture\n",
+      );
       execFileSync(
         "git",
         ["config", "diff.fixture.textconv", "echo constant #"],

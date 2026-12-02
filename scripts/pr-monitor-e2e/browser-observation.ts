@@ -111,7 +111,8 @@ export async function observeMonitor(
     async waitForHeartbeats(minimum: number, timeout: number) {
       await page.waitForFunction(
         (count) =>
-          ((window as ObservationWindow).__prMonitorHeartbeatCount ?? 0) >= count,
+          ((window as ObservationWindow).__prMonitorHeartbeatCount ?? 0) >=
+          count,
         minimum,
         { timeout },
       );

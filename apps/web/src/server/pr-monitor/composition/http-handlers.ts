@@ -91,7 +91,8 @@ export function createPrMonitorHandlers(host: PrMonitorHost) {
         const scope = await authorizeEventScope(host, request);
         return new Response(
           createPrMonitorEventStream({
-            authorize: (signal) => revalidatePrMonitorScope(host, scope, signal),
+            authorize: (signal) =>
+              revalidatePrMonitorScope(host, scope, signal),
             readRevision: (signal) => readPrMonitorRevision(scope, signal),
             signal: request.signal,
             maxDurationMs: Math.max(
