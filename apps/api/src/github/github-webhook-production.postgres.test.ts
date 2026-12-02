@@ -1635,8 +1635,53 @@ END $webhook_fixture_owner$;`);
     expect(await receipt(deliveryId)).toMatchObject({ status: "failed" });
   });
 
+  it("revokes a non-expiring authorization and clears its cache on provider rejection", async () => {
+    const f = await authorizationFixture(null);
+    expect(f.authorization.accessTokenExpiresAt).toBeNull();
+    const deliveryId = randomUUID();
+    expect(
+      (await post("github_app_authorization", deliveryId, f.payload)).status,
+    ).toBe(200);
+    expect(f.probe.requests).toBe(1);
+    expect(
+      await prisma.gitHubUserAuthorization.findUniqueOrThrow({
+        where: { id: f.authorization.id },
+      }),
+    ).toMatchObject({ revokedAt: expect.any(Date), revision: 1 });
+    expect(
+      await prisma.repositoryPermissionCache.findUnique({
+        where: { id: f.cache.id },
+      }),
+    ).toBeNull();
+    expect(await receipt(deliveryId)).toMatchObject({ status: "processed" });
+  });
+
+  it("preserves a non-expiring authorization and cache on provider acceptance", async () => {
+    const f = await authorizationFixture(null);
+    expect(f.authorization.accessTokenExpiresAt).toBeNull();
+    f.probe.status = 200;
+    const deliveryId = randomUUID();
+    expect(
+      await post("github_app_authorization", deliveryId, f.payload),
+    ).toMatchObject({
+      status: 200,
+      body: { ignored: true, reason: "authorization_still_valid" },
+    });
+    expect(f.probe.requests).toBe(1);
+    expect(
+      await prisma.gitHubUserAuthorization.findUniqueOrThrow({
+        where: { id: f.authorization.id },
+      }),
+    ).toEqual(f.authorization);
+    expect(
+      await prisma.repositoryPermissionCache.findUniqueOrThrow({
+        where: { id: f.cache.id },
+      }),
+    ).toEqual(f.cache);
+    expect(await receipt(deliveryId)).toMatchObject({ status: "processed" });
+  });
+
   it.each([
-    { name: "unknown expiry", expiresIn: null },
     { name: "near expiry", expiresIn: 299 },
     { name: "expired token", expiresIn: -60 },
   ])("requires reconciliation without probing $name", async ({ expiresIn }) => {

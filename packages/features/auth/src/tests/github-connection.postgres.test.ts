@@ -496,6 +496,54 @@ describe.skipIf(!adminUrl)(
       }
     });
 
+    it("reconciles revocation for a non-expiring GitHub App user token", async () => {
+      await completeGitHubConnection(await authorize(), dependencies);
+      const original = await authorization();
+      await database.prisma.gitHubUserAuthorization.update({
+        where: { id: original.id },
+        data: {
+          accessTokenExpiresAt: null,
+          encryptedRefreshToken: null,
+          refreshTokenExpiresAt: null,
+        },
+      });
+      const observed = await readGitHubUserAuthorizationTokenSnapshot(
+        database.prisma,
+        123n,
+        env.GITHUB_APP_SLUG,
+      );
+      expect(observed).not.toBeNull();
+      if (observed === null)
+        throw new Error("non_expiring_grant_snapshot_required");
+      expect(observed).toMatchObject({
+        accessTokenExpiresAt: null,
+        eligible: true,
+      });
+      expect(
+        await database.prisma.$transaction((tx) =>
+          applyGitHubUserAuthorizationTokenCheckInTransaction(
+            tx,
+            observed,
+            "valid",
+          ),
+        ),
+      ).toBe(true);
+      expect((await authorization()).revokedAt).toBeNull();
+      expect(
+        await database.prisma.$transaction((tx) =>
+          applyGitHubUserAuthorizationTokenCheckInTransaction(
+            tx,
+            observed,
+            "invalid",
+          ),
+        ),
+      ).toBe(true);
+      expect(
+        await database.store.read(actor.userId, env.GITHUB_APP_SLUG),
+      ).toMatchObject({ state: "reconnect-required" });
+      expect((await authorization()).revokedAt).not.toBeNull();
+    });
+
     it("finds provider revocation by the SCM grant while leaving the User's native sign-in field absent", async () => {
       await completeGitHubConnection(await authorize(), dependencies);
       const before = await database.identitySnapshot();

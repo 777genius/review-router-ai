@@ -208,6 +208,28 @@ describe("PrismaGitHubAppAuthorizationWebhookHandler", () => {
     expect(f.finish).toHaveBeenCalledOnce();
   });
 
+  it("revokes a non-expiring current token when GitHub reports it invalid", async () => {
+    const f = fixture();
+    f.readSnapshot.mockResolvedValueOnce([
+      { ...f.snapshot, accessTokenExpiresAt: null },
+    ]);
+    await expect(
+      f.handler.handleFencedGitHubAppAuthorizationWebhook(envelope, claim),
+    ).resolves.toEqual({
+      processed: true,
+      appSlug: "reviewrouter-test",
+      githubUserId: "123",
+      userCount: 1,
+    });
+    expect(f.send).toHaveBeenCalledOnce();
+    expect(f.revoke).toHaveBeenCalledOnce();
+    expect(f.revoke.mock.calls[0]![0].values).toEqual(
+      expect.arrayContaining([null]),
+    );
+    expect(f.deleteMany).toHaveBeenCalledOnce();
+    expect(f.finish).toHaveBeenCalledOnce();
+  });
+
   it("preserves a valid current token without writing a new permission cache", async () => {
     const f = fixture(200);
     await expect(
