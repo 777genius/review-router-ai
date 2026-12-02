@@ -15,6 +15,8 @@ const ownedFiles = [
   "actual-web-native.ts",
   "actual-web-source.ts",
   "actual-web-context.ts",
+  "actual-web-social-browser.ts",
+  "actual-web-social-fixture.ts",
   "actual-web-protocol.ts",
   "actual-web-database.ts",
   "actual-web-consent.ts",

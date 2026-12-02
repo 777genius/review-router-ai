@@ -321,7 +321,7 @@ async function run(): Promise<void> {
           url.origin === social.github &&
           url.pathname === "/login/oauth/authorize") ||
           (provider === "google" &&
-            url.origin === "https://accounts.google.com" &&
+            url.origin === social.google &&
             url.pathname === "/o/oauth2/v2/auth")) &&
         request.method() === "GET"
       )

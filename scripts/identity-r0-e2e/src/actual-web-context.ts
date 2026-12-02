@@ -103,6 +103,34 @@ export async function openActualWebContext(
       return { origin: social.google, alias: "google" };
     return undefined;
   };
+  const brokerNavigation = (
+    request: Request,
+  ): { origin: string; alias: "gitlab" | "google" } | undefined => {
+    if (
+      request.method() !== "GET" ||
+      request.postData() !== null ||
+      !request.isNavigationRequest() ||
+      request.redirectedFrom() !== null ||
+      request.frame() !== request.frame().page().mainFrame()
+    )
+      return undefined;
+    const url = new URL(request.url());
+    const path = url.origin + url.pathname;
+    for (const alias of ["gitlab", "google"] as const) {
+      const peer = social[alias];
+      if (
+        peer !== undefined &&
+        (path === issuer + "/broker/" + alias + "/login" ||
+          (path === issuer + "/protocol/openid-connect/auth" &&
+            url.searchParams.get("kc_idp_hint") === alias))
+      ) {
+        if (path === issuer + "/protocol/openid-connect/auth")
+          assert.equal(url.searchParams.getAll("kc_idp_hint").length, 1);
+        return { origin: peer, alias };
+      }
+    }
+    return undefined;
+  };
   context.on("request", (request) => {
     if (controlled(request)) controlledPosterRequests += 1;
     else if (!local(request) && brokerAuthorization(request) === undefined)
@@ -117,6 +145,7 @@ export async function openActualWebContext(
     const work = (async () => {
       const request = route.request();
       const broker = brokerAuthorization(request);
+      const navigation = brokerNavigation(request);
       if (controlled(request)) {
         await route.fulfill({
           status: 200,
@@ -124,6 +153,71 @@ export async function openActualWebContext(
           body: image,
         });
         fulfilledPosterRequests += 1;
+      } else if (navigation !== undefined) {
+        // Chromium does not route a redirected request again. Inspect only the
+        // native pre-provider issuer hop, before the browser leaves Keycloak.
+        let response = await route.fetch({ maxRedirects: 0, timeout: 5_000 });
+        try {
+          const location = (): URL => {
+            const value = response.headers().location;
+            assert.ok(value !== undefined);
+            const target = new URL(value, response.url());
+            assert.equal(target.username, "");
+            assert.equal(target.password, "");
+            assert.equal(target.hash, "");
+            return target;
+          };
+          let target = location();
+          if (
+            target.origin + target.pathname ===
+            issuer + "/broker/" + navigation.alias + "/login"
+          ) {
+            assert.equal(response.status(), 303);
+            const previous = response;
+            response = await route.fetch({
+              url: target.href,
+              headers: Object.fromEntries(
+                Object.entries(await request.allHeaders()).filter(
+                  ([name]) => name.toLowerCase() !== "cookie",
+                ),
+              ),
+              maxRedirects: 0,
+              timeout: 5_000,
+            });
+            await previous.dispose();
+            target = location();
+          }
+          assert.equal(response.status(), 302);
+          const authorization =
+            navigation.alias === "gitlab"
+              ? "https://gitlab.com/oauth/authorize"
+              : "https://accounts.google.com/o/oauth2/v2/auth";
+          if (target.origin + target.pathname === authorization) {
+            // Preserve the broker's query and response cookies. The browser,
+            // controlled peer and real Keycloak callback still own OAuth.
+            await route.fulfill({
+              response,
+              headers: {
+                ...response.headers(),
+                location: navigation.origin + target.pathname + target.search,
+              },
+            });
+          } else {
+            // An existing authority session may skip the provider entirely.
+            // Its product callback is consumed once by the browser, never here.
+            assert.ok(
+              [
+                origin + "/api/auth/callback/identity",
+                ...(jointGetTok
+                  ? ["http://127.0.0.1:18182/api/v1/auth/central/callback"]
+                  : []),
+              ].includes(target.origin + target.pathname),
+            );
+            await route.fulfill({ response });
+          }
+        } finally {
+          await response.dispose();
+        }
       } else if (broker !== undefined) {
         const source = new URL(request.url());
         const response = await route.fetch({

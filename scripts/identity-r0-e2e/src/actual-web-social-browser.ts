@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import type { Browser, BrowserContext, Request } from "playwright-core";
+import type { Browser, BrowserContext, Page, Request } from "playwright-core";
 import type { Pool } from "pg";
 import { issuer, origin } from "./config.ts";
 import { session, token, missingEmail } from "./browser.ts";
@@ -20,6 +20,27 @@ export const socialBrokerCases = [
   "google-explicit-new-owner-through-built-in-broker",
   "google-existing-bound-owner-retained-no-scm-grant",
 ] as const;
+
+async function selectTheme(page: Page, theme: "dark" | "light") {
+  const selected = () =>
+    page.evaluate(
+      (expected) =>
+        document.documentElement.dataset.theme === expected &&
+        document.documentElement.dataset.themePreference === expected &&
+        localStorage.getItem("reviewrouter-theme") === expected,
+      theme,
+    );
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (await selected()) return;
+    await page
+      .getByRole("button", {
+        name: /^(Dark theme|Light theme|Use system theme)$/,
+      })
+      .first()
+      .click();
+  }
+  assert.equal(await selected(), true);
+}
 
 /** Real product choices and Keycloak broker link; no callback is fabricated. */
 export async function loginThroughSocialBroker(
@@ -119,12 +140,25 @@ export async function exerciseSocialBrokers(input: {
       false,
       input.social.browserOrigins,
     );
-    try {
-      return await work(owner.context);
-    } finally {
-      await owner.close();
-      observations.push(owner.observations());
+    const [result] = await Promise.allSettled([
+      Promise.resolve().then(() => work(owner.context)),
+    ]);
+    const [closed] = await Promise.allSettled([
+      Promise.resolve().then(() => owner.close()),
+    ]);
+    observations.push(owner.observations());
+    assert.ok(result !== undefined && closed !== undefined);
+    if (result.status === "rejected") {
+      if (closed.status === "rejected")
+        throw new AggregateError(
+          [result.reason, closed.reason],
+          "social_browser_and_cleanup_failed",
+          { cause: result.reason },
+        );
+      throw result.reason;
     }
+    if (closed.status === "rejected") throw closed.reason;
+    return result.value;
   };
   await inContext(async (context) => {
     const page = await context.newPage();
@@ -133,6 +167,7 @@ export async function exerciseSocialBrokers(input: {
       await page.setViewportSize({ width, height: 1000 });
       for (const theme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: theme });
+        await selectTheme(page, theme);
         await page
           .getByRole("button", {
             name: "Continue with GitLab.com through Identity",

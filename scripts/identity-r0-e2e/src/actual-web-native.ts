@@ -66,7 +66,11 @@ async function run(): Promise<void> {
   process.once("SIGTERM", interrupt);
   const signal = signalOwner.signal;
   const cleanups: { name: string; close(): Promise<void> }[] = [];
-  const cleanup: { service: string; passed: boolean }[] = [];
+  const cleanup: {
+    service: string;
+    passed: boolean;
+    failure?: ReturnType<typeof actualWebFailure>;
+  }[] = [];
   const completed: string[] = [];
   let stage = "source-review";
   let failure: unknown;
@@ -369,6 +373,9 @@ async function run(): Promise<void> {
       cleanup.push({
         service: owner.name,
         passed: outcome.status === "fulfilled",
+        ...(outcome.status === "rejected"
+          ? { failure: actualWebFailure("cleanup", outcome.reason) }
+          : {}),
       });
       if (outcome.status === "rejected" && failure === undefined)
         failure = actualWebFailure("cleanup", outcome.reason);
