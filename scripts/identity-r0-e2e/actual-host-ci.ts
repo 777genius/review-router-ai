@@ -27,7 +27,6 @@ import {
   type CapturedPhase,
 } from "./src/actual-host-ci-process.ts";
 import { runJointCi } from "./src/joint-ci.ts";
-import { socialBrokerCases } from "./src/actual-web-social-browser.ts";
 import { actualHostScope } from "./src/config.ts";
 import { priorActualHostCaseCount } from "./src/joint-state.ts";
 import { readActualWebReleaseRoleReceipt } from "./src/actual-web-prerequisites.ts";
@@ -224,6 +223,14 @@ const webCases = [
   "original-session-expiry",
   "process-restart-loses-live-proof",
   "fresh-admission-after-restart",
+];
+const socialBrokerCases = [
+  "github-explicit-new-owner-through-built-in-broker",
+  "github-existing-bound-owner-retained-no-scm-grant",
+  "gitlab-explicit-new-owner-through-built-in-broker",
+  "gitlab-existing-bound-owner-retained-no-scm-grant",
+  "google-explicit-new-owner-through-built-in-broker",
+  "google-existing-bound-owner-retained-no-scm-grant",
 ];
 const lifecycleCases = [
   "actual-worker-attached-status-ack",
