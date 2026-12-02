@@ -224,6 +224,14 @@ const webCases = [
   "process-restart-loses-live-proof",
   "fresh-admission-after-restart",
 ];
+const socialBrokerCases = [
+  "github-explicit-new-owner-through-built-in-broker",
+  "github-existing-bound-owner-retained-no-scm-grant",
+  "gitlab-explicit-new-owner-through-built-in-broker",
+  "gitlab-existing-bound-owner-retained-no-scm-grant",
+  "google-explicit-new-owner-through-built-in-broker",
+  "google-existing-bound-owner-retained-no-scm-grant",
+];
 const lifecycleCases = [
   "actual-worker-attached-status-ack",
   "lifecycle-apply-before-ack",
@@ -264,7 +272,7 @@ try {
   assert.equal(process.platform, "linux");
   reviewed = await snapshot(root, required("SOURCE_REVISION"));
   authority = await snapshot(producer, required("PRODUCER_REVISION"));
-  assert.equal(authority.commit, "5b51856e8936d2f345ff1219cfde548162c8208d");
+  assert.equal(authority.commit, "4ddfb9e96fb8bfd0ff88a71eb217372f7ad99bc3");
   const listed = required("FIXTURE_PATHS").split("\n").filter(Boolean).sort();
   assert.equal(new Set(listed).size, listed.length);
   const nativePaths = new Set([
@@ -548,6 +556,27 @@ try {
   assert.equal(nativeResult.gitlab, null);
   assert.equal(nativeResult.gitlabFixture, null);
   assert.equal(nativeResult.gitlabProductOAuthQualified, false);
+  const social = record(nativeResult.socialBrokers);
+  assert.deepEqual(social.requiredCases, socialBrokerCases);
+  assert.deepEqual(social.completedCases, socialBrokerCases);
+  assert.equal(social.nativeKeycloakBrokers, true);
+  assert.equal(social.externalProviderAcceptance, false);
+  const witnesses = record(social.providerWitnesses);
+  for (const alias of ["github", "gitlab", "google"]) {
+    const witness = record(witnesses[alias]);
+    assert.equal(witness.authorizations, 2);
+    assert.equal(witness.tokens, 2);
+    assert.equal(witness.profiles, 2);
+    if (alias === "github") assert.equal(witness.emails, 2);
+    if (alias === "google") {
+      assert.equal(witness.emails, 0);
+      assert.ok(
+        typeof witness.jwks === "number" &&
+          Number.isSafeInteger(witness.jwks) &&
+          witness.jwks >= 1,
+      );
+    }
+  }
   const worker = record(nativeResult.worker);
   assert.deepEqual(worker.cases, lifecycleCases);
   assert.deepEqual(worker.counts, {
@@ -978,6 +1007,10 @@ async function copyRuntimeArtifact(): Promise<void> {
       "central-dashboard",
       "central-home",
       "restart-denied",
+      "social-signin-390-light",
+      "social-signin-390-dark",
+      "social-signin-1440-light",
+      "social-signin-1440-dark",
     ].map((name) => "screens/" + name + ".png"),
     ...[
       "manifest.json",
