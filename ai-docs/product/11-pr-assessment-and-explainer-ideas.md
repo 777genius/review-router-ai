@@ -32,12 +32,12 @@ change the assessment's agreed baseline.
 Classify meaningful behavior changes, rather than mechanically classifying
 every file against a path list:
 
-| Classification | Meaning |
-| --- | --- |
-| Direct requirement | Implements an agreed objective. |
+| Classification            | Meaning                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------- |
+| Direct requirement        | Implements an agreed objective.                                                             |
 | Necessary supporting work | Tests, documentation, migrations, contract changes or refactoring needed for the objective. |
-| Possible scope expansion | Adds an independent objective or behavior without an established requirement. |
-| Insufficient context | The available task or discussion does not establish whether the change was agreed. |
+| Possible scope expansion  | Adds an independent objective or behavior without an established requirement.               |
+| Insufficient context      | The available task or discussion does not establish whether the change was agreed.          |
 
 A large diff, an unlisted file, or changes across several modules do not alone
 prove scope expansion. Conversely, implementing all requested requirements does
@@ -78,12 +78,12 @@ to expand this PR.
 
 ## Deterministic facts and model judgments
 
-| Layer | Proposed responsibility |
-| --- | --- |
-| Facts | Collect changed paths, dependency-manifest changes, affected packages and relevant CI or migration changes using supported tooling. Make unavailable analysis explicit. |
-| Explicit rules | Check agreed machine-readable restrictions, such as forbidden paths or prohibited dependency additions, where the project already defines them. |
-| Output validation | Validate required fields, supported statuses and resolvable evidence references; bind results to the reviewed revisions. |
-| Semantic assessment | Let the reviewer evaluate necessity, scope alignment, alternatives and tradeoffs against the task and code. |
+| Layer               | Proposed responsibility                                                                                                                                                 |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Facts               | Collect changed paths, dependency-manifest changes, affected packages and relevant CI or migration changes using supported tooling. Make unavailable analysis explicit. |
+| Explicit rules      | Check agreed machine-readable restrictions, such as forbidden paths or prohibited dependency additions, where the project already defines them.                         |
+| Output validation   | Validate required fields, supported statuses and resolvable evidence references; bind results to the reviewed revisions.                                                |
+| Semantic assessment | Let the reviewer evaluate necessity, scope alignment, alternatives and tradeoffs against the task and code.                                                             |
 
 Deterministic rendering, a fixed rubric and a pinned prompt do not make an LLM's
 judgment deterministic or correct. Validating a reference proves that it resolves,
@@ -146,17 +146,17 @@ The following are compact paraphrases of its actual prompts.
 
 ### Initial review: nine aspects
 
-| # | Question |
-| --- | --- |
-| 1 | What changed, why, and for whom? |
-| 2 | How does the bug occur, where does the fix intervene, and where else could it recur? |
-| 3 | Does the fix address the root or structural cause, and is the alternative proportionate? |
-| 4 | What changes in durable or exchanged data, migrations and compatibility? |
-| 5 | What changes in the UI, and how can the reviewer see it? |
-| 6 | What changes in architecture, module boundaries and public APIs? |
-| 7 | Which changes have broad or severe consequences if wrong? |
-| 8 | What compromises are questionable, and how likely are their consequences? |
-| 9 | Which decision could be revisited to substantially simplify the work while preserving the goal? |
+| #   | Question                                                                                        |
+| --- | ----------------------------------------------------------------------------------------------- |
+| 1   | What changed, why, and for whom?                                                                |
+| 2   | How does the bug occur, where does the fix intervene, and where else could it recur?            |
+| 3   | Does the fix address the root or structural cause, and is the alternative proportionate?        |
+| 4   | What changes in durable or exchanged data, migrations and compatibility?                        |
+| 5   | What changes in the UI, and how can the reviewer see it?                                        |
+| 6   | What changes in architecture, module boundaries and public APIs?                                |
+| 7   | Which changes have broad or severe consequences if wrong?                                       |
+| 8   | What compromises are questionable, and how likely are their consequences?                       |
+| 9   | Which decision could be revisited to substantially simplify the work while preserving the goal? |
 
 Source: [initial aspects](https://github.com/evilmartians/martian-explainer/blob/1beb415e22c9d3670fa94798ed10aad30fc970ad/skills/mex/aspects.md).
 Bugfix aspects are conditional. Empty aspects are hidden; the simplification
@@ -190,14 +190,14 @@ integration or an evaluation of these proposed product axes.
 Sources below were inspected on 2026-12-02. These are documented capabilities,
 not independently reproduced quality or performance results.
 
-| Reference | Documented approach | Relevant limit |
-| --- | --- | --- |
-| [Qodo Merge Risk](https://docs.qodo.ai/code-review/assess-pull-request-merge-risk) | Low/Medium/High assessment with blast radius, behavioral complexity and potential damage, plus explanations and evidence. | Difficult behavior is not necessarily avoidable complexity. |
-| [Qodo Agent Session Review](https://docs.qodo.ai/agentic-toolbox/agent-session-review-skill) | Preview compares implementation decisions with the plan, including unplanned, changed and missing decisions across a work package. | Preview capability is not proof of a calibrated scope classifier. |
-| [CodeRabbit Merge Risk](https://docs.coderabbit.ai/pr-reviews/merge-risk) and [linked-issue validation](https://docs.coderabbit.ai/issues/pr-validation) | Commit-bound merge-risk assessment; separate requirement outcomes of addressed, not addressed or unclear. | Satisfying linked requirements does not prove absence of unrelated additions. |
-| [Greptile review summary](https://www.greptile.com/docs/code-review/first-pr-review) | Contextual 0-5 confidence score based on findings, complexity and alignment with repository patterns. | An ordinal score is not a measured probability that merging is safe. |
-| [CodeScene Code Health](https://docs.enterprise.codescene.io/latest/guides/technical/code-health.html) and [deterministic gate](https://codescene.com/blog/deterministic-code-health-gate-for-ai-agents) | Deterministic structural maintainability measurements and Code Health scoring. | Structural health does not establish whether the feature or abstraction is needed for the agreed task. |
-| [PR-Agent risk checks](https://github.com/The-PR-Agent/pr-agent/blob/main/pr_agent/algo/deterministic_risk.py) and [tests](https://github.com/The-PR-Agent/pr-agent/blob/main/tests/unittest/test_deterministic_risk.py) | Local path and change-pattern checks without a model call, with unit tests. | Rule tests establish checker behavior, not semantic scope or overengineering accuracy. |
+| Reference                                                                                                                                                                                                                | Documented approach                                                                                                                | Relevant limit                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| [Qodo Merge Risk](https://docs.qodo.ai/code-review/assess-pull-request-merge-risk)                                                                                                                                       | Low/Medium/High assessment with blast radius, behavioral complexity and potential damage, plus explanations and evidence.          | Difficult behavior is not necessarily avoidable complexity.                                            |
+| [Qodo Agent Session Review](https://docs.qodo.ai/agentic-toolbox/agent-session-review-skill)                                                                                                                             | Preview compares implementation decisions with the plan, including unplanned, changed and missing decisions across a work package. | Preview capability is not proof of a calibrated scope classifier.                                      |
+| [CodeRabbit Merge Risk](https://docs.coderabbit.ai/pr-reviews/merge-risk) and [linked-issue validation](https://docs.coderabbit.ai/issues/pr-validation)                                                                 | Commit-bound merge-risk assessment; separate requirement outcomes of addressed, not addressed or unclear.                          | Satisfying linked requirements does not prove absence of unrelated additions.                          |
+| [Greptile review summary](https://www.greptile.com/docs/code-review/first-pr-review)                                                                                                                                     | Contextual 0-5 confidence score based on findings, complexity and alignment with repository patterns.                              | An ordinal score is not a measured probability that merging is safe.                                   |
+| [CodeScene Code Health](https://docs.enterprise.codescene.io/latest/guides/technical/code-health.html) and [deterministic gate](https://codescene.com/blog/deterministic-code-health-gate-for-ai-agents)                 | Deterministic structural maintainability measurements and Code Health scoring.                                                     | Structural health does not establish whether the feature or abstraction is needed for the agreed task. |
+| [PR-Agent risk checks](https://github.com/The-PR-Agent/pr-agent/blob/main/pr_agent/algo/deterministic_risk.py) and [tests](https://github.com/The-PR-Agent/pr-agent/blob/main/tests/unittest/test_deterministic_risk.py) | Local path and change-pattern checks without a model call, with unit tests.                                                        | Rule tests establish checker behavior, not semantic scope or overengineering accuracy.                 |
 
 The inspected material did not establish a publicly calibrated overengineering
 or scope-expansion score. Bug-finding benchmarks, static-rule tests and UI E2E
