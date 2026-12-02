@@ -245,7 +245,9 @@ export async function prepareActualWebBrokers(
       result.status === "rejected" ? [result.reason] : [],
     );
     if (failures.length)
-      throw new AggregateError([error, ...failures], "social_fixture_failed");
+      throw new AggregateError([error, ...failures], "social_fixture_failed", {
+        cause: error,
+      });
     throw error;
   }
 }
