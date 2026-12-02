@@ -12,9 +12,11 @@ Task files add feature-specific instructions and actual environment evidence.
 They do not grant deployment permission or replace existing operational runbooks.
 
 Relay retained-session saturation: [incident diagnostics and root recovery](2026-11-29-relay-retained-session-saturation.md)
-track the confirmed 16/16 session limit and six failed close attempts. Diagnostic
-implementation is under qualification; the underlying production exception,
-staging and production verification remain pending.
+track the confirmed 16/16 session limit and six historical failed close attempts.
+The [Action 246 rollout](2026-12-01-paired-action-246.md) records the separately
+confirmed expired-capability close refusal, Gateway fix and safe drain of all
+16 original legacy sessions before the old API stopped. The historical six
+exception causes remain unattributed; final review publication E2E is pending.
 
 PR #977 follow-up: [observation retry, absolute deadlines and replay permit issuance](2026-11-25-pr977-observation-recovery.md)
 are in [PR #1003](https://github.com/777genius/review-router-ai/pull/1003) under
@@ -68,7 +70,7 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 [Identity GitHub/GitLab.com/Google sign-in](2026-12-01-identity-social-sign-in.md) — optional central broker capabilities and actual-host qualification; joint SSO uses an existing verified authority fixture while first-broker cases stay fresh. Native production selection and existing activation gates remain unchanged. Staging and production are pending.
 
-[Coordinated Action 1.0.246 release](2026-12-01-paired-action-246.md) — exact paired-source CI and controlled staging/production rollout pending.
+[Coordinated Action 1.0.246 release](2026-12-01-paired-action-246.md) — production runtime `d524c09d` / image `8fc0b00b`, Gateway `0cd89a48` and Native `8f47de2c` installed; legacy16 drain and 12 migrations/ACL verified. Action 246 registration, channel promotion and publication E2E remain pending; staging is unverified.
 
 [Production incident diagnostics](2026-11-29-production-incident-diagnostics.md) — worker, Gateway and native diagnostics published on main; Gateway/native profile CI and all 24 earlier Skills browser cases passed. The dependent verifier, API diagnostics and additive repository-webhook authority fix now include the owner f867 recovery-main integration. Fresh combined 179-migration HTTP/fenced/handler 110, API/privacy/relay 249 executed assertions, release/catalog 518 and a separate 50-checkpoint modern/legacy/closed-gate/tamper grant contract passed. 38 additional API/relay cases were not executed. Exact published-head CI and normal main adoption are tracked on PR #1041; earlier 176/106, 102, 370 and 18-verifier-PG evidence retain their own source boundaries. Staging and production are `pending`. Adopt #1040 migrations 169/170, then this task's 171 and canonical grants before the new API/verifier.
 
