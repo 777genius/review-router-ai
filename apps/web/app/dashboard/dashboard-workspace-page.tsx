@@ -15,6 +15,8 @@ import { listDashboardContextConnections } from "../../src/server/context-tools"
 import type { ContextConnectionMetadata } from "@reviewrouter/features-review-context-tools";
 import { loadProviderUsage } from "../../src/server/provider-usage-report";
 import { ProviderUsageView } from "./provider-usage-view";
+import { RepositoryListEmptyState } from "./repository-list-empty-state";
+import { ReviewPauseControl } from "./review-pause-control";
 import { WorkspaceOtherSettings } from "./workspace-other-settings";
 import { Badge, LinkButton } from "@reviewrouter/ui";
 import {
@@ -232,7 +234,6 @@ import {
 } from "./hosted-pool-settings";
 import { loadHostedPoolDashboardView } from "../../src/server/hosted-pool-dashboard";
 import {
-  buildInstallationSettingsUrl,
   dashboardErrorText,
   dashboardNoticeText,
   dashboardNoticeTitle,
@@ -298,6 +299,7 @@ type DashboardWorkspaceData = {
   /** Active workspace providers by ID, for naming selections. */
   providerProfiles: ReadonlyMap<string, WorkspaceProviderProfile>;
   reviewDraftPullRequests?: boolean;
+  reviewsPaused?: boolean;
   /** Access rights: only owners and admins manage providers. */
   providerManagementAdminOnly?: boolean;
   canEditOtherSettings?: boolean;
@@ -607,7 +609,7 @@ export async function loadDashboardSectionData(
         })
       : false;
   const otherSettings =
-    section === "other"
+    section === "other" || section === "repositories"
       ? {
           ...(await new PrismaWorkspaceReviewSettings(prisma).otherSettings(
             workspace.id,
@@ -1429,6 +1431,7 @@ export function WorkspaceCard({
         <DashboardSectionHeader selectedSection="other" />
         <WorkspaceOtherSettings
           workspaceId={workspace.id}
+          reviewsPaused={data.reviewsPaused === true}
           reviewDraftPullRequests={data.reviewDraftPullRequests === true}
           providerManagementAdminOnly={
             data.providerManagementAdminOnly === true
@@ -1629,6 +1632,7 @@ export function WorkspaceCard({
               workspaceProviderStep
             )}
             <RepositoryTable
+              workspacePaused={data.reviewsPaused === true}
               workspace={workspace}
               repositoryReadiness={repositoryReadiness}
               health={health}
@@ -2097,54 +2101,9 @@ type ProviderDialogProps = Readonly<{
 }>;
 
 /** The list is empty and no scan runs or failed. */
-function RepositoryListEmptyState({
-  installation,
-  canRequestScan,
-}: {
-  readonly installation: DashboardWorkspace["installations"][number] | null;
-  /** The viewer has Refresh repos under Repository sources. */
-  readonly canRequestScan: boolean;
-}): React.ReactElement {
-  const settingsUrl = installation
-    ? buildInstallationSettingsUrl(installation)
-    : null;
-  return (
-    <div className="p-5">
-      <Badge tone="warning">No repositories yet</Badge>
-      {installation ? (
-        <p className="mt-3 text-sm leading-6 text-slate-300">
-          ReviewRouter does not see any repositories of{" "}
-          {installation.accountLogin} yet. Check that the GitHub App can access
-          at least one repository in its{" "}
-          {settingsUrl ? (
-            <a
-              href={settingsUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="text-cyan-100 underline decoration-cyan-300/40 underline-offset-4"
-            >
-              GitHub settings
-            </a>
-          ) : (
-            "GitHub settings"
-          )}
-          ; ReviewRouter scans again when that access changes.
-          {canRequestScan
-            ? " If it already has access, use Refresh repos under Repository sources."
-            : null}
-        </p>
-      ) : (
-        <p className="mt-3 text-sm leading-6 text-slate-300">
-          No source repositories are connected to this workspace yet. Use
-          Connect source to add GitHub App repositories. GitLab is in
-          development and not available yet.
-        </p>
-      )}
-    </div>
-  );
-}
 
 function RepositoryTable({
+  workspacePaused,
   workspace,
   repositoryReadiness,
   health,
@@ -2168,6 +2127,7 @@ function RepositoryTable({
   expectRepositoryScan,
   activeInstallations,
 }: {
+  readonly workspacePaused: boolean;
   readonly workspace: DashboardWorkspace;
   readonly repositoryReadiness: readonly DashboardRepositoryReadiness<
     DashboardWorkspaceData["repositories"][number] &
@@ -2596,6 +2556,13 @@ function RepositoryTable({
                           />
                         </div>
                       </div>
+                      <ReviewPauseControl
+                        workspaceId={workspace.id}
+                        repositoryId={repository.id}
+                        paused={repository.reviewsPaused === true}
+                        workspacePaused={workspacePaused}
+                        canEdit={mutationsEnabled && canEditRepositorySettings}
+                      />
                       <RepositorySetupReadyGate
                         repositoryId={repository.id}
                         currentStep={setupProgressStep}

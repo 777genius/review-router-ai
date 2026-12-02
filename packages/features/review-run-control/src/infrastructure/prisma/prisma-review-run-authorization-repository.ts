@@ -1,4 +1,8 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
+import {
+  acquireReviewSchedulingGuard,
+  readReviewSchedulingState,
+} from "@reviewrouter/platform-db";
 import { producerReleaseImmutableKey } from "../../domain/producer-release";
 import { reviewRunAuthorizedEvent } from "../../application/integration-events/review-run-authorized-event";
 import {
@@ -100,6 +104,11 @@ export class PrismaReviewRunAuthorizationRepository
     try {
       return await this.prisma.$transaction(
         async (transaction) => {
+          await acquireReviewSchedulingGuard(
+            transaction,
+            input.candidate.workspaceId,
+            "read",
+          );
           await lockAuthorizationIdentity(transaction, input.candidate);
           const replay = await findReplayResult(transaction, input.candidate);
           if (replay) {
@@ -110,6 +119,13 @@ export class PrismaReviewRunAuthorizationRepository
               );
             }
             return replay;
+          }
+          if (
+            !(await schedulingAllowsAdmission(transaction, input.candidate))
+          ) {
+            return {
+              status: ReviewRunAuthorizationCreateStatus.EligibilityChanged,
+            };
           }
           if (
             input.candidate.runtimeSnapshotCanonicalJson &&
@@ -430,10 +446,21 @@ async function createOrRestoreWithinTransaction(
   alreadyLocked = false,
 ) {
   if (!alreadyLocked) {
+    await acquireReviewSchedulingGuard(
+      transaction,
+      candidate.workspaceId,
+      "read",
+    );
     await lockAuthorizationIdentity(transaction, candidate);
   }
   const replay = await findReplayResult(transaction, candidate);
   if (replay) return replay;
+  if (
+    !alreadyLocked &&
+    !(await schedulingAllowsAdmission(transaction, candidate))
+  ) {
+    return { status: ReviewRunAuthorizationCreateStatus.EligibilityChanged };
+  }
   const runOwner = await transaction.reviewRunAuthorization.findFirst({
     where: {
       workspaceId: candidate.workspaceId,
@@ -469,6 +496,18 @@ async function createOrRestoreWithinTransaction(
     status: ReviewRunAuthorizationCreateStatus.Created,
     authorization: created,
   };
+}
+
+async function schedulingAllowsAdmission(
+  transaction: ReviewRunControlTransaction,
+  candidate: ReviewRunAuthorizationCandidate,
+): Promise<boolean> {
+  const state = await readReviewSchedulingState(
+    transaction,
+    candidate.workspaceId,
+    candidate.repositoryConnectionId,
+  );
+  return state !== null && !state.workspacePaused && !state.repositoryPaused;
 }
 
 async function lockAuthorizationIdentity(

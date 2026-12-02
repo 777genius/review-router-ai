@@ -126,11 +126,17 @@ describe("Prisma Codex rotating new-work barrier", () => {
       accountFingerprintSalt: "account-salt",
     });
     const queryRaw = vi.fn(async (query: unknown) =>
-      isNamespaceLock(query) ? [lockedWorkflowAdmission(durableWorkflow)] : [],
+      isNamespaceLock(query)
+        ? [lockedWorkflowAdmission(durableWorkflow)]
+        : schedulingRows(query),
     );
     const tx = {
       $queryRaw: queryRaw,
       $executeRawUnsafe: vi.fn(),
+      $executeRaw: vi.fn(async () => 0),
+      repositoryConnection: {
+        findFirst: vi.fn(async () => ({ id: "repository-1" })),
+      },
       codexOAuthProviderInstance: {
         findUnique: vi.fn(async () => providerRow()),
         update: providerUpdate,
@@ -212,7 +218,9 @@ describe("Prisma Codex rotating new-work barrier", () => {
     await expect(staleRequest).rejects.toThrow(
       "codex_rotating_workflow_attestation_stale",
     );
-    expect(queryRaw).toHaveBeenCalledTimes(4);
+    expect(
+      queryRaw.mock.calls.filter(([query]) => !isSchedulingQuery(query)),
+    ).toHaveLength(4);
     expect(providerUpdate).not.toHaveBeenCalled();
     expect(leaseUpsert).not.toHaveBeenCalled();
   });
@@ -228,6 +236,10 @@ describe("Prisma Codex rotating new-work barrier", () => {
     const tx = {
       $queryRaw: queryRaw,
       $executeRawUnsafe: vi.fn(),
+      $executeRaw: vi.fn(async () => 0),
+      repositoryConnection: {
+        findFirst: vi.fn(async () => ({ id: "repository-1" })),
+      },
       codexOAuthProviderInstance: {
         findUnique: vi.fn(async () => ({
           id: "provider-row-1",
@@ -294,15 +306,21 @@ describe("Prisma Codex rotating new-work barrier", () => {
       }),
     ).rejects.toThrow("codex_rotating_new_work_admission_closed");
     expect(transaction).toHaveBeenCalledOnce();
-    expect(queryRaw).toHaveBeenCalledTimes(4);
+    expect(
+      queryRaw.mock.calls.filter(([query]) => !isSchedulingQuery(query)),
+    ).toHaveLength(4);
     expect(
       (
-        queryRaw.mock.calls[0]?.[0] as { strings: readonly string[] }
+        queryRaw.mock.calls.filter(
+          ([query]) => !isSchedulingQuery(query),
+        )[0]?.[0] as { strings: readonly string[] }
       ).strings.join(""),
     ).toContain("pg_advisory_xact_lock_shared");
     expect(
       (
-        queryRaw.mock.calls[2]?.[0] as { strings: readonly string[] }
+        queryRaw.mock.calls.find(([query]) => isNamespaceLock(query))?.[0] as {
+          strings: readonly string[];
+        }
       ).strings.join(""),
     ).toMatch(
       /workflowSchemaVersion[\s\S]+CodexOAuthSecretNamespace[\s\S]+FOR UPDATE/u,
@@ -345,9 +363,13 @@ describe("Prisma Codex rotating new-work barrier", () => {
         $queryRaw: vi.fn(async (query: unknown) =>
           isNamespaceLock(query)
             ? [lockedWorkflowAdmission(persistedRequestAttestation)]
-            : [],
+            : schedulingRows(query),
         ),
         $executeRawUnsafe: vi.fn(),
+        $executeRaw: vi.fn(async () => 0),
+        repositoryConnection: {
+          findFirst: vi.fn(async () => ({ id: "repository-1" })),
+        },
         codexOAuthProviderInstance: {
           findUnique: vi.fn(async () => ({
             id: "provider-row-1",
@@ -519,11 +541,15 @@ describe("Prisma Codex rotating new-work barrier", () => {
         if (isCompatibilityLock(query)) {
           return "absent" in changed && changed.absent ? [] : [compatibility];
         }
-        return isNamespaceLock(query) ? [currentV5] : [];
+        return isNamespaceLock(query) ? [currentV5] : schedulingRows(query);
       });
       const tx = {
         $queryRaw: queryRaw,
         $executeRawUnsafe: vi.fn(),
+        $executeRaw: vi.fn(async () => 0),
+        repositoryConnection: {
+          findFirst: vi.fn(async () => ({ id: "repository-1" })),
+        },
         codexOAuthProviderInstance: {
           findUnique: vi.fn(async () => providerRow),
           update: providerUpdate,
@@ -567,7 +593,9 @@ describe("Prisma Codex rotating new-work barrier", () => {
         expect(providerUpdate).not.toHaveBeenCalled();
         expect(leaseUpsert).not.toHaveBeenCalled();
       }
-      expect(queryRaw).toHaveBeenCalledTimes(4);
+      expect(
+        queryRaw.mock.calls.filter(([query]) => !isSchedulingQuery(query)),
+      ).toHaveLength(4);
       const compatibilityQuery = queryRaw.mock.calls.find(([query]) =>
         isCompatibilityLock(query),
       )?.[0] as { strings?: readonly string[] } | undefined;
@@ -577,65 +605,88 @@ describe("Prisma Codex rotating new-work barrier", () => {
     },
   );
 
-  it("admits an activation-verified newer default-branch commit when every durable workflow byte and binding is exact", async () => {
-    const newerDefaultBranchAttestation =
-      createVersionedSecretWorkflowSourceAttestation({
-        ...verifiedWorkflowAttestation,
-        workflowSourceCommitSha: "e".repeat(40),
-      });
-    const providerUpdate = vi.fn(async () => ({}));
-    const leaseUpsert = vi.fn(async () => ({ id: "lease-1" }));
-    const tx = {
-      $queryRaw: vi.fn(async (query: unknown) =>
-        isNamespaceLock(query)
-          ? [lockedWorkflowAdmission(persistedWorkflowAttestation)]
-          : [],
-      ),
-      $executeRawUnsafe: vi.fn(),
-      codexOAuthProviderInstance: {
-        findUnique: vi.fn(async () => ({
-          id: "provider-row-1",
-          workspaceId: "workspace-1",
-          repositoryId: "repository-1",
-          providerInstanceId: "codex-rotating:123456",
-          authMode: "codex_subscription_oauth_rotating",
-          secretName: "REVIEWROUTER_CODEX_AUTH_JSON",
-          activeLeaseId: null,
-          activeLeaseExpiresAt: null,
-          mutationEpoch: 3n,
-          mutationOwner: null,
-          mutationOwnerId: null,
-          activeSecretNamespaceId: activeSecretNamespace.namespaceId,
-          activeSecretNamespaceEpoch: 1n,
-          activeSecretNamespaceName: activeSecretNamespace.name,
-          activeSecretNamespace: {
-            ...persistedWorkflowAttestation,
-            status: "active",
-            databaseRecoveryWitness: databaseRecoveryWitnessFingerprint,
-          },
-          state: "active",
-          latestGeneration: 1,
-          latestGenerationHash: "generation-hash",
-          generationHashSalt: "generation-salt",
-          accountFingerprintSalt: "account-salt",
-        })),
-        update: providerUpdate,
-      },
-      codexOAuthWritebackIntent: { findFirst: vi.fn(async () => null) },
-      codexOAuthSetupManifest: { findFirst: vi.fn(async () => null) },
-      codexOAuthLease: { upsert: leaseUpsert },
-    };
-    const repository = new PrismaCodexRotatingOAuthRepository(
-      { $transaction: vi.fn(async (callback) => callback(tx)) } as never,
-      {
-        actionOwnerRepo: "reviewrouter/action",
-        databaseRecoveryWitness,
-        transactionClock: fixedClock("2026-08-09T00:00:00Z"),
-      },
-    );
+  it.each(["enabled", "workspace", "repository", "replay"] as const)(
+    "admits exact T0 workflow only for enabled fresh work or existing prelease replay: %s",
+    async (scenario) => {
+      const newerDefaultBranchAttestation =
+        createVersionedSecretWorkflowSourceAttestation({
+          ...verifiedWorkflowAttestation,
+          workflowSourceCommitSha: "e".repeat(40),
+        });
+      const providerUpdate = vi.fn(async () => ({}));
+      const leaseUpsert = vi.fn(async () => ({ id: "lease-1" }));
+      const tx = {
+        $queryRaw: vi.fn(async (query: unknown) =>
+          isNamespaceLock(query)
+            ? [lockedWorkflowAdmission(persistedWorkflowAttestation)]
+            : schedulingRows(
+                query,
+                scenario === "workspace" || scenario === "replay",
+                scenario === "repository",
+              ),
+        ),
+        $executeRawUnsafe: vi.fn(),
+        $executeRaw: vi.fn(async () => 0),
+        repositoryConnection: {
+          findFirst: vi.fn(async () => ({ id: "repository-1" })),
+        },
+        codexOAuthProviderInstance: {
+          findUnique: vi.fn(async () => ({
+            id: "provider-row-1",
+            workspaceId: "workspace-1",
+            repositoryId: "repository-1",
+            providerInstanceId: "codex-rotating:123456",
+            authMode: "codex_subscription_oauth_rotating",
+            secretName: "REVIEWROUTER_CODEX_AUTH_JSON",
+            activeLeaseId: scenario === "replay" ? "lease-1" : null,
+            activeLeaseExpiresAt:
+              scenario === "replay" ? new Date("2026-08-09T01:00:00Z") : null,
+            mutationEpoch: 3n,
+            mutationOwner: null,
+            mutationOwnerId: null,
+            activeSecretNamespaceId: activeSecretNamespace.namespaceId,
+            activeSecretNamespaceEpoch: 1n,
+            activeSecretNamespaceName: activeSecretNamespace.name,
+            activeSecretNamespace: {
+              ...persistedWorkflowAttestation,
+              status: "active",
+              databaseRecoveryWitness: databaseRecoveryWitnessFingerprint,
+            },
+            state: "active",
+            latestGeneration: 1,
+            latestGenerationHash: "generation-hash",
+            generationHashSalt: "generation-salt",
+            accountFingerprintSalt: "account-salt",
+          })),
+          update: providerUpdate,
+        },
+        codexOAuthWritebackIntent: { findFirst: vi.fn(async () => null) },
+        codexOAuthSetupManifest: { findFirst: vi.fn(async () => null) },
+        codexOAuthLease: {
+          upsert: leaseUpsert,
+          findUnique: vi.fn(async () => ({
+            id: "lease-1",
+            githubRunId: "101",
+            githubRunAttempt: "1",
+            status: "preleased",
+            expiresAt: new Date("2026-08-09T01:00:00Z"),
+            leaseKey: "codex-rotating:123456:101:1",
+            mutationEpoch: 3n,
+            secretNamespaceId: activeSecretNamespace.namespaceId,
+            secretNamespaceEpoch: 1n,
+          })),
+        },
+      };
+      const repository = new PrismaCodexRotatingOAuthRepository(
+        { $transaction: vi.fn(async (callback) => callback(tx)) } as never,
+        {
+          actionOwnerRepo: "reviewrouter/action",
+          databaseRecoveryWitness,
+          transactionClock: fixedClock("2026-08-09T00:00:00Z"),
+        },
+      );
 
-    await expect(
-      repository.acquirePrelease({
+      const result = repository.acquirePrelease({
         repository: {
           workspaceId: "workspace-1",
           repositoryId: "repository-1",
@@ -651,11 +702,22 @@ describe("Prisma Codex rotating new-work barrier", () => {
         githubRunAttempt: "1",
         verifiedWorkflowAttestation: newerDefaultBranchAttestation,
         newWorkAdmissionBarrier: { assertAdmitted: () => undefined },
-      }),
-    ).resolves.toMatchObject({ status: "preleased" });
-    expect(providerUpdate).toHaveBeenCalledTimes(2);
-    expect(leaseUpsert).toHaveBeenCalledOnce();
-  });
+      });
+      if (scenario === "workspace" || scenario === "repository") {
+        await expect(result).rejects.toThrow("reviews_paused");
+        expect(providerUpdate).not.toHaveBeenCalled();
+        expect(leaseUpsert).not.toHaveBeenCalled();
+      } else {
+        await expect(result).resolves.toMatchObject({ status: "preleased" });
+        expect(providerUpdate).toHaveBeenCalledTimes(
+          scenario === "replay" ? 0 : 2,
+        );
+        expect(leaseUpsert).toHaveBeenCalledTimes(
+          scenario === "replay" ? 0 : 1,
+        );
+      }
+    },
+  );
 
   it.each([
     ["changed blob", { workflowSourceBlobSha: "e".repeat(40) }],
@@ -680,9 +742,13 @@ describe("Prisma Codex rotating new-work barrier", () => {
       $queryRaw: vi.fn(async (query: unknown) =>
         isNamespaceLock(query)
           ? [lockedWorkflowAdmission(persistedWorkflowAttestation)]
-          : [],
+          : schedulingRows(query),
       ),
       $executeRawUnsafe: vi.fn(),
+      $executeRaw: vi.fn(async () => 0),
+      repositoryConnection: {
+        findFirst: vi.fn(async () => ({ id: "repository-1" })),
+      },
       codexOAuthProviderInstance: {
         findUnique: vi.fn(async () => ({
           id: "provider-row-1",
@@ -756,9 +822,13 @@ describe("Prisma Codex rotating new-work barrier", () => {
       $queryRaw: vi.fn(async (query: unknown) =>
         isNamespaceLock(query)
           ? [lockedWorkflowAdmission(persistedWorkflowAttestation)]
-          : [],
+          : schedulingRows(query),
       ),
       $executeRawUnsafe: vi.fn(),
+      $executeRaw: vi.fn(async () => 0),
+      repositoryConnection: {
+        findFirst: vi.fn(async () => ({ id: "repository-1" })),
+      },
       codexOAuthProviderInstance: {
         findUnique: vi.fn(async () => ({
           id: "provider-row-1",
@@ -832,6 +902,10 @@ describe("Prisma Codex rotating new-work barrier", () => {
     const tx = {
       $queryRaw: vi.fn(async () => []),
       $executeRawUnsafe: vi.fn(),
+      $executeRaw: vi.fn(async () => 0),
+      repositoryConnection: {
+        findFirst: vi.fn(async () => ({ id: "repository-1" })),
+      },
       codexOAuthWritebackIntent: {
         findFirst: vi.fn(async () => null),
         findUnique: vi.fn(async () => null),
@@ -922,4 +996,30 @@ describe("Prisma Codex rotating new-work barrier", () => {
 
 function fixedClock(instant: string) {
   return { now: async () => new Date(instant) };
+}
+
+function schedulingRows(
+  query: unknown,
+  workspacePaused = false,
+  repositoryPaused = false,
+) {
+  const text = Array.isArray(query)
+    ? query.join("")
+    : ((query as { sql?: string }).sql ?? "");
+  return text.includes('FROM "ReviewSchedulingPause"')
+    ? [
+        { scopeKey: "workspace", paused: workspacePaused },
+        { scopeKey: "repo:repository-1", paused: repositoryPaused },
+      ]
+    : [];
+}
+
+function isSchedulingQuery(query: unknown) {
+  const text = Array.isArray(query)
+    ? query.join("")
+    : ((query as { sql?: string }).sql ?? "");
+  return (
+    text.includes('FROM "ReviewSchedulingPause"') ||
+    text.includes('AS "locked" FROM pg_advisory_xact_lock')
+  );
 }

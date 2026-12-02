@@ -11,7 +11,7 @@ const webMaxLinesCeilings = {
   "apps/web/app/dashboard/account-lifecycle-controls.tsx": 777,
   "apps/web/app/dashboard/actions.ts": 3639,
   "apps/web/app/dashboard/dashboard-copy.ts": 825,
-  "apps/web/app/dashboard/dashboard-workspace-page.tsx": 3188,
+  "apps/web/app/dashboard/dashboard-workspace-page.tsx": 3155,
   "apps/web/app/dashboard/personal-account-controls.tsx": 1868,
   "apps/web/app/dashboard/provider-setup-actions.ts": 1020,
   "apps/web/app/dashboard/provider-setup/gateway-reviewer-roster.tsx": 898,

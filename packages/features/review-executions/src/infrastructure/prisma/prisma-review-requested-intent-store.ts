@@ -6,6 +6,10 @@ import {
 import { reviewRequestedStartNoticeEvent } from "../../domain/review-requested-start-notice";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import {
+  acquireReviewSchedulingGuard,
+  readReviewSchedulingState,
+} from "@reviewrouter/platform-db";
+import {
   ReviewRequestedClaimStatus,
   ReviewRequestedRegisterStatus,
   ReviewRequestedRerunEnsureStatus,
@@ -223,6 +227,11 @@ export class PrismaReviewRequestedIntentStore
         intent."state" = 'dispatching'::"ReviewRequestedIntentStateV2"
         AND intent."claimUntil" <= (statement_timestamp() AT TIME ZONE 'UTC')
       ))
+      AND NOT EXISTS (
+        SELECT 1 FROM "ReviewSchedulingPause" AS pause
+        WHERE pause."workspaceId" = intent."workspaceId" AND pause."paused"
+          AND (pause."scopeKey" = 'workspace' OR pause."repositoryConnectionId" = intent."repositoryConnectionId")
+      )
       AND NOT EXISTS (
         SELECT 1 FROM "ReviewRequestedIntent" AS blocker
         WHERE blocker."workspaceId" = intent."workspaceId"
@@ -541,6 +550,23 @@ export class PrismaReviewRequestedIntentStore
             return { status: ReviewRequestedClaimStatus.Missing };
           }
           const intent = intentToDomain(record);
+          await acquireReviewSchedulingGuard(
+            transaction,
+            intent.workspaceId,
+            "read",
+          );
+          const scheduling = await readReviewSchedulingState(
+            transaction,
+            intent.workspaceId,
+            intent.repositoryConnectionId,
+          );
+          if (
+            !scheduling ||
+            scheduling.workspacePaused ||
+            scheduling.repositoryPaused
+          ) {
+            return { status: ReviewRequestedClaimStatus.Busy };
+          }
           const now = await databaseNow(transaction);
           const claimUntil = databaseRelativeDate(
             now,
@@ -804,6 +830,23 @@ export class PrismaReviewRequestedIntentStore
     return this.transitionIntent(
       command.requestId,
       async (transaction, intent) => {
+        // Existing submissions must still reconcile. Only first submission is
+        // a new admission; retaining its claim never consumes another attempt.
+        if (intent.state === ReviewRequestedIntentState.Dispatching) {
+          await acquireReviewSchedulingGuard(
+            transaction,
+            intent.workspaceId,
+            "read",
+          );
+          const state = await readReviewSchedulingState(
+            transaction,
+            intent.workspaceId,
+            intent.repositoryConnectionId,
+          );
+          if (!state || state.workspacePaused || state.repositoryPaused) {
+            return { status: ReviewRequestedTransitionDecisionStatus.Conflict };
+          }
+        }
         const now = await databaseNow(transaction);
         return beginReviewRequestedSubmission({
           intent,

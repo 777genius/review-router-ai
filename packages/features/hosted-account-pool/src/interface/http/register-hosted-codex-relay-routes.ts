@@ -380,6 +380,12 @@ function sendSafeError(
   phase: "grant" | "relay",
 ): FastifyReply {
   const message = error instanceof Error ? error.message : "unknown";
+  if (message === "reviews_paused") {
+    return reply
+      .code(409)
+      .header("cache-control", "no-store")
+      .send({ error: { code: "reviews_paused", effect: "not_dispatched" } });
+  }
   // Production API uses Fastify({ logger: false }); reply.log is a no-op there.
   console.log(`hosted_codex_rejected phase=${phase} code=${message}`);
   reply.log.warn({ phase, code: message }, "hosted_codex_rejected");

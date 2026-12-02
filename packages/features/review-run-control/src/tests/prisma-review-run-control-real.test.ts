@@ -115,6 +115,69 @@ describeWithDatabase("review-run-control Prisma adapters", () => {
     }
   });
 
+  it.each(["workspace", "repository"] as const)(
+    "%s pause blocks only new authorization, preserving replay",
+    async (scope) => {
+      const seeded = await seedAtomicAdmissionContext(
+        `${prefix}-pause-${scope}`,
+      );
+      const pause = async (paused: boolean) => {
+        const workspaceId = seeded.candidate.workspaceId;
+        const repositoryConnectionId =
+          scope === "workspace"
+            ? null
+            : seeded.candidate.repositoryConnectionId;
+        const scopeKey = repositoryConnectionId
+          ? `repo:${repositoryConnectionId}`
+          : "workspace";
+        await prisma.reviewSchedulingPause.upsert({
+          where: { workspaceId_scopeKey: { workspaceId, scopeKey } },
+          create: { workspaceId, scopeKey, repositoryConnectionId, paused },
+          update: { paused },
+        });
+      };
+      try {
+        await pause(true);
+        await expect(
+          repositories.authorizations.createOrRestoreReviewRunAuthorizationAtomically(
+            seeded,
+          ),
+        ).resolves.toEqual({
+          status: ReviewRunAuthorizationCreateStatus.EligibilityChanged,
+        });
+        expect(
+          await prisma.reviewRunAuthorization.count({
+            where: { authorizationId: seeded.candidate.authorizationId },
+          }),
+        ).toBe(0);
+        await pause(false);
+        expect(
+          (
+            await repositories.authorizations.createOrRestoreReviewRunAuthorizationAtomically(
+              seeded,
+            )
+          ).status,
+        ).toBe(ReviewRunAuthorizationCreateStatus.Created);
+        await pause(true);
+        expect(
+          (
+            await repositories.authorizations.createOrRestoreReviewRunAuthorizationAtomically(
+              seeded,
+            )
+          ).status,
+        ).toBe(ReviewRunAuthorizationCreateStatus.Restored);
+        expect(
+          await prisma.reviewRunAuthorization.count({
+            where: { authorizationId: seeded.candidate.authorizationId },
+          }),
+        ).toBe(1);
+      } finally {
+        await seeded.restoreGlobalEmergencyControl();
+        await cleanup();
+      }
+    },
+  );
+
   it("keeps one allowance owner when concurrent admissions change the protocol offer", async () => {
     const seeded = await seedAtomicAdmissionContext(`${prefix}-offer-owner`);
     try {

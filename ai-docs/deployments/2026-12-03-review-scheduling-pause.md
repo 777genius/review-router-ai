@@ -1,0 +1,77 @@
+# Workspace and repository review pause
+
+Status: source implemented; staging and production rollout pending.
+
+## Scope
+
+Dashboard owners/admins can pause the workspace; repository configuration
+managers can pause an individual repository. Workspace pause overrides the local
+setting without rewriting it. Neither setting changes repository selection,
+provider policy, installed workflows or emergency mutation authority.
+
+New automatic requests processed while paused are ignored; new manual requests receive
+`409 reviews_paused`. Existing undispatched intents remain queued until resumed, subject to normal current-revision checks.
+First workflow submission and first run authorization recheck the setting under
+a transaction-scoped shared scheduling guard. Pause writes take its exclusive
+counterpart and commit the setting with its audit event. Already admitted
+authorizations, replay, renewal, publication, close and reconciliation continue.
+An external workflow submission committed before pause may still reach GitHub;
+it cannot obtain a new review authorization after pause commits.
+
+## Rollout
+
+1. Qualify the change with PostgreSQL concurrency/tenant regressions, existing
+   affected tests, lint, typecheck, architecture and exact-head CI.
+2. Apply additive migration `000173_review_scheduling_pause` before new code.
+   Its isolated policy table defaults to unpaused. In one transaction the
+   migration seeds existing workspaces and installs a fixed, owner-controlled
+   workspace-insert trigger to seed future workspaces. PUBLIC cannot execute
+   that trigger function directly. A missing sentinel fails admission closed.
+   Apply the ordinary canonical runtime ACL for the new table; no additional
+   RepositoryConnection or Workspace column grants are required.
+   The exact-hash checkout classifier projects this application migration out
+   before the unchanged managed92/historical96 repair profiles. It remains part
+   of the ordinary Prisma migration catalog and must be applied in that path.
+3. Install API, worker and web from the same qualified source. Mixed old workers
+   do not enforce product pause; do not claim pause is active until all writers
+   are updated. No Action/Gateway/Native changes or producer activation required.
+4. In a disposable workspace/repository verify repository pause, workspace
+   override, preserved local pause on resume, denied unauthorized writes, manual
+   refusal and continued completion/cleanup of an admitted review.
+
+Hosted Pool grants are checked at their durable first issuance as well; issued
+grants retain their existing lifecycle. Pre-submit queue expiration is evaluated
+on resume; paused rows are excluded before the dispatch LIMIT, preventing a
+paused workspace from starving an active one. Already-claimed pre-submit work follows its normal preparation deadline on resume; unclaimed pending work is not newly given an expiry by this setting.
+GitHub Secrets first prelease acquisition is fenced, while its original valid
+prelease replay and completion/writeback paths continue. Every pause write also
+updates the workspace sentinel revision in its transaction. Shared row locks on
+that isolated sentinel detect stale serializable snapshots, including a first
+repository override. Admission does not create policy rows or lock repository
+identity/configuration rows to read the pause.
+
+## Rollback
+
+Resume paused workspaces/repositories through the normal audited settings before
+rolling back readers. Old binaries do not honor these pause settings. Leave the additive
+policy rows in place; do not delete queue rows or revoke existing authorizations.
+
+## Environment evidence
+
+- Staging: pending.
+- Production: pending; this task does not initiate a deployment.
+- Hosted qualification: lint, full workspace/tooling typecheck and architecture
+  passed; 219 focused behavior checks include 13 actual PostgreSQL cases.
+- PostgreSQL proves stale-snapshot refusal, preservation of local pause on
+  workspace resume, tenant isolation, atomic audit, restricted role behavior,
+  missing-state refusal and safe initialization without parent lock inversion.
+  The original failing race and final evidence are retained under the owned
+  Hetzner `review-pause-regressions-20261203` scratch directory.
+- Migration catalog qualification: 492 checks passed; exact 183-row application
+  checkout and byte-tamper refusals retain the original historical manifests.
+- Browser fixture: actual Next interface checked at 390/768/1440 pixels in both
+  themes, keyboard toggling, independent controls, no horizontal overflow and
+  disabled controls without permission. This is fixture evidence, not a deployed
+  production canary. No provider calls or production mutations were made.
+- Exact-head pull-request CI remains the merge gate; no release or deployment
+  is initiated by these qualification results.

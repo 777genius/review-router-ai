@@ -52,6 +52,20 @@ describe("GitHub review request ingress handler", () => {
     });
   });
 
+  it("ignores new requests while product reviews are paused", async () => {
+    const execute = vi.fn(async () => undefined);
+    const handler = createGitHubReviewRequestIngressHandler({
+      repositories: repositoryGateway(true),
+      identities: identityGateway(),
+      authorities: authorityGateway(ReviewMutationMode.V2Active),
+      application: { execute } as never,
+      readyQuietPeriodMs: 15_000,
+      draftQuietPeriodMs: 45_000,
+      retentionMs: 86_400_000,
+    });
+    await handler.handle(event());
+    expect(execute).not.toHaveBeenCalled();
+  });
   // Production regression: repositories with the managed workflow but a
   // v1_open or missing hosted lane were dispatched and every run was refused
   // with review_run_authorize:mutation_authority_unavailable.
@@ -91,7 +105,7 @@ describe("GitHub review request ingress handler", () => {
     const execute = vi.fn(async () => undefined);
     const authorities = authorityGateway(null);
     const handler = createGitHubReviewRequestIngressHandler({
-      repositories: repositoryGateway(),
+      repositories: repositoryGateway(true),
       identities: identityGateway(),
       authorities,
       application: { execute } as never,
@@ -156,7 +170,7 @@ describe("GitHub review request ingress handler", () => {
   });
 });
 
-function repositoryGateway() {
+function repositoryGateway(reviewsPaused = false) {
   return {
     findSelectedRepositoryByGithubId: async () => ({
       workspaceId: "workspace-1",
@@ -166,6 +180,7 @@ function repositoryGateway() {
       fullName: "777genius/agent-teams-ai",
       owner: "777genius",
       selected: true,
+      reviewsPaused,
       installationStatus: "active",
     }),
   } as never;

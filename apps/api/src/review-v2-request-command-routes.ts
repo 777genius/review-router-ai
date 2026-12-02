@@ -64,6 +64,9 @@ export async function registerReviewV2RequestCommandRoutes(
           );
         if (!repository) throw new Error("repository_not_registered");
         validateActionSessionAgainstRepository({ session, repository });
+        if (repository.reviewsPaused) {
+          return sendError(reply, 409, "reviews_paused");
+        }
         await dependencies.entitlements?.assertActionControlPlaneAllowed({
           workspaceId: repository.workspaceId,
           repositoryId: repository.repositoryId,
