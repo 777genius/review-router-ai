@@ -29,17 +29,51 @@
   and separate ordinary producer activation remain required. Both producer PRs
   were merged by their owner with source-equivalent trees and passing post-merge
   checks. A merge does not establish deployment or active fleet configuration.
-- Last updated: `2026-11-28`.
+- Last updated: `2026-12-02`.
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                                   |
-| -------------------- | --------- | ------------------------------- | ------------------- | ---------------------------------------------------------------------- |
-| staging              | `pending` | Not verified                    | Not verified        | Qualify final PR source, then use the ordinary authorized release path |
-| production           | `pending` | Not verified                    | Not verified        | Staging acceptance and ordinary release prerequisites remain required  |
+| Environment / target | Status                                                | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                                                      |
+| -------------------- | ----------------------------------------------------- | ------------------------------- | ------------------- | ----------------------------------------------------------------------------------------- |
+| staging              | `pending`                                             | Not verified                    | Not verified        | Qualify final PR source, then use the ordinary authorized release path                    |
+| production           | source/schema installed; feature verification pending | `d524c09d` / image `8fc0b00b`   | 2026-12-02          | Paired rollout adopted this source and schema; remaining feature checks are listed below. |
 
 Pending does not assert that older related changes are absent. This task does
 not grant deployment permission.
+
+## Production reconciliation — 2026-12-02
+
+Production source/schema adoption at `d524c09d` / image `8fc0b00b` is recorded
+in the [paired Action 246 rollout](2026-12-01-paired-action-246.md). That record
+owns full identities, migration/ACL receipts and the maintenance window.
+Staging is unverified; feature-specific acceptance below retains its own scope.
+
+The runtime/evidence readers and migration
+`000165_attested_model_request_retry` are installed. Gateway `0cd89a48` and Native
+`8f47de2c` contain the ordered proof-producer dependencies; their installed
+identities are recorded in the parent. Public Action 246 is published, its
+`v1`/`workflow-v1` channels now select the `a24…` release, and the normal FILE74
+producer registration completed at 19:38:47.944 UTC.
+
+The exact-246 canary on head `929938…`,
+[run 46958645944](https://github.com/777genius/rr-codex-rotating-e2e/actions/runs/46958645944),
+proved actual selection of `model-dispatch-policy.native-retry.v1` and
+`native-rejection-once.v1`. Its six requests completed and closed with all physical
+ACKs and no occupied/unknown requests. Quality/publication did not pass: required
+coverage was 1/1, but unknown native severity retained partial status and an
+existing range-filter edge removed the valid finding. The parent records that
+failed case and its separate normal-code-anchor follow-up (`f3313146…`).
+
+The separate ordinary-case exact 246 head `f3313146…` then completed full 1/1
+coverage with no quality flags/limitations, published one intended Major through
+the App and closed all 7 Native requests (7 ACK, occupied 0/unknown 0). Its workflow
+correctly blocked merge for that deliberately injected finding. The parent owns
+those final receipts; the preserved range/severity failure is not declared fixed.
+
+This proves code/schema delivery, producer/channel activation and actual
+managed-policy selection, not the cold accepted-source recovery and four joined
+Node/mode receipts. Those independent qualification/activation items retain their
+own scope; no unknown-effect replay or broader transport qualification is inferred.
 
 ## Applicability and prerequisites
 
@@ -349,8 +383,9 @@ those gates.
 
 ## Execution log
 
-No staging or production rollout has been performed for this task. Source
-changes, code review and tests must be recorded separately from deployment.
+The earlier source-only checkpoint below preceded the production adoption
+recorded in the 2026-12-02 reconciliation. Staging remains unverified; independent
+feature activation and acceptance are not inferred from source delivery.
 
 At the earlier checkpoint, the official Action build for source `1e8a6835`
 was imported unchanged as

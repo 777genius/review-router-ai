@@ -38,7 +38,7 @@ Its corrected cold run, current-head CI and all four joined Node/mode
 executions remain required. Staging and production remain `pending`.
 The bounded retry consumer requires additive migration `000165`, compatible
 readers and the new immutable producer policy in the recorded order; legacy
-and capacity128 producer identities retain their meanings.
+and capacity128 producer identities retain their meanings. Production readers/schema and public producer 246 are installed; native-retry, cold/joined and final canary acceptance retain their own evidence. See [current production evidence](2026-12-01-paired-action-246.md). Staging is unverified.
 
 Identity R2: [auth-owned local session and binding persistence](2026-11-28-identity-r2-persistence.md)
 tracks additive migration `000169` and the public auth transaction port. Native
@@ -46,7 +46,7 @@ qualification on consumer `2365b0d6` passed 25 real PostgreSQL cases, three
 workspace unit cases, eight closure unit cases and 15 browser cases in ordinary
 run `46297744909`, with strict and source custody. The original 27-auth/nine-browser
 receipt remains historical. Protected merge, natural main checks, staging and
-production remain separately required.
+production remain separately required. Production persistence schema/package were adopted at `d524c09d`; login/session/closure and independent central-login activation remain unverified. See [current production evidence](2026-12-01-paired-action-246.md). Staging is unverified.
 
 <a id="current-coordinated-rollout-reconciliation-2026-11-14"></a>
 
@@ -70,9 +70,9 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 [Identity GitHub/GitLab.com/Google sign-in](2026-12-01-identity-social-sign-in.md) — optional central broker capabilities and actual-host qualification; joint SSO uses an existing verified authority fixture while first-broker cases stay fresh. Native production selection and existing activation gates remain unchanged. Staging and production are pending.
 
-[Coordinated Action 1.0.246 release](2026-12-01-paired-action-246.md) — production runtime `d524c09d` / image `8fc0b00b`, Gateway `0cd89a48` and Native `8f47de2c` installed; legacy16 drain and 12 migrations/ACL verified. Action 246 registration, channel promotion and publication E2E remain pending; staging is unverified.
+[Coordinated Action 1.0.246 release](2026-12-01-paired-action-246.md) — production runtime `d524c09d` / image `8fc0b00b`, Gateway `0cd89a48` and Native `8f47de2c` installed; legacy16 drain and 12 migrations/ACL verified. Action 246 is registered and `workflow-v1` is promoted; ordinary-case exact 246 App publication/native closure are verified (1/1, one Major,7/7 ACK). The intentionally buggy fixture correctly blocked merge; legacy quality issues remain tracked. Staging is unverified.
 
-[Production incident diagnostics](2026-11-29-production-incident-diagnostics.md) — worker, Gateway and native diagnostics published on main; Gateway/native profile CI and all 24 earlier Skills browser cases passed. The dependent verifier, API diagnostics and additive repository-webhook authority fix now include the owner f867 recovery-main integration. Fresh combined 179-migration HTTP/fenced/handler 110, API/privacy/relay 249 executed assertions, release/catalog 518 and a separate 50-checkpoint modern/legacy/closed-gate/tamper grant contract passed. 38 additional API/relay cases were not executed. Exact published-head CI and normal main adoption are tracked on PR #1041; earlier 176/106, 102, 370 and 18-verifier-PG evidence retain their own source boundaries. Staging and production are `pending`. Adopt #1040 migrations 169/170, then this task's 171 and canonical grants before the new API/verifier.
+[Production incident diagnostics](2026-11-29-production-incident-diagnostics.md) — worker, Gateway and native diagnostics published on main; Gateway/native profile CI and all 24 earlier Skills browser cases passed. The dependent verifier, API diagnostics and additive repository-webhook authority fix now include the owner f867 recovery-main integration. Fresh combined 179-migration HTTP/fenced/handler 110, API/privacy/relay 249 executed assertions, release/catalog 518 and a separate 50-checkpoint modern/legacy/closed-gate/tamper grant contract passed. 38 additional API/relay cases were not executed. Exact published-head CI and normal main adoption are tracked on PR #1041; earlier 176/106, 102, 370 and 18-verifier-PG evidence retain their own source boundaries. Staging and production are `pending`. Adopt #1040 migrations 169/170, then this task's 171 and canonical grants before the new API/verifier. Production readers/emitter/schema were adopted at `d524c09d` in paired 246; role/correlation and signed-webhook acceptance remain separate. See [current production evidence](2026-12-01-paired-action-246.md). Staging is unverified.
 
 [Identity actual Web central-auth composition](2026-11-29-identity-actual-web-composition.md)
 connects the selected auth owner to the real Web routes, RSC readers, dashboard,
@@ -381,7 +381,7 @@ Repositories page without a reload after setup confirmations: [the repository ro
 - [PostgreSQL automatic restart deferral](2026-11-27-postgresql-maintenance-deferral.md): production override installed; actual unattended-upgrade observation and staging pending.
 - [Durable GitHub webhook delivery](2026-11-27-webhook-effect-fence.md): all six production paths and bounded known-delivery recovery implemented; recorded checkpoint `7bb2a59d` passed PostgreSQL 160/160 and matched the 127-test unit inputs. The final-source follow-up preserves live lease duration, rejects malformed pagination relations and qualifies exact race/rollback and pre-admission query work; native and current-head CI gates remain required. The PR #1021 catalog has 176 migrations; the joined Identity checkout has 178. Staging and production remain `pending`; controlled writer drain includes index construction, with no operational rollout or replay performed.
 - [Unconfirmed webhook acknowledgement](2026-11-27-webhook-unconfirmed-delivery.md): do not acknowledge an unfinished delivery as successfully processed; staging and production pending.
-- [Relay close and pressure-batch diagnostics](2026-11-22-relay-close-diagnostics.md): #962 preparation observations plus an aggregate continuation; API observability is pending staging and production rollout.
+- [Relay close and pressure-batch diagnostics](2026-11-22-relay-close-diagnostics.md): #962 preparation observations plus an aggregate continuation; API observability is pending staging and production rollout. Production fenced readers, migrations and ACL were adopted in paired 246; live-event/outbox, restricted-role and widening verification remain separate. See [current production evidence](2026-12-01-paired-action-246.md). Staging is unverified.
 
 Bound close-authority database work and drain restored closes on shutdown: [relay close authority bounds](2026-11-23-relay-close-authority-bounds.md) - API-only, depends on #970 and #988; staging `pending`, production `installed` on `f20a75ed`, with live verification pending. Limits close-authority phases, not all DB traffic or tenant fairness.
 
@@ -676,3 +676,4 @@ Production NVIDIA connection availability is now **enabled**: normal authenticat
 Final availability receipt: `/srv/platform/projects/review-router/releases/nvidia-profile-activation-20261115-v3/final-availability-receipt.json`, SHA256 `d4e4ccedb36ba117ead9e94fa14ae8fb36a66a53365c32066ebe9bc8f3c4e3bc`. Final measured free space was **2,426,544,128 bytes**; it is a point observation, not net reclaimed space. Native origin is ready with 65 receipts retained.
 
 Pending: [Review runtime database permission repair](2026-11-29-review-runtime-acl-repair.md) — API/worker/PostgreSQL; candidate tested in disposable PostgreSQL, production rollout pending; webhook migrations and writer-drain prerequisites reconciled in the task record.
+Production migrations 169/170 and canonical ACL are installed; restricted-role behavior/error-rate acceptance remains separate. See [current production evidence](2026-12-01-paired-action-246.md). Staging is unverified.

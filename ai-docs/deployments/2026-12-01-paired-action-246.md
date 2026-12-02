@@ -10,10 +10,10 @@
 
 ## Environment status
 
-| Environment | Status                                          | Actual version                                                                                           | Evidence / next step                                                                                                                   |
-| ----------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| staging     | pending                                         | Not verified                                                                                             | Exact paired source checks, dependency qualification and staging rollout remain.                                                       |
-| production  | runtime installed; producer/channel/E2E pending | Web, API, worker and Skills scanner: `d524c09d`, image `8fc0b00b`; Gateway `0cd89a48`; Native `8f47de2c` | Migrations and ACL completed; exact Action 246 registration, `workflow-v1` promotion and disposable-repository publication E2E remain. |
+| Environment | Status                                          | Actual version                                                                                           | Evidence / next step                                                                                                                                   |
+| ----------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| staging     | pending                                         | Not verified                                                                                             | Exact paired source checks, dependency qualification and staging rollout remain.                                                                       |
+| production  | deployed; ordinary-case functional E2E verified | Web, API, worker and Skills scanner: `d524c09d`, image `8fc0b00b`; Gateway `0cd89a48`; Native `8f47de2c` | Migrations/ACL and producer/channel activation complete; exact 246 ordinary review/publication/closure verified. Legacy quality issues remain tracked. |
 
 `pending` does not imply older related code is absent. A merge or green CI is not deployment.
 
@@ -103,9 +103,10 @@ replaying migrations or broadening custody permissions. The protected record
 `migration_and_acl_verified` and canonical ACL SHA256
 `ebee8c346b587b01d50216e9898f368f23feef089b05595199b13dcd88cecc61`.
 
-Exact Action 246 producer registration, channel promotion and a final
-GitHub App-authored disposable-repository review remain pending. Neither runtime
-health nor the successful drain is a substitute for that publication E2E.
+At the18:47 runtime checkpoint, exact Action 246 registration, channel promotion
+and final publication E2E were still pending. The later activation and final
+ordinary-case evidence below record their completion; health alone was not used
+as a substitute for publication.
 
 ### External release queue and subsequent lifecycle evidence
 
@@ -115,7 +116,7 @@ are queued without runners during the ongoing
 [GitHub Actions incident](https://www.githubstatus.com/incidents/121bhnw0ptrb).
 The canary head is `6f914d80c2621d888ecfb78c2c9bee426ec59c9d`; it retains the
 intentional payment-status defect and currently targets the new backend with
-retained Action 245. Exact246 adoption/publication verification remains pending.
+retained Action 245. Exact 246 adoption/publication verification remains pending.
 No duplicate release or image rebuild was started. The prepared FILE74 overlay
 retains all 73 old rows; it has not been applied.
 
@@ -136,3 +137,107 @@ not 31 proven necessary replays. Later semantic effects require checking before
 pointed recovery. The existing recovery CLI requires an authenticated fenced
 receipt and cannot safely represent GitHub's 19-digit IDs; do not insert receipts
 or round IDs. No bulk redelivery was executed. Details remain in the incident PR.
+
+### Completed Action 246 activation and channel promotion
+
+The official public release46946925552 passed; `v1.0.246` and `v1` resolve to
+`a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3`. The same-image FILE74 cohort
+completed 19:38:11.951 UTC, followed by normal trusted producer registration/readback
+at 19:38:47.944 UTC. All 73 prior rows, old producer and limits/SLO profiles remain
+unchanged; no migration replay, SQL registration write or image rebuild occurred.
+Normal admission was restored 19:39:31.008 UTC after healthy/readback convergence.
+
+The later physical snapshot19:37:13 UTC was quiescent. Post-overlay global proof
+at 19:41:39 UTC confirmed all 3,929 Gateway executions terminal with done cleanup,
+all 29,287 namespace-bound requests physically acknowledged, occupancy 0/inflight0/
+unACK0. This also covers the five open metadata executions before normal graceful
+replacement. Historical unknown effects remain preserved. Proof SHA256:
+`924546928146c37c9e6e703705cb176893527ec208bad32e81773830633db16e`.
+
+The channel workflow46954410410 remained queued without a runner. Owner-assisted
+promotion executed the same canonical gates on Hetzner: unchanged published
+source `a24b2a25`, canonical ABI validator, actual production protocol compatibility,
+exact dependency-lock integrity and a typed/typechecked read-only entrypoint.
+The original promotion/checker source hashes are respectively
+`4995e00cbd108add6f30882e471c568d11bcc5ba07dae0144fbdf318f3932c3a`
+and `de0d52b724e3fba82151967631ea284e3600842c6a451e3fb6a32a6bb1e77b47`.
+The ordinary authenticated Git coordinator then used the canonical
+`--force-with-lease=refs/tags/workflow-v1:e0e5f8fac3985560ba4848d084258d3623cbc4f2`
+command and independently read back exact target `a24b2a25`. No credentials were copied
+to Hetzner and no release test, ABI/compatibility gate or protection was waived.
+The redundant queued workflow was cancelled only after successful tag readback;
+its cancelled result must not be reported as a successful workflow run. Hosted
+proof custody: `/srv/workers/adhoc/iliya/rr246-channel-gates-20261202-root`.
+
+The final disposable canary head is
+`92993809f6d88941cf1b90f44a6365225f4938e6`, with ordinary production path
+`src/payments/settlement.ts`; the intentional failed-payment predicate remains.
+The App dispatched [run 46958645944](https://github.com/777genius/rr-codex-rotating-e2e/actions/runs/46958645944).
+Meaningful published finding, exact 246 runtime/producer, full required coverage
+and original Native close remain to be verified; the earlier 245 test-file-filtered
+finding is not that acceptance result. Private official246 publication is not
+claimed by this runtime/image and compatible public-producer activation.
+
+### Preserved negative quality case and ordinary-case acceptance
+
+Exact a24 head `92993809f6d88941cf1b90f44a6365225f4938e6`, run 46958645944,
+actually executed20:42–20:46 UTC despite stale GitHub queued metadata. Required
+coverage 1/1 was accepted, but unclassified native severity kept partial status;
+the existing245 range-filter edge checked only doc-comment anchor line 1 of a
+verified1–4 span and removed the faulty-return finding on line 3. Artifact finding
+count0 means this quality/publication case FAILED. All 6 original Native requests
+completed/ACKed, original close applied, cleanup done, occupancy 0/unknown 0. The
+frozen policies were `model-dispatch-policy.native-retry.v1` and
+`native-rejection-once.v1`; their actual selection is now proven.
+
+The required native severity enum has no default; no unknown-severity gate was
+weakened. The range-filter edge is byte-identical in 245, not a 246 regression.
+Both issues and minimal follow-ups are recorded in PR 1037; neither is claimed
+fixed by a later passing ordinary case. Final summary/diagnosis SHA256s:
+`603a21a3402d381abfb2a42e3479133c2722c90cef3e5afd2be3dda2ae0a9bcf`
+and `6c9a97cbdc5adfba8bcf969e5c255c1b3b5d12207572814a226bb5ebae3fc8bf`.
+
+Separate normal code-anchor head `f331314670dbaabe030f9b2385d94eb3ded2b15a`
+was created21:14:28 UTC after all previous requests were proven completed/closed.
+It keeps the payment predicate but has no leading doc-comment. One App dispatch
+created [run 46972235199](https://github.com/777genius/rr-codex-rotating-e2e/actions/runs/46972235199).
+Production code, filters, severity rules, flags and limits are unchanged. This is
+a new input/head, not a replay of uncertain paid work. The one read-only terminal
+observer is pinned to this repository/head/request/run and writes proof readiness,
+not a fabricated E2E pass; actual bot publication remains a separate final check.
+
+### Final ordinary-case functional E2E — 2026-12-02 21:46 UTC
+
+[Run46972235199](https://github.com/777genius/rr-codex-rotating-e2e/actions/runs/46972235199),
+head `f331314670dbaabe030f9b2385d94eb3ded2b15a`, used exact producer/action/runtime
+`a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3`. Required work/files 1/1 completed;
+accepted quality flags and coverage limitations are empty, terminal outcome is
+complete. The real configured `review-router-ai[bot]` published the intended
+[Major failed-payment bug](https://github.com/777genius/rr-codex-rotating-e2e/pull/148#discussion_r4776507942)
+on that exact head/path/range. Independent GitHub REST readback verified author,
+commit, business meaning and the correct `status === "succeeded"` recommendation.
+
+All 7 original Native requests completed and have namespace-bound closure ACKs;
+original close applied, cleanup done, authorization revoked, occupied 0/unknown 0.
+Final root0400 proof:
+`/srv/workers/adhoc/iliya/rr-f331-terminal-watch-20261202/f331-final-functional-proof.json`,
+SHA256 `670ef7f0d17b9dffa3b9b69f9a1b0de9ae80692ccf32c4c2858fa227261d1646`.
+Acceptance/native receipt hashes are respectively
+`eb9de2fa41b421234380e4fbec2c316399d3a88da28174d939f6b0f963ad75c7`
+and `ecd903f4ebe96d72c0261c7ad6e4ece6d78f02e10485eadccd82dff7cdc33034`.
+
+The workflow itself correctly exited 1 with `review_merge_gate_failed`: this
+fixture deliberately contains a blocking Major finding. Logs 21:45:19 prove App
+publication completed; readback was completed and close applied21:45:26. This is
+an expected content gate, not an incomplete-review/infrastructure failure and not
+a claimed green workflow. The earlier observer snapshot was premature (assembling,
+auth active and close pending); it was preserved, not retried as provider work.
+
+Final production readback21:49:11 UTC confirmed the SAME four container identities,
+image `8fc0b00b` / source `d524c09d`, running / restarts 0, read-only FILE74 generation/hash, API/Web200
+and restored original Caddy hashes. No second image build or cosmetic redeploy was
+performed. The negative929938 case, unknown-severity safety classification and
+existing245 range-filter edge remain separately recorded in PR 1037; this passing
+ordinary case does not claim to fix them. Staging and independent child-feature
+acceptance retain their recorded scope. Official private 246 publication is not
+claimed by this production runtime/public-producer delivery.
