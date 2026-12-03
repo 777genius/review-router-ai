@@ -6,7 +6,7 @@ import {
   connectionMethodAllowed,
   credentialImportMethods,
   type CredentialImportMethod,
-} from "../../src/features/account-gateway/connection-capabilities";
+} from "../../src/features/provider-catalog/application/connection-capabilities";
 import {
   CredentialImportFields,
   credentialImportLabels,

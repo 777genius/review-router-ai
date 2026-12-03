@@ -10,7 +10,7 @@ import { createNativeConnectionManagementClient } from "./native-connection-clie
 import {
   connectionMethodAllowed,
   type CredentialImportMethod,
-} from "../features/account-gateway/connection-capabilities";
+} from "../features/provider-catalog/application/connection-capabilities";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import * as c from "@agent-teams/account-gateway/contracts";
 import {
@@ -59,7 +59,7 @@ import {
 import {
   gatewayAPIKeyProviderKinds,
   type GatewayAPIKeyProfileName,
-} from "../features/provider-setup/provider-identity";
+} from "../features/provider-catalog/application/provider-identity";
 import type { AccountUsageView } from "./account-usage";
 import {
   createAccountMetadataService,
@@ -97,7 +97,7 @@ export type AccountProfileView = {
   protocol: c.Profile["protocol"];
   models: string[];
   connection?:
-    | import("../features/account-gateway/connection-capabilities").AccountConnectionView
+    | import("../features/provider-catalog/application/connection-capabilities").AccountConnectionView
     | undefined;
   // Trusted configured vendor; never derived from an editable account label.
   provider?:
@@ -133,7 +133,7 @@ export type AccountOwnerView =
 export type AccountView = {
   /** Trusted configured vendor fallback; connection.provider is the upstream when available. */
   provider?: AccountProfileView["provider"];
-  modelCatalog?: import("../features/account-gateway/connection-capabilities").AccountModelCatalogView;
+  modelCatalog?: import("../features/provider-catalog/application/connection-capabilities").AccountModelCatalogView;
   connection?: AccountProfileView["connection"];
   origin?: "organization" | "personal" | "operator";
   // Display-only identity fact; never permission to manage a shared source.
@@ -148,7 +148,7 @@ export type AccountView = {
   profileId: string;
   profileLabel: string;
   authKind?: NonNullable<AccountProfileView["authKind"]>;
-  nativeCredential?: import("../features/account-gateway/domain/native-connection").NativeCredentialAttestation;
+  nativeCredential?: import("../features/provider-catalog/domain/native-connection").NativeCredentialAttestation;
   state: c.Account["state"] | "suspended";
   authorizationEpoch?: number;
   lifecycle?: {
@@ -178,9 +178,9 @@ export type AccountsPage = {
 };
 export type AccountOperationView = {
   native?: {
-    connection: import("../features/account-gateway/domain/native-connection").NativeConnectionSelection;
-    method: import("../features/account-gateway/domain/native-connection").NativeConnectionMethod;
-    credential?: import("../features/account-gateway/domain/native-connection").NativeCredentialAttestation;
+    connection: import("../features/provider-catalog/domain/native-connection").NativeConnectionSelection;
+    method: import("../features/provider-catalog/domain/native-connection").NativeConnectionMethod;
+    credential?: import("../features/provider-catalog/domain/native-connection").NativeCredentialAttestation;
   };
   nonce: string;
   state: c.Operation["state"];
@@ -188,7 +188,7 @@ export type AccountOperationView = {
   completion?: {
     providerLabel: string;
     providerId?:
-      | import("../features/provider-setup/provider-identity").ProviderIdentity
+      | import("../features/provider-catalog/application/provider-identity").ProviderIdentity
       | undefined;
     inputKind: "none" | "callback_url" | "authorization_code";
   };
@@ -202,7 +202,7 @@ export type AccountOperationView = {
     gatewayRevision: number;
     mirrorRevision: number;
     credentialImportMethod?: CredentialImportMethod;
-    nativeConnection?: import("../features/account-gateway/domain/native-connection").NativeConnectionSelection;
+    nativeConnection?: import("../features/provider-catalog/domain/native-connection").NativeConnectionSelection;
   };
   // Management disable is logical denial. This SDK supplies no erasure/transport cleanup proof.
   cleanup: "unresolved";

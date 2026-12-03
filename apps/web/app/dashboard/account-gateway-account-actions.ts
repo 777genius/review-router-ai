@@ -2,7 +2,7 @@
 
 import { snapshotOAuthCompletion } from "../../src/server/legacy-oauth-credentials";
 import type { AccountNativeConnectionIntent } from "../../src/server/native-connection-adapter";
-import { snapshotNativeConnectionInputs } from "../../src/features/account-gateway/domain/native-connection";
+import { snapshotNativeConnectionInputs } from "../../src/features/provider-catalog/domain/native-connection";
 
 import {
   accountsServerAdapter,

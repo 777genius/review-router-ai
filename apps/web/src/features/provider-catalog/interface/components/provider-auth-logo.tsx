@@ -4,7 +4,7 @@ import type { ProviderAuthMode } from "@reviewrouter/features-review-providers";
 import {
   providerIdentityForAuthMode,
   type ProviderIdentity,
-} from "../../src/features/provider-setup/provider-identity";
+} from "../../application/provider-identity";
 import { ProviderLogo } from "./provider-logo";
 
 type ProviderAuthLogoProps = {

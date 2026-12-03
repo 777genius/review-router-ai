@@ -1,18 +1,18 @@
-import { canCreateConnection } from "../account-gateway/connection-capabilities";
-import { nativeAPIProvider } from "../account-gateway/native-api-profiles";
+import { canCreateConnection } from "./connection-capabilities";
+import { nativeAPIProvider } from "./native-api-profiles";
 import {
   apiKeyProviders,
   apiKeyProviderForAuthMode,
   type ApiKeyProviderId,
   type ProviderKind,
 } from "@reviewrouter/features-review-providers";
-import type { AccountProfileView } from "../../server/account-gateway-accounts";
+import type { AccountProfileView } from "../../../server/account-gateway-accounts";
 import type {
   ProviderSourceKey,
   ProviderSourceOption,
-} from "./provider-setup-model";
+} from "../../provider-setup/provider-setup-model";
 import type { ProviderIdentity } from "./provider-identity";
-import { subscriptionProfileDefinition } from "../account-gateway/subscription-profiles";
+import { subscriptionProfileDefinition } from "./subscription-profiles";
 
 /** Provider identity and credential custody are separate choices in setup. */
 export type SetupProviderId = string;

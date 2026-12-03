@@ -1,5 +1,5 @@
 import { Button, type ButtonProps } from "@reviewrouter/ui";
-import { SourceProviderLabel } from "./source-provider-logo";
+import { SourceProviderLabel } from "../src/features/provider-catalog/interface/components/source-provider-logo";
 
 export const gitLabBetaUnavailableLabel =
   "GitLab setup is in development and not available yet.";

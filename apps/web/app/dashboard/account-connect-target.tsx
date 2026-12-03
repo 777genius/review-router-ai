@@ -6,7 +6,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
-import type { SetupProviderId } from "../../src/features/provider-setup/setup-provider";
+import type { SetupProviderId } from "../../src/features/provider-catalog/application/setup-provider";
 
 /**
  * A connect form embedded in another flow, such as adding a provider. The

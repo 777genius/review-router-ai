@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { ConsumerControlClient } from "@agent-teams/account-gateway/http";
 import type { PersonalAccountOperationStore } from "@reviewrouter/features-provider-accounts";
 import type { PersonalCanonicalOperationStore } from "@reviewrouter/features-provider-accounts/synchronization";
-import type { CredentialImportMethod } from "../features/account-gateway/connection-capabilities";
+import type { CredentialImportMethod } from "../features/provider-catalog/application/connection-capabilities";
 import type { AccountLimitsService } from "./account-limits-service";
 import type { AccountMetadataService } from "./account-metadata-service";
 import type { AccountLifecycleRead } from "./account-lifecycle-reader";

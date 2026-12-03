@@ -4,7 +4,7 @@ import {
   providerIdentityForKind,
   gatewayAPIKeyProviderKinds,
   type ProviderIdentity,
-} from "../features/provider-setup/provider-identity";
+} from "../features/provider-catalog/application/provider-identity";
 import {
   nvidiaProfileId,
   subscriptionProfileProviders,

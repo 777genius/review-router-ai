@@ -1,5 +1,5 @@
-import { ProviderMark } from "./dashboard/provider-logo";
-import type { ProviderIdentity } from "../src/features/provider-setup/provider-identity";
+import { ProviderMark } from "../src/features/provider-catalog/interface/components/provider-logo";
+import type { ProviderIdentity } from "../src/features/provider-catalog/application/provider-identity";
 
 /** Providers shown on the landing: the ones the product can actually connect. */
 const providers: readonly {

@@ -14,7 +14,7 @@ import {
   nativeConnectionInputsAllowed,
   snapshotNativeConnectionInputs,
   type NativeConnectionSelection,
-} from "../features/account-gateway/domain/native-connection";
+} from "../features/provider-catalog/domain/native-connection";
 import type {
   AccountOperationView,
   AccountOAuthBeginView,

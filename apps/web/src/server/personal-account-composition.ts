@@ -2,12 +2,12 @@ import {
   connectionProfiles,
   nvidiaProfileId,
 } from "./account-connection-catalog";
-import { directNativeAPIProfiles } from "../features/account-gateway/native-api-profiles";
+import { directNativeAPIProfiles } from "../features/provider-catalog/application/native-api-profiles";
 import {
   subscriptionProfileDefinition,
   subscriptionProfileProviders,
-} from "../features/account-gateway/subscription-profiles";
-import { gatewayAPIKeyProviderKinds } from "../features/provider-setup/provider-identity";
+} from "../features/provider-catalog/application/subscription-profiles";
+import { gatewayAPIKeyProviderKinds } from "../features/provider-catalog/application/provider-identity";
 import { createAccountLimitsService } from "./account-limits-service";
 import { createAccountMetadataService } from "./account-metadata-service";
 import type { AccountInventoryRead } from "./account-inventory-enrichment";

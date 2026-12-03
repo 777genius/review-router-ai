@@ -6,7 +6,7 @@ import {
 import type {
   AccountConnectionView,
   AccountUpstreamProvider,
-} from "../account-gateway/connection-capabilities";
+} from "./connection-capabilities";
 
 /** Display identity only. An engine, model or editable label is not a brand. */
 export type ProviderIdentity = AccountUpstreamProvider;

@@ -12,7 +12,7 @@ import {
 import {
   canCreateConnection,
   type CredentialImportMethod,
-} from "../../src/features/account-gateway/connection-capabilities";
+} from "../../src/features/provider-catalog/application/connection-capabilities";
 import {
   CredentialImportFields,
   validCredentialImportText,
@@ -57,13 +57,13 @@ import {
   apiKeySetupHref,
   apiKeyStorageLabel,
   type ApiKeyStorage,
-} from "../../src/features/provider-setup/api-key-storage";
+} from "../../src/features/provider-catalog/application/api-key-storage";
 import {
   connectsInProviderDialog,
   getSetupProvider,
   setupProviderForGatewayProfile,
-} from "../../src/features/provider-setup/setup-provider";
-import { ApiKeyStorageChoice } from "./provider-setup/api-key-storage-choice";
+} from "../../src/features/provider-catalog/application/setup-provider";
+import { ApiKeyStorageChoice } from "../../src/features/provider-catalog/interface/components/api-key-storage-choice";
 import {
   AccountMenuItem,
   accountMenuItemClass,

@@ -36,7 +36,7 @@ import { loadAccountsBootstrap } from "./account-gateway-accounts";
 import {
   gatewaySetupProvidersForProfiles,
   nativeSetupProvidersForProfiles,
-} from "../features/provider-setup/setup-provider";
+} from "../features/provider-catalog/application/setup-provider";
 
 /** GitHub permission checks one dialog view runs at once. */
 const GITHUB_PERMISSION_CHECK_CONCURRENCY = 5;

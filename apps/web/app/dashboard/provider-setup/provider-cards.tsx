@@ -2,9 +2,9 @@
 
 import { Check } from "lucide-react";
 import { RadioCard, RadioCardGroup } from "@reviewrouter/ui";
-import type { ProviderIdentity } from "../../../src/features/provider-setup/provider-identity";
-import type { SetupProviderId } from "../../../src/features/provider-setup/setup-provider";
-import { ProviderLogo } from "../provider-logo";
+import type { ProviderIdentity } from "../../../src/features/provider-catalog/application/provider-identity";
+import type { SetupProviderId } from "../../../src/features/provider-catalog/application/setup-provider";
+import { ProviderLogo } from "../../../src/features/provider-catalog/interface/components/provider-logo";
 
 type ProviderOption = Readonly<{
   value: SetupProviderId;

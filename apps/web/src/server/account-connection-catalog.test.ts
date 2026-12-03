@@ -4,7 +4,7 @@ import type { ProviderConnectionCapabilityV2 } from "@agent-teams/account-gatewa
 import {
   canCreateConnection,
   connectionMethodAllowed,
-} from "../features/account-gateway/connection-capabilities";
+} from "../features/provider-catalog/application/connection-capabilities";
 import {
   configuredSubscriptionProfiles,
   connectionProfiles,

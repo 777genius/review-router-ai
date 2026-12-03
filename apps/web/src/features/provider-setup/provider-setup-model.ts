@@ -1,5 +1,8 @@
-import type { ProviderIdentity } from "./provider-identity";
-import type { SetupProviderId, SetupProvider } from "./setup-provider";
+import type { ProviderIdentity } from "../provider-catalog/application/provider-identity";
+import type {
+  SetupProviderId,
+  SetupProvider,
+} from "../provider-catalog/application/setup-provider";
 import {
   decideProviderManagement,
   type ProviderManagementActor,

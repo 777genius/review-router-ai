@@ -1,10 +1,13 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { AccountIdentity, AccountProviderLogo } from "./account-identity";
+import {
+  AccountIdentity,
+  AccountProviderLogo,
+} from "../../../../../app/dashboard/account-identity";
 import { ProviderAuthLogoFrame } from "./provider-auth-logo";
 import { ProviderLogo } from "./provider-logo";
-import type { AccountConnectionView } from "../../src/features/account-gateway/connection-capabilities";
+import type { AccountConnectionView } from "../../application/connection-capabilities";
 
 describe("provider display identity", () => {
   it.each([
@@ -104,7 +107,7 @@ describe("provider display identity", () => {
       expect(html).toContain('alt=""'); // Adjacent provider text owns the accessible name.
       const svg = readFileSync(
         new URL(
-          `../../public/provider-logos/${providerId}.svg`,
+          `../../../../../public/provider-logos/${providerId}.svg`,
           import.meta.url,
         ),
         "utf8",

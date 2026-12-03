@@ -29,7 +29,7 @@ import { AccountGatewayAccountsSection } from "./account-gateway-accounts-sectio
 import {
   readApiKeySetupIntent,
   type ApiKeySetupIntent,
-} from "../../src/features/provider-setup/api-key-storage";
+} from "../../src/features/provider-catalog/application/api-key-storage";
 import { apiKeyProviders } from "@reviewrouter/features-review-providers";
 import type { UserCiSecretAuthMode } from "@reviewrouter/features-review-config/workspace-provider-profile";
 import { ProviderModelCatalogProvider } from "./provider-model-catalog";
@@ -164,7 +164,7 @@ import {
   getReviewModelOptions,
   getProviderModelCatalogs,
   type ReviewModelOption,
-} from "../../src/server/openrouter-model-catalog";
+} from "../../src/features/provider-catalog/adapters/server/openrouter-model-catalog";
 import { FormSubmitButton } from "../../src/features/dashboard-mutations/interface/components/form-submit-button";
 import { GitHubAccountAvatar } from "../github-account-avatar";
 import { ActionToast } from "../../src/features/dashboard-mutations/interface/components/action-toast";
@@ -247,7 +247,7 @@ import {
 import {
   SourceProviderLabel,
   SourceProviderLogo,
-} from "../source-provider-logo";
+} from "../../src/features/provider-catalog/interface/components/source-provider-logo";
 
 import { Suspense, type ReactNode } from "react";
 import { DashboardShell, DashboardShellSnapshot } from "./dashboard-shell";

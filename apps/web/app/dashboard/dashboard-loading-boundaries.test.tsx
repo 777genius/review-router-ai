@@ -279,10 +279,13 @@ vi.mock("@reviewrouter/features-provider-setup/composition", () => ({
 vi.mock("../../src/server/dashboard-codex-rotating-setup-readiness", () => ({
   deriveDashboardProviderSetupReadiness: fixtures.spies.readiness,
 }));
-vi.mock("../../src/server/openrouter-model-catalog", () => ({
-  getReviewModelOptions: vi.fn(async () => []),
-  getProviderModelCatalogs: vi.fn(async () => []),
-}));
+vi.mock(
+  "../../src/features/provider-catalog/adapters/server/openrouter-model-catalog",
+  () => ({
+    getReviewModelOptions: vi.fn(async () => []),
+    getProviderModelCatalogs: vi.fn(async () => []),
+  }),
+);
 vi.mock("../../src/server/hosted-pool-dashboard", () => ({
   loadHostedPoolDashboardView: fixtures.spies.hostedPool,
 }));

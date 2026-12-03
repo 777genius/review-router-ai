@@ -109,7 +109,7 @@ describe("public model catalog query", () => {
       const api = vi.fn(
         async (
           _input: Parameters<
-            typeof import("./provider-model-catalog-api").readProviderModelCatalog
+            typeof import("../../src/features/provider-catalog/adapters/outbound-http/provider-model-catalog-api").readProviderModelCatalog
           >[0],
         ) => {
           void _input;
@@ -195,7 +195,7 @@ describe("public model catalog query", () => {
     const api = vi.fn(
       async (
         _input: Parameters<
-          typeof import("./provider-model-catalog-api").readProviderModelCatalog
+          typeof import("../../src/features/provider-catalog/adapters/outbound-http/provider-model-catalog-api").readProviderModelCatalog
         >[0],
       ) => {
         void _input;

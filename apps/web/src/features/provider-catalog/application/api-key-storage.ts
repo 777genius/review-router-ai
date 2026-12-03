@@ -4,7 +4,7 @@ import {
   type ProviderAuthMode,
 } from "@reviewrouter/features-review-providers";
 import type { ProviderCredentialKind } from "@reviewrouter/features-review-config/workspace-provider-profile";
-import type { AccountProfileView } from "../../server/account-gateway-accounts";
+import type { AccountProfileView } from "../../../server/account-gateway-accounts";
 import {
   apiKeyProviderForGatewayProfile,
   setupProviders,

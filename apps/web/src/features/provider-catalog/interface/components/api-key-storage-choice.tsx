@@ -4,7 +4,7 @@ import { RadioCard, RadioCardGroup } from "@reviewrouter/ui";
 import {
   apiKeyStorageOptions,
   type ApiKeyStorage,
-} from "../../../src/features/provider-setup/api-key-storage";
+} from "../../application/api-key-storage";
 
 export function ApiKeyStorageChoice({
   value,

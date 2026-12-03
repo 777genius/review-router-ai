@@ -2,7 +2,7 @@ import {
   nativeConnectionMethodAllowed,
   type NativeConnectionMethod,
   type NativeModelPolicy,
-} from "./domain/native-connection";
+} from "../domain/native-connection";
 
 /** Safe connection metadata. Upstream identity is independent of the review engine. */
 export type AccountUpstreamProvider = string;

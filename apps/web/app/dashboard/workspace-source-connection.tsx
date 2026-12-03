@@ -4,7 +4,7 @@ import { GitLabBetaConnectButton } from "../gitlab-beta-connect-button";
 import {
   SourceProviderLabel,
   SourceProviderLogo,
-} from "../source-provider-logo";
+} from "../../src/features/provider-catalog/interface/components/source-provider-logo";
 import { dashboardSectionHref } from "./dashboard-section";
 import { formatAccountTypeLabel } from "./dashboard-copy";
 import { latestInstallationPerAccount } from "../../src/server/dashboard-workspace-model";

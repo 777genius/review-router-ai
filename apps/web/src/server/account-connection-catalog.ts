@@ -1,10 +1,10 @@
-import { directNativeAPIProfiles } from "../features/account-gateway/native-api-profiles";
+import { directNativeAPIProfiles } from "../features/provider-catalog/application/native-api-profiles";
 import {
   connectionMethodAllowed,
   type AccountConnectionMethod,
   type AccountUpstreamProvider,
-} from "../features/account-gateway/connection-capabilities";
-import { accountProviderIdentity } from "../features/provider-setup/provider-identity";
+} from "../features/provider-catalog/application/connection-capabilities";
+import { accountProviderIdentity } from "../features/provider-catalog/application/provider-identity";
 import { nativeConnectionProfileView } from "./native-connection-view";
 import * as c from "@agent-teams/account-gateway/contracts";
 import { GatewayError } from "@agent-teams/account-gateway/http";
@@ -12,8 +12,8 @@ import type { AccountProfileView } from "./account-gateway-accounts";
 import {
   subscriptionProfileDefinition,
   subscriptionProfileProviders,
-} from "../features/account-gateway/subscription-profiles";
-export { subscriptionProfileProviders } from "../features/account-gateway/subscription-profiles";
+} from "../features/provider-catalog/application/subscription-profiles";
+export { subscriptionProfileProviders } from "../features/provider-catalog/application/subscription-profiles";
 export function configuredSubscriptionProfiles(
   raw: string | undefined,
 ): string[] {

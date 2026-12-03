@@ -21,10 +21,10 @@ import {
   TabsList,
   TabsTrigger,
 } from "@reviewrouter/ui";
-import { ProviderMark } from "../dashboard/provider-logo";
+import { ProviderMark } from "../../src/features/provider-catalog/interface/components/provider-logo";
 import { reviewRouterSourceCodeUrl } from "../../src/features/site-identity/application/public-urls";
 import { createPublicPageMetadata } from "../../src/features/site-identity/application/seo";
-import type { ProviderIdentity } from "../../src/features/provider-setup/provider-identity";
+import type { ProviderIdentity } from "../../src/features/provider-catalog/application/provider-identity";
 
 export const metadata: Metadata = createPublicPageMetadata({
   title: "Getting started with ReviewRouter",

@@ -7,7 +7,7 @@ import {
   GitBranch,
   Server,
 } from "lucide-react";
-import { SourceProviderLogo } from "./source-provider-logo";
+import { SourceProviderLogo } from "../src/features/provider-catalog/interface/components/source-provider-logo";
 import { HomeScreenshotCarousel } from "./home-screenshot-carousel";
 import { HomeBenchmark } from "./home-benchmark";
 import { reviewRouterSourceCodeUrl } from "../src/features/site-identity/application/public-urls";

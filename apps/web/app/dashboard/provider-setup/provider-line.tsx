@@ -1,6 +1,6 @@
 "use client";
 
-import type { ProviderIdentity } from "../../../src/features/provider-setup/provider-identity";
+import type { ProviderIdentity } from "../../../src/features/provider-catalog/application/provider-identity";
 
 import type { ProviderCredentialKind } from "@reviewrouter/features-review-config/workspace-provider-profile";
 import type { ProviderAuthMode } from "@reviewrouter/features-review-providers";
@@ -8,7 +8,7 @@ import {
   reviewerNames,
   sourceTitle,
 } from "../../../src/features/provider-setup/provider-setup-model";
-import { ProviderAuthLogoFrame } from "../provider-auth-logo";
+import { ProviderAuthLogoFrame } from "../../../src/features/provider-catalog/interface/components/provider-auth-logo";
 import {
   ProviderSetupDialog,
   type ProviderSetupDialogProps,

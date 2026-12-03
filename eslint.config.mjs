@@ -29,7 +29,7 @@ const webMaxLinesCeilings = {
   "apps/web/app/dashboard/workspace-personal-accounts.tsx": 641,
   "apps/web/app/setup/page.tsx": 688,
   "apps/web/src/features/memory/interface/components/memory-knowledge-screen.tsx": 859,
-  "apps/web/src/features/provider-setup/provider-setup-model.ts": 628,
+  "apps/web/src/features/provider-setup/provider-setup-model.ts": 631,
   "apps/web/src/server/account-gateway-accounts.ts": 2530,
   "apps/web/src/server/dashboard-mutations.ts": 717,
   "apps/web/src/server/personal-account-composition.ts": 791,

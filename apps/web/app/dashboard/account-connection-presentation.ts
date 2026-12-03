@@ -1,7 +1,7 @@
 import {
   accountProviderIdentity,
   type ProviderIdentity,
-} from "../../src/features/provider-setup/provider-identity";
+} from "../../src/features/provider-catalog/application/provider-identity";
 import type {
   AccountOperationView,
   AccountProfileView,

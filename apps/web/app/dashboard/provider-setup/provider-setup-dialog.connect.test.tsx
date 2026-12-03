@@ -18,7 +18,7 @@ import type {
   AccountsResult,
   AccountView,
 } from "../../../src/server/account-gateway-accounts";
-import type { CredentialImportMethod } from "../../../src/features/account-gateway/connection-capabilities";
+import type { CredentialImportMethod } from "../../../src/features/provider-catalog/application/connection-capabilities";
 import {
   GatewayModelAccountsProvider,
   type GatewayModelAccountsApi,

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getProviderModelCatalog } from "../../../src/server/openrouter-model-catalog";
+import { getProviderModelCatalog } from "../../../src/features/provider-catalog/adapters/server/openrouter-model-catalog";
 
 export const dynamic = "force-dynamic";
 

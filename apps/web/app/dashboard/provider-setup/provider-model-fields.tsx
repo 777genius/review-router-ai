@@ -8,12 +8,12 @@ import {
   providerKindForAuthMode,
   type ProviderAuthMode,
 } from "@reviewrouter/features-review-providers";
-import type { AccountConnectionView } from "../../../src/features/account-gateway/connection-capabilities";
+import type { AccountConnectionView } from "../../../src/features/provider-catalog/application/connection-capabilities";
 import {
   gatewayModelDefaultReasoningEffort,
   gatewayModelSupportsFastMode,
   gatewayModelSupportsReasoningEffort,
-} from "../../../src/features/account-gateway/review-reasoning-capabilities";
+} from "../../../src/features/provider-catalog/application/review-reasoning-capabilities";
 import type { ProviderSelectionSettings } from "../../../src/features/provider-setup/provider-setup-model";
 import type { GatewayAgentProfileOption } from "../../../src/server/gateway-agent-profile-options";
 import type { AccountModelOption } from "../../../src/features/provider-setup/provider-model-options";

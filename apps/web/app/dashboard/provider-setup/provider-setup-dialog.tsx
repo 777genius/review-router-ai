@@ -44,9 +44,9 @@ import {
   consumeApiKeySetupIntent,
   type ApiKeySetupIntent,
   type ApiKeyStorage,
-} from "../../../src/features/provider-setup/api-key-storage";
+} from "../../../src/features/provider-catalog/application/api-key-storage";
 import { GatewayReviewerRoster } from "./gateway-reviewer-roster";
-import { ApiKeyStorageChoice } from "./api-key-storage-choice";
+import { ApiKeyStorageChoice } from "../../../src/features/provider-catalog/interface/components/api-key-storage-choice";
 import { ProviderCards } from "./provider-cards";
 import {
   setupProviderChoices,
@@ -55,7 +55,7 @@ import {
   setupProviderForGatewayProfile,
   connectsInProviderDialog,
   type SetupProviderId,
-} from "../../../src/features/provider-setup/setup-provider";
+} from "../../../src/features/provider-catalog/application/setup-provider";
 import {
   gatewayProviderModelOptions,
   suggestedModel,
@@ -97,7 +97,7 @@ import {
   GatewayReviewSettingsStatus,
 } from "./gateway-account-status";
 import { AccountProviderLogo } from "../account-identity";
-import { ProviderAuthLogoFrame } from "../provider-auth-logo";
+import { ProviderAuthLogoFrame } from "../../../src/features/provider-catalog/interface/components/provider-auth-logo";
 import {
   ProviderModelCatalogStatus,
   useProviderModelCatalogs,

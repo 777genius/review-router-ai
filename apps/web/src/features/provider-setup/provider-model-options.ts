@@ -6,9 +6,9 @@ import {
   getSetupProvider,
   type SetupProviderId,
   type SetupProvider,
-} from "./setup-provider";
+} from "../provider-catalog/application/setup-provider";
 import type { AccountProfileView } from "../../server/account-gateway-accounts";
-import type { AccountModelCatalogView } from "../account-gateway/connection-capabilities";
+import type { AccountModelCatalogView } from "../provider-catalog/application/connection-capabilities";
 import {
   accountModelCatalogFresh,
   accountModelCatalogRequired,
