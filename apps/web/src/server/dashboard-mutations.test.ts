@@ -82,11 +82,11 @@ vi.mock("@octokit/app", () => ({
   },
 }));
 
-vi.mock("../auth/auth-env", () => ({
+vi.mock("../features/auth/application/auth-env", () => ({
   getAuthEnvironmentStatus: () => ({ configured: true, missing: [] }),
 }));
 
-vi.mock("../auth/auth-options", () => ({
+vi.mock("../features/auth/application/auth-options", () => ({
   authOptions: {},
 }));
 

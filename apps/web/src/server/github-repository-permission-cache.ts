@@ -3,7 +3,7 @@ import {
   withGitHubUserAuthorizationAuthority,
   type GitHubUserAuthorizationAuthority,
 } from "./github-user-authorization";
-import { repositoryPermissionAllowsDirectConfig } from "./dashboard-access-policy";
+import { repositoryPermissionAllowsDirectConfig } from "../features/auth/adapters/server/dashboard-access-policy";
 
 export const repositoryAccessCacheTtlMs = 15 * 60_000;
 const emptyCache = new Map<

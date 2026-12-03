@@ -73,10 +73,12 @@ vi.mock("@octokit/app", () => ({
     }
   },
 }));
-vi.mock("../../../../../src/auth/auth-env", () => ({
+vi.mock("../../../../../src/features/auth/application/auth-env", () => ({
   getAuthEnvironmentStatus: () => ({ configured: true, missing: [] }),
 }));
-vi.mock("../../../../../src/auth/auth-options", () => ({ authOptions: {} }));
+vi.mock("../../../../../src/features/auth/application/auth-options", () => ({
+  authOptions: {},
+}));
 vi.mock("../../../../../src/server/github-user-repository-access", () => ({
   updateRepositoryPermissionCacheFromLiveCheck: mocks.updatePermissionCache,
 }));

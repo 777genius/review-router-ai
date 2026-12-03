@@ -2,7 +2,7 @@ import type { PrismaClient } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readDashboardUserBySource } from "./dashboard-user-source";
 
-vi.mock("../platform/database/prisma", () => ({ getPrisma: vi.fn() }));
+vi.mock("../../../../platform/database/prisma", () => ({ getPrisma: vi.fn() }));
 
 afterEach(() => {
   vi.unstubAllEnvs();

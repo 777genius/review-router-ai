@@ -15,7 +15,7 @@
   },
   "include": [
     "../../apps/web/next-env.d.ts",
-    "../../apps/web/src/auth/next-auth.d.ts",
+    "../../apps/web/src/features/auth/application/next-auth.d.ts",
     "../../scripts/review-investigation-paired-e2e/support/provider-subscriptions-extension.ts"
   ],
   "exclude": ["../../node_modules", "../../dist", "../../.next"]

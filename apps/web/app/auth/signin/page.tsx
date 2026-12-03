@@ -11,12 +11,12 @@ import { Badge } from "@reviewrouter/ui";
 import {
   GitHubSignInButton,
   GitLabSignInButton,
-} from "../../github-sign-in-button";
+} from "../../../src/features/auth/interface/components/github-sign-in-button";
 import { LogoMark } from "../../../src/features/site-identity/interface/components/logo-mark";
 import { SourceProviderLogo } from "../../../src/features/provider-catalog/interface/components/source-provider-logo";
 import { createNoIndexPageMetadata } from "../../../src/features/site-identity/application/seo";
-import { webAuth } from "../../../src/auth/auth-deployment";
-import { CentralSignIn } from "./central-sign-in";
+import { webAuth } from "../../../src/features/auth/application/auth-deployment";
+import { CentralSignIn } from "../../../src/features/auth/interface/components/auth/signin/central-sign-in";
 
 export const dynamic = "force-dynamic";
 

@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
-import { webAuth } from "../../../../src/auth/auth-deployment";
-import type { AuthRouteContext } from "../../../../src/auth/auth-route";
+import { webAuth } from "../../../../src/features/auth/application/auth-deployment";
+import type { AuthRouteContext } from "../../../../src/features/auth/application/auth-route";
 
 export const runtime = "nodejs";
 

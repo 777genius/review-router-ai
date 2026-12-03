@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import type { WebAuthPublicConfiguration } from "../src/auth/composition";
+import type { WebAuthPublicConfiguration } from "../../application/composition";
 
 const AuthSignInConfiguration =
   createContext<WebAuthPublicConfiguration | null>(null);

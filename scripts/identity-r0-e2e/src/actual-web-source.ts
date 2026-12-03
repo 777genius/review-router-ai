@@ -7,11 +7,12 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 const execute = promisify(execFile);
-const selectedPath = "apps/web/src/auth/auth-deployment.ts";
+const selectedPath =
+  "apps/web/src/features/auth/application/auth-deployment.ts";
 const originalSha256 =
   "843e5a8519ab61367427dde5944ff9c2b18431a05f49486c8c2537b6514b587a";
 const selectedSource =
-  'import { createActualWebTestAuth } from "../../../../scripts/identity-r0-e2e/src/actual-web-test-auth";\n' +
+  'import { createActualWebTestAuth } from "../../../../../../scripts/identity-r0-e2e/src/actual-web-test-auth";\n' +
   "\nexport const webAuth = createActualWebTestAuth();\n";
 
 export const actualHostConstructions = [

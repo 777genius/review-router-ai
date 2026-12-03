@@ -13,7 +13,7 @@ import { getPrisma } from "../../src/platform/database/prisma";
 import { ActionToast } from "../../src/features/dashboard-mutations/interface/components/action-toast";
 import { ConnectSourceDialog } from "../connect-source-dialog";
 import { GitHubAppInstallPermissionDialog } from "../github-app-install-permission-dialog";
-import { GitHubSignInButton } from "../github-sign-in-button";
+import { GitHubSignInButton } from "../../src/features/auth/interface/components/github-sign-in-button";
 import { LoadingLinkButton } from "../loading-link-button";
 import { LogoMark } from "../../src/features/site-identity/interface/components/logo-mark";
 import { safeGitHubDashboardLink } from "../../src/server/safe-dashboard-link";

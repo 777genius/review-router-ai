@@ -9,7 +9,7 @@ import {
   repositoryPermissionAllowsCapability,
   repositoryPermissionAllowsRepoManagement,
   type DashboardRepositoryCapability,
-} from "./dashboard-access-policy";
+} from "../features/auth/adapters/server/dashboard-access-policy";
 import {
   getValidGitHubUserAccessToken,
   readGitHubUserAuthorizationAuthority,
@@ -32,14 +32,14 @@ import {
   type DashboardMutationActor,
   type DashboardMutationAccessSource,
   type DashboardWorkspaceAdminActor,
-} from "./dashboard-principal";
+} from "../features/auth/adapters/server/dashboard-principal";
 export {
   asDashboardGitHubActor,
   assertDashboardWorkspaceAdminAllowed,
   getDashboardMutationStatus,
   getDashboardSignedInActor,
   getDashboardWorkspaceScope,
-} from "./dashboard-principal";
+} from "../features/auth/adapters/server/dashboard-principal";
 export type {
   DashboardMutationActor,
   DashboardMutationAccessSource,
@@ -47,7 +47,7 @@ export type {
   DashboardWorkspaceAdminActor,
   DashboardGitHubMutationActor,
   DashboardWorkspaceScope,
-} from "./dashboard-principal";
+} from "../features/auth/adapters/server/dashboard-principal";
 
 type GitHubRequester = {
   request: (

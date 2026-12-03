@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@reviewrouter/platform-db";
-import { repositoryPermissionAllowsRepoManagement } from "./dashboard-access-policy";
+import { repositoryPermissionAllowsRepoManagement } from "../features/auth/adapters/server/dashboard-access-policy";
 import {
   clearEmptyRepositoryAccessCacheForUser,
   repositoryAccessCacheTtlMs,

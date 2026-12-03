@@ -4,7 +4,7 @@ import localFont from "next/font/local";
 import { unstable_rethrow } from "next/navigation";
 import { GitBranch, LifeBuoy, Mail, ShieldCheck } from "lucide-react";
 import { AppToaster } from "../src/features/dashboard-mutations/interface/components/app-toaster";
-import { AuthSignInProvider } from "./auth-sign-in-context";
+import { AuthSignInProvider } from "../src/features/auth/interface/components/auth-sign-in-context";
 import { DashboardAwareFooter } from "./dashboard-aware-footer";
 import { LogoMark } from "../src/features/site-identity/interface/components/logo-mark";
 import { CompactPrimaryNav, MobilePrimaryNav, PrimaryNav } from "./primary-nav";
@@ -26,7 +26,7 @@ import {
   seoKeywords,
   siteName,
 } from "../src/features/site-identity/application/seo";
-import { webAuth } from "../src/auth/auth-deployment";
+import { webAuth } from "../src/features/auth/application/auth-deployment";
 
 export const metadata: Metadata = {
   metadataBase: new URL(reviewRouterWebUrl),

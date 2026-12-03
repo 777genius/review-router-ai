@@ -62,10 +62,12 @@ vi.mock("@reviewrouter/features-auth", () => ({
 vi.mock("@reviewrouter/platform-config", () => ({
   requireGitHubAppPrivateKey: () => "synthetic-private-key",
 }));
-vi.mock("../auth/auth-env", () => ({
+vi.mock("../features/auth/application/auth-env", () => ({
   getAuthEnvironmentStatus: () => ({ configured: true, missing: [] }),
 }));
-vi.mock("../auth/auth-options", () => ({ authOptions: {} }));
+vi.mock("../features/auth/application/auth-options", () => ({
+  authOptions: {},
+}));
 vi.mock("./github-user-repository-access", () => ({
   updateRepositoryPermissionCacheFromLiveCheck: h.cachePermission,
 }));

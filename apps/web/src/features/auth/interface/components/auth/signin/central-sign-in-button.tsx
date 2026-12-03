@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { Button } from "@reviewrouter/ui";
-import { showActionToast } from "../../../src/features/dashboard-mutations/interface/components/action-toast";
+import { showActionToast } from "../../../../../dashboard-mutations/interface/components/action-toast";
 
 export function CentralSignInButton({
   callbackUrl,

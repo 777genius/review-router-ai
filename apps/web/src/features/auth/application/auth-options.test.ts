@@ -3,7 +3,7 @@ import type { JWT } from "next-auth/jwt";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { authOptions } from "./auth-options";
 
-vi.mock("../platform/database/prisma", () => ({ getPrisma: vi.fn() }));
+vi.mock("../../../platform/database/prisma", () => ({ getPrisma: vi.fn() }));
 
 afterEach(() => {
   vi.unstubAllEnvs();

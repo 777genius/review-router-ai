@@ -5,7 +5,7 @@ import { ArrowUpRight, LogIn, Menu } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { LinkButton } from "@reviewrouter/ui";
 import { GitHubAccountAvatar } from "./github-account-avatar";
-import { GitHubSignOutButton } from "./github-sign-in-button";
+import { GitHubSignOutButton } from "../src/features/auth/interface/components/github-sign-in-button";
 import { isDashboardOperatorPreviewPath } from "./dashboard-preview-path";
 import { reviewRouterSourceCodeUrl } from "../src/features/site-identity/application/public-urls";
 

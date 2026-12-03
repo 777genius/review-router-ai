@@ -7,7 +7,7 @@ import {
   getDashboardSignedInActor,
 } from "../../src/server/dashboard-mutations";
 import { getGitHubAppInstallUrl } from "../../src/server/github-app-install-url";
-import { isGitHubAuthConfigured } from "../../src/auth/auth-env";
+import { isGitHubAuthConfigured } from "../../src/features/auth/application/auth-env";
 import { getPrisma } from "../../src/platform/database/prisma";
 import { FormSubmitButton } from "../../src/features/dashboard-mutations/interface/components/form-submit-button";
 import { createNoIndexPageMetadata } from "../../src/features/site-identity/application/seo";
