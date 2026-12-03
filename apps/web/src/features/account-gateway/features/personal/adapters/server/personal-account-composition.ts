@@ -50,7 +50,7 @@ import {
 import {
   getDashboardSignedInActor,
   getDashboardWorkspaceScope,
-} from "../../../../../workspace-access/adapters/server/dashboard-mutations";
+} from "../../../../../workspace-access/server";
 import { getPrisma } from "../../../../../../platform/database/prisma";
 import { PrismaPersonalAccountSharingQueries } from "./personal-account-sharing-queries";
 import { createPersonalAccountSharingApi } from "./personal-account-sharing";

@@ -4,7 +4,7 @@ import {
   dashboardRepositoryVisibilityChanged,
   normalizeRequestedRepositoryFullName,
 } from "./dashboard-repository-access";
-import type { DashboardMutationActor } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import type { DashboardMutationActor } from "../../../workspace-access/server";
 
 const actor: DashboardMutationActor = {
   userId: "user_1",

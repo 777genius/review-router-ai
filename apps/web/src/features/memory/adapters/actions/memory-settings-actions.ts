@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { saveWorkspaceMemorySettings } from "@reviewrouter/features-review-config";
 import { PrismaReviewPolicyHeadReader } from "@reviewrouter/features-review-config/composition";
-import { assertDashboardMutationAllowed } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { assertDashboardMutationAllowed } from "../../../workspace-access/server";
 import {
   dashboardProviderActor,
   dashboardReviewConfigurations,

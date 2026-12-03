@@ -105,12 +105,6 @@
     },
     {
       "rule": "fms/deep-import",
-      "from": "account-gateway",
-      "to": "workspace-access",
-      "count": 3
-    },
-    {
-      "rule": "fms/deep-import",
       "from": "account-gateway/lifecycle",
       "to": "account-gateway",
       "count": 12
@@ -137,12 +131,6 @@
       "rule": "fms/deep-import",
       "from": "account-gateway/lifecycle",
       "to": "dashboard-navigation",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "account-gateway/lifecycle",
-      "to": "workspace-access",
       "count": 1
     },
     {
@@ -215,12 +203,6 @@
       "rule": "fms/deep-import",
       "from": "account-gateway/personal",
       "to": "site-chrome",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "account-gateway/personal",
-      "to": "workspace-access",
       "count": 1
     },
     {
@@ -363,12 +345,6 @@
     },
     {
       "rule": "fms/deep-import",
-      "from": "codex-oauth-rotating",
-      "to": "workspace-access",
-      "count": 12
-    },
-    {
-      "rule": "fms/deep-import",
       "from": "composition",
       "to": "account-gateway",
       "count": 9
@@ -465,20 +441,8 @@
     },
     {
       "rule": "fms/deep-import",
-      "from": "composition",
-      "to": "workspace-access",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
       "from": "context-tools",
       "to": "site-chrome",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "context-tools",
-      "to": "workspace-access",
       "count": 1
     },
     {
@@ -534,12 +498,6 @@
       "from": "dashboard-workspace",
       "to": "source-connections",
       "count": 6
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "dashboard-workspace",
-      "to": "workspace-access",
-      "count": 2
     },
     {
       "rule": "fms/deep-import",
@@ -561,12 +519,6 @@
     },
     {
       "rule": "fms/deep-import",
-      "from": "hosted-account-pool",
-      "to": "workspace-access",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
       "from": "marketing",
       "to": "site-chrome",
       "count": 1
@@ -579,12 +531,6 @@
     },
     {
       "rule": "fms/deep-import",
-      "from": "marketing",
-      "to": "workspace-access",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
       "from": "memory",
       "to": "dashboard-navigation",
       "count": 1
@@ -594,12 +540,6 @@
       "from": "memory",
       "to": "provider-setup",
       "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "memory",
-      "to": "workspace-access",
-      "count": 4
     },
     {
       "rule": "fms/deep-import",
@@ -645,21 +585,9 @@
     },
     {
       "rule": "fms/deep-import",
-      "from": "provider-setup",
-      "to": "workspace-access",
-      "count": 14
-    },
-    {
-      "rule": "fms/deep-import",
       "from": "provider-usage",
       "to": "dashboard-navigation",
       "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "provider-usage",
-      "to": "workspace-access",
-      "count": 2
     },
     {
       "rule": "fms/deep-import",
@@ -693,39 +621,9 @@
     },
     {
       "rule": "fms/deep-import",
-      "from": "repository",
-      "to": "workspace-access",
-      "count": 11
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "review-history",
-      "to": "workspace-access",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
       "from": "review-skills",
       "to": "repository",
       "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "review-skills",
-      "to": "workspace-access",
-      "count": 4
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "review-statistics",
-      "to": "workspace-access",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "source-connections",
-      "to": "workspace-access",
-      "count": 9
     },
     {
       "rule": "fms/feature-cycle",
@@ -783,12 +681,6 @@
     },
     {
       "rule": "fms/layer-direction",
-      "from": "account-gateway",
-      "to": "workspace-access",
-      "count": 3
-    },
-    {
-      "rule": "fms/layer-direction",
       "from": "account-gateway/lifecycle",
       "to": "account-gateway",
       "count": 9
@@ -815,12 +707,6 @@
       "rule": "fms/layer-direction",
       "from": "account-gateway/lifecycle",
       "to": "dashboard-navigation",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "account-gateway/lifecycle",
-      "to": "workspace-access",
       "count": 1
     },
     {
@@ -903,12 +789,6 @@
     },
     {
       "rule": "fms/layer-direction",
-      "from": "account-gateway/personal",
-      "to": "workspace-access",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
       "from": "account-metadata",
       "to": "provider-setup",
       "count": 1
@@ -951,20 +831,8 @@
     },
     {
       "rule": "fms/layer-direction",
-      "from": "codex-oauth-rotating",
-      "to": "workspace-access",
-      "count": 12
-    },
-    {
-      "rule": "fms/layer-direction",
       "from": "context-tools",
       "to": "site-chrome",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "context-tools",
-      "to": "workspace-access",
       "count": 1
     },
     {
@@ -1023,12 +891,6 @@
     },
     {
       "rule": "fms/layer-direction",
-      "from": "dashboard-workspace",
-      "to": "workspace-access",
-      "count": 2
-    },
-    {
-      "rule": "fms/layer-direction",
       "from": "hosted-account-pool",
       "to": "dashboard-navigation",
       "count": 3
@@ -1053,12 +915,6 @@
     },
     {
       "rule": "fms/layer-direction",
-      "from": "hosted-account-pool",
-      "to": "workspace-access",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
       "from": "marketing",
       "to": "site-chrome",
       "count": 1
@@ -1071,12 +927,6 @@
     },
     {
       "rule": "fms/layer-direction",
-      "from": "marketing",
-      "to": "workspace-access",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
       "from": "memory",
       "to": "dashboard-navigation",
       "count": 1
@@ -1086,12 +936,6 @@
       "from": "memory",
       "to": "provider-setup",
       "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "memory",
-      "to": "workspace-access",
-      "count": 4
     },
     {
       "rule": "fms/layer-direction",
@@ -1133,7 +977,7 @@
       "rule": "fms/layer-direction",
       "from": "provider-setup",
       "to": "workspace-access",
-      "count": 13
+      "count": 1
     },
     {
       "rule": "fms/layer-direction",
@@ -1146,12 +990,6 @@
       "from": "provider-usage",
       "to": "provider-usage",
       "count": 3
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "provider-usage",
-      "to": "workspace-access",
-      "count": 2
     },
     {
       "rule": "fms/layer-direction",
@@ -1197,18 +1035,6 @@
     },
     {
       "rule": "fms/layer-direction",
-      "from": "repository",
-      "to": "workspace-access",
-      "count": 10
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "review-history",
-      "to": "workspace-access",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
       "from": "review-skills",
       "to": "repository",
       "count": 1
@@ -1218,24 +1044,6 @@
       "from": "review-skills",
       "to": "review-skills",
       "count": 2
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "review-skills",
-      "to": "workspace-access",
-      "count": 4
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "review-statistics",
-      "to": "workspace-access",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "source-connections",
-      "to": "workspace-access",
-      "count": 9
     },
     {
       "rule": "fms/load-cycle",

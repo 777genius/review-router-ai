@@ -15,7 +15,7 @@ import {
   getPrisma,
 } from "../../../../platform/database/prisma";
 import { z } from "zod";
-import { mintFreshGitHubAppRepositorySecretWriteToken } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { mintFreshGitHubAppRepositorySecretWriteToken } from "../../../workspace-access/server";
 import {
   CodexRotatingSetupPreDispatchError,
   PrismaCodexRotatingSetupPayloadClaim,

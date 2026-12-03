@@ -50,7 +50,7 @@ import {
   createGitHubAppInstallationOctokit,
   createGitHubUserOctokit,
   dashboardMutationAccessAuditMetadata,
-} from "../../../workspace-access/adapters/server/dashboard-mutations";
+} from "../../../workspace-access/server";
 import { createDashboardRateLimitPolicy } from "../../../dashboard-mutations/server";
 import { assertDashboardEntitlement } from "../../../repository/adapters/server/dashboard-repository-guards";
 import { getPrisma } from "../../../../platform/database/prisma";

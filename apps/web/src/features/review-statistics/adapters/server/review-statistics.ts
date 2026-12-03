@@ -12,7 +12,7 @@ import type {
   StatisticsIssuesResponse,
   StatisticsIssueView,
 } from "../../application/statistics-model";
-import { getDashboardSignedInActor } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { getDashboardSignedInActor } from "../../../workspace-access/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 
 export class StatisticsSignInRequiredError extends Error {

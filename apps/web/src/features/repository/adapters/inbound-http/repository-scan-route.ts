@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getDashboardWorkspaceScope } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { getDashboardWorkspaceScope } from "../../../workspace-access/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { loadRepositoryScanSnapshot } from "../server/repository-scan";
 

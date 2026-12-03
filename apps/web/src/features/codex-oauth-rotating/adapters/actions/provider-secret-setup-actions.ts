@@ -8,7 +8,7 @@ import {
   assertDashboardRepositoryMutationAllowed,
   createGitHubAppInstallationOctokit,
   dashboardMutationAccessAuditMetadata,
-} from "../../../workspace-access/adapters/server/dashboard-mutations";
+} from "../../../workspace-access/server";
 import { createDashboardRateLimitPolicy } from "../../../dashboard-mutations/server";
 import {
   assertDashboardEntitlement,

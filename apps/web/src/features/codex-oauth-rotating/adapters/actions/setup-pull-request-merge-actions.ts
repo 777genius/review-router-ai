@@ -46,7 +46,7 @@ import {
   assertDashboardRepositoryMutationAllowed,
   createGitHubAppInstallationOctokit,
   dashboardMutationAccessAuditMetadata,
-} from "../../../workspace-access/adapters/server/dashboard-mutations";
+} from "../../../workspace-access/server";
 import {
   assertDashboardEntitlement,
   assertRepositoryConfigMutable,

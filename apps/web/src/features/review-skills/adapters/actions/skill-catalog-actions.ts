@@ -7,7 +7,7 @@ import {
   RateLimitExceededError,
   rateLimitRetryAfterSeconds,
 } from "@reviewrouter/features-rate-limits";
-import { getDashboardSignedInActor } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { getDashboardSignedInActor } from "../../../workspace-access/server";
 import { productionSkillCatalog } from "../server/skill-catalog-composition";
 import type {
   SkillCatalogInput,

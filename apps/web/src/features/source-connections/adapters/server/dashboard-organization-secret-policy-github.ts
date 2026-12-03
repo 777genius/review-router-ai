@@ -1,4 +1,4 @@
-import { createGitHubAppInstallationOctokit } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { createGitHubAppInstallationOctokit } from "../../../workspace-access/server";
 import { createOrganizationSecretPolicyLoader } from "./dashboard-organization-secret-policy";
 
 /** GitHub App adapter. Cache policy and metadata parsing are tested in isolation. */

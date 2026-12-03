@@ -5,9 +5,9 @@ import {
   getDashboardSignedInActor,
   getDashboardWorkspaceScope,
   repositoryAccessRefreshErrorCode,
-} from "../../../workspace-access/adapters/server/dashboard-mutations";
+  refreshGitHubUserRepositoryAccess,
+} from "../../../workspace-access/server";
 import { createDashboardRateLimitPolicy } from "../../../dashboard-mutations/server";
-import { refreshGitHubUserRepositoryAccess } from "../../../workspace-access/adapters/server/github-user-repository-access";
 import { getPrisma } from "../../../../platform/database/prisma";
 import {
   readOptionalFormString,

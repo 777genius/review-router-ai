@@ -4,7 +4,7 @@ import { resolveGitHubUserAuthorizationAppSlug } from "@reviewrouter/features-au
 import {
   getDashboardMutationStatus,
   getDashboardSignedInActor,
-} from "../../../workspace-access/adapters/server/dashboard-mutations";
+} from "../../../workspace-access/server";
 import { getGitHubAppInstallUrl } from "../../adapters/server/github-app-install-url";
 import { isGitHubAuthConfigured } from "../../../auth/public";
 import { getPrisma } from "../../../../platform/database/prisma";

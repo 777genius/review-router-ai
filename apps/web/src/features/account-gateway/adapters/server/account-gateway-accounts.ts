@@ -2366,7 +2366,7 @@ async function production() {
   const settings = configuration();
   const { getPrisma } = await import("../../../../platform/database/prisma");
   const { assertDashboardWorkspaceAdminAllowed, getDashboardSignedInActor } =
-    await import("../../../workspace-access/adapters/server/dashboard-mutations");
+    await import("../../../workspace-access/server");
   const prisma = getPrisma();
   const accounts = new PrismaProviderAccountRepository(
     prisma,

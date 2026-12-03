@@ -1,6 +1,6 @@
 import { createPrismaReviewSkillsService } from "@reviewrouter/features-review-skills/composition";
 import { getPrisma } from "../../../../platform/database/prisma";
-import { assertDashboardSkillsRepositoryManagementAllowed } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { assertDashboardSkillsRepositoryManagementAllowed } from "../../../workspace-access/server";
 import { DashboardMutationRefusedError } from "../../../dashboard-mutations/server";
 
 /** Every request gets fresh identity/authority. Construction confers no access. */

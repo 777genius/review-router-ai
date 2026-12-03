@@ -5584,6 +5584,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/auth/ui.ts"
+    },
+    "src/features/workspace-access/server.ts": {
+      "feature": "workspace-access",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/workspace-access/server.ts"
     }
   }
 }

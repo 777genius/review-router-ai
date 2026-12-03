@@ -13,7 +13,7 @@ vi.mock(
 vi.mock("../../../../src/platform/database/prisma", () => ({
   getPrisma: vi.fn(),
 }));
-import { getDashboardSignedInActor } from "../../../../src/features/workspace-access/adapters/server/dashboard-mutations";
+import { getDashboardSignedInActor } from "../../../../src/features/workspace-access/server";
 import { getPrisma } from "../../../../src/platform/database/prisma";
 import { PrismaUsageReportReader } from "@reviewrouter/features-provider-usage/composition";
 import { GET } from "./route";

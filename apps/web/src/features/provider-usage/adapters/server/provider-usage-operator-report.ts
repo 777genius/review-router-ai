@@ -1,5 +1,5 @@
 import { PrismaOperatorUsageReportReader } from "@reviewrouter/features-provider-usage/composition";
-import { getDashboardSignedInActor } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { getDashboardSignedInActor } from "../../../workspace-access/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { usageReportQuery } from "./provider-usage-report";
 import {

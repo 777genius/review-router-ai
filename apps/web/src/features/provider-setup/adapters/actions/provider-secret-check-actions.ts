@@ -5,7 +5,7 @@ import { inspectCodexRotatingSetupReadiness } from "@reviewrouter/features-provi
 import {
   assertDashboardRepositoryMutationAllowed,
   createGitHubAppInstallationOctokit,
-} from "../../../workspace-access/adapters/server/dashboard-mutations";
+} from "../../../workspace-access/server";
 import {
   assertDashboardEntitlement,
   loadDashboardRepository,

@@ -7,9 +7,11 @@ import {
 } from "@reviewrouter/features-entitlements";
 import { activateConfirmedCodexNamespaceAfterWorkflowMerge } from "../server/codex-rotating-workflow-activation";
 import { createCodexRotatingWriterSchemaPolicy } from "../server/codex-rotating-writer-schema-policy-env";
-import { createGitHubAppInstallationOctokit } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import {
+  createGitHubAppInstallationOctokit,
+  authorizeGitHubCliRepository,
+} from "../../../workspace-access/server";
 import { createDashboardRateLimitPolicy } from "../../../dashboard-mutations/server";
-import { authorizeGitHubCliRepository } from "../../../workspace-access/adapters/server/github-cli-repository-authorization";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { resolveWorkflowPublicApiUrl } from "../../../workflow-provisioning/server";
 

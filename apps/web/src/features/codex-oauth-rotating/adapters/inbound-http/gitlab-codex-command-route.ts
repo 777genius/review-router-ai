@@ -1,7 +1,7 @@
 import { readBoundedRequestJson } from "../../../../platform/http-guards/bounded-request-body";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { assertDashboardWorkspaceAdminAllowed } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { assertDashboardWorkspaceAdminAllowed } from "../../../workspace-access/server";
 import { buildGitLabCodexSeedCommand } from "../server/gitlab-codex-seed-command";
 
 const bodySchema = z

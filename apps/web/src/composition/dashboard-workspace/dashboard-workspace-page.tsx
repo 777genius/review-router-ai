@@ -118,7 +118,7 @@ import {
   canDashboardActorAdminWorkspace,
   getDashboardSignedInActor,
   type DashboardMutationActor,
-} from "../../features/workspace-access/adapters/server/dashboard-mutations";
+} from "../../features/workspace-access/server";
 import { getPrisma } from "../../platform/database/prisma";
 import {
   loadDashboardBaseShellData,

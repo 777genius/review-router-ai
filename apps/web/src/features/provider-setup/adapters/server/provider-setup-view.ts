@@ -26,7 +26,7 @@ import {
   canDashboardActorConfigureRepository,
   canDashboardActorMutateRepository,
   type DashboardMutationActor,
-} from "../../../workspace-access/adapters/server/dashboard-mutations";
+} from "../../../workspace-access/server";
 import {
   dashboardProviderActor,
   dashboardProviderProfiles,

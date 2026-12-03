@@ -8,7 +8,7 @@ import {
   codexRotatingSetupRecoveryRequestIdSchema,
   safeCodexRotatingSetupRecoveryErrorCode,
 } from "@reviewrouter/features-provider-setup";
-import { authorizeGitHubCliRepository } from "../../../workspace-access/adapters/server/github-cli-repository-authorization";
+import { authorizeGitHubCliRepository } from "../../../workspace-access/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { recoverAndIssueCodexRotatingSetup } from "../server/codex-rotating-setup-recovery";
 

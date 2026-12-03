@@ -11,7 +11,7 @@ import {
   PrismaProviderAccountRepository,
   reconcileWorkspaceBindingFences,
 } from "@reviewrouter/features-provider-accounts";
-import { getDashboardSignedInActor } from "../../../../../workspace-access/adapters/server/dashboard-mutations";
+import { getDashboardSignedInActor } from "../../../../../workspace-access/server";
 import { getPrisma } from "../../../../../../platform/database/prisma";
 import {
   accountGatewayUserOwnerRef,

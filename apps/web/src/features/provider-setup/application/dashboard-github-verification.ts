@@ -1,7 +1,7 @@
 // GitHub App secret and repository access checks shared by dashboard mutations.
 // This is a server-only helper, not a Next.js Server Actions entrypoint.
 import type { ProviderSecretScope } from "@reviewrouter/features-provider-setup";
-import type { createGitHubAppInstallationOctokit } from "../../workspace-access/adapters/server/dashboard-mutations";
+import type { createGitHubAppInstallationOctokit } from "../../workspace-access/server";
 import type { loadDashboardRepository } from "../../repository/adapters/server/dashboard-repository-guards";
 import { providerSecretAvailabilityStatusForError } from "../../dashboard-mutations/public";
 

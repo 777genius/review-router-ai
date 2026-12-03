@@ -1,6 +1,6 @@
 "use server";
 
-import { assertDashboardMutationAllowed } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { assertDashboardMutationAllowed } from "../../../workspace-access/server";
 import {
   readFormString,
   safeDashboardErrorCode,

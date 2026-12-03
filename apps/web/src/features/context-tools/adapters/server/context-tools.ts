@@ -18,7 +18,7 @@ import {
 import {
   assertDashboardWorkspaceAdminAllowed,
   createGitHubAppInstallationOctokit,
-} from "../../../workspace-access/adapters/server/dashboard-mutations";
+} from "../../../workspace-access/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { ContextProbeError, probeContextTools } from "./context-tools-probe";
 

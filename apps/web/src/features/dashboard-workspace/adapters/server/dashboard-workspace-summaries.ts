@@ -1,4 +1,4 @@
-import type { getDashboardWorkspaceScope } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import type { getDashboardWorkspaceScope } from "../../../workspace-access/server";
 import type { Prisma } from "@prisma/client";
 import { getPrisma } from "../../../../platform/database/prisma";
 import type { DashboardRepositoryAccessScope } from "../../../repository/adapters/server/dashboard-repository-access";

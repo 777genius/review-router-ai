@@ -22,7 +22,7 @@ import {
   PrismaWorkspaceProviderProfileRepository,
   type ProviderProfileWriteOptions,
 } from "@reviewrouter/features-review-config/composition";
-import type { DashboardMutationActor } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import type { DashboardMutationActor } from "../../../workspace-access/server";
 import {
   dashboardSelectionValidator,
   type DashboardValidatedRepository,

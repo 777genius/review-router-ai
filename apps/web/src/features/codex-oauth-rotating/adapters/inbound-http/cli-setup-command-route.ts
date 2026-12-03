@@ -1,7 +1,7 @@
 import { readBoundedRequestJson } from "../../../../platform/http-guards/bounded-request-body";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { authorizeGitHubCliRepository } from "../../../workspace-access/adapters/server/github-cli-repository-authorization";
+import { authorizeGitHubCliRepository } from "../../../workspace-access/server";
 import { issueCodexRotatingSetupForRepository } from "../server/codex-rotating-setup-command";
 import { getPrisma } from "../../../../platform/database/prisma";
 

@@ -9,7 +9,7 @@ import {
   type GitHubConnectionDependencies,
 } from "@reviewrouter/features-auth/github-connection";
 import { resolveGitHubUserAuthorizationAppSlug } from "@reviewrouter/features-auth";
-import { assertDashboardSignedInMutationActor } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { assertDashboardSignedInMutationActor } from "../../../workspace-access/server";
 import { resolveReviewRouterPublicWebUrl } from "../../../workflow-provisioning/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 

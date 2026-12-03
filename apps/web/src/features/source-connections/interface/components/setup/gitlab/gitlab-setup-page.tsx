@@ -3,7 +3,7 @@ import { Badge } from "@reviewrouter/ui";
 import {
   getDashboardMutationStatus,
   getDashboardWorkspaceScope,
-} from "../../../../../workspace-access/adapters/server/dashboard-mutations";
+} from "../../../../../workspace-access/server";
 import { getPrisma } from "../../../../../../platform/database/prisma";
 import { LogoMark } from "../../../../../site-identity/ui";
 import { GitLabConnectWizard } from "./gitlab-connect-wizard";

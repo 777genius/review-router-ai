@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { assertDashboardWorkspaceAdminAllowed } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { assertDashboardWorkspaceAdminAllowed } from "../../../workspace-access/server";
 import { discoverGitLabConnectProjects } from "../server/gitlab-connect";
 import { readBoundedRequestJson } from "../../../../platform/http-guards/bounded-request-body";
 

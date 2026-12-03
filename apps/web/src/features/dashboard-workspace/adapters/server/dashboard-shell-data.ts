@@ -3,7 +3,7 @@ import {
   getDashboardMutationStatus,
   getDashboardSignedInActor,
   getDashboardWorkspaceScope,
-} from "../../../workspace-access/adapters/server/dashboard-mutations";
+} from "../../../workspace-access/server";
 import {
   listDashboardRepositoryAccess,
   dashboardRepositoryVisibilityChanged,

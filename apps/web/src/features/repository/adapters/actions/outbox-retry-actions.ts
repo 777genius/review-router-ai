@@ -7,7 +7,7 @@ import {
   retryDeadLetterOutboxEvent,
 } from "@reviewrouter/features-outbox";
 import { PostgresLeaseLock } from "@reviewrouter/platform-locks";
-import { assertDashboardMutationAllowed } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { assertDashboardMutationAllowed } from "../../../workspace-access/server";
 import { createDashboardRateLimitPolicy } from "../../../dashboard-mutations/server";
 import { assertDashboardEntitlement } from "../server/dashboard-repository-guards";
 import { getPrisma } from "../../../../platform/database/prisma";

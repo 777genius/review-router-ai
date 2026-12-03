@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { assertDashboardRepositoryMutationAllowed } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { assertDashboardRepositoryMutationAllowed } from "../../../workspace-access/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { issueCodexRotatingSetupForRepository } from "../server/codex-rotating-setup-command";
 

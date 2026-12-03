@@ -3,13 +3,11 @@ import {
   canDashboardActorConfigureRepository,
   canDashboardActorMutateRepository,
   type DashboardMutationActor,
-} from "../../../workspace-access/adapters/server/dashboard-mutations";
-import type { getDashboardWorkspaceScope } from "../../../workspace-access/adapters/server/dashboard-mutations";
-import {
   listGitHubUserRepositoryAccess,
   type GitHubUserRepositoryAccessScope,
   type GitHubUserRepositoryAccessStatus,
-} from "../../../workspace-access/adapters/server/github-user-repository-access";
+} from "../../../workspace-access/server";
+import type { getDashboardWorkspaceScope } from "../../../workspace-access/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 
 /**

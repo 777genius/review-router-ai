@@ -21,7 +21,11 @@ vi.mock(
   }),
 );
 
-vi.mock("@reviewrouter/features-entitlements", () => ({
+vi.mock("@reviewrouter/features-entitlements", async (importOriginal) => ({
+  // dashboard-mutations/server.ts loads the rate-limit policy, which reads these at load time.
+  freeBetaLimits: (
+    await importOriginal<typeof import("@reviewrouter/features-entitlements")>()
+  ).freeBetaLimits,
   assertWorkspaceFeatureEntitlement: mocks.assertWorkspaceFeatureEntitlement,
   PrismaEntitlementRepository: class PrismaEntitlementRepository {},
 }));

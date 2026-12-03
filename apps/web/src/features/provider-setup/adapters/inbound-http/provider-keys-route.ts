@@ -5,7 +5,7 @@ import {
   PrismaEntitlementRepository,
 } from "@reviewrouter/features-entitlements";
 import { providerApiKeyProviderSchema } from "@reviewrouter/features-provider-setup";
-import { assertDashboardWorkspaceAdminAllowed } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { assertDashboardWorkspaceAdminAllowed } from "../../../workspace-access/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { PrismaProviderApiKeyStore } from "../server/provider-api-keys";
 

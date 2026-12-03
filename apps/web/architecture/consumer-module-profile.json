@@ -304,6 +304,10 @@
       "to": "site-identity"
     },
     {
+      "from": "hosted-account-pool",
+      "to": "workspace-access"
+    },
+    {
       "from": "marketing",
       "to": "provider-catalog"
     },
