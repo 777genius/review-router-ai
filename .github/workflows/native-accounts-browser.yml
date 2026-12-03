@@ -29,7 +29,7 @@ on:
       - "apps/web/src/features/repository/adapters/actions/installation-sync-actions.ts"
       - "apps/web/src/features/repository/adapters/actions/outbox-retry-actions.ts"
       - "apps/web/src/features/repository/adapters/actions/repository-access-actions.ts"
-      - "apps/web/src/features/provider-setup/application/dashboard-github-verification*"
+      - "apps/web/src/features/provider-setup/adapters/server/dashboard-github-verification*"
       - "apps/web/src/features/repository/interface/components/dashboard-org-ruleset-card*"
       - "apps/web/src/composition/dashboard-workspace/dashboard-workspace-page.tsx"
       - "apps/web/src/composition/provider-setup-preview/**"

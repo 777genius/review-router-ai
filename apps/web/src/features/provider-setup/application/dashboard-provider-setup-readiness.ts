@@ -5,8 +5,8 @@ import type {
   AccountsPage,
   AccountsResult,
   AccountView,
-} from "../../../account-gateway/public";
-import type { AccountProfileView } from "../../../provider-catalog/public";
+} from "../../account-gateway/public";
+import type { AccountProfileView } from "../../provider-catalog/public";
 
 export function gatewayReadinessDiscoverySource(profile: AccountProfileView) {
   return profile.authKind

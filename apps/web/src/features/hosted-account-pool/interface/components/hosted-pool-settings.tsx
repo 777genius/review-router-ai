@@ -3,10 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Badge, SelectField } from "@reviewrouter/ui";
 import type { HostedAccountSafeSummary } from "@reviewrouter/features-hosted-account-pool";
-import type {
-  HostedPoolDashboardView,
-  HostedPoolRepositoryView,
-} from "../../adapters/server/hosted-pool-dashboard";
 import {
   FormSubmitButton,
   DashboardActionForm,
@@ -19,6 +15,10 @@ import {
   type HostedPoolDeviceLoginPollResult,
   type HostedPoolDeviceLoginStartResult,
 } from "./hosted-pool-device-login";
+import type {
+  HostedPoolDashboardView,
+  HostedPoolRepositoryView,
+} from "../../application/hosted-pool-dashboard-view";
 
 type HostedPoolSettingsActions = Readonly<{
   importAccount: DashboardActionFormAction;

@@ -45,10 +45,8 @@ import {
   safeDashboardErrorCode,
   workflowProvisioningOutcomeParams,
 } from "../../../dashboard-mutations/public";
-import { assertRepositoryVisibleToGitHubApp } from "../../../provider-setup/public";
 import {
   changeHostedRepositorySessionSource,
-  type HostedSessionSource,
   createHostedPoolDashboardMutationDependencies,
 } from "../../../hosted-account-pool/server";
 import {
@@ -58,6 +56,8 @@ import {
   resolveCodexRotatingProvisioningActionRef,
 } from "../server/dashboard-setup-provisioning";
 import { revalidateDashboard } from "../../../dashboard-navigation/server";
+import { type HostedSessionSource } from "../../../hosted-account-pool/public";
+import { assertRepositoryVisibleToGitHubApp } from "../../../provider-setup/server";
 
 export async function setHostedRepositorySessionSourceClientAction(
   formData: FormData,

@@ -9,7 +9,7 @@ import type {
 import {
   requestReviewSkills,
   ReviewSkillsClientError,
-} from "../../application/client-adapter";
+} from "../../adapters/outbound-http/client-adapter";
 import { reviewSkillsKeys } from "../../application/query-keys";
 import { SkillsError, skillFieldClass } from "./review-skills-ui";
 

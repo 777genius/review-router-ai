@@ -29,11 +29,11 @@ import {
   readProviderSetupSelection,
   safeDashboardErrorCode,
 } from "../../../dashboard-mutations/public";
+import { assertCodexRotatingProviderSetupAllowed } from "../../../provider-setup/server";
 import {
   verifyProviderSecrets,
   assertRepositoryVisibleToGitHubApp,
-} from "../../../provider-setup/public";
-import { assertCodexRotatingProviderSetupAllowed } from "../../../provider-setup/server";
+} from "../../../provider-setup/server";
 
 export async function confirmProviderSecretSetupClientAction(
   formData: FormData,

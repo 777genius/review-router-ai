@@ -9,7 +9,7 @@ import {
   orgRulesetErrorText,
   orgRulesetStatusTone,
 } from "../../application/org-ruleset-copy";
-import { safeGitHubDashboardLink } from "../../adapters/server/safe-dashboard-link";
+import { safeGitHubDashboardLink } from "../../application/safe-dashboard-link";
 import {
   DashboardActionForm,
   FormSubmitButton,

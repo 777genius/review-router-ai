@@ -15,7 +15,7 @@ import { GitHubAppInstallPermissionDialog } from "../../../source-connections/ui
 import { GitHubSignInButton } from "../../../auth/ui";
 import { LoadingLinkButton } from "../../../site-chrome/ui";
 import { LogoMark } from "../../../site-identity/ui";
-import { safeGitHubDashboardLink } from "../../adapters/server/safe-dashboard-link";
+import { safeGitHubDashboardLink } from "../../application/safe-dashboard-link";
 import { SetupInstallRefresher } from "./setup-install-refresher";
 
 type SetupPageProps = {

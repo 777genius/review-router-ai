@@ -16,7 +16,7 @@ import {
   buildHostedPoolPreviewFlight,
   buildHostedPoolPreviewView,
   type HostedPoolPreviewScenario,
-} from "../../application/hosted-pool-preview-fixtures";
+} from "./hosted-pool-preview-fixtures";
 
 const noopAction = async () => ({ params: {} });
 

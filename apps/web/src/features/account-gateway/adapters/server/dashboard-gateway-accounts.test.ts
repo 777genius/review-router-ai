@@ -5,13 +5,13 @@ import {
   loadDashboardGatewayAccounts,
   hydrateDashboardGatewayAccounts,
 } from "./dashboard-gateway-accounts";
-import { isGatewayProviderSetupReady } from "../../../provider-setup/server";
 import type {
   AccountView,
   AccountsPage,
   AccountsResult,
 } from "../../application/account-views";
 import type { AccountProfileView } from "../../../provider-catalog/public";
+import { isGatewayProviderSetupReady } from "../../../provider-setup/public";
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),

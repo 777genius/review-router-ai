@@ -39,7 +39,7 @@ import {
   setupProviderForGatewayProfile,
 } from "../../../provider-catalog/public";
 import { gatewayProviderModelOptions } from "../../application/provider-model-options";
-import { getGatewaySetupAccounts } from "../../adapters/server/dashboard-provider-setup-readiness";
+import { getGatewaySetupAccounts } from "../../application/dashboard-provider-setup-readiness";
 import { dashboardErrorText } from "../../../dashboard-mutations/public";
 import {
   useGatewayModelAccounts,

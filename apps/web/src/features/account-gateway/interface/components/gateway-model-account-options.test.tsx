@@ -14,14 +14,14 @@ import {
   type GatewayModelAccountsApi,
 } from "./gateway-model-account-options";
 import { GatewayModelCatalogStatus } from "./gateway-model-catalog-status";
-import {
-  getGatewaySetupAccounts,
-  getReadyGatewayAccounts,
-} from "../../../provider-setup/server";
 import type {
   AccountsPage,
   AccountView,
 } from "../../application/account-views";
+import {
+  getGatewaySetupAccounts,
+  getReadyGatewayAccounts,
+} from "../../../provider-setup/public";
 
 afterEach(cleanup);
 const profile = {

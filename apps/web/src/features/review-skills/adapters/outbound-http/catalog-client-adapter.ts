@@ -1,9 +1,9 @@
-import { executeSkillCatalog } from "../adapters/actions/skill-catalog-actions";
+import { executeSkillCatalog } from "../actions/skill-catalog-actions";
 import type {
   SkillCatalogInput,
   SkillCatalogMethod,
   SkillCatalogValue,
-} from "./catalog-contracts";
+} from "../../application/catalog-contracts";
 
 export class SkillCatalogClientError extends Error {
   constructor(

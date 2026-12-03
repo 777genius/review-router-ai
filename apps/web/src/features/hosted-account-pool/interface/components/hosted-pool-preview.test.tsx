@@ -5,7 +5,7 @@ import { HostedPoolPreviewClient } from "./hosted-pool-preview-client";
 import {
   buildHostedPoolPreviewView,
   hostedPoolPreviewScenarios,
-} from "../../application/hosted-pool-preview-fixtures";
+} from "./hosted-pool-preview-fixtures";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),

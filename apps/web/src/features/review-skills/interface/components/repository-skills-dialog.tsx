@@ -9,7 +9,7 @@ import { Button, Checkbox } from "@reviewrouter/ui";
 import {
   requestReviewSkills,
   ReviewSkillsClientError,
-} from "../../application/client-adapter";
+} from "../../adapters/outbound-http/client-adapter";
 import { reviewSkillsKeys } from "../../application/query-keys";
 import type {
   ReviewSkillAssignmentResult,

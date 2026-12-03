@@ -15,7 +15,6 @@ export type { DashboardRepository } from "./adapters/server/dashboard-repository
 export { describeRepositoryHealth } from "./adapters/server/repository-health-view";
 export { loadRepositoryScanSnapshot } from "./adapters/server/repository-scan";
 export { buildRepositorySearchText } from "./adapters/server/repository-search";
-export { safeGitHubDashboardLink } from "./adapters/server/safe-dashboard-link";
 export { repositorySourceUrl } from "./application/repository-source-url";
 export {
   modernReviewBannerResponse,

@@ -3,7 +3,7 @@ import {
   inspectCodexRotatingSetupReadiness,
   type CodexRotatingSetupReadinessPort,
 } from "@reviewrouter/features-provider-setup";
-import type { DashboardProviderSetupReadinessRecord } from "../../../provider-setup/server";
+import type { DashboardProviderSetupReadinessRecord } from "../../../provider-setup/public";
 
 type GitHubRepositoryIdentity = Readonly<{
   id: string;

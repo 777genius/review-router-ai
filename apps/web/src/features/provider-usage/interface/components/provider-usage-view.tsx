@@ -27,7 +27,7 @@ import { UsageDetails } from "./provider-usage-details";
 import {
   useUsagePagination,
   type UsagePageCursor,
-} from "../../application/provider-usage-pagination";
+} from "../hooks/provider-usage-pagination";
 import {
   valuationLabel,
   humanUtc,

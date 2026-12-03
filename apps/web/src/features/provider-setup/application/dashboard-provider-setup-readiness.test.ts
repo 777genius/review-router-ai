@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseReviewConfiguration } from "@reviewrouter/features-review-config";
-import { workspacePolicyFixture } from "../../../../../../../packages/features/review-config/src/tests/current-policy-fixture";
+import { workspacePolicyFixture } from "../../../../../../packages/features/review-config/src/tests/current-policy-fixture";
 import {
   getGatewaySetupAccounts,
   getReadyGatewayAccounts,
@@ -10,7 +10,7 @@ import {
 import type {
   AccountsPage,
   AccountsResult,
-} from "../../../account-gateway/public";
+} from "../../account-gateway/public";
 
 describe("dashboard Gateway provider evidence", () => {
   it("requires a fresh catalog on the selected dynamic binding and keeps fallback explicit", () => {

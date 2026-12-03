@@ -15,11 +15,7 @@ import {
 import {
   isGatewayProviderSetupReady,
   type DashboardProviderSetupReadinessRecord,
-} from "./dashboard-provider-setup-readiness";
-import {
-  isHostedWorkspacePoolSessionReady,
-  type HostedPoolRepositoryView,
-} from "../../../hosted-account-pool/server";
+} from "../../application/dashboard-provider-setup-readiness";
 import {
   gatewayReviewV2AuthorizationState,
   type GatewayReviewV2RepositoryReadiness,
@@ -38,6 +34,10 @@ import type {
   AccountsPage,
   AccountsResult,
 } from "../../../account-gateway/public";
+import {
+  isHostedWorkspacePoolSessionReady,
+  type HostedPoolRepositoryView,
+} from "../../../hosted-account-pool/public";
 
 /**
  * The effective configuration of each repository as the single resolver

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { loadOperatorProviderUsage } from "../server/provider-usage-operator-report";
-import type { UsageFilters } from "../server/provider-usage-view-model";
+import type { UsageFilters } from "../../application/provider-usage-view-model";
 
 export async function handleOperatorProviderUsageGet(request: NextRequest) {
   const params = request.nextUrl.searchParams;

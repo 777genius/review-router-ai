@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-query";
 import { Button } from "@reviewrouter/ui";
 import type { ReviewSkillSummary } from "../../application/contracts";
-import { requestReviewSkills } from "../../application/client-adapter";
+import { requestReviewSkills } from "../../adapters/outbound-http/client-adapter";
 import { reviewSkillsKeys } from "../../application/query-keys";
 import {
   SkillsDialog,

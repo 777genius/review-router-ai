@@ -27,12 +27,6 @@
     },
     {
       "rule": "client-closure",
-      "from": "provider-setup",
-      "to": "provider-setup",
-      "count": 3
-    },
-    {
-      "rule": "client-closure",
       "from": "provider-usage",
       "to": "platform:query-scope",
       "count": 1
@@ -182,42 +176,6 @@
       "count": 26
     },
     {
-      "rule": "fms/layer-direction",
-      "from": "hosted-account-pool",
-      "to": "hosted-account-pool",
-      "count": 2
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "provider-setup",
-      "to": "repository",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "provider-setup",
-      "to": "workspace-access",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "provider-usage",
-      "to": "provider-usage",
-      "count": 3
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "repository",
-      "to": "repository",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "review-skills",
-      "to": "review-skills",
-      "count": 2
-    },
-    {
       "rule": "fms/not-visible",
       "from": "provider-setup",
       "to": "account-gateway/personal",
@@ -249,27 +207,9 @@
     },
     {
       "rule": "own-layer",
-      "from": "hosted-account-pool",
-      "to": "hosted-account-pool",
-      "count": 2
-    },
-    {
-      "rule": "own-layer",
-      "from": "provider-setup",
-      "to": "provider-setup",
-      "count": 3
-    },
-    {
-      "rule": "own-layer",
       "from": "provider-usage",
       "to": "provider-usage",
       "count": 1
-    },
-    {
-      "rule": "own-layer",
-      "from": "repository",
-      "to": "repository",
-      "count": 2
     },
     {
       "rule": "own-layer",

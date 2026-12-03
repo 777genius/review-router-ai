@@ -7,7 +7,6 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { getGatewaySetupAccounts } from "../../../provider-setup/server";
 import { gatewayProviderModelOptions } from "../../../provider-setup/public";
 import {
   GatewayModelAccountsProvider,
@@ -16,6 +15,7 @@ import {
 } from "./gateway-model-account-options";
 import { GatewayModelCatalogStatus } from "./gateway-model-catalog-status";
 import type { AccountView } from "../../application/account-views";
+import { getGatewaySetupAccounts } from "../../../provider-setup/public";
 
 // An NVIDIA account offers a model only from its own fresh list, which native
 // keeps valid for one minute. The open picker must keep it current by itself.

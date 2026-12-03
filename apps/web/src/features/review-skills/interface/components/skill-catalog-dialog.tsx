@@ -20,7 +20,7 @@ import type {
 import {
   requestSkillCatalog,
   SkillCatalogClientError,
-} from "../../application/catalog-client-adapter";
+} from "../../adapters/outbound-http/catalog-client-adapter";
 import { skillCatalogKeys } from "../../application/catalog-query-keys";
 import {
   isForbidden,

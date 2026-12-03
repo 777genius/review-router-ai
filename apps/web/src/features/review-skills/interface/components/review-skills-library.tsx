@@ -21,7 +21,7 @@ import type {
 import {
   requestReviewSkills,
   ReviewSkillsClientError,
-} from "../../application/client-adapter";
+} from "../../adapters/outbound-http/client-adapter";
 import { reviewSkillsKeys } from "../../application/query-keys";
 import { SkillEditorDialog } from "./skill-editor-dialog";
 import { SkillCatalogDialog } from "./skill-catalog-dialog";

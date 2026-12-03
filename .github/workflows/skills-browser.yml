@@ -26,6 +26,8 @@ on:
       - "!apps/web/src/features/provider-usage/interface/**"
       # The operator usage page is not a Statistics route; it runs here like its route file.
       - "apps/web/src/features/provider-usage/interface/components/operator-provider-usage-page.tsx"
+      # The usage view model moved from adapters/server; it still runs here.
+      - "apps/web/src/features/provider-usage/application/provider-usage-view-model.ts"
       - "!apps/web/src/features/review-statistics/interface/components/**"
       - "!apps/web/app/api/dashboard/provider-usage/**"
       - "!apps/web/src/features/provider-usage/adapters/inbound-http/dashboard-provider-usage-route.ts"

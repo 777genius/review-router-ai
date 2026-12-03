@@ -23,3 +23,4 @@ export type {
   RepositorySetupState,
   RepositorySetupSummary,
 } from "./application/repository-setup-state";
+export { safeGitHubDashboardLink } from "./application/safe-dashboard-link";

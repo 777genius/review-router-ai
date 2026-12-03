@@ -12,7 +12,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReviewSkillsValue } from "../../application/contracts";
 
 const h = vi.hoisted(() => ({ request: vi.fn(), close: vi.fn() }));
-vi.mock("../../application/client-adapter", () => ({
+vi.mock("../../adapters/outbound-http/client-adapter", () => ({
   requestReviewSkills: h.request,
   ReviewSkillsClientError: class extends Error {
     constructor(
@@ -37,7 +37,7 @@ vi.stubGlobal(
 
 import { RepositorySkillsOperation } from "./repository-skills-dialog";
 import { reviewSkillsKeys } from "../../application/query-keys";
-import { ReviewSkillsClientError } from "../../application/client-adapter";
+import { ReviewSkillsClientError } from "../../adapters/outbound-http/client-adapter";
 
 const assigned: ReviewSkillsValue<"listAssignmentChoices"> = {
   items: [

@@ -1,4 +1,4 @@
-import { SkillCatalogClientError } from "../application/catalog-client-adapter";
+import { SkillCatalogClientError } from "../adapters/outbound-http/catalog-client-adapter";
 import type { ReviewSkillScan } from "../application/catalog-contracts";
 
 export const isUnknown = (error: unknown) =>

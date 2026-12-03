@@ -81,7 +81,7 @@ import {
   type ProviderSetupView,
   type ProviderSourceOption,
 } from "../../application/provider-setup-model";
-import { getGatewaySetupAccounts } from "../../adapters/server/dashboard-provider-setup-readiness";
+import { getGatewaySetupAccounts } from "../../application/dashboard-provider-setup-readiness";
 import {
   personalAccountOriginText,
   type AccountsPage,

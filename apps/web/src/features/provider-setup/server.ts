@@ -7,12 +7,6 @@ export {
   dashboardReviewConfigurations,
 } from "./adapters/server/dashboard-provider-selections";
 export {
-  getGatewaySetupAccounts,
-  getReadyGatewayAccounts,
-  isGatewayProviderSetupReady,
-} from "./adapters/server/dashboard-provider-setup-readiness";
-export type { DashboardProviderSetupReadinessRecord } from "./adapters/server/dashboard-provider-setup-readiness";
-export {
   gatewayReviewRepositoryIds,
   resolveDashboardRepositoryReadiness,
 } from "./adapters/server/dashboard-repository-readiness";
@@ -36,3 +30,8 @@ export type {
   ProviderSetupRepositoryContext,
 } from "./interface/components/provider-setup-dialog";
 export { BulkProviderSetupAction } from "./interface/components/repository-selection";
+export {
+  assertRepositoryVisibleToGitHubApp,
+  githubApiStatus,
+  verifyProviderSecrets,
+} from "./adapters/server/dashboard-github-verification";

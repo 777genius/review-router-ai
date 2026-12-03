@@ -5,7 +5,7 @@ import { usageReportQuery } from "./provider-usage-report";
 import {
   buildUsageReport,
   type UsageFilters,
-} from "./provider-usage-view-model";
+} from "../../application/provider-usage-view-model";
 
 export async function loadOperatorProviderUsage(filters: UsageFilters = {}) {
   const actor = await getDashboardSignedInActor({ readOnly: true });

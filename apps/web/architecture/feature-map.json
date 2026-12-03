@@ -715,7 +715,7 @@
       "feature": "provider-setup",
       "sub": null,
       "kind": "module",
-      "target": "src/features/provider-setup/application/dashboard-github-verification.ts"
+      "target": "src/features/provider-setup/adapters/server/dashboard-github-verification.ts"
     },
     "app/dashboard/dashboard-install-request-toast.tsx": {
       "feature": "source-connections",
@@ -829,7 +829,7 @@
       "feature": "hosted-account-pool",
       "sub": null,
       "kind": "module",
-      "target": "src/features/hosted-account-pool/application/hosted-pool-preview-fixtures.ts"
+      "target": "src/features/hosted-account-pool/interface/components/hosted-pool-preview-fixtures.ts"
     },
     "app/dashboard/hosted-pool-preview/page.tsx": {
       "feature": "hosted-account-pool",
@@ -1117,7 +1117,7 @@
       "feature": "provider-usage",
       "sub": null,
       "kind": "module",
-      "target": "src/features/provider-usage/application/provider-usage-pagination.ts"
+      "target": "src/features/provider-usage/interface/hooks/provider-usage-pagination.ts"
     },
     "app/dashboard/provider-usage-tables.tsx": {
       "feature": "provider-usage",
@@ -2457,7 +2457,7 @@
       "feature": "review-skills",
       "sub": null,
       "kind": "module",
-      "target": "src/features/review-skills/application/catalog-client-adapter.ts"
+      "target": "src/features/review-skills/adapters/outbound-http/catalog-client-adapter.ts"
     },
     "src/features/review-skills/catalog-contracts.ts": {
       "feature": "review-skills",
@@ -2475,7 +2475,7 @@
       "feature": "review-skills",
       "sub": null,
       "kind": "module",
-      "target": "src/features/review-skills/application/client-adapter.ts"
+      "target": "src/features/review-skills/adapters/outbound-http/client-adapter.ts"
     },
     "src/features/review-skills/contracts.ts": {
       "feature": "review-skills",
@@ -2949,7 +2949,7 @@
       "feature": "provider-setup",
       "sub": null,
       "kind": "module",
-      "target": "src/features/provider-setup/adapters/server/dashboard-provider-setup-readiness.ts"
+      "target": "src/features/provider-setup/application/dashboard-provider-setup-readiness.ts"
     },
     "src/server/dashboard-rate-limits.ts": {
       "feature": "dashboard-mutations",
@@ -3303,7 +3303,7 @@
       "feature": "provider-usage",
       "sub": null,
       "kind": "module",
-      "target": "src/features/provider-usage/adapters/server/provider-usage-view-model.ts"
+      "target": "src/features/provider-usage/application/provider-usage-view-model.ts"
     },
     "src/server/repository-health-view.ts": {
       "feature": "repository",
@@ -3375,7 +3375,7 @@
       "feature": "repository",
       "sub": null,
       "kind": "module",
-      "target": "src/features/repository/adapters/server/safe-dashboard-link.ts"
+      "target": "src/features/repository/application/safe-dashboard-link.ts"
     },
     "src/server/saved-provider-profiles.ts": {
       "feature": "provider-setup",
@@ -3880,7 +3880,7 @@
       "feature": "provider-setup",
       "sub": null,
       "kind": "test",
-      "target": "src/features/provider-setup/application/dashboard-github-verification.test.ts",
+      "target": "src/features/provider-setup/adapters/server/dashboard-github-verification.test.ts",
       "testHow": "stem"
     },
     "app/dashboard/dashboard-loading-boundaries.test.tsx": {
@@ -4559,7 +4559,7 @@
       "feature": "review-skills",
       "sub": null,
       "kind": "test",
-      "target": "src/features/review-skills/application/catalog-client-adapter.test.ts",
+      "target": "src/features/review-skills/adapters/outbound-http/catalog-client-adapter.test.ts",
       "testHow": "stem"
     },
     "src/features/review-skills/portable-skill.test.ts": {
@@ -4909,7 +4909,7 @@
       "feature": "provider-setup",
       "sub": null,
       "kind": "test",
-      "target": "src/features/provider-setup/adapters/server/dashboard-provider-setup-readiness.test.ts",
+      "target": "src/features/provider-setup/application/dashboard-provider-setup-readiness.test.ts",
       "testHow": "stem"
     },
     "src/server/dashboard-rate-limits.test.ts": {
@@ -5322,7 +5322,7 @@
       "feature": "repository",
       "sub": null,
       "kind": "test",
-      "target": "src/features/repository/adapters/server/safe-dashboard-link.test.ts",
+      "target": "src/features/repository/application/safe-dashboard-link.test.ts",
       "testHow": "stem"
     },
     "src/server/saved-provider-profiles.test.ts": {
@@ -5914,6 +5914,18 @@
       "sub": null,
       "kind": "test",
       "target": "src/features/repository/interface/components/repository-setup-status-refresher.test.tsx"
+    },
+    "src/features/hosted-account-pool/application/hosted-pool-dashboard-view.ts": {
+      "feature": "hosted-account-pool",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/hosted-account-pool/application/hosted-pool-dashboard-view.ts"
+    },
+    "src/features/hosted-account-pool/public.ts": {
+      "feature": "hosted-account-pool",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/hosted-account-pool/public.ts"
     }
   }
 }

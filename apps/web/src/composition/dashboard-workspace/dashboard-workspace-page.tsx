@@ -140,7 +140,6 @@ import {
 } from "../../features/dashboard-workspace/server";
 import {
   type DashboardRepositoryAccessScope,
-  safeGitHubDashboardLink,
   buildRepositorySearchText,
   repositorySourceUrl,
   loadRepositoryScanSnapshot,
@@ -273,6 +272,7 @@ import {
   type AccountsResult,
 } from "../../features/account-gateway/public";
 import { dashboardProviderProfiles } from "../../features/provider-catalog/server";
+import { safeGitHubDashboardLink } from "../../features/repository/public";
 
 type DashboardWorkspaceData = {
   runtimeReleases?: DashboardRuntimeReleases | null;

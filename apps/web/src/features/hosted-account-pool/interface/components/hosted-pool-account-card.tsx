@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { Badge, Button } from "@reviewrouter/ui";
 import { MonitorSmartphone } from "lucide-react";
-import type { HostedPoolDashboardView } from "../../adapters/server/hosted-pool-dashboard";
 import {
   FormSubmitButton,
   DashboardActionForm,
   type DashboardActionFormAction,
 } from "../../../dashboard-mutations/ui";
 import { HostedSessionEncryptionBadge } from "./hosted-session-encryption-mark";
+import type { HostedPoolDashboardView } from "../../application/hosted-pool-dashboard-view";
 
 type HostedAccountCardModel = HostedPoolDashboardView["accounts"][number];
 

@@ -1,7 +1,7 @@
 import type React from "react";
 import { notFound } from "next/navigation";
 import { HostedPoolPreviewClient } from "./hosted-pool-preview-client";
-import { resolveHostedPoolPreviewScenario } from "../../application/hosted-pool-preview-fixtures";
+import { resolveHostedPoolPreviewScenario } from "./hosted-pool-preview-fixtures";
 
 type HostedPoolPreviewPageProps = {
   readonly searchParams?: Promise<

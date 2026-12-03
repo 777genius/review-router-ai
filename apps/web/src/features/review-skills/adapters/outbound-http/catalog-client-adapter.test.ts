@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const execute = vi.hoisted(() => vi.fn());
-vi.mock("../adapters/actions/skill-catalog-actions", () => ({
+vi.mock("../actions/skill-catalog-actions", () => ({
   executeSkillCatalog: execute,
 }));
 import { requestSkillCatalog } from "./catalog-client-adapter";
-import { skillCatalogKeys } from "./catalog-query-keys";
+import { skillCatalogKeys } from "../../application/catalog-query-keys";
 
 describe("catalog client transport", () => {
   beforeEach(() => vi.clearAllMocks());

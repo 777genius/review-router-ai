@@ -10,7 +10,7 @@ import { getPrisma } from "../../../../platform/database/prisma";
 import {
   buildUsageReport,
   type UsageFilters,
-} from "./provider-usage-view-model";
+} from "../../application/provider-usage-view-model";
 
 /** Reject normalized invalid calendar dates instead of silently changing the interval. */
 function reportDate(value: string): Date {

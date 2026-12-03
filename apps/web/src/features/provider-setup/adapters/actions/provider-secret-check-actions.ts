@@ -21,7 +21,7 @@ import {
 import {
   checkProviderSecretAvailability,
   assertRepositoryVisibleToGitHubApp,
-} from "../../application/dashboard-github-verification";
+} from "../server/dashboard-github-verification";
 import { assertCodexRotatingProviderSetupAllowed } from "../server/dashboard-review-configuration-validation";
 
 export async function checkProviderRepositorySecretClientAction(

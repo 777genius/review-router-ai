@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isDatabaseAcquisitionTimeout } from "@reviewrouter/platform-db";
 import { loadProviderUsage } from "../server/provider-usage-report";
-import type { UsageFilters } from "../server/provider-usage-view-model";
+import type { UsageFilters } from "../../application/provider-usage-view-model";
 
 export async function handleDashboardProviderUsageGet(request: NextRequest) {
   const params = request.nextUrl.searchParams;

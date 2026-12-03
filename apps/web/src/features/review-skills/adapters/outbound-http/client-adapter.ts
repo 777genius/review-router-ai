@@ -1,9 +1,9 @@
-import { executeReviewSkills } from "../adapters/actions/review-skills-actions";
+import { executeReviewSkills } from "../actions/review-skills-actions";
 import type {
   ReviewSkillsInput,
   ReviewSkillsMethod,
   ReviewSkillsValue,
-} from "./contracts";
+} from "../../application/contracts";
 export class ReviewSkillsClientError extends Error {
   constructor(
     readonly code: string,

@@ -16,13 +16,13 @@ import {
 import {
   changeHostedRepositorySessionSource,
   importHostedPoolAccount,
-  isHostedWorkspacePoolSessionReady,
   loadHostedPoolDashboardView,
   pollHostedPoolDeviceLogin,
   startHostedPoolDeviceLogin,
   type HostedPoolDashboardMutationDependencies,
   type HostedPoolDeviceLoginDependencies,
 } from "./hosted-pool-dashboard";
+import { isHostedWorkspacePoolSessionReady } from "../../application/hosted-pool-dashboard-view";
 
 function safeAccount(
   overrides: Partial<HostedAccountSafeSummary> = {},

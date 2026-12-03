@@ -1,5 +1,5 @@
-import type { HostedPoolDashboardView } from "../adapters/server/hosted-pool-dashboard";
-import type { HostedPoolDeviceLoginFlight } from "../interface/components/hosted-pool-device-login";
+import type { HostedPoolDeviceLoginFlight } from "./hosted-pool-device-login";
+import type { HostedPoolDashboardView } from "../../application/hosted-pool-dashboard-view";
 
 export type HostedPoolPreviewScenario =
   | "empty"

@@ -6,7 +6,7 @@ import type { ReviewSkillDocument } from "../../application/contracts";
 import {
   requestReviewSkills,
   ReviewSkillsClientError,
-} from "../../application/client-adapter";
+} from "../../adapters/outbound-http/client-adapter";
 import {
   SkillImportOmissions,
   SkillsDialog,

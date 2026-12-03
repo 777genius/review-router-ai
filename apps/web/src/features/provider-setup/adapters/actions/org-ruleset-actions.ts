@@ -20,7 +20,7 @@ import {
   readFormString,
   safeDashboardErrorCode,
 } from "../../../dashboard-mutations/public";
-import { assertOrgRulesetOrganizationPlanAllowed } from "../../application/dashboard-github-verification";
+import { assertOrgRulesetOrganizationPlanAllowed } from "../server/dashboard-github-verification";
 import {
   revalidateDashboard,
   redirectWithParams,
