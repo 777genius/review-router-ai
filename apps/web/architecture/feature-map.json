@@ -2387,6 +2387,30 @@
       "kind": "module",
       "target": "src/features/review-statistics/interface/statistics-view.tsx"
     },
+    "src/features/site-chrome/adapters/server/header-profile.ts": {
+      "feature": "site-chrome",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/site-chrome/adapters/server/header-profile.ts"
+    },
+    "src/features/site-chrome/application/theme-init-script.ts": {
+      "feature": "site-chrome",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/site-chrome/application/theme-init-script.ts"
+    },
+    "src/features/site-chrome/interface/components/site-footer.tsx": {
+      "feature": "site-chrome",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/site-chrome/interface/components/site-footer.tsx"
+    },
+    "src/features/site-chrome/interface/components/site-header.tsx": {
+      "feature": "site-chrome",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/site-chrome/interface/components/site-header.tsx"
+    },
     "src/features/source-connections/application/source-installation-copy.ts": {
       "feature": "source-connections",
       "sub": null,

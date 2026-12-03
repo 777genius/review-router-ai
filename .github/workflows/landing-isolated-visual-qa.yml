@@ -8,6 +8,10 @@ on:
       - "apps/web/src/features/marketing/interface/components/home-*"
       - "apps/web/app/page.tsx"
       - "apps/web/app/layout.tsx"
+      - "apps/web/src/features/site-chrome/adapters/server/header-profile.ts"
+      - "apps/web/src/features/site-chrome/application/theme-init-script.ts"
+      - "apps/web/src/features/site-chrome/interface/components/site-footer.tsx"
+      - "apps/web/src/features/site-chrome/interface/components/site-header.tsx"
       - "apps/web/src/features/site-chrome/interface/components/primary-nav.tsx"
       - "scripts/landing-browser-e2e.mjs"
   workflow_dispatch:
