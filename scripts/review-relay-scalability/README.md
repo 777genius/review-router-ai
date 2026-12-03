@@ -6,6 +6,13 @@ the existing paired preload supplies a synthetic agent and external SCM/provider
 transports. Each reviewer makes seven model requests through the real relay.
 Limits remain 16 retained sessions and six active requests.
 
+Every original runs in its own compiled-Action process, checkout and home.
+The generator bounds each Action's V8 old space to 80 MiB and semi-space to
+1 MiB, enables size-oriented optimization and shares Node's compile cache
+between fixture runs. These test-process settings are recorded in every
+report and matched by baseline validation; they do not change API, relay or
+production Action configuration. Burst arrivals remain simultaneous.
+
 ## Setup
 
 Use the repository's pinned toolchain and locked installer. Build shared helpers
@@ -37,11 +44,19 @@ REVIEW_ROUTER_RELAY_LOAD_STEPS=1,6 REVIEW_ROUTER_RELAY_TURN_DELAY_MS=50 \
 REVIEW_ROUTER_RELAY_ARRIVAL_INTERVAL_MS=1000 pnpm review-relay:capacity:e2e
 ```
 
-Ordinary burst uses the plan's seven 2-second turns:
+The diagnostic burst matrix uses the plan's seven 2-second turns:
 
 ```sh
+REVIEW_ROUTER_RELAY_BURST_ACCOUNTING_ONLY=1 \
 REVIEW_ROUTER_RELAY_LOAD_STEPS=1,6,16,32,64 pnpm review-relay:capacity:e2e
 ```
+
+This explicit, burst-only mode checks complete original-work accounting,
+source integrity, tenant ownership and physical limits. It preserves refusals,
+unknowns and residual authority; a successful accounting test does not make
+`completeCohort` or the capacity qualification pass. Without this setting,
+every original must complete. CI smoke and all baselines keep that strict
+default, and diagnostic accounting reports cannot serve as long-run baselines.
 
 Set `REVIEW_ROUTER_RELAY_LOAD_PROFILE=slow` for one 60-second stream or
 `parallel` for v4 with two reviewers/allocations and seven turns per reviewer.

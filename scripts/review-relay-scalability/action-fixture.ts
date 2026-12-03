@@ -13,6 +13,16 @@ import {
 import type { FakeGitHubTransport } from "../review-action-v2-production-e2e/support/fake-github";
 
 const exec = promisify(execFile);
+// These are fixture-process memory bounds, not API/relay capacity settings.
+// Keep real independent Action processes affordable on a shared load generator.
+export const actionProcessConfiguration = {
+  nodeArguments: [
+    "--optimize-for-size",
+    "--max-old-space-size=80",
+    "--max-semi-space-size=1",
+  ],
+  compileCache: "shared_fixture_cache",
+} as const;
 export const digest = (value: string | Buffer) =>
   createHash("sha256").update(value).digest("hex");
 
@@ -109,42 +119,50 @@ export async function createActionFixture(
     );
     const launchedAt = performance.now();
     try {
-      await exec(process.execPath, [artifact], {
-        cwd: checkout,
-        timeout: 240_000,
-        maxBuffer: 1024 * 1024,
-        env: {
-          NODE_ENV: "test",
-          PATH: `${bin}:/usr/bin:/bin`,
-          HOME: path.join(work, "home"),
-          NODE_OPTIONS: `--require=${preload}`,
-          CI: "true",
-          GITHUB_ACTIONS: "true",
-          GITHUB_EVENT_NAME: "pull_request",
-          GITHUB_EVENT_PATH: event,
-          GITHUB_REPOSITORY: fullName,
-          GITHUB_WORKSPACE: checkout,
-          GITHUB_OUTPUT: path.join(work, "output"),
-          RUNNER_TEMP: path.join(work, "temp"),
-          TMPDIR: path.join(work, "temp"),
-          REVIEWROUTER_ACTION_V2_MODE: "t0",
-          REVIEWROUTER_ACTION_VERSION: "a".repeat(40),
-          REVIEW_ROUTER_MODE: "account-gateway",
-          INPUT_MODE: "account-gateway",
-          INPUT_API_URL: "https://multi-paired.reviewrouter.invalid",
-          INPUT_CONTROL_PLANE_URL: "https://multi-paired.reviewrouter.invalid",
-          REVIEWROUTER_API_URL: "https://multi-paired.reviewrouter.invalid",
-          REVIEWROUTER_CONTROL_PLANE_URL:
-            "https://multi-paired.reviewrouter.invalid",
-          REVIEWROUTER_OIDC_AUDIENCE: audience,
-          INPUT_OIDC_AUDIENCE: audience,
-          INPUT_PROVIDER_INSTANCE_ID: `codex-rotating:${github.options.repositoryId}`,
-          INPUT_WORKFLOW_SCHEMA_VERSION: "2",
-          ACTIONS_ID_TOKEN_REQUEST_URL:
-            "https://token.actions.githubusercontent.com/token",
-          ACTIONS_ID_TOKEN_REQUEST_TOKEN: "disposable-request-token",
+      await exec(
+        process.execPath,
+        [...actionProcessConfiguration.nodeArguments, artifact],
+        {
+          cwd: checkout,
+          timeout: 240_000,
+          maxBuffer: 1024 * 1024,
+          env: {
+            NODE_ENV: "test",
+            PATH: `${bin}:/usr/bin:/bin`,
+            HOME: path.join(work, "home"),
+            NODE_OPTIONS: `--require=${preload}`,
+            NODE_COMPILE_CACHE: path.resolve(
+              "tmp/review-relay-scalability/action-compile-cache",
+            ),
+            CI: "true",
+            GITHUB_ACTIONS: "true",
+            GITHUB_EVENT_NAME: "pull_request",
+            GITHUB_EVENT_PATH: event,
+            GITHUB_REPOSITORY: fullName,
+            GITHUB_WORKSPACE: checkout,
+            GITHUB_OUTPUT: path.join(work, "output"),
+            RUNNER_TEMP: path.join(work, "temp"),
+            TMPDIR: path.join(work, "temp"),
+            REVIEWROUTER_ACTION_V2_MODE: "t0",
+            REVIEWROUTER_ACTION_VERSION: "a".repeat(40),
+            REVIEW_ROUTER_MODE: "account-gateway",
+            INPUT_MODE: "account-gateway",
+            INPUT_API_URL: "https://multi-paired.reviewrouter.invalid",
+            INPUT_CONTROL_PLANE_URL:
+              "https://multi-paired.reviewrouter.invalid",
+            REVIEWROUTER_API_URL: "https://multi-paired.reviewrouter.invalid",
+            REVIEWROUTER_CONTROL_PLANE_URL:
+              "https://multi-paired.reviewrouter.invalid",
+            REVIEWROUTER_OIDC_AUDIENCE: audience,
+            INPUT_OIDC_AUDIENCE: audience,
+            INPUT_PROVIDER_INSTANCE_ID: `codex-rotating:${github.options.repositoryId}`,
+            INPUT_WORKFLOW_SCHEMA_VERSION: "2",
+            ACTIONS_ID_TOKEN_REQUEST_URL:
+              "https://token.actions.githubusercontent.com/token",
+            ACTIONS_ID_TOKEN_REQUEST_TOKEN: "disposable-request-token",
+          },
         },
-      });
+      );
       return {
         index,
         scheduledAt,

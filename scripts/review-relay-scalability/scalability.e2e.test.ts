@@ -5,7 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { isDeepStrictEqual, promisify } from "node:util";
 import { expect, it } from "vitest";
 import { createWorkloadFixture } from "./workload-fixture";
-import { digest } from "./action-fixture";
+import { actionProcessConfiguration, digest } from "./action-fixture";
 import { parseReviewRunGatewayExecutionBinding } from "../../packages/features/review-run-control/src/index";
 import {
   createLoadSchedule,
@@ -59,6 +59,12 @@ const slowFirstRequestMs = integer(
 const mode = process.env.REVIEW_ROUTER_RELAY_LOAD_MODE ?? "burst";
 if (mode !== "burst" && mode !== "steady" && mode !== "overload")
   throw new Error("relay_load_invalid_mode");
+// Diagnostic burst accounting can observe refusals/unknowns without qualifying
+// that cohort as zero-loss capacity. CI and baselines stay strict by default.
+const burstAccountingOnly =
+  process.env.REVIEW_ROUTER_RELAY_BURST_ACCOUNTING_ONLY === "1";
+if (burstAccountingOnly && mode !== "burst")
+  throw new Error("relay_load_accounting_only_requires_burst");
 const closeDelayMs = integer(
   "REVIEW_ROUTER_RELAY_CLOSE_DELAY_MS",
   0,
@@ -76,6 +82,8 @@ const sourceFiles = [
   "apps/api/src/review-run-gateway-relay.ts",
   "apps/api/src/review-run-gateway-capacity.ts",
   "apps/api/src/test-support/gateway-paired-fixture.ts",
+  "packages/features/review-run-control/src/infrastructure/prisma/prisma-review-run-authorization-repository.ts",
+  "packages/features/review-executions/src/infrastructure/prisma/prisma-review-execution-store.ts",
   "scripts/review-relay-scalability/workload-fixture.ts",
   "scripts/review-relay-scalability/scope-fixture.ts",
   "scripts/review-relay-scalability/github-fixture.ts",
@@ -145,6 +153,7 @@ async function readBaseline(file: string, source: Source, single: boolean) {
   if (
     report.schemaVersion !== "reviewrouter.relay-scalability-lab.v2" ||
     report.mode !== "burst" ||
+    report.burstAccountingOnly !== false ||
     report.profile !== "short" ||
     report.requestDelayMs !== 2000 ||
     report.closeDelayMs !== 0 ||
@@ -154,6 +163,10 @@ async function readBaseline(file: string, source: Source, single: boolean) {
     report.maxWaits !== 0 ||
     report.relayInstances !== 1 ||
     report.nodeVersion !== process.version ||
+    !isDeepStrictEqual(
+      report.actionProcessConfiguration,
+      actionProcessConfiguration,
+    ) ||
     qualification.completeCohort !== true ||
     qualification.resourceCostsAvailable !== true ||
     report.sourceUnchanged !== true ||
@@ -625,6 +638,8 @@ const cases = mode === "burst" ? steps : [0];
         !sampleError &&
         drained &&
         sourceUnchanged &&
+        !sourceBefore.sourceDirty &&
+        !sourceAfter.sourceDirty &&
         sourceBefore.actionTrackedFilesStatus === "" &&
         admissionUnconfounded &&
         f.protocolFailures.length === 0 &&
@@ -707,6 +722,7 @@ const cases = mode === "burst" ? steps : [0];
       const report = {
         schemaVersion: "reviewrouter.relay-scalability-lab.v2",
         mode,
+        burstAccountingOnly,
         profile,
         serverSha: sourceBefore.serverSha,
         actionSha: sourceBefore.actionSha,
@@ -716,6 +732,7 @@ const cases = mode === "burst" ? steps : [0];
         sourceUnchanged,
         artifactSha256: f.artifactDigest,
         nodeVersion: process.version,
+        actionProcessConfiguration,
         postgresqlVersion: admissionBefore.postgresqlVersion,
         admissionConcurrency: admissionBefore,
         admissionAfter,
@@ -927,6 +944,8 @@ const cases = mode === "burst" ? steps : [0];
       expect(
         Object.values(outcomeCounts).reduce((sum, count) => sum + count, 0),
       ).toBe(arrivals.length);
+      expect(new Set(rows.map((row) => row.index)).size).toBe(arrivals.length);
+      expect(observed.unmatchedNativeExecutions).toBe(0);
       expect(capacity.resources.ingress.peak).toBeLessThanOrEqual(6);
       expect(capacity.resources.inFlight.peak).toBeLessThanOrEqual(6);
       expect(capacity.resources.sessions.peak).toBeLessThanOrEqual(16);
@@ -938,7 +957,7 @@ const cases = mode === "burst" ? steps : [0];
       }
       expect(sampleError).toBe(false);
       expect(workerHealthy, "worker failed during the measurement").toBe(true);
-      if (mode !== "overload") {
+      if (mode !== "overload" && !burstAccountingOnly) {
         expect(
           rows.filter((row) => row.outcome !== "completed"),
           JSON.stringify(rows),
@@ -946,7 +965,6 @@ const cases = mode === "burst" ? steps : [0];
         expect(drained).toBe(true);
         expect(f.native.requests.size).toBe(totalReviews * expectedEntries);
         expect(f.native.closes.length).toBe(f.native.preparations.length);
-        expect(observed.unmatchedNativeExecutions).toBe(0);
       }
       if (mode === "steady")
         expect(
