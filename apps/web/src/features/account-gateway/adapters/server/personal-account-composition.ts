@@ -52,6 +52,7 @@ import { PrismaPersonalAccountSharingQueries } from "./personal-account-sharing-
 import { createPersonalAccountSharingApi } from "./personal-account-sharing";
 import { createConnectWorkspaceAttach } from "./personal-connect-attach";
 import { createPersonalCanonicalAccounts } from "./personal-canonical-accounts";
+import type { AccountAuthorizationDatabase } from "./personal-account-adapter-contract";
 import { createAccountsOverview } from "./accounts-overview";
 import { createGatewayModelAccountOptions } from "./gateway-model-account-options";
 import { createGatewayConnectionProbe } from "./gateway-connection-probe";
@@ -65,11 +66,6 @@ import {
   accountLimitsReader,
   accountLimitsRefresher,
 } from "./account-limits-composition";
-
-type AccountAuthorizationDatabase = Pick<
-  ReturnType<typeof getPrisma>,
-  "user" | "userExternalIdentity" | "workspace"
->;
 
 // A dedicated server-only consumer-control credential is required. Management
 // and API run-control credentials are not substituted for this role.

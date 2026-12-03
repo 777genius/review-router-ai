@@ -12,6 +12,12 @@ import type { AccountLifecycleRead } from "../../features/lifecycle/server";
 import type { AccountInventoryRead } from "./account-inventory-enrichment";
 import type { createDisabledPersonalAccountsAdapter } from "./disabled-personal-accounts-adapter";
 import type { AccountOperationView } from "../../application/account-views";
+import type { getPrisma } from "../../../../platform/database/prisma";
+
+export type AccountAuthorizationDatabase = Pick<
+  ReturnType<typeof getPrisma>,
+  "user" | "userExternalIdentity" | "workspace"
+>;
 
 export const personalCanonicalNonce = z
   .string()
