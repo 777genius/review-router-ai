@@ -4,7 +4,6 @@ import { WorkspaceOtherSettings } from "../../features/provider-setup/ui";
 import { Badge, LinkButton } from "@reviewrouter/ui";
 import {
   RepositoryFirstRunGuide,
-  WorkspaceReviewSettingsForm,
   repositoryScanKey,
 } from "../../features/repository/ui";
 import { readApiKeySetupIntent } from "../../features/provider-catalog/public";
@@ -12,7 +11,6 @@ import { projectRepositorySetupStatus } from "@reviewrouter/features-workflow-pr
 import {
   defaultWorkspaceReviewPolicy,
   effectiveReviewSettings,
-  reviewProviderModeOf,
 } from "@reviewrouter/features-review-config";
 import { WorkspaceSourceConnectionPanel } from "../../features/dashboard-workspace/server";
 import {
@@ -26,9 +24,7 @@ import {
   ProviderSetupDialog,
   type ProviderSetupDialogTarget,
 } from "../../features/provider-setup/server";
-import { retryOutboxEventClientAction } from "../../features/repository/adapters/actions/outbox-retry-actions";
 import { enableOrgRulesetWorkflowClientAction } from "../../features/provider-setup/adapters/actions/org-ruleset-actions";
-import { saveWorkspaceReviewConfigClientAction } from "../../features/provider-setup/adapters/actions/review-config-actions";
 import { setHostedRepositorySessionSourceClientAction } from "../../features/codex-oauth-rotating/adapters/actions/repository-session-source-actions";
 import {
   importHostedPoolAccountClientAction,
@@ -45,10 +41,6 @@ import {
   isSetupRecoveryIssue,
 } from "../../features/repository/public";
 import type { ReviewModelOption } from "../../features/provider-catalog/server";
-import {
-  FormSubmitButton,
-  DashboardActionForm,
-} from "../../features/dashboard-mutations/ui";
 import { DashboardInstallRequestToast } from "../../features/source-connections/ui";
 import { ProvidersHubNav } from "../../features/dashboard-navigation/ui";
 import {
@@ -82,7 +74,8 @@ import {
 } from "./workspace-provider-summaries";
 import { DashboardSectionHeader } from "./dashboard-section-header";
 import { RepositoryTable } from "./repository-table";
-import { outboxFailureHeadline, SupportMetric } from "./workspace-diagnostics";
+import { WorkspaceDiagnostics } from "./workspace-diagnostics";
+import { WorkspacePolicySection } from "./workspace-policy-section";
 import { WorkspaceActionNotice } from "./workspace-action-notice";
 import { ProviderUsageSection } from "./provider-usage-section";
 export { listDashboardRepositoryAccess } from "../../features/repository/server";
@@ -126,8 +119,6 @@ export function WorkspaceCard({
     providerSetup,
     gatewayReadiness,
     repositoryConfigs,
-    outboxFailures,
-    supportDiagnostics,
     orgRuleset,
     hostedPool,
     repositoryScan = null,
@@ -550,66 +541,14 @@ export function WorkspaceCard({
         ) : null}
 
         {selectedSection === "policy" ? (
-          <section className="space-y-5">
-            {hasWorkspaceWideAccess ? (
-              <>
-                <p className="max-w-3xl text-sm leading-6 text-slate-400">
-                  Repositories without a provider of their own review with the
-                  default provider and these settings. A repository can override
-                  both from its row in Repositories.
-                </p>
-                <p
-                  className="text-sm text-slate-300"
-                  aria-label="Default review provider"
-                >
-                  {(defaultSummary.profiles?.length ?? 0) > 1
-                    ? `Default reviewers: ${defaultSummary.profiles!.map((profile) => (profile ? providerLabelWithModel(profile) : "Unavailable reviewer")).join("; ")}`
-                    : defaultSummary.profile
-                      ? `Default provider: ${providerLabelWithModel(defaultSummary.profile)}`
-                      : defaultSummary.source === "unreadable"
-                        ? "Default provider unavailable: saved settings use a retired format."
-                        : "No default provider selected."}
-                </p>
-                <a
-                  className="inline-block text-sm text-cyan-200 underline"
-                  href={dashboardSectionHref("providers", workspaceKey)}
-                >
-                  Manage providers and workspace default
-                </a>
-                <WorkspaceReviewSettingsForm
-                  saveWorkspaceReviewConfig={
-                    saveWorkspaceReviewConfigClientAction
-                  }
-                  workspaceId={workspace.id}
-                  expectedVersion={data.reviewConfigExpectedVersion}
-                  settings={workspaceSettings}
-                  providerCount={
-                    // A fallback roster runs one reviewer at a time, so the
-                    // parallel limits do not apply to it.
-                    data.workspacePolicy &&
-                    reviewProviderModeOf(data.workspacePolicy) === "fallback"
-                      ? 1
-                      : (data.workspacePolicy?.providers?.length ?? 1)
-                  }
-                  primaryAuthMode={defaultSummary.profile?.authMode}
-                  contextConnections={contextConnections}
-                  mutationsEnabled={mutationsEnabled}
-                  submitLabel={
-                    data.reviewConfigStatus === "resave_required" &&
-                    data.workspacePolicy === null
-                      ? "Replace retired settings"
-                      : undefined
-                  }
-                />
-              </>
-            ) : (
-              <p className="max-w-3xl text-sm leading-6 text-slate-400">
-                Workspace owners and admins manage the default provider and
-                workspace settings. You can change the provider and settings of
-                repositories you maintain from their rows in Repositories.
-              </p>
-            )}
-          </section>
+          <WorkspacePolicySection
+            data={data}
+            workspaceSettings={workspaceSettings}
+            defaultSummary={defaultSummary}
+            workspaceKey={workspaceKey}
+            contextConnections={contextConnections}
+            mutationsEnabled={mutationsEnabled}
+          />
         ) : null}
 
         {selectedSection === "repositories" &&
@@ -633,186 +572,14 @@ export function WorkspaceCard({
         ) : null}
 
         {selectedSection === "diagnostics" ? (
-          <>
-            <div className="rounded-[1.5rem] border border-cyan-200/10 bg-slate-950/60 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]">
-              <div className="mb-3 flex flex-wrap items-center gap-2">
-                <Badge tone={workspaceHealth.tone}>Readiness</Badge>
-                <span className="text-xs uppercase tracking-[0.16em] text-slate-400">
-                  {workspaceHealth.ready} ready / {workspaceHealth.settingUp}{" "}
-                  setting up / {workspaceHealth.attention} attention /{" "}
-                  {workspaceHealth.notSetUp} not set up
-                </span>
-              </div>
-              <p className="text-sm leading-6 text-slate-300">
-                This is metadata-only repository health. It does not include
-                code, diffs, prompts, or provider output.
-              </p>
-            </div>
-
-            {supportDiagnostics ? (
-              <div className="rounded-[1.5rem] border border-magenta-300/20 bg-fuchsia-400/10 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]">
-                <div className="mb-3 flex flex-wrap items-center gap-2">
-                  <Badge tone="accent">Support diagnostics</Badge>
-                  <span className="text-xs uppercase tracking-[0.16em] text-slate-400">
-                    metadata only / no code, diffs, prompts, or secrets
-                  </span>
-                </div>
-                <div className="grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-6">
-                  <SupportMetric
-                    label="Repositories"
-                    value={`${supportDiagnostics.repositoryCounts.selected}/${supportDiagnostics.repositoryCounts.total}`}
-                    hint={`${supportDiagnostics.repositoryCounts.notConfigured} missing workflow`}
-                  />
-                  <SupportMetric
-                    label="Provider"
-                    value={`${supportDiagnostics.providerCounts.configured} configured`}
-                    hint={`${supportDiagnostics.providerCounts.missing + supportDiagnostics.providerCounts.staleOrInvalid} need setup`}
-                  />
-                  <SupportMetric
-                    label="Outbox"
-                    value={`${supportDiagnostics.outboxCounts.deadLetter} dead-letter`}
-                    hint={`${supportDiagnostics.outboxCounts.pending} pending`}
-                  />
-                  <SupportMetric
-                    label="Workflow PRs"
-                    value={`${supportDiagnostics.workflowProvisioningCounts.setup_pr_open ?? 0} open`}
-                    hint={`${supportDiagnostics.workflowProvisioningCounts.failed ?? 0} failed`}
-                  />
-                  <SupportMetric
-                    label="Action runs"
-                    value={`${supportDiagnostics.actionRunCounts.repositoriesWithReports} reports`}
-                    hint={`${supportDiagnostics.actionRunCounts.criticalFindings} critical / ${supportDiagnostics.actionRunCounts.inlineComments} inline`}
-                  />
-                  <SupportMetric
-                    label="Previous memory"
-                    value={`${supportDiagnostics.memoryCounts.items.total} retained records`}
-                    hint="Kept for migration review"
-                  />
-                </div>
-                {supportDiagnostics.recentAuditActions.length > 0 ? (
-                  <p className="mt-3 text-xs leading-5 text-slate-400">
-                    Recent audit actions:{" "}
-                    {supportDiagnostics.recentAuditActions
-                      .slice(0, 4)
-                      .join(", ")}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
-
-            {hasWorkspaceWideAccess ? (
-              <>
-                <div className="rounded-[1.5rem] border border-cyan-200/10 bg-slate-950/60 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]">
-                  <div className="mb-3 flex flex-wrap items-center gap-2">
-                    <Badge
-                      tone={outboxFailures.length > 0 ? "warning" : "success"}
-                    >
-                      Operational queue
-                    </Badge>
-                    <span className="text-xs uppercase tracking-[0.16em] text-slate-400">
-                      dead letters / retries
-                    </span>
-                  </div>
-                  {outboxFailures.length === 0 ? (
-                    <p className="text-sm leading-6 text-slate-400">
-                      No stuck or failed background events for this workspace.
-                    </p>
-                  ) : (
-                    <div className="grid gap-3">
-                      {outboxFailures.map((event) => (
-                        <div
-                          key={event.id}
-                          className="grid gap-3 rounded-lg border border-amber-200/10 bg-amber-300/10 p-3 md:grid-cols-[1fr_auto]"
-                        >
-                          <div>
-                            <p className="text-sm font-semibold text-amber-50">
-                              {event.type}@v{event.version} / {event.status}
-                            </p>
-                            <p className="mt-1 text-xs leading-5 text-slate-300">
-                              Attempts {event.attempts}/{event.maxAttempts}
-                              {event.lastErrorCode
-                                ? ` - ${event.lastErrorCode}`
-                                : ""}
-                            </p>
-                            {event.safeLastErrorSummary ? (
-                              <details className="mt-1">
-                                <summary className="cursor-pointer text-xs font-semibold text-slate-300">
-                                  {outboxFailureHeadline(event.lastErrorCode)}
-                                </summary>
-                                <p className="mt-1 text-xs leading-5 text-slate-400">
-                                  {event.safeLastErrorSummary}
-                                </p>
-                              </details>
-                            ) : null}
-                            <p className="mt-1 text-[11px] uppercase tracking-[0.14em] text-slate-500">
-                              Updated {event.updatedAt.toISOString()}
-                            </p>
-                          </div>
-                          <DashboardActionForm
-                            action={retryOutboxEventClientAction}
-                            fallbackParams={{
-                              error: "dashboard_action_failed",
-                              workspace: workspace.id,
-                              section: "diagnostics",
-                            }}
-                            className="self-center"
-                          >
-                            <input
-                              type="hidden"
-                              name="workspaceId"
-                              value={workspace.id}
-                            />
-                            <input
-                              type="hidden"
-                              name="eventId"
-                              value={event.id}
-                            />
-                            <FormSubmitButton
-                              variant="outline"
-                              size="sm"
-                              disabled={
-                                !mutationsEnabled ||
-                                event.status !== "dead_letter"
-                              }
-                              idleLabel="Retry"
-                              pendingLabel="Retrying..."
-                            />
-                          </DashboardActionForm>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="rounded-[1.5rem] border border-cyan-200/10 bg-slate-950/60 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]">
-                  <p className="mb-3 text-xs uppercase tracking-[0.16em] text-cyan-100">
-                    Recent audit
-                  </p>
-                  {workspace.auditEvents.length === 0 ? (
-                    <p className="text-sm text-slate-400">
-                      No audit events yet.
-                    </p>
-                  ) : (
-                    <ul className="space-y-2 text-sm text-slate-300">
-                      {workspace.auditEvents.map((event) => (
-                        <li
-                          key={`${event.action}-${event.targetType}-${event.createdAt.toISOString()}`}
-                          className="flex flex-wrap items-center justify-between gap-2"
-                        >
-                          <span>
-                            {event.action} by {event.actor}
-                          </span>
-                          <span className="text-xs text-slate-500">
-                            {event.createdAt.toISOString()}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </>
-            ) : null}
-          </>
+          <WorkspaceDiagnostics
+            workspace={workspace}
+            workspaceHealth={workspaceHealth}
+            supportDiagnostics={data.supportDiagnostics}
+            outboxFailures={data.outboxFailures}
+            hasWorkspaceWideAccess={hasWorkspaceWideAccess}
+            mutationsEnabled={mutationsEnabled}
+          />
         ) : null}
       </div>
     </>

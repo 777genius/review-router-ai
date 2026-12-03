@@ -6029,6 +6029,12 @@
       "kind": "composition",
       "target": "src/composition/dashboard-workspace/workspace-action-notice.tsx"
     },
+    "src/composition/dashboard-workspace/workspace-policy-section.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/workspace-policy-section.tsx"
+    },
     "src/composition/dashboard-workspace/workspace-diagnostics.tsx": {
       "feature": null,
       "sub": null,
