@@ -1925,6 +1925,24 @@
       "kind": "module",
       "target": "src/features/codex-oauth-rotating/adapters/server/dashboard-setup-provisioning.ts"
     },
+    "src/features/context-tools/adapters/inbound-http/context-tools-connection-test-route.ts": {
+      "feature": "context-tools",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/context-tools/adapters/inbound-http/context-tools-connection-test-route.ts"
+    },
+    "src/features/context-tools/adapters/inbound-http/context-tools-import-route.ts": {
+      "feature": "context-tools",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/context-tools/adapters/inbound-http/context-tools-import-route.ts"
+    },
+    "src/features/context-tools/adapters/inbound-http/context-tools-route.ts": {
+      "feature": "context-tools",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/context-tools/adapters/inbound-http/context-tools-route.ts"
+    },
     "src/features/context-tools/interface/components/context-tools-page.tsx": {
       "feature": "context-tools",
       "sub": null,
