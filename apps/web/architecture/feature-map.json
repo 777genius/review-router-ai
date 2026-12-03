@@ -2056,6 +2056,24 @@
       "kind": "module",
       "target": "src/features/repository/application/repository-setup-state.ts"
     },
+    "src/features/repository/adapters/actions/installation-sync-actions.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/adapters/actions/installation-sync-actions.ts"
+    },
+    "src/features/repository/adapters/actions/outbox-retry-actions.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/adapters/actions/outbox-retry-actions.ts"
+    },
+    "src/features/repository/adapters/actions/repository-access-actions.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/adapters/actions/repository-access-actions.ts"
+    },
     "src/features/repository/application/org-ruleset-copy.ts": {
       "feature": "repository",
       "sub": null,

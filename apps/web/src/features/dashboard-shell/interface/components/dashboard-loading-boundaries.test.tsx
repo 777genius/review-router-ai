@@ -245,6 +245,21 @@ vi.mock(
 vi.mock("../../../../../app/dashboard/actions", () => ({
   setHostedRepositorySessionSourceClientAction: vi.fn(),
 }));
+vi.mock(
+  "../../../repository/adapters/actions/repository-access-actions",
+  () => ({
+    refreshRepositoryAccessClientAction: vi.fn(),
+  }),
+);
+vi.mock("../../../repository/adapters/actions/outbox-retry-actions", () => ({
+  retryOutboxEventClientAction: vi.fn(),
+}));
+vi.mock(
+  "../../../repository/adapters/actions/installation-sync-actions",
+  () => ({
+    requestInstallationSyncClientAction: vi.fn(),
+  }),
+);
 vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: () => ({
     providerSetupState: { findMany: fixtures.spies.providerSetup },

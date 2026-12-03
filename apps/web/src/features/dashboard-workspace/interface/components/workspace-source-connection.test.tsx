@@ -19,9 +19,12 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 
-vi.mock("../../../../../app/dashboard/actions", () => ({
-  requestInstallationSyncClientAction: vi.fn(async () => ({ params: {} })),
-}));
+vi.mock(
+  "../../../repository/adapters/actions/installation-sync-actions",
+  () => ({
+    requestInstallationSyncClientAction: vi.fn(async () => ({ params: {} })),
+  }),
+);
 
 afterEach(() => {
   cleanup();

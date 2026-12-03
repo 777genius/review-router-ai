@@ -126,11 +126,9 @@ import {
   readGatewayReviewV2RepositoryReadiness,
   type GatewayReviewV2RepositoryReadiness,
 } from "../../src/features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning";
-import {
-  refreshRepositoryAccessClientAction,
-  retryOutboxEventClientAction,
-  setHostedRepositorySessionSourceClientAction,
-} from "./actions";
+import { refreshRepositoryAccessClientAction } from "../../src/features/repository/adapters/actions/repository-access-actions";
+import { retryOutboxEventClientAction } from "../../src/features/repository/adapters/actions/outbox-retry-actions";
+import { setHostedRepositorySessionSourceClientAction } from "./actions";
 import {
   importHostedPoolAccountClientAction,
   pollHostedPoolDeviceLoginClientAction,

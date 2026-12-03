@@ -50,11 +50,6 @@ import { contextToolsWorkflowSecrets } from "../../src/features/context-tools/ad
 import { revalidatePath } from "next/cache";
 import { recordAuditEvent } from "@reviewrouter/features-audit-log";
 import { PrismaAuditLogRepository } from "@reviewrouter/features-audit-log/composition";
-import { OutboxInstallationSyncRequester } from "@reviewrouter/features-github-installations";
-import {
-  PrismaOutboxEventRepository,
-  retryDeadLetterOutboxEvent,
-} from "@reviewrouter/features-outbox";
 import {
   OctokitOrgRulesetSetupGateway,
   PrismaOrgRulesetProvisioningRepository,
@@ -88,16 +83,12 @@ import {
 } from "@reviewrouter/features-provider-setup";
 import { PostgresLeaseLock } from "@reviewrouter/platform-locks";
 import {
-  asDashboardGitHubActor,
   assertDashboardMutationAllowed,
   assertDashboardRepositoryConfigMutationAllowed,
   assertDashboardRepositoryMutationAllowed,
   createGitHubAppInstallationOctokit,
   createGitHubUserOctokit,
   dashboardMutationAccessAuditMetadata,
-  getDashboardSignedInActor,
-  getDashboardWorkspaceScope,
-  repositoryAccessRefreshErrorCode,
 } from "../../src/features/workspace-access/adapters/server/dashboard-mutations";
 import { createDashboardRateLimitPolicy } from "../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits";
 import {
@@ -106,7 +97,6 @@ import {
   assertRepositoryConfigMutable,
   loadDashboardRepository,
 } from "../../src/features/repository/adapters/server/dashboard-repository-guards";
-import { refreshGitHubUserRepositoryAccess } from "../../src/features/workspace-access/adapters/server/github-user-repository-access";
 import { getPrisma } from "../../src/platform/database/prisma";
 import { inspectSetupPullRequest } from "../../src/features/workflow-provisioning/adapters/server/setup-pull-request-status";
 import {
@@ -124,7 +114,6 @@ import {
   providerSecretNamesForAuthMode,
   providerSetupStateForSecretCheckError,
   readFormString,
-  readOptionalFormString,
   readProviderSecretScope,
   readProviderSetupConfirmationMode,
   readProviderSetupSelection,
@@ -178,16 +167,6 @@ import {
   redirectAfterMutation,
 } from "../../src/features/dashboard-navigation/adapters/server/dashboard-mutation-navigation";
 import { workflowProvisioningOutcomeParams } from "../../src/features/dashboard-mutations/application/workflow-provisioning-outcome-params";
-
-export async function requestInstallationSyncAction(
-  formData: FormData,
-): Promise<never> {
-  const params = await requestInstallationSyncMutation(formData);
-
-  revalidateDashboard();
-  revalidatePath("/setup");
-  redirectAfterMutation(formData, params);
-}
 
 export async function setHostedRepositorySessionSourceClientAction(
   formData: FormData,
@@ -535,154 +514,6 @@ async function provisionPendingRepositoryOwnedWorkflow(input: {
         },
       ),
   );
-}
-
-export async function requestInstallationSyncClientAction(
-  formData: FormData,
-): Promise<{ readonly params: Record<string, string> }> {
-  const params = await requestInstallationSyncMutation(formData);
-
-  return { params };
-}
-
-async function requestInstallationSyncMutation(
-  formData: FormData,
-): Promise<Record<string, string>> {
-  const prisma = getPrisma();
-  const githubInstallationId = readFormString(formData, "githubInstallationId");
-  const workspaceId = readFormString(formData, "workspaceId");
-  let params: Record<string, string>;
-
-  try {
-    const installation = await prisma.gitHubInstallation.findUnique({
-      where: { githubInstallationId: BigInt(githubInstallationId) },
-      select: { workspaceId: true, accountLogin: true },
-    });
-    if (!installation || installation.workspaceId !== workspaceId) {
-      throw new Error("installation_not_found");
-    }
-
-    const actor = await assertDashboardMutationAllowed(workspaceId);
-    await assertDashboardEntitlement({
-      prisma,
-      workspaceId,
-      actor: actor.actor,
-      feature: "repository_dashboard",
-    });
-    await createDashboardRateLimitPolicy(prisma).assertInstallationSyncAllowed({
-      workspaceId,
-      githubInstallationId,
-    });
-    const clockNow = new Date();
-    const deliveryBucket = Math.floor(clockNow.getTime() / 60_000);
-
-    const result = await new PostgresLeaseLock(prisma).withLock(
-      `installation:${githubInstallationId}:sync-request`,
-      30_000,
-      async () => {
-        const syncRequester = new OutboxInstallationSyncRequester(
-          new PrismaOutboxEventRepository(prisma),
-        );
-        return syncRequester.requestInstallationSync({
-          githubInstallationId,
-          deliveryId: `dashboard-${githubInstallationId}-${deliveryBucket}`,
-          reason: "manual_dashboard_sync",
-          occurredAt: clockNow,
-        });
-      },
-    );
-
-    await recordAuditEvent(
-      {
-        workspaceId,
-        actor: actor.actor,
-        action: "installation.sync_requested",
-        targetType: "github_installation",
-        targetId: githubInstallationId,
-        metadata: {
-          source: "dashboard",
-          created: result.created,
-          accountLogin: installation.accountLogin,
-        },
-      },
-      { auditLog: new PrismaAuditLogRepository(prisma) },
-    );
-
-    params = {
-      notice: result.created ? "sync_requested" : "sync_already_requested",
-      workspace: workspaceId,
-      section: "repositories",
-    };
-  } catch (error) {
-    params = {
-      error: safeDashboardErrorCode(error),
-      workspace: workspaceId,
-      section: "repositories",
-    };
-  }
-
-  return params;
-}
-
-export async function refreshRepositoryAccessAction(
-  formData: FormData,
-): Promise<never> {
-  const params = await refreshRepositoryAccessMutation(formData);
-
-  revalidateDashboard();
-  redirectWithParams(params);
-}
-
-export async function refreshRepositoryAccessClientAction(
-  formData: FormData,
-): Promise<{ readonly params: Record<string, string> }> {
-  const params = await refreshRepositoryAccessMutation(formData);
-
-  return { params };
-}
-
-async function refreshRepositoryAccessMutation(
-  formData: FormData,
-): Promise<Record<string, string>> {
-  const prisma = getPrisma();
-  let params: Record<string, string>;
-
-  try {
-    const actor = await getDashboardSignedInActor();
-    if (!actor) {
-      throw new Error("dashboard_mutation_requires_sign_in");
-    }
-    const githubActor = asDashboardGitHubActor(actor);
-    if (!githubActor) {
-      throw new Error("github_user_identity_required");
-    }
-    await createDashboardRateLimitPolicy(
-      prisma,
-    ).assertRepositoryAccessRefreshAllowed({ userId: githubActor.userId });
-    const workspaceScope = await getDashboardWorkspaceScope();
-    const result = await refreshGitHubUserRepositoryAccess({
-      prisma,
-      actor: githubActor,
-      excludedWorkspaceIds:
-        workspaceScope.kind === "workspace_ids"
-          ? workspaceScope.workspaceIds
-          : [],
-    });
-    if (result.status !== "ready") {
-      throw new Error(repositoryAccessRefreshErrorCode(result));
-    }
-
-    params = { notice: "repository_access_refreshed" };
-  } catch (error) {
-    params = { error: safeDashboardErrorCode(error) };
-  }
-
-  const workspace = readOptionalFormString(formData, "workspace");
-  const section = readOptionalFormString(formData, "section");
-  if (workspace) params.workspace = workspace;
-  if (section) params.section = section;
-
-  return params;
 }
 
 export async function createSetupPullRequestAction(
@@ -2865,79 +2696,6 @@ async function saveRepositoryReviewSettingsMutation(
         : "repository_review_config_saved",
       repository: repository.fullName,
       version: String(saved.version),
-    };
-  } catch (error) {
-    params = { error: safeDashboardErrorCode(error) };
-  }
-
-  return params;
-}
-
-export async function retryOutboxEventAction(
-  formData: FormData,
-): Promise<never> {
-  const params = await retryOutboxEventMutation(formData);
-
-  revalidateDashboard();
-  redirectWithParams(params);
-}
-
-export async function retryOutboxEventClientAction(
-  formData: FormData,
-): Promise<{ readonly params: Record<string, string> }> {
-  const params = await retryOutboxEventMutation(formData);
-
-  return { params };
-}
-
-async function retryOutboxEventMutation(
-  formData: FormData,
-): Promise<Record<string, string>> {
-  const prisma = getPrisma();
-  const workspaceId = readFormString(formData, "workspaceId");
-  const eventId = readFormString(formData, "eventId");
-  let params: Record<string, string>;
-
-  try {
-    const actor = await assertDashboardMutationAllowed(workspaceId);
-    await assertDashboardEntitlement({
-      prisma,
-      workspaceId,
-      actor: actor.actor,
-      feature: "repository_dashboard",
-    });
-    await createDashboardRateLimitPolicy(prisma).assertOutboxRetryAllowed({
-      workspaceId,
-      eventId,
-    });
-    const outbox = new PrismaOutboxEventRepository(prisma);
-    const result = await new PostgresLeaseLock(prisma).withLock(
-      `outbox:${eventId}:retry`,
-      30_000,
-      async () =>
-        retryDeadLetterOutboxEvent(
-          { workspaceId, eventId },
-          { outbox, clock: { now: () => new Date() } },
-        ),
-    );
-
-    await recordAuditEvent(
-      {
-        workspaceId,
-        actor: actor.actor,
-        action: "outbox.retry_requested",
-        targetType: "outbox_event",
-        targetId: eventId,
-        metadata: { result },
-      },
-      { auditLog: new PrismaAuditLogRepository(prisma) },
-    );
-
-    params = {
-      notice:
-        result.status === "queued"
-          ? "outbox_retry_queued"
-          : `outbox_retry_${result.status}`,
     };
   } catch (error) {
     params = { error: safeDashboardErrorCode(error) };

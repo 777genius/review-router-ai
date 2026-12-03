@@ -13,14 +13,14 @@ import type {
   RepositoryScanInstallation,
   RepositoryScanSnapshot,
 } from "../../application/repository-scan-model";
-import { requestInstallationSyncClientAction } from "../../../../../app/dashboard/actions";
+import { requestInstallationSyncClientAction } from "../../adapters/actions/installation-sync-actions";
 import { RepositoryScanStatus } from "./repository-scan-status";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
-vi.mock("../../../../../app/dashboard/actions", () => ({
+vi.mock("../../adapters/actions/installation-sync-actions", () => ({
   requestInstallationSyncClientAction: vi.fn(async () => ({
     params: { notice: "sync_requested", workspace: "workspace-1" },
   })),
