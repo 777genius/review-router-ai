@@ -2177,6 +2177,12 @@
       "kind": "module",
       "target": "src/features/repository/application/repository-setup-copy.ts"
     },
+    "src/features/repository/interface/components/setup-page.tsx": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/interface/components/setup-page.tsx"
+    },
     "src/features/review-history/adapters/history-api.ts": {
       "feature": "review-history",
       "sub": null,

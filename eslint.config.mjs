@@ -26,7 +26,7 @@ const webMaxLinesCeilings = {
   "apps/web/src/features/review-skills/interface/components/review-skills-library.tsx": 816,
   "apps/web/src/features/review-skills/interface/components/skill-catalog-dialog.tsx": 779,
   "apps/web/src/features/account-gateway/features/personal/interface/components/workspace-personal-accounts.tsx": 644,
-  "apps/web/app/setup/page.tsx": 688,
+  "apps/web/src/features/repository/interface/components/setup-page.tsx": 678,
   "apps/web/src/features/memory/interface/components/memory-knowledge-screen.tsx": 859,
   "apps/web/src/features/provider-setup/application/provider-setup-model.ts": 631,
   "apps/web/src/features/account-gateway/adapters/server/account-gateway-accounts.ts": 2530,
