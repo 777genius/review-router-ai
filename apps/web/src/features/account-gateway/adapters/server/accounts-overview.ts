@@ -18,7 +18,7 @@ import {
 import { ProviderAccountError } from "@reviewrouter/features-provider-accounts";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import * as c from "@agent-teams/account-gateway/contracts";
-import { readWorkspaceAccountUsage } from "../../../account-metadata/adapters/server/account-usage";
+import { readWorkspaceAccountUsage } from "../../../account-metadata/server";
 
 import { type AccountUsageView } from "../../../account-metadata/public";
 import type {

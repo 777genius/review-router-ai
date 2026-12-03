@@ -10,10 +10,12 @@ import {
 } from "./account-gateway-accounts";
 import { getDashboardSignedInActor } from "../../../workspace-access/server";
 import { createGatewayModelAccountOptions } from "./gateway-model-account-options";
-import { productionPersonalAccounts } from "../../features/personal/adapters/server/personal-account-composition";
+import { productionPersonalAccounts } from "../../features/personal/server";
 import { getPrisma } from "../../../../platform/database/prisma";
-import { createAccountMetadataService } from "../../../account-metadata/adapters/server/account-metadata-service";
-import { accountMetadataReader } from "../../../account-metadata/adapters/server/account-metadata-sdk-reader";
+import {
+  createAccountMetadataService,
+  accountMetadataReader,
+} from "../../../account-metadata/server";
 
 /** Model selection also works for organization bindings with sharing disabled.
  * Reuses only the existing deployment management role in that mode. */

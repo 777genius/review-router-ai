@@ -7,9 +7,9 @@ import {
 } from "../../../provider-catalog/ui";
 import { dashboardSectionHref } from "../../../dashboard-navigation/public";
 import { formatAccountTypeLabel } from "../../../source-connections/public";
-import { latestInstallationPerAccount } from "../../../source-connections/server";
 import { RepositoryScanRequestForm } from "../../../repository/ui";
 import type { repositoryScanKey } from "../../../repository/ui";
+import { latestInstallationPerAccount } from "../../../source-connections/public";
 
 export type WorkspaceSourceInstallation = {
   readonly accountLogin: string;

@@ -17,7 +17,7 @@ import {
   type CodexRuntimeMigrationGitHubRequest,
 } from "./codex-runtime-migration-github";
 import { exchangeCodexRuntimeMigration } from "./codex-runtime-migration-exchange";
-import { ProviderApiKeyGitHubGateway } from "../../../provider-setup/adapters/server/provider-api-key-github-gateway";
+import { ProviderApiKeyGitHubGateway } from "../../../provider-setup/server";
 import {
   resolveCodexRotatingPublicWebUrl,
   resolveCodexRotatingSeedScriptDescriptor,

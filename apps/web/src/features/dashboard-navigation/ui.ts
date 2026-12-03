@@ -3,7 +3,7 @@ export {
   DashboardSectionTabs,
   ProvidersHubNav,
 } from "./interface/components/dashboard-section-tabs";
-export type {
-  DashboardWorkspace,
-  DashboardWorkspaceSummary,
+export {
+  DashboardSectionNav,
+  WorkspaceSwitcher,
 } from "./interface/components/dashboard-workspace-navigation";

@@ -150,8 +150,6 @@ export { listDashboardRepositoryAccess } from "../../features/repository/server"
 import {
   loadOrganizationSecretPolicy,
   getGitHubAppInstallUrl,
-  buildPendingOrganizationInstallRequest,
-  latestInstallationPerAccount,
 } from "../../features/source-connections/server";
 import {
   loadProviderListView,
@@ -249,7 +247,15 @@ import {
   RepositorySessionSourceSelector,
 } from "../../features/hosted-account-pool/ui";
 import { loadHostedPoolDashboardView } from "../../features/hosted-account-pool/server";
-import { buildInstallationSettingsUrl } from "../../features/source-connections/public";
+import {
+  buildInstallationSettingsUrl,
+  buildPendingOrganizationInstallRequest,
+  latestInstallationPerAccount,
+  selectDashboardWorkspace,
+  dashboardWorkspaceUrlKey,
+  type DashboardWorkspace,
+  type DashboardWorkspaceSummary,
+} from "../../features/source-connections/public";
 import {
   SourceProviderLabel,
   SourceProviderLogo,
@@ -261,12 +267,6 @@ import {
   DashboardShellSnapshot,
 } from "../../features/dashboard-shell/server";
 import { DashboardSectionLoading } from "../../features/dashboard-shell/ui";
-import {
-  selectDashboardWorkspace,
-  dashboardWorkspaceUrlKey,
-  type DashboardWorkspace,
-  type DashboardWorkspaceSummary,
-} from "../../features/dashboard-navigation/server";
 import {
   type GatewayAgentProfileOption,
   type AccountsPage,

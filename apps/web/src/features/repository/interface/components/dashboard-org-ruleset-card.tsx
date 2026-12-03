@@ -3,10 +3,6 @@ import {
   defaultOrgRulesetSourceRepositoryName,
   type OrgRulesetProvisioningRecord,
 } from "@reviewrouter/features-org-ruleset-provisioning";
-import {
-  dashboardWorkspaceUrlKey,
-  type DashboardWorkspace,
-} from "../../../source-connections/server";
 import { dashboardSectionHref } from "../../../dashboard-navigation/public";
 import { buildInstallationSettingsUrl } from "../../../source-connections/public";
 import {
@@ -20,6 +16,10 @@ import {
   type DashboardActionFormAction,
 } from "../../../dashboard-mutations/ui";
 import { GitHubAppInstallPermissionDialog } from "../../../source-connections/ui";
+import {
+  dashboardWorkspaceUrlKey,
+  type DashboardWorkspace,
+} from "../../../source-connections/public";
 
 // Presentational server component; authorization remains in the existing Server Action.
 export function OrgRulesetAdvancedCard({

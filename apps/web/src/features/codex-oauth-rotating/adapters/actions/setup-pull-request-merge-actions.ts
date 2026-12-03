@@ -61,7 +61,7 @@ import { createCodexRotatingWriterSchemaPolicy } from "../server/codex-rotating-
 import { readFormString } from "../../../dashboard-mutations/public";
 import { safeDashboardErrorCode } from "../../../dashboard-mutations/public";
 import { createPrismaHostedPoolDashboardMutationPort } from "../../../hosted-account-pool/server";
-import { assertCodexRotatingReviewConfigAllowed } from "../../../provider-setup/adapters/server/dashboard-review-configuration-validation";
+import { assertCodexRotatingReviewConfigAllowed } from "../../../provider-setup/server";
 import { provisionGatewayReviewV2Repository } from "../../../account-gateway/server";
 import {
   resolveDashboardSetupBaseBranch,

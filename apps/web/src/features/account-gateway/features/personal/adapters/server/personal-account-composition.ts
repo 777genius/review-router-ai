@@ -14,9 +14,9 @@ import {
   accountLimitsReader,
   accountLimitsRefresher,
 } from "../../../limits/server";
-import { createAccountMetadataService } from "../../../../../account-metadata/adapters/server/account-metadata-service";
+import { createAccountMetadataService } from "../../../../../account-metadata/server";
 import type { AccountInventoryRead } from "../../../../server";
-import { accountMetadataReader } from "../../../../../account-metadata/adapters/server/account-metadata-sdk-reader";
+import { accountMetadataReader } from "../../../../../account-metadata/server";
 import { createAccountLifecycleReader } from "../../../lifecycle/server";
 import { createNativeConnectionConsumerControlClient } from "../../../native/server";
 import { createHash } from "node:crypto";

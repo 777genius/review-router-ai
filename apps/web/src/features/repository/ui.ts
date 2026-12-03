@@ -2,19 +2,20 @@ export { repositoryScanKey } from "./adapters/outbound-http/repository-scan-api"
 export {
   RepositorySelectionCheckbox,
   RepositorySelectionProvider,
+  RepositorySelectionToolbar,
   useRepositorySelection,
 } from "./interface/components/repository-action-selection";
 export { RepositoryFirstRunGuide } from "./interface/components/repository-first-run-guide";
+export type {
+  RepositoryPolicyActions,
+  RepositorySetupActions,
+} from "./interface/components/repository-form-actions";
 export { RepositoryLiveSearch } from "./interface/components/repository-live-search";
 export type { RepositorySearchIndexItem } from "./interface/components/repository-live-search";
 export {
   RepositoryPolicyEditor,
   WorkspaceReviewSettingsForm,
 } from "./interface/components/repository-policy-editor";
-export type {
-  RepositoryPolicyActions,
-  RepositorySetupActions,
-} from "./interface/components/repository-form-actions";
 export {
   RepositoryNameLink,
   RepositoryStarsBadge,

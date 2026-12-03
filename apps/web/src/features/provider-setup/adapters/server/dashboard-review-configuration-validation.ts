@@ -8,13 +8,13 @@ import {
 } from "@reviewrouter/features-review-config";
 import { isCodexRotatingOAuthAllowedForRepository } from "@reviewrouter/platform-config";
 import { assertDashboardContextSelectionAllowed } from "../../../context-tools/server";
-import { loadApprovedGatewayAgentProfiles } from "../../../account-gateway/adapters/server/gateway-agent-profile-options";
 import {
+  loadApprovedGatewayAgentProfiles,
   assertGatewayReviewAgentProfileContextAllowed,
   assertGatewayReviewConfigCatalogAllowed,
   assertGatewayReviewConfigSupported,
   type GatewaySelection,
-} from "../../../account-gateway/adapters/server/gateway-review-config-catalog";
+} from "../../../account-gateway/server";
 import type {
   AccountsResult,
   AccountView,
@@ -289,7 +289,7 @@ async function loadGatewayReviewProfiles(
   },
 ) {
   const { productionGatewayModelAccounts } =
-    await import("../../../account-gateway/adapters/server/gateway-model-account-composition");
+    await import("../../../account-gateway/server");
   let result: AccountsResult<{
     account: AccountView;
     profile: AccountProfileView;

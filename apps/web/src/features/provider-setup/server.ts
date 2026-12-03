@@ -20,7 +20,12 @@ export type {
   DashboardReadinessRepository,
   DashboardRepositoryReadiness,
 } from "./adapters/server/dashboard-repository-readiness";
-export { assertCodexRotatingProviderSetupAllowed } from "./adapters/server/dashboard-review-configuration-validation";
+export {
+  assertCodexRotatingOAuthRepositoryAllowed,
+  assertCodexRotatingProviderSetupAllowed,
+  assertCodexRotatingReviewConfigAllowed,
+} from "./adapters/server/dashboard-review-configuration-validation";
+export { ProviderApiKeyGitHubGateway } from "./adapters/server/provider-api-key-github-gateway";
 export { loadProviderListView } from "./adapters/server/provider-list-view";
 export { ProviderLine } from "./interface/components/provider-line";
 export type { ProviderLineSummary } from "./interface/components/provider-line";

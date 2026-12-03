@@ -63,8 +63,8 @@ import {
 import {
   createAccountMetadataService,
   type AccountMetadataService,
-} from "../../../account-metadata/adapters/server/account-metadata-service";
-import { accountMetadataReader } from "../../../account-metadata/adapters/server/account-metadata-sdk-reader";
+  accountMetadataReader,
+} from "../../../account-metadata/server";
 import type {
   AccountIntent,
   AccountOAuthBeginView,

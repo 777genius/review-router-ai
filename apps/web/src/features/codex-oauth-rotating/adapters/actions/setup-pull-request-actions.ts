@@ -62,8 +62,10 @@ import {
   safeDashboardErrorCode,
   workflowProvisioningOutcomeParams,
 } from "../../../dashboard-mutations/public";
-import { assertCodexRotatingReviewConfigAllowed } from "../../../provider-setup/adapters/server/dashboard-review-configuration-validation";
-import { dashboardReviewConfigurations } from "../../../provider-setup/adapters/server/dashboard-provider-selections";
+import {
+  assertCodexRotatingReviewConfigAllowed,
+  dashboardReviewConfigurations,
+} from "../../../provider-setup/server";
 import {
   resolveDashboardSetupBaseBranch,
   loadResolvedReviewRuntime,

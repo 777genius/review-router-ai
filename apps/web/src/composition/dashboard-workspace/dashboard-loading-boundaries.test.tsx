@@ -10,13 +10,13 @@ import {
   loadDashboardSectionData,
   WorkspaceCard,
 } from "./dashboard-workspace-page";
-import type { DashboardWorkspaceSummary } from "../../features/dashboard-navigation/ui";
 import type { EffectiveReviewConfiguration } from "@reviewrouter/features-review-config";
 
 import type {
   AccountsPage,
   AccountsResult,
 } from "../../features/account-gateway/public";
+import type { DashboardWorkspaceSummary } from "../../features/source-connections/public";
 
 vi.mock("next/navigation", async (importOriginal) => {
   const original = await importOriginal<typeof import("next/navigation")>();

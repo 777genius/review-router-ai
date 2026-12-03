@@ -1,7 +1,7 @@
-import { reviewBannerResponse } from "../../../src/features/repository/application/review-banner/v2.svg/banner";
+import { modernReviewBannerResponse } from "../../../src/features/repository/server";
 
 export const runtime = "nodejs";
 
 export function GET(request: Request): Response {
-  return reviewBannerResponse(request);
+  return modernReviewBannerResponse(request);
 }

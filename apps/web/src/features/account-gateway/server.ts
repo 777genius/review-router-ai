@@ -13,9 +13,18 @@ export {
   loadDashboardGatewayAccounts,
   loadDashboardPersonalAccounts,
 } from "./adapters/server/dashboard-gateway-accounts";
-export { loadGatewayAgentProfileOptions } from "./adapters/server/gateway-agent-profile-options";
+export {
+  loadApprovedGatewayAgentProfiles,
+  loadGatewayAgentProfileOptions,
+} from "./adapters/server/gateway-agent-profile-options";
 export { createConnectionProbeHandler } from "./adapters/server/gateway-connection-probe-http";
 export { productionGatewayModelAccounts } from "./adapters/server/gateway-model-account-composition";
+export {
+  assertGatewayReviewAgentProfileContextAllowed,
+  assertGatewayReviewConfigCatalogAllowed,
+  assertGatewayReviewConfigSupported,
+} from "./adapters/server/gateway-review-config-catalog";
+export type { GatewaySelection } from "./adapters/server/gateway-review-config-catalog";
 export {
   gatewayReviewV2AuthorizationState,
   isGatewayReviewV2RepositoryReady,

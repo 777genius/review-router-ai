@@ -12,6 +12,9 @@ import {
 import {
   RepositorySetupProgressPanel,
   type RepositorySetupActions,
+  RepositorySelectionCheckbox,
+  RepositorySelectionProvider,
+  RepositorySelectionToolbar,
 } from "../../../repository/ui";
 import { ProviderLine, type ProviderLineSummary } from "./provider-line";
 import { providerSetupQueryKeys } from "../../adapters/outbound-http/provider-setup-api";
@@ -20,11 +23,6 @@ import {
   type ProviderSetupRepositoryContext,
 } from "./provider-setup-dialog";
 import { BulkProviderSetupAction } from "./repository-selection";
-import {
-  RepositorySelectionCheckbox,
-  RepositorySelectionProvider,
-  RepositorySelectionToolbar,
-} from "../../../repository/interface/components/repository-action-selection";
 import type {
   AccountsPage,
   AccountsResult,

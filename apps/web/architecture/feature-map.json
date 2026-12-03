@@ -1627,12 +1627,6 @@
       "kind": "route",
       "target": "app/review-banner/v1.svg/route.ts"
     },
-    "app/review-banner/v2.svg/banner.ts": {
-      "feature": "repository",
-      "sub": null,
-      "kind": "module",
-      "target": "src/features/repository/application/review-banner/v2.svg/banner.ts"
-    },
     "app/review-banner/v2.svg/route.ts": {
       "feature": "repository",
       "sub": null,
@@ -2889,7 +2883,7 @@
       "feature": "source-connections",
       "sub": null,
       "kind": "module",
-      "target": "src/features/source-connections/adapters/server/dashboard-app-install-request.ts"
+      "target": "src/features/source-connections/application/dashboard-app-install-request.ts"
     },
     "src/server/dashboard-codex-rotating-setup-readiness.ts": {
       "feature": "codex-oauth-rotating",
@@ -2937,7 +2931,7 @@
       "feature": "source-connections",
       "sub": null,
       "kind": "module",
-      "target": "src/features/source-connections/adapters/server/dashboard-organization-secret-policy.ts"
+      "target": "src/features/source-connections/application/dashboard-organization-secret-policy.ts"
     },
     "src/server/dashboard-principal.ts": {
       "feature": "auth",
@@ -3015,7 +3009,7 @@
       "feature": "source-connections",
       "sub": null,
       "kind": "module",
-      "target": "src/features/source-connections/adapters/server/dashboard-workspace-model.ts"
+      "target": "src/features/source-connections/application/dashboard-workspace-model.ts"
     },
     "src/server/dashboard-workspace-summaries.ts": {
       "feature": "dashboard-workspace",
@@ -4880,7 +4874,7 @@
       "feature": "source-connections",
       "sub": null,
       "kind": "test",
-      "target": "src/features/source-connections/adapters/server/dashboard-app-install-request.test.ts",
+      "target": "src/features/source-connections/application/dashboard-app-install-request.test.ts",
       "testHow": "stem"
     },
     "src/server/dashboard-codex-rotating-setup-readiness.test.ts": {
@@ -4908,7 +4902,7 @@
       "feature": "source-connections",
       "sub": null,
       "kind": "test",
-      "target": "src/features/source-connections/adapters/server/dashboard-organization-secret-policy.test.ts",
+      "target": "src/features/source-connections/application/dashboard-organization-secret-policy.test.ts",
       "testHow": "stem"
     },
     "src/server/dashboard-provider-setup-readiness.test.ts": {

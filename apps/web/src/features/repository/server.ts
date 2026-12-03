@@ -17,6 +17,9 @@ export { loadRepositoryScanSnapshot } from "./adapters/server/repository-scan";
 export { buildRepositorySearchText } from "./adapters/server/repository-search";
 export { safeGitHubDashboardLink } from "./adapters/server/safe-dashboard-link";
 export { repositorySourceUrl } from "./application/repository-source-url";
-export { reviewBannerResponse } from "./application/review-banner/v1.svg/banner";
+export {
+  modernReviewBannerResponse,
+  reviewBannerResponse,
+} from "./application/review-banner/v1.svg/banner";
 export { OrgRulesetAdvancedCard } from "./interface/components/dashboard-org-ruleset-card";
 export { SetupPage } from "./interface/components/setup-page";

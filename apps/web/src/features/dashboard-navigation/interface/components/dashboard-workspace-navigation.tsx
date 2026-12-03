@@ -2,18 +2,8 @@ import {
   dashboardWorkspaceUrlKey,
   type DashboardWorkspace,
   type DashboardWorkspaceSummary,
-} from "../../../source-connections/adapters/server/dashboard-workspace-model";
-export {
-  filterVisibleDashboardWorkspaces,
-  selectDashboardWorkspace,
-  dashboardWorkspaceUrlKey,
-} from "../../../source-connections/adapters/server/dashboard-workspace-model";
-export type {
-  DashboardWorkspace,
-  DashboardWorkspaceSummary,
-} from "../../../source-connections/ui";
-export type { DashboardOrganizationSecretPolicy } from "../../../source-connections/ui";
-import type { PendingOrganizationInstallRequest } from "../../../source-connections/ui";
+  type PendingOrganizationInstallRequest,
+} from "../../../source-connections/public";
 import { ConnectSourceDialog } from "../../../source-connections/ui";
 import {
   DashboardWorkspaceTabs,

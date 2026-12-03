@@ -1,5 +1,5 @@
 import { createGitHubAppInstallationOctokit } from "../../../workspace-access/server";
-import { createOrganizationSecretPolicyLoader } from "./dashboard-organization-secret-policy";
+import { createOrganizationSecretPolicyLoader } from "../../application/dashboard-organization-secret-policy";
 
 /** GitHub App adapter. Cache policy and metadata parsing are tested in isolation. */
 export const loadOrganizationSecretPolicy =

@@ -4,7 +4,7 @@ import {
   repositoryScanStateOf,
   type RepositoryScanSnapshot,
 } from "../../application/repository-scan-model";
-import { latestInstallationPerAccount } from "../../../source-connections/server";
+import { latestInstallationPerAccount } from "../../../source-connections/public";
 
 /**
  * Repository scan progress of one workspace. Callers authorize workspace-wide

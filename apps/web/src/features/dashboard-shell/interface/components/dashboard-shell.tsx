@@ -8,7 +8,6 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { buildPendingOrganizationInstallRequest } from "../../../source-connections/adapters/server/dashboard-app-install-request";
 import { useNavigationFeedback } from "../../../site-chrome/ui";
 import { DashboardCollapsibleShell } from "./dashboard-collapsible-shell";
 import { DashboardSectionLoading } from "./dashboard-section-loading";
@@ -16,10 +15,13 @@ import { resolveDashboardSection } from "../../../dashboard-navigation/public";
 import {
   DashboardSectionNav,
   WorkspaceSwitcher,
+} from "../../../dashboard-navigation/ui";
+import {
   dashboardWorkspaceUrlKey,
   selectDashboardWorkspace,
   type DashboardWorkspaceSummary,
-} from "../../../dashboard-navigation/interface/components/dashboard-workspace-navigation";
+} from "../../../source-connections/public";
+import { buildPendingOrganizationInstallRequest } from "../../../source-connections/public";
 
 const DashboardShellContext = createContext<
   ((workspaces: readonly DashboardWorkspaceSummary[]) => void) | null
