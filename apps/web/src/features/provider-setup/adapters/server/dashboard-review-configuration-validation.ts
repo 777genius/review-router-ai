@@ -245,6 +245,19 @@ export function assertCodexRotatingOAuthRepositoryAllowed(input: {
   }
 }
 
+export function assertCodexRotatingProviderSetupAllowed(input: {
+  readonly providerSetup: {
+    readonly authMode: string;
+  };
+  readonly repositoryFullName: string;
+  readonly repositoryVisibility: string;
+}): void {
+  if (input.providerSetup.authMode !== "codex_subscription_oauth_rotating") {
+    return;
+  }
+  assertCodexRotatingOAuthRepositoryAllowed(input);
+}
+
 /** Model-only profile creation uses the same exact authorized binding catalog. */
 export async function assertDashboardGatewayProviderModelAllowed(
   workspaceId: string,

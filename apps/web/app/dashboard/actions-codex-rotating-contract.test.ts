@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 describe("dashboard rotating namespace activation contract", () => {
@@ -36,14 +36,9 @@ describe("dashboard rotating namespace activation contract", () => {
   });
 
   it("uses configured B only for a candidate and keeps an active namespace on verified A", () => {
-    const source = readFileSync(
-      new URL("./actions.ts", import.meta.url),
-      "utf8",
-    );
-    const helper = sliceBetween(
-      source,
+    const helper = declarationSource(
+      readDashboardActions(),
       "async function resolveCodexRotatingProvisioningActionRef",
-      "function readGitHubRepositoryIdentity",
     );
 
     expect(helper).toContain(
@@ -90,14 +85,9 @@ describe("dashboard rotating namespace activation contract", () => {
   });
 
   it("allows only the exact standard-to-isolated one-time workflow transition", () => {
-    const source = readFileSync(
-      new URL("./actions.ts", import.meta.url),
-      "utf8",
-    );
-    const helper = sliceBetween(
-      source,
+    const helper = declarationSource(
+      readDashboardActions(),
       "async function resolveCodexRotatingProvisioningActionRef",
-      "function readGitHubRepositoryIdentity",
     );
 
     expect(helper).toContain(
@@ -114,14 +104,9 @@ describe("dashboard rotating namespace activation contract", () => {
   });
 
   it("selects the isolated workflow only for a rotating setup attempt", () => {
-    const source = readFileSync(
-      new URL("./actions.ts", import.meta.url),
-      "utf8",
-    );
-    const confirmation = sliceBetween(
-      source,
+    const confirmation = declarationSource(
+      readDashboardActions(),
       "async function confirmSetupPullRequestMergedMutation",
-      "async function confirmProviderSecretSetupMutation",
     );
 
     expect(confirmation).toContain("workflowPath: true");
@@ -135,10 +120,7 @@ describe("dashboard rotating namespace activation contract", () => {
   });
 
   it("exhaustively routes production writer callsites through the application policy", () => {
-    const dashboard = readFileSync(
-      new URL("./actions.ts", import.meta.url),
-      "utf8",
-    );
+    const dashboard = readDashboardActions();
     const activation = readFileSync(
       new URL(
         "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation.ts",
@@ -166,7 +148,6 @@ describe("dashboard rotating namespace activation contract", () => {
         name: "hosted-to-repository dashboard provisioning",
         source: dashboard,
         start: "async function provisionPendingRepositoryOwnedWorkflow",
-        end: "function createHostedPoolDashboardMutationDependencies",
         markers: [
           "selectCodexRotatingWriterSchemaVersion",
           "codexRotatingWorkflowSchemaVersion: writerSchemaVersion",
@@ -176,7 +157,6 @@ describe("dashboard rotating namespace activation contract", () => {
         name: "dashboard setup readiness and provisioning",
         source: dashboard,
         start: "async function createSetupPullRequestMutation",
-        end: "async function confirmSetupPullRequestMergedMutation",
         markers: [
           "selectCodexRotatingWriterSchemaVersion",
           "isWorkflowSetupAlreadyCurrent(",
@@ -187,7 +167,6 @@ describe("dashboard rotating namespace activation contract", () => {
         name: "dashboard merge readiness and activation",
         source: dashboard,
         start: "async function confirmSetupPullRequestMergedMutation",
-        end: "async function confirmProviderSecretSetupMutation",
         markers: [
           "selectCodexRotatingWriterSchemaVersion",
           "writerSchemaPolicy",
@@ -198,7 +177,6 @@ describe("dashboard rotating namespace activation contract", () => {
         name: "dashboard provider activation",
         source: dashboard,
         start: "async function confirmProviderSecretSetupMutation",
-        end: "async function refusePausedMemoryMutation",
         markers: [
           "writerSchemaPolicy",
           "activateConfirmedCodexNamespaceAfterWorkflowMerge",
@@ -217,11 +195,10 @@ describe("dashboard rotating namespace activation contract", () => {
     ] as const;
 
     for (const callsite of writerCallsites) {
-      const callsiteSource = sliceBetween(
-        callsite.source,
-        callsite.start,
-        callsite.end,
-      );
+      const callsiteSource =
+        "end" in callsite
+          ? sliceBetween(callsite.source, callsite.start, callsite.end)
+          : declarationSource(callsite.source, callsite.start);
       for (const marker of callsite.markers) {
         expect(callsiteSource, callsite.name).toContain(marker);
       }
@@ -259,4 +236,43 @@ function sliceBetween(source: string, startAnchor: string, endAnchor: string) {
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
   return source.slice(start, end);
+}
+
+/**
+ * The dashboard server action modules and their shared setup helpers, so the
+ * callsite counts stay exhaustive over every dashboard action.
+ */
+function readDashboardActions(): string {
+  const features = new URL("../../src/features/", import.meta.url);
+  const modules = readdirSync(features, { recursive: true, encoding: "utf8" })
+    .map((path) => path.replaceAll("\\", "/"))
+    .filter(
+      (path) =>
+        /(?:^|\/)adapters\/actions\/[^/]+\.ts$/u.test(path) &&
+        !path.endsWith(".test.ts"),
+    )
+    .sort();
+  expect(modules.length).toBeGreaterThan(0);
+  return [
+    "../../app/dashboard/actions.ts",
+    "codex-oauth-rotating/adapters/server/dashboard-setup-provisioning.ts",
+    ...modules,
+  ]
+    .map((path) => readFileSync(new URL(path, features), "utf8"))
+    .join("\n");
+}
+
+/** One top-level declaration, from its anchor to the next top-level statement. */
+function declarationSource(source: string, anchor: string): string {
+  const start = source.indexOf(anchor);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(source.indexOf(anchor, start + anchor.length)).toBe(-1);
+  const next = source
+    .slice(start + anchor.length)
+    .search(
+      /\n(?:export |async function |function |type |const |let |class |interface |\/\/|\/\*)/u,
+    );
+  return next < 0
+    ? source.slice(start)
+    : source.slice(start, start + anchor.length + next);
 }

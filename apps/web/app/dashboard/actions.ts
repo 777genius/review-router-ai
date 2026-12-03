@@ -1,20 +1,11 @@
 "use server";
 
-import {
-  readGitHubWorkflowRepositoryIdentity,
-  readGitHubWorkflowCommitSha,
-  readGitHubVerifiedWorkflowBlob,
-} from "@reviewrouter/features-workflow-provisioning/composition";
-
+import { readGitHubWorkflowCommitSha } from "@reviewrouter/features-workflow-provisioning/composition";
 import { WorkflowProvisioningOutcomeError } from "@reviewrouter/features-workflow-provisioning";
-
 import { providerApiConfigurationMode } from "@reviewrouter/features-review-config";
-
 import { contextToolsWorkflowSecrets } from "../../src/features/context-tools/adapters/server/context-tools";
-
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { recordAuditEvent } from "@reviewrouter/features-audit-log";
 import { PrismaAuditLogRepository } from "@reviewrouter/features-audit-log/composition";
 import { OutboxInstallationSyncRequester } from "@reviewrouter/features-github-installations";
@@ -30,19 +21,14 @@ import {
   type OrgRulesetScope,
 } from "@reviewrouter/features-org-ruleset-provisioning";
 import {
-  resolveReviewRuntimeEnv,
   saveRepositoryReviewSettings,
   saveWorkspaceReviewSettings,
   type RepositoryReviewSettings,
-  type ResolvedReviewRuntimeEnv,
-  type ReviewConfiguration,
 } from "@reviewrouter/features-review-config";
-import { PrismaReviewPolicyHeadReader } from "@reviewrouter/features-review-config/composition";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import { resolveApprovedSecretsRuntimeActionRef } from "../../src/features/workflow-provisioning/adapters/server/workflow-provisioning/approved-secrets-action-ref";
 import {
   continueCodexRuntimeMigrationSetup,
-  readCodexRuntimeMigrationCandidateActionRef,
   readPendingCodexRuntimeMigration,
   withCodexRuntimeMigrationCleanup,
 } from "../../src/features/codex-oauth-rotating/adapters/server/codex-runtime-migration-setup";
@@ -75,16 +61,10 @@ import {
   provisionRepositoryReviewRouterWorkflow,
   provisionHostedPoolRepositoryWorkflow,
   canonicalHostedPoolProviderInstanceId,
-  assertActiveVersionedSecretWorkflowAttestation,
-  assertTrustedCanonicalVersionedWorkflow,
-  createVersionedSecretWorkflowSourceAttestation,
-  isVersionedSecretNamespaceCodexWorkflowSchemaVersion,
   readCanonicalCodexRotatingT0WorkflowSourceMetadata,
   readCanonicalIsolatedQualityWorkflowSourceMetadata,
   readCanonicalHostedPoolWorkflowMetadata,
-  workflowDocumentSemanticSha256,
   workflowChecksOutReviewRouterRuntime,
-  WorkflowSourceTrust,
   type ReviewRouterWorkflowStyle,
   type WorkflowSetupGatewayPort,
   ciSecretsWorkflowProviderKind,
@@ -110,9 +90,7 @@ import {
 } from "@reviewrouter/features-workflow-provisioning/composition";
 import {
   confirmCodexRotatingSetupReadiness,
-  inspectCodexRotatingWorkflowNamespace,
   inspectCodexRotatingSetupReadiness,
-  type CodexRotatingWorkflowNamespaceInspection,
 } from "@reviewrouter/features-provider-setup";
 import { PostgresLeaseLock } from "@reviewrouter/platform-locks";
 import {
@@ -146,11 +124,6 @@ import { isWorkflowSetupAlreadyCurrent } from "../../src/features/workflow-provi
 import { activateConfirmedCodexNamespaceAfterWorkflowMerge } from "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation";
 import { activateConfirmedHostedPoolBindingAfterWorkflowMerge } from "../../src/features/hosted-account-pool/adapters/server/hosted-pool-workflow-activation";
 import { PrismaCodexRotatingSetupReadiness } from "@reviewrouter/features-provider-setup/composition";
-import { PrismaCodexRotatingWorkflowNamespace } from "@reviewrouter/features-provider-setup/composition";
-import type {
-  CodexRotatingVersionedWriterSchemaVersion,
-  CodexRotatingWriterSchemaPolicy,
-} from "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-writer-schema-policy";
 import { createCodexRotatingWriterSchemaPolicy } from "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-writer-schema-policy-env";
 import {
   providerSecretAvailabilityStatusForError,
@@ -170,13 +143,11 @@ import {
   dashboardUntrustedWorkflowPathFromError,
   safeDashboardErrorCode,
 } from "../../src/features/dashboard-mutations/application/dashboard-error-codes";
-import { dashboardPath } from "../../src/features/dashboard-navigation/application/dashboard-section";
 import {
   verifyProviderSecrets,
   checkProviderSecretAvailability,
   assertRepositoryVisibleToGitHubApp,
   assertOrgRulesetOrganizationPlanAllowed,
-  githubApiStatus,
 } from "../../src/features/provider-setup/application/dashboard-github-verification";
 import {
   changeHostedPoolAccountState,
@@ -185,15 +156,11 @@ import {
   removeHostedPoolAccount,
   pollHostedPoolDeviceLogin,
   startHostedPoolDeviceLogin,
-  type HostedPoolDashboardMutationDependencies,
   type HostedPoolDeviceLoginDependencies,
   type HostedSessionSource,
 } from "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard";
 import { createPrismaHostedPoolDashboardMutationPort } from "../../src/features/hosted-account-pool/adapters/server/prisma-hosted-pool-mutations";
-import {
-  assertCodexRotatingOAuthRepositoryAllowed,
-  assertCodexRotatingReviewConfigAllowed,
-} from "../../src/features/provider-setup/adapters/server/dashboard-review-configuration-validation";
+import { assertCodexRotatingReviewConfigAllowed } from "../../src/features/provider-setup/adapters/server/dashboard-review-configuration-validation";
 import {
   dashboardProviderActor,
   dashboardRepositoryCapability,
@@ -201,6 +168,26 @@ import {
   dashboardSelectionDependencies,
 } from "../../src/features/provider-setup/adapters/server/dashboard-provider-selections";
 import { provisionGatewayReviewV2Repository } from "../../src/features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning";
+import {
+  revalidateDashboard,
+  redirectWithParams,
+  redirectAfterMutation,
+} from "../../src/features/dashboard-navigation/adapters/server/dashboard-mutation-navigation";
+import { workflowProvisioningOutcomeParams } from "../../src/features/dashboard-mutations/application/workflow-provisioning-outcome-params";
+import { createHostedPoolDashboardMutationDependencies } from "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard-dependencies";
+import {
+  resolveDashboardSetupBaseBranch,
+  loadResolvedReviewRuntime,
+  resolveCodexWorkflowSecretNamespace,
+  selectCodexRotatingWriterSchemaVersion,
+  resolveCodexRotatingProvisioningActionRef,
+  readGitHubRepositoryIdentity,
+  readGitHubWorkflowBlob,
+  codexRotatingWorkflowSecretInputs,
+  resolveCodexRotatingProviderInstanceId,
+} from "../../src/features/codex-oauth-rotating/adapters/server/dashboard-setup-provisioning";
+import { readNonNegativeInteger } from "../../src/features/dashboard-mutations/application/dashboard-action-form-readers";
+import { assertCodexRotatingProviderSetupAllowed } from "../../src/features/provider-setup/adapters/server/dashboard-review-configuration-validation";
 
 export async function requestInstallationSyncAction(
   formData: FormData,
@@ -778,39 +765,6 @@ async function provisionPendingRepositoryOwnedWorkflow(input: {
   );
 }
 
-function createHostedPoolDashboardMutationDependencies(): HostedPoolDashboardMutationDependencies {
-  const prisma = getPrisma();
-  return {
-    featureEnabled: isHostedCodexPoolEnabled(),
-    authorizeWorkspaceAdmin: async (workspaceId) => {
-      const actor = await assertDashboardMutationAllowed(workspaceId);
-      return { actor: actor.actor };
-    },
-    assertEntitled: async (workspaceId, actor) =>
-      assertDashboardEntitlement({
-        prisma,
-        workspaceId,
-        actor,
-        feature: "hosted_codex_pool",
-      }),
-    getRepository: async (repositoryId) =>
-      prisma.repositoryConnection.findUnique({
-        where: { id: repositoryId },
-        select: {
-          id: true,
-          workspaceId: true,
-          fullName: true,
-          visibility: true,
-        },
-      }),
-    mutations: createPrismaHostedPoolDashboardMutationPort({
-      prisma,
-      env: process.env,
-    }),
-    now: () => new Date(),
-  };
-}
-
 function createHostedPoolDeviceLoginDependencies(): HostedPoolDeviceLoginDependencies {
   return {
     ...createHostedPoolDashboardMutationDependencies(),
@@ -824,13 +778,6 @@ function createHostedPoolDeviceLoginDependencies(): HostedPoolDeviceLoginDepende
     }),
     createLoginId: () => randomUUID(),
   };
-}
-
-function readNonNegativeInteger(formData: FormData, name: string): number {
-  const value = Number(readFormString(formData, name));
-  if (!Number.isSafeInteger(value) || value < 0)
-    throw new Error(`${name}_invalid`);
-  return value;
 }
 
 export async function requestInstallationSyncClientAction(
@@ -3242,312 +3189,6 @@ async function retryOutboxEventMutation(
   return params;
 }
 
-type GitHubBranchRequester = {
-  request: (
-    route: string,
-    parameters?: Record<string, unknown>,
-  ) => Promise<{ readonly data: unknown }>;
-};
-
-async function resolveDashboardSetupBaseBranch(input: {
-  readonly octokit: GitHubBranchRequester;
-  readonly owner: string;
-  readonly name: string;
-  readonly defaultBranch: string;
-}): Promise<string> {
-  for (const branch of preferredSetupBaseBranches(input.defaultBranch)) {
-    if (await dashboardBranchExists(input, branch)) {
-      return branch;
-    }
-  }
-  return input.defaultBranch;
-}
-
-async function dashboardBranchExists(
-  input: {
-    readonly octokit: GitHubBranchRequester;
-    readonly owner: string;
-    readonly name: string;
-  },
-  branch: string,
-): Promise<boolean> {
-  try {
-    await input.octokit.request("GET /repos/{owner}/{repo}/git/ref/{ref}", {
-      owner: input.owner,
-      repo: input.name,
-      ref: `heads/${branch}`,
-    });
-    return true;
-  } catch (error) {
-    if (githubApiStatus(error) === 404) {
-      return false;
-    }
-    throw error;
-  }
-}
-
-async function loadResolvedReviewRuntime(input: {
-  readonly prisma: PrismaClient;
-  readonly workspaceId: string;
-  readonly repositoryId: string;
-}): Promise<ResolvedReviewRuntimeEnv> {
-  return resolveReviewRuntimeEnv(
-    {
-      scope: "repository",
-      workspaceId: input.workspaceId,
-      repositoryId: input.repositoryId,
-    },
-    { policyHeads: new PrismaReviewPolicyHeadReader(input.prisma) },
-  );
-}
-
-async function resolveCodexWorkflowSecretNamespace(input: {
-  readonly prisma: PrismaClient;
-  readonly workspaceId: string;
-  readonly repositoryId: string;
-  readonly githubRepositoryId: string;
-  readonly providerInstanceId: string;
-}): Promise<CodexRotatingWorkflowNamespaceInspection> {
-  const inspection = await inspectCodexRotatingWorkflowNamespace(
-    {
-      workspaceId: input.workspaceId,
-      repositoryId: input.repositoryId,
-      githubRepositoryId: input.githubRepositoryId,
-      providerInstanceId: input.providerInstanceId,
-    },
-    {
-      workflowNamespace: new PrismaCodexRotatingWorkflowNamespace(
-        input.prisma,
-        requireReviewRouterDatabaseRecoveryWitness(),
-      ),
-    },
-  );
-  return inspection;
-}
-
-async function selectCodexRotatingWriterSchemaVersion(input: {
-  readonly prisma: PrismaClient;
-  readonly inspection: CodexRotatingWorkflowNamespaceInspection;
-  readonly policy: CodexRotatingWriterSchemaPolicy;
-}): Promise<CodexRotatingVersionedWriterSchemaVersion> {
-  const activeNamespace =
-    input.inspection.source === "active"
-      ? await input.prisma.codexOAuthSecretNamespace.findUnique({
-          where: {
-            id: input.inspection.namespace.namespaceId,
-          },
-          select: { workflowSchemaVersion: true },
-        })
-      : null;
-  return input.policy.selectWriterSchemaVersion({
-    existingNamespace: input.inspection.source === "active",
-    existingWorkflowSchemaVersion:
-      activeNamespace?.workflowSchemaVersion ?? null,
-  });
-}
-
-async function resolveCodexRotatingProvisioningActionRef(input: {
-  readonly prisma: PrismaClient;
-  readonly inspection: CodexRotatingWorkflowNamespaceInspection;
-  readonly octokit: {
-    request(
-      route: string,
-      parameters?: Record<string, unknown>,
-    ): Promise<{ data: unknown }>;
-  };
-  readonly owner: string;
-  readonly name: string;
-  readonly defaultBranch: string;
-  readonly expectedRepositoryId: string;
-  readonly expectedRepositoryFullName: string;
-  readonly expectedProviderInstanceId: string;
-}): Promise<string> {
-  if (input.inspection.source === "confirmed_setup_candidate") {
-    return (
-      (await readCodexRuntimeMigrationCandidateActionRef({
-        prisma: input.prisma,
-        namespaceId: input.inspection.namespace.namespaceId,
-        trustedActionRefs: resolveReviewRouterCodexRotatingTrustedActionRefs(),
-      })) ?? resolveReviewRouterCodexRotatingActionRef()
-    );
-  }
-
-  // An active namespace is durably attested to the workflow already on the
-  // default branch. Keep that exact Action SHA during an A -> B trust overlap;
-  // changing it in place would strand queued A runs because a namespace has a
-  // single active workflow-source attestation.
-  const repositoryResponse = await input.octokit.request(
-    "GET /repos/{owner}/{repo}",
-    { owner: input.owner, repo: input.name },
-  );
-  const observedRepository = readGitHubRepositoryIdentity(
-    repositoryResponse.data,
-  );
-  if (observedRepository.defaultBranch !== input.defaultBranch) {
-    throw new Error("codex_rotating_workflow_default_branch_mismatch");
-  }
-  const expectedSource =
-    await input.prisma.codexOAuthSecretNamespace.findUnique({
-      where: { id: input.inspection.namespace.namespaceId },
-      select: {
-        workflowPath: true,
-        workflowSourceCommitSha: true,
-        workflowSourceBlobSha: true,
-        workflowSourceSha256: true,
-        workflowSemanticSha256: true,
-        workflowSourceTrust: true,
-        workflowSchemaVersion: true,
-        attestedRepositoryId: true,
-      },
-    });
-  const selectedWorkflowPath = codexWorkflowPathForRepository({
-    repositoryId: input.expectedRepositoryId,
-    repositoryFullName: input.expectedRepositoryFullName,
-  });
-  const isolatedWorkflowMigration =
-    selectedWorkflowPath === isolatedQualityWorkflowPath &&
-    expectedSource?.workflowPath === defaultCodexRotatingWorkflowPath;
-  if (
-    !expectedSource ||
-    (expectedSource.workflowPath !== selectedWorkflowPath &&
-      !isolatedWorkflowMigration) ||
-    !expectedSource.workflowPath ||
-    !expectedSource.workflowSourceCommitSha ||
-    !expectedSource.workflowSourceBlobSha ||
-    !expectedSource.workflowSourceSha256 ||
-    !expectedSource.workflowSemanticSha256 ||
-    expectedSource.workflowSchemaVersion === null ||
-    expectedSource.workflowSourceTrust !==
-      WorkflowSourceTrust.TrustedDefaultBranchRevision ||
-    expectedSource.attestedRepositoryId !== input.expectedRepositoryId
-  ) {
-    throw new Error("codex_rotating_workflow_source_attestation_missing");
-  }
-  const contentResponse = await input.octokit.request(
-    "GET /repos/{owner}/{repo}/contents/{path}",
-    {
-      owner: input.owner,
-      repo: input.name,
-      path: expectedSource.workflowPath,
-      ref: expectedSource.workflowSourceCommitSha,
-    },
-  );
-  const { source, blobSha } = readGitHubWorkflowBlob(contentResponse.data);
-  const metadata =
-    expectedSource.workflowPath === defaultCodexRotatingWorkflowPath
-      ? readCanonicalCodexRotatingT0WorkflowSourceMetadata(source)
-      : readCanonicalIsolatedQualityWorkflowSourceMetadata(source);
-  if (
-    !isVersionedSecretNamespaceCodexWorkflowSchemaVersion(
-      metadata.workflowSchemaVersion,
-    )
-  ) {
-    throw new Error("codex_rotating_workflow_schema_version_mismatch");
-  }
-  assertTrustedCanonicalVersionedWorkflow({
-    metadata,
-    observedRepositoryId: observedRepository.id,
-    observedRepositoryFullName: observedRepository.fullName,
-    expectedRepositoryId: input.expectedRepositoryId,
-    expectedRepositoryFullName: input.expectedRepositoryFullName,
-    trustedActionRefs: resolveReviewRouterCodexRotatingTrustedActionRefs(),
-    expectedApiUrl: resolveWorkflowPublicApiUrl(),
-    expectedProviderInstanceId: input.expectedProviderInstanceId,
-    expectedSecretNamespace: input.inspection.namespace,
-    expectedWorkflowSchemaVersion: expectedSource.workflowSchemaVersion,
-  });
-  const observedAttestation = createVersionedSecretWorkflowSourceAttestation({
-    repositoryId: input.expectedRepositoryId,
-    workflowPath: expectedSource.workflowPath,
-    workflowSourceCommitSha: expectedSource.workflowSourceCommitSha,
-    workflowSourceBlobSha: blobSha,
-    workflowSourceSha256: createHash("sha256").update(source).digest("hex"),
-    workflowSemanticSha256: workflowDocumentSemanticSha256(source),
-    workflowSchemaVersion: metadata.workflowSchemaVersion,
-    sourceTrust: WorkflowSourceTrust.TrustedDefaultBranchRevision,
-    secretNamespace: input.inspection.namespace,
-  });
-  assertActiveVersionedSecretWorkflowAttestation({
-    attestation: observedAttestation,
-    repositoryId: input.expectedRepositoryId,
-    workflowPath: expectedSource.workflowPath,
-    workflowSourceCommitSha: expectedSource.workflowSourceCommitSha,
-    activeSecretNamespace: input.inspection.namespace,
-    expectedWorkflowSource: {
-      workflowPath: expectedSource.workflowPath,
-      workflowSourceCommitSha: expectedSource.workflowSourceCommitSha,
-      workflowSourceBlobSha: expectedSource.workflowSourceBlobSha,
-      workflowSourceSha256: expectedSource.workflowSourceSha256,
-      workflowSemanticSha256: expectedSource.workflowSemanticSha256,
-      sourceTrust: expectedSource.workflowSourceTrust,
-      repositoryId: expectedSource.attestedRepositoryId,
-    },
-  });
-  return metadata.actionRef;
-}
-
-function readGitHubRepositoryIdentity(data: unknown) {
-  return readGitHubWorkflowRepositoryIdentity(data, "codex_rotating_workflow");
-}
-
-function readGitHubWorkflowBlob(data: unknown) {
-  return readGitHubVerifiedWorkflowBlob(data, {
-    errorPrefix: "codex_rotating_workflow",
-  });
-}
-
-function codexRotatingWorkflowSecretInputs(config: ReviewConfiguration): {
-  readonly codexRotatingClaudeCodeOAuthTokenSecret: boolean;
-  readonly codexRotatingOpenRouterApiKeySecret: boolean;
-  readonly codexRotatingMimoTokenPlanApiKeySecret: boolean;
-} {
-  return {
-    codexRotatingClaudeCodeOAuthTokenSecret: config.providers.some(
-      (provider) => provider.kind === "claude",
-    ),
-    codexRotatingOpenRouterApiKeySecret: config.providers.some(
-      (provider) => provider.kind === "openrouter",
-    ),
-    codexRotatingMimoTokenPlanApiKeySecret: config.providers.some(
-      (provider) => provider.kind === "codex-mimo",
-    ),
-  };
-}
-
-function resolveCodexRotatingProviderInstanceId(input: {
-  readonly config: ReviewConfiguration;
-  readonly githubRepositoryId: string;
-  readonly repositoryFullName: string;
-  readonly repositoryVisibility: string;
-}): string {
-  assertCodexRotatingOAuthRepositoryAllowed({
-    repositoryFullName: input.repositoryFullName,
-  });
-  const rotatingProviders = input.config.providers.filter(
-    (provider) => provider.authMode === "codex_subscription_oauth_rotating",
-  );
-  if (
-    rotatingProviders.length !== 1 ||
-    rotatingProviders[0]?.kind !== "codex"
-  ) {
-    throw new Error("codex_rotating_single_provider_required");
-  }
-  return `codex-rotating:${input.githubRepositoryId}`;
-}
-
-function assertCodexRotatingProviderSetupAllowed(input: {
-  readonly providerSetup: {
-    readonly authMode: string;
-  };
-  readonly repositoryFullName: string;
-  readonly repositoryVisibility: string;
-}): void {
-  if (input.providerSetup.authMode !== "codex_subscription_oauth_rotating") {
-    return;
-  }
-  assertCodexRotatingOAuthRepositoryAllowed(input);
-}
-
 async function markRepositoryWorkflowSetupNeedsAttention(input: {
   readonly workspaceId: string;
   readonly installationId: string;
@@ -3576,64 +3217,4 @@ function pullRequestNumberFromUrl(url: string): number | null {
 
   const value = Number(match[1]);
   return Number.isInteger(value) && value > 0 ? value : null;
-}
-
-function revalidateDashboard(): void {
-  revalidatePath("/dashboard");
-  revalidatePath("/dashboard/setup");
-}
-
-function redirectWithParams(params: Record<string, string>): never {
-  redirect(dashboardPath(params));
-}
-
-function redirectAfterMutation(
-  _formData: FormData,
-  params: Record<string, string>,
-): never {
-  redirectWithParams(params);
-}
-
-function workflowProvisioningOutcomeParams(
-  error: WorkflowProvisioningOutcomeError,
-): Record<string, string> {
-  const committed = error.committedPullRequest;
-  // Hosted provisioning retains its existing generic persisted error summary.
-  // Recover only these approved diagnostics from the original provider failure.
-  const providerCause =
-    error.code === "workflow_provisioning_external_uncertain"
-      ? error.cause
-      : null;
-  const originalRecovery =
-    (providerCause instanceof Error &&
-      providerCause.message.startsWith("workflow_delete_untrusted:")) ||
-    (typeof providerCause === "object" &&
-      providerCause !== null &&
-      "status" in providerCause &&
-      providerCause.status === 403)
-      ? safeDashboardErrorCode(providerCause)
-      : null;
-  const recoveryError =
-    originalRecovery ??
-    (error.failureSummary === "workflow_delete_untrusted"
-      ? "workflow_delete_untrusted"
-      : /^github_api_error:[0-9]{3}$/.test(error.failureSummary ?? "")
-        ? safeDashboardErrorCode(new Error(error.failureSummary))
-        : null);
-  const workflowPath =
-    recoveryError === "workflow_delete_untrusted"
-      ? dashboardUntrustedWorkflowPathFromError(error.cause)
-      : null;
-  return {
-    error: error.code,
-    ...(recoveryError ? { recoveryError } : {}),
-    ...(workflowPath ? { workflowPath } : {}),
-    ...(committed
-      ? {
-          setupOutcome: "committed",
-          pr: committed.url,
-          ...(committed.baseBranch ? { branch: committed.baseBranch } : {}),
-        }
-      : {}),
-  };
 }

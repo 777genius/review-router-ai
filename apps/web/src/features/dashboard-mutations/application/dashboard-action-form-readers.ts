@@ -105,6 +105,16 @@ export function readOptionalPositiveInteger(
   return parsed;
 }
 
+export function readNonNegativeInteger(
+  formData: FormData,
+  name: string,
+): number {
+  const value = Number(readFormString(formData, name));
+  if (!Number.isSafeInteger(value) || value < 0)
+    throw new Error(`${name}_invalid`);
+  return value;
+}
+
 export function readMemoryScope(formData: FormData): MemoryScope {
   const value = readFormString(formData, "scope");
   if (

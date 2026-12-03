@@ -1888,6 +1888,12 @@
       "kind": "module",
       "target": "src/features/auth/application/csv-env.ts"
     },
+    "src/features/codex-oauth-rotating/adapters/server/dashboard-setup-provisioning.ts": {
+      "feature": "codex-oauth-rotating",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/codex-oauth-rotating/adapters/server/dashboard-setup-provisioning.ts"
+    },
     "src/features/context-tools/mcp-catalog.ts": {
       "feature": "context-tools",
       "sub": null,
@@ -1906,11 +1912,29 @@
       "kind": "module",
       "target": "src/features/dashboard-mutations/application/dashboard-notice-copy.ts"
     },
+    "src/features/dashboard-mutations/application/workflow-provisioning-outcome-params.ts": {
+      "feature": "dashboard-mutations",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/dashboard-mutations/application/workflow-provisioning-outcome-params.ts"
+    },
+    "src/features/dashboard-navigation/adapters/server/dashboard-mutation-navigation.ts": {
+      "feature": "dashboard-navigation",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/dashboard-navigation/adapters/server/dashboard-mutation-navigation.ts"
+    },
     "src/features/dashboard-navigation/application/memory-error-codes.ts": {
       "feature": "dashboard-navigation",
       "sub": null,
       "kind": "module",
       "target": "src/features/dashboard-navigation/application/memory-error-codes.ts"
+    },
+    "src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard-dependencies.ts": {
+      "feature": "hosted-account-pool",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard-dependencies.ts"
     },
     "src/features/memory/adapters/memory-dashboard-api.ts": {
       "feature": "memory",
