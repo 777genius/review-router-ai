@@ -1,9 +1,9 @@
-import { readBoundedRequestJson } from "../../../../../src/server/bounded-request-body";
+import { readBoundedRequestJson } from "../../../../../src/platform/http-guards/bounded-request-body";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authorizeGitHubCliRepository } from "../../../../../src/server/github-cli-repository-authorization";
 import { issueCodexRotatingSetupForRepository } from "../../../../../src/server/codex-rotating-setup-command";
-import { getPrisma } from "../../../../../src/server/prisma";
+import { getPrisma } from "../../../../../src/platform/database/prisma";
 
 const requestSchema = z
   .object({

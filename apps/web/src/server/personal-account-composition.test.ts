@@ -43,7 +43,7 @@ const h = vi.hoisted(() => ({
 vi.mock("./dashboard-mutations", () => ({
   getDashboardSignedInActor: h.actor,
 }));
-vi.mock("./prisma", () => ({ getPrisma: h.db }));
+vi.mock("../platform/database/prisma", () => ({ getPrisma: h.db }));
 vi.mock("@agent-teams/account-gateway/http", async (load) => {
   const actual =
     await load<typeof import("@agent-teams/account-gateway/http")>();

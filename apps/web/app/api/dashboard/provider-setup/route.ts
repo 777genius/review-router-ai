@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getDashboardSignedInActor } from "../../../../src/server/dashboard-mutations";
-import { getPrisma } from "../../../../src/server/prisma";
+import { getPrisma } from "../../../../src/platform/database/prisma";
 import {
   loadProviderSetupView,
   ProviderSetupViewError,

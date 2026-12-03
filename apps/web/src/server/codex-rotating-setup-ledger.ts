@@ -10,7 +10,10 @@ import {
   type CodexRotatingWorkflowReattestationRequest,
 } from "@reviewrouter/features-provider-setup";
 import { requireReviewRouterDatabaseRecoveryWitness } from "@reviewrouter/platform-config";
-import { getCodexEffectAuthorityPrisma, getPrisma } from "./prisma";
+import {
+  getCodexEffectAuthorityPrisma,
+  getPrisma,
+} from "../platform/database/prisma";
 import { z } from "zod";
 import { mintFreshGitHubAppRepositorySecretWriteToken } from "./dashboard-mutations";
 import {

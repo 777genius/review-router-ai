@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getPrisma } from "../../../../src/server/prisma";
+import { getPrisma } from "../../../../src/platform/database/prisma";
 import { resolveCodexRotatingSetupManifestForNonce } from "@reviewrouter/features-provider-setup/composition";
 import { requireReviewRouterDatabaseRecoveryWitness } from "@reviewrouter/platform-config";
 

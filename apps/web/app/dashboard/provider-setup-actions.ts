@@ -55,7 +55,7 @@ import {
   loadDashboardRepository,
   type DashboardRepository,
 } from "../../src/server/dashboard-repository-guards";
-import { getPrisma } from "../../src/server/prisma";
+import { getPrisma } from "../../src/platform/database/prisma";
 import {
   managedKeyDenial,
   PROVIDER_SETUP_MAX_REPOSITORIES,

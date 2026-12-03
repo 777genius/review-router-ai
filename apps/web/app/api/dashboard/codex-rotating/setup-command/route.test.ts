@@ -15,7 +15,7 @@ vi.mock("../../../../../src/server/dashboard-mutations", () => ({
     mocks.assertDashboardRepositoryMutationAllowed,
 }));
 
-vi.mock("../../../../../src/server/prisma", () => ({
+vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({
     repositoryConnection: { findUnique: mocks.findUnique },
   }),

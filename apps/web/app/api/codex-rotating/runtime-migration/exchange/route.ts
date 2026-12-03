@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { codexRuntimeMigrationIdSchema } from "@reviewrouter/features-provider-setup";
-import { getPrisma } from "../../../../../src/server/prisma";
-import { readBoundedRequestJson } from "../../../../../src/server/bounded-request-body";
+import { getPrisma } from "../../../../../src/platform/database/prisma";
+import { readBoundedRequestJson } from "../../../../../src/platform/http-guards/bounded-request-body";
 import { exchangeConfiguredCodexRuntimeMigration } from "../../../../../src/server/codex-runtime-migration-composition";
 
 export async function POST(request: Request): Promise<NextResponse> {

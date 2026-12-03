@@ -6,7 +6,7 @@ import {
 } from "@reviewrouter/features-entitlements";
 import { providerApiKeyProviderSchema } from "@reviewrouter/features-provider-setup";
 import { assertDashboardWorkspaceAdminAllowed } from "../../../../src/server/dashboard-mutations";
-import { getPrisma } from "../../../../src/server/prisma";
+import { getPrisma } from "../../../../src/platform/database/prisma";
 import { PrismaProviderApiKeyStore } from "../../../../src/server/provider-api-keys";
 
 export const dynamic = "force-dynamic";

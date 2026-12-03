@@ -11,7 +11,7 @@ import {
 import { resolveGitHubUserAuthorizationAppSlug } from "@reviewrouter/features-auth";
 import { assertDashboardSignedInMutationActor } from "./dashboard-mutations";
 import { resolveReviewRouterPublicWebUrl } from "./codex-seed-script-url";
-import { getPrisma } from "./prisma";
+import { getPrisma } from "../platform/database/prisma";
 
 export function createGitHubConnectionDependencies(
   request: NextRequest,

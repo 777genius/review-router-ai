@@ -39,7 +39,7 @@ vi.mock("../../src/server/dashboard-repository-guards", () => ({
   assertRepositoryConfigMutable: vi.fn(),
   loadDashboardRepository: mocks.loadRepository,
 }));
-vi.mock("../../src/server/prisma", () => ({
+vi.mock("../../src/platform/database/prisma", () => ({
   getPrisma: () => ({
     repositoryConnection: { findMany: mocks.findRepositories },
   }),

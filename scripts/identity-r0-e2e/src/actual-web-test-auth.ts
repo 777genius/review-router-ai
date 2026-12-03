@@ -6,7 +6,7 @@ import {
 } from "@reviewrouter/features-auth/central-session";
 import { PrismaGitHubConnectionStore } from "@reviewrouter/features-auth/github-connection";
 import { createCentralWebAuth } from "../../../apps/web/src/auth/central-composition.ts";
-import { getPrisma } from "../../../apps/web/src/server/prisma.ts";
+import { getPrisma } from "../../../apps/web/src/platform/database/prisma.ts";
 import { resolveAdmission } from "./admission.ts";
 import { LiveProofs } from "./live-proof.ts";
 import {

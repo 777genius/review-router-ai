@@ -22,7 +22,7 @@ vi.mock("../../../../src/server/dashboard-mutations", () => ({
     mocks.assertDashboardWorkspaceAdminAllowed,
 }));
 
-vi.mock("../../../../src/server/prisma", () => ({
+vi.mock("../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({
     providerApiKeyConnection: {
       findUnique: mocks.providerApiKeyConnectionFindUnique,

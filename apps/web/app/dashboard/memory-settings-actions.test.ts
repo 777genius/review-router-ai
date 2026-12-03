@@ -12,7 +12,9 @@ vi.mock("../../src/server/dashboard-provider-selections", () => ({
   dashboardProviderActor: (actor: unknown) => actor,
   dashboardReviewConfigurations: () => ({}),
 }));
-vi.mock("../../src/server/prisma", () => ({ getPrisma: () => ({}) }));
+vi.mock("../../src/platform/database/prisma", () => ({
+  getPrisma: () => ({}),
+}));
 import { saveWorkspaceMemorySettingsClientAction } from "./memory-settings-actions";
 
 function form(enabled: boolean) {

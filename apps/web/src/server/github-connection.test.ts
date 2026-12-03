@@ -22,7 +22,7 @@ vi.mock(
 vi.mock("@reviewrouter/features-auth", () => ({
   resolveGitHubUserAuthorizationAppSlug: () => "connection-test",
 }));
-vi.mock("./prisma", () => ({ getPrisma: mocks.getPrisma }));
+vi.mock("../platform/database/prisma", () => ({ getPrisma: mocks.getPrisma }));
 vi.mock("./dashboard-mutations", () => ({
   assertDashboardSignedInMutationActor: mocks.actor,
 }));

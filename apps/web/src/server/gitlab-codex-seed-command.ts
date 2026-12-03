@@ -1,5 +1,5 @@
 import { resolveGitLabCodexSeedScriptUrl } from "./codex-seed-script-url";
-import { getPrisma } from "./prisma";
+import { getPrisma } from "../platform/database/prisma";
 
 export type GitLabCodexSeedCommand = {
   readonly command: string;

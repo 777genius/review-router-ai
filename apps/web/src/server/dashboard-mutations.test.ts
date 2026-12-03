@@ -101,7 +101,7 @@ vi.mock("./github-user-authorization", () => ({
     mocks.readGitHubUserAuthorizationAuthority,
 }));
 
-vi.mock("./prisma", () => ({
+vi.mock("../platform/database/prisma", () => ({
   getPrisma: mocks.getPrisma,
 }));
 

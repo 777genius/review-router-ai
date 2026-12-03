@@ -25,7 +25,7 @@ import {
   createGitHubAppInstallationOctokit,
   getDashboardSignedInActor,
 } from "./dashboard-mutations";
-import { getPrisma } from "./prisma";
+import { getPrisma } from "../platform/database/prisma";
 
 /** Every browser request obtains fresh product identity. No support-login bypass. */
 async function productionMemoryDashboard(workspaceId: string) {

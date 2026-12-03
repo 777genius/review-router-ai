@@ -7,9 +7,11 @@ import { selectProjection } from "../../../../../../packages/features/provider-u
 vi.mock("../../../../src/server/dashboard-mutations", () => ({
   getDashboardSignedInActor: vi.fn(),
 }));
-vi.mock("../../../../src/server/prisma", () => ({ getPrisma: vi.fn() }));
+vi.mock("../../../../src/platform/database/prisma", () => ({
+  getPrisma: vi.fn(),
+}));
 import { getDashboardSignedInActor } from "../../../../src/server/dashboard-mutations";
-import { getPrisma } from "../../../../src/server/prisma";
+import { getPrisma } from "../../../../src/platform/database/prisma";
 import { PrismaUsageReportReader } from "@reviewrouter/features-provider-usage/composition";
 import { GET } from "./route";
 

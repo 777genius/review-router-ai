@@ -8,7 +8,7 @@ import {
 } from "../../src/server/dashboard-mutations";
 import { getGitHubAppInstallUrl } from "../../src/server/github-app-install-url";
 import { isGitHubAuthConfigured } from "../../src/auth/auth-env";
-import { getPrisma } from "../../src/server/prisma";
+import { getPrisma } from "../../src/platform/database/prisma";
 import { FormSubmitButton } from "../form-submit-button";
 import { createNoIndexPageMetadata } from "../seo";
 

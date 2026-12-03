@@ -21,7 +21,7 @@ vi.mock(
     }),
   }),
 );
-vi.mock("../../src/server/prisma", () => ({
+vi.mock("../../src/platform/database/prisma", () => ({
   getPrisma: () => ({ workspace: { update: mocks.update } }),
 }));
 vi.mock("@reviewrouter/features-audit-log", () => ({

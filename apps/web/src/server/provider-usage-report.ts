@@ -1,4 +1,4 @@
-import { timeAnalyticsRead } from "./analytics-read-timing";
+import { timeAnalyticsRead } from "../platform/read-timing/analytics-read-timing";
 import { PrismaWorkspaceAccessRepository } from "@reviewrouter/features-auth";
 import { PrismaUsageReportReader } from "@reviewrouter/features-provider-usage/composition";
 import {
@@ -6,7 +6,7 @@ import {
   type UsageReportQuery,
 } from "@reviewrouter/features-provider-usage";
 import { getDashboardSignedInActor } from "./dashboard-mutations";
-import { getPrisma } from "./prisma";
+import { getPrisma } from "../platform/database/prisma";
 import {
   buildUsageReport,
   type UsageFilters,

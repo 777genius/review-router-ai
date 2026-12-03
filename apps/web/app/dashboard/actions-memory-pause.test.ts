@@ -16,7 +16,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
-vi.mock("../../src/server/prisma", () => ({ getPrisma: mocks.getPrisma }));
+vi.mock("../../src/platform/database/prisma", () => ({
+  getPrisma: mocks.getPrisma,
+}));
 vi.mock("../../src/server/dashboard-mutations", () => ({
   assertDashboardMutationAllowed: mocks.authenticate,
   asDashboardGitHubActor: vi.fn(),

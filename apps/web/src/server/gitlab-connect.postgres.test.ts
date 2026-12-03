@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { installGitLabConnectProjects } from "./gitlab-connect";
 
 let prisma: PrismaClient;
-vi.mock("./prisma", () => ({ getPrisma: () => prisma }));
+vi.mock("../platform/database/prisma", () => ({ getPrisma: () => prisma }));
 
 const databaseUrl = process.env.REVIEW_ROUTER_TEST_DATABASE_URL;
 

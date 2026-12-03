@@ -10,7 +10,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../../../src/server/dashboard-mutations", () => ({
   getDashboardSignedInActor: mocks.actor,
 }));
-vi.mock("../../../../src/server/prisma", () => ({ getPrisma: () => ({}) }));
+vi.mock("../../../../src/platform/database/prisma", () => ({
+  getPrisma: () => ({}),
+}));
 vi.mock("../../../../src/server/provider-list-view", () => ({
   loadProviderListView: mocks.load,
 }));

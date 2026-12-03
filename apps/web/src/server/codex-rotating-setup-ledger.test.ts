@@ -25,7 +25,7 @@ vi.mock("@reviewrouter/platform-config", () => ({
   requireReviewRouterDatabaseRecoveryWitness: () => "witness",
 }));
 
-vi.mock("./prisma", () => ({
+vi.mock("../platform/database/prisma", () => ({
   getCodexEffectAuthorityPrisma: mocks.effectAuthorityPrisma,
   getPrisma: () => ({}),
 }));

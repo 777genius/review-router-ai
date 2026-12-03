@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { assertDashboardRepositoryRecoveryAllowed } from "../../../../../src/server/dashboard-mutations";
-import { getPrisma } from "../../../../../src/server/prisma";
+import { getPrisma } from "../../../../../src/platform/database/prisma";
 import { recoverAndIssueCodexRotatingSetup } from "../../../../../src/server/codex-rotating-setup-recovery";
 import {
   assertCodexRotatingSetupRecoveryHttpFields,

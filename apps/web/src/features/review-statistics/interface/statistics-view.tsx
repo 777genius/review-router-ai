@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { usePrivateQueryScope } from "../../../private-query-scope";
+import { usePrivateQueryScope } from "../../../platform/query-scope/private-query-scope";
 import {
   statisticsFilterFromUrl,
   statisticsActivityMetricFromUrl,

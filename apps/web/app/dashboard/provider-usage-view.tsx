@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { usePrivateQueryScope } from "../../src/private-query-scope";
+import { usePrivateQueryScope } from "../../src/platform/query-scope/private-query-scope";
 import { Button, SelectField } from "@reviewrouter/ui";
 import { RefreshCw } from "lucide-react";
 import {

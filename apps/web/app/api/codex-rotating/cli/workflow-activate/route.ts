@@ -1,4 +1,4 @@
-import { readBoundedRequestJson } from "../../../../../src/server/bounded-request-body";
+import { readBoundedRequestJson } from "../../../../../src/platform/http-guards/bounded-request-body";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
@@ -10,7 +10,7 @@ import { createCodexRotatingWriterSchemaPolicy } from "../../../../../src/server
 import { createGitHubAppInstallationOctokit } from "../../../../../src/server/dashboard-mutations";
 import { createDashboardRateLimitPolicy } from "../../../../../src/server/dashboard-rate-limits";
 import { authorizeGitHubCliRepository } from "../../../../../src/server/github-cli-repository-authorization";
-import { getPrisma } from "../../../../../src/server/prisma";
+import { getPrisma } from "../../../../../src/platform/database/prisma";
 import { resolveWorkflowPublicApiUrl } from "../../../../../src/server/workflow-public-api-url";
 
 const requestSchema = z

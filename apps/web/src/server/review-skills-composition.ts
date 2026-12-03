@@ -1,5 +1,5 @@
 import { createPrismaReviewSkillsService } from "@reviewrouter/features-review-skills/composition";
-import { getPrisma } from "./prisma";
+import { getPrisma } from "../platform/database/prisma";
 import { assertDashboardSkillsRepositoryManagementAllowed } from "./dashboard-mutations";
 import { DashboardMutationRefusedError } from "./dashboard-mutation-errors";
 

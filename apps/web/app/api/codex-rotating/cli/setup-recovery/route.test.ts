@@ -12,7 +12,7 @@ vi.mock(
     authorizeGitHubCliRepository: mocks.authorize,
   }),
 );
-vi.mock("../../../../../src/server/prisma", () => ({
+vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({ repositoryConnection: { findFirst: mocks.findFirst } }),
 }));
 vi.mock("../../../../../src/server/codex-rotating-setup-recovery", () => ({

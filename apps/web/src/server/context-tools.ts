@@ -19,7 +19,7 @@ import {
   assertDashboardWorkspaceAdminAllowed,
   createGitHubAppInstallationOctokit,
 } from "./dashboard-mutations";
-import { getPrisma } from "./prisma";
+import { getPrisma } from "../platform/database/prisma";
 import { ContextProbeError, probeContextTools } from "./context-tools-probe";
 
 async function authorize(workspaceId: string): Promise<void> {

@@ -12,7 +12,7 @@ import {
   reconcileWorkspaceBindingFences,
 } from "@reviewrouter/features-provider-accounts";
 import { getDashboardSignedInActor } from "./dashboard-mutations";
-import { getPrisma } from "./prisma";
+import { getPrisma } from "../platform/database/prisma";
 import {
   accountGatewayUserOwnerRef,
   accountGatewayWorkspaceOwnerRef,

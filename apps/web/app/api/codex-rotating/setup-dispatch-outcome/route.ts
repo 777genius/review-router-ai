@@ -1,4 +1,4 @@
-import { readBoundedRequestJson } from "../../../../src/server/bounded-request-body";
+import { readBoundedRequestJson } from "../../../../src/platform/http-guards/bounded-request-body";
 import { NextResponse } from "next/server";
 import {
   codexRotatingSetupLedger,

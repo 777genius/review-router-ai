@@ -21,7 +21,7 @@ vi.mock("@reviewrouter/features-gitlab-integration", () => ({
     mocks.provisionGitLabReviewRouterProjects,
 }));
 
-vi.mock("./prisma", () => ({
+vi.mock("../platform/database/prisma", () => ({
   getPrisma: mocks.getPrisma,
 }));
 

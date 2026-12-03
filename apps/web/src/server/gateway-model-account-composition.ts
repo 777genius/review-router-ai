@@ -11,7 +11,7 @@ import {
 import { getDashboardSignedInActor } from "./dashboard-mutations";
 import { createGatewayModelAccountOptions } from "./gateway-model-account-options";
 import { productionPersonalAccounts } from "./personal-account-composition";
-import { getPrisma } from "./prisma";
+import { getPrisma } from "../platform/database/prisma";
 import { createAccountMetadataService } from "./account-metadata-service";
 import { accountMetadataReader } from "./account-metadata-sdk-reader";
 

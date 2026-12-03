@@ -2366,7 +2366,7 @@ function contextSignature(body: string, key: string) {
 }
 async function production() {
   const settings = configuration();
-  const { getPrisma } = await import("./prisma");
+  const { getPrisma } = await import("../platform/database/prisma");
   const { assertDashboardWorkspaceAdminAllowed, getDashboardSignedInActor } =
     await import("./dashboard-mutations");
   const prisma = getPrisma();

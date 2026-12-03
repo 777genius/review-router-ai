@@ -135,7 +135,7 @@ import {
   loadDashboardRepository,
 } from "../../src/server/dashboard-repository-guards";
 import { refreshGitHubUserRepositoryAccess } from "../../src/server/github-user-repository-access";
-import { getPrisma } from "../../src/server/prisma";
+import { getPrisma } from "../../src/platform/database/prisma";
 import { inspectSetupPullRequest } from "../../src/server/setup-pull-request-status";
 import {
   AppFirstWorkflowSetupGateway,

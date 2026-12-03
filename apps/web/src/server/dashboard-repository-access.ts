@@ -10,7 +10,7 @@ import {
   type GitHubUserRepositoryAccessScope,
   type GitHubUserRepositoryAccessStatus,
 } from "./github-user-repository-access";
-import { getPrisma } from "./prisma";
+import { getPrisma } from "../platform/database/prisma";
 
 /**
  * Read-only repository visibility is separate from dashboard rendering.

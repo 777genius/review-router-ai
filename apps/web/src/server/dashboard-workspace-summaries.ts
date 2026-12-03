@@ -1,6 +1,6 @@
 import type { getDashboardWorkspaceScope } from "./dashboard-mutations";
 import type { Prisma } from "@prisma/client";
-import { getPrisma } from "./prisma";
+import { getPrisma } from "../platform/database/prisma";
 import type { DashboardRepositoryAccessScope } from "./dashboard-repository-access";
 import {
   filterVisibleDashboardWorkspaces,

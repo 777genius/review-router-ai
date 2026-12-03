@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../../../../src/server/dashboard-mutations", () => ({
   getDashboardWorkspaceScope: mocks.getDashboardWorkspaceScope,
 }));
-vi.mock("../../../../../src/server/prisma", () => ({
+vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({}),
 }));
 vi.mock("../../../../../src/server/repository-scan", () => ({

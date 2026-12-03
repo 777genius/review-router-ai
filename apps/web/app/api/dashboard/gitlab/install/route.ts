@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { assertDashboardWorkspaceAdminMutationAllowed } from "../../../../../src/server/dashboard-mutations";
 import { installGitLabConnectProjects } from "../../../../../src/server/gitlab-connect";
-import { readBoundedRequestJson } from "../../../../../src/server/bounded-request-body";
+import { readBoundedRequestJson } from "../../../../../src/platform/http-guards/bounded-request-body";
 
 const bodySchema = z
   .object({

@@ -16,7 +16,7 @@ import {
 } from "./github-user-authorization";
 import { readDashboardRepositoryPermissionFacts } from "./dashboard-repository-permission-facts";
 import { updateRepositoryPermissionCacheFromLiveCheck } from "./github-user-repository-access";
-import { getPrisma } from "./prisma";
+import { getPrisma } from "../platform/database/prisma";
 import {
   DashboardMutationRefusedError,
   repositoryAccessRefreshErrorCode,

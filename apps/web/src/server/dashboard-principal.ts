@@ -8,7 +8,7 @@ import {
 } from "@reviewrouter/features-auth";
 import type { DashboardRepositoryCapability } from "./dashboard-access-policy";
 import { DashboardMutationRefusedError } from "./dashboard-mutation-errors";
-import { getPrisma } from "./prisma";
+import { getPrisma } from "../platform/database/prisma";
 import type { WebAuthSession } from "../auth/composition";
 import { webAuth } from "../auth/auth-deployment";
 import {

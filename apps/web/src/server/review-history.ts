@@ -5,7 +5,7 @@ import {
 } from "@reviewrouter/features-review-history";
 import { createReviewHistoryFeature } from "@reviewrouter/features-review-history/composition";
 import { getDashboardSignedInActor } from "./dashboard-mutations";
-import { getPrisma } from "./prisma";
+import { getPrisma } from "../platform/database/prisma";
 
 class HistorySignInRequiredError extends Error {}
 export function historyErrorStatus(error: unknown): number {

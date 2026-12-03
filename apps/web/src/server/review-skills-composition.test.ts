@@ -15,7 +15,7 @@ const h = vi.hoisted(() => ({
 vi.mock("@reviewrouter/features-review-skills/composition", () => ({
   createPrismaReviewSkillsService: h.compose,
 }));
-vi.mock("./prisma", () => ({
+vi.mock("../platform/database/prisma", () => ({
   getPrisma: () => ({
     workspaceMember: { findUnique: h.membership },
     repositoryConnection: { findMany: h.repositories },

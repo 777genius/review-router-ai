@@ -51,7 +51,7 @@ import {
   getDashboardSignedInActor,
   getDashboardWorkspaceScope,
 } from "./dashboard-mutations";
-import { getPrisma } from "./prisma";
+import { getPrisma } from "../platform/database/prisma";
 import { PrismaPersonalAccountSharingQueries } from "./personal-account-sharing-queries";
 import { createPersonalAccountSharingApi } from "./personal-account-sharing";
 import { createConnectWorkspaceAttach } from "./personal-connect-attach";

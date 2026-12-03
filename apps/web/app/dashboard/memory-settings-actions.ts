@@ -8,7 +8,7 @@ import {
   dashboardProviderActor,
   dashboardReviewConfigurations,
 } from "../../src/server/dashboard-provider-selections";
-import { getPrisma } from "../../src/server/prisma";
+import { getPrisma } from "../../src/platform/database/prisma";
 import { safeDashboardErrorCode } from "./dashboard-error-codes";
 
 const formSchema = z

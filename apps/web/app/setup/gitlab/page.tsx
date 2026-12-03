@@ -5,7 +5,7 @@ import {
   getDashboardMutationStatus,
   getDashboardWorkspaceScope,
 } from "../../../src/server/dashboard-mutations";
-import { getPrisma } from "../../../src/server/prisma";
+import { getPrisma } from "../../../src/platform/database/prisma";
 import { LogoMark } from "../../logo-mark";
 import { createNoIndexPageMetadata } from "../../seo";
 import { GitLabConnectWizard } from "./gitlab-connect-wizard";

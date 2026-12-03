@@ -4,7 +4,7 @@ import {
   provisionGitLabReviewRouterProjects,
   type GitLabGroupProject,
 } from "@reviewrouter/features-gitlab-integration";
-import { getPrisma } from "./prisma";
+import { getPrisma } from "../platform/database/prisma";
 import { PrismaGitLabInstallationInventory } from "./gitlab-installation-inventory";
 import { resolveWorkflowPublicApiUrl } from "./workflow-public-api-url";
 

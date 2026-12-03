@@ -2,7 +2,7 @@ import { resolveReviewRouterPublicWebUrl } from "./codex-seed-script-url";
 import {
   readBoundedRequestJson,
   RequestBodyTooLargeError,
-} from "./bounded-request-body";
+} from "../platform/http-guards/bounded-request-body";
 const headers = { "Cache-Control": "no-store" };
 export const invalidContextRequest = () =>
   Response.json(

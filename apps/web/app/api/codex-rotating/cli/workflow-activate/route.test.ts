@@ -36,7 +36,7 @@ vi.mock(
   "../../../../../src/server/github-cli-repository-authorization",
   () => ({ authorizeGitHubCliRepository: mocks.authorize }),
 );
-vi.mock("../../../../../src/server/prisma", () => ({
+vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({ repositoryConnection: { findFirst: mocks.findFirst } }),
 }));
 vi.mock("../../../../../src/server/workflow-public-api-url", () => ({

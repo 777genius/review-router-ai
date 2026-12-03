@@ -110,7 +110,7 @@ const prisma = {
   },
 };
 
-vi.mock("../../../../../src/server/prisma", () => ({
+vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => prisma,
 }));
 vi.mock("../../../../../src/server/codex-rotating-setup-recovery", () => ({

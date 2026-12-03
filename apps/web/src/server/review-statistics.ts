@@ -1,4 +1,4 @@
-import { timeAnalyticsRead } from "./analytics-read-timing";
+import { timeAnalyticsRead } from "../platform/read-timing/analytics-read-timing";
 import {
   StatisticsAccessError,
   StatisticsValidationError,
@@ -13,7 +13,7 @@ import type {
   StatisticsIssueView,
 } from "../features/review-statistics/application/statistics-model";
 import { getDashboardSignedInActor } from "./dashboard-mutations";
-import { getPrisma } from "./prisma";
+import { getPrisma } from "../platform/database/prisma";
 
 export class StatisticsSignInRequiredError extends Error {
   constructor() {

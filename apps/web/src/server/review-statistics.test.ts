@@ -17,7 +17,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("./dashboard-mutations", () => ({
   getDashboardSignedInActor: mocks.actor,
 }));
-vi.mock("./prisma", () => ({ getPrisma: () => mocks.prisma }));
+vi.mock("../platform/database/prisma", () => ({
+  getPrisma: () => mocks.prisma,
+}));
 vi.mock("@reviewrouter/features-review-statistics/composition", () => ({
   createReviewStatisticsFeature: mocks.composition,
 }));

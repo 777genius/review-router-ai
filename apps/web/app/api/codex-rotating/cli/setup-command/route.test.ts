@@ -20,7 +20,7 @@ vi.mock("../../../../../src/server/codex-rotating-setup-command", () => ({
   issueCodexRotatingSetupForRepository:
     mocks.issueCodexRotatingSetupForRepository,
 }));
-vi.mock("../../../../../src/server/prisma", () => ({
+vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({ repositoryConnection: { findFirst: mocks.findFirst } }),
 }));
 

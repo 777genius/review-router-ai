@@ -3,7 +3,7 @@ import {
   canDashboardActorAdminWorkspace,
   getDashboardSignedInActor,
 } from "./dashboard-mutations";
-import { getPrisma } from "./prisma";
+import { getPrisma } from "../platform/database/prisma";
 
 /** Reads the workspace selected by the authenticated dashboard shell, without native memory I/O. */
 export async function loadDashboardMemorySettings(workspaceId: string) {

@@ -74,7 +74,7 @@ vi.mock("../../src/server/prisma-gateway-review-v2-provisioning", () => ({
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("../../src/server/hosted-pool-dashboard", () => ({}));
-vi.mock("../../src/server/prisma", () => ({
+vi.mock("../../src/platform/database/prisma", () => ({
   getPrisma: mocks.getPrisma,
   getCodexEffectAuthorityPrisma: mocks.getPrisma,
 }));

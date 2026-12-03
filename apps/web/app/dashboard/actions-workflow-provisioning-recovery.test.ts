@@ -86,7 +86,9 @@ vi.mock("../../src/server/dashboard-mutations", () => ({
   getDashboardSignedInActor: vi.fn(),
   getDashboardWorkspaceScope: vi.fn(),
 }));
-vi.mock("../../src/server/prisma", () => ({ getPrisma: mocks.getPrisma }));
+vi.mock("../../src/platform/database/prisma", () => ({
+  getPrisma: mocks.getPrisma,
+}));
 vi.mock("../../src/server/codex-rotating-workflow-activation", () => ({
   activateConfirmedCodexNamespaceAfterWorkflowMerge:
     mocks.activateConfirmedCodexNamespaceAfterWorkflowMerge,

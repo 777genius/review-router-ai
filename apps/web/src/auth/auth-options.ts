@@ -10,7 +10,7 @@ import {
   PrismaUserRepository,
   PrismaWorkspaceMembershipRepository,
 } from "@reviewrouter/features-auth";
-import { getPrisma } from "../server/prisma";
+import { getPrisma } from "../platform/database/prisma";
 import { PrismaGitHubConnectionStore } from "@reviewrouter/features-auth/github-connection";
 import {
   isGitHubAuthConfigured,

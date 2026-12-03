@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ issues: vi.fn(), resolve: vi.fn() }));
 vi.mock("../../../../src/server/dashboard-mutations", () => ({
   getDashboardSignedInActor: async () => ({ userId: "authorized-actor" }),
 }));
-vi.mock("../../../../src/server/prisma", () => ({
+vi.mock("../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({ marker: "test-database" }),
 }));
 vi.mock("@reviewrouter/features-review-statistics/composition", () => ({

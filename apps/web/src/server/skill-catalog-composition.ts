@@ -11,7 +11,7 @@ import {
   readSkillScannerConfig,
 } from "@reviewrouter/features-review-skills/composition";
 import { writePrismaOutboxEvent } from "@reviewrouter/features-outbox";
-import { getPrisma } from "./prisma";
+import { getPrisma } from "../platform/database/prisma";
 import {
   admitSkillCatalogJob,
   createSkillCatalogAdmission,

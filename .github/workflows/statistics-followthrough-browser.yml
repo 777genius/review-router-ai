@@ -24,7 +24,7 @@ on:
       - "apps/web/src/server/review-statistics.ts"
       - "apps/web/src/server/provider-usage-report.ts"
       - "apps/web/src/server/provider-usage-view-model.ts"
-      - "apps/web/src/private-query-scope.ts"
+      - "apps/web/src/platform/query-scope/private-query-scope.ts"
       - "apps/web/app/query-provider.tsx"
       - "apps/web/app/layout.tsx"
       - "apps/web/app/primary-nav.tsx"

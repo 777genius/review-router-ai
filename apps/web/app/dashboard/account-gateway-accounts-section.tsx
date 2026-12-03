@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { loadAccountsBootstrap } from "../../src/server/account-gateway-accounts";
-import { getPrisma } from "../../src/server/prisma";
+import { getPrisma } from "../../src/platform/database/prisma";
 import { productionPersonalAccounts } from "../../src/server/personal-account-composition";
 import { readPersonalAccountSharingEnabled } from "@reviewrouter/features-provider-accounts/composition";
 import type {

@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { cache } from "react";
 import { resolveGitHubUserAuthorizationAppSlug } from "@reviewrouter/features-auth";
-import { getPrisma } from "./prisma";
+import { getPrisma } from "../platform/database/prisma";
 
 // Preserve the existing RSC request cache with the complete native identity key.
 const findDashboardUserBySource = cache(readDashboardUserBySource);

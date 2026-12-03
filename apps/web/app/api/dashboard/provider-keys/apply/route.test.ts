@@ -23,7 +23,7 @@ vi.mock("@reviewrouter/features-entitlements", () => ({
   PrismaEntitlementRepository: class PrismaEntitlementRepository {},
 }));
 
-vi.mock("../../../../../src/server/prisma", () => ({
+vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({}),
 }));
 

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getDashboardWorkspaceScope } from "../../../../../src/server/dashboard-mutations";
-import { getPrisma } from "../../../../../src/server/prisma";
+import { getPrisma } from "../../../../../src/platform/database/prisma";
 import { loadRepositoryScanSnapshot } from "../../../../../src/server/repository-scan";
 
 export const dynamic = "force-dynamic";

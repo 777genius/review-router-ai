@@ -774,7 +774,7 @@ test.skipIf(process.env.RR_C3_ACCOUNTS_PG_TEST !== "1")(
         { workspaceId: personalWorkspaceId, ...actor },
         { workspaceAccess: access },
       );
-      vi.doMock("./prisma", () => ({ getPrisma: () => db }));
+      vi.doMock("../platform/database/prisma", () => ({ getPrisma: () => db }));
       vi.doMock("./dashboard-mutations", () => ({
         getDashboardSignedInActor: async () => actor,
         assertDashboardWorkspaceAdminAllowed: async (id: string) => {
@@ -866,7 +866,7 @@ test.skipIf(process.env.RR_C3_ACCOUNTS_PG_TEST !== "1")(
           0,
         );
       } finally {
-        vi.doUnmock("./prisma");
+        vi.doUnmock("../platform/database/prisma");
         vi.doUnmock("./dashboard-mutations");
         vi.unstubAllEnvs();
       }

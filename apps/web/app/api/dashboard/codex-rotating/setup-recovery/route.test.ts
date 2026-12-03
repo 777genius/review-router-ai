@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../../../../src/server/dashboard-mutations", () => ({
   assertDashboardRepositoryRecoveryAllowed: mocks.authorize,
 }));
-vi.mock("../../../../../src/server/prisma", () => ({
+vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({ repositoryConnection: { findUnique: mocks.findUnique } }),
 }));
 vi.mock("../../../../../src/server/codex-rotating-setup-recovery", () => ({

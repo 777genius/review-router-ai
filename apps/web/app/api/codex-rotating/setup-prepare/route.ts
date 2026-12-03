@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import {
   readBoundedRequestJson,
   RequestBodyTooLargeError,
-} from "../../../../src/server/bounded-request-body";
+} from "../../../../src/platform/http-guards/bounded-request-body";
 import {
   codexRotatingSetupLedger,
   codexRotatingSetupLedgerHttpError,

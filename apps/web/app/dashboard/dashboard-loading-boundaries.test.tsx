@@ -225,7 +225,7 @@ vi.mock("./actions", () => ({
   removeHostedPoolAccountClientAction: vi.fn(),
   setHostedRepositorySessionSourceClientAction: vi.fn(),
 }));
-vi.mock("../../src/server/prisma", () => ({
+vi.mock("../../src/platform/database/prisma", () => ({
   getPrisma: () => ({
     providerSetupState: { findMany: fixtures.spies.providerSetup },
     workspace: {
