@@ -10,13 +10,8 @@ import {
   type CredentialImportMethod,
 } from "../../../provider-catalog/public";
 import * as c from "@agent-teams/account-gateway/contracts";
-import {
-  GatewayError,
-  secretSubmission,
-} from "@agent-teams/account-gateway/http";
-import {
-  type ProviderAccountConnection,
-} from "@reviewrouter/features-provider-accounts";
+import { GatewayError, secretSubmission } from "@agent-teams/account-gateway/http";
+import type { ProviderAccountConnection } from "@reviewrouter/features-provider-accounts";
 import {
   canonicalMimoBaseURL,
   suggestedAccountLabel,
@@ -32,9 +27,6 @@ import type {
 } from "../../application/account-views";
 import {
   uuid,
-  label,
-  existing,
-  mirrorRevision,
   codexOAuthProfileId,
   claudeOAuthProfileId,
   oauthBeginIntentSchema,
@@ -42,15 +34,30 @@ import {
 } from "./account-gateway-operation-schema";
 import { operationRef } from "./account-gateway-operation-identity";
 import { Denied, safeFailure } from "./account-gateway-operation-failure";
-import type { AccountsAdapterDependencies, AccountsScope } from "./account-gateway-accounts-scope";
+import type {
+  AccountsAdapterDependencies,
+  AccountsScope,
+} from "./account-gateway-accounts-scope";
 
 export function createAccountsOperations(
   input: AccountsAdapterDependencies,
   scope: AccountsScope,
-  nativeConnections: { read(context: string, rawNonce: string): Promise<AccountsResult<AccountOperationView>> },
+  nativeConnections: {
+    read(
+      context: string,
+      rawNonce: string,
+    ): Promise<AccountsResult<AccountOperationView>>;
+  },
 ) {
   const { gateway } = input;
-  const { authorize, scoped, profiles, assertCurrentMirror, current, projectOperation } = scope;
+  const {
+    authorize,
+    scoped,
+    profiles,
+    assertCurrentMirror,
+    current,
+    projectOperation,
+  } = scope;
   async function mutate(
     context: string,
     raw: AccountIntent,

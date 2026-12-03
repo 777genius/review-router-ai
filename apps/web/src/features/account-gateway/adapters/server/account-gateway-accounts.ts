@@ -2,9 +2,7 @@ import {
   createNativeConnectionAdapter,
   createNativeConnectionManagementClient,
 } from "../../features/native/server";
-import {
-  type GatewayAPIKeyProfileName,
-} from "../../../provider-catalog/public";
+import type { GatewayAPIKeyProfileName } from "../../../provider-catalog/public";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import * as c from "@agent-teams/account-gateway/contracts";
 import {
@@ -12,13 +10,9 @@ import {
   PrismaProviderAccountRepository,
   type AccountLimitsView,
 } from "@reviewrouter/features-provider-accounts";
-import {
-  PrismaProviderAccountSynchronization,
-} from "@reviewrouter/features-provider-accounts/synchronization";
+import { PrismaProviderAccountSynchronization } from "@reviewrouter/features-provider-accounts/synchronization";
 import { PrismaWorkspaceAccessRepository } from "@reviewrouter/features-auth";
-import {
-  readPersonalAccountSharingEnabled,
-} from "@reviewrouter/features-provider-accounts/composition";
+import { readPersonalAccountSharingEnabled } from "@reviewrouter/features-provider-accounts/composition";
 import { z } from "zod";
 import { canonicalMimoBaseURL } from "../../application/connection-options";
 import {
@@ -37,8 +31,6 @@ import {
   accountLimitsRefresher,
 } from "./account-limits-composition";
 import {
-  existing,
-  mirrorRevision,
   codexOAuthProfileId,
   claudeOAuthProfileId,
 } from "./account-gateway-operation-schema";
@@ -48,11 +40,17 @@ import {
   operationRef,
 } from "./account-gateway-operation-identity";
 import { Denied, safeFailure } from "./account-gateway-operation-failure";
-import { createAccountsScope, type AccountsAdapterDependencies } from "./account-gateway-accounts-scope";
+import {
+  createAccountsScope,
+  type AccountsAdapterDependencies,
+} from "./account-gateway-accounts-scope";
 import { createAccountsOperations } from "./account-gateway-accounts-operations";
 import { createAccountsBindings } from "./account-gateway-accounts-bindings";
 
-export { accountGatewayWorkspaceOwnerRef, accountGatewayUserOwnerRef } from "./account-gateway-operation-identity";
+export {
+  accountGatewayWorkspaceOwnerRef,
+  accountGatewayUserOwnerRef,
+} from "./account-gateway-operation-identity";
 
 /** Consumer-owned server adapter; authorize must resolve stable session + workspace and live admin.
  * No credential/intent ledger. Actual HTTP effects are performed only by the pinned SDK.
@@ -60,7 +58,14 @@ export { accountGatewayWorkspaceOwnerRef, accountGatewayUserOwnerRef } from "./a
 export function createAccountsAdapter(input: AccountsAdapterDependencies) {
   const { gateway } = input;
   const scope = createAccountsScope(input);
-  const { authorize, scoped, profiles, assertCurrentMirror, current, projectOperation } = scope;
+  const {
+    authorize,
+    scoped,
+    profiles,
+    assertCurrentMirror,
+    current,
+    projectOperation,
+  } = scope;
   const nativeConnections = createNativeConnectionAdapter({
     authorize,
     owner: (scope) => scope.owner,
@@ -101,8 +106,10 @@ export function createAccountsAdapter(input: AccountsAdapterDependencies) {
       ),
     failure: safeFailure,
   });
-  const { list, bind, changeGrant, detach, reconcileFence } = createAccountsBindings(input, scope);
-  const { mutate, beginOAuth, completeOAuth, pollOAuth, operation } = createAccountsOperations(input, scope, nativeConnections);
+  const { list, bind, changeGrant, detach, reconcileFence } =
+    createAccountsBindings(input, scope);
+  const { mutate, beginOAuth, completeOAuth, pollOAuth, operation } =
+    createAccountsOperations(input, scope, nativeConnections);
   async function withMetadata(
     context: string,
     work: Promise<AccountsResult<AccountOperationView>>,

@@ -16,20 +16,31 @@ import type {
   AccountView,
 } from "../../application/account-views";
 import {
-  label,
   existing,
   mirrorRevision,
 } from "./account-gateway-operation-schema";
-import {
-  accountGatewayWorkspaceOwnerRef,
-  operationRef,
-} from "./account-gateway-operation-identity";
+import { accountGatewayWorkspaceOwnerRef } from "./account-gateway-operation-identity";
 import { Denied, safeFailure } from "./account-gateway-operation-failure";
-import type { AccountsAdapterDependencies, AccountsScope } from "./account-gateway-accounts-scope";
+import type {
+  AccountsAdapterDependencies,
+  AccountsScope,
+} from "./account-gateway-accounts-scope";
 
-export function createAccountsBindings(input: AccountsAdapterDependencies, scope: AccountsScope) {
+export function createAccountsBindings(
+  input: AccountsAdapterDependencies,
+  scope: AccountsScope,
+) {
   const { gateway, accounts, bindingDependencies } = input;
-  const { authorize, isOperatorAdmin, scoped, profiles, verified, synchronize, view, current } = scope;
+  const {
+    authorize,
+    isOperatorAdmin,
+    scoped,
+    profiles,
+    verified,
+    synchronize,
+    view,
+    current,
+  } = scope;
   async function deliverBindingFence(scope: {
     workspaceId: string;
     connectionId: string;

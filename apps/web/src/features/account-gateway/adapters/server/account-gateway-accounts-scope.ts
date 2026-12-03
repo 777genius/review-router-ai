@@ -17,22 +17,19 @@ import {
   type WorkspaceAccountActor,
   type WorkspaceBindingFenceRepositoryPort,
 } from "@reviewrouter/features-provider-accounts";
-import {
-  type ProviderAccountSynchronizationPort,
-} from "@reviewrouter/features-provider-accounts/synchronization";
+import type { ProviderAccountSynchronizationPort } from "@reviewrouter/features-provider-accounts/synchronization";
 import { z } from "zod";
 import { canonicalMimoBaseURL } from "../../application/connection-options";
-import { type AccountMetadataService } from "../../../account-metadata/server";
+import type { AccountMetadataService } from "../../../account-metadata/server";
 import type {
   AccountOperationView,
   AccountView,
 } from "../../application/account-views";
-import { type AccountLimitsService } from "../../features/limits/server";
+import type { AccountLimitsService } from "../../features/limits/server";
 import { connectionProfiles } from "./account-connection-catalog";
 import { operationCompletion } from "../../application/operation-completion";
 import {
   label,
-  mirrorRevision,
   codexOAuthProfileId,
   claudeOAuthProfileId,
 } from "./account-gateway-operation-schema";
@@ -497,7 +494,18 @@ export function createAccountsScope(input: AccountsAdapterDependencies) {
     );
     return result;
   }
-  return { authorize, isOperatorAdmin, scoped, profiles, verified, synchronize, view, assertCurrentMirror, current, projectOperation };
+  return {
+    authorize,
+    isOperatorAdmin,
+    scoped,
+    profiles,
+    verified,
+    synchronize,
+    view,
+    assertCurrentMirror,
+    current,
+    projectOperation,
+  };
 }
 
 export type AccountsScope = ReturnType<typeof createAccountsScope>;
