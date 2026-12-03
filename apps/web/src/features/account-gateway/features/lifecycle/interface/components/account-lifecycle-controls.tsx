@@ -1,7 +1,5 @@
 "use client";
 
-import { removeAccountLimitsForConnection } from "../../../limits/public";
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QueryClient, useMutation, useQuery } from "@tanstack/react-query";
 import { Button, Dialog } from "@reviewrouter/ui";
@@ -19,178 +17,18 @@ import { AccountUsageWarning } from "../../../../../account-metadata/ui";
 import type { AccountView, AccountsResult } from "../../../../public";
 import { accountsCopy } from "../../../../public";
 import type { AccountUsageView } from "../../../../../account-metadata/public";
-
-type Action = AccountLifecycleRequest["action"];
-type Journal = {
-  connectionId: string;
-  workspaceId: string;
-  request?: AccountLifecycleRequest;
-  operationId?: string;
-  receipt?: AccountLifecycleView;
-};
-const uuid =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const terminal = (receipt: AccountLifecycleView | undefined) =>
-  !!receipt &&
-  (receipt.phase === "rejected" ||
-    (receipt.phase === "applied" &&
-      (receipt.action !== "delete" || receipt.closureComplete)));
-const actionText = (action: Action) =>
-  action === "suspend"
-    ? accountsCopy.suspend
-    : action === "resume"
-      ? accountsCopy.resume
-      : accountsCopy.deleteConnection;
-function resultText(
-  receipt: AccountLifecycleView | undefined,
-  action?: Action,
-): string {
-  if (receipt?.phase === "rejected")
-    return "Change rejected. Refresh the details before confirming again.";
-  if (
-    receipt?.action === "delete" &&
-    receipt.phase === "applied" &&
-    receipt.closureComplete
-  )
-    return "Connection removed; cleanup and end of use confirmed.";
-  if (receipt?.action === "delete" || action === "delete")
-    return "Removing… Completion of removal and cleanup is not confirmed yet.";
-  if (receipt?.phase === "applied")
-    return receipt.action === "resume"
-      ? "Connection enabled. Only current access permissions apply."
-      : "Connection disabled. Credentials and permissions preserved.";
-  return "Outcome not confirmed yet. Checking the original operation; no resubmission is made.";
-}
-function restore(key: string, connectionId: string): Journal | null {
-  const raw = sessionStorage.getItem(key);
-  if (!raw) return null;
-  if (raw.length > 4096) throw new Error("invalid_saved_operation");
-  const value = JSON.parse(raw) as Journal;
-  if (
-    value.connectionId !== connectionId ||
-    typeof value.workspaceId !== "string" ||
-    value.workspaceId.length > 256 ||
-    (!value.operationId && !value.request)
-  )
-    throw new Error("invalid_saved_operation");
-  if (
-    value.request &&
-    (!uuid.test(value.request.nonce) ||
-      value.request.connectionId !== connectionId ||
-      !["suspend", "resume", "delete"].includes(value.request.action) ||
-      ![
-        value.request.mirrorRevision,
-        value.request.gatewayRevision,
-        value.request.authorizationEpoch,
-      ].every((n) => Number.isSafeInteger(n) && n > 0))
-  )
-    throw new Error("invalid_saved_operation");
-  if (
-    value.operationId &&
-    (typeof value.operationId !== "string" || value.operationId.length > 256)
-  )
-    throw new Error("invalid_saved_operation");
-  // Persisted UI data cannot prove completion. Re-read the original operation.
-  return {
-    connectionId,
-    workspaceId: value.workspaceId,
-    ...(value.request ? { request: value.request } : {}),
-    ...(value.operationId ? { operationId: value.operationId } : {}),
-  };
-}
-function accountQueries(client: QueryClient, viewerScope: string) {
-  return client
-    .getQueryCache()
-    .getAll()
-    .filter((query) => {
-      const [kind, scope] = query.queryKey;
-      if (kind === "personal-accounts") return scope === viewerScope;
-      if (
-        ["account-options", "account-option", "accounts-overview"].includes(
-          String(kind),
-        )
-      )
-        return (
-          typeof scope === "string" &&
-          scope.startsWith(`${viewerScope}:workspace:`)
-        );
-      // This QueryClient is owned by the authenticated viewer and cleared on identity change.
-      return kind === "gateway-accounts";
-    });
-}
-async function refreshScopes(
-  client: QueryClient,
-  viewerScope: string,
-  connectionId: string,
-  mode: "pending" | "refresh" | "deleted",
-) {
-  await removeAccountLimitsForConnection(client, connectionId);
-  const queries = accountQueries(client, viewerScope);
-  await Promise.all(
-    queries.map((query) =>
-      client.cancelQueries({ queryKey: query.queryKey, exact: true }),
-    ),
-  );
-  if (mode !== "refresh")
-    for (const query of queries)
-      client.setQueryData(query.queryKey, (data: unknown) => {
-        const transform = (value: unknown): unknown => {
-          if (!value || typeof value !== "object") return value;
-          if (Array.isArray(value)) return value.map(transform);
-          const record = value as Record<string, unknown>;
-          const detail = record.value as
-            | { account?: { connectionId?: string } }
-            | undefined;
-          if (
-            mode === "deleted" &&
-            record.status === "ok" &&
-            detail?.account?.connectionId === connectionId
-          )
-            return { status: "denied" };
-          const copy = { ...record };
-          for (const field of ["accounts", "sources"])
-            if (Array.isArray(record[field]))
-              copy[field] = record[field].flatMap(
-                (raw: Record<string, unknown>) => {
-                  if (
-                    raw.connectionId !== connectionId &&
-                    raw.sourceId !== connectionId
-                  )
-                    return [raw];
-                  if (mode === "deleted") return [];
-                  return [
-                    {
-                      ...raw,
-                      readiness: "pending",
-                      sourceOperationPending: true,
-                    },
-                  ];
-                },
-              );
-          if (
-            record.account &&
-            typeof record.account === "object" &&
-            (record.account as Record<string, unknown>).connectionId ===
-              connectionId
-          )
-            copy.account = {
-              ...record.account,
-              readiness: mode === "deleted" ? "unavailable" : "pending",
-              canManage: false,
-            };
-          for (const field of ["pages", "value"])
-            if (record[field]) copy[field] = transform(record[field]);
-          return copy;
-        };
-        return transform(data);
-      });
-  if (mode !== "pending")
-    await Promise.all(
-      queries.map((query) =>
-        client.invalidateQueries({ queryKey: query.queryKey, exact: true }),
-      ),
-    );
-}
+import {
+  type Action,
+  terminal,
+  actionText,
+  resultText,
+} from "../../application/account-lifecycle-outcome";
+import {
+  type Journal,
+  uuid,
+  restore,
+} from "../state/account-lifecycle-journal";
+import { refreshScopes } from "../state/account-lifecycle-query-refresh";
 
 export function AccountLifecycleControls({
   account,
