@@ -9,7 +9,7 @@ import {
 import {
   assertDashboardEntitlement,
   loadDashboardRepository,
-} from "../../../repository/adapters/server/dashboard-repository-guards";
+} from "../../../repository/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { PrismaCodexRotatingSetupReadiness } from "@reviewrouter/features-provider-setup/composition";
 import {

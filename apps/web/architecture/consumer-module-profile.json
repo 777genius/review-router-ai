@@ -229,6 +229,10 @@
     },
     {
       "from": "codex-oauth-rotating",
+      "to": "repository"
+    },
+    {
+      "from": "codex-oauth-rotating",
       "to": "workflow-provisioning"
     },
     {
@@ -306,6 +310,10 @@
     {
       "from": "hosted-account-pool",
       "to": "dashboard-shell"
+    },
+    {
+      "from": "hosted-account-pool",
+      "to": "repository"
     },
     {
       "from": "hosted-account-pool",

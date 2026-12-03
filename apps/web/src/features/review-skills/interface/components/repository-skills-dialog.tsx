@@ -16,7 +16,7 @@ import type {
   ReviewSkillsInput,
 } from "../../application/contracts";
 import { loadReviewSkillsClientContext } from "../../adapters/actions/review-skills-actions";
-import { useRepositorySelection } from "../../../repository/interface/components/repository-action-selection";
+import { useRepositorySelection } from "../../../repository/ui";
 import {
   SkillsDialog,
   SkillsError,

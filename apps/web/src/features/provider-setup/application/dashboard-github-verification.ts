@@ -2,7 +2,7 @@
 // This is a server-only helper, not a Next.js Server Actions entrypoint.
 import type { ProviderSecretScope } from "@reviewrouter/features-provider-setup";
 import type { createGitHubAppInstallationOctokit } from "../../workspace-access/server";
-import type { loadDashboardRepository } from "../../repository/adapters/server/dashboard-repository-guards";
+import type { loadDashboardRepository } from "../../repository/server";
 import { providerSecretAvailabilityStatusForError } from "../../dashboard-mutations/public";
 
 export async function verifyProviderSecrets(input: {

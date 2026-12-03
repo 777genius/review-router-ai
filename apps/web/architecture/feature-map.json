@@ -5668,6 +5668,24 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/dashboard-navigation/ui.ts"
+    },
+    "src/features/repository/public.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/public.ts"
+    },
+    "src/features/repository/server.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/server.ts"
+    },
+    "src/features/repository/ui.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/ui.ts"
     }
   }
 }

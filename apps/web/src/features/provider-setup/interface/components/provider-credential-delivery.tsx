@@ -20,7 +20,7 @@ import {
 } from "@reviewrouter/features-review-providers";
 import type { UserCiSecretAuthMode } from "@reviewrouter/features-review-config/workspace-provider-profile";
 import { Badge, Button, Checkbox, CodeBlock } from "@reviewrouter/ui";
-import { providerSetupConfirmedEvent } from "../../../repository/application/repository-setup-optimistic-events";
+import { providerSetupConfirmedEvent } from "../../../repository/public";
 import {
   confirmProviderSecretSetup,
   CodexSetupCommandError,

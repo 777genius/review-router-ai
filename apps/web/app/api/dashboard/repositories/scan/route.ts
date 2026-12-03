@@ -1,4 +1,4 @@
-import { handleRepositoryScanGet } from "../../../../../src/features/repository/adapters/inbound-http/repository-scan-route";
+import { handleRepositoryScanGet } from "../../../../../src/features/repository/server";
 
 export const dynamic = "force-dynamic";
 

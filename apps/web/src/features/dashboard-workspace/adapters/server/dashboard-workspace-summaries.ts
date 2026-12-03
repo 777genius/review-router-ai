@@ -1,7 +1,7 @@
 import type { getDashboardWorkspaceScope } from "../../../workspace-access/server";
 import type { Prisma } from "@prisma/client";
 import { getPrisma } from "../../../../platform/database/prisma";
-import type { DashboardRepositoryAccessScope } from "../../../repository/adapters/server/dashboard-repository-access";
+import type { DashboardRepositoryAccessScope } from "../../../repository/server";
 import {
   filterVisibleDashboardWorkspaces,
   type DashboardWorkspaceSummary,

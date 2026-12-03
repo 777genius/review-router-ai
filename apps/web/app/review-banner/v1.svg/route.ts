@@ -1,4 +1,4 @@
-import { reviewBannerResponse } from "../../../src/features/repository/application/review-banner/v1.svg/banner";
+import { reviewBannerResponse } from "../../../src/features/repository/server";
 
 export const runtime = "nodejs";
 

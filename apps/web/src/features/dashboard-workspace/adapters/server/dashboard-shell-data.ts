@@ -8,7 +8,7 @@ import {
   listDashboardRepositoryAccess,
   dashboardRepositoryVisibilityChanged,
   normalizeRequestedRepositoryFullName,
-} from "../../../repository/adapters/server/dashboard-repository-access";
+} from "../../../repository/server";
 import { loadDashboardWorkspaceSummaries } from "./dashboard-workspace-summaries";
 
 const loadDashboardIdentity = cache(async () => {

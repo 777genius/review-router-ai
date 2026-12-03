@@ -1,6 +1,6 @@
 import { isHostedCodexPoolEnabled } from "@reviewrouter/platform-config";
 import { assertDashboardMutationAllowed } from "../../../workspace-access/server";
-import { assertDashboardEntitlement } from "../../../repository/adapters/server/dashboard-repository-guards";
+import { assertDashboardEntitlement } from "../../../repository/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { type HostedPoolDashboardMutationDependencies } from "./hosted-pool-dashboard";
 import { createPrismaHostedPoolDashboardMutationPort } from "./prisma-hosted-pool-mutations";

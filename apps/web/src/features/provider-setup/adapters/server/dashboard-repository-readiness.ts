@@ -28,12 +28,12 @@ import {
   gatewayReviewV2AuthorizationState,
   type GatewayReviewV2RepositoryReadiness,
 } from "../../../account-gateway/adapters/server/prisma-gateway-review-v2-provisioning";
-import { describeRepositoryHealth } from "../../../repository/adapters/server/repository-health-view";
+import { describeRepositoryHealth } from "../../../repository/server";
 import {
   isRepositoryAvailableForSetup,
   repositorySetupState,
   type RepositorySetupState,
-} from "../../../repository/application/repository-setup-state";
+} from "../../../repository/public";
 import {
   installedReviewRuntimeCompatibility,
   type DashboardRuntimeReleases,

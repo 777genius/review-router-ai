@@ -227,7 +227,7 @@
       "rule": "fms/deep-import",
       "from": "app",
       "to": "repository",
-      "count": 4
+      "count": 1
     },
     {
       "rule": "fms/deep-import",
@@ -264,12 +264,6 @@
       "from": "codex-oauth-rotating",
       "to": "provider-setup",
       "count": 10
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "codex-oauth-rotating",
-      "to": "repository",
-      "count": 4
     },
     {
       "rule": "fms/deep-import",
@@ -328,12 +322,6 @@
     {
       "rule": "fms/deep-import",
       "from": "composition",
-      "to": "repository",
-      "count": 21
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "composition",
       "to": "review-history",
       "count": 1
     },
@@ -369,20 +357,8 @@
     },
     {
       "rule": "fms/deep-import",
-      "from": "dashboard-workspace",
-      "to": "repository",
-      "count": 4
-    },
-    {
-      "rule": "fms/deep-import",
       "from": "hosted-account-pool",
       "to": "dashboard-shell",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "hosted-account-pool",
-      "to": "repository",
       "count": 1
     },
     {
@@ -419,18 +395,12 @@
       "rule": "fms/deep-import",
       "from": "provider-setup",
       "to": "repository",
-      "count": 13
+      "count": 4
     },
     {
       "rule": "fms/deep-import",
       "from": "repository",
       "to": "provider-setup",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "review-skills",
-      "to": "repository",
       "count": 1
     },
     {
@@ -591,12 +561,6 @@
     },
     {
       "rule": "fms/layer-direction",
-      "from": "codex-oauth-rotating",
-      "to": "repository",
-      "count": 4
-    },
-    {
-      "rule": "fms/layer-direction",
       "from": "dashboard-navigation",
       "to": "source-connections",
       "count": 2
@@ -615,12 +579,6 @@
     },
     {
       "rule": "fms/layer-direction",
-      "from": "dashboard-workspace",
-      "to": "repository",
-      "count": 4
-    },
-    {
-      "rule": "fms/layer-direction",
       "from": "hosted-account-pool",
       "to": "dashboard-shell",
       "count": 1
@@ -630,12 +588,6 @@
       "from": "hosted-account-pool",
       "to": "hosted-account-pool",
       "count": 2
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "hosted-account-pool",
-      "to": "repository",
-      "count": 1
     },
     {
       "rule": "fms/layer-direction",
@@ -665,7 +617,7 @@
       "rule": "fms/layer-direction",
       "from": "provider-setup",
       "to": "repository",
-      "count": 11
+      "count": 5
     },
     {
       "rule": "fms/layer-direction",
@@ -694,12 +646,6 @@
     {
       "rule": "fms/layer-direction",
       "from": "repository",
-      "to": "repository",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "review-skills",
       "to": "repository",
       "count": 1
     },
