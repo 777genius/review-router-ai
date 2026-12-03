@@ -6172,6 +6172,24 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/memory/application/memory-date-label.ts"
+    },
+    "src/features/provider-setup/application/provider-list-copy.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/application/provider-list-copy.ts"
+    },
+    "src/features/provider-setup/interface/components/provider-profile-edit-dialog.tsx": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/interface/components/provider-profile-edit-dialog.tsx"
+    },
+    "src/features/provider-setup/interface/components/provider-confirm-action-dialog.tsx": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/interface/components/provider-confirm-action-dialog.tsx"
     }
   }
 }

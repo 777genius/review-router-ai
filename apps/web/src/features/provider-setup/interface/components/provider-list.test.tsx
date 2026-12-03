@@ -28,11 +28,8 @@ import {
   clearWorkspaceDefaultProviderAction,
   updateProviderProfileAction,
 } from "../../adapters/actions/provider-profile-actions";
-import {
-  ProviderList,
-  profileActionErrorText,
-  type ProviderListProps,
-} from "./provider-list";
+import { ProviderList, type ProviderListProps } from "./provider-list";
+import { profileActionErrorText } from "../../application/provider-list-copy";
 import { providerSetupQueryKeys } from "../../adapters/outbound-http/provider-setup-api";
 
 vi.mock("next/navigation", () => ({
