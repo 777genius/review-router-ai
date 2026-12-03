@@ -1,0 +1,12 @@
+apps/web/src/features/workflow-provisioning/adapters/server/codex-rotating-seed-script.test.ts
+packages/features/codex-oauth-rotating/src/tests/github-action.test.ts
+scripts/build-codex-rotating-action.test.ts
+scripts/certified-fork-archive-repository.pg17.real.test.ts
+scripts/certified-fork-effect-schema.pg17.real.test.ts
+scripts/certified-fork-history-loader.pg17.real.test.ts
+scripts/certified-fork-proof-facts.pg17.real.test.ts
+scripts/codex-rotating-migration89-process.test.ts
+scripts/install-private-dependencies.test.ts
+scripts/lib/historical89-preparation-coordinator.test.ts
+scripts/lib/render-historical89-recovery.test.ts
+scripts/sync-public-action-runtime.test.ts

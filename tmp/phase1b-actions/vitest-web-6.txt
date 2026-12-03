@@ -1,0 +1,12 @@
+
+ RUN  v4.1.12 /Users/belief/.codex/worktrees/frontend-feature-slices/review-router
+
+Not implemented: Window's open() method
+(node:87433) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  266 passed | 12 skipped (278)
+      Tests  2749 passed | 73 skipped (2822)
+   Start at  06:18:21
+   Duration  91.51s (transform 22.38s, setup 0ms, import 84.60s, tests 171.20s, environment 29.65s)
+

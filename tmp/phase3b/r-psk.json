@@ -1,0 +1,2 @@
+{"names":["ProviderSourceKey"],"from":["apps/web/src/features/provider-setup/application/provider-setup-model.ts"],
+ "rules":[{"prefix":"","target":"apps/web/src/features/provider-catalog/public.ts"}]}

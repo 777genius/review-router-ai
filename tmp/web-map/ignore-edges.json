@@ -1,0 +1,5 @@
+[
+ "^src/features/provider-setup/(setup-provider|api-key-storage)\\.ts->src/server/account-gateway-accounts\\.ts$",
+ "^src/features/provider-setup/setup-provider\\.ts->src/features/provider-setup/provider-setup-model\\.ts$",
+ "^src/server/account-usage\\.ts->src/server/dashboard-provider-selections\\.ts$"
+]

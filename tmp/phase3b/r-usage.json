@@ -1,0 +1,3 @@
+{"names":["AccountUsageView"],"from":["apps/web/src/features/account-metadata/adapters/server/account-usage.ts","apps/web/src/features/account-metadata/ui.ts","apps/web/src/features/account-metadata/server.ts"],
+ "rules":[{"prefix":"apps/web/src/features/account-metadata/","target":"apps/web/src/features/account-metadata/application/account-usage-view.ts"},{"prefix":"","target":"apps/web/src/features/account-metadata/public.ts"}],
+ "skip":["apps/web/src/features/account-metadata/ui.ts","apps/web/src/features/account-metadata/server.ts"]}

@@ -1,0 +1,13 @@
+packages/features/codex-oauth-rotating/src/tests/github-action.test.ts
+packages/features/workflow-provisioning/src/tests/setup-status-authority.test.ts
+packages/shared/src/tests/architecture-boundaries.test.ts
+scripts/build-codex-rotating-action.test.ts
+scripts/check-architecture-boundaries.test.ts
+scripts/check-codex-secret-write-boundary.test.ts
+scripts/check-provider-setup-postgres-results.test.ts
+scripts/ci-impact.test.mjs
+scripts/hosted-pool-e2e/hosted-pool-local.e2e.test.ts
+scripts/locked-provider.pg17.real.test.ts
+scripts/review-investigation-paired-e2e/lifecycle-verification-paired.e2e.test.ts
+scripts/verify-codex-rotating-rollout.test.ts
+scripts/web-feature-slices/check.test.ts

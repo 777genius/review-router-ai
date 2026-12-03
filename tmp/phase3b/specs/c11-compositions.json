@@ -1,0 +1,5 @@
+[
+ ["apps/web/src/features/account-gateway/features/lifecycle/adapters/server/account-lifecycle-composition.ts","apps/web/src/features/account-gateway/adapters/server/account-lifecycle-composition.ts"],
+ ["apps/web/src/features/account-gateway/features/limits/adapters/server/account-limits-composition.ts","apps/web/src/features/account-gateway/adapters/server/account-limits-composition.ts"],
+ ["apps/web/src/features/account-gateway/features/limits/adapters/server/account-limits-composition.test.ts","apps/web/src/features/account-gateway/adapters/server/account-limits-composition.test.ts"]
+]

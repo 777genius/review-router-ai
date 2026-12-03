@@ -1,0 +1,15 @@
+refactor(web): move provider setup server actions into provider-setup
+
+Move the repository secret check, the organization ruleset actions and the
+workspace and repository review configuration actions of the actions.ts hub
+verbatim into provider-setup/adapters/actions/, each module with its private
+mutations. The exported names do not change.
+
+The review configuration and ruleset actions need provider-setup server code
+(provider selections, GitHub verification), so they live in provider-setup
+while their forms stay in repository. That repository -> provider-setup edge
+was hidden in the hub; the feature map records it as a phase 3 resolution.
+
+Consumers and test mocks point at the new modules. The loading boundary test
+mocks the three modules the dashboard page reaches, as it mocked the hub
+before. The hub ceiling drops to its new size.

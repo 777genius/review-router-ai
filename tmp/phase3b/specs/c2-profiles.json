@@ -1,0 +1,7 @@
+{
+  "names": ["dashboardProviderProfiles","dashboardProviderProfileWriteOptions"],
+  "from": ["apps/web/src/features/provider-setup/adapters/server/dashboard-provider-selections.ts","apps/web/src/features/provider-setup/server.ts"],
+  "rules": [{"prefix": "", "target": "apps/web/src/features/provider-catalog/server.ts"}],
+  "skip": ["apps/web/src/features/provider-setup/server.ts","apps/web/src/features/provider-setup/adapters/server/dashboard-provider-selections.ts"],
+  "scope": ["apps/web","scripts"]
+}

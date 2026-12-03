@@ -1,0 +1,1 @@
+{"names": ["loadStatisticsReport", "statisticsErrorStatus"], "from": ["apps/web/src/features/review-statistics/adapters/server/review-statistics.ts"], "rules": [{"prefix": "", "target": "apps/web/src/features/review-statistics/server.ts"}], "scope": ["apps/web/src/features/review-statistics/interface/components/review-statistics-section.tsx"]}

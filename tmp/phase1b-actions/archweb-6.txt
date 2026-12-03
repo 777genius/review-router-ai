@@ -1,0 +1,2 @@
+$ node scripts/web-feature-slices/check.ts
+Web feature-slice check passed (transition mode): profile, feature-map coverage and "use server" exports; target-layout boundaries start with --mode=ratchet after phase 2.

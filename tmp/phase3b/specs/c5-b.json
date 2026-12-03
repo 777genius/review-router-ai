@@ -1,0 +1,28 @@
+{
+ "names": [
+  "safeGitHubDashboardLink"
+ ],
+ "from": [
+  "apps/web/src/features/repository/server.ts"
+ ],
+ "rules": [
+  {
+   "prefix": "apps/web/src/features/repository/",
+   "target": "apps/web/src/features/repository/application/safe-dashboard-link.ts"
+  },
+  {
+   "prefix": "",
+   "target": "apps/web/src/features/repository/public.ts"
+  }
+ ],
+ "skip": [
+  "apps/web/src/features/provider-setup/server.ts",
+  "apps/web/src/features/repository/server.ts",
+  "apps/web/src/features/provider-setup/public.ts",
+  "apps/web/src/features/repository/public.ts"
+ ],
+ "scope": [
+  "apps/web",
+  "scripts"
+ ]
+}

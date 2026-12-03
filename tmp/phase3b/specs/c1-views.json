@@ -1,0 +1,11 @@
+{
+  "names": ["AccountsResult","AccountAllowedAction","AccountOwnerView","AccountView","AccountsPage","AccountOperationView","AccountOAuthIntent","AccountOAuthReconnectIntent","AccountOAuthCompletion","AccountOAuthBeginView","AccountIntent","AccountsBootstrap","AccountLimitsView"],
+  "from": ["apps/web/src/features/account-gateway/adapters/server/account-gateway-accounts.ts","apps/web/src/features/account-gateway/ui.ts","apps/web/src/features/account-gateway/server.ts"],
+  "rules": [
+    {"prefix": "apps/web/src/features/account-gateway/features/", "target": "apps/web/src/features/account-gateway/public.ts"},
+    {"prefix": "apps/web/src/features/account-gateway/", "target": "apps/web/src/features/account-gateway/application/account-views.ts"},
+    {"prefix": "", "target": "apps/web/src/features/account-gateway/public.ts"}
+  ],
+  "skip": ["apps/web/src/features/account-gateway/ui.ts","apps/web/src/features/account-gateway/server.ts","apps/web/src/features/account-gateway/public.ts","apps/web/src/features/account-gateway/adapters/server/account-gateway-accounts.ts"],
+  "scope": ["apps/web","scripts"]
+}

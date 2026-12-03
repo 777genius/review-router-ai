@@ -1,0 +1,106 @@
+convert 700 leave 79
+surfaces [
+  [ 'workspace-access/server', 70 ],
+  [ 'provider-catalog/public', 70 ],
+  [ 'account-gateway/ui', 55 ],
+  [ 'account-gateway/server', 52 ],
+  [ 'site-identity/public', 40 ],
+  [ 'workflow-provisioning/server', 31 ],
+  [ 'account-gateway/public', 23 ],
+  [ 'source-connections/server', 22 ],
+  [ 'repository/server', 21 ],
+  [ 'provider-catalog/ui', 21 ],
+  [ 'codex-oauth-rotating/server', 19 ],
+  [ 'provider-setup/server', 19 ],
+  [ 'site-chrome/ui', 17 ],
+  [ 'repository/ui', 15 ],
+  [ 'account-gateway/native/server', 15 ],
+  [ 'auth/server', 14 ],
+  [ 'source-connections/ui', 13 ],
+  [ 'dashboard-navigation/public', 11 ],
+  [ 'account-gateway/lifecycle/ui', 11 ],
+  [ 'dashboard-navigation/server', 10 ],
+  [ 'account-gateway/lifecycle/server', 10 ],
+  [ 'context-tools/server', 9 ],
+  [ 'review-history/server', 7 ],
+  [ 'repository/public', 7 ],
+  [ 'provider-setup/public', 7 ],
+  [ 'account-gateway/limits/server', 7 ],
+  [ 'account-gateway/limits/ui', 7 ],
+  [ 'hosted-account-pool/server', 6 ],
+  [ 'account-metadata/ui', 6 ],
+  [ 'account-gateway/personal/ui', 6 ],
+  [ 'site-identity/ui', 6 ],
+  [ 'provider-usage/server', 5 ],
+  [ 'marketing/ui', 5 ],
+  [ 'memory/ui', 5 ],
+  [ 'dashboard-navigation/ui', 5 ],
+  [ 'account-gateway/personal/server', 5 ],
+  [ 'memory/server', 4 ],
+  [ 'auth/ui', 4 ],
+  [ 'source-connections/public', 4 ],
+  [ 'account-metadata/server', 4 ],
+  [ 'account-gateway/limits/public', 4 ],
+  [ 'review-statistics/server', 3 ],
+  [ 'provider-catalog/server', 3 ],
+  [ 'dashboard-shell/ui', 3 ],
+  [ 'auth/public', 2 ],
+  [ 'hosted-account-pool/ui', 2 ],
+  [ 'marketing/server', 2 ],
+  [ 'dashboard-workspace/server', 2 ],
+  [ 'account-gateway/native/ui', 2 ],
+  [ 'account-gateway/personal/public', 2 ],
+  [ 'site-chrome/server', 1 ],
+  [ 'site-chrome/public', 1 ],
+  [ 'review-skills/server', 1 ],
+  [ 'review-skills/ui', 1 ],
+  [ 'provider-setup/ui', 1 ],
+  [ 'dashboard-shell/server', 1 ],
+  [ 'context-tools/ui', 1 ]
+]
+leave reasons [
+  [ 'would put account-gateway/ui.ts on a load-time cycle', 20 ],
+  [ 'would put account-gateway/server.ts on a load-time cycle', 17 ],
+  [ 'would put account-metadata/server.ts on a load-time cycle', 8 ],
+  [ 'type-query import() without a name', 7 ],
+  [ 'undeclarable edge', 6 ],
+  [ 'would put provider-setup/server.ts on a load-time cycle', 5 ],
+  [ 'client-graph importer needs a server-reaching value (impure)', 4 ],
+  [ 'namespace import', 3 ],
+  [ 'would put repository/ui.ts on a load-time cycle', 3 ],
+  [
+    'name reviewBannerResponse already exported by repository/public from apps/web/src/features/repository/application/review-banner/v1.svg/banner.ts',
+    1
+  ],
+  [
+    'would put account-gateway/features/native/server.ts on a load-time cycle',
+    1
+  ],
+  [
+    'would put account-gateway/features/personal/server.ts on a load-time cycle',
+    1
+  ],
+  [
+    'would put account-gateway/features/personal/ui.ts on a load-time cycle',
+    1
+  ],
+  [ 'would put repository/server.ts on a load-time cycle', 1 ],
+  [ 'target is test support (a testing surface)', 1 ]
+]
+edges to add [
+  { from: 'codex-oauth-rotating', to: 'repository' },
+  { from: 'codex-oauth-rotating', to: 'hosted-account-pool' },
+  { from: 'codex-oauth-rotating', to: 'dashboard-navigation' },
+  { from: 'codex-oauth-rotating', to: 'context-tools' },
+  { from: 'codex-oauth-rotating', to: 'account-gateway' },
+  { from: 'hosted-account-pool', to: 'workspace-access' },
+  { from: 'hosted-account-pool', to: 'repository' },
+  { from: 'memory', to: 'dashboard-navigation' }
+]
+republications [
+  {
+    from: 'account-gateway',
+    to: 'account-gateway/personal',
+    surface: 'public'
+  }
+]

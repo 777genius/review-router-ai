@@ -1,0 +1,58 @@
+== feature edges going UP by order (top-level) ==
+
+# account-metadata(12) -> provider-setup(16): 1 file edges
+  account-metadata/adapters/server/account-usage.ts:8 -> provider-setup/adapters/server/dashboard-provider-selections.ts  {dashboardProviderProfiles}
+
+# provider-catalog(3) -> account-gateway(13): 2 file edges
+  provider-catalog/application/api-key-storage.ts:7 -> account-gateway/adapters/server/account-gateway-accounts.ts [type] {type AccountProfileView}
+  provider-catalog/application/setup-provider.ts:9 -> account-gateway/adapters/server/account-gateway-accounts.ts [type] {type AccountProfileView}
+
+# provider-catalog(3) -> provider-setup(16): 1 file edges
+  provider-catalog/application/setup-provider.ts:10 -> provider-setup/application/provider-setup-model.ts [type] {type ProviderSourceKey,type ProviderSourceOption}
+
+# repository(11) -> codex-oauth-rotating(17): 3 file edges
+  repository/interface/components/repository-setup-action-button.tsx:15 -> codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions.ts  {confirmSetupPullRequestMergedClientAction}
+  repository/interface/components/repository-setup-action-button.tsx:16 -> codex-oauth-rotating/adapters/actions/setup-pull-request-actions.ts  {createSetupPullRequestClientAction}
+  repository/interface/components/repository-setup-status-refresher.tsx:5 -> codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions.ts  {confirmSetupPullRequestMergedClientAction}
+
+# repository(11) -> provider-setup(16): 2 file edges
+  repository/interface/components/dashboard-org-ruleset-card.tsx:21 -> provider-setup/adapters/actions/org-ruleset-actions.ts  {enableOrgRulesetWorkflowClientAction}
+  repository/interface/components/repository-policy-editor.tsx:17 -> provider-setup/adapters/actions/review-config-actions.ts  {clearRepositoryReviewConfigClientAction,saveRepositoryReviewConfigClientAction,saveWorkspaceReviewConfigClientAction}
+
+== lateral sub-feature edges ==
+
+# account-gateway/lifecycle -> account-gateway/limits: 1
+  account-gateway/features/lifecycle/interface/components/account-lifecycle-controls.tsx:3 -> account-gateway/features/limits/public.ts  {removeAccountLimitsForConnection}
+
+# account-gateway/lifecycle -> account-gateway/personal: 1
+  account-gateway/features/lifecycle/adapters/actions/account-lifecycle-actions.ts:4 -> account-gateway/features/personal/adapters/server/personal-account-composition.ts  {productionPersonalAccounts}
+
+# account-gateway/limits -> account-gateway/personal: 1
+  account-gateway/features/limits/adapters/actions/account-limits-actions.ts:22 -> account-gateway/features/personal/adapters/server/personal-account-composition.ts  {productionPersonalAccounts}
+
+# account-gateway/native -> account-gateway/lifecycle: 1
+  account-gateway/features/native/adapters/server/native-connection-view.ts:16 -> account-gateway/features/lifecycle/server.ts [type] {type AccountLifecycleRead}
+
+# account-gateway/personal -> account-gateway/lifecycle: 7
+  account-gateway/features/personal/adapters/server/personal-account-adapter-contract.ts:8 -> account-gateway/features/lifecycle/server.ts [type] {type AccountLifecycleRead}
+  account-gateway/features/personal/adapters/server/personal-account-composition.ts:19 -> account-gateway/features/lifecycle/server.ts  {createAccountLifecycleReader}
+  account-gateway/features/personal/adapters/server/personal-account-inventory.ts:13 -> account-gateway/features/lifecycle/server.ts  {lifecycleProjection}
+  account-gateway/features/personal/adapters/server/personal-canonical-accounts.ts:25 -> account-gateway/features/lifecycle/server.ts  {lifecycleProjection}
+  account-gateway/features/personal/adapters/server/personal-canonical-accounts.ts:26 -> account-gateway/features/lifecycle/server.ts [type] {type AccountLifecycleRead}
+  account-gateway/features/personal/interface/components/personal-account-controls.tsx:12 -> account-gateway/features/lifecycle/ui.ts  {AccountLifecycleControls,OwnConnectionIdsContext,ownConnectionWorkspaceUse,overviewOwnRows,useCachedAccountsOverview,WorkspaceUseLine,ChooseForReviewsLink}
+  account-gateway/features/personal/interface/components/workspace-personal-accounts.tsx:14 -> account-gateway/features/lifecycle/ui.ts  {AccountLifecycleControls,accountsOverviewKey,bindingWorkspaceUse,OwnConnectionIdsContext,WorkspaceUseLine,ChooseForReviewsLink}
+
+# account-gateway/personal -> account-gateway/limits: 6
+  account-gateway/features/personal/adapters/server/personal-account-adapter-contract.ts:6 -> account-gateway/features/limits/server.ts [type] {type AccountLimitsService}
+  account-gateway/features/personal/adapters/server/personal-account-composition.ts:11 -> account-gateway/features/limits/server.ts  {createAccountLimitsService,accountLimitsReader,accountLimitsRefresher}
+  account-gateway/features/personal/interface/components/personal-account-controls.tsx:3 -> account-gateway/features/limits/ui.ts  {AccountLimitsLine,AccountLimitsReadContext}
+  account-gateway/features/personal/interface/components/personal-account-controls.tsx:7 -> account-gateway/features/limits/public.ts  {accountLimitsScope,removeAccountLimitsForConnection}
+  account-gateway/features/personal/interface/components/workspace-personal-accounts.tsx:3 -> account-gateway/features/limits/ui.ts  {AccountLimitsLine,AccountLimitsReadContext}
+  account-gateway/features/personal/interface/components/workspace-personal-accounts.tsx:7 -> account-gateway/features/limits/public.ts  {accountLimitsScope,extractAccountLimits,releaseAccountLimits,removeAccountLimits}
+
+# account-gateway/personal -> account-gateway/native: 5
+  account-gateway/features/personal/adapters/actions/personal-account-actions.ts:6 -> account-gateway/features/native/server.ts [type] {type AccountNativeConnectionIntent}
+  account-gateway/features/personal/adapters/server/personal-account-composition.ts:20 -> account-gateway/features/native/server.ts  {createNativeConnectionConsumerControlClient}
+  account-gateway/features/personal/adapters/server/personal-canonical-accounts.ts:8 -> account-gateway/features/native/server.ts  {snapshotAccountCredential,snapshotOAuthCompletion,oauthCompletionMatchesProfile,accountCredentialView,snapshotNativeConnectionRequest,type AccountNativeConnectionIntent}
+  account-gateway/features/personal/adapters/server/personal-native-connections.ts:32 -> account-gateway/features/native/server.ts [type] {type AccountNativeConnectionIntent}
+  account-gateway/features/personal/adapters/server/personal-native-connections.ts:33 -> account-gateway/features/native/server.ts  {nativeConnectionMethodView,nativeCredentialView}

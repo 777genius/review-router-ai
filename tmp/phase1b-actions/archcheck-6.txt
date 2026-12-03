@@ -1,0 +1,105 @@
+$ node scripts/check-architecture-boundaries.mjs && pnpm architecture:web-host-cms && pnpm architecture:web && pnpm foundation:check && pnpm foundation:assert-dev-only && pnpm foundation:assert-registry && pnpm foundation:qualify-memory && pnpm foundation:qualify-statistics && pnpm history:architecture && pnpm metadata:architecture && pnpm metadata:typecheck
+Architecture boundary check passed for 721 domain/application files.
+$ node --import tsx scripts/check-web-host-cms-profile-cli.ts
+WEB Host CMS profile check passed (source/profile only; the installed gate is operator-run).
+$ node scripts/web-feature-slices/check.ts
+Web feature-slice check passed (transition mode): profile, feature-map coverage and "use server" exports; target-layout boundaries start with --mode=ratchet after phase 2.
+$ agent-teams-foundation check
+Foundation check: passed
+Foundation version: 4.1.0
+Coverage: full
+Diagnostics: 0 error(s), 0 warning(s), 21 info
+
+architecture.source-dependencies: passed
+
+documentation.local-references: passed
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:100:86 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/worktrees/rr-pr245-r253-schema-v5-provenance-review/scripts/rehearse-private-pg17-rollout.mjs:825.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:101:192 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/worktrees/rr-pr245-r253-schema-v5-provenance-review/scripts/rehearse-private-pg17-rollout.mjs:3207.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:102:244 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/worktrees/rr-pr245-r253-schema-v5-provenance-review/scripts/run-codex-rotating-release-migration.mjs:4323.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:108:56 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/worktrees/rr-pr245-r253-schema-v5-provenance-review/packages/features/release-rollout/src/domain/activation-catalog-policy-normalization.ts:17.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:118:229 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/worktrees/rr-pr245-r253-schema-v5-provenance-review/packages/platform/db/prisma/migrations/000079_remove_account_wide_provider_lane_serialization/migration.sql:64.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:118:591 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/worktrees/rr-pr245-r253-schema-v5-provenance-review/packages/features/review-executions/src/infrastructure/prisma/prisma-review-execution-store.ts:262.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:34:3 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/evidence/rr-pr245-79c8496d-schema-v5-candidate/activation-catalog-policy-candidate-1.json:1.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:35:3 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/evidence/rr-pr245-79c8496d-schema-v5-candidate/activation-catalog-policy-candidate-2.json:1.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:55:100 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/worktrees/rr-pr245-r253-schema-v5-provenance-review/packages/features/release-rollout/src/domain/release-migration-transition.ts:139.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:55:402 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/worktrees/rr-pr245-r253-schema-v5-provenance-review/scripts/run-codex-rotating-release-migration.mjs:5358.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:55:655 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/worktrees/rr-pr245-r253-schema-v5-provenance-review/scripts/rehearse-private-pg17-rollout.mjs:446.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:59:211 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/worktrees/rr-pr245-r253-schema-v5-provenance-review/.github/workflows/ci.yml:136.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:63:90 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/worktrees/rr-pr245-r253-schema-v5-provenance-review/scripts/rehearse-private-pg17-rollout.mjs:396.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:64:69 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/worktrees/rr-pr245-r253-schema-v5-provenance-review/scripts/rehearse-private-pg17-rollout.mjs:3728.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:65:113 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/worktrees/rr-pr245-r253-schema-v5-provenance-review/scripts/run-codex-rotating-release-migration.mjs:2173.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:66:99 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/worktrees/rr-pr245-r253-schema-v5-provenance-review/scripts/run-codex-rotating-release-migration.mjs:343.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:66:318 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/worktrees/rr-pr245-r253-schema-v5-provenance-review/scripts/run-codex-rotating-release-migration.mjs:5371.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:67:71 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/worktrees/rr-pr245-r253-schema-v5-provenance-review/scripts/rehearse-private-pg17-rollout.mjs:3813.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:73:42 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/worktrees/rr-pr245-r253-schema-v5-provenance-review/packages/features/release-rollout/src/domain/activation-catalog-policy-provenance.json:1.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:75:20 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/worktrees/rr-pr245-r253-schema-v5-provenance-review/packages/features/release-rollout/src/domain/activation-catalog-policy-provenance-contract.ts:56.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+docs/release-evidence/activation-catalog-policy-v29-schema-v5-independent-review.md:77:101 INFO documentation.local-references.historical-absolute-reference
+  Preserved historical absolute reference; its target was not resolved: /mnt/volume_ams3_1784742570542/worktrees/rr-pr245-r253-schema-v5-provenance-review/packages/features/release-rollout/src/domain/activation-catalog-policy-contract.ts:24.
+  Fix: Preserve the historical bytes and declaration. This observation does not establish that the historical target exists.
+
+quality.suppression-governance: passed
+
+repository.agent-workflow: passed
+$ agent-teams-foundation assert-dev-only
+Foundation dependency policy: DEV_ONLY
+Consumer: /Users/belief/.codex/worktrees/frontend-feature-slices/review-router
+Declared version: 4.1.0
+$ agent-teams-foundation assert-registry
+Foundation mode: REGISTRY
+Consumer: /Users/belief/.codex/worktrees/frontend-feature-slices/review-router
+Declared version: 4.1.0
+Installed version: 4.1.0
+Installed path: /Users/belief/.codex/worktrees/frontend-feature-slices/review-router/node_modules/.pnpm/@agent-teams+engineering-foundation@4.1.0_@types+node@22.19.17/node_modules/@agent-teams/engineering-foundation
+Lockfile: /Users/belief/.codex/worktrees/frontend-feature-slices/review-router/pnpm-lock.yaml
+Locked package: @agent-teams/engineering-foundation@4.1.0
+$ node --import tsx scripts/memory-foundation/qualify-boundaries.ts
+Foundation + supplemental host AST memory qualification passed: 23 real-workspace cases.
+$ node --import tsx scripts/statistics-foundation/qualify-boundaries.ts
+Statistics real-workspace boundary qualification passed: 6 cases.
+$ node --import tsx scripts/review-history-tooling/check.ts
+Review History scoped pins/layout/import rejection qualification passed.
+$ node --import tsx scripts/account-metadata-tooling/check.ts
+Account metadata scoped layout/profile: passed
+$ node scripts/local-checks/compiler-cli.ts --native --noEmit -p scripts/tsconfig/tsconfig.account-metadata.json
+pnpm architecture:check  398.70s user 77.98s system 140% cpu 5:38.90 total
+exit=0

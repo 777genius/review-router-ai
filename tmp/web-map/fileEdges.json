@@ -1,0 +1,622 @@
+{
+ "codex-oauth-rotating>platform:http-guards": [
+  "app/api/codex-rotating/cli/setup-command/route.ts -> src/server/bounded-request-body.ts",
+  "app/api/codex-rotating/cli/setup-recovery/route.ts -> src/server/bounded-request-body.ts",
+  "app/api/codex-rotating/cli/workflow-activate/route.ts -> src/server/bounded-request-body.ts",
+  "app/api/codex-rotating/runtime-migration/exchange/route.ts -> src/server/bounded-request-body.ts",
+  "app/api/codex-rotating/setup-dispatch-outcome/route.ts -> src/server/bounded-request-body.ts",
+  "app/api/codex-rotating/setup-dispatch/route.ts -> src/server/bounded-request-body.ts",
+  "app/api/codex-rotating/setup-prepare/route.ts -> src/server/bounded-request-body.ts",
+  "app/api/codex-rotating/setup-status/route.ts -> src/server/bounded-request-body.ts",
+  "app/api/dashboard/gitlab/codex-command/route.ts -> src/server/bounded-request-body.ts"
+ ],
+ "codex-oauth-rotating>workspace-access": [
+  "app/api/codex-rotating/cli/setup-command/route.ts -> src/server/github-cli-repository-authorization.ts",
+  "app/api/codex-rotating/cli/setup-recovery/route.ts -> src/server/github-cli-repository-authorization.ts",
+  "app/api/codex-rotating/cli/workflow-activate/route.ts -> src/server/dashboard-mutations.ts",
+  "app/api/codex-rotating/cli/workflow-activate/route.ts -> src/server/github-cli-repository-authorization.ts",
+  "app/api/dashboard/codex-rotating/setup-command/route.ts -> src/server/dashboard-mutations.ts",
+  "app/api/dashboard/codex-rotating/setup-recovery/route.ts -> src/server/dashboard-mutations.ts",
+  "app/api/dashboard/gitlab/codex-command/route.ts -> src/server/dashboard-mutations.ts",
+  "src/server/codex-rotating-setup-ledger.ts -> src/server/dashboard-mutations.ts"
+ ],
+ "codex-oauth-rotating>platform:database": [
+  "app/api/codex-rotating/cli/setup-command/route.ts -> src/server/prisma.ts",
+  "app/api/codex-rotating/cli/setup-recovery/route.ts -> src/server/prisma.ts",
+  "app/api/codex-rotating/cli/workflow-activate/route.ts -> src/server/prisma.ts",
+  "app/api/codex-rotating/runtime-migration/exchange/route.ts -> src/server/prisma.ts",
+  "app/api/codex-rotating/setup-manifest/route.ts -> src/server/prisma.ts",
+  "app/api/dashboard/codex-rotating/setup-command/route.ts -> src/server/prisma.ts",
+  "app/api/dashboard/codex-rotating/setup-recovery/route.ts -> src/server/prisma.ts",
+  "src/server/codex-rotating-setup-ledger.ts -> src/server/prisma.ts",
+  "src/server/gitlab-codex-seed-command.ts -> src/server/prisma.ts"
+ ],
+ "codex-oauth-rotating>dashboard-mutations": [
+  "app/api/codex-rotating/cli/workflow-activate/route.ts -> src/server/dashboard-rate-limits.ts",
+  "src/server/codex-rotating-setup-command.ts -> src/server/dashboard-rate-limits.ts",
+  "src/server/codex-runtime-migration-setup.ts -> src/server/dashboard-rate-limits.ts"
+ ],
+ "codex-oauth-rotating>workflow-provisioning": [
+  "app/api/codex-rotating/cli/workflow-activate/route.ts -> src/server/workflow-public-api-url.ts",
+  "app/install/codex-gitlab/route.ts -> src/server/codex-seed-script-url.ts",
+  "app/install/codex-rotating/route.ts -> src/server/codex-rotating-seed-script.ts",
+  "src/server/codex-rotating-setup-command.ts -> src/server/codex-rotating-seed-script.ts",
+  "src/server/codex-runtime-migration-activation.ts -> src/server/codex-rotating-seed-script.ts",
+  "src/server/codex-runtime-migration-composition.ts -> src/server/codex-rotating-seed-script.ts",
+  "src/server/codex-runtime-migration-composition.ts -> src/server/review-runtime-readiness.ts",
+  "src/server/codex-runtime-migration-composition.ts -> src/server/workflow-provisioning/approved-codex-runtime-migration-ref.ts",
+  "src/server/codex-runtime-migration-setup.ts -> src/server/codex-rotating-seed-script.ts",
+  "src/server/gitlab-codex-seed-command.ts -> src/server/codex-seed-script-url.ts",
+  "src/server/install-codex-redirect.ts -> src/server/codex-rotating-seed-script.ts"
+ ],
+ "source-connections>workspace-access": [
+  "app/api/connections/github/callback/route.ts -> src/server/github-repository-permission-cache.ts",
+  "app/api/connections/github/disconnect/route.ts -> src/server/github-repository-permission-cache.ts",
+  "app/api/dashboard/gitlab/discover/route.ts -> src/server/dashboard-mutations.ts",
+  "app/api/dashboard/gitlab/install/route.ts -> src/server/dashboard-mutations.ts",
+  "app/connections/page.tsx -> src/server/dashboard-mutations.ts",
+  "src/server/connected-installations.ts -> src/server/dashboard-mutations.ts [type]",
+  "src/server/dashboard-organization-secret-policy-github.ts -> src/server/dashboard-mutations.ts",
+  "src/server/github-connection.ts -> src/server/dashboard-mutations.ts"
+ ],
+ "source-connections>platform:http-guards": [
+  "app/api/dashboard/gitlab/discover/route.ts -> src/server/bounded-request-body.ts",
+  "app/api/dashboard/gitlab/install/route.ts -> src/server/bounded-request-body.ts",
+  "src/server/github-connection-http.ts -> src/server/bounded-request-body.ts"
+ ],
+ "memory>workflow-provisioning": [
+  "app/api/dashboard/memory/route.ts -> src/server/codex-seed-script-url.ts"
+ ],
+ "provider-setup>workspace-access": [
+  "app/api/dashboard/provider-keys/apply/route.ts -> src/server/dashboard-mutations.ts",
+  "app/api/dashboard/provider-keys/route.ts -> src/server/dashboard-mutations.ts",
+  "app/api/dashboard/provider-list/route.ts -> src/server/dashboard-mutations.ts",
+  "app/api/dashboard/provider-setup/route.ts -> src/server/dashboard-mutations.ts",
+  "app/dashboard/dashboard-github-verification.ts -> src/server/dashboard-mutations.ts [type]",
+  "app/dashboard/other-settings-actions.ts -> src/server/dashboard-mutations.ts",
+  "app/dashboard/provider-setup-actions.ts -> src/server/dashboard-mutations.ts",
+  "src/server/dashboard-provider-selections.ts -> src/server/dashboard-mutations.ts [type]",
+  "src/server/provider-list-view.ts -> src/server/dashboard-mutations.ts [type]",
+  "src/server/provider-setup-view.ts -> src/server/dashboard-mutations.ts"
+ ],
+ "provider-setup>platform:database": [
+  "app/api/dashboard/provider-keys/apply/route.ts -> src/server/prisma.ts",
+  "app/api/dashboard/provider-keys/route.ts -> src/server/prisma.ts",
+  "app/api/dashboard/provider-list/route.ts -> src/server/prisma.ts",
+  "app/api/dashboard/provider-setup/route.ts -> src/server/prisma.ts",
+  "app/dashboard/other-settings-actions.ts -> src/server/prisma.ts",
+  "app/dashboard/provider-setup-actions.ts -> src/server/prisma.ts"
+ ],
+ "provider-setup>platform:http-guards": [
+  "app/api/dashboard/provider-keys/apply/route.ts -> src/server/bounded-request-body.ts"
+ ],
+ "repository>workspace-access": [
+  "app/api/dashboard/repositories/scan/route.ts -> src/server/dashboard-mutations.ts",
+  "app/setup/gitlab/page.tsx -> src/server/dashboard-mutations.ts",
+  "app/setup/page.tsx -> src/server/dashboard-mutations.ts",
+  "src/server/dashboard-repository-access.ts -> src/server/dashboard-mutations.ts",
+  "src/server/dashboard-repository-access.ts -> src/server/dashboard-mutations.ts [type]",
+  "src/server/dashboard-repository-access.ts -> src/server/github-user-repository-access.ts",
+  "src/server/dashboard-repository-guards.ts -> src/server/dashboard-mutations.ts [type]"
+ ],
+ "repository>platform:database": [
+  "app/api/dashboard/repositories/scan/route.ts -> src/server/prisma.ts",
+  "app/setup/gitlab/page.tsx -> src/server/prisma.ts",
+  "app/setup/page.tsx -> src/server/prisma.ts",
+  "src/server/dashboard-repository-access.ts -> src/server/prisma.ts"
+ ],
+ "auth>dashboard-mutations": [
+  "app/auth/signin/central-sign-in-button.tsx -> app/action-toast.tsx",
+  "app/github-sign-in-button.tsx -> app/action-toast.tsx",
+  "src/server/dashboard-principal.ts -> src/server/dashboard-mutation-errors.ts"
+ ],
+ "auth>site-identity": [
+  "app/auth/signin/page.tsx -> app/logo-mark.tsx",
+  "app/auth/signin/page.tsx -> app/seo.ts"
+ ],
+ "auth>provider-catalog": [
+  "app/auth/signin/page.tsx -> app/source-provider-logo.tsx"
+ ],
+ "marketing>site-identity": [
+  "app/compare/page.tsx -> app/seo.ts",
+  "app/fair-use/page.tsx -> app/seo.ts",
+  "app/getting-started/page.tsx -> app/public-urls.ts",
+  "app/getting-started/page.tsx -> app/seo.ts",
+  "app/home-benchmark.tsx -> app/public-urls.ts",
+  "app/home-features.tsx -> app/public-urls.ts",
+  "app/home-hero.tsx -> app/public-urls.ts",
+  "app/home-visual-preview.tsx -> app/logo-mark.tsx",
+  "app/pricing/route.ts -> app/public-review-response.ts",
+  "app/privacy/route.ts -> app/public-review-response.ts",
+  "app/providers/page.tsx -> app/seo.ts",
+  "app/refund-policy/route.ts -> app/public-review-response.ts",
+  "app/security/page.tsx -> app/seo.ts",
+  "app/support/page.tsx -> app/public-urls.ts",
+  "app/support/page.tsx -> app/seo.ts",
+  "app/terms/route.ts -> app/public-review-response.ts"
+ ],
+ "source-connections>auth": [
+  "app/connections/page.tsx -> src/auth/auth-env.ts"
+ ],
+ "source-connections>platform:database": [
+  "app/connections/page.tsx -> src/server/prisma.ts",
+  "src/server/connected-installations.ts -> src/server/prisma.ts",
+  "src/server/github-connection.ts -> src/server/prisma.ts",
+  "src/server/gitlab-connect.ts -> src/server/prisma.ts"
+ ],
+ "source-connections>dashboard-mutations": [
+  "app/connections/page.tsx -> app/form-submit-button.tsx",
+  "app/dashboard/dashboard-install-request-toast.tsx -> app/action-toast.tsx"
+ ],
+ "source-connections>site-identity": [
+  "app/connections/page.tsx -> app/seo.ts",
+  "app/disconnect/page.tsx -> app/public-urls.ts",
+  "app/disconnect/page.tsx -> app/seo.ts"
+ ],
+ "context-tools>site-identity": [
+  "app/dashboard/(workspace)/context-tools/page.tsx -> app/seo.ts"
+ ],
+ "context-tools>site-chrome": [
+  "app/dashboard/(workspace)/context-tools/page.tsx -> app/navigation-feedback.tsx"
+ ],
+ "account-gateway>provider-catalog": [
+  "app/dashboard/account-connect-target.tsx -> src/features/provider-setup/setup-provider.ts [type]",
+  "app/dashboard/account-connection-presentation.ts -> src/features/provider-setup/provider-identity.ts",
+  "app/dashboard/account-gateway-account-actions.ts -> src/features/account-gateway/domain/native-connection.ts",
+  "app/dashboard/account-gateway-account-controls.tsx -> src/features/account-gateway/connection-capabilities.ts",
+  "app/dashboard/account-gateway-account-controls.tsx -> src/features/provider-setup/api-key-storage.ts",
+  "app/dashboard/account-gateway-account-controls.tsx -> src/features/provider-setup/setup-provider.ts",
+  "app/dashboard/account-gateway-account-controls.tsx -> app/dashboard/provider-setup/api-key-storage-choice.tsx",
+  "app/dashboard/account-identity.tsx -> src/features/account-gateway/connection-capabilities.ts [type]",
+  "app/dashboard/account-identity.tsx -> src/features/provider-setup/provider-identity.ts",
+  "app/dashboard/account-identity.tsx -> app/dashboard/provider-logo.tsx",
+  "app/dashboard/account-identity.tsx -> src/features/account-gateway/domain/native-connection.ts [type]",
+  "app/dashboard/credential-import-fields.tsx -> src/features/account-gateway/connection-capabilities.ts [type]",
+  "app/dashboard/legacy-oauth-connection-form.tsx -> src/features/account-gateway/connection-capabilities.ts",
+  "app/dashboard/native-connection-form.tsx -> src/features/account-gateway/domain/native-connection.ts",
+  "app/dashboard/personal-account-actions.ts -> src/features/account-gateway/domain/native-connection.ts",
+  "app/dashboard/provider-model-catalog.tsx -> app/dashboard/provider-model-catalog-api.ts",
+  "src/features/provider-setup/account-model-catalog-freshness.ts -> src/features/account-gateway/connection-capabilities.ts [type]",
+  "src/server/account-connection-catalog.ts -> src/features/account-gateway/native-api-profiles.ts",
+  "src/server/account-connection-catalog.ts -> src/features/account-gateway/connection-capabilities.ts",
+  "src/server/account-connection-catalog.ts -> src/features/provider-setup/provider-identity.ts",
+  "src/server/account-connection-catalog.ts -> src/features/account-gateway/subscription-profiles.ts",
+  "src/server/account-connection-catalog.ts -> src/features/account-gateway/subscription-profiles.ts",
+  "src/server/account-gateway-accounts.ts -> src/features/account-gateway/connection-capabilities.ts",
+  "src/server/account-gateway-accounts.ts -> src/features/provider-setup/provider-identity.ts",
+  "src/server/gateway-review-config-catalog.ts -> src/features/account-gateway/review-reasoning-capabilities.ts",
+  "src/server/legacy-oauth-credentials.ts -> src/features/account-gateway/connection-capabilities.ts",
+  "src/server/legacy-oauth-credentials.ts -> src/features/account-gateway/connection-capabilities.ts [type]",
+  "src/server/native-account-models.ts -> src/features/account-gateway/connection-capabilities.ts [type]",
+  "src/server/native-connection-adapter.ts -> src/features/account-gateway/domain/native-connection.ts",
+  "src/server/native-connection-view.ts -> src/features/account-gateway/domain/native-connection.ts [type]",
+  "src/server/native-connection-view.ts -> src/features/account-gateway/domain/native-connection.ts",
+  "src/server/personal-account-adapter-contract.ts -> src/features/account-gateway/connection-capabilities.ts [type]",
+  "src/server/personal-account-composition.ts -> src/features/account-gateway/native-api-profiles.ts",
+  "src/server/personal-account-composition.ts -> src/features/account-gateway/subscription-profiles.ts",
+  "src/server/personal-account-composition.ts -> src/features/provider-setup/provider-identity.ts",
+  "src/server/personal-canonical-accounts.ts -> src/features/account-gateway/domain/native-connection.ts",
+  "src/server/personal-canonical-accounts.ts -> src/features/account-gateway/connection-capabilities.ts",
+  "src/server/personal-native-connections.ts -> src/features/account-gateway/domain/native-connection.ts",
+  "src/server/provider-identity.ts -> src/features/provider-setup/provider-identity.ts"
+ ],
+ "account-gateway>dashboard-navigation": [
+  "app/dashboard/account-gateway-account-controls.tsx -> app/dashboard/dashboard-section.ts",
+  "app/dashboard/choose-for-reviews-link.tsx -> app/dashboard/dashboard-section.ts",
+  "app/dashboard/personal-account-controls.tsx -> app/dashboard/dashboard-section.ts"
+ ],
+ "account-gateway>platform:database": [
+  "app/dashboard/account-gateway-accounts-section.tsx -> src/server/prisma.ts",
+  "src/server/account-gateway-accounts.ts -> src/server/prisma.ts",
+  "src/server/account-lifecycle-composition.ts -> src/server/prisma.ts",
+  "src/server/gateway-model-account-composition.ts -> src/server/prisma.ts",
+  "src/server/personal-account-composition.ts -> src/server/prisma.ts"
+ ],
+ "account-gateway>workspace-access": [
+  "app/dashboard/account-gateway-accounts-section.tsx -> src/server/dashboard-mutations.ts",
+  "src/server/account-gateway-accounts.ts -> src/server/dashboard-mutations.ts",
+  "src/server/account-lifecycle-composition.ts -> src/server/dashboard-mutations.ts",
+  "src/server/gateway-model-account-composition.ts -> src/server/dashboard-mutations.ts",
+  "src/server/personal-account-composition.ts -> src/server/dashboard-mutations.ts"
+ ],
+ "account-gateway>account-metadata": [
+  "app/dashboard/account-identity.tsx -> app/dashboard/account-metadata-line.tsx",
+  "app/dashboard/account-lifecycle-controls.tsx -> app/dashboard/account-usage-line.tsx",
+  "app/dashboard/account-lifecycle-controls.tsx -> src/server/account-usage.ts [type]",
+  "app/dashboard/gateway-model-catalog-status.tsx -> app/dashboard/account-metadata-line.tsx",
+  "app/dashboard/personal-account-controls.tsx -> app/dashboard/account-usage-line.tsx",
+  "app/dashboard/workspace-personal-accounts.tsx -> app/dashboard/account-usage-line.tsx",
+  "src/server/account-gateway-accounts.ts -> src/server/account-usage.ts [type]",
+  "src/server/account-gateway-accounts.ts -> src/server/account-metadata-service.ts",
+  "src/server/account-gateway-accounts.ts -> src/server/account-metadata-sdk-reader.ts",
+  "src/server/account-limits-service.ts -> src/server/account-metadata/authorization.ts",
+  "src/server/accounts-overview.ts -> src/server/account-metadata-service.ts [type]",
+  "src/server/accounts-overview.ts -> src/server/account-usage.ts",
+  "src/server/gateway-model-account-composition.ts -> src/server/account-metadata-service.ts",
+  "src/server/gateway-model-account-composition.ts -> src/server/account-metadata-sdk-reader.ts",
+  "src/server/gateway-model-account-options.ts -> src/server/account-metadata-service.ts [type]",
+  "src/server/personal-account-adapter-contract.ts -> src/server/account-metadata-service.ts [type]",
+  "src/server/personal-account-composition.ts -> src/server/account-metadata-service.ts",
+  "src/server/personal-account-composition.ts -> src/server/account-metadata-sdk-reader.ts"
+ ],
+ "account-gateway>site-chrome": [
+  "app/dashboard/account-owner.tsx -> app/github-account-avatar.tsx",
+  "app/dashboard/personal-account-controls.tsx -> app/github-account-avatar.tsx"
+ ],
+ "provider-setup>repository": [
+  "app/dashboard/dashboard-github-verification.ts -> src/server/dashboard-repository-guards.ts [type]",
+  "app/dashboard/provider-setup-actions.ts -> src/server/dashboard-repository-guards.ts",
+  "app/dashboard/provider-setup/provider-credential-delivery.tsx -> app/dashboard/repository-setup-optimistic-events.ts",
+  "app/dashboard/provider-setup/provider-setup-preview-client.tsx -> app/dashboard/repository-setup-progress-panel.tsx",
+  "app/dashboard/provider-setup/provider-setup-preview-client.tsx -> app/dashboard/repository-action-selection.tsx",
+  "app/dashboard/provider-setup/repository-selection.tsx -> app/dashboard/repository-action-selection.tsx",
+  "src/server/dashboard-repository-readiness.ts -> src/server/repository-health-view.ts",
+  "src/server/dashboard-repository-readiness.ts -> src/features/repository-setup/repository-setup-state.ts"
+ ],
+ "provider-setup>dashboard-mutations": [
+  "app/dashboard/dashboard-github-verification.ts -> app/dashboard/dashboard-action-form-readers.ts",
+  "app/dashboard/other-settings-actions.ts -> app/dashboard/dashboard-error-codes.ts",
+  "app/dashboard/provider-setup-actions.ts -> src/server/dashboard-rate-limits.ts",
+  "app/dashboard/provider-setup-actions.ts -> app/dashboard/dashboard-error-codes.ts",
+  "app/dashboard/workspace-other-settings.tsx -> app/form-submit-button.tsx",
+  "app/dashboard/workspace-other-settings.tsx -> app/dashboard/dashboard-action-form.tsx"
+ ],
+ "repository>source-connections": [
+  "app/dashboard/dashboard-org-ruleset-card.tsx -> src/server/dashboard-workspace-model.ts",
+  "app/dashboard/dashboard-org-ruleset-card.tsx -> app/github-app-install-permission-dialog.tsx",
+  "app/setup/gitlab/page.tsx -> app/setup/gitlab/gitlab-connect-wizard.tsx",
+  "app/setup/page.tsx -> src/server/connected-installations.ts",
+  "app/setup/page.tsx -> src/server/github-app-install-url.ts",
+  "app/setup/page.tsx -> src/server/github-app-setup-notice.ts",
+  "app/setup/page.tsx -> app/connect-source-dialog.tsx",
+  "app/setup/page.tsx -> app/github-app-install-permission-dialog.tsx",
+  "src/server/repository-scan.ts -> src/server/dashboard-workspace-model.ts"
+ ],
+ "repository>dashboard-navigation": [
+  "app/dashboard/dashboard-org-ruleset-card.tsx -> app/dashboard/dashboard-section.ts"
+ ],
+ "repository>dashboard-mutations": [
+  "app/dashboard/dashboard-org-ruleset-card.tsx -> app/dashboard/dashboard-action-form.tsx",
+  "app/dashboard/dashboard-org-ruleset-card.tsx -> app/form-submit-button.tsx",
+  "app/dashboard/repository-policy-editor.tsx -> app/action-toast.tsx",
+  "app/dashboard/repository-policy-editor.tsx -> app/form-submit-button.tsx",
+  "app/dashboard/repository-policy-editor.tsx -> app/dashboard/review-policy-form-contract.ts",
+  "app/dashboard/repository-scan-status.tsx -> app/form-submit-button.tsx",
+  "app/dashboard/repository-scan-status.tsx -> app/dashboard/dashboard-action-form.tsx",
+  "app/dashboard/repository-setup-action-button.tsx -> app/action-toast.tsx",
+  "app/dashboard/repository-setup-progress-panel.tsx -> app/action-toast.tsx",
+  "app/setup/page.tsx -> app/action-toast.tsx"
+ ],
+ "dashboard-navigation>site-chrome": [
+  "app/dashboard/dashboard-section-tabs.tsx -> app/navigation-feedback.tsx",
+  "app/dashboard/dashboard-workspace-tabs.tsx -> app/github-account-avatar.tsx",
+  "app/dashboard/dashboard-workspace-tabs.tsx -> app/navigation-feedback.tsx"
+ ],
+ "dashboard-shell>source-connections": [
+  "app/dashboard/dashboard-shell.tsx -> src/server/dashboard-app-install-request.ts"
+ ],
+ "dashboard-shell>site-chrome": [
+  "app/dashboard/dashboard-shell.tsx -> app/navigation-feedback.tsx"
+ ],
+ "dashboard-shell>dashboard-navigation": [
+  "app/dashboard/dashboard-shell.tsx -> app/dashboard/dashboard-section.ts",
+  "app/dashboard/dashboard-shell.tsx -> app/dashboard/dashboard-workspace-navigation.tsx"
+ ],
+ "dashboard-navigation>source-connections": [
+  "app/dashboard/dashboard-workspace-navigation.tsx -> src/server/dashboard-workspace-model.ts",
+  "app/dashboard/dashboard-workspace-navigation.tsx -> src/server/dashboard-app-install-request.ts [type]",
+  "app/dashboard/dashboard-workspace-navigation.tsx -> app/connect-source-dialog.tsx",
+  "app/dashboard/dashboard-workspace-navigation.tsx -> src/server/dashboard-workspace-model.ts",
+  "app/dashboard/dashboard-workspace-navigation.tsx -> src/server/dashboard-workspace-model.ts",
+  "app/dashboard/dashboard-workspace-navigation.tsx -> src/server/dashboard-workspace-model.ts",
+  "app/dashboard/dashboard-workspace-navigation.tsx -> src/server/dashboard-workspace-model.ts [type]",
+  "app/dashboard/dashboard-workspace-navigation.tsx -> src/server/dashboard-workspace-model.ts [type]",
+  "app/dashboard/dashboard-workspace-navigation.tsx -> src/server/dashboard-organization-secret-policy.ts [type]"
+ ],
+ "account-gateway>dashboard-mutations": [
+  "app/dashboard/gateway-model-account-options.tsx -> app/dashboard/reread-queries.ts",
+  "app/dashboard/personal-account-controls.tsx -> app/dashboard/reread-queries.ts"
+ ],
+ "hosted-account-pool>dashboard-mutations": [
+  "app/dashboard/hosted-pool-account-card.tsx -> app/form-submit-button.tsx",
+  "app/dashboard/hosted-pool-account-card.tsx -> app/dashboard/dashboard-action-form.tsx",
+  "app/dashboard/hosted-pool-device-login.tsx -> app/form-submit-button.tsx",
+  "app/dashboard/hosted-pool-device-login.tsx -> app/action-toast.tsx",
+  "app/dashboard/hosted-pool-settings.tsx -> app/form-submit-button.tsx",
+  "app/dashboard/hosted-pool-settings.tsx -> app/dashboard/dashboard-action-form.tsx"
+ ],
+ "hosted-account-pool>dashboard-shell": [
+  "app/dashboard/hosted-pool-preview-client.tsx -> app/dashboard/dashboard-collapsible-shell.tsx"
+ ],
+ "hosted-account-pool>dashboard-navigation": [
+  "app/dashboard/hosted-pool-preview-client.tsx -> app/dashboard/dashboard-section.ts",
+  "app/dashboard/hosted-pool-preview-client.tsx -> app/dashboard/dashboard-section-tabs.tsx"
+ ],
+ "hosted-account-pool>site-identity": [
+  "app/dashboard/hosted-pool-preview/page.tsx -> app/seo.ts"
+ ],
+ "memory>site-identity": [
+  "app/dashboard/memory-preview/page.tsx -> app/seo.ts"
+ ],
+ "memory>workspace-access": [
+  "app/dashboard/memory-settings-actions.ts -> src/server/dashboard-mutations.ts",
+  "src/server/dashboard-memory-knowledge.ts -> src/server/dashboard-mutations.ts",
+  "src/server/dashboard-memory-settings.ts -> src/server/dashboard-mutations.ts"
+ ],
+ "memory>provider-setup": [
+  "app/dashboard/memory-settings-actions.ts -> src/server/dashboard-provider-selections.ts"
+ ],
+ "memory>platform:database": [
+  "app/dashboard/memory-settings-actions.ts -> src/server/prisma.ts",
+  "src/server/dashboard-memory-knowledge.ts -> src/server/prisma.ts",
+  "src/server/dashboard-memory-settings.ts -> src/server/prisma.ts"
+ ],
+ "memory>dashboard-mutations": [
+  "app/dashboard/memory-settings-actions.ts -> app/dashboard/dashboard-error-codes.ts",
+  "app/dashboard/memory-settings.tsx -> app/form-submit-button.tsx",
+  "app/dashboard/memory-settings.tsx -> app/dashboard/dashboard-action-form.tsx"
+ ],
+ "provider-setup>site-identity": [
+  "app/dashboard/provider-setup-preview/page.tsx -> app/seo.ts"
+ ],
+ "provider-setup>dashboard-navigation": [
+  "app/dashboard/provider-setup-preview/page.tsx -> app/dashboard/dashboard-section.ts",
+  "app/dashboard/provider-setup/provider-setup-dialog.tsx -> app/dashboard/dashboard-section.ts"
+ ],
+ "provider-setup>account-gateway": [
+  "app/dashboard/provider-setup/gateway-account-status.tsx -> src/server/account-gateway-accounts.ts [type]",
+  "app/dashboard/provider-setup/gateway-account-status.tsx -> src/features/provider-setup/account-model-catalog-freshness.ts",
+  "app/dashboard/provider-setup/gateway-account-status.tsx -> app/dashboard/gateway-model-account-options.tsx [type]",
+  "app/dashboard/provider-setup/gateway-account-status.tsx -> app/dashboard/status-line.tsx",
+  "app/dashboard/provider-setup/gateway-credential-section.tsx -> app/dashboard/account-connect-target.tsx",
+  "app/dashboard/provider-setup/gateway-credential-section.tsx -> app/dashboard/personal-connect-panel.tsx",
+  "app/dashboard/provider-setup/gateway-reviewer-roster.tsx -> src/server/account-gateway-accounts.ts [type]",
+  "app/dashboard/provider-setup/gateway-reviewer-roster.tsx -> src/server/gateway-agent-profile-options.ts [type]",
+  "app/dashboard/provider-setup/gateway-reviewer-roster.tsx -> app/dashboard/gateway-model-account-options.tsx",
+  "app/dashboard/provider-setup/gateway-reviewer-roster.tsx -> app/dashboard/gateway-model-catalog-status.tsx",
+  "app/dashboard/provider-setup/gateway-reviewer-row-status.tsx -> src/server/account-gateway-accounts.ts [type]",
+  "app/dashboard/provider-setup/gateway-reviewer-row-status.tsx -> app/dashboard/gateway-model-account-options.tsx [type]",
+  "app/dashboard/provider-setup/provider-list-preview-client.tsx -> src/server/account-gateway-accounts.ts [type]",
+  "app/dashboard/provider-setup/provider-list.tsx -> src/server/account-gateway-accounts.ts [type]",
+  "app/dashboard/provider-setup/provider-list.tsx -> src/server/gateway-agent-profile-options.ts [type]",
+  "app/dashboard/provider-setup/provider-list.tsx -> app/dashboard/gateway-model-account-options.tsx",
+  "app/dashboard/provider-setup/provider-list.tsx -> app/dashboard/gateway-model-catalog-status.tsx",
+  "app/dashboard/provider-setup/provider-list.tsx -> app/dashboard/gateway-connection-test.tsx",
+  "app/dashboard/provider-setup/provider-list.tsx -> app/dashboard/provider-model-catalog.tsx",
+  "app/dashboard/provider-setup/provider-model-fields.tsx -> src/server/gateway-agent-profile-options.ts [type]",
+  "app/dashboard/provider-setup/provider-setup-dialog.tsx -> src/server/account-gateway-accounts.ts [type]",
+  "app/dashboard/provider-setup/provider-setup-dialog.tsx -> src/server/gateway-agent-profile-options.ts [type]",
+  "app/dashboard/provider-setup/provider-setup-dialog.tsx -> src/features/account-gateway/personal-accounts.ts",
+  "app/dashboard/provider-setup/provider-setup-dialog.tsx -> app/dashboard/gateway-connection-test.tsx",
+  "app/dashboard/provider-setup/provider-setup-dialog.tsx -> app/dashboard/gateway-model-account-options.tsx",
+  "app/dashboard/provider-setup/provider-setup-dialog.tsx -> app/dashboard/gateway-model-catalog-status.tsx",
+  "app/dashboard/provider-setup/provider-setup-dialog.tsx -> app/dashboard/account-identity.tsx",
+  "app/dashboard/provider-setup/provider-setup-dialog.tsx -> app/dashboard/provider-model-catalog.tsx",
+  "app/dashboard/provider-setup/provider-setup-preview-client.tsx -> src/server/account-gateway-accounts.ts [type]",
+  "src/features/provider-setup/provider-model-options.ts -> src/server/account-gateway-accounts.ts [type]",
+  "src/features/provider-setup/provider-model-options.ts -> src/features/provider-setup/account-model-catalog-freshness.ts",
+  "src/server/dashboard-provider-setup-readiness.ts -> src/server/account-gateway-accounts.ts [type]",
+  "src/server/dashboard-repository-readiness.ts -> src/server/account-gateway-accounts.ts [type]",
+  "src/server/dashboard-repository-readiness.ts -> src/server/prisma-gateway-review-v2-provisioning.ts",
+  "src/server/dashboard-review-configuration-validation.ts -> src/server/account-gateway-accounts.ts [type]",
+  "src/server/dashboard-review-configuration-validation.ts -> src/server/gateway-agent-profile-options.ts",
+  "src/server/dashboard-review-configuration-validation.ts -> src/server/gateway-review-config-catalog.ts",
+  "src/server/dashboard-review-configuration-validation.ts -> src/server/gateway-model-account-composition.ts",
+  "src/server/provider-setup-view.ts -> src/server/personal-account-composition.ts",
+  "src/server/provider-setup-view.ts -> src/server/account-gateway-accounts.ts",
+  "src/server/saved-provider-profiles.ts -> src/server/provider-identity.ts"
+ ],
+ "provider-setup>provider-catalog": [
+  "app/dashboard/provider-setup/gateway-credential-section.tsx -> src/features/provider-setup/setup-provider.ts",
+  "app/dashboard/provider-setup/gateway-reviewer-roster.tsx -> src/features/provider-setup/provider-identity.ts",
+  "app/dashboard/provider-setup/provider-cards.tsx -> src/features/provider-setup/provider-identity.ts [type]",
+  "app/dashboard/provider-setup/provider-cards.tsx -> src/features/provider-setup/setup-provider.ts [type]",
+  "app/dashboard/provider-setup/provider-cards.tsx -> app/dashboard/provider-logo.tsx",
+  "app/dashboard/provider-setup/provider-line.tsx -> src/features/provider-setup/provider-identity.ts [type]",
+  "app/dashboard/provider-setup/provider-line.tsx -> app/dashboard/provider-auth-logo.tsx",
+  "app/dashboard/provider-setup/provider-list.tsx -> src/features/provider-setup/api-key-storage.ts",
+  "app/dashboard/provider-setup/provider-list.tsx -> src/features/provider-setup/setup-provider.ts",
+  "app/dashboard/provider-setup/provider-list.tsx -> app/dashboard/provider-auth-logo.tsx",
+  "app/dashboard/provider-setup/provider-model-fields.tsx -> src/features/account-gateway/connection-capabilities.ts [type]",
+  "app/dashboard/provider-setup/provider-model-fields.tsx -> src/features/account-gateway/review-reasoning-capabilities.ts",
+  "app/dashboard/provider-setup/provider-setup-dialog.tsx -> src/features/provider-setup/api-key-storage.ts",
+  "app/dashboard/provider-setup/provider-setup-dialog.tsx -> app/dashboard/provider-setup/api-key-storage-choice.tsx",
+  "app/dashboard/provider-setup/provider-setup-dialog.tsx -> src/features/provider-setup/setup-provider.ts",
+  "app/dashboard/provider-setup/provider-setup-dialog.tsx -> app/dashboard/provider-auth-logo.tsx",
+  "src/features/provider-setup/provider-list-model.ts -> src/features/provider-setup/provider-identity.ts [type]",
+  "src/features/provider-setup/provider-model-options.ts -> src/features/provider-setup/setup-provider.ts",
+  "src/features/provider-setup/provider-model-options.ts -> src/features/account-gateway/connection-capabilities.ts [type]",
+  "src/features/provider-setup/provider-setup-model.ts -> src/features/provider-setup/provider-identity.ts [type]",
+  "src/features/provider-setup/provider-setup-model.ts -> src/features/provider-setup/setup-provider.ts [type]",
+  "src/server/provider-setup-view.ts -> src/features/provider-setup/setup-provider.ts"
+ ],
+ "provider-usage>dashboard-navigation": [
+  "app/dashboard/provider-usage-details.tsx -> app/dashboard/dashboard-section.ts"
+ ],
+ "provider-usage>platform:query-scope": [
+  "app/dashboard/provider-usage-view.tsx -> src/private-query-scope.ts"
+ ],
+ "repository>provider-catalog": [
+  "app/dashboard/repository-live-search.tsx -> app/source-provider-logo.tsx"
+ ],
+ "repository>context-tools": [
+  "app/dashboard/repository-policy-editor.tsx -> app/dashboard/context-tools/context-tools-selection-field.tsx"
+ ],
+ "review-skills>repository": [
+  "app/dashboard/repository-skills-dialog.tsx -> app/dashboard/repository-action-selection.tsx"
+ ],
+ "review-skills>workspace-access": [
+  "app/dashboard/review-skills-actions.ts -> src/server/dashboard-mutations.ts",
+  "app/dashboard/skill-catalog-actions.ts -> src/server/dashboard-mutations.ts",
+  "src/server/review-skills-composition.ts -> src/server/dashboard-mutations.ts",
+  "src/server/review-skills-dashboard.ts -> src/server/dashboard-mutations.ts"
+ ],
+ "review-skills>dashboard-mutations": [
+  "app/dashboard/review-skills-library.tsx -> app/action-toast.tsx",
+  "src/server/review-skills-composition.ts -> src/server/dashboard-mutation-errors.ts"
+ ],
+ "dashboard-workspace>site-chrome": [
+  "app/dashboard/workspace-source-connection.tsx -> app/github-account-avatar.tsx"
+ ],
+ "dashboard-workspace>source-connections": [
+  "app/dashboard/workspace-source-connection.tsx -> app/gitlab-beta-connect-button.tsx",
+  "app/dashboard/workspace-source-connection.tsx -> src/server/dashboard-workspace-model.ts",
+  "src/server/dashboard-workspace-summaries.ts -> src/server/dashboard-workspace-model.ts"
+ ],
+ "dashboard-workspace>provider-catalog": [
+  "app/dashboard/workspace-source-connection.tsx -> app/source-provider-logo.tsx"
+ ],
+ "dashboard-workspace>dashboard-navigation": [
+  "app/dashboard/workspace-source-connection.tsx -> app/dashboard/dashboard-section.ts"
+ ],
+ "dashboard-workspace>repository": [
+  "app/dashboard/workspace-source-connection.tsx -> app/dashboard/repository-scan-status.tsx",
+  "app/dashboard/workspace-source-connection.tsx -> app/dashboard/repository-scan-api.ts [type]",
+  "src/server/dashboard-shell-data.ts -> src/server/dashboard-repository-access.ts",
+  "src/server/dashboard-workspace-summaries.ts -> src/server/dashboard-repository-access.ts [type]"
+ ],
+ "marketing>provider-catalog": [
+  "app/getting-started/page.tsx -> app/dashboard/provider-logo.tsx",
+  "app/getting-started/page.tsx -> src/features/provider-setup/provider-identity.ts [type]",
+  "app/home-cta-cluster.tsx -> app/source-provider-logo.tsx",
+  "app/home-features.tsx -> app/source-provider-logo.tsx",
+  "app/home-hero.tsx -> app/source-provider-logo.tsx",
+  "app/home-providers.tsx -> app/dashboard/provider-logo.tsx",
+  "app/home-providers.tsx -> src/features/provider-setup/provider-identity.ts [type]"
+ ],
+ "source-connections>provider-catalog": [
+  "app/gitlab-beta-connect-button.tsx -> app/source-provider-logo.tsx"
+ ],
+ "site-chrome>auth": [
+  "app/header-profile-menu.tsx -> app/github-sign-in-button.tsx",
+  "app/primary-nav.tsx -> app/github-sign-in-button.tsx"
+ ],
+ "marketing>source-connections": [
+  "app/home-cta-cluster.tsx -> app/github-app-install-permission-dialog.tsx",
+  "app/home-cta-cluster.tsx -> app/gitlab-beta-connect-button.tsx",
+  "app/security/page.tsx -> app/github-app-permission-doc-links.ts"
+ ],
+ "marketing>site-chrome": [
+  "app/home-cta-cluster.tsx -> app/loading-link-button.tsx"
+ ],
+ "site-chrome>site-identity": [
+  "app/primary-nav.tsx -> app/public-urls.ts"
+ ],
+ "marketing>workflow-provisioning": [
+  "app/security/page.tsx -> src/server/codex-seed-script-url.ts"
+ ],
+ "repository>site-identity": [
+  "app/setup/gitlab/page.tsx -> app/logo-mark.tsx",
+  "app/setup/gitlab/page.tsx -> app/seo.ts",
+  "app/setup/page.tsx -> app/logo-mark.tsx",
+  "app/setup/page.tsx -> app/seo.ts"
+ ],
+ "repository>auth": [
+  "app/setup/page.tsx -> app/github-sign-in-button.tsx",
+  "src/server/dashboard-repository-guards.ts -> src/server/dashboard-principal.ts"
+ ],
+ "repository>site-chrome": [
+  "app/setup/page.tsx -> app/loading-link-button.tsx"
+ ],
+ "auth>platform:database": [
+  "src/auth/auth-options.ts -> src/server/prisma.ts",
+  "src/server/dashboard-principal.ts -> src/server/prisma.ts",
+  "src/server/dashboard-user-source.ts -> src/server/prisma.ts"
+ ],
+ "review-statistics>platform:query-scope": [
+  "src/features/review-statistics/interface/statistics-view.tsx -> src/private-query-scope.ts"
+ ],
+ "codex-oauth-rotating>provider-setup": [
+  "src/server/codex-runtime-migration-composition.ts -> src/server/provider-api-key-github-gateway.ts",
+  "src/server/dashboard-codex-rotating-setup-readiness.ts -> src/server/dashboard-provider-setup-readiness.ts [type]"
+ ],
+ "context-tools>workflow-provisioning": [
+  "src/server/context-tools-request.ts -> src/server/codex-seed-script-url.ts"
+ ],
+ "context-tools>platform:http-guards": [
+  "src/server/context-tools-request.ts -> src/server/bounded-request-body.ts"
+ ],
+ "context-tools>workspace-access": [
+  "src/server/context-tools.ts -> src/server/dashboard-mutations.ts"
+ ],
+ "context-tools>platform:database": [
+  "src/server/context-tools.ts -> src/server/prisma.ts"
+ ],
+ "workspace-access>auth": [
+  "src/server/dashboard-mutations.ts -> src/server/dashboard-access-policy.ts",
+  "src/server/dashboard-mutations.ts -> src/server/dashboard-principal.ts",
+  "src/server/dashboard-mutations.ts -> src/server/dashboard-principal.ts",
+  "src/server/dashboard-mutations.ts -> src/server/dashboard-principal.ts",
+  "src/server/dashboard-mutations.ts -> src/server/dashboard-principal.ts",
+  "src/server/dashboard-mutations.ts -> src/server/dashboard-principal.ts",
+  "src/server/dashboard-mutations.ts -> src/server/dashboard-principal.ts",
+  "src/server/dashboard-mutations.ts -> src/server/dashboard-principal.ts [type]",
+  "src/server/dashboard-mutations.ts -> src/server/dashboard-principal.ts [type]",
+  "src/server/dashboard-mutations.ts -> src/server/dashboard-principal.ts [type]",
+  "src/server/dashboard-mutations.ts -> src/server/dashboard-principal.ts [type]",
+  "src/server/dashboard-mutations.ts -> src/server/dashboard-principal.ts [type]",
+  "src/server/dashboard-mutations.ts -> src/server/dashboard-principal.ts [type]",
+  "src/server/github-cli-repository-authorization.ts -> src/server/dashboard-access-policy.ts",
+  "src/server/github-repository-permission-cache.ts -> src/server/dashboard-access-policy.ts",
+  "src/server/github-user-repository-access.ts -> src/server/dashboard-access-policy.ts"
+ ],
+ "workspace-access>platform:database": [
+  "src/server/dashboard-mutations.ts -> src/server/prisma.ts"
+ ],
+ "workspace-access>dashboard-mutations": [
+  "src/server/dashboard-mutations.ts -> src/server/dashboard-mutation-errors.ts",
+  "src/server/dashboard-mutations.ts -> src/server/dashboard-mutation-errors.ts"
+ ],
+ "provider-setup>hosted-account-pool": [
+  "src/server/dashboard-repository-readiness.ts -> src/server/hosted-pool-dashboard.ts"
+ ],
+ "provider-setup>workflow-provisioning": [
+  "src/server/dashboard-repository-readiness.ts -> src/server/review-runtime-readiness.ts"
+ ],
+ "provider-setup>context-tools": [
+  "src/server/dashboard-review-configuration-validation.ts -> src/server/context-tools.ts"
+ ],
+ "dashboard-workspace>workspace-access": [
+  "src/server/dashboard-shell-data.ts -> src/server/dashboard-mutations.ts",
+  "src/server/dashboard-workspace-summaries.ts -> src/server/dashboard-mutations.ts [type]"
+ ],
+ "dashboard-workspace>platform:database": [
+  "src/server/dashboard-workspace-summaries.ts -> src/server/prisma.ts"
+ ],
+ "source-connections>workflow-provisioning": [
+  "src/server/github-connection-http.ts -> src/server/codex-seed-script-url.ts",
+  "src/server/github-connection.ts -> src/server/codex-seed-script-url.ts",
+  "src/server/gitlab-connect.ts -> src/server/workflow-public-api-url.ts"
+ ],
+ "provider-usage>workspace-access": [
+  "src/server/provider-usage-operator-report.ts -> src/server/dashboard-mutations.ts",
+  "src/server/provider-usage-report.ts -> src/server/dashboard-mutations.ts"
+ ],
+ "provider-usage>platform:database": [
+  "src/server/provider-usage-operator-report.ts -> src/server/prisma.ts",
+  "src/server/provider-usage-report.ts -> src/server/prisma.ts"
+ ],
+ "provider-usage>platform:read-timing": [
+  "src/server/provider-usage-report.ts -> src/server/analytics-read-timing.ts"
+ ],
+ "review-skills>platform:database": [
+  "src/server/repository-skills-readiness.ts -> src/server/prisma.ts",
+  "src/server/review-skills-composition.ts -> src/server/prisma.ts",
+  "src/server/skill-catalog-composition.ts -> src/server/prisma.ts"
+ ],
+ "review-history>workspace-access": [
+  "src/server/review-history.ts -> src/server/dashboard-mutations.ts"
+ ],
+ "review-history>platform:database": [
+  "src/server/review-history.ts -> src/server/prisma.ts"
+ ],
+ "review-statistics>platform:read-timing": [
+  "src/server/review-statistics.ts -> src/server/analytics-read-timing.ts"
+ ],
+ "review-statistics>workspace-access": [
+  "src/server/review-statistics.ts -> src/server/dashboard-mutations.ts"
+ ],
+ "review-statistics>platform:database": [
+  "src/server/review-statistics.ts -> src/server/prisma.ts"
+ ]
+}

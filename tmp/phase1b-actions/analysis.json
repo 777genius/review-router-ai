@@ -1,0 +1,4049 @@
+{
+ "imports": {
+  "readGitHubWorkflowRepositoryIdentity": {
+   "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+   "imported": "readGitHubWorkflowRepositoryIdentity",
+   "isType": false
+  },
+  "readGitHubWorkflowCommitSha": {
+   "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+   "imported": "readGitHubWorkflowCommitSha",
+   "isType": false
+  },
+  "readGitHubVerifiedWorkflowBlob": {
+   "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+   "imported": "readGitHubVerifiedWorkflowBlob",
+   "isType": false
+  },
+  "WorkflowProvisioningOutcomeError": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "WorkflowProvisioningOutcomeError",
+   "isType": false
+  },
+  "providerApiConfigurationMode": {
+   "specifier": "@reviewrouter/features-review-config",
+   "imported": "providerApiConfigurationMode",
+   "isType": false
+  },
+  "contextToolsWorkflowSecrets": {
+   "specifier": "../../src/features/context-tools/adapters/server/context-tools",
+   "imported": "contextToolsWorkflowSecrets",
+   "isType": false
+  },
+  "createHash": {
+   "specifier": "node:crypto",
+   "imported": "createHash",
+   "isType": false
+  },
+  "randomUUID": {
+   "specifier": "node:crypto",
+   "imported": "randomUUID",
+   "isType": false
+  },
+  "revalidatePath": {
+   "specifier": "next/cache",
+   "imported": "revalidatePath",
+   "isType": false
+  },
+  "redirect": {
+   "specifier": "next/navigation",
+   "imported": "redirect",
+   "isType": false
+  },
+  "recordAuditEvent": {
+   "specifier": "@reviewrouter/features-audit-log",
+   "imported": "recordAuditEvent",
+   "isType": false
+  },
+  "PrismaAuditLogRepository": {
+   "specifier": "@reviewrouter/features-audit-log/composition",
+   "imported": "PrismaAuditLogRepository",
+   "isType": false
+  },
+  "OutboxInstallationSyncRequester": {
+   "specifier": "@reviewrouter/features-github-installations",
+   "imported": "OutboxInstallationSyncRequester",
+   "isType": false
+  },
+  "PrismaOutboxEventRepository": {
+   "specifier": "@reviewrouter/features-outbox",
+   "imported": "PrismaOutboxEventRepository",
+   "isType": false
+  },
+  "retryDeadLetterOutboxEvent": {
+   "specifier": "@reviewrouter/features-outbox",
+   "imported": "retryDeadLetterOutboxEvent",
+   "isType": false
+  },
+  "OctokitOrgRulesetSetupGateway": {
+   "specifier": "@reviewrouter/features-org-ruleset-provisioning",
+   "imported": "OctokitOrgRulesetSetupGateway",
+   "isType": false
+  },
+  "PrismaOrgRulesetProvisioningRepository": {
+   "specifier": "@reviewrouter/features-org-ruleset-provisioning",
+   "imported": "PrismaOrgRulesetProvisioningRepository",
+   "isType": false
+  },
+  "requestOrgRulesetProvisioning": {
+   "specifier": "@reviewrouter/features-org-ruleset-provisioning",
+   "imported": "requestOrgRulesetProvisioning",
+   "isType": false
+  },
+  "OrgRulesetEnforcement": {
+   "specifier": "@reviewrouter/features-org-ruleset-provisioning",
+   "imported": "OrgRulesetEnforcement",
+   "isType": true
+  },
+  "OrgRulesetScope": {
+   "specifier": "@reviewrouter/features-org-ruleset-provisioning",
+   "imported": "OrgRulesetScope",
+   "isType": true
+  },
+  "resolveReviewRuntimeEnv": {
+   "specifier": "@reviewrouter/features-review-config",
+   "imported": "resolveReviewRuntimeEnv",
+   "isType": false
+  },
+  "saveRepositoryReviewSettings": {
+   "specifier": "@reviewrouter/features-review-config",
+   "imported": "saveRepositoryReviewSettings",
+   "isType": false
+  },
+  "saveWorkspaceReviewSettings": {
+   "specifier": "@reviewrouter/features-review-config",
+   "imported": "saveWorkspaceReviewSettings",
+   "isType": false
+  },
+  "RepositoryReviewSettings": {
+   "specifier": "@reviewrouter/features-review-config",
+   "imported": "RepositoryReviewSettings",
+   "isType": true
+  },
+  "ResolvedReviewRuntimeEnv": {
+   "specifier": "@reviewrouter/features-review-config",
+   "imported": "ResolvedReviewRuntimeEnv",
+   "isType": true
+  },
+  "ReviewConfiguration": {
+   "specifier": "@reviewrouter/features-review-config",
+   "imported": "ReviewConfiguration",
+   "isType": true
+  },
+  "PrismaReviewPolicyHeadReader": {
+   "specifier": "@reviewrouter/features-review-config/composition",
+   "imported": "PrismaReviewPolicyHeadReader",
+   "isType": false
+  },
+  "PrismaClient": {
+   "specifier": "@reviewrouter/platform-db",
+   "imported": "PrismaClient",
+   "isType": true
+  },
+  "resolveApprovedSecretsRuntimeActionRef": {
+   "specifier": "../../src/features/workflow-provisioning/adapters/server/workflow-provisioning/approved-secrets-action-ref",
+   "imported": "resolveApprovedSecretsRuntimeActionRef",
+   "isType": false
+  },
+  "continueCodexRuntimeMigrationSetup": {
+   "specifier": "../../src/features/codex-oauth-rotating/adapters/server/codex-runtime-migration-setup",
+   "imported": "continueCodexRuntimeMigrationSetup",
+   "isType": false
+  },
+  "readCodexRuntimeMigrationCandidateActionRef": {
+   "specifier": "../../src/features/codex-oauth-rotating/adapters/server/codex-runtime-migration-setup",
+   "imported": "readCodexRuntimeMigrationCandidateActionRef",
+   "isType": false
+  },
+  "readPendingCodexRuntimeMigration": {
+   "specifier": "../../src/features/codex-oauth-rotating/adapters/server/codex-runtime-migration-setup",
+   "imported": "readPendingCodexRuntimeMigration",
+   "isType": false
+  },
+  "withCodexRuntimeMigrationCleanup": {
+   "specifier": "../../src/features/codex-oauth-rotating/adapters/server/codex-runtime-migration-setup",
+   "imported": "withCodexRuntimeMigrationCleanup",
+   "isType": false
+  },
+  "CodexDeviceAuthGateway": {
+   "specifier": "@reviewrouter/features-hosted-account-pool",
+   "imported": "CodexDeviceAuthGateway",
+   "isType": false
+  },
+  "PrismaHostedCodexDeviceLoginStore": {
+   "specifier": "@reviewrouter/features-hosted-account-pool",
+   "imported": "PrismaHostedCodexDeviceLoginStore",
+   "isType": false
+  },
+  "HostedAccountSafeSummary": {
+   "specifier": "@reviewrouter/features-hosted-account-pool",
+   "imported": "HostedAccountSafeSummary",
+   "isType": true
+  },
+  "qualifiedGatewayInteractionRuntimeSha": {
+   "specifier": "@reviewrouter/platform-config",
+   "imported": "qualifiedGatewayInteractionRuntimeSha",
+   "isType": false
+  },
+  "isConflictReviewFallbackAllowedForRepository": {
+   "specifier": "@reviewrouter/platform-config",
+   "imported": "isConflictReviewFallbackAllowedForRepository",
+   "isType": false
+  },
+  "isWorkflowProvisioningEnabled": {
+   "specifier": "@reviewrouter/platform-config",
+   "imported": "isWorkflowProvisioningEnabled",
+   "isType": false
+  },
+  "isHostedCodexPoolEnabled": {
+   "specifier": "@reviewrouter/platform-config",
+   "imported": "isHostedCodexPoolEnabled",
+   "isType": false
+  },
+  "requireReviewRouterDatabaseRecoveryWitness": {
+   "specifier": "@reviewrouter/platform-config",
+   "imported": "requireReviewRouterDatabaseRecoveryWitness",
+   "isType": false
+  },
+  "createGithubHostedPoolActionCatalog": {
+   "specifier": "@reviewrouter/platform-config",
+   "imported": "createGithubHostedPoolActionCatalog",
+   "isType": false
+  },
+  "resolveHostedPoolActionReleaseForProvision": {
+   "specifier": "@reviewrouter/platform-config",
+   "imported": "resolveHostedPoolActionReleaseForProvision",
+   "isType": false
+  },
+  "resolveReviewRouterActionRef": {
+   "specifier": "@reviewrouter/platform-config",
+   "imported": "resolveReviewRouterActionRef",
+   "isType": false
+  },
+  "resolveReviewRouterCodexRotatingActionRef": {
+   "specifier": "@reviewrouter/platform-config",
+   "imported": "resolveReviewRouterCodexRotatingActionRef",
+   "isType": false
+  },
+  "resolveReviewRouterCodexRotatingTrustedActionRefs": {
+   "specifier": "@reviewrouter/platform-config",
+   "imported": "resolveReviewRouterCodexRotatingTrustedActionRefs",
+   "isType": false
+  },
+  "OctokitRepositoryWorkflowProbe": {
+   "specifier": "@reviewrouter/features-repo-health",
+   "imported": "OctokitRepositoryWorkflowProbe",
+   "isType": false
+  },
+  "CodexRotatingReviewActionV2Mode": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "CodexRotatingReviewActionV2Mode",
+   "isType": false
+  },
+  "codexWorkflowPathForRepository": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "codexWorkflowPathForRepository",
+   "isType": false
+  },
+  "defaultCodexRotatingWorkflowPath": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "defaultCodexRotatingWorkflowPath",
+   "isType": false
+  },
+  "defaultInteractionWorkflowPath": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "defaultInteractionWorkflowPath",
+   "isType": false
+  },
+  "defaultWorkflowPath": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "defaultWorkflowPath",
+   "isType": false
+  },
+  "isolatedQualityWorkflowPath": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "isolatedQualityWorkflowPath",
+   "isType": false
+  },
+  "preferredSetupBaseBranches": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "preferredSetupBaseBranches",
+   "isType": false
+  },
+  "provisionRepositoryReviewRouterWorkflow": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "provisionRepositoryReviewRouterWorkflow",
+   "isType": false
+  },
+  "provisionHostedPoolRepositoryWorkflow": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "provisionHostedPoolRepositoryWorkflow",
+   "isType": false
+  },
+  "canonicalHostedPoolProviderInstanceId": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "canonicalHostedPoolProviderInstanceId",
+   "isType": false
+  },
+  "assertActiveVersionedSecretWorkflowAttestation": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "assertActiveVersionedSecretWorkflowAttestation",
+   "isType": false
+  },
+  "assertTrustedCanonicalVersionedWorkflow": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "assertTrustedCanonicalVersionedWorkflow",
+   "isType": false
+  },
+  "createVersionedSecretWorkflowSourceAttestation": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "createVersionedSecretWorkflowSourceAttestation",
+   "isType": false
+  },
+  "isVersionedSecretNamespaceCodexWorkflowSchemaVersion": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "isVersionedSecretNamespaceCodexWorkflowSchemaVersion",
+   "isType": false
+  },
+  "readCanonicalCodexRotatingT0WorkflowSourceMetadata": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "readCanonicalCodexRotatingT0WorkflowSourceMetadata",
+   "isType": false
+  },
+  "readCanonicalIsolatedQualityWorkflowSourceMetadata": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "readCanonicalIsolatedQualityWorkflowSourceMetadata",
+   "isType": false
+  },
+  "readCanonicalHostedPoolWorkflowMetadata": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "readCanonicalHostedPoolWorkflowMetadata",
+   "isType": false
+  },
+  "workflowDocumentSemanticSha256": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "workflowDocumentSemanticSha256",
+   "isType": false
+  },
+  "workflowChecksOutReviewRouterRuntime": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "workflowChecksOutReviewRouterRuntime",
+   "isType": false
+  },
+  "WorkflowSourceTrust": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "WorkflowSourceTrust",
+   "isType": false
+  },
+  "ReviewRouterWorkflowStyle": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "ReviewRouterWorkflowStyle",
+   "isType": true
+  },
+  "WorkflowSetupGatewayPort": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "WorkflowSetupGatewayPort",
+   "isType": true
+  },
+  "ciSecretsWorkflowProviderKind": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "ciSecretsWorkflowProviderKind",
+   "isType": false
+  },
+  "defaultReviewDiscussionMode": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "defaultReviewDiscussionMode",
+   "isType": false
+  },
+  "assertManagedWorkflowSetupOptions": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "assertManagedWorkflowSetupOptions",
+   "isType": false
+  },
+  "classifySetupPullRequestHead": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "classifySetupPullRequestHead",
+   "isType": false
+  },
+  "assertCurrentWorkflowSetup": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "assertCurrentWorkflowSetup",
+   "isType": false
+  },
+  "isClaudeSubscriptionConfiguration": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "isClaudeSubscriptionConfiguration",
+   "isType": false
+  },
+  "readManagedReviewRouterCallerSource": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "readManagedReviewRouterCallerSource",
+   "isType": false
+  },
+  "requiredWorkflowTransport": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "requiredWorkflowTransport",
+   "isType": false
+  },
+  "verifiedWorkflowRequirement": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "verifiedWorkflowRequirement",
+   "isType": false
+  },
+  "validateAccountGatewayActionRef": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "validateAccountGatewayActionRef",
+   "isType": false
+  },
+  "reviewRouterWorkflowContract": {
+   "specifier": "@reviewrouter/features-workflow-provisioning",
+   "imported": "reviewRouterWorkflowContract",
+   "isType": false
+  },
+  "OctokitWorkflowSetupGateway": {
+   "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+   "imported": "OctokitWorkflowSetupGateway",
+   "isType": false
+  },
+  "PrismaWorkflowProvisioningRepository": {
+   "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+   "imported": "PrismaWorkflowProvisioningRepository",
+   "isType": false
+  },
+  "PrismaCurrentWorkflowSetupQuery": {
+   "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+   "imported": "PrismaCurrentWorkflowSetupQuery",
+   "isType": false
+  },
+  "PrismaWorkflowProvisioningStatusAuthority": {
+   "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+   "imported": "PrismaWorkflowProvisioningStatusAuthority",
+   "isType": false
+  },
+  "PrismaWorkflowProvisioningTarget": {
+   "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+   "imported": "PrismaWorkflowProvisioningTarget",
+   "isType": false
+  },
+  "createInstalledGatewayReviewConfirmation": {
+   "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+   "imported": "createInstalledGatewayReviewConfirmation",
+   "isType": false
+  },
+  "supportsInstalledGatewayReviewConfirmation": {
+   "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+   "imported": "supportsInstalledGatewayReviewConfirmation",
+   "isType": false
+  },
+  "confirmCodexRotatingSetupReadiness": {
+   "specifier": "@reviewrouter/features-provider-setup",
+   "imported": "confirmCodexRotatingSetupReadiness",
+   "isType": false
+  },
+  "inspectCodexRotatingWorkflowNamespace": {
+   "specifier": "@reviewrouter/features-provider-setup",
+   "imported": "inspectCodexRotatingWorkflowNamespace",
+   "isType": false
+  },
+  "inspectCodexRotatingSetupReadiness": {
+   "specifier": "@reviewrouter/features-provider-setup",
+   "imported": "inspectCodexRotatingSetupReadiness",
+   "isType": false
+  },
+  "CodexRotatingWorkflowNamespaceInspection": {
+   "specifier": "@reviewrouter/features-provider-setup",
+   "imported": "CodexRotatingWorkflowNamespaceInspection",
+   "isType": true
+  },
+  "PostgresLeaseLock": {
+   "specifier": "@reviewrouter/platform-locks",
+   "imported": "PostgresLeaseLock",
+   "isType": false
+  },
+  "asDashboardGitHubActor": {
+   "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+   "imported": "asDashboardGitHubActor",
+   "isType": false
+  },
+  "assertDashboardMutationAllowed": {
+   "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+   "imported": "assertDashboardMutationAllowed",
+   "isType": false
+  },
+  "assertDashboardRepositoryConfigMutationAllowed": {
+   "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+   "imported": "assertDashboardRepositoryConfigMutationAllowed",
+   "isType": false
+  },
+  "assertDashboardRepositoryMutationAllowed": {
+   "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+   "imported": "assertDashboardRepositoryMutationAllowed",
+   "isType": false
+  },
+  "createGitHubAppInstallationOctokit": {
+   "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+   "imported": "createGitHubAppInstallationOctokit",
+   "isType": false
+  },
+  "createGitHubUserOctokit": {
+   "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+   "imported": "createGitHubUserOctokit",
+   "isType": false
+  },
+  "dashboardMutationAccessAuditMetadata": {
+   "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+   "imported": "dashboardMutationAccessAuditMetadata",
+   "isType": false
+  },
+  "getDashboardSignedInActor": {
+   "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+   "imported": "getDashboardSignedInActor",
+   "isType": false
+  },
+  "getDashboardWorkspaceScope": {
+   "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+   "imported": "getDashboardWorkspaceScope",
+   "isType": false
+  },
+  "repositoryAccessRefreshErrorCode": {
+   "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+   "imported": "repositoryAccessRefreshErrorCode",
+   "isType": false
+  },
+  "createDashboardRateLimitPolicy": {
+   "specifier": "../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits",
+   "imported": "createDashboardRateLimitPolicy",
+   "isType": false
+  },
+  "assertDashboardEntitlement": {
+   "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+   "imported": "assertDashboardEntitlement",
+   "isType": false
+  },
+  "assertGatewayReviewActorUnchanged": {
+   "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+   "imported": "assertGatewayReviewActorUnchanged",
+   "isType": false
+  },
+  "assertRepositoryConfigMutable": {
+   "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+   "imported": "assertRepositoryConfigMutable",
+   "isType": false
+  },
+  "loadDashboardRepository": {
+   "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+   "imported": "loadDashboardRepository",
+   "isType": false
+  },
+  "refreshGitHubUserRepositoryAccess": {
+   "specifier": "../../src/features/workspace-access/adapters/server/github-user-repository-access",
+   "imported": "refreshGitHubUserRepositoryAccess",
+   "isType": false
+  },
+  "getPrisma": {
+   "specifier": "../../src/platform/database/prisma",
+   "imported": "getPrisma",
+   "isType": false
+  },
+  "inspectSetupPullRequest": {
+   "specifier": "../../src/features/workflow-provisioning/adapters/server/setup-pull-request-status",
+   "imported": "inspectSetupPullRequest",
+   "isType": false
+  },
+  "AppFirstWorkflowSetupGateway": {
+   "specifier": "../../src/features/workflow-provisioning/adapters/server/workflow-setup-gateway-fallback",
+   "imported": "AppFirstWorkflowSetupGateway",
+   "isType": false
+  },
+  "safeWorkflowSetupFallbackReason": {
+   "specifier": "../../src/features/workflow-provisioning/adapters/server/workflow-setup-gateway-fallback",
+   "imported": "safeWorkflowSetupFallbackReason",
+   "isType": false
+  },
+  "resolveWorkflowPublicApiUrl": {
+   "specifier": "../../src/features/workflow-provisioning/adapters/server/workflow-public-api-url",
+   "imported": "resolveWorkflowPublicApiUrl",
+   "isType": false
+  },
+  "isWorkflowSetupAlreadyCurrent": {
+   "specifier": "../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness",
+   "imported": "isWorkflowSetupAlreadyCurrent",
+   "isType": false
+  },
+  "activateConfirmedCodexNamespaceAfterWorkflowMerge": {
+   "specifier": "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation",
+   "imported": "activateConfirmedCodexNamespaceAfterWorkflowMerge",
+   "isType": false
+  },
+  "activateConfirmedHostedPoolBindingAfterWorkflowMerge": {
+   "specifier": "../../src/features/hosted-account-pool/adapters/server/hosted-pool-workflow-activation",
+   "imported": "activateConfirmedHostedPoolBindingAfterWorkflowMerge",
+   "isType": false
+  },
+  "PrismaCodexRotatingSetupReadiness": {
+   "specifier": "@reviewrouter/features-provider-setup/composition",
+   "imported": "PrismaCodexRotatingSetupReadiness",
+   "isType": false
+  },
+  "PrismaCodexRotatingWorkflowNamespace": {
+   "specifier": "@reviewrouter/features-provider-setup/composition",
+   "imported": "PrismaCodexRotatingWorkflowNamespace",
+   "isType": false
+  },
+  "CodexRotatingVersionedWriterSchemaVersion": {
+   "specifier": "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-writer-schema-policy",
+   "imported": "CodexRotatingVersionedWriterSchemaVersion",
+   "isType": true
+  },
+  "CodexRotatingWriterSchemaPolicy": {
+   "specifier": "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-writer-schema-policy",
+   "imported": "CodexRotatingWriterSchemaPolicy",
+   "isType": true
+  },
+  "createCodexRotatingWriterSchemaPolicy": {
+   "specifier": "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-writer-schema-policy-env",
+   "imported": "createCodexRotatingWriterSchemaPolicy",
+   "isType": false
+  },
+  "providerSecretAvailabilityStatusForError": {
+   "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+   "imported": "providerSecretAvailabilityStatusForError",
+   "isType": false
+  },
+  "providerSecretNamesForAuthMode": {
+   "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+   "imported": "providerSecretNamesForAuthMode",
+   "isType": false
+  },
+  "providerSetupStateForSecretCheckError": {
+   "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+   "imported": "providerSetupStateForSecretCheckError",
+   "isType": false
+  },
+  "readFormString": {
+   "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+   "imported": "readFormString",
+   "isType": false
+  },
+  "readOptionalFormString": {
+   "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+   "imported": "readOptionalFormString",
+   "isType": false
+  },
+  "readProviderSecretScope": {
+   "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+   "imported": "readProviderSecretScope",
+   "isType": false
+  },
+  "readProviderSetupConfirmationMode": {
+   "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+   "imported": "readProviderSetupConfirmationMode",
+   "isType": false
+  },
+  "readProviderSetupSelection": {
+   "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+   "imported": "readProviderSetupSelection",
+   "isType": false
+  },
+  "readRepositoryReviewSettingsForm": {
+   "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+   "imported": "readRepositoryReviewSettingsForm",
+   "isType": false
+  },
+  "readReviewPolicyExpectedVersion": {
+   "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+   "imported": "readReviewPolicyExpectedVersion",
+   "isType": false
+  },
+  "readWorkflowStyle": {
+   "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+   "imported": "readWorkflowStyle",
+   "isType": false
+  },
+  "readWorkspaceReviewSettingsForm": {
+   "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+   "imported": "readWorkspaceReviewSettingsForm",
+   "isType": false
+  },
+  "dashboardUntrustedWorkflowPathFromError": {
+   "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+   "imported": "dashboardUntrustedWorkflowPathFromError",
+   "isType": false
+  },
+  "safeDashboardErrorCode": {
+   "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+   "imported": "safeDashboardErrorCode",
+   "isType": false
+  },
+  "dashboardPath": {
+   "specifier": "../../src/features/dashboard-navigation/application/dashboard-section",
+   "imported": "dashboardPath",
+   "isType": false
+  },
+  "verifyProviderSecrets": {
+   "specifier": "../../src/features/provider-setup/application/dashboard-github-verification",
+   "imported": "verifyProviderSecrets",
+   "isType": false
+  },
+  "checkProviderSecretAvailability": {
+   "specifier": "../../src/features/provider-setup/application/dashboard-github-verification",
+   "imported": "checkProviderSecretAvailability",
+   "isType": false
+  },
+  "assertRepositoryVisibleToGitHubApp": {
+   "specifier": "../../src/features/provider-setup/application/dashboard-github-verification",
+   "imported": "assertRepositoryVisibleToGitHubApp",
+   "isType": false
+  },
+  "assertOrgRulesetOrganizationPlanAllowed": {
+   "specifier": "../../src/features/provider-setup/application/dashboard-github-verification",
+   "imported": "assertOrgRulesetOrganizationPlanAllowed",
+   "isType": false
+  },
+  "githubApiStatus": {
+   "specifier": "../../src/features/provider-setup/application/dashboard-github-verification",
+   "imported": "githubApiStatus",
+   "isType": false
+  },
+  "changeHostedPoolAccountState": {
+   "specifier": "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+   "imported": "changeHostedPoolAccountState",
+   "isType": false
+  },
+  "changeHostedRepositorySessionSource": {
+   "specifier": "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+   "imported": "changeHostedRepositorySessionSource",
+   "isType": false
+  },
+  "importHostedPoolAccount": {
+   "specifier": "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+   "imported": "importHostedPoolAccount",
+   "isType": false
+  },
+  "removeHostedPoolAccount": {
+   "specifier": "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+   "imported": "removeHostedPoolAccount",
+   "isType": false
+  },
+  "pollHostedPoolDeviceLogin": {
+   "specifier": "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+   "imported": "pollHostedPoolDeviceLogin",
+   "isType": false
+  },
+  "startHostedPoolDeviceLogin": {
+   "specifier": "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+   "imported": "startHostedPoolDeviceLogin",
+   "isType": false
+  },
+  "HostedPoolDashboardMutationDependencies": {
+   "specifier": "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+   "imported": "HostedPoolDashboardMutationDependencies",
+   "isType": true
+  },
+  "HostedPoolDeviceLoginDependencies": {
+   "specifier": "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+   "imported": "HostedPoolDeviceLoginDependencies",
+   "isType": true
+  },
+  "HostedSessionSource": {
+   "specifier": "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+   "imported": "HostedSessionSource",
+   "isType": true
+  },
+  "createPrismaHostedPoolDashboardMutationPort": {
+   "specifier": "../../src/features/hosted-account-pool/adapters/server/prisma-hosted-pool-mutations",
+   "imported": "createPrismaHostedPoolDashboardMutationPort",
+   "isType": false
+  },
+  "assertCodexRotatingOAuthRepositoryAllowed": {
+   "specifier": "../../src/features/provider-setup/adapters/server/dashboard-review-configuration-validation",
+   "imported": "assertCodexRotatingOAuthRepositoryAllowed",
+   "isType": false
+  },
+  "assertCodexRotatingReviewConfigAllowed": {
+   "specifier": "../../src/features/provider-setup/adapters/server/dashboard-review-configuration-validation",
+   "imported": "assertCodexRotatingReviewConfigAllowed",
+   "isType": false
+  },
+  "dashboardProviderActor": {
+   "specifier": "../../src/features/provider-setup/adapters/server/dashboard-provider-selections",
+   "imported": "dashboardProviderActor",
+   "isType": false
+  },
+  "dashboardRepositoryCapability": {
+   "specifier": "../../src/features/provider-setup/adapters/server/dashboard-provider-selections",
+   "imported": "dashboardRepositoryCapability",
+   "isType": false
+  },
+  "dashboardReviewConfigurations": {
+   "specifier": "../../src/features/provider-setup/adapters/server/dashboard-provider-selections",
+   "imported": "dashboardReviewConfigurations",
+   "isType": false
+  },
+  "dashboardSelectionDependencies": {
+   "specifier": "../../src/features/provider-setup/adapters/server/dashboard-provider-selections",
+   "imported": "dashboardSelectionDependencies",
+   "isType": false
+  },
+  "provisionGatewayReviewV2Repository": {
+   "specifier": "../../src/features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning",
+   "imported": "provisionGatewayReviewV2Repository",
+   "isType": false
+  }
+ },
+ "decls": [
+  {
+   "name": "<directive>",
+   "kind": "ExpressionStatement",
+   "exported": false,
+   "async": false,
+   "start": 1,
+   "end": 1,
+   "lines": 1,
+   "usesTop": [],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "requestInstallationSyncAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 205,
+   "end": 213,
+   "lines": 9,
+   "usesTop": [
+    "requestInstallationSyncMutation",
+    "revalidateDashboard",
+    "redirectAfterMutation"
+   ],
+   "usesImports": [
+    {
+     "name": "revalidatePath",
+     "specifier": "next/cache",
+     "imported": "revalidatePath",
+     "isType": false
+    }
+   ],
+   "usedBy": []
+  },
+  {
+   "name": "importHostedPoolAccountClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 215,
+   "end": 255,
+   "lines": 41,
+   "usesTop": [
+    "readNonNegativeInteger",
+    "createHostedPoolDashboardMutationDependencies",
+    "revalidateDashboard"
+   ],
+   "usesImports": [
+    {
+     "name": "readFormString",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readFormString",
+     "isType": false
+    },
+    {
+     "name": "importHostedPoolAccount",
+     "specifier": "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+     "imported": "importHostedPoolAccount",
+     "isType": false
+    },
+    {
+     "name": "safeDashboardErrorCode",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+     "imported": "safeDashboardErrorCode",
+     "isType": false
+    }
+   ],
+   "usedBy": []
+  },
+  {
+   "name": "startHostedPoolDeviceLoginClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 257,
+   "end": 306,
+   "lines": 50,
+   "usesTop": [
+    "readNonNegativeInteger",
+    "createHostedPoolDeviceLoginDependencies"
+   ],
+   "usesImports": [
+    {
+     "name": "readFormString",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readFormString",
+     "isType": false
+    },
+    {
+     "name": "startHostedPoolDeviceLogin",
+     "specifier": "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+     "imported": "startHostedPoolDeviceLogin",
+     "isType": false
+    },
+    {
+     "name": "safeDashboardErrorCode",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+     "imported": "safeDashboardErrorCode",
+     "isType": false
+    }
+   ],
+   "usedBy": []
+  },
+  {
+   "name": "pollHostedPoolDeviceLoginClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 308,
+   "end": 360,
+   "lines": 53,
+   "usesTop": [
+    "createHostedPoolDeviceLoginDependencies",
+    "revalidateDashboard"
+   ],
+   "usesImports": [
+    {
+     "name": "HostedAccountSafeSummary",
+     "specifier": "@reviewrouter/features-hosted-account-pool",
+     "imported": "HostedAccountSafeSummary",
+     "isType": true
+    },
+    {
+     "name": "readFormString",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readFormString",
+     "isType": false
+    },
+    {
+     "name": "pollHostedPoolDeviceLogin",
+     "specifier": "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+     "imported": "pollHostedPoolDeviceLogin",
+     "isType": false
+    },
+    {
+     "name": "safeDashboardErrorCode",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+     "imported": "safeDashboardErrorCode",
+     "isType": false
+    }
+   ],
+   "usedBy": []
+  },
+  {
+   "name": "setHostedPoolAccountStateClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 362,
+   "end": 399,
+   "lines": 38,
+   "usesTop": [
+    "readNonNegativeInteger",
+    "createHostedPoolDashboardMutationDependencies",
+    "revalidateDashboard"
+   ],
+   "usesImports": [
+    {
+     "name": "readFormString",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readFormString",
+     "isType": false
+    },
+    {
+     "name": "changeHostedPoolAccountState",
+     "specifier": "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+     "imported": "changeHostedPoolAccountState",
+     "isType": false
+    },
+    {
+     "name": "safeDashboardErrorCode",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+     "imported": "safeDashboardErrorCode",
+     "isType": false
+    }
+   ],
+   "usedBy": []
+  },
+  {
+   "name": "removeHostedPoolAccountClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 401,
+   "end": 431,
+   "lines": 31,
+   "usesTop": [
+    "readNonNegativeInteger",
+    "createHostedPoolDashboardMutationDependencies",
+    "revalidateDashboard"
+   ],
+   "usesImports": [
+    {
+     "name": "readFormString",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readFormString",
+     "isType": false
+    },
+    {
+     "name": "removeHostedPoolAccount",
+     "specifier": "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+     "imported": "removeHostedPoolAccount",
+     "isType": false
+    },
+    {
+     "name": "safeDashboardErrorCode",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+     "imported": "safeDashboardErrorCode",
+     "isType": false
+    }
+   ],
+   "usedBy": []
+  },
+  {
+   "name": "setHostedRepositorySessionSourceClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 433,
+   "end": 506,
+   "lines": 74,
+   "usesTop": [
+    "readNonNegativeInteger",
+    "provisionPendingRepositoryOwnedWorkflow",
+    "createHostedPoolDashboardMutationDependencies",
+    "provisionPendingHostedPoolWorkflow",
+    "revalidateDashboard",
+    "workflowProvisioningOutcomeParams"
+   ],
+   "usesImports": [
+    {
+     "name": "readFormString",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readFormString",
+     "isType": false
+    },
+    {
+     "name": "HostedSessionSource",
+     "specifier": "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+     "imported": "HostedSessionSource",
+     "isType": true
+    },
+    {
+     "name": "changeHostedRepositorySessionSource",
+     "specifier": "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+     "imported": "changeHostedRepositorySessionSource",
+     "isType": false
+    },
+    {
+     "name": "WorkflowProvisioningOutcomeError",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "WorkflowProvisioningOutcomeError",
+     "isType": false
+    },
+    {
+     "name": "safeDashboardErrorCode",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+     "imported": "safeDashboardErrorCode",
+     "isType": false
+    }
+   ],
+   "usedBy": []
+  },
+  {
+   "name": "provisionPendingHostedPoolWorkflow",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 508,
+   "end": 609,
+   "lines": 102,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "getPrisma",
+     "specifier": "../../src/platform/database/prisma",
+     "imported": "getPrisma",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardRepositoryMutationAllowed",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "assertDashboardRepositoryMutationAllowed",
+     "isType": false
+    },
+    {
+     "name": "createGitHubAppInstallationOctokit",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "createGitHubAppInstallationOctokit",
+     "isType": false
+    },
+    {
+     "name": "assertRepositoryVisibleToGitHubApp",
+     "specifier": "../../src/features/provider-setup/application/dashboard-github-verification",
+     "imported": "assertRepositoryVisibleToGitHubApp",
+     "isType": false
+    },
+    {
+     "name": "AppFirstWorkflowSetupGateway",
+     "specifier": "../../src/features/workflow-provisioning/adapters/server/workflow-setup-gateway-fallback",
+     "imported": "AppFirstWorkflowSetupGateway",
+     "isType": false
+    },
+    {
+     "name": "OctokitWorkflowSetupGateway",
+     "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+     "imported": "OctokitWorkflowSetupGateway",
+     "isType": false
+    },
+    {
+     "name": "createGitHubUserOctokit",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "createGitHubUserOctokit",
+     "isType": false
+    },
+    {
+     "name": "PostgresLeaseLock",
+     "specifier": "@reviewrouter/platform-locks",
+     "imported": "PostgresLeaseLock",
+     "isType": false
+    },
+    {
+     "name": "resolveHostedPoolActionReleaseForProvision",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "resolveHostedPoolActionReleaseForProvision",
+     "isType": false
+    },
+    {
+     "name": "createGithubHostedPoolActionCatalog",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "createGithubHostedPoolActionCatalog",
+     "isType": false
+    },
+    {
+     "name": "provisionHostedPoolRepositoryWorkflow",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "provisionHostedPoolRepositoryWorkflow",
+     "isType": false
+    },
+    {
+     "name": "resolveWorkflowPublicApiUrl",
+     "specifier": "../../src/features/workflow-provisioning/adapters/server/workflow-public-api-url",
+     "imported": "resolveWorkflowPublicApiUrl",
+     "isType": false
+    },
+    {
+     "name": "canonicalHostedPoolProviderInstanceId",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "canonicalHostedPoolProviderInstanceId",
+     "isType": false
+    },
+    {
+     "name": "PrismaWorkflowProvisioningTarget",
+     "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+     "imported": "PrismaWorkflowProvisioningTarget",
+     "isType": false
+    },
+    {
+     "name": "PrismaWorkflowProvisioningRepository",
+     "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+     "imported": "PrismaWorkflowProvisioningRepository",
+     "isType": false
+    },
+    {
+     "name": "PrismaAuditLogRepository",
+     "specifier": "@reviewrouter/features-audit-log/composition",
+     "imported": "PrismaAuditLogRepository",
+     "isType": false
+    },
+    {
+     "name": "isWorkflowProvisioningEnabled",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "isWorkflowProvisioningEnabled",
+     "isType": false
+    },
+    {
+     "name": "dashboardMutationAccessAuditMetadata",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "dashboardMutationAccessAuditMetadata",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "setHostedRepositorySessionSourceClientAction"
+   ]
+  },
+  {
+   "name": "provisionPendingRepositoryOwnedWorkflow",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 611,
+   "end": 779,
+   "lines": 169,
+   "usesTop": [
+    "resolveCodexWorkflowSecretNamespace",
+    "selectCodexRotatingWriterSchemaVersion",
+    "loadResolvedReviewRuntime",
+    "resolveCodexRotatingProvisioningActionRef"
+   ],
+   "usesImports": [
+    {
+     "name": "isHostedCodexPoolEnabled",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "isHostedCodexPoolEnabled",
+     "isType": false
+    },
+    {
+     "name": "getPrisma",
+     "specifier": "../../src/platform/database/prisma",
+     "imported": "getPrisma",
+     "isType": false
+    },
+    {
+     "name": "assertRepositoryConfigMutable",
+     "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+     "imported": "assertRepositoryConfigMutable",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardRepositoryMutationAllowed",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "assertDashboardRepositoryMutationAllowed",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardEntitlement",
+     "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+     "imported": "assertDashboardEntitlement",
+     "isType": false
+    },
+    {
+     "name": "inspectCodexRotatingSetupReadiness",
+     "specifier": "@reviewrouter/features-provider-setup",
+     "imported": "inspectCodexRotatingSetupReadiness",
+     "isType": false
+    },
+    {
+     "name": "PrismaCodexRotatingSetupReadiness",
+     "specifier": "@reviewrouter/features-provider-setup/composition",
+     "imported": "PrismaCodexRotatingSetupReadiness",
+     "isType": false
+    },
+    {
+     "name": "requireReviewRouterDatabaseRecoveryWitness",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "requireReviewRouterDatabaseRecoveryWitness",
+     "isType": false
+    },
+    {
+     "name": "createCodexRotatingWriterSchemaPolicy",
+     "specifier": "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-writer-schema-policy-env",
+     "imported": "createCodexRotatingWriterSchemaPolicy",
+     "isType": false
+    },
+    {
+     "name": "createGitHubAppInstallationOctokit",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "createGitHubAppInstallationOctokit",
+     "isType": false
+    },
+    {
+     "name": "assertRepositoryVisibleToGitHubApp",
+     "specifier": "../../src/features/provider-setup/application/dashboard-github-verification",
+     "imported": "assertRepositoryVisibleToGitHubApp",
+     "isType": false
+    },
+    {
+     "name": "AppFirstWorkflowSetupGateway",
+     "specifier": "../../src/features/workflow-provisioning/adapters/server/workflow-setup-gateway-fallback",
+     "imported": "AppFirstWorkflowSetupGateway",
+     "isType": false
+    },
+    {
+     "name": "OctokitWorkflowSetupGateway",
+     "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+     "imported": "OctokitWorkflowSetupGateway",
+     "isType": false
+    },
+    {
+     "name": "createGitHubUserOctokit",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "createGitHubUserOctokit",
+     "isType": false
+    },
+    {
+     "name": "PostgresLeaseLock",
+     "specifier": "@reviewrouter/platform-locks",
+     "imported": "PostgresLeaseLock",
+     "isType": false
+    },
+    {
+     "name": "provisionRepositoryReviewRouterWorkflow",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "provisionRepositoryReviewRouterWorkflow",
+     "isType": false
+    },
+    {
+     "name": "resolveWorkflowPublicApiUrl",
+     "specifier": "../../src/features/workflow-provisioning/adapters/server/workflow-public-api-url",
+     "imported": "resolveWorkflowPublicApiUrl",
+     "isType": false
+    },
+    {
+     "name": "CodexRotatingReviewActionV2Mode",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "CodexRotatingReviewActionV2Mode",
+     "isType": false
+    },
+    {
+     "name": "PrismaWorkflowProvisioningTarget",
+     "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+     "imported": "PrismaWorkflowProvisioningTarget",
+     "isType": false
+    },
+    {
+     "name": "PrismaWorkflowProvisioningRepository",
+     "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+     "imported": "PrismaWorkflowProvisioningRepository",
+     "isType": false
+    },
+    {
+     "name": "PrismaAuditLogRepository",
+     "specifier": "@reviewrouter/features-audit-log/composition",
+     "imported": "PrismaAuditLogRepository",
+     "isType": false
+    },
+    {
+     "name": "isWorkflowProvisioningEnabled",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "isWorkflowProvisioningEnabled",
+     "isType": false
+    },
+    {
+     "name": "dashboardMutationAccessAuditMetadata",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "dashboardMutationAccessAuditMetadata",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "setHostedRepositorySessionSourceClientAction"
+   ]
+  },
+  {
+   "name": "createHostedPoolDashboardMutationDependencies",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": false,
+   "start": 781,
+   "end": 812,
+   "lines": 32,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "HostedPoolDashboardMutationDependencies",
+     "specifier": "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+     "imported": "HostedPoolDashboardMutationDependencies",
+     "isType": true
+    },
+    {
+     "name": "getPrisma",
+     "specifier": "../../src/platform/database/prisma",
+     "imported": "getPrisma",
+     "isType": false
+    },
+    {
+     "name": "isHostedCodexPoolEnabled",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "isHostedCodexPoolEnabled",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardMutationAllowed",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "assertDashboardMutationAllowed",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardEntitlement",
+     "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+     "imported": "assertDashboardEntitlement",
+     "isType": false
+    },
+    {
+     "name": "createPrismaHostedPoolDashboardMutationPort",
+     "specifier": "../../src/features/hosted-account-pool/adapters/server/prisma-hosted-pool-mutations",
+     "imported": "createPrismaHostedPoolDashboardMutationPort",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "importHostedPoolAccountClientAction",
+    "setHostedPoolAccountStateClientAction",
+    "removeHostedPoolAccountClientAction",
+    "setHostedRepositorySessionSourceClientAction",
+    "createHostedPoolDeviceLoginDependencies"
+   ]
+  },
+  {
+   "name": "createHostedPoolDeviceLoginDependencies",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": false,
+   "start": 814,
+   "end": 827,
+   "lines": 14,
+   "usesTop": [
+    "createHostedPoolDashboardMutationDependencies"
+   ],
+   "usesImports": [
+    {
+     "name": "HostedPoolDeviceLoginDependencies",
+     "specifier": "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+     "imported": "HostedPoolDeviceLoginDependencies",
+     "isType": true
+    },
+    {
+     "name": "PrismaHostedCodexDeviceLoginStore",
+     "specifier": "@reviewrouter/features-hosted-account-pool",
+     "imported": "PrismaHostedCodexDeviceLoginStore",
+     "isType": false
+    },
+    {
+     "name": "getPrisma",
+     "specifier": "../../src/platform/database/prisma",
+     "imported": "getPrisma",
+     "isType": false
+    },
+    {
+     "name": "CodexDeviceAuthGateway",
+     "specifier": "@reviewrouter/features-hosted-account-pool",
+     "imported": "CodexDeviceAuthGateway",
+     "isType": false
+    },
+    {
+     "name": "randomUUID",
+     "specifier": "node:crypto",
+     "imported": "randomUUID",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "startHostedPoolDeviceLoginClientAction",
+    "pollHostedPoolDeviceLoginClientAction"
+   ]
+  },
+  {
+   "name": "readNonNegativeInteger",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": false,
+   "start": 829,
+   "end": 834,
+   "lines": 6,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "readFormString",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readFormString",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "importHostedPoolAccountClientAction",
+    "startHostedPoolDeviceLoginClientAction",
+    "setHostedPoolAccountStateClientAction",
+    "removeHostedPoolAccountClientAction",
+    "setHostedRepositorySessionSourceClientAction"
+   ]
+  },
+  {
+   "name": "requestInstallationSyncClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 836,
+   "end": 842,
+   "lines": 7,
+   "usesTop": [
+    "requestInstallationSyncMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "requestInstallationSyncMutation",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 844,
+   "end": 921,
+   "lines": 78,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "getPrisma",
+     "specifier": "../../src/platform/database/prisma",
+     "imported": "getPrisma",
+     "isType": false
+    },
+    {
+     "name": "readFormString",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readFormString",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardMutationAllowed",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "assertDashboardMutationAllowed",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardEntitlement",
+     "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+     "imported": "assertDashboardEntitlement",
+     "isType": false
+    },
+    {
+     "name": "createDashboardRateLimitPolicy",
+     "specifier": "../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits",
+     "imported": "createDashboardRateLimitPolicy",
+     "isType": false
+    },
+    {
+     "name": "PostgresLeaseLock",
+     "specifier": "@reviewrouter/platform-locks",
+     "imported": "PostgresLeaseLock",
+     "isType": false
+    },
+    {
+     "name": "OutboxInstallationSyncRequester",
+     "specifier": "@reviewrouter/features-github-installations",
+     "imported": "OutboxInstallationSyncRequester",
+     "isType": false
+    },
+    {
+     "name": "PrismaOutboxEventRepository",
+     "specifier": "@reviewrouter/features-outbox",
+     "imported": "PrismaOutboxEventRepository",
+     "isType": false
+    },
+    {
+     "name": "recordAuditEvent",
+     "specifier": "@reviewrouter/features-audit-log",
+     "imported": "recordAuditEvent",
+     "isType": false
+    },
+    {
+     "name": "PrismaAuditLogRepository",
+     "specifier": "@reviewrouter/features-audit-log/composition",
+     "imported": "PrismaAuditLogRepository",
+     "isType": false
+    },
+    {
+     "name": "safeDashboardErrorCode",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+     "imported": "safeDashboardErrorCode",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "requestInstallationSyncAction",
+    "requestInstallationSyncClientAction"
+   ]
+  },
+  {
+   "name": "refreshRepositoryAccessAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 923,
+   "end": 930,
+   "lines": 8,
+   "usesTop": [
+    "refreshRepositoryAccessMutation",
+    "revalidateDashboard",
+    "redirectWithParams"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "refreshRepositoryAccessClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 932,
+   "end": 938,
+   "lines": 7,
+   "usesTop": [
+    "refreshRepositoryAccessMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "refreshRepositoryAccessMutation",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 940,
+   "end": 982,
+   "lines": 43,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "getPrisma",
+     "specifier": "../../src/platform/database/prisma",
+     "imported": "getPrisma",
+     "isType": false
+    },
+    {
+     "name": "getDashboardSignedInActor",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "getDashboardSignedInActor",
+     "isType": false
+    },
+    {
+     "name": "asDashboardGitHubActor",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "asDashboardGitHubActor",
+     "isType": false
+    },
+    {
+     "name": "createDashboardRateLimitPolicy",
+     "specifier": "../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits",
+     "imported": "createDashboardRateLimitPolicy",
+     "isType": false
+    },
+    {
+     "name": "getDashboardWorkspaceScope",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "getDashboardWorkspaceScope",
+     "isType": false
+    },
+    {
+     "name": "refreshGitHubUserRepositoryAccess",
+     "specifier": "../../src/features/workspace-access/adapters/server/github-user-repository-access",
+     "imported": "refreshGitHubUserRepositoryAccess",
+     "isType": false
+    },
+    {
+     "name": "repositoryAccessRefreshErrorCode",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "repositoryAccessRefreshErrorCode",
+     "isType": false
+    },
+    {
+     "name": "safeDashboardErrorCode",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+     "imported": "safeDashboardErrorCode",
+     "isType": false
+    },
+    {
+     "name": "readOptionalFormString",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readOptionalFormString",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "refreshRepositoryAccessAction",
+    "refreshRepositoryAccessClientAction"
+   ]
+  },
+  {
+   "name": "createSetupPullRequestAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 984,
+   "end": 992,
+   "lines": 9,
+   "usesTop": [
+    "createSetupPullRequestMutation",
+    "revalidateDashboard",
+    "redirectAfterMutation"
+   ],
+   "usesImports": [
+    {
+     "name": "revalidatePath",
+     "specifier": "next/cache",
+     "imported": "revalidatePath",
+     "isType": false
+    }
+   ],
+   "usedBy": []
+  },
+  {
+   "name": "createSetupPullRequestClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 994,
+   "end": 1000,
+   "lines": 7,
+   "usesTop": [
+    "createSetupPullRequestMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "confirmSetupPullRequestMergedClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 1002,
+   "end": 1008,
+   "lines": 7,
+   "usesTop": [
+    "confirmSetupPullRequestMergedMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "confirmProviderSecretSetupClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 1010,
+   "end": 1016,
+   "lines": 7,
+   "usesTop": [
+    "confirmProviderSecretSetupMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "createMemoryItemAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 1018,
+   "end": 1024,
+   "lines": 7,
+   "usesTop": [
+    "refusePausedMemoryMutation",
+    "redirectAfterMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "createMemoryItemClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 1026,
+   "end": 1032,
+   "lines": 7,
+   "usesTop": [
+    "refusePausedMemoryMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "confirmMemorySuggestionAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 1034,
+   "end": 1040,
+   "lines": 7,
+   "usesTop": [
+    "refusePausedMemoryMutation",
+    "redirectAfterMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "confirmMemorySuggestionClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 1042,
+   "end": 1048,
+   "lines": 7,
+   "usesTop": [
+    "refusePausedMemoryMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "rejectMemorySuggestionAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 1050,
+   "end": 1056,
+   "lines": 7,
+   "usesTop": [
+    "refusePausedMemoryMutation",
+    "redirectAfterMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "rejectMemorySuggestionClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 1058,
+   "end": 1064,
+   "lines": 7,
+   "usesTop": [
+    "refusePausedMemoryMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "editMemoryItemAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 1066,
+   "end": 1070,
+   "lines": 5,
+   "usesTop": [
+    "refusePausedMemoryMutation",
+    "redirectAfterMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "editMemoryItemClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 1072,
+   "end": 1078,
+   "lines": 7,
+   "usesTop": [
+    "refusePausedMemoryMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "disableMemoryItemAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 1080,
+   "end": 1086,
+   "lines": 7,
+   "usesTop": [
+    "refusePausedMemoryMutation",
+    "redirectAfterMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "disableMemoryItemClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 1088,
+   "end": 1094,
+   "lines": 7,
+   "usesTop": [
+    "refusePausedMemoryMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "deleteMemoryItemAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 1096,
+   "end": 1102,
+   "lines": 7,
+   "usesTop": [
+    "refusePausedMemoryMutation",
+    "redirectAfterMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "deleteMemoryItemClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 1104,
+   "end": 1110,
+   "lines": 7,
+   "usesTop": [
+    "refusePausedMemoryMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "checkProviderRepositorySecretClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 1112,
+   "end": 1200,
+   "lines": 89,
+   "usesTop": [
+    "assertCodexRotatingProviderSetupAllowed"
+   ],
+   "usesImports": [
+    {
+     "name": "getPrisma",
+     "specifier": "../../src/platform/database/prisma",
+     "imported": "getPrisma",
+     "isType": false
+    },
+    {
+     "name": "readFormString",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readFormString",
+     "isType": false
+    },
+    {
+     "name": "readProviderSetupSelection",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readProviderSetupSelection",
+     "isType": false
+    },
+    {
+     "name": "providerSecretNamesForAuthMode",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "providerSecretNamesForAuthMode",
+     "isType": false
+    },
+    {
+     "name": "loadDashboardRepository",
+     "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+     "imported": "loadDashboardRepository",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardRepositoryMutationAllowed",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "assertDashboardRepositoryMutationAllowed",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardEntitlement",
+     "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+     "imported": "assertDashboardEntitlement",
+     "isType": false
+    },
+    {
+     "name": "inspectCodexRotatingSetupReadiness",
+     "specifier": "@reviewrouter/features-provider-setup",
+     "imported": "inspectCodexRotatingSetupReadiness",
+     "isType": false
+    },
+    {
+     "name": "PrismaCodexRotatingSetupReadiness",
+     "specifier": "@reviewrouter/features-provider-setup/composition",
+     "imported": "PrismaCodexRotatingSetupReadiness",
+     "isType": false
+    },
+    {
+     "name": "requireReviewRouterDatabaseRecoveryWitness",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "requireReviewRouterDatabaseRecoveryWitness",
+     "isType": false
+    },
+    {
+     "name": "createGitHubAppInstallationOctokit",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "createGitHubAppInstallationOctokit",
+     "isType": false
+    },
+    {
+     "name": "assertRepositoryVisibleToGitHubApp",
+     "specifier": "../../src/features/provider-setup/application/dashboard-github-verification",
+     "imported": "assertRepositoryVisibleToGitHubApp",
+     "isType": false
+    },
+    {
+     "name": "checkProviderSecretAvailability",
+     "specifier": "../../src/features/provider-setup/application/dashboard-github-verification",
+     "imported": "checkProviderSecretAvailability",
+     "isType": false
+    },
+    {
+     "name": "providerSecretAvailabilityStatusForError",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "providerSecretAvailabilityStatusForError",
+     "isType": false
+    }
+   ],
+   "usedBy": []
+  },
+  {
+   "name": "createSetupPullRequestMutation",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 1202,
+   "end": 1682,
+   "lines": 481,
+   "usesTop": [
+    "loadResolvedReviewRuntime",
+    "resolveCodexRotatingProviderInstanceId",
+    "codexRotatingWorkflowSecretInputs",
+    "resolveDashboardSetupBaseBranch",
+    "resolveCodexWorkflowSecretNamespace",
+    "selectCodexRotatingWriterSchemaVersion",
+    "resolveCodexRotatingProvisioningActionRef",
+    "workflowProvisioningOutcomeParams"
+   ],
+   "usesImports": [
+    {
+     "name": "getPrisma",
+     "specifier": "../../src/platform/database/prisma",
+     "imported": "getPrisma",
+     "isType": false
+    },
+    {
+     "name": "readFormString",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readFormString",
+     "isType": false
+    },
+    {
+     "name": "readWorkflowStyle",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readWorkflowStyle",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardRepositoryMutationAllowed",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "assertDashboardRepositoryMutationAllowed",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardEntitlement",
+     "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+     "imported": "assertDashboardEntitlement",
+     "isType": false
+    },
+    {
+     "name": "createDashboardRateLimitPolicy",
+     "specifier": "../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits",
+     "imported": "createDashboardRateLimitPolicy",
+     "isType": false
+    },
+    {
+     "name": "requiredWorkflowTransport",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "requiredWorkflowTransport",
+     "isType": false
+    },
+    {
+     "name": "defaultReviewDiscussionMode",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "defaultReviewDiscussionMode",
+     "isType": false
+    },
+    {
+     "name": "qualifiedGatewayInteractionRuntimeSha",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "qualifiedGatewayInteractionRuntimeSha",
+     "isType": false
+    },
+    {
+     "name": "contextToolsWorkflowSecrets",
+     "specifier": "../../src/features/context-tools/adapters/server/context-tools",
+     "imported": "contextToolsWorkflowSecrets",
+     "isType": false
+    },
+    {
+     "name": "providerApiConfigurationMode",
+     "specifier": "@reviewrouter/features-review-config",
+     "imported": "providerApiConfigurationMode",
+     "isType": false
+    },
+    {
+     "name": "assertManagedWorkflowSetupOptions",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "assertManagedWorkflowSetupOptions",
+     "isType": false
+    },
+    {
+     "name": "validateAccountGatewayActionRef",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "validateAccountGatewayActionRef",
+     "isType": false
+    },
+    {
+     "name": "resolveReviewRouterCodexRotatingActionRef",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "resolveReviewRouterCodexRotatingActionRef",
+     "isType": false
+    },
+    {
+     "name": "assertCodexRotatingReviewConfigAllowed",
+     "specifier": "../../src/features/provider-setup/adapters/server/dashboard-review-configuration-validation",
+     "imported": "assertCodexRotatingReviewConfigAllowed",
+     "isType": false
+    },
+    {
+     "name": "ciSecretsWorkflowProviderKind",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "ciSecretsWorkflowProviderKind",
+     "isType": false
+    },
+    {
+     "name": "createGitHubAppInstallationOctokit",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "createGitHubAppInstallationOctokit",
+     "isType": false
+    },
+    {
+     "name": "WorkflowSetupGatewayPort",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "WorkflowSetupGatewayPort",
+     "isType": true
+    },
+    {
+     "name": "AppFirstWorkflowSetupGateway",
+     "specifier": "../../src/features/workflow-provisioning/adapters/server/workflow-setup-gateway-fallback",
+     "imported": "AppFirstWorkflowSetupGateway",
+     "isType": false
+    },
+    {
+     "name": "OctokitWorkflowSetupGateway",
+     "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+     "imported": "OctokitWorkflowSetupGateway",
+     "isType": false
+    },
+    {
+     "name": "createGitHubUserOctokit",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "createGitHubUserOctokit",
+     "isType": false
+    },
+    {
+     "name": "recordAuditEvent",
+     "specifier": "@reviewrouter/features-audit-log",
+     "imported": "recordAuditEvent",
+     "isType": false
+    },
+    {
+     "name": "safeWorkflowSetupFallbackReason",
+     "specifier": "../../src/features/workflow-provisioning/adapters/server/workflow-setup-gateway-fallback",
+     "imported": "safeWorkflowSetupFallbackReason",
+     "isType": false
+    },
+    {
+     "name": "dashboardMutationAccessAuditMetadata",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "dashboardMutationAccessAuditMetadata",
+     "isType": false
+    },
+    {
+     "name": "PrismaAuditLogRepository",
+     "specifier": "@reviewrouter/features-audit-log/composition",
+     "imported": "PrismaAuditLogRepository",
+     "isType": false
+    },
+    {
+     "name": "readPendingCodexRuntimeMigration",
+     "specifier": "../../src/features/codex-oauth-rotating/adapters/server/codex-runtime-migration-setup",
+     "imported": "readPendingCodexRuntimeMigration",
+     "isType": false
+    },
+    {
+     "name": "PostgresLeaseLock",
+     "specifier": "@reviewrouter/platform-locks",
+     "imported": "PostgresLeaseLock",
+     "isType": false
+    },
+    {
+     "name": "continueCodexRuntimeMigrationSetup",
+     "specifier": "../../src/features/codex-oauth-rotating/adapters/server/codex-runtime-migration-setup",
+     "imported": "continueCodexRuntimeMigrationSetup",
+     "isType": false
+    },
+    {
+     "name": "CodexRotatingReviewActionV2Mode",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "CodexRotatingReviewActionV2Mode",
+     "isType": false
+    },
+    {
+     "name": "createCodexRotatingWriterSchemaPolicy",
+     "specifier": "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-writer-schema-policy-env",
+     "imported": "createCodexRotatingWriterSchemaPolicy",
+     "isType": false
+    },
+    {
+     "name": "resolveReviewRouterActionRef",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "resolveReviewRouterActionRef",
+     "isType": false
+    },
+    {
+     "name": "withCodexRuntimeMigrationCleanup",
+     "specifier": "../../src/features/codex-oauth-rotating/adapters/server/codex-runtime-migration-setup",
+     "imported": "withCodexRuntimeMigrationCleanup",
+     "isType": false
+    },
+    {
+     "name": "isConflictReviewFallbackAllowedForRepository",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "isConflictReviewFallbackAllowedForRepository",
+     "isType": false
+    },
+    {
+     "name": "resolveApprovedSecretsRuntimeActionRef",
+     "specifier": "../../src/features/workflow-provisioning/adapters/server/workflow-provisioning/approved-secrets-action-ref",
+     "imported": "resolveApprovedSecretsRuntimeActionRef",
+     "isType": false
+    },
+    {
+     "name": "reviewRouterWorkflowContract",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "reviewRouterWorkflowContract",
+     "isType": false
+    },
+    {
+     "name": "codexWorkflowPathForRepository",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "codexWorkflowPathForRepository",
+     "isType": false
+    },
+    {
+     "name": "defaultWorkflowPath",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "defaultWorkflowPath",
+     "isType": false
+    },
+    {
+     "name": "isWorkflowSetupAlreadyCurrent",
+     "specifier": "../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness",
+     "imported": "isWorkflowSetupAlreadyCurrent",
+     "isType": false
+    },
+    {
+     "name": "OctokitRepositoryWorkflowProbe",
+     "specifier": "@reviewrouter/features-repo-health",
+     "imported": "OctokitRepositoryWorkflowProbe",
+     "isType": false
+    },
+    {
+     "name": "provisionRepositoryReviewRouterWorkflow",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "provisionRepositoryReviewRouterWorkflow",
+     "isType": false
+    },
+    {
+     "name": "resolveWorkflowPublicApiUrl",
+     "specifier": "../../src/features/workflow-provisioning/adapters/server/workflow-public-api-url",
+     "imported": "resolveWorkflowPublicApiUrl",
+     "isType": false
+    },
+    {
+     "name": "PrismaWorkflowProvisioningTarget",
+     "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+     "imported": "PrismaWorkflowProvisioningTarget",
+     "isType": false
+    },
+    {
+     "name": "dashboardReviewConfigurations",
+     "specifier": "../../src/features/provider-setup/adapters/server/dashboard-provider-selections",
+     "imported": "dashboardReviewConfigurations",
+     "isType": false
+    },
+    {
+     "name": "PrismaWorkflowProvisioningRepository",
+     "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+     "imported": "PrismaWorkflowProvisioningRepository",
+     "isType": false
+    },
+    {
+     "name": "isWorkflowProvisioningEnabled",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "isWorkflowProvisioningEnabled",
+     "isType": false
+    },
+    {
+     "name": "WorkflowProvisioningOutcomeError",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "WorkflowProvisioningOutcomeError",
+     "isType": false
+    },
+    {
+     "name": "safeDashboardErrorCode",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+     "imported": "safeDashboardErrorCode",
+     "isType": false
+    },
+    {
+     "name": "dashboardUntrustedWorkflowPathFromError",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+     "imported": "dashboardUntrustedWorkflowPathFromError",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "createSetupPullRequestAction",
+    "createSetupPullRequestClientAction"
+   ]
+  },
+  {
+   "name": "confirmSetupPullRequestMergedMutation",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 1684,
+   "end": 2650,
+   "lines": 967,
+   "usesTop": [
+    "pullRequestNumberFromUrl",
+    "resolveDashboardSetupBaseBranch",
+    "markRepositoryWorkflowSetupNeedsAttention",
+    "loadResolvedReviewRuntime",
+    "readGitHubWorkflowBlob",
+    "readGitHubRepositoryIdentity",
+    "resolveCodexRotatingProviderInstanceId",
+    "codexRotatingWorkflowSecretInputs",
+    "resolveCodexWorkflowSecretNamespace",
+    "selectCodexRotatingWriterSchemaVersion"
+   ],
+   "usesImports": [
+    {
+     "name": "getPrisma",
+     "specifier": "../../src/platform/database/prisma",
+     "imported": "getPrisma",
+     "isType": false
+    },
+    {
+     "name": "readFormString",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readFormString",
+     "isType": false
+    },
+    {
+     "name": "createCodexRotatingWriterSchemaPolicy",
+     "specifier": "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-writer-schema-policy-env",
+     "imported": "createCodexRotatingWriterSchemaPolicy",
+     "isType": false
+    },
+    {
+     "name": "assertRepositoryConfigMutable",
+     "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+     "imported": "assertRepositoryConfigMutable",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardRepositoryMutationAllowed",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "assertDashboardRepositoryMutationAllowed",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardEntitlement",
+     "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+     "imported": "assertDashboardEntitlement",
+     "isType": false
+    },
+    {
+     "name": "createGitHubAppInstallationOctokit",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "createGitHubAppInstallationOctokit",
+     "isType": false
+    },
+    {
+     "name": "inspectSetupPullRequest",
+     "specifier": "../../src/features/workflow-provisioning/adapters/server/setup-pull-request-status",
+     "imported": "inspectSetupPullRequest",
+     "isType": false
+    },
+    {
+     "name": "preferredSetupBaseBranches",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "preferredSetupBaseBranches",
+     "isType": false
+    },
+    {
+     "name": "classifySetupPullRequestHead",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "classifySetupPullRequestHead",
+     "isType": false
+    },
+    {
+     "name": "assertCodexRotatingReviewConfigAllowed",
+     "specifier": "../../src/features/provider-setup/adapters/server/dashboard-review-configuration-validation",
+     "imported": "assertCodexRotatingReviewConfigAllowed",
+     "isType": false
+    },
+    {
+     "name": "requiredWorkflowTransport",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "requiredWorkflowTransport",
+     "isType": false
+    },
+    {
+     "name": "contextToolsWorkflowSecrets",
+     "specifier": "../../src/features/context-tools/adapters/server/context-tools",
+     "imported": "contextToolsWorkflowSecrets",
+     "isType": false
+    },
+    {
+     "name": "providerApiConfigurationMode",
+     "specifier": "@reviewrouter/features-review-config",
+     "imported": "providerApiConfigurationMode",
+     "isType": false
+    },
+    {
+     "name": "isClaudeSubscriptionConfiguration",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "isClaudeSubscriptionConfiguration",
+     "isType": false
+    },
+    {
+     "name": "reviewRouterWorkflowContract",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "reviewRouterWorkflowContract",
+     "isType": false
+    },
+    {
+     "name": "readManagedReviewRouterCallerSource",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "readManagedReviewRouterCallerSource",
+     "isType": false
+    },
+    {
+     "name": "validateAccountGatewayActionRef",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "validateAccountGatewayActionRef",
+     "isType": false
+    },
+    {
+     "name": "resolveReviewRouterCodexRotatingActionRef",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "resolveReviewRouterCodexRotatingActionRef",
+     "isType": false
+    },
+    {
+     "name": "isolatedQualityWorkflowPath",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "isolatedQualityWorkflowPath",
+     "isType": false
+    },
+    {
+     "name": "codexWorkflowPathForRepository",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "codexWorkflowPathForRepository",
+     "isType": false
+    },
+    {
+     "name": "defaultCodexRotatingWorkflowPath",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "defaultCodexRotatingWorkflowPath",
+     "isType": false
+    },
+    {
+     "name": "readGitHubWorkflowCommitSha",
+     "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+     "imported": "readGitHubWorkflowCommitSha",
+     "isType": false
+    },
+    {
+     "name": "readCanonicalHostedPoolWorkflowMetadata",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "readCanonicalHostedPoolWorkflowMetadata",
+     "isType": false
+    },
+    {
+     "name": "readCanonicalCodexRotatingT0WorkflowSourceMetadata",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "readCanonicalCodexRotatingT0WorkflowSourceMetadata",
+     "isType": false
+    },
+    {
+     "name": "readCanonicalIsolatedQualityWorkflowSourceMetadata",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "readCanonicalIsolatedQualityWorkflowSourceMetadata",
+     "isType": false
+    },
+    {
+     "name": "resolveReviewRouterCodexRotatingTrustedActionRefs",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "resolveReviewRouterCodexRotatingTrustedActionRefs",
+     "isType": false
+    },
+    {
+     "name": "ciSecretsWorkflowProviderKind",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "ciSecretsWorkflowProviderKind",
+     "isType": false
+    },
+    {
+     "name": "CodexRotatingReviewActionV2Mode",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "CodexRotatingReviewActionV2Mode",
+     "isType": false
+    },
+    {
+     "name": "isConflictReviewFallbackAllowedForRepository",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "isConflictReviewFallbackAllowedForRepository",
+     "isType": false
+    },
+    {
+     "name": "resolveReviewRouterActionRef",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "resolveReviewRouterActionRef",
+     "isType": false
+    },
+    {
+     "name": "ReviewRouterWorkflowStyle",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "ReviewRouterWorkflowStyle",
+     "isType": true
+    },
+    {
+     "name": "OctokitRepositoryWorkflowProbe",
+     "specifier": "@reviewrouter/features-repo-health",
+     "imported": "OctokitRepositoryWorkflowProbe",
+     "isType": false
+    },
+    {
+     "name": "isWorkflowSetupAlreadyCurrent",
+     "specifier": "../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness",
+     "imported": "isWorkflowSetupAlreadyCurrent",
+     "isType": false
+    },
+    {
+     "name": "workflowChecksOutReviewRouterRuntime",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "workflowChecksOutReviewRouterRuntime",
+     "isType": false
+    },
+    {
+     "name": "defaultWorkflowPath",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "defaultWorkflowPath",
+     "isType": false
+    },
+    {
+     "name": "defaultInteractionWorkflowPath",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "defaultInteractionWorkflowPath",
+     "isType": false
+    },
+    {
+     "name": "PrismaCurrentWorkflowSetupQuery",
+     "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+     "imported": "PrismaCurrentWorkflowSetupQuery",
+     "isType": false
+    },
+    {
+     "name": "assertCurrentWorkflowSetup",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "assertCurrentWorkflowSetup",
+     "isType": false
+    },
+    {
+     "name": "activateConfirmedHostedPoolBindingAfterWorkflowMerge",
+     "specifier": "../../src/features/hosted-account-pool/adapters/server/hosted-pool-workflow-activation",
+     "imported": "activateConfirmedHostedPoolBindingAfterWorkflowMerge",
+     "isType": false
+    },
+    {
+     "name": "resolveWorkflowPublicApiUrl",
+     "specifier": "../../src/features/workflow-provisioning/adapters/server/workflow-public-api-url",
+     "imported": "resolveWorkflowPublicApiUrl",
+     "isType": false
+    },
+    {
+     "name": "activateConfirmedCodexNamespaceAfterWorkflowMerge",
+     "specifier": "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation",
+     "imported": "activateConfirmedCodexNamespaceAfterWorkflowMerge",
+     "isType": false
+    },
+    {
+     "name": "createPrismaHostedPoolDashboardMutationPort",
+     "specifier": "../../src/features/hosted-account-pool/adapters/server/prisma-hosted-pool-mutations",
+     "imported": "createPrismaHostedPoolDashboardMutationPort",
+     "isType": false
+    },
+    {
+     "name": "supportsInstalledGatewayReviewConfirmation",
+     "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+     "imported": "supportsInstalledGatewayReviewConfirmation",
+     "isType": false
+    },
+    {
+     "name": "createInstalledGatewayReviewConfirmation",
+     "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+     "imported": "createInstalledGatewayReviewConfirmation",
+     "isType": false
+    },
+    {
+     "name": "recordAuditEvent",
+     "specifier": "@reviewrouter/features-audit-log",
+     "imported": "recordAuditEvent",
+     "isType": false
+    },
+    {
+     "name": "dashboardMutationAccessAuditMetadata",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "dashboardMutationAccessAuditMetadata",
+     "isType": false
+    },
+    {
+     "name": "PrismaAuditLogRepository",
+     "specifier": "@reviewrouter/features-audit-log/composition",
+     "imported": "PrismaAuditLogRepository",
+     "isType": false
+    },
+    {
+     "name": "provisionGatewayReviewV2Repository",
+     "specifier": "../../src/features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning",
+     "imported": "provisionGatewayReviewV2Repository",
+     "isType": false
+    },
+    {
+     "name": "PrismaWorkflowProvisioningStatusAuthority",
+     "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+     "imported": "PrismaWorkflowProvisioningStatusAuthority",
+     "isType": false
+    },
+    {
+     "name": "verifiedWorkflowRequirement",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "verifiedWorkflowRequirement",
+     "isType": false
+    },
+    {
+     "name": "safeDashboardErrorCode",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+     "imported": "safeDashboardErrorCode",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "confirmSetupPullRequestMergedClientAction"
+   ]
+  },
+  {
+   "name": "confirmProviderSecretSetupMutation",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 2652,
+   "end": 2838,
+   "lines": 187,
+   "usesTop": [
+    "assertCodexRotatingProviderSetupAllowed"
+   ],
+   "usesImports": [
+    {
+     "name": "getPrisma",
+     "specifier": "../../src/platform/database/prisma",
+     "imported": "getPrisma",
+     "isType": false
+    },
+    {
+     "name": "readFormString",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readFormString",
+     "isType": false
+    },
+    {
+     "name": "readProviderSetupSelection",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readProviderSetupSelection",
+     "isType": false
+    },
+    {
+     "name": "readProviderSecretScope",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readProviderSecretScope",
+     "isType": false
+    },
+    {
+     "name": "readProviderSetupConfirmationMode",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readProviderSetupConfirmationMode",
+     "isType": false
+    },
+    {
+     "name": "providerSecretNamesForAuthMode",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "providerSecretNamesForAuthMode",
+     "isType": false
+    },
+    {
+     "name": "createCodexRotatingWriterSchemaPolicy",
+     "specifier": "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-writer-schema-policy-env",
+     "imported": "createCodexRotatingWriterSchemaPolicy",
+     "isType": false
+    },
+    {
+     "name": "loadDashboardRepository",
+     "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+     "imported": "loadDashboardRepository",
+     "isType": false
+    },
+    {
+     "name": "assertRepositoryConfigMutable",
+     "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+     "imported": "assertRepositoryConfigMutable",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardRepositoryMutationAllowed",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "assertDashboardRepositoryMutationAllowed",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardEntitlement",
+     "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+     "imported": "assertDashboardEntitlement",
+     "isType": false
+    },
+    {
+     "name": "createDashboardRateLimitPolicy",
+     "specifier": "../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits",
+     "imported": "createDashboardRateLimitPolicy",
+     "isType": false
+    },
+    {
+     "name": "confirmCodexRotatingSetupReadiness",
+     "specifier": "@reviewrouter/features-provider-setup",
+     "imported": "confirmCodexRotatingSetupReadiness",
+     "isType": false
+    },
+    {
+     "name": "createGitHubAppInstallationOctokit",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "createGitHubAppInstallationOctokit",
+     "isType": false
+    },
+    {
+     "name": "assertRepositoryVisibleToGitHubApp",
+     "specifier": "../../src/features/provider-setup/application/dashboard-github-verification",
+     "imported": "assertRepositoryVisibleToGitHubApp",
+     "isType": false
+    },
+    {
+     "name": "activateConfirmedCodexNamespaceAfterWorkflowMerge",
+     "specifier": "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation",
+     "imported": "activateConfirmedCodexNamespaceAfterWorkflowMerge",
+     "isType": false
+    },
+    {
+     "name": "resolveWorkflowPublicApiUrl",
+     "specifier": "../../src/features/workflow-provisioning/adapters/server/workflow-public-api-url",
+     "imported": "resolveWorkflowPublicApiUrl",
+     "isType": false
+    },
+    {
+     "name": "PrismaCodexRotatingSetupReadiness",
+     "specifier": "@reviewrouter/features-provider-setup/composition",
+     "imported": "PrismaCodexRotatingSetupReadiness",
+     "isType": false
+    },
+    {
+     "name": "requireReviewRouterDatabaseRecoveryWitness",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "requireReviewRouterDatabaseRecoveryWitness",
+     "isType": false
+    },
+    {
+     "name": "verifyProviderSecrets",
+     "specifier": "../../src/features/provider-setup/application/dashboard-github-verification",
+     "imported": "verifyProviderSecrets",
+     "isType": false
+    },
+    {
+     "name": "recordAuditEvent",
+     "specifier": "@reviewrouter/features-audit-log",
+     "imported": "recordAuditEvent",
+     "isType": false
+    },
+    {
+     "name": "dashboardMutationAccessAuditMetadata",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "dashboardMutationAccessAuditMetadata",
+     "isType": false
+    },
+    {
+     "name": "PrismaAuditLogRepository",
+     "specifier": "@reviewrouter/features-audit-log/composition",
+     "imported": "PrismaAuditLogRepository",
+     "isType": false
+    },
+    {
+     "name": "providerSetupStateForSecretCheckError",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "providerSetupStateForSecretCheckError",
+     "isType": false
+    },
+    {
+     "name": "safeDashboardErrorCode",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+     "imported": "safeDashboardErrorCode",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "confirmProviderSecretSetupClientAction"
+   ]
+  },
+  {
+   "name": "refusePausedMemoryMutation",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 2842,
+   "end": 2853,
+   "lines": 12,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "readFormString",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readFormString",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardMutationAllowed",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "assertDashboardMutationAllowed",
+     "isType": false
+    },
+    {
+     "name": "safeDashboardErrorCode",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+     "imported": "safeDashboardErrorCode",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "createMemoryItemAction",
+    "createMemoryItemClientAction",
+    "confirmMemorySuggestionAction",
+    "confirmMemorySuggestionClientAction",
+    "rejectMemorySuggestionAction",
+    "rejectMemorySuggestionClientAction",
+    "editMemoryItemAction",
+    "editMemoryItemClientAction",
+    "disableMemoryItemAction",
+    "disableMemoryItemClientAction",
+    "deleteMemoryItemAction",
+    "deleteMemoryItemClientAction"
+   ]
+  },
+  {
+   "name": "enableOrgRulesetWorkflowAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 2855,
+   "end": 2862,
+   "lines": 8,
+   "usesTop": [
+    "enableOrgRulesetWorkflowMutation",
+    "revalidateDashboard",
+    "redirectWithParams"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "enableOrgRulesetWorkflowClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 2864,
+   "end": 2870,
+   "lines": 7,
+   "usesTop": [
+    "enableOrgRulesetWorkflowMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "enableOrgRulesetWorkflowMutation",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 2872,
+   "end": 2959,
+   "lines": 88,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "getPrisma",
+     "specifier": "../../src/platform/database/prisma",
+     "imported": "getPrisma",
+     "isType": false
+    },
+    {
+     "name": "readFormString",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readFormString",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardMutationAllowed",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "assertDashboardMutationAllowed",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardEntitlement",
+     "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+     "imported": "assertDashboardEntitlement",
+     "isType": false
+    },
+    {
+     "name": "createDashboardRateLimitPolicy",
+     "specifier": "../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits",
+     "imported": "createDashboardRateLimitPolicy",
+     "isType": false
+    },
+    {
+     "name": "createGitHubAppInstallationOctokit",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "createGitHubAppInstallationOctokit",
+     "isType": false
+    },
+    {
+     "name": "assertOrgRulesetOrganizationPlanAllowed",
+     "specifier": "../../src/features/provider-setup/application/dashboard-github-verification",
+     "imported": "assertOrgRulesetOrganizationPlanAllowed",
+     "isType": false
+    },
+    {
+     "name": "OrgRulesetScope",
+     "specifier": "@reviewrouter/features-org-ruleset-provisioning",
+     "imported": "OrgRulesetScope",
+     "isType": true
+    },
+    {
+     "name": "OrgRulesetEnforcement",
+     "specifier": "@reviewrouter/features-org-ruleset-provisioning",
+     "imported": "OrgRulesetEnforcement",
+     "isType": true
+    },
+    {
+     "name": "PostgresLeaseLock",
+     "specifier": "@reviewrouter/platform-locks",
+     "imported": "PostgresLeaseLock",
+     "isType": false
+    },
+    {
+     "name": "requestOrgRulesetProvisioning",
+     "specifier": "@reviewrouter/features-org-ruleset-provisioning",
+     "imported": "requestOrgRulesetProvisioning",
+     "isType": false
+    },
+    {
+     "name": "PrismaOrgRulesetProvisioningRepository",
+     "specifier": "@reviewrouter/features-org-ruleset-provisioning",
+     "imported": "PrismaOrgRulesetProvisioningRepository",
+     "isType": false
+    },
+    {
+     "name": "OctokitOrgRulesetSetupGateway",
+     "specifier": "@reviewrouter/features-org-ruleset-provisioning",
+     "imported": "OctokitOrgRulesetSetupGateway",
+     "isType": false
+    },
+    {
+     "name": "PrismaAuditLogRepository",
+     "specifier": "@reviewrouter/features-audit-log/composition",
+     "imported": "PrismaAuditLogRepository",
+     "isType": false
+    },
+    {
+     "name": "safeDashboardErrorCode",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+     "imported": "safeDashboardErrorCode",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "enableOrgRulesetWorkflowAction",
+    "enableOrgRulesetWorkflowClientAction"
+   ]
+  },
+  {
+   "name": "saveWorkspaceReviewConfigAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 2961,
+   "end": 2968,
+   "lines": 8,
+   "usesTop": [
+    "saveWorkspaceReviewConfigMutation",
+    "revalidateDashboard",
+    "redirectWithParams"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "saveWorkspaceReviewConfigClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 2970,
+   "end": 2976,
+   "lines": 7,
+   "usesTop": [
+    "saveWorkspaceReviewConfigMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "saveWorkspaceReviewConfigMutation",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 2978,
+   "end": 3032,
+   "lines": 55,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "getPrisma",
+     "specifier": "../../src/platform/database/prisma",
+     "imported": "getPrisma",
+     "isType": false
+    },
+    {
+     "name": "readFormString",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readFormString",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardMutationAllowed",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "assertDashboardMutationAllowed",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardEntitlement",
+     "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+     "imported": "assertDashboardEntitlement",
+     "isType": false
+    },
+    {
+     "name": "createDashboardRateLimitPolicy",
+     "specifier": "../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits",
+     "imported": "createDashboardRateLimitPolicy",
+     "isType": false
+    },
+    {
+     "name": "saveWorkspaceReviewSettings",
+     "specifier": "@reviewrouter/features-review-config",
+     "imported": "saveWorkspaceReviewSettings",
+     "isType": false
+    },
+    {
+     "name": "dashboardProviderActor",
+     "specifier": "../../src/features/provider-setup/adapters/server/dashboard-provider-selections",
+     "imported": "dashboardProviderActor",
+     "isType": false
+    },
+    {
+     "name": "readWorkspaceReviewSettingsForm",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readWorkspaceReviewSettingsForm",
+     "isType": false
+    },
+    {
+     "name": "readReviewPolicyExpectedVersion",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readReviewPolicyExpectedVersion",
+     "isType": false
+    },
+    {
+     "name": "dashboardMutationAccessAuditMetadata",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "dashboardMutationAccessAuditMetadata",
+     "isType": false
+    },
+    {
+     "name": "dashboardSelectionDependencies",
+     "specifier": "../../src/features/provider-setup/adapters/server/dashboard-provider-selections",
+     "imported": "dashboardSelectionDependencies",
+     "isType": false
+    },
+    {
+     "name": "assertGatewayReviewActorUnchanged",
+     "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+     "imported": "assertGatewayReviewActorUnchanged",
+     "isType": false
+    },
+    {
+     "name": "safeDashboardErrorCode",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+     "imported": "safeDashboardErrorCode",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "saveWorkspaceReviewConfigAction",
+    "saveWorkspaceReviewConfigClientAction"
+   ]
+  },
+  {
+   "name": "saveRepositoryReviewConfigAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 3034,
+   "end": 3041,
+   "lines": 8,
+   "usesTop": [
+    "saveRepositoryReviewConfigMutation",
+    "revalidateDashboard",
+    "redirectWithParams"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "saveRepositoryReviewConfigClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 3043,
+   "end": 3049,
+   "lines": 7,
+   "usesTop": [
+    "saveRepositoryReviewConfigMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "saveRepositoryReviewConfigMutation",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 3051,
+   "end": 3057,
+   "lines": 7,
+   "usesTop": [
+    "saveRepositoryReviewSettingsMutation"
+   ],
+   "usesImports": [
+    {
+     "name": "readRepositoryReviewSettingsForm",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readRepositoryReviewSettingsForm",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "saveRepositoryReviewConfigAction",
+    "saveRepositoryReviewConfigClientAction"
+   ]
+  },
+  {
+   "name": "clearRepositoryReviewConfigAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 3059,
+   "end": 3066,
+   "lines": 8,
+   "usesTop": [
+    "clearRepositoryReviewConfigMutation",
+    "revalidateDashboard",
+    "redirectWithParams"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "clearRepositoryReviewConfigClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 3068,
+   "end": 3074,
+   "lines": 7,
+   "usesTop": [
+    "clearRepositoryReviewConfigMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "clearRepositoryReviewConfigMutation",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 3081,
+   "end": 3085,
+   "lines": 5,
+   "usesTop": [
+    "saveRepositoryReviewSettingsMutation"
+   ],
+   "usesImports": [],
+   "usedBy": [
+    "clearRepositoryReviewConfigAction",
+    "clearRepositoryReviewConfigClientAction"
+   ]
+  },
+  {
+   "name": "saveRepositoryReviewSettingsMutation",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 3087,
+   "end": 3170,
+   "lines": 84,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "RepositoryReviewSettings",
+     "specifier": "@reviewrouter/features-review-config",
+     "imported": "RepositoryReviewSettings",
+     "isType": true
+    },
+    {
+     "name": "getPrisma",
+     "specifier": "../../src/platform/database/prisma",
+     "imported": "getPrisma",
+     "isType": false
+    },
+    {
+     "name": "readFormString",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readFormString",
+     "isType": false
+    },
+    {
+     "name": "loadDashboardRepository",
+     "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+     "imported": "loadDashboardRepository",
+     "isType": false
+    },
+    {
+     "name": "assertRepositoryConfigMutable",
+     "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+     "imported": "assertRepositoryConfigMutable",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardRepositoryConfigMutationAllowed",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "assertDashboardRepositoryConfigMutationAllowed",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardEntitlement",
+     "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+     "imported": "assertDashboardEntitlement",
+     "isType": false
+    },
+    {
+     "name": "createDashboardRateLimitPolicy",
+     "specifier": "../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits",
+     "imported": "createDashboardRateLimitPolicy",
+     "isType": false
+    },
+    {
+     "name": "saveRepositoryReviewSettings",
+     "specifier": "@reviewrouter/features-review-config",
+     "imported": "saveRepositoryReviewSettings",
+     "isType": false
+    },
+    {
+     "name": "dashboardProviderActor",
+     "specifier": "../../src/features/provider-setup/adapters/server/dashboard-provider-selections",
+     "imported": "dashboardProviderActor",
+     "isType": false
+    },
+    {
+     "name": "dashboardRepositoryCapability",
+     "specifier": "../../src/features/provider-setup/adapters/server/dashboard-provider-selections",
+     "imported": "dashboardRepositoryCapability",
+     "isType": false
+    },
+    {
+     "name": "readReviewPolicyExpectedVersion",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readReviewPolicyExpectedVersion",
+     "isType": false
+    },
+    {
+     "name": "dashboardMutationAccessAuditMetadata",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "dashboardMutationAccessAuditMetadata",
+     "isType": false
+    },
+    {
+     "name": "dashboardSelectionDependencies",
+     "specifier": "../../src/features/provider-setup/adapters/server/dashboard-provider-selections",
+     "imported": "dashboardSelectionDependencies",
+     "isType": false
+    },
+    {
+     "name": "assertGatewayReviewActorUnchanged",
+     "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+     "imported": "assertGatewayReviewActorUnchanged",
+     "isType": false
+    },
+    {
+     "name": "safeDashboardErrorCode",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+     "imported": "safeDashboardErrorCode",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "saveRepositoryReviewConfigMutation",
+    "clearRepositoryReviewConfigMutation"
+   ]
+  },
+  {
+   "name": "retryOutboxEventAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 3172,
+   "end": 3179,
+   "lines": 8,
+   "usesTop": [
+    "retryOutboxEventMutation",
+    "revalidateDashboard",
+    "redirectWithParams"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "retryOutboxEventClientAction",
+   "kind": "FunctionDeclaration",
+   "exported": true,
+   "async": true,
+   "start": 3181,
+   "end": 3187,
+   "lines": 7,
+   "usesTop": [
+    "retryOutboxEventMutation"
+   ],
+   "usesImports": [],
+   "usedBy": []
+  },
+  {
+   "name": "retryOutboxEventMutation",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 3189,
+   "end": 3243,
+   "lines": 55,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "getPrisma",
+     "specifier": "../../src/platform/database/prisma",
+     "imported": "getPrisma",
+     "isType": false
+    },
+    {
+     "name": "readFormString",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+     "imported": "readFormString",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardMutationAllowed",
+     "specifier": "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+     "imported": "assertDashboardMutationAllowed",
+     "isType": false
+    },
+    {
+     "name": "assertDashboardEntitlement",
+     "specifier": "../../src/features/repository/adapters/server/dashboard-repository-guards",
+     "imported": "assertDashboardEntitlement",
+     "isType": false
+    },
+    {
+     "name": "createDashboardRateLimitPolicy",
+     "specifier": "../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits",
+     "imported": "createDashboardRateLimitPolicy",
+     "isType": false
+    },
+    {
+     "name": "PrismaOutboxEventRepository",
+     "specifier": "@reviewrouter/features-outbox",
+     "imported": "PrismaOutboxEventRepository",
+     "isType": false
+    },
+    {
+     "name": "PostgresLeaseLock",
+     "specifier": "@reviewrouter/platform-locks",
+     "imported": "PostgresLeaseLock",
+     "isType": false
+    },
+    {
+     "name": "retryDeadLetterOutboxEvent",
+     "specifier": "@reviewrouter/features-outbox",
+     "imported": "retryDeadLetterOutboxEvent",
+     "isType": false
+    },
+    {
+     "name": "recordAuditEvent",
+     "specifier": "@reviewrouter/features-audit-log",
+     "imported": "recordAuditEvent",
+     "isType": false
+    },
+    {
+     "name": "PrismaAuditLogRepository",
+     "specifier": "@reviewrouter/features-audit-log/composition",
+     "imported": "PrismaAuditLogRepository",
+     "isType": false
+    },
+    {
+     "name": "safeDashboardErrorCode",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+     "imported": "safeDashboardErrorCode",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "retryOutboxEventAction",
+    "retryOutboxEventClientAction"
+   ]
+  },
+  {
+   "name": "GitHubBranchRequester",
+   "kind": "TSTypeAliasDeclaration",
+   "exported": false,
+   "async": false,
+   "start": 3245,
+   "end": 3250,
+   "lines": 6,
+   "usesTop": [],
+   "usesImports": [],
+   "usedBy": [
+    "resolveDashboardSetupBaseBranch",
+    "dashboardBranchExists"
+   ]
+  },
+  {
+   "name": "resolveDashboardSetupBaseBranch",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 3252,
+   "end": 3264,
+   "lines": 13,
+   "usesTop": [
+    "GitHubBranchRequester",
+    "dashboardBranchExists"
+   ],
+   "usesImports": [
+    {
+     "name": "preferredSetupBaseBranches",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "preferredSetupBaseBranches",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "createSetupPullRequestMutation",
+    "confirmSetupPullRequestMergedMutation"
+   ]
+  },
+  {
+   "name": "dashboardBranchExists",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 3266,
+   "end": 3287,
+   "lines": 22,
+   "usesTop": [
+    "GitHubBranchRequester"
+   ],
+   "usesImports": [
+    {
+     "name": "githubApiStatus",
+     "specifier": "../../src/features/provider-setup/application/dashboard-github-verification",
+     "imported": "githubApiStatus",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "resolveDashboardSetupBaseBranch"
+   ]
+  },
+  {
+   "name": "loadResolvedReviewRuntime",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 3289,
+   "end": 3302,
+   "lines": 14,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "PrismaClient",
+     "specifier": "@reviewrouter/platform-db",
+     "imported": "PrismaClient",
+     "isType": true
+    },
+    {
+     "name": "ResolvedReviewRuntimeEnv",
+     "specifier": "@reviewrouter/features-review-config",
+     "imported": "ResolvedReviewRuntimeEnv",
+     "isType": true
+    },
+    {
+     "name": "resolveReviewRuntimeEnv",
+     "specifier": "@reviewrouter/features-review-config",
+     "imported": "resolveReviewRuntimeEnv",
+     "isType": false
+    },
+    {
+     "name": "PrismaReviewPolicyHeadReader",
+     "specifier": "@reviewrouter/features-review-config/composition",
+     "imported": "PrismaReviewPolicyHeadReader",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "provisionPendingRepositoryOwnedWorkflow",
+    "createSetupPullRequestMutation",
+    "confirmSetupPullRequestMergedMutation"
+   ]
+  },
+  {
+   "name": "resolveCodexWorkflowSecretNamespace",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 3304,
+   "end": 3326,
+   "lines": 23,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "PrismaClient",
+     "specifier": "@reviewrouter/platform-db",
+     "imported": "PrismaClient",
+     "isType": true
+    },
+    {
+     "name": "CodexRotatingWorkflowNamespaceInspection",
+     "specifier": "@reviewrouter/features-provider-setup",
+     "imported": "CodexRotatingWorkflowNamespaceInspection",
+     "isType": true
+    },
+    {
+     "name": "inspectCodexRotatingWorkflowNamespace",
+     "specifier": "@reviewrouter/features-provider-setup",
+     "imported": "inspectCodexRotatingWorkflowNamespace",
+     "isType": false
+    },
+    {
+     "name": "PrismaCodexRotatingWorkflowNamespace",
+     "specifier": "@reviewrouter/features-provider-setup/composition",
+     "imported": "PrismaCodexRotatingWorkflowNamespace",
+     "isType": false
+    },
+    {
+     "name": "requireReviewRouterDatabaseRecoveryWitness",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "requireReviewRouterDatabaseRecoveryWitness",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "provisionPendingRepositoryOwnedWorkflow",
+    "createSetupPullRequestMutation",
+    "confirmSetupPullRequestMergedMutation"
+   ]
+  },
+  {
+   "name": "selectCodexRotatingWriterSchemaVersion",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 3328,
+   "end": 3347,
+   "lines": 20,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "PrismaClient",
+     "specifier": "@reviewrouter/platform-db",
+     "imported": "PrismaClient",
+     "isType": true
+    },
+    {
+     "name": "CodexRotatingWorkflowNamespaceInspection",
+     "specifier": "@reviewrouter/features-provider-setup",
+     "imported": "CodexRotatingWorkflowNamespaceInspection",
+     "isType": true
+    },
+    {
+     "name": "CodexRotatingWriterSchemaPolicy",
+     "specifier": "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-writer-schema-policy",
+     "imported": "CodexRotatingWriterSchemaPolicy",
+     "isType": true
+    },
+    {
+     "name": "CodexRotatingVersionedWriterSchemaVersion",
+     "specifier": "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-writer-schema-policy",
+     "imported": "CodexRotatingVersionedWriterSchemaVersion",
+     "isType": true
+    }
+   ],
+   "usedBy": [
+    "provisionPendingRepositoryOwnedWorkflow",
+    "createSetupPullRequestMutation",
+    "confirmSetupPullRequestMergedMutation"
+   ]
+  },
+  {
+   "name": "resolveCodexRotatingProvisioningActionRef",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 3349,
+   "end": 3487,
+   "lines": 139,
+   "usesTop": [
+    "readGitHubRepositoryIdentity",
+    "readGitHubWorkflowBlob"
+   ],
+   "usesImports": [
+    {
+     "name": "PrismaClient",
+     "specifier": "@reviewrouter/platform-db",
+     "imported": "PrismaClient",
+     "isType": true
+    },
+    {
+     "name": "CodexRotatingWorkflowNamespaceInspection",
+     "specifier": "@reviewrouter/features-provider-setup",
+     "imported": "CodexRotatingWorkflowNamespaceInspection",
+     "isType": true
+    },
+    {
+     "name": "readCodexRuntimeMigrationCandidateActionRef",
+     "specifier": "../../src/features/codex-oauth-rotating/adapters/server/codex-runtime-migration-setup",
+     "imported": "readCodexRuntimeMigrationCandidateActionRef",
+     "isType": false
+    },
+    {
+     "name": "resolveReviewRouterCodexRotatingTrustedActionRefs",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "resolveReviewRouterCodexRotatingTrustedActionRefs",
+     "isType": false
+    },
+    {
+     "name": "resolveReviewRouterCodexRotatingActionRef",
+     "specifier": "@reviewrouter/platform-config",
+     "imported": "resolveReviewRouterCodexRotatingActionRef",
+     "isType": false
+    },
+    {
+     "name": "codexWorkflowPathForRepository",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "codexWorkflowPathForRepository",
+     "isType": false
+    },
+    {
+     "name": "isolatedQualityWorkflowPath",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "isolatedQualityWorkflowPath",
+     "isType": false
+    },
+    {
+     "name": "defaultCodexRotatingWorkflowPath",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "defaultCodexRotatingWorkflowPath",
+     "isType": false
+    },
+    {
+     "name": "WorkflowSourceTrust",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "WorkflowSourceTrust",
+     "isType": false
+    },
+    {
+     "name": "readCanonicalCodexRotatingT0WorkflowSourceMetadata",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "readCanonicalCodexRotatingT0WorkflowSourceMetadata",
+     "isType": false
+    },
+    {
+     "name": "readCanonicalIsolatedQualityWorkflowSourceMetadata",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "readCanonicalIsolatedQualityWorkflowSourceMetadata",
+     "isType": false
+    },
+    {
+     "name": "isVersionedSecretNamespaceCodexWorkflowSchemaVersion",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "isVersionedSecretNamespaceCodexWorkflowSchemaVersion",
+     "isType": false
+    },
+    {
+     "name": "assertTrustedCanonicalVersionedWorkflow",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "assertTrustedCanonicalVersionedWorkflow",
+     "isType": false
+    },
+    {
+     "name": "resolveWorkflowPublicApiUrl",
+     "specifier": "../../src/features/workflow-provisioning/adapters/server/workflow-public-api-url",
+     "imported": "resolveWorkflowPublicApiUrl",
+     "isType": false
+    },
+    {
+     "name": "createVersionedSecretWorkflowSourceAttestation",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "createVersionedSecretWorkflowSourceAttestation",
+     "isType": false
+    },
+    {
+     "name": "createHash",
+     "specifier": "node:crypto",
+     "imported": "createHash",
+     "isType": false
+    },
+    {
+     "name": "workflowDocumentSemanticSha256",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "workflowDocumentSemanticSha256",
+     "isType": false
+    },
+    {
+     "name": "assertActiveVersionedSecretWorkflowAttestation",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "assertActiveVersionedSecretWorkflowAttestation",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "provisionPendingRepositoryOwnedWorkflow",
+    "createSetupPullRequestMutation"
+   ]
+  },
+  {
+   "name": "readGitHubRepositoryIdentity",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": false,
+   "start": 3489,
+   "end": 3491,
+   "lines": 3,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "readGitHubWorkflowRepositoryIdentity",
+     "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+     "imported": "readGitHubWorkflowRepositoryIdentity",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "confirmSetupPullRequestMergedMutation",
+    "resolveCodexRotatingProvisioningActionRef"
+   ]
+  },
+  {
+   "name": "readGitHubWorkflowBlob",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": false,
+   "start": 3493,
+   "end": 3497,
+   "lines": 5,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "readGitHubVerifiedWorkflowBlob",
+     "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+     "imported": "readGitHubVerifiedWorkflowBlob",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "confirmSetupPullRequestMergedMutation",
+    "resolveCodexRotatingProvisioningActionRef"
+   ]
+  },
+  {
+   "name": "codexRotatingWorkflowSecretInputs",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": false,
+   "start": 3499,
+   "end": 3515,
+   "lines": 17,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "ReviewConfiguration",
+     "specifier": "@reviewrouter/features-review-config",
+     "imported": "ReviewConfiguration",
+     "isType": true
+    }
+   ],
+   "usedBy": [
+    "createSetupPullRequestMutation",
+    "confirmSetupPullRequestMergedMutation"
+   ]
+  },
+  {
+   "name": "resolveCodexRotatingProviderInstanceId",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": false,
+   "start": 3517,
+   "end": 3536,
+   "lines": 20,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "ReviewConfiguration",
+     "specifier": "@reviewrouter/features-review-config",
+     "imported": "ReviewConfiguration",
+     "isType": true
+    },
+    {
+     "name": "assertCodexRotatingOAuthRepositoryAllowed",
+     "specifier": "../../src/features/provider-setup/adapters/server/dashboard-review-configuration-validation",
+     "imported": "assertCodexRotatingOAuthRepositoryAllowed",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "createSetupPullRequestMutation",
+    "confirmSetupPullRequestMergedMutation"
+   ]
+  },
+  {
+   "name": "assertCodexRotatingProviderSetupAllowed",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": false,
+   "start": 3538,
+   "end": 3549,
+   "lines": 12,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "assertCodexRotatingOAuthRepositoryAllowed",
+     "specifier": "../../src/features/provider-setup/adapters/server/dashboard-review-configuration-validation",
+     "imported": "assertCodexRotatingOAuthRepositoryAllowed",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "checkProviderRepositorySecretClientAction",
+    "confirmProviderSecretSetupMutation"
+   ]
+  },
+  {
+   "name": "markRepositoryWorkflowSetupNeedsAttention",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": true,
+   "start": 3551,
+   "end": 3571,
+   "lines": 21,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "PrismaClient",
+     "specifier": "@reviewrouter/platform-db",
+     "imported": "PrismaClient",
+     "isType": true
+    },
+    {
+     "name": "PrismaWorkflowProvisioningStatusAuthority",
+     "specifier": "@reviewrouter/features-workflow-provisioning/composition",
+     "imported": "PrismaWorkflowProvisioningStatusAuthority",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "confirmSetupPullRequestMergedMutation"
+   ]
+  },
+  {
+   "name": "pullRequestNumberFromUrl",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": false,
+   "start": 3573,
+   "end": 3579,
+   "lines": 7,
+   "usesTop": [],
+   "usesImports": [],
+   "usedBy": [
+    "confirmSetupPullRequestMergedMutation"
+   ]
+  },
+  {
+   "name": "revalidateDashboard",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": false,
+   "start": 3581,
+   "end": 3584,
+   "lines": 4,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "revalidatePath",
+     "specifier": "next/cache",
+     "imported": "revalidatePath",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "requestInstallationSyncAction",
+    "importHostedPoolAccountClientAction",
+    "pollHostedPoolDeviceLoginClientAction",
+    "setHostedPoolAccountStateClientAction",
+    "removeHostedPoolAccountClientAction",
+    "setHostedRepositorySessionSourceClientAction",
+    "refreshRepositoryAccessAction",
+    "createSetupPullRequestAction",
+    "enableOrgRulesetWorkflowAction",
+    "saveWorkspaceReviewConfigAction",
+    "saveRepositoryReviewConfigAction",
+    "clearRepositoryReviewConfigAction",
+    "retryOutboxEventAction"
+   ]
+  },
+  {
+   "name": "redirectWithParams",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": false,
+   "start": 3586,
+   "end": 3588,
+   "lines": 3,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "redirect",
+     "specifier": "next/navigation",
+     "imported": "redirect",
+     "isType": false
+    },
+    {
+     "name": "dashboardPath",
+     "specifier": "../../src/features/dashboard-navigation/application/dashboard-section",
+     "imported": "dashboardPath",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "refreshRepositoryAccessAction",
+    "enableOrgRulesetWorkflowAction",
+    "saveWorkspaceReviewConfigAction",
+    "saveRepositoryReviewConfigAction",
+    "clearRepositoryReviewConfigAction",
+    "retryOutboxEventAction",
+    "redirectAfterMutation"
+   ]
+  },
+  {
+   "name": "redirectAfterMutation",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": false,
+   "start": 3590,
+   "end": 3595,
+   "lines": 6,
+   "usesTop": [
+    "redirectWithParams"
+   ],
+   "usesImports": [],
+   "usedBy": [
+    "requestInstallationSyncAction",
+    "createSetupPullRequestAction",
+    "createMemoryItemAction",
+    "confirmMemorySuggestionAction",
+    "rejectMemorySuggestionAction",
+    "editMemoryItemAction",
+    "disableMemoryItemAction",
+    "deleteMemoryItemAction"
+   ]
+  },
+  {
+   "name": "workflowProvisioningOutcomeParams",
+   "kind": "FunctionDeclaration",
+   "exported": false,
+   "async": false,
+   "start": 3597,
+   "end": 3639,
+   "lines": 43,
+   "usesTop": [],
+   "usesImports": [
+    {
+     "name": "WorkflowProvisioningOutcomeError",
+     "specifier": "@reviewrouter/features-workflow-provisioning",
+     "imported": "WorkflowProvisioningOutcomeError",
+     "isType": false
+    },
+    {
+     "name": "safeDashboardErrorCode",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+     "imported": "safeDashboardErrorCode",
+     "isType": false
+    },
+    {
+     "name": "dashboardUntrustedWorkflowPathFromError",
+     "specifier": "../../src/features/dashboard-mutations/application/dashboard-error-codes",
+     "imported": "dashboardUntrustedWorkflowPathFromError",
+     "isType": false
+    }
+   ],
+   "usedBy": [
+    "setHostedRepositorySessionSourceClientAction",
+    "createSetupPullRequestMutation"
+   ]
+  }
+ ]
+}

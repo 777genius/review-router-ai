@@ -1,0 +1,10 @@
+[
+ ["apps/web/src/features/memory/adapters/memory-dashboard-api.ts","apps/web/src/features/memory/adapters/outbound-http/memory-dashboard-api.ts"],
+ ["apps/web/src/features/memory/adapters/memory-dashboard-controller.ts","apps/web/src/features/memory/adapters/server/memory-dashboard-controller.ts"],
+ ["apps/web/src/features/memory/adapters/memory-dashboard-controller.test.ts","apps/web/src/features/memory/adapters/server/memory-dashboard-controller.test.ts"],
+ ["apps/web/src/features/memory/adapters/memory-dashboard-cache.ts","apps/web/src/features/memory/interface/state/memory-dashboard-cache.ts"],
+ ["apps/web/src/features/memory/adapters/memory-dashboard-cache.test.ts","apps/web/src/features/memory/interface/state/memory-dashboard-cache.test.ts"],
+ ["apps/web/src/features/review-history/adapters/history-api.ts","apps/web/src/features/review-history/adapters/outbound-http/history-api.ts"],
+ ["apps/web/src/features/review-statistics/adapters/statistics-api.ts","apps/web/src/features/review-statistics/adapters/outbound-http/statistics-api.ts"],
+ ["apps/web/src/features/review-statistics/adapters/statistics-api.test.ts","apps/web/src/features/review-statistics/adapters/outbound-http/statistics-api.test.ts"]
+]

@@ -1,0 +1,1 @@
+{"names":["productionAccountLifecycle"],"from":["apps/web/src/features/account-gateway/features/lifecycle/server.ts"],"rules":[{"prefix":"apps/web/src/features/account-gateway/","target":"apps/web/src/features/account-gateway/adapters/server/account-lifecycle-composition.ts"}],"scope":["apps/web/src/features/account-gateway"]}

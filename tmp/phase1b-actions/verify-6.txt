@@ -1,0 +1,53 @@
+== A. 72 top-level declarations in apps/web/app/dashboard/actions.ts@2a59fb16a (37 exported)
+  apps/web/src/features/dashboard-navigation/adapters/server/dashboard-mutation-navigation.ts: revalidateDashboard(+export), redirectWithParams(+export), redirectAfterMutation(+export)
+  apps/web/src/features/dashboard-mutations/application/workflow-provisioning-outcome-params.ts: workflowProvisioningOutcomeParams(+export)
+  apps/web/src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard-dependencies.ts: createHostedPoolDashboardMutationDependencies(+export)
+  apps/web/src/features/codex-oauth-rotating/adapters/server/dashboard-setup-provisioning.ts: GitHubBranchRequester, resolveDashboardSetupBaseBranch(+export), dashboardBranchExists, loadResolvedReviewRuntime(+export), resolveCodexWorkflowSecretNamespace(+export), selectCodexRotatingWriterSchemaVersion(+export), resolveCodexRotatingProvisioningActionRef(+export), readGitHubRepositoryIdentity(+export), readGitHubWorkflowBlob(+export), codexRotatingWorkflowSecretInputs(+export), resolveCodexRotatingProviderInstanceId(+export)
+  apps/web/src/features/hosted-account-pool/adapters/actions/hosted-pool-account-actions.ts ["use server"]: importHostedPoolAccountClientAction, startHostedPoolDeviceLoginClientAction, pollHostedPoolDeviceLoginClientAction, setHostedPoolAccountStateClientAction, removeHostedPoolAccountClientAction, createHostedPoolDeviceLoginDependencies
+  apps/web/src/features/repository/adapters/actions/installation-sync-actions.ts ["use server"]: requestInstallationSyncAction, requestInstallationSyncClientAction, requestInstallationSyncMutation
+  apps/web/src/features/repository/adapters/actions/repository-access-actions.ts ["use server"]: refreshRepositoryAccessAction, refreshRepositoryAccessClientAction, refreshRepositoryAccessMutation
+  apps/web/src/features/repository/adapters/actions/outbox-retry-actions.ts ["use server"]: retryOutboxEventAction, retryOutboxEventClientAction, retryOutboxEventMutation
+  apps/web/src/features/memory/adapters/actions/memory-item-actions.ts ["use server"]: createMemoryItemAction, createMemoryItemClientAction, confirmMemorySuggestionAction, confirmMemorySuggestionClientAction, rejectMemorySuggestionAction, rejectMemorySuggestionClientAction, editMemoryItemAction, editMemoryItemClientAction, disableMemoryItemAction, disableMemoryItemClientAction, deleteMemoryItemAction, deleteMemoryItemClientAction, refusePausedMemoryMutation
+  apps/web/src/features/provider-setup/adapters/actions/provider-secret-check-actions.ts ["use server"]: checkProviderRepositorySecretClientAction
+  apps/web/src/features/provider-setup/adapters/actions/org-ruleset-actions.ts ["use server"]: enableOrgRulesetWorkflowAction, enableOrgRulesetWorkflowClientAction, enableOrgRulesetWorkflowMutation
+  apps/web/src/features/provider-setup/adapters/actions/review-config-actions.ts ["use server"]: saveWorkspaceReviewConfigAction, saveWorkspaceReviewConfigClientAction, saveWorkspaceReviewConfigMutation, saveRepositoryReviewConfigAction, saveRepositoryReviewConfigClientAction, saveRepositoryReviewConfigMutation, clearRepositoryReviewConfigAction, clearRepositoryReviewConfigClientAction, clearRepositoryReviewConfigMutation, saveRepositoryReviewSettingsMutation
+  apps/web/src/features/codex-oauth-rotating/adapters/actions/repository-session-source-actions.ts ["use server"]: setHostedRepositorySessionSourceClientAction, provisionPendingHostedPoolWorkflow, provisionPendingRepositoryOwnedWorkflow
+  apps/web/src/features/codex-oauth-rotating/adapters/actions/provider-secret-setup-actions.ts ["use server"]: confirmProviderSecretSetupClientAction, confirmProviderSecretSetupMutation
+  apps/web/src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-actions.ts ["use server"]: createSetupPullRequestAction, createSetupPullRequestClientAction, createSetupPullRequestMutation
+  apps/web/src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions.ts ["use server"]: confirmSetupPullRequestMergedClientAction, confirmSetupPullRequestMergedMutation, markRepositoryWorkflowSetupNeedsAttention, pullRequestNumberFromUrl
+  apps/web/src/features/dashboard-mutations/application/dashboard-action-form-readers.ts [appended, rest unchanged=true]: readNonNegativeInteger(+export)
+  apps/web/src/features/provider-setup/adapters/server/dashboard-review-configuration-validation.ts [appended, rest unchanged=true]: assertCodexRotatingProviderSetupAllowed(+export)
+  OK all 72 declarations present exactly once, verbatim
+
+== B. "use server" exports
+  OK 37 action exports == hub exports; helpers exported only from modules without "use server"
+
+== C. consumers: only import declarations (tests: and vi.mock) changed
+  OK apps/web/app/api/dashboard/provider-secret-setup/confirm/route.ts: 1 other statements identical, line delta 0 = import delta 0
+  OK apps/web/app/dashboard/dashboard-workspace-page.tsx: 36 other statements identical, line delta 0 = import delta 0
+  OK apps/web/src/features/dashboard-shell/interface/components/dashboard-loading-boundaries.test.tsx: 9 other statements identical, line delta 52 = import/mock delta 52
+  OK apps/web/src/features/dashboard-workspace/interface/components/workspace-source-connection.test.tsx: 3 other statements identical, line delta 3 = import/mock delta 3
+  OK apps/web/src/features/provider-setup/adapters/outbound-http/provider-setup-api.ts: 23 other statements identical, line delta 0 = import delta 0
+  OK apps/web/src/features/provider-setup/interface/components/provider-credential-delivery.test.tsx: 23 other statements identical, line delta 0 = import/mock delta 0
+  OK apps/web/src/features/provider-setup/interface/components/provider-list.test.tsx: 7 other statements identical, line delta 0 = import/mock delta 0
+  OK apps/web/src/features/provider-setup/interface/components/provider-setup-dialog.connect.test.tsx: 21 other statements identical, line delta 0 = import/mock delta 0
+  OK apps/web/src/features/provider-setup/interface/components/provider-setup-dialog.test.tsx: 15 other statements identical, line delta 0 = import/mock delta 0
+  OK apps/web/src/features/provider-setup/interface/components/rotating-provider-delivery.test.tsx: 30 other statements identical, line delta 0 = import/mock delta 0
+  OK apps/web/src/features/repository/interface/components/dashboard-org-ruleset-card.test.tsx: 5 other statements identical, line delta 0 = import/mock delta 0
+  OK apps/web/src/features/repository/interface/components/dashboard-org-ruleset-card.tsx: 1 other statements identical, line delta 0 = import delta 0
+  OK apps/web/src/features/repository/interface/components/repository-policy-editor.test.tsx: 9 other statements identical, line delta 3 = import/mock delta 3
+  OK apps/web/src/features/repository/interface/components/repository-policy-editor.tsx: 32 other statements identical, line delta 0 = import delta 0
+  OK apps/web/src/features/repository/interface/components/repository-scan-status.test.tsx: 9 other statements identical, line delta 0 = import/mock delta 0
+  OK apps/web/src/features/repository/interface/components/repository-scan-status.tsx: 9 other statements identical, line delta 0 = import delta 0
+  OK apps/web/src/features/repository/interface/components/repository-setup-action-button.tsx: 9 other statements identical, line delta -2 = import delta -2
+  OK apps/web/src/features/repository/interface/components/repository-setup-progress-panel.test.tsx: 7 other statements identical, line delta 11 = import/mock delta 11
+  OK apps/web/src/features/repository/interface/components/repository-setup-status-refresher.tsx: 3 other statements identical, line delta 0 = import delta 0
+
+== D. moved hub tests: every non-import statement (vi.mock included) identical up to re-rooted relative paths
+  OK apps/web/app/dashboard/actions-memory-pause.test.ts -> apps/web/src/features/memory/adapters/actions/memory-item-actions.test.ts: 13 non-import statements (0 only rewrapped by prettier)
+  OK apps/web/app/dashboard/actions-hosted-workflow-recovery.test.ts -> apps/web/src/features/codex-oauth-rotating/adapters/actions/hosted-workflow-recovery.test.ts: 24 non-import statements (2 only rewrapped by prettier)
+  OK apps/web/app/dashboard/actions-hosted-workflow-recovery.test-support.ts -> apps/web/src/features/codex-oauth-rotating/adapters/actions/hosted-workflow-recovery.test-support.ts: 1 non-import statements (0 only rewrapped by prettier)
+  OK apps/web/app/dashboard/actions-hosted-workflow-recovery.test-support.test.ts -> apps/web/src/features/codex-oauth-rotating/adapters/actions/hosted-workflow-recovery.test-support.test.ts: 3 non-import statements (0 only rewrapped by prettier)
+  OK apps/web/app/dashboard/actions-workflow-provisioning-recovery.test.ts -> apps/web/src/features/codex-oauth-rotating/adapters/actions/workflow-provisioning-recovery.test.ts: 25 non-import statements (2 only rewrapped by prettier)
+
+VERIFIED

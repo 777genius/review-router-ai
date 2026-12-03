@@ -1,0 +1,11 @@
+refactor(web): move hosted pool account server actions into hosted-account-pool
+
+Move the hosted pool account actions of the actions.ts hub (import, device
+login start and poll, account state, removal) verbatim into
+hosted-account-pool/adapters/actions/hosted-pool-account-actions.ts with
+their private device-login dependency factory. The exported names do not
+change.
+
+The workspace page imports them from the new module, and its loading test
+mocks that module. The page ceiling grows by the two import lines of the
+interim split hub import; the hub ceiling drops to its new size.

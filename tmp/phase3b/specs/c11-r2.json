@@ -1,0 +1,1 @@
+{"names":["accountLimitsReader","accountLimitsRefresher"],"from":["apps/web/src/features/account-gateway/features/limits/server.ts"],"rules":[{"prefix":"apps/web/src/features/account-gateway/","target":"apps/web/src/features/account-gateway/adapters/server/account-limits-composition.ts"}],"scope":["apps/web/src/features/account-gateway"]}

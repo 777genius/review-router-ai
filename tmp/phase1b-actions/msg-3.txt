@@ -1,0 +1,16 @@
+refactor(web): move repository dashboard server actions into repository
+
+Move three groups of the actions.ts hub verbatim into
+repository/adapters/actions, each with its private mutation:
+
+- installation-sync-actions.ts: requestInstallationSync(Client)Action
+- repository-access-actions.ts: refreshRepositoryAccess(Client)Action
+- outbox-retry-actions.ts: retryOutboxEvent(Client)Action
+
+The exported names do not change. The scan status form, the workspace page
+and their tests point at the new modules. The page loading test mocks every
+server action module the page reaches, as the single hub mock did before:
+loading the real installation sync action would pull in the rate limits,
+which need the unmocked entitlement limits. The workspace page is back to
+its original import line count, so its ceiling returns to 3195; the hub
+ceiling drops to its new size.

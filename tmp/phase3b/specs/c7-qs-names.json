@@ -1,0 +1,7 @@
+{
+  "names": ["usePrivateQueryScope"],
+  "from": ["apps/web/src/features/workspace-access/interface/hooks/private-query-scope.ts"],
+  "rules": [{"prefix": "apps/web/src/features/workspace-access/", "target": "apps/web/src/features/workspace-access/interface/hooks/private-query-scope.ts"}, {"prefix": "", "target": "apps/web/src/features/workspace-access/ui.ts"}],
+  "skip": ["apps/web/src/features/workspace-access/ui.ts"],
+  "scope": ["apps/web"]
+}

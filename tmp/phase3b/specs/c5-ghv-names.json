@@ -1,0 +1,7 @@
+{
+  "names": ["assertRepositoryVisibleToGitHubApp","githubApiStatus","verifyProviderSecrets"],
+  "from": ["apps/web/src/features/provider-setup/public.ts"],
+  "rules": [{"prefix": "", "target": "apps/web/src/features/provider-setup/server.ts"}],
+  "skip": ["apps/web/src/features/provider-setup/public.ts","apps/web/src/features/provider-setup/server.ts"],
+  "scope": ["apps/web","scripts"]
+}

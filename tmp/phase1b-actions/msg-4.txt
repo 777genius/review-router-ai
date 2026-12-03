@@ -1,0 +1,9 @@
+refactor(web): move paused memory server actions into memory
+
+Move the twelve paused memory item actions of the actions.ts hub and their
+private refusePausedMemoryMutation, with its comment, verbatim into
+memory/adapters/actions/memory-item-actions.ts. The exported names do not
+change; the stale server-action references keep refusing every call.
+
+Their test moves with them as memory-item-actions.test.ts; only its
+relative module paths change. The hub ceiling drops to its new size.

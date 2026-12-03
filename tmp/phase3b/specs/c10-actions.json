@@ -1,0 +1,8 @@
+[
+ ["apps/web/src/features/account-gateway/features/lifecycle/adapters/actions/account-lifecycle-actions.ts","apps/web/src/features/account-gateway/adapters/actions/account-lifecycle-actions.ts"],
+ ["apps/web/src/features/account-gateway/features/lifecycle/adapters/outbound-http/account-lifecycle-api.ts","apps/web/src/features/account-gateway/adapters/outbound-http/account-lifecycle-api.ts"],
+ ["apps/web/src/features/account-gateway/features/lifecycle/adapters/outbound-http/account-lifecycle-api.test.ts","apps/web/src/features/account-gateway/adapters/outbound-http/account-lifecycle-api.test.ts"],
+ ["apps/web/src/features/account-gateway/features/limits/adapters/actions/account-limits-actions.ts","apps/web/src/features/account-gateway/adapters/actions/account-limits-actions.ts"],
+ ["apps/web/src/features/account-gateway/features/limits/adapters/actions/account-limits-actions.test.ts","apps/web/src/features/account-gateway/adapters/actions/account-limits-actions.test.ts"],
+ ["apps/web/src/features/account-gateway/features/limits/adapters/outbound-http/account-limits-api.test.ts","apps/web/src/features/account-gateway/adapters/outbound-http/account-limits-refresh-api.test.ts"]
+]

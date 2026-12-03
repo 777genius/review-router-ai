@@ -1,0 +1,10 @@
+{
+  "names": ["GatewayAgentProfileOption"],
+  "from": ["apps/web/src/features/account-gateway/adapters/server/gateway-agent-profile-options.ts","apps/web/src/features/account-gateway/ui.ts","apps/web/src/features/account-gateway/server.ts"],
+  "rules": [
+    {"prefix": "apps/web/src/features/account-gateway/", "target": "apps/web/src/features/account-gateway/application/account-views.ts"},
+    {"prefix": "", "target": "apps/web/src/features/account-gateway/public.ts"}
+  ],
+  "skip": ["apps/web/src/features/account-gateway/ui.ts","apps/web/src/features/account-gateway/server.ts","apps/web/src/features/account-gateway/public.ts","apps/web/src/features/account-gateway/adapters/server/gateway-agent-profile-options.ts"],
+  "scope": ["apps/web","scripts"]
+}

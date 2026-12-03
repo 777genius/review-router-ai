@@ -1,0 +1,24 @@
+refactor(web): split dashboard copy into feature-owned modules
+
+Move every export of app/dashboard/dashboard-copy.ts verbatim into the
+feature that owns it, without changing texts or logic, and point all
+consumers at the new modules:
+
+- dashboard-mutations: dashboard-error-copy.ts (dashboardErrorText and
+  its helpers, Codex rotating state copy, workflowSetupOutcomePresentation)
+  and dashboard-notice-copy.ts. The action form and the error-code
+  classifier at the bottom of the feature order need the error copy, so it
+  cannot sit higher. The notice copy is the success side of the same
+  action outcome codes and spans as many features.
+  dashboard-repository-access-copy.ts moves here too: the hub was its
+  only importer and the error copy depends on it.
+- repository: repository-setup-copy.ts, org-ruleset-copy.ts
+- source-connections: source-installation-copy.ts
+- provider-setup: provider-secret-check-errors.ts
+- dashboard-navigation: memory-error-codes.ts
+- auth: csv-env.ts (readCsvEnv has no consumers left; kept for the
+  dead-code pass)
+
+The hub test splits along the same lines. The feature map drops the hub
+and records the new files; the max-lines ceilings of the workspace page
+(+4) and the setup progress panel (+2) grow by the import lines only.

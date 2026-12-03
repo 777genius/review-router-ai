@@ -1,0 +1,7 @@
+[
+ ["apps/web/src/features/source-connections/adapters/server/dashboard-workspace-model.ts","apps/web/src/features/source-connections/application/dashboard-workspace-model.ts"],
+ ["apps/web/src/features/source-connections/adapters/server/dashboard-organization-secret-policy.ts","apps/web/src/features/source-connections/application/dashboard-organization-secret-policy.ts"],
+ ["apps/web/src/features/source-connections/adapters/server/dashboard-organization-secret-policy.test.ts","apps/web/src/features/source-connections/application/dashboard-organization-secret-policy.test.ts"],
+ ["apps/web/src/features/source-connections/adapters/server/dashboard-app-install-request.ts","apps/web/src/features/source-connections/application/dashboard-app-install-request.ts"],
+ ["apps/web/src/features/source-connections/adapters/server/dashboard-app-install-request.test.ts","apps/web/src/features/source-connections/application/dashboard-app-install-request.test.ts"]
+]

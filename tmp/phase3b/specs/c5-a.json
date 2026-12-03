@@ -1,0 +1,31 @@
+{
+ "names": [
+  "getGatewaySetupAccounts",
+  "getReadyGatewayAccounts",
+  "isGatewayProviderSetupReady",
+  "DashboardProviderSetupReadinessRecord"
+ ],
+ "from": [
+  "apps/web/src/features/provider-setup/server.ts"
+ ],
+ "rules": [
+  {
+   "prefix": "apps/web/src/features/provider-setup/",
+   "target": "apps/web/src/features/provider-setup/application/dashboard-provider-setup-readiness.ts"
+  },
+  {
+   "prefix": "",
+   "target": "apps/web/src/features/provider-setup/public.ts"
+  }
+ ],
+ "skip": [
+  "apps/web/src/features/provider-setup/server.ts",
+  "apps/web/src/features/repository/server.ts",
+  "apps/web/src/features/provider-setup/public.ts",
+  "apps/web/src/features/repository/public.ts"
+ ],
+ "scope": [
+  "apps/web",
+  "scripts"
+ ]
+}

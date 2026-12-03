@@ -1,0 +1,8 @@
+[
+ ["apps/web/src/features/provider-setup/adapters/server/dashboard-provider-setup-readiness.ts","apps/web/src/features/provider-setup/application/dashboard-provider-setup-readiness.ts"],
+ ["apps/web/src/features/provider-setup/adapters/server/dashboard-provider-setup-readiness.test.ts","apps/web/src/features/provider-setup/application/dashboard-provider-setup-readiness.test.ts"],
+ ["apps/web/src/features/repository/adapters/server/safe-dashboard-link.ts","apps/web/src/features/repository/application/safe-dashboard-link.ts"],
+ ["apps/web/src/features/repository/adapters/server/safe-dashboard-link.test.ts","apps/web/src/features/repository/application/safe-dashboard-link.test.ts"],
+ ["apps/web/src/features/provider-usage/adapters/server/provider-usage-view-model.ts","apps/web/src/features/provider-usage/application/provider-usage-view-model.ts"],
+ ["apps/web/src/features/hosted-account-pool/application/hosted-pool-preview-fixtures.ts","apps/web/src/features/hosted-account-pool/interface/components/hosted-pool-preview-fixtures.ts"]
+]

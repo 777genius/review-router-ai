@@ -1,0 +1,14 @@
+refactor(web): move the dashboard workspace page into module composition
+
+The workspace page assembles the dashboard screen from the surfaces of
+many features, so it is module composition rather than a route or a
+feature (plan 2026-12-03 4.1, ADR 036). Move it unchanged to
+src/composition/dashboard-workspace/ and its loading-boundaries suite
+next to it; only relative specifiers change.
+
+The (workspace) layout and pages, the setup-status authority test, the
+statistics browser source list, the CI impact test and the path filters
+of the native accounts and statistics browser workflows point at the new
+path. The feature map records the hub as composition (no split hubs
+remain), and the max-lines ceiling follows the file with the same value;
+the full split stays in phase 4.

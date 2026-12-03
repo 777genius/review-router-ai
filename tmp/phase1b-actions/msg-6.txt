@@ -1,0 +1,23 @@
+refactor(web): move setup workflow server actions into codex-oauth-rotating
+
+Move the last actions of the actions.ts hub verbatim into
+codex-oauth-rotating/adapters/actions/: the repository session source switch
+with its pending workflow provisioning, the provider secret setup
+confirmation, the setup pull request creation and the merge confirmation, each
+module with its private mutations and helpers. The exported names do not
+change and the hub is gone.
+
+The merge confirmation mutation alone is 967 lines and cannot be split without
+changing its body, so its module gets a size ceiling in place of the hub's.
+The setup panel stays in repository while the actions need codex-oauth-rotating,
+provider-setup and hosted-account-pool server code; that repository ->
+codex-oauth-rotating edge was hidden in the hub and the feature map records it
+as a phase 3 resolution.
+
+The hub tests move next to the actions; only their module paths change. The
+contract and setup-status authority tests read every action module and the
+shared setup helpers instead of the hub, and skip test support files. The
+loading boundary test mocks the setup action modules the dashboard page
+reaches. The native accounts browser workflow lists every module that received
+hub code in place of the hub, and the compiler pilot reads the moved recovery
+test.

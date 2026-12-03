@@ -1,0 +1,30 @@
+{
+ "names": [
+  "AccountProfileView"
+ ],
+ "from": [
+  "apps/web/src/features/account-gateway/adapters/server/account-gateway-accounts.ts",
+  "apps/web/src/features/account-gateway/ui.ts",
+  "apps/web/src/features/account-gateway/server.ts"
+ ],
+ "rules": [
+  {
+   "prefix": "apps/web/src/features/provider-catalog/",
+   "target": "apps/web/src/features/provider-catalog/application/account-profile-view.ts"
+  },
+  {
+   "prefix": "",
+   "target": "apps/web/src/features/provider-catalog/public.ts"
+  }
+ ],
+ "skip": [
+  "apps/web/src/features/account-gateway/ui.ts",
+  "apps/web/src/features/account-gateway/server.ts",
+  "apps/web/src/features/account-gateway/public.ts",
+  "apps/web/src/features/account-gateway/adapters/server/account-gateway-accounts.ts"
+ ],
+ "scope": [
+  "apps/web",
+  "scripts"
+ ]
+}

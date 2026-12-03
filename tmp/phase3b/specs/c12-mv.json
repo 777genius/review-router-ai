@@ -1,0 +1,5 @@
+[
+ ["apps/web/src/features/account-gateway/interface/components/account-actions-menu.tsx","apps/web/src/features/account-gateway/features/lifecycle/interface/components/account-actions-menu.tsx"],
+ ["apps/web/src/features/account-gateway/interface/components/credential-import-fields.tsx","apps/web/src/features/account-gateway/features/native/interface/components/credential-import-fields.tsx"],
+ ["apps/web/src/features/account-gateway/interface/components/credential-import-fields.test.tsx","apps/web/src/features/account-gateway/features/native/interface/components/credential-import-fields.test.tsx"]
+]

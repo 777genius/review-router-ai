@@ -1,0 +1,10 @@
+{
+  "names": ["HostedSessionSource","HostedPoolRepositoryView","isHostedWorkspacePoolSessionReady","HostedPoolDashboardView"],
+  "from": ["apps/web/src/features/hosted-account-pool/server.ts","apps/web/src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard.ts"],
+  "rules": [
+    {"prefix": "apps/web/src/features/hosted-account-pool/", "target": "apps/web/src/features/hosted-account-pool/application/hosted-pool-dashboard-view.ts"},
+    {"prefix": "", "target": "apps/web/src/features/hosted-account-pool/public.ts"}
+  ],
+  "skip": ["apps/web/src/features/hosted-account-pool/server.ts","apps/web/src/features/hosted-account-pool/public.ts","apps/web/src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard.ts"],
+  "scope": ["apps/web","scripts"]
+}

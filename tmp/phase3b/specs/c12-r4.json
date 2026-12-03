@@ -1,0 +1,1 @@
+{"names":["AccountNativeConnectionIntent"],"from":["apps/web/src/features/account-gateway/features/native/server.ts"],"rules":[{"prefix":"","target":"apps/web/src/features/account-gateway/features/native/public.ts"}],"scope":["apps/web/src/features/account-gateway"]}

@@ -1,0 +1,27 @@
+refactor(web): move shared dashboard action helpers out of the actions hub
+
+The first step of splitting app/dashboard/actions.ts by owner. Helpers that
+more than one future action module needs leave the "use server" hub for
+modules without the directive, so exporting them does not open a server
+action endpoint. Statements move verbatim; a moved helper only gains
+`export`:
+
+- dashboard-navigation/adapters/server/dashboard-mutation-navigation.ts:
+  revalidateDashboard, redirectWithParams, redirectAfterMutation
+- dashboard-mutations/application/workflow-provisioning-outcome-params.ts:
+  workflowProvisioningOutcomeParams
+- hosted-account-pool/adapters/server/hosted-pool-dashboard-dependencies.ts:
+  createHostedPoolDashboardMutationDependencies
+- codex-oauth-rotating/adapters/server/dashboard-setup-provisioning.ts: the
+  setup base branch, review runtime, Codex namespace, writer schema and
+  action ref helpers of the setup flows
+- readNonNegativeInteger joins the dashboard form readers and
+  assertCodexRotatingProviderSetupAllowed joins the review configuration
+  validation, next to the functions they wrap.
+
+The Codex rotating contract test reads every dashboard action module plus
+the shared setup helpers instead of the hub alone and slices one
+declaration per anchor, so its exhaustive callsite counts keep covering the
+moved code. The setup-status authority test checks every adapters/actions
+module and the new helper modules as well. The hub ceiling drops to its new
+size.

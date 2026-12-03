@@ -1,0 +1,85 @@
+{
+ "names": [
+  "buildPendingOrganizationInstallRequest",
+  "PendingOrganizationInstallRequest",
+  "DashboardOrganizationSecretPolicy",
+  "dashboardWorkspaceUrlKey",
+  "filterVisibleDashboardWorkspaces",
+  "latestInstallationPerAccount",
+  "selectDashboardWorkspace",
+  "DashboardWorkspace",
+  "DashboardWorkspaceSummary"
+ ],
+ "from": [
+  "apps/web/src/features/source-connections/server.ts",
+  "apps/web/src/features/source-connections/ui.ts",
+  "apps/web/src/features/dashboard-navigation/server.ts",
+  "apps/web/src/features/dashboard-navigation/ui.ts",
+  "apps/web/src/features/dashboard-navigation/interface/components/dashboard-workspace-navigation.tsx",
+  "apps/web/src/features/source-connections/application/dashboard-workspace-model.ts",
+  "apps/web/src/features/source-connections/application/dashboard-app-install-request.ts",
+  "apps/web/src/features/source-connections/application/dashboard-organization-secret-policy.ts"
+ ],
+ "rules": [
+  {
+   "prefix": "apps/web/src/features/source-connections/",
+   "target": "apps/web/src/features/source-connections/public.ts"
+  },
+  {
+   "prefix": "",
+   "target": "apps/web/src/features/source-connections/public.ts"
+  }
+ ],
+ "skip": [
+  "apps/web/src/features/dashboard-navigation/interface/components/dashboard-workspace-navigation.tsx",
+  "apps/web/src/features/dashboard-navigation/server.ts",
+  "apps/web/src/features/dashboard-navigation/ui.ts",
+  "apps/web/src/features/source-connections/adapters/inbound-http/github-connection-begin-route.ts",
+  "apps/web/src/features/source-connections/adapters/inbound-http/github-connection-callback-route.ts",
+  "apps/web/src/features/source-connections/adapters/inbound-http/github-connection-disconnect-route.ts",
+  "apps/web/src/features/source-connections/adapters/inbound-http/gitlab-discover-route.ts",
+  "apps/web/src/features/source-connections/adapters/inbound-http/gitlab-install-route.ts",
+  "apps/web/src/features/source-connections/adapters/server/connected-installations.ts",
+  "apps/web/src/features/source-connections/adapters/server/dashboard-organization-secret-policy-github.ts",
+  "apps/web/src/features/source-connections/adapters/server/github-app-install-url.test.ts",
+  "apps/web/src/features/source-connections/adapters/server/github-app-install-url.ts",
+  "apps/web/src/features/source-connections/adapters/server/github-app-setup-notice.test.ts",
+  "apps/web/src/features/source-connections/adapters/server/github-app-setup-notice.ts",
+  "apps/web/src/features/source-connections/adapters/server/github-connection-http.test.ts",
+  "apps/web/src/features/source-connections/adapters/server/github-connection-http.ts",
+  "apps/web/src/features/source-connections/adapters/server/github-connection.test.ts",
+  "apps/web/src/features/source-connections/adapters/server/github-connection.ts",
+  "apps/web/src/features/source-connections/adapters/server/gitlab-connect.postgres.test.ts",
+  "apps/web/src/features/source-connections/adapters/server/gitlab-connect.test.ts",
+  "apps/web/src/features/source-connections/adapters/server/gitlab-connect.ts",
+  "apps/web/src/features/source-connections/adapters/server/gitlab-installation-inventory.postgres.test.ts",
+  "apps/web/src/features/source-connections/adapters/server/gitlab-installation-inventory.test.ts",
+  "apps/web/src/features/source-connections/adapters/server/gitlab-installation-inventory.ts",
+  "apps/web/src/features/source-connections/application/dashboard-app-install-request.test.ts",
+  "apps/web/src/features/source-connections/application/dashboard-app-install-request.ts",
+  "apps/web/src/features/source-connections/application/dashboard-organization-secret-policy.test.ts",
+  "apps/web/src/features/source-connections/application/dashboard-organization-secret-policy.ts",
+  "apps/web/src/features/source-connections/application/dashboard-workspace-model.ts",
+  "apps/web/src/features/source-connections/application/github-app-permission-doc-links.ts",
+  "apps/web/src/features/source-connections/application/source-installation-copy.ts",
+  "apps/web/src/features/source-connections/interface/components/connect-source-dialog.test.tsx",
+  "apps/web/src/features/source-connections/interface/components/connect-source-dialog.tsx",
+  "apps/web/src/features/source-connections/interface/components/connections-page.tsx",
+  "apps/web/src/features/source-connections/interface/components/dashboard-install-request-toast.tsx",
+  "apps/web/src/features/source-connections/interface/components/disconnect-page.tsx",
+  "apps/web/src/features/source-connections/interface/components/github-app-install-permission-dialog.test.tsx",
+  "apps/web/src/features/source-connections/interface/components/github-app-install-permission-dialog.tsx",
+  "apps/web/src/features/source-connections/interface/components/gitlab-beta-connect-button.test.tsx",
+  "apps/web/src/features/source-connections/interface/components/gitlab-beta-connect-button.tsx",
+  "apps/web/src/features/source-connections/interface/components/setup/gitlab/gitlab-connect-wizard.test.tsx",
+  "apps/web/src/features/source-connections/interface/components/setup/gitlab/gitlab-connect-wizard.tsx",
+  "apps/web/src/features/source-connections/interface/components/setup/gitlab/gitlab-setup-page.tsx",
+  "apps/web/src/features/source-connections/public.ts",
+  "apps/web/src/features/source-connections/server.ts",
+  "apps/web/src/features/source-connections/ui.ts"
+ ],
+ "scope": [
+  "apps/web",
+  "scripts"
+ ]
+}
