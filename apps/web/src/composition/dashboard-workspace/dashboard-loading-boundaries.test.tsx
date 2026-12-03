@@ -325,6 +325,10 @@ vi.mock(
   }),
 );
 vi.mock(
+  "../../features/provider-setup/adapters/actions/provider-profile-actions",
+  () => ({}),
+);
+vi.mock(
   "../../features/provider-catalog/adapters/server/workspace-provider-profiles",
   () => ({
     dashboardProviderProfiles: () => ({ list: async () => [] }),

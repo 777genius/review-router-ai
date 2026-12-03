@@ -47,9 +47,11 @@ vi.mock("../../adapters/actions/provider-secret-check-actions", () => ({
   checkProviderRepositorySecretClientAction: vi.fn(),
 }));
 vi.mock("../../adapters/actions/provider-setup-actions", () => ({
-  createProviderProfileAction: vi.fn(),
   inheritWorkspaceDefaultProviderAction: vi.fn(),
   saveProviderRosterAction: vi.fn(),
+}));
+vi.mock("../../adapters/actions/provider-profile-actions", () => ({
+  createProviderProfileAction: vi.fn(),
 }));
 // Only the server boundary is mocked; the connect form, its receipts and the
 // dialog's account options are the real components.

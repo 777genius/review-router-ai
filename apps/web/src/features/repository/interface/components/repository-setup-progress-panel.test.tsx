@@ -60,6 +60,10 @@ vi.mock(
     saveProviderSetupAction: vi.fn(),
   }),
 );
+vi.mock(
+  "../../../provider-setup/adapters/actions/provider-profile-actions",
+  () => ({}),
+);
 
 afterEach(() => {
   vi.clearAllMocks();

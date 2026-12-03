@@ -23,11 +23,11 @@ import {
   type ProviderListFacts,
 } from "../../application/provider-list-model";
 import type { ProviderSetupView } from "../../application/provider-setup-model";
+import { saveProviderRosterAction } from "../../adapters/actions/provider-setup-actions";
 import {
   clearWorkspaceDefaultProviderAction,
-  saveProviderRosterAction,
   updateProviderProfileAction,
-} from "../../adapters/actions/provider-setup-actions";
+} from "../../adapters/actions/provider-profile-actions";
 import {
   ProviderList,
   profileActionErrorText,
@@ -42,12 +42,14 @@ vi.mock("../../adapters/actions/provider-secret-check-actions", () => ({
   checkProviderRepositorySecretClientAction: vi.fn(),
 }));
 vi.mock("../../adapters/actions/provider-setup-actions", () => ({
-  archiveProviderProfileAction: vi.fn(),
-  clearWorkspaceDefaultProviderAction: vi.fn(),
-  createProviderProfileAction: vi.fn(),
   inheritWorkspaceDefaultProviderAction: vi.fn(),
   saveProviderSetupAction: vi.fn(),
   saveProviderRosterAction: vi.fn(),
+}));
+vi.mock("../../adapters/actions/provider-profile-actions", () => ({
+  archiveProviderProfileAction: vi.fn(),
+  clearWorkspaceDefaultProviderAction: vi.fn(),
+  createProviderProfileAction: vi.fn(),
   updateProviderProfileAction: vi.fn(),
 }));
 const facts = (

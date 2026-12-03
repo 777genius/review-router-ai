@@ -277,14 +277,16 @@ async function mutateCodexSetup(
  * again under its own locks.
  */
 export {
-  archiveProviderProfileAction as archiveProviderProfile,
-  clearWorkspaceDefaultProviderAction as clearWorkspaceDefaultProvider,
-  createProviderProfileAction as createProviderProfile,
   inheritWorkspaceDefaultProviderAction as inheritWorkspaceDefaultProvider,
   saveProviderSetupAction as saveProviderSetup,
   saveProviderRosterAction as saveProviderRoster,
-  updateProviderProfileAction as updateProviderProfile,
 } from "../actions/provider-setup-actions";
+export {
+  archiveProviderProfileAction as archiveProviderProfile,
+  clearWorkspaceDefaultProviderAction as clearWorkspaceDefaultProvider,
+  createProviderProfileAction as createProviderProfile,
+  updateProviderProfileAction as updateProviderProfile,
+} from "../actions/provider-profile-actions";
 
 export type ManagedProviderKeyState = Readonly<{
   connected: boolean;

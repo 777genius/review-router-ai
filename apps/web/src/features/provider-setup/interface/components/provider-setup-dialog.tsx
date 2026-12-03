@@ -105,7 +105,7 @@ import {
   GatewayAccountListStatus,
   GatewayReviewSettingsStatus,
 } from "./gateway-account-status";
-import type { ProviderSetupAssignmentResult } from "../../adapters/actions/provider-setup-actions";
+import type { ProviderSetupAssignmentResult } from "../../application/provider-setup-action-results";
 import {
   CiSecretDelivery,
   ManagedKeyDelivery,

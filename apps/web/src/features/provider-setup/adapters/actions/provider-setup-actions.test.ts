@@ -153,13 +153,13 @@ vi.mock("@reviewrouter/features-review-config", async (importOriginal) => ({
   setWorkspaceDefaultProvider: mocks.setDefault,
 }));
 
+import { saveProviderSetupAction } from "./provider-setup-actions";
 import {
   archiveProviderProfileAction,
   clearWorkspaceDefaultProviderAction,
   createProviderProfileAction,
-  saveProviderSetupAction,
   updateProviderProfileAction,
-} from "./provider-setup-actions";
+} from "./provider-profile-actions";
 
 const member = {
   userId: "user_member",

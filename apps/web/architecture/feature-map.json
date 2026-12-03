@@ -6106,6 +6106,36 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/repository/interface/components/review-settings-form.tsx"
+    },
+    "src/features/provider-setup/application/provider-setup-action-results.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/application/provider-setup-action-results.ts"
+    },
+    "src/features/provider-setup/adapters/server/provider-setup-repository-authorization.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/adapters/server/provider-setup-repository-authorization.ts"
+    },
+    "src/features/provider-setup/adapters/server/production-provider-selections.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/adapters/server/production-provider-selections.ts"
+    },
+    "src/features/provider-setup/adapters/server/provider-setup-revalidation.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/adapters/server/provider-setup-revalidation.ts"
+    },
+    "src/features/provider-setup/adapters/actions/provider-profile-actions.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/adapters/actions/provider-profile-actions.ts"
     }
   }
 }

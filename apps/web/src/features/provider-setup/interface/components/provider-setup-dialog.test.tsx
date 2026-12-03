@@ -11,10 +11,10 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProviderSetupView } from "../../application/provider-setup-model";
 import {
-  createProviderProfileAction,
   inheritWorkspaceDefaultProviderAction,
   saveProviderRosterAction,
 } from "../../adapters/actions/provider-setup-actions";
+import { createProviderProfileAction } from "../../adapters/actions/provider-profile-actions";
 import {
   ProviderSetupDialog,
   type ProviderSetupDialogProps,
@@ -48,9 +48,11 @@ vi.mock("../../adapters/actions/provider-secret-check-actions", () => ({
   })),
 }));
 vi.mock("../../adapters/actions/provider-setup-actions", () => ({
-  createProviderProfileAction: vi.fn(),
   inheritWorkspaceDefaultProviderAction: vi.fn(),
   saveProviderRosterAction: vi.fn(),
+}));
+vi.mock("../../adapters/actions/provider-profile-actions", () => ({
+  createProviderProfileAction: vi.fn(),
 }));
 vi.stubGlobal(
   "ResizeObserver",

@@ -49,7 +49,7 @@ import {
   useProviderModelCatalogs,
 } from "../../../account-gateway/ui";
 import { ProviderAuthLogoFrame } from "../../../provider-catalog/ui";
-import type { ProviderProfileActionResult } from "../../adapters/actions/provider-setup-actions";
+import type { ProviderProfileActionResult } from "../../application/provider-setup-action-results";
 import { ManagedKeyRotationDialog } from "./managed-key-rotation-dialog";
 import { ProviderModelPicker } from "./provider-model-fields";
 import {

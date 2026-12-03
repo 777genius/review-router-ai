@@ -22,11 +22,13 @@ vi.mock("../../adapters/actions/provider-secret-check-actions", () => ({
   checkProviderRepositorySecretClientAction: vi.fn(),
 }));
 vi.mock("../../adapters/actions/provider-setup-actions", () => ({
+  inheritWorkspaceDefaultProviderAction: vi.fn(),
+  saveProviderSetupAction: vi.fn(),
+}));
+vi.mock("../../adapters/actions/provider-profile-actions", () => ({
   archiveProviderProfileAction: vi.fn(),
   clearWorkspaceDefaultProviderAction: vi.fn(),
   createProviderProfileAction: vi.fn(),
-  inheritWorkspaceDefaultProviderAction: vi.fn(),
-  saveProviderSetupAction: vi.fn(),
   updateProviderProfileAction: vi.fn(),
 }));
 let fetchMock: ReturnType<typeof vi.fn>;

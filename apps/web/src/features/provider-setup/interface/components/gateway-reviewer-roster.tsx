@@ -9,10 +9,8 @@ import {
   type ReviewProviderMode,
 } from "@reviewrouter/features-review-config/review-configuration";
 import type { ReviewProviderSelection } from "@reviewrouter/features-review-config/review-policy-document";
-import type {
-  ProviderRosterSaveRequest,
-  ProviderSetupAssignmentResult,
-} from "../../adapters/actions/provider-setup-actions";
+import type { ProviderRosterSaveRequest } from "../../adapters/actions/provider-setup-actions";
+import type { ProviderSetupAssignmentResult } from "../../application/provider-setup-action-results";
 import { gatewayProviderModelOptions } from "../../application/provider-model-options";
 import {
   providerSetupDenialText,
