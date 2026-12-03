@@ -6340,6 +6340,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/account-gateway/adapters/server/personal-canonical-operation-model.ts"
+    },
+    "src/features/provider-setup/interface/components/gateway-reviewer-roster-model.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/interface/components/gateway-reviewer-roster-model.ts"
     }
   }
 }
