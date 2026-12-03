@@ -1889,6 +1889,12 @@
       "kind": "module",
       "target": "src/features/auth/application/csv-env.ts"
     },
+    "src/features/auth/interface/components/sign-in-page.tsx": {
+      "feature": "auth",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/auth/interface/components/sign-in-page.tsx"
+    },
     "src/features/codex-oauth-rotating/adapters/actions/provider-secret-setup-actions.ts": {
       "feature": "codex-oauth-rotating",
       "sub": null,
