@@ -115,16 +115,25 @@ vi.mock("../../src/server/codex-rotating-workflow-activation", () => ({
   activateConfirmedCodexNamespaceAfterWorkflowMerge:
     mocks.activateConfirmedCodexNamespaceAfterWorkflowMerge,
 }));
-vi.mock("../../src/server/hosted-pool-workflow-activation", () => ({
-  activateConfirmedHostedPoolBindingAfterWorkflowMerge: vi.fn(),
-}));
-vi.mock("../../src/server/hosted-pool-dashboard", () => ({
-  changeHostedRepositorySessionSource:
-    mocks.changeHostedRepositorySessionSource,
-}));
-vi.mock("../../src/server/prisma-hosted-pool-mutations", () => ({
-  createPrismaHostedPoolDashboardMutationPort: vi.fn(),
-}));
+vi.mock(
+  "../../src/features/hosted-account-pool/adapters/server/hosted-pool-workflow-activation",
+  () => ({
+    activateConfirmedHostedPoolBindingAfterWorkflowMerge: vi.fn(),
+  }),
+);
+vi.mock(
+  "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+  () => ({
+    changeHostedRepositorySessionSource:
+      mocks.changeHostedRepositorySessionSource,
+  }),
+);
+vi.mock(
+  "../../src/features/hosted-account-pool/adapters/server/prisma-hosted-pool-mutations",
+  () => ({
+    createPrismaHostedPoolDashboardMutationPort: vi.fn(),
+  }),
+);
 vi.mock(
   "../../src/features/workflow-provisioning/adapters/server/workflow-public-api-url",
   () => ({

@@ -2,8 +2,8 @@ import type React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createNoIndexPageMetadata } from "../../../src/features/site-identity/application/seo";
-import { HostedPoolPreviewClient } from "../hosted-pool-preview-client";
-import { resolveHostedPoolPreviewScenario } from "../hosted-pool-preview-fixtures";
+import { HostedPoolPreviewClient } from "../../../src/features/hosted-account-pool/interface/components/hosted-pool-preview-client";
+import { resolveHostedPoolPreviewScenario } from "../../../src/features/hosted-account-pool/application/hosted-pool-preview-fixtures";
 
 export const dynamic = "force-dynamic";
 

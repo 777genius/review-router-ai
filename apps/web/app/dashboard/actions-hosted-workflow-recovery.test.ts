@@ -79,7 +79,10 @@ vi.mock(
 );
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
-vi.mock("../../src/server/hosted-pool-dashboard", () => ({}));
+vi.mock(
+  "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+  () => ({}),
+);
 vi.mock("../../src/platform/database/prisma", () => ({
   getPrisma: mocks.getPrisma,
   getCodexEffectAuthorityPrisma: mocks.getPrisma,
@@ -153,99 +156,102 @@ vi.mock(
 // Extract the unchanged production source-switch chain without constructing
 // account, credential or KMS adapters. Only that construction boundary is fake;
 // the dashboard method, use case, Prisma adapters and configuration writes run.
-vi.mock("../../src/server/prisma-hosted-pool-mutations", async () => {
-  const { readFileSync } = await import("node:fs");
-  const { compileProductionDeclarations } =
-    await import("./actions-hosted-workflow-recovery.test-support");
-  const configuration = await import("@reviewrouter/features-review-config");
-  const { switchRepositoryConfigurationAuthMode } =
-    await import("@reviewrouter/features-workflow-provisioning/composition");
-  const identifiers =
-    await import("../../../../packages/features/hosted-account-pool/src/domain/identifiers");
-  const useCase =
-    await import("../../../../packages/features/hosted-account-pool/src/application/use-cases/switch-repository-auth-mode");
-  function evaluate(
-    source: string,
-    dependencies: Record<string, unknown>,
-    names: string[],
-  ) {
-    const js = compileProductionDeclarations(source, names);
-    const exports = {};
-    const module = { exports };
-    return new Function(
-      "exports",
-      "module",
-      ...Object.keys(dependencies),
-      js + `\nreturn { ${names.join(", ")} };`,
-    )(exports, module, ...Object.values(dependencies));
-  }
-  const adapters = evaluate(
-    readFileSync(
+vi.mock(
+  "../../src/features/hosted-account-pool/adapters/server/prisma-hosted-pool-mutations",
+  async () => {
+    const { readFileSync } = await import("node:fs");
+    const { compileProductionDeclarations } =
+      await import("./actions-hosted-workflow-recovery.test-support");
+    const configuration = await import("@reviewrouter/features-review-config");
+    const { switchRepositoryConfigurationAuthMode } =
+      await import("@reviewrouter/features-workflow-provisioning/composition");
+    const identifiers =
+      await import("../../../../packages/features/hosted-account-pool/src/domain/identifiers");
+    const useCase =
+      await import("../../../../packages/features/hosted-account-pool/src/application/use-cases/switch-repository-auth-mode");
+    function evaluate(
+      source: string,
+      dependencies: Record<string, unknown>,
+      names: string[],
+    ) {
+      const js = compileProductionDeclarations(source, names);
+      const exports = {};
+      const module = { exports };
+      return new Function(
+        "exports",
+        "module",
+        ...Object.keys(dependencies),
+        js + `\nreturn { ${names.join(", ")} };`,
+      )(exports, module, ...Object.values(dependencies));
+    }
+    const adapters = evaluate(
+      readFileSync(
+        new URL(
+          "../../../../packages/features/hosted-account-pool/src/infrastructure/prisma/prisma-hosted-account-pool-adapters.ts",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+      identifiers,
+      [
+        "PrismaHostedPoolBindingRepository",
+        "PrismaRepositoryAuthModeSwitch",
+        "isEligibleRepository",
+        "restoreBinding",
+        "bindingStatus",
+        "toSafeNumber",
+        "ConfigurationAuthorityRejectedError",
+        "isPrismaErrorCode",
+      ],
+    );
+    const source = readFileSync(
       new URL(
-        "../../../../packages/features/hosted-account-pool/src/infrastructure/prisma/prisma-hosted-account-pool-adapters.ts",
+        "../../src/features/hosted-account-pool/adapters/server/prisma-hosted-pool-mutations.ts",
         import.meta.url,
       ),
       "utf8",
-    ),
-    identifiers,
-    [
-      "PrismaHostedPoolBindingRepository",
-      "PrismaRepositoryAuthModeSwitch",
-      "isEligibleRepository",
-      "restoreBinding",
-      "bindingStatus",
-      "toSafeNumber",
-      "ConfigurationAuthorityRejectedError",
-      "isPrismaErrorCode",
-    ],
-  );
-  const source = readFileSync(
-    new URL(
-      "../../src/server/prisma-hosted-pool-mutations.ts",
-      import.meta.url,
-    ),
-    "utf8",
-  );
-  const start = source.indexOf("  const createAdapters = () => {");
-  const end = source.indexOf("\n\n  return {", start);
-  if (start < 0 || end < 0)
-    throw new Error("production_factory_boundary_missing");
-  const real = evaluate(
-    source.slice(0, start) +
-      "  const createAdapters = () => constructAdapters(input.prisma, createRepositoryConfigurationAuthority());" +
-      source.slice(end),
-    {
-      ...configuration,
-      ...identifiers,
-      ...useCase,
-      switchRepositoryConfigurationAuthMode,
-      constructAdapters: (prisma: unknown, authority: unknown) => ({
-        bindings: new adapters.PrismaHostedPoolBindingRepository(prisma),
-        authModeSwitch: new adapters.PrismaRepositoryAuthModeSwitch(
-          prisma,
-          authority,
-        ),
-      }),
-    },
-    [
-      "createPrismaHostedPoolDashboardMutationPort",
-      "createRepositoryConfigurationAuthority",
-      "switchRepositoryConfigurationAuthMode",
-    ],
-  );
-  mocks.switchConfiguration.mockImplementation(
-    real.switchRepositoryConfigurationAuthMode,
-  );
-  return {
-    ...real,
-    switchRepositoryConfigurationAuthMode: mocks.switchConfiguration,
-    createPrismaHostedPoolDashboardMutationPort: (input: unknown) => {
-      const port = real.createPrismaHostedPoolDashboardMutationPort(input);
-      mocks.setRepositorySource.mockImplementation(port.setRepositorySource);
-      return { ...port, setRepositorySource: mocks.setRepositorySource };
-    },
-  };
-});
+    );
+    const start = source.indexOf("  const createAdapters = () => {");
+    const end = source.indexOf("\n\n  return {", start);
+    if (start < 0 || end < 0)
+      throw new Error("production_factory_boundary_missing");
+    const real = evaluate(
+      source.slice(0, start) +
+        "  const createAdapters = () => constructAdapters(input.prisma, createRepositoryConfigurationAuthority());" +
+        source.slice(end),
+      {
+        ...configuration,
+        ...identifiers,
+        ...useCase,
+        switchRepositoryConfigurationAuthMode,
+        constructAdapters: (prisma: unknown, authority: unknown) => ({
+          bindings: new adapters.PrismaHostedPoolBindingRepository(prisma),
+          authModeSwitch: new adapters.PrismaRepositoryAuthModeSwitch(
+            prisma,
+            authority,
+          ),
+        }),
+      },
+      [
+        "createPrismaHostedPoolDashboardMutationPort",
+        "createRepositoryConfigurationAuthority",
+        "switchRepositoryConfigurationAuthMode",
+      ],
+    );
+    mocks.switchConfiguration.mockImplementation(
+      real.switchRepositoryConfigurationAuthMode,
+    );
+    return {
+      ...real,
+      switchRepositoryConfigurationAuthMode: mocks.switchConfiguration,
+      createPrismaHostedPoolDashboardMutationPort: (input: unknown) => {
+        const port = real.createPrismaHostedPoolDashboardMutationPort(input);
+        mocks.setRepositorySource.mockImplementation(port.setRepositorySource);
+        return { ...port, setRepositorySource: mocks.setRepositorySource };
+      },
+    };
+  },
+);
 import { fingerprintDatabaseRecoveryWitness } from "@reviewrouter/features-provider-setup";
 
 import { confirmSetupPullRequestMergedClientAction } from "./actions";

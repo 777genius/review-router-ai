@@ -229,8 +229,8 @@ import type { RepositoryScanSnapshot } from "../../src/features/repository/appli
 import {
   HostedPoolSettingsPanel,
   RepositorySessionSourceSelector,
-} from "./hosted-pool-settings";
-import { loadHostedPoolDashboardView } from "../../src/server/hosted-pool-dashboard";
+} from "../../src/features/hosted-account-pool/interface/components/hosted-pool-settings";
+import { loadHostedPoolDashboardView } from "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard";
 import {
   buildInstallationSettingsUrl,
   dashboardErrorText,

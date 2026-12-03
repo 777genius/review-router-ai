@@ -222,10 +222,13 @@ vi.mock(
     }) => <section>Your accounts; Accounts in {workspaceName}</section>,
   }),
 );
-vi.mock("../../../../../app/dashboard/hosted-pool-settings", () => ({
-  HostedPoolSettingsPanel: () => <section>Hosted pool accounts</section>,
-  RepositorySessionSourceSelector: () => null,
-}));
+vi.mock(
+  "../../../hosted-account-pool/interface/components/hosted-pool-settings",
+  () => ({
+    HostedPoolSettingsPanel: () => <section>Hosted pool accounts</section>,
+    RepositorySessionSourceSelector: () => null,
+  }),
+);
 vi.mock("../../../../../app/dashboard/actions", () => ({
   importHostedPoolAccountClientAction: vi.fn(),
   startHostedPoolDeviceLoginClientAction: vi.fn(),
@@ -301,9 +304,12 @@ vi.mock(
     getProviderModelCatalogs: vi.fn(async () => []),
   }),
 );
-vi.mock("../../../../server/hosted-pool-dashboard", () => ({
-  loadHostedPoolDashboardView: fixtures.spies.hostedPool,
-}));
+vi.mock(
+  "../../../hosted-account-pool/adapters/server/hosted-pool-dashboard",
+  () => ({
+    loadHostedPoolDashboardView: fixtures.spies.hostedPool,
+  }),
+);
 vi.mock("@reviewrouter/platform-config", () => ({
   isHostedCodexPoolEnabled: () => true,
   requireReviewRouterDatabaseRecoveryWitness: () => "test-witness",

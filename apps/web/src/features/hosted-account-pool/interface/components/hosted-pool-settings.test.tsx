@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HostedPoolSettingsPanel } from "./hosted-pool-settings";
-import type { HostedPoolDashboardView } from "../../src/server/hosted-pool-dashboard";
+import type { HostedPoolDashboardView } from "../../adapters/server/hosted-pool-dashboard";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),

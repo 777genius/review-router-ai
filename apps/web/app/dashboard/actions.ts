@@ -144,7 +144,7 @@ import {
 import { resolveWorkflowPublicApiUrl } from "../../src/features/workflow-provisioning/adapters/server/workflow-public-api-url";
 import { isWorkflowSetupAlreadyCurrent } from "../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness";
 import { activateConfirmedCodexNamespaceAfterWorkflowMerge } from "../../src/server/codex-rotating-workflow-activation";
-import { activateConfirmedHostedPoolBindingAfterWorkflowMerge } from "../../src/server/hosted-pool-workflow-activation";
+import { activateConfirmedHostedPoolBindingAfterWorkflowMerge } from "../../src/features/hosted-account-pool/adapters/server/hosted-pool-workflow-activation";
 import { PrismaCodexRotatingSetupReadiness } from "@reviewrouter/features-provider-setup/composition";
 import { PrismaCodexRotatingWorkflowNamespace } from "@reviewrouter/features-provider-setup/composition";
 import type {
@@ -188,8 +188,8 @@ import {
   type HostedPoolDashboardMutationDependencies,
   type HostedPoolDeviceLoginDependencies,
   type HostedSessionSource,
-} from "../../src/server/hosted-pool-dashboard";
-import { createPrismaHostedPoolDashboardMutationPort } from "../../src/server/prisma-hosted-pool-mutations";
+} from "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard";
+import { createPrismaHostedPoolDashboardMutationPort } from "../../src/features/hosted-account-pool/adapters/server/prisma-hosted-pool-mutations";
 import {
   assertCodexRotatingOAuthRepositoryAllowed,
   assertCodexRotatingReviewConfigAllowed,

@@ -1,22 +1,22 @@
 "use client";
 
-import { DashboardCollapsibleShell } from "../../src/features/dashboard-shell/interface/components/dashboard-collapsible-shell";
+import { DashboardCollapsibleShell } from "../../../dashboard-shell/interface/components/dashboard-collapsible-shell";
 import {
   DASHBOARD_SECTIONS,
   dashboardSectionHref,
   dashboardSectionMeta,
-} from "../../src/features/dashboard-navigation/application/dashboard-section";
+} from "../../../dashboard-navigation/application/dashboard-section";
 import {
   DashboardSectionCompactNav,
   DashboardSectionTabs,
-} from "../../src/features/dashboard-navigation/interface/components/dashboard-section-tabs";
+} from "../../../dashboard-navigation/interface/components/dashboard-section-tabs";
 import { HostedPoolSettingsPanel } from "./hosted-pool-settings";
 import { HostedSessionEncryptionBadge } from "./hosted-session-encryption-mark";
 import {
   buildHostedPoolPreviewFlight,
   buildHostedPoolPreviewView,
   type HostedPoolPreviewScenario,
-} from "./hosted-pool-preview-fixtures";
+} from "../../application/hosted-pool-preview-fixtures";
 
 const noopAction = async () => ({ params: {} });
 
