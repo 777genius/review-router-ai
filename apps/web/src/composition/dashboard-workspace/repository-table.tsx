@@ -1,6 +1,6 @@
 import { isGatewayReviewV2RepositoryReady } from "../../features/account-gateway/server";
 import { RepositorySkillsDialog } from "../../features/review-skills/ui";
-import type { ContextConnectionMetadata } from "@reviewrouter/features-review-context-tools";
+import { ReviewPauseControl } from "../../features/provider-setup/ui";
 import { Badge } from "@reviewrouter/ui";
 import {
   RepositoryNameLink,
@@ -18,15 +18,12 @@ import {
 import {
   defaultWorkspaceReviewPolicy,
   effectiveReviewSettings,
-  type WorkspaceReviewPolicy,
 } from "@reviewrouter/features-review-config";
 import {
   buildRepositorySearchText,
   repositorySourceUrl,
 } from "../../features/repository/server";
 import {
-  type DashboardReadinessRepository,
-  type DashboardRepositoryReadiness,
   ProviderLine,
   type ProviderLineSummary,
   BulkProviderSetupAction,
@@ -41,32 +38,24 @@ import {
   isRepositoryAvailableForSetup,
   repositoryMatchesSetupFilter,
   tokenizeRepositorySearch,
-  type RepositorySetupFilter,
   repositoryWorkflowUpdateCopy,
   repositoryWorkflowVerificationCopy,
   safeGitHubDashboardLink,
 } from "../../features/repository/public";
 import { PROVIDER_SETUP_MAX_REPOSITORIES } from "../../features/provider-setup/public";
 import { RepositorySessionSourceSelector } from "../../features/hosted-account-pool/ui";
-import {
-  latestInstallationPerAccount,
-  type DashboardWorkspace,
-} from "../../features/source-connections/public";
+import { latestInstallationPerAccount } from "../../features/source-connections/public";
 import { SourceProviderLogo } from "../../features/provider-catalog/ui";
-import {
-  type DashboardWorkspaceData,
-  repositorySettingsOverrides,
-} from "./dashboard-workspace-data";
+import { repositorySettingsOverrides } from "./dashboard-workspace-data";
 import { repositoryProviderContext } from "./workspace-provider-summaries";
-import {
-  type ProviderDialogProps,
-  RepositorySetupProgressPanel,
-} from "./repository-setup-progress";
+import { RepositorySetupProgressPanel } from "./repository-setup-progress";
+import type { RepositoryTableProps } from "./repository-table-props";
 import { RepositoryListEmptyState } from "./repository-list-empty-state";
 
 const MAX_RENDERED_REPOSITORY_ROWS = 24;
 
 export function RepositoryTable({
+  workspacePaused,
   workspace,
   repositoryReadiness,
   health,
@@ -89,36 +78,7 @@ export function RepositoryTable({
   repositoryScan,
   expectRepositoryScan,
   activeInstallations,
-}: {
-  readonly workspace: DashboardWorkspace;
-  readonly repositoryReadiness: readonly DashboardRepositoryReadiness<
-    DashboardWorkspaceData["repositories"][number] &
-      DashboardReadinessRepository
-  >[];
-  readonly health: DashboardWorkspaceData["health"];
-  readonly provisioning: DashboardWorkspaceData["provisioning"];
-  readonly repositoryConfigs: DashboardWorkspaceData["repositoryConfigs"];
-  readonly providerSummaries: ReadonlyMap<string, ProviderLineSummary>;
-  readonly workspacePolicy: WorkspaceReviewPolicy | null;
-  readonly providerDialog: ProviderDialogProps;
-  readonly contextConnections?:
-    | readonly ContextConnectionMetadata[]
-    | undefined;
-  readonly mutationsEnabled: boolean;
-  readonly workspaceKey: string;
-  readonly initialWorkspaceParam: string | null;
-  readonly searchQuery: string;
-  readonly searchFilter: RepositorySetupFilter;
-  readonly selectedRepositoryFullName: string | null;
-  readonly directConfigRepositoryIds: ReadonlySet<string> | null;
-  readonly hostedPool: DashboardWorkspaceData["hostedPool"];
-  readonly hostedPoolMutationsEnabled: boolean;
-  readonly gatewayReadiness: DashboardWorkspaceData["gatewayReadiness"];
-  readonly repositoryScan: DashboardWorkspaceData["repositoryScan"];
-  /** Opened right after a GitHub App install or access change. */
-  readonly expectRepositoryScan: boolean;
-  readonly activeInstallations: DashboardWorkspace["installations"];
-}): React.ReactElement {
+}: RepositoryTableProps): React.ReactElement {
   const repositoryConfigById = new Map(
     repositoryConfigs.map((item) => [item.repositoryId, item] as const),
   );
@@ -521,6 +481,17 @@ export function RepositoryTable({
                           />
                         </div>
                       </div>
+                      {repository.provider === "github" ? (
+                        <ReviewPauseControl
+                          workspaceId={workspace.id}
+                          repositoryId={repository.id}
+                          paused={repository.reviewsPaused === true}
+                          workspacePaused={workspacePaused}
+                          canEdit={
+                            mutationsEnabled && canEditRepositorySettings
+                          }
+                        />
+                      ) : null}
                       <RepositorySetupReadyGate
                         repositoryId={repository.id}
                         currentStep={setupProgressStep}

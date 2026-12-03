@@ -346,7 +346,7 @@ export async function loadDashboardSectionData(
         })
       : false;
   const otherSettings =
-    section === "other"
+    section === "other" || section === "repositories"
       ? {
           ...(await new PrismaWorkspaceReviewSettings(prisma).otherSettings(
             workspace.id,

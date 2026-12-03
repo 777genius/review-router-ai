@@ -1167,6 +1167,7 @@ function sendActionErrorCode(
 }
 
 function statusCodeForActionError(message: string): number {
+  if (message === "reviews_paused") return 409;
   if (
     [
       "review_policy_resave_required",
@@ -1284,6 +1285,7 @@ function statusCodeForActionError(message: string): number {
 }
 
 function safeActionErrorCode(message: string): string {
+  if (message === "reviews_paused") return message;
   if (
     [
       "review_policy_resave_required",
@@ -1433,6 +1435,8 @@ function safeActionErrorCode(message: string): string {
 }
 
 function safeActionErrorMessage(code: string): string {
+  if (code === "reviews_paused")
+    return "Reviews are paused for this workspace or repository.";
   switch (code) {
     case "review_policy_resave_required":
       return "Saved review policy uses a retired or unreadable format. Review and save it explicitly before running reviews.";

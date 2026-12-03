@@ -5,6 +5,7 @@ import {
   ProviderListPreviewClient,
   ProviderSetupPreviewClient,
   WorkspaceOtherSettings,
+  ReviewPauseControl,
   type ProviderListPreviewState,
   type ProviderSetupPreviewState,
 } from "../../features/provider-setup/ui";
@@ -55,7 +56,15 @@ export async function ProviderSetupPreviewPage({
             <WorkspaceOtherSettings
               workspaceId="preview-workspace"
               reviewDraftPullRequests
+              reviewsPaused={param("paused") === "on"}
               providerManagementAdminOnly={adminOnly}
+              canEdit={viewer === "owner"}
+            />
+            <ReviewPauseControl
+              workspaceId="preview-workspace"
+              repositoryId="preview-repository"
+              paused={param("repositoryPaused") === "on"}
+              workspacePaused={param("paused") === "on"}
               canEdit={viewer === "owner"}
             />
           </div>

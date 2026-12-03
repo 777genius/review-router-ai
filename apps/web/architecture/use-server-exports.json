@@ -81,6 +81,7 @@
     "saveProviderSetupAction",
     "saveRepositoryReviewConfigAction",
     "saveRepositoryReviewConfigClientAction",
+    "saveReviewPauseClientAction",
     "saveWorkspaceAccessRightsClientAction",
     "saveWorkspaceMemorySettingsClientAction",
     "saveWorkspaceOtherSettingsClientAction",

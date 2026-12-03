@@ -1,14 +1,15 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { redirect } from "next/navigation";
 import { existsSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  DashboardWorkspaceLayout,
   DashboardWorkspacePage,
   DashboardSectionContent,
   listDashboardRepositoryAccess,
   WorkspaceCard,
 } from "./dashboard-workspace-page";
+import { DashboardWorkspaceLayout } from "./dashboard-workspace-layout";
 import { loadDashboardSectionData } from "./dashboard-section-data";
 import type { EffectiveReviewConfiguration } from "@reviewrouter/features-review-config";
 
@@ -390,11 +391,15 @@ vi.mock(
 );
 vi.mock(
   "../../features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
-  () => ({
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("../../features/hosted-account-pool/adapters/server/hosted-pool-dashboard")
+    >()),
     loadHostedPoolDashboardView: fixtures.spies.hostedPool,
   }),
 );
-vi.mock("@reviewrouter/platform-config", () => ({
+vi.mock("@reviewrouter/platform-config", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@reviewrouter/platform-config")>()),
   isHostedCodexPoolEnabled: () => true,
   requireReviewRouterDatabaseRecoveryWitness: () => "test-witness",
   resolveReviewRouterActionRef: () => "test-sha",
@@ -450,31 +455,30 @@ vi.mock("@reviewrouter/features-org-ruleset-provisioning", () => ({
     findByWorkspaceId = fixtures.spies.ruleset;
   },
 }));
-vi.mock("@reviewrouter/features-workflow-provisioning/composition", () => ({
-  PrismaWorkflowProvisioningQuery: fixtures.EmptyStore,
-}));
-vi.mock("@reviewrouter/features-workflow-provisioning", () => ({
-  listRepositoryWorkflowProvisioning: fixtures.spies.provisioning,
-}));
+vi.mock(
+  "@reviewrouter/features-workflow-provisioning/composition",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@reviewrouter/features-workflow-provisioning/composition")
+    >()),
+    PrismaWorkflowProvisioningQuery: fixtures.EmptyStore,
+  }),
+);
+vi.mock(
+  "@reviewrouter/features-workflow-provisioning",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@reviewrouter/features-workflow-provisioning")
+    >()),
+    listRepositoryWorkflowProvisioning: fixtures.spies.provisioning,
+  }),
+);
 vi.mock("@reviewrouter/features-audit-log/composition", () => ({
   PrismaAuditLogRepository: fixtures.EmptyStore,
 }));
 vi.mock("@reviewrouter/features-hosted-account-pool", () => ({
   PrismaHostedPoolQuery: fixtures.EmptyStore,
 }));
-vi.mock("@reviewrouter/features-provider-setup", async (importOriginal) => {
-  // The provider-setup and codex-oauth-rotating server surfaces load route
-  // handlers that build their request schemas at load time.
-  const actual =
-    await importOriginal<
-      typeof import("@reviewrouter/features-provider-setup")
-    >();
-  return {
-    providerApiKeyProviderSchema: actual.providerApiKeyProviderSchema,
-    codexRotatingSetupRecoveryRequestIdSchema:
-      actual.codexRotatingSetupRecoveryRequestIdSchema,
-  };
-});
 vi.mock("@reviewrouter/features-memory", async (importOriginal) => ({
   MemoryKnowledgeError: (
     await importOriginal<typeof import("@reviewrouter/features-memory")>()
@@ -1280,6 +1284,54 @@ describe("dashboard server loading boundaries", () => {
       expect(html).toContain("Manage providers and workspace default");
       expect(html).toContain("/dashboard?section=providers&amp;workspace=acme");
       expect(html).not.toContain("Choose a provider");
+    },
+  );
+
+  it.each(["github", "gitlab"] as const)(
+    "offers repository review pause only for supported GitHub repositories: %s",
+    async (provider) => {
+      spies.audit.mockResolvedValueOnce({
+        reviewSchedulingPauses: [{ paused: true }],
+      } as never);
+      const loaded = await loadDashboardSectionData(
+        workspace,
+        "repositories",
+        access,
+      );
+      expect(loaded.reviewsPaused).toBe(true);
+      const repository = loaded.repositories[0]!;
+      const html = renderToStaticMarkup(
+        <QueryClientProvider client={new QueryClient()}>
+          <WorkspaceCard
+            data={{
+              ...loaded,
+              repositories: [
+                {
+                  ...repository,
+                  provider,
+                  name: "test",
+                  setupStatus: "not_configured",
+                  sourceBaseUrl:
+                    provider === "gitlab"
+                      ? "https://gitlab.com"
+                      : "https://github.com",
+                },
+              ],
+            }}
+            mutationsEnabled
+            selectedSection="repositories"
+            params={{}}
+            repositoryAccess={access}
+            workspaceKey="acme"
+            appInstallUrl={null}
+            modelOptions={[]}
+          />
+        </QueryClientProvider>,
+      );
+      expect(
+        html.includes('aria-label="Pause reviews for this repository"'),
+      ).toBe(provider === "github");
+      expect(html).toContain(repository.fullName);
     },
   );
 

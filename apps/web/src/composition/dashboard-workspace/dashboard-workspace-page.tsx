@@ -36,7 +36,6 @@ import {
   reviewProviderModeOf,
 } from "@reviewrouter/features-review-config";
 import {
-  loadDashboardBaseShellData,
   loadDashboardShellData,
   WorkspaceSourceConnectionPanel,
 } from "../../features/dashboard-workspace/server";
@@ -112,11 +111,8 @@ import {
   type DashboardWorkspaceSummary,
 } from "../../features/source-connections/public";
 
-import { Suspense, type ReactNode } from "react";
-import {
-  DashboardShell,
-  DashboardShellSnapshot,
-} from "../../features/dashboard-shell/server";
+import { Suspense } from "react";
+import { DashboardShellSnapshot } from "../../features/dashboard-shell/server";
 import { DashboardSectionLoading } from "../../features/dashboard-shell/ui";
 import {
   type GatewayAgentProfileOption,
@@ -155,26 +151,6 @@ export type DashboardWorkspacePageProps = {
     | undefined;
   readonly forcedSection?: DashboardSection | undefined;
 };
-
-export async function DashboardWorkspaceLayout({
-  children,
-}: {
-  readonly children: ReactNode;
-}): Promise<React.ReactElement> {
-  const { workspaces, mutationStatus } = await loadDashboardBaseShellData();
-  return (
-    <DashboardShell
-      workspaces={workspaces}
-      appInstallUrl={getGitHubAppInstallUrl()}
-      fallbackUser={{
-        githubLogin: mutationStatus.sourceLogin,
-        githubAvatarUrl: mutationStatus.sourceAvatarUrl,
-      }}
-    >
-      {children}
-    </DashboardShell>
-  );
-}
 
 export async function DashboardWorkspacePage({
   searchParams,
@@ -702,6 +678,7 @@ export function WorkspaceCard({
         <DashboardSectionHeader selectedSection="other" />
         <WorkspaceOtherSettings
           workspaceId={workspace.id}
+          reviewsPaused={data.reviewsPaused === true}
           reviewDraftPullRequests={data.reviewDraftPullRequests === true}
           providerManagementAdminOnly={
             data.providerManagementAdminOnly === true
@@ -902,6 +879,7 @@ export function WorkspaceCard({
               workspaceProviderStep
             )}
             <RepositoryTable
+              workspacePaused={data.reviewsPaused === true}
               workspace={workspace}
               repositoryReadiness={repositoryReadiness}
               health={health}

@@ -58,6 +58,7 @@ export type DashboardWorkspaceData = {
   /** Active workspace providers by ID, for naming selections. */
   providerProfiles: ReadonlyMap<string, WorkspaceProviderProfile>;
   reviewDraftPullRequests?: boolean;
+  reviewsPaused?: boolean;
   /** Access rights: only owners and admins manage providers. */
   providerManagementAdminOnly?: boolean;
   canEditOtherSettings?: boolean;

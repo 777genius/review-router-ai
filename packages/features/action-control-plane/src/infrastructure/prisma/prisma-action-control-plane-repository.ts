@@ -46,8 +46,13 @@ export class PrismaActionControlPlaneRepository implements ActionControlPlaneRep
         fullName: true,
         owner: true,
         selected: true,
+        reviewSchedulingPause: { select: { paused: true } },
         workspace: {
           select: {
+            reviewSchedulingPauses: {
+              where: { scopeKey: "workspace" },
+              select: { paused: true },
+            },
             orgRulesets: {
               where: { status: "configured" },
               select: {
@@ -112,6 +117,11 @@ export class PrismaActionControlPlaneRepository implements ActionControlPlaneRep
           }
         : {}),
       selected: repository.selected,
+      reviewSchedulingAvailable:
+        repository.workspace.reviewSchedulingPauses?.length === 1,
+      reviewsPaused:
+        repository.reviewSchedulingPause?.paused === true ||
+        repository.workspace.reviewSchedulingPauses?.[0]?.paused === true,
       trustedWorkflowRefs: [
         ...repository.workspace.orgRulesets
           .filter((ruleset) => {

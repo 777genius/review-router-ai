@@ -6005,7 +6005,7 @@
       "kind": "composition",
       "target": "src/composition/dashboard-workspace/repository-access-refresh.tsx"
     },
-    "src/composition/dashboard-workspace/repository-list-empty-state.tsx": {
+    "app/dashboard/repository-list-empty-state.tsx": {
       "feature": null,
       "sub": null,
       "kind": "composition",
@@ -6448,6 +6448,36 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/account-gateway/adapters/server/disabled-personal-accounts-adapter.ts"
+    },
+    "app/dashboard/review-pause-actions.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/adapters/actions/review-pause-actions.ts"
+    },
+    "app/dashboard/review-pause-actions.test.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/provider-setup/adapters/actions/review-pause-actions.test.ts"
+    },
+    "app/dashboard/review-pause-control.tsx": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/interface/components/review-pause-control.tsx"
+    },
+    "src/composition/dashboard-workspace/dashboard-workspace-layout.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/dashboard-workspace-layout.tsx"
+    },
+    "src/composition/dashboard-workspace/repository-table-props.ts": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/repository-table-props.ts"
     }
   }
 }

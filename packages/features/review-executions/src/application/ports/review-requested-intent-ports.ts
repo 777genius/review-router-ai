@@ -31,6 +31,7 @@ export enum ReviewRequestedClaimStatus {
   Busy = "busy",
   Missing = "missing",
   StaleClaim = "stale_claim",
+  SchedulingUnavailable = "scheduling_unavailable",
 }
 
 export enum ReviewRequestedTransitionStatus {

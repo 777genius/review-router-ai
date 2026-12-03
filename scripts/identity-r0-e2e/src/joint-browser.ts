@@ -33,7 +33,13 @@ import {
   readJson,
   assertNoSessionCookie,
 } from "./actual-web-protocol.ts";
-import { command, start, type OwnedProcess } from "./process.ts";
+import {
+  command,
+  ownedProcessStopFacts,
+  start,
+  type OwnedProcess,
+  type OwnedProcessStopFacts,
+} from "./process.ts";
 import type { SocialBrowserOrigins } from "./actual-web-social-fixture.ts";
 import {
   jointBrokerOrigins,
@@ -52,6 +58,10 @@ import {
   assertJointOwners,
   type JointProvider,
 } from "./joint-state.ts";
+
+type JointBrowserFailure = ReturnType<typeof actualWebFailure> & {
+  readonly processStop?: OwnedProcessStopFacts;
+};
 
 async function gettokCookie(context: BrowserContext): Promise<string> {
   const matches = (await context.cookies(jointGetTokOrigin)).filter(
@@ -290,11 +300,15 @@ async function run(): Promise<void> {
   process.once("SIGTERM", interrupt);
   const signal = controller.signal;
   const completed: string[] = [];
-  const cleanup: { service: string; passed: boolean }[] = [];
+  const cleanup: {
+    service: string;
+    passed: boolean;
+    failure?: JointBrowserFailure;
+  }[] = [];
   const failures: unknown[] = [];
   let worker: OwnedProcess | undefined;
   let stage = "browser-start";
-  let primary: ReturnType<typeof actualWebFailure> | undefined;
+  let primary: JointBrowserFailure | undefined;
   let observations:
     | ReturnType<
         Awaited<ReturnType<typeof openActualWebContext>>["observations"]
@@ -751,10 +765,18 @@ async function run(): Promise<void> {
       ["ReviewRouter-observer", () => database.end()],
       ["GetTok-observer", () => gettok.end()],
     ] as const) {
-      const settled = await Promise.allSettled([close()]);
-      const passed = settled[0]?.status === "fulfilled";
-      cleanup.push({ service, passed });
-      if (!passed) primary ??= { stage: "cleanup", errorClass: "Error" };
+      const [outcome] = await Promise.allSettled([close()]);
+      if (outcome.status === "fulfilled") {
+        cleanup.push({ service, passed: true });
+        continue;
+      }
+      const processStop = ownedProcessStopFacts(outcome.reason);
+      const failure = {
+        ...actualWebFailure("cleanup", outcome.reason),
+        ...(processStop === undefined ? {} : { processStop }),
+      };
+      cleanup.push({ service, passed: false, failure });
+      primary ??= failure;
     }
     observations = owner?.observations();
     clearTimeout(timer);
