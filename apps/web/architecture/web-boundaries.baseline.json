@@ -183,12 +183,6 @@
     },
     {
       "rule": "own-layer",
-      "from": "account-gateway",
-      "to": "account-gateway",
-      "count": 1
-    },
-    {
-      "rule": "own-layer",
       "from": "account-gateway/lifecycle",
       "to": "account-gateway/lifecycle",
       "count": 1
@@ -197,42 +191,6 @@
       "rule": "own-layer",
       "from": "account-gateway/native",
       "to": "account-gateway/native",
-      "count": 1
-    },
-    {
-      "rule": "own-layer",
-      "from": "context-tools",
-      "to": "context-tools",
-      "count": 2
-    },
-    {
-      "rule": "own-layer",
-      "from": "provider-usage",
-      "to": "provider-usage",
-      "count": 1
-    },
-    {
-      "rule": "own-layer",
-      "from": "review-history",
-      "to": "review-history",
-      "count": 1
-    },
-    {
-      "rule": "own-layer",
-      "from": "review-skills",
-      "to": "review-skills",
-      "count": 1
-    },
-    {
-      "rule": "own-layer",
-      "from": "review-statistics",
-      "to": "review-statistics",
-      "count": 1
-    },
-    {
-      "rule": "own-layer",
-      "from": "source-connections",
-      "to": "source-connections",
       "count": 1
     }
   ]

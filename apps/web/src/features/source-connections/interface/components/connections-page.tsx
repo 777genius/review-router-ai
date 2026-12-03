@@ -5,10 +5,10 @@ import {
   getDashboardMutationStatus,
   getDashboardSignedInActor,
 } from "../../../workspace-access/server";
-import { getGitHubAppInstallUrl } from "../../adapters/server/github-app-install-url";
 import { isGitHubAuthConfigured } from "../../../auth/public";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { FormSubmitButton } from "../../../dashboard-mutations/ui";
+import { getGitHubAppInstallUrl } from "../../server";
 
 const notices: Readonly<Record<string, string>> = {
   connected:

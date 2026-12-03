@@ -1,9 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { unstable_rethrow } from "next/navigation";
-import {
-  loadStatisticsReport,
-  statisticsErrorStatus,
-} from "../../adapters/server/review-statistics";
 import { StatisticsView } from "../statistics-view";
 import {
   StatisticsInvalidFilters,
@@ -16,6 +12,7 @@ import {
 } from "../../application/statistics-url";
 import { StatisticsRetry } from "../statistics-retry";
 import styles from "../statistics.module.css";
+import { loadStatisticsReport, statisticsErrorStatus } from "../../server";
 export async function ReviewStatisticsSection({
   workspaceId,
   params = {},

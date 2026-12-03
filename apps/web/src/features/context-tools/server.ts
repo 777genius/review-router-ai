@@ -10,3 +10,4 @@ export {
   listDashboardContextConnections,
 } from "./adapters/server/context-tools";
 export { ContextToolsPage } from "./interface/components/context-tools-page";
+export { listDashboardMcpCatalogPresets } from "./adapters/server/mcp-catalog";

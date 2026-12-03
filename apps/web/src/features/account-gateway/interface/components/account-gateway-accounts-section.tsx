@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { loadAccountsBootstrap } from "../../adapters/server/account-gateway-accounts";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { productionPersonalAccounts } from "../../features/personal/server";
 import { readPersonalAccountSharingEnabled } from "@reviewrouter/features-provider-accounts/composition";
@@ -19,6 +18,7 @@ import {
 import { WorkspaceAccountsPanel } from "./workspace-accounts-panel";
 import { accountsCopy } from "../../application/accounts-copy";
 import { getDashboardMutationStatus } from "../../../workspace-access/server";
+import { loadAccountsBootstrap } from "../../server";
 
 function ConnectionsSection({
   description,

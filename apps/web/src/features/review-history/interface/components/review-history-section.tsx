@@ -4,13 +4,10 @@ import type {
   HistoryPullRequestPage,
   HistoryRepositoryPage,
 } from "@reviewrouter/features-review-history";
-import {
-  historyReaderContext,
-  historyErrorStatus,
-} from "../../adapters/server/review-history";
 import { historyFiltersFromUrl } from "../../application/history-presentation";
 import { HistoryView } from "../history-view";
 import { HistoryRetry } from "../history-retry";
+import { historyReaderContext, historyErrorStatus } from "../../server";
 
 export async function ReviewHistorySection({
   workspaceId,

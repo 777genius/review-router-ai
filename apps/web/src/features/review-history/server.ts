@@ -1,5 +1,7 @@
 export { historyResponse } from "./adapters/server/review-history-response";
 export {
+  historyErrorStatus,
+  historyReaderContext,
   loadHistoryList,
   loadHistoryRepositories,
   loadHistoryRuns,

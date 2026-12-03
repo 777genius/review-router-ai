@@ -1,7 +1,7 @@
-import { listDashboardContextConnections } from "../../adapters/server/context-tools";
-import { listDashboardMcpCatalogPresets } from "../../adapters/server/mcp-catalog";
 import { NavigationContentReady } from "../../../site-chrome/ui";
 import { ContextConnectionsForm } from "./context-connections-form";
+import { listDashboardContextConnections } from "../../server";
+import { listDashboardMcpCatalogPresets } from "../../server";
 
 export async function ContextToolsPage({
   searchParams,

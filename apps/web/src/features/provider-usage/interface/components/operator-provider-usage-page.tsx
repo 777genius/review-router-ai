@@ -1,4 +1,4 @@
-import { loadOperatorProviderUsage } from "../../adapters/server/provider-usage-operator-report";
+import { loadOperatorProviderUsage } from "../../server";
 
 export async function OperatorProviderUsagePage() {
   let report;
