@@ -254,6 +254,35 @@ test("a failed explicit refresh keeps the old observation and does not retry", a
   expect(refreshLimits).toHaveBeenCalledTimes(1);
 });
 
+test.each(["automatic", "manual"] as const)(
+  "does not disclose an unexpected %s refresh error in the limits UI",
+  async (mode) => {
+    vi.mocked(refreshLimits).mockRejectedValue(
+      new Error("private provider details"),
+    );
+    const { props } = fixture(
+      mode === "automatic"
+        ? outdatedSnapshot(true)
+        : { ...snapshot(), refreshAvailable: true },
+    );
+    render(<AccountLimitsLine {...props} connectionId={`raw-${mode}`} />);
+    if (mode === "manual") {
+      expect(refreshLimits).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Refresh limits" }));
+    }
+
+    expect(
+      await screen.findByText(/The request could not be completed/),
+    ).toBeTruthy();
+    expect(screen.getByText(/Saved observations are unchanged/)).toBeTruthy();
+    expect(screen.queryByText(/private provider details/)).toBeNull();
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(
+      mode === "automatic" ? "0" : "62.5",
+    );
+    expect(refreshLimits).toHaveBeenCalledTimes(1);
+  },
+);
+
 test.each(["new-generation", "newer-observation"])(
   "a late quota refresh cannot replace a %s",
   async (change) => {
