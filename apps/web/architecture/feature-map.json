@@ -5866,6 +5866,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/review-statistics/server.ts"
+    },
+    "src/features/review-history/server.ts": {
+      "feature": "review-history",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/review-history/server.ts"
     }
   }
 }

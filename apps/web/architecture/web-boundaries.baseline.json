@@ -147,12 +147,6 @@
     },
     {
       "rule": "fms/deep-import",
-      "from": "app",
-      "to": "review-history",
-      "count": 6
-    },
-    {
-      "rule": "fms/deep-import",
       "from": "codex-oauth-rotating",
       "to": "dashboard-mutations",
       "count": 1
@@ -168,12 +162,6 @@
       "from": "codex-oauth-rotating",
       "to": "workflow-provisioning",
       "count": 3
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "composition",
-      "to": "review-history",
-      "count": 1
     },
     {
       "rule": "fms/deep-import",
