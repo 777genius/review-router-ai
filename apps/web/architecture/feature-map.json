@@ -6226,6 +6226,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/provider-usage/interface/components/provider-usage-kpi.tsx"
+    },
+    "src/features/workspace-access/adapters/server/github-user-token-requester.ts": {
+      "feature": "workspace-access",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/workspace-access/adapters/server/github-user-token-requester.ts"
     }
   }
 }

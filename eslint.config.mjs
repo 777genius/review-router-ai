@@ -23,7 +23,6 @@ const webMaxLinesCeilings = {
   "apps/web/src/features/repository/interface/components/setup-page.tsx": 678,
   "apps/web/src/features/provider-setup/application/provider-setup-model.ts": 631,
   "apps/web/src/features/account-gateway/adapters/server/account-gateway-accounts.ts": 2530,
-  "apps/web/src/features/workspace-access/adapters/server/dashboard-mutations.ts": 717,
   "apps/web/src/features/account-gateway/adapters/server/personal-account-composition.ts": 791,
   "apps/web/src/features/account-gateway/adapters/server/personal-canonical-accounts.ts": 1081,
 };
