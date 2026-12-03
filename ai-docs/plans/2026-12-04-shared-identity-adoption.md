@@ -1,0 +1,132 @@
+# Shared Identity: bounded ReviewRouter integration
+
+Status: implementation in progress; production activation is not authorized.
+
+Source review: ReviewRouter `e44b4c6293b66024ad805fc7681c5c59553b954b`,
+Identity `94b7fa3db21c7ab87001ecfbc793f70d536747b1`.
+This delta plan refines the [owner's gist](https://gist.github.com/777genius/2a9b9f1208ddcbfd77913d0a42dc1c82)
+and the [existing integration plan](2026-11-26-unified-identity-and-scm-connections.md).
+It does not replace the accepted identity, lifecycle or product ownership rules.
+
+## Outcome and scope
+
+Prepare the source implementation, controlled integration evidence and one PR
+per changed repository. An existing GitHub ReviewRouter owner can explicitly
+connect to shared Identity without receiving a new local user or workspace.
+Ordinary central sign-in, status and lifecycle handling use the existing auth
+ports. Keep the checked-in production selection native until the separately
+operated R6 activation. Do not register live clients, create secrets, change
+production configuration, migrate real users or deploy.
+
+Identity owns stable accounts, identity proof and account/attachment lifecycle.
+ReviewRouter owns its User IDs, workspaces, memberships, roles, entitlements,
+SCM grants and product authorization. Central provider linking does not adopt
+a ReviewRouter owner. Email, display names and broker hints never prove ownership.
+
+## Three planning passes
+
+1. **Current-source reuse:** existing central Web/NextAuth composition, Prisma
+   sessions, lifecycle floors, closure fences and actual-host/joint-consumer
+   harness already implement the foundation. Migration 000169 already retains
+   historical uniqueness and immutable owner bindings. Preserve these; do not
+   create another identity history, lifecycle worker or test framework.
+2. **Ownership and denial:** adoption needs fresh direct GitHub control and a
+   fresh central proof in one browser-bound operation. Reuse the central account
+   lock and existing durable fences. SCM consent currently has its own fence;
+   qualify and repair its transaction boundary against central denial. Native
+   rollback must never restore authority to an ever-bound owner.
+3. **Delivery and maintenance:** implement only ordinary dual session control,
+   behind explicit construction policy. Live A/B/C acceptance and age values
+   remain operator inputs. Do not expand GitLab attribution, recovery, factor
+   enrollment, refresh-token custody or multi-instance continuity. Reuse the
+   existing public contract package and Connect library rather than creating
+   a generic SDK framework. A packed candidate is implementation evidence,
+   not a published dependency or production acceptance.
+
+## Implementation deltas
+
+### 1. Explicit existing-owner adoption
+
+- The product offers a clear action to connect an existing ReviewRouter account.
+  Fresh direct GitHub authorization identifies an already existing local owner;
+  it does not create a user, workspace, SCM connection or stored provider token.
+- One bounded intent binds the browser, native proof and later central login.
+  The server owns its random identifiers, original deadlines and local User ID.
+  Reject browser changes, stale/repeated intents and conflicting owners.
+- Perform both external proof exchanges before the binding transaction. Record
+  intent consumption/outcome and the binding/session atomically, retaining the
+  original proof lifetime. Reuse existing immutable ownership constraints.
+- Adoption preserves existing local asset IDs and roles. It cannot grant or
+  repair personal-workspace membership as a side effect. Subsequent central
+  login resolves the same User ID through the existing-bound path.
+- GitLab-only/ambiguous historical ownership remains unbound with an actionable
+  unsupported/repair result. Do not guess an instance or merge accounts.
+
+### 2. Production adapter source and construction
+
+- Reuse Identity's generated public contracts and `pinConsumerSession` /
+  `observeConsumerStatus` interpretation. Keep SDK and HTTP details outside the
+  auth domain/application and use thin product-specific mappings.
+- Keep human resolver, ordinary status and terminal closure credentials separate.
+  Exact consumer, authority/incarnation and policy expectations are construction
+  inputs; another product's successful registration is not compatibility proof.
+- HTTPS, bounded cancellation/deadlines, original monotonic proof timing and
+  finite cache/resource ownership belong in the concrete adapter. Status refresh
+  must happen before the short local transaction; synchronous `use()` performs
+  no network IO. A status read never renews the original human proof.
+- Process restart or lost proof origin requests sign-in. No new refresh-token
+  subsystem, distributed proof cache or automatic fallback is introduced.
+- Qualify the actual adapter constructor using the existing controlled host.
+  Keep unreleased contract-candidate dependencies explicit and out of the normal
+  native production dependency path. Published compatibility remains an R6 gate.
+
+### 3. Native rollback and SCM consent
+
+- Never-bound native users retain existing behavior. A local user with any
+  historical central binding cannot obtain ordinary native product authority.
+  This is the minimal safe rollback profile: adopted owners need the central
+  path restored; native rollback does not promise availability for them.
+- In the SCM grant transaction, serialize central actors using the existing
+  account lock before consent/user locks; validate their exact persisted session,
+  binding, lifecycle floor, closure fence and original expiry through commit.
+  Do not add another fence table or reimplement lifecycle policy.
+
+### 4. Setup and release handoff
+
+Document one concrete configuration example and the three client purposes.
+Keep operational identifiers and secrets outside source. Record exact candidate
+revisions, actual checks, compatible rollback and remaining publication/client
+acceptance in the deployment registry. No new release gate or approval ritual
+is introduced by this plan.
+
+## Bounded verification
+
+Extend existing suites, retaining independent expected outcomes:
+
+| Changed boundary | Necessary new evidence |
+| --- | --- |
+| Adoption persistence | Same local user/assets; wrong owner, stale/browser-mismatched/replayed intent rejected without partial rows |
+| Adoption concurrency | Competing owner/adoption and central closure serialize against existing history/fences |
+| Native guard | Never-bound native access remains; all historical central bindings refuse native authority |
+| SCM grant | Pending central denial or closure cannot commit a fresh grant |
+| Adapter | Real constructor, scoped credentials, cancellation/unavailability, original proof deadline and status-before-SQL |
+| Browser | Fresh native proof → explicit central connection → same workspace/SCM owner → repeat login and denial/logout/restart |
+
+Reuse existing Identity second-consumer/proof tests and ReviewRouter actual-host
+and joint-consumer tests. Do not multiply provider matrices, duplicate pure SDK
+tests, snapshot internal DTOs or add tests for documentation. Run the existing
+required quality and PR gates; queued/skipped checks are not passes.
+
+## Estimate and acceptance
+
+Initial delta estimate: 1,200–1,900 production/integration LOC, 500–900 new test
+and fixture LOC, and 200–350 documentation/configuration LOC. These are planning
+ranges, not a quota or completion percentage; record the measured diff later.
+Complexity 6/10, expected reliability within this bounded profile 8/10,
+confidence 8/10. The main uncertainty is adapter distribution before the first
+public contract release, not the already implemented local identity core.
+
+Implementation acceptance requires working source, relevant actual checks and
+multiple independent review/fix rounds. Publication, live policy/client acceptance
+and production rollout remain separately identified operator work. Do not label
+controlled OAuth peers or test data as production acceptance.
