@@ -1,5 +1,6 @@
 "use client";
 
+import { refreshAccountLimits } from "../../adapters/outbound-http/account-limits-refresh-api";
 import {
   OAuthForm,
   type OAuthFormIntent,
@@ -78,14 +79,14 @@ import {
 } from "../../application/accounts-copy";
 import { useConnectTarget } from "./account-connect-target";
 import { dashboardPath } from "../../../dashboard-navigation/public";
-import { refreshPersonalAccountViews } from "../../features/personal/interface/components/personal-account-controls";
+import { refreshPersonalAccountViews } from "./personal-account-controls";
 import { AccountIdentity, AccountProviderLogo } from "./account-identity";
 import { AccountStatusLine } from "./account-status-icon";
 import { readAccountResult } from "../../application/account-read-result";
-import {
-  type ConnectWorkspaceAttachment,
-  type PersonalAccountsResult,
-} from "../../features/personal/public";
+import type {
+  ConnectWorkspaceAttachment,
+  PersonalAccountsResult,
+} from "../../application/personal-accounts";
 import {
   canonicalMimoBaseURL,
   mimoTokenPlanEndpoints,
@@ -1330,6 +1331,7 @@ function Controls({
                   }
                 />
                 <AccountLimitsLine
+                  refresh={refreshAccountLimits}
                   scope={limitsScope}
                   context={context}
                   connectionId={account.connectionId}

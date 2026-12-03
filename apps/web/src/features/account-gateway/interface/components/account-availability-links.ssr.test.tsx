@@ -4,7 +4,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { AccountGatewayControls } from "./account-gateway-account-controls";
-import { WorkspacePersonalAccounts } from "../../features/personal/ui";
+import { WorkspacePersonalAccounts } from "./workspace-personal-accounts";
 import type {
   AccountView,
   AccountsResult,
@@ -98,11 +98,8 @@ test("workspace-owned and recipient links open Review providers for the selected
   expect(recipient).toContain("Choose for reviews");
 });
 
-vi.mock(
-  "../../features/lifecycle/adapters/actions/account-lifecycle-actions",
-  () => ({
-    continueAccountLifecycleOperation: vi.fn(),
-    mutateAccountLifecycle: vi.fn(),
-    readAccountLifecycleOperation: vi.fn(),
-  }),
-);
+vi.mock("../../adapters/actions/account-lifecycle-actions", () => ({
+  continueAccountLifecycleOperation: vi.fn(),
+  mutateAccountLifecycle: vi.fn(),
+  readAccountLifecycleOperation: vi.fn(),
+}));

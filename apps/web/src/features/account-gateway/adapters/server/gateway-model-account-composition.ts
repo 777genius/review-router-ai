@@ -10,7 +10,7 @@ import {
 } from "./account-gateway-accounts";
 import { getDashboardSignedInActor } from "../../../workspace-access/server";
 import { createGatewayModelAccountOptions } from "./gateway-model-account-options";
-import { productionPersonalAccounts } from "../../features/personal/server";
+import { productionPersonalAccounts } from "./personal-account-composition";
 import { getPrisma } from "../../../../platform/database/prisma";
 import {
   createAccountMetadataService,

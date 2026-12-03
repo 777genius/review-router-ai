@@ -21,7 +21,7 @@ import {
   PersonalAccountControls,
   refreshPersonalAccountViews,
 } from "./personal-account-controls";
-import { OwnConnectionIdsContext } from "../../../lifecycle/ui";
+import { OwnConnectionIdsContext } from "../../features/lifecycle/ui";
 
 const clients = new Set<QueryClient>();
 afterEach(() => {
@@ -1092,14 +1092,11 @@ test("a terminal receipt from the mutation itself is covered by its availability
   expect(api.revoke).not.toHaveBeenCalled();
 });
 
-vi.mock(
-  "../../../lifecycle/adapters/actions/account-lifecycle-actions",
-  () => ({
-    continueAccountLifecycleOperation: vi.fn(),
-    mutateAccountLifecycle: vi.fn(),
-    readAccountLifecycleOperation: vi.fn(),
-  }),
-);
+vi.mock("../../adapters/actions/account-lifecycle-actions", () => ({
+  continueAccountLifecycleOperation: vi.fn(),
+  mutateAccountLifecycle: vi.fn(),
+  readAccountLifecycleOperation: vi.fn(),
+}));
 
 // A temporary source read must retain its safe name but disable sharing; denied
 // reads remove the source instead of treating the retained page as authority.

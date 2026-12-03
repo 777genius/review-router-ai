@@ -6,14 +6,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { QueryClient, useMutation, useQuery } from "@tanstack/react-query";
 import { Button, Dialog } from "@reviewrouter/ui";
 import type {
+  AccountLifecycleApi,
   AccountLifecycleRequest,
   AccountLifecycleView,
-} from "../../adapters/server/account-lifecycle";
-import {
-  accountLifecycleApi as defaultApi,
-  type AccountLifecycleApi,
-} from "../../adapters/outbound-http/account-lifecycle-api";
-export type { AccountLifecycleApi } from "../../adapters/outbound-http/account-lifecycle-api";
+} from "../../application/account-lifecycle-request";
 import {
   AccountMenuItem,
   accountMenuItemClass,
@@ -201,7 +197,7 @@ export function AccountLifecycleControls({
   context,
   workspaceId,
   client,
-  api = defaultApi,
+  api,
   accessSummary,
   usage,
 }: {
@@ -209,7 +205,7 @@ export function AccountLifecycleControls({
   context: string;
   workspaceId: string;
   client: QueryClient;
-  api?: AccountLifecycleApi;
+  api: AccountLifecycleApi;
   accessSummary?:
     | { organizationCount: number; hasRestrictedAccess: boolean }
     | undefined;

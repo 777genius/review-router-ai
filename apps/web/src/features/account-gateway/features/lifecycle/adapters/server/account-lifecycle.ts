@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { ProviderAccountError } from "@reviewrouter/features-provider-accounts";
 import {
   beginAccountLifecycle,
@@ -9,31 +8,12 @@ import {
 } from "@reviewrouter/features-provider-accounts/synchronization";
 
 import type { AccountAllowedAction } from "../../../../public";
+import {
+  accountLifecycleRequest,
+  type AccountLifecycleRequest,
+  type AccountLifecycleView,
+} from "../../application/account-lifecycle-request";
 
-export const accountLifecycleRequest = z.strictObject({
-  nonce: z
-    .string()
-    .uuid()
-    .regex(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
-    ),
-  connectionId: z
-    .string()
-    .regex(/^[A-Za-z0-9_-]+$/)
-    .max(256),
-  action: z.enum(["suspend", "resume", "delete"]),
-  mirrorRevision: z.number().int().positive().max(2147483646),
-  gatewayRevision: z.number().int().positive().safe(),
-  authorizationEpoch: z.number().int().positive().safe(),
-});
-export type AccountLifecycleRequest = z.infer<typeof accountLifecycleRequest>;
-export type AccountLifecycleView = {
-  nonce: string;
-  operationId: string;
-  action: AccountLifecycleRequest["action"];
-  phase: AccountLifecycleReceipt["phase"];
-  closureComplete: boolean;
-};
 export function lifecycleProjection(input: {
   owned: boolean;
   compatible: boolean;

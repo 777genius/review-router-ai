@@ -22,18 +22,18 @@ import {
   nativeConnectionMethodAllowed,
   type NativeConnectionSelection,
   type AccountProfileView,
-} from "../../../../../provider-catalog/public";
-import { accountGatewayUserOwnerRef } from "../../../../adapters/server/account-gateway-accounts";
+} from "../../../provider-catalog/public";
+import { accountGatewayUserOwnerRef } from "./account-gateway-accounts";
 import {
   nativeConnectionMethodView,
   nativeCredentialView,
   type AccountNativeConnectionIntent,
-} from "../../../native/server";
-import {
-  type AccountOperationView,
-  type AccountOAuthBeginView,
-  type AccountView,
-} from "../../../../public";
+} from "../../features/native/server";
+import type {
+  AccountOperationView,
+  AccountOAuthBeginView,
+  AccountView,
+} from "../../application/account-views";
 
 type NativeControl = Pick<
   ConsumerControlClient,

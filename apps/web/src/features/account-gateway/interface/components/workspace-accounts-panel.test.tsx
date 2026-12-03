@@ -37,14 +37,11 @@ vi.mock("../../adapters/actions/account-gateway-account-actions", () => ({
   submitGatewayApiKey: vi.fn(),
   mutateGatewayAccount: vi.fn(),
 }));
-vi.mock(
-  "../../features/lifecycle/adapters/actions/account-lifecycle-actions",
-  () => ({
-    continueAccountLifecycleOperation: vi.fn(),
-    mutateAccountLifecycle: vi.fn(),
-    readAccountLifecycleOperation: vi.fn(),
-  }),
-);
+vi.mock("../../adapters/actions/account-lifecycle-actions", () => ({
+  continueAccountLifecycleOperation: vi.fn(),
+  mutateAccountLifecycle: vi.fn(),
+  readAccountLifecycleOperation: vi.fn(),
+}));
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();

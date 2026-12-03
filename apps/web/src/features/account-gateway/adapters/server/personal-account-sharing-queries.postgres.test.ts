@@ -5,11 +5,11 @@ import {
   personalIntentDigest,
   personalOperationId,
 } from "@reviewrouter/features-provider-accounts/synchronization";
-import { PrismaPersonalAccountOperations } from "../../../../../../../../../packages/features/provider-accounts/src/infrastructure/prisma/prisma-personal-account-operations";
+import { PrismaPersonalAccountOperations } from "../../../../../../../packages/features/provider-accounts/src/infrastructure/prisma/prisma-personal-account-operations";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { randomUUID } from "node:crypto";
-import { createAccountsOverview } from "../../../../server";
+import { createAccountsOverview } from "./accounts-overview";
 import { PrismaPersonalAccountSharingQueries } from "./personal-account-sharing-queries";
 
 function disposableDatabase() {

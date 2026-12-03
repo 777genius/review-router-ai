@@ -8,11 +8,14 @@ import {
   type ReactNode,
 } from "react";
 import { QueryClient, useQuery } from "@tanstack/react-query";
-import { AccountGatewayControls } from "../../../../interface/components/account-gateway-account-controls";
-import { useCurrentGatewayModelAccountsCache } from "../../../../interface/components/gateway-model-account-options";
+import { AccountGatewayControls } from "./account-gateway-account-controls";
+import { useCurrentGatewayModelAccountsCache } from "./gateway-model-account-options";
 import { attachConnectedPersonalAccount } from "../../adapters/actions/personal-account-actions";
 import { personalManagementApi } from "../../adapters/outbound-http/personal-management-api";
-import type { AccountsPage, AccountsResult } from "../../../../public";
+import type {
+  AccountsPage,
+  AccountsResult,
+} from "../../application/account-views";
 
 /** Where the signed-in user's new connections go: their scope and the
  * workspace they connect from. Navigation facts only; every action checks

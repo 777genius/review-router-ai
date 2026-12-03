@@ -13,10 +13,13 @@ import type {
   PersonalAccountsBootstrap,
 } from "../../application/personal-accounts";
 import { PersonalAccountsPanel } from "./personal-accounts-panel";
-import type { AccountGatewayManagementApi } from "../../../../ui";
-import type { AccountView, AccountsBootstrap } from "../../../../public";
+import type { AccountGatewayManagementApi } from "./account-gateway-account-controls";
+import type {
+  AccountView,
+  AccountsBootstrap,
+} from "../../application/account-views";
 
-vi.mock("../../../../adapters/actions/account-gateway-account-actions", () => ({
+vi.mock("../../adapters/actions/account-gateway-account-actions", () => ({
   beginGatewayNativeConnection: vi.fn(),
   continueGatewayNativeConnection: vi.fn(),
   listGatewayAccounts: vi.fn(),
@@ -235,11 +238,8 @@ test("unions exact identities across independent pages and keeps sharing-only so
   );
 });
 
-vi.mock(
-  "../../../lifecycle/adapters/actions/account-lifecycle-actions",
-  () => ({
-    continueAccountLifecycleOperation: vi.fn(),
-    mutateAccountLifecycle: vi.fn(),
-    readAccountLifecycleOperation: vi.fn(),
-  }),
-);
+vi.mock("../../adapters/actions/account-lifecycle-actions", () => ({
+  continueAccountLifecycleOperation: vi.fn(),
+  mutateAccountLifecycle: vi.fn(),
+  readAccountLifecycleOperation: vi.fn(),
+}));

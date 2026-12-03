@@ -11,23 +11,20 @@ import {
 import { QueryClient, type InfiniteData } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import type { GatewayModelAccountsApi } from "../../../../ui";
+import type { GatewayModelAccountsApi } from "./gateway-model-account-options";
 import { WorkspacePersonalAccounts } from "./workspace-personal-accounts";
-import { OwnConnectionIdsContext } from "../../../lifecycle/ui";
+import { OwnConnectionIdsContext } from "../../features/lifecycle/ui";
 import type {
   AccountsPage,
   AccountsResult,
   AccountView,
-} from "../../../../public";
+} from "../../application/account-views";
 
 const context = vi.hoisted(() => ({ client: null as QueryClient | null }));
-vi.mock(
-  "../../../../interface/components/gateway-model-account-options",
-  () => ({
-    useGatewayModelAccountsQueryClient: () => context.client,
-    useCurrentGatewayModelAccountsCache: () => null,
-  }),
-);
+vi.mock("./gateway-model-account-options", () => ({
+  useGatewayModelAccountsQueryClient: () => context.client,
+  useCurrentGatewayModelAccountsCache: () => null,
+}));
 beforeEach(() => {
   context.client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
@@ -508,14 +505,11 @@ test.each([
   expect(within(dialog).getByText(text)).toBeTruthy();
 });
 
-vi.mock(
-  "../../../lifecycle/adapters/actions/account-lifecycle-actions",
-  () => ({
-    continueAccountLifecycleOperation: vi.fn(),
-    mutateAccountLifecycle: vi.fn(),
-    readAccountLifecycleOperation: vi.fn(),
-  }),
-);
+vi.mock("../../adapters/actions/account-lifecycle-actions", () => ({
+  continueAccountLifecycleOperation: vi.fn(),
+  mutateAccountLifecycle: vi.fn(),
+  readAccountLifecycleOperation: vi.fn(),
+}));
 
 // Regression boundary: a temporary read failure must not empty the account list,
 // while a denied read must remove names and all authority from stale rows.

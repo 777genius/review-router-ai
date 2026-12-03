@@ -75,7 +75,7 @@
     "review-history"
   ],
   "subFeatures": {
-    "account-gateway": ["personal", "limits", "lifecycle", "native"]
+    "account-gateway": ["limits", "lifecycle", "native"]
   },
   "platform": ["database", "http-guards", "read-timing"],
   "useEdges": [
@@ -120,46 +120,6 @@
       "to": "provider-catalog"
     },
     {
-      "from": "account-gateway/personal",
-      "to": "account-gateway"
-    },
-    {
-      "from": "account-gateway/personal",
-      "to": "account-gateway/lifecycle"
-    },
-    {
-      "from": "account-gateway/personal",
-      "to": "account-gateway/limits"
-    },
-    {
-      "from": "account-gateway/personal",
-      "to": "account-gateway/native"
-    },
-    {
-      "from": "account-gateway/personal",
-      "to": "account-metadata"
-    },
-    {
-      "from": "account-gateway/personal",
-      "to": "dashboard-mutations"
-    },
-    {
-      "from": "account-gateway/personal",
-      "to": "dashboard-navigation"
-    },
-    {
-      "from": "account-gateway/personal",
-      "to": "provider-catalog"
-    },
-    {
-      "from": "account-gateway/personal",
-      "to": "site-chrome"
-    },
-    {
-      "from": "account-gateway/personal",
-      "to": "workspace-access"
-    },
-    {
       "from": "account-gateway",
       "to": "account-gateway/lifecycle"
     },
@@ -170,10 +130,6 @@
     {
       "from": "account-gateway",
       "to": "account-gateway/native"
-    },
-    {
-      "from": "account-gateway",
-      "to": "account-gateway/personal"
     },
     {
       "from": "account-gateway",
@@ -528,13 +484,7 @@
       "to": "dashboard-mutations"
     }
   ],
-  "republications": [
-    {
-      "from": "account-gateway",
-      "to": "account-gateway/personal",
-      "surface": "public"
-    }
-  ],
+  "republications": [],
   "enforcement": {
     "mode": "ratchet",
     "featureMap": "apps/web/architecture/feature-map.json",
@@ -590,7 +540,7 @@
     },
     {
       "id": "sub-features-account-gateway-only",
-      "scope": "apps/web/src/features/account-gateway/features/{personal,limits,lifecycle,native}",
+      "scope": "apps/web/src/features/account-gateway/features/{limits,lifecycle,native}",
       "rule": "FMS sub-features",
       "decision": "Only account-gateway declares sub-features; every other feature is flat.",
       "rationale": "account-gateway holds about a quarter of the production web code with parts that use the parent's contracts and share its lifecycle.",

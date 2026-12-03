@@ -6,7 +6,7 @@ const h = vi.hoisted(() => ({
   limits: vi.fn(),
 }));
 vi.mock(
-  "../../../../../src/features/account-gateway/features/personal/adapters/server/personal-account-composition",
+  "../../../../../src/features/account-gateway/adapters/server/personal-account-composition",
   () => ({
     productionPersonalAccounts: h.production,
   }),

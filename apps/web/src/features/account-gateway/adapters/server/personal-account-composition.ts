@@ -1,24 +1,24 @@
 import {
   connectionProfiles,
   nvidiaProfileId,
-} from "../../../../adapters/server/account-connection-catalog";
+} from "./account-connection-catalog";
 import {
   directNativeAPIProfiles,
   subscriptionProfileDefinition,
   subscriptionProfileProviders,
   gatewayAPIKeyProviderKinds,
   type AccountProfileView,
-} from "../../../../../provider-catalog/public";
+} from "../../../provider-catalog/public";
 import {
   createAccountLimitsService,
   accountLimitsReader,
   accountLimitsRefresher,
-} from "../../../limits/server";
-import { createAccountMetadataService } from "../../../../../account-metadata/server";
-import type { AccountInventoryRead } from "../../../../server";
-import { accountMetadataReader } from "../../../../../account-metadata/server";
-import { createAccountLifecycleReader } from "../../../lifecycle/server";
-import { createNativeConnectionConsumerControlClient } from "../../../native/server";
+} from "../../features/limits/server";
+import { createAccountMetadataService } from "../../../account-metadata/server";
+import type { AccountInventoryRead } from "./account-inventory-enrichment";
+import { accountMetadataReader } from "../../../account-metadata/server";
+import { createAccountLifecycleReader } from "../../features/lifecycle/server";
+import { createNativeConnectionConsumerControlClient } from "../../features/native/server";
 import { createHash } from "node:crypto";
 import * as c from "@agent-teams/account-gateway/contracts";
 import {
@@ -46,20 +46,20 @@ import {
   accountGatewayUserOwnerRef,
   accountGatewayWorkspaceOwnerRef,
   createDisabledPersonalAccountsAdapter,
-} from "../../../../adapters/server/account-gateway-accounts";
+} from "./account-gateway-accounts";
 import {
   getDashboardSignedInActor,
   getDashboardWorkspaceScope,
-} from "../../../../../workspace-access/server";
-import { getPrisma } from "../../../../../../platform/database/prisma";
+} from "../../../workspace-access/server";
+import { getPrisma } from "../../../../platform/database/prisma";
 import { PrismaPersonalAccountSharingQueries } from "./personal-account-sharing-queries";
 import { createPersonalAccountSharingApi } from "./personal-account-sharing";
 import { createConnectWorkspaceAttach } from "./personal-connect-attach";
 import { createPersonalCanonicalAccounts } from "./personal-canonical-accounts";
-import { createAccountsOverview } from "../../../../adapters/server/accounts-overview";
-import { createGatewayModelAccountOptions } from "../../../../adapters/server/gateway-model-account-options";
-import { createGatewayConnectionProbe } from "../../../../adapters/server/gateway-connection-probe";
-import { gatewayProbeAccessClient } from "../../../../adapters/server/gateway-probe-access-client";
+import { createAccountsOverview } from "./accounts-overview";
+import { createGatewayModelAccountOptions } from "./gateway-model-account-options";
+import { createGatewayConnectionProbe } from "./gateway-connection-probe";
+import { gatewayProbeAccessClient } from "./gateway-probe-access-client";
 import {
   assertRateLimit,
   PrismaRateLimitStore,

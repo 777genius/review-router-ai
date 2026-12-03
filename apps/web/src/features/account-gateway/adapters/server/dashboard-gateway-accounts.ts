@@ -2,11 +2,11 @@ import { mapWithConcurrency } from "@reviewrouter/shared";
 
 import type { ReviewConfiguration } from "@reviewrouter/features-review-config";
 import { productionGatewayModelAccounts } from "./gateway-model-account-composition";
-import { productionPersonalAccounts } from "../../features/personal/server";
-import {
-  type AccountView,
-  type AccountsPage,
-  type AccountsResult,
+import { productionPersonalAccounts } from "./personal-account-composition";
+import type {
+  AccountView,
+  AccountsPage,
+  AccountsResult,
 } from "../../application/account-views";
 
 export type DashboardPersonalAccounts = NonNullable<

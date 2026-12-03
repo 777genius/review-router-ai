@@ -3,8 +3,8 @@
 import { productionPersonalAccounts } from "../server/personal-account-composition";
 import { ProviderAccountError } from "@reviewrouter/features-provider-accounts";
 import { ZodError } from "zod";
-import type { AccountNativeConnectionIntent } from "../../../native/server";
-import { snapshotNativeConnectionInputs } from "../../../../../provider-catalog/public";
+import type { AccountNativeConnectionIntent } from "../../features/native/server";
+import { snapshotNativeConnectionInputs } from "../../../provider-catalog/public";
 
 import type {
   PersonalAttachRequest,
@@ -15,7 +15,7 @@ import type {
   AccountOAuthIntent,
   AccountOAuthReconnectIntent,
   AccountOAuthCompletion,
-} from "../../../../public";
+} from "../../application/account-views";
 
 type Service = NonNullable<
   Awaited<ReturnType<typeof productionPersonalAccounts>>

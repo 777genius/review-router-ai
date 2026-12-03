@@ -27,7 +27,7 @@ import {
   pollPersonalGatewayOAuth,
   readPersonalGatewayOperation,
   submitPersonalGatewayKey,
-} from "../../../account-gateway/features/personal/adapters/actions/personal-account-actions";
+} from "../../../account-gateway/adapters/actions/personal-account-actions";
 import { useInlineGatewayConnect } from "./gateway-credential-section";
 import {
   ProviderSetupDialog,
@@ -70,7 +70,7 @@ vi.mock(
   }),
 );
 vi.mock(
-  "../../../account-gateway/features/lifecycle/adapters/actions/account-lifecycle-actions",
+  "../../../account-gateway/adapters/actions/account-lifecycle-actions",
   () => ({
     continueAccountLifecycleOperation: vi.fn(),
     mutateAccountLifecycle: vi.fn(),
@@ -78,7 +78,7 @@ vi.mock(
   }),
 );
 vi.mock(
-  "../../../account-gateway/features/personal/adapters/actions/personal-account-actions",
+  "../../../account-gateway/adapters/actions/personal-account-actions",
   () => ({
     attachConnectedPersonalAccount: vi.fn(),
     beginPersonalGatewayNativeConnection: vi.fn(),

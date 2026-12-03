@@ -13,13 +13,13 @@ import {
   canCreateConnection,
   connectionMethodAllowed,
   nativeConnectionMethodAllowed,
-} from "../../../../../provider-catalog/public";
+} from "../../../provider-catalog/public";
 import { createPersonalCanonicalAccounts } from "./personal-canonical-accounts";
 import * as composition from "./personal-account-composition";
-import * as metadataService from "../../../../../account-metadata/adapters/server/account-metadata-service";
-import * as lifecycleReader from "../../../lifecycle/adapters/server/account-lifecycle-reader";
-import * as overviewService from "../../../../adapters/server/accounts-overview";
-import { createAccountInventoryEnrichment } from "../../../../server";
+import * as metadataService from "../../../account-metadata/server";
+import * as lifecycleReader from "../../features/lifecycle/server";
+import * as overviewService from "./accounts-overview";
+import { createAccountInventoryEnrichment } from "./account-inventory-enrichment";
 import { detachRecipientPersonalAccount } from "../actions/personal-account-actions";
 
 const h = vi.hoisted(() => ({
@@ -41,12 +41,12 @@ const h = vi.hoisted(() => ({
   },
 }));
 vi.mock(
-  "../../../../../workspace-access/adapters/server/dashboard-mutations",
+  "../../../workspace-access/adapters/server/dashboard-mutations",
   () => ({
     getDashboardSignedInActor: h.actor,
   }),
 );
-vi.mock("../../../../../../platform/database/prisma", () => ({
+vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: h.db,
 }));
 vi.mock("@agent-teams/account-gateway/http", async (load) => {
@@ -94,7 +94,7 @@ vi.mock("@reviewrouter/features-provider-accounts/synchronization", () => ({
     return {};
   }),
 }));
-vi.mock("../../../../adapters/server/account-gateway-accounts", () => ({
+vi.mock("./account-gateway-accounts", () => ({
   accountGatewayProfilesConfiguration: () => ({
     apiKeyProfiles: new Map<string, "MiMo" | "NVIDIA Build">([
       ["profile", "MiMo"],
@@ -123,7 +123,7 @@ vi.mock("./personal-account-sharing", () => ({
 vi.mock("./personal-canonical-accounts", () => ({
   createPersonalCanonicalAccounts: vi.fn(() => ({})),
 }));
-vi.mock("../../../../adapters/server/gateway-model-account-options", () => ({
+vi.mock("./gateway-model-account-options", () => ({
   createGatewayModelAccountOptions: h.models,
 }));
 

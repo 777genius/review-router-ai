@@ -26,7 +26,7 @@ vi.mock(
   }),
 );
 vi.mock(
-  "../../../account-gateway/features/personal/adapters/server/personal-account-composition",
+  "../../../account-gateway/adapters/server/personal-account-composition",
   () => ({
     productionPersonalAccounts: async () => null,
   }),

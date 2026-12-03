@@ -10,11 +10,11 @@ import {
   queryOptions,
   mutationOptions,
 } from "@tanstack/react-query";
-import {
-  readAccountLimits,
-  refreshAccountLimits,
-  type AccountLimitsRequest,
-} from "../adapters/outbound-http/account-limits-api";
+import { readAccountLimits } from "../adapters/outbound-http/account-limits-api";
+import type {
+  AccountLimitsRefresh,
+  AccountLimitsRequest,
+} from "./account-limits-request";
 
 export const accountLimitsKey = (scope: string, connectionId: string) =>
   ["account-limits", scope, connectionId] as const;
@@ -89,6 +89,7 @@ export function accountLimitsRefreshOptions(
   scope: string,
   request: AccountLimitsRequest,
   client: QueryClient,
+  refresh: AccountLimitsRefresh,
 ) {
   return mutationOptions({
     mutationKey: [
@@ -108,7 +109,7 @@ export function accountLimitsRefreshOptions(
           source: "application",
         });
       await client.cancelQueries({ queryKey: key, exact: true });
-      const result = await refreshAccountLimits(request);
+      const result = await refresh(request);
       const current =
         client.getQueryData<AccountsResult<AccountLimitsView>>(key);
       // A detached/reconnected account or a discarded view cannot be resurrected

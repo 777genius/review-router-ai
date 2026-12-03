@@ -73,9 +73,10 @@ file growth but deferred moving the code.
    `adapters/inbound-http`, `server.ts` or `src/platform`; `next build` remains
    the second guard. Trigger: the runners resolve `react-server`, or a leak
    passes both guards.
-8. **Sub-features only in `account-gateway`.** `personal`, `limits`,
-   `lifecycle` and `native` are FMS sub-features of `account-gateway`; every
-   other feature is flat.
+8. **Sub-features only in `account-gateway`.** `limits`, `lifecycle` and
+   `native` are FMS sub-features of `account-gateway`; every other feature is
+   flat. Personal accounts are part of the parent: other features use them
+   directly and they compose the whole subtree, so they are not a sub-feature.
 9. **get-modular.** Web features use FMS dependency mechanism 1 (static import
    and a typed factory). No new get-modular modules are introduced in
    `apps/web`. Modules that already have a profile (`review-history`,

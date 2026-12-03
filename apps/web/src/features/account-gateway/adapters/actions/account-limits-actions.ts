@@ -3,7 +3,10 @@
 import { z } from "zod";
 import { reference } from "@agent-teams/account-gateway/contracts";
 
-import type { AccountLimitsView, AccountsResult } from "../../../../public";
+import type {
+  AccountLimitsView,
+  AccountsResult,
+} from "../../application/account-views";
 
 const requestSchema = z.strictObject({
   context: z.string().min(1).max(2048),
@@ -20,7 +23,7 @@ export async function refreshAccountLimitsAction(request: {
     const input = requestSchema.parse(request);
     if (input.context.startsWith("personal-")) {
       const { productionPersonalAccounts } =
-        await import("../../../personal/adapters/server/personal-account-composition");
+        await import("../server/personal-account-composition");
       const service = await productionPersonalAccounts();
       if (!service || service.scope !== input.context)
         return { status: "denied" };
@@ -37,7 +40,7 @@ export async function refreshAccountLimitsAction(request: {
         diagnosis: { code: "invalid_request", source: "application" },
       };
     const { accountsServerAdapter } =
-      await import("../../../../adapters/server/account-gateway-accounts");
+      await import("../server/account-gateway-accounts");
     return await (
       await accountsServerAdapter()
     ).refreshLimits(input.context, input.connectionId);

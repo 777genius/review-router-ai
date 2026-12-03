@@ -2,7 +2,7 @@ export {
   PersonalConnectPanel,
   PersonalConnectProvider,
   usePersonalConnectPlace,
-} from "./features/personal/ui";
+} from "./interface/components/personal-connect-panel";
 export { ConnectTargetContext } from "./interface/components/account-connect-target";
 export type { AccountGatewayManagementApi } from "./interface/components/account-gateway-account-controls";
 export {

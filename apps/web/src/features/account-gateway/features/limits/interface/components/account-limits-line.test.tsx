@@ -15,12 +15,17 @@ import {
   accountLimitsKey,
   extractAccountLimits,
 } from "../../application/account-limits-query";
-import { refreshAccountLimitsAction } from "../../adapters/actions/account-limits-actions";
-import type { AccountLimitsView } from "../../../../public";
+import type { AccountLimitsRefresh } from "../../application/account-limits-request";
+import {
+  AccountDiagnosisError,
+  type AccountLimitsView,
+} from "../../../../public";
 
-vi.mock("../../adapters/actions/account-limits-actions", () => ({
-  refreshAccountLimitsAction: vi.fn(),
-}));
+// The parent supplies the Server Action transport; a failed transport reaches
+// the line as a closed network diagnosis.
+const refreshLimits = vi.fn<AccountLimitsRefresh>();
+const transportFailure = () =>
+  new AccountDiagnosisError({ code: "unavailable", source: "network" });
 
 const now = "2026-10-22T10:00:00.000Z";
 function snapshot(): AccountLimitsView {
@@ -60,6 +65,7 @@ function fixture(
     connectionId: "account",
     client,
     initialData,
+    refresh: refreshLimits,
   };
   return { client, props };
 }
@@ -70,13 +76,13 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
-  vi.mocked(refreshAccountLimitsAction).mockReset();
+  vi.mocked(refreshLimits).mockReset();
 });
 
 test("loads a new connection's supported quota once without running a model", async () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
-  vi.mocked(refreshAccountLimitsAction).mockResolvedValue({
+  vi.mocked(refreshLimits).mockResolvedValue({
     status: "ok",
     value: { ...snapshot(), refreshAvailable: true },
   });
@@ -91,7 +97,7 @@ test("loads a new connection's supported quota once without running a model", as
   expect(
     (await screen.findByRole("progressbar")).getAttribute("aria-valuenow"),
   ).toBe("62.5");
-  expect(refreshAccountLimitsAction).toHaveBeenCalledExactlyOnceWith({
+  expect(refreshLimits).toHaveBeenCalledExactlyOnceWith({
     context: props.context,
     connectionId: props.connectionId,
   });
@@ -122,7 +128,7 @@ function outdatedSnapshot(refreshAvailable: boolean): AccountLimitsView {
 test("opening outdated refreshable limits fetches them once without running a model", async () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
-  vi.mocked(refreshAccountLimitsAction).mockResolvedValue({
+  vi.mocked(refreshLimits).mockResolvedValue({
     status: "ok",
     value: {
       ...snapshot(),
@@ -139,7 +145,7 @@ test("opening outdated refreshable limits fetches them once without running a mo
     ),
   );
   expect(screen.queryByText(/^as of /)).toBeNull();
-  expect(refreshAccountLimitsAction).toHaveBeenCalledExactlyOnceWith({
+  expect(refreshLimits).toHaveBeenCalledExactlyOnceWith({
     context: props.context,
     connectionId: opened.connectionId,
   });
@@ -151,13 +157,11 @@ test("opening outdated refreshable limits fetches them once without running a mo
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
   expect(screen.queryByText(/^as of /)).toBeNull();
-  expect(refreshAccountLimitsAction).toHaveBeenCalledTimes(1);
+  expect(refreshLimits).toHaveBeenCalledTimes(1);
 });
 
 test("a failed refresh on open keeps the saved limits and is not retried on reopen", async () => {
-  vi.mocked(refreshAccountLimitsAction).mockRejectedValue(
-    new Error("private provider details"),
-  );
+  vi.mocked(refreshLimits).mockRejectedValue(transportFailure());
   const { props } = fixture(outdatedSnapshot(true));
   const opened = { ...props, connectionId: "outdated-failure" };
   const { unmount } = render(<AccountLimitsLine {...opened} />);
@@ -168,19 +172,18 @@ test("a failed refresh on open keeps the saved limits and is not retried on reop
     "0",
   );
   expect(screen.getByText("as of 20m ago")).toBeTruthy();
-  expect(screen.queryByText(/private provider details/)).toBeNull();
   unmount();
   render(<AccountLimitsLine {...opened} />);
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
   expect(screen.getByText("as of 20m ago")).toBeTruthy();
-  expect(refreshAccountLimitsAction).toHaveBeenCalledTimes(1);
+  expect(refreshLimits).toHaveBeenCalledTimes(1);
 });
 
 test("a refresh that returns no newer limits says so beside the old observation age", async () => {
   // The source answered, but with the same past-reset observation.
-  vi.mocked(refreshAccountLimitsAction).mockResolvedValue({
+  vi.mocked(refreshLimits).mockResolvedValue({
     status: "ok",
     value: { ...outdatedSnapshot(true), fetchedAt: "2026-10-22T10:00:05.000Z" },
   });
@@ -191,13 +194,13 @@ test("a refresh that returns no newer limits says so beside the old observation 
   ).toBeTruthy();
   expect(screen.getByText("as of 20m ago")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Refresh limits" })).toBeTruthy();
-  expect(refreshAccountLimitsAction).toHaveBeenCalledTimes(1);
+  expect(refreshLimits).toHaveBeenCalledTimes(1);
 });
 
 test("a refresh with a newer observation never claims nothing changed, even if a reset already passed", async () => {
   const stillPastReset = outdatedSnapshot(true);
   if (stillPastReset.status !== "snapshot") throw new Error("fixture");
-  vi.mocked(refreshAccountLimitsAction).mockResolvedValue({
+  vi.mocked(refreshLimits).mockResolvedValue({
     status: "ok",
     value: {
       ...stillPastReset,
@@ -212,9 +215,7 @@ test("a refresh with a newer observation never claims nothing changed, even if a
   });
   const { props } = fixture(outdatedSnapshot(true));
   render(<AccountLimitsLine {...props} connectionId="outdated-newer" />);
-  await waitFor(() =>
-    expect(refreshAccountLimitsAction).toHaveBeenCalledTimes(1),
-  );
+  await waitFor(() => expect(refreshLimits).toHaveBeenCalledTimes(1));
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
@@ -234,17 +235,15 @@ test("outdated limits without refresh capability stay cached-only on open", asyn
   expect(
     screen.getByRole("button", { name: "Reload saved limits" }),
   ).toBeTruthy();
-  expect(refreshAccountLimitsAction).not.toHaveBeenCalled();
+  expect(refreshLimits).not.toHaveBeenCalled();
   expect(fetch).not.toHaveBeenCalled();
 });
 
 test("a failed explicit refresh keeps the old observation and does not retry", async () => {
-  vi.mocked(refreshAccountLimitsAction).mockRejectedValue(
-    new Error("private provider details"),
-  );
+  vi.mocked(refreshLimits).mockRejectedValue(transportFailure());
   const { props } = fixture({ ...snapshot(), refreshAvailable: true });
   render(<AccountLimitsLine {...props} />);
-  expect(refreshAccountLimitsAction).not.toHaveBeenCalled();
+  expect(refreshLimits).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Refresh limits" }));
   expect(
     await screen.findByText(/service is temporarily unavailable/),
@@ -252,17 +251,14 @@ test("a failed explicit refresh keeps the old observation and does not retry", a
   expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(
     "62.5",
   );
-  expect(screen.queryByText(/private provider details/)).toBeNull();
-  expect(refreshAccountLimitsAction).toHaveBeenCalledTimes(1);
+  expect(refreshLimits).toHaveBeenCalledTimes(1);
 });
 
 test.each(["new-generation", "newer-observation"])(
   "a late quota refresh cannot replace a %s",
   async (change) => {
-    let finish!: (
-      value: Awaited<ReturnType<typeof refreshAccountLimitsAction>>,
-    ) => void;
-    vi.mocked(refreshAccountLimitsAction).mockImplementationOnce(
+    let finish!: (value: Awaited<ReturnType<typeof refreshLimits>>) => void;
+    vi.mocked(refreshLimits).mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           finish = resolve;
@@ -274,9 +270,7 @@ test.each(["new-generation", "newer-observation"])(
     });
     render(<AccountLimitsLine {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "Refresh limits" }));
-    await waitFor(() =>
-      expect(refreshAccountLimitsAction).toHaveBeenCalledTimes(1),
-    );
+    await waitFor(() => expect(refreshLimits).toHaveBeenCalledTimes(1));
     const current = {
       ...snapshot(),
       fetchedAt: "2026-10-22T10:02:00.000Z",
@@ -470,7 +464,7 @@ test.each([false, true])(
     );
     expect(fetch).not.toHaveBeenCalled();
     // Limits that age while the card stays open are never polled.
-    expect(refreshAccountLimitsAction).not.toHaveBeenCalled();
+    expect(refreshLimits).not.toHaveBeenCalled();
   },
 );
 
@@ -743,7 +737,7 @@ test("an authenticated client observation newer than SSR crosses the bootstrap t
 });
 
 test("shows a closed provider retry diagnosis without replacing the stale quota", async () => {
-  vi.mocked(refreshAccountLimitsAction).mockResolvedValue({
+  vi.mocked(refreshLimits).mockResolvedValue({
     status: "unavailable",
     diagnosis: {
       code: "rate_limited",
@@ -762,5 +756,5 @@ test("shows a closed provider retry diagnosis without replacing the stale quota"
   expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(
     "62.5",
   );
-  expect(refreshAccountLimitsAction).toHaveBeenCalledTimes(1);
+  expect(refreshLimits).toHaveBeenCalledTimes(1);
 });

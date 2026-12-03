@@ -15,7 +15,7 @@ vi.mock("../../../adapters/server/account-gateway-accounts", () => ({
   accountsServerAdapter: async () => ({ mutate: f.mutate, operation: f.read }),
   snapshotOAuthCompletion: (value: unknown) => value,
 }));
-vi.mock("../../personal/adapters/server/personal-account-composition", () => ({
+vi.mock("../../../adapters/server/personal-account-composition", () => ({
   productionPersonalAccounts: async () => ({
     scope: "authenticated-scope",
     canonical: {
@@ -31,7 +31,7 @@ import {
 import {
   mutatePersonalGatewayAccount,
   readPersonalGatewayOperation,
-} from "../../personal/adapters/actions/personal-account-actions";
+} from "../../../adapters/actions/personal-account-actions";
 const intent = {
   kind: "disable" as const,
   nonce: "c19a6238-6aa2-4f70-93d8-83bdc4298fbc",

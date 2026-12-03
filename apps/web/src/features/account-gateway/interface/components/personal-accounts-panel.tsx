@@ -10,14 +10,14 @@ import {
   AccountGatewayControls,
   type AccountGatewayManagementApi,
   type AddConnectionToWorkspace,
-} from "../../../../interface/components/account-gateway-account-controls";
+} from "./account-gateway-account-controls";
 import {
   PersonalAccountControls,
   type PersonalWorkspaceList,
 } from "./personal-account-controls";
 import { personalAccountAccessReads } from "../../adapters/outbound-http/personal-account-access-api";
-import { useCurrentGatewayModelAccountsCache } from "../../../../interface/components/gateway-model-account-options";
-import type { AccountsBootstrap } from "../../../../public";
+import { useCurrentGatewayModelAccountsCache } from "./gateway-model-account-options";
+import type { AccountsBootstrap } from "../../application/account-views";
 
 export function PersonalAccountsPanel({
   bootstrap,

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { refreshAccountLimits } from "../../adapters/outbound-http/account-limits-refresh-api";
 import {
   act,
   cleanup,
@@ -1812,14 +1813,11 @@ test("OAuth reconnect reuses the ordinary handoff and original account revisions
   assertNoCapability();
 });
 
-vi.mock(
-  "../../features/lifecycle/adapters/actions/account-lifecycle-actions",
-  () => ({
-    continueAccountLifecycleOperation: vi.fn(),
-    mutateAccountLifecycle: vi.fn(),
-    readAccountLifecycleOperation: vi.fn(),
-  }),
-);
+vi.mock("../../adapters/actions/account-lifecycle-actions", () => ({
+  continueAccountLifecycleOperation: vi.fn(),
+  mutateAccountLifecycle: vi.fn(),
+  readAccountLifecycleOperation: vi.fn(),
+}));
 
 // Regression boundary: Begin may run once only, the fresh code survives hiding
 // the modal, and a successful operation must be able to retry a failed list read.
@@ -2445,6 +2443,7 @@ function BootstrapLimitsRow({ account }: { account: AccountView }) {
   const read = useContext(AccountLimitsReadContext)!;
   return (
     <AccountLimitsLine
+      refresh={refreshAccountLimits}
       scope={read.scope}
       context={read.context}
       client={read.client}

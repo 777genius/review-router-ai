@@ -20,7 +20,10 @@ import {
   releaseAccountLimits,
   removeAccountLimits,
 } from "../../application/account-limits-query";
-import type { AccountLimitsRequest } from "../../adapters/outbound-http/account-limits-api";
+import type {
+  AccountLimitsRefresh,
+  AccountLimitsRequest,
+} from "../../application/account-limits-request";
 
 export const AccountLimitsReadContext = createContext<{
   scope: string;
@@ -153,9 +156,11 @@ export function AccountLimitsLine({
   expectedDisplayToken,
   expectedStatus,
   expectedFetchedAt,
+  refresh: refreshLimits,
 }: AccountLimitsRequest & {
   scope: string;
   client: QueryClient;
+  refresh: AccountLimitsRefresh;
   initialData?: AccountLimitsView | undefined;
   blocked?: boolean;
   expectedDisplayToken?: string | undefined;
@@ -169,6 +174,7 @@ export function AccountLimitsLine({
       scope,
       { context, connectionId, workspaceId },
       client,
+      refreshLimits,
     ),
     client,
   );

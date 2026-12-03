@@ -1,32 +1,15 @@
 "use client";
 
 import type {
-  AccountLifecycleRequest,
+  AccountLifecycleApi,
   AccountLifecycleView,
-} from "../server/account-lifecycle";
+} from "../../features/lifecycle/public";
 import {
   mutateAccountLifecycle,
   continueAccountLifecycleOperation,
 } from "../actions/account-lifecycle-actions";
-import type { AccountsResult } from "../../../../public";
+import type { AccountsResult } from "../../application/account-views";
 
-export type AccountLifecycleApi = {
-  mutate(
-    context: string,
-    workspaceId: string,
-    request: AccountLifecycleRequest,
-  ): Promise<AccountsResult<AccountLifecycleView>>;
-  continue(
-    context: string,
-    workspaceId: string,
-    operationId: string,
-  ): Promise<AccountsResult<AccountLifecycleView>>;
-  read(
-    context: string,
-    workspaceId: string,
-    request: { nonce: string } | { operationId: string },
-  ): Promise<AccountsResult<AccountLifecycleView>>;
-};
 export const accountLifecycleApi: AccountLifecycleApi = {
   mutate: mutateAccountLifecycle,
   continue: continueAccountLifecycleOperation,

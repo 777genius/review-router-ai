@@ -1,6 +1,6 @@
 import { z } from "zod";
 import * as c from "@agent-teams/account-gateway/contracts";
-import { productionPersonalAccounts } from "../../features/personal/server";
+import { productionPersonalAccounts } from "../server/personal-account-composition";
 import { accountsServerAdapter } from "../server/account-gateway-accounts";
 
 const headers = {

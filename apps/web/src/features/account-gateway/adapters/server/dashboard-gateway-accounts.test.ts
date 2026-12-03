@@ -28,12 +28,9 @@ vi.mock("./gateway-model-account-composition", () => ({
     },
   }),
 }));
-vi.mock(
-  "../../features/personal/adapters/server/personal-account-composition",
-  () => ({
-    productionPersonalAccounts: async () => null,
-  }),
-);
+vi.mock("./personal-account-composition", () => ({
+  productionPersonalAccounts: async () => null,
+}));
 
 const profile: AccountProfileView = {
   id: "openrouter-openai-responses-apikey-v1",

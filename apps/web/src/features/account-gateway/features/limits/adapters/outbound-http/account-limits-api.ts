@@ -1,34 +1,5 @@
-import {
-  AccountDiagnosisError,
-  type AccountLimitsView,
-  type AccountsResult,
-} from "../../../../public";
-
-export type AccountLimitsRequest = {
-  context: string;
-  connectionId: string;
-  workspaceId?: string | undefined;
-};
-
-/** Explicit, owner-authorized quota metadata refresh; never runs a model. */
-export async function refreshAccountLimits(
-  request: AccountLimitsRequest,
-): Promise<AccountsResult<AccountLimitsView>> {
-  try {
-    const { refreshAccountLimitsAction } =
-      await import("../actions/account-limits-actions");
-    return await refreshAccountLimitsAction({
-      context: request.context,
-      connectionId: request.connectionId,
-      ...(request.workspaceId && request.context.startsWith("personal-")
-        ? { workspaceId: request.workspaceId }
-        : {}),
-    });
-  } catch {
-    // Server Action transport exceptions are not trusted product messages.
-    throw new AccountDiagnosisError({ code: "unavailable", source: "network" });
-  }
-}
+import type { AccountLimitsView, AccountsResult } from "../../../../public";
+import type { AccountLimitsRequest } from "../../application/account-limits-request";
 
 /** Reads stored observations only. This endpoint never probes the provider. */
 export async function readAccountLimits(

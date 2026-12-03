@@ -1,15 +1,17 @@
 "use client";
 
+import { refreshAccountLimits } from "../../adapters/outbound-http/account-limits-refresh-api";
+import { accountLifecycleApi } from "../../adapters/outbound-http/account-lifecycle-api";
 import {
   AccountLimitsLine,
   AccountLimitsReadContext,
-} from "../../../limits/ui";
+} from "../../features/limits/ui";
 import {
   accountLimitsScope,
   extractAccountLimits,
   releaseAccountLimits,
   removeAccountLimits,
-} from "../../../limits/public";
+} from "../../features/limits/public";
 
 import {
   AccountLifecycleControls,
@@ -18,8 +20,8 @@ import {
   OwnConnectionIdsContext,
   WorkspaceUseLine,
   ChooseForReviewsLink,
-} from "../../../lifecycle/ui";
-import { useAccountLifecycleActivities } from "../../../../interface/hooks/use-account-lifecycle-activities";
+} from "../../features/lifecycle/ui";
+import { useAccountLifecycleActivities } from "../hooks/use-account-lifecycle-activities";
 
 import { useContext, useEffect, useRef, useState } from "react";
 import {
@@ -34,32 +36,31 @@ import {
   AccountMenuItem,
   accountMenuItemClass,
   useAccountMenuReturnFocus,
-} from "../../../../interface/components/account-actions-menu";
-import { AccountIdentity } from "../../../../interface/components/account-identity";
+} from "./account-actions-menu";
+import { AccountIdentity } from "./account-identity";
+import { AccountOwner, connectionOwnerKind } from "./account-owner";
+import { AccountUsageLine } from "../../../account-metadata/ui";
+import { readAccountResult } from "../../application/account-read-result";
+import { accountsGridColumns } from "../../application/accounts-grid";
 import {
-  AccountOwner,
-  connectionOwnerKind,
-} from "../../../../interface/components/account-owner";
-import { AccountUsageLine } from "../../../../../account-metadata/ui";
-import {
-  readAccountResult,
-  accountsGridColumns,
   accountsCopy,
   connectionRowStatus,
   removedFromWorkspaceText,
   removeFromWorkspaceCopy,
   type ConnectionOwnerKind,
-  type AccountView,
-  type AccountsPage,
-  type AccountsResult,
-} from "../../../../public";
-import { AccountStatusLine } from "../../../../interface/components/account-status-icon";
+} from "../../application/accounts-copy";
+import type {
+  AccountView,
+  AccountsPage,
+  AccountsResult,
+} from "../../application/account-views";
+import { AccountStatusLine } from "./account-status-icon";
 
 import { refreshPersonalAccountViews } from "./personal-account-controls";
 import {
   useGatewayModelAccountsQueryClient,
   type GatewayModelAccountsApi,
-} from "../../../../interface/components/gateway-model-account-options";
+} from "./gateway-model-account-options";
 
 type DetachRequest = { bindingId: string; expectedBindingRevision: number };
 type DetachSelection = {
@@ -120,6 +121,7 @@ function AccountRowMenu({
         context={lifecycleContext}
         workspaceId={workspaceId ?? ""}
         client={client}
+        api={accountLifecycleApi}
         usage={account.usage}
       />
       {canDetach &&
@@ -465,6 +467,7 @@ function WorkspacePersonalRows({
             />
             <AccountUsageLine usage={row.usage} />
             <AccountLimitsLine
+              refresh={refreshAccountLimits}
               scope={limitsScope}
               context={limitsContext}
               connectionId={row.connectionId}

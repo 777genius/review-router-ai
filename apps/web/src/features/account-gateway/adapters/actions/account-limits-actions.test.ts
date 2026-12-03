@@ -5,13 +5,10 @@ const h = vi.hoisted(() => ({
   refresh: vi.fn(),
   limits: vi.fn(),
 }));
-vi.mock(
-  "../../../personal/adapters/server/personal-account-composition",
-  () => ({
-    productionPersonalAccounts: h.production,
-  }),
-);
-vi.mock("../../../../adapters/server/account-gateway-accounts", () => ({
+vi.mock("../server/personal-account-composition", () => ({
+  productionPersonalAccounts: h.production,
+}));
+vi.mock("../server/account-gateway-accounts", () => ({
   accountsServerAdapter: h.adapter,
 }));
 import { refreshAccountLimitsAction } from "./account-limits-actions";

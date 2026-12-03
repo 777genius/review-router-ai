@@ -1,13 +1,15 @@
 "use client";
 
+import { refreshAccountLimits } from "../../adapters/outbound-http/account-limits-refresh-api";
+import { accountLifecycleApi } from "../../adapters/outbound-http/account-lifecycle-api";
 import {
   AccountLimitsLine,
   AccountLimitsReadContext,
-} from "../../../limits/ui";
+} from "../../features/limits/ui";
 import {
   accountLimitsScope,
   removeAccountLimitsForConnection,
-} from "../../../limits/public";
+} from "../../features/limits/public";
 
 import {
   AccountLifecycleControls,
@@ -17,8 +19,8 @@ import {
   useCachedAccountsOverview,
   WorkspaceUseLine,
   ChooseForReviewsLink,
-} from "../../../lifecycle/ui";
-import { useAccountLifecycleActivities } from "../../../../interface/hooks/use-account-lifecycle-activities";
+} from "../../features/lifecycle/ui";
+import { useAccountLifecycleActivities } from "../hooks/use-account-lifecycle-activities";
 
 import {
   useCallback,
@@ -38,25 +40,27 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Button, Checkbox, Dialog } from "@reviewrouter/ui";
-import { GitHubAccountAvatar } from "../../../../../site-chrome/ui";
-import { AccountIdentity } from "../../../../interface/components/account-identity";
+import { GitHubAccountAvatar } from "../../../site-chrome/ui";
+import { AccountIdentity } from "./account-identity";
+import { readAccountResult } from "../../application/account-read-result";
+import { accountsGridColumns } from "../../application/accounts-grid";
 import {
-  readAccountResult,
-  accountsGridColumns,
   accountsCopy,
   connectionRowStatus,
-  type AccountsPage,
-  type AccountsResult,
-  type AccountView,
-} from "../../../../public";
-import { AccountActionsMenu } from "../../../../interface/components/account-actions-menu";
-import { AccountStatusLine } from "../../../../interface/components/account-status-icon";
+} from "../../application/accounts-copy";
+import type {
+  AccountsPage,
+  AccountsResult,
+  AccountView,
+} from "../../application/account-views";
+import { AccountActionsMenu } from "./account-actions-menu";
+import { AccountStatusLine } from "./account-status-icon";
 
-import { AccountOwner } from "../../../../interface/components/account-owner";
-import { AccountUsageLine } from "../../../../../account-metadata/ui";
-import { dashboardSectionHref } from "../../../../../dashboard-navigation/public";
-import { useCurrentGatewayModelAccountsCache } from "../../../../interface/components/gateway-model-account-options";
-import { rereadQueries } from "../../../../../dashboard-mutations/public";
+import { AccountOwner } from "./account-owner";
+import { AccountUsageLine } from "../../../account-metadata/ui";
+import { dashboardSectionHref } from "../../../dashboard-navigation/public";
+import { useCurrentGatewayModelAccountsCache } from "./gateway-model-account-options";
+import { rereadQueries } from "../../../dashboard-mutations/public";
 import {
   readOwnAccessSummaries,
   type OwnAccountGrant,
@@ -829,6 +833,7 @@ function PersonalControls({
                   </div>
                   {usedRow ? <AccountUsageLine usage={usedRow.usage} /> : null}
                   <AccountLimitsLine
+                    refresh={refreshAccountLimits}
                     scope={
                       limitsContext?.scope ??
                       accountLimitsScope(bootstrap.scope)
@@ -932,6 +937,7 @@ function PersonalControls({
                           context={bootstrap.scope}
                           workspaceId={currentWorkspaceId}
                           client={client}
+                          api={accountLifecycleApi}
                           accessSummary={summaryBySource.get(id)}
                         />
                       ) : null}

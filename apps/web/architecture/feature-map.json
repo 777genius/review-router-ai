@@ -102,7 +102,7 @@
   ],
   "platform": ["database", "http-guards", "read-timing"],
   "subFeatures": {
-    "account-gateway": ["personal", "limits", "lifecycle", "native"]
+    "account-gateway": ["limits", "lifecycle", "native"]
   },
   "splitHubs": [],
   "resolutions": [
@@ -551,15 +551,15 @@
     },
     "app/dashboard/account-lifecycle-actions.ts": {
       "feature": "account-gateway",
-      "sub": "lifecycle",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/lifecycle/adapters/actions/account-lifecycle-actions.ts"
+      "target": "src/features/account-gateway/adapters/actions/account-lifecycle-actions.ts"
     },
     "app/dashboard/account-lifecycle-api.ts": {
       "feature": "account-gateway",
-      "sub": "lifecycle",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/lifecycle/adapters/outbound-http/account-lifecycle-api.ts"
+      "target": "src/features/account-gateway/adapters/outbound-http/account-lifecycle-api.ts"
     },
     "app/dashboard/account-lifecycle-controls.tsx": {
       "feature": "account-gateway",
@@ -569,9 +569,9 @@
     },
     "app/dashboard/account-limits-actions.ts": {
       "feature": "account-gateway",
-      "sub": "limits",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/limits/adapters/actions/account-limits-actions.ts"
+      "target": "src/features/account-gateway/adapters/actions/account-limits-actions.ts"
     },
     "app/dashboard/account-limits-api.ts": {
       "feature": "account-gateway",
@@ -893,39 +893,39 @@
     },
     "app/dashboard/personal-account-access-api.ts": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/personal/adapters/outbound-http/personal-account-access-api.ts"
+      "target": "src/features/account-gateway/adapters/outbound-http/personal-account-access-api.ts"
     },
     "app/dashboard/personal-account-actions.ts": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/personal/adapters/actions/personal-account-actions.ts"
+      "target": "src/features/account-gateway/adapters/actions/personal-account-actions.ts"
     },
     "app/dashboard/personal-account-controls.tsx": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/personal/interface/components/personal-account-controls.tsx"
+      "target": "src/features/account-gateway/interface/components/personal-account-controls.tsx"
     },
     "app/dashboard/personal-accounts-panel.tsx": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/personal/interface/components/personal-accounts-panel.tsx"
+      "target": "src/features/account-gateway/interface/components/personal-accounts-panel.tsx"
     },
     "app/dashboard/personal-connect-panel.tsx": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/personal/interface/components/personal-connect-panel.tsx"
+      "target": "src/features/account-gateway/interface/components/personal-connect-panel.tsx"
     },
     "app/dashboard/personal-management-api.ts": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/personal/adapters/outbound-http/personal-management-api.ts"
+      "target": "src/features/account-gateway/adapters/outbound-http/personal-management-api.ts"
     },
     "app/dashboard/provider-auth-logo.tsx": {
       "feature": "provider-catalog",
@@ -1313,9 +1313,9 @@
     },
     "app/dashboard/workspace-personal-accounts.tsx": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/personal/interface/components/workspace-personal-accounts.tsx"
+      "target": "src/features/account-gateway/interface/components/workspace-personal-accounts.tsx"
     },
     "app/dashboard/workspace-source-connection.tsx": {
       "feature": "dashboard-workspace",
@@ -1873,9 +1873,9 @@
     },
     "src/features/account-gateway/personal-accounts.ts": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/personal/application/personal-accounts.ts"
+      "target": "src/features/account-gateway/application/personal-accounts.ts"
     },
     "src/features/account-gateway/review-reasoning-capabilities.ts": {
       "feature": "provider-catalog",
@@ -3193,51 +3193,51 @@
     },
     "src/server/personal-account-adapter-contract.ts": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/personal/adapters/server/personal-account-adapter-contract.ts"
+      "target": "src/features/account-gateway/adapters/server/personal-account-adapter-contract.ts"
     },
     "src/server/personal-account-composition.ts": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/personal/adapters/server/personal-account-composition.ts"
+      "target": "src/features/account-gateway/adapters/server/personal-account-composition.ts"
     },
     "src/server/personal-account-inventory.ts": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/personal/adapters/server/personal-account-inventory.ts"
+      "target": "src/features/account-gateway/adapters/server/personal-account-inventory.ts"
     },
     "src/server/personal-account-sharing-queries.ts": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/personal/adapters/server/personal-account-sharing-queries.ts"
+      "target": "src/features/account-gateway/adapters/server/personal-account-sharing-queries.ts"
     },
     "src/server/personal-account-sharing.ts": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/personal/adapters/server/personal-account-sharing.ts"
+      "target": "src/features/account-gateway/adapters/server/personal-account-sharing.ts"
     },
     "src/server/personal-canonical-accounts.ts": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/personal/adapters/server/personal-canonical-accounts.ts"
+      "target": "src/features/account-gateway/adapters/server/personal-canonical-accounts.ts"
     },
     "src/server/personal-connect-attach.ts": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/personal/adapters/server/personal-connect-attach.ts"
+      "target": "src/features/account-gateway/adapters/server/personal-connect-attach.ts"
     },
     "src/server/personal-native-connections.ts": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/personal/adapters/server/personal-native-connections.ts"
+      "target": "src/features/account-gateway/adapters/server/personal-native-connections.ts"
     },
     "src/server/prisma-gateway-review-v2-provisioning.ts": {
       "feature": "account-gateway",
@@ -3703,9 +3703,9 @@
     },
     "app/dashboard/account-lifecycle-api.test.ts": {
       "feature": "account-gateway",
-      "sub": "lifecycle",
+      "sub": null,
       "kind": "test",
-      "target": "src/features/account-gateway/features/lifecycle/adapters/outbound-http/account-lifecycle-api.test.ts",
+      "target": "src/features/account-gateway/adapters/outbound-http/account-lifecycle-api.test.ts",
       "testHow": "stem"
     },
     "app/dashboard/account-lifecycle-controls.test.tsx": {
@@ -3724,16 +3724,16 @@
     },
     "app/dashboard/account-limits-actions.test.ts": {
       "feature": "account-gateway",
-      "sub": "limits",
+      "sub": null,
       "kind": "test",
-      "target": "src/features/account-gateway/features/limits/adapters/actions/account-limits-actions.test.ts",
+      "target": "src/features/account-gateway/adapters/actions/account-limits-actions.test.ts",
       "testHow": "stem"
     },
     "app/dashboard/account-limits-api.test.ts": {
       "feature": "account-gateway",
-      "sub": "limits",
+      "sub": null,
       "kind": "test",
-      "target": "src/features/account-gateway/features/limits/adapters/outbound-http/account-limits-api.test.ts",
+      "target": "src/features/account-gateway/adapters/outbound-http/account-limits-refresh-api.test.ts",
       "testHow": "stem"
     },
     "app/dashboard/account-limits-line.test.tsx": {
@@ -4004,23 +4004,23 @@
     },
     "app/dashboard/personal-account-access-api.test.ts": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "test",
-      "target": "src/features/account-gateway/features/personal/adapters/outbound-http/personal-account-access-api.test.ts",
+      "target": "src/features/account-gateway/adapters/outbound-http/personal-account-access-api.test.ts",
       "testHow": "stem"
     },
     "app/dashboard/personal-account-controls.test.tsx": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "test",
-      "target": "src/features/account-gateway/features/personal/interface/components/personal-account-controls.test.tsx",
+      "target": "src/features/account-gateway/interface/components/personal-account-controls.test.tsx",
       "testHow": "stem"
     },
     "app/dashboard/personal-accounts-panel.test.tsx": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "test",
-      "target": "src/features/account-gateway/features/personal/interface/components/personal-accounts-panel.test.tsx",
+      "target": "src/features/account-gateway/interface/components/personal-accounts-panel.test.tsx",
       "testHow": "stem"
     },
     "app/dashboard/provider-logo.test.tsx": {
@@ -4235,9 +4235,9 @@
     },
     "app/dashboard/workspace-personal-accounts.test.tsx": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "test",
-      "target": "src/features/account-gateway/features/personal/interface/components/workspace-personal-accounts.test.tsx",
+      "target": "src/features/account-gateway/interface/components/workspace-personal-accounts.test.tsx",
       "testHow": "stem"
     },
     "app/dashboard/workspace-source-connection.test.tsx": {
@@ -5173,37 +5173,37 @@
     },
     "src/server/personal-account-composition.test.ts": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "test",
-      "target": "src/features/account-gateway/features/personal/adapters/server/personal-account-composition.test.ts",
+      "target": "src/features/account-gateway/adapters/server/personal-account-composition.test.ts",
       "testHow": "stem"
     },
     "src/server/personal-account-sharing-queries.postgres.test.ts": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "test",
-      "target": "src/features/account-gateway/features/personal/adapters/server/personal-account-sharing-queries.postgres.test.ts",
+      "target": "src/features/account-gateway/adapters/server/personal-account-sharing-queries.postgres.test.ts",
       "testHow": "stem"
     },
     "src/server/personal-account-sharing.test.ts": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "test",
-      "target": "src/features/account-gateway/features/personal/adapters/server/personal-account-sharing.test.ts",
+      "target": "src/features/account-gateway/adapters/server/personal-account-sharing.test.ts",
       "testHow": "stem"
     },
     "src/server/personal-canonical-accounts.test.ts": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "test",
-      "target": "src/features/account-gateway/features/personal/adapters/server/personal-canonical-accounts.test.ts",
+      "target": "src/features/account-gateway/adapters/server/personal-canonical-accounts.test.ts",
       "testHow": "stem"
     },
     "src/server/personal-connect-attach.test.ts": {
       "feature": "account-gateway",
-      "sub": "personal",
+      "sub": null,
       "kind": "test",
-      "target": "src/features/account-gateway/features/personal/adapters/server/personal-connect-attach.test.ts",
+      "target": "src/features/account-gateway/adapters/server/personal-connect-attach.test.ts",
       "testHow": "stem"
     },
     "src/server/prisma-gateway-review-v2-provisioning.test.ts": {
@@ -5735,24 +5735,6 @@
       "kind": "module",
       "target": "src/features/account-gateway/features/native/ui.ts"
     },
-    "src/features/account-gateway/features/personal/public.ts": {
-      "feature": "account-gateway",
-      "sub": "personal",
-      "kind": "module",
-      "target": "src/features/account-gateway/features/personal/public.ts"
-    },
-    "src/features/account-gateway/features/personal/server.ts": {
-      "feature": "account-gateway",
-      "sub": "personal",
-      "kind": "module",
-      "target": "src/features/account-gateway/features/personal/server.ts"
-    },
-    "src/features/account-gateway/features/personal/ui.ts": {
-      "feature": "account-gateway",
-      "sub": "personal",
-      "kind": "module",
-      "target": "src/features/account-gateway/features/personal/ui.ts"
-    },
     "src/features/account-gateway/public.ts": {
       "feature": "account-gateway",
       "sub": null,
@@ -5932,6 +5914,30 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/workspace-access/ui.ts"
+    },
+    "src/features/account-gateway/features/lifecycle/application/account-lifecycle-request.ts": {
+      "feature": "account-gateway",
+      "sub": "lifecycle",
+      "kind": "module",
+      "target": "src/features/account-gateway/features/lifecycle/application/account-lifecycle-request.ts"
+    },
+    "src/features/account-gateway/features/lifecycle/public.ts": {
+      "feature": "account-gateway",
+      "sub": "lifecycle",
+      "kind": "module",
+      "target": "src/features/account-gateway/features/lifecycle/public.ts"
+    },
+    "src/features/account-gateway/adapters/outbound-http/account-limits-refresh-api.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/adapters/outbound-http/account-limits-refresh-api.ts"
+    },
+    "src/features/account-gateway/features/limits/application/account-limits-request.ts": {
+      "feature": "account-gateway",
+      "sub": "limits",
+      "kind": "module",
+      "target": "src/features/account-gateway/features/limits/application/account-limits-request.ts"
     }
   }
 }

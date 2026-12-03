@@ -12,20 +12,20 @@ import {
   accountCredentialView,
   snapshotNativeConnectionRequest,
   type AccountNativeConnectionIntent,
-} from "../../../native/server";
+} from "../../features/native/server";
 import { createPersonalNativeConnections } from "./personal-native-connections";
-import type { AccountInventoryRead } from "../../../../server";
+import type { AccountInventoryRead } from "./account-inventory-enrichment";
 import { readPersonalAccountInventory } from "./personal-account-inventory";
 import {
   snapshotNativeConnectionInputs,
   connectionMethodAllowed,
-} from "../../../../../provider-catalog/public";
-import { operationCompletion } from "../../../../adapters/server/account-connection-catalog";
+} from "../../../provider-catalog/public";
+import { operationCompletion } from "./account-connection-catalog";
 import { secretSubmission } from "@agent-teams/account-gateway/http";
 import {
   lifecycleProjection,
   type AccountLifecycleRead,
-} from "../../../lifecycle/server";
+} from "../../features/lifecycle/server";
 import * as c from "@agent-teams/account-gateway/contracts";
 import { z } from "zod";
 import {
@@ -40,18 +40,20 @@ import {
   submitPersonalCanonicalOperation,
   type PersonalCanonicalReceipt,
 } from "@reviewrouter/features-provider-accounts/synchronization";
-import { accountGatewayUserOwnerRef } from "../../../../adapters/server/account-gateway-accounts";
+import { accountGatewayUserOwnerRef } from "./account-gateway-accounts";
 import {
   canonicalMimoBaseURL,
   suggestedAccountLabel,
-  type AccountIntent,
-  type AccountOAuthIntent,
-  type AccountOAuthReconnectIntent,
-  type AccountOAuthCompletion,
-  type AccountOperationView,
-  type AccountsPage,
-  type AccountsResult,
-} from "../../../../public";
+} from "../../application/connection-options";
+import type {
+  AccountIntent,
+  AccountOAuthIntent,
+  AccountOAuthReconnectIntent,
+  AccountOAuthCompletion,
+  AccountOperationView,
+  AccountsPage,
+  AccountsResult,
+} from "../../application/account-views";
 
 const revision = z.number().int().min(1).max(2147483646);
 const label = z

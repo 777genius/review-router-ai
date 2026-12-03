@@ -2,15 +2,18 @@ import * as c from "@agent-teams/account-gateway/contracts";
 import {
   createAccountInventoryEnrichment,
   type AccountInventoryRead,
-} from "../../../../adapters/server/account-inventory-enrichment";
+} from "./account-inventory-enrichment";
 import type { ProviderAccountConnection } from "@reviewrouter/features-provider-accounts";
 import type {
   PersonalAccountDependencies,
   PersonalAdapter,
   QualifiedProfile,
 } from "./personal-account-adapter-contract";
-import { lifecycleProjection } from "../../../lifecycle/server";
-import type { AccountView, AccountsPage } from "../../../../public";
+import { lifecycleProjection } from "../../features/lifecycle/server";
+import type {
+  AccountView,
+  AccountsPage,
+} from "../../application/account-views";
 
 /** Local, authorized inventory stays visible while optional native facts are unavailable. */
 function personalAccountInventoryFallback(

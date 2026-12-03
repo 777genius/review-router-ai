@@ -12,7 +12,7 @@ import {
   type PersonalCanonicalReceipt,
 } from "@reviewrouter/features-provider-accounts/synchronization";
 import { createPersonalCanonicalAccounts } from "./personal-canonical-accounts";
-import type { createDisabledPersonalAccountsAdapter } from "../../../../server";
+import type { createDisabledPersonalAccountsAdapter } from "./account-gateway-accounts";
 type ConnectReceipt = Awaited<
   ReturnType<
     ReturnType<typeof createDisabledPersonalAccountsAdapter>["operation"]
@@ -1609,7 +1609,7 @@ it("keeps personal local inventory available when the first catalogue read consu
   const f = fixture();
   const signals: AbortSignal[] = [];
   const catalogue = vi.fn(
-    (read?: import("../../../../server").AccountInventoryRead) =>
+    (read?: import("../../server").AccountInventoryRead) =>
       read!((signal) => {
         signals.push(signal);
         return new Promise<never>(() => {});

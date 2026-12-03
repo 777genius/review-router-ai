@@ -11,7 +11,7 @@ const webMaxLinesCeilings = {
   "apps/web/src/features/account-gateway/features/lifecycle/interface/components/account-lifecycle-controls.tsx": 777,
   "apps/web/src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions.ts": 1081,
   "apps/web/src/composition/dashboard-workspace/dashboard-workspace-page.tsx": 3210,
-  "apps/web/src/features/account-gateway/features/personal/interface/components/personal-account-controls.tsx": 1871,
+  "apps/web/src/features/account-gateway/interface/components/personal-account-controls.tsx": 1875,
   "apps/web/src/features/provider-setup/adapters/actions/provider-setup-actions.ts": 1020,
   "apps/web/src/features/provider-setup/interface/components/gateway-reviewer-roster.tsx": 898,
   "apps/web/src/features/provider-setup/interface/components/provider-credential-delivery.tsx": 1374,
@@ -25,14 +25,14 @@ const webMaxLinesCeilings = {
   "apps/web/src/features/review-skills/interface/components/repository-skills-dialog.tsx": 742,
   "apps/web/src/features/review-skills/interface/components/review-skills-library.tsx": 816,
   "apps/web/src/features/review-skills/interface/components/skill-catalog-dialog.tsx": 779,
-  "apps/web/src/features/account-gateway/features/personal/interface/components/workspace-personal-accounts.tsx": 644,
+  "apps/web/src/features/account-gateway/interface/components/workspace-personal-accounts.tsx": 645,
   "apps/web/src/features/repository/interface/components/setup-page.tsx": 678,
   "apps/web/src/features/memory/interface/components/memory-knowledge-screen.tsx": 859,
   "apps/web/src/features/provider-setup/application/provider-setup-model.ts": 631,
   "apps/web/src/features/account-gateway/adapters/server/account-gateway-accounts.ts": 2530,
   "apps/web/src/features/workspace-access/adapters/server/dashboard-mutations.ts": 717,
-  "apps/web/src/features/account-gateway/features/personal/adapters/server/personal-account-composition.ts": 791,
-  "apps/web/src/features/account-gateway/features/personal/adapters/server/personal-canonical-accounts.ts": 1079,
+  "apps/web/src/features/account-gateway/adapters/server/personal-account-composition.ts": 791,
+  "apps/web/src/features/account-gateway/adapters/server/personal-canonical-accounts.ts": 1081,
 };
 
 export default [

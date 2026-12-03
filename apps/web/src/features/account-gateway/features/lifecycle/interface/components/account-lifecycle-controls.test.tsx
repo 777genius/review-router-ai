@@ -10,18 +10,13 @@ import {
 } from "@testing-library/react";
 import { QueryClient, useQuery } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { AccountLifecycleView } from "../../adapters/server/account-lifecycle";
+import type {
+  AccountLifecycleApi,
+  AccountLifecycleView,
+} from "../../application/account-lifecycle-request";
 import { useAccountLifecycleActivities } from "../../../../ui";
-import {
-  AccountLifecycleControls,
-  type AccountLifecycleApi,
-} from "./account-lifecycle-controls";
+import { AccountLifecycleControls } from "./account-lifecycle-controls";
 import type { AccountView } from "../../../../public";
-vi.mock("../../adapters/actions/account-lifecycle-actions", () => ({
-  continueAccountLifecycleOperation: vi.fn(),
-  mutateAccountLifecycle: vi.fn(),
-  readAccountLifecycleOperation: vi.fn(),
-}));
 const clients: QueryClient[] = [];
 const nonce = "33333333-3333-4333-8333-333333333333";
 const source = (extra: Partial<AccountView> = {}): AccountView => ({

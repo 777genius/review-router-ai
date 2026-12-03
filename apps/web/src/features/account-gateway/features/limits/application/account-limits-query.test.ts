@@ -14,10 +14,10 @@ import {
   accountDiagnosisMessage,
   type AccountLimitsView,
 } from "../../../public";
-import { refreshAccountLimits } from "../adapters/outbound-http/account-limits-api";
+import type { AccountLimitsRefresh } from "./account-limits-request";
 
+const refreshAccountLimits = vi.fn<AccountLimitsRefresh>();
 vi.mock("../adapters/outbound-http/account-limits-api", () => ({
-  refreshAccountLimits: vi.fn(),
   readAccountLimits: vi.fn(),
 }));
 const clients: QueryClient[] = [];
@@ -63,6 +63,7 @@ function fixture() {
           "viewer",
           { context: "signed.context", connectionId: "connection" },
           client,
+          refreshAccountLimits,
         ),
       )
       .execute(undefined);

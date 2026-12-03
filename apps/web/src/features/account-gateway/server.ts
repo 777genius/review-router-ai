@@ -33,5 +33,5 @@ export {
 } from "./adapters/server/prisma-gateway-review-v2-provisioning";
 export type { GatewayReviewV2RepositoryReadiness } from "./adapters/server/prisma-gateway-review-v2-provisioning";
 export { savedProviderIdentity } from "./adapters/server/provider-identity";
-export { productionPersonalAccounts } from "./features/personal/server";
+export { productionPersonalAccounts } from "./adapters/server/personal-account-composition";
 export { AccountGatewayAccountsSection } from "./interface/components/account-gateway-accounts-section";

@@ -5,17 +5,16 @@ const h = vi.hoisted(() => ({
   refresh: vi.fn(),
   limits: vi.fn(),
 }));
-vi.mock(
-  "../../../personal/adapters/server/personal-account-composition",
-  () => ({
-    productionPersonalAccounts: h.production,
-  }),
-);
-vi.mock("../../../../adapters/server/account-gateway-accounts", () => ({
+vi.mock("../server/personal-account-composition", () => ({
+  productionPersonalAccounts: h.production,
+}));
+vi.mock("../server/account-gateway-accounts", () => ({
   accountsServerAdapter: h.adapter,
 }));
 // Exercise the real action validation rather than mocking the client/action seam.
-import { refreshAccountLimits } from "./account-limits-api";
+import { AccountDiagnosisError } from "../../application/account-diagnosis";
+import * as actions from "../actions/account-limits-actions";
+import { refreshAccountLimits } from "./account-limits-refresh-api";
 const fresh = {
   status: "ok",
   value: {
@@ -86,4 +85,19 @@ it("preserves the closed provider diagnosis across the real Server Action bounda
       connectionId: "source",
     }),
   ).toEqual(failure);
+});
+
+it("turns a failed Server Action transport into a closed network diagnosis", async () => {
+  vi.spyOn(actions, "refreshAccountLimitsAction").mockRejectedValue(
+    new Error("private provider details"),
+  );
+  const failure = refreshAccountLimits({
+    context: "personal-test",
+    connectionId: "source",
+  });
+  await expect(failure).rejects.toBeInstanceOf(AccountDiagnosisError);
+  await expect(failure).rejects.toMatchObject({
+    diagnosis: { code: "unavailable", source: "network" },
+  });
+  await expect(failure).rejects.not.toThrow(/private provider details/);
 });

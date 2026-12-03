@@ -5,15 +5,13 @@ import type { PersonalCanonicalOperationStore } from "@reviewrouter/features-pro
 import type {
   CredentialImportMethod,
   AccountProfileView,
-} from "../../../../../provider-catalog/public";
-import type { AccountLimitsService } from "../../../limits/server";
-import type { AccountMetadataService } from "../../../../../account-metadata/server";
-import type { AccountLifecycleRead } from "../../../lifecycle/server";
-import type {
-  AccountInventoryRead,
-  createDisabledPersonalAccountsAdapter,
-} from "../../../../server";
-import type { AccountOperationView } from "../../../../public";
+} from "../../../provider-catalog/public";
+import type { AccountLimitsService } from "../../features/limits/server";
+import type { AccountMetadataService } from "../../../account-metadata/server";
+import type { AccountLifecycleRead } from "../../features/lifecycle/server";
+import type { AccountInventoryRead } from "./account-inventory-enrichment";
+import type { createDisabledPersonalAccountsAdapter } from "./account-gateway-accounts";
+import type { AccountOperationView } from "../../application/account-views";
 
 export const personalCanonicalNonce = z
   .string()

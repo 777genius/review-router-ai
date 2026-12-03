@@ -1,4 +1,3 @@
-export type { AccountLifecycleRequest } from "./adapters/server/account-lifecycle";
 export { AccountLifecycleControls } from "./interface/components/account-lifecycle-controls";
 export {
   OwnConnectionIdsContext,
