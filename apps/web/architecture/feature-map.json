@@ -100,9 +100,17 @@
       "order": 23
     }
   ],
-  "platform": ["database", "http-guards", "read-timing"],
+  "platform": [
+    "database",
+    "http-guards",
+    "read-timing"
+  ],
   "subFeatures": {
-    "account-gateway": ["limits", "lifecycle", "native"]
+    "account-gateway": [
+      "limits",
+      "lifecycle",
+      "native"
+    ]
   },
   "splitHubs": [],
   "resolutions": [
@@ -6586,6 +6594,18 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/review-skills/interface/components/skill-catalog-listing.tsx"
+    },
+    "src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-merge-scope.ts": {
+      "feature": "codex-oauth-rotating",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-merge-scope.ts"
+    },
+    "src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-merge-verification.ts": {
+      "feature": "codex-oauth-rotating",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-merge-verification.ts"
     }
   }
 }

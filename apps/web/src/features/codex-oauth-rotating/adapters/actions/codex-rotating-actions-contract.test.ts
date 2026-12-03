@@ -109,14 +109,24 @@ describe("dashboard rotating namespace activation contract", () => {
       "async function confirmSetupPullRequestMergedMutation",
     );
 
-    expect(confirmation).toContain("workflowPath: true");
-    expect(confirmation).toContain(
+    const scope = declarationSource(
+      readDashboardActions(),
+      "async function loadConfirmedSetupScope",
+    );
+    const verification = declarationSource(
+      readDashboardActions(),
+      "async function verifyInstalledSetupWorkflow",
+    );
+    expect(confirmation).toContain("await loadConfirmedSetupScope(");
+    expect(confirmation).toContain("await verifyInstalledSetupWorkflow(scope)");
+    expect(scope).toContain("workflowPath: true");
+    expect(verification).toContain(
       '!setupProvisioning?.workflowPath && transport === "rotating"',
     );
-    expect(confirmation).toContain(
+    expect(verification).toContain(
       "setupProvisioning?.workflowPath === isolatedQualityWorkflowPath",
     );
-    expect(confirmation).toContain(": defaultCodexRotatingWorkflowPath");
+    expect(verification).toContain(": defaultCodexRotatingWorkflowPath");
   });
 
   it("exhaustively routes production writer callsites through the application policy", () => {
@@ -190,9 +200,20 @@ describe("dashboard rotating namespace activation contract", () => {
         source: dashboard,
         start: "async function confirmSetupPullRequestMergedMutation",
         markers: [
-          "selectCodexRotatingWriterSchemaVersion",
+          "await loadConfirmedSetupScope(",
+          "await verifyInstalledSetupWorkflow(scope)",
           "writerSchemaPolicy",
           "activateConfirmedCodexNamespaceAfterWorkflowMerge",
+        ],
+      },
+      {
+        name: "dashboard merge readiness verification",
+        source: dashboard,
+        start: "async function verifyInstalledSetupWorkflow",
+        markers: [
+          "selectCodexRotatingWriterSchemaVersion",
+          "policy: writerSchemaPolicy",
+          "isWorkflowSetupAlreadyCurrent(",
         ],
       },
       {
