@@ -6425,6 +6425,12 @@
       "kind": "module",
       "target": "src/features/account-gateway/interface/components/account-gateway-control-presentation.ts"
     },
+    "src/features/account-gateway/adapters/server/personal-account-read-services.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/adapters/server/personal-account-read-services.ts"
+    },
     "src/features/account-gateway/interface/components/account-gateway-row-actions.tsx": {
       "feature": "account-gateway",
       "sub": null,
