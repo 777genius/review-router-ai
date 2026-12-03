@@ -6311,6 +6311,12 @@
       "kind": "module",
       "target": "src/features/provider-setup/interface/components/provider-credential-step.tsx"
     },
+    "src/features/provider-setup/interface/components/provider-credential-choice.tsx": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/interface/components/provider-credential-choice.tsx"
+    },
     "src/features/provider-setup/interface/components/provider-profile-card.tsx": {
       "feature": "provider-setup",
       "sub": null,
