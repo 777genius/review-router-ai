@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 
 // WebGL background: keep it out of the server render and the critical bundle.
-const AcidSquares = dynamic(() => import("./vendor/react-bits/acid-squares"), {
+const AcidSquares = dynamic(() => import("../vendor/react-bits/acid-squares"), {
   ssr: false,
 });
 

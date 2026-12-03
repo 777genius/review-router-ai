@@ -96,7 +96,7 @@ export default [
       "**/tests/**",
       "**/test-support/**",
       // Third-party components copied as-is.
-      "apps/web/app/vendor/**",
+      "apps/web/vendor/**",
     ],
     rules: { "max-lines": ["error", { max: webMaxLines }] },
   },
