@@ -16,11 +16,11 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
-vi.mock("../../src/platform/database/prisma", () => ({
+vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: mocks.getPrisma,
 }));
 vi.mock(
-  "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  "../../../workspace-access/adapters/server/dashboard-mutations",
   () => ({
     assertDashboardMutationAllowed: mocks.authenticate,
     asDashboardGitHubActor: vi.fn(),
@@ -59,7 +59,7 @@ import {
   editMemoryItemClientAction,
   rejectMemorySuggestionAction,
   rejectMemorySuggestionClientAction,
-} from "./actions";
+} from "./memory-item-actions";
 
 const staleActions = [
   ["create", createMemoryItemAction, createMemoryItemClientAction],

@@ -1942,6 +1942,12 @@
       "kind": "module",
       "target": "src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard-dependencies.ts"
     },
+    "src/features/memory/adapters/actions/memory-item-actions.ts": {
+      "feature": "memory",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/memory/adapters/actions/memory-item-actions.ts"
+    },
     "src/features/memory/adapters/memory-dashboard-api.ts": {
       "feature": "memory",
       "sub": null,
@@ -3411,11 +3417,11 @@
       "testHow": "imports"
     },
     "app/dashboard/actions-memory-pause.test.ts": {
-      "feature": "SPLIT",
+      "feature": "memory",
       "sub": null,
       "kind": "test",
-      "target": null,
-      "testHow": "imports"
+      "target": "src/features/memory/adapters/actions/memory-item-actions.test.ts",
+      "testHow": "stem"
     },
     "app/dashboard/actions-workflow-provisioning-recovery.test.ts": {
       "feature": "SPLIT",
