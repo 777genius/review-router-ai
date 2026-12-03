@@ -22,6 +22,7 @@ on:
       - "apps/web/src/features/dashboard-workspace/adapters/server/dashboard-workspace-summaries.ts"
       - "apps/web/app/api/dashboard/review-statistics/**"
       - "apps/web/app/api/dashboard/provider-usage/**"
+      - "apps/web/src/features/provider-usage/adapters/inbound-http/dashboard-provider-usage-route.ts"
       - "apps/web/src/features/review-statistics/**"
       - "apps/web/src/features/review-history/**"
       - "apps/web/src/features/review-statistics/adapters/server/review-statistics.ts"

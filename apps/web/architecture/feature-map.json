@@ -2339,6 +2339,18 @@
       "kind": "module",
       "target": "src/features/provider-catalog/application/setup-provider.ts"
     },
+    "src/features/provider-usage/adapters/inbound-http/dashboard-provider-usage-route.ts": {
+      "feature": "provider-usage",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-usage/adapters/inbound-http/dashboard-provider-usage-route.ts"
+    },
+    "src/features/provider-usage/adapters/inbound-http/operator-provider-usage-route.ts": {
+      "feature": "provider-usage",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-usage/adapters/inbound-http/operator-provider-usage-route.ts"
+    },
     "src/features/provider-usage/interface/components/operator-provider-usage-page.tsx": {
       "feature": "provider-usage",
       "sub": null,

@@ -250,6 +250,7 @@ if (scenario === "followthrough")
     "apps/web/src/features/provider-usage/adapters/outbound-http/provider-usage-api.ts",
     "apps/web/src/features/provider-usage/application/provider-usage-model.ts",
     "apps/web/app/api/dashboard/provider-usage/route.ts",
+    "apps/web/src/features/provider-usage/adapters/inbound-http/dashboard-provider-usage-route.ts",
     "apps/web/src/features/provider-usage/adapters/server/provider-usage-report.ts",
     "apps/web/src/features/review-statistics/adapters/statistics-api.ts",
     "apps/web/src/features/review-statistics/interface/statistics-issues.tsx",

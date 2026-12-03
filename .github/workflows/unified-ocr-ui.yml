@@ -30,6 +30,7 @@ on:
       - "apps/web/src/features/provider-usage/interface/components/operator-provider-usage-page.tsx"
       - "!apps/web/src/features/review-statistics/interface/components/**"
       - "!apps/web/app/api/dashboard/provider-usage/**"
+      - "!apps/web/src/features/provider-usage/adapters/inbound-http/dashboard-provider-usage-route.ts"
       - "!apps/web/app/api/dashboard/review-statistics/**"
       - "!apps/web/src/features/review-statistics/application/history-access.test.ts"
       - apps/worker/**
