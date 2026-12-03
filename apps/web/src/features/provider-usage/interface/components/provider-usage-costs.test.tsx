@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
-import { UsageCosts } from "./provider-usage-tables";
+import { UsageCosts } from "./provider-usage-values";
 
 afterEach(cleanup);
 it("discloses an incomplete known subtotal without replacing it or mixing currencies", () => {

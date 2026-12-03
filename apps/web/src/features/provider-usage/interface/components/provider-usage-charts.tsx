@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { UsageCosts, UsageCoverage } from "./provider-usage-tables";
+import { UsageCosts, UsageCoverage } from "./provider-usage-values";
 import type { ProviderUsageReport } from "../../application/provider-usage-model";
 import {
   chartNumber,

@@ -6268,6 +6268,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/account-gateway/interface/components/workspace-personal-account-menu.tsx"
+    },
+    "src/features/provider-usage/interface/components/provider-usage-values.tsx": {
+      "feature": "provider-usage",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-usage/interface/components/provider-usage-values.tsx"
     }
   }
 }
