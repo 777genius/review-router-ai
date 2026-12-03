@@ -21,7 +21,7 @@ import {
   nativeConnectionInputsAllowed,
   nativeConnectionMethodAllowed,
   type NativeConnectionSelection,
-} from "../../../../../provider-catalog/domain/native-connection";
+} from "../../../../../provider-catalog/public";
 import {
   accountGatewayUserOwnerRef,
   type AccountOperationView,

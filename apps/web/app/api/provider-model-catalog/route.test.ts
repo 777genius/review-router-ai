@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { getProviderModelCatalog } from "../../../src/features/provider-catalog/adapters/server/openrouter-model-catalog";
+import { getProviderModelCatalog } from "../../../src/features/provider-catalog/server";
 import { GET } from "./route";
 vi.mock(
   "../../../src/features/provider-catalog/adapters/server/openrouter-model-catalog",

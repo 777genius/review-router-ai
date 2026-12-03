@@ -24,7 +24,7 @@ import {
   reviewerNames,
   type ProviderSetupView,
 } from "../../application/provider-setup-model";
-import { accountProviderIdentity } from "../../../provider-catalog/application/provider-identity";
+import { accountProviderIdentity } from "../../../provider-catalog/public";
 import {
   hasDailyRequestLimit,
   soleReviewerHasDailyLimit,

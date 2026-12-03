@@ -12,7 +12,14 @@ import {
 import {
   canCreateConnection,
   type CredentialImportMethod,
-} from "../../../provider-catalog/application/connection-capabilities";
+  apiKeyProviderForGatewayProfile,
+  apiKeySetupHref,
+  apiKeyStorageLabel,
+  type ApiKeyStorage,
+  connectsInProviderDialog,
+  getSetupProvider,
+  setupProviderForGatewayProfile,
+} from "../../../provider-catalog/public";
 import {
   CredentialImportFields,
   validCredentialImportText,
@@ -52,18 +59,7 @@ import {
   type InfiniteData,
 } from "@tanstack/react-query";
 import { Button, Dialog, SelectField } from "@reviewrouter/ui";
-import {
-  apiKeyProviderForGatewayProfile,
-  apiKeySetupHref,
-  apiKeyStorageLabel,
-  type ApiKeyStorage,
-} from "../../../provider-catalog/application/api-key-storage";
-import {
-  connectsInProviderDialog,
-  getSetupProvider,
-  setupProviderForGatewayProfile,
-} from "../../../provider-catalog/application/setup-provider";
-import { ApiKeyStorageChoice } from "../../../provider-catalog/interface/components/api-key-storage-choice";
+import { ApiKeyStorageChoice } from "../../../provider-catalog/ui";
 import {
   AccountMenuItem,
   accountMenuItemClass,

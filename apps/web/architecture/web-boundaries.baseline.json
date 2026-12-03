@@ -94,12 +94,6 @@
     {
       "rule": "fms/deep-import",
       "from": "account-gateway",
-      "to": "provider-catalog",
-      "count": 35
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "account-gateway",
       "to": "provider-setup",
       "count": 4
     },
@@ -183,12 +177,6 @@
     },
     {
       "rule": "fms/deep-import",
-      "from": "account-gateway/native",
-      "to": "provider-catalog",
-      "count": 8
-    },
-    {
-      "rule": "fms/deep-import",
       "from": "account-gateway/personal",
       "to": "account-gateway",
       "count": 53
@@ -222,12 +210,6 @@
       "from": "account-gateway/personal",
       "to": "dashboard-navigation",
       "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "account-gateway/personal",
-      "to": "provider-catalog",
-      "count": 10
     },
     {
       "rule": "fms/deep-import",
@@ -298,12 +280,6 @@
     {
       "rule": "fms/deep-import",
       "from": "app",
-      "to": "provider-catalog",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "app",
       "to": "provider-setup",
       "count": 5
     },
@@ -342,12 +318,6 @@
       "from": "app",
       "to": "source-connections",
       "count": 8
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "auth",
-      "to": "provider-catalog",
-      "count": 1
     },
     {
       "rule": "fms/deep-import",
@@ -454,12 +424,6 @@
     {
       "rule": "fms/deep-import",
       "from": "composition",
-      "to": "provider-catalog",
-      "count": 3
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "composition",
       "to": "provider-setup",
       "count": 11
     },
@@ -562,12 +526,6 @@
     {
       "rule": "fms/deep-import",
       "from": "dashboard-workspace",
-      "to": "provider-catalog",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "dashboard-workspace",
       "to": "repository",
       "count": 4
     },
@@ -612,12 +570,6 @@
       "from": "hosted-account-pool",
       "to": "workspace-access",
       "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "marketing",
-      "to": "provider-catalog",
-      "count": 7
     },
     {
       "rule": "fms/deep-import",
@@ -694,12 +646,6 @@
     {
       "rule": "fms/deep-import",
       "from": "provider-setup",
-      "to": "provider-catalog",
-      "count": 25
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "provider-setup",
       "to": "repository",
       "count": 13
     },
@@ -738,12 +684,6 @@
       "from": "repository",
       "to": "dashboard-navigation",
       "count": 5
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "repository",
-      "to": "provider-catalog",
-      "count": 1
     },
     {
       "rule": "fms/deep-import",
@@ -803,12 +743,6 @@
       "rule": "fms/deep-import",
       "from": "source-connections",
       "to": "auth",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "source-connections",
-      "to": "provider-catalog",
       "count": 1
     },
     {
@@ -874,12 +808,6 @@
     {
       "rule": "fms/layer-direction",
       "from": "account-gateway",
-      "to": "provider-catalog",
-      "count": 29
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "account-gateway",
       "to": "site-chrome",
       "count": 1
     },
@@ -963,12 +891,6 @@
     },
     {
       "rule": "fms/layer-direction",
-      "from": "account-gateway/native",
-      "to": "provider-catalog",
-      "count": 8
-    },
-    {
-      "rule": "fms/layer-direction",
       "from": "account-gateway/personal",
       "to": "account-gateway",
       "count": 44
@@ -1006,12 +928,6 @@
     {
       "rule": "fms/layer-direction",
       "from": "account-gateway/personal",
-      "to": "provider-catalog",
-      "count": 8
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "account-gateway/personal",
       "to": "site-chrome",
       "count": 1
     },
@@ -1025,12 +941,6 @@
       "rule": "fms/layer-direction",
       "from": "account-metadata",
       "to": "provider-setup",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "auth",
-      "to": "provider-catalog",
       "count": 1
     },
     {
@@ -1126,12 +1036,6 @@
     {
       "rule": "fms/layer-direction",
       "from": "dashboard-workspace",
-      "to": "provider-catalog",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "dashboard-workspace",
       "to": "repository",
       "count": 4
     },
@@ -1182,12 +1086,6 @@
       "from": "hosted-account-pool",
       "to": "workspace-access",
       "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "marketing",
-      "to": "provider-catalog",
-      "count": 7
     },
     {
       "rule": "fms/layer-direction",
@@ -1258,12 +1156,6 @@
     {
       "rule": "fms/layer-direction",
       "from": "provider-setup",
-      "to": "provider-catalog",
-      "count": 17
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "provider-setup",
       "to": "repository",
       "count": 11
     },
@@ -1314,12 +1206,6 @@
       "from": "repository",
       "to": "dashboard-navigation",
       "count": 4
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "repository",
-      "to": "provider-catalog",
-      "count": 1
     },
     {
       "rule": "fms/layer-direction",
@@ -1391,12 +1277,6 @@
       "rule": "fms/layer-direction",
       "from": "source-connections",
       "to": "auth",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "source-connections",
-      "to": "provider-catalog",
       "count": 1
     },
     {

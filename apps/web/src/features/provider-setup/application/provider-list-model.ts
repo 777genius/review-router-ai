@@ -1,4 +1,4 @@
-import type { ProviderIdentity } from "../../provider-catalog/application/provider-identity";
+import type { ProviderIdentity } from "../../provider-catalog/public";
 import {
   decideProviderManagement,
   type ProviderManagementActor,

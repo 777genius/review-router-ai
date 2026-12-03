@@ -19,7 +19,7 @@ import {
   nativeConnectionSelection,
   snapshotNativeConnectionInputs,
   type NativeConnectionMethod,
-} from "../../../../../provider-catalog/domain/native-connection";
+} from "../../../../../provider-catalog/public";
 import { suggestedAccountLabel } from "../../../../application/connection-options";
 
 export type NativeConnectionSubmission = {

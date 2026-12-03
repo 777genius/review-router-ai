@@ -20,7 +20,7 @@ import {
   CODEX_MODEL_PROFILE,
 } from "../../../../../../../scripts/accounts-reference-e2e/src/account-models-fixture";
 import { connectionProfiles } from "./account-connection-catalog";
-import { connectionMethodAllowed } from "../../../provider-catalog/application/connection-capabilities";
+import { connectionMethodAllowed } from "../../../provider-catalog/public";
 
 const repoRoot = fileURLToPath(
   new URL("../../../../../../../", import.meta.url),

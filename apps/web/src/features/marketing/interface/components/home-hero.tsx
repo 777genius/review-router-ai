@@ -1,5 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
-import { SourceProviderLogo } from "../../../provider-catalog/interface/components/source-provider-logo";
+import { SourceProviderLogo } from "../../../provider-catalog/ui";
 import { HomeCtaCluster, type HomeCtaClusterProps } from "./home-cta-cluster";
 import { HomeHeroBackdrop } from "./home-hero-backdrop";
 import { HomeHeroVideo } from "./home-hero-video";

@@ -1,13 +1,15 @@
 import type { ProviderKind } from "@reviewrouter/features-review-providers";
-import type { AccountConnectionView } from "../../../provider-catalog/application/connection-capabilities";
+import type {
+  AccountConnectionView,
+  NativeCredentialAttestation,
+} from "../../../provider-catalog/public";
 import {
   accountProviderIdentity,
   type ProviderIdentity,
-} from "../../../provider-catalog/application/provider-identity";
-import { ProviderLogo } from "../../../provider-catalog/interface/components/provider-logo";
+} from "../../../provider-catalog/public";
+import { ProviderLogo } from "../../../provider-catalog/ui";
 import { AccountMetadataLine } from "../../../account-metadata/interface/components/account-metadata-line";
 import type { AccountMetadataView } from "@reviewrouter/features-provider-accounts";
-import type { NativeCredentialAttestation } from "../../../provider-catalog/domain/native-connection";
 
 const credentialLabels: Record<
   NativeCredentialAttestation["credentialPolicy"],

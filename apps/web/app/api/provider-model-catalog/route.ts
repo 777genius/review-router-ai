@@ -1,4 +1,4 @@
-import { handleProviderModelCatalogGet } from "../../../src/features/provider-catalog/adapters/inbound-http/provider-model-catalog-route";
+import { handleProviderModelCatalogGet } from "../../../src/features/provider-catalog/server";
 
 export const dynamic = "force-dynamic";
 

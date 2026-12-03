@@ -1,7 +1,7 @@
 import { GitHubAppInstallPermissionDialog } from "../../../source-connections/interface/components/github-app-install-permission-dialog";
 import { GitLabBetaConnectButton } from "../../../source-connections/interface/components/gitlab-beta-connect-button";
 import { LoadingLinkButton } from "../../../site-chrome/interface/components/loading-link-button";
-import { SourceProviderLabel } from "../../../provider-catalog/interface/components/source-provider-logo";
+import { SourceProviderLabel } from "../../../provider-catalog/ui";
 
 export type HomeCtaClusterProps = {
   appInstallUrl: string | null;

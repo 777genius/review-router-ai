@@ -18,8 +18,8 @@ import {
   snapshotNativeConnectionRequest,
   type AccountNativeConnectionIntent,
 } from "../../../native/adapters/server/native-connection-adapter";
-import { snapshotNativeConnectionInputs } from "../../../../../provider-catalog/domain/native-connection";
-import { connectionMethodAllowed } from "../../../../../provider-catalog/application/connection-capabilities";
+import { snapshotNativeConnectionInputs } from "../../../../../provider-catalog/public";
+import { connectionMethodAllowed } from "../../../../../provider-catalog/public";
 import { operationCompletion } from "../../../../adapters/server/account-connection-catalog";
 import { secretSubmission } from "@agent-teams/account-gateway/http";
 import { lifecycleProjection } from "../../../lifecycle/adapters/server/account-lifecycle";

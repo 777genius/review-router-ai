@@ -4,7 +4,7 @@ import type {
   AccountsResult,
   AccountView,
 } from "../adapters/server/account-gateway-accounts";
-import type { AccountModelCatalogView } from "../../provider-catalog/application/connection-capabilities";
+import type { AccountModelCatalogView } from "../../provider-catalog/public";
 
 type CatalogProfile = Pick<AccountProfileView, "id" | "protocol"> &
   Partial<Pick<AccountProfileView, "authKind" | "connection">>;

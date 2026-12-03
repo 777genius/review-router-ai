@@ -12,8 +12,8 @@ import type {
 import {
   canCreateConnection,
   connectionMethodAllowed,
-} from "../../../../../provider-catalog/application/connection-capabilities";
-import { nativeConnectionMethodAllowed } from "../../../../../provider-catalog/domain/native-connection";
+  nativeConnectionMethodAllowed,
+} from "../../../../../provider-catalog/public";
 import { createPersonalCanonicalAccounts } from "./personal-canonical-accounts";
 import * as composition from "./personal-account-composition";
 import * as metadataService from "../../../../../account-metadata/adapters/server/account-metadata-service";

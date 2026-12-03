@@ -41,7 +41,7 @@ import {
   SourceProviderLogo,
   sourceProviderName,
   type SourceProvider,
-} from "../../../provider-catalog/interface/components/source-provider-logo";
+} from "../../../provider-catalog/ui";
 
 export type RepositorySearchIndexItem = {
   readonly id: string;

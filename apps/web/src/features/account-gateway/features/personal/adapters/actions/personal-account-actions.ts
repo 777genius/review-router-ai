@@ -4,7 +4,7 @@ import { productionPersonalAccounts } from "../server/personal-account-compositi
 import { ProviderAccountError } from "@reviewrouter/features-provider-accounts";
 import { ZodError } from "zod";
 import type { AccountNativeConnectionIntent } from "../../../native/adapters/server/native-connection-adapter";
-import { snapshotNativeConnectionInputs } from "../../../../../provider-catalog/domain/native-connection";
+import { snapshotNativeConnectionInputs } from "../../../../../provider-catalog/public";
 import type {
   AccountIntent,
   AccountOAuthIntent,

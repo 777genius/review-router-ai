@@ -20,9 +20,9 @@ import {
   TabsList,
   TabsTrigger,
 } from "@reviewrouter/ui";
-import { ProviderMark } from "../../../provider-catalog/interface/components/provider-logo";
+import { ProviderMark } from "../../../provider-catalog/ui";
 import { reviewRouterSourceCodeUrl } from "../../../site-identity/public";
-import type { ProviderIdentity } from "../../../provider-catalog/application/provider-identity";
+import type { ProviderIdentity } from "../../../provider-catalog/public";
 
 const selfHostGuideUrl = `${reviewRouterSourceCodeUrl}/blob/main/docs/operations/review-router-self-hosted-end-to-end.md`;
 

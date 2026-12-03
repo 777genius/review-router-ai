@@ -4,7 +4,7 @@ import type { ProviderConnectionCapabilityV2 } from "@agent-teams/account-gatewa
 import {
   canCreateConnection,
   connectionMethodAllowed,
-} from "../../../provider-catalog/application/connection-capabilities";
+} from "../../../provider-catalog/public";
 import {
   configuredSubscriptionProfiles,
   connectionProfiles,

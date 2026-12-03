@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import type { CredentialImportMethod } from "../../../provider-catalog/application/connection-capabilities";
+import type { CredentialImportMethod } from "../../../provider-catalog/public";
 
 export const credentialImportLabels: Record<CredentialImportMethod, string> = {
   refresh_token: "Refresh token",

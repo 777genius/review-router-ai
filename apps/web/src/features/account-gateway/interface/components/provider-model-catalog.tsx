@@ -9,7 +9,7 @@ import {
   type ProviderKind,
   type ReviewModelOption,
 } from "@reviewrouter/features-review-providers";
-import { readProviderModelCatalog } from "../../../provider-catalog/adapters/outbound-http/provider-model-catalog-api";
+import { readProviderModelCatalog } from "../../../provider-catalog/ui";
 import { useAgeClock } from "../../features/limits/interface/components/account-limits-line";
 import { StatusLine, updatedAgo } from "./status-line";
 

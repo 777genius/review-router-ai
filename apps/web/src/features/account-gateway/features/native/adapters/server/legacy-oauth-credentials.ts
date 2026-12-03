@@ -1,8 +1,8 @@
 import { ProviderAccountError } from "@reviewrouter/features-provider-accounts";
-import { connectionMethodAllowed } from "../../../../../provider-catalog/application/connection-capabilities";
+import { connectionMethodAllowed } from "../../../../../provider-catalog/public";
 import { z } from "zod";
 import { secretSubmission } from "@agent-teams/account-gateway/http";
-import type { CredentialImportMethod } from "../../../../../provider-catalog/application/connection-capabilities";
+import type { CredentialImportMethod } from "../../../../../provider-catalog/public";
 import type {
   AccountOAuthCompletion,
   AccountProfileView,

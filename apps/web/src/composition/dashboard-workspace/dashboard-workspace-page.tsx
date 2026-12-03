@@ -37,7 +37,7 @@ import { AccountGatewayAccountsSection } from "../../features/account-gateway/in
 import {
   readApiKeySetupIntent,
   type ApiKeySetupIntent,
-} from "../../features/provider-catalog/application/api-key-storage";
+} from "../../features/provider-catalog/public";
 import { apiKeyProviders } from "@reviewrouter/features-review-providers";
 import type { UserCiSecretAuthMode } from "@reviewrouter/features-review-config/workspace-provider-profile";
 import { ProviderModelCatalogProvider } from "../../features/account-gateway/interface/components/provider-model-catalog";
@@ -172,7 +172,7 @@ import {
   getReviewModelOptions,
   getProviderModelCatalogs,
   type ReviewModelOption,
-} from "../../features/provider-catalog/adapters/server/openrouter-model-catalog";
+} from "../../features/provider-catalog/server";
 import {
   FormSubmitButton,
   ActionToast,
@@ -251,7 +251,7 @@ import {
 import {
   SourceProviderLabel,
   SourceProviderLogo,
-} from "../../features/provider-catalog/interface/components/source-provider-logo";
+} from "../../features/provider-catalog/ui";
 
 import { Suspense, type ReactNode } from "react";
 import {

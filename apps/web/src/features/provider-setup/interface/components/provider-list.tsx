@@ -34,12 +34,10 @@ import { sourceTitle } from "../../application/provider-setup-model";
 import {
   apiKeySetupHref,
   apiKeyStorageLabel,
-} from "../../../provider-catalog/application/api-key-storage";
-import {
   setupProviders,
   setupProviderForDirectAuthMode,
   setupProviderForGatewayProfile,
-} from "../../../provider-catalog/application/setup-provider";
+} from "../../../provider-catalog/public";
 import { gatewayProviderModelOptions } from "../../application/provider-model-options";
 import type {
   AccountsPage,
@@ -51,7 +49,7 @@ import { dashboardErrorText } from "../../../dashboard-mutations/public";
 import { useGatewayModelAccounts } from "../../../account-gateway/interface/components/gateway-model-account-options";
 import { GatewayModelCatalogStatus } from "../../../account-gateway/interface/components/gateway-model-catalog-status";
 import { GatewayConnectionTest } from "../../../account-gateway/interface/components/gateway-connection-test";
-import { ProviderAuthLogoFrame } from "../../../provider-catalog/interface/components/provider-auth-logo";
+import { ProviderAuthLogoFrame } from "../../../provider-catalog/ui";
 import {
   ProviderModelCatalogStatus,
   useProviderModelCatalogs,

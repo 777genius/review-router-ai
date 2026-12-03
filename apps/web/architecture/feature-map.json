@@ -5548,6 +5548,24 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/site-identity/server.ts"
+    },
+    "src/features/provider-catalog/public.ts": {
+      "feature": "provider-catalog",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-catalog/public.ts"
+    },
+    "src/features/provider-catalog/server.ts": {
+      "feature": "provider-catalog",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-catalog/server.ts"
+    },
+    "src/features/provider-catalog/ui.ts": {
+      "feature": "provider-catalog",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-catalog/ui.ts"
     }
   }
 }

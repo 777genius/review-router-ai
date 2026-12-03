@@ -5,7 +5,7 @@ import { Button } from "@reviewrouter/ui";
 import {
   getSetupProvider,
   type SetupProviderId,
-} from "../../../provider-catalog/application/setup-provider";
+} from "../../../provider-catalog/public";
 import { ConnectTargetContext } from "../../../account-gateway/interface/components/account-connect-target";
 import {
   PersonalConnectPanel,

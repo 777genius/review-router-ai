@@ -6,7 +6,7 @@ import {
 } from "../../../account-gateway/interface/components/gateway-model-account-options";
 import { ProviderModelCatalogProvider } from "../../../account-gateway/interface/components/provider-model-catalog";
 import type { ProviderModelCatalogSnapshot } from "@reviewrouter/features-review-providers";
-import type { readProviderModelCatalog } from "../../../provider-catalog/adapters/outbound-http/provider-model-catalog-api";
+import type { readProviderModelCatalog } from "../../../provider-catalog/ui";
 import type { ReviewModelOption } from "@reviewrouter/features-review-providers";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {

@@ -10,8 +10,8 @@ import type {
   NativeConnectionInteraction,
   NativeConnectionMethod,
   NativeCredentialAttestation,
-} from "../../../../../provider-catalog/domain/native-connection";
-import { nativeConnectionMethodAllowed } from "../../../../../provider-catalog/domain/native-connection";
+} from "../../../../../provider-catalog/public";
+import { nativeConnectionMethodAllowed } from "../../../../../provider-catalog/public";
 import type {
   AccountProfileView,
   AccountView,
