@@ -17,10 +17,8 @@ import {
   TextField,
 } from "@reviewrouter/ui";
 import type { ProviderListDecision } from "../../application/provider-list-model";
-import {
-  managedKeyErrorText,
-  managedKeyName,
-} from "./provider-credential-delivery";
+import { managedKeyName } from "../../application/credential-delivery-model";
+import { managedKeyErrorText } from "../../application/credential-delivery-errors";
 import {
   ManagedKeyResults,
   ManagedKeyStatusBadge,

@@ -14,7 +14,6 @@ const webMaxLinesCeilings = {
   "apps/web/src/features/account-gateway/interface/components/personal-account-controls.tsx": 1875,
   "apps/web/src/features/provider-setup/adapters/actions/provider-setup-actions.ts": 1020,
   "apps/web/src/features/provider-setup/interface/components/gateway-reviewer-roster.tsx": 898,
-  "apps/web/src/features/provider-setup/interface/components/provider-credential-delivery.tsx": 1374,
   "apps/web/src/features/provider-setup/interface/components/provider-list.tsx": 841,
   "apps/web/src/features/provider-setup/interface/components/provider-setup-dialog.tsx": 2609,
   "apps/web/src/features/provider-usage/interface/components/provider-usage-tables.tsx": 629,

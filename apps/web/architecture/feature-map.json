@@ -6040,6 +6040,36 @@
       "sub": null,
       "kind": "composition",
       "target": "src/composition/dashboard-workspace/workspace-provider-summaries.ts"
+    },
+    "src/features/provider-setup/application/credential-delivery-model.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/application/credential-delivery-model.ts"
+    },
+    "src/features/provider-setup/application/credential-delivery-errors.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/application/credential-delivery-errors.ts"
+    },
+    "src/features/provider-setup/interface/hooks/use-credential-confirmation.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/interface/hooks/use-credential-confirmation.ts"
+    },
+    "src/features/provider-setup/interface/hooks/use-command-start-deadline.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/interface/hooks/use-command-start-deadline.ts"
+    },
+    "src/features/provider-setup/interface/components/rotating-provider-delivery.tsx": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/interface/components/rotating-provider-delivery.tsx"
     }
   }
 }

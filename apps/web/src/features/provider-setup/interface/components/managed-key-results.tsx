@@ -1,6 +1,6 @@
 import { Badge } from "@reviewrouter/ui";
 import type { ProviderApiKeyRepositoryResult } from "@reviewrouter/features-provider-setup";
-import { managedKeyErrorText } from "./provider-credential-delivery";
+import { managedKeyErrorText } from "../../application/credential-delivery-errors";
 
 export function ManagedKeyResults({
   results,

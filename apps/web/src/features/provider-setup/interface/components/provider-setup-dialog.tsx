@@ -109,9 +109,9 @@ import type { ProviderSetupAssignmentResult } from "../../adapters/actions/provi
 import {
   CiSecretDelivery,
   ManagedKeyDelivery,
-  RotatingProviderDelivery,
-  type OrganizationSecretPolicy,
 } from "./provider-credential-delivery";
+import type { OrganizationSecretPolicy } from "../../application/credential-delivery-model";
+import { RotatingProviderDelivery } from "./rotating-provider-delivery";
 import {
   defaultProviderSelectionSettings,
   fitProviderSelectionSettings,

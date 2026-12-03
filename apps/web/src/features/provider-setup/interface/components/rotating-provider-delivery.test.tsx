@@ -15,7 +15,7 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { checkProviderRepositorySecretClientAction } from "../../adapters/actions/provider-secret-check-actions";
 import { providerSetupConfirmedEventName } from "../../../repository/public";
-import { RotatingProviderDelivery } from "./provider-credential-delivery";
+import { RotatingProviderDelivery } from "./rotating-provider-delivery";
 import { providerSetupQueryKeys } from "../../adapters/outbound-http/provider-setup-api";
 
 const refresh = vi.hoisted(() => vi.fn());
