@@ -6606,6 +6606,24 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-merge-verification.ts"
+    },
+    "src/features/provider-setup/interface/hooks/use-provider-choice-draft.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/interface/hooks/use-provider-choice-draft.ts"
+    },
+    "src/features/provider-setup/interface/hooks/use-provider-choice-controller.tsx": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/interface/hooks/use-provider-choice-controller.tsx"
+    },
+    "src/features/provider-setup/interface/hooks/provider-choice-save.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/interface/hooks/provider-choice-save.ts"
     }
   }
 }

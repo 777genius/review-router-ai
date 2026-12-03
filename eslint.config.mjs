@@ -8,7 +8,6 @@ import { configs as syntaxConfigs } from "stack-toolchain/eslint-syntax";
 const webMaxLines = 600;
 const webMaxLinesCeilings = {
   "apps/web/src/features/account-gateway/interface/components/account-gateway-account-controls.tsx": 1150,
-  "apps/web/src/features/provider-setup/interface/components/provider-setup-dialog.tsx": 1289,
 };
 
 export default [
