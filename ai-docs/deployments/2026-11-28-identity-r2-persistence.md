@@ -17,15 +17,15 @@
   source qualification below and from application rollout.
 - Dependencies: the existing migration/release path, accepted R0 fixture,
   Prisma 7.9.0 generation, and ordinary required repository checks.
-- Last updated: `2026-11-29`.
+- Last updated: `2026-12-02`.
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                                                                                                             |
-| -------------------- | --------- | ------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Repository CI        | `pending` | No resulting-main claim         | 2026-11-29 19:27Z   | Consumer `2365b0d6` ordinary R3 passed 25 PG + 3 workspace unit + 8 closure unit + 15 browser cases; protected merge/main gates remain required. |
-| staging              | `pending` | Not verified                    | Not verified        | Reconcile the installed schema/fleet and select this additive migration through the release process.                                             |
-| production           | `pending` | Not verified                    | Not verified        | No rollout or central-login activation is claimed. Inspect the actual installed release before selecting work.                                   |
+| Environment / target | Status                                                | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                                                                                                             |
+| -------------------- | ----------------------------------------------------- | ------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Repository CI        | `pending`                                             | No resulting-main claim         | 2026-11-29 19:27Z   | Consumer `2365b0d6` ordinary R3 passed 25 PG + 3 workspace unit + 8 closure unit + 15 browser cases; protected merge/main gates remain required. |
+| staging              | `pending`                                             | Not verified                    | Not verified        | Reconcile the installed schema/fleet and select this additive migration through the release process.                                             |
+| production           | source/schema installed; feature verification pending | `d524c09d` / image `8fc0b00b`   | 2026-12-02          | Paired rollout adopted this source and schema; remaining feature checks are listed below.                                                        |
 
 `pending` follows the [status contract](README.md#status-contract). A passing
 repository test is implementation evidence, not an application deployment.
@@ -76,6 +76,26 @@ R1 history and the existing R0 task. Required ordinary source-head checks and a
 later main integration remain separate from this helper qualification. The
 [fixture record](../../scripts/identity-r0-e2e/README.md#recorded-r2-qualification)
 retains exact earlier failed attempts and the original R0 evidence.
+
+## Production reconciliation — 2026-12-02
+
+Production source/schema adoption at `d524c09d` / image `8fc0b00b` is recorded
+in the [paired Action 246 rollout](2026-12-01-paired-action-246.md). That record
+owns full identities, migration/ACL receipts and the maintenance window.
+Staging is unverified; feature-specific acceptance below retains its own scope.
+
+The batch applied `000169_central_identity_sessions` and delivered the auth
+persistence implementation with the ordinary application image. This is the
+additive table/package adoption this record owns; it does not by itself establish
+central-login default activation, owner transfer, legacy binding adoption or a
+new product-wide freshness/restore policy.
+
+Feature-specific installed-login/session/closure verification remains pending
+for this record. The historical R0/R3/R5 and real-PostgreSQL receipts below retain
+their exact source scope; source/schema installation does not convert them into
+production user-flow evidence. No legacy users, ownership history or closure
+fences were rewritten by this documentation reconciliation. Staging and any
+separately owned central-login activation/widening remain unverified here.
 
 ## Applicability and prerequisites
 
@@ -176,9 +196,9 @@ transition. This task introduces no destructive down migration.
 
 ## Execution log
 
-| Time (UTC)        | Environment          | Operator       | Actual version / image | Step and observed result                                                                         | Evidence                                                                                                           | Next action                                                                          |
-| ----------------- | -------------------- | -------------- | ---------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| 2026-11-28 23:58Z | Native TEST helper   | GitHub Actions | `6243a602`             | Strict auth compilation failed TS2345/TS2339; PG/browser did not run.                            | [Run 46204011226](https://github.com/agent-teams-ai/identity/actions/runs/46204011226)                             | Concrete generic inference correction was reviewed and applied.                      |
-| 2026-11-29 00:09Z | Native TEST helper   | GitHub Actions | `de504080`             | Strict/build/architecture and PG27 passed; Next readiness failed before browser cases.           | [Run 46204686806](https://github.com/agent-teams-ai/identity/actions/runs/46204686806)                             | Existing web-app extension alias was added to the isolated fixture.                  |
-| 2026-11-29 00:23Z | Native TEST helper   | GitHub Actions | `df537994`             | All 20 phases passed, including PG27/browser9/strict-after/source custody; native lock verified. | [Run 46205846901](https://github.com/agent-teams-ai/identity/actions/runs/46205846901) and artifact/digests above. | Publish the reviewed stacked candidate; require ordinary PR and eventual main gates. |
-| Not executed      | staging / production | Unassigned     | Not verified           | No migration, application rollout or production central-login activation executed.               | This task and the existing release process.                                                                        | Reconcile and select only applicable work in an authorized release.                  |
+| Time (UTC)        | Environment        | Operator            | Actual version / image        | Step and observed result                                                                              | Evidence                                                                                                           | Next action                                                                             |
+| ----------------- | ------------------ | ------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| 2026-11-28 23:58Z | Native TEST helper | GitHub Actions      | `6243a602`                    | Strict auth compilation failed TS2345/TS2339; PG/browser did not run.                                 | [Run 46204011226](https://github.com/agent-teams-ai/identity/actions/runs/46204011226)                             | Concrete generic inference correction was reviewed and applied.                         |
+| 2026-11-29 00:09Z | Native TEST helper | GitHub Actions      | `de504080`                    | Strict/build/architecture and PG27 passed; Next readiness failed before browser cases.                | [Run 46204686806](https://github.com/agent-teams-ai/identity/actions/runs/46204686806)                             | Existing web-app extension alias was added to the isolated fixture.                     |
+| 2026-11-29 00:23Z | Native TEST helper | GitHub Actions      | `df537994`                    | All 20 phases passed, including PG27/browser9/strict-after/source custody; native lock verified.      | [Run 46205846901](https://github.com/agent-teams-ai/identity/actions/runs/46205846901) and artifact/digests above. | Publish the reviewed stacked candidate; require ordinary PR and eventual main gates.    |
+| 2026-12-02        | production         | Coordinated release | `d524c09d` / image `8fc0b00b` | Additive migration 000169 and auth package installed; production user-flow verification remains open. | [Paired rollout](2026-12-01-paired-action-246.md)                                                                  | Verify existing login/session/closure behavior without inventing a separate activation. |

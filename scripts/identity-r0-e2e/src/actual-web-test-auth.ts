@@ -68,6 +68,13 @@ export function createActualWebTestAuth() {
   assert.equal(process.env.NEXTAUTH_URL, origin);
   const secret = required("RR_R0_AUTH_SECRET");
   const clientSecret = required("RR_R0_CLIENT_SECRET");
+  const socialProfile = process.env.RR_R0_SOCIAL_PROFILE ?? "none";
+  assert.ok(
+    socialProfile === "none" ||
+      socialProfile === "github" ||
+      socialProfile === "google" ||
+      socialProfile === "github-gitlab-google",
+  );
   assert.equal(process.env.AUTH_SECRET, secret);
   const authorityConfigurationIdentity = createHash("sha256")
     .update(
@@ -103,7 +110,17 @@ export function createActualWebTestAuth() {
       sessionMaxAgeSeconds: localSessionMilliseconds / 1_000,
       intentMaxAgeSeconds: 300,
       maximumIntents: 32,
-      brokerHints: {},
+      brokerHints:
+        socialProfile === "none"
+          ? {}
+          : socialProfile === "google"
+            ? { google: "google" }
+            : {
+                github: "github",
+                ...(socialProfile === "github-gitlab-google"
+                  ? { gitlab: "gitlab", google: "google" }
+                  : {}),
+              },
     },
     authorityConfigurationIdentity,
     createAuthority: createTestAuthority,

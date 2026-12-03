@@ -4,10 +4,34 @@
 - Scope: API, worker and PostgreSQL privileges/functions; [implementation PR #1040](https://github.com/777genius/review-router-ai/pull/1040), [investigation PR #1037](https://github.com/777genius/review-router-ai/pull/1037).
 - Rollout sources: [resolution migration](../../packages/platform/db/prisma/migrations/000169_review_resolution_repository_lock/migration.sql), [installation migration](../../packages/platform/db/prisma/migrations/000170_installation_runtime_authority/migration.sql), and [owner-controlled post-ACL step](../../deploy/hetzner/db-grants/worker-repository-sync.sql).
 
-| Environment | Status  | Actual version | Evidence            |
-| ----------- | ------- | -------------- | ------------------- |
-| staging     | pending | Not deployed   | None yet            |
-| production  | pending | Not deployed   | No repair attempted |
+| Environment | Status                                                     | Actual version                | Evidence                                                        |
+| ----------- | ---------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------- |
+| staging     | pending                                                    | Not verified                  | No environment evidence                                         |
+| production  | source/schema/ACL installed; behavior verification pending | `d524c09d` / image `8fc0b00b` | Paired Action 246 release, 2026-12-02; see reconciliation below |
+
+## Production reconciliation — 2026-12-02
+
+Production source/schema adoption at `d524c09d` / image `8fc0b00b` is recorded
+in the [paired Action 246 rollout](2026-12-01-paired-action-246.md). That record
+owns full identities, migration/ACL receipts and the maintenance window.
+Staging is unverified; feature-specific acceptance below retains its own scope.
+
+Migrations `000169_review_resolution_repository_lock` and
+`000170_installation_runtime_authority`, their runtime consumers and the canonical
+ACL/post-ACL continuation were adopted in that batch. The continuation reports
+`migration_and_acl_verified`, no migration replay and no broadened custody
+permissions. Its canonical ACL SHA256 is
+`ebee8c346b587b01d50216e9898f368f23feef089b05595199b13dcd88cecc61`.
+The separate narrow `GitHubWebhookFence` owner handoff in the same release is
+recorded by the parent; it does not authorize broad ownership or role changes.
+
+Actual installed source/schema/ACL adoption is complete. This record still needs
+its feature-specific production evidence for restricted-role resolution,
+inventory synchronization and installation-removal behavior, including intended
+negative privilege checks and observed error rates. Historical dead letters
+remain retained; no redrive or general data repair is claimed. The manual
+production release is not relabeled as qualification of every protected
+activation topology.
 
 ## Prerequisites and order
 

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { Badge } from "@reviewrouter/ui";
 import { CentralSignInButton } from "./central-sign-in-button";
 
@@ -8,7 +9,11 @@ export function CentralSignIn({
   failed,
 }: {
   readonly callbackUrl: string;
-  readonly brokerHints: Readonly<{ github?: string }>;
+  readonly brokerHints: Readonly<{
+    github?: string;
+    gitlab?: string;
+    google?: string;
+  }>;
   readonly failed: boolean;
 }): React.ReactElement {
   return (
@@ -19,8 +24,8 @@ export function CentralSignIn({
           Sign in to ReviewRouter
         </h1>
         <p className="mt-3 text-sm leading-6 text-slate-300">
-          Sign in to your account first. Repository connections and their
-          permissions are managed separately.
+          Sign in with your Agent Teams AI Identity account. Repository
+          connections and their permissions are managed separately.
         </p>
         {failed ? (
           <div
@@ -45,6 +50,33 @@ export function CentralSignIn({
               brokerHint={brokerHints.github}
             >
               Continue with GitHub through Identity
+            </CentralSignInButton>
+          ) : null}
+          {brokerHints.gitlab ? (
+            <CentralSignInButton
+              callbackUrl={callbackUrl}
+              choice="existing-bound"
+              brokerHint={brokerHints.gitlab}
+            >
+              Continue with GitLab.com through Identity
+            </CentralSignInButton>
+          ) : null}
+          {brokerHints.google ? (
+            <CentralSignInButton
+              callbackUrl={callbackUrl}
+              choice="existing-bound"
+              brokerHint={brokerHints.google}
+              appearance="google"
+            >
+              <Image
+                src="/auth/google-g.png"
+                alt=""
+                width={200}
+                height={204}
+                className="h-5 w-auto shrink-0"
+                unoptimized
+              />
+              Continue with Google
             </CentralSignInButton>
           ) : null}
         </div>
