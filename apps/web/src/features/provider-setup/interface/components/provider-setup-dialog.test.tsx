@@ -18,7 +18,7 @@ import { createProviderProfileAction } from "../../adapters/actions/provider-pro
 import {
   ProviderSetupDialog,
   type ProviderSetupDialogProps,
-} from "./provider-setup-dialog";
+} from "./provider-setup-dialog-shell";
 import { providerSetupQueryKeys } from "../../adapters/outbound-http/provider-setup-api";
 import {
   apiKeyProviders,

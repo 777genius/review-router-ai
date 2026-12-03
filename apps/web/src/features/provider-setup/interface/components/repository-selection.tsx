@@ -6,7 +6,7 @@ import { useRepositorySelection } from "../../../repository/ui";
 import {
   ProviderSetupDialog,
   type ProviderSetupDialogProps,
-} from "./provider-setup-dialog";
+} from "./provider-setup-dialog-shell";
 
 /**
  * "Configure providers" for the repositories selected in the table: the

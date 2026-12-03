@@ -32,7 +32,7 @@ import { useInlineGatewayConnect } from "./gateway-credential-section";
 import {
   ProviderSetupDialog,
   type ProviderSetupDialogProps,
-} from "./provider-setup-dialog";
+} from "./provider-setup-dialog-shell";
 import type {
   AccountOperationView,
   AccountsPage,

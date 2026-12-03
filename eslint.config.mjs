@@ -13,7 +13,7 @@ const webMaxLinesCeilings = {
   "apps/web/src/composition/dashboard-workspace/dashboard-workspace-page.tsx": 1206,
   "apps/web/src/features/account-gateway/interface/components/personal-account-controls.tsx": 947,
   "apps/web/src/features/provider-setup/interface/components/gateway-reviewer-roster.tsx": 779,
-  "apps/web/src/features/provider-setup/interface/components/provider-setup-dialog.tsx": 2137,
+  "apps/web/src/features/provider-setup/interface/components/provider-setup-dialog.tsx": 1644,
   "apps/web/src/features/provider-usage/interface/components/provider-usage-view.tsx": 701,
   "apps/web/src/features/review-skills/interface/components/repository-skills-dialog.tsx": 692,
   "apps/web/src/features/review-skills/interface/components/skill-catalog-dialog.tsx": 680,

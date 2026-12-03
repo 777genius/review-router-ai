@@ -24,7 +24,7 @@ export { loadProviderListView } from "./adapters/server/provider-list-view";
 export { ProviderLine } from "./interface/components/provider-line";
 export type { ProviderLineSummary } from "./interface/components/provider-line";
 export { ProviderList } from "./interface/components/provider-list";
-export { ProviderSetupDialog } from "./interface/components/provider-setup-dialog";
+export { ProviderSetupDialog } from "./interface/components/provider-setup-dialog-shell";
 export type {
   ProviderSetupDialogTarget,
   ProviderSetupRepositoryContext,

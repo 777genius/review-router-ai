@@ -6484,6 +6484,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/review-skills/interface/components/repository-skills-entry.tsx"
+    },
+    "src/features/provider-setup/interface/components/provider-setup-dialog-shell.tsx": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/interface/components/provider-setup-dialog-shell.tsx"
     }
   }
 }

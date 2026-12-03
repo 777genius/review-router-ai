@@ -10,7 +10,7 @@ import { ProviderAuthLogoFrame } from "../../../provider-catalog/ui";
 import {
   ProviderSetupDialog,
   type ProviderSetupDialogProps,
-} from "./provider-setup-dialog";
+} from "./provider-setup-dialog-shell";
 
 /** What a target reviews with now, as the server resolved it. */
 export type ProviderLineSummary = Readonly<{

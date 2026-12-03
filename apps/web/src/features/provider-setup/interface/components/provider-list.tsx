@@ -21,7 +21,7 @@ import {
   clearWorkspaceDefaultProvider,
   useProviderListView,
 } from "../../adapters/outbound-http/provider-setup-api";
-import { ProviderSetupDialog } from "./provider-setup-dialog";
+import { ProviderSetupDialog } from "./provider-setup-dialog-shell";
 import type {
   AccountsPage,
   AccountsResult,
