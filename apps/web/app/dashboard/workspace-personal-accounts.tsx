@@ -30,7 +30,7 @@ import {
 } from "./account-actions-menu";
 import { AccountIdentity } from "./account-identity";
 import { AccountOwner, connectionOwnerKind } from "./account-owner";
-import { AccountUsageLine } from "./account-usage-line";
+import { AccountUsageLine } from "../../src/features/account-metadata/interface/components/account-usage-line";
 import { readAccountResult } from "./account-read-result";
 import { accountsGridColumns } from "./accounts-grid";
 import {

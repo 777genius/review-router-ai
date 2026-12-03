@@ -12,8 +12,8 @@ import { getDashboardSignedInActor } from "../features/workspace-access/adapters
 import { createGatewayModelAccountOptions } from "./gateway-model-account-options";
 import { productionPersonalAccounts } from "./personal-account-composition";
 import { getPrisma } from "../platform/database/prisma";
-import { createAccountMetadataService } from "./account-metadata-service";
-import { accountMetadataReader } from "./account-metadata-sdk-reader";
+import { createAccountMetadataService } from "../features/account-metadata/adapters/server/account-metadata-service";
+import { accountMetadataReader } from "../features/account-metadata/adapters/server/account-metadata-sdk-reader";
 
 /** Model selection also works for organization bindings with sharing disabled.
  * Reuses only the existing deployment management role in that mode. */

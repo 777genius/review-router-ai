@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { AccountUsageLine, AccountUsageWarning } from "./account-usage-line";
-import type { AccountUsageView } from "../../src/server/account-usage";
+import type { AccountUsageView } from "../../adapters/server/account-usage";
 
 afterEach(cleanup);
 

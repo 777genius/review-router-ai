@@ -8,7 +8,7 @@ import type {
 import { accountModelCatalogOutOfDate } from "../../src/features/provider-setup/account-model-catalog-freshness";
 import { useAgeClock } from "./account-limits-line";
 import { StatusLine, updatedAgo } from "./status-line";
-import { AccountMetadataLine } from "./account-metadata-line";
+import { AccountMetadataLine } from "../../src/features/account-metadata/interface/components/account-metadata-line";
 import type { GatewayModelAccountsRefresh } from "./gateway-model-account-options";
 import {
   publicCatalogRefreshFailed,

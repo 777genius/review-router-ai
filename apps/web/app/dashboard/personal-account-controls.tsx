@@ -44,7 +44,7 @@ import type {
   AccountView,
 } from "../../src/server/account-gateway-accounts";
 import { AccountOwner } from "./account-owner";
-import { AccountUsageLine } from "./account-usage-line";
+import { AccountUsageLine } from "../../src/features/account-metadata/interface/components/account-usage-line";
 import {
   OwnConnectionIdsContext,
   ownConnectionWorkspaceUse,

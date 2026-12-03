@@ -5,7 +5,7 @@ import {
   type ProviderIdentity,
 } from "../../src/features/provider-catalog/application/provider-identity";
 import { ProviderLogo } from "../../src/features/provider-catalog/interface/components/provider-logo";
-import { AccountMetadataLine } from "./account-metadata-line";
+import { AccountMetadataLine } from "../../src/features/account-metadata/interface/components/account-metadata-line";
 import type { AccountMetadataView } from "@reviewrouter/features-provider-accounts";
 import type { NativeCredentialAttestation } from "../../src/features/provider-catalog/domain/native-connection";
 

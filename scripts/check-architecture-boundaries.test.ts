@@ -435,12 +435,12 @@ describe("account metadata host seams", () => {
     const root = createFixture("export type Investigation = string;\n");
     writeFile(
       root,
-      "apps/web/src/server/account-metadata-service.ts",
+      "apps/web/src/features/account-metadata/adapters/server/account-metadata-service.ts",
       'import { createAccountMetadata } from "@reviewrouter/features-provider-accounts/account-metadata/composition";\n// import "provider-private";\n',
     );
     writeFile(
       root,
-      "apps/web/src/server/account-metadata-sdk-reader.ts",
+      "apps/web/src/features/account-metadata/adapters/server/account-metadata-sdk-reader.ts",
       'import { createManagementClient } from "@agent-teams/account-gateway/http";\n',
     );
     expect(runChecker(root)).toContain("Architecture boundary check passed");
@@ -456,7 +456,11 @@ describe("account metadata host seams", () => {
     ["sdk-reader", "const request = (path: string) => import(path);"],
   ])("rejects a crossed %s boundary through real syntax", (kind, source) => {
     const root = createFixture("export type Investigation = string;\n");
-    writeFile(root, `apps/web/src/server/account-metadata-${kind}.ts`, source);
+    writeFile(
+      root,
+      `apps/web/src/features/account-metadata/adapters/server/account-metadata-${kind}.ts`,
+      source,
+    );
     expect(() => runChecker(root)).toThrow(
       /account metadata host must use only/,
     );
@@ -465,7 +469,12 @@ describe("account metadata host seams", () => {
     "fails closed when the %s host seam is missing",
     (kind) => {
       const root = createFixture("export type Investigation = string;\n");
-      rmSync(join(root, `apps/web/src/server/account-metadata-${kind}.ts`));
+      rmSync(
+        join(
+          root,
+          `apps/web/src/features/account-metadata/adapters/server/account-metadata-${kind}.ts`,
+        ),
+      );
       expect(() => runChecker(root)).toThrow(
         /account metadata host seam file is missing/,
       );
@@ -1438,12 +1447,12 @@ function createFixture(
   // The account metadata host seam check fails closed on missing files.
   writeFile(
     root,
-    "apps/web/src/server/account-metadata-service.ts",
+    "apps/web/src/features/account-metadata/adapters/server/account-metadata-service.ts",
     'import { createAccountMetadata } from "@reviewrouter/features-provider-accounts/account-metadata/composition";\n',
   );
   writeFile(
     root,
-    "apps/web/src/server/account-metadata-sdk-reader.ts",
+    "apps/web/src/features/account-metadata/adapters/server/account-metadata-sdk-reader.ts",
     'import { createManagementClient } from "@agent-teams/account-gateway/http";\n',
   );
   return root;

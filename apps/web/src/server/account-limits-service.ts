@@ -6,7 +6,7 @@ import {
   owned,
   type Scope,
   type Source,
-} from "./account-metadata/authorization";
+} from "../features/account-metadata/adapters/server/account-metadata/authorization";
 import {
   readAccountLimits,
   type AccountLimitsReader,

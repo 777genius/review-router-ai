@@ -1,4 +1,4 @@
-import type { AccountUsageView } from "../../src/server/account-usage";
+import type { AccountUsageView } from "../../adapters/server/account-usage";
 
 function uniqueNames(values: readonly (string | null)[]): string[] {
   const names = new Set<string>();

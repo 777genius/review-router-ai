@@ -23,9 +23,9 @@ import {
   accountMenuItemClass,
   useAccountMenuReturnFocus,
 } from "./account-actions-menu";
-import { AccountUsageWarning } from "./account-usage-line";
+import { AccountUsageWarning } from "../../src/features/account-metadata/interface/components/account-usage-line";
 import { accountsCopy } from "./accounts-copy";
-import type { AccountUsageView } from "../../src/server/account-usage";
+import type { AccountUsageView } from "../../src/features/account-metadata/adapters/server/account-usage";
 
 type Action = AccountLifecycleRequest["action"];
 type Journal = {

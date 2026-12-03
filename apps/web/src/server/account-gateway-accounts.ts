@@ -60,12 +60,12 @@ import {
   gatewayAPIKeyProviderKinds,
   type GatewayAPIKeyProfileName,
 } from "../features/provider-catalog/application/provider-identity";
-import type { AccountUsageView } from "./account-usage";
+import type { AccountUsageView } from "../features/account-metadata/adapters/server/account-usage";
 import {
   createAccountMetadataService,
   type AccountMetadataService,
-} from "./account-metadata-service";
-import { accountMetadataReader } from "./account-metadata-sdk-reader";
+} from "../features/account-metadata/adapters/server/account-metadata-service";
+import { accountMetadataReader } from "../features/account-metadata/adapters/server/account-metadata-sdk-reader";
 import type { AccountLimitsView } from "@reviewrouter/features-provider-accounts";
 export type { AccountLimitsView } from "@reviewrouter/features-provider-accounts";
 import {

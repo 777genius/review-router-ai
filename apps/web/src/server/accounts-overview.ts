@@ -1,5 +1,5 @@
 import type { AccountLimitsService } from "./account-limits-service";
-import type { AccountMetadataService } from "./account-metadata-service";
+import type { AccountMetadataService } from "../features/account-metadata/adapters/server/account-metadata-service";
 import { lifecycleProjection } from "./account-lifecycle";
 import type { AccountLifecycleRead } from "./account-lifecycle-reader";
 import {
@@ -19,7 +19,7 @@ import * as c from "@agent-teams/account-gateway/contracts";
 import {
   readWorkspaceAccountUsage,
   type AccountUsageView,
-} from "./account-usage";
+} from "../features/account-metadata/adapters/server/account-usage";
 import type {
   AccountProfileView,
   AccountsPage,

@@ -28,6 +28,8 @@ on:
       - "apps/web/src/server/native-*"
       - "apps/web/src/server/dashboard-gateway-accounts.ts"
       - "apps/web/src/server/gateway-model-account-options.ts"
+      - "apps/web/src/features/account-metadata/adapters/server/account-*"
+      - "apps/web/src/features/account-metadata/interface/**"
       - "apps/web/src/features/provider-catalog/application/**"
       - "apps/web/src/features/provider-catalog/domain/native-connection.ts"
       - "packages/features/provider-accounts/**"

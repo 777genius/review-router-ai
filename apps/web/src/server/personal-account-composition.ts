@@ -9,9 +9,9 @@ import {
 } from "../features/provider-catalog/application/subscription-profiles";
 import { gatewayAPIKeyProviderKinds } from "../features/provider-catalog/application/provider-identity";
 import { createAccountLimitsService } from "./account-limits-service";
-import { createAccountMetadataService } from "./account-metadata-service";
+import { createAccountMetadataService } from "../features/account-metadata/adapters/server/account-metadata-service";
 import type { AccountInventoryRead } from "./account-inventory-enrichment";
-import { accountMetadataReader } from "./account-metadata-sdk-reader";
+import { accountMetadataReader } from "../features/account-metadata/adapters/server/account-metadata-sdk-reader";
 import {
   accountLimitsReader,
   accountLimitsRefresher,
