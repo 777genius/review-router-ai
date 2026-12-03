@@ -15,17 +15,17 @@ import {
 import {
   createMemoryDashboardController,
   memoryDashboardScope,
-} from "../features/memory/adapters/memory-dashboard-controller";
+} from "../memory-dashboard-controller";
 import type {
   MemoryDashboardMutation,
   MemoryScopeSelection,
-} from "../features/memory/application/memory-knowledge-view";
+} from "../../application/memory-knowledge-view";
 import { PrismaWorkspaceMemorySettings } from "@reviewrouter/features-review-config/composition";
 import {
   createGitHubAppInstallationOctokit,
   getDashboardSignedInActor,
-} from "../features/workspace-access/adapters/server/dashboard-mutations";
-import { getPrisma } from "../platform/database/prisma";
+} from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { getPrisma } from "../../../../platform/database/prisma";
 
 /** Every browser request obtains fresh product identity. No support-login bypass. */
 async function productionMemoryDashboard(workspaceId: string) {

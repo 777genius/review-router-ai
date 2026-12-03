@@ -4,7 +4,7 @@ import {
   loadDashboardMemoryKnowledge,
   mutateDashboardMemoryKnowledge,
   readDashboardMemoryOperation,
-} from "../../../../src/server/dashboard-memory-knowledge";
+} from "../../../../src/features/memory/adapters/server/dashboard-memory-knowledge";
 import { memoryDashboardPublicError } from "../../../../src/features/memory/adapters/memory-dashboard-controller";
 
 export const dynamic = "force-dynamic";

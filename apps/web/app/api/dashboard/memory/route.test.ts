@@ -5,11 +5,14 @@ const server = vi.hoisted(() => ({
   mutate: vi.fn(),
   progress: vi.fn(),
 }));
-vi.mock("../../../../src/server/dashboard-memory-knowledge", () => ({
-  loadDashboardMemoryKnowledge: server.load,
-  mutateDashboardMemoryKnowledge: server.mutate,
-  readDashboardMemoryOperation: server.progress,
-}));
+vi.mock(
+  "../../../../src/features/memory/adapters/server/dashboard-memory-knowledge",
+  () => ({
+    loadDashboardMemoryKnowledge: server.load,
+    mutateDashboardMemoryKnowledge: server.mutate,
+    readDashboardMemoryOperation: server.progress,
+  }),
+);
 vi.mock(
   "../../../../src/features/workflow-provisioning/adapters/server/codex-seed-script-url",
   () => ({

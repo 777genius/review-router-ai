@@ -44,10 +44,10 @@ const identity = vi.hoisted(() => ({
   ),
   actor: vi.fn(async (): Promise<unknown> => null),
 }));
-vi.mock("../../../../server/dashboard-memory-knowledge", () => ({
+vi.mock("../../../memory/adapters/server/dashboard-memory-knowledge", () => ({
   loadDashboardMemoryKnowledge: memoryKnowledge.load,
 }));
-vi.mock("../../../../server/dashboard-memory-settings", () => ({
+vi.mock("../../../memory/adapters/server/dashboard-memory-settings", () => ({
   loadDashboardMemorySettings: memoryKnowledge.settings,
 }));
 vi.mock(

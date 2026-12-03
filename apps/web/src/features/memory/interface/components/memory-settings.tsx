@@ -1,7 +1,7 @@
 import { Checkbox } from "@reviewrouter/ui";
-import { FormSubmitButton } from "../../src/features/dashboard-mutations/interface/components/form-submit-button";
-import { DashboardActionForm } from "../../src/features/dashboard-mutations/interface/components/dashboard-action-form";
-import { saveWorkspaceMemorySettingsClientAction } from "./memory-settings-actions";
+import { FormSubmitButton } from "../../../dashboard-mutations/interface/components/form-submit-button";
+import { DashboardActionForm } from "../../../dashboard-mutations/interface/components/dashboard-action-form";
+import { saveWorkspaceMemorySettingsClientAction } from "../../adapters/actions/memory-settings-actions";
 
 /** One workspace setting; repository navigation never narrows its effect. */
 export function MemorySettings({

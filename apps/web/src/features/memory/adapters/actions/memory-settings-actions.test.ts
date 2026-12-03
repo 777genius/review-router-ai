@@ -6,19 +6,19 @@ vi.mock("@reviewrouter/features-review-config", async (original) => ({
   saveWorkspaceMemorySettings: mocks.save,
 }));
 vi.mock(
-  "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  "../../../workspace-access/adapters/server/dashboard-mutations",
   () => ({
     assertDashboardMutationAllowed: mocks.authorize,
   }),
 );
 vi.mock(
-  "../../src/features/provider-setup/adapters/server/dashboard-provider-selections",
+  "../../../provider-setup/adapters/server/dashboard-provider-selections",
   () => ({
     dashboardProviderActor: (actor: unknown) => actor,
     dashboardReviewConfigurations: () => ({}),
   }),
 );
-vi.mock("../../src/platform/database/prisma", () => ({
+vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: () => ({}),
 }));
 import { saveWorkspaceMemorySettingsClientAction } from "./memory-settings-actions";

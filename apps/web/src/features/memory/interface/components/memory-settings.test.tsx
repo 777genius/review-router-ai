@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock("./memory-settings-actions", () => ({
+vi.mock("../../adapters/actions/memory-settings-actions", () => ({
   saveWorkspaceMemorySettingsClientAction: vi.fn(),
 }));
 import { MemorySettings } from "./memory-settings";

@@ -214,9 +214,9 @@ import {
 } from "../../src/features/repository/interface/components/repository-policy-editor";
 import { RepositorySetupStatusRefresher } from "../../src/features/repository/interface/components/repository-setup-status-refresher";
 import { MemoryKnowledgeWorkspace } from "../../src/features/memory/interface/components/memory-knowledge-workspace";
-import { loadDashboardMemoryKnowledge } from "../../src/server/dashboard-memory-knowledge";
-import { loadDashboardMemorySettings } from "../../src/server/dashboard-memory-settings";
-import { MemorySettings } from "./memory-settings";
+import { loadDashboardMemoryKnowledge } from "../../src/features/memory/adapters/server/dashboard-memory-knowledge";
+import { loadDashboardMemorySettings } from "../../src/features/memory/adapters/server/dashboard-memory-settings";
+import { MemorySettings } from "../../src/features/memory/interface/components/memory-settings";
 import { memoryDashboardPublicError } from "../../src/features/memory/adapters/memory-dashboard-controller";
 import { DashboardActionForm } from "../../src/features/dashboard-mutations/interface/components/dashboard-action-form";
 import { repositorySourceUrl } from "../../src/features/repository/application/repository-source-url";

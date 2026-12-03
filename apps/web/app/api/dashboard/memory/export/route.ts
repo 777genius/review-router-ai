@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { exportDashboardMemoryKnowledge } from "../../../../../src/server/dashboard-memory-knowledge";
+import { exportDashboardMemoryKnowledge } from "../../../../../src/features/memory/adapters/server/dashboard-memory-knowledge";
 import { memoryDashboardPublicError } from "../../../../../src/features/memory/adapters/memory-dashboard-controller";
 
 export const dynamic = "force-dynamic";

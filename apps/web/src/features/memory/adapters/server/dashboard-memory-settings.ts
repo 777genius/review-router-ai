@@ -2,8 +2,8 @@ import { PrismaWorkspaceMemorySettings } from "@reviewrouter/features-review-con
 import {
   canDashboardActorAdminWorkspace,
   getDashboardSignedInActor,
-} from "../features/workspace-access/adapters/server/dashboard-mutations";
-import { getPrisma } from "../platform/database/prisma";
+} from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { getPrisma } from "../../../../platform/database/prisma";
 
 /** Reads the workspace selected by the authenticated dashboard shell, without native memory I/O. */
 export async function loadDashboardMemorySettings(workspaceId: string) {

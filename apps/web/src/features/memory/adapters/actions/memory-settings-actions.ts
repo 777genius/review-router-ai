@@ -3,13 +3,13 @@
 import { z } from "zod";
 import { saveWorkspaceMemorySettings } from "@reviewrouter/features-review-config";
 import { PrismaReviewPolicyHeadReader } from "@reviewrouter/features-review-config/composition";
-import { assertDashboardMutationAllowed } from "../../src/features/workspace-access/adapters/server/dashboard-mutations";
+import { assertDashboardMutationAllowed } from "../../../workspace-access/adapters/server/dashboard-mutations";
 import {
   dashboardProviderActor,
   dashboardReviewConfigurations,
-} from "../../src/features/provider-setup/adapters/server/dashboard-provider-selections";
-import { getPrisma } from "../../src/platform/database/prisma";
-import { safeDashboardErrorCode } from "../../src/features/dashboard-mutations/application/dashboard-error-codes";
+} from "../../../provider-setup/adapters/server/dashboard-provider-selections";
+import { getPrisma } from "../../../../platform/database/prisma";
+import { safeDashboardErrorCode } from "../../../dashboard-mutations/application/dashboard-error-codes";
 
 const formSchema = z
   .object({
