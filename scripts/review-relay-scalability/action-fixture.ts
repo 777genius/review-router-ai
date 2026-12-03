@@ -114,6 +114,7 @@ export async function createActionFixture(
         timeout: 240_000,
         maxBuffer: 1024 * 1024,
         env: {
+          NODE_ENV: "test",
           PATH: `${bin}:/usr/bin:/bin`,
           HOME: path.join(work, "home"),
           NODE_OPTIONS: `--require=${preload}`,
