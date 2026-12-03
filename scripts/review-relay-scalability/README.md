@@ -52,8 +52,12 @@ Both process configurations are recorded and must match their baselines.
 
 While arrivals continue, the worker performs one maintenance pass per tick.
 Warm-up and final drain pause that pump and await its current pass before using
-the existing bounded drain helper. Actual maintenance exceptions fail worker
-health; an active queue during incoming work is not itself a worker failure.
+the existing bounded drain helper. Both thrown exceptions and returned
+maintenance failures fail worker health. The report keeps bounded phase/error
+codes and completion retry/claim deadlines without exception bodies or IDs.
+Final drain still attempts cleanup after an observed failure; recovery does not
+erase that failure. An active queue during incoming work is not itself a worker
+failure.
 
 The direct runner writes `tmp/review-relay-scalability/runner-results.json` with
 per-case status and bounded errors. An optional positional argument chooses that
@@ -115,6 +119,30 @@ a measured lower bound, not a maximum sustainable rate.
 The overload gate checks generator lag separately for the high-arrival and
 recovery phases; each p95 must remain within two 200 ms worker ticks. Inspect
 actual arrival timestamps and phase counts before interpreting pressure or drain.
+
+## Opt-in capacity job
+
+The `Review relay scalability smoke` workflow keeps its short default smoke.
+Its separate capacity job runs when the PR has the `ci:relay-capacity` label,
+or a manual workflow run selects `capacity_qualification`. It checks out the
+exact PR head, uses a standard GitHub-hosted Ubuntu runner and records actual
+CPU and memory alongside the source revision. This isolates simultaneous
+compiled-Action startup from a memory-constrained development executor.
+
+The job runs ordinary, parallel-reviewer and slow-stream accounting matrices
+at 1, 6, 16, 32 and 64 originals, then a strict single/64 paced baseline and
+the full five-minute overload plus fifteen-minute recovery. Negative cases
+remain in the artifact and do not prevent the remaining matrices from running.
+Overload requires the job's own successful, matching baseline. Every selected
+terminal case must pass for the job to succeed; accounting success alone does
+not certify a complete cohort or sustainable capacity.
+
+Reports and terminal receipts are kept in distinct directories and uploaded
+even after failure. The opt-in job does not run the one-hour steady experiment:
+run it separately with a complete baseline from the same source, runtime and
+configuration. Never combine a local baseline with a different runner's
+overload or steady result. A host-killed generator is an interrupted experiment,
+not a relay capacity measurement.
 
 ## Evidence
 

@@ -23,6 +23,10 @@ import {
 import { createActionFixture } from "./action-fixture";
 import { createGitHubFixture } from "./github-fixture";
 import { createScopes, models, profileId } from "./scope-fixture";
+import {
+  summarizeWorkerError,
+  summarizeWorkerFailure,
+} from "./worker-diagnostics";
 
 export type WorkloadOptions = {
   databaseUrl: string;
@@ -61,9 +65,23 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
     workerRunning = false,
     workerPaused = false;
   let workerError: unknown;
+  const workerDiagnostics = {
+    maintenancePasses: 0,
+    returnedFailureCount: 0,
+    returnedFailures: [] as Array<
+      ReturnType<typeof summarizeWorkerFailure> & { observedAtMs: number }
+    >,
+    thrownFailureCount: 0,
+    thrownFailures: [] as Array<{
+      observedAtMs: number;
+      error: ReturnType<typeof summarizeWorkerError>;
+    }>,
+  };
   const checkWorker = () => {
-    if (workerError)
+    if (workerDiagnostics.thrownFailureCount > 0)
       throw new Error("load_worker_failed", { cause: workerError });
+    if (workerDiagnostics.returnedFailureCount > 0)
+      throw new Error("load_worker_returned_failures");
   };
   const httpFailures: Record<string, number> = {};
   const protocolFailures: Array<Record<string, unknown>> = [];
@@ -130,6 +148,30 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
       },
     });
     const shared = fixture;
+    const runMaintenance = shared.runWorkerMaintenanceOnce.bind(shared);
+    shared.runWorkerMaintenanceOnce = async () => {
+      workerDiagnostics.maintenancePasses += 1;
+      try {
+        const result = await runMaintenance();
+        workerDiagnostics.returnedFailureCount += result.failures.length;
+        for (const failure of result.failures) {
+          if (workerDiagnostics.returnedFailures.length >= 64) break;
+          workerDiagnostics.returnedFailures.push({
+            observedAtMs: performance.now(),
+            ...summarizeWorkerFailure(failure),
+          });
+        }
+        return result;
+      } catch (error) {
+        workerDiagnostics.thrownFailureCount += 1;
+        if (workerDiagnostics.thrownFailures.length < 64)
+          workerDiagnostics.thrownFailures.push({
+            observedAtMs: performance.now(),
+            error: summarizeWorkerError(error),
+          });
+        throw error;
+      }
+    };
     const scopes = await createScopes(
       shared,
       action,
@@ -275,6 +317,7 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
       artifactDigest: action.artifactDigest,
       httpFailures,
       protocolFailures,
+      workerDiagnostics,
       run: (
         index: number,
         arrival: { scheduledAt?: number; offeredAt?: number } = {},
@@ -293,7 +336,8 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
         workerPaused = true;
         try {
           await workerPass;
-          checkWorker();
+          // Still attempt cleanup after an observed failure; the final health
+          // check preserves it even if a later maintenance pass recovers.
           await shared.runWorkerUntilSettled(64);
           checkWorker();
         } finally {

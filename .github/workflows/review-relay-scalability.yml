@@ -3,6 +3,13 @@ name: Review relay scalability smoke
 # Short overlapping plumbing smoke with the compiled Action and real PG17.
 # This is not the plan's 60-minute soak or a production/provider capacity claim.
 on:
+  workflow_dispatch:
+    inputs:
+      capacity_qualification:
+        description: Run the full burst matrix and overload recovery
+        type: boolean
+        required: false
+        default: false
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
@@ -123,6 +130,7 @@ jobs:
             scripts/review-relay-scalability/load-schedule.test.ts \
             scripts/review-relay-scalability/github-fixture.test.ts \
             scripts/review-relay-scalability/native-accounting.test.ts \
+            scripts/review-relay-scalability/worker-diagnostics.test.ts \
             --maxWorkers=1 --no-file-parallelism
       - name: Run overlapping compiled Action plumbing smoke
         id: load
@@ -154,5 +162,71 @@ jobs:
         with:
           name: review-relay-scalability-${{ github.sha }}-${{ github.run_attempt }}
           path: tmp/review-relay-scalability/*.json
+          if-no-files-found: error
+          retention-days: 14
+
+  capacity:
+    # Opt-in only; ordinary PRs retain the short smoke and existing required gates.
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.capacity_qualification) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:relay-capacity')) }}
+    name: Shared relay burst and overload qualification
+    runs-on: ubuntu-latest
+    # Three finite matrices, strict baselines and real 20-minute overload/recovery.
+    # The real-hour steady run is separate; partial/cancelled results cannot qualify.
+    timeout-minutes: 120
+    services:
+      postgres:
+        image: postgres:17.10@sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317
+        env:
+          POSTGRES_USER: relay_fixture
+          POSTGRES_PASSWORD: relay_ci_fixture_only
+          POSTGRES_DB: review_router_relay_ci_test
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U relay_fixture -d review_router_relay_ci_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://relay_fixture:relay_ci_fixture_only@127.0.0.1:5432/review_router_relay_ci_test
+      REVIEW_ROUTER_TEST_DATABASE_URL: postgresql://relay_fixture:relay_ci_fixture_only@127.0.0.1:5432/review_router_relay_ci_test
+      REVIEW_ROUTER_ACTION_SOURCE_DIR: ${{ github.workspace }}/tmp/review-relay-scalability/compiled-action
+    steps:
+      - name: Checkout exact candidate head
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Checkout exact compiled public Action
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: 777genius/review-router
+          ref: a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3
+          path: tmp/review-relay-scalability/compiled-action
+          persist-credentials: false
+      - name: Setup pinned Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.21.0
+      - name: Install pinned pnpm
+        run: npm install --global --ignore-scripts --no-audit --no-fund pnpm@11.28.7
+      - name: Install locked dependencies and prepare runtime, Prisma and compiler
+        run: node scripts/install-private-dependencies.mjs --frozen-lockfile
+      - name: Build shared contract helpers
+        run: |
+          pnpm --filter @reviewrouter/shared build
+          node scripts/rewrite-dist-esm-imports.mjs
+      - name: Prepare disposable PostgreSQL with scoped provider concurrency
+        run: node scripts/review-relay-scalability/setup-database.mjs
+      - name: Run fixed burst matrix, baselines and overload recovery
+        id: capacity
+        env:
+          NODE_OPTIONS: --max-old-space-size=512
+        run: node scripts/review-relay-scalability/run-capacity-matrix.mjs
+      - name: Preserve exact-head qualification reports
+        if: ${{ always() && steps.capacity.outcome != 'skipped' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: review-relay-capacity-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
+          path: tmp/review-relay-scalability/capacity-matrix/**/*.json
           if-no-files-found: error
           retention-days: 14

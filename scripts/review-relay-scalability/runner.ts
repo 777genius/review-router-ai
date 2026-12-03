@@ -12,6 +12,8 @@ import {
   parseReviewRunRuntimeSnapshot,
 } from "../../packages/features/review-run-control/src/index";
 import { readNativeOwnership } from "./native-accounting";
+import { summarizeWorkerError } from "./worker-diagnostics";
+import { ReviewCompletionSafeReason } from "../../packages/features/review-processes/src/index";
 import {
   createLoadSchedule,
   distribution,
@@ -103,6 +105,7 @@ const sourceFiles = [
   "scripts/review-relay-scalability/action-fixture.ts",
   "scripts/review-relay-scalability/load-schedule.ts",
   "scripts/review-relay-scalability/native-accounting.ts",
+  "scripts/review-relay-scalability/worker-diagnostics.ts",
   "scripts/review-relay-scalability/scalability.e2e.test.ts",
   "scripts/review-relay-scalability/runner.ts",
   "scripts/review-relay-scalability/run.ts",
@@ -258,7 +261,14 @@ async function readRows(f: Workload, results: readonly Run[]) {
       },
     }),
     f.fixture.prisma.reviewCompletionProcess.findMany({
-      select: { executionId: true, state: true },
+      select: {
+        executionId: true,
+        state: true,
+        lastSafeReason: true,
+        attemptCount: true,
+        nextActionAt: true,
+        claimUntil: true,
+      },
     }),
   ]);
   const indices = new Set(results.map((row) => row.index));
@@ -429,6 +439,17 @@ async function readRows(f: Workload, results: readonly Run[]) {
       signal: result.signal,
       executionState: execution?.state ?? "absent",
       completionState: completion?.state ?? "absent",
+      completionReason:
+        completion?.lastSafeReason === null || completion === undefined
+          ? null
+          : Object.values(ReviewCompletionSafeReason).includes(
+                completion.lastSafeReason as ReviewCompletionSafeReason,
+              )
+            ? completion.lastSafeReason
+            : "unclassified",
+      completionAttempts: completion?.attemptCount ?? null,
+      completionNextActionAt: completion?.nextActionAt?.toISOString() ?? null,
+      completionClaimUntil: completion?.claimUntil?.toISOString() ?? null,
       publications: scope.github.comments.length,
       nativeEntries: requests.length,
       nativePendingEntries: nativePending,
@@ -650,13 +671,16 @@ export async function runScalabilityCase(
     if (schedule) await delay(schedule.measurementDurationMs);
     const results = await resultsPromise;
     let workerHealthy = true;
+    let workerDrainFailure: ReturnType<typeof summarizeWorkerError> | null =
+      null;
     try {
       await f.drainWorker();
       f.checkWorker();
-    } catch {
+    } catch (error) {
       // Preserve original-work accounting before failing the qualification.
       // Exception bodies may contain transport details and are not evidence.
       workerHealthy = false;
+      workerDrainFailure = summarizeWorkerError(error);
     }
     clearInterval(sampler);
     await samplePass;
@@ -976,6 +1000,8 @@ export async function runScalabilityCase(
       databaseSamples: sampleCount,
       databaseSamplingFailed: sampleError,
       workerHealthy,
+      workerDiagnostics: f.workerDiagnostics,
+      workerDrainFailure,
       httpFailures: f.httpFailures,
       protocolFailures: f.protocolFailures,
       rows,

@@ -1574,7 +1574,7 @@ export class ReviewActionV2E2EHarness {
   async runWorkerUntilSettled(maxPasses = 12): Promise<void> {
     const settled = await drainReviewActionV2Worker(
       {
-        runMaintenance: () => this.worker.runMaintenance(),
+        runMaintenance: () => this.runWorkerMaintenanceOnce(),
         hasActiveCompletion: async () =>
           (await this.prisma.reviewCompletionProcess.count({
             where: {
