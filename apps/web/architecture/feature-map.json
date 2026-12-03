@@ -6232,6 +6232,24 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/workspace-access/adapters/server/github-user-token-requester.ts"
+    },
+    "src/features/repository/application/setup-search-params.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/application/setup-search-params.ts"
+    },
+    "src/features/repository/application/setup-result-notice.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/application/setup-result-notice.ts"
+    },
+    "src/features/repository/interface/components/setup-page-cards.tsx": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/interface/components/setup-page-cards.tsx"
     }
   }
 }
