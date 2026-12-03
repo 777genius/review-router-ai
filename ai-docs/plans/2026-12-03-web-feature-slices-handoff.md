@@ -93,7 +93,31 @@ HEAD на момент передачи: `1f5173541` (ветка `refactor/front
 
 Файлы >600 строк (осталось режущихся в ф.4), по убыванию: dashboard-workspace-page.tsx 3210; account-gateway-account-controls.tsx 2909; provider-setup-dialog.tsx 2609; account-gateway-accounts.ts 2371; personal-account-controls.tsx 1875; provider-credential-delivery.tsx 1374; repository-policy-editor.tsx 1145; setup-pull-request-merge-actions.ts 1081; personal-canonical-accounts.ts 1081; provider-setup-actions.ts 1020; repository-setup-progress-panel.tsx 955; gateway-reviewer-roster.tsx 898; memory-knowledge-screen.tsx 859; provider-list.tsx 839; review-skills-library.tsx 816; personal-account-composition.ts 791; skill-catalog-dialog.tsx 779; account-lifecycle-controls.tsx 770; repository-skills-dialog.tsx 742; provider-usage-view.tsx 741; dashboard-mutations.ts 715; setup-page.tsx 678; repository-live-search.tsx 671; workspace-personal-accounts.tsx 645; provider-usage-tables.tsx 629; provider-setup-model.ts 619 (всего 26).
 
-### АКТУАЛЬНЫЙ СТАТУС (остановлено владельцем 2026-12-03 ~20:10, HEAD `a03f525d5`, всё запушено в PR #1055, дерево чистое)
+### АКТУАЛЬНЫЙ СТАТУС (продолжение 2026-12-03)
+
+Code checkpoint: `eee45308a89357d2d4819e78ff50feb37413c2bd` (Draft PR #1055). Механические выносы соседних деклараций продолжены в пределах apps/web; тела переносимых деклараций сохранены, импорты, потребители, feature-map и потолки ESLint обновлены в соответствующих коммитах. Отдельно исправлена классификация публичных Server Actions и добавлен regression fixture.
+
+| Файл | Строк до продолжения | Строк на checkpoint |
+| --- | ---: | ---: |
+| account-gateway-account-controls.tsx | 2909 | 1358 |
+| account-gateway-accounts.ts | 2371 | 1835 |
+| provider-setup-dialog.tsx | 2137 | 1644 |
+| personal-account-controls.tsx | 1875 | 947 |
+| dashboard-workspace-page.tsx | 1228 | 820 |
+| setup-pull-request-merge-actions.ts | 1081 | 1054 |
+| personal-canonical-accounts.ts | 1081 | 1044 |
+| gateway-reviewer-roster.tsx | 896 | 779 |
+| personal-account-composition.ts | 791 | 787 |
+| repository-skills-dialog.tsx | 742 | 692 |
+| skill-catalog-dialog.tsx | 779 | 680 |
+| provider-usage-view.tsx | 701 | 701 |
+| account-lifecycle-controls.tsx | 608 | 608 |
+
+В ветку без переписывания истории интегрирован main `e44b4c6293b66024ad805fc7681c5c59553b954b` (merge commit `d9599cea6`): сохранены изменения #1054, включая Server Action, контроль паузы, read model, тесты и экспортный snapshot. PR не мержился, main не изменялся. На code checkpoint конфликтов с main нет.
+
+**Статус квалификации:** переносы проверены сравнением текста деклараций и staged diff; полный локальный гейт, строгий checker, typecheck, lint/format, Vitest, сборка, сравнение 78 routes и клиентского JS, DB и browser E2E после этих изменений не подтверждены. На code checkpoint CI и Identity R0 E2E в очереди; остальные 11 workflow пропущены в Draft. Это не PASS. Не переводить PR в Ready до полной квалификации. Фазы 4b (характеризационные тесты до переработки замыканий), 5 (только доказанные удаления/дубликаты) и 6 остаются открыты. Все 13 потолков пока сохранены; снимать их только при достижении лимита 600 строк и прохождении гейта.
+
+### Предыдущий checkpoint (история, до продолжения)
 
 Фазы 0, 1, 1b, 2, 3a, 3b готовы; **фаза 4a выполнена частично** (17 коммитов после 3b, один файл = один коммит; журнал исполнителя - `tmp/phase4a/ledger.txt` в worktree, в git его нет).
 
