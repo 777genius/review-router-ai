@@ -2087,6 +2087,12 @@
       "kind": "module",
       "target": "src/features/memory/interface/components/memory-preview-page.tsx"
     },
+    "src/features/provider-catalog/adapters/inbound-http/provider-model-catalog-route.ts": {
+      "feature": "provider-catalog",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-catalog/adapters/inbound-http/provider-model-catalog-route.ts"
+    },
     "src/features/provider-setup/account-model-catalog-freshness.ts": {
       "feature": "account-gateway",
       "sub": null,
