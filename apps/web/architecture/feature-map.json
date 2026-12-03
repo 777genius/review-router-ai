@@ -2417,6 +2417,36 @@
       "kind": "module",
       "target": "src/features/site-chrome/interface/components/site-header.tsx"
     },
+    "src/features/source-connections/adapters/inbound-http/github-connection-begin-route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/inbound-http/github-connection-begin-route.ts"
+    },
+    "src/features/source-connections/adapters/inbound-http/github-connection-callback-route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/inbound-http/github-connection-callback-route.ts"
+    },
+    "src/features/source-connections/adapters/inbound-http/github-connection-disconnect-route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/inbound-http/github-connection-disconnect-route.ts"
+    },
+    "src/features/source-connections/adapters/inbound-http/gitlab-discover-route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/inbound-http/gitlab-discover-route.ts"
+    },
+    "src/features/source-connections/adapters/inbound-http/gitlab-install-route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/inbound-http/gitlab-install-route.ts"
+    },
     "src/features/source-connections/application/source-installation-copy.ts": {
       "feature": "source-connections",
       "sub": null,
