@@ -95,7 +95,7 @@ Product components do not belong in `packages/ui`:
 
 Those belong to feature `interface/components`.
 
-Borderline shared product UI should live in `apps/web/src/shared/product-ui` first. Move to `packages/ui` only if it becomes truly generic.
+Keep shared product UI with the feature that owns its meaning. When a second feature needs it, expose the component through the owning lower feature's curated `ui.ts` surface and declare the dependency according to [ADR-036](../decisions/036-web-feature-slices.md). Keep one-off screen composition in `src/composition`. Do not create a separate `src/shared/product-ui` bucket. Move a component to `packages/ui` only when it is genuinely product-neutral.
 
 ## Styling API
 
@@ -188,14 +188,7 @@ Example:
 
 Severity is a product concept, not a generic UI primitive.
 
-Use product-level components:
-
-```text
-apps/web/src/shared/product-ui/severity-badge.tsx
-apps/web/src/features/review-configuration/interface/components/severity-policy-editor.tsx
-```
-
-These components may use generic `Badge` internally.
+Use product-level components in the owning feature's `interface/components` directory, such as `apps/web/src/features/repository/interface/components/repository-policy-editor.tsx`. A feature-owned severity badge may use generic `Badge` internally; the product severity meaning stays with the feature.
 
 ## Testing
 
