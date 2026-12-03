@@ -22,6 +22,15 @@ export const actionProcessConfiguration = {
     "--max-semi-space-size=1",
   ],
   compileCache: "shared_fixture_cache",
+  syntheticAgent: {
+    transport: "node_http",
+    inheritedActionPreload: false,
+    nodeArguments: [
+      "--optimize-for-size",
+      "--max-old-space-size=32",
+      "--max-semi-space-size=1",
+    ],
+  },
 } as const;
 export const digest = (value: string | Buffer) =>
   createHash("sha256").update(value).digest("hex");
@@ -128,7 +137,7 @@ export async function createActionFixture(
           maxBuffer: 1024 * 1024,
           env: {
             NODE_ENV: "test",
-            PATH: `${bin}:/usr/bin:/bin`,
+            PATH: `${bin}:${path.dirname(process.execPath)}:/usr/bin:/bin`,
             HOME: path.join(work, "home"),
             NODE_OPTIONS: `--require=${preload}`,
             NODE_COMPILE_CACHE: path.resolve(
@@ -197,17 +206,27 @@ export async function createActionFixture(
 }
 
 function syntheticSevenTurnCodex(version: string) {
-  return `#!${process.execPath}
-const fs=require('node:fs'),path=require('node:path'),args=process.argv.slice(2);
+  return `#!/usr/bin/env -S -u NODE_OPTIONS node ${actionProcessConfiguration.syntheticAgent.nodeArguments.join(" ")}
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),https=require('node:https'),args=process.argv.slice(2);
 if(args.includes('--version')){console.log('codex-cli ${version}');process.exit(0);}
+function responseTurn(url,body){
+ return new Promise((resolve,reject)=>{
+  const target=new URL(url),transport=target.protocol==='https:'?https:http;
+  const request=transport.request(target,{method:'POST',headers:{'content-type':'application/json',authorization:process.env.REVIEWROUTER_LOCAL_MODEL_TOKEN,'content-length':Buffer.byteLength(body)}},response=>{
+   let text='';response.setEncoding('utf8');
+   response.on('data',chunk=>{text+=chunk;});
+   response.on('error',reject);
+   response.on('end',()=>response.statusCode>=200&&response.statusCode<300&&text.includes('response.completed')?resolve():reject(Error('fixture_response_failed')));
+  });
+  request.on('error',reject);request.end(body);
+ });
+}
 (async()=>{
  const config=fs.readFileSync(path.join(process.env.CODEX_HOME,'config.toml'),'utf8')+'\\n'+args.join('\\n');
  const base=config.match(/base_url\\s*=\\s*"([^"]+)"/)[1];
  const i=args.includes('--model')?args.indexOf('--model'):args.indexOf('-m'),model=args[i+1];
  for(let turn=0;turn<7;turn++){
-  const response=await fetch(base.replace(/\\/$/,'')+'/responses',{method:'POST',headers:{'content-type':'application/json',authorization:process.env.REVIEWROUTER_LOCAL_MODEL_TOKEN},body:JSON.stringify({model,input:'Disposable workload turn '+turn,stream:true})});
-  const text=await response.text();
-  if(!response.ok||!text.includes('response.completed'))throw Error('fixture_response_failed');
+  await responseTurn(base.replace(/\\/$/,'')+'/responses',JSON.stringify({model,input:'Disposable workload turn '+turn,stream:true}));
  }
  fs.writeFileSync(args[args.indexOf('--output-last-message')+1],JSON.stringify({findings:[],revalidations:[]}));
  console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:77,output_tokens:49}}));

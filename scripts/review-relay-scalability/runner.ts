@@ -106,6 +106,7 @@ const sourceFiles = [
   "scripts/review-relay-scalability/scalability.e2e.test.ts",
   "scripts/review-relay-scalability/runner.ts",
   "scripts/review-relay-scalability/run.ts",
+  "scripts/review-action-v2-production-e2e/support/fake-github.ts",
   "scripts/review-action-v2-production-e2e/support/review-action-v2-e2e-harness.ts",
 ];
 async function captureSource() {

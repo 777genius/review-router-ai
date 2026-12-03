@@ -44,6 +44,12 @@ limit; baselines must match both. Any harness memory setting, such as
 `NODE_OPTIONS=--max-old-space-size=512`, must be kept the same across baselines
 and their long runs.
 
+The synthetic CLI uses a bounded Node process and core HTTP streams for its
+seven sequential requests. It does not inherit the Action's network preload;
+it calls only the Action's local model proxy. The compiled Action still uses
+the pinned bundle, integrity check, transport and independent process per review.
+Both process configurations are recorded and must match their baselines.
+
 The direct runner writes `tmp/review-relay-scalability/runner-results.json` with
 per-case status and bounded errors. An optional positional argument chooses that
 status file. Its case deadlines match the CI adapter (70 minutes steady,
