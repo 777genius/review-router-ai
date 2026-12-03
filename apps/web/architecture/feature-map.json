@@ -5626,6 +5626,18 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/site-chrome/ui.ts"
+    },
+    "src/features/marketing/server.ts": {
+      "feature": "marketing",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/marketing/server.ts"
+    },
+    "src/features/marketing/ui.ts": {
+      "feature": "marketing",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/marketing/ui.ts"
     }
   }
 }

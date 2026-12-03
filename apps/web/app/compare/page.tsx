@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { createPublicPageMetadata } from "../../src/features/site-identity/public";
-import { ComparePage } from "../../src/features/marketing/interface/components/compare-page";
+import { ComparePage } from "../../src/features/marketing/ui";
 
 export const metadata: Metadata = createPublicPageMetadata({
   title: "ReviewRouter vs AI code review apps",

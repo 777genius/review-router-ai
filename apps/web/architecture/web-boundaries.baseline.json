@@ -232,12 +232,6 @@
     {
       "rule": "fms/deep-import",
       "from": "app",
-      "to": "marketing",
-      "count": 7
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "app",
       "to": "memory",
       "count": 3
     },

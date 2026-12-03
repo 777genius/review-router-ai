@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { createPublicPageMetadata } from "../../src/features/site-identity/public";
-import { ProvidersPage } from "../../src/features/marketing/interface/components/providers-page";
+import { ProvidersPage } from "../../src/features/marketing/ui";
 
 export const metadata: Metadata = createPublicPageMetadata({
   title: "AI providers and connection methods",

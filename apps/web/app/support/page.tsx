@@ -3,7 +3,7 @@ import {
   reviewRouterContactEmail,
   createPublicPageMetadata,
 } from "../../src/features/site-identity/public";
-import { SupportPage } from "../../src/features/marketing/interface/components/support-page";
+import { SupportPage } from "../../src/features/marketing/ui";
 
 export const metadata: Metadata = createPublicPageMetadata({
   title: "Support",

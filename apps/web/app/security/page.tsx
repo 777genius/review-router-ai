@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { createPublicPageMetadata } from "../../src/features/site-identity/public";
-import { SecurityPage } from "../../src/features/marketing/interface/components/security-page";
+import { SecurityPage } from "../../src/features/marketing/server";
 
 export const metadata: Metadata = createPublicPageMetadata({
   title: "Security model for AI code review",

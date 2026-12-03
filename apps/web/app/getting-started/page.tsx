@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { createPublicPageMetadata } from "../../src/features/site-identity/public";
-import { GettingStartedPage } from "../../src/features/marketing/interface/components/getting-started-page";
+import { GettingStartedPage } from "../../src/features/marketing/ui";
 
 export const metadata: Metadata = createPublicPageMetadata({
   title: "Getting started with ReviewRouter",
