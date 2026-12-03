@@ -19,7 +19,7 @@ import * as composition from "./personal-account-composition";
 import * as metadataService from "../../../../../account-metadata/adapters/server/account-metadata-service";
 import * as lifecycleReader from "../../../lifecycle/adapters/server/account-lifecycle-reader";
 import * as overviewService from "../../../../adapters/server/accounts-overview";
-import { createAccountInventoryEnrichment } from "../../../../adapters/server/account-inventory-enrichment";
+import { createAccountInventoryEnrichment } from "../../../../server";
 import { detachRecipientPersonalAccount } from "../actions/personal-account-actions";
 
 const h = vi.hoisted(() => ({

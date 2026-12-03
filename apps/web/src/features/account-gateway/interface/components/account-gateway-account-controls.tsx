@@ -3,11 +3,9 @@
 import {
   OAuthForm,
   type OAuthFormIntent,
-} from "../../features/native/interface/components/legacy-oauth-connection-form";
-import {
   NativeConnectionForm,
   type NativeConnectionSubmission,
-} from "../../features/native/interface/components/native-connection-form";
+} from "../../features/native/ui";
 
 import {
   canCreateConnection,
@@ -28,14 +26,14 @@ import {
 import {
   AccountLimitsLine,
   AccountLimitsReadContext,
-} from "../../features/limits/interface/components/account-limits-line";
+} from "../../features/limits/ui";
 import {
   accountLimitsScope,
   extractAccountLimits,
   releaseAccountLimits,
   removeAccountLimitsForConnection,
   removeAccountLimits,
-} from "../../features/limits/application/account-limits-query";
+} from "../../features/limits/public";
 
 import { useAccountLifecycleActivities } from "../hooks/use-account-lifecycle-activities";
 
@@ -67,16 +65,16 @@ import {
 } from "./account-actions-menu";
 import { Copy, ExternalLink, Plus, RefreshCw } from "lucide-react";
 import { useCurrentGatewayModelAccountsCache } from "./gateway-model-account-options";
-import { ChooseForReviewsLink } from "../../features/lifecycle/interface/components/choose-for-reviews-link";
+import {
+  ChooseForReviewsLink,
+  bindingWorkspaceUse,
+  WorkspaceUseLine,
+} from "../../features/lifecycle/ui";
 import {
   accountsCopy,
   connectionRowStatus,
   removedFromWorkspaceText,
 } from "../../application/accounts-copy";
-import {
-  bindingWorkspaceUse,
-  WorkspaceUseLine,
-} from "../../features/lifecycle/interface/components/account-workspace-use";
 import { useConnectTarget } from "./account-connect-target";
 import { dashboardPath } from "../../../dashboard-navigation/public";
 import { refreshPersonalAccountViews } from "../../features/personal/interface/components/personal-account-controls";
@@ -86,7 +84,7 @@ import { readAccountResult } from "../../application/account-read-result";
 import {
   type ConnectWorkspaceAttachment,
   type PersonalAccountsResult,
-} from "../../features/personal/application/personal-accounts";
+} from "../../features/personal/public";
 import {
   canonicalMimoBaseURL,
   mimoTokenPlanEndpoints,

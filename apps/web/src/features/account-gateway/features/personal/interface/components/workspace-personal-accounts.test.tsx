@@ -14,10 +14,10 @@ import type {
   AccountsPage,
   AccountsResult,
   AccountView,
-} from "../../../../adapters/server/account-gateway-accounts";
-import type { GatewayModelAccountsApi } from "../../../../interface/components/gateway-model-account-options";
+} from "../../../../server";
+import type { GatewayModelAccountsApi } from "../../../../ui";
 import { WorkspacePersonalAccounts } from "./workspace-personal-accounts";
-import { OwnConnectionIdsContext } from "../../../lifecycle/interface/components/account-workspace-use";
+import { OwnConnectionIdsContext } from "../../../lifecycle/ui";
 
 const context = vi.hoisted(() => ({ client: null as QueryClient | null }));
 vi.mock(

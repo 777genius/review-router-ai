@@ -62,7 +62,7 @@ import { readFormString } from "../../../dashboard-mutations/public";
 import { safeDashboardErrorCode } from "../../../dashboard-mutations/public";
 import { createPrismaHostedPoolDashboardMutationPort } from "../../../hosted-account-pool/adapters/server/prisma-hosted-pool-mutations";
 import { assertCodexRotatingReviewConfigAllowed } from "../../../provider-setup/adapters/server/dashboard-review-configuration-validation";
-import { provisionGatewayReviewV2Repository } from "../../../account-gateway/adapters/server/prisma-gateway-review-v2-provisioning";
+import { provisionGatewayReviewV2Repository } from "../../../account-gateway/server";
 import {
   resolveDashboardSetupBaseBranch,
   loadResolvedReviewRuntime,

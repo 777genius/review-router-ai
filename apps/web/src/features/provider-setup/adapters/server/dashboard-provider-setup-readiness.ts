@@ -5,7 +5,7 @@ import type {
   AccountsPage,
   AccountsResult,
   AccountView,
-} from "../../../account-gateway/adapters/server/account-gateway-accounts";
+} from "../../../account-gateway/ui";
 
 export function gatewayReadinessDiscoverySource(profile: AccountProfileView) {
   return profile.authKind

@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import type { PrismaClient } from "@prisma/client";
 import * as c from "@agent-teams/account-gateway/contracts";
 import { createLifecycleV3Client } from "@agent-teams/account-gateway/http";
-import { createAccountLifecycleReader } from "../../features/lifecycle/adapters/server/account-lifecycle-reader";
+import { createAccountLifecycleReader } from "../../features/lifecycle/server";
 import { createAccountsOverview } from "./accounts-overview";
 
 it("bounds 100-account inventory against stalled SDK response bodies and recovers the same page service", async () => {

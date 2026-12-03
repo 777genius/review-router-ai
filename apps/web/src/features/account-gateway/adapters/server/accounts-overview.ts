@@ -1,12 +1,12 @@
-import type { AccountLimitsService } from "../../features/limits/adapters/server/account-limits-service";
+import type { AccountLimitsService } from "../../features/limits/server";
 import type { AccountMetadataService } from "../../../account-metadata/server";
-import { lifecycleProjection } from "../../features/lifecycle/adapters/server/account-lifecycle";
-import type { AccountLifecycleRead } from "../../features/lifecycle/adapters/server/account-lifecycle-reader";
+import { lifecycleProjection } from "../../features/lifecycle/server";
+import type { AccountLifecycleRead } from "../../features/lifecycle/server";
 import {
   createAccountInventoryEnrichment,
   type AccountInventoryRead,
 } from "./account-inventory-enrichment";
-import { accountCredentialView } from "../../features/native/adapters/server/native-connection-view";
+import { accountCredentialView } from "../../features/native/server";
 import {
   createCipheriv,
   createDecipheriv,

@@ -9,7 +9,7 @@ import { PrismaPersonalAccountOperations } from "../../../../../../../../../pack
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { randomUUID } from "node:crypto";
-import { createAccountsOverview } from "../../../../adapters/server/accounts-overview";
+import { createAccountsOverview } from "../../../../server";
 import { PrismaPersonalAccountSharingQueries } from "./personal-account-sharing-queries";
 
 function disposableDatabase() {

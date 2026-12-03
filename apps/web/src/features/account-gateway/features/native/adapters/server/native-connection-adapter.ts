@@ -20,7 +20,7 @@ import type {
   AccountOAuthBeginView,
   AccountProfileView,
   AccountsResult,
-} from "../../../../adapters/server/account-gateway-accounts";
+} from "../../../../server";
 
 export type AccountNativeConnectionIntent = {
   nonce: string;

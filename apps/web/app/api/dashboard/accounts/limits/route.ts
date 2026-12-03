@@ -1,4 +1,4 @@
-import { handleAccountsLimitsGet } from "../../../../../src/features/account-gateway/adapters/inbound-http/accounts-limits-route";
+import { handleAccountsLimitsGet } from "../../../../../src/features/account-gateway/server";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

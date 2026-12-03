@@ -4,9 +4,9 @@ import {
   oauthCompletionMatchesProfile,
   oauthCompletionCredential,
   oauthMethodFor,
-} from "../../features/native/adapters/server/legacy-oauth-credentials";
-import { createNativeConnectionAdapter } from "../../features/native/adapters/server/native-connection-adapter";
-import { createNativeConnectionManagementClient } from "../../features/native/adapters/server/native-connection-client";
+  createNativeConnectionAdapter,
+  createNativeConnectionManagementClient,
+} from "../../features/native/server";
 import {
   connectionMethodAllowed,
   type CredentialImportMethod,
@@ -69,11 +69,9 @@ export type { AccountLimitsView } from "@reviewrouter/features-provider-accounts
 import {
   createAccountLimitsService,
   type AccountLimitsService,
-} from "../../features/limits/adapters/server/account-limits-service";
-import {
   accountLimitsReader,
   accountLimitsRefresher,
-} from "../../features/limits/adapters/server/account-limits-composition";
+} from "../../features/limits/server";
 import {
   connectionProfiles,
   configuredSubscriptionProfiles,

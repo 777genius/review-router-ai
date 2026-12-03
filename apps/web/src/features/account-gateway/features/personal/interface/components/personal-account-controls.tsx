@@ -3,13 +3,21 @@
 import {
   AccountLimitsLine,
   AccountLimitsReadContext,
-} from "../../../limits/interface/components/account-limits-line";
+} from "../../../limits/ui";
 import {
   accountLimitsScope,
   removeAccountLimitsForConnection,
-} from "../../../limits/application/account-limits-query";
+} from "../../../limits/public";
 
-import { AccountLifecycleControls } from "../../../lifecycle/interface/components/account-lifecycle-controls";
+import {
+  AccountLifecycleControls,
+  OwnConnectionIdsContext,
+  ownConnectionWorkspaceUse,
+  overviewOwnRows,
+  useCachedAccountsOverview,
+  WorkspaceUseLine,
+  ChooseForReviewsLink,
+} from "../../../lifecycle/ui";
 import { useAccountLifecycleActivities } from "../../../../interface/hooks/use-account-lifecycle-activities";
 
 import {
@@ -32,31 +40,19 @@ import {
 import { Button, Checkbox, Dialog } from "@reviewrouter/ui";
 import { GitHubAccountAvatar } from "../../../../../site-chrome/ui";
 import { AccountIdentity } from "../../../../interface/components/account-identity";
-import { readAccountResult } from "../../../../application/account-read-result";
-import { AccountActionsMenu } from "../../../../interface/components/account-actions-menu";
-import { accountsGridColumns } from "../../../../application/accounts-grid";
 import {
+  readAccountResult,
+  accountsGridColumns,
   accountsCopy,
   connectionRowStatus,
-} from "../../../../application/accounts-copy";
+} from "../../../../public";
+import { AccountActionsMenu } from "../../../../interface/components/account-actions-menu";
 import { AccountStatusLine } from "../../../../interface/components/account-status-icon";
 
-import type {
-  AccountsPage,
-  AccountsResult,
-  AccountView,
-} from "../../../../adapters/server/account-gateway-accounts";
+import type { AccountsPage, AccountsResult, AccountView } from "../../../../ui";
 import { AccountOwner } from "../../../../interface/components/account-owner";
 import { AccountUsageLine } from "../../../../../account-metadata/ui";
-import {
-  OwnConnectionIdsContext,
-  ownConnectionWorkspaceUse,
-  overviewOwnRows,
-  useCachedAccountsOverview,
-  WorkspaceUseLine,
-} from "../../../lifecycle/interface/components/account-workspace-use";
 import { dashboardSectionHref } from "../../../../../dashboard-navigation/public";
-import { ChooseForReviewsLink } from "../../../lifecycle/interface/components/choose-for-reviews-link";
 import { useCurrentGatewayModelAccountsCache } from "../../../../interface/components/gateway-model-account-options";
 import { rereadQueries } from "../../../../../dashboard-mutations/public";
 import { readOwnAccessSummaries } from "../../application/personal-accounts";

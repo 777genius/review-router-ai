@@ -29,11 +29,11 @@ import {
   type AccountProfileView,
   type AccountView,
 } from "../../../../adapters/server/account-gateway-accounts";
-import type { AccountNativeConnectionIntent } from "../../../native/adapters/server/native-connection-adapter";
+import type { AccountNativeConnectionIntent } from "../../../native/server";
 import {
   nativeConnectionMethodView,
   nativeCredentialView,
-} from "../../../native/adapters/server/native-connection-view";
+} from "../../../native/server";
 
 type NativeControl = Pick<
   ConsumerControlClient,

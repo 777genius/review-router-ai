@@ -12,7 +12,19 @@ import {
   readDashboardRuntimeReleases,
   type DashboardRuntimeReleases,
 } from "../../features/workflow-provisioning/server";
-import { savedProviderIdentity } from "../../features/account-gateway/adapters/server/provider-identity";
+import {
+  savedProviderIdentity,
+  loadGatewayAgentProfileOptions,
+  type GatewayAgentProfileOption,
+  AccountGatewayAccountsSection,
+  loadDashboardGatewayAccounts,
+  hydrateDashboardGatewayAccounts,
+  loadDashboardPersonalAccounts,
+  productionGatewayModelAccounts,
+  isGatewayReviewV2RepositoryReady,
+  readGatewayReviewV2RepositoryReadiness,
+  type GatewayReviewV2RepositoryReadiness,
+} from "../../features/account-gateway/server";
 import { randomUUID } from "node:crypto";
 import { createPrismaReviewRunControlRepositories } from "@reviewrouter/features-review-run-control/composition";
 import { ReviewStatisticsSection } from "../../features/review-statistics/interface/components/review-statistics-section";
@@ -43,33 +55,24 @@ import {
   repositoryScanKey,
 } from "../../features/repository/ui";
 import {
-  loadGatewayAgentProfileOptions,
-  type GatewayAgentProfileOption,
-} from "../../features/account-gateway/adapters/server/gateway-agent-profile-options";
-import { AccountGatewayAccountsSection } from "../../features/account-gateway/interface/components/account-gateway-accounts-section";
-import {
   readApiKeySetupIntent,
   type ApiKeySetupIntent,
 } from "../../features/provider-catalog/public";
 import { apiKeyProviders } from "@reviewrouter/features-review-providers";
 import type { UserCiSecretAuthMode } from "@reviewrouter/features-review-config/workspace-provider-profile";
-import { ProviderModelCatalogProvider } from "../../features/account-gateway/interface/components/provider-model-catalog";
-import { GatewayModelAccountsProvider } from "../../features/account-gateway/interface/components/gateway-model-account-options";
-import { PersonalConnectProvider } from "../../features/account-gateway/features/personal/interface/components/personal-connect-panel";
 import {
-  loadDashboardGatewayAccounts,
-  hydrateDashboardGatewayAccounts,
-  loadDashboardPersonalAccounts,
-} from "../../features/account-gateway/adapters/server/dashboard-gateway-accounts";
+  ProviderModelCatalogProvider,
+  GatewayModelAccountsProvider,
+  PersonalConnectProvider,
+} from "../../features/account-gateway/ui";
 import {
   listGatewayModelAccounts,
   getGatewayModelAccount,
 } from "../../features/account-gateway/adapters/actions/gateway-model-account-actions";
-import { productionGatewayModelAccounts } from "../../features/account-gateway/adapters/server/gateway-model-account-composition";
 import type {
   AccountsPage,
   AccountsResult,
-} from "../../features/account-gateway/adapters/server/account-gateway-accounts";
+} from "../../features/account-gateway/server";
 import {
   isCodexRotatingOAuthAllowedForRepository,
   isHostedCodexPoolEnabled,
@@ -154,11 +157,6 @@ import {
 } from "../../features/source-connections/server";
 import { loadProviderListView } from "../../features/provider-setup/adapters/server/provider-list-view";
 import type { ProviderListView } from "../../features/provider-setup/application/provider-list-model";
-import {
-  isGatewayReviewV2RepositoryReady,
-  readGatewayReviewV2RepositoryReadiness,
-  type GatewayReviewV2RepositoryReadiness,
-} from "../../features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning";
 import { refreshRepositoryAccessClientAction } from "../../features/repository/adapters/actions/repository-access-actions";
 import { retryOutboxEventClientAction } from "../../features/repository/adapters/actions/outbox-retry-actions";
 import { setHostedRepositorySessionSourceClientAction } from "../../features/codex-oauth-rotating/adapters/actions/repository-session-source-actions";

@@ -8,16 +8,16 @@ import {
   subscriptionProfileProviders,
   gatewayAPIKeyProviderKinds,
 } from "../../../../../provider-catalog/public";
-import { createAccountLimitsService } from "../../../limits/adapters/server/account-limits-service";
-import { createAccountMetadataService } from "../../../../../account-metadata/adapters/server/account-metadata-service";
-import type { AccountInventoryRead } from "../../../../adapters/server/account-inventory-enrichment";
-import { accountMetadataReader } from "../../../../../account-metadata/adapters/server/account-metadata-sdk-reader";
 import {
+  createAccountLimitsService,
   accountLimitsReader,
   accountLimitsRefresher,
-} from "../../../limits/adapters/server/account-limits-composition";
-import { createAccountLifecycleReader } from "../../../lifecycle/adapters/server/account-lifecycle-reader";
-import { createNativeConnectionConsumerControlClient } from "../../../native/adapters/server/native-connection-client";
+} from "../../../limits/server";
+import { createAccountMetadataService } from "../../../../../account-metadata/adapters/server/account-metadata-service";
+import type { AccountInventoryRead } from "../../../../server";
+import { accountMetadataReader } from "../../../../../account-metadata/adapters/server/account-metadata-sdk-reader";
+import { createAccountLifecycleReader } from "../../../lifecycle/server";
+import { createNativeConnectionConsumerControlClient } from "../../../native/server";
 import { createHash } from "node:crypto";
 import * as c from "@agent-teams/account-gateway/contracts";
 import {

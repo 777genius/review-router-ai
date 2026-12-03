@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import {
   GatewayModelAccountsProvider,
   type GatewayModelAccountsApi,
-} from "../../../account-gateway/interface/components/gateway-model-account-options";
-import { ProviderModelCatalogProvider } from "../../../account-gateway/interface/components/provider-model-catalog";
+  ProviderModelCatalogProvider,
+} from "../../../account-gateway/ui";
 import type { ProviderModelCatalogSnapshot } from "@reviewrouter/features-review-providers";
 import type { readProviderModelCatalog } from "../../../provider-catalog/ui";
 import type { ReviewModelOption } from "@reviewrouter/features-review-providers";

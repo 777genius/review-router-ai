@@ -1,7 +1,7 @@
 "use server";
 
-import { snapshotOAuthCompletion } from "../../features/native/adapters/server/legacy-oauth-credentials";
-import type { AccountNativeConnectionIntent } from "../../features/native/adapters/server/native-connection-adapter";
+import { snapshotOAuthCompletion } from "../../features/native/server";
+import type { AccountNativeConnectionIntent } from "../../features/native/server";
 import { snapshotNativeConnectionInputs } from "../../../provider-catalog/public";
 
 import {

@@ -1,5 +1,5 @@
 import { ACCOUNT_LIMITS_OBSERVATION_TTL_MS } from "@reviewrouter/features-provider-accounts/account-limits";
-import { AccountDiagnosisError } from "../../../application/account-diagnosis";
+import { AccountDiagnosisError } from "../../../public";
 import {
   type QueryClient,
   queryOptions,
@@ -9,7 +9,7 @@ import type {
   AccountLimitsView,
   AccountsResult,
   AccountView,
-} from "../../../adapters/server/account-gateway-accounts";
+} from "../../../ui";
 import {
   readAccountLimits,
   refreshAccountLimits,

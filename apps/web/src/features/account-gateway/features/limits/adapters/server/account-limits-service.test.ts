@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@prisma/client";
-import type { AccountView } from "../../../../adapters/server/account-gateway-accounts";
-import { AccountDiagnosisError } from "../../../../application/account-diagnosis";
+import type { AccountView } from "../../../../server";
+import { AccountDiagnosisError } from "../../../../public";
 import { createAccountLimitsService } from "./account-limits-service";
 const source = {
   id: "source",

@@ -13,11 +13,8 @@ import type {
   ProviderRosterSaveRequest,
   ProviderSetupAssignmentResult,
 } from "../../adapters/actions/provider-setup-actions";
-import type {
-  AccountsPage,
-  AccountsResult,
-} from "../../../account-gateway/adapters/server/account-gateway-accounts";
-import type { GatewayAgentProfileOption } from "../../../account-gateway/adapters/server/gateway-agent-profile-options";
+import type { AccountsPage, AccountsResult } from "../../../account-gateway/ui";
+import type { GatewayAgentProfileOption } from "../../../account-gateway/ui";
 import { gatewayProviderModelOptions } from "../../application/provider-model-options";
 import {
   providerSetupDenialText,
@@ -29,8 +26,8 @@ import {
   hasDailyRequestLimit,
   soleReviewerHasDailyLimit,
 } from "../../domain/daily-request-limit";
-import { useGatewayModelAccounts } from "../../../account-gateway/interface/components/gateway-model-account-options";
-import { GatewayModelCatalogStatus } from "../../../account-gateway/interface/components/gateway-model-catalog-status";
+import { useGatewayModelAccounts } from "../../../account-gateway/ui";
+import { GatewayModelCatalogStatus } from "../../../account-gateway/ui";
 import {
   GatewayAccountListStatus,
   GatewayBindingStatus,

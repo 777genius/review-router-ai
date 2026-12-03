@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { QueryClient } from "@tanstack/react-query";
-import type { AccountsBootstrap } from "../../../../adapters/server/account-gateway-accounts";
+import type { AccountsBootstrap } from "../../../../ui";
 import type {
   PersonalAccountsApi,
   PersonalAccountsBootstrap,

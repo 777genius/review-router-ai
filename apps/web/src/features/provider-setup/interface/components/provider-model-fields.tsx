@@ -15,7 +15,7 @@ import {
   gatewayModelSupportsReasoningEffort,
 } from "../../../provider-catalog/public";
 import type { ProviderSelectionSettings } from "../../application/provider-setup-model";
-import type { GatewayAgentProfileOption } from "../../../account-gateway/adapters/server/gateway-agent-profile-options";
+import type { GatewayAgentProfileOption } from "../../../account-gateway/ui";
 import type { AccountModelOption } from "../../application/provider-model-options";
 import { ProviderModelInput } from "./provider-model-input";
 

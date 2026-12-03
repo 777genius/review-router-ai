@@ -1,6 +1,6 @@
 import * as c from "@agent-teams/account-gateway/contracts";
 import type { ManagementClient } from "@agent-teams/account-gateway/http";
-import type { AccountProfileView } from "../../../../adapters/server/account-gateway-accounts";
+import type { AccountProfileView } from "../../../../server";
 import type { AccountModelSettings } from "../../../../../provider-catalog/public";
 
 export type ScopedAccountModels =

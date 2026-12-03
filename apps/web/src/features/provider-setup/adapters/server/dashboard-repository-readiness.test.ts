@@ -3,7 +3,7 @@ import {
   parseReviewConfigurationStrict,
   type ReviewConfiguration,
 } from "@reviewrouter/features-review-config";
-import type { GatewayReviewV2RepositoryReadiness } from "../../../account-gateway/adapters/server/prisma-gateway-review-v2-provisioning";
+import type { GatewayReviewV2RepositoryReadiness } from "../../../account-gateway/server";
 import { describe, expect, it } from "vitest";
 import { requiredWorkflowRequirement } from "@reviewrouter/features-workflow-provisioning";
 import { workspacePolicyFixture } from "../../../../../../../packages/features/review-config/src/tests/current-policy-fixture";

@@ -6,7 +6,7 @@ import {
 } from "./account-gateway-accounts";
 import type { ReviewConfiguration } from "@reviewrouter/features-review-config";
 import { productionGatewayModelAccounts } from "./gateway-model-account-composition";
-import { productionPersonalAccounts } from "../../features/personal/adapters/server/personal-account-composition";
+import { productionPersonalAccounts } from "../../features/personal/server";
 
 export type DashboardPersonalAccounts = NonNullable<
   Awaited<ReturnType<typeof productionPersonalAccounts>>

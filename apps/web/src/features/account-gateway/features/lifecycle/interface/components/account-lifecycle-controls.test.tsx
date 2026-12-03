@@ -10,9 +10,9 @@ import {
 } from "@testing-library/react";
 import { QueryClient, useQuery } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { AccountView } from "../../../../adapters/server/account-gateway-accounts";
+import type { AccountView } from "../../../../server";
 import type { AccountLifecycleView } from "../../adapters/server/account-lifecycle";
-import { useAccountLifecycleActivities } from "../../../../interface/hooks/use-account-lifecycle-activities";
+import { useAccountLifecycleActivities } from "../../../../ui";
 import {
   AccountLifecycleControls,
   type AccountLifecycleApi,

@@ -84,27 +84,27 @@ import {
 import type {
   AccountsPage,
   AccountsResult,
-} from "../../../account-gateway/adapters/server/account-gateway-accounts";
+  GatewayAgentProfileOption,
+} from "../../../account-gateway/ui";
 import { getGatewaySetupAccounts } from "../../adapters/server/dashboard-provider-setup-readiness";
-import type { GatewayAgentProfileOption } from "../../../account-gateway/adapters/server/gateway-agent-profile-options";
-import { personalAccountOriginText } from "../../../account-gateway/features/personal/application/personal-accounts";
+import { personalAccountOriginText } from "../../../account-gateway/public";
 import { dashboardErrorText } from "../../../dashboard-mutations/public";
 import {
   dashboardPath,
   dashboardSectionHref,
 } from "../../../dashboard-navigation/public";
-import { GatewayConnectionTest } from "../../../account-gateway/interface/components/gateway-connection-test";
-import { useGatewayModelAccounts } from "../../../account-gateway/interface/components/gateway-model-account-options";
-import { GatewayModelCatalogStatus } from "../../../account-gateway/interface/components/gateway-model-catalog-status";
+import {
+  GatewayConnectionTest,
+  useGatewayModelAccounts,
+  GatewayModelCatalogStatus,
+  AccountProviderLogo,
+  ProviderModelCatalogStatus,
+  useProviderModelCatalogs,
+} from "../../../account-gateway/ui";
 import {
   GatewayAccountListStatus,
   GatewayReviewSettingsStatus,
 } from "./gateway-account-status";
-import { AccountProviderLogo } from "../../../account-gateway/interface/components/account-identity";
-import {
-  ProviderModelCatalogStatus,
-  useProviderModelCatalogs,
-} from "../../../account-gateway/interface/components/provider-model-catalog";
 import type { ProviderSetupAssignmentResult } from "../../adapters/actions/provider-setup-actions";
 import {
   CiSecretDelivery,

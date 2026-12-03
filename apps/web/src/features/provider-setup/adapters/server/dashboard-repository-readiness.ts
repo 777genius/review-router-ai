@@ -15,7 +15,7 @@ import {
 import type {
   AccountsPage,
   AccountsResult,
-} from "../../../account-gateway/adapters/server/account-gateway-accounts";
+} from "../../../account-gateway/server";
 import {
   isGatewayProviderSetupReady,
   type DashboardProviderSetupReadinessRecord,
@@ -27,7 +27,7 @@ import {
 import {
   gatewayReviewV2AuthorizationState,
   type GatewayReviewV2RepositoryReadiness,
-} from "../../../account-gateway/adapters/server/prisma-gateway-review-v2-provisioning";
+} from "../../../account-gateway/server";
 import { describeRepositoryHealth } from "../../../repository/server";
 import {
   isRepositoryAvailableForSetup,

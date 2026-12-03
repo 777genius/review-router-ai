@@ -6,7 +6,7 @@ import type { CredentialImportMethod } from "../../../../../provider-catalog/pub
 import type {
   AccountOAuthCompletion,
   AccountProfileView,
-} from "../../../../adapters/server/account-gateway-accounts";
+} from "../../../../server";
 import { operationCompletion } from "../../../../adapters/server/account-connection-catalog";
 
 // Explicit v1/v2 compatibility only. V3 sends bounded opaque inputs to native.

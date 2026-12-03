@@ -5698,6 +5698,84 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/account-metadata/ui.ts"
+    },
+    "src/features/account-gateway/features/lifecycle/server.ts": {
+      "feature": "account-gateway",
+      "sub": "lifecycle",
+      "kind": "module",
+      "target": "src/features/account-gateway/features/lifecycle/server.ts"
+    },
+    "src/features/account-gateway/features/lifecycle/ui.ts": {
+      "feature": "account-gateway",
+      "sub": "lifecycle",
+      "kind": "module",
+      "target": "src/features/account-gateway/features/lifecycle/ui.ts"
+    },
+    "src/features/account-gateway/features/limits/public.ts": {
+      "feature": "account-gateway",
+      "sub": "limits",
+      "kind": "module",
+      "target": "src/features/account-gateway/features/limits/public.ts"
+    },
+    "src/features/account-gateway/features/limits/server.ts": {
+      "feature": "account-gateway",
+      "sub": "limits",
+      "kind": "module",
+      "target": "src/features/account-gateway/features/limits/server.ts"
+    },
+    "src/features/account-gateway/features/limits/ui.ts": {
+      "feature": "account-gateway",
+      "sub": "limits",
+      "kind": "module",
+      "target": "src/features/account-gateway/features/limits/ui.ts"
+    },
+    "src/features/account-gateway/features/native/server.ts": {
+      "feature": "account-gateway",
+      "sub": "native",
+      "kind": "module",
+      "target": "src/features/account-gateway/features/native/server.ts"
+    },
+    "src/features/account-gateway/features/native/ui.ts": {
+      "feature": "account-gateway",
+      "sub": "native",
+      "kind": "module",
+      "target": "src/features/account-gateway/features/native/ui.ts"
+    },
+    "src/features/account-gateway/features/personal/public.ts": {
+      "feature": "account-gateway",
+      "sub": "personal",
+      "kind": "module",
+      "target": "src/features/account-gateway/features/personal/public.ts"
+    },
+    "src/features/account-gateway/features/personal/server.ts": {
+      "feature": "account-gateway",
+      "sub": "personal",
+      "kind": "module",
+      "target": "src/features/account-gateway/features/personal/server.ts"
+    },
+    "src/features/account-gateway/features/personal/ui.ts": {
+      "feature": "account-gateway",
+      "sub": "personal",
+      "kind": "module",
+      "target": "src/features/account-gateway/features/personal/ui.ts"
+    },
+    "src/features/account-gateway/public.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/public.ts"
+    },
+    "src/features/account-gateway/server.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/server.ts"
+    },
+    "src/features/account-gateway/ui.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/ui.ts"
     }
   }
 }

@@ -10,7 +10,7 @@ import {
 import { QueryClient } from "@tanstack/react-query";
 import { renderToString } from "react-dom/server";
 import { afterEach, expect, test, vi } from "vitest";
-import type { AccountLimitsView } from "../../../../adapters/server/account-gateway-accounts";
+import type { AccountLimitsView } from "../../../../server";
 import { AccountLimitsLine } from "./account-limits-line";
 import {
   accountLimitsKey,

@@ -1,19 +1,21 @@
 import type { ReactNode } from "react";
 import { loadAccountsBootstrap } from "../../adapters/server/account-gateway-accounts";
 import { getPrisma } from "../../../../platform/database/prisma";
-import { productionPersonalAccounts } from "../../features/personal/adapters/server/personal-account-composition";
+import { productionPersonalAccounts } from "../../features/personal/server";
 import { readPersonalAccountSharingEnabled } from "@reviewrouter/features-provider-accounts/composition";
 import type {
   PersonalAccountsApi,
   PersonalAccountsBootstrap,
-} from "../../features/personal/application/personal-accounts";
+} from "../../features/personal/public";
 import * as personalActions from "../../features/personal/adapters/actions/personal-account-actions";
 import { AccountGatewayControls } from "./account-gateway-account-controls";
 import { AccountsAddDialog } from "./accounts-add-dialog";
-import { PersonalAccountControls } from "../../features/personal/interface/components/personal-account-controls";
-import { PersonalAccountsPanel } from "../../features/personal/interface/components/personal-accounts-panel";
-import { PersonalConnectPanel } from "../../features/personal/interface/components/personal-connect-panel";
-import { personalManagementApi } from "../../features/personal/adapters/outbound-http/personal-management-api";
+import {
+  PersonalAccountControls,
+  PersonalAccountsPanel,
+  PersonalConnectPanel,
+  personalManagementApi,
+} from "../../features/personal/ui";
 import { WorkspaceAccountsPanel } from "./workspace-accounts-panel";
 import { accountsCopy } from "../../application/accounts-copy";
 import { getDashboardMutationStatus } from "../../../workspace-access/server";

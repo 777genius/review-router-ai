@@ -6,7 +6,7 @@ import {
   type PersonalOperationResult,
 } from "@reviewrouter/features-provider-accounts";
 import type { PersonalAccountGatewayPort } from "@reviewrouter/features-provider-accounts/synchronization";
-import type { createDisabledPersonalAccountsAdapter } from "../../../../adapters/server/account-gateway-accounts";
+import type { createDisabledPersonalAccountsAdapter } from "../../../../server";
 import type { PrismaPersonalAccountSharingQueries } from "./personal-account-sharing-queries";
 import type {
   PersonalAccountsApi,

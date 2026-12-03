@@ -9,21 +9,21 @@ import {
   snapshotAccountCredential,
   snapshotOAuthCompletion,
   oauthCompletionMatchesProfile,
-} from "../../../native/adapters/server/legacy-oauth-credentials";
-import { createPersonalNativeConnections } from "./personal-native-connections";
-import type { AccountInventoryRead } from "../../../../adapters/server/account-inventory-enrichment";
-import { readPersonalAccountInventory } from "./personal-account-inventory";
-import { accountCredentialView } from "../../../native/adapters/server/native-connection-view";
-import {
+  accountCredentialView,
   snapshotNativeConnectionRequest,
   type AccountNativeConnectionIntent,
-} from "../../../native/adapters/server/native-connection-adapter";
-import { snapshotNativeConnectionInputs } from "../../../../../provider-catalog/public";
-import { connectionMethodAllowed } from "../../../../../provider-catalog/public";
+} from "../../../native/server";
+import { createPersonalNativeConnections } from "./personal-native-connections";
+import type { AccountInventoryRead } from "../../../../server";
+import { readPersonalAccountInventory } from "./personal-account-inventory";
+import {
+  snapshotNativeConnectionInputs,
+  connectionMethodAllowed,
+} from "../../../../../provider-catalog/public";
 import { operationCompletion } from "../../../../adapters/server/account-connection-catalog";
 import { secretSubmission } from "@agent-teams/account-gateway/http";
-import { lifecycleProjection } from "../../../lifecycle/adapters/server/account-lifecycle";
-import type { AccountLifecycleRead } from "../../../lifecycle/adapters/server/account-lifecycle-reader";
+import { lifecycleProjection } from "../../../lifecycle/server";
+import type { AccountLifecycleRead } from "../../../lifecycle/server";
 import * as c from "@agent-teams/account-gateway/contracts";
 import { z } from "zod";
 import {
@@ -51,7 +51,7 @@ import {
 import {
   canonicalMimoBaseURL,
   suggestedAccountLabel,
-} from "../../../../application/connection-options";
+} from "../../../../public";
 
 const revision = z.number().int().min(1).max(2147483646);
 const label = z

@@ -1,4 +1,4 @@
-import { AccountDiagnosisError } from "../../../../application/account-diagnosis";
+import { AccountDiagnosisError } from "../../../../public";
 import { diagnoseAccountGatewayFailure } from "../../../../adapters/server/account-gateway-diagnosis";
 import type {
   AccountLimitsReader,

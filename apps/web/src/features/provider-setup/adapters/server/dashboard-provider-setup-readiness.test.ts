@@ -9,7 +9,7 @@ import {
 import type {
   AccountsPage,
   AccountsResult,
-} from "../../../account-gateway/adapters/server/account-gateway-accounts";
+} from "../../../account-gateway/server";
 
 describe("dashboard Gateway provider evidence", () => {
   it("requires a fresh catalog on the selected dynamic binding and keeps fallback explicit", () => {

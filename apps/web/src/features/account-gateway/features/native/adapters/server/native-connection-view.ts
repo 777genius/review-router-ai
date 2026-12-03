@@ -12,11 +12,8 @@ import type {
   NativeCredentialAttestation,
 } from "../../../../../provider-catalog/public";
 import { nativeConnectionMethodAllowed } from "../../../../../provider-catalog/public";
-import type {
-  AccountProfileView,
-  AccountView,
-} from "../../../../adapters/server/account-gateway-accounts";
-import type { AccountLifecycleRead } from "../../../lifecycle/adapters/server/account-lifecycle-reader";
+import type { AccountProfileView, AccountView } from "../../../../server";
+import type { AccountLifecycleRead } from "../../../lifecycle/server";
 
 export function nativeCredentialView(
   value: CredentialAttestation,

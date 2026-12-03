@@ -3,10 +3,10 @@
 import type {
   AccountProfileView,
   AccountView,
-} from "../../../account-gateway/adapters/server/account-gateway-accounts";
-import { accountModelCatalogOutOfDate } from "../../../account-gateway/application/account-model-catalog-freshness";
-import type { useGatewayModelAccounts } from "../../../account-gateway/interface/components/gateway-model-account-options";
-import { StatusLine } from "../../../account-gateway/interface/components/status-line";
+  useGatewayModelAccounts,
+} from "../../../account-gateway/ui";
+import { accountModelCatalogOutOfDate } from "../../../account-gateway/public";
+import { StatusLine } from "../../../account-gateway/ui";
 
 type Accounts = Pick<
   ReturnType<typeof useGatewayModelAccounts>,

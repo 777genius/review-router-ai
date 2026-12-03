@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { expect, it } from "vitest";
 import * as c from "@agent-teams/account-gateway/contracts";
 import { createManagementClient } from "@agent-teams/account-gateway/http";
-import { createAccountsAdapter } from "../../../../adapters/server/account-gateway-accounts";
+import { createAccountsAdapter } from "../../../../server";
 
 /** Real installed SDK HTTP: new native identity, bounded primitives, original recovery. */
 it("uses native methods without provider code and recovers after discovery disappears", async () => {

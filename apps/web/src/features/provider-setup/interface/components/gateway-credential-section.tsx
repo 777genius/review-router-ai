@@ -6,11 +6,11 @@ import {
   getSetupProvider,
   type SetupProviderId,
 } from "../../../provider-catalog/public";
-import { ConnectTargetContext } from "../../../account-gateway/interface/components/account-connect-target";
 import {
+  ConnectTargetContext,
   PersonalConnectPanel,
   usePersonalConnectPlace,
-} from "../../../account-gateway/features/personal/interface/components/personal-connect-panel";
+} from "../../../account-gateway/ui";
 
 /**
  * State of connecting an account inside the provider dialog. The form opens

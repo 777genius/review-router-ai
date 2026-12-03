@@ -14,7 +14,7 @@ import { apiKeyProviders } from "@reviewrouter/features-review-providers";
 import {
   AccountLimitsLine,
   AccountLimitsReadContext,
-} from "../../features/limits/interface/components/account-limits-line";
+} from "../../features/limits/ui";
 import {
   afterEach,
   beforeEach,

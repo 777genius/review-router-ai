@@ -12,7 +12,7 @@ import type {
   AccountProfileView,
   AccountsResult,
   AccountView,
-} from "../../../account-gateway/adapters/server/account-gateway-accounts";
+} from "../../../account-gateway/server";
 import { loadApprovedGatewayAgentProfiles } from "../../../account-gateway/adapters/server/gateway-agent-profile-options";
 import {
   assertGatewayReviewAgentProfileContextAllowed,

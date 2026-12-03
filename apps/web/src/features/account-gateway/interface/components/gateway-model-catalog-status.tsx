@@ -6,7 +6,7 @@ import type {
   AccountView,
 } from "../../adapters/server/account-gateway-accounts";
 import { accountModelCatalogOutOfDate } from "../../application/account-model-catalog-freshness";
-import { useAgeClock } from "../../features/limits/interface/components/account-limits-line";
+import { useAgeClock } from "../../features/limits/ui";
 import { StatusLine, updatedAgo } from "./status-line";
 import { AccountMetadataLine } from "../../../account-metadata/ui";
 import type { GatewayModelAccountsRefresh } from "./gateway-model-account-options";

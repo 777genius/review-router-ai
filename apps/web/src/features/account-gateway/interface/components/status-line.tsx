@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@reviewrouter/ui";
-import { durationText } from "../../features/limits/interface/components/account-limits-line";
+import { durationText } from "../../features/limits/ui";
 
 /**
  * "just now" / "3m ago" for data that refreshes itself, counted on the

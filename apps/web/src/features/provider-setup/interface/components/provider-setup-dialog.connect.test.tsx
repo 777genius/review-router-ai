@@ -17,13 +17,13 @@ import type {
   AccountsPage,
   AccountsResult,
   AccountView,
-} from "../../../account-gateway/adapters/server/account-gateway-accounts";
+} from "../../../account-gateway/server";
 import type { CredentialImportMethod } from "../../../provider-catalog/public";
 import {
   GatewayModelAccountsProvider,
   type GatewayModelAccountsApi,
-} from "../../../account-gateway/interface/components/gateway-model-account-options";
-import { PersonalConnectProvider } from "../../../account-gateway/features/personal/interface/components/personal-connect-panel";
+  PersonalConnectProvider,
+} from "../../../account-gateway/ui";
 import {
   attachConnectedPersonalAccount,
   beginPersonalGatewayOAuth,

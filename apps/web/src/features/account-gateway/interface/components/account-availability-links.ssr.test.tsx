@@ -8,7 +8,7 @@ import type {
   AccountsPage,
 } from "../../adapters/server/account-gateway-accounts";
 import { AccountGatewayControls } from "./account-gateway-account-controls";
-import { WorkspacePersonalAccounts } from "../../features/personal/interface/components/workspace-personal-accounts";
+import { WorkspacePersonalAccounts } from "../../features/personal/ui";
 
 vi.mock("../../adapters/actions/account-gateway-account-actions", () => ({
   beginGatewayNativeConnection: vi.fn(),

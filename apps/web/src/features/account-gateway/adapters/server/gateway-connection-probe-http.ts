@@ -1,6 +1,6 @@
 import { z } from "zod";
 import * as c from "@agent-teams/account-gateway/contracts";
-import type { productionPersonalAccounts } from "../../features/personal/adapters/server/personal-account-composition";
+import type { productionPersonalAccounts } from "../../features/personal/server";
 import type { ConnectionProbeEvent } from "../../application/connection-probe";
 
 import { diagnoseAccountGatewayFailure } from "./account-gateway-diagnosis";

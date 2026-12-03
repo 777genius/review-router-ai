@@ -10,7 +10,7 @@ import {
   type ReviewModelOption,
 } from "@reviewrouter/features-review-providers";
 import { readProviderModelCatalog } from "../../../provider-catalog/ui";
-import { useAgeClock } from "../../features/limits/interface/components/account-limits-line";
+import { useAgeClock } from "../../features/limits/ui";
 import { StatusLine, updatedAgo } from "./status-line";
 
 const providers = ["codex", "claude", "openrouter"] as const;

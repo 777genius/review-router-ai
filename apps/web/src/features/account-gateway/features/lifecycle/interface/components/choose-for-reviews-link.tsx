@@ -1,4 +1,4 @@
-import { accountsCopy } from "../../../../application/accounts-copy";
+import { accountsCopy } from "../../../../public";
 import { dashboardSectionHref } from "../../../../../dashboard-navigation/public";
 
 /**

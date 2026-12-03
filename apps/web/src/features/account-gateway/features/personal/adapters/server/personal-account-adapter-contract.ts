@@ -3,15 +3,15 @@ import type { ConsumerControlClient } from "@agent-teams/account-gateway/http";
 import type { PersonalAccountOperationStore } from "@reviewrouter/features-provider-accounts";
 import type { PersonalCanonicalOperationStore } from "@reviewrouter/features-provider-accounts/synchronization";
 import type { CredentialImportMethod } from "../../../../../provider-catalog/public";
-import type { AccountLimitsService } from "../../../limits/adapters/server/account-limits-service";
+import type { AccountLimitsService } from "../../../limits/server";
 import type { AccountMetadataService } from "../../../../../account-metadata/server";
-import type { AccountLifecycleRead } from "../../../lifecycle/adapters/server/account-lifecycle-reader";
-import type { AccountInventoryRead } from "../../../../adapters/server/account-inventory-enrichment";
+import type { AccountLifecycleRead } from "../../../lifecycle/server";
 import type {
+  AccountInventoryRead,
   AccountOperationView,
   AccountProfileView,
   createDisabledPersonalAccountsAdapter,
-} from "../../../../adapters/server/account-gateway-accounts";
+} from "../../../../server";
 
 export const personalCanonicalNonce = z
   .string()

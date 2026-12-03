@@ -17,18 +17,18 @@ import {
   accountMenuItemClass,
   useAccountMenuReturnFocus,
 } from "../../../../interface/components/account-actions-menu";
-import { suggestedAccountLabel } from "../../../../application/connection-options";
 import {
+  suggestedAccountLabel,
   oauthCompletionPresentation,
   type OAuthCompletionPresentation,
-} from "../../../../application/account-connection-presentation";
+} from "../../../../public";
 import type {
   AccountIntent,
   AccountOAuthIntent,
   AccountOAuthReconnectIntent,
   AccountProfileView,
   AccountView,
-} from "../../../../adapters/server/account-gateway-accounts";
+} from "../../../../ui";
 
 export type OAuthFormIntent =
   | Omit<AccountOAuthIntent, "nonce">

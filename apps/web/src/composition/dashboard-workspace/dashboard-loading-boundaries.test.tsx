@@ -15,7 +15,7 @@ import type { EffectiveReviewConfiguration } from "@reviewrouter/features-review
 import type {
   AccountsPage,
   AccountsResult,
-} from "../../features/account-gateway/adapters/server/account-gateway-accounts";
+} from "../../features/account-gateway/server";
 
 vi.mock("next/navigation", async (importOriginal) => {
   const original = await importOriginal<typeof import("next/navigation")>();

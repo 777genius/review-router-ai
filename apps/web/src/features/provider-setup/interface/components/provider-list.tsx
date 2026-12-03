@@ -42,18 +42,18 @@ import { gatewayProviderModelOptions } from "../../application/provider-model-op
 import type {
   AccountsPage,
   AccountsResult,
-} from "../../../account-gateway/adapters/server/account-gateway-accounts";
+  GatewayAgentProfileOption,
+} from "../../../account-gateway/ui";
 import { getGatewaySetupAccounts } from "../../adapters/server/dashboard-provider-setup-readiness";
-import type { GatewayAgentProfileOption } from "../../../account-gateway/adapters/server/gateway-agent-profile-options";
 import { dashboardErrorText } from "../../../dashboard-mutations/public";
-import { useGatewayModelAccounts } from "../../../account-gateway/interface/components/gateway-model-account-options";
-import { GatewayModelCatalogStatus } from "../../../account-gateway/interface/components/gateway-model-catalog-status";
-import { GatewayConnectionTest } from "../../../account-gateway/interface/components/gateway-connection-test";
-import { ProviderAuthLogoFrame } from "../../../provider-catalog/ui";
 import {
+  useGatewayModelAccounts,
+  GatewayModelCatalogStatus,
+  GatewayConnectionTest,
   ProviderModelCatalogStatus,
   useProviderModelCatalogs,
-} from "../../../account-gateway/interface/components/provider-model-catalog";
+} from "../../../account-gateway/ui";
+import { ProviderAuthLogoFrame } from "../../../provider-catalog/ui";
 import type { ProviderProfileActionResult } from "../../adapters/actions/provider-setup-actions";
 import { ManagedKeyRotationDialog } from "./managed-key-rotation-dialog";
 import { ProviderModelPicker } from "./provider-model-fields";

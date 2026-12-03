@@ -3,15 +3,22 @@
 import {
   AccountLimitsLine,
   AccountLimitsReadContext,
-} from "../../../limits/interface/components/account-limits-line";
+} from "../../../limits/ui";
 import {
   accountLimitsScope,
   extractAccountLimits,
   releaseAccountLimits,
   removeAccountLimits,
-} from "../../../limits/application/account-limits-query";
+} from "../../../limits/public";
 
-import { AccountLifecycleControls } from "../../../lifecycle/interface/components/account-lifecycle-controls";
+import {
+  AccountLifecycleControls,
+  accountsOverviewKey,
+  bindingWorkspaceUse,
+  OwnConnectionIdsContext,
+  WorkspaceUseLine,
+  ChooseForReviewsLink,
+} from "../../../lifecycle/ui";
 import { useAccountLifecycleActivities } from "../../../../interface/hooks/use-account-lifecycle-activities";
 
 import { useContext, useEffect, useRef, useState } from "react";
@@ -34,29 +41,18 @@ import {
   connectionOwnerKind,
 } from "../../../../interface/components/account-owner";
 import { AccountUsageLine } from "../../../../../account-metadata/ui";
-import { readAccountResult } from "../../../../application/account-read-result";
-import { accountsGridColumns } from "../../../../application/accounts-grid";
 import {
-  accountsOverviewKey,
-  bindingWorkspaceUse,
-  OwnConnectionIdsContext,
-  WorkspaceUseLine,
-} from "../../../lifecycle/interface/components/account-workspace-use";
-import {
+  readAccountResult,
+  accountsGridColumns,
   accountsCopy,
   connectionRowStatus,
   removedFromWorkspaceText,
   removeFromWorkspaceCopy,
   type ConnectionOwnerKind,
-} from "../../../../application/accounts-copy";
+} from "../../../../public";
 import { AccountStatusLine } from "../../../../interface/components/account-status-icon";
 
-import type {
-  AccountView,
-  AccountsPage,
-  AccountsResult,
-} from "../../../../adapters/server/account-gateway-accounts";
-import { ChooseForReviewsLink } from "../../../lifecycle/interface/components/choose-for-reviews-link";
+import type { AccountView, AccountsPage, AccountsResult } from "../../../../ui";
 import { refreshPersonalAccountViews } from "./personal-account-controls";
 import {
   useGatewayModelAccountsQueryClient,

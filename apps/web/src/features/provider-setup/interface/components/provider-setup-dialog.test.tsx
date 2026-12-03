@@ -27,12 +27,12 @@ import {
 import type {
   AccountsPage,
   AccountsResult,
-} from "../../../account-gateway/adapters/server/account-gateway-accounts";
-import { ProviderModelCatalogProvider } from "../../../account-gateway/interface/components/provider-model-catalog";
+} from "../../../account-gateway/server";
 import {
+  ProviderModelCatalogProvider,
   GatewayModelAccountsProvider,
   type GatewayModelAccountsApi,
-} from "../../../account-gateway/interface/components/gateway-model-account-options";
+} from "../../../account-gateway/ui";
 import { BulkProviderSetupAction } from "./repository-selection";
 import {
   RepositorySelectionCheckbox,

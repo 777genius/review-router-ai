@@ -31,8 +31,10 @@ import {
   dashboardProviderActor,
   dashboardProviderProfiles,
 } from "./dashboard-provider-selections";
-import { productionPersonalAccounts } from "../../../account-gateway/features/personal/adapters/server/personal-account-composition";
-import { loadAccountsBootstrap } from "../../../account-gateway/adapters/server/account-gateway-accounts";
+import {
+  productionPersonalAccounts,
+  loadAccountsBootstrap,
+} from "../../../account-gateway/server";
 import {
   gatewaySetupProvidersForProfiles,
   nativeSetupProvidersForProfiles,

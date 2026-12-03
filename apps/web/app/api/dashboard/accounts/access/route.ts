@@ -1,4 +1,4 @@
-import { handleAccountsAccessGet } from "../../../../../src/features/account-gateway/adapters/inbound-http/accounts-access-route";
+import { handleAccountsAccessGet } from "../../../../../src/features/account-gateway/server";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

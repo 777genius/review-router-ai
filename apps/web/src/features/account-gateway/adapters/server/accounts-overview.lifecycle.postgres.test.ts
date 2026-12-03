@@ -6,7 +6,7 @@ import {
   PrismaPersonalAccountOperations,
   PrismaAccountLifecycleOperations,
 } from "@reviewrouter/features-provider-accounts/synchronization";
-import { createAccountLimitsService } from "../../features/limits/adapters/server/account-limits-service";
+import { createAccountLimitsService } from "../../features/limits/server";
 import { createAccountsOverview } from "./accounts-overview";
 import {
   accountGatewayUserOwnerRef,

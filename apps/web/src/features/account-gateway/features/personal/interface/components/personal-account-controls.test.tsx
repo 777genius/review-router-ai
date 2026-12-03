@@ -21,7 +21,7 @@ import {
   PersonalAccountControls,
   refreshPersonalAccountViews,
 } from "./personal-account-controls";
-import { OwnConnectionIdsContext } from "../../../lifecycle/interface/components/account-workspace-use";
+import { OwnConnectionIdsContext } from "../../../lifecycle/ui";
 
 const clients = new Set<QueryClient>();
 afterEach(() => {

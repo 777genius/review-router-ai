@@ -11,10 +11,7 @@ import {
   buildProviderSetupView,
   type ProviderSetupFacts,
 } from "../../application/provider-setup-model";
-import type {
-  AccountsPage,
-  AccountsResult,
-} from "../../../account-gateway/adapters/server/account-gateway-accounts";
+import type { AccountsPage, AccountsResult } from "../../../account-gateway/ui";
 import { ProviderList } from "./provider-list";
 import {
   providerSetupQueryKeys,

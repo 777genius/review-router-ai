@@ -8,10 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { QueryClient, useQuery } from "@tanstack/react-query";
-import type {
-  AccountsPage,
-  AccountsResult,
-} from "../../../../adapters/server/account-gateway-accounts";
+import type { AccountsPage, AccountsResult } from "../../../../ui";
 import { AccountGatewayControls } from "../../../../interface/components/account-gateway-account-controls";
 import { useCurrentGatewayModelAccountsCache } from "../../../../interface/components/gateway-model-account-options";
 import { attachConnectedPersonalAccount } from "../../adapters/actions/personal-account-actions";

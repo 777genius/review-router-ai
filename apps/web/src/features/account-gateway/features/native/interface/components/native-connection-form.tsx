@@ -7,10 +7,7 @@ import {
   accountMenuItemClass,
   useAccountMenuReturnFocus,
 } from "../../../../interface/components/account-actions-menu";
-import type {
-  AccountProfileView,
-  AccountView,
-} from "../../../../adapters/server/account-gateway-accounts";
+import type { AccountProfileView, AccountView } from "../../../../ui";
 import type { AccountNativeConnectionIntent } from "../../adapters/server/native-connection-adapter";
 import {
   nativeConnectionFields,
@@ -20,7 +17,7 @@ import {
   snapshotNativeConnectionInputs,
   type NativeConnectionMethod,
 } from "../../../../../provider-catalog/public";
-import { suggestedAccountLabel } from "../../../../application/connection-options";
+import { suggestedAccountLabel } from "../../../../public";
 
 export type NativeConnectionSubmission = {
   intent: Omit<AccountNativeConnectionIntent, "nonce">;

@@ -4,7 +4,7 @@ import type { ManagementClient } from "@agent-teams/account-gateway/http";
 import {
   readScopedAccountModels,
   type ScopedAccountModels,
-} from "../../features/native/adapters/server/native-account-models";
+} from "../../features/native/server";
 import type { AccountMetadataService } from "../../../account-metadata/server";
 import {
   assertOpaqueReference,

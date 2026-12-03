@@ -213,6 +213,10 @@
     },
     {
       "from": "codex-oauth-rotating",
+      "to": "account-gateway"
+    },
+    {
+      "from": "codex-oauth-rotating",
       "to": "context-tools"
     },
     {
@@ -516,7 +520,13 @@
       "to": "dashboard-mutations"
     }
   ],
-  "republications": [],
+  "republications": [
+    {
+      "from": "account-gateway",
+      "to": "account-gateway/personal",
+      "surface": "public"
+    }
+  ],
   "enforcement": {
     "mode": "ratchet",
     "featureMap": "apps/web/architecture/feature-map.json",

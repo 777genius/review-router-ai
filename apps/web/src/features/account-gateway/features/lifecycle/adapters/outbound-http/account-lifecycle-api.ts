@@ -1,6 +1,6 @@
 "use client";
 
-import type { AccountsResult } from "../../../../adapters/server/account-gateway-accounts";
+import type { AccountsResult } from "../../../../ui";
 import type {
   AccountLifecycleRequest,
   AccountLifecycleView,

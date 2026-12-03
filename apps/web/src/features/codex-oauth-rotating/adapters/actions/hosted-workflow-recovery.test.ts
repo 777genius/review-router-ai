@@ -1323,7 +1323,7 @@ describe("hosted setup recovery composition", () => {
     mocks.gatewayProvisioning.mockImplementation(
       async (
         input: Parameters<
-          typeof import("../../../account-gateway/adapters/server/prisma-gateway-review-v2-provisioning").provisionGatewayReviewV2Repository
+          typeof import("../../../account-gateway/server").provisionGatewayReviewV2Repository
         >[0],
       ) => {
         await input.assertCurrentSetupAndSource();

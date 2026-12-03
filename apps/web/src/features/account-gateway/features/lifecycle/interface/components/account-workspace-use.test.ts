@@ -3,7 +3,7 @@ import type {
   AccountsPage,
   AccountsResult,
   AccountView,
-} from "../../../../adapters/server/account-gateway-accounts";
+} from "../../../../server";
 import {
   ownConnectionWorkspaceUse,
   overviewOwnRows,
