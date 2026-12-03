@@ -28,6 +28,7 @@ on:
       - "apps/web/app/query-provider.tsx"
       - "apps/web/app/layout.tsx"
       - "apps/web/app/primary-nav.tsx"
+      - "apps/web/src/features/source-connections/interface/components/setup/**"
       - "scripts/prepare-pinned-subscription-runtime.ts"
       - "packages/features/review-history/**"
       - "packages/features/review-statistics/**"

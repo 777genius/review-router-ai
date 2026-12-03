@@ -5,7 +5,7 @@ import type { DashboardRepositoryAccessScope } from "./dashboard-repository-acce
 import {
   filterVisibleDashboardWorkspaces,
   type DashboardWorkspaceSummary,
-} from "./dashboard-workspace-model";
+} from "../features/source-connections/adapters/server/dashboard-workspace-model";
 
 /**
  * Owner-scoped read projection; never fetches an unselected repository through

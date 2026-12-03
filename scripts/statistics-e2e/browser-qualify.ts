@@ -244,7 +244,7 @@ if (scenario === "followthrough")
     "scripts/statistics-e2e/reliability-scenario.ts",
     "apps/web/src/server/dashboard-shell-data.ts",
     "apps/web/src/server/dashboard-workspace-summaries.ts",
-    "apps/web/app/setup/gitlab/gitlab-connect-wizard.tsx",
+    "apps/web/src/features/source-connections/interface/components/setup/gitlab/gitlab-connect-wizard.tsx",
     "scripts/statistics-e2e/followthrough-scenario.ts",
     "apps/web/app/dashboard/provider-usage-view.tsx",
     "apps/web/app/dashboard/provider-usage-api.ts",

@@ -1,6 +1,6 @@
 import { GitHubConnectionFailure } from "@reviewrouter/features-auth/github-connection";
-import { readBoundedRequestText } from "../platform/http-guards/bounded-request-body";
-import { resolveReviewRouterPublicWebUrl } from "../features/workflow-provisioning/adapters/server/codex-seed-script-url";
+import { readBoundedRequestText } from "../../../../platform/http-guards/bounded-request-body";
+import { resolveReviewRouterPublicWebUrl } from "../../../workflow-provisioning/adapters/server/codex-seed-script-url";
 
 export async function readGitHubConnectionMutation(
   request: Request,

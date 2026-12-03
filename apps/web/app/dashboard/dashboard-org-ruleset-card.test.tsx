@@ -15,13 +15,16 @@ vi.mock(
     ),
   }),
 );
-vi.mock("../github-app-install-permission-dialog", () => ({
-  GitHubAppInstallPermissionDialog: ({
-    children,
-  }: {
-    readonly children: ReactNode;
-  }) => <span>{children}</span>,
-}));
+vi.mock(
+  "../../src/features/source-connections/interface/components/github-app-install-permission-dialog",
+  () => ({
+    GitHubAppInstallPermissionDialog: ({
+      children,
+    }: {
+      readonly children: ReactNode;
+    }) => <span>{children}</span>,
+  }),
+);
 
 const baseProps = {
   orgRuleset: null,

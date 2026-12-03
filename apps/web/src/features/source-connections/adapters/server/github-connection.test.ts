@@ -22,15 +22,17 @@ vi.mock(
 vi.mock("@reviewrouter/features-auth", () => ({
   resolveGitHubUserAuthorizationAppSlug: () => "connection-test",
 }));
-vi.mock("../platform/database/prisma", () => ({ getPrisma: mocks.getPrisma }));
+vi.mock("../../../../platform/database/prisma", () => ({
+  getPrisma: mocks.getPrisma,
+}));
 vi.mock(
-  "../features/workspace-access/adapters/server/dashboard-mutations",
+  "../../../workspace-access/adapters/server/dashboard-mutations",
   () => ({
     assertDashboardSignedInMutationActor: mocks.actor,
   }),
 );
 vi.mock(
-  "../features/workflow-provisioning/adapters/server/codex-seed-script-url",
+  "../../../workflow-provisioning/adapters/server/codex-seed-script-url",
   () => ({
     resolveReviewRouterPublicWebUrl: () => "https://reviewrouter.example.test",
   }),

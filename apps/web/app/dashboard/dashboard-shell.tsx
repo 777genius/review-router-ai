@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { buildPendingOrganizationInstallRequest } from "../../src/server/dashboard-app-install-request";
+import { buildPendingOrganizationInstallRequest } from "../../src/features/source-connections/adapters/server/dashboard-app-install-request";
 import { useNavigationFeedback } from "../navigation-feedback";
 import { DashboardCollapsibleShell } from "./dashboard-collapsible-shell";
 import { DashboardSectionLoading } from "./dashboard-section-loading";

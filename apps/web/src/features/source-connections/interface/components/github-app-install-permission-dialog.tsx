@@ -23,7 +23,7 @@ import {
   MessageSquareCheck,
   X,
 } from "lucide-react";
-import { githubSecretPermissionDocs } from "./github-app-permission-doc-links";
+import { githubSecretPermissionDocs } from "../../application/github-app-permission-doc-links";
 
 type GitHubAppInstallPermissionDialogProps = {
   readonly href: string;

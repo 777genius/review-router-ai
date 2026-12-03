@@ -8,7 +8,7 @@ import {
 import { getPrisma } from "../../../src/platform/database/prisma";
 import { LogoMark } from "../../../src/features/site-identity/interface/components/logo-mark";
 import { createNoIndexPageMetadata } from "../../../src/features/site-identity/application/seo";
-import { GitLabConnectWizard } from "./gitlab-connect-wizard";
+import { GitLabConnectWizard } from "../../../src/features/source-connections/interface/components/setup/gitlab/gitlab-connect-wizard";
 
 export const dynamic = "force-dynamic";
 

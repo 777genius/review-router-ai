@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createDashboardWorkspaceSummaryLoader } from "./dashboard-workspace-summaries";
-import { selectDashboardWorkspace } from "./dashboard-workspace-model";
+import { selectDashboardWorkspace } from "../features/source-connections/adapters/server/dashboard-workspace-model";
 
 const baseAccess = {
   status: "ready" as const,

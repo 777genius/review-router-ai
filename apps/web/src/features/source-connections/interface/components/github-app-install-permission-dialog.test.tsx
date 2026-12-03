@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { githubSecretPermissionDocs } from "./github-app-permission-doc-links";
+import { githubSecretPermissionDocs } from "../../application/github-app-permission-doc-links";
 import { GitHubAppInstallPermissionDialog } from "./github-app-install-permission-dialog";
 
 const installUrl =

@@ -13,9 +13,12 @@ vi.mock(
   }),
 );
 
-vi.mock("../../../../../src/server/gitlab-connect", () => ({
-  discoverGitLabConnectProjects: mocks.discoverGitLabConnectProjects,
-}));
+vi.mock(
+  "../../../../../src/features/source-connections/adapters/server/gitlab-connect",
+  () => ({
+    discoverGitLabConnectProjects: mocks.discoverGitLabConnectProjects,
+  }),
+);
 
 import { POST } from "./route";
 

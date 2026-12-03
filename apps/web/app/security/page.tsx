@@ -23,7 +23,7 @@ import {
   TabsTrigger,
 } from "@reviewrouter/ui";
 import { resolveCodexSeedScriptUrl } from "@/features/workflow-provisioning/adapters/server/codex-seed-script-url";
-import { githubSecretPermissionDocs } from "../github-app-permission-doc-links";
+import { githubSecretPermissionDocs } from "../../src/features/source-connections/application/github-app-permission-doc-links";
 import { createPublicPageMetadata } from "../../src/features/site-identity/application/seo";
 
 export const metadata: Metadata = createPublicPageMetadata({

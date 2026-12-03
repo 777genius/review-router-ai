@@ -6,7 +6,7 @@ import {
   getDashboardMutationStatus,
   getDashboardSignedInActor,
 } from "../../src/features/workspace-access/adapters/server/dashboard-mutations";
-import { getGitHubAppInstallUrl } from "../../src/server/github-app-install-url";
+import { getGitHubAppInstallUrl } from "../../src/features/source-connections/adapters/server/github-app-install-url";
 import { isGitHubAuthConfigured } from "../../src/features/auth/application/auth-env";
 import { getPrisma } from "../../src/platform/database/prisma";
 import { FormSubmitButton } from "../../src/features/dashboard-mutations/interface/components/form-submit-button";

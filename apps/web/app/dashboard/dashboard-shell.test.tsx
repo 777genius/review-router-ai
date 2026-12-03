@@ -32,9 +32,12 @@ vi.mock("next/link", () => ({
     />
   ),
 }));
-vi.mock("../connect-source-dialog", () => ({
-  ConnectSourceDialog: () => <button type="button">Add workspace</button>,
-}));
+vi.mock(
+  "../../src/features/source-connections/interface/components/connect-source-dialog",
+  () => ({
+    ConnectSourceDialog: () => <button type="button">Add workspace</button>,
+  }),
+);
 
 function workspace(id: string, repositoryCount = 3): DashboardWorkspaceSummary {
   return {

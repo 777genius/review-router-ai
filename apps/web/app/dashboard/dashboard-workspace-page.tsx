@@ -118,7 +118,7 @@ import {
 } from "../../src/server/dashboard-shell-data";
 import { type DashboardRepositoryAccessScope } from "../../src/server/dashboard-repository-access";
 export { listDashboardRepositoryAccess } from "../../src/server/dashboard-repository-access";
-import { loadOrganizationSecretPolicy } from "../../src/server/dashboard-organization-secret-policy-github";
+import { loadOrganizationSecretPolicy } from "../../src/features/source-connections/adapters/server/dashboard-organization-secret-policy-github";
 import { loadProviderListView } from "../../src/server/provider-list-view";
 import type { ProviderListView } from "../../src/features/provider-setup/provider-list-model";
 import {
@@ -136,8 +136,8 @@ import {
   removeHostedPoolAccountClientAction,
   setHostedRepositorySessionSourceClientAction,
 } from "./actions";
-import { getGitHubAppInstallUrl } from "../../src/server/github-app-install-url";
-import { buildPendingOrganizationInstallRequest } from "../../src/server/dashboard-app-install-request";
+import { getGitHubAppInstallUrl } from "../../src/features/source-connections/adapters/server/github-app-install-url";
+import { buildPendingOrganizationInstallRequest } from "../../src/features/source-connections/adapters/server/dashboard-app-install-request";
 import { safeGitHubDashboardLink } from "../../src/server/safe-dashboard-link";
 import { buildRepositorySearchText } from "../../src/server/repository-search";
 import {
@@ -168,9 +168,9 @@ import {
 import { FormSubmitButton } from "../../src/features/dashboard-mutations/interface/components/form-submit-button";
 import { GitHubAccountAvatar } from "../github-account-avatar";
 import { ActionToast } from "../../src/features/dashboard-mutations/interface/components/action-toast";
-import { ConnectSourceDialog } from "../connect-source-dialog";
+import { ConnectSourceDialog } from "../../src/features/source-connections/interface/components/connect-source-dialog";
 import { RepositoryVisibilityBadge } from "../repository-visibility-badge";
-import { DashboardInstallRequestToast } from "./dashboard-install-request-toast";
+import { DashboardInstallRequestToast } from "../../src/features/source-connections/interface/components/dashboard-install-request-toast";
 import { ProvidersHubNav } from "./dashboard-section-tabs";
 import {
   dashboardClientNavigationHref,
@@ -224,7 +224,7 @@ import { WorkspaceSourceConnectionPanel } from "./workspace-source-connection";
 import { RepositoryScanStatus } from "./repository-scan-status";
 import { repositoryScanKey } from "./repository-scan-api";
 import { loadRepositoryScanSnapshot } from "../../src/server/repository-scan";
-import { latestInstallationPerAccount } from "../../src/server/dashboard-workspace-model";
+import { latestInstallationPerAccount } from "../../src/features/source-connections/adapters/server/dashboard-workspace-model";
 import type { RepositoryScanSnapshot } from "../../src/features/repository-scan/repository-scan-model";
 import {
   HostedPoolSettingsPanel,

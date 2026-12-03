@@ -9,8 +9,8 @@ import {
   getDashboardMutationStatus,
   getDashboardWorkspaceScope,
 } from "../src/features/workspace-access/adapters/server/dashboard-mutations";
-import { countConnectedGitHubInstallations } from "../src/server/connected-installations";
-import { getGitHubAppInstallUrl } from "../src/server/github-app-install-url";
+import { countConnectedGitHubInstallations } from "../src/features/source-connections/adapters/server/connected-installations";
+import { getGitHubAppInstallUrl } from "../src/features/source-connections/adapters/server/github-app-install-url";
 import {
   reviewRouterGitHubRepoUrl,
   reviewRouterSourceCodeUrl,

@@ -270,9 +270,12 @@ vi.mock(
     canDashboardActorAdminWorkspace: fixtures.spies.workspaceAdmin,
   }),
 );
-vi.mock("../../src/server/github-app-install-url", () => ({
-  getGitHubAppInstallUrl: () => null,
-}));
+vi.mock(
+  "../../src/features/source-connections/adapters/server/github-app-install-url",
+  () => ({
+    getGitHubAppInstallUrl: () => null,
+  }),
+);
 vi.mock(
   "../../src/features/workspace-access/adapters/server/github-user-repository-access",
   () => ({

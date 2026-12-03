@@ -2,19 +2,19 @@ import {
   dashboardWorkspaceUrlKey,
   type DashboardWorkspace,
   type DashboardWorkspaceSummary,
-} from "../../src/server/dashboard-workspace-model";
+} from "../../src/features/source-connections/adapters/server/dashboard-workspace-model";
 export {
   filterVisibleDashboardWorkspaces,
   selectDashboardWorkspace,
   dashboardWorkspaceUrlKey,
-} from "../../src/server/dashboard-workspace-model";
+} from "../../src/features/source-connections/adapters/server/dashboard-workspace-model";
 export type {
   DashboardWorkspace,
   DashboardWorkspaceSummary,
-} from "../../src/server/dashboard-workspace-model";
-export type { DashboardOrganizationSecretPolicy } from "../../src/server/dashboard-organization-secret-policy";
-import type { PendingOrganizationInstallRequest } from "../../src/server/dashboard-app-install-request";
-import { ConnectSourceDialog } from "../connect-source-dialog";
+} from "../../src/features/source-connections/adapters/server/dashboard-workspace-model";
+export type { DashboardOrganizationSecretPolicy } from "../../src/features/source-connections/adapters/server/dashboard-organization-secret-policy";
+import type { PendingOrganizationInstallRequest } from "../../src/features/source-connections/adapters/server/dashboard-app-install-request";
+import { ConnectSourceDialog } from "../../src/features/source-connections/interface/components/connect-source-dialog";
 import {
   DashboardWorkspaceTabs,
   workspaceAddTabClass,

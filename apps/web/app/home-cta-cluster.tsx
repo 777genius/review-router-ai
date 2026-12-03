@@ -1,5 +1,5 @@
-import { GitHubAppInstallPermissionDialog } from "./github-app-install-permission-dialog";
-import { GitLabBetaConnectButton } from "./gitlab-beta-connect-button";
+import { GitHubAppInstallPermissionDialog } from "../src/features/source-connections/interface/components/github-app-install-permission-dialog";
+import { GitLabBetaConnectButton } from "../src/features/source-connections/interface/components/gitlab-beta-connect-button";
 import { LoadingLinkButton } from "./loading-link-button";
 import { SourceProviderLabel } from "../src/features/provider-catalog/interface/components/source-provider-logo";
 

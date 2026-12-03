@@ -4,9 +4,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DashboardWorkspaceTabs } from "./dashboard-workspace-tabs";
 import { WorkspaceSwitcher } from "./dashboard-workspace-navigation";
 
-vi.mock("../connect-source-dialog", () => ({
-  ConnectSourceDialog: () => null,
-}));
+vi.mock(
+  "../../src/features/source-connections/interface/components/connect-source-dialog",
+  () => ({
+    ConnectSourceDialog: () => null,
+  }),
+);
 
 afterEach(() => {
   cleanup();

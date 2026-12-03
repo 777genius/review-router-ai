@@ -21,7 +21,7 @@ vi.mock("@reviewrouter/features-gitlab-integration", () => ({
     mocks.provisionGitLabReviewRouterProjects,
 }));
 
-vi.mock("../platform/database/prisma", () => ({
+vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: mocks.getPrisma,
 }));
 
@@ -34,7 +34,7 @@ vi.mock("./gitlab-installation-inventory", () => ({
 }));
 
 vi.mock(
-  "../features/workflow-provisioning/adapters/server/workflow-public-api-url",
+  "../../../workflow-provisioning/adapters/server/workflow-public-api-url",
   () => ({
     resolveWorkflowPublicApiUrl: () => "https://api.reviewrouter.test",
   }),
