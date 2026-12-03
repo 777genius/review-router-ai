@@ -3,7 +3,7 @@ import {
   type ProviderListRow,
   type ProviderListUsage,
 } from "./provider-list-model";
-import { sourceTitle } from "./provider-setup-model";
+import { sourceTitle } from "./provider-credential-source";
 import { dashboardErrorText } from "../../dashboard-mutations/public";
 import type { ProviderProfileActionResult } from "./provider-setup-action-results";
 

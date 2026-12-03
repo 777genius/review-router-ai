@@ -4,10 +4,8 @@ import type { ProviderIdentity } from "../../../provider-catalog/public";
 
 import type { ProviderCredentialKind } from "@reviewrouter/features-review-config/workspace-provider-profile";
 import type { ProviderAuthMode } from "@reviewrouter/features-review-providers";
-import {
-  reviewerNames,
-  sourceTitle,
-} from "../../application/provider-setup-model";
+import { reviewerNames } from "../../application/provider-setup-model";
+import { sourceTitle } from "../../application/provider-credential-source";
 import { ProviderAuthLogoFrame } from "../../../provider-catalog/ui";
 import {
   ProviderSetupDialog,

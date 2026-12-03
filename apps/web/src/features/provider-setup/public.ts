@@ -1,11 +1,11 @@
 export type { ProviderListView } from "./application/provider-list-model";
 export { gatewayProviderModelOptions } from "./application/provider-model-options";
 export { isProviderSecretCheckError } from "./application/provider-secret-check-errors";
+export { PROVIDER_SETUP_MAX_REPOSITORIES } from "./application/provider-setup-model";
 export {
-  PROVIDER_SETUP_MAX_REPOSITORIES,
   credentialStepLabel,
   credentialStepOf,
-} from "./application/provider-setup-model";
+} from "./application/provider-credential-source";
 export {
   getGatewaySetupAccounts,
   getReadyGatewayAccounts,

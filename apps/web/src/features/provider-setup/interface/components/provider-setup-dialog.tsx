@@ -64,15 +64,17 @@ import {
 import { ManagedKeyResults } from "./managed-key-results";
 import { GatewayAccountLoadMore } from "./gateway-account-load-more";
 import {
-  credentialStepLabel,
-  credentialStepOf,
   repositoryCountLabel,
-  sourceTitle,
   type ProviderSelectionSettings,
   type ProviderSetupDecision,
   type ProviderSetupView,
   type ProviderSourceOption,
 } from "../../application/provider-setup-model";
+import {
+  credentialStepLabel,
+  credentialStepOf,
+  sourceTitle,
+} from "../../application/provider-credential-source";
 import { getGatewaySetupAccounts } from "../../application/dashboard-provider-setup-readiness";
 import {
   personalAccountOriginText,
@@ -141,6 +143,7 @@ import {
 } from "./provider-setup-results";
 import { CredentialStep } from "./provider-credential-step";
 import { ProfileCard } from "./provider-profile-card";
+import { StepButton } from "./provider-setup-step-button";
 
 export type ProviderSetupDialogProps = Readonly<{
   workspaceId: string;
@@ -595,36 +598,6 @@ function ProviderSetupDialogBody({
         )}
       </div>
     </div>
-  );
-}
-
-/** One of the dialog's two steps; the current one carries `aria-current`. */
-function StepButton({
-  current,
-  disabled = false,
-  onSelect,
-  children,
-}: {
-  readonly current: boolean;
-  readonly disabled?: boolean;
-  readonly onSelect: () => void;
-  readonly children: ReactNode;
-}): React.ReactElement {
-  return (
-    <button
-      type="button"
-      aria-current={current ? "step" : undefined}
-      disabled={disabled}
-      onClick={onSelect}
-      className={[
-        "rounded-lg px-3 py-1.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60",
-        current
-          ? "bg-cyan-300/[0.12] text-cyan-50"
-          : "text-slate-400 hover:text-cyan-50",
-      ].join(" ")}
-    >
-      {children}
-    </button>
   );
 }
 

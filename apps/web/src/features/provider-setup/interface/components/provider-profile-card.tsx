@@ -4,9 +4,9 @@ import { Badge, RadioCard } from "@reviewrouter/ui";
 import { ProviderAuthLogoFrame } from "../../../provider-catalog/ui";
 import {
   repositoryCountLabel,
-  sourceTitle,
   type ProviderProfileOption,
 } from "../../application/provider-setup-model";
+import { sourceTitle } from "../../application/provider-credential-source";
 
 export function ProfileCard({
   option,

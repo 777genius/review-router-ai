@@ -6310,6 +6310,18 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/provider-setup/interface/components/provider-profile-card.tsx"
+    },
+    "src/features/provider-setup/application/provider-credential-source.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/application/provider-credential-source.ts"
+    },
+    "src/features/provider-setup/interface/components/provider-setup-step-button.tsx": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/interface/components/provider-setup-step-button.tsx"
     }
   }
 }

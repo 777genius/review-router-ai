@@ -2,10 +2,8 @@
 
 import type { ProviderAuthMode } from "@reviewrouter/features-review-providers";
 import type { UserCiSecretAuthMode } from "@reviewrouter/features-review-config/workspace-provider-profile";
-import type {
-  CredentialStepKind,
-  ProviderSetupView,
-} from "../../application/provider-setup-model";
+import type { ProviderSetupView } from "../../application/provider-setup-model";
+import type { CredentialStepKind } from "../../application/provider-credential-source";
 import {
   CiSecretDelivery,
   ManagedKeyDelivery,
