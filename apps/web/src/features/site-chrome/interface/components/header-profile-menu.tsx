@@ -4,7 +4,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { usePathname } from "next/navigation";
 import { LinkButton } from "@reviewrouter/ui";
 import { GitHubAccountAvatar } from "./github-account-avatar";
-import { GitHubSignOutButton } from "../../../auth/interface/components/github-sign-in-button";
+import { GitHubSignOutButton } from "../../../auth/ui";
 import { isDashboardOperatorPreviewPath } from "../../application/dashboard-preview-path";
 
 type HeaderProfileMenuProps = {

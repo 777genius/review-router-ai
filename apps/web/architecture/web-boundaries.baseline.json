@@ -238,12 +238,6 @@
     {
       "rule": "fms/deep-import",
       "from": "app",
-      "to": "auth",
-      "count": 5
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "app",
       "to": "codex-oauth-rotating",
       "count": 18
     },
@@ -670,12 +664,6 @@
     {
       "rule": "fms/deep-import",
       "from": "repository",
-      "to": "auth",
-      "count": 2
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "repository",
       "to": "context-tools",
       "count": 1
     },
@@ -735,26 +723,8 @@
     },
     {
       "rule": "fms/deep-import",
-      "from": "site-chrome",
-      "to": "auth",
-      "count": 3
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "source-connections",
-      "to": "auth",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
       "from": "source-connections",
       "to": "workspace-access",
-      "count": 9
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "workspace-access",
-      "to": "auth",
       "count": 9
     },
     {
@@ -1186,12 +1156,6 @@
     {
       "rule": "fms/layer-direction",
       "from": "repository",
-      "to": "auth",
-      "count": 2
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "repository",
       "to": "codex-oauth-rotating",
       "count": 3
     },
@@ -1269,27 +1233,9 @@
     },
     {
       "rule": "fms/layer-direction",
-      "from": "site-chrome",
-      "to": "auth",
-      "count": 3
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "source-connections",
-      "to": "auth",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
       "from": "source-connections",
       "to": "workspace-access",
       "count": 9
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "workspace-access",
-      "to": "auth",
-      "count": 7
     },
     {
       "rule": "fms/load-cycle",

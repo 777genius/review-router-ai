@@ -105,6 +105,13 @@ vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: mocks.getPrisma,
 }));
 
+// auth/server.ts also carries the sign-in page. Next.js keeps its "use client"
+// children as client references in the RSC layer, while this file evaluates
+// them under the react-server React above, which has no createContext.
+vi.mock("../../../auth/interface/components/sign-in-page", () => ({
+  SignInPage: () => null,
+}));
+
 import {
   assertDashboardMutationAllowed,
   assertDashboardRepositoryConfigMutationAllowed,

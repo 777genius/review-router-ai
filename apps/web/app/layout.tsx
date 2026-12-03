@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { AppToaster } from "../src/features/dashboard-mutations/ui";
-import { AuthSignInProvider } from "../src/features/auth/interface/components/auth-sign-in-context";
+import { AuthSignInProvider } from "../src/features/auth/ui";
 import { loadHeaderProfile } from "../src/features/site-chrome/adapters/server/header-profile";
 import { themeInitScript } from "../src/features/site-chrome/application/theme-init-script";
 import { SiteFooter } from "../src/features/site-chrome/interface/components/site-footer";
@@ -17,7 +17,7 @@ import {
   seoKeywords,
   siteName,
 } from "../src/features/site-identity/public";
-import { webAuth } from "../src/features/auth/application/auth-deployment";
+import { webAuth } from "../src/features/auth/server";
 
 export const metadata: Metadata = {
   metadataBase: new URL(reviewRouterWebUrl),

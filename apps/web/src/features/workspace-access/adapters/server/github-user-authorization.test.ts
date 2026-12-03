@@ -5,10 +5,7 @@ import {
   revokeGitHubUserAuthorization,
   saveGitHubUserAuthorizationFromAccount,
 } from "./github-user-authorization";
-import {
-  decryptServerToken,
-  encryptServerToken,
-} from "../../../auth/adapters/server/token-crypto";
+import { decryptServerToken, encryptServerToken } from "../../../auth/server";
 
 const env = {
   GITHUB_APP_CLIENT_ID: "Iv23liTestClient",

@@ -5566,6 +5566,24 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/provider-catalog/ui.ts"
+    },
+    "src/features/auth/public.ts": {
+      "feature": "auth",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/auth/public.ts"
+    },
+    "src/features/auth/server.ts": {
+      "feature": "auth",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/auth/server.ts"
+    },
+    "src/features/auth/ui.ts": {
+      "feature": "auth",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/auth/ui.ts"
     }
   }
 }

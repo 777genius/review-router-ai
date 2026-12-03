@@ -9,7 +9,16 @@ import {
   repositoryPermissionAllowsCapability,
   repositoryPermissionAllowsRepoManagement,
   type DashboardRepositoryCapability,
-} from "../../../auth/adapters/server/dashboard-access-policy";
+  asDashboardGitHubActor,
+  assertDashboardActorCurrent,
+  assertDashboardWorkspaceAdminAllowed,
+  dashboardLocalAdminGithubLogins,
+  dashboardMutationsEnabled,
+  readDashboardMutationActor,
+  type DashboardMutationActor,
+  type DashboardMutationAccessSource,
+  type DashboardWorkspaceAdminActor,
+} from "../../../auth/server";
 import {
   getValidGitHubUserAccessToken,
   readGitHubUserAuthorizationAuthority,
@@ -22,24 +31,13 @@ import {
   repositoryAccessRefreshErrorCode,
 } from "../../../dashboard-mutations/server";
 export { repositoryAccessRefreshErrorCode } from "../../../dashboard-mutations/server";
-import {
-  asDashboardGitHubActor,
-  assertDashboardActorCurrent,
-  assertDashboardWorkspaceAdminAllowed,
-  dashboardLocalAdminGithubLogins,
-  dashboardMutationsEnabled,
-  readDashboardMutationActor,
-  type DashboardMutationActor,
-  type DashboardMutationAccessSource,
-  type DashboardWorkspaceAdminActor,
-} from "../../../auth/adapters/server/dashboard-principal";
 export {
   asDashboardGitHubActor,
   assertDashboardWorkspaceAdminAllowed,
   getDashboardMutationStatus,
   getDashboardSignedInActor,
   getDashboardWorkspaceScope,
-} from "../../../auth/adapters/server/dashboard-principal";
+} from "../../../auth/server";
 export type {
   DashboardMutationActor,
   DashboardMutationAccessSource,
@@ -47,7 +45,7 @@ export type {
   DashboardWorkspaceAdminActor,
   DashboardGitHubMutationActor,
   DashboardWorkspaceScope,
-} from "../../../auth/adapters/server/dashboard-principal";
+} from "../../../auth/server";
 
 type GitHubRequester = {
   request: (

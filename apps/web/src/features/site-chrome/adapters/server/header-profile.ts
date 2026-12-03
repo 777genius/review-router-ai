@@ -1,5 +1,5 @@
 import { unstable_rethrow } from "next/navigation";
-import { webAuth } from "../../../auth/application/auth-deployment";
+import { webAuth } from "../../../auth/server";
 
 export async function loadHeaderProfile(): Promise<{
   readonly signedIn: boolean;
