@@ -4,9 +4,9 @@ import Link from "next/link";
 
 import { useEffect, useMemo, useState } from "react";
 import { Tabs } from "@base-ui/react/tabs";
-import { GitHubAccountAvatar } from "../../src/features/site-chrome/interface/components/github-account-avatar";
-import { useNavigationFeedback } from "../../src/features/site-chrome/interface/components/navigation-feedback";
-import { dashboardClientNavigationHref } from "./dashboard-section";
+import { GitHubAccountAvatar } from "../../../site-chrome/interface/components/github-account-avatar";
+import { useNavigationFeedback } from "../../../site-chrome/interface/components/navigation-feedback";
+import { dashboardClientNavigationHref } from "../../application/dashboard-section";
 
 export type DashboardWorkspaceTabItem = {
   readonly id: string;

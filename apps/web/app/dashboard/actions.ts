@@ -170,7 +170,7 @@ import {
   dashboardUntrustedWorkflowPathFromError,
   safeDashboardErrorCode,
 } from "../../src/features/dashboard-mutations/application/dashboard-error-codes";
-import { dashboardPath } from "./dashboard-section";
+import { dashboardPath } from "../../src/features/dashboard-navigation/application/dashboard-section";
 import {
   verifyProviderSecrets,
   checkProviderSecretAvailability,

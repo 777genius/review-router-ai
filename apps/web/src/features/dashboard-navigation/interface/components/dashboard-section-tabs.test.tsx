@@ -5,7 +5,7 @@ import {
   DASHBOARD_NAV_SECTIONS,
   dashboardSectionHref,
   dashboardSectionMeta,
-} from "./dashboard-section";
+} from "../../application/dashboard-section";
 import {
   DashboardSectionCompactNav,
   DashboardSectionTabs,

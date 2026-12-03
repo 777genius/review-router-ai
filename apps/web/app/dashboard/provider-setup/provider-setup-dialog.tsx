@@ -88,7 +88,10 @@ import { getGatewaySetupAccounts } from "../../../src/server/dashboard-provider-
 import type { GatewayAgentProfileOption } from "../../../src/server/gateway-agent-profile-options";
 import { personalAccountOriginText } from "../../../src/features/account-gateway/personal-accounts";
 import { dashboardErrorText } from "../dashboard-copy";
-import { dashboardPath, dashboardSectionHref } from "../dashboard-section";
+import {
+  dashboardPath,
+  dashboardSectionHref,
+} from "../../../src/features/dashboard-navigation/application/dashboard-section";
 import { GatewayConnectionTest } from "../gateway-connection-test";
 import { useGatewayModelAccounts } from "../gateway-model-account-options";
 import { GatewayModelCatalogStatus } from "../gateway-model-catalog-status";

@@ -207,7 +207,7 @@ const browserErrors: string[] = [],
   externalRequests: string[] = [],
   cleanupErrors: string[] = [];
 const sourceFiles = [
-  "apps/web/app/dashboard/dashboard-section.ts",
+  "apps/web/src/features/dashboard-navigation/application/dashboard-section.ts",
   "apps/web/app/dashboard/dashboard-workspace-page.tsx",
   "apps/web/app/dashboard/review-statistics-section.tsx",
   "apps/web/src/server/review-statistics.ts",

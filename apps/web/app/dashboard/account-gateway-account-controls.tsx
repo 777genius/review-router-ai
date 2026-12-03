@@ -79,7 +79,7 @@ import {
 } from "./accounts-copy";
 import { bindingWorkspaceUse, WorkspaceUseLine } from "./account-workspace-use";
 import { useConnectTarget } from "./account-connect-target";
-import { dashboardPath } from "./dashboard-section";
+import { dashboardPath } from "../../src/features/dashboard-navigation/application/dashboard-section";
 import { refreshPersonalAccountViews } from "./personal-account-controls";
 import { AccountIdentity, AccountProviderLogo } from "./account-identity";
 import { AccountStatusLine } from "./account-status-icon";

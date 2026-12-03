@@ -2,7 +2,7 @@ import type React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createNoIndexPageMetadata } from "../../../src/features/site-identity/application/seo";
-import { readDashboardSearchParam } from "../dashboard-section";
+import { readDashboardSearchParam } from "../../../src/features/dashboard-navigation/application/dashboard-section";
 import {
   ProviderListPreviewClient,
   type ProviderListPreviewState,

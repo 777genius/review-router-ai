@@ -5,7 +5,7 @@ import { DashboardWorkspaceTabs } from "./dashboard-workspace-tabs";
 import { WorkspaceSwitcher } from "./dashboard-workspace-navigation";
 
 vi.mock(
-  "../../src/features/source-connections/interface/components/connect-source-dialog",
+  "../../../source-connections/interface/components/connect-source-dialog",
   () => ({
     ConnectSourceDialog: () => null,
   }),

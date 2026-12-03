@@ -12,14 +12,14 @@ import { buildPendingOrganizationInstallRequest } from "../../src/features/sourc
 import { useNavigationFeedback } from "../../src/features/site-chrome/interface/components/navigation-feedback";
 import { DashboardCollapsibleShell } from "./dashboard-collapsible-shell";
 import { DashboardSectionLoading } from "./dashboard-section-loading";
-import { resolveDashboardSection } from "./dashboard-section";
+import { resolveDashboardSection } from "../../src/features/dashboard-navigation/application/dashboard-section";
 import {
   DashboardSectionNav,
   WorkspaceSwitcher,
   dashboardWorkspaceUrlKey,
   selectDashboardWorkspace,
   type DashboardWorkspaceSummary,
-} from "./dashboard-workspace-navigation";
+} from "../../src/features/dashboard-navigation/interface/components/dashboard-workspace-navigation";
 
 const DashboardShellContext = createContext<
   ((workspaces: readonly DashboardWorkspaceSummary[]) => void) | null

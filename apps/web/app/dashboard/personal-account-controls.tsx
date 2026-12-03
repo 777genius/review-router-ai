@@ -52,7 +52,7 @@ import {
   useCachedAccountsOverview,
   WorkspaceUseLine,
 } from "./account-workspace-use";
-import { dashboardSectionHref } from "./dashboard-section";
+import { dashboardSectionHref } from "../../src/features/dashboard-navigation/application/dashboard-section";
 import { ChooseForReviewsLink } from "./choose-for-reviews-link";
 import { useCurrentGatewayModelAccountsCache } from "./gateway-model-account-options";
 import { rereadQueries } from "../../src/features/dashboard-mutations/application/reread-queries";

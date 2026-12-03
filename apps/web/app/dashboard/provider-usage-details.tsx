@@ -1,4 +1,4 @@
-import { dashboardSectionHref } from "./dashboard-section";
+import { dashboardSectionHref } from "../../src/features/dashboard-navigation/application/dashboard-section";
 import type { ReactNode } from "react";
 import type { ProviderUsageReport } from "./provider-usage-model";
 import { DailyUsageTable } from "./provider-usage-charts";

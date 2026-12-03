@@ -17,7 +17,7 @@ const webMaxLinesCeilings = {
   "apps/web/app/dashboard/provider-setup/gateway-reviewer-roster.tsx": 898,
   "apps/web/app/dashboard/provider-setup/provider-credential-delivery.tsx": 1374,
   "apps/web/app/dashboard/provider-setup/provider-list.tsx": 841,
-  "apps/web/app/dashboard/provider-setup/provider-setup-dialog.tsx": 2608,
+  "apps/web/app/dashboard/provider-setup/provider-setup-dialog.tsx": 2609,
   "apps/web/app/dashboard/provider-usage-tables.tsx": 629,
   "apps/web/app/dashboard/provider-usage-view.tsx": 741,
   "apps/web/app/dashboard/repository-live-search.tsx": 671,

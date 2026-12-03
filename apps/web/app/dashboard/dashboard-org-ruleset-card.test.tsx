@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ComponentProps, ReactNode } from "react";
-import type { DashboardWorkspace } from "./dashboard-workspace-navigation";
+import type { DashboardWorkspace } from "../../src/features/dashboard-navigation/interface/components/dashboard-workspace-navigation";
 import { OrgRulesetAdvancedCard } from "./dashboard-org-ruleset-card";
 
 vi.mock("./actions", () => ({

@@ -5,7 +5,7 @@ import {
   SourceProviderLabel,
   SourceProviderLogo,
 } from "../../src/features/provider-catalog/interface/components/source-provider-logo";
-import { dashboardSectionHref } from "./dashboard-section";
+import { dashboardSectionHref } from "../../src/features/dashboard-navigation/application/dashboard-section";
 import { formatAccountTypeLabel } from "./dashboard-copy";
 import { latestInstallationPerAccount } from "../../src/features/source-connections/adapters/server/dashboard-workspace-model";
 import { RepositoryScanRequestForm } from "./repository-scan-status";

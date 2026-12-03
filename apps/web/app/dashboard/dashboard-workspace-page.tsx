@@ -171,7 +171,7 @@ import { ActionToast } from "../../src/features/dashboard-mutations/interface/co
 import { ConnectSourceDialog } from "../../src/features/source-connections/interface/components/connect-source-dialog";
 import { RepositoryVisibilityBadge } from "../repository-visibility-badge";
 import { DashboardInstallRequestToast } from "../../src/features/source-connections/interface/components/dashboard-install-request-toast";
-import { ProvidersHubNav } from "./dashboard-section-tabs";
+import { ProvidersHubNav } from "../../src/features/dashboard-navigation/interface/components/dashboard-section-tabs";
 import {
   dashboardClientNavigationHref,
   dashboardPath,
@@ -180,7 +180,7 @@ import {
   dashboardSectionMeta,
   resolveDashboardSection,
   type DashboardSection,
-} from "./dashboard-section";
+} from "../../src/features/dashboard-navigation/application/dashboard-section";
 import {
   ProviderLine,
   type ProviderLineSummary,
@@ -259,7 +259,7 @@ import {
   dashboardWorkspaceUrlKey,
   type DashboardWorkspace,
   type DashboardWorkspaceSummary,
-} from "./dashboard-workspace-navigation";
+} from "../../src/features/dashboard-navigation/interface/components/dashboard-workspace-navigation";
 
 type DashboardWorkspaceData = {
   runtimeReleases?: DashboardRuntimeReleases | null;
