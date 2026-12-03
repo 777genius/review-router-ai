@@ -1,21 +1,15 @@
 "use client";
 
-import { refreshAccountLimits } from "../../adapters/outbound-http/account-limits-refresh-api";
-import {
-  OAuthForm,
-  type OAuthFormIntent,
-  NativeConnectionForm,
-  type NativeConnectionSubmission,
+import type {
+  OAuthFormIntent,
+  NativeConnectionSubmission,
 } from "../../features/native/ui";
 import {
   canCreateConnection,
   connectsInProviderDialog,
   type AccountProfileView,
 } from "../../../provider-catalog/public";
-import {
-  AccountLimitsLine,
-  AccountLimitsReadContext,
-} from "../../features/limits/ui";
+import { AccountLimitsReadContext } from "../../features/limits/ui";
 import {
   accountLimitsScope,
   extractAccountLimits,
@@ -42,20 +36,9 @@ import {
 import { Button } from "@reviewrouter/ui";
 import { RefreshCw } from "lucide-react";
 import { useCurrentGatewayModelAccountsCache } from "./gateway-model-account-options";
-import {
-  ChooseForReviewsLink,
-  bindingWorkspaceUse,
-  WorkspaceUseLine,
-} from "../../features/lifecycle/ui";
-import {
-  accountsCopy,
-  connectionRowStatus,
-  removedFromWorkspaceText,
-} from "../../application/accounts-copy";
+import { removedFromWorkspaceText } from "../../application/accounts-copy";
 import { useConnectTarget } from "./account-connect-target";
 import { refreshPersonalAccountViews } from "../state/personal-account-state";
-import { AccountIdentity } from "./account-identity";
-import { AccountStatusLine } from "./account-status-icon";
 import { readAccountResult } from "../../application/account-read-result";
 import type {
   ConnectWorkspaceAttachment,
@@ -88,10 +71,6 @@ import type {
   AccountsResult,
 } from "../../application/account-views";
 import {
-  AccountMenuItem,
-  accountMenuItemClass,
-} from "../../features/lifecycle/ui";
-import {
   ConnectWorkspaceContext,
   type ManagementScope,
 } from "./account-gateway-connection-context";
@@ -104,13 +83,14 @@ import {
   savedConnectWorkspaces,
   savedNonces,
 } from "../state/account-gateway-operation-state";
-import { AccountForm } from "./account-gateway-account-form";
 import {
   ConnectAccountDialog,
   ConnectionForm,
 } from "./account-gateway-connect-dialog";
 import type { DeviceAuthorization } from "./account-gateway-operation-continuations";
 import { OperationReadback } from "./account-gateway-operation-readback";
+import { AccountGatewayRowActions } from "./account-gateway-row-actions";
+import { AccountGatewayOwnInventory } from "./account-gateway-own-inventory";
 
 export type AccountGatewayManagementApi = Pick<
   typeof defaultManagementApi,
@@ -934,105 +914,19 @@ function Controls({
     data?.status !== "ok";
   function renderActions(account: AccountView) {
     if (data?.status !== "ok") return null;
-    const sourceBusy =
-      disabled || lifecycleActivities.has(account.connectionId);
-    const manageReason = sourceBusy
-      ? "The connection is updating — try again later."
-      : account.canManage !== true
-        ? "You cannot manage this connection."
-        : undefined;
-    const bindReason = sourceBusy
-      ? "The connection is updating — try again later."
-      : account.state !== "active"
-        ? "The account is inactive — enable it first."
-        : account.binding?.fencePending
-          ? "A workspace change is being confirmed. Try again later."
-          : account.canManage !== true
-            ? "You cannot manage this connection."
-            : undefined;
     return (
-      <>
-        {account.state !== "disabled" && account.state !== "tombstoned" ? (
-          <AccountForm
-            account={account}
-            mode="rename"
-            profiles={data.value.profiles}
-            disabled={sourceBusy || account.canManage !== true}
-            disabledReason={manageReason}
-            managementScope={managementScope}
-            submit={submit}
-          />
-        ) : null}
-        {account.authKind === "api_key" &&
-        !account.connection?.nativeMethods &&
-        account.state !== "disabled" &&
-        account.state !== "tombstoned" &&
-        data.value.profiles.find((p) => p.id === account.profileId)
-          ?.canReconnect ? (
-          <AccountForm
-            account={account}
-            mode="reconnect"
-            profiles={data.value.profiles}
-            disabled={sourceBusy || account.canManage !== true}
-            disabledReason={manageReason}
-            submit={submit}
-            managementScope={managementScope}
-          />
-        ) : null}
-        {account.authKind === "oauth" &&
-        !account.connection?.nativeMethods &&
-        account.profileId !== "anthropic-claude-oauth-messages-v1" &&
-        account.state !== "disabled" &&
-        account.state !== "tombstoned" &&
-        data.value.profiles.find((p) => p.id === account.profileId)
-          ?.canReconnect ? (
-          <OAuthForm
-            account={account}
-            profiles={data.value.profiles.filter(
-              (p) => p.id === account.profileId,
-            )}
-            disabled={sourceBusy || account.canManage !== true}
-            disabledReason={manageReason}
-            begin={beginOAuth}
-            submit={submit}
-            managementScope={managementScope}
-          />
-        ) : null}
-        {account.connection?.nativeMethods &&
-        account.state !== "disabled" &&
-        account.state !== "tombstoned" &&
-        data.value.profiles.find((p) => p.id === account.profileId)
-          ?.canReconnect ? (
-          <NativeConnectionForm
-            profile={
-              data.value.profiles.find((p) => p.id === account.profileId)!
-            }
-            account={account}
-            disabled={sourceBusy || account.canManage !== true}
-            disabledReason={manageReason}
-            begin={beginNative}
-          />
-        ) : null}
-        {!personal && account.binding?.state !== "active" ? (
-          <AccountMenuItem>
-            <Button
-              variant="ghost"
-              size="sm"
-              className={accountMenuItemClass}
-              disabled={
-                sourceBusy ||
-                account.state !== "active" ||
-                Boolean(account.binding?.fencePending) ||
-                account.canManage !== true
-              }
-              title={bindReason}
-              onClick={() => bindingMutation.mutate(account)}
-            >
-              Add to this workspace
-            </Button>
-          </AccountMenuItem>
-        ) : null}
-      </>
+      <AccountGatewayRowActions
+        account={account}
+        profiles={data.value.profiles}
+        disabled={disabled}
+        lifecycleActivities={lifecycleActivities}
+        managementScope={managementScope}
+        personal={personal}
+        submit={submit}
+        beginOAuth={beginOAuth}
+        beginNative={beginNative}
+        bind={(row) => bindingMutation.mutate(row)}
+      />
     );
   }
   const enrollmentProfiles =
@@ -1223,123 +1117,21 @@ function Controls({
           {statusText(data?.status ?? "unavailable", managementScope)}
         </p>
       ) : (
-        <div className="divide-y divide-cyan-200/10">
-          {!data.value.accounts.length ? (
-            <p className="py-4 text-sm text-slate-400">
-              {personal
-                ? "No personal accounts on this page."
-                : "No workspace accounts on this page."}
-            </p>
-          ) : null}
-          {data.value.accounts.map((account) => (
-            <div
-              key={account.connectionId}
-              className="flex flex-wrap items-center justify-between gap-4 py-4"
-            >
-              <div className="min-w-0">
-                <AccountIdentity
-                  label={account.label}
-                  profileLabel={account.profileLabel}
-                  provider={account.provider}
-                  authKind={account.authKind}
-                  nativeCredential={account.nativeCredential}
-                  connection={account.connection}
-                  metadata={
-                    lifecycleActivities.has(account.connectionId)
-                      ? { status: "unknown", displayToken: "restricted" }
-                      : account.metadata
-                  }
-                />
-                <AccountLimitsLine
-                  refresh={refreshAccountLimits}
-                  scope={limitsScope}
-                  context={context}
-                  connectionId={account.connectionId}
-                  client={client}
-                  workspaceId={personal ? undefined : workspaceId}
-                  expectedDisplayToken={
-                    bootstrap.page.status === "ok"
-                      ? bootstrap.page.value.accounts.find(
-                          (row) => row.connectionId === account.connectionId,
-                        )?.limits?.displayToken
-                      : undefined
-                  }
-                  expectedFetchedAt={
-                    bootstrap.page.status === "ok"
-                      ? bootstrap.page.value.accounts.find(
-                          (row) => row.connectionId === account.connectionId,
-                        )?.limits?.fetchedAt
-                      : undefined
-                  }
-                  expectedStatus={
-                    bootstrap.page.status === "ok"
-                      ? bootstrap.page.value.accounts.find(
-                          (row) => row.connectionId === account.connectionId,
-                        )?.limits?.status
-                      : undefined
-                  }
-                  blocked={
-                    (bootstrap.page.status !== "ok" &&
-                      bootstrap.page.status !== "unavailable") ||
-                    removedByBootstrap.has(account.connectionId) ||
-                    lifecycleActivities.has(account.connectionId) ||
-                    account.state === "tombstoned"
-                  }
-                />
-                <div className="mt-2 text-sm text-slate-300">
-                  <AccountStatusLine
-                    {...connectionRowStatus({
-                      account,
-                      // A failed reread keeps the previous rows on screen.
-                      refreshFailed: page.isError,
-                      localAction: lifecycleActivities.get(
-                        account.connectionId,
-                      ),
-                      pendingChange: account.binding?.fencePending,
-                    })}
-                  />
-                  {personal ? null : (
-                    <WorkspaceUseLine
-                      use={bindingWorkspaceUse(account.binding)}
-                    />
-                  )}
-                </div>
-                {account.state === "quarantined" ? (
-                  <p className="mt-1 text-xs text-slate-400">
-                    Connection could not be confirmed. Use a supported reconnect
-                    action if available, or check the original request below.
-                  </p>
-                ) : null}
-              </div>
-              <div className="space-y-2">
-                {!personal &&
-                account.binding?.state === "active" &&
-                !account.binding.fencePending ? (
-                  <ChooseForReviewsLink workspaceId={workspaceId} />
-                ) : null}
-                {renderActions(account)}
-                {/* A host list (renderAccounts) owns removal from the
-                    workspace for its rows; only this own list offers it. */}
-                {!personal && account.binding?.state === "active" ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className={accountMenuItemClass}
-                    disabled={disabled}
-                    title={
-                      disabled
-                        ? "Wait for the current refresh to finish."
-                        : undefined
-                    }
-                    onClick={() => detachMutation.mutate(account)}
-                  >
-                    {accountsCopy.detach}
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-          ))}
-        </div>
+        <AccountGatewayOwnInventory
+          accounts={data.value.accounts}
+          personal={personal}
+          lifecycleActivities={lifecycleActivities}
+          bootstrap={bootstrap}
+          limitsScope={limitsScope}
+          context={context}
+          client={client}
+          workspaceId={workspaceId}
+          removedByBootstrap={removedByBootstrap}
+          pageFailed={page.isError}
+          disabled={disabled}
+          renderActions={renderActions}
+          detach={(row) => detachMutation.mutate(row)}
+        />
       )}
       {!connectOnly && page.hasNextPage ? (
         <Button

@@ -7,7 +7,7 @@ import { configs as syntaxConfigs } from "stack-toolchain/eslint-syntax";
 // See ai-docs/architecture/83-file-size-governance.md.
 const webMaxLines = 600;
 const webMaxLinesCeilings = {
-  "apps/web/src/features/account-gateway/interface/components/account-gateway-account-controls.tsx": 1358,
+  "apps/web/src/features/account-gateway/interface/components/account-gateway-account-controls.tsx": 1150,
   "apps/web/src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions.ts": 1054,
   "apps/web/src/features/provider-setup/interface/components/provider-setup-dialog.tsx": 1289,
   "apps/web/src/features/account-gateway/adapters/server/account-gateway-accounts.ts": 1835,

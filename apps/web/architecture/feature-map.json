@@ -6425,6 +6425,18 @@
       "kind": "module",
       "target": "src/features/account-gateway/interface/components/account-gateway-control-presentation.ts"
     },
+    "src/features/account-gateway/interface/components/account-gateway-row-actions.tsx": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/account-gateway-row-actions.tsx"
+    },
+    "src/features/account-gateway/interface/components/account-gateway-own-inventory.tsx": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/account-gateway-own-inventory.tsx"
+    },
     "src/features/account-gateway/interface/components/account-gateway-account-form.tsx": {
       "feature": "account-gateway",
       "sub": null,
