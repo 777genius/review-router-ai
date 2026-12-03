@@ -54,50 +54,13 @@ import type {
 } from "../../application/account-views";
 import { operationCompletion } from "../../application/operation-completion";
 import { type AccountNativeConnectionIntent } from "../../features/native/public";
-
-const revision = z.number().int().min(1).max(2147483646);
-const label = z
-  .string()
-  .trim()
-  .min(1)
-  .max(120)
-  .refine(
-    (value) =>
-      Buffer.byteLength(value, "utf8") <= 400 &&
-      [...value].every((character) => {
-        const code = character.charCodeAt(0);
-        return code >= 0x20 && code !== 0x7f;
-      }),
-  );
-const credentialImportMethod = z.enum(["refresh_token", "oauth_auth_json"]);
-const fresh = z.strictObject({
-  nonce,
-  profileId: c.reference,
-  label: label.optional(),
-  baseURL: z.string().max(2048).optional(),
-  method: z.enum(["device_code", "browser"]).optional(),
-  credentialImportMethod: credentialImportMethod.optional(),
-});
-const existing = z.strictObject({
-  kind: z.enum(["rename", "reconnect", "disable"]),
-  credentialImportMethod: credentialImportMethod.optional(),
-  nonce,
-  connectionId: c.reference,
-  mirrorRevision: revision,
-  gatewayRevision: c.revision.optional(),
-  profileId: c.reference.optional(),
-  label: label.optional(),
-});
-class Denied extends Error {}
-const operationState = (phase: string): AccountOperationView["state"] =>
-  phase === "applied" || phase === "rejected" || phase === "unknown"
-    ? phase
-    : "pending";
-const unknown = (value: string): PersonalCanonicalOperationView => ({
-  nonce: value,
-  state: "unknown",
-  cleanup: "unresolved",
-});
+import {
+  Denied,
+  existing,
+  fresh,
+  operationState,
+  unknown,
+} from "./personal-canonical-operation-model";
 
 /** Disabled composition only. Display context never supplies identity or permissions. */
 export function createPersonalCanonicalAccounts(input: Dependencies) {

@@ -19,7 +19,7 @@ const webMaxLinesCeilings = {
   "apps/web/src/features/review-skills/interface/components/skill-catalog-dialog.tsx": 680,
   "apps/web/src/features/account-gateway/adapters/server/account-gateway-accounts.ts": 2530,
   "apps/web/src/features/account-gateway/adapters/server/personal-account-composition.ts": 791,
-  "apps/web/src/features/account-gateway/adapters/server/personal-canonical-accounts.ts": 1081,
+  "apps/web/src/features/account-gateway/adapters/server/personal-canonical-accounts.ts": 1044,
 };
 
 export default [
