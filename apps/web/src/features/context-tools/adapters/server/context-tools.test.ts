@@ -15,13 +15,13 @@ const mocks = vi.hoisted(() => ({
   octokit: vi.fn(),
 }));
 vi.mock(
-  "../features/workspace-access/adapters/server/dashboard-mutations",
+  "../../../workspace-access/adapters/server/dashboard-mutations",
   () => ({
     assertDashboardWorkspaceAdminAllowed: mocks.admin,
     createGitHubAppInstallationOctokit: mocks.octokit,
   }),
 );
-vi.mock("../platform/database/prisma", () => ({
+vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: () => ({
     workspaceMember: { findFirst: mocks.member },
     repositoryConnection: { findFirst: mocks.repository },
@@ -41,8 +41,11 @@ vi.mock("./context-tools-probe", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./context-tools-probe")>()),
   probeContextTools: mocks.probe,
 }));
-import { POST as TEST_CONNECTION } from "../../app/api/dashboard/context-tools/test/route";
-import { GET, POST } from "../../app/api/dashboard/context-tools/route";
+import { POST as TEST_CONNECTION } from "../../../../../app/api/dashboard/context-tools/test/route";
+import {
+  GET,
+  POST,
+} from "../../../../../app/api/dashboard/context-tools/route";
 import {
   assertDashboardContextSelectionAllowed,
   importDashboardContextSelection,

@@ -2,8 +2,8 @@ import { z } from "zod";
 import {
   contextToolsPublicError,
   testDashboardContextConnection,
-} from "../../../../../src/server/context-tools";
-import { readContextToolsRequest } from "../../../../../src/server/context-tools-request";
+} from "../../../../../src/features/context-tools/adapters/server/context-tools";
+import { readContextToolsRequest } from "../../../../../src/features/context-tools/adapters/server/context-tools-request";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

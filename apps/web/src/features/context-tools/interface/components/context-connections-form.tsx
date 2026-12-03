@@ -3,7 +3,7 @@ import { Button, Checkbox, SelectField } from "@reviewrouter/ui";
 import type { ContextConnectionMetadata } from "@reviewrouter/features-review-context-tools";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import type { McpCatalogPreset } from "../../../src/features/context-tools/mcp-catalog";
+import type { McpCatalogPreset } from "../../application/mcp-catalog";
 import { McpCatalogPicker } from "./mcp-catalog-picker";
 import {
   draftAuth,
@@ -13,13 +13,13 @@ import {
   parseConnectionDraft,
   namespaceNewDashboardBindings,
   type ConnectionDraft,
-} from "./context-connection-draft";
+} from "../../application/context-connection-draft";
 import {
   contextProbeErrorMessage,
   saveContextConnectionRequest,
   testContextConnectionRequest,
   type DiscoveredContextTool,
-} from "./context-connections-api";
+} from "../../adapters/outbound-http/context-connections-api";
 
 const initialDefinition = {
   id: "",

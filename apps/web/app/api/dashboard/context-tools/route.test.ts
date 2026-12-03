@@ -5,14 +5,17 @@ const mocks = vi.hoisted(() => ({
   saveDashboardContextConnection: vi.fn(),
 }));
 
-vi.mock("../../../../src/server/context-tools", () => ({
-  listDashboardContextConnections: vi.fn(),
-  saveDashboardContextConnection: mocks.saveDashboardContextConnection,
-  contextToolsPublicError: () => ({
-    error: "context_tools_unavailable",
-    status: 503,
+vi.mock(
+  "../../../../src/features/context-tools/adapters/server/context-tools",
+  () => ({
+    listDashboardContextConnections: vi.fn(),
+    saveDashboardContextConnection: mocks.saveDashboardContextConnection,
+    contextToolsPublicError: () => ({
+      error: "context_tools_unavailable",
+      status: 503,
+    }),
   }),
-}));
+);
 
 const publicOrigin = "https://reviewrouter.org";
 const internalUrl = "http://0.0.0.0:3000/api/dashboard/context-tools";

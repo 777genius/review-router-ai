@@ -7,7 +7,7 @@ import {
   type ReviewConfiguration,
 } from "@reviewrouter/features-review-config";
 import { isCodexRotatingOAuthAllowedForRepository } from "@reviewrouter/platform-config";
-import { assertDashboardContextSelectionAllowed } from "./context-tools";
+import { assertDashboardContextSelectionAllowed } from "../features/context-tools/adapters/server/context-tools";
 import type {
   AccountProfileView,
   AccountsResult,

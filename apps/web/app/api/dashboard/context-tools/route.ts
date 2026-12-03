@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { readContextToolsRequest } from "../../../../src/server/context-tools-request";
+import { readContextToolsRequest } from "../../../../src/features/context-tools/adapters/server/context-tools-request";
 import {
   contextToolsPublicError,
   listDashboardContextConnections,
   saveDashboardContextConnection,
-} from "../../../../src/server/context-tools";
+} from "../../../../src/features/context-tools/adapters/server/context-tools";
 
 export const dynamic = "force-dynamic";
 const workspaceIdSchema = z.string().min(1).max(256);

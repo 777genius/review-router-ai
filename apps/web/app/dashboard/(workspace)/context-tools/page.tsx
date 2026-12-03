@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { listDashboardContextConnections } from "../../../../src/server/context-tools";
-import { listDashboardMcpCatalogPresets } from "../../../../src/server/mcp-catalog";
+import { listDashboardContextConnections } from "../../../../src/features/context-tools/adapters/server/context-tools";
+import { listDashboardMcpCatalogPresets } from "../../../../src/features/context-tools/adapters/server/mcp-catalog";
 import { createNoIndexPageMetadata } from "../../../../src/features/site-identity/application/seo";
 import { NavigationContentReady } from "../../../../src/features/site-chrome/interface/components/navigation-feedback";
-import { ContextConnectionsForm } from "../../context-tools/context-connections-form";
+import { ContextConnectionsForm } from "../../../../src/features/context-tools/interface/components/context-connections-form";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = createNoIndexPageMetadata({

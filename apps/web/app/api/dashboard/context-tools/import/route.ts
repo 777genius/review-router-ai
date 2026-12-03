@@ -2,7 +2,7 @@ import { z } from "zod";
 import {
   contextToolsPublicError,
   importDashboardContextSelection,
-} from "../../../../../src/server/context-tools";
+} from "../../../../../src/features/context-tools/adapters/server/context-tools";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "no-store" };
 const querySchema = z

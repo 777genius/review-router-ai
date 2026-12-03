@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { captureContextToolsPlan } from "@reviewrouter/features-review-context-tools";
-import type { McpCatalogConnection } from "../../../src/features/context-tools/mcp-catalog";
+import type { McpCatalogConnection } from "./mcp-catalog";
 import { namespaceNewDashboardBindings } from "./context-connection-draft";
 
 afterEach(() => vi.restoreAllMocks());

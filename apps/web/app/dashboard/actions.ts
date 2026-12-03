@@ -10,7 +10,7 @@ import { WorkflowProvisioningOutcomeError } from "@reviewrouter/features-workflo
 
 import { providerApiConfigurationMode } from "@reviewrouter/features-review-config";
 
-import { contextToolsWorkflowSecrets } from "../../src/server/context-tools";
+import { contextToolsWorkflowSecrets } from "../../src/features/context-tools/adapters/server/context-tools";
 
 import { createHash, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";

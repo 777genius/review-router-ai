@@ -1,8 +1,8 @@
-import { resolveReviewRouterPublicWebUrl } from "../features/workflow-provisioning/adapters/server/codex-seed-script-url";
+import { resolveReviewRouterPublicWebUrl } from "../../../workflow-provisioning/adapters/server/codex-seed-script-url";
 import {
   readBoundedRequestJson,
   RequestBodyTooLargeError,
-} from "../platform/http-guards/bounded-request-body";
+} from "../../../../platform/http-guards/bounded-request-body";
 const headers = { "Cache-Control": "no-store" };
 export const invalidContextRequest = () =>
   Response.json(

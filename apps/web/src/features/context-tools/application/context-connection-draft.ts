@@ -1,4 +1,4 @@
-import type { McpCatalogConnection } from "../../../src/features/context-tools/mcp-catalog";
+import type { McpCatalogConnection } from "./mcp-catalog";
 
 /** The JSON text is the editable authority; guided controls only patch its fields. */
 export type ConnectionDraft = Record<string, unknown>;

@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   agentProfiles: vi.fn(() => [] as unknown[]),
   accountRead: vi.fn<(bindingId: string) => Promise<unknown>>(),
 }));
-vi.mock("./context-tools", () => ({
+vi.mock("../features/context-tools/adapters/server/context-tools", () => ({
   assertDashboardContextSelectionAllowed: vi.fn(async () => undefined),
 }));
 vi.mock("./gateway-agent-profile-options", () => ({

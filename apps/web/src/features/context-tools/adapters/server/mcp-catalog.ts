@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { contextConnectionProbeDefinitionSchema } from "@reviewrouter/features-review-context-tools";
-import type { McpCatalogPreset } from "../features/context-tools/mcp-catalog";
+import type { McpCatalogPreset } from "../../application/mcp-catalog";
 import reviewed from "./mcp-catalog-data/uap-reviewed.json";
 
 const repository = "777genius/universal-agent-plugins-registry";

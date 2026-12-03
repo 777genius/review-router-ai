@@ -5,7 +5,7 @@ import { Button, SelectField } from "@reviewrouter/ui";
 import type {
   McpCatalogConnection,
   McpCatalogPreset,
-} from "../../../src/features/context-tools/mcp-catalog";
+} from "../../application/mcp-catalog";
 
 export function McpCatalogPicker({
   presets,
