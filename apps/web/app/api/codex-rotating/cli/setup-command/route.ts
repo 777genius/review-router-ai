@@ -1,3 +1,3 @@
-import { handleCliSetupCommandPost } from "../../../../../src/features/codex-oauth-rotating/adapters/inbound-http/cli-setup-command-route";
+import { handleCliSetupCommandPost } from "../../../../../src/features/codex-oauth-rotating/server";
 
 export const POST = handleCliSetupCommandPost;

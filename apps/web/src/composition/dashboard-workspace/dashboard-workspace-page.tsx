@@ -195,7 +195,7 @@ import {
   repositoryWorkflowUpdateCopy,
   repositoryWorkflowVerificationCopy,
 } from "../../features/repository/public";
-import { deriveDashboardProviderSetupReadiness } from "../../features/codex-oauth-rotating/adapters/server/dashboard-codex-rotating-setup-readiness";
+import { deriveDashboardProviderSetupReadiness } from "../../features/codex-oauth-rotating/server";
 import { PrismaCodexRotatingSetupReadiness } from "@reviewrouter/features-provider-setup/composition";
 import {
   getReviewModelOptions,

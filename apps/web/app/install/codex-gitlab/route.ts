@@ -1,3 +1,3 @@
-import { handleInstallCodexGitLabGet } from "../../../src/features/codex-oauth-rotating/adapters/inbound-http/install-codex-gitlab-route";
+import { handleInstallCodexGitLabGet } from "../../../src/features/codex-oauth-rotating/server";
 
 export const GET = handleInstallCodexGitLabGet;

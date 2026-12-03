@@ -1,3 +1,3 @@
-import { handleSetupDispatchPost } from "../../../../src/features/codex-oauth-rotating/adapters/inbound-http/setup-dispatch-route";
+import { handleSetupDispatchPost } from "../../../../src/features/codex-oauth-rotating/server";
 
 export const POST = handleSetupDispatchPost;

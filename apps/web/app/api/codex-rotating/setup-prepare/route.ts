@@ -1,3 +1,3 @@
-import { handleSetupPreparePost } from "../../../../src/features/codex-oauth-rotating/adapters/inbound-http/setup-prepare-route";
+import { handleSetupPreparePost } from "../../../../src/features/codex-oauth-rotating/server";
 
 export const POST = handleSetupPreparePost;

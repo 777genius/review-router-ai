@@ -5818,6 +5818,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/provider-setup/ui.ts"
+    },
+    "src/features/codex-oauth-rotating/server.ts": {
+      "feature": "codex-oauth-rotating",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/codex-oauth-rotating/server.ts"
     }
   }
 }

@@ -457,14 +457,19 @@ vi.mock("@reviewrouter/features-audit-log/composition", () => ({
 vi.mock("@reviewrouter/features-hosted-account-pool", () => ({
   PrismaHostedPoolQuery: fixtures.EmptyStore,
 }));
-vi.mock("@reviewrouter/features-provider-setup", async (importOriginal) => ({
-  // provider-setup/server.ts loads the provider-keys route, which builds its request schema at load time.
-  providerApiKeyProviderSchema: (
+vi.mock("@reviewrouter/features-provider-setup", async (importOriginal) => {
+  // The provider-setup and codex-oauth-rotating server surfaces load route
+  // handlers that build their request schemas at load time.
+  const actual =
     await importOriginal<
       typeof import("@reviewrouter/features-provider-setup")
-    >()
-  ).providerApiKeyProviderSchema,
-}));
+    >();
+  return {
+    providerApiKeyProviderSchema: actual.providerApiKeyProviderSchema,
+    codexRotatingSetupRecoveryRequestIdSchema:
+      actual.codexRotatingSetupRecoveryRequestIdSchema,
+  };
+});
 vi.mock("@reviewrouter/features-memory", async (importOriginal) => ({
   MemoryKnowledgeError: (
     await importOriginal<typeof import("@reviewrouter/features-memory")>()

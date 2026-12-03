@@ -1,3 +1,3 @@
-import { handleSetupActivatePost } from "../../../../src/features/codex-oauth-rotating/adapters/inbound-http/setup-activate-route";
+import { handleSetupActivatePost } from "../../../../src/features/codex-oauth-rotating/server";
 
 export const POST = handleSetupActivatePost;

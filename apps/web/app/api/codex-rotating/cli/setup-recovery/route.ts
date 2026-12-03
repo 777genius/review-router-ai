@@ -1,3 +1,3 @@
-import { handleCliSetupRecoveryPost } from "../../../../../src/features/codex-oauth-rotating/adapters/inbound-http/cli-setup-recovery-route";
+import { handleCliSetupRecoveryPost } from "../../../../../src/features/codex-oauth-rotating/server";
 
 export const POST = handleCliSetupRecoveryPost;

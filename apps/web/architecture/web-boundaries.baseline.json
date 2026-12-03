@@ -142,12 +142,6 @@
     {
       "rule": "fms/deep-import",
       "from": "app",
-      "to": "codex-oauth-rotating",
-      "count": 18
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "app",
       "to": "memory",
       "count": 3
     },
@@ -192,12 +186,6 @@
       "from": "codex-oauth-rotating",
       "to": "workflow-provisioning",
       "count": 3
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "composition",
-      "to": "codex-oauth-rotating",
-      "count": 1
     },
     {
       "rule": "fms/deep-import",

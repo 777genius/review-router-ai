@@ -1,3 +1,3 @@
-import { handleInstallCodexReseedGet } from "../../../src/features/codex-oauth-rotating/adapters/inbound-http/install-codex-reseed-route";
+import { handleInstallCodexReseedGet } from "../../../src/features/codex-oauth-rotating/server";
 
 export const GET = handleInstallCodexReseedGet;
