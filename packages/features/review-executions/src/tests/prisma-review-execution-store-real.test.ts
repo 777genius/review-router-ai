@@ -536,6 +536,129 @@ if (databaseUrl) {
       ).resolves.toBe(2);
     });
 
+    it("retries finalization after PostgreSQL rolls back written execution state and emits one artifact and outbox event", async () => {
+      const harness = await createHarness();
+      const running = await prepareAndAdmit(harness, "finalize-sql-abort");
+      const now = await databaseClock();
+      const command = finalizationCommand(harness, running.snapshot, {
+        now,
+        publicationNotAfter: new Date(now.getTime() + 60_000),
+      });
+      let captures = 0;
+      const executions = new PrismaReviewExecutionStore(prisma, {
+        async progressCapture(transaction, execution) {
+          captures += 1;
+          // This seam runs after persistExecutionUpdate. Both attempts must
+          // write the same next version, proving the first write rolled back.
+          expect(
+            await transaction.reviewExecutionV2.findUniqueOrThrow({
+              where: { executionId: command.executionId },
+              select: { version: true, state: true },
+            }),
+          ).toEqual({
+            version: command.expectedExecutionVersion + 1n,
+            state: execution.state,
+          });
+          if (captures === 1) {
+            await transaction.$executeRaw`
+              DO $$ BEGIN
+                RAISE EXCEPTION 'fixture finalization rollback'
+                  USING ERRCODE = '40001';
+              END $$
+            `;
+          }
+        },
+      });
+
+      const finalized = await executions.finalizeExecution(command);
+      expect(finalized.status).toBe(ReviewExecutionFinalizeStatus.Finalized);
+      expect(captures).toBe(2);
+      expect(finalized.snapshot?.execution.version).toBe(
+        command.expectedExecutionVersion + 1n,
+      );
+      expect(finalized.snapshot?.stream.version).toBe(
+        command.expectedStreamVersion + 1n,
+      );
+      expect(finalized.artifact?.artifactId).toBe(command.artifactId);
+      expect(finalized.artifact?.publicationPermit.publicationNotAfter).toEqual(
+        command.publicationNotAfter,
+      );
+      await expect(
+        executions.finalizeExecution({
+          ...command,
+          now: new Date(now.getTime() + 120_000),
+          publicationNotAfter: new Date(now.getTime() + 180_000),
+        }),
+      ).resolves.toMatchObject({
+        status: ReviewExecutionFinalizeStatus.Restored,
+        artifact: finalized.artifact,
+      });
+      expect(captures).toBe(2);
+      expect(
+        await prisma.finalizedReviewProjectionArtifactV2.count({
+          where: { executionId: command.executionId },
+        }),
+      ).toBe(1);
+      expect(
+        await prisma.outboxEvent.count({
+          where: {
+            type: "review.execution.finalized",
+            aggregateId: command.executionId,
+          },
+        }),
+      ).toBe(1);
+    });
+
+    it("rechecks the original publication bound after a finalization SQL rollback", async () => {
+      const harness = await createHarness();
+      const running = await prepareAndAdmit(harness, "finalize-abort-expiry");
+      const now = await databaseClock();
+      const command = finalizationCommand(harness, running.snapshot, {
+        now,
+        publicationNotAfter: new Date(now.getTime() + 2_000),
+      });
+      let captures = 0;
+      const executions = new PrismaReviewExecutionStore(prisma, {
+        async progressCapture(transaction) {
+          captures += 1;
+          // Let the absolute database-time bound elapse after the first SQL
+          // writes; a retry must not rebase the authority window.
+          await transaction.$executeRaw`
+            SELECT pg_sleep(GREATEST(0, EXTRACT(EPOCH FROM (
+              ${command.publicationNotAfter}::timestamptz - clock_timestamp()
+            ))) + 0.02)
+          `;
+          await transaction.$executeRaw`
+            DO $$ BEGIN
+              RAISE EXCEPTION 'fixture finalization rollback at expiry'
+                USING ERRCODE = '40001';
+            END $$
+          `;
+        },
+      });
+
+      await expect(executions.finalizeExecution(command)).resolves.toEqual({
+        status: ReviewExecutionFinalizeStatus.PublicationWindowExpired,
+      });
+      expect(captures).toBe(1);
+      expect(await executions.findExecution(command.executionId)).toEqual(
+        running.snapshot,
+      );
+      expect(
+        await prisma.finalizedReviewProjectionArtifactV2.count({
+          where: { executionId: command.executionId },
+        }),
+      ).toBe(0);
+      expect(
+        await prisma.outboxEvent.count({
+          where: {
+            type: "review.execution.finalized",
+            aggregateId: command.executionId,
+          },
+        }),
+      ).toBe(0);
+    });
+
     it("preserves the absolute publication deadline when finalization uses a lagging caller clock", async () => {
       const harness = await createHarness();
       const running = await prepareAndAdmit(harness, "finalize-fixed-window");
