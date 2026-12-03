@@ -2,12 +2,14 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { AppToaster } from "../src/features/dashboard-mutations/ui";
 import { AuthSignInProvider } from "../src/features/auth/ui";
-import { loadHeaderProfile } from "../src/features/site-chrome/adapters/server/header-profile";
-import { themeInitScript } from "../src/features/site-chrome/application/theme-init-script";
-import { SiteFooter } from "../src/features/site-chrome/interface/components/site-footer";
-import { SiteHeader } from "../src/features/site-chrome/interface/components/site-header";
-import { QueryProvider } from "../src/features/site-chrome/interface/components/query-provider";
-import { NavigationFeedbackProvider } from "../src/features/site-chrome/interface/components/navigation-feedback";
+import { loadHeaderProfile } from "../src/features/site-chrome/server";
+import { themeInitScript } from "../src/features/site-chrome/public";
+import {
+  SiteFooter,
+  SiteHeader,
+  QueryProvider,
+  NavigationFeedbackProvider,
+} from "../src/features/site-chrome/ui";
 import "./globals.css";
 import {
   reviewRouterWebUrl,

@@ -1,5 +1,5 @@
 import type { AccountView } from "../../adapters/server/account-gateway-accounts";
-import { GitHubAccountAvatar } from "../../../site-chrome/interface/components/github-account-avatar";
+import { GitHubAccountAvatar } from "../../../site-chrome/ui";
 import {
   accountsCopy,
   type ConnectionOwnerKind,

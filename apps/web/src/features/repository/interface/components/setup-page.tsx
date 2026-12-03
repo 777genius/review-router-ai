@@ -13,7 +13,7 @@ import { ActionToast } from "../../../dashboard-mutations/ui";
 import { ConnectSourceDialog } from "../../../source-connections/ui";
 import { GitHubAppInstallPermissionDialog } from "../../../source-connections/ui";
 import { GitHubSignInButton } from "../../../auth/ui";
-import { LoadingLinkButton } from "../../../site-chrome/interface/components/loading-link-button";
+import { LoadingLinkButton } from "../../../site-chrome/ui";
 import { LogoMark } from "../../../site-identity/ui";
 import { safeGitHubDashboardLink } from "../../adapters/server/safe-dashboard-link";
 import { SetupInstallRefresher } from "./setup-install-refresher";

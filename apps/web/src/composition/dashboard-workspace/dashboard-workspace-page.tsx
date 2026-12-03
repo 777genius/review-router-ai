@@ -178,7 +178,7 @@ import {
   ActionToast,
   DashboardActionForm,
 } from "../../features/dashboard-mutations/ui";
-import { GitHubAccountAvatar } from "../../features/site-chrome/interface/components/github-account-avatar";
+import { GitHubAccountAvatar } from "../../features/site-chrome/ui";
 import { ConnectSourceDialog } from "../../features/source-connections/ui";
 import { RepositoryVisibilityBadge } from "../../features/repository/interface/components/repository-visibility-badge";
 import { DashboardInstallRequestToast } from "../../features/source-connections/ui";
@@ -258,7 +258,7 @@ import {
   DashboardShell,
   DashboardShellSnapshot,
 } from "../../features/dashboard-shell/interface/components/dashboard-shell";
-import { NavigationContentReady } from "../../features/site-chrome/interface/components/navigation-feedback";
+import { NavigationContentReady } from "../../features/site-chrome/ui";
 import { DashboardSectionLoading } from "../../features/dashboard-shell/interface/components/dashboard-section-loading";
 import { OrgRulesetAdvancedCard } from "../../features/repository/interface/components/dashboard-org-ruleset-card";
 import {

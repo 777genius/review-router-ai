@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 import { DashboardShell, DashboardShellSnapshot } from "./dashboard-shell";
 import { DashboardSectionLoading } from "./dashboard-section-loading";
-import { NavigationFeedbackProvider } from "../../../site-chrome/interface/components/navigation-feedback";
+import { NavigationFeedbackProvider } from "../../../site-chrome/ui";
 import type { DashboardWorkspaceSummary } from "../../../dashboard-navigation/interface/components/dashboard-workspace-navigation";
 
 const route = vi.hoisted(() => ({

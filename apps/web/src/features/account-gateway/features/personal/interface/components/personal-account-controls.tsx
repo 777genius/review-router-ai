@@ -30,7 +30,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Button, Checkbox, Dialog } from "@reviewrouter/ui";
-import { GitHubAccountAvatar } from "../../../../../site-chrome/interface/components/github-account-avatar";
+import { GitHubAccountAvatar } from "../../../../../site-chrome/ui";
 import { AccountIdentity } from "../../../../interface/components/account-identity";
 import { readAccountResult } from "../../../../application/account-read-result";
 import { AccountActionsMenu } from "../../../../interface/components/account-actions-menu";

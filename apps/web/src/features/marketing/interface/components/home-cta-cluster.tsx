@@ -2,7 +2,7 @@ import {
   GitHubAppInstallPermissionDialog,
   GitLabBetaConnectButton,
 } from "../../../source-connections/ui";
-import { LoadingLinkButton } from "../../../site-chrome/interface/components/loading-link-button";
+import { LoadingLinkButton } from "../../../site-chrome/ui";
 import { SourceProviderLabel } from "../../../provider-catalog/ui";
 
 export type HomeCtaClusterProps = {

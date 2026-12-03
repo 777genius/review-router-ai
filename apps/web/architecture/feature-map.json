@@ -5608,6 +5608,24 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/source-connections/ui.ts"
+    },
+    "src/features/site-chrome/public.ts": {
+      "feature": "site-chrome",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/site-chrome/public.ts"
+    },
+    "src/features/site-chrome/server.ts": {
+      "feature": "site-chrome",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/site-chrome/server.ts"
+    },
+    "src/features/site-chrome/ui.ts": {
+      "feature": "site-chrome",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/site-chrome/ui.ts"
     }
   }
 }
