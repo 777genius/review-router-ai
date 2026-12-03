@@ -33,8 +33,10 @@ import { ReviewSkillsSection } from "../../features/review-skills/server";
 import { RepositorySkillsDialog } from "../../features/review-skills/ui";
 import { listDashboardContextConnections } from "../../features/context-tools/server";
 import type { ContextConnectionMetadata } from "@reviewrouter/features-review-context-tools";
-import { loadProviderUsage } from "../../features/provider-usage/adapters/server/provider-usage-report";
-import { ProviderUsageView } from "../../features/provider-usage/interface/components/provider-usage-view";
+import {
+  loadProviderUsage,
+  ProviderUsageView,
+} from "../../features/provider-usage/server";
 import { WorkspaceOtherSettings } from "../../features/provider-setup/ui";
 import { Badge, LinkButton } from "@reviewrouter/ui";
 import {

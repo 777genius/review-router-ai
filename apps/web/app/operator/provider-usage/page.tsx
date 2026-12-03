@@ -1,4 +1,4 @@
-import { OperatorProviderUsagePage } from "../../../src/features/provider-usage/interface/components/operator-provider-usage-page";
+import { OperatorProviderUsagePage } from "../../../src/features/provider-usage/server";
 
 export const dynamic = "force-dynamic";
 

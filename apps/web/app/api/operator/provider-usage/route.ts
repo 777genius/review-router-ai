@@ -1,4 +1,4 @@
-import { handleOperatorProviderUsageGet } from "../../../../src/features/provider-usage/adapters/inbound-http/operator-provider-usage-route";
+import { handleOperatorProviderUsageGet } from "../../../../src/features/provider-usage/server";
 
 export const dynamic = "force-dynamic";
 

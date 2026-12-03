@@ -1,4 +1,4 @@
-import { handleDashboardProviderUsageGet } from "../../../../src/features/provider-usage/adapters/inbound-http/dashboard-provider-usage-route";
+import { handleDashboardProviderUsageGet } from "../../../../src/features/provider-usage/server";
 
 export const dynamic = "force-dynamic";
 
