@@ -1,1 +1,1 @@
-export { RepositorySkillsDialog } from "./interface/components/repository-skills-dialog";
+export { RepositorySkillsDialog } from "./interface/components/repository-skills-entry";

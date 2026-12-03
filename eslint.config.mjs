@@ -15,7 +15,7 @@ const webMaxLinesCeilings = {
   "apps/web/src/features/provider-setup/interface/components/gateway-reviewer-roster.tsx": 779,
   "apps/web/src/features/provider-setup/interface/components/provider-setup-dialog.tsx": 2137,
   "apps/web/src/features/provider-usage/interface/components/provider-usage-view.tsx": 701,
-  "apps/web/src/features/review-skills/interface/components/repository-skills-dialog.tsx": 742,
+  "apps/web/src/features/review-skills/interface/components/repository-skills-dialog.tsx": 692,
   "apps/web/src/features/review-skills/interface/components/skill-catalog-dialog.tsx": 680,
   "apps/web/src/features/account-gateway/adapters/server/account-gateway-accounts.ts": 1835,
   "apps/web/src/features/account-gateway/adapters/server/personal-account-composition.ts": 791,

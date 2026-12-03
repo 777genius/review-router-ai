@@ -6478,6 +6478,12 @@
       "sub": null,
       "kind": "composition",
       "target": "src/composition/dashboard-workspace/repository-table-props.ts"
+    },
+    "src/features/review-skills/interface/components/repository-skills-entry.tsx": {
+      "feature": "review-skills",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/review-skills/interface/components/repository-skills-entry.tsx"
     }
   }
 }
