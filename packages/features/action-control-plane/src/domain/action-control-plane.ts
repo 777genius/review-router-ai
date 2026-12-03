@@ -179,6 +179,8 @@ export type ActionRepositoryContext = {
   readonly identityBindingEpoch?: string;
   /** Effective product pause; never invalidates an already admitted run. */
   readonly reviewsPaused?: boolean;
+  /** Missing scheduling policy is an integrity fault, separate from user pause. */
+  readonly reviewSchedulingAvailable?: boolean;
   readonly selected: boolean;
   readonly trustedWorkflowRefs?: readonly string[];
   readonly installationStatus:

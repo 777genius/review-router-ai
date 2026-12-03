@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import type { Prisma } from "@prisma/client";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -133,6 +134,34 @@ if (databaseUrl) {
     // production binary against an unmigrated schema or activate history.
     await prisma.$executeRaw`ALTER TABLE "ReviewRequestedIntent" ADD COLUMN IF NOT EXISTS "historyRootRequestId" TEXT`;
     await prisma.$executeRaw`ALTER TABLE "ReviewExecutionV2" ADD COLUMN IF NOT EXISTS "historyRootRequestId" TEXT, ADD COLUMN IF NOT EXISTS "historyDispatchAttempt" INTEGER`;
+    // This explicit through-000079 fixture keeps its authority/activation
+    // catalog unchanged. The current intent adapter additionally needs the
+    // isolated passive scheduling projection, just as it needs lineage above.
+    // This test-only overlay does not qualify an unmigrated production binary.
+    const [scheduling] = await prisma.$queryRaw<Array<{ present: boolean }>>`
+      SELECT to_regclass('public."ReviewSchedulingPause"') IS NOT NULL AS present
+    `;
+    if (!scheduling?.present) {
+      await prisma.$executeRawUnsafe(
+        `CREATE UNIQUE INDEX IF NOT EXISTS "RepositoryConnection_id_workspaceId_key" ON "RepositoryConnection"("id", "workspaceId")`,
+      );
+      const { Client } = await import("pg");
+      const sql = new Client({ connectionString: databaseUrl });
+      await sql.connect();
+      try {
+        await sql.query(
+          await readFile(
+            new URL(
+              "../../../../platform/db/prisma/migrations/000173_review_scheduling_pause/migration.sql",
+              import.meta.url,
+            ),
+            "utf8",
+          ),
+        );
+      } finally {
+        await sql.end();
+      }
+    }
     await seedSharedProfiles();
   });
 

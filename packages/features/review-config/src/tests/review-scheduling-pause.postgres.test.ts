@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   acquireReviewSchedulingGuard,
   readReviewSchedulingState,
@@ -12,6 +12,9 @@ import { PrismaReviewRequestedIntentStore } from "../../../review-executions/src
 import { ReviewRequestedTriggerKind } from "../../../review-executions/src/domain/review-requested-intent";
 import {
   ReviewRequestedClaimStatus,
+  ReviewRequestedDispatchLookupStatus,
+  ReviewRequestedDispatchRunStatus,
+  ReviewRequestedDispatchSubmissionStatus,
   ReviewRequestedTransitionStatus,
 } from "../../../review-executions/src/application/ports/review-requested-intent-ports";
 import { PrismaReviewSchedulingSettings } from "../infrastructure/prisma/prisma-review-scheduling-settings";
@@ -28,6 +31,8 @@ import {
   workspaceId,
 } from "../../../hosted-account-pool/src/domain/identifiers";
 
+import { DispatchDueReviewRequestedIntents } from "../../../review-executions/src/application/use-cases/dispatch-due-review-requested-intents";
+
 const adminUrl = process.env.RELIABILITY_TEST_POSTGRES_ADMIN_URL;
 const digest = (text: string) =>
   createHash("sha256").update(text).digest("hex");
@@ -41,6 +46,7 @@ describe.skipIf(!adminUrl)(
     let prisma: PrismaClient;
     let settings: PrismaReviewSchedulingSettings;
     let intents: PrismaReviewRequestedIntentStore;
+    const createdRoles = new Set<string>();
     beforeAll(async () => {
       database = await createMigratedTestDatabase(adminUrl!);
       prisma = createPrismaClient({
@@ -54,6 +60,21 @@ describe.skipIf(!adminUrl)(
     afterAll(async () => {
       await prisma?.$disconnect();
       await database?.cleanup();
+      if (createdRoles.size === 0) return;
+      const admin = createPrismaClient({ databaseUrl: adminUrl!, poolMax: 1 });
+      try {
+        for (const role of createdRoles) {
+          if (!/^pause_(test|creator)_[a-f0-9]{32}$/u.test(role))
+            throw new Error("unowned_pause_test_role");
+          await admin.$executeRawUnsafe(`DROP ROLE "${role}"`);
+        }
+        const remaining = await admin.$queryRaw<
+          Array<{ rolname: string }>
+        >`SELECT rolname FROM pg_roles WHERE rolname = ANY(${[...createdRoles]}::text[])`;
+        expect(remaining).toEqual([]);
+      } finally {
+        await admin.$disconnect();
+      }
     });
 
     async function fixture() {
@@ -236,7 +257,16 @@ describe.skipIf(!adminUrl)(
             actor: "pause-test-reject",
             auditMetadata: {},
           }),
-        ).rejects.toThrow();
+        ).rejects.toMatchObject({
+          meta: {
+            driverAdapterError: {
+              cause: {
+                originalCode: "P0001",
+                originalMessage: "pause_test_audit_rejected",
+              },
+            },
+          },
+        });
         expect(await state(scope)).toEqual({
           workspacePaused: false,
           repositoryPaused: false,
@@ -261,6 +291,7 @@ describe.skipIf(!adminUrl)(
       await prisma.$executeRawUnsafe(
         `CREATE ROLE ${role} LOGIN PASSWORD 'fixture-only'`,
       );
+      createdRoles.add(role);
       await prisma.$executeRawUnsafe(`GRANT USAGE ON SCHEMA public TO ${role}`);
       await prisma.$executeRawUnsafe(
         `GRANT SELECT ON "Workspace", "RepositoryConnection" TO ${role}`,
@@ -327,6 +358,7 @@ describe.skipIf(!adminUrl)(
       await prisma.$executeRawUnsafe(
         `CREATE ROLE ${role} LOGIN PASSWORD 'fixture-only'`,
       );
+      createdRoles.add(role);
       await prisma.$executeRawUnsafe(`GRANT USAGE ON SCHEMA public TO ${role}`);
       await prisma.$executeRawUnsafe(
         `GRANT SELECT, INSERT ON "Workspace" TO ${role}`,
@@ -435,14 +467,113 @@ describe.skipIf(!adminUrl)(
       await prisma.reviewSchedulingPause.deleteMany({
         where: { workspaceId: scope.workspaceId, scopeKey: "workspace" },
       });
-      await expect(claim(requestId)).rejects.toThrow(
-        "review_scheduling_state_incomplete",
+      expect((await claim(requestId)).status).toBe(
+        ReviewRequestedClaimStatus.SchedulingUnavailable,
       );
       expect(
         await prisma.reviewRequestedIntent.findUniqueOrThrow({
           where: { requestId },
         }),
       ).toEqual(before);
+    });
+    async function unrelatedRequests(requestIds: readonly string[]) {
+      return (
+        await prisma.reviewRequestedIntent.findMany({
+          where: { requestId: { notIn: [...requestIds] } },
+          select: { requestId: true },
+        })
+      ).map((row) => row.requestId);
+    }
+    it("filters missing-sentinel workspace A before LIMIT so healthy workspace B is selected", async () => {
+      const broken = await fixture();
+      const healthy = await fixture();
+      const brokenId = await queue(broken);
+      const healthyId = await queue(healthy);
+      await prisma.reviewSchedulingPause.deleteMany({
+        where: { workspaceId: broken.workspaceId, scopeKey: "workspace" },
+      });
+      const due = await intents.listDue({
+        now: new Date(),
+        limit: 1,
+        excludeAlwaysRequestIds: await unrelatedRequests([brokenId, healthyId]),
+      });
+      expect(due.map((intent) => intent.requestId)).toEqual([healthyId]);
+    });
+    it("isolates corruption between listing and first claim while dispatching the healthy workspace", async () => {
+      const broken = await fixture();
+      const healthy = await fixture();
+      const brokenId = await queue(broken);
+      const healthyId = await queue(healthy);
+      const due = await intents.listDue({
+        now: new Date(),
+        limit: 2,
+        excludeAlwaysRequestIds: await unrelatedRequests([brokenId, healthyId]),
+      });
+      expect(due.map((intent) => intent.requestId)).toEqual([
+        brokenId,
+        healthyId,
+      ]);
+      const before = await prisma.reviewRequestedIntent.findUniqueOrThrow({
+        where: { requestId: brokenId },
+      });
+      await prisma.reviewSchedulingPause.deleteMany({
+        where: { workspaceId: broken.workspaceId, scopeKey: "workspace" },
+      });
+      const listing = vi.spyOn(intents, "listDue").mockResolvedValueOnce(due);
+      const submitted: string[] = [];
+      const dispatcher = new DispatchDueReviewRequestedIntents(
+        intents,
+        intents,
+        {
+          prepare: async ({ intent }) => ({
+            submit: async () => {
+              submitted.push(intent.requestId);
+              return {
+                status: ReviewRequestedDispatchSubmissionStatus.Accepted,
+                sourceRunId: "7001",
+                sourceRunAttempt: "1",
+              };
+            },
+          }),
+          findByRequestIdentity: async () => ({
+            status: ReviewRequestedDispatchLookupStatus.Absent,
+          }),
+          inspectKnownRun: async () => ({
+            status: ReviewRequestedDispatchRunStatus.Pending,
+          }),
+          inspectRunnerWait: async () => ({
+            waitingForRunner: false,
+            neverStarted: false,
+            revisionCurrent: true,
+          }),
+          cancelKnownRun: async () => {},
+        },
+        { now: () => new Date() },
+        { nextClaimId: randomUUID, nextRequestId: randomUUID },
+        { digestUtf8: async (value) => digest(value) },
+      );
+      try {
+        expect(
+          await dispatcher.execute({
+            ownerIdHash: digest("post-review-owner"),
+            limit: 2,
+          }),
+        ).toMatchObject({
+          scanned: 2,
+          claimed: 1,
+          dispatched: 1,
+          failed: 1,
+          schedulingUnavailable: 1,
+        });
+        expect(submitted).toEqual([healthyId]);
+        expect(
+          await prisma.reviewRequestedIntent.findUniqueOrThrow({
+            where: { requestId: brokenId },
+          }),
+        ).toEqual(before);
+      } finally {
+        listing.mockRestore();
+      }
     });
     it("first-seen repository admission does not need a parent workspace write lock", async () => {
       const scope = await fixture();

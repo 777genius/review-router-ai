@@ -117,6 +117,8 @@ export class PrismaActionControlPlaneRepository implements ActionControlPlaneRep
           }
         : {}),
       selected: repository.selected,
+      reviewSchedulingAvailable:
+        repository.workspace.reviewSchedulingPauses?.length === 1,
       reviewsPaused:
         repository.reviewSchedulingPause?.paused === true ||
         repository.workspace.reviewSchedulingPauses?.[0]?.paused === true,

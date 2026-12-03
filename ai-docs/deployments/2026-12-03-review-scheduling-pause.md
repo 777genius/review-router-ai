@@ -58,9 +58,17 @@ policy rows in place; do not delete queue rows or revoke existing authorizations
 
 ## Environment evidence
 
+- Implementation: [PR #1054](https://github.com/777genius/review-router-ai/pull/1054).
+- Original qualification base: [8926b10fe43e44c733fc1a6a0dc976ae1bbc5642](https://github.com/777genius/review-router-ai/commit/8926b10fe43e44c733fc1a6a0dc976ae1bbc5642).
+  The original 219 behavior checks / 13 PostgreSQL cases below refer to that base,
+  with runtime archive SHA256 `3946997b6217a5329dd10e11227b8c052e6476cb610ef13491b956b75b83a51e`.
+- Final post-review qualification will be recorded against the final PR head in its
+  checks and qualification comment; this document does not self-reference its
+  own final commit.
+
 - Staging: pending.
 - Production: pending; this task does not initiate a deployment.
-- Hosted qualification: lint, full workspace/tooling typecheck and architecture
+- Original hosted qualification: lint, full workspace/tooling typecheck and architecture
   passed; 219 focused behavior checks include 13 actual PostgreSQL cases.
 - PostgreSQL proves stale-snapshot refusal, preservation of local pause on
   workspace resume, tenant isolation, atomic audit, restricted role behavior,

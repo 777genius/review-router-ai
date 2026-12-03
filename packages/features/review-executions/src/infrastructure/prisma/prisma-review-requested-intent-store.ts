@@ -227,6 +227,16 @@ export class PrismaReviewRequestedIntentStore
         intent."state" = 'dispatching'::"ReviewRequestedIntentStateV2"
         AND intent."claimUntil" <= (statement_timestamp() AT TIME ZONE 'UTC')
       ))
+      AND EXISTS (
+        SELECT 1 FROM "RepositoryConnection" AS repository
+        WHERE repository."id" = intent."repositoryConnectionId"
+          AND repository."workspaceId" = intent."workspaceId"
+      )
+      AND EXISTS (
+        SELECT 1 FROM "ReviewSchedulingPause" AS sentinel
+        WHERE sentinel."workspaceId" = intent."workspaceId"
+          AND sentinel."scopeKey" = 'workspace'
+      )
       AND NOT EXISTS (
         SELECT 1 FROM "ReviewSchedulingPause" AS pause
         WHERE pause."workspaceId" = intent."workspaceId" AND pause."paused"
@@ -652,6 +662,12 @@ export class PrismaReviewRequestedIntentStore
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
     } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message === "review_scheduling_state_incomplete"
+      ) {
+        return { status: ReviewRequestedClaimStatus.SchedulingUnavailable };
+      }
       if (isConcurrencyError(error)) {
         return { status: ReviewRequestedClaimStatus.StaleClaim };
       }

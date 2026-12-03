@@ -2556,13 +2556,17 @@ function RepositoryTable({
                           />
                         </div>
                       </div>
-                      <ReviewPauseControl
-                        workspaceId={workspace.id}
-                        repositoryId={repository.id}
-                        paused={repository.reviewsPaused === true}
-                        workspacePaused={workspacePaused}
-                        canEdit={mutationsEnabled && canEditRepositorySettings}
-                      />
+                      {repository.provider === "github" ? (
+                        <ReviewPauseControl
+                          workspaceId={workspace.id}
+                          repositoryId={repository.id}
+                          paused={repository.reviewsPaused === true}
+                          workspacePaused={workspacePaused}
+                          canEdit={
+                            mutationsEnabled && canEditRepositorySettings
+                          }
+                        />
+                      ) : null}
                       <RepositorySetupReadyGate
                         repositoryId={repository.id}
                         currentStep={setupProgressStep}

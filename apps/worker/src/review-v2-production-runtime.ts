@@ -766,6 +766,12 @@ export function createProductionReviewV2WorkerRuntime(input: {
           limit,
           ...admission,
         });
+        if (dispatch.schedulingUnavailable > 0) {
+          input.logger?.warn("Review scheduling configuration is missing", {
+            code: "review_scheduling_state_incomplete",
+            count: dispatch.schedulingUnavailable,
+          });
+        }
         if (dispatch.preparationSaturated && !preparationWasSaturated) {
           input.logger?.warn("Review request preparation capacity exhausted", {
             inFlight: dispatch.preparationsInFlight,
