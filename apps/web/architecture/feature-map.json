@@ -6431,6 +6431,24 @@
       "kind": "module",
       "target": "src/features/account-gateway/adapters/server/personal-canonical-session.ts"
     },
+    "src/features/account-gateway/adapters/server/account-gateway-accounts-scope.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/adapters/server/account-gateway-accounts-scope.ts"
+    },
+    "src/features/account-gateway/adapters/server/account-gateway-accounts-operations.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/adapters/server/account-gateway-accounts-operations.ts"
+    },
+    "src/features/account-gateway/adapters/server/account-gateway-accounts-bindings.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/adapters/server/account-gateway-accounts-bindings.ts"
+    },
     "src/features/account-gateway/adapters/server/personal-canonical-mutations.ts": {
       "feature": "account-gateway",
       "sub": null,

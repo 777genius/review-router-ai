@@ -6,7 +6,7 @@ export const uuid = z
   .regex(
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
   );
-const label = z
+export const label = z
   .string()
   .trim()
   .min(1)
@@ -18,7 +18,7 @@ const label = z
     ),
   );
 export const mirrorRevision = z.number().int().min(1).max(2147483646);
-const existing = {
+export const existing = {
   connectionId: c.reference,
   gatewayRevision: c.revision,
   mirrorRevision,
