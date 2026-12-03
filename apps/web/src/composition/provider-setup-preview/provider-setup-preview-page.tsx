@@ -1,15 +1,14 @@
 import type React from "react";
 import { notFound } from "next/navigation";
-import { readDashboardSearchParam } from "../../../dashboard-navigation/public";
+import { readDashboardSearchParam } from "../../features/dashboard-navigation/public";
 import {
   ProviderListPreviewClient,
-  type ProviderListPreviewState,
-} from "./provider-list-preview-client";
-import {
   ProviderSetupPreviewClient,
+  WorkspaceOtherSettings,
+  type ProviderListPreviewState,
   type ProviderSetupPreviewState,
-} from "./provider-setup-preview-client";
-import { WorkspaceOtherSettings } from "./workspace-other-settings";
+} from "../../features/provider-setup/ui";
+import { repositorySetupActions } from "../repository-actions";
 
 type ProviderSetupPreviewPageProps = {
   readonly searchParams?: Promise<
@@ -63,6 +62,7 @@ export async function ProviderSetupPreviewPage({
         </div>
       ) : (
         <ProviderSetupPreviewClient
+          setupActions={repositorySetupActions}
           state={
             (param("state") === "no-default"
               ? "no-default"

@@ -17,18 +17,21 @@ import { safeGitHubDashboardLink } from "../../adapters/server/safe-dashboard-li
 import {
   DashboardActionForm,
   FormSubmitButton,
+  type DashboardActionFormAction,
 } from "../../../dashboard-mutations/ui";
-import { enableOrgRulesetWorkflowClientAction } from "../../../provider-setup/adapters/actions/org-ruleset-actions";
 import { GitHubAppInstallPermissionDialog } from "../../../source-connections/ui";
 
 // Presentational server component; authorization remains in the existing Server Action.
 export function OrgRulesetAdvancedCard({
+  enableOrgRulesetWorkflow,
   workspace,
   orgRuleset,
   mutationsEnabled,
   appInstallUrl,
   permissionUpgradeNeeded,
 }: {
+  /** Server Action that enables the organization ruleset workflow. */
+  readonly enableOrgRulesetWorkflow: DashboardActionFormAction;
   readonly workspace: DashboardWorkspace;
   readonly orgRuleset: Pick<
     OrgRulesetProvisioningRecord,
@@ -192,7 +195,7 @@ export function OrgRulesetAdvancedCard({
         {rulesetsUnavailableByPlan ? null : (
           <div className="rounded-2xl border border-amber-200/10 bg-slate-950/55 p-4">
             <DashboardActionForm
-              action={enableOrgRulesetWorkflowClientAction}
+              action={enableOrgRulesetWorkflow}
               fallbackParams={{
                 error: "dashboard_action_failed",
                 workspace: workspace.id,

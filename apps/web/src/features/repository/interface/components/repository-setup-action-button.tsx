@@ -10,10 +10,11 @@ import {
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactElement } from "react";
 import { Button } from "@reviewrouter/ui";
-import { ActionToast } from "../../../dashboard-mutations/ui";
+import {
+  ActionToast,
+  type DashboardActionFormAction,
+} from "../../../dashboard-mutations/ui";
 import { repositoryWorkflowUpdateCopy } from "../../application/repository-setup-copy";
-import { confirmSetupPullRequestMergedClientAction } from "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions";
-import { createSetupPullRequestClientAction } from "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-actions";
 
 type SetupActionToast = {
   readonly key: number;
@@ -25,6 +26,7 @@ type SetupActionToast = {
 };
 
 export function RepositorySetupActionButton({
+  action,
   workspaceId,
   repositoryId,
   selected,
@@ -37,6 +39,8 @@ export function RepositorySetupActionButton({
   variant = "solid",
   onComplete,
 }: {
+  /** Creates or updates the setup pull request. */
+  readonly action: DashboardActionFormAction;
   readonly workspaceId: string;
   readonly repositoryId: string;
   readonly selected: boolean;
@@ -85,7 +89,7 @@ export function RepositorySetupActionButton({
     <form
       action={(formData) => {
         startTransition(() => {
-          return createSetupPullRequestClientAction(formData)
+          return action(formData)
             .then(({ params }) => {
               if (onComplete) {
                 onComplete(params);
@@ -165,6 +169,7 @@ export function RepositorySetupActionButton({
 }
 
 export function RepositorySetupMergedButton({
+  action,
   workspaceId,
   repositoryId,
   selected,
@@ -174,6 +179,8 @@ export function RepositorySetupMergedButton({
   onComplete,
   label = "I merged it",
 }: {
+  /** Confirms that the setup pull request is merged. */
+  readonly action: DashboardActionFormAction;
   readonly workspaceId: string;
   readonly repositoryId: string;
   readonly selected: boolean;
@@ -216,7 +223,7 @@ export function RepositorySetupMergedButton({
     <form
       action={(formData) => {
         startTransition(() => {
-          return confirmSetupPullRequestMergedClientAction(formData)
+          return action(formData)
             .then(({ params }) => {
               if (onComplete) {
                 onComplete(params);

@@ -11,6 +11,7 @@ import {
   RepositorySetupActionButton,
   RepositorySetupMergedButton,
 } from "./repository-setup-action-button";
+import type { RepositorySetupActions } from "./repository-form-actions";
 import {
   dashboardErrorText as sharedDashboardErrorText,
   workflowSetupOutcomePresentation,
@@ -54,6 +55,7 @@ type SetupIssue =
   | "setup_pr_workflow_mismatch";
 
 export function RepositorySetupProgressPanel({
+  actions,
   workspaceId,
   repositoryId,
   repositoryFullName,
@@ -75,6 +77,7 @@ export function RepositorySetupProgressPanel({
   providerSetupBeforeWorkflow = false,
   gatewayReviewV2Readiness,
 }: {
+  readonly actions: RepositorySetupActions;
   readonly workspaceId: string;
   readonly repositoryId: string;
   readonly repositoryFullName: string;
@@ -371,6 +374,7 @@ export function RepositorySetupProgressPanel({
       : null;
 
   const steps = buildSetupSteps({
+    actions,
     workspaceId,
     repositoryId,
     selected,
@@ -502,6 +506,7 @@ function providerSetupConfirmationsComplete(
 }
 
 function buildSetupSteps({
+  actions,
   workspaceId,
   repositoryId,
   selected,
@@ -523,6 +528,7 @@ function buildSetupSteps({
   onSetupComplete,
   onMergeComplete,
 }: {
+  readonly actions: RepositorySetupActions;
   readonly workspaceId: string;
   readonly repositoryId: string;
   readonly selected: boolean;
@@ -576,6 +582,7 @@ function buildSetupSteps({
       </LinkButton>
     ) : verifyAtFirstStep ? (
       <RepositorySetupMergedButton
+        action={actions.confirmSetupPullRequestMerged}
         workspaceId={workspaceId}
         repositoryId={repositoryId}
         selected={selected}
@@ -587,6 +594,7 @@ function buildSetupSteps({
       />
     ) : currentStep === "setup_pr" || workflowRefresh ? (
       <RepositorySetupActionButton
+        action={actions.createSetupPullRequest}
         workspaceId={workspaceId}
         repositoryId={repositoryId}
         selected={selected}
@@ -608,6 +616,7 @@ function buildSetupSteps({
         gatewayReviewV2Readiness.status === "blocked" ||
         gatewayReviewV2Readiness.status === "conflict")) ? (
       <RepositorySetupMergedButton
+        action={actions.confirmSetupPullRequestMerged}
         workspaceId={workspaceId}
         repositoryId={repositoryId}
         selected={selected}

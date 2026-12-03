@@ -4,9 +4,6 @@ import type { ComponentProps, ReactNode } from "react";
 import type { DashboardWorkspace } from "../../../dashboard-navigation/ui";
 import { OrgRulesetAdvancedCard } from "./dashboard-org-ruleset-card";
 
-vi.mock("../../../provider-setup/adapters/actions/org-ruleset-actions", () => ({
-  enableOrgRulesetWorkflowClientAction: vi.fn(),
-}));
 vi.mock(
   "../../../dashboard-mutations/interface/components/dashboard-action-form",
   () => ({
@@ -27,6 +24,7 @@ vi.mock(
 );
 
 const baseProps = {
+  enableOrgRulesetWorkflow: vi.fn(),
   orgRuleset: null,
   mutationsEnabled: true,
   appInstallUrl: "https://github.com/apps/reviewrouter/installations/new",

@@ -15,10 +15,11 @@ import type { ProviderAuthMode } from "@reviewrouter/features-review-providers";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ProviderSetupDialog } from "../../../provider-setup/server";
 import { checkProviderRepositorySecretClientAction } from "../../../provider-setup/adapters/actions/provider-secret-check-actions";
-import { confirmSetupPullRequestMergedClientAction } from "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions";
-import { createSetupPullRequestClientAction } from "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-actions";
 import { RepositorySetupProgressPanel } from "./repository-setup-progress-panel";
-import { DashboardActionForm } from "../../../dashboard-mutations/ui";
+import {
+  DashboardActionForm,
+  type DashboardActionFormAction,
+} from "../../../dashboard-mutations/ui";
 import {
   RepositorySetupActionButton,
   RepositorySetupMergedButton,
@@ -29,6 +30,10 @@ import {
 } from "../../application/repository-setup-optimistic-events";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+const setupActions = {
+  createSetupPullRequest: vi.fn<DashboardActionFormAction>(),
+  confirmSetupPullRequestMerged: vi.fn<DashboardActionFormAction>(),
+};
 
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
@@ -45,18 +50,6 @@ vi.mock(
     checkProviderRepositorySecretClientAction: vi.fn(async () => ({
       status: "missing",
     })),
-  }),
-);
-vi.mock(
-  "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions",
-  () => ({
-    confirmSetupPullRequestMergedClientAction: vi.fn(),
-  }),
-);
-vi.mock(
-  "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-actions",
-  () => ({
-    createSetupPullRequestClientAction: vi.fn(),
   }),
 );
 
@@ -78,6 +71,7 @@ describe("RepositorySetupProgressPanel", () => {
   it("verifies a merged Gateway setup on the merge step with one button", () => {
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -109,6 +103,7 @@ describe("RepositorySetupProgressPanel", () => {
   it("explains a paused Gateway authorization on the first step", () => {
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded
         gatewayAuthorizationBlocked
         workspaceId="workspace_1"
@@ -140,6 +135,7 @@ describe("RepositorySetupProgressPanel", () => {
   it("waits for a provider before a setup PR can be created", () => {
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         providerRequired
         workspaceId="workspace_1"
@@ -168,7 +164,7 @@ describe("RepositorySetupProgressPanel", () => {
       "",
       "/dashboard?setupOutcome=committed&recoveryError=old&workflowPath=old",
     );
-    vi.mocked(createSetupPullRequestClientAction).mockResolvedValueOnce({
+    vi.mocked(setupActions.createSetupPullRequest).mockResolvedValueOnce({
       params: {
         error: "workflow_provisioning_audit_unavailable",
         setupOutcome: "committed",
@@ -177,6 +173,7 @@ describe("RepositorySetupProgressPanel", () => {
     });
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -197,7 +194,7 @@ describe("RepositorySetupProgressPanel", () => {
         .requestSubmit();
     });
     await waitFor(() =>
-      expect(createSetupPullRequestClientAction).toHaveBeenCalledOnce(),
+      expect(setupActions.createSetupPullRequest).toHaveBeenCalledOnce(),
     );
     await waitFor(() =>
       expect(
@@ -221,11 +218,14 @@ describe("RepositorySetupProgressPanel", () => {
   });
 
   it("opens the existing update PR and verifies it without creating another PR", async () => {
-    vi.mocked(confirmSetupPullRequestMergedClientAction).mockResolvedValueOnce({
-      params: { error: "dashboard_auth_misconfigured" },
-    });
+    vi.mocked(setupActions.confirmSetupPullRequestMerged).mockResolvedValueOnce(
+      {
+        params: { error: "dashboard_auth_misconfigured" },
+      },
+    );
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -248,9 +248,9 @@ describe("RepositorySetupProgressPanel", () => {
     ).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Verify setup" }));
     await waitFor(() =>
-      expect(confirmSetupPullRequestMergedClientAction).toHaveBeenCalledOnce(),
+      expect(setupActions.confirmSetupPullRequestMerged).toHaveBeenCalledOnce(),
     );
-    expect(createSetupPullRequestClientAction).not.toHaveBeenCalled();
+    expect(setupActions.createSetupPullRequest).not.toHaveBeenCalled();
     await waitFor(() => expect(toast.custom).toHaveBeenCalled());
     const renderer = vi.mocked(toast.custom).mock.calls.at(-1)![0];
     const notification = render(<>{renderer("update-pr-error-toast")}</>);
@@ -295,11 +295,12 @@ describe("RepositorySetupProgressPanel", () => {
   });
 
   it("explains both credential-preserving update PRs without requesting a new login", async () => {
-    vi.mocked(createSetupPullRequestClientAction).mockResolvedValueOnce({
+    vi.mocked(setupActions.createSetupPullRequest).mockResolvedValueOnce({
       params: { notice: "runtime_migration_running" },
     });
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -329,7 +330,7 @@ describe("RepositorySetupProgressPanel", () => {
       .closest("form")!
       .requestSubmit();
     await waitFor(() =>
-      expect(createSetupPullRequestClientAction).toHaveBeenCalledOnce(),
+      expect(setupActions.createSetupPullRequest).toHaveBeenCalledOnce(),
     );
     await waitFor(() =>
       expect(
@@ -350,10 +351,11 @@ describe("RepositorySetupProgressPanel", () => {
       );
       const action =
         operation === "create"
-          ? createSetupPullRequestClientAction
-          : confirmSetupPullRequestMergedClientAction;
+          ? setupActions.createSetupPullRequest
+          : setupActions.confirmSetupPullRequestMerged;
       vi.mocked(action).mockReturnValueOnce(pending);
       const common = {
+        action,
         workspaceId: "workspace_1",
         repositoryId: "repo_1",
         selected: true,
@@ -403,6 +405,7 @@ describe("RepositorySetupProgressPanel", () => {
     (runtimeCompatibility, label) => {
       render(
         <RepositorySetupProgressPanel
+          actions={setupActions}
           workspaceId="workspace_1"
           repositoryId="repo_1"
           repositoryFullName="acme/repo"
@@ -457,6 +460,7 @@ describe("RepositorySetupProgressPanel", () => {
     (authMode, step, progress) => {
       const view = () => (
         <RepositorySetupProgressPanel
+          actions={setupActions}
           verificationNeeded={false}
           workspaceId="workspace_1"
           repositoryId="repo_1"
@@ -519,6 +523,7 @@ describe("RepositorySetupProgressPanel", () => {
   it("refreshes once for confirmations of several repositories sent together", async () => {
     const panel = (repositoryId: string) => (
       <RepositorySetupProgressPanel
+        actions={setupActions}
         key={repositoryId}
         verificationNeeded={false}
         workspaceId="workspace_1"
@@ -560,6 +565,7 @@ describe("RepositorySetupProgressPanel", () => {
   it("shows actual Gateway draining state despite cached complete progress", () => {
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -598,6 +604,7 @@ describe("RepositorySetupProgressPanel", () => {
   it("exposes rotating preparation before the first setup PR", () => {
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -627,6 +634,7 @@ describe("RepositorySetupProgressPanel", () => {
   it("keeps generic provider setup locked until after merge", () => {
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -653,6 +661,7 @@ describe("RepositorySetupProgressPanel", () => {
   it("hides the AI suggested replies option on gateway setup actions", () => {
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -677,6 +686,7 @@ describe("RepositorySetupProgressPanel", () => {
   it("removes the AI discussion option from legacy setup actions", () => {
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -717,6 +727,7 @@ describe("RepositorySetupProgressPanel", () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <RepositorySetupProgressPanel
+          actions={setupActions}
           verificationNeeded={false}
           workspaceId="workspace_1"
           repositoryId="repo_1"
@@ -820,6 +831,7 @@ describe("RepositorySetupProgressPanel", () => {
 
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -853,7 +865,7 @@ describe("RepositorySetupProgressPanel", () => {
   });
 
   it("allows Codex setup to refresh its merged workflow", async () => {
-    vi.mocked(createSetupPullRequestClientAction).mockResolvedValueOnce({
+    vi.mocked(setupActions.createSetupPullRequest).mockResolvedValueOnce({
       params: {
         notice: "setup_pr_ready",
         repository: "777genius/example",
@@ -863,6 +875,7 @@ describe("RepositorySetupProgressPanel", () => {
 
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -892,6 +905,7 @@ describe("RepositorySetupProgressPanel", () => {
   it("does not advance progress for a provider setup outside the effective config", () => {
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -923,6 +937,7 @@ describe("RepositorySetupProgressPanel", () => {
   it("does not advance multi-auth progress after a single provider confirmation", () => {
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -954,6 +969,7 @@ describe("RepositorySetupProgressPanel", () => {
   it("advances multi-auth progress after all expected providers are confirmed", async () => {
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -1006,6 +1022,7 @@ describe("RepositorySetupProgressPanel", () => {
         }}
       >
         <RepositorySetupProgressPanel
+          actions={setupActions}
           verificationNeeded={false}
           workspaceId="workspace_1"
           repositoryId="repo_1"
@@ -1089,6 +1106,7 @@ describe("RepositorySetupProgressPanel", () => {
 
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -1111,6 +1129,7 @@ describe("RepositorySetupProgressPanel", () => {
   it("advances to provider setup when merge confirmation is detected in the background", async () => {
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -1139,6 +1158,7 @@ describe("RepositorySetupProgressPanel", () => {
   it("shows a recovery action when the saved setup PR was closed", () => {
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -1167,6 +1187,7 @@ describe("RepositorySetupProgressPanel", () => {
   it("explains a provisioning failure that is not a setup PR recovery issue", () => {
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -1190,6 +1211,7 @@ describe("RepositorySetupProgressPanel", () => {
   it("does not repeat a stale provisioning reason once the setup step advanced", () => {
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -1210,16 +1232,19 @@ describe("RepositorySetupProgressPanel", () => {
   });
 
   it("turns a deleted setup branch merge check into a recovery step", async () => {
-    vi.mocked(confirmSetupPullRequestMergedClientAction).mockResolvedValueOnce({
-      params: {
-        error: "setup_pr_branch_deleted",
-        workspace: "workspace_1",
-        section: "repositories",
+    vi.mocked(setupActions.confirmSetupPullRequestMerged).mockResolvedValueOnce(
+      {
+        params: {
+          error: "setup_pr_branch_deleted",
+          workspace: "workspace_1",
+          section: "repositories",
+        },
       },
-    });
+    );
 
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -1251,16 +1276,19 @@ describe("RepositorySetupProgressPanel", () => {
   });
 
   it("turns a merged setup PR with foreign workflow bytes into a recovery step", async () => {
-    vi.mocked(confirmSetupPullRequestMergedClientAction).mockResolvedValueOnce({
-      params: {
-        error: "setup_pr_workflow_mismatch",
-        workspace: "workspace_1",
-        section: "repositories",
+    vi.mocked(setupActions.confirmSetupPullRequestMerged).mockResolvedValueOnce(
+      {
+        params: {
+          error: "setup_pr_workflow_mismatch",
+          workspace: "workspace_1",
+          section: "repositories",
+        },
       },
-    });
+    );
 
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -1294,16 +1322,19 @@ describe("RepositorySetupProgressPanel", () => {
   });
 
   it("shows a specific GitHub permission error for setup actions", async () => {
-    vi.mocked(confirmSetupPullRequestMergedClientAction).mockResolvedValueOnce({
-      params: {
-        error: "github_operation_forbidden",
-        workspace: "workspace_1",
-        section: "repositories",
+    vi.mocked(setupActions.confirmSetupPullRequestMerged).mockResolvedValueOnce(
+      {
+        params: {
+          error: "github_operation_forbidden",
+          workspace: "workspace_1",
+          section: "repositories",
+        },
       },
-    });
+    );
 
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -1336,7 +1367,7 @@ describe("RepositorySetupProgressPanel", () => {
   });
 
   it("shows Codex reconnect guidance for legacy setup PR actions", async () => {
-    vi.mocked(createSetupPullRequestClientAction).mockResolvedValueOnce({
+    vi.mocked(setupActions.createSetupPullRequest).mockResolvedValueOnce({
       params: {
         error: "codex_legacy_auth_requires_reconnect",
         workspace: "workspace_1",
@@ -1346,6 +1377,7 @@ describe("RepositorySetupProgressPanel", () => {
 
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"
@@ -1374,12 +1406,13 @@ describe("RepositorySetupProgressPanel", () => {
   });
 
   it("shows stale dashboard guidance when a server action id changed after deploy", async () => {
-    vi.mocked(confirmSetupPullRequestMergedClientAction).mockRejectedValueOnce(
+    vi.mocked(setupActions.confirmSetupPullRequestMerged).mockRejectedValueOnce(
       new Error("Failed to find Server Action"),
     );
 
     render(
       <RepositorySetupProgressPanel
+        actions={setupActions}
         verificationNeeded={false}
         workspaceId="workspace_1"
         repositoryId="repo_1"

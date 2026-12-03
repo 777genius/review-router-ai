@@ -2307,7 +2307,7 @@
       "feature": "provider-setup",
       "sub": null,
       "kind": "module",
-      "target": "src/features/provider-setup/interface/components/provider-setup-preview-page.tsx"
+      "target": "src/composition/provider-setup-preview/provider-setup-preview-page.tsx"
     },
     "src/features/provider-setup/provider-identity.ts": {
       "feature": "provider-catalog",
@@ -5902,6 +5902,24 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/provider-catalog/adapters/server/workspace-provider-profiles.ts"
+    },
+    "src/composition/repository-actions.ts": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/repository-actions.ts"
+    },
+    "src/features/repository/interface/components/repository-form-actions.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/interface/components/repository-form-actions.ts"
+    },
+    "src/features/repository/interface/components/repository-setup-status-refresher.test.tsx": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/repository/interface/components/repository-setup-status-refresher.test.tsx"
     }
   }
 }

@@ -13,10 +13,7 @@ import {
   readRepositoryReviewSettingsForm,
   readWorkspaceReviewSettingsForm,
 } from "../../../dashboard-mutations/public";
-import {
-  clearRepositoryReviewConfigClientAction,
-  saveWorkspaceReviewConfigClientAction,
-} from "../../../provider-setup/adapters/actions/review-config-actions";
+import type { DashboardActionFormAction } from "../../../dashboard-mutations/ui";
 import {
   RepositoryPolicyEditor,
   ReviewSettingsForm,
@@ -36,14 +33,11 @@ vi.mock("sonner", () => ({
   toast: { custom: vi.fn(), dismiss: vi.fn() },
 }));
 
-vi.mock(
-  "../../../provider-setup/adapters/actions/review-config-actions",
-  () => ({
-    clearRepositoryReviewConfigClientAction: vi.fn(),
-    saveRepositoryReviewConfigClientAction: vi.fn(),
-    saveWorkspaceReviewConfigClientAction: vi.fn(),
-  }),
-);
+const policyActions = {
+  saveRepositoryReviewConfig: vi.fn<DashboardActionFormAction>(),
+  clearRepositoryReviewConfig: vi.fn<DashboardActionFormAction>(),
+};
+const saveWorkspaceReviewConfig = vi.fn<DashboardActionFormAction>();
 
 vi.stubGlobal(
   "ResizeObserver",
@@ -285,11 +279,12 @@ describe("review settings forms", () => {
   });
 
   it("requires confirmation before replacing retired settings and retains raw CAS", async () => {
-    vi.mocked(clearRepositoryReviewConfigClientAction).mockResolvedValue({
+    vi.mocked(policyActions.clearRepositoryReviewConfig).mockResolvedValue({
       params: { notice: "repository_review_config_cleared" },
     });
     const editor = (version: number) => (
       <RepositoryPolicyEditor
+        actions={policyActions}
         workspaceId="workspace_1"
         repository={repository}
         settings={settings}
@@ -311,7 +306,7 @@ describe("review settings forms", () => {
         name: "Replace retired settings with the workspace settings",
       }),
     );
-    expect(clearRepositoryReviewConfigClientAction).not.toHaveBeenCalled();
+    expect(policyActions.clearRepositoryReviewConfig).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeTruthy();
     // A refresh while this confirmation is open must not authorize a newer head.
     rerender(editor(12));
@@ -319,11 +314,11 @@ describe("review settings forms", () => {
       screen.getByRole("button", { name: "Remove all overrides" }),
     );
     await waitFor(() =>
-      expect(clearRepositoryReviewConfigClientAction).toHaveBeenCalledOnce(),
+      expect(policyActions.clearRepositoryReviewConfig).toHaveBeenCalledOnce(),
     );
     expect(
       vi
-        .mocked(clearRepositoryReviewConfigClientAction)
+        .mocked(policyActions.clearRepositoryReviewConfig)
         .mock.calls[0]![0].get("policyExpectedVersion"),
     ).toBe("11");
   });
@@ -331,6 +326,7 @@ describe("review settings forms", () => {
   it("says that removing overrides keeps the repository's provider", () => {
     render(
       <RepositoryPolicyEditor
+        actions={policyActions}
         workspaceId="workspace_1"
         repository={repository}
         settings={settings}
@@ -350,11 +346,12 @@ describe("review settings forms", () => {
   });
 
   it("preserves the unsaved review language after a failed save and retries it", async () => {
-    vi.mocked(saveWorkspaceReviewConfigClientAction)
+    vi.mocked(saveWorkspaceReviewConfig)
       .mockResolvedValueOnce({ params: { error: "dashboard_action_stale" } })
       .mockResolvedValueOnce({ params: { notice: "review_config_saved" } });
     render(
       <WorkspaceReviewSettingsForm
+        saveWorkspaceReviewConfig={saveWorkspaceReviewConfig}
         workspaceId="workspace_1"
         expectedVersion={1}
         settings={settings}
@@ -372,7 +369,7 @@ describe("review settings forms", () => {
       );
     save();
     await waitFor(() =>
-      expect(saveWorkspaceReviewConfigClientAction).toHaveBeenCalledOnce(),
+      expect(saveWorkspaceReviewConfig).toHaveBeenCalledOnce(),
     );
     await waitFor(() =>
       expect(toast.custom).toHaveBeenCalledWith(
@@ -393,11 +390,11 @@ describe("review settings forms", () => {
     expect(routerMock.refresh).not.toHaveBeenCalled();
     save();
     await waitFor(() =>
-      expect(saveWorkspaceReviewConfigClientAction).toHaveBeenCalledTimes(2),
+      expect(saveWorkspaceReviewConfig).toHaveBeenCalledTimes(2),
     );
     expect(
       vi
-        .mocked(saveWorkspaceReviewConfigClientAction)
+        .mocked(saveWorkspaceReviewConfig)
         .mock.calls[1]![0].get("reviewLanguage"),
     ).toBe("Ukrainian");
   });

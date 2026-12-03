@@ -1,17 +1,26 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
-import { confirmSetupPullRequestMergedClientAction } from "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import type { DashboardActionFormAction } from "../../../dashboard-mutations/ui";
 import { setupPullRequestMergedEvent } from "../../application/repository-setup-optimistic-events";
 
 export function RepositorySetupStatusRefresher({
+  confirmSetupPullRequestMerged,
   enabled,
   workspaceId,
   repositoryId,
   disclosureId,
   intervalMs = 12_000,
 }: {
+  /** Server Action that checks whether the setup pull request is merged. */
+  readonly confirmSetupPullRequestMerged: DashboardActionFormAction;
   readonly enabled: boolean;
   readonly workspaceId: string;
   readonly repositoryId: string;
@@ -22,6 +31,10 @@ export function RepositorySetupStatusRefresher({
   const [disclosureOpen, setDisclosureOpen] = useState(false);
   const [, startTransition] = useTransition();
   const inFlight = useRef(false);
+  // The polling effect reads the latest action without restarting its timers.
+  const confirmMerged = useEffectEvent((formData: FormData) =>
+    confirmSetupPullRequestMerged(formData),
+  );
 
   useEffect(() => {
     if (!enabled || !disclosureId) {
@@ -54,7 +67,7 @@ export function RepositorySetupStatusRefresher({
       formData.set("repositoryId", repositoryId);
 
       startTransition(() => {
-        void confirmSetupPullRequestMergedClientAction(formData)
+        void confirmMerged(formData)
           .then(({ params }) => {
             if (params.notice === "setup_pr_merged") {
               window.dispatchEvent(

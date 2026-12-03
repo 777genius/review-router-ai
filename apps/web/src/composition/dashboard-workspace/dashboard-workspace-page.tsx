@@ -169,6 +169,12 @@ import {
 } from "../../features/provider-setup/server";
 import { refreshRepositoryAccessClientAction } from "../../features/repository/adapters/actions/repository-access-actions";
 import { retryOutboxEventClientAction } from "../../features/repository/adapters/actions/outbox-retry-actions";
+import { enableOrgRulesetWorkflowClientAction } from "../../features/provider-setup/adapters/actions/org-ruleset-actions";
+import { saveWorkspaceReviewConfigClientAction } from "../../features/provider-setup/adapters/actions/review-config-actions";
+import {
+  repositoryPolicyActions,
+  repositorySetupActions,
+} from "../repository-actions";
 import { setHostedRepositorySessionSourceClientAction } from "../../features/codex-oauth-rotating/adapters/actions/repository-session-source-actions";
 import {
   importHostedPoolAccountClientAction,
@@ -1676,6 +1682,7 @@ export function WorkspaceCard({
             />
             {hasWorkspaceWideAccess ? (
               <OrgRulesetAdvancedCard
+                enableOrgRulesetWorkflow={enableOrgRulesetWorkflowClientAction}
                 workspace={workspace}
                 orgRuleset={orgRuleset}
                 mutationsEnabled={mutationsEnabled}
@@ -1718,6 +1725,9 @@ export function WorkspaceCard({
                   Manage providers and workspace default
                 </a>
                 <WorkspaceReviewSettingsForm
+                  saveWorkspaceReviewConfig={
+                    saveWorkspaceReviewConfigClientAction
+                  }
                   workspaceId={workspace.id}
                   expectedVersion={data.reviewConfigExpectedVersion}
                   settings={workspaceSettings}
@@ -2470,6 +2480,9 @@ function RepositoryTable({
                       />
                       {repository.setupStatus === "setup_pr_open" ? (
                         <RepositorySetupStatusRefresher
+                          confirmSetupPullRequestMerged={
+                            repositorySetupActions.confirmSetupPullRequestMerged
+                          }
                           enabled
                           workspaceId={workspace.id}
                           repositoryId={repository.id}
@@ -2615,6 +2628,7 @@ function RepositoryTable({
                         )}
                       >
                         <RepositoryPolicyEditor
+                          actions={repositoryPolicyActions}
                           workspaceId={workspace.id}
                           repository={repository}
                           settings={effectiveReviewSettings(
@@ -2749,6 +2763,7 @@ function RepositorySetupProgressPanel({
 
   return (
     <RepositorySetupProgressPanelClient
+      actions={repositorySetupActions}
       workspaceId={workspace.id}
       repositoryId={repository.id}
       repositoryFullName={repository.fullName}

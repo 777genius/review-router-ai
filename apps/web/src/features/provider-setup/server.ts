@@ -30,5 +30,4 @@ export type {
   ProviderSetupDialogTarget,
   ProviderSetupRepositoryContext,
 } from "./interface/components/provider-setup-dialog";
-export { ProviderSetupPreviewPage } from "./interface/components/provider-setup-preview-page";
 export { BulkProviderSetupAction } from "./interface/components/repository-selection";

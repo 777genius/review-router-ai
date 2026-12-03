@@ -11,6 +11,10 @@ export {
   RepositoryPolicyEditor,
   WorkspaceReviewSettingsForm,
 } from "./interface/components/repository-policy-editor";
+export type {
+  RepositoryPolicyActions,
+  RepositorySetupActions,
+} from "./interface/components/repository-form-actions";
 export {
   RepositoryNameLink,
   RepositoryStarsBadge,

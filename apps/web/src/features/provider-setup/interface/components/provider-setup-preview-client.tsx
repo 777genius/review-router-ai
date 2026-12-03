@@ -9,7 +9,10 @@ import {
   PROVIDER_SETUP_MAX_REPOSITORIES,
   type ProviderSetupFacts,
 } from "../../application/provider-setup-model";
-import { RepositorySetupProgressPanel } from "../../../repository/interface/components/repository-setup-progress-panel";
+import {
+  RepositorySetupProgressPanel,
+  type RepositorySetupActions,
+} from "../../../repository/ui";
 import { ProviderLine, type ProviderLineSummary } from "./provider-line";
 import { providerSetupQueryKeys } from "../../adapters/outbound-http/provider-setup-api";
 import {
@@ -288,9 +291,12 @@ function previewGuidance(
 }
 
 export function ProviderSetupPreviewClient({
+  setupActions,
   state,
   viewer = ownerViewer,
 }: {
+  /** Server Actions of the repository setup steps in the preview. */
+  readonly setupActions: RepositorySetupActions;
   readonly state: ProviderSetupPreviewState;
   readonly viewer?: ProviderSetupPreviewViewer;
 }): React.ReactElement {
@@ -400,6 +406,7 @@ export function ProviderSetupPreviewClient({
 
         <section className="rounded-2xl border border-cyan-200/10 bg-slate-950/45 px-4 pb-1 pt-4 sm:px-5">
           <RepositorySetupProgressPanel
+            actions={setupActions}
             verificationNeeded={false}
             workspaceId={workspaceId}
             repositoryId={api.id}

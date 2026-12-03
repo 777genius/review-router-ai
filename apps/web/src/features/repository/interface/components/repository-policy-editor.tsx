@@ -12,13 +12,12 @@ import * as RadixSelect from "@radix-ui/react-select";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { ActionToast } from "../../../dashboard-mutations/ui";
-import { FormSubmitButton } from "../../../dashboard-mutations/ui";
 import {
-  clearRepositoryReviewConfigClientAction,
-  saveRepositoryReviewConfigClientAction,
-  saveWorkspaceReviewConfigClientAction,
-} from "../../../provider-setup/adapters/actions/review-config-actions";
+  ActionToast,
+  FormSubmitButton,
+  type DashboardActionFormAction,
+} from "../../../dashboard-mutations/ui";
+import type { RepositoryPolicyActions } from "./repository-form-actions";
 import { ContextToolsSelectionField } from "../../../context-tools/ui";
 import { dashboardErrorText } from "../../../dashboard-mutations/public";
 import { repositoryPolicyFormFields } from "../../../dashboard-mutations/public";
@@ -198,6 +197,7 @@ function RemoveRepositoryOverrides({
 
 /** The "Edit settings" disclosure of one repository row. */
 export function RepositoryPolicyEditor({
+  actions,
   workspaceId,
   repository,
   settings,
@@ -211,6 +211,7 @@ export function RepositoryPolicyEditor({
   editDisabledReason,
   compact = false,
 }: {
+  readonly actions: RepositoryPolicyActions;
   readonly workspaceId: string;
   readonly repository: RepositoryPolicyEditorRepository;
   /** What the repository reviews with: workspace settings and its overrides. */
@@ -239,7 +240,7 @@ export function RepositoryPolicyEditor({
 
   async function saveRepositorySettings(formData: FormData): Promise<void> {
     await reviewConfigAction.run(
-      () => saveRepositoryReviewConfigClientAction(formData),
+      () => actions.saveRepositoryReviewConfig(formData),
       {
         error: "dashboard_action_stale",
         workspace: workspaceId,
@@ -250,7 +251,7 @@ export function RepositoryPolicyEditor({
 
   async function clearRepositorySettings(formData: FormData): Promise<boolean> {
     return reviewConfigAction.run(
-      () => clearRepositoryReviewConfigClientAction(formData),
+      () => actions.clearRepositoryReviewConfig(formData),
       {
         error: "dashboard_action_stale",
         workspace: workspaceId,
@@ -351,6 +352,7 @@ export function RepositoryPolicyEditor({
 
 /** The workspace review settings of the Models section. */
 export function WorkspaceReviewSettingsForm({
+  saveWorkspaceReviewConfig,
   workspaceId,
   expectedVersion,
   settings,
@@ -360,6 +362,7 @@ export function WorkspaceReviewSettingsForm({
   mutationsEnabled,
   submitLabel = "Save workspace settings",
 }: {
+  readonly saveWorkspaceReviewConfig: DashboardActionFormAction;
   readonly workspaceId: string;
   /** The stored workspace version; null when the workspace has none yet. */
   readonly expectedVersion: number | null;
@@ -375,14 +378,11 @@ export function WorkspaceReviewSettingsForm({
   const reviewConfigAction = useReviewConfigActionToast();
 
   async function saveWorkspaceSettings(formData: FormData): Promise<void> {
-    await reviewConfigAction.run(
-      () => saveWorkspaceReviewConfigClientAction(formData),
-      {
-        error: "dashboard_action_stale",
-        workspace: workspaceId,
-        section: "policy",
-      },
-    );
+    await reviewConfigAction.run(() => saveWorkspaceReviewConfig(formData), {
+      error: "dashboard_action_stale",
+      workspace: workspaceId,
+      section: "policy",
+    });
   }
 
   return (

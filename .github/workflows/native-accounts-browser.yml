@@ -32,6 +32,8 @@ on:
       - "apps/web/src/features/provider-setup/application/dashboard-github-verification*"
       - "apps/web/src/features/repository/interface/components/dashboard-org-ruleset-card*"
       - "apps/web/src/composition/dashboard-workspace/dashboard-workspace-page.tsx"
+      - "apps/web/src/composition/provider-setup-preview/**"
+      - "apps/web/src/composition/repository-actions.ts"
       - "apps/web/app/dashboard/native-*"
       - "apps/web/src/features/account-gateway/**"
       - "apps/web/src/features/provider-setup/**"
