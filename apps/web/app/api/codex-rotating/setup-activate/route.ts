@@ -1,7 +1,3 @@
-import { NextResponse } from "next/server";
-export async function POST(): Promise<NextResponse> {
-  return NextResponse.json(
-    { error: "codex_rotating_source_attestor_required" },
-    { status: 409, headers: { "Cache-Control": "no-store" } },
-  );
-}
+import { handlePost } from "../../../../src/features/codex-oauth-rotating/adapters/inbound-http/setup-activate-route";
+
+export const POST = handlePost;

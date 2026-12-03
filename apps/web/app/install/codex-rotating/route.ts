@@ -1,12 +1,3 @@
-import { readLocalRotatingInstallerSource } from "@/features/workflow-provisioning/adapters/server/codex-rotating-seed-script";
+import { handleGet } from "../../../src/features/codex-oauth-rotating/adapters/inbound-http/install-codex-rotating-route";
 
-export function GET(): Response {
-  return new Response(readLocalRotatingInstallerSource(), {
-    status: 200,
-    headers: {
-      "Cache-Control": "no-store",
-      "Content-Type": "text/x-shellscript; charset=utf-8",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
-}
+export const GET = handleGet;
