@@ -250,9 +250,12 @@ import {
 } from "../../src/features/provider-catalog/interface/components/source-provider-logo";
 
 import { Suspense, type ReactNode } from "react";
-import { DashboardShell, DashboardShellSnapshot } from "./dashboard-shell";
+import {
+  DashboardShell,
+  DashboardShellSnapshot,
+} from "../../src/features/dashboard-shell/interface/components/dashboard-shell";
 import { NavigationContentReady } from "../../src/features/site-chrome/interface/components/navigation-feedback";
-import { DashboardSectionLoading } from "./dashboard-section-loading";
+import { DashboardSectionLoading } from "../../src/features/dashboard-shell/interface/components/dashboard-section-loading";
 import { OrgRulesetAdvancedCard } from "../../src/features/repository/interface/components/dashboard-org-ruleset-card";
 import {
   selectDashboardWorkspace,

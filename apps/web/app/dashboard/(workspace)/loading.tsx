@@ -1,1 +1,1 @@
-export { DashboardSectionLoading as default } from "../dashboard-section-loading";
+export { DashboardSectionLoading as default } from "../../../src/features/dashboard-shell/interface/components/dashboard-section-loading";

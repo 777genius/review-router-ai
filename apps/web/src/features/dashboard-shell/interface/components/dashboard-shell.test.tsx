@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 import { DashboardShell, DashboardShellSnapshot } from "./dashboard-shell";
 import { DashboardSectionLoading } from "./dashboard-section-loading";
-import { NavigationFeedbackProvider } from "../../src/features/site-chrome/interface/components/navigation-feedback";
-import type { DashboardWorkspaceSummary } from "../../src/features/dashboard-navigation/interface/components/dashboard-workspace-navigation";
+import { NavigationFeedbackProvider } from "../../../site-chrome/interface/components/navigation-feedback";
+import type { DashboardWorkspaceSummary } from "../../../dashboard-navigation/interface/components/dashboard-workspace-navigation";
 
 const route = vi.hoisted(() => ({
   pathname: "/dashboard",
@@ -33,7 +33,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 vi.mock(
-  "../../src/features/source-connections/interface/components/connect-source-dialog",
+  "../../../source-connections/interface/components/connect-source-dialog",
   () => ({
     ConnectSourceDialog: () => <button type="button">Add workspace</button>,
   }),

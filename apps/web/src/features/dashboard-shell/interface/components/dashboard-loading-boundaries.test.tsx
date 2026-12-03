@@ -9,13 +9,13 @@ import {
   listDashboardRepositoryAccess,
   loadDashboardSectionData,
   WorkspaceCard,
-} from "./dashboard-workspace-page";
-import type { DashboardWorkspaceSummary } from "../../src/features/dashboard-navigation/interface/components/dashboard-workspace-navigation";
+} from "../../../../../app/dashboard/dashboard-workspace-page";
+import type { DashboardWorkspaceSummary } from "../../../dashboard-navigation/interface/components/dashboard-workspace-navigation";
 import type { EffectiveReviewConfiguration } from "@reviewrouter/features-review-config";
 import type {
   AccountsPage,
   AccountsResult,
-} from "../../src/features/account-gateway/adapters/server/account-gateway-accounts";
+} from "../../../account-gateway/adapters/server/account-gateway-accounts";
 
 vi.mock("next/navigation", async (importOriginal) => {
   const original = await importOriginal<typeof import("next/navigation")>();
@@ -44,14 +44,14 @@ const identity = vi.hoisted(() => ({
   ),
   actor: vi.fn(async (): Promise<unknown> => null),
 }));
-vi.mock("../../src/server/dashboard-memory-knowledge", () => ({
+vi.mock("../../../../server/dashboard-memory-knowledge", () => ({
   loadDashboardMemoryKnowledge: memoryKnowledge.load,
 }));
-vi.mock("../../src/server/dashboard-memory-settings", () => ({
+vi.mock("../../../../server/dashboard-memory-settings", () => ({
   loadDashboardMemorySettings: memoryKnowledge.settings,
 }));
 vi.mock(
-  "../../src/features/memory/interface/components/memory-knowledge-workspace",
+  "../../../memory/interface/components/memory-knowledge-workspace",
   () => ({
     MemoryKnowledgeWorkspace: () => (
       <section>
@@ -182,7 +182,7 @@ const fixtures = vi.hoisted(() => {
 const { spies } = fixtures;
 
 vi.mock(
-  "../../src/features/account-gateway/adapters/server/dashboard-gateway-accounts",
+  "../../../account-gateway/adapters/server/dashboard-gateway-accounts",
   () => ({
     loadDashboardPersonalAccounts: async () => null,
     loadDashboardGatewayAccounts: fixtures.spies.gatewayAccounts,
@@ -190,20 +190,20 @@ vi.mock(
   }),
 );
 vi.mock(
-  "../../src/features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning",
+  "../../../account-gateway/adapters/server/prisma-gateway-review-v2-provisioning",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("../../src/features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning")
+      typeof import("../../../account-gateway/adapters/server/prisma-gateway-review-v2-provisioning")
     >()),
     readGatewayReviewV2RepositoryReadiness: async () => new Map(),
   }),
 );
 
-vi.mock("../../src/server/review-skills-dashboard", () => ({
+vi.mock("../../../../server/review-skills-dashboard", () => ({
   loadReviewSkillsDashboard: fixtures.spies.skillsDashboard,
 }));
 vi.mock(
-  "../../src/features/dashboard-mutations/interface/components/dashboard-action-form",
+  "../../../dashboard-mutations/interface/components/dashboard-action-form",
   () => ({
     DashboardActionForm: ({
       children,
@@ -213,7 +213,7 @@ vi.mock(
   }),
 );
 vi.mock(
-  "../../src/features/account-gateway/interface/components/account-gateway-accounts-section",
+  "../../../account-gateway/interface/components/account-gateway-accounts-section",
   () => ({
     AccountGatewayAccountsSection: ({
       workspaceName,
@@ -222,11 +222,11 @@ vi.mock(
     }) => <section>Your accounts; Accounts in {workspaceName}</section>,
   }),
 );
-vi.mock("./hosted-pool-settings", () => ({
+vi.mock("../../../../../app/dashboard/hosted-pool-settings", () => ({
   HostedPoolSettingsPanel: () => <section>Hosted pool accounts</section>,
   RepositorySessionSourceSelector: () => null,
 }));
-vi.mock("./actions", () => ({
+vi.mock("../../../../../app/dashboard/actions", () => ({
   importHostedPoolAccountClientAction: vi.fn(),
   startHostedPoolDeviceLoginClientAction: vi.fn(),
   pollHostedPoolDeviceLoginClientAction: vi.fn(),
@@ -234,7 +234,7 @@ vi.mock("./actions", () => ({
   removeHostedPoolAccountClientAction: vi.fn(),
   setHostedRepositorySessionSourceClientAction: vi.fn(),
 }));
-vi.mock("../../src/platform/database/prisma", () => ({
+vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: () => ({
     providerSetupState: { findMany: fixtures.spies.providerSetup },
     workspace: {
@@ -246,18 +246,18 @@ vi.mock("../../src/platform/database/prisma", () => ({
     },
   }),
 }));
-vi.mock("./provider-setup-actions", () => ({
+vi.mock("../../../../../app/dashboard/provider-setup-actions", () => ({
   inheritWorkspaceDefaultProviderAction: vi.fn(),
   saveProviderSetupAction: vi.fn(),
 }));
-vi.mock("../../src/server/dashboard-provider-selections", () => ({
+vi.mock("../../../../server/dashboard-provider-selections", () => ({
   dashboardProviderProfiles: () => ({ list: async () => [] }),
 }));
-vi.mock("../../src/server/provider-list-view", () => ({
+vi.mock("../../../../server/provider-list-view", () => ({
   loadProviderListView: fixtures.spies.providerList,
 }));
 vi.mock(
-  "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  "../../../workspace-access/adapters/server/dashboard-mutations",
   () => ({
     createGitHubAppInstallationOctokit: async () => ({
       request: fixtures.spies.organizationRequest,
@@ -277,13 +277,13 @@ vi.mock(
   }),
 );
 vi.mock(
-  "../../src/features/source-connections/adapters/server/github-app-install-url",
+  "../../../source-connections/adapters/server/github-app-install-url",
   () => ({
     getGitHubAppInstallUrl: () => null,
   }),
 );
 vi.mock(
-  "../../src/features/workspace-access/adapters/server/github-user-repository-access",
+  "../../../workspace-access/adapters/server/github-user-repository-access",
   () => ({
     listGitHubUserRepositoryAccess: fixtures.spies.discovery,
   }),
@@ -291,17 +291,17 @@ vi.mock(
 vi.mock("@reviewrouter/features-provider-setup/composition", () => ({
   PrismaCodexRotatingSetupReadiness: fixtures.EmptyStore,
 }));
-vi.mock("../../src/server/dashboard-codex-rotating-setup-readiness", () => ({
+vi.mock("../../../../server/dashboard-codex-rotating-setup-readiness", () => ({
   deriveDashboardProviderSetupReadiness: fixtures.spies.readiness,
 }));
 vi.mock(
-  "../../src/features/provider-catalog/adapters/server/openrouter-model-catalog",
+  "../../../provider-catalog/adapters/server/openrouter-model-catalog",
   () => ({
     getReviewModelOptions: vi.fn(async () => []),
     getProviderModelCatalogs: vi.fn(async () => []),
   }),
 );
-vi.mock("../../src/server/hosted-pool-dashboard", () => ({
+vi.mock("../../../../server/hosted-pool-dashboard", () => ({
   loadHostedPoolDashboardView: fixtures.spies.hostedPool,
 }));
 vi.mock("@reviewrouter/platform-config", () => ({
@@ -314,12 +314,9 @@ vi.mock("@reviewrouter/features-repositories", () => ({
     listWorkspaceRepositories = fixtures.spies.repositories;
   },
 }));
-vi.mock(
-  "../../src/features/repository/adapters/server/repository-scan",
-  () => ({
-    loadRepositoryScanSnapshot: fixtures.spies.repositoryScan,
-  }),
-);
+vi.mock("../../../repository/adapters/server/repository-scan", () => ({
+  loadRepositoryScanSnapshot: fixtures.spies.repositoryScan,
+}));
 vi.mock("@reviewrouter/features-repo-health", () => ({
   PrismaRepositoryHealthRepository: fixtures.EmptyStore,
   listWorkspaceRepositoryHealth: fixtures.spies.health,
@@ -1010,19 +1007,37 @@ describe("dashboard server loading boundaries", () => {
   it("shares one persistent route layout across dashboard and Accounts while keeping previews outside it", () => {
     const route = (path: string) => new URL(path, import.meta.url);
     const workspacePageSource = readFileSync(
-      route("./dashboard-workspace-page.tsx"),
+      route("../../../../../app/dashboard/dashboard-workspace-page.tsx"),
       "utf8",
     );
-    expect(readFileSync(route("./(workspace)/layout.tsx"), "utf8")).toContain(
-      "DashboardWorkspaceLayout as default",
-    );
-    expect(readFileSync(route("./(workspace)/loading.tsx"), "utf8")).toContain(
-      "DashboardSectionLoading as default",
-    );
-    expect(existsSync(route("./(workspace)/page.tsx"))).toBe(true);
-    expect(existsSync(route("./(workspace)/setup/page.tsx"))).toBe(true);
-    expect(existsSync(route("./memory-preview/page.tsx"))).toBe(true);
-    expect(existsSync(route("./hosted-pool-preview/page.tsx"))).toBe(true);
+    expect(
+      readFileSync(
+        route("../../../../../app/dashboard/(workspace)/layout.tsx"),
+        "utf8",
+      ),
+    ).toContain("DashboardWorkspaceLayout as default");
+    expect(
+      readFileSync(
+        route("../../../../../app/dashboard/(workspace)/loading.tsx"),
+        "utf8",
+      ),
+    ).toContain("DashboardSectionLoading as default");
+    expect(
+      existsSync(route("../../../../../app/dashboard/(workspace)/page.tsx")),
+    ).toBe(true);
+    expect(
+      existsSync(
+        route("../../../../../app/dashboard/(workspace)/setup/page.tsx"),
+      ),
+    ).toBe(true);
+    expect(
+      existsSync(route("../../../../../app/dashboard/memory-preview/page.tsx")),
+    ).toBe(true);
+    expect(
+      existsSync(
+        route("../../../../../app/dashboard/hosted-pool-preview/page.tsx"),
+      ),
+    ).toBe(true);
     expect(existsSync(route("./loading.tsx"))).toBe(false);
     expect(workspacePageSource).toContain("readParam(params.repository)");
     expect(workspacePageSource).toContain(

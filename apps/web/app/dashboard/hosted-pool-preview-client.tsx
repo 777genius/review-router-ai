@@ -1,6 +1,6 @@
 "use client";
 
-import { DashboardCollapsibleShell } from "./dashboard-collapsible-shell";
+import { DashboardCollapsibleShell } from "../../src/features/dashboard-shell/interface/components/dashboard-collapsible-shell";
 import {
   DASHBOARD_SECTIONS,
   dashboardSectionHref,
