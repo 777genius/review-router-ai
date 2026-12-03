@@ -11,12 +11,6 @@
       "rule": "fms/deep-import",
       "from": "account-gateway/lifecycle",
       "to": "account-gateway",
-      "count": 2
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "account-gateway/limits",
-      "to": "account-gateway",
       "count": 1
     },
     {
@@ -34,12 +28,6 @@
     {
       "rule": "fms/layer-direction",
       "from": "account-gateway/lifecycle",
-      "to": "account-gateway",
-      "count": 2
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "account-gateway/limits",
       "to": "account-gateway",
       "count": 1
     },

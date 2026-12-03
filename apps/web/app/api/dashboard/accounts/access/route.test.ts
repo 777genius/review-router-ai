@@ -24,7 +24,7 @@ vi.mock(
   }),
 );
 vi.mock(
-  "../../../../../src/features/account-gateway/features/lifecycle/adapters/server/account-lifecycle-composition",
+  "../../../../../src/features/account-gateway/adapters/server/account-lifecycle-composition",
   () => ({
     productionAccountLifecycle: async () => ({
       read: async () => ({

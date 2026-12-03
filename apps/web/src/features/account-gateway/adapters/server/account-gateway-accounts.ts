@@ -80,14 +80,16 @@ import type {
 import {
   createAccountLimitsService,
   type AccountLimitsService,
-  accountLimitsReader,
-  accountLimitsRefresher,
 } from "../../features/limits/server";
 import {
   connectionProfiles,
   configuredSubscriptionProfiles,
   operationCompletion,
 } from "./account-connection-catalog";
+import {
+  accountLimitsReader,
+  accountLimitsRefresher,
+} from "./account-limits-composition";
 
 // This module is imported at runtime only by RSC/server actions. Client imports are type-only.
 type Authority = { workspaceId: string; actor: WorkspaceAccountActor };

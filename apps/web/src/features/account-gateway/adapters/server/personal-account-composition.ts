@@ -9,11 +9,7 @@ import {
   gatewayAPIKeyProviderKinds,
   type AccountProfileView,
 } from "../../../provider-catalog/public";
-import {
-  createAccountLimitsService,
-  accountLimitsReader,
-  accountLimitsRefresher,
-} from "../../features/limits/server";
+import { createAccountLimitsService } from "../../features/limits/server";
 import { createAccountMetadataService } from "../../../account-metadata/server";
 import type { AccountInventoryRead } from "./account-inventory-enrichment";
 import { accountMetadataReader } from "../../../account-metadata/server";
@@ -65,6 +61,10 @@ import {
   PrismaRateLimitStore,
 } from "@reviewrouter/features-rate-limits";
 import { z } from "zod";
+import {
+  accountLimitsReader,
+  accountLimitsRefresher,
+} from "./account-limits-composition";
 
 type AccountAuthorizationDatabase = Pick<
   ReturnType<typeof getPrisma>,

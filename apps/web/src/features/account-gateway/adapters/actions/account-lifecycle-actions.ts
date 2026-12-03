@@ -2,8 +2,8 @@
 import { z } from "zod";
 import { ProviderAccountError } from "@reviewrouter/features-provider-accounts";
 import { productionPersonalAccounts } from "../server/personal-account-composition";
-import { productionAccountLifecycle } from "../../features/lifecycle/server";
 import type { AccountLifecycleRequest } from "../../features/lifecycle/public";
+import { productionAccountLifecycle } from "../server/account-lifecycle-composition";
 async function invoke<T>(
   context: string,
   workspaceId: string,

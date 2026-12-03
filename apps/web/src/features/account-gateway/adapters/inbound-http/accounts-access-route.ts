@@ -1,8 +1,8 @@
 import { z } from "zod";
 import * as c from "@agent-teams/account-gateway/contracts";
 import { productionPersonalAccounts } from "../server/personal-account-composition";
-import { productionAccountLifecycle } from "../../features/lifecycle/server";
 import { ProviderAccountError } from "@reviewrouter/features-provider-accounts";
+import { productionAccountLifecycle } from "../server/account-lifecycle-composition";
 
 const reference = z
   .string()

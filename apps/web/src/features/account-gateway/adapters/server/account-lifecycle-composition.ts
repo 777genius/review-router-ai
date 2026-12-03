@@ -11,15 +11,17 @@ import {
   PrismaProviderAccountRepository,
   reconcileWorkspaceBindingFences,
 } from "@reviewrouter/features-provider-accounts";
-import { getDashboardSignedInActor } from "../../../../../workspace-access/server";
-import { getPrisma } from "../../../../../../platform/database/prisma";
+import { getDashboardSignedInActor } from "../../../workspace-access/server";
+import { getPrisma } from "../../../../platform/database/prisma";
 import {
   accountGatewayUserOwnerRef,
   accountGatewayWorkspaceOwnerRef,
   accountGatewayProfilesConfiguration,
-} from "../../../../adapters/server/account-gateway-accounts";
-import { createAccountLifecycleGateway } from "./account-lifecycle-gateway";
-import { createAccountLifecycleService } from "./account-lifecycle";
+} from "./account-gateway-accounts";
+import {
+  createAccountLifecycleGateway,
+  createAccountLifecycleService,
+} from "../../features/lifecycle/server";
 
 export async function productionAccountLifecycle(workspaceId: string) {
   c.reference.parse(workspaceId);

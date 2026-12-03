@@ -2695,9 +2695,9 @@
     },
     "src/server/account-lifecycle-composition.ts": {
       "feature": "account-gateway",
-      "sub": "lifecycle",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/lifecycle/adapters/server/account-lifecycle-composition.ts"
+      "target": "src/features/account-gateway/adapters/server/account-lifecycle-composition.ts"
     },
     "src/server/account-lifecycle-gateway.ts": {
       "feature": "account-gateway",
@@ -2719,9 +2719,9 @@
     },
     "src/server/account-limits-composition.ts": {
       "feature": "account-gateway",
-      "sub": "limits",
+      "sub": null,
       "kind": "module",
-      "target": "src/features/account-gateway/features/limits/adapters/server/account-limits-composition.ts"
+      "target": "src/features/account-gateway/adapters/server/account-limits-composition.ts"
     },
     "src/server/account-limits-service.ts": {
       "feature": "account-gateway",
@@ -4704,9 +4704,9 @@
     },
     "src/server/account-limits-composition.test.ts": {
       "feature": "account-gateway",
-      "sub": "limits",
+      "sub": null,
       "kind": "test",
-      "target": "src/features/account-gateway/features/limits/adapters/server/account-limits-composition.test.ts",
+      "target": "src/features/account-gateway/adapters/server/account-limits-composition.test.ts",
       "testHow": "stem"
     },
     "src/server/account-limits-service.test.ts": {
