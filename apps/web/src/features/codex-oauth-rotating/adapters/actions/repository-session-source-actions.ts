@@ -49,8 +49,8 @@ import { assertRepositoryVisibleToGitHubApp } from "../../../provider-setup/appl
 import {
   changeHostedRepositorySessionSource,
   type HostedSessionSource,
-} from "../../../hosted-account-pool/adapters/server/hosted-pool-dashboard";
-import { createHostedPoolDashboardMutationDependencies } from "../../../hosted-account-pool/adapters/server/hosted-pool-dashboard-dependencies";
+  createHostedPoolDashboardMutationDependencies,
+} from "../../../hosted-account-pool/server";
 import {
   loadResolvedReviewRuntime,
   resolveCodexWorkflowSecretNamespace,

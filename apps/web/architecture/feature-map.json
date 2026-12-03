@@ -5788,6 +5788,18 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/dashboard-shell/ui.ts"
+    },
+    "src/features/hosted-account-pool/server.ts": {
+      "feature": "hosted-account-pool",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/hosted-account-pool/server.ts"
+    },
+    "src/features/hosted-account-pool/ui.ts": {
+      "feature": "hosted-account-pool",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/hosted-account-pool/ui.ts"
     }
   }
 }

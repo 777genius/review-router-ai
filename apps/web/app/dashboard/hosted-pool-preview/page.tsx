@@ -1,7 +1,7 @@
 import type React from "react";
 import type { Metadata } from "next";
 import { createNoIndexPageMetadata } from "../../../src/features/site-identity/public";
-import { HostedPoolPreviewPage } from "../../../src/features/hosted-account-pool/interface/components/hosted-pool-preview-page";
+import { HostedPoolPreviewPage } from "../../../src/features/hosted-account-pool/ui";
 
 export const dynamic = "force-dynamic";
 

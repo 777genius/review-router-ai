@@ -23,7 +23,7 @@ import {
 import {
   isHostedWorkspacePoolSessionReady,
   type HostedPoolRepositoryView,
-} from "../../../hosted-account-pool/adapters/server/hosted-pool-dashboard";
+} from "../../../hosted-account-pool/server";
 import {
   gatewayReviewV2AuthorizationState,
   type GatewayReviewV2RepositoryReadiness,

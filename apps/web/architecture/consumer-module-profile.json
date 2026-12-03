@@ -229,6 +229,10 @@
     },
     {
       "from": "codex-oauth-rotating",
+      "to": "hosted-account-pool"
+    },
+    {
+      "from": "codex-oauth-rotating",
       "to": "provider-setup"
     },
     {

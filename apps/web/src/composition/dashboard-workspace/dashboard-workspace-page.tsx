@@ -244,8 +244,8 @@ import type { RepositoryScanSnapshot } from "../../features/repository/public";
 import {
   HostedPoolSettingsPanel,
   RepositorySessionSourceSelector,
-} from "../../features/hosted-account-pool/interface/components/hosted-pool-settings";
-import { loadHostedPoolDashboardView } from "../../features/hosted-account-pool/adapters/server/hosted-pool-dashboard";
+} from "../../features/hosted-account-pool/ui";
+import { loadHostedPoolDashboardView } from "../../features/hosted-account-pool/server";
 import { buildInstallationSettingsUrl } from "../../features/source-connections/public";
 import { isProviderSecretCheckError } from "../../features/provider-setup/application/provider-secret-check-errors";
 import {
