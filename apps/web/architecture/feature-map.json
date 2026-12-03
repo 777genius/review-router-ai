@@ -6328,6 +6328,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/review-skills/interface/components/skill-catalog-result.tsx"
+    },
+    "src/features/codex-oauth-rotating/adapters/server/setup-pull-request-merge-status.ts": {
+      "feature": "codex-oauth-rotating",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/codex-oauth-rotating/adapters/server/setup-pull-request-merge-status.ts"
     }
   }
 }
