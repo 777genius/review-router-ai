@@ -6154,6 +6154,24 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/repository/interface/components/repository-setup-progress-steps.tsx"
+    },
+    "src/features/memory/interface/components/memory-change-dialog.tsx": {
+      "feature": "memory",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/memory/interface/components/memory-change-dialog.tsx"
+    },
+    "src/features/memory/interface/components/memory-notice.tsx": {
+      "feature": "memory",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/memory/interface/components/memory-notice.tsx"
+    },
+    "src/features/memory/application/memory-date-label.ts": {
+      "feature": "memory",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/memory/application/memory-date-label.ts"
     }
   }
 }
