@@ -1897,12 +1897,6 @@
       "kind": "module",
       "target": "src/features/provider-catalog/application/subscription-profiles.ts"
     },
-    "src/features/auth/application/csv-env.ts": {
-      "feature": "auth",
-      "sub": null,
-      "kind": "module",
-      "target": "src/features/auth/application/csv-env.ts"
-    },
     "src/features/auth/interface/components/sign-in-page.tsx": {
       "feature": "auth",
       "sub": null,

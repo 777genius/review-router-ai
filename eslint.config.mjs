@@ -6,8 +6,7 @@ import { configs as syntaxConfigs } from "stack-toolchain/eslint-syntax";
 // file, and raise it only with a reason in the PR description.
 // See ai-docs/architecture/83-file-size-governance.md.
 const webMaxLines = 600;
-const webMaxLinesCeilings = {
-};
+const webMaxLinesCeilings = {};
 
 export default [
   {
