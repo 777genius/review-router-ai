@@ -57,11 +57,11 @@ export interface OwnedProcessStopFacts {
 }
 
 class OwnedProcessStopError extends Error {
-  constructor(
-    message: string,
-    readonly facts: OwnedProcessStopFacts,
-  ) {
+  readonly facts: OwnedProcessStopFacts;
+
+  constructor(message: string, facts: OwnedProcessStopFacts) {
     super(message);
+    this.facts = facts;
   }
 }
 
