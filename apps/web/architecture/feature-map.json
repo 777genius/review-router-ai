@@ -1967,6 +1967,48 @@
       "kind": "module",
       "target": "src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard-dependencies.ts"
     },
+    "src/features/marketing/interface/components/compare-page.tsx": {
+      "feature": "marketing",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/marketing/interface/components/compare-page.tsx"
+    },
+    "src/features/marketing/interface/components/fair-use-page.tsx": {
+      "feature": "marketing",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/marketing/interface/components/fair-use-page.tsx"
+    },
+    "src/features/marketing/interface/components/getting-started-page.tsx": {
+      "feature": "marketing",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/marketing/interface/components/getting-started-page.tsx"
+    },
+    "src/features/marketing/interface/components/home-page.tsx": {
+      "feature": "marketing",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/marketing/interface/components/home-page.tsx"
+    },
+    "src/features/marketing/interface/components/providers-page.tsx": {
+      "feature": "marketing",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/marketing/interface/components/providers-page.tsx"
+    },
+    "src/features/marketing/interface/components/security-page.tsx": {
+      "feature": "marketing",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/marketing/interface/components/security-page.tsx"
+    },
+    "src/features/marketing/interface/components/support-page.tsx": {
+      "feature": "marketing",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/marketing/interface/components/support-page.tsx"
+    },
     "src/features/memory/adapters/actions/memory-item-actions.ts": {
       "feature": "memory",
       "sub": null,

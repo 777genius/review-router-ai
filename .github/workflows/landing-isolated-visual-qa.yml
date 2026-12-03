@@ -5,7 +5,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - ".github/workflows/landing-isolated-visual-qa.yml"
-      - "apps/web/src/features/marketing/interface/**"
+      - "apps/web/src/features/marketing/interface/components/home-*"
       - "apps/web/app/page.tsx"
       - "apps/web/app/layout.tsx"
       - "apps/web/src/features/site-chrome/interface/components/primary-nav.tsx"

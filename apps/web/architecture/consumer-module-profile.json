@@ -324,6 +324,10 @@
       "to": "workflow-provisioning"
     },
     {
+      "from": "marketing",
+      "to": "workspace-access"
+    },
+    {
       "from": "memory",
       "to": "dashboard-mutations"
     },
