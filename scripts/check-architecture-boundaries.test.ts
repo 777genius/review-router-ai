@@ -461,6 +461,16 @@ describe("account metadata host seams", () => {
       /account metadata host must use only/,
     );
   });
+  it.each(["service", "sdk-reader"])(
+    "fails closed when the %s host seam is missing",
+    (kind) => {
+      const root = createFixture("export type Investigation = string;\n");
+      rmSync(join(root, `apps/web/src/server/account-metadata-${kind}.ts`));
+      expect(() => runChecker(root)).toThrow(
+        /account metadata host seam file is missing/,
+      );
+    },
+  );
 });
 
 describe("nested feature layer coverage", () => {
@@ -1424,6 +1434,17 @@ function createFixture(
     root,
     "packages/features/review-investigations/src/domain/review-investigation.ts",
     domainSource,
+  );
+  // The account metadata host seam check fails closed on missing files.
+  writeFile(
+    root,
+    "apps/web/src/server/account-metadata-service.ts",
+    'import { createAccountMetadata } from "@reviewrouter/features-provider-accounts/account-metadata/composition";\n',
+  );
+  writeFile(
+    root,
+    "apps/web/src/server/account-metadata-sdk-reader.ts",
+    'import { createManagementClient } from "@agent-teams/account-gateway/http";\n',
   );
   return root;
 }
