@@ -15,10 +15,8 @@ import type { ProviderAuthMode } from "@reviewrouter/features-review-providers";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ProviderSetupDialog } from "../../../provider-setup/interface/components/provider-setup-dialog";
 import { checkProviderRepositorySecretClientAction } from "../../../provider-setup/adapters/actions/provider-secret-check-actions";
-import {
-  confirmSetupPullRequestMergedClientAction,
-  createSetupPullRequestClientAction,
-} from "../../../../../app/dashboard/actions";
+import { confirmSetupPullRequestMergedClientAction } from "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions";
+import { createSetupPullRequestClientAction } from "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-actions";
 import { RepositorySetupProgressPanel } from "./repository-setup-progress-panel";
 import { DashboardActionForm } from "../../../dashboard-mutations/interface/components/dashboard-action-form";
 import {
@@ -49,10 +47,18 @@ vi.mock(
     })),
   }),
 );
-vi.mock("../../../../../app/dashboard/actions", () => ({
-  confirmSetupPullRequestMergedClientAction: vi.fn(),
-  createSetupPullRequestClientAction: vi.fn(),
-}));
+vi.mock(
+  "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions",
+  () => ({
+    confirmSetupPullRequestMergedClientAction: vi.fn(),
+  }),
+);
+vi.mock(
+  "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-actions",
+  () => ({
+    createSetupPullRequestClientAction: vi.fn(),
+  }),
+);
 
 vi.mock(
   "../../../provider-setup/adapters/actions/provider-setup-actions",

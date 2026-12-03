@@ -10,10 +10,8 @@ import { dashboardErrorText } from "../../../dashboard-mutations/application/das
 import { dashboardNoticeText } from "../../../dashboard-mutations/application/dashboard-notice-copy";
 import { repositoryAccessErrorPresentation } from "../../../dashboard-mutations/application/dashboard-repository-access-copy";
 import { repositoryWorkflowUpdateCopy } from "../../application/repository-setup-copy";
-import {
-  confirmSetupPullRequestMergedClientAction,
-  createSetupPullRequestClientAction,
-} from "../../../../../app/dashboard/actions";
+import { confirmSetupPullRequestMergedClientAction } from "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions";
+import { createSetupPullRequestClientAction } from "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-actions";
 
 type SetupActionToast = {
   readonly key: number;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compileProductionDeclarations } from "./actions-hosted-workflow-recovery.test-support";
+import { compileProductionDeclarations } from "./hosted-workflow-recovery.test-support.ts";
 
 function evaluate(
   source: string,

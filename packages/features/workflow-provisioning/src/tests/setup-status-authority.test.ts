@@ -44,13 +44,12 @@ describe("workflow provisioning setup-status authority", () => {
       .filter(
         (path) =>
           /(?:^|\/)adapters\/actions\/[^/]+\.ts$/u.test(path) &&
-          !path.endsWith(".test.ts"),
+          !/\.test(?:-support)?\.ts$/u.test(path),
       );
     expect(actionModules.length).toBeGreaterThan(0);
     const sources = [
       "../infrastructure/prisma/prisma-workflow-provisioning-repository.ts",
       "../../../../../apps/api/src/github/prisma-setup-pull-request-merge-handler.ts",
-      "../../../../../apps/web/app/dashboard/actions.ts",
       ...[
         ...actionModules,
         "codex-oauth-rotating/adapters/server/dashboard-setup-provisioning.ts",

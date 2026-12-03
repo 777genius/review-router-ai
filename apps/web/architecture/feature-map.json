@@ -104,10 +104,7 @@
   "subFeatures": {
     "account-gateway": ["personal", "limits", "lifecycle", "native"]
   },
-  "splitHubs": [
-    "app/dashboard/actions.ts",
-    "app/dashboard/dashboard-workspace-page.tsx"
-  ],
+  "splitHubs": ["app/dashboard/dashboard-workspace-page.tsx"],
   "resolutions": [
     {
       "edge": "src/server/account-usage.ts -> src/server/dashboard-provider-selections.ts",
@@ -143,6 +140,11 @@
       "edge": "repository (repository-policy-editor.tsx, dashboard-org-ruleset-card.tsx) -> provider-setup/adapters/actions/{review-config-actions,org-ruleset-actions}.ts",
       "phase": 3,
       "action": "the review-config and org-ruleset server actions moved out of the actions.ts hub need provider-setup server code (dashboard-provider-selections, dashboard-github-verification), so they live in provider-setup while their forms stay in repository; the edge was hidden in the hub before phase 1b. Move the shared provider selection and organization plan checks below repository and the actions into repository, or let the workspace composition pass the actions to the forms"
+    },
+    {
+      "edge": "repository (repository-setup-action-button.tsx, repository-setup-status-refresher.tsx) -> codex-oauth-rotating/adapters/actions/setup-pull-request{,-merge}-actions.ts",
+      "phase": 3,
+      "action": "the setup pull request actions moved out of the actions.ts hub need codex-oauth-rotating and provider-setup server code (runtime migration, namespace activation, writer schema policy, review-configuration validation), so they live in codex-oauth-rotating while the setup panel stays in repository; the edge was hidden in the hub before phase 1b. Move the setup provisioning core below repository (workflow-provisioning) with the Codex-specific steps injected, or let the workspace composition pass the actions to the panel"
     }
   ],
   "entries": {
@@ -642,12 +644,6 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/account-gateway/application/accounts-grid.ts"
-    },
-    "app/dashboard/actions.ts": {
-      "feature": "SPLIT",
-      "sub": null,
-      "kind": "split-hub",
-      "target": null
     },
     "app/dashboard/choose-for-reviews-link.tsx": {
       "feature": "account-gateway",
@@ -1892,6 +1888,30 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/auth/application/csv-env.ts"
+    },
+    "src/features/codex-oauth-rotating/adapters/actions/provider-secret-setup-actions.ts": {
+      "feature": "codex-oauth-rotating",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/codex-oauth-rotating/adapters/actions/provider-secret-setup-actions.ts"
+    },
+    "src/features/codex-oauth-rotating/adapters/actions/repository-session-source-actions.ts": {
+      "feature": "codex-oauth-rotating",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/codex-oauth-rotating/adapters/actions/repository-session-source-actions.ts"
+    },
+    "src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-actions.ts": {
+      "feature": "codex-oauth-rotating",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-actions.ts"
+    },
+    "src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions.ts": {
+      "feature": "codex-oauth-rotating",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions.ts"
     },
     "src/features/codex-oauth-rotating/adapters/server/dashboard-setup-provisioning.ts": {
       "feature": "codex-oauth-rotating",
@@ -3412,31 +3432,31 @@
       "testHow": "stem"
     },
     "app/dashboard/actions-codex-rotating-contract.test.ts": {
-      "feature": "SPLIT",
+      "feature": "codex-oauth-rotating",
       "sub": null,
       "kind": "test",
-      "target": null,
+      "target": "src/features/codex-oauth-rotating/adapters/actions/codex-rotating-actions-contract.test.ts",
       "testHow": "override"
     },
     "app/dashboard/actions-hosted-workflow-recovery.test-support.test.ts": {
-      "feature": "SPLIT",
+      "feature": "codex-oauth-rotating",
       "sub": null,
       "kind": "test",
-      "target": null,
+      "target": "src/features/codex-oauth-rotating/adapters/actions/hosted-workflow-recovery.test-support.test.ts",
       "testHow": "override"
     },
     "app/dashboard/actions-hosted-workflow-recovery.test-support.ts": {
-      "feature": "SPLIT",
+      "feature": "codex-oauth-rotating",
       "sub": null,
       "kind": "test",
-      "target": null,
+      "target": "src/features/codex-oauth-rotating/adapters/actions/hosted-workflow-recovery.test-support.ts",
       "testHow": "override"
     },
     "app/dashboard/actions-hosted-workflow-recovery.test.ts": {
-      "feature": "SPLIT",
+      "feature": "codex-oauth-rotating",
       "sub": null,
       "kind": "test",
-      "target": null,
+      "target": "src/features/codex-oauth-rotating/adapters/actions/hosted-workflow-recovery.test.ts",
       "testHow": "imports"
     },
     "app/dashboard/actions-memory-pause.test.ts": {
@@ -3447,10 +3467,10 @@
       "testHow": "stem"
     },
     "app/dashboard/actions-workflow-provisioning-recovery.test.ts": {
-      "feature": "SPLIT",
+      "feature": "codex-oauth-rotating",
       "sub": null,
       "kind": "test",
-      "target": null,
+      "target": "src/features/codex-oauth-rotating/adapters/actions/workflow-provisioning-recovery.test.ts",
       "testHow": "imports"
     },
     "app/dashboard/context-tools/context-connection-draft.test.ts": {

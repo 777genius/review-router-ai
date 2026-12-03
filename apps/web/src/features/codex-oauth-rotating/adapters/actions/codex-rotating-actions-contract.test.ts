@@ -5,7 +5,7 @@ describe("dashboard rotating namespace activation contract", () => {
   it("detects rotating providers with the canonical persisted auth mode", () => {
     const source = readFileSync(
       new URL(
-        "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation.ts",
+        "../server/codex-rotating-workflow-activation.ts",
         import.meta.url,
       ),
       "utf8",
@@ -18,7 +18,7 @@ describe("dashboard rotating namespace activation contract", () => {
   it("uses the witness-bound namespace inspector without a latest-claim fallback", () => {
     const source = readFileSync(
       new URL(
-        "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation.ts",
+        "../server/codex-rotating-workflow-activation.ts",
         import.meta.url,
       ),
       "utf8",
@@ -123,21 +123,21 @@ describe("dashboard rotating namespace activation contract", () => {
     const dashboard = readDashboardActions();
     const activation = readFileSync(
       new URL(
-        "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation.ts",
+        "../server/codex-rotating-workflow-activation.ts",
         import.meta.url,
       ),
       "utf8",
     );
     const cli = readFileSync(
       new URL(
-        "../api/codex-rotating/cli/workflow-activate/route.ts",
+        "../../../../../app/api/codex-rotating/cli/workflow-activate/route.ts",
         import.meta.url,
       ),
       "utf8",
     );
     const policy = readFileSync(
       new URL(
-        "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-writer-schema-policy.ts",
+        "../server/codex-rotating-writer-schema-policy.ts",
         import.meta.url,
       ),
       "utf8",
@@ -243,18 +243,17 @@ function sliceBetween(source: string, startAnchor: string, endAnchor: string) {
  * callsite counts stay exhaustive over every dashboard action.
  */
 function readDashboardActions(): string {
-  const features = new URL("../../src/features/", import.meta.url);
+  const features = new URL("../../../", import.meta.url);
   const modules = readdirSync(features, { recursive: true, encoding: "utf8" })
     .map((path) => path.replaceAll("\\", "/"))
     .filter(
       (path) =>
         /(?:^|\/)adapters\/actions\/[^/]+\.ts$/u.test(path) &&
-        !path.endsWith(".test.ts"),
+        !/\.test(?:-support)?\.ts$/u.test(path),
     )
     .sort();
   expect(modules.length).toBeGreaterThan(0);
   return [
-    "../../app/dashboard/actions.ts",
     "codex-oauth-rotating/adapters/server/dashboard-setup-provisioning.ts",
     ...modules,
   ]

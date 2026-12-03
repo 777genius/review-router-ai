@@ -2,7 +2,7 @@ import {
   providerApiAuthModes,
   providerApiDescriptors,
 } from "@reviewrouter/shared";
-import { workspacePolicyFixture } from "../../../../packages/features/review-config/src/tests/current-policy-fixture";
+import { workspacePolicyFixture } from "../../../../../../../packages/features/review-config/src/tests/current-policy-fixture";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 
@@ -29,13 +29,13 @@ const mocks = vi.hoisted(() => ({
   loadApprovedGatewayAgentProfiles: vi.fn(),
 }));
 vi.mock(
-  "../../src/features/account-gateway/adapters/server/gateway-agent-profile-options",
+  "../../../account-gateway/adapters/server/gateway-agent-profile-options",
   () => ({
     loadApprovedGatewayAgentProfiles: mocks.loadApprovedGatewayAgentProfiles,
   }),
 );
 vi.mock(
-  "../../src/features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning",
+  "../../../account-gateway/adapters/server/prisma-gateway-review-v2-provisioning",
   () => ({
     provisionGatewayReviewV2Repository:
       mocks.provisionGatewayReviewV2Repository,
@@ -43,7 +43,7 @@ vi.mock(
 );
 
 vi.mock(
-  "../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness",
+  "../../../workflow-provisioning/adapters/server/workflow-setup-readiness",
   () => ({
     isWorkflowSetupAlreadyCurrent: mocks.isWorkflowSetupAlreadyCurrent,
   }),
@@ -57,17 +57,17 @@ vi.mock("@reviewrouter/features-review-config", async (importOriginal) => ({
   saveRepositoryReviewSettings: mocks.saveRepositoryReviewSettings,
 }));
 vi.mock(
-  "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+  "../../../dashboard-mutations/application/dashboard-action-form-readers",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("../../src/features/dashboard-mutations/application/dashboard-action-form-readers")
+      typeof import("../../../dashboard-mutations/application/dashboard-action-form-readers")
     >()),
     readWorkspaceReviewSettingsForm: mocks.readWorkspaceReviewSettingsForm,
     readRepositoryReviewSettingsForm: mocks.readRepositoryReviewSettingsForm,
   }),
 );
 vi.mock(
-  "../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits",
+  "../../../dashboard-mutations/adapters/server/dashboard-rate-limits",
   () => ({
     createDashboardRateLimitPolicy: () => ({
       assertReviewConfigSaveAllowed: mocks.assertReviewConfigSaveAllowed,
@@ -91,7 +91,7 @@ vi.mock("@reviewrouter/features-entitlements", async (importOriginal) => ({
   PrismaEntitlementRepository: class PrismaEntitlementRepository {},
 }));
 vi.mock(
-  "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  "../../../workspace-access/adapters/server/dashboard-mutations",
   () => ({
     asDashboardGitHubActor: vi.fn(),
     assertDashboardMutationAllowed: mocks.assertDashboardMutationAllowed,
@@ -108,37 +108,34 @@ vi.mock(
     getDashboardWorkspaceScope: vi.fn(),
   }),
 );
-vi.mock("../../src/platform/database/prisma", () => ({
+vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: mocks.getPrisma,
 }));
+vi.mock("../server/codex-rotating-workflow-activation", () => ({
+  activateConfirmedCodexNamespaceAfterWorkflowMerge:
+    mocks.activateConfirmedCodexNamespaceAfterWorkflowMerge,
+}));
 vi.mock(
-  "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation",
-  () => ({
-    activateConfirmedCodexNamespaceAfterWorkflowMerge:
-      mocks.activateConfirmedCodexNamespaceAfterWorkflowMerge,
-  }),
-);
-vi.mock(
-  "../../src/features/hosted-account-pool/adapters/server/hosted-pool-workflow-activation",
+  "../../../hosted-account-pool/adapters/server/hosted-pool-workflow-activation",
   () => ({
     activateConfirmedHostedPoolBindingAfterWorkflowMerge: vi.fn(),
   }),
 );
 vi.mock(
-  "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+  "../../../hosted-account-pool/adapters/server/hosted-pool-dashboard",
   () => ({
     changeHostedRepositorySessionSource:
       mocks.changeHostedRepositorySessionSource,
   }),
 );
 vi.mock(
-  "../../src/features/hosted-account-pool/adapters/server/prisma-hosted-pool-mutations",
+  "../../../hosted-account-pool/adapters/server/prisma-hosted-pool-mutations",
   () => ({
     createPrismaHostedPoolDashboardMutationPort: vi.fn(),
   }),
 );
 vi.mock(
-  "../../src/features/workflow-provisioning/adapters/server/workflow-public-api-url",
+  "../../../workflow-provisioning/adapters/server/workflow-public-api-url",
   () => ({
     resolveWorkflowPublicApiUrl: () => "https://api.reviewrouter.test",
   }),
@@ -155,23 +152,19 @@ import {
 import {
   createProvisioningPrisma,
   initialCandidate,
-} from "../../../../packages/features/workflow-provisioning/src/tests/provisioning-prisma-fixture";
+} from "../../../../../../../packages/features/workflow-provisioning/src/tests/provisioning-prisma-fixture";
 
-import {
-  confirmSetupPullRequestMergedClientAction,
-  setHostedRepositorySessionSourceClientAction,
-  createSetupPullRequestClientAction,
-} from "./actions";
+import { confirmSetupPullRequestMergedClientAction } from "./setup-pull-request-merge-actions";
+import { setHostedRepositorySessionSourceClientAction } from "./repository-session-source-actions";
+import { createSetupPullRequestClientAction } from "./setup-pull-request-actions";
 import {
   saveRepositoryReviewConfigClientAction,
   saveWorkspaceReviewConfigClientAction,
-} from "../../src/features/provider-setup/adapters/actions/review-config-actions";
+} from "../../../provider-setup/adapters/actions/review-config-actions";
 
 const { isWorkflowSetupAlreadyCurrent } = await vi.importActual<
-  typeof import("../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness")
->(
-  "../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness",
-);
+  typeof import("../../../workflow-provisioning/adapters/server/workflow-setup-readiness")
+>("../../../workflow-provisioning/adapters/server/workflow-setup-readiness");
 const { resolveReviewRuntimeEnv: resolveSavedReviewRuntimeEnv } =
   await vi.importActual<typeof import("@reviewrouter/features-review-config")>(
     "@reviewrouter/features-review-config",

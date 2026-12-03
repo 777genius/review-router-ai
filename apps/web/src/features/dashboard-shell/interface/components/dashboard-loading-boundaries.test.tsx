@@ -242,9 +242,12 @@ vi.mock(
     removeHostedPoolAccountClientAction: vi.fn(),
   }),
 );
-vi.mock("../../../../../app/dashboard/actions", () => ({
-  setHostedRepositorySessionSourceClientAction: vi.fn(),
-}));
+vi.mock(
+  "../../../codex-oauth-rotating/adapters/actions/repository-session-source-actions",
+  () => ({
+    setHostedRepositorySessionSourceClientAction: vi.fn(),
+  }),
+);
 vi.mock(
   "../../../repository/adapters/actions/repository-access-actions",
   () => ({
@@ -275,6 +278,18 @@ vi.mock(
     clearRepositoryReviewConfigClientAction: vi.fn(),
     saveRepositoryReviewConfigClientAction: vi.fn(),
     saveWorkspaceReviewConfigClientAction: vi.fn(),
+  }),
+);
+vi.mock(
+  "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions",
+  () => ({
+    confirmSetupPullRequestMergedClientAction: vi.fn(),
+  }),
+);
+vi.mock(
+  "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-actions",
+  () => ({
+    createSetupPullRequestClientAction: vi.fn(),
   }),
 );
 vi.mock("../../../../platform/database/prisma", () => ({

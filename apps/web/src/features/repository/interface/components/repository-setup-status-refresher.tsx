@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { confirmSetupPullRequestMergedClientAction } from "../../../../../app/dashboard/actions";
+import { confirmSetupPullRequestMergedClientAction } from "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions";
 import { setupPullRequestMergedEvent } from "../../application/repository-setup-optimistic-events";
 
 export function RepositorySetupStatusRefresher({

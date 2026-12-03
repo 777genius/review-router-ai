@@ -128,7 +128,7 @@ import {
 } from "../../src/features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning";
 import { refreshRepositoryAccessClientAction } from "../../src/features/repository/adapters/actions/repository-access-actions";
 import { retryOutboxEventClientAction } from "../../src/features/repository/adapters/actions/outbox-retry-actions";
-import { setHostedRepositorySessionSourceClientAction } from "./actions";
+import { setHostedRepositorySessionSourceClientAction } from "../../src/features/codex-oauth-rotating/adapters/actions/repository-session-source-actions";
 import {
   importHostedPoolAccountClientAction,
   pollHostedPoolDeviceLoginClientAction,

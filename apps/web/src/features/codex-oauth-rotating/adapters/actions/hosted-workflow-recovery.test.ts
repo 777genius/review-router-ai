@@ -2,7 +2,7 @@ import {
   providerProfileFixture,
   providerProfileRowFixture,
   workspacePolicyFixture,
-} from "../../../../packages/features/review-config/src/tests/current-policy-fixture";
+} from "../../../../../../../packages/features/review-config/src/tests/current-policy-fixture";
 import { createHash } from "node:crypto";
 import {
   canonicalJson,
@@ -34,9 +34,9 @@ import {
 import {
   createProvisioningPrisma,
   initialCandidate,
-} from "../../../../packages/features/workflow-provisioning/src/tests/provisioning-prisma-fixture";
+} from "../../../../../../../packages/features/workflow-provisioning/src/tests/provisioning-prisma-fixture";
 
-import { WorkflowGitHubFixture } from "../../../../packages/features/workflow-provisioning/src/tests/workflow-github-fixture";
+import { WorkflowGitHubFixture } from "../../../../../../../packages/features/workflow-provisioning/src/tests/workflow-github-fixture";
 
 const mocks = vi.hoisted(() => ({
   getPrisma: vi.fn(),
@@ -55,11 +55,11 @@ const mocks = vi.hoisted(() => ({
   gatewayProvisioning: vi.fn(),
 }));
 vi.mock(
-  "../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness",
+  "../../../workflow-provisioning/adapters/server/workflow-setup-readiness",
   async (original) => {
     const actual =
       await original<
-        typeof import("../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness")
+        typeof import("../../../workflow-provisioning/adapters/server/workflow-setup-readiness")
       >();
     return {
       ...actual,
@@ -72,7 +72,7 @@ vi.mock(
 // The source-fence composition fixture stops at the Gateway authority adapter.
 // Its actual policies/registry/dispatch capabilities have their own fixtures.
 vi.mock(
-  "../../src/features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning",
+  "../../../account-gateway/adapters/server/prisma-gateway-review-v2-provisioning",
   () => ({
     provisionGatewayReviewV2Repository: mocks.gatewayProvisioning,
   }),
@@ -80,10 +80,10 @@ vi.mock(
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock(
-  "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
+  "../../../hosted-account-pool/adapters/server/hosted-pool-dashboard",
   () => ({}),
 );
-vi.mock("../../src/platform/database/prisma", () => ({
+vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: mocks.getPrisma,
   getCodexEffectAuthorityPrisma: mocks.getPrisma,
 }));
@@ -110,7 +110,7 @@ vi.mock("@reviewrouter/features-entitlements", async (original) => ({
   PrismaEntitlementRepository: class {},
 }));
 vi.mock(
-  "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  "../../../workspace-access/adapters/server/dashboard-mutations",
   () => ({
     assertDashboardRepositoryMutationAllowed: async () => ({
       actor: "fake:maintainer",
@@ -119,22 +119,19 @@ vi.mock(
     dashboardMutationAccessAuditMetadata: () => ({}),
   }),
 );
-vi.mock(
-  "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation",
-  async (original) => {
-    const actual =
-      await original<
-        typeof import("../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation")
-      >();
-    mocks.activateCodex.mockImplementation(
-      actual.activateConfirmedCodexNamespaceAfterWorkflowMerge,
-    );
-    return {
-      ...actual,
-      activateConfirmedCodexNamespaceAfterWorkflowMerge: mocks.activateCodex,
-    };
-  },
-);
+vi.mock("../server/codex-rotating-workflow-activation", async (original) => {
+  const actual =
+    await original<
+      typeof import("../server/codex-rotating-workflow-activation")
+    >();
+  mocks.activateCodex.mockImplementation(
+    actual.activateConfirmedCodexNamespaceAfterWorkflowMerge,
+  );
+  return {
+    ...actual,
+    activateConfirmedCodexNamespaceAfterWorkflowMerge: mocks.activateCodex,
+  };
+});
 // Run the production ledger/use cases; stop at the namespace persistence port.
 // Generation and provider-transaction qualification belong to the downstream DB lane.
 vi.mock(
@@ -157,18 +154,18 @@ vi.mock(
 // account, credential or KMS adapters. Only that construction boundary is fake;
 // the dashboard method, use case, Prisma adapters and configuration writes run.
 vi.mock(
-  "../../src/features/hosted-account-pool/adapters/server/prisma-hosted-pool-mutations",
+  "../../../hosted-account-pool/adapters/server/prisma-hosted-pool-mutations",
   async () => {
     const { readFileSync } = await import("node:fs");
     const { compileProductionDeclarations } =
-      await import("./actions-hosted-workflow-recovery.test-support");
+      await import("./hosted-workflow-recovery.test-support.ts");
     const configuration = await import("@reviewrouter/features-review-config");
     const { switchRepositoryConfigurationAuthMode } =
       await import("@reviewrouter/features-workflow-provisioning/composition");
     const identifiers =
-      await import("../../../../packages/features/hosted-account-pool/src/domain/identifiers");
+      await import("../../../../../../../packages/features/hosted-account-pool/src/domain/identifiers");
     const useCase =
-      await import("../../../../packages/features/hosted-account-pool/src/application/use-cases/switch-repository-auth-mode");
+      await import("../../../../../../../packages/features/hosted-account-pool/src/application/use-cases/switch-repository-auth-mode");
     function evaluate(
       source: string,
       dependencies: Record<string, unknown>,
@@ -187,7 +184,7 @@ vi.mock(
     const adapters = evaluate(
       readFileSync(
         new URL(
-          "../../../../packages/features/hosted-account-pool/src/infrastructure/prisma/prisma-hosted-account-pool-adapters.ts",
+          "../../../../../../../packages/features/hosted-account-pool/src/infrastructure/prisma/prisma-hosted-account-pool-adapters.ts",
           import.meta.url,
         ),
         "utf8",
@@ -206,7 +203,7 @@ vi.mock(
     );
     const source = readFileSync(
       new URL(
-        "../../src/features/hosted-account-pool/adapters/server/prisma-hosted-pool-mutations.ts",
+        "../../../hosted-account-pool/adapters/server/prisma-hosted-pool-mutations.ts",
         import.meta.url,
       ),
       "utf8",
@@ -254,7 +251,7 @@ vi.mock(
 );
 import { fingerprintDatabaseRecoveryWitness } from "@reviewrouter/features-provider-setup";
 
-import { confirmSetupPullRequestMergedClientAction } from "./actions";
+import { confirmSetupPullRequestMergedClientAction } from "./setup-pull-request-merge-actions";
 
 const { resolveReviewRuntimeEnv: resolveSavedReviewRuntimeEnv } =
   await vi.importActual<typeof import("@reviewrouter/features-review-config")>(
@@ -262,10 +259,8 @@ const { resolveReviewRuntimeEnv: resolveSavedReviewRuntimeEnv } =
   );
 const { isWorkflowSetupAlreadyCurrent: checkWorkflowReadiness } =
   await vi.importActual<
-    typeof import("../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness")
-  >(
-    "../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness",
-  );
+    typeof import("../../../workflow-provisioning/adapters/server/workflow-setup-readiness")
+  >("../../../workflow-provisioning/adapters/server/workflow-setup-readiness");
 
 const actionRef = `777genius/review-router@${"a".repeat(40)}`;
 const commitSha = "d".repeat(40);
@@ -1328,7 +1323,7 @@ describe("hosted setup recovery composition", () => {
     mocks.gatewayProvisioning.mockImplementation(
       async (
         input: Parameters<
-          typeof import("../../src/features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning").provisionGatewayReviewV2Repository
+          typeof import("../../../account-gateway/adapters/server/prisma-gateway-review-v2-provisioning").provisionGatewayReviewV2Repository
         >[0],
       ) => {
         await input.assertCurrentSetupAndSource();
