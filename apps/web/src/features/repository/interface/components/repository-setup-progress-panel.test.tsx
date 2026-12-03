@@ -14,8 +14,8 @@ import type { ProviderSecretSetupGuidance } from "@reviewrouter/features-provide
 import type { ProviderAuthMode } from "@reviewrouter/features-review-providers";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ProviderSetupDialog } from "../../../provider-setup/interface/components/provider-setup-dialog";
+import { checkProviderRepositorySecretClientAction } from "../../../provider-setup/adapters/actions/provider-secret-check-actions";
 import {
-  checkProviderRepositorySecretClientAction,
   confirmSetupPullRequestMergedClientAction,
   createSetupPullRequestClientAction,
 } from "../../../../../app/dashboard/actions";
@@ -41,10 +41,15 @@ vi.mock("sonner", () => ({
   },
 }));
 
+vi.mock(
+  "../../../provider-setup/adapters/actions/provider-secret-check-actions",
+  () => ({
+    checkProviderRepositorySecretClientAction: vi.fn(async () => ({
+      status: "missing",
+    })),
+  }),
+);
 vi.mock("../../../../../app/dashboard/actions", () => ({
-  checkProviderRepositorySecretClientAction: vi.fn(async () => ({
-    status: "missing",
-  })),
   confirmSetupPullRequestMergedClientAction: vi.fn(),
   createSetupPullRequestClientAction: vi.fn(),
 }));

@@ -138,6 +138,11 @@
       "edge": "dashboard-mutations (dashboard-error-copy.ts, dashboard-action-form.tsx) -> repository/application/dashboard-repository-access-copy.ts",
       "phase": "1b",
       "action": "move dashboard-repository-access-copy.ts into dashboard-mutations: the dashboard-copy hub was its only importer, and the dashboard error copy for repository_access_* codes needs it"
+    },
+    {
+      "edge": "repository (repository-policy-editor.tsx, dashboard-org-ruleset-card.tsx) -> provider-setup/adapters/actions/{review-config-actions,org-ruleset-actions}.ts",
+      "phase": 3,
+      "action": "the review-config and org-ruleset server actions moved out of the actions.ts hub need provider-setup server code (dashboard-provider-selections, dashboard-github-verification), so they live in provider-setup while their forms stay in repository; the edge was hidden in the hub before phase 1b. Move the shared provider selection and organization plan checks below repository and the actions into repository, or let the workspace composition pass the actions to the forms"
     }
   ],
   "entries": {
@@ -2001,6 +2006,24 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/account-gateway/application/account-model-catalog-freshness.ts"
+    },
+    "src/features/provider-setup/adapters/actions/org-ruleset-actions.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/adapters/actions/org-ruleset-actions.ts"
+    },
+    "src/features/provider-setup/adapters/actions/provider-secret-check-actions.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/adapters/actions/provider-secret-check-actions.ts"
+    },
+    "src/features/provider-setup/adapters/actions/review-config-actions.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/adapters/actions/review-config-actions.ts"
     },
     "src/features/provider-setup/api-key-storage.ts": {
       "feature": "provider-catalog",

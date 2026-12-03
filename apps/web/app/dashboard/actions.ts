@@ -40,23 +40,11 @@ import {
   validateAccountGatewayActionRef,
   reviewRouterWorkflowContract,
 } from "@reviewrouter/features-workflow-provisioning";
-import {
-  providerApiConfigurationMode,
-  saveRepositoryReviewSettings,
-  saveWorkspaceReviewSettings,
-  type RepositoryReviewSettings,
-} from "@reviewrouter/features-review-config";
+import { providerApiConfigurationMode } from "@reviewrouter/features-review-config";
 import { contextToolsWorkflowSecrets } from "../../src/features/context-tools/adapters/server/context-tools";
 import { revalidatePath } from "next/cache";
 import { recordAuditEvent } from "@reviewrouter/features-audit-log";
 import { PrismaAuditLogRepository } from "@reviewrouter/features-audit-log/composition";
-import {
-  OctokitOrgRulesetSetupGateway,
-  PrismaOrgRulesetProvisioningRepository,
-  requestOrgRulesetProvisioning,
-  type OrgRulesetEnforcement,
-  type OrgRulesetScope,
-} from "@reviewrouter/features-org-ruleset-provisioning";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import { resolveApprovedSecretsRuntimeActionRef } from "../../src/features/workflow-provisioning/adapters/server/workflow-provisioning/approved-secrets-action-ref";
 import {
@@ -83,8 +71,6 @@ import {
 } from "@reviewrouter/features-provider-setup";
 import { PostgresLeaseLock } from "@reviewrouter/platform-locks";
 import {
-  assertDashboardMutationAllowed,
-  assertDashboardRepositoryConfigMutationAllowed,
   assertDashboardRepositoryMutationAllowed,
   createGitHubAppInstallationOctokit,
   createGitHubUserOctokit,
@@ -93,7 +79,6 @@ import {
 import { createDashboardRateLimitPolicy } from "../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits";
 import {
   assertDashboardEntitlement,
-  assertGatewayReviewActorUnchanged,
   assertRepositoryConfigMutable,
   loadDashboardRepository,
 } from "../../src/features/repository/adapters/server/dashboard-repository-guards";
@@ -110,17 +95,13 @@ import { activateConfirmedHostedPoolBindingAfterWorkflowMerge } from "../../src/
 import { PrismaCodexRotatingSetupReadiness } from "@reviewrouter/features-provider-setup/composition";
 import { createCodexRotatingWriterSchemaPolicy } from "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-writer-schema-policy-env";
 import {
-  providerSecretAvailabilityStatusForError,
   providerSecretNamesForAuthMode,
   providerSetupStateForSecretCheckError,
   readFormString,
   readProviderSecretScope,
   readProviderSetupConfirmationMode,
   readProviderSetupSelection,
-  readRepositoryReviewSettingsForm,
-  readReviewPolicyExpectedVersion,
   readWorkflowStyle,
-  readWorkspaceReviewSettingsForm,
   readNonNegativeInteger,
 } from "../../src/features/dashboard-mutations/application/dashboard-action-form-readers";
 import {
@@ -129,9 +110,7 @@ import {
 } from "../../src/features/dashboard-mutations/application/dashboard-error-codes";
 import {
   verifyProviderSecrets,
-  checkProviderSecretAvailability,
   assertRepositoryVisibleToGitHubApp,
-  assertOrgRulesetOrganizationPlanAllowed,
 } from "../../src/features/provider-setup/application/dashboard-github-verification";
 import {
   changeHostedRepositorySessionSource,
@@ -142,12 +121,7 @@ import {
   assertCodexRotatingReviewConfigAllowed,
   assertCodexRotatingProviderSetupAllowed,
 } from "../../src/features/provider-setup/adapters/server/dashboard-review-configuration-validation";
-import {
-  dashboardProviderActor,
-  dashboardRepositoryCapability,
-  dashboardReviewConfigurations,
-  dashboardSelectionDependencies,
-} from "../../src/features/provider-setup/adapters/server/dashboard-provider-selections";
+import { dashboardReviewConfigurations } from "../../src/features/provider-setup/adapters/server/dashboard-provider-selections";
 import { provisionGatewayReviewV2Repository } from "../../src/features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning";
 import { createHostedPoolDashboardMutationDependencies } from "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard-dependencies";
 import {
@@ -163,7 +137,6 @@ import {
 } from "../../src/features/codex-oauth-rotating/adapters/server/dashboard-setup-provisioning";
 import {
   revalidateDashboard,
-  redirectWithParams,
   redirectAfterMutation,
 } from "../../src/features/dashboard-navigation/adapters/server/dashboard-mutation-navigation";
 import { workflowProvisioningOutcomeParams } from "../../src/features/dashboard-mutations/application/workflow-provisioning-outcome-params";
@@ -548,96 +521,6 @@ export async function confirmProviderSecretSetupClientAction(
   const params = await confirmProviderSecretSetupMutation(formData);
 
   return { params };
-}
-
-export async function checkProviderRepositorySecretClientAction(
-  formData: FormData,
-): Promise<{
-  readonly status:
-    | "available_repository"
-    | "available_organization"
-    | "not_available_to_repository"
-    | "missing"
-    | "permission_required"
-    | "unknown";
-}> {
-  const prisma = getPrisma();
-  const workspaceId = readFormString(formData, "workspaceId");
-  const repositoryId = readFormString(formData, "repositoryId");
-  const providerSetup = readProviderSetupSelection(formData);
-  const rotatingCodex =
-    providerSetup.authMode === "codex_subscription_oauth_rotating";
-  const secretNames = rotatingCodex
-    ? []
-    : providerSecretNamesForAuthMode(providerSetup.authMode);
-
-  try {
-    const repository = await loadDashboardRepository({
-      prisma,
-      workspaceId,
-      repositoryId,
-    });
-    assertCodexRotatingProviderSetupAllowed({
-      providerSetup,
-      repositoryFullName: repository.fullName,
-      repositoryVisibility: repository.visibility,
-    });
-    const actor = await assertDashboardRepositoryMutationAllowed(
-      workspaceId,
-      repository,
-    );
-    await assertDashboardEntitlement({
-      prisma,
-      workspaceId,
-      actor: actor.actor,
-      feature: "action_control_plane",
-    });
-
-    if (rotatingCodex) {
-      try {
-        await inspectCodexRotatingSetupReadiness(
-          {
-            workspaceId,
-            repositoryId,
-            githubRepositoryId: repository.githubRepositoryId.toString(),
-            providerInstanceId: `codex-rotating:${repository.githubRepositoryId.toString()}`,
-          },
-          {
-            readiness: new PrismaCodexRotatingSetupReadiness(
-              prisma,
-              requireReviewRouterDatabaseRecoveryWitness(),
-            ),
-          },
-        );
-        return { status: "available_repository" };
-      } catch (error) {
-        if (
-          error instanceof Error &&
-          error.message === "codex_rotating_setup_not_ready"
-        ) {
-          return { status: "missing" };
-        }
-        throw error;
-      }
-    }
-
-    const octokit = await createGitHubAppInstallationOctokit(
-      repository.installation.githubInstallationId.toString(),
-    );
-    await assertRepositoryVisibleToGitHubApp({ octokit, repository });
-
-    return await checkProviderSecretAvailability({
-      octokit,
-      repository,
-      secretNames,
-      allowOrganizationSecrets: actor.accessSource?.source !== "repo_manager",
-    });
-  } catch (error) {
-    const status = providerSecretAvailabilityStatusForError(error);
-    if (status) return { status };
-
-    return { status: "unknown" };
-  }
 }
 
 async function createSetupPullRequestMutation(
@@ -2273,323 +2156,6 @@ async function confirmProviderSecretSetupMutation(
       workspace: workspaceId,
       section: "repositories",
     };
-  }
-
-  return params;
-}
-
-export async function enableOrgRulesetWorkflowAction(
-  formData: FormData,
-): Promise<never> {
-  const params = await enableOrgRulesetWorkflowMutation(formData);
-
-  revalidateDashboard();
-  redirectWithParams(params);
-}
-
-export async function enableOrgRulesetWorkflowClientAction(
-  formData: FormData,
-): Promise<{ readonly params: Record<string, string> }> {
-  const params = await enableOrgRulesetWorkflowMutation(formData);
-
-  return { params };
-}
-
-async function enableOrgRulesetWorkflowMutation(
-  formData: FormData,
-): Promise<Record<string, string>> {
-  const prisma = getPrisma();
-  const workspaceId = readFormString(formData, "workspaceId");
-  const githubInstallationId = readFormString(formData, "githubInstallationId");
-  let params: Record<string, string>;
-
-  try {
-    const installation = await prisma.gitHubInstallation.findUnique({
-      where: { githubInstallationId: BigInt(githubInstallationId) },
-      select: {
-        id: true,
-        workspaceId: true,
-        accountLogin: true,
-        accountType: true,
-        status: true,
-      },
-    });
-    if (!installation || installation.workspaceId !== workspaceId) {
-      throw new Error("installation_not_found");
-    }
-    if (installation.accountType !== "Organization") {
-      throw new Error("org_ruleset_requires_organization_installation");
-    }
-
-    const actor = await assertDashboardMutationAllowed(workspaceId);
-    await assertDashboardEntitlement({
-      prisma,
-      workspaceId,
-      actor: actor.actor,
-      feature: "workflow_provisioning",
-    });
-    await createDashboardRateLimitPolicy(
-      prisma,
-    ).assertOrgRulesetProvisioningAllowed({
-      workspaceId,
-      githubInstallationId,
-    });
-
-    const octokit =
-      await createGitHubAppInstallationOctokit(githubInstallationId);
-    await assertOrgRulesetOrganizationPlanAllowed({
-      octokit,
-      organizationLogin: installation.accountLogin,
-    });
-    const scope = readFormString(formData, "scope") as OrgRulesetScope;
-    const enforcement = readFormString(
-      formData,
-      "enforcement",
-    ) as OrgRulesetEnforcement;
-    const result = await new PostgresLeaseLock(prisma).withLock(
-      `org-ruleset:${workspaceId}:provision`,
-      5 * 60_000,
-      async () =>
-        requestOrgRulesetProvisioning(
-          {
-            workspaceId,
-            githubInstallationId,
-            scope,
-            enforcement,
-            actor: actor.actor,
-            requestedAt: new Date(),
-          },
-          {
-            provisioning: new PrismaOrgRulesetProvisioningRepository(prisma),
-            setupGateway: new OctokitOrgRulesetSetupGateway(octokit),
-            auditLog: new PrismaAuditLogRepository(prisma),
-          },
-        ),
-    );
-
-    params = {
-      notice: "org_ruleset_queued",
-      workspace: workspaceId,
-      section: "repositories",
-      provisioning: result.provisioningId,
-    };
-  } catch (error) {
-    params = {
-      error: safeDashboardErrorCode(error),
-      workspace: workspaceId,
-      section: "repositories",
-    };
-  }
-
-  return params;
-}
-
-export async function saveWorkspaceReviewConfigAction(
-  formData: FormData,
-): Promise<never> {
-  const params = await saveWorkspaceReviewConfigMutation(formData);
-
-  revalidateDashboard();
-  redirectWithParams(params);
-}
-
-export async function saveWorkspaceReviewConfigClientAction(
-  formData: FormData,
-): Promise<{ readonly params: Record<string, string> }> {
-  const params = await saveWorkspaceReviewConfigMutation(formData);
-
-  return { params };
-}
-
-async function saveWorkspaceReviewConfigMutation(
-  formData: FormData,
-): Promise<Record<string, string>> {
-  const prisma = getPrisma();
-  const workspaceId = readFormString(formData, "workspaceId");
-  let params: Record<string, string>;
-
-  try {
-    const actor = await assertDashboardMutationAllowed(workspaceId);
-    await assertDashboardEntitlement({
-      prisma,
-      workspaceId,
-      actor: actor.actor,
-      feature: "action_control_plane",
-    });
-    await createDashboardRateLimitPolicy(prisma).assertReviewConfigSaveAllowed({
-      workspaceId,
-    });
-    const saved = await saveWorkspaceReviewSettings(
-      {
-        workspaceId,
-        actor: dashboardProviderActor(actor),
-        settings: readWorkspaceReviewSettingsForm(formData),
-        expectedVersion: readReviewPolicyExpectedVersion(formData),
-        auditMetadata: dashboardMutationAccessAuditMetadata(actor),
-      },
-      dashboardSelectionDependencies({
-        prisma,
-        workspaceId,
-        actor,
-        repositories: new Map(),
-        recheck: async () =>
-          assertGatewayReviewActorUnchanged(
-            actor,
-            await assertDashboardMutationAllowed(workspaceId),
-          ),
-      }),
-    );
-
-    params = {
-      notice: "review_config_saved",
-      version: String(saved.version),
-      workspace: workspaceId,
-      section: "policy",
-    };
-  } catch (error) {
-    params = {
-      error: safeDashboardErrorCode(error),
-      workspace: workspaceId,
-      section: "policy",
-    };
-  }
-
-  return params;
-}
-
-export async function saveRepositoryReviewConfigAction(
-  formData: FormData,
-): Promise<never> {
-  const params = await saveRepositoryReviewConfigMutation(formData);
-
-  revalidateDashboard();
-  redirectWithParams(params);
-}
-
-export async function saveRepositoryReviewConfigClientAction(
-  formData: FormData,
-): Promise<{ readonly params: Record<string, string> }> {
-  const params = await saveRepositoryReviewConfigMutation(formData);
-
-  return { params };
-}
-
-async function saveRepositoryReviewConfigMutation(
-  formData: FormData,
-): Promise<Record<string, string>> {
-  return saveRepositoryReviewSettingsMutation(formData, (form) =>
-    readRepositoryReviewSettingsForm(form),
-  );
-}
-
-export async function clearRepositoryReviewConfigAction(
-  formData: FormData,
-): Promise<never> {
-  const params = await clearRepositoryReviewConfigMutation(formData);
-
-  revalidateDashboard();
-  redirectWithParams(params);
-}
-
-export async function clearRepositoryReviewConfigClientAction(
-  formData: FormData,
-): Promise<{ readonly params: Record<string, string> }> {
-  const params = await clearRepositoryReviewConfigMutation(formData);
-
-  return { params };
-}
-
-/**
- * Removes every repository override of the review settings. The repository's
- * own provider stays; "Use the workspace default" in the provider dialog
- * removes that.
- */
-async function clearRepositoryReviewConfigMutation(
-  formData: FormData,
-): Promise<Record<string, string>> {
-  return saveRepositoryReviewSettingsMutation(formData, () => ({}));
-}
-
-async function saveRepositoryReviewSettingsMutation(
-  formData: FormData,
-  readSettings: (formData: FormData) => RepositoryReviewSettings,
-): Promise<Record<string, string>> {
-  const prisma = getPrisma();
-  const workspaceId = readFormString(formData, "workspaceId");
-  const repositoryId = readFormString(formData, "repositoryId");
-  let params: Record<string, string>;
-
-  try {
-    const repository = await loadDashboardRepository({
-      prisma,
-      workspaceId,
-      repositoryId,
-    });
-    assertRepositoryConfigMutable(repository);
-
-    const actor = await assertDashboardRepositoryConfigMutationAllowed(
-      workspaceId,
-      repository,
-    );
-    await assertDashboardEntitlement({
-      prisma,
-      workspaceId,
-      actor: actor.actor,
-      feature: "action_control_plane",
-    });
-    await createDashboardRateLimitPolicy(prisma).assertReviewConfigSaveAllowed({
-      workspaceId,
-      resourceId: repositoryId,
-    });
-    const settings = readSettings(formData);
-    const saved = await saveRepositoryReviewSettings(
-      {
-        workspaceId,
-        actor: dashboardProviderActor(actor),
-        repository: {
-          repositoryId,
-          capability: dashboardRepositoryCapability(actor),
-        },
-        settings,
-        expectedVersion: readReviewPolicyExpectedVersion(formData),
-        auditMetadata: {
-          repository: repository.fullName,
-          ...dashboardMutationAccessAuditMetadata(actor),
-        },
-      },
-      dashboardSelectionDependencies({
-        prisma,
-        workspaceId,
-        actor,
-        repositories: new Map([[repositoryId, repository]]),
-        recheck: async () => {
-          const current = await loadDashboardRepository({
-            prisma,
-            workspaceId,
-            repositoryId,
-          });
-          assertRepositoryConfigMutable(current);
-          assertGatewayReviewActorUnchanged(
-            actor,
-            await assertDashboardRepositoryConfigMutationAllowed(
-              workspaceId,
-              current,
-            ),
-          );
-        },
-      }),
-    );
-    const cleared = Object.keys(settings).length === 0;
-
-    params = {
-      notice: cleared
-        ? "repository_review_config_cleared"
-        : "repository_review_config_saved",
-      repository: repository.fullName,
-      version: String(saved.version),
-    };
-  } catch (error) {
-    params = { error: safeDashboardErrorCode(error) };
   }
 
   return params;

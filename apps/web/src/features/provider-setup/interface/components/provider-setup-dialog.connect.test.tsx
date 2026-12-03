@@ -41,7 +41,7 @@ import {
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
-vi.mock("../../../../../app/dashboard/actions", () => ({
+vi.mock("../../adapters/actions/provider-secret-check-actions", () => ({
   checkProviderRepositorySecretClientAction: vi.fn(),
 }));
 vi.mock("../../adapters/actions/provider-setup-actions", () => ({

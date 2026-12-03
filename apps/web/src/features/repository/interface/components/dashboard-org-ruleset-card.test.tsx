@@ -4,7 +4,7 @@ import type { ComponentProps, ReactNode } from "react";
 import type { DashboardWorkspace } from "../../../dashboard-navigation/interface/components/dashboard-workspace-navigation";
 import { OrgRulesetAdvancedCard } from "./dashboard-org-ruleset-card";
 
-vi.mock("../../../../../app/dashboard/actions", () => ({
+vi.mock("../../../provider-setup/adapters/actions/org-ruleset-actions", () => ({
   enableOrgRulesetWorkflowClientAction: vi.fn(),
 }));
 vi.mock(

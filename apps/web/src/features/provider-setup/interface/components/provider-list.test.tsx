@@ -38,7 +38,7 @@ import { providerSetupQueryKeys } from "../../adapters/outbound-http/provider-se
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
-vi.mock("../../../../../app/dashboard/actions", () => ({
+vi.mock("../../adapters/actions/provider-secret-check-actions", () => ({
   checkProviderRepositorySecretClientAction: vi.fn(),
 }));
 vi.mock("../../adapters/actions/provider-setup-actions", () => ({

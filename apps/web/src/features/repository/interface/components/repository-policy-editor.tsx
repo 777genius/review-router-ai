@@ -18,7 +18,7 @@ import {
   clearRepositoryReviewConfigClientAction,
   saveRepositoryReviewConfigClientAction,
   saveWorkspaceReviewConfigClientAction,
-} from "../../../../../app/dashboard/actions";
+} from "../../../provider-setup/adapters/actions/review-config-actions";
 import { ContextToolsSelectionField } from "../../../context-tools/interface/components/context-tools-selection-field";
 import { dashboardErrorText } from "../../../dashboard-mutations/application/dashboard-error-copy";
 import { repositoryPolicyFormFields } from "../../../dashboard-mutations/application/review-policy-form-contract";

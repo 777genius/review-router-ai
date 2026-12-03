@@ -16,7 +16,7 @@ import {
 import {
   clearRepositoryReviewConfigClientAction,
   saveWorkspaceReviewConfigClientAction,
-} from "../../../../../app/dashboard/actions";
+} from "../../../provider-setup/adapters/actions/review-config-actions";
 import {
   RepositoryPolicyEditor,
   ReviewSettingsForm,
@@ -36,11 +36,14 @@ vi.mock("sonner", () => ({
   toast: { custom: vi.fn(), dismiss: vi.fn() },
 }));
 
-vi.mock("../../../../../app/dashboard/actions", () => ({
-  clearRepositoryReviewConfigClientAction: vi.fn(),
-  saveRepositoryReviewConfigClientAction: vi.fn(),
-  saveWorkspaceReviewConfigClientAction: vi.fn(),
-}));
+vi.mock(
+  "../../../provider-setup/adapters/actions/review-config-actions",
+  () => ({
+    clearRepositoryReviewConfigClientAction: vi.fn(),
+    saveRepositoryReviewConfigClientAction: vi.fn(),
+    saveWorkspaceReviewConfigClientAction: vi.fn(),
+  }),
+);
 
 vi.stubGlobal(
   "ResizeObserver",

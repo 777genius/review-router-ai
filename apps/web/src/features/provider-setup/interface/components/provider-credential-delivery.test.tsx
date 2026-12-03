@@ -11,14 +11,14 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { buildProviderSecretSetupGuidance } from "@reviewrouter/features-provider-setup";
-import { checkProviderRepositorySecretClientAction } from "../../../../../app/dashboard/actions";
+import { checkProviderRepositorySecretClientAction } from "../../adapters/actions/provider-secret-check-actions";
 import {
   CiSecretDelivery,
   ManagedKeyDelivery,
 } from "./provider-credential-delivery";
 import { providerSetupQueryKeys } from "../../adapters/outbound-http/provider-setup-api";
 
-vi.mock("../../../../../app/dashboard/actions", () => ({
+vi.mock("../../adapters/actions/provider-secret-check-actions", () => ({
   checkProviderRepositorySecretClientAction: vi.fn(),
 }));
 vi.mock("../../adapters/actions/provider-setup-actions", () => ({

@@ -13,7 +13,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { checkProviderRepositorySecretClientAction } from "../../../../../app/dashboard/actions";
+import { checkProviderRepositorySecretClientAction } from "../../adapters/actions/provider-secret-check-actions";
 import { providerSetupConfirmedEventName } from "../../../repository/application/repository-setup-optimistic-events";
 import { RotatingProviderDelivery } from "./provider-credential-delivery";
 import { providerSetupQueryKeys } from "../../adapters/outbound-http/provider-setup-api";
@@ -22,7 +22,7 @@ const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh }),
 }));
-vi.mock("../../../../../app/dashboard/actions", () => ({
+vi.mock("../../adapters/actions/provider-secret-check-actions", () => ({
   checkProviderRepositorySecretClientAction: vi.fn(),
 }));
 vi.mock("../../adapters/actions/provider-setup-actions", () => ({

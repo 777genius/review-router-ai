@@ -14,7 +14,7 @@ import {
 } from "@reviewrouter/features-review-config/workspace-provider-profile";
 import type { ProviderListView } from "../../application/provider-list-model";
 import type { ProviderSetupView } from "../../application/provider-setup-model";
-import { checkProviderRepositorySecretClientAction } from "../../../../../app/dashboard/actions";
+import { checkProviderRepositorySecretClientAction } from "../actions/provider-secret-check-actions";
 /**
  * Client adapter of the provider dialog: typed query keys, read functions and
  * the mutations it calls. Reads go through React Query; writes are server

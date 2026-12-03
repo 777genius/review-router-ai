@@ -260,6 +260,23 @@ vi.mock(
     requestInstallationSyncClientAction: vi.fn(),
   }),
 );
+vi.mock(
+  "../../../provider-setup/adapters/actions/provider-secret-check-actions",
+  () => ({
+    checkProviderRepositorySecretClientAction: vi.fn(),
+  }),
+);
+vi.mock("../../../provider-setup/adapters/actions/org-ruleset-actions", () => ({
+  enableOrgRulesetWorkflowClientAction: vi.fn(),
+}));
+vi.mock(
+  "../../../provider-setup/adapters/actions/review-config-actions",
+  () => ({
+    clearRepositoryReviewConfigClientAction: vi.fn(),
+    saveRepositoryReviewConfigClientAction: vi.fn(),
+    saveWorkspaceReviewConfigClientAction: vi.fn(),
+  }),
+);
 vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: () => ({
     providerSetupState: { findMany: fixtures.spies.providerSetup },

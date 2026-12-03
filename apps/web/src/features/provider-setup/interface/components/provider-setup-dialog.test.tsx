@@ -42,7 +42,7 @@ import {
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
-vi.mock("../../../../../app/dashboard/actions", () => ({
+vi.mock("../../adapters/actions/provider-secret-check-actions", () => ({
   checkProviderRepositorySecretClientAction: vi.fn(async () => ({
     status: "missing",
   })),

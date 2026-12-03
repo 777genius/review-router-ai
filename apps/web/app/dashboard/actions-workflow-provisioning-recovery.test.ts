@@ -161,9 +161,11 @@ import {
   confirmSetupPullRequestMergedClientAction,
   setHostedRepositorySessionSourceClientAction,
   createSetupPullRequestClientAction,
+} from "./actions";
+import {
   saveRepositoryReviewConfigClientAction,
   saveWorkspaceReviewConfigClientAction,
-} from "./actions";
+} from "../../src/features/provider-setup/adapters/actions/review-config-actions";
 
 const { isWorkflowSetupAlreadyCurrent } = await vi.importActual<
   typeof import("../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness")

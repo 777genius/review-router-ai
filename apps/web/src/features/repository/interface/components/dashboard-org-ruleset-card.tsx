@@ -15,7 +15,7 @@ import {
 } from "../../application/org-ruleset-copy";
 import { safeGitHubDashboardLink } from "../../adapters/server/safe-dashboard-link";
 import { DashboardActionForm } from "../../../dashboard-mutations/interface/components/dashboard-action-form";
-import { enableOrgRulesetWorkflowClientAction } from "../../../../../app/dashboard/actions";
+import { enableOrgRulesetWorkflowClientAction } from "../../../provider-setup/adapters/actions/org-ruleset-actions";
 import { FormSubmitButton } from "../../../dashboard-mutations/interface/components/form-submit-button";
 import { GitHubAppInstallPermissionDialog } from "../../../source-connections/interface/components/github-app-install-permission-dialog";
 
