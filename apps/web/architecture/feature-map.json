@@ -6346,6 +6346,42 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/provider-setup/interface/components/gateway-reviewer-roster-model.ts"
+    },
+    "src/features/account-gateway/interface/state/personal-account-state.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/state/personal-account-state.ts"
+    },
+    "src/features/account-gateway/application/personal-account-receipt.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/application/personal-account-receipt.ts"
+    },
+    "src/features/account-gateway/interface/components/personal-account-access-chips.tsx": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/personal-account-access-chips.tsx"
+    },
+    "src/features/account-gateway/interface/components/personal-account-share-dialog.tsx": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/personal-account-share-dialog.tsx"
+    },
+    "src/features/account-gateway/interface/components/personal-account-workspace-access.tsx": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/personal-account-workspace-access.tsx"
+    },
+    "src/features/account-gateway/interface/components/personal-account-operation-status.tsx": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/personal-account-operation-status.tsx"
     }
   }
 }
