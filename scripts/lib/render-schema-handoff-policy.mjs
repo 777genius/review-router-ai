@@ -416,7 +416,9 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
   if (schedulingPause) {
     if (
       catalog.length !==
-        (catalog.some((row) => row.migrationName === "000172_pr_monitor_revision_index")
+        (catalog.some(
+          (row) => row.migrationName === "000172_pr_monitor_revision_index",
+        )
           ? 184
           : 183) ||
       catalog.at(-1) !== schedulingPause ||
