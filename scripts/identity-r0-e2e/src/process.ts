@@ -47,6 +47,30 @@ export interface OwnedProcess {
   stop(): Promise<void>;
 }
 
+export interface OwnedProcessStopFacts {
+  readonly exitCode: number | null;
+  readonly signalCode: NodeJS.Signals | null;
+  readonly wasRunning: boolean;
+  readonly sentTermination: boolean;
+  readonly groupDrained: boolean;
+  readonly forcedKill: boolean;
+}
+
+class OwnedProcessStopError extends Error {
+  constructor(
+    message: string,
+    readonly facts: OwnedProcessStopFacts,
+  ) {
+    super(message);
+  }
+}
+
+export function ownedProcessStopFacts(
+  error: unknown,
+): OwnedProcessStopFacts | undefined {
+  return error instanceof OwnedProcessStopError ? error.facts : undefined;
+}
+
 export async function start(
   executable: string,
   args: readonly string[],
@@ -114,14 +138,23 @@ export async function start(
       const wasRunning = child.exitCode === null && child.signalCode === null;
       const sentTermination = signal("SIGTERM");
       // A successful leader exit does not prove its descendants have stopped.
-      const graceful = await drain(10_000);
-      if (!graceful) {
-        signal("SIGKILL");
-        assert.ok(
-          await drain(5_000),
-          "R0 owned process group did not terminate",
-        );
-        throw new Error(
+      let groupDrained = await drain(10_000);
+      let forcedKill = false;
+      const failure = (message: string) =>
+        new OwnedProcessStopError(message, {
+          exitCode: child.exitCode,
+          signalCode: child.signalCode,
+          wasRunning,
+          sentTermination,
+          groupDrained,
+          forcedKill,
+        });
+      if (!groupDrained) {
+        forcedKill = signal("SIGKILL");
+        groupDrained = await drain(5_000);
+        if (!groupDrained)
+          throw failure("R0 owned process group did not terminate");
+        throw failure(
           "R0 child required forced termination; cleanup was incomplete",
         );
       }
@@ -133,10 +166,8 @@ export async function start(
         (child.signalCode === "SIGTERM" ||
           ((termination === "keycloak" || termination === "next") &&
             child.exitCode === 143));
-      assert.ok(
-        child.exitCode === 0 || expectedTermination,
-        "R0 child reported unsuccessful shutdown",
-      );
+      if (child.exitCode !== 0 && !expectedTermination)
+        throw failure("R0 child reported unsuccessful shutdown");
     },
   };
 }
