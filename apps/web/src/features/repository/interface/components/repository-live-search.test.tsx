@@ -9,9 +9,9 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   RepositoryLiveSearch,
-  selectVisibleRepositoryIds,
   type RepositorySearchIndexItem,
 } from "./repository-live-search";
+import { selectVisibleRepositoryIds } from "../../application/repository-search-results";
 
 const routerMock = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => routerMock }));

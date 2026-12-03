@@ -33,7 +33,6 @@ import {
   readRepositorySetupFilter,
   repositoryMatchesSetupFilter,
   tokenizeRepositorySearch,
-  writeRepositorySetupFilter,
   type RepositorySetupFilter,
   type RepositorySetupState,
 } from "../../application/repository-setup-state";
@@ -42,6 +41,16 @@ import {
   sourceProviderName,
   type SourceProvider,
 } from "../../../provider-catalog/ui";
+import {
+  buildRepositorySearchHelperText,
+  selectVisibleRepositoryIds,
+} from "../../application/repository-search-results";
+import {
+  buildRepositorySelectionUrl,
+  isCurrentRepositoryScope,
+  buildSearchUrl,
+  searchUrlMatchesCurrentPage,
+} from "../state/repository-search-url";
 
 export type RepositorySearchIndexItem = {
   readonly id: string;
@@ -438,55 +447,6 @@ function useRepositorySearchHelperText({
   ]);
 }
 
-export function buildRepositorySearchHelperText({
-  hasActiveQuery,
-  activeFilter,
-  matchingCount,
-  renderedCountLabel,
-  renderedRepositoryCount,
-  rowLimit,
-  totalRepositoryCount,
-}: {
-  readonly hasActiveQuery: boolean;
-  readonly activeFilter: RepositorySetupFilter;
-  readonly matchingCount: number;
-  readonly renderedCountLabel: number;
-  readonly renderedRepositoryCount: number;
-  readonly rowLimit: number;
-  readonly totalRepositoryCount: number;
-}): string {
-  if (hasActiveQuery || activeFilter !== "all") {
-    const label = repositoryFilterResultLabel(activeFilter);
-    if (matchingCount > rowLimit) {
-      return `${matchingCount} ${label}. Showing ${renderedCountLabel} rows.`;
-    }
-    return `${matchingCount} ${label}.`;
-  }
-  if (renderedRepositoryCount < totalRepositoryCount) {
-    return `Showing ${renderedRepositoryCount} of ${totalRepositoryCount}. Search or filter to find a repository.`;
-  }
-  return "";
-}
-
-function repositoryFilterResultLabel(filter: RepositorySetupFilter): string {
-  switch (filter) {
-    case "private":
-      return "private repositories";
-    case "public":
-      return "public repositories";
-    case "attention":
-      return "repositories need attention";
-    case "setting_up":
-      return "repositories setting up";
-    case "ready":
-      return "ready repositories";
-    case "not_set_up":
-      return "repositories not set up";
-    case "all":
-      return "matching repositories";
-  }
-}
-
 function filterLocalSearch(
   searchIndex: readonly RepositorySearchIndexItem[],
   query: string,
@@ -500,23 +460,6 @@ function filterLocalSearch(
         tokens.every((token) => item.searchText.includes(token)),
     )
     .map((item) => item.id);
-}
-
-export function selectVisibleRepositoryIds(
-  matchingIds: readonly string[],
-  rowLimit: number,
-  selectedRepositoryId: string | null,
-): string[] {
-  if (rowLimit <= 0) return [];
-  const firstPage = matchingIds.slice(0, rowLimit);
-  if (
-    selectedRepositoryId &&
-    matchingIds.includes(selectedRepositoryId) &&
-    !firstPage.includes(selectedRepositoryId)
-  ) {
-    return [selectedRepositoryId, ...firstPage.slice(0, rowLimit - 1)];
-  }
-  return firstPage;
 }
 
 function repositoryRowStripeClass({
@@ -602,70 +545,5 @@ function RepositorySummaryRow({
         </div>
       </div>
     </div>
-  );
-}
-
-function buildRepositorySelectionUrl(
-  workspaceKey: string,
-  fullName: string,
-): string {
-  const params = new URLSearchParams(window.location.search);
-  params.set("workspace", workspaceKey);
-  params.set("section", "repositories");
-  params.set("repository", fullName);
-  return `${window.location.pathname}?${params.toString()}`;
-}
-
-function isCurrentRepositoryScope(
-  workspaceKey: string,
-  initialWorkspaceParam: string | null,
-): boolean {
-  if (window.location.pathname !== "/dashboard") return false;
-  const params = new URLSearchParams(window.location.search);
-  const section = params.get("section");
-  if (section && section !== "repositories") return false;
-  const workspace = params.get("workspace");
-  if (!workspace) return !initialWorkspaceParam;
-  return workspace === workspaceKey || workspace === initialWorkspaceParam;
-}
-
-function buildSearchUrl({
-  workspaceKey,
-  query,
-  filter,
-}: {
-  readonly workspaceKey: string;
-  readonly query: string;
-  readonly filter: RepositorySetupFilter;
-}): string {
-  const params = new URLSearchParams(window.location.search);
-  params.set("workspace", workspaceKey);
-  params.set("section", "repositories");
-  if (query) {
-    params.set("q", query);
-  } else {
-    params.delete("q");
-  }
-  writeRepositorySetupFilter(params, filter);
-
-  return `${window.location.pathname}?${params.toString()}`;
-}
-
-function searchUrlMatchesCurrentPage(nextUrl: string): boolean {
-  const current = new URL(window.location.href);
-  const next = new URL(nextUrl, window.location.origin);
-  if (current.pathname !== next.pathname) return false;
-
-  return [
-    "workspace",
-    "section",
-    "repository",
-    "q",
-    "visibility",
-    "setup",
-  ].every(
-    (key) =>
-      (current.searchParams.get(key) ?? "") ===
-      (next.searchParams.get(key) ?? ""),
   );
 }
