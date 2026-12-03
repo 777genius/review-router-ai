@@ -7,9 +7,9 @@ import {
   DashboardWorkspacePage,
   DashboardSectionContent,
   listDashboardRepositoryAccess,
-  loadDashboardSectionData,
   WorkspaceCard,
 } from "./dashboard-workspace-page";
+import { loadDashboardSectionData } from "./dashboard-section-data";
 import type { EffectiveReviewConfiguration } from "@reviewrouter/features-review-config";
 
 import type {

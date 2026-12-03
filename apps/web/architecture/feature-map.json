@@ -5962,6 +5962,84 @@
       "sub": "limits",
       "kind": "module",
       "target": "src/features/account-gateway/features/limits/interface/state/account-limits-options.ts"
+    },
+    "src/composition/dashboard-workspace/dashboard-action-toast.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/dashboard-action-toast.tsx"
+    },
+    "src/composition/dashboard-workspace/dashboard-search-params.ts": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/dashboard-search-params.ts"
+    },
+    "src/composition/dashboard-workspace/dashboard-section-data.ts": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/dashboard-section-data.ts"
+    },
+    "src/composition/dashboard-workspace/dashboard-section-header.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/dashboard-section-header.tsx"
+    },
+    "src/composition/dashboard-workspace/dashboard-workspace-data.ts": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/dashboard-workspace-data.ts"
+    },
+    "src/composition/dashboard-workspace/provider-usage-section.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/provider-usage-section.tsx"
+    },
+    "src/composition/dashboard-workspace/repository-access-refresh.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/repository-access-refresh.tsx"
+    },
+    "src/composition/dashboard-workspace/repository-list-empty-state.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/repository-list-empty-state.tsx"
+    },
+    "src/composition/dashboard-workspace/repository-setup-progress.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/repository-setup-progress.tsx"
+    },
+    "src/composition/dashboard-workspace/repository-table.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/repository-table.tsx"
+    },
+    "src/composition/dashboard-workspace/workspace-action-notice.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/workspace-action-notice.tsx"
+    },
+    "src/composition/dashboard-workspace/workspace-diagnostics.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/workspace-diagnostics.tsx"
+    },
+    "src/composition/dashboard-workspace/workspace-provider-summaries.ts": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/workspace-provider-summaries.ts"
     }
   }
 }
