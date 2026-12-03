@@ -20,6 +20,7 @@
 - Remote `origin` = `https://github.com/777genius/review-router-ai.git`. `action` = runtime-репо (не для этой работы), `native` = sub2api.
 - База: `main` = `fc6240ab7` (на момент передачи не двигался). Перед Ready - `git fetch origin main` и ребейз.
 - `tmp/` в worktree - gitignored scratch (скрипты codemod/верификаторов лежат там, **в git их нет**): `tmp/web-map/` (граф фич, `overrides.json`, `ignore-edges.json`), `tmp/codemod/`, `tmp/phase1b-*`, `tmp/phase2a|2b`, `tmp/phase3a`, `tmp/phase3b` (`sim.ts` - симуляция циклов после перевода на поверхности, `findings.ts`, `gate.sh`, `source-reading-tests.txt` - тесты, читающие исходники), `route-list-phase1.txt` (78 роутов), логи сборок. Если worktree пересоздают - эти скрипты потеряны; решения по ним записаны в плане §12.
+- **Scratch-инструменты доступны в git:** ветка `refactor/frontend-feature-slices-handoff-tools` (не для merge) содержит файлы из `tmp/` (граф и карта фич, codemod'ы, верификаторы переносов, `phase4a/verify.mjs`/`move.mjs`/`gate.sh`/`ledger.txt`, `route-list-phase1.txt` с 78 роутами) - см. `tmp/TOOLS_README.md` в той ветке; забрать: `git fetch origin refactor/frontend-feature-slices-handoff-tools && git checkout FETCH_HEAD -- tmp` (дерево `tmp/` в основной ветке игнорируется). Без этих файлов `route-list-phase1.txt` нужно снять заново с `main` (`next build` на `fc6240ab7`).
 
 ## 3. Целевая архитектура (кратко; полно - план §4 и ADR 036)
 
