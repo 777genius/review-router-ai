@@ -1,5 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
+import {
+  acquireReviewSchedulingGuard,
+  readReviewSchedulingState,
+} from "@reviewrouter/platform-db";
 import type { InvocationGrantRepositoryPort } from "../../application/ports/invocation-grant-repository-port";
 import type { InvocationGrantExpiryPort } from "../../application/ports/invocation-grant-expiry-port";
 import type { CommentTokenRefreshCapabilityPort } from "../../application/ports/comment-token-refresh-capability-port";
@@ -86,6 +90,23 @@ export class PrismaInvocationGrantRepository
     const commentCapability = grant.commentTokenRefreshCapability;
     await this.prisma.$transaction(
       async (transaction) => {
+        await acquireReviewSchedulingGuard(
+          transaction,
+          grant.workspaceId,
+          "read",
+        );
+        const scheduling = await readReviewSchedulingState(
+          transaction,
+          grant.workspaceId,
+          grant.repositoryId,
+        );
+        if (
+          !scheduling ||
+          scheduling.workspacePaused ||
+          scheduling.repositoryPaused
+        ) {
+          throw new Error("reviews_paused");
+        }
         const rows = await transaction.$queryRaw<
           Array<{ status: string; authzEpoch: bigint }>
         >`

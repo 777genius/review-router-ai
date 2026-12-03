@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
 import type { PrismaClient } from "@reviewrouter/platform-db";
+import {
+  acquireReviewSchedulingGuard,
+  readReviewSchedulingState,
+} from "@reviewrouter/platform-db";
 import { PrismaActionControlPlaneRepository } from "@reviewrouter/features-action-control-plane";
 import {
   mapConfigToRuntimeEnv,
@@ -551,7 +555,8 @@ export class PrismaHostedCodexGrantAdmission implements HostedCodexGrantAdmissio
     readonly reviewHeadSha: string;
     readonly now: Date;
   }): Promise<AdmittedHostedReviewRequest> {
-    if (!input.repository.scmRepositoryIdentityId) {
+    const scmRepositoryIdentityId = input.repository.scmRepositoryIdentityId;
+    if (!scmRepositoryIdentityId) {
       throw new Error("hosted_repository_identity_missing");
     }
     const baseSha = requireCommitSha(
@@ -572,7 +577,7 @@ export class PrismaHostedCodexGrantAdmission implements HostedCodexGrantAdmissio
     const reviewRevisionHash = digestCanonical({
       workspaceId: input.repository.workspaceId,
       repositoryConnectionId: input.repository.id,
-      scmRepositoryIdentityId: input.repository.scmRepositoryIdentityId,
+      scmRepositoryIdentityId: scmRepositoryIdentityId,
       pullRequestNumber: input.pullRequestNumber,
       baseSha,
       mergeBaseSha,
@@ -591,7 +596,7 @@ export class PrismaHostedCodexGrantAdmission implements HostedCodexGrantAdmissio
     const canonicalRequestHash = digestCanonical({
       workspaceId: input.repository.workspaceId,
       repositoryConnectionId: input.repository.id,
-      scmRepositoryIdentityId: input.repository.scmRepositoryIdentityId,
+      scmRepositoryIdentityId: scmRepositoryIdentityId,
       pullRequestNumber: input.pullRequestNumber,
       revision: {
         baseSha,
@@ -626,7 +631,7 @@ export class PrismaHostedCodexGrantAdmission implements HostedCodexGrantAdmissio
       requestId,
       workspaceId: input.repository.workspaceId,
       repositoryConnectionId: input.repository.id,
-      scmRepositoryIdentityId: input.repository.scmRepositoryIdentityId,
+      scmRepositoryIdentityId: scmRepositoryIdentityId,
       pullRequestNumber: input.pullRequestNumber,
       baseSha,
       mergeBaseSha,
@@ -636,40 +641,60 @@ export class PrismaHostedCodexGrantAdmission implements HostedCodexGrantAdmissio
       sourceRunAttempt: input.claims.run_attempt,
     };
     try {
-      await this.prisma.reviewRequestedIntent.create({
-        data: {
-          requestId,
-          workspaceId: input.repository.workspaceId,
-          repositoryConnectionId: input.repository.id,
-          scmRepositoryIdentityId: input.repository.scmRepositoryIdentityId,
-          pullRequestNumber: input.pullRequestNumber,
-          baseSha,
-          mergeBaseSha,
-          headSha: input.reviewHeadSha,
-          reviewRevisionHash,
-          triggerKind: "pull_request_synchronized",
-          deliveryIdentityHash,
-          canonicalRequestHash,
-          state: "awaiting_authorization",
-          notBefore: input.now,
-          submissionStartedAt: input.now,
-          nextResolutionAt,
-          resolutionDeadlineAt,
-          sourceRunId: input.claims.run_id,
-          sourceRunAttempt: input.claims.run_attempt,
-          admissionState: "admitted",
-          admissionChangedLines: changedLines,
-          admissionMaxChangedLines: maxChangedLines,
-          admissionPolicySnapshotId: policySnapshotId,
-          admissionDecisionHash: decisionHash,
-          admissionCheckedAt: input.now,
-          createdAt: input.now,
-          updatedAt: input.now,
-          retainUntil,
-        },
+      await this.prisma.$transaction(async (tx) => {
+        await acquireReviewSchedulingGuard(
+          tx,
+          input.repository.workspaceId,
+          "read",
+        );
+        const scheduling = await readReviewSchedulingState(
+          tx,
+          input.repository.workspaceId,
+          input.repository.id,
+        );
+        if (
+          !scheduling ||
+          scheduling.workspacePaused ||
+          scheduling.repositoryPaused
+        )
+          throw new Error("reviews_paused");
+        await tx.reviewRequestedIntent.create({
+          data: {
+            requestId,
+            workspaceId: input.repository.workspaceId,
+            repositoryConnectionId: input.repository.id,
+            scmRepositoryIdentityId: scmRepositoryIdentityId,
+            pullRequestNumber: input.pullRequestNumber,
+            baseSha,
+            mergeBaseSha,
+            headSha: input.reviewHeadSha,
+            reviewRevisionHash,
+            triggerKind: "pull_request_synchronized",
+            deliveryIdentityHash,
+            canonicalRequestHash,
+            state: "awaiting_authorization",
+            notBefore: input.now,
+            submissionStartedAt: input.now,
+            nextResolutionAt,
+            resolutionDeadlineAt,
+            sourceRunId: input.claims.run_id,
+            sourceRunAttempt: input.claims.run_attempt,
+            admissionState: "admitted",
+            admissionChangedLines: changedLines,
+            admissionMaxChangedLines: maxChangedLines,
+            admissionPolicySnapshotId: policySnapshotId,
+            admissionDecisionHash: decisionHash,
+            admissionCheckedAt: input.now,
+            createdAt: input.now,
+            updatedAt: input.now,
+            retainUntil,
+          },
+        });
       });
       return created;
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message === "reviews_paused")
+        throw error;
       const restored = await this.findAdmittedReviewRequestBySourceRun({
         workspaceId: input.repository.workspaceId,
         repositoryConnectionId: input.repository.id,
@@ -677,7 +702,7 @@ export class PrismaHostedCodexGrantAdmission implements HostedCodexGrantAdmissio
         sourceRunAttempt: input.claims.run_attempt,
       });
       if (restored) return restored;
-      throw new Error("hosted_review_request_not_admitted");
+      throw new Error("hosted_review_request_not_admitted", { cause: error });
     }
   }
 }

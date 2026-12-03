@@ -40,6 +40,54 @@ describe("review v2 manual request routes", () => {
     await app.close();
   });
 
+  it("returns reviews_paused for manual requests without registering an outbox event", async () => {
+    const { app, outbox } = await fixture(undefined, true);
+    try {
+      const response = await app.inject({
+        method: "POST",
+        url: reviewV2ManualRequestPath,
+        headers: { authorization: "Bearer session" },
+        payload: {
+          protocolVersion: 1,
+          pullRequestNumber: 252,
+          expectedHeadSha: "a".repeat(40),
+          sourceId: "review-comment:pause",
+          commandKind: "review",
+        },
+      });
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({
+        error: { code: "reviews_paused" },
+      });
+      expect([...outbox.events.values()]).toHaveLength(0);
+    } finally {
+      await app.close();
+    }
+  });
+  it("returns an explicit unavailable response without queueing when scheduling state is missing", async () => {
+    const { app, outbox } = await fixture(undefined, false, false);
+    try {
+      const response = await app.inject({
+        method: "POST",
+        url: reviewV2ManualRequestPath,
+        headers: { authorization: "Bearer session" },
+        payload: {
+          protocolVersion: 1,
+          pullRequestNumber: 252,
+          expectedHeadSha: "a".repeat(40),
+          sourceId: "review-comment:missing-state",
+          commandKind: "review",
+        },
+      });
+      expect(response.statusCode).toBe(503);
+      expect(response.json()).toMatchObject({
+        error: { code: "review_scheduling_state_incomplete" },
+      });
+      expect([...outbox.events.values()]).toHaveLength(0);
+    } finally {
+      await app.close();
+    }
+  });
   it("rejects sessions not issued to an interaction event", async () => {
     const { app } = await fixture("pull_request");
     const response = await app.inject({
@@ -86,7 +134,11 @@ describe("review v2 manual request routes", () => {
   });
 });
 
-async function fixture(eventName = "pull_request_review_comment") {
+async function fixture(
+  eventName = "pull_request_review_comment",
+  reviewsPaused = false,
+  reviewSchedulingAvailable?: boolean,
+) {
   const app = Fastify();
   const outbox = new InMemoryOutboxEventRepository();
   await registerReviewV2RequestCommandRoutes(app, {
@@ -99,6 +151,8 @@ async function fixture(eventName = "pull_request_review_comment") {
         fullName: "777genius/agent-teams-ai",
         owner: "777genius",
         selected: true,
+        reviewsPaused,
+        reviewSchedulingAvailable,
         installationStatus: "active",
       }),
     } as never,
