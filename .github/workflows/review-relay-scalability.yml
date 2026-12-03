@@ -1,0 +1,157 @@
+name: Review relay scalability smoke
+
+# Short overlapping plumbing smoke with the compiled Action and real PG17.
+# This is not the plan's 60-minute soak or a production/provider capacity claim.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - .github/workflows/review-relay-scalability.yml
+      - apps/api/src/review-*.ts
+      - apps/api/src/*account-gateway*.ts
+      - apps/api/src/*native*policy*.ts
+      - apps/api/src/prisma-review-run-*.ts
+      - apps/api/src/prisma-hosted-*.ts
+      - apps/api/src/hosted-*.ts
+      - apps/api/src/provider-usage-*.ts
+      - apps/api/src/github*/**
+      - apps/api/src/lib/**
+      - apps/api/src/plugins/**
+      - apps/api/src/gateway-multi-reviewers-paired.e2e.test.ts
+      - apps/api/src/test-support/**
+      - apps/api/package.json
+      - apps/worker/src/review-*.ts
+      - apps/worker/package.json
+      - scripts/review-relay-scalability/**
+      - scripts/review-action-v2-production-e2e/**
+      - scripts/review-investigation-paired-e2e/**
+      - scripts/manage-review-provider-scope-concurrency.mjs
+      - scripts/self-hosted-e2e/disposable-release-role-fixture.mjs
+      - scripts/install-private-dependencies.mjs
+      - scripts/prepare-pinned-subscription-runtime.ts
+      - scripts/generate-prisma-offline.mjs
+      - scripts/run-with-env.mjs
+      - scripts/rewrite-dist-esm-imports.mjs
+      - scripts/local-checks/**
+      - packages/features/action-control-plane/**
+      - packages/features/audit-log/**
+      - packages/features/auth/**
+      - packages/features/codex-oauth-rotating/**
+      - packages/features/github-installations/**
+      - packages/features/hosted-account-pool/**
+      - packages/features/review-*/**
+      - packages/features/provider-*/**
+      - packages/features/outbox/**
+      - packages/features/sdk-growth-authority/**
+      - packages/features/workflow-provisioning/**
+      - packages/platform/config/**
+      - packages/platform/db/**
+      - packages/platform/logger/**
+      - packages/platform/signed-capabilities/**
+      - packages/protocol-review-action-v2/**
+      - packages/protocol-review-workflow/**
+      - packages/shared/**
+      - vendor/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - vitest.config.ts
+      - tsconfig*.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: review-relay-scalability-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    # Keep this independent check active for Draft PRs; existing gates are unchanged.
+    name: Compiled Action relay scalability smoke
+    runs-on: ${{ contains(github.event.pull_request.labels.*.name, 'ci:github-hosted') && 'ubuntu-latest' || github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || vars.CI_LINUX_CHECKS_RUNNER || vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17.10@sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317
+        env:
+          POSTGRES_USER: relay_fixture
+          POSTGRES_PASSWORD: relay_ci_fixture_only
+          POSTGRES_DB: review_router_relay_ci_test
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U relay_fixture -d review_router_relay_ci_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://relay_fixture:relay_ci_fixture_only@127.0.0.1:5432/review_router_relay_ci_test
+      REVIEW_ROUTER_TEST_DATABASE_URL: postgresql://relay_fixture:relay_ci_fixture_only@127.0.0.1:5432/review_router_relay_ci_test
+      REVIEW_ROUTER_ACTION_SOURCE_DIR: ${{ github.workspace }}/.paired/review-router-action
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Checkout exact compiled public Action
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: 777genius/review-router
+          ref: a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3
+          path: .paired/review-router-action
+          persist-credentials: false
+      - name: Setup pinned Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.21.0
+      - name: Install pinned pnpm
+        run: npm install --global --ignore-scripts --no-audit --no-fund pnpm@11.28.7
+      - name: Install locked dependencies and prepare runtime, Prisma and compiler
+        run: node scripts/install-private-dependencies.mjs --frozen-lockfile
+      - name: Build shared contract helpers
+        run: |
+          pnpm --filter @reviewrouter/shared build
+          node scripts/rewrite-dist-esm-imports.mjs
+      - name: Prepare disposable PostgreSQL with scoped provider concurrency
+        run: node scripts/review-relay-scalability/setup-database.mjs
+      - name: Check bounded relay diagnostics and transport regressions
+        run: |
+          pnpm exec vitest run \
+            apps/api/src/review-run-gateway-capacity.test.ts \
+            apps/api/src/review-run-gateway-close-diagnostic.test.ts \
+            apps/api/src/review-run-gateway-byte-limits.test.ts \
+            scripts/review-relay-scalability/load-schedule.test.ts \
+            scripts/review-relay-scalability/github-fixture.test.ts \
+            --maxWorkers=1 --no-file-parallelism
+      - name: Run overlapping compiled Action plumbing smoke
+        id: load
+        env:
+          REVIEW_ROUTER_RELAY_SCALABILITY_E2E: "1"
+          REVIEW_ROUTER_RELAY_LOAD_STEPS: "1,6"
+          REVIEW_ROUTER_RELAY_TURN_DELAY_MS: "50"
+          REVIEW_ROUTER_RELAY_ARRIVAL_INTERVAL_MS: "1000"
+        run: |
+          mkdir -p tmp/review-relay-scalability
+          test "$(git -C "$REVIEW_ROUTER_ACTION_SOURCE_DIR" rev-parse HEAD)" = a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3
+          pnpm exec vitest run scripts/review-relay-scalability/scalability.e2e.test.ts \
+            --maxWorkers=1 --no-file-parallelism \
+            --reporter=default --reporter=json \
+            --outputFile=tmp/review-relay-scalability/vitest-results.json
+          test -s tmp/review-relay-scalability/short-1.json
+          test -s tmp/review-relay-scalability/short-6.json
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const results = JSON.parse(readFileSync('tmp/review-relay-scalability/vitest-results.json', 'utf8'));
+          const expected = process.env.REVIEW_ROUTER_RELAY_LOAD_STEPS.split(',').length;
+          if (!results.success || results.numPassedTests !== expected || results.numPendingTests !== 0 || results.numFailedTests !== 0) {
+            throw new Error('relay_scalability_smoke_requires_every_selected_step_to_pass');
+          }
+          NODE
+      - name: Preserve exact-run scalability reports
+        if: ${{ always() && steps.load.outcome != 'skipped' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: review-relay-scalability-${{ github.sha }}-${{ github.run_attempt }}
+          path: tmp/review-relay-scalability/*.json
+          if-no-files-found: error
+          retention-days: 14

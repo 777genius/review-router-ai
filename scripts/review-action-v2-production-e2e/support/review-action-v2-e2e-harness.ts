@@ -2112,10 +2112,14 @@ export class ReviewActionV2E2EHarness {
   }
 
   /** A real signed fixture token for the compiled Action's normal authorize call. */
-  async createOidcToken(): Promise<string> {
+  async createOidcToken(
+    repository: FakeGitHubTransport = this.fakeGitHub,
+  ): Promise<string> {
     return this.signOidcToken(
-      this.fakeGitHub.sourceRunAttempt,
+      repository.sourceRunAttempt,
       Math.floor(Date.now() / 1000) + this.oidcLifetimeSeconds,
+      undefined,
+      repository,
     );
   }
 
@@ -2123,21 +2127,23 @@ export class ReviewActionV2E2EHarness {
     runAttempt: string,
     expiresAt: number,
     providerApiAuthMode?: ProviderApiAuthMode,
+    repository: FakeGitHubTransport = this.fakeGitHub,
   ): Promise<string> {
     this.oidcOrdinal += 1;
-    const keyPair = oidcSigningKeys.get(this.fakeGitHub.options.oidcKeyId);
+    const identity = repository.options;
+    const keyPair = oidcSigningKeys.get(identity.oidcKeyId);
     if (!keyPair) throw new Error("review_v2_e2e_oidc_signing_key_missing");
     return new SignJWT({
-      sub: `repo:${owner}/${repo}:pull_request`,
-      repository: `${owner}/${repo}`,
-      repository_id: githubRepositoryId,
-      repository_owner: owner,
+      sub: `repo:${identity.owner}/${identity.repo}:pull_request`,
+      repository: `${identity.owner}/${identity.repo}`,
+      repository_id: identity.repositoryId,
+      repository_owner: identity.owner,
       event_name: "workflow_dispatch",
       ref: "refs/heads/main",
-      run_id: this.fakeGitHub.sourceRunId,
+      run_id: repository.sourceRunId,
       run_attempt: runAttempt,
-      workflow_ref: `${owner}/${repo}/.github/workflows/${this.modelTransport === "account_gateway" || providerApiAuthMode || this.subscriptionAuthMode ? "reviewrouter-review.yml" : "reviewrouter-codex.yml"}@refs/heads/main`,
-      workflow_sha: this.fakeGitHub.revision.headSha,
+      workflow_ref: `${identity.owner}/${identity.repo}/.github/workflows/${this.modelTransport === "account_gateway" || providerApiAuthMode || this.subscriptionAuthMode ? "reviewrouter-review.yml" : "reviewrouter-codex.yml"}@refs/heads/main`,
+      workflow_sha: repository.revision.headSha,
       job_workflow_ref:
         this.modelTransport === "account_gateway"
           ? "777genius/review-router/.github/workflows/reviewrouter-runtime.yml@refs/tags/workflow-v1"
@@ -2148,7 +2154,7 @@ export class ReviewActionV2E2EHarness {
     })
       .setProtectedHeader({
         alg: "RS256",
-        kid: this.fakeGitHub.options.oidcKeyId,
+        kid: identity.oidcKeyId,
       })
       .setIssuer("https://token.actions.githubusercontent.com")
       .setAudience(requiredString(this.env.REVIEW_ROUTER_ACTION_OIDC_AUDIENCE))
@@ -2596,15 +2602,82 @@ async function seedProductionControlPlane(
         registeredAt: now,
       },
     });
+  await seedReviewActionV2E2ERepository(prisma, ids);
+  await prisma.reviewSafetyEmergencyControl.update({
+    where: { emergencyControlId: "global-review-v2" },
+    data: {
+      version: 2,
+      stopped: false,
+      reason: "e2e_enabled",
+      updatedBy: "reviewrouter-e2e",
+      updatedAt: now,
+    },
+  });
+  for (const capability of [
+    "run_authorization_v2",
+    "evidence_writes_v2",
+    "evidence_reuse_v2",
+    "prompt_only_reuse",
+    "context_gateway_reuse",
+    "publication_operations_v2",
+    "mutation_epoch_v2",
+  ] as const) {
+    await prisma.reviewSafetyPolicy.create({
+      data: {
+        policyId: `${ids.prefix}-policy-${capability}`,
+        policyScope: "global",
+        capability,
+        workspaceId: null,
+        repositoryConnectionId: null,
+        scmRepositoryIdentityId: null,
+        version: 1,
+        rolloutMode: "enabled",
+        updatedBy: "reviewrouter-e2e",
+        updatedAt: now,
+      },
+    });
+  }
+}
+
+/** Add fixture repositories to the same database and production composition.
+ * Shared workspaces retain their effective policy; each SCM identity is distinct. */
+export async function seedReviewActionV2E2ERepository(
+  prisma: PrismaClient,
+  ids: Readonly<{
+    prefix: string;
+    workspaceId: string;
+    borrowedWorkspace: boolean;
+    reuseWorkspace?: boolean;
+    repositoryConnectionId: string;
+    scmRepositoryIdentityId: string;
+    repositoryProviderSelection: "rotating" | "none";
+  }>,
+  identity: Pick<
+    FakeGitHubTransport["options"],
+    "owner" | "repo" | "repositoryId" | "installationId"
+  > = {
+    owner,
+    repo,
+    repositoryId: githubRepositoryId,
+    installationId: githubInstallationId,
+  },
+): Promise<void> {
+  const {
+    owner,
+    repo,
+    repositoryId: githubRepositoryId,
+    installationId: githubInstallationId,
+  } = identity;
   const installationId = `${ids.prefix}-installation`;
-  if (ids.borrowedWorkspace) {
+  if (ids.borrowedWorkspace || ids.reuseWorkspace) {
     await prisma.workspace.findUniqueOrThrow({
       where: { id: ids.workspaceId },
     });
     if (
-      await prisma.reviewConfiguration.count({
+      !ids.reuseWorkspace &&
+      (await prisma.reviewConfiguration.count({
         where: { workspaceId: ids.workspaceId },
-      })
+      }))
     )
       throw new Error("review_v2_e2e_borrowed_workspace_must_be_unconfigured");
   } else {
@@ -2616,22 +2689,24 @@ async function seedProductionControlPlane(
       },
     });
   }
+  const now = new Date();
   const configurations = new PrismaReviewConfigurationRepository(
     prisma,
     undefined,
     false,
     undefined,
   );
-  await configurations.saveNextVersions({
-    workspaceId: ids.workspaceId,
-    writes: [
-      {
-        target: { scope: "workspace", workspaceId: ids.workspaceId },
-        policy: workspacePolicyDocumentFixture(workspacePolicyFixture),
-        expectedVersion: null,
-      },
-    ],
-  });
+  if (!ids.reuseWorkspace)
+    await configurations.saveNextVersions({
+      workspaceId: ids.workspaceId,
+      writes: [
+        {
+          target: { scope: "workspace", workspaceId: ids.workspaceId },
+          policy: workspacePolicyDocumentFixture(workspacePolicyFixture),
+          expectedVersion: null,
+        },
+      ],
+    });
   await prisma.gitHubInstallation.create({
     data: {
       id: installationId,
@@ -2703,40 +2778,6 @@ async function seedProductionControlPlane(
       activatedAt: now,
     },
   });
-  await prisma.reviewSafetyEmergencyControl.update({
-    where: { emergencyControlId: "global-review-v2" },
-    data: {
-      version: 2,
-      stopped: false,
-      reason: "e2e_enabled",
-      updatedBy: "reviewrouter-e2e",
-      updatedAt: now,
-    },
-  });
-  for (const capability of [
-    "run_authorization_v2",
-    "evidence_writes_v2",
-    "evidence_reuse_v2",
-    "prompt_only_reuse",
-    "context_gateway_reuse",
-    "publication_operations_v2",
-    "mutation_epoch_v2",
-  ] as const) {
-    await prisma.reviewSafetyPolicy.create({
-      data: {
-        policyId: `${ids.prefix}-policy-${capability}`,
-        policyScope: "global",
-        capability,
-        workspaceId: null,
-        repositoryConnectionId: null,
-        scmRepositoryIdentityId: null,
-        version: 1,
-        rolloutMode: "enabled",
-        updatedBy: "reviewrouter-e2e",
-        updatedAt: now,
-      },
-    });
-  }
 }
 
 function productionEnv(input: {

@@ -1,0 +1,93 @@
+# Shared relay qualification
+
+One production API/worker/relay and PostgreSQL 17 serve distinct repositories
+and authorizations across four workspaces. The compiled Action is unchanged;
+the existing paired preload supplies a synthetic agent and external SCM/provider
+transports. Each reviewer makes seven model requests through the real relay.
+Limits remain 16 retained sessions and six active requests.
+
+## Setup
+
+Use the repository's pinned toolchain and locked installer. Build shared helpers
+with `pnpm --filter @reviewrouter/shared build` and run
+`node scripts/rewrite-dist-esm-imports.mjs`. Set
+`REVIEW_ROUTER_ACTION_SOURCE_DIR` to an absolute checkout of compiled public
+Action `a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3`.
+
+Create a fresh local PG17 cluster with database `review_router_relay_test` or
+`review_router_relay_ci_test`. Set both `DATABASE_URL` and
+`REVIEW_ROUTER_TEST_DATABASE_URL` to its owner connection, then run:
+
+```sh
+node scripts/review-relay-scalability/setup-database.mjs
+```
+
+This reuses stock migrations, existing role handoffs and restricted operator
+activation of scoped provider concurrency. It rejects a nonlocal, nonempty or
+incorrectly named database. The legacy provider-wide fence otherwise confounds
+relay measurements. Workloads reset their disposable DB between cases; use a
+separate DB and relay process for each concurrent qualification mode.
+
+## Runs
+
+Short CI plumbing smoke has overlapping arrivals one second apart:
+
+```sh
+REVIEW_ROUTER_RELAY_LOAD_STEPS=1,6 REVIEW_ROUTER_RELAY_TURN_DELAY_MS=50 \
+REVIEW_ROUTER_RELAY_ARRIVAL_INTERVAL_MS=1000 pnpm review-relay:capacity:e2e
+```
+
+Ordinary burst uses the plan's seven 2-second turns:
+
+```sh
+REVIEW_ROUTER_RELAY_LOAD_STEPS=1,6,16,32,64 pnpm review-relay:capacity:e2e
+```
+
+Set `REVIEW_ROUTER_RELAY_LOAD_PROFILE=slow` for one 60-second stream or
+`parallel` for v4 with two reviewers/allocations and seven turns per reviewer.
+`REVIEW_ROUTER_RELAY_CLOSE_DELAY_MS` delays synthetic close acknowledgements.
+
+Commit the candidate before measuring baselines. For example, measure a single
+review and a healthy 64-review cohort offered every three seconds:
+
+```sh
+REVIEW_ROUTER_RELAY_LOAD_STEPS=1,64 REVIEW_ROUTER_RELAY_ARRIVAL_INTERVAL_MS=3000 \
+pnpm review-relay:capacity:e2e
+```
+
+Long runs require complete, drained baselines from clean matching source,
+Action inputs, PG version and admission mode:
+
+```sh
+REVIEW_ROUTER_RELAY_LOAD_MODE=steady \
+REVIEW_ROUTER_RELAY_BASELINE_REPORT=tmp/review-relay-scalability/short-64.json \
+REVIEW_ROUTER_RELAY_SINGLE_REPORT=tmp/review-relay-scalability/short-1.json \
+pnpm review-relay:capacity:e2e
+```
+
+`steady` drains a 60-second warm-up, then offers work for a real hour at 80% of
+the measured batch rate. `overload` uses the same command with mode `overload`:
+after warm-up, five minutes at 2x and 15 minutes plus 400 ms at 0.5x, preserving
+the same relay and original work. Long modes use the ordinary 2-second profile,
+bound the schedule to 4,096 originals and do not compress time. A batch rate is
+a measured lower bound, not a maximum sustainable rate.
+
+## Evidence
+
+Reports are `tmp/review-relay-scalability/<profile>-<count|mode>.json`; copy them
+before reusing the same name. Final qualification assertions run after report
+writing. Unknown outcomes remain unknown; failed qualifications are not PASS.
+Do not retry an entire original review to conceal an ambiguous result.
+
+The report verifies actual SQL tenant/run ownership and Native fixture account
+ownership, records every original outcome and arrival/launch/publication timing,
+and integrates resource slot-time from monotonic clocks. Resource ceilings are
+null for incomplete, undrained, changed-source or confounded cohorts. Refusal
+counters count attempts, while outcomes count distinct original reviews.
+
+RSS describes the sampled harness process, lock waiters are sampled PG values,
+and close latency describes synthetic server ACK writes. Production demand,
+pre-workflow intent/runner queue, DB pool wait, subscription capacity and real
+Native physical custody are explicitly unmeasured. Existing joined Native E2E
+qualifies custody separately. See the [plan](../../ai-docs/plans/2026-12-03-review-relay-scalability.md)
+for the conditional admission-queue decision.

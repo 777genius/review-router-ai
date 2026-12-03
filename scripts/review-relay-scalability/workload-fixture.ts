@@ -1,0 +1,293 @@
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import type { AddressInfo } from "node:net";
+import path from "node:path";
+import Fastify from "fastify";
+import {
+  registerReviewActionV2ProtocolInfoRoute,
+  registerReviewEvidenceV2Routes,
+  registerReviewExecutionV2Routes,
+  registerReviewPublicationRequestV2Routes,
+  registerReviewRunControlV2Routes,
+  registerReviewSnapshotReadV2Routes,
+} from "../../packages/features/action-control-plane/src/v2/interface/index";
+import { reviewerPlanDescriptorDigest } from "../../packages/shared/src/index";
+import { ReviewActionV2ProtocolErrorCode } from "../../packages/protocol-review-action-v2/src/index";
+import { registerReviewRunGatewayCheckoutRoute } from "../../apps/api/src/review-run-gateway-checkout";
+import { registerReviewRunGatewayRelayRoutes } from "../../apps/api/src/review-run-gateway-relay";
+import { registerReviewRunSkillsRoute } from "../../apps/api/src/review-run-skills";
+import { nativeGateway } from "../../apps/api/src/test-support/gateway-paired-fixture";
+import {
+  createReviewActionV2E2EHarness,
+  resetReviewActionV2E2EDatabase,
+} from "../review-action-v2-production-e2e/support/review-action-v2-e2e-harness";
+import { createActionFixture } from "./action-fixture";
+import { createGitHubFixture } from "./github-fixture";
+import { createScopes, models, profileId } from "./scope-fixture";
+
+export type WorkloadOptions = {
+  databaseUrl: string;
+  actionSourceDir: string;
+  reviews: number;
+  requestDelayMs: number;
+  profile: "short" | "slow" | "parallel";
+  slowFirstRequestMs?: number;
+  closeDelayMs?: number;
+};
+
+export async function createWorkloadFixture(options: WorkloadOptions) {
+  // Exactly one production composition, pool and relay serve every scope.
+  const networkFetch = globalThis.fetch;
+  await mkdir(path.resolve("tmp/review-relay-scalability"), {
+    recursive: true,
+  });
+  const root = await mkdtemp(
+    path.resolve("tmp/review-relay-scalability/work-"),
+  );
+  const native = await nativeGateway({
+    requestDelayMs: options.requestDelayMs,
+    ...(options.closeDelayMs === undefined
+      ? {}
+      : { closeDelayMs: options.closeDelayMs }),
+    ...(options.profile === "slow"
+      ? { slowFirstRequestMs: options.slowFirstRequestMs ?? 60_000 }
+      : {}),
+  });
+  let fixture:
+    | Awaited<ReturnType<typeof createReviewActionV2E2EHarness>>
+    | undefined;
+  const app = Fastify({ logger: false });
+  let workerTimer: ReturnType<typeof setInterval> | undefined;
+  let workerPass = Promise.resolve(),
+    workerRunning = false;
+  let workerError: unknown;
+  const httpFailures: Record<string, number> = {};
+  const protocolFailures: Array<Record<string, unknown>> = [];
+  const close = async () => {
+    clearInterval(workerTimer);
+    await workerPass;
+    await app.close();
+    await fixture?.close();
+    await native.close();
+    globalThis.fetch = networkFetch;
+    await rm(root, { recursive: true, force: true });
+  };
+  try {
+    await resetReviewActionV2E2EDatabase(options.databaseUrl);
+    const action = await createActionFixture(root, options.actionSourceDir);
+    const parallel = options.profile === "parallel";
+    const limits = {
+      requests: 8,
+      concurrency: 1,
+      requestBytes: 1048576,
+      outputBytes: 1048576,
+      tokens: 16384,
+    };
+    fixture = await createReviewActionV2E2EHarness(options.databaseUrl, {
+      modelTransport: "account_gateway",
+      repositoryProviderSelection: "none",
+      agentProfiles: [action.approved],
+      ...(parallel
+        ? {
+            reviewerPlanProfile: {
+              planVersion: 2 as const,
+              descriptorDigest: reviewerPlanDescriptorDigest,
+            },
+          }
+        : {}),
+      gatewayFixtureOrigin: native.origin,
+      environmentOverrides: {
+        REVIEW_ROUTER_ACCOUNT_GATEWAY_POLICY: JSON.stringify({
+          profiles: [{ profileRef: profileId, limits }],
+        }),
+        REVIEW_ROUTER_ACCOUNT_GATEWAY_RELAY_ENABLED: "1",
+        REVIEW_ROUTER_ACCOUNT_GATEWAY_ORIGIN: native.origin,
+        REVIEW_ROUTER_ACCOUNT_GATEWAY_RUN_CONTROL_BEARER:
+          "disposable-multi-control",
+        REVIEW_ROUTER_ACCOUNT_GATEWAY_RELAY_POLICY: JSON.stringify({
+          profiles: [
+            {
+              profile: {
+                profileId,
+                protocol: "openai-responses",
+                modelIds: models,
+                authKinds: ["api_key"],
+              },
+              outputTokens: limits.tokens,
+            },
+          ],
+          ingressBytes: 1048576,
+          requestTimeoutMs: 90_000,
+          waitBudgetMs: 0,
+          maxWaits: 0,
+          maxSessions: 16,
+          maxInFlight: 6,
+        }),
+      },
+    });
+    const shared = fixture;
+    const scopes = await createScopes(
+      shared,
+      action,
+      native,
+      options.reviews,
+      parallel,
+    );
+    const externalFetch = createGitHubFixture(
+      scopes,
+      action.repository,
+      native.origin,
+      networkFetch,
+    );
+    globalThis.fetch = externalFetch;
+    const errorCodes = new Set<string>([
+      ...Object.values(ReviewActionV2ProtocolErrorCode),
+      "relay_saturated",
+      "relay_unknown",
+      "relay_unavailable",
+      "authorization_denied",
+      "admission_limited",
+      "checkout_saturated",
+      "checkout_unavailable",
+      "checkout_cancelled",
+      "invalid_request",
+    ]);
+    const effects = new Set([
+      "not_dispatched",
+      "dispatch_started",
+      "completed",
+      "effect_unknown",
+    ]);
+    // This header is fixture-only observation, never an authorization input.
+    app.addHook("onSend", async (request, reply, payload) => {
+      const index = request.headers["x-review-load-index"];
+      const scope =
+        typeof index === "string" ? scopes[Number(index)] : undefined;
+      if (reply.statusCode < 400 || !scope || scope.httpFailures.length >= 16)
+        return payload;
+      let error: { code?: unknown; errorCode?: unknown; effect?: unknown } = {};
+      if (typeof payload === "string" && payload.length <= 16_384) {
+        try {
+          error = (JSON.parse(payload) as { error?: typeof error }).error ?? {};
+        } catch {
+          /* Non-JSON failure bodies carry no safe structured evidence. */
+        }
+      }
+      const code = error.code ?? error.errorCode;
+      scope.httpFailures.push({
+        httpStatus: reply.statusCode,
+        code:
+          typeof code === "string" && errorCodes.has(code)
+            ? code
+            : "unclassified",
+        effect:
+          typeof error.effect === "string" && effects.has(error.effect)
+            ? error.effect
+            : null,
+        at: performance.now(),
+      });
+      return payload;
+    });
+    registerReviewActionV2ProtocolInfoRoute(app);
+    await registerReviewRunControlV2Routes(app, {
+      ...shared.routes.runControl,
+      recordProtocolRejection: ({ requestId: _requestId, ...diagnostic }) => {
+        void _requestId;
+        if (protocolFailures.length < 64) protocolFailures.push(diagnostic);
+      },
+    });
+    await registerReviewRunSkillsRoute(app, shared.routes.reviewSkills!);
+    await registerReviewExecutionV2Routes(app, shared.routes.execution);
+    await registerReviewEvidenceV2Routes(app, shared.routes.evidence);
+    await registerReviewSnapshotReadV2Routes(app, shared.routes.snapshot);
+    await registerReviewPublicationRequestV2Routes(
+      app,
+      shared.routes.publication,
+    );
+    await registerReviewRunGatewayCheckoutRoute(
+      app,
+      shared.routes.accountGatewayCheckout!,
+    );
+    await registerReviewRunGatewayRelayRoutes(
+      app,
+      shared.routes.accountGatewayRelay!,
+    );
+    app.get<{ Params: { index: string } }>(
+      "/__oidc/:index",
+      async (request) => {
+        const scope = scopes[Number(request.params.index)];
+        if (!scope) throw new Error("load_scope_missing");
+        return { value: await shared.createOidcToken(scope.github) };
+      },
+    );
+    app.all("/__github/*", async (request, reply) => {
+      const response = await externalFetch(
+        `https://api.github.com/${request.url.slice("/__github/".length)}`,
+        {
+          method: request.method,
+          headers: Object.fromEntries(
+            Object.entries(request.headers)
+              .filter(([, value]) => value !== undefined)
+              .map(([key, value]) => [
+                key,
+                Array.isArray(value) ? value.join(",") : value!,
+              ]),
+          ),
+          ...(request.body === undefined
+            ? {}
+            : { body: JSON.stringify(request.body) }),
+        },
+      );
+      return reply
+        .status(response.status)
+        .type("application/json")
+        .send(await response.text());
+    });
+    app.addHook("onResponse", async (_request, reply) => {
+      if (reply.statusCode >= 400)
+        httpFailures[String(reply.statusCode)] =
+          (httpFailures[String(reply.statusCode)] ?? 0) + 1;
+    });
+    await app.listen({ host: "127.0.0.1", port: 0 });
+    const origin = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+    workerTimer = setInterval(() => {
+      if (workerRunning) return;
+      workerRunning = true;
+      workerPass = shared
+        .runWorkerUntilSettled(64)
+        .catch((error: unknown) => {
+          workerError ??= error;
+        })
+        .finally(() => {
+          workerRunning = false;
+        });
+    }, 200);
+    return {
+      root,
+      native,
+      fixture: shared,
+      scopes,
+      artifactDigest: action.artifactDigest,
+      httpFailures,
+      protocolFailures,
+      run: (
+        index: number,
+        arrival: { scheduledAt?: number; offeredAt?: number } = {},
+      ) =>
+        action.run({
+          index,
+          ...arrival,
+          github: scopes[index]!.github,
+          origin,
+          audience: shared.env.REVIEW_ROUTER_ACTION_OIDC_AUDIENCE!,
+        }),
+      checkWorker: () => {
+        if (workerError)
+          throw new Error("load_worker_failed", { cause: workerError });
+      },
+      close,
+    };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
