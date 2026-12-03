@@ -184,12 +184,6 @@
     {
       "rule": "fms/deep-import",
       "from": "composition",
-      "to": "dashboard-workspace",
-      "count": 2
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "composition",
       "to": "provider-usage",
       "count": 2
     },

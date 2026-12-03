@@ -5848,6 +5848,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/review-skills/ui.ts"
+    },
+    "src/features/dashboard-workspace/server.ts": {
+      "feature": "dashboard-workspace",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/dashboard-workspace/server.ts"
     }
   }
 }

@@ -139,7 +139,8 @@ import { getPrisma } from "../../platform/database/prisma";
 import {
   loadDashboardBaseShellData,
   loadDashboardShellData,
-} from "../../features/dashboard-workspace/adapters/server/dashboard-shell-data";
+  WorkspaceSourceConnectionPanel,
+} from "../../features/dashboard-workspace/server";
 import {
   type DashboardRepositoryAccessScope,
   safeGitHubDashboardLink,
@@ -240,7 +241,6 @@ import {
   loadDashboardMemorySettings,
   memoryDashboardPublicError,
 } from "../../features/memory/server";
-import { WorkspaceSourceConnectionPanel } from "../../features/dashboard-workspace/interface/components/workspace-source-connection";
 import type { RepositoryScanSnapshot } from "../../features/repository/public";
 import {
   HostedPoolSettingsPanel,
