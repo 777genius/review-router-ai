@@ -20,7 +20,7 @@ vi.mock(
   "../../../account-gateway/adapters/server/gateway-review-config-catalog",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("../../../account-gateway/adapters/server/gateway-review-config-catalog")
+      typeof import("../../../account-gateway/server")
     >()),
     assertGatewayReviewConfigCatalogAllowed: mocks.catalogChecked,
   }),

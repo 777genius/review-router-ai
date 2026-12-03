@@ -60,7 +60,7 @@ vi.mock(
   "../../../dashboard-mutations/application/dashboard-action-form-readers",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("../../../dashboard-mutations/application/dashboard-action-form-readers")
+      typeof import("../../../dashboard-mutations/public")
     >()),
     readWorkspaceReviewSettingsForm: mocks.readWorkspaceReviewSettingsForm,
     readRepositoryReviewSettingsForm: mocks.readRepositoryReviewSettingsForm,
@@ -163,7 +163,7 @@ import {
 } from "../../../provider-setup/adapters/actions/review-config-actions";
 
 const { isWorkflowSetupAlreadyCurrent } = await vi.importActual<
-  typeof import("../../../workflow-provisioning/adapters/server/workflow-setup-readiness")
+  typeof import("../../../workflow-provisioning/server")
 >("../../../workflow-provisioning/adapters/server/workflow-setup-readiness");
 const { resolveReviewRuntimeEnv: resolveSavedReviewRuntimeEnv } =
   await vi.importActual<typeof import("@reviewrouter/features-review-config")>(

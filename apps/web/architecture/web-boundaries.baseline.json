@@ -62,24 +62,6 @@
       "count": 1
     },
     {
-      "rule": "fms/deep-import",
-      "from": "codex-oauth-rotating",
-      "to": "dashboard-mutations",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "codex-oauth-rotating",
-      "to": "workflow-provisioning",
-      "count": 3
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "provider-setup",
-      "to": "account-gateway",
-      "count": 1
-    },
-    {
       "rule": "fms/feature-cycle",
       "from": "-",
       "to": "-",

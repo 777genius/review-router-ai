@@ -58,9 +58,7 @@ vi.mock(
   "../../../workflow-provisioning/adapters/server/workflow-setup-readiness",
   async (original) => {
     const actual =
-      await original<
-        typeof import("../../../workflow-provisioning/adapters/server/workflow-setup-readiness")
-      >();
+      await original<typeof import("../../../workflow-provisioning/server")>();
     return {
       ...actual,
       isWorkflowSetupAlreadyCurrent: mocks.readiness.mockImplementation(
@@ -258,9 +256,9 @@ const { resolveReviewRuntimeEnv: resolveSavedReviewRuntimeEnv } =
     "@reviewrouter/features-review-config",
   );
 const { isWorkflowSetupAlreadyCurrent: checkWorkflowReadiness } =
-  await vi.importActual<
-    typeof import("../../../workflow-provisioning/adapters/server/workflow-setup-readiness")
-  >("../../../workflow-provisioning/adapters/server/workflow-setup-readiness");
+  await vi.importActual<typeof import("../../../workflow-provisioning/server")>(
+    "../../../workflow-provisioning/adapters/server/workflow-setup-readiness",
+  );
 
 const actionRef = `777genius/review-router@${"a".repeat(40)}`;
 const commitSha = "d".repeat(40);
