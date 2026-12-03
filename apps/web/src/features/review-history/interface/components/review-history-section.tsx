@@ -7,10 +7,10 @@ import type {
 import {
   historyReaderContext,
   historyErrorStatus,
-} from "../../src/server/review-history";
-import { historyFiltersFromUrl } from "../../src/features/review-history/application/history-presentation";
-import { HistoryView } from "../../src/features/review-history/interface/history-view";
-import { HistoryRetry } from "../../src/features/review-history/interface/history-retry";
+} from "../../adapters/server/review-history";
+import { historyFiltersFromUrl } from "../../application/history-presentation";
+import { HistoryView } from "../history-view";
+import { HistoryRetry } from "../history-retry";
 
 export async function ReviewHistorySection({
   workspaceId,

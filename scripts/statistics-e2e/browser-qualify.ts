@@ -225,8 +225,8 @@ const sourceFiles = [
 const isHistory = scenario === "history" || scenario === "history-source";
 if (isHistory || scenario === "followthrough")
   sourceFiles.push(
-    "apps/web/app/dashboard/review-history-section.tsx",
-    "apps/web/src/server/review-history.ts",
+    "apps/web/src/features/review-history/interface/components/review-history-section.tsx",
+    "apps/web/src/features/review-history/adapters/server/review-history.ts",
     "apps/web/src/features/review-history/interface/history-view.tsx",
     "apps/web/src/features/review-history/interface/history-scope.tsx",
     "apps/web/src/features/review-history/interface/history-repository-filter.tsx",
