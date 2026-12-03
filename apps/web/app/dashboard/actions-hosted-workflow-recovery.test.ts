@@ -120,11 +120,11 @@ vi.mock(
   }),
 );
 vi.mock(
-  "../../src/server/codex-rotating-workflow-activation",
+  "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation",
   async (original) => {
     const actual =
       await original<
-        typeof import("../../src/server/codex-rotating-workflow-activation")
+        typeof import("../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation")
       >();
     mocks.activateCodex.mockImplementation(
       actual.activateConfirmedCodexNamespaceAfterWorkflowMerge,

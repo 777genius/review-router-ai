@@ -32,7 +32,7 @@ describe("Codex rotating setup schema guard", () => {
     const migration = readFileSync(
       fileURLToPath(
         new URL(
-          "../../../../packages/platform/db/prisma/migrations/000060_codex_oauth_setup_serialization/migration.sql",
+          "../../../../../../../packages/platform/db/prisma/migrations/000060_codex_oauth_setup_serialization/migration.sql",
           import.meta.url,
         ),
       ),
@@ -64,7 +64,7 @@ describe("Codex rotating setup schema guard", () => {
     const migration = readFileSync(
       fileURLToPath(
         new URL(
-          "../../../../packages/platform/db/prisma/migrations/000062_codex_oauth_remote_outcome_unknown/migration.sql",
+          "../../../../../../../packages/platform/db/prisma/migrations/000062_codex_oauth_remote_outcome_unknown/migration.sql",
           import.meta.url,
         ),
       ),

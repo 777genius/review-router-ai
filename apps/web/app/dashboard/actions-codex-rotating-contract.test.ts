@@ -5,7 +5,7 @@ describe("dashboard rotating namespace activation contract", () => {
   it("detects rotating providers with the canonical persisted auth mode", () => {
     const source = readFileSync(
       new URL(
-        "../../src/server/codex-rotating-workflow-activation.ts",
+        "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation.ts",
         import.meta.url,
       ),
       "utf8",
@@ -18,7 +18,7 @@ describe("dashboard rotating namespace activation contract", () => {
   it("uses the witness-bound namespace inspector without a latest-claim fallback", () => {
     const source = readFileSync(
       new URL(
-        "../../src/server/codex-rotating-workflow-activation.ts",
+        "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation.ts",
         import.meta.url,
       ),
       "utf8",
@@ -141,7 +141,7 @@ describe("dashboard rotating namespace activation contract", () => {
     );
     const activation = readFileSync(
       new URL(
-        "../../src/server/codex-rotating-workflow-activation.ts",
+        "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation.ts",
         import.meta.url,
       ),
       "utf8",
@@ -155,7 +155,7 @@ describe("dashboard rotating namespace activation contract", () => {
     );
     const policy = readFileSync(
       new URL(
-        "../../src/server/codex-rotating-writer-schema-policy.ts",
+        "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-writer-schema-policy.ts",
         import.meta.url,
       ),
       "utf8",

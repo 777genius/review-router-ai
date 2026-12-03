@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   findFirst: vi.fn(),
 }));
 
-vi.mock("../platform/database/prisma", () => ({
+vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: () => ({
     gitLabInstallation: {
       findFirst: mocks.findFirst,

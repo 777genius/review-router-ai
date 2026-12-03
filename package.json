@@ -93,7 +93,7 @@
     "codex-rotating:role-bootstrap": "node --import tsx scripts/run-codex-rotating-role-bootstrap.mjs",
     "codex-rotating:release-migration": "node --import tsx scripts/run-codex-rotating-release-migration.mjs",
     "codex-rotating:installer-portability": "vitest run apps/web/src/features/workflow-provisioning/adapters/server/codex-rotating-seed-script.test.ts",
-    "codex-rotating:loopback-proof": "REVIEW_ROUTER_CODEX_ROTATING_WIRE_PROOF=1 vitest run apps/web/src/server/codex-rotating-one-shot-curl.real.test.ts apps/api/src/github/one-shot-github-secret-put.protocol.test.ts apps/api/src/github/one-shot-github-secret-put.real.test.ts apps/api/src/github/codex-rotating-integrated-fault.real.test.ts",
+    "codex-rotating:loopback-proof": "REVIEW_ROUTER_CODEX_ROTATING_WIRE_PROOF=1 vitest run apps/web/src/features/codex-oauth-rotating/adapters/server/codex-rotating-one-shot-curl.real.test.ts apps/api/src/github/one-shot-github-secret-put.protocol.test.ts apps/api/src/github/one-shot-github-secret-put.real.test.ts apps/api/src/github/codex-rotating-integrated-fault.real.test.ts",
     "codex-rotating:rollout-proof": "vitest run scripts/verify-codex-rotating-rollout.test.ts",
     "release-rollout:rehearsal": "node --import tsx scripts/rehearse-private-pg17-rollout.mjs",
     "release-rollout:promote-activation-catalog-policy": "node --import tsx scripts/promote-private-pg17-activation-catalog-policy.mjs",

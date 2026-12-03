@@ -13,9 +13,9 @@ import { requireReviewRouterDatabaseRecoveryWitness } from "@reviewrouter/platfo
 import {
   getCodexEffectAuthorityPrisma,
   getPrisma,
-} from "../platform/database/prisma";
+} from "../../../../platform/database/prisma";
 import { z } from "zod";
-import { mintFreshGitHubAppRepositorySecretWriteToken } from "../features/workspace-access/adapters/server/dashboard-mutations";
+import { mintFreshGitHubAppRepositorySecretWriteToken } from "../../../workspace-access/adapters/server/dashboard-mutations";
 import {
   CodexRotatingSetupPreDispatchError,
   PrismaCodexRotatingSetupPayloadClaim,

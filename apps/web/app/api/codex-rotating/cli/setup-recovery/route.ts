@@ -10,7 +10,7 @@ import {
 } from "@reviewrouter/features-provider-setup";
 import { authorizeGitHubCliRepository } from "../../../../../src/features/workspace-access/adapters/server/github-cli-repository-authorization";
 import { getPrisma } from "../../../../../src/platform/database/prisma";
-import { recoverAndIssueCodexRotatingSetup } from "../../../../../src/server/codex-rotating-setup-recovery";
+import { recoverAndIssueCodexRotatingSetup } from "../../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-setup-recovery";
 
 const requestSchema = z
   .object({

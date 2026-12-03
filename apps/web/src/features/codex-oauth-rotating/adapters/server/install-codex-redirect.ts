@@ -1,4 +1,4 @@
-import { resolveCodexRotatingInstallRedirect } from "../features/workflow-provisioning/adapters/server/codex-rotating-seed-script";
+import { resolveCodexRotatingInstallRedirect } from "../../../workflow-provisioning/adapters/server/codex-rotating-seed-script";
 
 export function resolveInstallCodexRedirect(request: Request): string {
   const accept = request.headers.get("accept") ?? "";

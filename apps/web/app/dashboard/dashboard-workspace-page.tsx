@@ -158,7 +158,7 @@ import {
   type DashboardReadinessRepository,
   type DashboardRepositoryReadiness,
 } from "../../src/features/provider-setup/adapters/server/dashboard-repository-readiness";
-import { deriveDashboardProviderSetupReadiness } from "../../src/server/dashboard-codex-rotating-setup-readiness";
+import { deriveDashboardProviderSetupReadiness } from "../../src/features/codex-oauth-rotating/adapters/server/dashboard-codex-rotating-setup-readiness";
 import { PrismaCodexRotatingSetupReadiness } from "@reviewrouter/features-provider-setup/composition";
 import {
   getReviewModelOptions,

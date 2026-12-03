@@ -3,7 +3,7 @@ import { z } from "zod";
 import { codexRuntimeMigrationIdSchema } from "@reviewrouter/features-provider-setup";
 import { getPrisma } from "../../../../../src/platform/database/prisma";
 import { readBoundedRequestJson } from "../../../../../src/platform/http-guards/bounded-request-body";
-import { exchangeConfiguredCodexRuntimeMigration } from "../../../../../src/server/codex-runtime-migration-composition";
+import { exchangeConfiguredCodexRuntimeMigration } from "../../../../../src/features/codex-oauth-rotating/adapters/server/codex-runtime-migration-composition";
 
 export async function POST(request: Request): Promise<NextResponse> {
   const headers = { "Cache-Control": "no-store" };

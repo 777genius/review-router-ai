@@ -5,8 +5,8 @@ import {
   assertWorkspaceFeatureEntitlement,
   PrismaEntitlementRepository,
 } from "@reviewrouter/features-entitlements";
-import { activateConfirmedCodexNamespaceAfterWorkflowMerge } from "../../../../../src/server/codex-rotating-workflow-activation";
-import { createCodexRotatingWriterSchemaPolicy } from "../../../../../src/server/codex-rotating-writer-schema-policy-env";
+import { activateConfirmedCodexNamespaceAfterWorkflowMerge } from "../../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation";
+import { createCodexRotatingWriterSchemaPolicy } from "../../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-writer-schema-policy-env";
 import { createGitHubAppInstallationOctokit } from "../../../../../src/features/workspace-access/adapters/server/dashboard-mutations";
 import { createDashboardRateLimitPolicy } from "../../../../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits";
 import { authorizeGitHubCliRepository } from "../../../../../src/features/workspace-access/adapters/server/github-cli-repository-authorization";

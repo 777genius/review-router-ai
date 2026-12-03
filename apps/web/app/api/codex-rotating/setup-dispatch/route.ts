@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import {
   codexRotatingSetupLedger,
   codexRotatingSetupLedgerHttpError,
-} from "../../../../src/server/codex-rotating-setup-ledger";
+} from "../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-setup-ledger";
 
 export async function POST(request: Request): Promise<NextResponse> {
   try {

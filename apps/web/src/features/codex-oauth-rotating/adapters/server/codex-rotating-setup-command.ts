@@ -4,11 +4,11 @@ import {
   isCodexRotatingOAuthAllowedForRepository,
   requireReviewRouterDatabaseRecoveryWitness,
 } from "@reviewrouter/platform-config";
-import { createDashboardRateLimitPolicy } from "../features/dashboard-mutations/adapters/server/dashboard-rate-limits";
+import { createDashboardRateLimitPolicy } from "../../../dashboard-mutations/adapters/server/dashboard-rate-limits";
 import {
   resolveCodexRotatingPublicWebUrl,
   resolveCodexRotatingSeedScriptDescriptor,
-} from "../features/workflow-provisioning/adapters/server/codex-rotating-seed-script";
+} from "../../../workflow-provisioning/adapters/server/codex-rotating-seed-script";
 import { issueCodexRotatingSetupCommand } from "@reviewrouter/features-provider-setup/composition";
 
 export type CodexRotatingSetupRepository = {

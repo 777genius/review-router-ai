@@ -17,9 +17,12 @@ vi.mock(
 vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({ repositoryConnection: { findUnique: mocks.findUnique } }),
 }));
-vi.mock("../../../../../src/server/codex-rotating-setup-recovery", () => ({
-  recoverAndIssueCodexRotatingSetup: mocks.recoverAndIssue,
-}));
+vi.mock(
+  "../../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-setup-recovery",
+  () => ({
+    recoverAndIssueCodexRotatingSetup: mocks.recoverAndIssue,
+  }),
+);
 vi.mock("@reviewrouter/platform-config", () => ({
   requireReviewRouterDatabaseRecoveryWitness: () => "w".repeat(43),
 }));

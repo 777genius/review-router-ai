@@ -121,9 +121,12 @@ const prisma = {
 vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => prisma,
 }));
-vi.mock("../../../../../src/server/codex-rotating-setup-recovery", () => ({
-  recoverAndIssueCodexRotatingSetup: mocks.recoverAndIssue,
-}));
+vi.mock(
+  "../../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-setup-recovery",
+  () => ({
+    recoverAndIssueCodexRotatingSetup: mocks.recoverAndIssue,
+  }),
+);
 vi.mock("@reviewrouter/features-provider-setup/composition", () => ({
   PrismaCodexRotatingSetupRecovery: class {
     inspectStatus = mocks.inspectStatus;

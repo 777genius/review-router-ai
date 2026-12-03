@@ -2,7 +2,7 @@ import { readBoundedRequestJson } from "../../../../../src/platform/http-guards/
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authorizeGitHubCliRepository } from "../../../../../src/features/workspace-access/adapters/server/github-cli-repository-authorization";
-import { issueCodexRotatingSetupForRepository } from "../../../../../src/server/codex-rotating-setup-command";
+import { issueCodexRotatingSetupForRepository } from "../../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-setup-command";
 import { getPrisma } from "../../../../../src/platform/database/prisma";
 
 const requestSchema = z

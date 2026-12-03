@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { assertDashboardRepositoryRecoveryAllowed } from "../../../../../src/features/workspace-access/adapters/server/dashboard-mutations";
 import { getPrisma } from "../../../../../src/platform/database/prisma";
-import { recoverAndIssueCodexRotatingSetup } from "../../../../../src/server/codex-rotating-setup-recovery";
+import { recoverAndIssueCodexRotatingSetup } from "../../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-setup-recovery";
 import {
   assertCodexRotatingSetupRecoveryHttpFields,
   codexRotatingSetupRecoveryHttpStatus,

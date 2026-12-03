@@ -21,12 +21,12 @@ import {
 import {
   resolveCodexRotatingPublicWebUrl,
   resolveCodexRotatingSeedScriptDescriptor,
-} from "../features/workflow-provisioning/adapters/server/codex-rotating-seed-script";
+} from "../../../workflow-provisioning/adapters/server/codex-rotating-seed-script";
 import {
   assertConfiguredCodexRuntimeMigrationTarget,
   createCodexRuntimeMigrationGitHub,
 } from "./codex-runtime-migration-composition";
-import { createDashboardRateLimitPolicy } from "../features/dashboard-mutations/adapters/server/dashboard-rate-limits";
+import { createDashboardRateLimitPolicy } from "../../../dashboard-mutations/adapters/server/dashboard-rate-limits";
 
 /** Called from the existing authorized Update setup PR action, never a read. */
 export async function continueCodexRuntimeMigrationSetup(input: {

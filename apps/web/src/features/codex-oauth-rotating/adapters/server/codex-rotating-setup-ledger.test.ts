@@ -25,7 +25,7 @@ vi.mock("@reviewrouter/platform-config", () => ({
   requireReviewRouterDatabaseRecoveryWitness: () => "witness",
 }));
 
-vi.mock("../platform/database/prisma", () => ({
+vi.mock("../../../../platform/database/prisma", () => ({
   getCodexEffectAuthorityPrisma: mocks.effectAuthorityPrisma,
   getPrisma: () => ({}),
 }));
@@ -48,7 +48,7 @@ vi.mock("@reviewrouter/features-provider-setup/composition", () => ({
 }));
 
 vi.mock(
-  "../features/workspace-access/adapters/server/dashboard-mutations",
+  "../../../workspace-access/adapters/server/dashboard-mutations",
   () => ({
     mintFreshGitHubAppRepositorySecretWriteToken: mocks.mintSecretWriteToken,
   }),

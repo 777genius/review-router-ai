@@ -13,9 +13,12 @@ vi.mock(
   }),
 );
 
-vi.mock("../../../../../src/server/gitlab-codex-seed-command", () => ({
-  buildGitLabCodexSeedCommand: mocks.buildGitLabCodexSeedCommand,
-}));
+vi.mock(
+  "../../../../../src/features/codex-oauth-rotating/adapters/server/gitlab-codex-seed-command",
+  () => ({
+    buildGitLabCodexSeedCommand: mocks.buildGitLabCodexSeedCommand,
+  }),
+);
 
 import { POST } from "./route";
 

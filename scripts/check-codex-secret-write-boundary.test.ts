@@ -275,7 +275,7 @@ describe("Codex rotating secret write boundary", () => {
     const root = mkdtempSync(join(tmpdir(), "rr-write-boundary-ordering-"));
     const auditedSources = [
       "apps/api/src/app.ts",
-      "apps/web/src/server/codex-rotating-setup-ledger.ts",
+      "apps/web/src/features/codex-oauth-rotating/adapters/server/codex-rotating-setup-ledger.ts",
       "packages/features/provider-setup/src/infrastructure/prisma/prisma-codex-rotating-setup-payload-claim.ts",
       "packages/features/action-control-plane/src/application/services/codex-rotating-versioned-writeback-dispatcher.ts",
       "packages/features/action-control-plane/src/infrastructure/prisma/prisma-codex-rotating-oauth-repository.ts",

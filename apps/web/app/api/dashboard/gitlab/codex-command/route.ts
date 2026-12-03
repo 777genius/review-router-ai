@@ -2,7 +2,7 @@ import { readBoundedRequestJson } from "../../../../../src/platform/http-guards/
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { assertDashboardWorkspaceAdminAllowed } from "../../../../../src/features/workspace-access/adapters/server/dashboard-mutations";
-import { buildGitLabCodexSeedCommand } from "../../../../../src/server/gitlab-codex-seed-command";
+import { buildGitLabCodexSeedCommand } from "../../../../../src/features/codex-oauth-rotating/adapters/server/gitlab-codex-seed-command";
 
 const bodySchema = z
   .object({

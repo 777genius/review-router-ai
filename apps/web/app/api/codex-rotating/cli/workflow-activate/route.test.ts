@@ -15,11 +15,14 @@ vi.mock("@reviewrouter/features-entitlements", () => ({
   PrismaEntitlementRepository: class {},
 }));
 
-vi.mock("../../../../../src/server/codex-rotating-workflow-activation", () => ({
-  activateConfirmedCodexNamespaceAfterWorkflowMerge: mocks.activate,
-}));
 vi.mock(
-  "../../../../../src/server/codex-rotating-writer-schema-policy-env",
+  "../../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation",
+  () => ({
+    activateConfirmedCodexNamespaceAfterWorkflowMerge: mocks.activate,
+  }),
+);
+vi.mock(
+  "../../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-writer-schema-policy-env",
   () => ({
     createCodexRotatingWriterSchemaPolicy: () => mocks.writerSchemaPolicy,
   }),

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { assertDashboardRepositoryMutationAllowed } from "../../../../../src/features/workspace-access/adapters/server/dashboard-mutations";
 import { getPrisma } from "../../../../../src/platform/database/prisma";
-import { issueCodexRotatingSetupForRepository } from "../../../../../src/server/codex-rotating-setup-command";
+import { issueCodexRotatingSetupForRepository } from "../../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-setup-command";
 
 export async function POST(request: Request): Promise<
   NextResponse<

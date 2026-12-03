@@ -4,7 +4,7 @@ vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => mocks.prisma,
 }));
 vi.mock(
-  "../../../../../src/server/codex-runtime-migration-composition",
+  "../../../../../src/features/codex-oauth-rotating/adapters/server/codex-runtime-migration-composition",
   () => ({ exchangeConfiguredCodexRuntimeMigration: mocks.exchange }),
 );
 import { POST } from "./route";

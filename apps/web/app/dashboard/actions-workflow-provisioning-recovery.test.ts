@@ -111,10 +111,13 @@ vi.mock(
 vi.mock("../../src/platform/database/prisma", () => ({
   getPrisma: mocks.getPrisma,
 }));
-vi.mock("../../src/server/codex-rotating-workflow-activation", () => ({
-  activateConfirmedCodexNamespaceAfterWorkflowMerge:
-    mocks.activateConfirmedCodexNamespaceAfterWorkflowMerge,
-}));
+vi.mock(
+  "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation",
+  () => ({
+    activateConfirmedCodexNamespaceAfterWorkflowMerge:
+      mocks.activateConfirmedCodexNamespaceAfterWorkflowMerge,
+  }),
+);
 vi.mock(
   "../../src/features/hosted-account-pool/adapters/server/hosted-pool-workflow-activation",
   () => ({

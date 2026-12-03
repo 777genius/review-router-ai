@@ -24,10 +24,13 @@ vi.mock("../../../../../src/platform/database/prisma", () => ({
   }),
 }));
 
-vi.mock("../../../../../src/server/codex-rotating-setup-command", () => ({
-  issueCodexRotatingSetupForRepository:
-    mocks.issueCodexRotatingSetupForRepository,
-}));
+vi.mock(
+  "../../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-setup-command",
+  () => ({
+    issueCodexRotatingSetupForRepository:
+      mocks.issueCodexRotatingSetupForRepository,
+  }),
+);
 
 import { POST } from "./route";
 

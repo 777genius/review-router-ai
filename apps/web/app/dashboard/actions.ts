@@ -45,7 +45,7 @@ import {
   readCodexRuntimeMigrationCandidateActionRef,
   readPendingCodexRuntimeMigration,
   withCodexRuntimeMigrationCleanup,
-} from "../../src/server/codex-runtime-migration-setup";
+} from "../../src/features/codex-oauth-rotating/adapters/server/codex-runtime-migration-setup";
 import {
   CodexDeviceAuthGateway,
   PrismaHostedCodexDeviceLoginStore,
@@ -143,15 +143,15 @@ import {
 } from "../../src/features/workflow-provisioning/adapters/server/workflow-setup-gateway-fallback";
 import { resolveWorkflowPublicApiUrl } from "../../src/features/workflow-provisioning/adapters/server/workflow-public-api-url";
 import { isWorkflowSetupAlreadyCurrent } from "../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness";
-import { activateConfirmedCodexNamespaceAfterWorkflowMerge } from "../../src/server/codex-rotating-workflow-activation";
+import { activateConfirmedCodexNamespaceAfterWorkflowMerge } from "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation";
 import { activateConfirmedHostedPoolBindingAfterWorkflowMerge } from "../../src/features/hosted-account-pool/adapters/server/hosted-pool-workflow-activation";
 import { PrismaCodexRotatingSetupReadiness } from "@reviewrouter/features-provider-setup/composition";
 import { PrismaCodexRotatingWorkflowNamespace } from "@reviewrouter/features-provider-setup/composition";
 import type {
   CodexRotatingVersionedWriterSchemaVersion,
   CodexRotatingWriterSchemaPolicy,
-} from "../../src/server/codex-rotating-writer-schema-policy";
-import { createCodexRotatingWriterSchemaPolicy } from "../../src/server/codex-rotating-writer-schema-policy-env";
+} from "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-writer-schema-policy";
+import { createCodexRotatingWriterSchemaPolicy } from "../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-writer-schema-policy-env";
 import {
   providerSecretAvailabilityStatusForError,
   providerSecretNamesForAuthMode,

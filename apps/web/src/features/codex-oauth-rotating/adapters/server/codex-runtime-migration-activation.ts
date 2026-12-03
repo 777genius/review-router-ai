@@ -5,7 +5,7 @@ import {
   renderCanonicalCodexRotatingInteractionWorkflowV4,
 } from "@reviewrouter/features-workflow-provisioning";
 import { createCodexRuntimeMigrationGitHub } from "./codex-runtime-migration-composition";
-import { resolveCodexRotatingPublicWebUrl } from "../features/workflow-provisioning/adapters/server/codex-rotating-seed-script";
+import { resolveCodexRotatingPublicWebUrl } from "../../../workflow-provisioning/adapters/server/codex-rotating-seed-script";
 import { lockCodexRotatingProviderRow } from "@reviewrouter/features-provider-setup/composition";
 
 /** Normal setup is unchanged. A migration resumes only its exact activated B. */

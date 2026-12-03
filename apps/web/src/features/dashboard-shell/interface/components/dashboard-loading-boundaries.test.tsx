@@ -300,9 +300,12 @@ vi.mock(
 vi.mock("@reviewrouter/features-provider-setup/composition", () => ({
   PrismaCodexRotatingSetupReadiness: fixtures.EmptyStore,
 }));
-vi.mock("../../../../server/dashboard-codex-rotating-setup-readiness", () => ({
-  deriveDashboardProviderSetupReadiness: fixtures.spies.readiness,
-}));
+vi.mock(
+  "../../../codex-oauth-rotating/adapters/server/dashboard-codex-rotating-setup-readiness",
+  () => ({
+    deriveDashboardProviderSetupReadiness: fixtures.spies.readiness,
+  }),
+);
 vi.mock(
   "../../../provider-catalog/adapters/server/openrouter-model-catalog",
   () => ({

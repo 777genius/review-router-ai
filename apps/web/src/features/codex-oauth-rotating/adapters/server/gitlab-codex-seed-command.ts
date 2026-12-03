@@ -1,5 +1,5 @@
-import { resolveGitLabCodexSeedScriptUrl } from "../features/workflow-provisioning/adapters/server/codex-seed-script-url";
-import { getPrisma } from "../platform/database/prisma";
+import { resolveGitLabCodexSeedScriptUrl } from "../../../workflow-provisioning/adapters/server/codex-seed-script-url";
+import { getPrisma } from "../../../../platform/database/prisma";
 
 export type GitLabCodexSeedCommand = {
   readonly command: string;

@@ -15,9 +15,12 @@ vi.mock(
 vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({ repositoryConnection: { findFirst: mocks.findFirst } }),
 }));
-vi.mock("../../../../../src/server/codex-rotating-setup-recovery", () => ({
-  recoverAndIssueCodexRotatingSetup: mocks.recoverAndIssue,
-}));
+vi.mock(
+  "../../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-setup-recovery",
+  () => ({
+    recoverAndIssueCodexRotatingSetup: mocks.recoverAndIssue,
+  }),
+);
 
 import { POST } from "./route";
 

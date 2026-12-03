@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock(
-  "../features/dashboard-mutations/adapters/server/dashboard-rate-limits",
+  "../../../dashboard-mutations/adapters/server/dashboard-rate-limits",
   () => ({
     createDashboardRateLimitPolicy: () => ({
       assertReviewConfigSaveAllowed: mocks.assertReviewConfigSaveAllowed,
@@ -15,7 +15,7 @@ vi.mock(
 );
 
 vi.mock(
-  "../features/workflow-provisioning/adapters/server/codex-rotating-seed-script",
+  "../../../workflow-provisioning/adapters/server/codex-rotating-seed-script",
   () => ({
     resolveCodexRotatingPublicWebUrl: () => "https://reviewrouter.org/",
     resolveCodexRotatingSeedScriptDescriptor: () => ({

@@ -17,16 +17,16 @@ import {
   type CodexRuntimeMigrationGitHubRequest,
 } from "./codex-runtime-migration-github";
 import { exchangeCodexRuntimeMigration } from "./codex-runtime-migration-exchange";
-import { ProviderApiKeyGitHubGateway } from "../features/provider-setup/adapters/server/provider-api-key-github-gateway";
+import { ProviderApiKeyGitHubGateway } from "../../../provider-setup/adapters/server/provider-api-key-github-gateway";
 import {
   resolveCodexRotatingPublicWebUrl,
   resolveCodexRotatingSeedScriptDescriptor,
-} from "../features/workflow-provisioning/adapters/server/codex-rotating-seed-script";
-import { readDashboardRuntimeReleases } from "../features/workflow-provisioning/adapters/server/review-runtime-readiness";
+} from "../../../workflow-provisioning/adapters/server/codex-rotating-seed-script";
+import { readDashboardRuntimeReleases } from "../../../workflow-provisioning/adapters/server/review-runtime-readiness";
 import {
   assertCodexRuntimeMigrationTargetWorkflow,
   readImmutableTargetWorkflow,
-} from "../features/workflow-provisioning/adapters/server/workflow-provisioning/approved-codex-runtime-migration-ref";
+} from "../../../workflow-provisioning/adapters/server/workflow-provisioning/approved-codex-runtime-migration-ref";
 
 export async function assertConfiguredCodexRuntimeMigrationTarget(input: {
   readonly prisma: PrismaClient;
