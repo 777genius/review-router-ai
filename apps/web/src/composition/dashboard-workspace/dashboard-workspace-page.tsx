@@ -35,7 +35,7 @@ import { listDashboardContextConnections } from "../../features/context-tools/se
 import type { ContextConnectionMetadata } from "@reviewrouter/features-review-context-tools";
 import { loadProviderUsage } from "../../features/provider-usage/adapters/server/provider-usage-report";
 import { ProviderUsageView } from "../../features/provider-usage/interface/components/provider-usage-view";
-import { WorkspaceOtherSettings } from "../../features/provider-setup/interface/components/workspace-other-settings";
+import { WorkspaceOtherSettings } from "../../features/provider-setup/ui";
 import { Badge, LinkButton } from "@reviewrouter/ui";
 import {
   RepositoryNameLink,
@@ -155,8 +155,22 @@ import {
   buildPendingOrganizationInstallRequest,
   latestInstallationPerAccount,
 } from "../../features/source-connections/server";
-import { loadProviderListView } from "../../features/provider-setup/adapters/server/provider-list-view";
-import type { ProviderListView } from "../../features/provider-setup/application/provider-list-model";
+import {
+  loadProviderListView,
+  gatewayReviewRepositoryIds,
+  resolveDashboardRepositoryReadiness,
+  type DashboardReadinessRepository,
+  type DashboardRepositoryReadiness,
+  ProviderLine,
+  type ProviderLineSummary,
+  ProviderList,
+  ProviderSetupDialog,
+  type ProviderSetupRepositoryContext,
+  type ProviderSetupDialogTarget,
+  BulkProviderSetupAction,
+  dashboardProviderProfiles,
+} from "../../features/provider-setup/server";
+import type { ProviderListView } from "../../features/provider-setup/public";
 import { refreshRepositoryAccessClientAction } from "../../features/repository/adapters/actions/repository-access-actions";
 import { retryOutboxEventClientAction } from "../../features/repository/adapters/actions/outbox-retry-actions";
 import { setHostedRepositorySessionSourceClientAction } from "../../features/codex-oauth-rotating/adapters/actions/repository-session-source-actions";
@@ -181,12 +195,6 @@ import {
   repositoryWorkflowUpdateCopy,
   repositoryWorkflowVerificationCopy,
 } from "../../features/repository/public";
-import {
-  gatewayReviewRepositoryIds,
-  resolveDashboardRepositoryReadiness,
-  type DashboardReadinessRepository,
-  type DashboardRepositoryReadiness,
-} from "../../features/provider-setup/adapters/server/dashboard-repository-readiness";
 import { deriveDashboardProviderSetupReadiness } from "../../features/codex-oauth-rotating/adapters/server/dashboard-codex-rotating-setup-readiness";
 import { PrismaCodexRotatingSetupReadiness } from "@reviewrouter/features-provider-setup/composition";
 import {
@@ -218,22 +226,11 @@ import {
   type DashboardSection,
 } from "../../features/dashboard-navigation/public";
 import {
-  ProviderLine,
-  type ProviderLineSummary,
-} from "../../features/provider-setup/interface/components/provider-line";
-import { ProviderList } from "../../features/provider-setup/interface/components/provider-list";
-import {
-  ProviderSetupDialog,
-  type ProviderSetupRepositoryContext,
-  type ProviderSetupDialogTarget,
-} from "../../features/provider-setup/interface/components/provider-setup-dialog";
-import { BulkProviderSetupAction } from "../../features/provider-setup/interface/components/repository-selection";
-import {
   credentialStepLabel,
   credentialStepOf,
   PROVIDER_SETUP_MAX_REPOSITORIES,
-} from "../../features/provider-setup/application/provider-setup-model";
-import { dashboardProviderProfiles } from "../../features/provider-setup/adapters/server/dashboard-provider-selections";
+  isProviderSecretCheckError,
+} from "../../features/provider-setup/public";
 import { MemoryKnowledgeWorkspace } from "../../features/memory/interface/components/memory-knowledge-workspace";
 import { loadDashboardMemoryKnowledge } from "../../features/memory/adapters/server/dashboard-memory-knowledge";
 import { loadDashboardMemorySettings } from "../../features/memory/adapters/server/dashboard-memory-settings";
@@ -247,7 +244,6 @@ import {
 } from "../../features/hosted-account-pool/ui";
 import { loadHostedPoolDashboardView } from "../../features/hosted-account-pool/server";
 import { buildInstallationSettingsUrl } from "../../features/source-connections/public";
-import { isProviderSecretCheckError } from "../../features/provider-setup/application/provider-secret-check-errors";
 import {
   SourceProviderLabel,
   SourceProviderLogo,

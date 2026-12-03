@@ -1,4 +1,4 @@
-import { handleProviderKeysGet } from "../../../../src/features/provider-setup/adapters/inbound-http/provider-keys-route";
+import { handleProviderKeysGet } from "../../../../src/features/provider-setup/server";
 
 export const dynamic = "force-dynamic";
 

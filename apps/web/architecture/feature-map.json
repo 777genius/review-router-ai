@@ -5800,6 +5800,24 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/hosted-account-pool/ui.ts"
+    },
+    "src/features/provider-setup/public.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/public.ts"
+    },
+    "src/features/provider-setup/server.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/server.ts"
+    },
+    "src/features/provider-setup/ui.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/ui.ts"
     }
   }
 }

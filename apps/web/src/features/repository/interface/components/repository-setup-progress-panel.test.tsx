@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import type { ProviderSecretSetupGuidance } from "@reviewrouter/features-provider-setup";
 import type { ProviderAuthMode } from "@reviewrouter/features-review-providers";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ProviderSetupDialog } from "../../../provider-setup/interface/components/provider-setup-dialog";
+import { ProviderSetupDialog } from "../../../provider-setup/server";
 import { checkProviderRepositorySecretClientAction } from "../../../provider-setup/adapters/actions/provider-secret-check-actions";
 import { confirmSetupPullRequestMergedClientAction } from "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions";
 import { createSetupPullRequestClientAction } from "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-actions";

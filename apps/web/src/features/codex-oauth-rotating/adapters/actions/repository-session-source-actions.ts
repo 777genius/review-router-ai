@@ -45,7 +45,7 @@ import {
   safeDashboardErrorCode,
   workflowProvisioningOutcomeParams,
 } from "../../../dashboard-mutations/public";
-import { assertRepositoryVisibleToGitHubApp } from "../../../provider-setup/application/dashboard-github-verification";
+import { assertRepositoryVisibleToGitHubApp } from "../../../provider-setup/public";
 import {
   changeHostedRepositorySessionSource,
   type HostedSessionSource,

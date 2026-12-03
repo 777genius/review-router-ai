@@ -1,4 +1,4 @@
-import { handleProviderSetupGet } from "../../../../src/features/provider-setup/adapters/inbound-http/provider-setup-route";
+import { handleProviderSetupGet } from "../../../../src/features/provider-setup/server";
 
 export const dynamic = "force-dynamic";
 

@@ -7,7 +7,7 @@ import { assertDashboardMutationAllowed } from "../../../workspace-access/server
 import {
   dashboardProviderActor,
   dashboardReviewConfigurations,
-} from "../../../provider-setup/adapters/server/dashboard-provider-selections";
+} from "../../../provider-setup/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { safeDashboardErrorCode } from "../../../dashboard-mutations/public";
 

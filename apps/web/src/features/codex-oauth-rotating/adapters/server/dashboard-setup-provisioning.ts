@@ -40,7 +40,7 @@ import type {
   CodexRotatingVersionedWriterSchemaVersion,
   CodexRotatingWriterSchemaPolicy,
 } from "./codex-rotating-writer-schema-policy";
-import { githubApiStatus } from "../../../provider-setup/application/dashboard-github-verification";
+import { githubApiStatus } from "../../../provider-setup/public";
 import { assertCodexRotatingOAuthRepositoryAllowed } from "../../../provider-setup/adapters/server/dashboard-review-configuration-validation";
 
 type GitHubBranchRequester = {

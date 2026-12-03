@@ -32,8 +32,8 @@ import {
 import {
   verifyProviderSecrets,
   assertRepositoryVisibleToGitHubApp,
-} from "../../../provider-setup/application/dashboard-github-verification";
-import { assertCodexRotatingProviderSetupAllowed } from "../../../provider-setup/adapters/server/dashboard-review-configuration-validation";
+} from "../../../provider-setup/public";
+import { assertCodexRotatingProviderSetupAllowed } from "../../../provider-setup/server";
 
 export async function confirmProviderSecretSetupClientAction(
   formData: FormData,

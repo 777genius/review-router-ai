@@ -8,8 +8,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { AccountView } from "../../adapters/server/account-gateway-accounts";
-import { getGatewaySetupAccounts } from "../../../provider-setup/adapters/server/dashboard-provider-setup-readiness";
-import { gatewayProviderModelOptions } from "../../../provider-setup/application/provider-model-options";
+import { getGatewaySetupAccounts } from "../../../provider-setup/server";
+import { gatewayProviderModelOptions } from "../../../provider-setup/public";
 import {
   GatewayModelAccountsProvider,
   useGatewayModelAccounts,

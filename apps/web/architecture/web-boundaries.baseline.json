@@ -81,12 +81,6 @@
     },
     {
       "rule": "fms/deep-import",
-      "from": "account-gateway",
-      "to": "provider-setup",
-      "count": 4
-    },
-    {
-      "rule": "fms/deep-import",
       "from": "account-gateway/lifecycle",
       "to": "account-gateway",
       "count": 2
@@ -160,12 +154,6 @@
     {
       "rule": "fms/deep-import",
       "from": "app",
-      "to": "provider-setup",
-      "count": 5
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "app",
       "to": "provider-usage",
       "count": 3
     },
@@ -197,7 +185,7 @@
       "rule": "fms/deep-import",
       "from": "codex-oauth-rotating",
       "to": "provider-setup",
-      "count": 10
+      "count": 5
     },
     {
       "rule": "fms/deep-import",
@@ -222,12 +210,6 @@
       "from": "composition",
       "to": "memory",
       "count": 5
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "composition",
-      "to": "provider-setup",
-      "count": 11
     },
     {
       "rule": "fms/deep-import",
@@ -273,12 +255,6 @@
     },
     {
       "rule": "fms/deep-import",
-      "from": "memory",
-      "to": "provider-setup",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
       "from": "provider-catalog",
       "to": "account-gateway",
       "count": 2
@@ -300,12 +276,6 @@
       "from": "provider-setup",
       "to": "repository",
       "count": 4
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "repository",
-      "to": "provider-setup",
-      "count": 1
     },
     {
       "rule": "fms/feature-cycle",
@@ -407,7 +377,7 @@
       "rule": "fms/layer-direction",
       "from": "codex-oauth-rotating",
       "to": "provider-setup",
-      "count": 10
+      "count": 5
     },
     {
       "rule": "fms/layer-direction",
@@ -432,12 +402,6 @@
       "from": "hosted-account-pool",
       "to": "hosted-account-pool",
       "count": 2
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "memory",
-      "to": "provider-setup",
-      "count": 1
     },
     {
       "rule": "fms/layer-direction",
