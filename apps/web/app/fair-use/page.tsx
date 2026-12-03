@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { freeBetaLimits } from "@reviewrouter/features-entitlements";
 import { Badge, Card, CodeBlock, LinkButton } from "@reviewrouter/ui";
-import { createPublicPageMetadata } from "../seo";
+import { createPublicPageMetadata } from "../../src/features/site-identity/application/seo";
 
 export const metadata: Metadata = createPublicPageMetadata({
   title: "Fair use limits",

@@ -7,7 +7,7 @@ import { HomeProviders } from "./home-providers";
 import {
   openCodeReviewRepoUrl,
   reviewRouterSourceCodeUrl,
-} from "./public-urls";
+} from "../src/features/site-identity/application/public-urls";
 // import { HomeVisualPreview } from "./home-visual-preview";
 
 type HomeHeroProps = Omit<

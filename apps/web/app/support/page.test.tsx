@@ -8,7 +8,7 @@ import {
   reviewRouterContactMailto,
   reviewRouterGitHubBugIssueUrl,
   reviewRouterGitHubSetupIssueUrl,
-} from "../public-urls";
+} from "../../src/features/site-identity/application/public-urls";
 import SupportPage from "./page";
 
 afterEach(() => {

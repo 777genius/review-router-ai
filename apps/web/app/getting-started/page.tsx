@@ -22,8 +22,8 @@ import {
   TabsTrigger,
 } from "@reviewrouter/ui";
 import { ProviderMark } from "../dashboard/provider-logo";
-import { reviewRouterSourceCodeUrl } from "../public-urls";
-import { createPublicPageMetadata } from "../seo";
+import { reviewRouterSourceCodeUrl } from "../../src/features/site-identity/application/public-urls";
+import { createPublicPageMetadata } from "../../src/features/site-identity/application/seo";
 import type { ProviderIdentity } from "../../src/features/provider-setup/provider-identity";
 
 export const metadata: Metadata = createPublicPageMetadata({

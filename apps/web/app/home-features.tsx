@@ -10,7 +10,7 @@ import {
 import { SourceProviderLogo } from "./source-provider-logo";
 import { HomeScreenshotCarousel } from "./home-screenshot-carousel";
 import { HomeBenchmark } from "./home-benchmark";
-import { reviewRouterSourceCodeUrl } from "./public-urls";
+import { reviewRouterSourceCodeUrl } from "../src/features/site-identity/application/public-urls";
 
 const workflow = [
   {

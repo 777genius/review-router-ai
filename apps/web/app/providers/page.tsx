@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { createPublicPageMetadata } from "../seo";
+import { createPublicPageMetadata } from "../../src/features/site-identity/application/seo";
 
 export const metadata: Metadata = createPublicPageMetadata({
   title: "AI providers and connection methods",

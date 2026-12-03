@@ -1,7 +1,7 @@
 import type React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { createNoIndexPageMetadata } from "../../seo";
+import { createNoIndexPageMetadata } from "../../../src/features/site-identity/application/seo";
 import { HostedPoolPreviewClient } from "../hosted-pool-preview-client";
 import { resolveHostedPoolPreviewScenario } from "../hosted-pool-preview-fixtures";
 

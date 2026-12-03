@@ -3,8 +3,8 @@ import { Badge, Card, CodeBlock, LinkButton } from "@reviewrouter/ui";
 import {
   reviewRouterContactEmail,
   reviewRouterContactMailto,
-} from "../public-urls";
-import { createPublicPageMetadata } from "../seo";
+} from "../../src/features/site-identity/application/public-urls";
+import { createPublicPageMetadata } from "../../src/features/site-identity/application/seo";
 
 export const metadata: Metadata = createPublicPageMetadata({
   title: "Disconnect ReviewRouter",

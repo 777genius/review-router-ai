@@ -15,8 +15,11 @@ import {
   reviewRouterGitHubRepoUrl,
   reviewRouterSourceCodeUrl,
   reviewRouterWebUrl,
-} from "./public-urls";
-import { createPublicPageMetadata, siteName } from "./seo";
+} from "../src/features/site-identity/application/public-urls";
+import {
+  createPublicPageMetadata,
+  siteName,
+} from "../src/features/site-identity/application/seo";
 
 const homeSeoDescription =
   "Open-source AI code review, free to start. Use your own subscription or API key, review in your CI, and see token usage and known costs. Hosted or self-hosted.";

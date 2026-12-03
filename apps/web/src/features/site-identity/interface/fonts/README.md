@@ -15,5 +15,5 @@ is in [OFL.txt](./OFL.txt).
 
 When updating either font, replace the corresponding Latin variable WOFF2,
 retain its upstream family name and supported weight range, and run
-`pnpm exec vitest run apps/web/app/font-loading.contract.test.ts` plus the web
+`pnpm exec vitest run apps/web/src/features/site-identity/application/font-loading.contract.test.ts` plus the web
 typecheck and production build.

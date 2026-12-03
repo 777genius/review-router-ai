@@ -12,7 +12,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@reviewrouter/ui";
-import { createPublicPageMetadata } from "../seo";
+import { createPublicPageMetadata } from "../../src/features/site-identity/application/seo";
 
 export const metadata: Metadata = createPublicPageMetadata({
   title: "ReviewRouter vs AI code review apps",

@@ -6,8 +6,8 @@ import {
   reviewRouterContactMailto,
   reviewRouterGitHubBugIssueUrl,
   reviewRouterGitHubSetupIssueUrl,
-} from "../public-urls";
-import { createPublicPageMetadata } from "../seo";
+} from "../../src/features/site-identity/application/public-urls";
+import { createPublicPageMetadata } from "../../src/features/site-identity/application/seo";
 
 export const metadata: Metadata = createPublicPageMetadata({
   title: "Support",

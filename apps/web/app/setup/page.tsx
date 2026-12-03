@@ -15,9 +15,9 @@ import { ConnectSourceDialog } from "../connect-source-dialog";
 import { GitHubAppInstallPermissionDialog } from "../github-app-install-permission-dialog";
 import { GitHubSignInButton } from "../github-sign-in-button";
 import { LoadingLinkButton } from "../loading-link-button";
-import { LogoMark } from "../logo-mark";
+import { LogoMark } from "../../src/features/site-identity/interface/components/logo-mark";
 import { safeGitHubDashboardLink } from "../../src/server/safe-dashboard-link";
-import { createNoIndexPageMetadata } from "../seo";
+import { createNoIndexPageMetadata } from "../../src/features/site-identity/application/seo";
 import { SetupInstallRefresher } from "./setup-install-refresher";
 
 export const dynamic = "force-dynamic";

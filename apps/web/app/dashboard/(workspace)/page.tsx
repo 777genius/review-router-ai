@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { createNoIndexPageMetadata } from "../../seo";
+import { createNoIndexPageMetadata } from "../../../src/features/site-identity/application/seo";
 import { DashboardWorkspacePage } from "../dashboard-workspace-page";
 
 export const dynamic = "force-dynamic";

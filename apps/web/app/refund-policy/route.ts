@@ -1,4 +1,4 @@
-import { servePublicReviewDocument } from "../public-review-response";
+import { servePublicReviewDocument } from "../../src/features/site-identity/application/public-review-response";
 
 export const runtime = "nodejs";
 

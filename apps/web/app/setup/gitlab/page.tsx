@@ -6,8 +6,8 @@ import {
   getDashboardWorkspaceScope,
 } from "../../../src/server/dashboard-mutations";
 import { getPrisma } from "../../../src/platform/database/prisma";
-import { LogoMark } from "../../logo-mark";
-import { createNoIndexPageMetadata } from "../../seo";
+import { LogoMark } from "../../../src/features/site-identity/interface/components/logo-mark";
+import { createNoIndexPageMetadata } from "../../../src/features/site-identity/application/seo";
 import { GitLabConnectWizard } from "./gitlab-connect-wizard";
 
 export const dynamic = "force-dynamic";

@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { reviewRouterWebUrl } from "./public-urls";
+import { reviewRouterWebUrl } from "../src/features/site-identity/application/public-urls";
 
 const publicRoutes = [
   { path: "/", priority: 1, lastModified: "2026-05-29" },

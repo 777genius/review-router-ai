@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { MemoryKnowledgePreview } from "../../../src/features/memory/interface/components/memory-knowledge-preview";
-import { createNoIndexPageMetadata } from "../../seo";
+import { createNoIndexPageMetadata } from "../../../src/features/site-identity/application/seo";
 
 export const dynamic = "force-dynamic";
 

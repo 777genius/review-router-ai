@@ -12,9 +12,9 @@ import {
   GitHubSignInButton,
   GitLabSignInButton,
 } from "../../github-sign-in-button";
-import { LogoMark } from "../../logo-mark";
+import { LogoMark } from "../../../src/features/site-identity/interface/components/logo-mark";
 import { SourceProviderLogo } from "../../source-provider-logo";
-import { createNoIndexPageMetadata } from "../../seo";
+import { createNoIndexPageMetadata } from "../../../src/features/site-identity/application/seo";
 import { webAuth } from "../../../src/auth/auth-deployment";
 import { CentralSignIn } from "./central-sign-in";
 

@@ -6,7 +6,7 @@ import { GitBranch, LifeBuoy, Mail, ShieldCheck } from "lucide-react";
 import { AppToaster } from "../src/features/dashboard-mutations/interface/components/app-toaster";
 import { AuthSignInProvider } from "./auth-sign-in-context";
 import { DashboardAwareFooter } from "./dashboard-aware-footer";
-import { LogoMark } from "./logo-mark";
+import { LogoMark } from "../src/features/site-identity/interface/components/logo-mark";
 import { CompactPrimaryNav, MobilePrimaryNav, PrimaryNav } from "./primary-nav";
 import { HeaderProfileMenu } from "./header-profile-menu";
 import { QueryProvider } from "./query-provider";
@@ -18,14 +18,14 @@ import {
   reviewRouterContactMailto,
   reviewRouterGitHubRepoUrl,
   reviewRouterWebUrl,
-} from "./public-urls";
+} from "../src/features/site-identity/application/public-urls";
 import {
   defaultSocialImage,
   defaultSeoDescription,
   defaultSeoTitle,
   seoKeywords,
   siteName,
-} from "./seo";
+} from "../src/features/site-identity/application/seo";
 import { webAuth } from "../src/auth/auth-deployment";
 
 export const metadata: Metadata = {
@@ -85,7 +85,7 @@ export const viewport: Viewport = {
 };
 
 const spaceGrotesk = localFont({
-  src: "./fonts/space-grotesk-latin-variable.woff2",
+  src: "../src/features/site-identity/interface/fonts/space-grotesk-latin-variable.woff2",
   weight: "400 700",
   style: "normal",
   variable: "--font-sans",
@@ -93,7 +93,7 @@ const spaceGrotesk = localFont({
 });
 
 const jetBrainsMono = localFont({
-  src: "./fonts/jetbrains-mono-latin-variable.woff2",
+  src: "../src/features/site-identity/interface/fonts/jetbrains-mono-latin-variable.woff2",
   weight: "400 700",
   style: "normal",
   variable: "--font-mono",

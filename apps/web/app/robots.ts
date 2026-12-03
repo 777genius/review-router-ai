@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { reviewRouterWebUrl } from "./public-urls";
+import { reviewRouterWebUrl } from "../src/features/site-identity/application/public-urls";
 
 export default function robots(): MetadataRoute.Robots {
   return {
