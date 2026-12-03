@@ -3,8 +3,8 @@ import {
   reviewRouterContactEmail,
   reviewRouterContactMailto,
   reviewRouterGitHubRepoUrl,
-} from "../../../site-identity/application/public-urls";
-import { LogoMark } from "../../../site-identity/interface/components/logo-mark";
+} from "../../../site-identity/public";
+import { LogoMark } from "../../../site-identity/ui";
 import { DashboardAwareFooter } from "./dashboard-aware-footer";
 
 const footerResourceLinks = [

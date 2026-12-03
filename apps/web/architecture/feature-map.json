@@ -5530,6 +5530,24 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/workflow-provisioning/server.ts"
+    },
+    "src/features/site-identity/public.ts": {
+      "feature": "site-identity",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/site-identity/public.ts"
+    },
+    "src/features/site-identity/ui.ts": {
+      "feature": "site-identity",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/site-identity/ui.ts"
+    },
+    "src/features/site-identity/server.ts": {
+      "feature": "site-identity",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/site-identity/server.ts"
     }
   }
 }

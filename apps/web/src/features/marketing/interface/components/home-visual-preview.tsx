@@ -8,7 +8,7 @@ import {
   Radio,
   ShieldAlert,
 } from "lucide-react";
-import { LogoMark } from "../../../site-identity/interface/components/logo-mark";
+import { LogoMark } from "../../../site-identity/ui";
 
 type PreviewView = "findings" | "commits" | "usage";
 

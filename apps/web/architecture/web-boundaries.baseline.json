@@ -340,12 +340,6 @@
     {
       "rule": "fms/deep-import",
       "from": "app",
-      "to": "site-identity",
-      "count": 29
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "app",
       "to": "source-connections",
       "count": 8
     },
@@ -353,12 +347,6 @@
       "rule": "fms/deep-import",
       "from": "auth",
       "to": "provider-catalog",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "auth",
-      "to": "site-identity",
       "count": 1
     },
     {
@@ -640,12 +628,6 @@
     {
       "rule": "fms/deep-import",
       "from": "marketing",
-      "to": "site-identity",
-      "count": 8
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "marketing",
       "to": "source-connections",
       "count": 5
     },
@@ -778,12 +760,6 @@
     {
       "rule": "fms/deep-import",
       "from": "repository",
-      "to": "site-identity",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "repository",
       "to": "source-connections",
       "count": 9
     },
@@ -825,12 +801,6 @@
     },
     {
       "rule": "fms/deep-import",
-      "from": "site-chrome",
-      "to": "site-identity",
-      "count": 4
-    },
-    {
-      "rule": "fms/deep-import",
       "from": "source-connections",
       "to": "auth",
       "count": 1
@@ -840,12 +810,6 @@
       "from": "source-connections",
       "to": "provider-catalog",
       "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "source-connections",
-      "to": "site-identity",
-      "count": 2
     },
     {
       "rule": "fms/deep-import",
@@ -1071,12 +1035,6 @@
     },
     {
       "rule": "fms/layer-direction",
-      "from": "auth",
-      "to": "site-identity",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
       "from": "codex-oauth-rotating",
       "to": "account-gateway",
       "count": 1
@@ -1240,12 +1198,6 @@
     {
       "rule": "fms/layer-direction",
       "from": "marketing",
-      "to": "site-identity",
-      "count": 8
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "marketing",
       "to": "source-connections",
       "count": 5
     },
@@ -1390,12 +1342,6 @@
     {
       "rule": "fms/layer-direction",
       "from": "repository",
-      "to": "site-identity",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "repository",
       "to": "source-connections",
       "count": 9
     },
@@ -1443,12 +1389,6 @@
     },
     {
       "rule": "fms/layer-direction",
-      "from": "site-chrome",
-      "to": "site-identity",
-      "count": 4
-    },
-    {
-      "rule": "fms/layer-direction",
       "from": "source-connections",
       "to": "auth",
       "count": 1
@@ -1458,12 +1398,6 @@
       "from": "source-connections",
       "to": "provider-catalog",
       "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "source-connections",
-      "to": "site-identity",
-      "count": 2
     },
     {
       "rule": "fms/layer-direction",

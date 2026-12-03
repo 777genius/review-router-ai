@@ -7,7 +7,7 @@ import { LinkButton } from "@reviewrouter/ui";
 import { GitHubAccountAvatar } from "./github-account-avatar";
 import { GitHubSignOutButton } from "../../../auth/interface/components/github-sign-in-button";
 import { isDashboardOperatorPreviewPath } from "../../application/dashboard-preview-path";
-import { reviewRouterSourceCodeUrl } from "../../../site-identity/application/public-urls";
+import { reviewRouterSourceCodeUrl } from "../../../site-identity/public";
 
 type PrimaryNavItem = {
   readonly href: string;

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
-import { reviewRouterContactEmail } from "../../src/features/site-identity/application/public-urls";
-import { createPublicPageMetadata } from "../../src/features/site-identity/application/seo";
+import {
+  reviewRouterContactEmail,
+  createPublicPageMetadata,
+} from "../../src/features/site-identity/public";
 import { SupportPage } from "../../src/features/marketing/interface/components/support-page";
 
 export const metadata: Metadata = createPublicPageMetadata({

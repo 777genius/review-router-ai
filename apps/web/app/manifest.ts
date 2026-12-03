@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import {
   defaultSeoDescription,
   siteName,
-} from "../src/features/site-identity/application/seo";
+} from "../src/features/site-identity/public";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {

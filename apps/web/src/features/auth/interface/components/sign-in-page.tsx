@@ -11,7 +11,7 @@ import {
   GitHubSignInButton,
   GitLabSignInButton,
 } from "./github-sign-in-button";
-import { LogoMark } from "../../../site-identity/interface/components/logo-mark";
+import { LogoMark } from "../../../site-identity/ui";
 import { SourceProviderLogo } from "../../../provider-catalog/interface/components/source-provider-logo";
 import { webAuth } from "../../application/auth-deployment";
 import { CentralSignIn } from "./auth/signin/central-sign-in";

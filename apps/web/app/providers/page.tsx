@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { createPublicPageMetadata } from "../../src/features/site-identity/application/seo";
+import { createPublicPageMetadata } from "../../src/features/site-identity/public";
 import { ProvidersPage } from "../../src/features/marketing/interface/components/providers-page";
 
 export const metadata: Metadata = createPublicPageMetadata({

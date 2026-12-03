@@ -1,6 +1,6 @@
 import type React from "react";
 import type { Metadata } from "next";
-import { createNoIndexPageMetadata } from "../../../src/features/site-identity/application/seo";
+import { createNoIndexPageMetadata } from "../../../src/features/site-identity/public";
 import { ProviderSetupPreviewPage } from "../../../src/features/provider-setup/interface/components/provider-setup-preview-page";
 
 export const dynamic = "force-dynamic";

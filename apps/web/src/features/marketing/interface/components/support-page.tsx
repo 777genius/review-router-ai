@@ -5,7 +5,7 @@ import {
   reviewRouterContactMailto,
   reviewRouterGitHubBugIssueUrl,
   reviewRouterGitHubSetupIssueUrl,
-} from "../../../site-identity/application/public-urls";
+} from "../../../site-identity/public";
 
 const securityReportMailto = `${reviewRouterContactMailto}?subject=${encodeURIComponent("Security report")}`;
 

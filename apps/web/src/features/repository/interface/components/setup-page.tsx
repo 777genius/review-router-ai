@@ -14,7 +14,7 @@ import { ConnectSourceDialog } from "../../../source-connections/interface/compo
 import { GitHubAppInstallPermissionDialog } from "../../../source-connections/interface/components/github-app-install-permission-dialog";
 import { GitHubSignInButton } from "../../../auth/interface/components/github-sign-in-button";
 import { LoadingLinkButton } from "../../../site-chrome/interface/components/loading-link-button";
-import { LogoMark } from "../../../site-identity/interface/components/logo-mark";
+import { LogoMark } from "../../../site-identity/ui";
 import { safeGitHubDashboardLink } from "../../adapters/server/safe-dashboard-link";
 import { SetupInstallRefresher } from "./setup-install-refresher";
 

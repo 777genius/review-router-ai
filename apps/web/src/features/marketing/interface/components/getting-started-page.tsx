@@ -21,7 +21,7 @@ import {
   TabsTrigger,
 } from "@reviewrouter/ui";
 import { ProviderMark } from "../../../provider-catalog/interface/components/provider-logo";
-import { reviewRouterSourceCodeUrl } from "../../../site-identity/application/public-urls";
+import { reviewRouterSourceCodeUrl } from "../../../site-identity/public";
 import type { ProviderIdentity } from "../../../provider-catalog/application/provider-identity";
 
 const selfHostGuideUrl = `${reviewRouterSourceCodeUrl}/blob/main/docs/operations/review-router-self-hosted-end-to-end.md`;

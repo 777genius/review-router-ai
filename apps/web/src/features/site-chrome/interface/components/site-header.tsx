@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { LogoMark } from "../../../site-identity/interface/components/logo-mark";
+import { LogoMark } from "../../../site-identity/ui";
 import { HeaderProfileMenu } from "./header-profile-menu";
 import { CompactPrimaryNav, MobilePrimaryNav, PrimaryNav } from "./primary-nav";
 import { ThemeToggle } from "./theme-toggle";

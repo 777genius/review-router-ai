@@ -5,7 +5,7 @@ import {
   getDashboardWorkspaceScope,
 } from "../../../../../workspace-access/adapters/server/dashboard-mutations";
 import { getPrisma } from "../../../../../../platform/database/prisma";
-import { LogoMark } from "../../../../../site-identity/interface/components/logo-mark";
+import { LogoMark } from "../../../../../site-identity/ui";
 import { GitLabConnectWizard } from "./gitlab-connect-wizard";
 
 type GitLabSetupPageProps = {

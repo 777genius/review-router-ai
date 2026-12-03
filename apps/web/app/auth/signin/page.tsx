@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { createNoIndexPageMetadata } from "../../../src/features/site-identity/application/seo";
+import { createNoIndexPageMetadata } from "../../../src/features/site-identity/public";
 import type { ComponentProps } from "react";
 import { SignInPage } from "../../../src/features/auth/interface/components/sign-in-page";
 

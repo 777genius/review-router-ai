@@ -4,7 +4,7 @@ import { join } from "node:path";
 import {
   defaultSeoDescription,
   siteName,
-} from "../src/features/site-identity/application/seo";
+} from "../src/features/site-identity/public";
 
 export const alt = "ReviewRouter privacy-first AI code review in CI";
 

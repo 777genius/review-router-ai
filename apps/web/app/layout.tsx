@@ -9,14 +9,14 @@ import { SiteHeader } from "../src/features/site-chrome/interface/components/sit
 import { QueryProvider } from "../src/features/site-chrome/interface/components/query-provider";
 import { NavigationFeedbackProvider } from "../src/features/site-chrome/interface/components/navigation-feedback";
 import "./globals.css";
-import { reviewRouterWebUrl } from "../src/features/site-identity/application/public-urls";
 import {
+  reviewRouterWebUrl,
   defaultSocialImage,
   defaultSeoDescription,
   defaultSeoTitle,
   seoKeywords,
   siteName,
-} from "../src/features/site-identity/application/seo";
+} from "../src/features/site-identity/public";
 import { webAuth } from "../src/features/auth/application/auth-deployment";
 
 export const metadata: Metadata = {

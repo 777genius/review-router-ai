@@ -2,7 +2,7 @@ import { Badge, Card, CodeBlock, LinkButton } from "@reviewrouter/ui";
 import {
   reviewRouterContactEmail,
   reviewRouterContactMailto,
-} from "../../../site-identity/application/public-urls";
+} from "../../../site-identity/public";
 
 const uninstallPath =
   "GitHub -> Settings -> Applications -> Installed GitHub Apps -> ReviewRouter -> Configure -> Uninstall";
