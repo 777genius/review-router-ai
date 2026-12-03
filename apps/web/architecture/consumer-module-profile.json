@@ -96,10 +96,6 @@
       "to": "dashboard-navigation"
     },
     {
-      "from": "account-gateway/lifecycle",
-      "to": "workspace-access"
-    },
-    {
       "from": "account-gateway/limits",
       "to": "account-gateway"
     },
@@ -213,10 +209,6 @@
     },
     {
       "from": "context-tools",
-      "to": "site-identity"
-    },
-    {
-      "from": "context-tools",
       "to": "workflow-provisioning"
     },
     {
@@ -285,10 +277,6 @@
     },
     {
       "from": "hosted-account-pool",
-      "to": "site-identity"
-    },
-    {
-      "from": "hosted-account-pool",
       "to": "workspace-access"
     },
     {
@@ -329,10 +317,6 @@
     },
     {
       "from": "memory",
-      "to": "site-identity"
-    },
-    {
-      "from": "memory",
       "to": "workflow-provisioning"
     },
     {
@@ -366,10 +350,6 @@
     {
       "from": "provider-setup",
       "to": "repository"
-    },
-    {
-      "from": "provider-setup",
-      "to": "site-identity"
     },
     {
       "from": "provider-setup",
