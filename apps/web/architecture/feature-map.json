@@ -6624,6 +6624,24 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/provider-setup/interface/hooks/provider-choice-save.ts"
+    },
+    "src/features/account-gateway/interface/state/account-gateway-management-api.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/state/account-gateway-management-api.ts"
+    },
+    "src/features/account-gateway/interface/hooks/use-account-gateway-inventory.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/hooks/use-account-gateway-inventory.ts"
+    },
+    "src/features/account-gateway/interface/hooks/use-account-gateway-operations.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/hooks/use-account-gateway-operations.ts"
     }
   }
 }
