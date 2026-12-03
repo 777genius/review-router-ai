@@ -2,13 +2,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, expect, test, vi } from "vitest";
+
+import { AccountGatewayControls } from "./account-gateway-account-controls";
+import { WorkspacePersonalAccounts } from "../../features/personal/ui";
 import type {
   AccountView,
   AccountsResult,
   AccountsPage,
-} from "../../adapters/server/account-gateway-accounts";
-import { AccountGatewayControls } from "./account-gateway-account-controls";
-import { WorkspacePersonalAccounts } from "../../features/personal/ui";
+} from "../../application/account-views";
 
 vi.mock("../../adapters/actions/account-gateway-account-actions", () => ({
   beginGatewayNativeConnection: vi.fn(),

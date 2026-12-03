@@ -24,10 +24,6 @@ import {
   apiKeyProviders,
   type ProviderModelCatalogSnapshot,
 } from "@reviewrouter/features-review-providers";
-import type {
-  AccountsPage,
-  AccountsResult,
-} from "../../../account-gateway/server";
 import {
   ProviderModelCatalogProvider,
   GatewayModelAccountsProvider,
@@ -38,6 +34,10 @@ import {
   RepositorySelectionCheckbox,
   RepositorySelectionProvider,
 } from "../../../repository/ui";
+import type {
+  AccountsPage,
+  AccountsResult,
+} from "../../../account-gateway/public";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),

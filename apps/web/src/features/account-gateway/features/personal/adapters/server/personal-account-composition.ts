@@ -7,6 +7,7 @@ import {
   subscriptionProfileDefinition,
   subscriptionProfileProviders,
   gatewayAPIKeyProviderKinds,
+  type AccountProfileView,
 } from "../../../../../provider-catalog/public";
 import {
   createAccountLimitsService,
@@ -44,7 +45,6 @@ import {
   accountGatewayProfilesConfiguration,
   accountGatewayUserOwnerRef,
   accountGatewayWorkspaceOwnerRef,
-  type AccountProfileView,
   createDisabledPersonalAccountsAdapter,
 } from "../../../../adapters/server/account-gateway-accounts";
 import {

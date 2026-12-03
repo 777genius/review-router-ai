@@ -10,13 +10,13 @@ import {
 import { QueryClient } from "@tanstack/react-query";
 import { renderToString } from "react-dom/server";
 import { afterEach, expect, test, vi } from "vitest";
-import type { AccountLimitsView } from "../../../../server";
 import { AccountLimitsLine } from "./account-limits-line";
 import {
   accountLimitsKey,
   extractAccountLimits,
 } from "../../application/account-limits-query";
 import { refreshAccountLimitsAction } from "../../adapters/actions/account-limits-actions";
+import type { AccountLimitsView } from "../../../../public";
 
 vi.mock("../../adapters/actions/account-limits-actions", () => ({
   refreshAccountLimitsAction: vi.fn(),

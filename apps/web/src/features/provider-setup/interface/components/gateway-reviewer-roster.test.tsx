@@ -8,16 +8,16 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProviderSetupView } from "../../application/provider-setup-model";
-import type {
-  AccountsPage,
-  AccountsResult,
-} from "../../../account-gateway/server";
 import { GatewayReviewerRoster } from "./gateway-reviewer-roster";
 import {
   GatewayModelAccountsProvider,
   type GatewayModelAccountsApi,
 } from "../../../account-gateway/ui";
 import { saveProviderRoster } from "../../adapters/outbound-http/provider-setup-api";
+import type {
+  AccountsPage,
+  AccountsResult,
+} from "../../../account-gateway/public";
 
 vi.mock("../../adapters/outbound-http/provider-setup-api", () => ({
   saveProviderRoster: vi.fn(),

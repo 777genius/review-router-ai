@@ -6,6 +6,7 @@ import {
   connectionMethodAllowed,
   credentialImportMethods,
   type CredentialImportMethod,
+  type AccountProfileView,
 } from "../../../../../provider-catalog/public";
 import {
   CredentialImportFields,
@@ -21,14 +22,11 @@ import {
   suggestedAccountLabel,
   oauthCompletionPresentation,
   type OAuthCompletionPresentation,
+  type AccountIntent,
+  type AccountOAuthIntent,
+  type AccountOAuthReconnectIntent,
+  type AccountView,
 } from "../../../../public";
-import type {
-  AccountIntent,
-  AccountOAuthIntent,
-  AccountOAuthReconnectIntent,
-  AccountProfileView,
-  AccountView,
-} from "../../../../ui";
 
 export type OAuthFormIntent =
   | Omit<AccountOAuthIntent, "nonce">

@@ -15,16 +15,16 @@ import {
   useQueries,
 } from "@tanstack/react-query";
 import { rereadQueries } from "../../../dashboard-mutations/public";
-import type {
-  AccountProfileView,
-  AccountsPage,
-  AccountsResult,
-  AccountView,
-} from "../../adapters/server/account-gateway-accounts";
 import {
   ACCOUNT_READ_STALE_MS,
   accountReadSchedule,
 } from "../../application/account-model-catalog-freshness";
+import type {
+  AccountsPage,
+  AccountsResult,
+  AccountView,
+} from "../../application/account-views";
+import type { AccountProfileView } from "../../../provider-catalog/public";
 
 export type GatewayModelAccountsApi = {
   list(request: {

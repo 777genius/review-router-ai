@@ -16,8 +16,9 @@ import {
 import {
   AccountDiagnosisError,
   type AccountDiagnosis,
+  type AccountsResult,
+  type AccountView,
 } from "../../../../public";
-import type { AccountsResult, AccountView } from "../../../../server";
 
 export type AccountLimitsService = ReturnType<
   typeof createAccountLimitsService

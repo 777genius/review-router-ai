@@ -17,6 +17,7 @@ import {
   connectsInProviderDialog,
   getSetupProvider,
   setupProviderForGatewayProfile,
+  type AccountProfileView,
 } from "../../../provider-catalog/public";
 import {
   CredentialImportFields,
@@ -97,15 +98,6 @@ import {
   validAuthorizationURL,
   type OAuthCompletionPresentation,
 } from "../../application/account-connection-presentation";
-import type {
-  AccountIntent,
-  AccountOperationView,
-  AccountProfileView,
-  AccountView,
-  AccountsBootstrap,
-  AccountsPage,
-  AccountsResult,
-} from "../../adapters/server/account-gateway-accounts";
 import {
   bindGatewayAccount,
   beginGatewayOAuth,
@@ -119,6 +111,14 @@ import {
   readGatewayOperation,
   submitGatewayApiKey,
 } from "../../adapters/actions/account-gateway-account-actions";
+import type {
+  AccountIntent,
+  AccountOperationView,
+  AccountView,
+  AccountsBootstrap,
+  AccountsPage,
+  AccountsResult,
+} from "../../application/account-views";
 
 export type AccountGatewayManagementApi = Pick<
   typeof defaultManagementApi,

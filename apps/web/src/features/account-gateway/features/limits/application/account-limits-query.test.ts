@@ -1,6 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
-import type { AccountLimitsView } from "../../../server";
 import {
   ACCOUNT_LIMITS_AUTO_REFRESH_COOLDOWN_MS,
   accountLimitsKey,
@@ -13,6 +12,7 @@ import {
   AccountDiagnosisError,
   type AccountDiagnosis,
   accountDiagnosisMessage,
+  type AccountLimitsView,
 } from "../../../public";
 import { refreshAccountLimits } from "../adapters/outbound-http/account-limits-api";
 

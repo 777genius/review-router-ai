@@ -1,12 +1,13 @@
 import { mapWithConcurrency } from "@reviewrouter/shared";
+
+import type { ReviewConfiguration } from "@reviewrouter/features-review-config";
+import { productionGatewayModelAccounts } from "./gateway-model-account-composition";
+import { productionPersonalAccounts } from "../../features/personal/server";
 import {
   type AccountView,
   type AccountsPage,
   type AccountsResult,
-} from "./account-gateway-accounts";
-import type { ReviewConfiguration } from "@reviewrouter/features-review-config";
-import { productionGatewayModelAccounts } from "./gateway-model-account-composition";
-import { productionPersonalAccounts } from "../../features/personal/server";
+} from "../../application/account-views";
 
 export type DashboardPersonalAccounts = NonNullable<
   Awaited<ReturnType<typeof productionPersonalAccounts>>

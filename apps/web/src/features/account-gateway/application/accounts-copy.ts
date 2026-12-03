@@ -1,4 +1,4 @@
-import type { AccountView } from "../adapters/server/account-gateway-accounts";
+import type { AccountView } from "./account-views";
 
 export const accountsCopy = {
   rename: "Rename",

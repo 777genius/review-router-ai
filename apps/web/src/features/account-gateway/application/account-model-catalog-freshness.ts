@@ -1,10 +1,9 @@
 import { accountModelDiscoverySource } from "@agent-teams/account-gateway/contracts";
 import type {
+  AccountModelCatalogView,
   AccountProfileView,
-  AccountsResult,
-  AccountView,
-} from "../adapters/server/account-gateway-accounts";
-import type { AccountModelCatalogView } from "../../provider-catalog/public";
+} from "../../provider-catalog/public";
+import type { AccountsResult, AccountView } from "./account-views";
 
 type CatalogProfile = Pick<AccountProfileView, "id" | "protocol"> &
   Partial<Pick<AccountProfileView, "authKind" | "connection">>;

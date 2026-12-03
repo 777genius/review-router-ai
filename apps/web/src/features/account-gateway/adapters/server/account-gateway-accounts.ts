@@ -12,6 +12,7 @@ import {
   type CredentialImportMethod,
   gatewayAPIKeyProviderKinds,
   type GatewayAPIKeyProfileName,
+  type AccountProfileView,
 } from "../../../provider-catalog/public";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import * as c from "@agent-teams/account-gateway/contracts";
@@ -39,6 +40,7 @@ import {
   type WorkspaceBindingFenceRepositoryPort,
   type ScopedBindingFence,
   type SafeBindingTuple,
+  type AccountLimitsView,
 } from "@reviewrouter/features-provider-accounts";
 import {
   PrismaProviderAccountSynchronization,
@@ -58,14 +60,23 @@ import {
   canonicalMimoBaseURL,
   suggestedAccountLabel,
 } from "../../application/connection-options";
-import type { AccountUsageView } from "../../../account-metadata/server";
 import {
   createAccountMetadataService,
   type AccountMetadataService,
 } from "../../../account-metadata/adapters/server/account-metadata-service";
 import { accountMetadataReader } from "../../../account-metadata/adapters/server/account-metadata-sdk-reader";
-import type { AccountLimitsView } from "@reviewrouter/features-provider-accounts";
-export type { AccountLimitsView } from "@reviewrouter/features-provider-accounts";
+import type {
+  AccountIntent,
+  AccountOAuthBeginView,
+  AccountOAuthCompletion,
+  AccountOAuthIntent,
+  AccountOAuthReconnectIntent,
+  AccountOperationView,
+  AccountsBootstrap,
+  AccountsPage,
+  AccountsResult,
+  AccountView,
+} from "../../application/account-views";
 import {
   createAccountLimitsService,
   type AccountLimitsService,
@@ -79,172 +90,6 @@ import {
 } from "./account-connection-catalog";
 
 // This module is imported at runtime only by RSC/server actions. Client imports are type-only.
-export type AccountsResult<T> =
-  | { status: "ok"; value: T }
-  | {
-      status: "denied" | "conflict" | "invalid" | "unavailable";
-      diagnosis?: import("../../application/account-diagnosis").AccountDiagnosis;
-    };
-
-export type AccountProfileView = {
-  availability?: "enabled" | "deployment_configuration_required" | undefined;
-  id: string;
-  label: string;
-  protocol: c.Profile["protocol"];
-  models: string[];
-  connection?:
-    | import("../../../provider-catalog/public").AccountConnectionView
-    | undefined;
-  // Trusted configured vendor; never derived from an editable account label.
-  provider?:
-    | import("@reviewrouter/features-review-providers").ProviderKind
-    | "nvidia";
-  // Additive display fields; older safe bootstrap consumers may omit them.
-  // The authorized adapter always supplies both from its configured catalog.
-  authKind?: c.Profile["authKinds"][number];
-  canReconnect?: boolean;
-  oauthMethods?: readonly ("device_code" | "browser")[];
-  // Trusted deployment binding to the Gateway's fixed profile, never a caller override.
-  dedicatedBaseURL?: string;
-};
-export type AccountAllowedAction =
-  | "rename"
-  | "reconnect"
-  | "retire"
-  | "detach"
-  | "access"
-  | "checkStatus"
-  | "suspend"
-  | "resume"
-  | "delete";
-export type AccountOwnerView =
-  | {
-      kind: "personal";
-      isViewer: boolean;
-      handle: string | null;
-      avatarUrl: string | null;
-    }
-  | { kind: "organization"; label: string; avatarUrl: string | null }
-  | { kind: "operator"; label: string };
-export type AccountView = {
-  /** Trusted configured vendor fallback; connection.provider is the upstream when available. */
-  provider?: AccountProfileView["provider"];
-  modelCatalog?: import("../../../provider-catalog/public").AccountModelCatalogView;
-  connection?: AccountProfileView["connection"];
-  origin?: "organization" | "personal" | "operator";
-  // Display-only identity fact; never permission to manage a shared source.
-  isOwnedByViewer?: boolean;
-  /** Workspace overview only: the viewer's own personal connection id. */
-  sourceId?: string;
-  canManage?: boolean;
-  owner?: AccountOwnerView;
-  allowedActions?: readonly AccountAllowedAction[];
-  connectionId: string;
-  label: string;
-  profileId: string;
-  profileLabel: string;
-  authKind?: NonNullable<AccountProfileView["authKind"]>;
-  nativeCredential?: import("../../../provider-catalog/public").NativeCredentialAttestation;
-  state: c.Account["state"] | "suspended";
-  authorizationEpoch?: number;
-  lifecycle?: {
-    status: "available" | "pending" | "support_required" | "unavailable";
-    operationId?: string;
-    action?: "suspend" | "resume" | "delete";
-  };
-  readiness?: "ready" | "pending" | "unavailable" | "unknown";
-  gatewayRevision: number;
-  mirrorRevision: number;
-  binding: {
-    id: string;
-    revision: number;
-    state: "active" | "revoked";
-    fencePending: boolean;
-  } | null;
-  // Optional display projection; older safe bootstrap consumers may omit it.
-  usage?: AccountUsageView;
-  limits?: AccountLimitsView;
-  metadata?: import("@reviewrouter/features-provider-accounts").AccountMetadataView;
-};
-export type AccountsPage = {
-  canGrantOperatorUse?: boolean;
-  accounts: AccountView[];
-  profiles: AccountProfileView[];
-  nextCursor: string | null;
-};
-export type AccountOperationView = {
-  native?: {
-    connection: import("../../../provider-catalog/public").NativeConnectionSelection;
-    method: import("../../../provider-catalog/public").NativeConnectionMethod;
-    credential?: import("../../../provider-catalog/public").NativeCredentialAttestation;
-  };
-  nonce: string;
-  state: c.Operation["state"];
-  oauthMethod?: "device_code" | "browser";
-  completion?: {
-    providerLabel: string;
-    providerId?:
-      | import("../../../provider-catalog/public").ProviderIdentity
-      | undefined;
-    inputKind: "none" | "callback_url" | "authorization_code";
-  };
-  account?: AccountView;
-  // Original safe reconnect fields, present only after durable fences are ready.
-  // A continuation re-enters a credential using this same nonce.
-  resume?: {
-    kind: "reconnect";
-    connectionId: string;
-    profileId: string;
-    gatewayRevision: number;
-    mirrorRevision: number;
-    credentialImportMethod?: CredentialImportMethod;
-    nativeConnection?: import("../../../provider-catalog/public").NativeConnectionSelection;
-  };
-  // Management disable is logical denial. This SDK supplies no erasure/transport cleanup proof.
-  cleanup: "unresolved";
-};
-export type AccountOAuthIntent = Pick<c.OAuthBegin, "profileId" | "method"> & {
-  nonce: string;
-  label?: string;
-};
-export type AccountOAuthReconnectIntent = {
-  method?: "device_code" | "browser";
-  nonce: string;
-  connectionId: string;
-  gatewayRevision: number;
-  mirrorRevision: number;
-};
-export type AccountOAuthCompletion =
-  | { nonce: string; callbackURL: string }
-  | { nonce: string; authorizationCode: string }
-  | { nonce: string; authorizationResult: string };
-// A fresh Begin response is a one-off handoff, never list/operation/cache metadata.
-export type AccountOAuthBeginView = {
-  operation: AccountOperationView;
-  authorizationURL?: string;
-  deviceAuthorization?: {
-    userCode: string;
-    verificationURL: string;
-    expiresAt: string;
-    intervalSeconds: number;
-  };
-};
-export type AccountIntent = {
-  kind: "connect" | "rename" | "reconnect" | "disable";
-  nonce: string;
-  connectionId?: string;
-  profileId?: string;
-  label?: string;
-  baseURL?: string;
-  credentialImportMethod?: CredentialImportMethod;
-  gatewayRevision?: number;
-  mirrorRevision?: number;
-};
-export type AccountsBootstrap = {
-  context: string;
-  page: AccountsResult<AccountsPage>;
-};
-
 type Authority = { workspaceId: string; actor: WorkspaceAccountActor };
 const uuid = z
   .string()

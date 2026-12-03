@@ -39,11 +39,6 @@ import {
   setupProviderForGatewayProfile,
 } from "../../../provider-catalog/public";
 import { gatewayProviderModelOptions } from "../../application/provider-model-options";
-import type {
-  AccountsPage,
-  AccountsResult,
-  GatewayAgentProfileOption,
-} from "../../../account-gateway/ui";
 import { getGatewaySetupAccounts } from "../../adapters/server/dashboard-provider-setup-readiness";
 import { dashboardErrorText } from "../../../dashboard-mutations/public";
 import {
@@ -65,6 +60,11 @@ import {
   useProviderSetupCompletion,
 } from "../../adapters/outbound-http/provider-setup-api";
 import { ProviderSetupDialog } from "./provider-setup-dialog";
+import type {
+  AccountsPage,
+  AccountsResult,
+  GatewayAgentProfileOption,
+} from "../../../account-gateway/public";
 
 export type ProviderListProps = Readonly<{
   view: ProviderListView;

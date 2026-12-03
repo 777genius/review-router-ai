@@ -11,6 +11,21 @@ export {
   accountModelCatalogRequired,
 } from "./application/account-model-catalog-freshness";
 export { readAccountResult } from "./application/account-read-result";
+export type {
+  AccountAllowedAction,
+  AccountIntent,
+  AccountLimitsView,
+  AccountOAuthBeginView,
+  AccountOAuthCompletion,
+  AccountOAuthIntent,
+  AccountOAuthReconnectIntent,
+  AccountOperationView,
+  AccountView,
+  AccountsBootstrap,
+  AccountsPage,
+  AccountsResult,
+  GatewayAgentProfileOption,
+} from "./application/account-views";
 export {
   accountsCopy,
   connectionRowStatus,

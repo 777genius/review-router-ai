@@ -3,6 +3,7 @@ import type {
   TrustedProducerReleaseAttestation,
 } from "@reviewrouter/features-review-run-control";
 import { readConfiguredProducerReleaseAttestations } from "@reviewrouter/features-review-run-control/composition";
+import type { GatewayAgentProfileOption } from "../../application/account-views";
 
 /**
  * Deployment gate for offering OCR engine profiles in the Account Gateway
@@ -11,13 +12,6 @@ import { readConfiguredProducerReleaseAttestations } from "@reviewrouter/feature
  */
 export const reviewOcrProfileSelectionEnv =
   "REVIEW_ROUTER_REVIEW_V2_OCR_PROFILE_SELECTION_ENABLED";
-
-export type GatewayAgentProfileOption = {
-  readonly profileRef: string;
-  readonly agentKind: ReviewAgentProfile["agentKind"];
-  readonly label: string;
-  readonly description: string;
-};
 
 /** Write validation uses all approved definitions, including hidden old releases.
  * Offering a choice and knowing its native-context capability are distinct rules.

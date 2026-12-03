@@ -2,10 +2,12 @@ import type {
   ReviewConfiguration,
   ReviewProviderConfiguration,
 } from "@reviewrouter/features-review-config";
-import type { AccountProfileView } from "./account-gateway-accounts";
 import { reviewAgentProfileAgenticContextSaveIssue } from "@reviewrouter/features-review-config/review-configuration";
 import type { ReviewAgentProfile } from "@reviewrouter/features-review-run-control";
-import { gatewayModelSupportsReasoningEffort } from "../../../provider-catalog/public";
+import {
+  gatewayModelSupportsReasoningEffort,
+  type AccountProfileView,
+} from "../../../provider-catalog/public";
 
 export type GatewaySelection = Extract<
   ReviewProviderConfiguration,

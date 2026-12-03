@@ -8,13 +8,13 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import type { AccountView, AccountsBootstrap } from "../../../../server";
 import type {
   PersonalAccountsApi,
   PersonalAccountsBootstrap,
 } from "../../application/personal-accounts";
 import { PersonalAccountsPanel } from "./personal-accounts-panel";
 import type { AccountGatewayManagementApi } from "../../../../ui";
+import type { AccountView, AccountsBootstrap } from "../../../../public";
 
 vi.mock("../../../../adapters/actions/account-gateway-account-actions", () => ({
   beginGatewayNativeConnection: vi.fn(),

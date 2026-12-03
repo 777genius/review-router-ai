@@ -8,16 +8,16 @@ import {
   providerKindForAuthMode,
   type ProviderAuthMode,
 } from "@reviewrouter/features-review-providers";
-import type { AccountConnectionView } from "../../../provider-catalog/public";
 import {
   gatewayModelDefaultReasoningEffort,
   gatewayModelSupportsFastMode,
   gatewayModelSupportsReasoningEffort,
+  type AccountConnectionView,
 } from "../../../provider-catalog/public";
 import type { ProviderSelectionSettings } from "../../application/provider-setup-model";
-import type { GatewayAgentProfileOption } from "../../../account-gateway/ui";
 import type { AccountModelOption } from "../../application/provider-model-options";
 import { ProviderModelInput } from "./provider-model-input";
+import type { GatewayAgentProfileOption } from "../../../account-gateway/public";
 
 type ReviewReasoningEffort = NonNullable<
   ProviderSelectionSettings["reasoningEffort"]

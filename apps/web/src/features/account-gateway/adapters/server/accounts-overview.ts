@@ -1,7 +1,9 @@
 import type { AccountLimitsService } from "../../features/limits/server";
 import type { AccountMetadataService } from "../../../account-metadata/server";
-import { lifecycleProjection } from "../../features/lifecycle/server";
-import type { AccountLifecycleRead } from "../../features/lifecycle/server";
+import {
+  lifecycleProjection,
+  type AccountLifecycleRead,
+} from "../../features/lifecycle/server";
 import {
   createAccountInventoryEnrichment,
   type AccountInventoryRead,
@@ -16,16 +18,15 @@ import {
 import { ProviderAccountError } from "@reviewrouter/features-provider-accounts";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import * as c from "@agent-teams/account-gateway/contracts";
-import {
-  readWorkspaceAccountUsage,
-  type AccountUsageView,
-} from "../../../account-metadata/adapters/server/account-usage";
+import { readWorkspaceAccountUsage } from "../../../account-metadata/adapters/server/account-usage";
+
+import { type AccountUsageView } from "../../../account-metadata/public";
 import type {
-  AccountProfileView,
   AccountsPage,
   AccountsResult,
   AccountView,
-} from "./account-gateway-accounts";
+} from "../../application/account-views";
+import type { AccountProfileView } from "../../../provider-catalog/public";
 
 // Decorative avatar for organization owners, resolved from the workspace's
 // GitHub App installation. Failures only lose the picture, never the row.

@@ -5,7 +5,6 @@ import { removeAccountLimitsForConnection } from "../../../limits/public";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QueryClient, useMutation, useQuery } from "@tanstack/react-query";
 import { Button, Dialog } from "@reviewrouter/ui";
-import type { AccountView, AccountsResult } from "../../../../ui";
 import type {
   AccountLifecycleRequest,
   AccountLifecycleView,
@@ -21,8 +20,9 @@ import {
   useAccountMenuReturnFocus,
 } from "../../../../interface/components/account-actions-menu";
 import { AccountUsageWarning } from "../../../../../account-metadata/ui";
+import type { AccountView, AccountsResult } from "../../../../public";
 import { accountsCopy } from "../../../../public";
-import type { AccountUsageView } from "../../../../../account-metadata/ui";
+import type { AccountUsageView } from "../../../../../account-metadata/public";
 
 type Action = AccountLifecycleRequest["action"];
 type Journal = {

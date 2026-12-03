@@ -12,10 +12,6 @@ import {
   inspectRequiredWorkflowRequirement,
   type WorkflowRequirement,
 } from "@reviewrouter/features-workflow-provisioning";
-import type {
-  AccountsPage,
-  AccountsResult,
-} from "../../../account-gateway/server";
 import {
   isGatewayProviderSetupReady,
   type DashboardProviderSetupReadinessRecord,
@@ -38,6 +34,10 @@ import {
   installedReviewRuntimeCompatibility,
   type DashboardRuntimeReleases,
 } from "../../../workflow-provisioning/server";
+import type {
+  AccountsPage,
+  AccountsResult,
+} from "../../../account-gateway/public";
 
 /**
  * The effective configuration of each repository as the single resolver

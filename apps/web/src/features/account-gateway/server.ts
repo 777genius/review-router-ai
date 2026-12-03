@@ -4,22 +4,7 @@ export {
   createAccountsAdapter,
   loadAccountsBootstrap,
 } from "./adapters/server/account-gateway-accounts";
-export type {
-  AccountAllowedAction,
-  AccountIntent,
-  AccountLimitsView,
-  AccountOAuthBeginView,
-  AccountOAuthCompletion,
-  AccountOAuthIntent,
-  AccountOAuthReconnectIntent,
-  AccountOperationView,
-  AccountProfileView,
-  AccountView,
-  AccountsBootstrap,
-  AccountsPage,
-  AccountsResult,
-  createDisabledPersonalAccountsAdapter,
-} from "./adapters/server/account-gateway-accounts";
+export type { createDisabledPersonalAccountsAdapter } from "./adapters/server/account-gateway-accounts";
 export { createAccountInventoryEnrichment } from "./adapters/server/account-inventory-enrichment";
 export type { AccountInventoryRead } from "./adapters/server/account-inventory-enrichment";
 export { createAccountsOverview } from "./adapters/server/accounts-overview";
@@ -29,7 +14,6 @@ export {
   loadDashboardPersonalAccounts,
 } from "./adapters/server/dashboard-gateway-accounts";
 export { loadGatewayAgentProfileOptions } from "./adapters/server/gateway-agent-profile-options";
-export type { GatewayAgentProfileOption } from "./adapters/server/gateway-agent-profile-options";
 export { createConnectionProbeHandler } from "./adapters/server/gateway-connection-probe-http";
 export { productionGatewayModelAccounts } from "./adapters/server/gateway-model-account-composition";
 export {

@@ -2,12 +2,12 @@ import { expect, it, vi } from "vitest";
 import {
   createAccountsAdapter,
   accountGatewayWorkspaceOwnerRef,
-  type AccountView,
 } from "./account-gateway-accounts";
 import type {
   ProviderAccountConnection,
   WorkspaceAccountBinding,
 } from "@reviewrouter/features-provider-accounts";
+import { type AccountView } from "../../application/account-views";
 
 type Input = Parameters<typeof createAccountsAdapter>[0];
 function fixture() {

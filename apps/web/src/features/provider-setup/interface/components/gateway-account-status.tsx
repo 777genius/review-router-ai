@@ -1,12 +1,14 @@
 "use client";
 
-import type {
-  AccountProfileView,
-  AccountView,
-  useGatewayModelAccounts,
+import {
+  accountModelCatalogOutOfDate,
+  type AccountView,
+} from "../../../account-gateway/public";
+import {
+  StatusLine,
+  type useGatewayModelAccounts,
 } from "../../../account-gateway/ui";
-import { accountModelCatalogOutOfDate } from "../../../account-gateway/public";
-import { StatusLine } from "../../../account-gateway/ui";
+import type { AccountProfileView } from "../../../provider-catalog/public";
 
 type Accounts = Pick<
   ReturnType<typeof useGatewayModelAccounts>,

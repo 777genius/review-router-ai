@@ -8,13 +8,13 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AccountView } from "../../adapters/server/account-gateway-accounts";
 import { GatewayModelCatalogStatus } from "./gateway-model-catalog-status";
 import {
   GatewayModelAccountsProvider,
   useGatewayModelAccounts,
   type GatewayModelAccountsApi,
 } from "./gateway-model-account-options";
+import type { AccountView } from "../../application/account-views";
 
 afterEach(cleanup);
 const account: AccountView = {

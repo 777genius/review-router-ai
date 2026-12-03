@@ -3,6 +3,8 @@
 import {
   AccountDiagnosisError,
   accountDiagnosisMessage,
+  type AccountLimitsView,
+  type AccountsResult,
 } from "../../../../public";
 
 import { createContext, useCallback, useEffect, useRef, useState } from "react";
@@ -10,7 +12,6 @@ import { useMutation, useQuery, type QueryClient } from "@tanstack/react-query";
 import { Button } from "@reviewrouter/ui";
 import { RefreshCw } from "lucide-react";
 import { ACCOUNT_LIMITS_OBSERVATION_TTL_MS } from "@reviewrouter/features-provider-accounts/account-limits";
-import type { AccountLimitsView, AccountsResult } from "../../../../ui";
 import {
   accountLimitsOptions,
   accountLimitsKey,

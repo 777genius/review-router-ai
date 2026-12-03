@@ -1,7 +1,11 @@
 import { createContext, useCallback, useSyncExternalStore } from "react";
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
-import type { AccountsPage, AccountsResult, AccountView } from "../../../../ui";
-import { accountsCopy } from "../../../../public";
+import {
+  accountsCopy,
+  type AccountsPage,
+  type AccountsResult,
+  type AccountView,
+} from "../../../../public";
 
 /** Whether a row of the Connections list is used by the current workspace. */
 export type WorkspaceUse = "used" | "not_added" | "unknown";

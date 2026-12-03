@@ -1,13 +1,13 @@
 import { ProviderAccountError } from "@reviewrouter/features-provider-accounts";
-import { connectionMethodAllowed } from "../../../../../provider-catalog/public";
+import {
+  connectionMethodAllowed,
+  type CredentialImportMethod,
+  type AccountProfileView,
+} from "../../../../../provider-catalog/public";
 import { z } from "zod";
 import { secretSubmission } from "@agent-teams/account-gateway/http";
-import type { CredentialImportMethod } from "../../../../../provider-catalog/public";
-import type {
-  AccountOAuthCompletion,
-  AccountProfileView,
-} from "../../../../server";
 import { operationCompletion } from "../../../../adapters/server/account-connection-catalog";
+import type { AccountOAuthCompletion } from "../../../../public";
 
 // Explicit v1/v2 compatibility only. V3 sends bounded opaque inputs to native.
 const uuid = z

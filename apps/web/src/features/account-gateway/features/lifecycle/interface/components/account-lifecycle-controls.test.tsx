@@ -10,13 +10,13 @@ import {
 } from "@testing-library/react";
 import { QueryClient, useQuery } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { AccountView } from "../../../../server";
 import type { AccountLifecycleView } from "../../adapters/server/account-lifecycle";
 import { useAccountLifecycleActivities } from "../../../../ui";
 import {
   AccountLifecycleControls,
   type AccountLifecycleApi,
 } from "./account-lifecycle-controls";
+import type { AccountView } from "../../../../public";
 vi.mock("../../adapters/actions/account-lifecycle-actions", () => ({
   continueAccountLifecycleOperation: vi.fn(),
   mutateAccountLifecycle: vi.fn(),

@@ -4,13 +4,13 @@ import {
   type AccountInventoryRead,
 } from "../../../../adapters/server/account-inventory-enrichment";
 import type { ProviderAccountConnection } from "@reviewrouter/features-provider-accounts";
-import type { AccountView, AccountsPage } from "../../../../server";
 import type {
   PersonalAccountDependencies,
   PersonalAdapter,
   QualifiedProfile,
 } from "./personal-account-adapter-contract";
 import { lifecycleProjection } from "../../../lifecycle/server";
+import type { AccountView, AccountsPage } from "../../../../public";
 
 /** Local, authorized inventory stays visible while optional native facts are unavailable. */
 function personalAccountInventoryFallback(

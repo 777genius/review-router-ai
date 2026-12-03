@@ -6,10 +6,9 @@ import {
   accountModelCatalogOutOfDate,
   accountReadSchedule,
 } from "./account-model-catalog-freshness";
-import type {
-  AccountProfileView,
-  AccountView,
-} from "../adapters/server/account-gateway-accounts";
+
+import type { AccountView } from "./account-views";
+import type { AccountProfileView } from "../../provider-catalog/public";
 
 const now = Date.parse("2026-11-19T12:00:00.000Z");
 const nvidia: AccountProfileView = {

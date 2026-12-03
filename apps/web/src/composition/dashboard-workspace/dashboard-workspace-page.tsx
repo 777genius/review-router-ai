@@ -15,7 +15,6 @@ import {
 import {
   savedProviderIdentity,
   loadGatewayAgentProfileOptions,
-  type GatewayAgentProfileOption,
   AccountGatewayAccountsSection,
   loadDashboardGatewayAccounts,
   hydrateDashboardGatewayAccounts,
@@ -71,10 +70,6 @@ import {
   listGatewayModelAccounts,
   getGatewayModelAccount,
 } from "../../features/account-gateway/adapters/actions/gateway-model-account-actions";
-import type {
-  AccountsPage,
-  AccountsResult,
-} from "../../features/account-gateway/server";
 import {
   isCodexRotatingOAuthAllowedForRepository,
   isHostedCodexPoolEnabled,
@@ -173,7 +168,6 @@ import {
   BulkProviderSetupAction,
   dashboardProviderProfiles,
 } from "../../features/provider-setup/server";
-import type { ProviderListView } from "../../features/provider-setup/public";
 import { refreshRepositoryAccessClientAction } from "../../features/repository/adapters/actions/repository-access-actions";
 import { retryOutboxEventClientAction } from "../../features/repository/adapters/actions/outbox-retry-actions";
 import { setHostedRepositorySessionSourceClientAction } from "../../features/codex-oauth-rotating/adapters/actions/repository-session-source-actions";
@@ -197,6 +191,7 @@ import {
   isSetupRecoveryIssue,
   repositoryWorkflowUpdateCopy,
   repositoryWorkflowVerificationCopy,
+  type RepositoryScanSnapshot,
 } from "../../features/repository/public";
 import { deriveDashboardProviderSetupReadiness } from "../../features/codex-oauth-rotating/server";
 import { PrismaCodexRotatingSetupReadiness } from "@reviewrouter/features-provider-setup/composition";
@@ -233,6 +228,7 @@ import {
   credentialStepOf,
   PROVIDER_SETUP_MAX_REPOSITORIES,
   isProviderSecretCheckError,
+  type ProviderListView,
 } from "../../features/provider-setup/public";
 import {
   MemoryKnowledgeWorkspace,
@@ -243,7 +239,6 @@ import {
   loadDashboardMemorySettings,
   memoryDashboardPublicError,
 } from "../../features/memory/server";
-import type { RepositoryScanSnapshot } from "../../features/repository/public";
 import {
   HostedPoolSettingsPanel,
   RepositorySessionSourceSelector,
@@ -267,6 +262,11 @@ import {
   type DashboardWorkspace,
   type DashboardWorkspaceSummary,
 } from "../../features/dashboard-navigation/server";
+import {
+  type GatewayAgentProfileOption,
+  type AccountsPage,
+  type AccountsResult,
+} from "../../features/account-gateway/public";
 
 type DashboardWorkspaceData = {
   runtimeReleases?: DashboardRuntimeReleases | null;

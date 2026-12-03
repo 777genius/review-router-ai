@@ -13,8 +13,6 @@ import type {
   ProviderRosterSaveRequest,
   ProviderSetupAssignmentResult,
 } from "../../adapters/actions/provider-setup-actions";
-import type { AccountsPage, AccountsResult } from "../../../account-gateway/ui";
-import type { GatewayAgentProfileOption } from "../../../account-gateway/ui";
 import { gatewayProviderModelOptions } from "../../application/provider-model-options";
 import {
   providerSetupDenialText,
@@ -44,6 +42,11 @@ import {
 } from "./provider-model-fields";
 import { saveProviderRoster } from "../../adapters/outbound-http/provider-setup-api";
 import type { ProviderSetupDialogTarget } from "./provider-setup-dialog";
+import type {
+  AccountsPage,
+  AccountsResult,
+  GatewayAgentProfileOption,
+} from "../../../account-gateway/public";
 
 type Row = {
   id: string;

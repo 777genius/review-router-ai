@@ -1,13 +1,13 @@
 import { expect, test } from "vitest";
-import type {
-  AccountsPage,
-  AccountsResult,
-  AccountView,
-} from "../../../../server";
 import {
   ownConnectionWorkspaceUse,
   overviewOwnRows,
 } from "./account-workspace-use";
+import type {
+  AccountsPage,
+  AccountsResult,
+  AccountView,
+} from "../../../../public";
 
 const row = (
   sourceId: string | undefined,

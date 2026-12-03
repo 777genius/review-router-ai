@@ -7,7 +7,8 @@ import {
   type AccountLifecycleDependencies,
   type AccountLifecycleReceipt,
 } from "@reviewrouter/features-provider-accounts/synchronization";
-import type { AccountAllowedAction } from "../../../../server";
+
+import type { AccountAllowedAction } from "../../../../public";
 
 export const accountLifecycleRequest = z.strictObject({
   nonce: z

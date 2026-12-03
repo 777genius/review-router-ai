@@ -6,11 +6,11 @@ import {
   accountProviderIdentity,
   subscriptionProfileDefinition,
   subscriptionProfileProviders,
+  type AccountProfileView,
 } from "../../../provider-catalog/public";
 import { nativeConnectionProfileView } from "../../features/native/adapters/server/native-connection-view";
 import * as c from "@agent-teams/account-gateway/contracts";
 import { GatewayError } from "@agent-teams/account-gateway/http";
-import type { AccountProfileView } from "./account-gateway-accounts";
 export { subscriptionProfileProviders } from "../../../provider-catalog/public";
 export function configuredSubscriptionProfiles(
   raw: string | undefined,

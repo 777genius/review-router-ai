@@ -8,10 +8,10 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { AccountView } from "../../adapters/server/account-gateway-accounts";
 import type { ConnectionProbeEvent } from "../../application/connection-probe";
 import { GatewayConnectionTest } from "./gateway-connection-test";
 import { GatewayModelAccountsProvider } from "./gateway-model-account-options";
+import type { AccountView } from "../../application/account-views";
 
 const account: AccountView = {
   connectionId: "connection-1",

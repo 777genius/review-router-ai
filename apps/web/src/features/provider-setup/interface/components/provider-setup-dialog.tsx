@@ -50,6 +50,7 @@ import {
   setupProviderForGatewayProfile,
   connectsInProviderDialog,
   type SetupProviderId,
+  type ProviderSourceKey,
 } from "../../../provider-catalog/public";
 import { GatewayReviewerRoster } from "./gateway-reviewer-roster";
 import {
@@ -78,16 +79,15 @@ import {
   type ProviderSelectionSettings,
   type ProviderSetupDecision,
   type ProviderSetupView,
-  type ProviderSourceKey,
   type ProviderSourceOption,
 } from "../../application/provider-setup-model";
-import type {
-  AccountsPage,
-  AccountsResult,
-  GatewayAgentProfileOption,
-} from "../../../account-gateway/ui";
 import { getGatewaySetupAccounts } from "../../adapters/server/dashboard-provider-setup-readiness";
-import { personalAccountOriginText } from "../../../account-gateway/public";
+import {
+  personalAccountOriginText,
+  type AccountsPage,
+  type AccountsResult,
+  type GatewayAgentProfileOption,
+} from "../../../account-gateway/public";
 import { dashboardErrorText } from "../../../dashboard-mutations/public";
 import {
   dashboardPath,

@@ -22,8 +22,10 @@ import {
 } from "../../../../../provider-catalog/public";
 import { operationCompletion } from "../../../../adapters/server/account-connection-catalog";
 import { secretSubmission } from "@agent-teams/account-gateway/http";
-import { lifecycleProjection } from "../../../lifecycle/server";
-import type { AccountLifecycleRead } from "../../../lifecycle/server";
+import {
+  lifecycleProjection,
+  type AccountLifecycleRead,
+} from "../../../lifecycle/server";
 import * as c from "@agent-teams/account-gateway/contracts";
 import { z } from "zod";
 import {
@@ -38,8 +40,10 @@ import {
   submitPersonalCanonicalOperation,
   type PersonalCanonicalReceipt,
 } from "@reviewrouter/features-provider-accounts/synchronization";
+import { accountGatewayUserOwnerRef } from "../../../../adapters/server/account-gateway-accounts";
 import {
-  accountGatewayUserOwnerRef,
+  canonicalMimoBaseURL,
+  suggestedAccountLabel,
   type AccountIntent,
   type AccountOAuthIntent,
   type AccountOAuthReconnectIntent,
@@ -47,10 +51,6 @@ import {
   type AccountOperationView,
   type AccountsPage,
   type AccountsResult,
-} from "../../../../adapters/server/account-gateway-accounts";
-import {
-  canonicalMimoBaseURL,
-  suggestedAccountLabel,
 } from "../../../../public";
 
 const revision = z.number().int().min(1).max(2147483646);

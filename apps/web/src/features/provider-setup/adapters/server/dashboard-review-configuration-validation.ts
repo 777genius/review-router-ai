@@ -8,11 +8,6 @@ import {
 } from "@reviewrouter/features-review-config";
 import { isCodexRotatingOAuthAllowedForRepository } from "@reviewrouter/platform-config";
 import { assertDashboardContextSelectionAllowed } from "../../../context-tools/server";
-import type {
-  AccountProfileView,
-  AccountsResult,
-  AccountView,
-} from "../../../account-gateway/server";
 import { loadApprovedGatewayAgentProfiles } from "../../../account-gateway/adapters/server/gateway-agent-profile-options";
 import {
   assertGatewayReviewAgentProfileContextAllowed,
@@ -20,6 +15,11 @@ import {
   assertGatewayReviewConfigSupported,
   type GatewaySelection,
 } from "../../../account-gateway/adapters/server/gateway-review-config-catalog";
+import type {
+  AccountsResult,
+  AccountView,
+} from "../../../account-gateway/public";
+import type { AccountProfileView } from "../../../provider-catalog/public";
 
 export type DashboardValidatedRepository = Readonly<{
   fullName: string;

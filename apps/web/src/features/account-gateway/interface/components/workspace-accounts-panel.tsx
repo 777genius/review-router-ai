@@ -1,8 +1,8 @@
 "use client";
 import type { ComponentProps } from "react";
-import type { AccountsBootstrap } from "../../adapters/server/account-gateway-accounts";
 import { AccountGatewayControls } from "./account-gateway-account-controls";
 import { WorkspacePersonalAccounts } from "../../features/personal/ui";
+import type { AccountsBootstrap } from "../../application/account-views";
 
 // Render callbacks stay in the client boundary; the RSC supplies only safe
 // bootstrap data, React content and authenticated server actions.

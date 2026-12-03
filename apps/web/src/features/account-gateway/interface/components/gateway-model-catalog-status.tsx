@@ -1,10 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import type {
-  AccountProfileView,
-  AccountView,
-} from "../../adapters/server/account-gateway-accounts";
 import { accountModelCatalogOutOfDate } from "../../application/account-model-catalog-freshness";
 import { useAgeClock } from "../../features/limits/ui";
 import { StatusLine, updatedAgo } from "./status-line";
@@ -14,6 +10,8 @@ import {
   publicCatalogRefreshFailed,
   type ProviderModelCatalogState,
 } from "./provider-model-catalog";
+import type { AccountView } from "../../application/account-views";
+import type { AccountProfileView } from "../../../provider-catalog/public";
 
 type CatalogStatusProps = {
   account: AccountView | undefined;

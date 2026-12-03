@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@reviewrouter/ui";
-import type { AccountView } from "../../adapters/server/account-gateway-accounts";
 import { Check, LoaderCircle, PlugZap } from "lucide-react";
 import { useGatewayModelAccountScope } from "./gateway-model-account-options";
 import { testGatewayConnection } from "../../adapters/outbound-http/gateway-connection-probe-api";
@@ -25,6 +24,7 @@ import {
   AccountDiagnosisError,
   accountDiagnosisMessage,
 } from "../../application/account-diagnosis";
+import type { AccountView } from "../../application/account-views";
 
 /** Already-public account metadata is used only to discard stale UI results.
  * It is never sent as diagnostic authority or as a Gateway request parameter. */

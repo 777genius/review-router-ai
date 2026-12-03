@@ -1,5 +1,6 @@
 import type {
   ProviderIdentity,
+  ProviderSourceKey,
   SetupProviderId,
   SetupProvider,
 } from "../../provider-catalog/public";
@@ -86,19 +87,6 @@ export type ProviderProfileOption = Readonly<{
   /** Selected repositories that refuse it; the others accept it. */
   refusedRepositoryCount: number;
 }>;
-
-/** The credential sources a new provider can use. */
-export type ProviderSourceKey =
-  | "gateway_binding"
-  | "managed_api_key:mimo_token_plan_api_key"
-  | "managed_api_key:openrouter_api_key"
-  | "managed_api_key:claude_code_api_key"
-  | "user_ci_secret:claude_code_oauth"
-  | "user_ci_secret:claude_code_api_key"
-  | "user_ci_secret:mimo_token_plan_api_key"
-  | "user_ci_secret:openrouter_api_key"
-  | "user_ci_secret:kimi_code_api_key"
-  | "repository_rotating";
 
 export type ProviderSourceOption = Readonly<{
   key: ProviderSourceKey;

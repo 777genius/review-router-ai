@@ -1,11 +1,10 @@
 import {
   accountProviderIdentity,
   type ProviderIdentity,
+  type AccountProfileView,
 } from "../../provider-catalog/public";
-import type {
-  AccountOperationView,
-  AccountProfileView,
-} from "../adapters/server/account-gateway-accounts";
+
+import type { AccountOperationView } from "./account-views";
 
 export type OAuthCompletionPresentation = {
   label: string;

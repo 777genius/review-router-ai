@@ -1,11 +1,13 @@
 "use server";
 
-import { snapshotOAuthCompletion } from "../../features/native/server";
-import type { AccountNativeConnectionIntent } from "../../features/native/server";
+import {
+  snapshotOAuthCompletion,
+  type AccountNativeConnectionIntent,
+} from "../../features/native/server";
 import { snapshotNativeConnectionInputs } from "../../../provider-catalog/public";
 
+import { accountsServerAdapter } from "../server/account-gateway-accounts";
 import {
-  accountsServerAdapter,
   type AccountIntent,
   type AccountOAuthIntent,
   type AccountOAuthReconnectIntent,
@@ -14,7 +16,7 @@ import {
   type AccountOperationView,
   type AccountsPage,
   type AccountsResult,
-} from "../server/account-gateway-accounts";
+} from "../../application/account-views";
 
 // Client-facing adapter functions. Secret submissions use direct one-off calls,
 // never React Query mutation variables. Configuration/session errors are sanitized here too.

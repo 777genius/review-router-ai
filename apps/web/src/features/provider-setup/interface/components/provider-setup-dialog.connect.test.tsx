@@ -12,13 +12,9 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProviderSetupView } from "../../application/provider-setup-model";
 import type {
-  AccountOperationView,
+  CredentialImportMethod,
   AccountProfileView,
-  AccountsPage,
-  AccountsResult,
-  AccountView,
-} from "../../../account-gateway/server";
-import type { CredentialImportMethod } from "../../../provider-catalog/public";
+} from "../../../provider-catalog/public";
 import {
   GatewayModelAccountsProvider,
   type GatewayModelAccountsApi,
@@ -37,6 +33,12 @@ import {
   ProviderSetupDialog,
   type ProviderSetupDialogProps,
 } from "./provider-setup-dialog";
+import type {
+  AccountOperationView,
+  AccountsPage,
+  AccountsResult,
+  AccountView,
+} from "../../../account-gateway/public";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),

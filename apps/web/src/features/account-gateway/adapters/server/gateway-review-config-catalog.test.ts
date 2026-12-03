@@ -1,10 +1,10 @@
 import { expect, test } from "vitest";
 import type { ReviewProviderConfiguration } from "@reviewrouter/features-review-config";
-import type { AccountProfileView } from "./account-gateway-accounts";
 import {
   assertGatewayReviewConfigCatalogAllowed,
   assertGatewayReviewAgentProfileContextAllowed,
 } from "./gateway-review-config-catalog";
+import type { AccountProfileView } from "../../../provider-catalog/public";
 
 const gateway = {
   kind: "codex",

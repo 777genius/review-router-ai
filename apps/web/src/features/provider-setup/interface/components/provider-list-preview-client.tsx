@@ -11,12 +11,15 @@ import {
   buildProviderSetupView,
   type ProviderSetupFacts,
 } from "../../application/provider-setup-model";
-import type { AccountsPage, AccountsResult } from "../../../account-gateway/ui";
 import { ProviderList } from "./provider-list";
 import {
   providerSetupQueryKeys,
   type ManagedProviderKeyState,
 } from "../../adapters/outbound-http/provider-setup-api";
+import type {
+  AccountsPage,
+  AccountsResult,
+} from "../../../account-gateway/public";
 
 /**
  * Fixture-only rendering of the Providers list for visual review (plan S6,

@@ -1,12 +1,10 @@
 "use client";
 
 import type { ReviewProviderSelection } from "@reviewrouter/features-review-config/review-policy-document";
-import type {
-  AccountProfileView,
-  AccountView,
-  useGatewayModelAccounts,
-} from "../../../account-gateway/ui";
+import type { useGatewayModelAccounts } from "../../../account-gateway/ui";
 import { providerSelectionSettingsNeedCorrection } from "./provider-model-fields";
+import type { AccountView } from "../../../account-gateway/public";
+import type { AccountProfileView } from "../../../provider-catalog/public";
 
 /**
  * What a reviewer row in the roster says about its account, model and

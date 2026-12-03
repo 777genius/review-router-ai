@@ -14,13 +14,14 @@ import {
   nativeConnectionInputsAllowed,
   snapshotNativeConnectionInputs,
   type NativeConnectionSelection,
+  type AccountProfileView,
 } from "../../../../../provider-catalog/public";
+
 import type {
   AccountOperationView,
   AccountOAuthBeginView,
-  AccountProfileView,
   AccountsResult,
-} from "../../../../server";
+} from "../../../../public";
 
 export type AccountNativeConnectionIntent = {
   nonce: string;

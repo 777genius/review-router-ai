@@ -10,7 +10,8 @@ import {
   setupProviderForSource,
   setupProviders,
 } from "./setup-provider";
-import type { AccountProfileView } from "../../account-gateway/server";
+
+import type { AccountProfileView } from "./account-profile-view";
 
 function profile(
   input: Partial<AccountProfileView> & Pick<AccountProfileView, "id">,

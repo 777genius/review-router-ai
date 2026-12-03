@@ -9,7 +9,6 @@ import {
   PROVIDER_SETUP_MAX_REPOSITORIES,
   type ProviderSetupFacts,
 } from "../../application/provider-setup-model";
-import type { AccountsPage, AccountsResult } from "../../../account-gateway/ui";
 import { RepositorySetupProgressPanel } from "../../../repository/interface/components/repository-setup-progress-panel";
 import { ProviderLine, type ProviderLineSummary } from "./provider-line";
 import { providerSetupQueryKeys } from "../../adapters/outbound-http/provider-setup-api";
@@ -23,6 +22,10 @@ import {
   RepositorySelectionProvider,
   RepositorySelectionToolbar,
 } from "../../../repository/interface/components/repository-action-selection";
+import type {
+  AccountsPage,
+  AccountsResult,
+} from "../../../account-gateway/public";
 
 /**
  * Fixture-only rendering of the provider lines and dialog for visual review

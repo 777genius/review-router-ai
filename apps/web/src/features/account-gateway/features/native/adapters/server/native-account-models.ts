@@ -1,7 +1,9 @@
 import * as c from "@agent-teams/account-gateway/contracts";
 import type { ManagementClient } from "@agent-teams/account-gateway/http";
-import type { AccountProfileView } from "../../../../server";
-import type { AccountModelSettings } from "../../../../../provider-catalog/public";
+import type {
+  AccountModelSettings,
+  AccountProfileView,
+} from "../../../../../provider-catalog/public";
 
 export type ScopedAccountModels =
   | { status: "unknown" | "unavailable" | "unsupported" }

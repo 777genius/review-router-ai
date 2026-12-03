@@ -2,7 +2,6 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { QueryClient } from "@tanstack/react-query";
-import type { AccountsBootstrap } from "../../../../ui";
 import type {
   PersonalAccountsApi,
   PersonalAccountsBootstrap,
@@ -18,6 +17,7 @@ import {
 } from "./personal-account-controls";
 import { personalAccountAccessReads } from "../../adapters/outbound-http/personal-account-access-api";
 import { useCurrentGatewayModelAccountsCache } from "../../../../interface/components/gateway-model-account-options";
+import type { AccountsBootstrap } from "../../../../public";
 
 export function PersonalAccountsPanel({
   bootstrap,

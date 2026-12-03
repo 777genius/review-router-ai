@@ -2,7 +2,8 @@
 
 import { z } from "zod";
 import { reference } from "@agent-teams/account-gateway/contracts";
-import type { AccountLimitsView, AccountsResult } from "../../../../server";
+
+import type { AccountLimitsView, AccountsResult } from "../../../../public";
 
 const requestSchema = z.strictObject({
   context: z.string().min(1).max(2048),

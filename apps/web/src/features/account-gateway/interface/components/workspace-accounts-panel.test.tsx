@@ -9,17 +9,17 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import type {
-  AccountsPage,
-  AccountsResult,
-  AccountView,
-} from "../../adapters/server/account-gateway-accounts";
 import { listGatewayAccounts } from "../../adapters/actions/account-gateway-account-actions";
 import {
   GatewayModelAccountsProvider,
   type GatewayModelAccountsApi,
 } from "./gateway-model-account-options";
 import { WorkspaceAccountsPanel } from "./workspace-accounts-panel";
+import type {
+  AccountsPage,
+  AccountsResult,
+  AccountView,
+} from "../../application/account-views";
 
 // Only the server-action boundaries are mocked; the shared page QueryClient,
 // the engine and the overview rows are the real components.

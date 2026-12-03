@@ -4,18 +4,28 @@ import {
   apiKeyProviders,
   apiKeyProviderForAuthMode,
   type ApiKeyProviderId,
+  type ProviderAuthMode,
   type ProviderKind,
 } from "@reviewrouter/features-review-providers";
-import type { AccountProfileView } from "../../account-gateway/adapters/server/account-gateway-accounts";
-import type {
-  ProviderSourceKey,
-  ProviderSourceOption,
-} from "../../provider-setup/application/provider-setup-model";
+import type { AccountProfileView } from "./account-profile-view";
 import type { ProviderIdentity } from "./provider-identity";
 import { subscriptionProfileDefinition } from "./subscription-profiles";
 
 /** Provider identity and credential custody are separate choices in setup. */
 export type SetupProviderId = string;
+
+/** The credential sources a new provider can use. */
+export type ProviderSourceKey =
+  | "gateway_binding"
+  | "managed_api_key:mimo_token_plan_api_key"
+  | "managed_api_key:openrouter_api_key"
+  | "managed_api_key:claude_code_api_key"
+  | "user_ci_secret:claude_code_oauth"
+  | "user_ci_secret:claude_code_api_key"
+  | "user_ci_secret:mimo_token_plan_api_key"
+  | "user_ci_secret:openrouter_api_key"
+  | "user_ci_secret:kimi_code_api_key"
+  | "repository_rotating";
 
 export type SetupProvider = Readonly<{
   id: SetupProviderId;
@@ -119,9 +129,9 @@ export function getSetupProvider(
 }
 
 /** A direct source has a provider identity; the generic Gateway source has none. */
-export function setupProviderForSource(
-  source: Pick<ProviderSourceOption, "key">,
-): SetupProviderId | undefined {
+export function setupProviderForSource(source: {
+  readonly key: ProviderSourceKey;
+}): SetupProviderId | undefined {
   const direct = setupProviders.find(
     (provider) => provider.githubSource === source.key,
   );
@@ -300,7 +310,7 @@ export function setupProviderChoices(
 
 /** Saved direct credentials use their runtime auth mode, including managed keys. */
 export function setupProviderForDirectAuthMode(
-  authMode: ProviderSourceOption["authMode"],
+  authMode: ProviderAuthMode,
 ): SetupProviderId | undefined {
   if (authMode === "codex_subscription_oauth_rotating") return "codex";
   if (authMode === "claude_code_oauth" || authMode === "claude_code_api_key")

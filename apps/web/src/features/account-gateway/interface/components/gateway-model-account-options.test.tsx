@@ -8,10 +8,6 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import type {
-  AccountsPage,
-  AccountView,
-} from "../../adapters/server/account-gateway-accounts";
 import {
   GatewayModelAccountsProvider,
   useGatewayModelAccounts,
@@ -22,6 +18,10 @@ import {
   getGatewaySetupAccounts,
   getReadyGatewayAccounts,
 } from "../../../provider-setup/server";
+import type {
+  AccountsPage,
+  AccountView,
+} from "../../application/account-views";
 
 afterEach(cleanup);
 const profile = {

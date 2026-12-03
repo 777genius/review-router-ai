@@ -5872,6 +5872,30 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/review-history/server.ts"
+    },
+    "src/features/provider-catalog/application/account-profile-view.ts": {
+      "feature": "provider-catalog",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-catalog/application/account-profile-view.ts"
+    },
+    "src/features/account-metadata/application/account-usage-view.ts": {
+      "feature": "account-metadata",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-metadata/application/account-usage-view.ts"
+    },
+    "src/features/account-metadata/public.ts": {
+      "feature": "account-metadata",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-metadata/public.ts"
+    },
+    "src/features/account-gateway/application/account-views.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/application/account-views.ts"
     }
   }
 }

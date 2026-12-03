@@ -1,9 +1,9 @@
-import type { AccountView } from "../../adapters/server/account-gateway-accounts";
 import { GitHubAccountAvatar } from "../../../site-chrome/ui";
 import {
   accountsCopy,
   type ConnectionOwnerKind,
 } from "../../application/accounts-copy";
+import type { AccountView } from "../../application/account-views";
 
 /** Who owns a Connections row, from the safe owner fact or, without it, its origin. */
 export function connectionOwnerKind(

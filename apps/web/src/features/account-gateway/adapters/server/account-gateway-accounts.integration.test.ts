@@ -29,9 +29,11 @@ import {
   createDisabledPersonalAccountsAdapter,
   accountsServerAdapter,
   loadAccountsBootstrap,
+} from "./account-gateway-accounts";
+import {
   type AccountView,
   type AccountsResult,
-} from "./account-gateway-accounts";
+} from "../../application/account-views";
 
 function ok<T>(result: AccountsResult<T>): T {
   assert.equal(result.status, "ok");

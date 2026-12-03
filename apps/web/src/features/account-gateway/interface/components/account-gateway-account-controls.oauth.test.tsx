@@ -23,13 +23,6 @@ import {
   vi,
   type MockInstance,
 } from "vitest";
-import type {
-  AccountOAuthBeginView,
-  AccountOperationView,
-  AccountView,
-  AccountsPage,
-  AccountsResult,
-} from "../../adapters/server/account-gateway-accounts";
 import {
   beginGatewayOAuth,
   completeGatewayOAuth,
@@ -49,6 +42,13 @@ import {
   AccountGatewayControls,
   type AccountGatewayManagementApi,
 } from "./account-gateway-account-controls";
+import type {
+  AccountOAuthBeginView,
+  AccountOperationView,
+  AccountView,
+  AccountsPage,
+  AccountsResult,
+} from "../../application/account-views";
 
 const navigation = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => navigation }));

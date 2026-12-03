@@ -10,14 +10,15 @@ import {
 } from "@testing-library/react";
 import { QueryClient, type InfiniteData } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import type { GatewayModelAccountsApi } from "../../../../ui";
+import { WorkspacePersonalAccounts } from "./workspace-personal-accounts";
+import { OwnConnectionIdsContext } from "../../../lifecycle/ui";
 import type {
   AccountsPage,
   AccountsResult,
   AccountView,
-} from "../../../../server";
-import type { GatewayModelAccountsApi } from "../../../../ui";
-import { WorkspacePersonalAccounts } from "./workspace-personal-accounts";
-import { OwnConnectionIdsContext } from "../../../lifecycle/ui";
+} from "../../../../public";
 
 const context = vi.hoisted(() => ({ client: null as QueryClient | null }));
 vi.mock(

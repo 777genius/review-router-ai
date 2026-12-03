@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseReviewConfiguration } from "@reviewrouter/features-review-config";
 import { workspacePolicyFixture } from "../../../../../../../packages/features/review-config/src/tests/current-policy-fixture";
-import type {
-  AccountProfileView,
-  AccountView,
-  AccountsPage,
-  AccountsResult,
-} from "./account-gateway-accounts";
 import {
   loadDashboardGatewayAccounts,
   hydrateDashboardGatewayAccounts,
 } from "./dashboard-gateway-accounts";
 import { isGatewayProviderSetupReady } from "../../../provider-setup/server";
+import type {
+  AccountView,
+  AccountsPage,
+  AccountsResult,
+} from "../../application/account-views";
+import type { AccountProfileView } from "../../../provider-catalog/public";
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),

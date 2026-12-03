@@ -1,5 +1,8 @@
-import { AccountDiagnosisError } from "../../../../public";
-import type { AccountLimitsView, AccountsResult } from "../../../../ui";
+import {
+  AccountDiagnosisError,
+  type AccountLimitsView,
+  type AccountsResult,
+} from "../../../../public";
 
 export type AccountLimitsRequest = {
   context: string;

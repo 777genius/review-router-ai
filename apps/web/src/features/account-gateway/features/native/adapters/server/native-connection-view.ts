@@ -5,15 +5,16 @@ import {
   type ConnectionProfileV3,
   type CredentialAttestation,
 } from "@agent-teams/account-gateway/contracts";
-import type {
-  NativeConnectionField,
-  NativeConnectionInteraction,
-  NativeConnectionMethod,
-  NativeCredentialAttestation,
+import {
+  nativeConnectionMethodAllowed,
+  type NativeConnectionField,
+  type NativeConnectionInteraction,
+  type NativeConnectionMethod,
+  type NativeCredentialAttestation,
+  type AccountProfileView,
 } from "../../../../../provider-catalog/public";
-import { nativeConnectionMethodAllowed } from "../../../../../provider-catalog/public";
-import type { AccountProfileView, AccountView } from "../../../../server";
 import type { AccountLifecycleRead } from "../../../lifecycle/server";
+import type { AccountView } from "../../../../public";
 
 export function nativeCredentialView(
   value: CredentialAttestation,

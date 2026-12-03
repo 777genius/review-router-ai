@@ -2,16 +2,18 @@ import { z } from "zod";
 import type { ConsumerControlClient } from "@agent-teams/account-gateway/http";
 import type { PersonalAccountOperationStore } from "@reviewrouter/features-provider-accounts";
 import type { PersonalCanonicalOperationStore } from "@reviewrouter/features-provider-accounts/synchronization";
-import type { CredentialImportMethod } from "../../../../../provider-catalog/public";
+import type {
+  CredentialImportMethod,
+  AccountProfileView,
+} from "../../../../../provider-catalog/public";
 import type { AccountLimitsService } from "../../../limits/server";
 import type { AccountMetadataService } from "../../../../../account-metadata/server";
 import type { AccountLifecycleRead } from "../../../lifecycle/server";
 import type {
   AccountInventoryRead,
-  AccountOperationView,
-  AccountProfileView,
   createDisabledPersonalAccountsAdapter,
 } from "../../../../server";
+import type { AccountOperationView } from "../../../../public";
 
 export const personalCanonicalNonce = z
   .string()

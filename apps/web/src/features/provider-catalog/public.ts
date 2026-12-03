@@ -14,6 +14,7 @@ export {
   connectionMethodAllowed,
   credentialImportMethods,
 } from "./application/connection-capabilities";
+export type { AccountProfileView } from "./application/account-profile-view";
 export type {
   AccountConnectionMethod,
   AccountConnectionView,
@@ -50,6 +51,7 @@ export {
   setupProviders,
 } from "./application/setup-provider";
 export type {
+  ProviderSourceKey,
   SetupProvider,
   SetupProviderId,
 } from "./application/setup-provider";

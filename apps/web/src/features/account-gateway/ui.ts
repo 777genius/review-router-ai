@@ -1,15 +1,3 @@
-export type {
-  AccountIntent,
-  AccountLimitsView,
-  AccountOAuthIntent,
-  AccountOAuthReconnectIntent,
-  AccountProfileView,
-  AccountView,
-  AccountsBootstrap,
-  AccountsPage,
-  AccountsResult,
-} from "./adapters/server/account-gateway-accounts";
-export type { GatewayAgentProfileOption } from "./adapters/server/gateway-agent-profile-options";
 export {
   PersonalConnectPanel,
   PersonalConnectProvider,

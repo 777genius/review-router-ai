@@ -45,27 +45,29 @@ import {
   accountsGridColumns,
   accountsCopy,
   connectionRowStatus,
+  type AccountsPage,
+  type AccountsResult,
+  type AccountView,
 } from "../../../../public";
 import { AccountActionsMenu } from "../../../../interface/components/account-actions-menu";
 import { AccountStatusLine } from "../../../../interface/components/account-status-icon";
 
-import type { AccountsPage, AccountsResult, AccountView } from "../../../../ui";
 import { AccountOwner } from "../../../../interface/components/account-owner";
 import { AccountUsageLine } from "../../../../../account-metadata/ui";
 import { dashboardSectionHref } from "../../../../../dashboard-navigation/public";
 import { useCurrentGatewayModelAccountsCache } from "../../../../interface/components/gateway-model-account-options";
 import { rereadQueries } from "../../../../../dashboard-mutations/public";
-import { readOwnAccessSummaries } from "../../application/personal-accounts";
-import type {
-  OwnAccountGrant,
-  PersonalAccountsApi,
-  PersonalAccountsBootstrap,
-  PersonalAccountsResult,
-  PersonalAccessSummary,
-  PersonalAttachRequest,
-  PersonalMutationReceipt,
-  PersonalRevokeRequest,
-  PersonalSource,
+import {
+  readOwnAccessSummaries,
+  type OwnAccountGrant,
+  type PersonalAccountsApi,
+  type PersonalAccountsBootstrap,
+  type PersonalAccountsResult,
+  type PersonalAccessSummary,
+  type PersonalAttachRequest,
+  type PersonalMutationReceipt,
+  type PersonalRevokeRequest,
+  type PersonalSource,
 } from "../../application/personal-accounts";
 
 const keys = {

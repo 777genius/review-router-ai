@@ -17,12 +17,13 @@ import {
   type ConnectionOwner,
 } from "@reviewrouter/features-provider-accounts";
 import { readPersonalAccountSharingEnabled } from "@reviewrouter/features-provider-accounts/composition";
+
 import type {
-  AccountProfileView,
   AccountsPage,
   AccountsResult,
   AccountView,
-} from "./account-gateway-accounts";
+} from "../../application/account-views";
+import type { AccountProfileView } from "../../../provider-catalog/public";
 
 type Principal = {
   readonly workspaceId: string;

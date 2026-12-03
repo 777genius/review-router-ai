@@ -1,6 +1,5 @@
 "use client";
 
-import type { AccountsResult } from "../../../../ui";
 import type {
   AccountLifecycleRequest,
   AccountLifecycleView,
@@ -9,6 +8,7 @@ import {
   mutateAccountLifecycle,
   continueAccountLifecycleOperation,
 } from "../actions/account-lifecycle-actions";
+import type { AccountsResult } from "../../../../public";
 
 export type AccountLifecycleApi = {
   mutate(

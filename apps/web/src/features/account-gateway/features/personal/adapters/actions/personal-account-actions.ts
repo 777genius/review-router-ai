@@ -5,16 +5,17 @@ import { ProviderAccountError } from "@reviewrouter/features-provider-accounts";
 import { ZodError } from "zod";
 import type { AccountNativeConnectionIntent } from "../../../native/server";
 import { snapshotNativeConnectionInputs } from "../../../../../provider-catalog/public";
+
+import type {
+  PersonalAttachRequest,
+  PersonalRevokeRequest,
+} from "../../application/personal-accounts";
 import type {
   AccountIntent,
   AccountOAuthIntent,
   AccountOAuthReconnectIntent,
   AccountOAuthCompletion,
-} from "../../../../server";
-import type {
-  PersonalAttachRequest,
-  PersonalRevokeRequest,
-} from "../../application/personal-accounts";
+} from "../../../../public";
 
 type Service = NonNullable<
   Awaited<ReturnType<typeof productionPersonalAccounts>>

@@ -49,10 +49,12 @@ import {
   removedFromWorkspaceText,
   removeFromWorkspaceCopy,
   type ConnectionOwnerKind,
+  type AccountView,
+  type AccountsPage,
+  type AccountsResult,
 } from "../../../../public";
 import { AccountStatusLine } from "../../../../interface/components/account-status-icon";
 
-import type { AccountView, AccountsPage, AccountsResult } from "../../../../ui";
 import { refreshPersonalAccountViews } from "./personal-account-controls";
 import {
   useGatewayModelAccountsQueryClient,
