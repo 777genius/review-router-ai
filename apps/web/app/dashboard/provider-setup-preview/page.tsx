@@ -6,12 +6,12 @@ import { readDashboardSearchParam } from "../../../src/features/dashboard-naviga
 import {
   ProviderListPreviewClient,
   type ProviderListPreviewState,
-} from "../provider-setup/provider-list-preview-client";
+} from "../../../src/features/provider-setup/interface/components/provider-list-preview-client";
 import {
   ProviderSetupPreviewClient,
   type ProviderSetupPreviewState,
-} from "../provider-setup/provider-setup-preview-client";
-import { WorkspaceOtherSettings } from "../workspace-other-settings";
+} from "../../../src/features/provider-setup/interface/components/provider-setup-preview-client";
+import { WorkspaceOtherSettings } from "../../../src/features/provider-setup/interface/components/workspace-other-settings";
 
 export const dynamic = "force-dynamic";
 

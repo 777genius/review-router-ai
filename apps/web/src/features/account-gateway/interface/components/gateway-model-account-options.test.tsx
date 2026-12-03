@@ -21,7 +21,7 @@ import { GatewayModelCatalogStatus } from "./gateway-model-catalog-status";
 import {
   getGatewaySetupAccounts,
   getReadyGatewayAccounts,
-} from "../../../../server/dashboard-provider-setup-readiness";
+} from "../../../provider-setup/adapters/server/dashboard-provider-setup-readiness";
 
 afterEach(cleanup);
 const profile = {

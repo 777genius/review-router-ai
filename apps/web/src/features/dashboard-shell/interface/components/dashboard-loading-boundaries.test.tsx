@@ -249,14 +249,20 @@ vi.mock("../../../../platform/database/prisma", () => ({
     },
   }),
 }));
-vi.mock("../../../../../app/dashboard/provider-setup-actions", () => ({
-  inheritWorkspaceDefaultProviderAction: vi.fn(),
-  saveProviderSetupAction: vi.fn(),
-}));
-vi.mock("../../../../server/dashboard-provider-selections", () => ({
-  dashboardProviderProfiles: () => ({ list: async () => [] }),
-}));
-vi.mock("../../../../server/provider-list-view", () => ({
+vi.mock(
+  "../../../provider-setup/adapters/actions/provider-setup-actions",
+  () => ({
+    inheritWorkspaceDefaultProviderAction: vi.fn(),
+    saveProviderSetupAction: vi.fn(),
+  }),
+);
+vi.mock(
+  "../../../provider-setup/adapters/server/dashboard-provider-selections",
+  () => ({
+    dashboardProviderProfiles: () => ({ list: async () => [] }),
+  }),
+);
+vi.mock("../../../provider-setup/adapters/server/provider-list-view", () => ({
   loadProviderListView: fixtures.spies.providerList,
 }));
 vi.mock(

@@ -15,7 +15,7 @@ import { listDashboardContextConnections } from "../../src/features/context-tool
 import type { ContextConnectionMetadata } from "@reviewrouter/features-review-context-tools";
 import { loadProviderUsage } from "../../src/server/provider-usage-report";
 import { ProviderUsageView } from "./provider-usage-view";
-import { WorkspaceOtherSettings } from "./workspace-other-settings";
+import { WorkspaceOtherSettings } from "../../src/features/provider-setup/interface/components/workspace-other-settings";
 import { Badge, LinkButton } from "@reviewrouter/ui";
 import {
   RepositoryNameLink,
@@ -119,8 +119,8 @@ import {
 import { type DashboardRepositoryAccessScope } from "../../src/features/repository/adapters/server/dashboard-repository-access";
 export { listDashboardRepositoryAccess } from "../../src/features/repository/adapters/server/dashboard-repository-access";
 import { loadOrganizationSecretPolicy } from "../../src/features/source-connections/adapters/server/dashboard-organization-secret-policy-github";
-import { loadProviderListView } from "../../src/server/provider-list-view";
-import type { ProviderListView } from "../../src/features/provider-setup/provider-list-model";
+import { loadProviderListView } from "../../src/features/provider-setup/adapters/server/provider-list-view";
+import type { ProviderListView } from "../../src/features/provider-setup/application/provider-list-model";
 import {
   isGatewayReviewV2RepositoryReady,
   readGatewayReviewV2RepositoryReadiness,
@@ -157,7 +157,7 @@ import {
   resolveDashboardRepositoryReadiness,
   type DashboardReadinessRepository,
   type DashboardRepositoryReadiness,
-} from "../../src/server/dashboard-repository-readiness";
+} from "../../src/features/provider-setup/adapters/server/dashboard-repository-readiness";
 import { deriveDashboardProviderSetupReadiness } from "../../src/server/dashboard-codex-rotating-setup-readiness";
 import { PrismaCodexRotatingSetupReadiness } from "@reviewrouter/features-provider-setup/composition";
 import {
@@ -184,21 +184,21 @@ import {
 import {
   ProviderLine,
   type ProviderLineSummary,
-} from "./provider-setup/provider-line";
-import { ProviderList } from "./provider-setup/provider-list";
+} from "../../src/features/provider-setup/interface/components/provider-line";
+import { ProviderList } from "../../src/features/provider-setup/interface/components/provider-list";
 import {
   ProviderSetupDialog,
   type ProviderSetupRepositoryContext,
   type ProviderSetupDialogTarget,
-} from "./provider-setup/provider-setup-dialog";
-import { BulkProviderSetupAction } from "./provider-setup/repository-selection";
+} from "../../src/features/provider-setup/interface/components/provider-setup-dialog";
+import { BulkProviderSetupAction } from "../../src/features/provider-setup/interface/components/repository-selection";
 import { RepositorySelectionProvider } from "../../src/features/repository/interface/components/repository-action-selection";
 import {
   credentialStepLabel,
   credentialStepOf,
   PROVIDER_SETUP_MAX_REPOSITORIES,
-} from "../../src/features/provider-setup/provider-setup-model";
-import { dashboardProviderProfiles } from "../../src/server/dashboard-provider-selections";
+} from "../../src/features/provider-setup/application/provider-setup-model";
+import { dashboardProviderProfiles } from "../../src/features/provider-setup/adapters/server/dashboard-provider-selections";
 import {
   RepositoryLiveSearch,
   type RepositorySearchIndexItem,

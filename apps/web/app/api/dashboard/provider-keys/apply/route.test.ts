@@ -30,12 +30,15 @@ vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({}),
 }));
 
-vi.mock("../../../../../src/server/provider-api-keys", () => ({
-  assertProviderApiKeyWorkspaceGranted:
-    mocks.assertProviderApiKeyWorkspaceGranted,
-  createProviderApiKeyServiceDependencies:
-    mocks.createProviderApiKeyServiceDependencies,
-}));
+vi.mock(
+  "../../../../../src/features/provider-setup/adapters/server/provider-api-keys",
+  () => ({
+    assertProviderApiKeyWorkspaceGranted:
+      mocks.assertProviderApiKeyWorkspaceGranted,
+    createProviderApiKeyServiceDependencies:
+      mocks.createProviderApiKeyServiceDependencies,
+  }),
+);
 
 vi.mock("@reviewrouter/platform-config", () => ({
   requireGitHubAppPrivateKey: () => "fake-private-key",

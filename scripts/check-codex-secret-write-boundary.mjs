@@ -18,7 +18,7 @@ const runtimeSecretGateway =
 const runtimeOneShotTransport =
   "apps/api/src/github/one-shot-github-secret-put.ts";
 const webProviderApiKeyOneShotTransport =
-  "apps/web/src/server/provider-api-key-github-gateway.ts";
+  "apps/web/src/features/provider-setup/adapters/server/provider-api-key-github-gateway.ts";
 const auditedOneShotTransports = new Set([
   runtimeOneShotTransport,
   webProviderApiKeyOneShotTransport,

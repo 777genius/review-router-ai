@@ -13,7 +13,7 @@ import { requireGitHubAppPrivateKey } from "@reviewrouter/platform-config";
 import { z } from "zod";
 import { assertDashboardWorkspaceAdminMutationAllowed } from "../../../../../src/features/workspace-access/adapters/server/dashboard-mutations";
 import { getPrisma } from "../../../../../src/platform/database/prisma";
-import { createProviderApiKeyServiceDependencies } from "../../../../../src/server/provider-api-keys";
+import { createProviderApiKeyServiceDependencies } from "../../../../../src/features/provider-setup/adapters/server/provider-api-keys";
 import { readBoundedRequestJson } from "../../../../../src/platform/http-guards/bounded-request-body";
 
 export const dynamic = "force-dynamic";

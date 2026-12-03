@@ -15,7 +15,7 @@ describe("Codex rotating secret write boundary", () => {
     const result = checkCodexSecretWriteBoundary();
     expect(result).toMatchObject({ status: "pass" });
     expect(result.auditedAdapters).toContain(
-      "apps/web/src/server/provider-api-key-github-gateway.ts",
+      "apps/web/src/features/provider-setup/adapters/server/provider-api-key-github-gateway.ts",
     );
   });
 
@@ -170,7 +170,7 @@ describe("Codex rotating secret write boundary", () => {
     ],
     [
       "second PUT inside the exact audited web path",
-      "apps/web/src/server/provider-api-key-github-gateway.ts",
+      "apps/web/src/features/provider-setup/adapters/server/provider-api-key-github-gateway.ts",
       2,
     ],
   ])(
@@ -182,7 +182,7 @@ describe("Codex rotating secret write boundary", () => {
       const source = readFileSync(
         join(
           process.cwd(),
-          "apps/web/src/server/provider-api-key-github-gateway.ts",
+          "apps/web/src/features/provider-setup/adapters/server/provider-api-key-github-gateway.ts",
         ),
         "utf8",
       );
@@ -203,13 +203,13 @@ describe("Codex rotating secret write boundary", () => {
     const root = mkdtempSync(join(tmpdir(), "rr-provider-key-agent-boundary-"));
     const target = join(
       root,
-      "apps/web/src/server/provider-api-key-github-gateway.ts",
+      "apps/web/src/features/provider-setup/adapters/server/provider-api-key-github-gateway.ts",
     );
     mkdirSync(join(target, ".."), { recursive: true });
     const source = readFileSync(
       join(
         process.cwd(),
-        "apps/web/src/server/provider-api-key-github-gateway.ts",
+        "apps/web/src/features/provider-setup/adapters/server/provider-api-key-github-gateway.ts",
       ),
       "utf8",
     ).replace("agent: testAgent ?? false", "agent: undefined");

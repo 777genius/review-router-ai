@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getDashboardSignedInActor } from "../../../../src/features/workspace-access/adapters/server/dashboard-mutations";
 import { getPrisma } from "../../../../src/platform/database/prisma";
-import { loadProviderListView } from "../../../../src/server/provider-list-view";
+import { loadProviderListView } from "../../../../src/features/provider-setup/adapters/server/provider-list-view";
 
 export const dynamic = "force-dynamic";
 

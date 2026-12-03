@@ -177,7 +177,7 @@ import {
   assertRepositoryVisibleToGitHubApp,
   assertOrgRulesetOrganizationPlanAllowed,
   githubApiStatus,
-} from "./dashboard-github-verification";
+} from "../../src/features/provider-setup/application/dashboard-github-verification";
 import {
   changeHostedPoolAccountState,
   changeHostedRepositorySessionSource,
@@ -193,13 +193,13 @@ import { createPrismaHostedPoolDashboardMutationPort } from "../../src/features/
 import {
   assertCodexRotatingOAuthRepositoryAllowed,
   assertCodexRotatingReviewConfigAllowed,
-} from "../../src/server/dashboard-review-configuration-validation";
+} from "../../src/features/provider-setup/adapters/server/dashboard-review-configuration-validation";
 import {
   dashboardProviderActor,
   dashboardRepositoryCapability,
   dashboardReviewConfigurations,
   dashboardSelectionDependencies,
-} from "../../src/server/dashboard-provider-selections";
+} from "../../src/features/provider-setup/adapters/server/dashboard-provider-selections";
 import { provisionGatewayReviewV2Repository } from "../../src/features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning";
 
 export async function requestInstallationSyncAction(

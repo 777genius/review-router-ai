@@ -5,7 +5,7 @@ import {
   reviewConfigurationTargetKey,
   type WorkspaceProviderProfileRepositoryPort,
 } from "@reviewrouter/features-review-config";
-import { dashboardProviderProfiles } from "../../../../server/dashboard-provider-selections";
+import { dashboardProviderProfiles } from "../../../provider-setup/adapters/server/dashboard-provider-selections";
 
 // Usage facts are read-only projections for the Accounts UI. Review selection is
 // exact per binding; repository secrets are workspace+profile level because the

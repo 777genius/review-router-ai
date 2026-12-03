@@ -11,10 +11,13 @@ vi.mock(
     assertDashboardMutationAllowed: mocks.authorize,
   }),
 );
-vi.mock("../../src/server/dashboard-provider-selections", () => ({
-  dashboardProviderActor: (actor: unknown) => actor,
-  dashboardReviewConfigurations: () => ({}),
-}));
+vi.mock(
+  "../../src/features/provider-setup/adapters/server/dashboard-provider-selections",
+  () => ({
+    dashboardProviderActor: (actor: unknown) => actor,
+    dashboardReviewConfigurations: () => ({}),
+  }),
+);
 vi.mock("../../src/platform/database/prisma", () => ({
   getPrisma: () => ({}),
 }));

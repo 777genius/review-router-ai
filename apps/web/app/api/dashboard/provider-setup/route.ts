@@ -4,7 +4,7 @@ import { getPrisma } from "../../../../src/platform/database/prisma";
 import {
   loadProviderSetupView,
   ProviderSetupViewError,
-} from "../../../../src/server/provider-setup-view";
+} from "../../../../src/features/provider-setup/adapters/server/provider-setup-view";
 
 export const dynamic = "force-dynamic";
 

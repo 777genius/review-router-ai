@@ -16,7 +16,7 @@ on:
       - "scripts/tsconfig/tsconfig.provider-*.json"
       - "apps/web/app/dashboard/*account*"
       - "apps/web/app/dashboard/actions.ts"
-      - "apps/web/app/dashboard/dashboard-github-verification*"
+      - "apps/web/src/features/provider-setup/application/dashboard-github-verification*"
       - "apps/web/src/features/repository/interface/components/dashboard-org-ruleset-card*"
       - "apps/web/app/dashboard/dashboard-workspace-page.tsx"
       - "apps/web/app/dashboard/native-*"

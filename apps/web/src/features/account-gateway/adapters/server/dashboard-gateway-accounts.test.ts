@@ -11,7 +11,7 @@ import {
   loadDashboardGatewayAccounts,
   hydrateDashboardGatewayAccounts,
 } from "./dashboard-gateway-accounts";
-import { isGatewayProviderSetupReady } from "../../../../server/dashboard-provider-setup-readiness";
+import { isGatewayProviderSetupReady } from "../../../provider-setup/adapters/server/dashboard-provider-setup-readiness";
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),

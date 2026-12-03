@@ -10,7 +10,7 @@ import type { AccountProfileView } from "../../account-gateway/adapters/server/a
 import type {
   ProviderSourceKey,
   ProviderSourceOption,
-} from "../../provider-setup/provider-setup-model";
+} from "../../provider-setup/application/provider-setup-model";
 import type { ProviderIdentity } from "./provider-identity";
 import { subscriptionProfileDefinition } from "./subscription-profiles";
 

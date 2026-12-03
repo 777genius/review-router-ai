@@ -33,13 +33,16 @@ vi.mock("../../../../src/platform/database/prisma", () => ({
   }),
 }));
 
-vi.mock("../../../../src/server/provider-api-keys", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("../../../../src/server/provider-api-keys")
-  >()),
-  assertProviderApiKeyWorkspaceGranted:
-    mocks.assertProviderApiKeyWorkspaceGranted,
-}));
+vi.mock(
+  "../../../../src/features/provider-setup/adapters/server/provider-api-keys",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("../../../../src/features/provider-setup/adapters/server/provider-api-keys")
+    >()),
+    assertProviderApiKeyWorkspaceGranted:
+      mocks.assertProviderApiKeyWorkspaceGranted,
+  }),
+);
 
 describe("GET /api/dashboard/provider-keys", () => {
   beforeEach(() => {

@@ -16,9 +16,12 @@ vi.mock(
 vi.mock("../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({}),
 }));
-vi.mock("../../../../src/server/provider-list-view", () => ({
-  loadProviderListView: mocks.load,
-}));
+vi.mock(
+  "../../../../src/features/provider-setup/adapters/server/provider-list-view",
+  () => ({
+    loadProviderListView: mocks.load,
+  }),
+);
 
 const request = (query: string) =>
   new NextRequest(`http://localhost/api/dashboard/provider-list${query}`);

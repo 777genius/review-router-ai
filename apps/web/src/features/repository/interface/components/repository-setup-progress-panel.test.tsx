@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import type { ProviderSecretSetupGuidance } from "@reviewrouter/features-provider-setup";
 import type { ProviderAuthMode } from "@reviewrouter/features-review-providers";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ProviderSetupDialog } from "../../../../../app/dashboard/provider-setup/provider-setup-dialog";
+import { ProviderSetupDialog } from "../../../provider-setup/interface/components/provider-setup-dialog";
 import {
   checkProviderRepositorySecretClientAction,
   confirmSetupPullRequestMergedClientAction,
@@ -49,10 +49,13 @@ vi.mock("../../../../../app/dashboard/actions", () => ({
   createSetupPullRequestClientAction: vi.fn(),
 }));
 
-vi.mock("../../../../../app/dashboard/provider-setup-actions", () => ({
-  inheritWorkspaceDefaultProviderAction: vi.fn(),
-  saveProviderSetupAction: vi.fn(),
-}));
+vi.mock(
+  "../../../provider-setup/adapters/actions/provider-setup-actions",
+  () => ({
+    inheritWorkspaceDefaultProviderAction: vi.fn(),
+    saveProviderSetupAction: vi.fn(),
+  }),
+);
 
 afterEach(() => {
   vi.clearAllMocks();
