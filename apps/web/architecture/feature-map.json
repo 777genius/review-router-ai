@@ -6496,6 +6496,24 @@
       "sub": null,
       "kind": "composition",
       "target": "src/composition/dashboard-workspace/dashboard-workspace-entry.tsx"
+    },
+    "src/features/account-gateway/features/lifecycle/interface/components/account-lifecycle-delete-warning.tsx": {
+      "feature": "account-gateway",
+      "sub": "lifecycle",
+      "kind": "module",
+      "target": "src/features/account-gateway/features/lifecycle/interface/components/account-lifecycle-delete-warning.tsx"
+    },
+    "src/features/provider-usage/interface/components/provider-usage-overview.tsx": {
+      "feature": "provider-usage",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-usage/interface/components/provider-usage-overview.tsx"
+    },
+    "src/features/review-skills/interface/components/skill-catalog-listing.tsx": {
+      "feature": "review-skills",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/review-skills/interface/components/skill-catalog-listing.tsx"
     }
   }
 }

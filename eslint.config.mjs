@@ -8,15 +8,12 @@ import { configs as syntaxConfigs } from "stack-toolchain/eslint-syntax";
 const webMaxLines = 600;
 const webMaxLinesCeilings = {
   "apps/web/src/features/account-gateway/interface/components/account-gateway-account-controls.tsx": 1358,
-  "apps/web/src/features/account-gateway/features/lifecycle/interface/components/account-lifecycle-controls.tsx": 608,
   "apps/web/src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions.ts": 1054,
   "apps/web/src/composition/dashboard-workspace/dashboard-workspace-page.tsx": 820,
   "apps/web/src/features/account-gateway/interface/components/personal-account-controls.tsx": 947,
   "apps/web/src/features/provider-setup/interface/components/gateway-reviewer-roster.tsx": 779,
   "apps/web/src/features/provider-setup/interface/components/provider-setup-dialog.tsx": 1644,
-  "apps/web/src/features/provider-usage/interface/components/provider-usage-view.tsx": 701,
   "apps/web/src/features/review-skills/interface/components/repository-skills-dialog.tsx": 692,
-  "apps/web/src/features/review-skills/interface/components/skill-catalog-dialog.tsx": 680,
   "apps/web/src/features/account-gateway/adapters/server/account-gateway-accounts.ts": 1835,
   "apps/web/src/features/account-gateway/adapters/server/personal-account-composition.ts": 787,
   "apps/web/src/features/account-gateway/adapters/server/personal-canonical-accounts.ts": 1044,

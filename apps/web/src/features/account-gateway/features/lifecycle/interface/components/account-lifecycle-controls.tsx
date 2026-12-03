@@ -13,9 +13,8 @@ import {
   accountMenuItemClass,
   useAccountMenuReturnFocus,
 } from "./account-actions-menu";
-import { AccountUsageWarning } from "../../../../../account-metadata/ui";
+import { AccountLifecycleDeleteWarning } from "./account-lifecycle-delete-warning";
 import type { AccountView, AccountsResult } from "../../../../public";
-import { accountsCopy } from "../../../../public";
 import type { AccountUsageView } from "../../../../../account-metadata/public";
 import {
   type Action,
@@ -23,11 +22,7 @@ import {
   actionText,
   resultText,
 } from "../../application/account-lifecycle-outcome";
-import {
-  type Journal,
-  uuid,
-  restore,
-} from "../state/account-lifecycle-journal";
+import { type Journal, uuid, restore } from "../state/account-lifecycle-journal";
 import { refreshScopes } from "../state/account-lifecycle-query-refresh";
 
 export function AccountLifecycleControls({
@@ -512,24 +507,10 @@ export function AccountLifecycleControls({
                     : "Stop new review through this connection in all workspace. Credentials and permissions are preserved. A request already sent to the provider may still complete."}
             </Dialog.Description>
             {selection?.request.action === "delete" ? (
-              usage ? (
-                <AccountUsageWarning usage={usage} />
-              ) : (
-                <p className="mt-3 text-sm text-amber-200">
-                  Removal may stop CI and reviews. Check repository secrets and
-                  the account selected in Model everywhere this connection is
-                  used.
-                </p>
-              )
-            ) : null}
-            {selection?.request.action === "delete" && accessSummary ? (
-              <p className="mt-3 text-sm">
-                Organizations with visible access:{" "}
-                {accessSummary.organizationCount}.
-                {accessSummary.hasRestrictedAccess
-                  ? ` ${accountsCopy.privacy}.`
-                  : ""}
-              </p>
+              <AccountLifecycleDeleteWarning
+                usage={usage}
+                accessSummary={accessSummary}
+              />
             ) : null}
             {journal || message ? (
               <p role="status" className="mt-4 text-sm">
