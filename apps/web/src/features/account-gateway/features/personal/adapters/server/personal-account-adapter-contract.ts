@@ -4,7 +4,7 @@ import type { PersonalAccountOperationStore } from "@reviewrouter/features-provi
 import type { PersonalCanonicalOperationStore } from "@reviewrouter/features-provider-accounts/synchronization";
 import type { CredentialImportMethod } from "../../../../../provider-catalog/public";
 import type { AccountLimitsService } from "../../../limits/adapters/server/account-limits-service";
-import type { AccountMetadataService } from "../../../../../account-metadata/adapters/server/account-metadata-service";
+import type { AccountMetadataService } from "../../../../../account-metadata/server";
 import type { AccountLifecycleRead } from "../../../lifecycle/adapters/server/account-lifecycle-reader";
 import type { AccountInventoryRead } from "../../../../adapters/server/account-inventory-enrichment";
 import type {

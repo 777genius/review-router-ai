@@ -33,7 +33,7 @@ import {
   AccountOwner,
   connectionOwnerKind,
 } from "../../../../interface/components/account-owner";
-import { AccountUsageLine } from "../../../../../account-metadata/interface/components/account-usage-line";
+import { AccountUsageLine } from "../../../../../account-metadata/ui";
 import { readAccountResult } from "../../../../application/account-read-result";
 import { accountsGridColumns } from "../../../../application/accounts-grid";
 import {

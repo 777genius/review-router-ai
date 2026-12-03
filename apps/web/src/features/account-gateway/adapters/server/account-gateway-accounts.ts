@@ -58,7 +58,7 @@ import {
   canonicalMimoBaseURL,
   suggestedAccountLabel,
 } from "../../application/connection-options";
-import type { AccountUsageView } from "../../../account-metadata/adapters/server/account-usage";
+import type { AccountUsageView } from "../../../account-metadata/server";
 import {
   createAccountMetadataService,
   type AccountMetadataService,

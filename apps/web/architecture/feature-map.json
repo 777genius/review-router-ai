@@ -5686,6 +5686,18 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/repository/ui.ts"
+    },
+    "src/features/account-metadata/server.ts": {
+      "feature": "account-metadata",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-metadata/server.ts"
+    },
+    "src/features/account-metadata/ui.ts": {
+      "feature": "account-metadata",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-metadata/ui.ts"
     }
   }
 }

@@ -5,7 +5,7 @@ import {
   readScopedAccountModels,
   type ScopedAccountModels,
 } from "../../features/native/adapters/server/native-account-models";
-import type { AccountMetadataService } from "../../../account-metadata/adapters/server/account-metadata-service";
+import type { AccountMetadataService } from "../../../account-metadata/server";
 import {
   assertOpaqueReference,
   assertMetadata,

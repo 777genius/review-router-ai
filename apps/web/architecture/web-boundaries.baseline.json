@@ -83,7 +83,13 @@
       "rule": "fms/deep-import",
       "from": "account-gateway",
       "to": "account-metadata",
-      "count": 10
+      "count": 6
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway",
+      "to": "provider-catalog",
+      "count": 4
     },
     {
       "rule": "fms/deep-import",
@@ -108,12 +114,6 @@
       "from": "account-gateway/lifecycle",
       "to": "account-gateway/personal",
       "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "account-gateway/lifecycle",
-      "to": "account-metadata",
-      "count": 2
     },
     {
       "rule": "fms/deep-import",
@@ -173,7 +173,7 @@
       "rule": "fms/deep-import",
       "from": "account-gateway/personal",
       "to": "account-metadata",
-      "count": 6
+      "count": 3
     },
     {
       "rule": "fms/deep-import",
@@ -443,7 +443,13 @@
       "rule": "fms/layer-direction",
       "from": "account-gateway",
       "to": "account-metadata",
-      "count": 10
+      "count": 6
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway",
+      "to": "provider-catalog",
+      "count": 4
     },
     {
       "rule": "fms/layer-direction",
@@ -462,12 +468,6 @@
       "from": "account-gateway/lifecycle",
       "to": "account-gateway/personal",
       "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "account-gateway/lifecycle",
-      "to": "account-metadata",
-      "count": 2
     },
     {
       "rule": "fms/layer-direction",
@@ -533,7 +533,7 @@
       "rule": "fms/layer-direction",
       "from": "account-gateway/personal",
       "to": "account-metadata",
-      "count": 5
+      "count": 2
     },
     {
       "rule": "fms/layer-direction",

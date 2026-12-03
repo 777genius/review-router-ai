@@ -1,5 +1,5 @@
 import type { AccountLimitsService } from "../../features/limits/adapters/server/account-limits-service";
-import type { AccountMetadataService } from "../../../account-metadata/adapters/server/account-metadata-service";
+import type { AccountMetadataService } from "../../../account-metadata/server";
 import { lifecycleProjection } from "../../features/lifecycle/adapters/server/account-lifecycle";
 import type { AccountLifecycleRead } from "../../features/lifecycle/adapters/server/account-lifecycle-reader";
 import {
