@@ -205,11 +205,11 @@ packages/ui                 # продуктово-нейтральное (36); 
 
 ## 12. Состояние выполнения (для возобновления)
 
-- Ф.0.3 в работе. Скрипты и ручные решения в `tmp/web-map/` (gitignored): `graph.mjs` (oxc-граф), `classify.mjs` (префиксная раскладка), `overrides.json` (файл -> фича), `ignore-edges.json` (рёбра, снимаемые в ф.1b/3), `analyze.mjs` (SCC, взаимные пары), `order.mjs` (порядок и обратные рёбра).
-- Достигнуто: после ~60 ручных решений граф по 467 prod-файлам почти ацикличен. Добавлены фичи `dashboard-workspace` и `site-identity`. Осталась одна обратная связь `account-usage.ts` -> `dashboard-provider-selections.ts`: `account-usage.ts` в `account-metadata`, профили провайдеров передаются параметром (инверсия) в ф.3, ребро в `ignore-edges.json` (последняя правка этого ребра в файл не записалась - повторить).
-- Извлечения типов в ф.1b: `AccountProfileView` из `account-gateway-accounts.ts` в `provider-catalog` (для `setup-provider.ts`, `api-key-storage.ts`), тип из `provider-setup-model.ts`.
-- Осталось в ф.0: `apps/web/architecture/feature-map.json` (включая не-TS ассеты: `*.css`, `*.module.css`, `mcp-catalog-data/*.json`, `provider-logo-provenance.md`; тесты едут за своим файлом), `path-references.json`, чекер, профиль, ADR, AGENTS.md.
-- На момент записи диск Mac был заполнен (ENOSPC), свободно ~230 МБ.
+Актуальный статус, команды проверок, остаток работ и грабли - в [handoff](./2026-12-03-web-feature-slices-handoff.md). Ниже - журнал решений по фазам.
+
+- Фазы 0, 1, 1b, 2, 3a, 3b выполнены. Чекер проходит в режиме `--strict` (0 находок, `web-boundaries.baseline.json` пуст). Осталось: 4a, 4b, 5, 6.
+- Скрипты и ручные решения по построению карты фич лежали в `tmp/web-map/` (gitignored): `graph.mjs` (oxc-граф), `classify.mjs`, `overrides.json` (файл -> фича), `ignore-edges.json`, `analyze.mjs` (SCC), `order.mjs`. Итог их работы - `apps/web/architecture/feature-map.json`; в git скриптов нет.
+- Извлечения типов ф.1b: `AccountProfileView` -> `provider-catalog`, тип из `provider-setup-model.ts` вынесен; `account-usage.ts` -> реестр профилей в `provider-catalog` (см. ниже, 3b).
 
 ### Фаза 3b: решения по циклам и слоям (2026-12-03)
 

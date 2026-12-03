@@ -1,0 +1,136 @@
+# Передача работы: рефакторинг `apps/web` в feature slices
+
+Документ для агента, который подхватывает задачу. Читать целиком перед первой командой. Источник истины по целевой архитектуре - [план](./2026-12-03-web-feature-slices-refactor.md) и [ADR 036](../decisions/036-web-feature-slices.md); этот файл - состояние работы, что осталось и как не наступить на грабли.
+
+## 1. Задача владельца (дословно по смыслу)
+
+Со свежего `main` репозитория `777genius/review-router-ai` сделать рефакторинг **всего фронтенда (`apps/web`) в одном отдельном PR**: SOLID, Clean Architecture, DRY, DDD, модульность по `agent-teams-ai/get-modular`, архитектура фич по `agent-teams-ai/.github` (feature slices). Без лишних вопросов владельцу (решать самому, сложное - планом и проверкой моделью), без overengineering, чёткие границы скоупа. Работать строго по плану и проверять по нему. Ревью и исправления делает исполнитель сам. Поведение, тексты UI, визуал, API-контракты, Prisma-схема не меняются.
+
+Правила владельца, которые обязательны:
+
+- Общение только по-русски; код, коммиты, PR - на английском, **без упоминаний ИИ/Claude/Co-Authored-By**; коммиты только от локального git-пользователя (`git config --local user.name/user.email` уже настроены в worktree, не переопределять флагами).
+- Запрещены git-команды, отбрасывающие изменения: `checkout --`, `restore`, `reset --hard`, `clean -f`, `stash drop`, `branch -D`.
+- PR создаётся как Draft (`gh pr create --draft`); в Ready - только после зелёного CI и независимого ревью; **merge без явного апрува владельца запрещён**. Не оставлять комментарии на GitHub без разрешения (статус в описании PR разрешён владельцем).
+- Тесты писать только на рискованное (характеризационные тесты перед разрезом моно-функций - как раз такой случай); тесты не ослаблять и не удалять.
+- Вопросов владельцу не задавать (кроме реальных блокеров).
+
+## 2. Где что лежит
+
+- Worktree: `/Users/belief/.codex/worktrees/frontend-feature-slices/review-router`, ветка `refactor/frontend-feature-slices`. Основной чекаут `/Users/belief/dev/projects/review-router` не трогать (на нём другая ветка и чужие незакоммиченные изменения).
+- Remote `origin` = `https://github.com/777genius/review-router-ai.git`. `action` = runtime-репо (не для этой работы), `native` = sub2api.
+- База: `main` = `fc6240ab7` (на момент передачи не двигался). Перед Ready - `git fetch origin main` и ребейз.
+- `tmp/` в worktree - gitignored scratch (скрипты codemod/верификаторов лежат там, **в git их нет**): `tmp/web-map/` (граф фич, `overrides.json`, `ignore-edges.json`), `tmp/codemod/`, `tmp/phase1b-*`, `tmp/phase2a|2b`, `tmp/phase3a`, `tmp/phase3b` (`sim.ts` - симуляция циклов после перевода на поверхности, `findings.ts`, `gate.sh`, `source-reading-tests.txt` - тесты, читающие исходники), `route-list-phase1.txt` (78 роутов), логи сборок. Если worktree пересоздают - эти скрипты потеряны; решения по ним записаны в плане §12.
+
+## 3. Целевая архитектура (кратко; полно - план §4 и ADR 036)
+
+```
+apps/web/
+  app/**                       только Next-конвенции (page/layout/route/loading/error), segment-config литералы, route-тесты
+  src/features/<f>/
+    public.ts                  client-safe типы/чистые функции/константы
+    ui.ts                      client-safe компоненты и хуки
+    server.ts                  серверные загрузчики/server components/inbound-http хэндлеры
+    domain/ application/       чистая логика, без React и без I/O
+    adapters/{server,actions,inbound-http,outbound-http}/
+    interface/{components,hooks,state}/
+    features/<sub>/            sub-features только у account-gateway
+  src/composition/dashboard-workspace/   сборка экранов из фич (модульная композиция)
+  src/platform/{database,http-guards,read-timing}/   серверные примитивы
+  vendor/react-bits/           вендорный код, вне проверок
+```
+
+Правила (проверяет `scripts/web-feature-slices/check.ts`):
+
+1. Фича импортирует чужую фичу **только через её поверхности** (`public.ts`/`ui.ts`/`server.ts`; `adapters/actions/*.ts` с `"use server"` - самостоятельные публичные поверхности, не оборачивать в barrel). Именованные реэкспорты, без `export *`, без логики.
+2. Рёбра между фичами только **вниз по `order`** (`apps/web/architecture/feature-map.json`), граф ацикличен, включая type-only.
+3. Клиентское замыкание от `"use client"` (до `"use server"`) не достигает `adapters/server`, `inbound-http`, `server.ts`, `platform/*`.
+4. `"use server"` модули экспортируют только async-функции; хелперы - в модуль без директивы; множество имён зафиксировано в `use-server-exports.json`.
+5. Каждый prod-файл `apps/web` обязан быть в `feature-map.json` (feature, sub, kind, target).
+6. `interface` читает свои серверные адаптеры только через свой `server.ts`; `adapters/*` не импортируют `interface`.
+7. Потолки размера файлов: `webMaxLinesCeilings` в `eslint.config.mjs`; потолки только снижаются, цель - пустой объект.
+
+## 4. Как проверять (команды)
+
+Из корня worktree:
+
+- `pnpm --filter @reviewrouter/web typecheck` (быстрая локальная проверка также `tsc7 --noEmit`)
+- `pnpm exec prettier --write <изменённые>` и `pnpm lint`; `pnpm format:check`
+- `pnpm architecture:web` (= `node scripts/web-feature-slices/check.ts`, режим ratchet: счётчики находок в `apps/web/architecture/web-boundaries.baseline.json` только вниз; после снижения `node scripts/web-feature-slices/check.ts --write-baseline`); полный список находок: `... check.ts --strict`; набор `"use server"` экспортов меняется осознанно через `--update-use-server-snapshot`
+- `pnpm architecture:check` (долго; включает `metadata:typecheck` с `skipLibCheck:false` - красный, если barrel затягивает лишнее, например `next-auth`)
+- `pnpm vitest run apps/web` (база на 2026-12-03: **2749 passed, 73 skipped, 0 failed**); тесты, читающие исходники (`rg -n readFileSync apps/web --glob '*.test.*'`, список в `tmp/phase3b/source-reading-tests.txt`), надо прогонять полностью - `vitest related` их не находит
+- `next build` ТОЛЬКО так: `REVIEW_ROUTER_WEB_URL=https://reviewrouter.example TURBO_ENV_MODE=loose pnpm exec turbo run build --filter=@reviewrouter/web > tmp/build-XXX.log 2>&1` (без env падает на сборе page-data; то же на чистом main). Роуты должны совпасть с `tmp/route-list-phase1.txt`: `grep -E "^@reviewrouter/web:build: +[├└┌] " log | sed 's/^@reviewrouter\/web:build: //' | awk '{print $2,$3}'` (78 строк). Размер клиентского JS: удалить `apps/web/.next/static`, собрать, `find apps/web/.next/static -name '*.js' | xargs cat | wc -c`; база **3 902 488 байт**, допуск +1% (последний замер 3 902 108).
+- В `apps/web/package.json` стоит `"sideEffects": ["*.css"]` - без него barrel-поверхности раздувают бандл на 9.6% и тянут CSS лендинга на чужие страницы. Не убирать.
+
+## 5. Что сделано (по фазам плана §6)
+
+| Фаза                    | Итог                                                                                                                                                                                                                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0. Ограждение           | план v3 (два раунда критики), `feature-map.json` (24 фичи + sub-features account-gateway), `path-references.json` (113 внешних ссылок), профиль FMS `consumer-module-profile.json`, чекер `scripts/web-feature-slices/` с тестами, ADR 036, правки docs 35/37/83 и AGENTS.md, fail-closed `feature-seams.ts` |
+| 1. Механический перенос | 594 переименования, 24 коммита по фичам, чистые переносы (верификатор)                                                                                                                                                                                                                                       |
+| 1b. Разрез хабов        | `actions.ts` -> `adapters/actions/*` по фичам, `dashboard-copy.ts` -> `application/*-copy.ts` и др.                                                                                                                                                                                                          |
+| 2. Тонкие роуты         | `app/**/page.tsx` и `route.ts` тонкие; хэндлеры в `<feature>/adapters/inbound-http/<name>-route.ts`; 78 роутов идентичны                                                                                                                                                                                     |
+| Ratchet                 | включён после ф.2, baseline стартово 1515 находок                                                                                                                                                                                                                                                            |
+| 3a. Поверхности         | 61 файл поверхностей, 565 имён, 26 коммитов; baseline 1515 -> 234                                                                                                                                                                                                                                            |
+| 3b. Циклы и слои        | **в работе**, см. §6                                                                                                                                                                                                                                                                                         |
+
+## 6. Текущее состояние (на момент передачи)
+
+HEAD на момент передачи: `1f5173541` (ветка `refactor/frontend-feature-slices`), ~100 коммитов поверх `main` `fc6240ab7`; diff к main: 959 файлов, +26 859 / -13 759 (большая часть - переименования). Рабочее дерево чистое.
+
+Фазы 0, 1, 1b, 2, 3a, 3b **готовы**. Гейты на HEAD (отчёт исполнителя 3b; я лично на HEAD перепроверил только `check.ts --strict` = 0 находок и чистое дерево):
+
+- `check.ts --strict`: 0 находок, `web-boundaries.baseline.json` пуст (было 1515 при включении ratchet).
+- `pnpm vitest run apps/web`: 2751 passed, 73 skipped, 0 failed.
+- `pnpm architecture:check`: exit 0; typecheck/lint/prettier зелёные.
+- `next build`: ок, 78 роутов = `tmp/route-list-phase1.txt`; клиентский JS 3 901 639 байт (база 3 902 488).
+
+Не сделано/не проверено: DB-тесты на одноразовом Postgres; browser workflows по path-фильтрам; независимое ревью; CI на ветке (ветка пуш ещё без прогона на момент записи).
+
+Осознанные отклонения от плана в 3b: 5 потолков `max-lines` выросли на 1-15 строк (dashboard-workspace-page 3195->3210, repository-setup-progress-panel 946->955, personal-account-controls 1871->1875, workspace-personal-accounts 644->645, personal-canonical-accounts 1079->1081) - все эти файлы режутся в ф.4; из профиля убраны 5 неиспользуемых `useEdges`; детали - плана §12 «Фаза 3b: результат».
+
+**Риск деплоя:** ID Next Server Actions считаются от пути файла; у перенесённых `"use server"` модулей ID сменятся, открытая во время деплоя вкладка дашборда получит "Server Action not found" до перезагрузки. Учесть при выкатке (не деплоить в разгар работы пользователей; предупредить владельца).
+
+Файлы >600 строк (осталось режущихся в ф.4), по убыванию: dashboard-workspace-page.tsx 3210; account-gateway-account-controls.tsx 2909; provider-setup-dialog.tsx 2609; account-gateway-accounts.ts 2371; personal-account-controls.tsx 1875; provider-credential-delivery.tsx 1374; repository-policy-editor.tsx 1145; setup-pull-request-merge-actions.ts 1081; personal-canonical-accounts.ts 1081; provider-setup-actions.ts 1020; repository-setup-progress-panel.tsx 955; gateway-reviewer-roster.tsx 898; memory-knowledge-screen.tsx 859; provider-list.tsx 839; review-skills-library.tsx 816; personal-account-composition.ts 791; skill-catalog-dialog.tsx 779; account-lifecycle-controls.tsx 770; repository-skills-dialog.tsx 742; provider-usage-view.tsx 741; dashboard-mutations.ts 715; setup-page.tsx 678; repository-live-search.tsx 671; workspace-personal-accounts.tsx 645; provider-usage-tables.tsx 629; provider-setup-model.ts 619 (всего 26).
+
+## 7. Что осталось (строго по порядку)
+
+### 3b. Довести до baseline = 0
+
+Решения по каждому циклу и слою уже записаны в [плане §12 «Фаза 3b»](./2026-12-03-web-feature-slices-refactor.md) - выполнять их, не изобретать заново. Если решение не работает - исправить его в плане и объяснить. Не ослаблять правила профиля. После baseline = 0 - checkpoint: полный гейт (vitest, architecture:check, build, роуты, размер JS).
+
+### 4a. Гиганты, режущиеся по декларациям
+
+Файлы >600 строк (актуальный список: `find apps/web/src apps/web/app -name '*.ts*' -not -name '*.test.*' | xargs wc -l | awk '$1>600'`; числа на момент передачи в §6). Резать по одному, начиная с больших, по шаблону [83 §6](../architecture/83-file-size-governance.md): перенос деклараций (компоненты, хуки, чистые функции, типы) в соседние модули слоя, тело и строки не меняются, верификатор «перенесённые строки идентичны», потолок файла в `webMaxLinesCeilings` удаляется в том же коммите. Не создавать «util-свалки»: каждый новый модуль - одна ответственность, в нужном слое фичи. Новые файлы - в `feature-map.json`. После 4a - чекпоинт-отчёт владельцу.
+
+### 4b. Моно-функции (по одной огромной функции/компоненту)
+
+Не режутся по декларациям: `ProviderChoiceStep` (~1500 строк внутри `provider-setup-dialog.tsx`), `createAccountsAdapter` (~1470, `account-gateway-accounts.ts`), `AccountGatewayAccountControls` (~1050), `createPersonalCanonicalAccounts` (~980), `confirmSetupPullRequestMergedMutation` (~970, `codex-oauth-rotating/.../setup-pull-request-merge-actions.ts`), `PersonalAccountControls` (~780), `GatewayReviewerRoster` (~720), `WorkspaceCard` (~720, `dashboard-workspace-page.tsx`), `productionPersonalAccounts` (~720), `RepositorySkillsOperation` (~650), `ProviderUsageContext` (~640), `SkillCatalogDialog` (~630). Порядок: (1) характеризационные тесты по реальным пользовательским потокам (component/integration; где их нет) - сначала красные против ожидаемого поведения нет, они фиксируют ТЕКУЩЕЕ поведение и должны быть зелёными до и после; (2) разрез замыканий/хуков/состояния (хуки в `interface/hooks`, чистые вычисления в `application`, I/O в `adapters`); (3) потолок снимается в том же коммите. Это настоящая переработка - рискованнее всего остального; не торопиться, коммитить мелко.
+
+### 5. DRY и мёртвый код
+
+`jscpd` (дубликаты >=15 строк), knip / `rg -w` по экспортам. Только **доказанные** дубликаты и мёртвый код. Известные кандидаты: `readCsvEnv`, `workspaceInstallSummary`, 6 мёртвых workflow-глобов, shim `token-crypto`.
+
+### 6. Финал
+
+1. Strict: удалить `web-boundaries.baseline.json`, включить `--strict`, подключить чекер в `architecture:check` и CI.
+2. Обновить доки: 35/37/83, `AGENTS.md`, `NOTICE`, профили, workflows; ADR-статус.
+3. Полный гейт: DB-тесты `src/server` на одноразовом Postgres на Hetzner (своя изоляция: каталоги/порты/compose project; проверить "executed, not skipped"), dispatch браузерных workflows по path-фильтрам (identity-r0-e2e идёт на PR).
+4. Независимое read-only ревью всего диффа (агент `opus-reviewer-xhigh`), включая аудит **тихо-зелёных тестов** (`vi.mock` литералы без совпадения, `existsSync(...)`-тесты, один уже найден и исправлен в ф.2) и проверку path-фильтров CI на эквивалентность (`path-references.json`, класс (e)).
+5. Ребейз на свежий `main`; **конфликты с #1036 (~107 файлов web) и #1054 (~58)** решать вручную, предупредить владельца в описании PR.
+6. Draft -> Ready (`gh pr ready`) только после зелёного CI и ревью. Merge - только по явному апрувy владельца (PR критичный: UI/security-границы `"use server"`).
+
+## 8. Грабли и решения, которые уже приняты
+
+- macOS/zsh: BSD `sed -i` не годится (править node-скриптом); zsh не делит `$var` на слова (`${=var}`); не вставлять `echo ---a->b` в команды (создаёт файл `gw`).
+- Prettier перепереносит длинные импорты и может поднять `max-lines` потолок на 1-3 строки - допустимо только с доказательством, что строки кроме импортов не менялись (в этой работе поднимали осознанно 6 потолков).
+- `private-query-scope` (клиентский хук) переехал в `workspace-access/interface/hooks`: `src/platform` - только серверный.
+- `personal` свёрнут в родителя `account-gateway` (иначе load-цикл через поверхности), порядок оставшихся подфич `limits < lifecycle < native`.
+- Server actions инвертированы: формы `repository` получают actions пропом, передаёт композиция `dashboard-workspace`; страница `provider-setup-preview` переехала в `src/composition/provider-setup-preview`.
+- Промежуточные коммиты ветки не все зелёные (8 коммитов 3a с красным `metadata:typecheck`, 7 с красным контрактным тестом codex; исправлено дальше в ветке). PR рассчитан на **squash-merge**; историю не переписывали.
+- Диск Mac уже один раз заполнялся (ENOSPC): удалять нечего без разрешения, следить за местом перед сборками.
+- Перед каждым коммитом смотреть `git status`: в worktree могут быть чужие незакоммиченные изменения (прошлый исполнитель умирал на лимите с 52 файлами).
+- Эквивалентность path-фильтров CI и литералов путей проверялась скриптами в `tmp/` (в git не лежат); если нужны постоянные проверки - вынести в `scripts/web-feature-slices/` (решение не принято, предложить владельцу).
+
+## 9. Доклады и поручения владельцу
+
+После 3b и после 4a - короткий отчёт владельцу: что сделано, цифры гейтов, риски, что дальше. Об изменениях, которые нельзя откатить или выходят за PR (push, merge, деплой), - спрашивать.
