@@ -213,6 +213,8 @@ const sourceFiles = [
   "apps/web/src/features/review-statistics/adapters/server/review-statistics.ts",
   "apps/web/app/api/dashboard/review-statistics/route.ts",
   "apps/web/app/api/dashboard/review-statistics/issues/route.ts",
+  "apps/web/src/features/review-statistics/adapters/inbound-http/review-statistics-route.ts",
+  "apps/web/src/features/review-statistics/adapters/inbound-http/review-statistics-issues-route.ts",
   "apps/web/src/features/review-statistics/interface/statistics-view.tsx",
   "apps/web/src/features/review-statistics/interface/statistics-charts.tsx",
   "packages/features/review-statistics/src/infrastructure/prisma-statistics-reader.ts",

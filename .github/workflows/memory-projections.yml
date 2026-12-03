@@ -29,6 +29,7 @@ on:
       - "!apps/web/app/api/dashboard/provider-usage/**"
       - "!apps/web/src/features/provider-usage/adapters/inbound-http/dashboard-provider-usage-route.ts"
       - "!apps/web/app/api/dashboard/review-statistics/**"
+      - "!apps/web/src/features/review-statistics/adapters/inbound-http/**"
       - "!apps/web/src/features/review-statistics/application/history-access.test.ts"
       - packages/ui/**
       - scripts/memory-ui-e2e/**
@@ -82,6 +83,7 @@ on:
       - "!apps/web/app/api/dashboard/provider-usage/**"
       - "!apps/web/src/features/provider-usage/adapters/inbound-http/dashboard-provider-usage-route.ts"
       - "!apps/web/app/api/dashboard/review-statistics/**"
+      - "!apps/web/src/features/review-statistics/adapters/inbound-http/**"
       - "!apps/web/src/features/review-statistics/application/history-access.test.ts"
       - packages/ui/**
       - scripts/memory-ui-e2e/**

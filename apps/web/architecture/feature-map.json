@@ -2507,6 +2507,18 @@
       "kind": "module",
       "target": "src/features/review-skills/application/query-keys.ts"
     },
+    "src/features/review-statistics/adapters/inbound-http/review-statistics-issues-route.ts": {
+      "feature": "review-statistics",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/review-statistics/adapters/inbound-http/review-statistics-issues-route.ts"
+    },
+    "src/features/review-statistics/adapters/inbound-http/review-statistics-route.ts": {
+      "feature": "review-statistics",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/review-statistics/adapters/inbound-http/review-statistics-route.ts"
+    },
     "src/features/review-statistics/adapters/statistics-api.ts": {
       "feature": "review-statistics",
       "sub": null,
