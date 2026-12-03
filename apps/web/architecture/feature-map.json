@@ -6359,6 +6359,12 @@
       "kind": "module",
       "target": "src/features/provider-setup/interface/components/gateway-reviewer-roster-model.ts"
     },
+    "src/features/account-gateway/interface/components/personal-account-access-view.tsx": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/personal-account-access-view.tsx"
+    },
     "src/features/account-gateway/interface/state/personal-account-state.ts": {
       "feature": "account-gateway",
       "sub": null,
