@@ -1,7 +1,6 @@
 "use client";
 
 import { refreshAccountLimits } from "../../adapters/outbound-http/account-limits-refresh-api";
-import { accountLifecycleApi } from "../../adapters/outbound-http/account-lifecycle-api";
 import {
   AccountLimitsLine,
   AccountLimitsReadContext,
@@ -14,7 +13,6 @@ import {
 } from "../../features/limits/public";
 
 import {
-  AccountLifecycleControls,
   accountsOverviewKey,
   bindingWorkspaceUse,
   OwnConnectionIdsContext,
@@ -32,7 +30,7 @@ import {
 } from "@tanstack/react-query";
 import { Button, Dialog } from "@reviewrouter/ui";
 import { AccountIdentity } from "./account-identity";
-import { AccountOwner, connectionOwnerKind } from "./account-owner";
+import { AccountOwner } from "./account-owner";
 import { AccountUsageLine } from "../../../account-metadata/ui";
 import { readAccountResult } from "../../application/account-read-result";
 import { accountsGridColumns } from "../../application/accounts-grid";
@@ -41,7 +39,6 @@ import {
   connectionRowStatus,
   removedFromWorkspaceText,
   removeFromWorkspaceCopy,
-  type ConnectionOwnerKind,
 } from "../../application/accounts-copy";
 import type {
   AccountView,
@@ -56,19 +53,11 @@ import {
   type GatewayModelAccountsApi,
 } from "./gateway-model-account-options";
 import {
-  AccountActionsMenu,
-  AccountMenuItem,
-  accountMenuItemClass,
-  useAccountMenuReturnFocus,
-} from "../../features/lifecycle/ui";
+  type DetachRequest,
+  type DetachSelection,
+  AccountRowMenu,
+} from "./workspace-personal-account-menu";
 
-type DetachRequest = { bindingId: string; expectedBindingRevision: number };
-type DetachSelection = {
-  label: string;
-  ownerKind: ConnectionOwnerKind;
-  request: DetachRequest;
-  returnFocus: HTMLElement | null;
-};
 type DetachResult = AccountsResult<{
   bindingId: string;
   workspaceId: string;
@@ -89,82 +78,6 @@ type Props = {
   managementRows?: readonly AccountView[];
   managementActions?: ((account: AccountView) => React.ReactNode) | undefined;
 };
-
-function AccountRowMenu({
-  account,
-  managementRows,
-  managementActions,
-  canDetach,
-  selectDetach,
-  lifecycleContext,
-  workspaceId,
-  client,
-}: {
-  lifecycleContext: string;
-  workspaceId: string;
-  client: QueryClient;
-  account: AccountView;
-  managementRows: readonly AccountView[];
-  managementActions?: ((account: AccountView) => React.ReactNode) | undefined;
-  canDetach: boolean;
-  selectDetach(request: DetachSelection): void;
-}) {
-  const managed = managementRows.find(
-    (row) => row.connectionId === account.connectionId,
-  );
-  const binding = account.binding;
-  return (
-    <AccountActionsMenu label={account.label}>
-      {managed && managementActions ? managementActions(managed) : null}
-      <AccountLifecycleControls
-        account={account}
-        context={lifecycleContext}
-        workspaceId={workspaceId ?? ""}
-        client={client}
-        api={accountLifecycleApi}
-        usage={account.usage}
-      />
-      {canDetach &&
-      binding?.state === "active" &&
-      account.allowedActions?.includes("detach") ? (
-        <DetachMenuItem
-          select={(returnFocus) =>
-            selectDetach({
-              label: account.label,
-              ownerKind: connectionOwnerKind(account),
-              request: {
-                bindingId: binding.id,
-                expectedBindingRevision: binding.revision,
-              },
-              returnFocus,
-            })
-          }
-        />
-      ) : null}
-    </AccountActionsMenu>
-  );
-}
-
-// Inside the menu so the confirmation can return focus to its trigger.
-function DetachMenuItem({
-  select,
-}: {
-  select(returnFocus: HTMLElement | null): void;
-}) {
-  const trigger = useAccountMenuReturnFocus();
-  return (
-    <AccountMenuItem>
-      <Button
-        variant="ghost"
-        size="sm"
-        className={accountMenuItemClass}
-        onClick={() => select(trigger?.current ?? null)}
-      >
-        {accountsCopy.detach}
-      </Button>
-    </AccountMenuItem>
-  );
-}
 
 // Rendering is opt-in at trusted server composition; no endpoint discovery or gate activation.
 export function WorkspacePersonalAccounts(props: Props) {

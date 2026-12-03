@@ -6262,6 +6262,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/repository/interface/state/repository-search-url.ts"
+    },
+    "src/features/account-gateway/interface/components/workspace-personal-account-menu.tsx": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/workspace-personal-account-menu.tsx"
     }
   }
 }
