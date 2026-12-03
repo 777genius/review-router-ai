@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock(
-  "@/features/workflow-provisioning/adapters/server/codex-rotating-seed-script",
+  "../../../src/features/workflow-provisioning/adapters/server/codex-rotating-seed-script",
   () => ({
     readLocalRotatingInstallerSource: () => "#!/usr/bin/env bash\nexit 0\n",
   }),

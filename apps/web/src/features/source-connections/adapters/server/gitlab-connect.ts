@@ -6,7 +6,7 @@ import {
 } from "@reviewrouter/features-gitlab-integration";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { PrismaGitLabInstallationInventory } from "./gitlab-installation-inventory";
-import { resolveWorkflowPublicApiUrl } from "../../../workflow-provisioning/adapters/server/workflow-public-api-url";
+import { resolveWorkflowPublicApiUrl } from "../../../workflow-provisioning/server";
 
 export type GitLabConnectDiscovery = Awaited<
   ReturnType<typeof discoverGitLabConnectProjects>

@@ -52,9 +52,9 @@ import {
   assertRepositoryConfigMutable,
 } from "../../../repository/adapters/server/dashboard-repository-guards";
 import { getPrisma } from "../../../../platform/database/prisma";
-import { inspectSetupPullRequest } from "../../../workflow-provisioning/adapters/server/setup-pull-request-status";
-import { resolveWorkflowPublicApiUrl } from "../../../workflow-provisioning/adapters/server/workflow-public-api-url";
-import { isWorkflowSetupAlreadyCurrent } from "../../../workflow-provisioning/adapters/server/workflow-setup-readiness";
+import { inspectSetupPullRequest } from "../../../workflow-provisioning/server";
+import { resolveWorkflowPublicApiUrl } from "../../../workflow-provisioning/server";
+import { isWorkflowSetupAlreadyCurrent } from "../../../workflow-provisioning/server";
 import { activateConfirmedCodexNamespaceAfterWorkflowMerge } from "../server/codex-rotating-workflow-activation";
 import { activateConfirmedHostedPoolBindingAfterWorkflowMerge } from "../../../hosted-account-pool/adapters/server/hosted-pool-workflow-activation";
 import { createCodexRotatingWriterSchemaPolicy } from "../server/codex-rotating-writer-schema-policy-env";

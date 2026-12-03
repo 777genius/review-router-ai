@@ -407,7 +407,7 @@
       "rule": "fms/deep-import",
       "from": "codex-oauth-rotating",
       "to": "workflow-provisioning",
-      "count": 25
+      "count": 3
     },
     {
       "rule": "fms/deep-import",
@@ -520,12 +520,6 @@
     {
       "rule": "fms/deep-import",
       "from": "composition",
-      "to": "workflow-provisioning",
-      "count": 2
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "composition",
       "to": "workspace-access",
       "count": 1
     },
@@ -533,12 +527,6 @@
       "rule": "fms/deep-import",
       "from": "context-tools",
       "to": "site-chrome",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "context-tools",
-      "to": "workflow-provisioning",
       "count": 1
     },
     {
@@ -664,12 +652,6 @@
     {
       "rule": "fms/deep-import",
       "from": "marketing",
-      "to": "workflow-provisioning",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "marketing",
       "to": "workspace-access",
       "count": 1
     },
@@ -683,12 +665,6 @@
       "rule": "fms/deep-import",
       "from": "memory",
       "to": "provider-setup",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "memory",
-      "to": "workflow-provisioning",
       "count": 1
     },
     {
@@ -744,12 +720,6 @@
       "from": "provider-setup",
       "to": "repository",
       "count": 13
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "provider-setup",
-      "to": "workflow-provisioning",
-      "count": 1
     },
     {
       "rule": "fms/deep-import",
@@ -876,12 +846,6 @@
       "from": "source-connections",
       "to": "site-identity",
       "count": 2
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "source-connections",
-      "to": "workflow-provisioning",
-      "count": 3
     },
     {
       "rule": "fms/deep-import",
@@ -1150,12 +1114,6 @@
     {
       "rule": "fms/layer-direction",
       "from": "codex-oauth-rotating",
-      "to": "workflow-provisioning",
-      "count": 22
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "codex-oauth-rotating",
       "to": "workspace-access",
       "count": 12
     },
@@ -1163,12 +1121,6 @@
       "rule": "fms/layer-direction",
       "from": "context-tools",
       "to": "site-chrome",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "context-tools",
-      "to": "workflow-provisioning",
       "count": 1
     },
     {
@@ -1300,12 +1252,6 @@
     {
       "rule": "fms/layer-direction",
       "from": "marketing",
-      "to": "workflow-provisioning",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "marketing",
       "to": "workspace-access",
       "count": 1
     },
@@ -1319,12 +1265,6 @@
       "rule": "fms/layer-direction",
       "from": "memory",
       "to": "provider-setup",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "memory",
-      "to": "workflow-provisioning",
       "count": 1
     },
     {
@@ -1374,12 +1314,6 @@
       "from": "provider-setup",
       "to": "repository",
       "count": 11
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "provider-setup",
-      "to": "workflow-provisioning",
-      "count": 1
     },
     {
       "rule": "fms/layer-direction",
@@ -1530,12 +1464,6 @@
       "from": "source-connections",
       "to": "site-identity",
       "count": 2
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "source-connections",
-      "to": "workflow-provisioning",
-      "count": 3
     },
     {
       "rule": "fms/layer-direction",

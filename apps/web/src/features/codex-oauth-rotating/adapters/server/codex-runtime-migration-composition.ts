@@ -21,12 +21,10 @@ import { ProviderApiKeyGitHubGateway } from "../../../provider-setup/adapters/se
 import {
   resolveCodexRotatingPublicWebUrl,
   resolveCodexRotatingSeedScriptDescriptor,
-} from "../../../workflow-provisioning/adapters/server/codex-rotating-seed-script";
-import { readDashboardRuntimeReleases } from "../../../workflow-provisioning/adapters/server/review-runtime-readiness";
-import {
+  readDashboardRuntimeReleases,
   assertCodexRuntimeMigrationTargetWorkflow,
   readImmutableTargetWorkflow,
-} from "../../../workflow-provisioning/adapters/server/workflow-provisioning/approved-codex-runtime-migration-ref";
+} from "../../../workflow-provisioning/server";
 
 export async function assertConfiguredCodexRuntimeMigrationTarget(input: {
   readonly prisma: PrismaClient;

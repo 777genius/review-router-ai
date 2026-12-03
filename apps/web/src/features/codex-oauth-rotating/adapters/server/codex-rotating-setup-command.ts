@@ -8,7 +8,7 @@ import { createDashboardRateLimitPolicy } from "../../../dashboard-mutations/ser
 import {
   resolveCodexRotatingPublicWebUrl,
   resolveCodexRotatingSeedScriptDescriptor,
-} from "../../../workflow-provisioning/adapters/server/codex-rotating-seed-script";
+} from "../../../workflow-provisioning/server";
 import { issueCodexRotatingSetupCommand } from "@reviewrouter/features-provider-setup/composition";
 
 export type CodexRotatingSetupRepository = {

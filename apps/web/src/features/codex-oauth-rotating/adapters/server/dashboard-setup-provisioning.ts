@@ -34,7 +34,7 @@ import {
   inspectCodexRotatingWorkflowNamespace,
   type CodexRotatingWorkflowNamespaceInspection,
 } from "@reviewrouter/features-provider-setup";
-import { resolveWorkflowPublicApiUrl } from "../../../workflow-provisioning/adapters/server/workflow-public-api-url";
+import { resolveWorkflowPublicApiUrl } from "../../../workflow-provisioning/server";
 import { PrismaCodexRotatingWorkflowNamespace } from "@reviewrouter/features-provider-setup/composition";
 import type {
   CodexRotatingVersionedWriterSchemaVersion,

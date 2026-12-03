@@ -16,7 +16,7 @@ import {
   loadDashboardRepository,
 } from "../../../repository/adapters/server/dashboard-repository-guards";
 import { getPrisma } from "../../../../platform/database/prisma";
-import { resolveWorkflowPublicApiUrl } from "../../../workflow-provisioning/adapters/server/workflow-public-api-url";
+import { resolveWorkflowPublicApiUrl } from "../../../workflow-provisioning/server";
 import { activateConfirmedCodexNamespaceAfterWorkflowMerge } from "../server/codex-rotating-workflow-activation";
 import { PrismaCodexRotatingSetupReadiness } from "@reviewrouter/features-provider-setup/composition";
 import { createCodexRotatingWriterSchemaPolicy } from "../server/codex-rotating-writer-schema-policy-env";

@@ -10,7 +10,7 @@ import {
 } from "@reviewrouter/features-auth/github-connection";
 import { resolveGitHubUserAuthorizationAppSlug } from "@reviewrouter/features-auth";
 import { assertDashboardSignedInMutationActor } from "../../../workspace-access/adapters/server/dashboard-mutations";
-import { resolveReviewRouterPublicWebUrl } from "../../../workflow-provisioning/adapters/server/codex-seed-script-url";
+import { resolveReviewRouterPublicWebUrl } from "../../../workflow-provisioning/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 
 export function createGitHubConnectionDependencies(

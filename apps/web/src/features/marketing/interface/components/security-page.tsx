@@ -21,7 +21,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@reviewrouter/ui";
-import { resolveCodexSeedScriptUrl } from "@/features/workflow-provisioning/adapters/server/codex-seed-script-url";
+import { resolveCodexSeedScriptUrl } from "../../../workflow-provisioning/server";
 import { githubSecretPermissionDocs } from "../../../source-connections/application/github-app-permission-doc-links";
 
 const secretCommand = `# Copy the full repo-scoped Codex command from the ReviewRouter dashboard.

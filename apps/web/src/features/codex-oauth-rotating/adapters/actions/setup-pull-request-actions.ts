@@ -19,7 +19,13 @@ import { contextToolsWorkflowSecrets } from "../../../context-tools/adapters/ser
 import { revalidatePath } from "next/cache";
 import { recordAuditEvent } from "@reviewrouter/features-audit-log";
 import { PrismaAuditLogRepository } from "@reviewrouter/features-audit-log/composition";
-import { resolveApprovedSecretsRuntimeActionRef } from "../../../workflow-provisioning/adapters/server/workflow-provisioning/approved-secrets-action-ref";
+import {
+  resolveApprovedSecretsRuntimeActionRef,
+  AppFirstWorkflowSetupGateway,
+  safeWorkflowSetupFallbackReason,
+  resolveWorkflowPublicApiUrl,
+  isWorkflowSetupAlreadyCurrent,
+} from "../../../workflow-provisioning/server";
 import {
   continueCodexRuntimeMigrationSetup,
   readPendingCodexRuntimeMigration,
@@ -48,12 +54,6 @@ import {
 import { createDashboardRateLimitPolicy } from "../../../dashboard-mutations/server";
 import { assertDashboardEntitlement } from "../../../repository/adapters/server/dashboard-repository-guards";
 import { getPrisma } from "../../../../platform/database/prisma";
-import {
-  AppFirstWorkflowSetupGateway,
-  safeWorkflowSetupFallbackReason,
-} from "../../../workflow-provisioning/adapters/server/workflow-setup-gateway-fallback";
-import { resolveWorkflowPublicApiUrl } from "../../../workflow-provisioning/adapters/server/workflow-public-api-url";
-import { isWorkflowSetupAlreadyCurrent } from "../../../workflow-provisioning/adapters/server/workflow-setup-readiness";
 import { createCodexRotatingWriterSchemaPolicy } from "../server/codex-rotating-writer-schema-policy-env";
 import {
   readFormString,

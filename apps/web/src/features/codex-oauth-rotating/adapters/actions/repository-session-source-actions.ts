@@ -33,8 +33,10 @@ import {
   assertRepositoryConfigMutable,
 } from "../../../repository/adapters/server/dashboard-repository-guards";
 import { getPrisma } from "../../../../platform/database/prisma";
-import { AppFirstWorkflowSetupGateway } from "../../../workflow-provisioning/adapters/server/workflow-setup-gateway-fallback";
-import { resolveWorkflowPublicApiUrl } from "../../../workflow-provisioning/adapters/server/workflow-public-api-url";
+import {
+  AppFirstWorkflowSetupGateway,
+  resolveWorkflowPublicApiUrl,
+} from "../../../workflow-provisioning/server";
 import { PrismaCodexRotatingSetupReadiness } from "@reviewrouter/features-provider-setup/composition";
 import { createCodexRotatingWriterSchemaPolicy } from "../server/codex-rotating-writer-schema-policy-env";
 import {

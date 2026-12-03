@@ -7,13 +7,13 @@ import {
   repositoryAccessPresentation,
   repositoryAccessErrorPresentation,
 } from "../../features/dashboard-mutations/public";
-import { inspectConfiguredRuntimeMigrationTarget } from "../../features/workflow-provisioning/adapters/server/workflow-provisioning/approved-codex-runtime-migration-ref";
-import { savedProviderIdentity } from "../../features/account-gateway/adapters/server/provider-identity";
-import { randomUUID } from "node:crypto";
 import {
+  inspectConfiguredRuntimeMigrationTarget,
   readDashboardRuntimeReleases,
   type DashboardRuntimeReleases,
-} from "../../features/workflow-provisioning/adapters/server/review-runtime-readiness";
+} from "../../features/workflow-provisioning/server";
+import { savedProviderIdentity } from "../../features/account-gateway/adapters/server/provider-identity";
+import { randomUUID } from "node:crypto";
 import { createPrismaReviewRunControlRepositories } from "@reviewrouter/features-review-run-control/composition";
 import { ReviewStatisticsSection } from "../../features/review-statistics/interface/components/review-statistics-section";
 import { ReviewHistorySection } from "../../features/review-history/interface/components/review-history-section";
