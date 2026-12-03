@@ -6214,6 +6214,18 @@
       "sub": "lifecycle",
       "kind": "module",
       "target": "src/features/account-gateway/features/lifecycle/interface/state/account-lifecycle-query-refresh.ts"
+    },
+    "src/features/provider-usage/application/provider-usage-polling.ts": {
+      "feature": "provider-usage",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-usage/application/provider-usage-polling.ts"
+    },
+    "src/features/provider-usage/interface/components/provider-usage-kpi.tsx": {
+      "feature": "provider-usage",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-usage/interface/components/provider-usage-kpi.tsx"
     }
   }
 }
