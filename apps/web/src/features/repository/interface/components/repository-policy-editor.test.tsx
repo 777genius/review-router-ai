@@ -16,9 +16,9 @@ import {
 import type { DashboardActionFormAction } from "../../../dashboard-mutations/ui";
 import {
   RepositoryPolicyEditor,
-  ReviewSettingsForm,
   WorkspaceReviewSettingsForm,
 } from "./repository-policy-editor";
+import { ReviewSettingsForm } from "./review-settings-form";
 
 const routerMock = vi.hoisted(() => ({
   refresh: vi.fn(),

@@ -6070,6 +6070,42 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/provider-setup/interface/components/rotating-provider-delivery.tsx"
+    },
+    "src/features/repository/application/review-settings-copy.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/application/review-settings-copy.ts"
+    },
+    "src/features/repository/application/review-settings-overrides.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/application/review-settings-overrides.ts"
+    },
+    "src/features/repository/application/review-config-action-toast.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/application/review-config-action-toast.ts"
+    },
+    "src/features/repository/interface/hooks/use-review-config-action-toast.tsx": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/interface/hooks/use-review-config-action-toast.tsx"
+    },
+    "src/features/repository/interface/components/review-settings-fields.tsx": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/interface/components/review-settings-fields.tsx"
+    },
+    "src/features/repository/interface/components/review-settings-form.tsx": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/interface/components/review-settings-form.tsx"
     }
   }
 }
