@@ -15,7 +15,7 @@ on:
       - "apps/web/src/features/provider-usage/application/**"
       - "apps/web/src/features/provider-usage/interface/**"
       - "apps/web/src/features/review-statistics/interface/components/**"
-      - "apps/web/app/dashboard/dashboard-workspace-page.tsx"
+      - "apps/web/src/composition/dashboard-workspace/dashboard-workspace-page.tsx"
       - "apps/web/app/setup/gitlab/**"
       - "apps/web/src/features/dashboard-workspace/adapters/server/dashboard-shell-data.ts"
       - "apps/web/src/features/dashboard-workspace/adapters/server/dashboard-workspace-summaries.ts"

@@ -408,7 +408,7 @@ test("statistics-only routes use dedicated browser E2E, not Skills, Memory or OC
   const shared = [
     "apps/web/app/layout.tsx",
     "apps/web/src/features/site-chrome/interface/components/primary-nav.tsx",
-    "apps/web/app/dashboard/dashboard-workspace-page.tsx",
+    "apps/web/src/composition/dashboard-workspace/dashboard-workspace-page.tsx",
   ];
   for (const path of own) {
     assert.equal(

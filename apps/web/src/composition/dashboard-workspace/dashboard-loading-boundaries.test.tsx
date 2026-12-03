@@ -9,13 +9,13 @@ import {
   listDashboardRepositoryAccess,
   loadDashboardSectionData,
   WorkspaceCard,
-} from "../../../../../app/dashboard/dashboard-workspace-page";
-import type { DashboardWorkspaceSummary } from "../../../dashboard-navigation/interface/components/dashboard-workspace-navigation";
+} from "./dashboard-workspace-page";
+import type { DashboardWorkspaceSummary } from "../../features/dashboard-navigation/interface/components/dashboard-workspace-navigation";
 import type { EffectiveReviewConfiguration } from "@reviewrouter/features-review-config";
 import type {
   AccountsPage,
   AccountsResult,
-} from "../../../account-gateway/adapters/server/account-gateway-accounts";
+} from "../../features/account-gateway/adapters/server/account-gateway-accounts";
 
 vi.mock("next/navigation", async (importOriginal) => {
   const original = await importOriginal<typeof import("next/navigation")>();
@@ -44,14 +44,20 @@ const identity = vi.hoisted(() => ({
   ),
   actor: vi.fn(async (): Promise<unknown> => null),
 }));
-vi.mock("../../../memory/adapters/server/dashboard-memory-knowledge", () => ({
-  loadDashboardMemoryKnowledge: memoryKnowledge.load,
-}));
-vi.mock("../../../memory/adapters/server/dashboard-memory-settings", () => ({
-  loadDashboardMemorySettings: memoryKnowledge.settings,
-}));
 vi.mock(
-  "../../../memory/interface/components/memory-knowledge-workspace",
+  "../../features/memory/adapters/server/dashboard-memory-knowledge",
+  () => ({
+    loadDashboardMemoryKnowledge: memoryKnowledge.load,
+  }),
+);
+vi.mock(
+  "../../features/memory/adapters/server/dashboard-memory-settings",
+  () => ({
+    loadDashboardMemorySettings: memoryKnowledge.settings,
+  }),
+);
+vi.mock(
+  "../../features/memory/interface/components/memory-knowledge-workspace",
   () => ({
     MemoryKnowledgeWorkspace: () => (
       <section>
@@ -182,7 +188,7 @@ const fixtures = vi.hoisted(() => {
 const { spies } = fixtures;
 
 vi.mock(
-  "../../../account-gateway/adapters/server/dashboard-gateway-accounts",
+  "../../features/account-gateway/adapters/server/dashboard-gateway-accounts",
   () => ({
     loadDashboardPersonalAccounts: async () => null,
     loadDashboardGatewayAccounts: fixtures.spies.gatewayAccounts,
@@ -190,23 +196,23 @@ vi.mock(
   }),
 );
 vi.mock(
-  "../../../account-gateway/adapters/server/prisma-gateway-review-v2-provisioning",
+  "../../features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("../../../account-gateway/adapters/server/prisma-gateway-review-v2-provisioning")
+      typeof import("../../features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning")
     >()),
     readGatewayReviewV2RepositoryReadiness: async () => new Map(),
   }),
 );
 
 vi.mock(
-  "../../../review-skills/adapters/server/review-skills-dashboard",
+  "../../features/review-skills/adapters/server/review-skills-dashboard",
   () => ({
     loadReviewSkillsDashboard: fixtures.spies.skillsDashboard,
   }),
 );
 vi.mock(
-  "../../../dashboard-mutations/interface/components/dashboard-action-form",
+  "../../features/dashboard-mutations/interface/components/dashboard-action-form",
   () => ({
     DashboardActionForm: ({
       children,
@@ -216,7 +222,7 @@ vi.mock(
   }),
 );
 vi.mock(
-  "../../../account-gateway/interface/components/account-gateway-accounts-section",
+  "../../features/account-gateway/interface/components/account-gateway-accounts-section",
   () => ({
     AccountGatewayAccountsSection: ({
       workspaceName,
@@ -226,14 +232,14 @@ vi.mock(
   }),
 );
 vi.mock(
-  "../../../hosted-account-pool/interface/components/hosted-pool-settings",
+  "../../features/hosted-account-pool/interface/components/hosted-pool-settings",
   () => ({
     HostedPoolSettingsPanel: () => <section>Hosted pool accounts</section>,
     RepositorySessionSourceSelector: () => null,
   }),
 );
 vi.mock(
-  "../../../hosted-account-pool/adapters/actions/hosted-pool-account-actions",
+  "../../features/hosted-account-pool/adapters/actions/hosted-pool-account-actions",
   () => ({
     importHostedPoolAccountClientAction: vi.fn(),
     startHostedPoolDeviceLoginClientAction: vi.fn(),
@@ -243,37 +249,43 @@ vi.mock(
   }),
 );
 vi.mock(
-  "../../../codex-oauth-rotating/adapters/actions/repository-session-source-actions",
+  "../../features/codex-oauth-rotating/adapters/actions/repository-session-source-actions",
   () => ({
     setHostedRepositorySessionSourceClientAction: vi.fn(),
   }),
 );
 vi.mock(
-  "../../../repository/adapters/actions/repository-access-actions",
+  "../../features/repository/adapters/actions/repository-access-actions",
   () => ({
     refreshRepositoryAccessClientAction: vi.fn(),
   }),
 );
-vi.mock("../../../repository/adapters/actions/outbox-retry-actions", () => ({
-  retryOutboxEventClientAction: vi.fn(),
-}));
 vi.mock(
-  "../../../repository/adapters/actions/installation-sync-actions",
+  "../../features/repository/adapters/actions/outbox-retry-actions",
+  () => ({
+    retryOutboxEventClientAction: vi.fn(),
+  }),
+);
+vi.mock(
+  "../../features/repository/adapters/actions/installation-sync-actions",
   () => ({
     requestInstallationSyncClientAction: vi.fn(),
   }),
 );
 vi.mock(
-  "../../../provider-setup/adapters/actions/provider-secret-check-actions",
+  "../../features/provider-setup/adapters/actions/provider-secret-check-actions",
   () => ({
     checkProviderRepositorySecretClientAction: vi.fn(),
   }),
 );
-vi.mock("../../../provider-setup/adapters/actions/org-ruleset-actions", () => ({
-  enableOrgRulesetWorkflowClientAction: vi.fn(),
-}));
 vi.mock(
-  "../../../provider-setup/adapters/actions/review-config-actions",
+  "../../features/provider-setup/adapters/actions/org-ruleset-actions",
+  () => ({
+    enableOrgRulesetWorkflowClientAction: vi.fn(),
+  }),
+);
+vi.mock(
+  "../../features/provider-setup/adapters/actions/review-config-actions",
   () => ({
     clearRepositoryReviewConfigClientAction: vi.fn(),
     saveRepositoryReviewConfigClientAction: vi.fn(),
@@ -281,18 +293,18 @@ vi.mock(
   }),
 );
 vi.mock(
-  "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions",
+  "../../features/codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions",
   () => ({
     confirmSetupPullRequestMergedClientAction: vi.fn(),
   }),
 );
 vi.mock(
-  "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-actions",
+  "../../features/codex-oauth-rotating/adapters/actions/setup-pull-request-actions",
   () => ({
     createSetupPullRequestClientAction: vi.fn(),
   }),
 );
-vi.mock("../../../../platform/database/prisma", () => ({
+vi.mock("../../platform/database/prisma", () => ({
   getPrisma: () => ({
     providerSetupState: { findMany: fixtures.spies.providerSetup },
     workspace: {
@@ -305,23 +317,26 @@ vi.mock("../../../../platform/database/prisma", () => ({
   }),
 }));
 vi.mock(
-  "../../../provider-setup/adapters/actions/provider-setup-actions",
+  "../../features/provider-setup/adapters/actions/provider-setup-actions",
   () => ({
     inheritWorkspaceDefaultProviderAction: vi.fn(),
     saveProviderSetupAction: vi.fn(),
   }),
 );
 vi.mock(
-  "../../../provider-setup/adapters/server/dashboard-provider-selections",
+  "../../features/provider-setup/adapters/server/dashboard-provider-selections",
   () => ({
     dashboardProviderProfiles: () => ({ list: async () => [] }),
   }),
 );
-vi.mock("../../../provider-setup/adapters/server/provider-list-view", () => ({
-  loadProviderListView: fixtures.spies.providerList,
-}));
 vi.mock(
-  "../../../workspace-access/adapters/server/dashboard-mutations",
+  "../../features/provider-setup/adapters/server/provider-list-view",
+  () => ({
+    loadProviderListView: fixtures.spies.providerList,
+  }),
+);
+vi.mock(
+  "../../features/workspace-access/adapters/server/dashboard-mutations",
   () => ({
     createGitHubAppInstallationOctokit: async () => ({
       request: fixtures.spies.organizationRequest,
@@ -341,13 +356,13 @@ vi.mock(
   }),
 );
 vi.mock(
-  "../../../source-connections/adapters/server/github-app-install-url",
+  "../../features/source-connections/adapters/server/github-app-install-url",
   () => ({
     getGitHubAppInstallUrl: () => null,
   }),
 );
 vi.mock(
-  "../../../workspace-access/adapters/server/github-user-repository-access",
+  "../../features/workspace-access/adapters/server/github-user-repository-access",
   () => ({
     listGitHubUserRepositoryAccess: fixtures.spies.discovery,
   }),
@@ -356,20 +371,20 @@ vi.mock("@reviewrouter/features-provider-setup/composition", () => ({
   PrismaCodexRotatingSetupReadiness: fixtures.EmptyStore,
 }));
 vi.mock(
-  "../../../codex-oauth-rotating/adapters/server/dashboard-codex-rotating-setup-readiness",
+  "../../features/codex-oauth-rotating/adapters/server/dashboard-codex-rotating-setup-readiness",
   () => ({
     deriveDashboardProviderSetupReadiness: fixtures.spies.readiness,
   }),
 );
 vi.mock(
-  "../../../provider-catalog/adapters/server/openrouter-model-catalog",
+  "../../features/provider-catalog/adapters/server/openrouter-model-catalog",
   () => ({
     getReviewModelOptions: vi.fn(async () => []),
     getProviderModelCatalogs: vi.fn(async () => []),
   }),
 );
 vi.mock(
-  "../../../hosted-account-pool/adapters/server/hosted-pool-dashboard",
+  "../../features/hosted-account-pool/adapters/server/hosted-pool-dashboard",
   () => ({
     loadHostedPoolDashboardView: fixtures.spies.hostedPool,
   }),
@@ -384,7 +399,7 @@ vi.mock("@reviewrouter/features-repositories", () => ({
     listWorkspaceRepositories = fixtures.spies.repositories;
   },
 }));
-vi.mock("../../../repository/adapters/server/repository-scan", () => ({
+vi.mock("../../features/repository/adapters/server/repository-scan", () => ({
   loadRepositoryScanSnapshot: fixtures.spies.repositoryScan,
 }));
 vi.mock("@reviewrouter/features-repo-health", () => ({
@@ -1077,36 +1092,32 @@ describe("dashboard server loading boundaries", () => {
   it("shares one persistent route layout across dashboard and Accounts while keeping previews outside it", () => {
     const route = (path: string) => new URL(path, import.meta.url);
     const workspacePageSource = readFileSync(
-      route("../../../../../app/dashboard/dashboard-workspace-page.tsx"),
+      route("./dashboard-workspace-page.tsx"),
       "utf8",
     );
     expect(
       readFileSync(
-        route("../../../../../app/dashboard/(workspace)/layout.tsx"),
+        route("../../../app/dashboard/(workspace)/layout.tsx"),
         "utf8",
       ),
     ).toContain("DashboardWorkspaceLayout as default");
     expect(
       readFileSync(
-        route("../../../../../app/dashboard/(workspace)/loading.tsx"),
+        route("../../../app/dashboard/(workspace)/loading.tsx"),
         "utf8",
       ),
     ).toContain("DashboardSectionLoading as default");
     expect(
-      existsSync(route("../../../../../app/dashboard/(workspace)/page.tsx")),
+      existsSync(route("../../../app/dashboard/(workspace)/page.tsx")),
     ).toBe(true);
     expect(
-      existsSync(
-        route("../../../../../app/dashboard/(workspace)/setup/page.tsx"),
-      ),
+      existsSync(route("../../../app/dashboard/(workspace)/setup/page.tsx")),
     ).toBe(true);
     expect(
-      existsSync(route("../../../../../app/dashboard/memory-preview/page.tsx")),
+      existsSync(route("../../../app/dashboard/memory-preview/page.tsx")),
     ).toBe(true);
     expect(
-      existsSync(
-        route("../../../../../app/dashboard/hosted-pool-preview/page.tsx"),
-      ),
+      existsSync(route("../../../app/dashboard/hosted-pool-preview/page.tsx")),
     ).toBe(true);
     expect(existsSync(route("./loading.tsx"))).toBe(false);
     expect(workspacePageSource).toContain("readParam(params.repository)");

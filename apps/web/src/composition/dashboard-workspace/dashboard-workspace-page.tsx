@@ -1,54 +1,54 @@
-import { workflowSetupOutcomePresentation } from "../../src/features/dashboard-mutations/application/dashboard-error-copy";
-import { inspectConfiguredRuntimeMigrationTarget } from "../../src/features/workflow-provisioning/adapters/server/workflow-provisioning/approved-codex-runtime-migration-ref";
-import { savedProviderIdentity } from "../../src/features/account-gateway/adapters/server/provider-identity";
+import { workflowSetupOutcomePresentation } from "../../features/dashboard-mutations/application/dashboard-error-copy";
+import { inspectConfiguredRuntimeMigrationTarget } from "../../features/workflow-provisioning/adapters/server/workflow-provisioning/approved-codex-runtime-migration-ref";
+import { savedProviderIdentity } from "../../features/account-gateway/adapters/server/provider-identity";
 import { randomUUID } from "node:crypto";
 import {
   readDashboardRuntimeReleases,
   type DashboardRuntimeReleases,
-} from "../../src/features/workflow-provisioning/adapters/server/review-runtime-readiness";
+} from "../../features/workflow-provisioning/adapters/server/review-runtime-readiness";
 import { createPrismaReviewRunControlRepositories } from "@reviewrouter/features-review-run-control/composition";
-import { ReviewStatisticsSection } from "../../src/features/review-statistics/interface/components/review-statistics-section";
-import { ReviewHistorySection } from "../../src/features/review-history/interface/components/review-history-section";
-import { ReviewSkillsSection } from "../../src/features/review-skills/interface/components/review-skills-section";
-import { RepositorySkillsDialog } from "../../src/features/review-skills/interface/components/repository-skills-dialog";
-import { listDashboardContextConnections } from "../../src/features/context-tools/adapters/server/context-tools";
+import { ReviewStatisticsSection } from "../../features/review-statistics/interface/components/review-statistics-section";
+import { ReviewHistorySection } from "../../features/review-history/interface/components/review-history-section";
+import { ReviewSkillsSection } from "../../features/review-skills/interface/components/review-skills-section";
+import { RepositorySkillsDialog } from "../../features/review-skills/interface/components/repository-skills-dialog";
+import { listDashboardContextConnections } from "../../features/context-tools/adapters/server/context-tools";
 import type { ContextConnectionMetadata } from "@reviewrouter/features-review-context-tools";
-import { loadProviderUsage } from "../../src/features/provider-usage/adapters/server/provider-usage-report";
-import { ProviderUsageView } from "../../src/features/provider-usage/interface/components/provider-usage-view";
-import { WorkspaceOtherSettings } from "../../src/features/provider-setup/interface/components/workspace-other-settings";
+import { loadProviderUsage } from "../../features/provider-usage/adapters/server/provider-usage-report";
+import { ProviderUsageView } from "../../features/provider-usage/interface/components/provider-usage-view";
+import { WorkspaceOtherSettings } from "../../features/provider-setup/interface/components/workspace-other-settings";
 import { Badge, LinkButton } from "@reviewrouter/ui";
 import {
   RepositoryNameLink,
   RepositoryStarsBadge,
-} from "../../src/features/repository/interface/components/repository-row-display";
+} from "../../features/repository/interface/components/repository-row-display";
 import {
   loadGatewayAgentProfileOptions,
   type GatewayAgentProfileOption,
-} from "../../src/features/account-gateway/adapters/server/gateway-agent-profile-options";
-import { AccountGatewayAccountsSection } from "../../src/features/account-gateway/interface/components/account-gateway-accounts-section";
+} from "../../features/account-gateway/adapters/server/gateway-agent-profile-options";
+import { AccountGatewayAccountsSection } from "../../features/account-gateway/interface/components/account-gateway-accounts-section";
 import {
   readApiKeySetupIntent,
   type ApiKeySetupIntent,
-} from "../../src/features/provider-catalog/application/api-key-storage";
+} from "../../features/provider-catalog/application/api-key-storage";
 import { apiKeyProviders } from "@reviewrouter/features-review-providers";
 import type { UserCiSecretAuthMode } from "@reviewrouter/features-review-config/workspace-provider-profile";
-import { ProviderModelCatalogProvider } from "../../src/features/account-gateway/interface/components/provider-model-catalog";
-import { GatewayModelAccountsProvider } from "../../src/features/account-gateway/interface/components/gateway-model-account-options";
-import { PersonalConnectProvider } from "../../src/features/account-gateway/features/personal/interface/components/personal-connect-panel";
+import { ProviderModelCatalogProvider } from "../../features/account-gateway/interface/components/provider-model-catalog";
+import { GatewayModelAccountsProvider } from "../../features/account-gateway/interface/components/gateway-model-account-options";
+import { PersonalConnectProvider } from "../../features/account-gateway/features/personal/interface/components/personal-connect-panel";
 import {
   loadDashboardGatewayAccounts,
   hydrateDashboardGatewayAccounts,
   loadDashboardPersonalAccounts,
-} from "../../src/features/account-gateway/adapters/server/dashboard-gateway-accounts";
+} from "../../features/account-gateway/adapters/server/dashboard-gateway-accounts";
 import {
   listGatewayModelAccounts,
   getGatewayModelAccount,
-} from "../../src/features/account-gateway/adapters/actions/gateway-model-account-actions";
-import { productionGatewayModelAccounts } from "../../src/features/account-gateway/adapters/server/gateway-model-account-composition";
+} from "../../features/account-gateway/adapters/actions/gateway-model-account-actions";
+import { productionGatewayModelAccounts } from "../../features/account-gateway/adapters/server/gateway-model-account-composition";
 import type {
   AccountsPage,
   AccountsResult,
-} from "../../src/features/account-gateway/adapters/server/account-gateway-accounts";
+} from "../../features/account-gateway/adapters/server/account-gateway-accounts";
 import {
   isCodexRotatingOAuthAllowedForRepository,
   isHostedCodexPoolEnabled,
@@ -110,36 +110,36 @@ import {
   canDashboardActorAdminWorkspace,
   getDashboardSignedInActor,
   type DashboardMutationActor,
-} from "../../src/features/workspace-access/adapters/server/dashboard-mutations";
-import { getPrisma } from "../../src/platform/database/prisma";
+} from "../../features/workspace-access/adapters/server/dashboard-mutations";
+import { getPrisma } from "../../platform/database/prisma";
 import {
   loadDashboardBaseShellData,
   loadDashboardShellData,
-} from "../../src/features/dashboard-workspace/adapters/server/dashboard-shell-data";
-import { type DashboardRepositoryAccessScope } from "../../src/features/repository/adapters/server/dashboard-repository-access";
-export { listDashboardRepositoryAccess } from "../../src/features/repository/adapters/server/dashboard-repository-access";
-import { loadOrganizationSecretPolicy } from "../../src/features/source-connections/adapters/server/dashboard-organization-secret-policy-github";
-import { loadProviderListView } from "../../src/features/provider-setup/adapters/server/provider-list-view";
-import type { ProviderListView } from "../../src/features/provider-setup/application/provider-list-model";
+} from "../../features/dashboard-workspace/adapters/server/dashboard-shell-data";
+import { type DashboardRepositoryAccessScope } from "../../features/repository/adapters/server/dashboard-repository-access";
+export { listDashboardRepositoryAccess } from "../../features/repository/adapters/server/dashboard-repository-access";
+import { loadOrganizationSecretPolicy } from "../../features/source-connections/adapters/server/dashboard-organization-secret-policy-github";
+import { loadProviderListView } from "../../features/provider-setup/adapters/server/provider-list-view";
+import type { ProviderListView } from "../../features/provider-setup/application/provider-list-model";
 import {
   isGatewayReviewV2RepositoryReady,
   readGatewayReviewV2RepositoryReadiness,
   type GatewayReviewV2RepositoryReadiness,
-} from "../../src/features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning";
-import { refreshRepositoryAccessClientAction } from "../../src/features/repository/adapters/actions/repository-access-actions";
-import { retryOutboxEventClientAction } from "../../src/features/repository/adapters/actions/outbox-retry-actions";
-import { setHostedRepositorySessionSourceClientAction } from "../../src/features/codex-oauth-rotating/adapters/actions/repository-session-source-actions";
+} from "../../features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning";
+import { refreshRepositoryAccessClientAction } from "../../features/repository/adapters/actions/repository-access-actions";
+import { retryOutboxEventClientAction } from "../../features/repository/adapters/actions/outbox-retry-actions";
+import { setHostedRepositorySessionSourceClientAction } from "../../features/codex-oauth-rotating/adapters/actions/repository-session-source-actions";
 import {
   importHostedPoolAccountClientAction,
   pollHostedPoolDeviceLoginClientAction,
   startHostedPoolDeviceLoginClientAction,
   setHostedPoolAccountStateClientAction,
   removeHostedPoolAccountClientAction,
-} from "../../src/features/hosted-account-pool/adapters/actions/hosted-pool-account-actions";
-import { getGitHubAppInstallUrl } from "../../src/features/source-connections/adapters/server/github-app-install-url";
-import { buildPendingOrganizationInstallRequest } from "../../src/features/source-connections/adapters/server/dashboard-app-install-request";
-import { safeGitHubDashboardLink } from "../../src/features/repository/adapters/server/safe-dashboard-link";
-import { buildRepositorySearchText } from "../../src/features/repository/adapters/server/repository-search";
+} from "../../features/hosted-account-pool/adapters/actions/hosted-pool-account-actions";
+import { getGitHubAppInstallUrl } from "../../features/source-connections/adapters/server/github-app-install-url";
+import { buildPendingOrganizationInstallRequest } from "../../features/source-connections/adapters/server/dashboard-app-install-request";
+import { safeGitHubDashboardLink } from "../../features/repository/adapters/server/safe-dashboard-link";
+import { buildRepositorySearchText } from "../../features/repository/adapters/server/repository-search";
 import {
   compareRepositorySetupRows,
   isRepositoryAvailableForSetup,
@@ -150,28 +150,28 @@ import {
   tokenizeRepositorySearch,
   type RepositorySetupFilter,
   type RepositorySetupSummary,
-} from "../../src/features/repository/application/repository-setup-state";
-import { RepositoryFirstRunGuide } from "../../src/features/repository/interface/components/repository-first-run-guide";
+} from "../../features/repository/application/repository-setup-state";
+import { RepositoryFirstRunGuide } from "../../features/repository/interface/components/repository-first-run-guide";
 import {
   gatewayReviewRepositoryIds,
   resolveDashboardRepositoryReadiness,
   type DashboardReadinessRepository,
   type DashboardRepositoryReadiness,
-} from "../../src/features/provider-setup/adapters/server/dashboard-repository-readiness";
-import { deriveDashboardProviderSetupReadiness } from "../../src/features/codex-oauth-rotating/adapters/server/dashboard-codex-rotating-setup-readiness";
+} from "../../features/provider-setup/adapters/server/dashboard-repository-readiness";
+import { deriveDashboardProviderSetupReadiness } from "../../features/codex-oauth-rotating/adapters/server/dashboard-codex-rotating-setup-readiness";
 import { PrismaCodexRotatingSetupReadiness } from "@reviewrouter/features-provider-setup/composition";
 import {
   getReviewModelOptions,
   getProviderModelCatalogs,
   type ReviewModelOption,
-} from "../../src/features/provider-catalog/adapters/server/openrouter-model-catalog";
-import { FormSubmitButton } from "../../src/features/dashboard-mutations/interface/components/form-submit-button";
-import { GitHubAccountAvatar } from "../../src/features/site-chrome/interface/components/github-account-avatar";
-import { ActionToast } from "../../src/features/dashboard-mutations/interface/components/action-toast";
-import { ConnectSourceDialog } from "../../src/features/source-connections/interface/components/connect-source-dialog";
-import { RepositoryVisibilityBadge } from "../../src/features/repository/interface/components/repository-visibility-badge";
-import { DashboardInstallRequestToast } from "../../src/features/source-connections/interface/components/dashboard-install-request-toast";
-import { ProvidersHubNav } from "../../src/features/dashboard-navigation/interface/components/dashboard-section-tabs";
+} from "../../features/provider-catalog/adapters/server/openrouter-model-catalog";
+import { FormSubmitButton } from "../../features/dashboard-mutations/interface/components/form-submit-button";
+import { GitHubAccountAvatar } from "../../features/site-chrome/interface/components/github-account-avatar";
+import { ActionToast } from "../../features/dashboard-mutations/interface/components/action-toast";
+import { ConnectSourceDialog } from "../../features/source-connections/interface/components/connect-source-dialog";
+import { RepositoryVisibilityBadge } from "../../features/repository/interface/components/repository-visibility-badge";
+import { DashboardInstallRequestToast } from "../../features/source-connections/interface/components/dashboard-install-request-toast";
+import { ProvidersHubNav } from "../../features/dashboard-navigation/interface/components/dashboard-section-tabs";
 import {
   dashboardClientNavigationHref,
   dashboardPath,
@@ -180,93 +180,93 @@ import {
   dashboardSectionMeta,
   resolveDashboardSection,
   type DashboardSection,
-} from "../../src/features/dashboard-navigation/application/dashboard-section";
+} from "../../features/dashboard-navigation/application/dashboard-section";
 import {
   ProviderLine,
   type ProviderLineSummary,
-} from "../../src/features/provider-setup/interface/components/provider-line";
-import { ProviderList } from "../../src/features/provider-setup/interface/components/provider-list";
+} from "../../features/provider-setup/interface/components/provider-line";
+import { ProviderList } from "../../features/provider-setup/interface/components/provider-list";
 import {
   ProviderSetupDialog,
   type ProviderSetupRepositoryContext,
   type ProviderSetupDialogTarget,
-} from "../../src/features/provider-setup/interface/components/provider-setup-dialog";
-import { BulkProviderSetupAction } from "../../src/features/provider-setup/interface/components/repository-selection";
-import { RepositorySelectionProvider } from "../../src/features/repository/interface/components/repository-action-selection";
+} from "../../features/provider-setup/interface/components/provider-setup-dialog";
+import { BulkProviderSetupAction } from "../../features/provider-setup/interface/components/repository-selection";
+import { RepositorySelectionProvider } from "../../features/repository/interface/components/repository-action-selection";
 import {
   credentialStepLabel,
   credentialStepOf,
   PROVIDER_SETUP_MAX_REPOSITORIES,
-} from "../../src/features/provider-setup/application/provider-setup-model";
-import { dashboardProviderProfiles } from "../../src/features/provider-setup/adapters/server/dashboard-provider-selections";
+} from "../../features/provider-setup/application/provider-setup-model";
+import { dashboardProviderProfiles } from "../../features/provider-setup/adapters/server/dashboard-provider-selections";
 import {
   RepositoryLiveSearch,
   type RepositorySearchIndexItem,
-} from "../../src/features/repository/interface/components/repository-live-search";
+} from "../../features/repository/interface/components/repository-live-search";
 import {
   RepositorySetupDisclosureToggle,
   RepositorySetupReadyGate,
-} from "../../src/features/repository/interface/components/repository-setup-optimistic-status";
-import { RepositorySetupProgressPanel as RepositorySetupProgressPanelClient } from "../../src/features/repository/interface/components/repository-setup-progress-panel";
+} from "../../features/repository/interface/components/repository-setup-optimistic-status";
+import { RepositorySetupProgressPanel as RepositorySetupProgressPanelClient } from "../../features/repository/interface/components/repository-setup-progress-panel";
 import {
   RepositoryPolicyEditor,
   WorkspaceReviewSettingsForm,
-} from "../../src/features/repository/interface/components/repository-policy-editor";
-import { RepositorySetupStatusRefresher } from "../../src/features/repository/interface/components/repository-setup-status-refresher";
-import { MemoryKnowledgeWorkspace } from "../../src/features/memory/interface/components/memory-knowledge-workspace";
-import { loadDashboardMemoryKnowledge } from "../../src/features/memory/adapters/server/dashboard-memory-knowledge";
-import { loadDashboardMemorySettings } from "../../src/features/memory/adapters/server/dashboard-memory-settings";
-import { MemorySettings } from "../../src/features/memory/interface/components/memory-settings";
-import { memoryDashboardPublicError } from "../../src/features/memory/adapters/memory-dashboard-controller";
-import { DashboardActionForm } from "../../src/features/dashboard-mutations/interface/components/dashboard-action-form";
-import { repositorySourceUrl } from "../../src/features/repository/application/repository-source-url";
-import { WorkspaceSourceConnectionPanel } from "../../src/features/dashboard-workspace/interface/components/workspace-source-connection";
-import { RepositoryScanStatus } from "../../src/features/repository/interface/components/repository-scan-status";
-import { repositoryScanKey } from "../../src/features/repository/adapters/outbound-http/repository-scan-api";
-import { loadRepositoryScanSnapshot } from "../../src/features/repository/adapters/server/repository-scan";
-import { latestInstallationPerAccount } from "../../src/features/source-connections/adapters/server/dashboard-workspace-model";
-import type { RepositoryScanSnapshot } from "../../src/features/repository/application/repository-scan-model";
+} from "../../features/repository/interface/components/repository-policy-editor";
+import { RepositorySetupStatusRefresher } from "../../features/repository/interface/components/repository-setup-status-refresher";
+import { MemoryKnowledgeWorkspace } from "../../features/memory/interface/components/memory-knowledge-workspace";
+import { loadDashboardMemoryKnowledge } from "../../features/memory/adapters/server/dashboard-memory-knowledge";
+import { loadDashboardMemorySettings } from "../../features/memory/adapters/server/dashboard-memory-settings";
+import { MemorySettings } from "../../features/memory/interface/components/memory-settings";
+import { memoryDashboardPublicError } from "../../features/memory/adapters/memory-dashboard-controller";
+import { DashboardActionForm } from "../../features/dashboard-mutations/interface/components/dashboard-action-form";
+import { repositorySourceUrl } from "../../features/repository/application/repository-source-url";
+import { WorkspaceSourceConnectionPanel } from "../../features/dashboard-workspace/interface/components/workspace-source-connection";
+import { RepositoryScanStatus } from "../../features/repository/interface/components/repository-scan-status";
+import { repositoryScanKey } from "../../features/repository/adapters/outbound-http/repository-scan-api";
+import { loadRepositoryScanSnapshot } from "../../features/repository/adapters/server/repository-scan";
+import { latestInstallationPerAccount } from "../../features/source-connections/adapters/server/dashboard-workspace-model";
+import type { RepositoryScanSnapshot } from "../../features/repository/application/repository-scan-model";
 import {
   HostedPoolSettingsPanel,
   RepositorySessionSourceSelector,
-} from "../../src/features/hosted-account-pool/interface/components/hosted-pool-settings";
-import { loadHostedPoolDashboardView } from "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard";
-import { buildInstallationSettingsUrl } from "../../src/features/source-connections/application/source-installation-copy";
-import { dashboardErrorText } from "../../src/features/dashboard-mutations/application/dashboard-error-copy";
+} from "../../features/hosted-account-pool/interface/components/hosted-pool-settings";
+import { loadHostedPoolDashboardView } from "../../features/hosted-account-pool/adapters/server/hosted-pool-dashboard";
+import { buildInstallationSettingsUrl } from "../../features/source-connections/application/source-installation-copy";
+import { dashboardErrorText } from "../../features/dashboard-mutations/application/dashboard-error-copy";
 import {
   dashboardNoticeText,
   dashboardNoticeTitle,
   dashboardNoticeTone,
-} from "../../src/features/dashboard-mutations/application/dashboard-notice-copy";
-import { isProviderSecretCheckError } from "../../src/features/provider-setup/application/provider-secret-check-errors";
+} from "../../features/dashboard-mutations/application/dashboard-notice-copy";
+import { isProviderSecretCheckError } from "../../features/provider-setup/application/provider-secret-check-errors";
 import {
   isSetupRecoveryIssue,
   repositoryWorkflowUpdateCopy,
   repositoryWorkflowVerificationCopy,
-} from "../../src/features/repository/application/repository-setup-copy";
+} from "../../features/repository/application/repository-setup-copy";
 import {
   repositoryAccessPresentation,
   repositoryAccessErrorPresentation,
-} from "../../src/features/dashboard-mutations/application/dashboard-repository-access-copy";
+} from "../../features/dashboard-mutations/application/dashboard-repository-access-copy";
 import {
   SourceProviderLabel,
   SourceProviderLogo,
-} from "../../src/features/provider-catalog/interface/components/source-provider-logo";
+} from "../../features/provider-catalog/interface/components/source-provider-logo";
 
 import { Suspense, type ReactNode } from "react";
 import {
   DashboardShell,
   DashboardShellSnapshot,
-} from "../../src/features/dashboard-shell/interface/components/dashboard-shell";
-import { NavigationContentReady } from "../../src/features/site-chrome/interface/components/navigation-feedback";
-import { DashboardSectionLoading } from "../../src/features/dashboard-shell/interface/components/dashboard-section-loading";
-import { OrgRulesetAdvancedCard } from "../../src/features/repository/interface/components/dashboard-org-ruleset-card";
+} from "../../features/dashboard-shell/interface/components/dashboard-shell";
+import { NavigationContentReady } from "../../features/site-chrome/interface/components/navigation-feedback";
+import { DashboardSectionLoading } from "../../features/dashboard-shell/interface/components/dashboard-section-loading";
+import { OrgRulesetAdvancedCard } from "../../features/repository/interface/components/dashboard-org-ruleset-card";
 import {
   selectDashboardWorkspace,
   dashboardWorkspaceUrlKey,
   type DashboardWorkspace,
   type DashboardWorkspaceSummary,
-} from "../../src/features/dashboard-navigation/interface/components/dashboard-workspace-navigation";
+} from "../../features/dashboard-navigation/interface/components/dashboard-workspace-navigation";
 
 type DashboardWorkspaceData = {
   runtimeReleases?: DashboardRuntimeReleases | null;

@@ -104,7 +104,7 @@
   "subFeatures": {
     "account-gateway": ["personal", "limits", "lifecycle", "native"]
   },
-  "splitHubs": ["app/dashboard/dashboard-workspace-page.tsx"],
+  "splitHubs": [],
   "resolutions": [
     {
       "edge": "src/server/account-usage.ts -> src/server/dashboard-provider-selections.ts",
@@ -766,10 +766,10 @@
       "target": "src/features/dashboard-navigation/interface/components/dashboard-workspace-navigation.tsx"
     },
     "app/dashboard/dashboard-workspace-page.tsx": {
-      "feature": "SPLIT",
+      "feature": null,
       "sub": null,
-      "kind": "split-hub",
-      "target": null
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/dashboard-workspace-page.tsx"
     },
     "app/dashboard/dashboard-workspace-tabs.tsx": {
       "feature": "dashboard-navigation",
@@ -3530,10 +3530,10 @@
       "testHow": "stem"
     },
     "app/dashboard/dashboard-loading-boundaries.test.tsx": {
-      "feature": "dashboard-shell",
+      "feature": null,
       "sub": null,
       "kind": "test",
-      "target": "src/features/dashboard-shell/interface/components/dashboard-loading-boundaries.test.tsx",
+      "target": "src/composition/dashboard-workspace/dashboard-loading-boundaries.test.tsx",
       "testHow": "imports"
     },
     "app/dashboard/dashboard-org-ruleset-card.test.tsx": {
