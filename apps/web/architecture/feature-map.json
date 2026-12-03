@@ -6424,6 +6424,30 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/account-gateway/interface/components/account-gateway-operation-readback.tsx"
+    },
+    "src/features/account-gateway/adapters/server/account-gateway-operation-schema.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/adapters/server/account-gateway-operation-schema.ts"
+    },
+    "src/features/account-gateway/adapters/server/account-gateway-operation-identity.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/adapters/server/account-gateway-operation-identity.ts"
+    },
+    "src/features/account-gateway/adapters/server/account-gateway-operation-failure.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/adapters/server/account-gateway-operation-failure.ts"
+    },
+    "src/features/account-gateway/adapters/server/disabled-personal-accounts-adapter.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/adapters/server/disabled-personal-accounts-adapter.ts"
     }
   }
 }

@@ -4,7 +4,7 @@ export {
   createAccountsAdapter,
   loadAccountsBootstrap,
 } from "./adapters/server/account-gateway-accounts";
-export type { createDisabledPersonalAccountsAdapter } from "./adapters/server/account-gateway-accounts";
+export type { createDisabledPersonalAccountsAdapter } from "./adapters/server/disabled-personal-accounts-adapter";
 export { createAccountInventoryEnrichment } from "./adapters/server/account-inventory-enrichment";
 export type { AccountInventoryRead } from "./adapters/server/account-inventory-enrichment";
 export { createAccountsOverview } from "./adapters/server/accounts-overview";

@@ -112,6 +112,8 @@ vi.mock("./account-gateway-accounts", () => ({
   }),
   accountGatewayUserOwnerRef: (id: string) => `user-${id}`,
   accountGatewayWorkspaceOwnerRef: (id: string) => `workspace-${id}`,
+}));
+vi.mock("./disabled-personal-accounts-adapter", () => ({
   createDisabledPersonalAccountsAdapter: vi.fn(),
 }));
 vi.mock("./personal-account-sharing-queries", () => ({

@@ -26,10 +26,10 @@ import {
 } from "@reviewrouter/features-provider-accounts/synchronization";
 import {
   createAccountsAdapter,
-  createDisabledPersonalAccountsAdapter,
   accountsServerAdapter,
   loadAccountsBootstrap,
 } from "./account-gateway-accounts";
+import { createDisabledPersonalAccountsAdapter } from "./disabled-personal-accounts-adapter";
 import {
   type AccountView,
   type AccountsResult,

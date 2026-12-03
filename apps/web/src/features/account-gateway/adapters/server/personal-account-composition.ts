@@ -41,8 +41,8 @@ import {
   accountGatewayProfilesConfiguration,
   accountGatewayUserOwnerRef,
   accountGatewayWorkspaceOwnerRef,
-  createDisabledPersonalAccountsAdapter,
 } from "./account-gateway-accounts";
+import { createDisabledPersonalAccountsAdapter } from "./disabled-personal-accounts-adapter";
 import {
   getDashboardSignedInActor,
   getDashboardWorkspaceScope,

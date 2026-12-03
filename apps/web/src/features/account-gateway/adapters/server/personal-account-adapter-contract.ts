@@ -10,7 +10,7 @@ import type { AccountLimitsService } from "../../features/limits/server";
 import type { AccountMetadataService } from "../../../account-metadata/server";
 import type { AccountLifecycleRead } from "../../features/lifecycle/server";
 import type { AccountInventoryRead } from "./account-inventory-enrichment";
-import type { createDisabledPersonalAccountsAdapter } from "./account-gateway-accounts";
+import type { createDisabledPersonalAccountsAdapter } from "./disabled-personal-accounts-adapter";
 import type { AccountOperationView } from "../../application/account-views";
 
 export const personalCanonicalNonce = z
