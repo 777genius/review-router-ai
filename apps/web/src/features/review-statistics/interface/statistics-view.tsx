@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { usePrivateQueryScope } from "../../../platform/query-scope/private-query-scope";
 import {
   statisticsFilterFromUrl,
   statisticsActivityMetricFromUrl,
@@ -36,6 +35,7 @@ import { StatisticsCharts } from "./statistics-charts";
 import { StatisticsDailyTable } from "./statistics-daily-table";
 import { StatisticsIssues, type IssueRepository } from "./statistics-issues";
 import styles from "./statistics.module.css";
+import { usePrivateQueryScope } from "../../workspace-access/ui";
 
 type Props = {
   actorId: string;

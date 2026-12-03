@@ -57,13 +57,14 @@ file growth but deferred moving the code.
    as a recorded DDD gap; `packages/features/*` do not change. Owner: repository
    maintainers. Trigger: a second consumer of the same use case.
 6. **Platform primitives.** `src/platform/database` (Prisma client),
-   `src/platform/http-guards` (bounded request bodies),
-   `src/platform/query-scope` (private query scope) and
+   `src/platform/http-guards` (bounded request bodies) and
    `src/platform/read-timing` (analytics read timing) are module-level
    primitives under FMS universal feature ownership: each has several feature
    consumers and no product policy. They import no feature, composition or app
-   code, and no client bundle reaches them. Trigger: a primitive gains product
-   policy or keeps a single feature consumer.
+   code, and no client bundle reaches them. The private query scope is a
+   client hook, so it lives in `workspace-access` (`interface/hooks`, published
+   by its `ui.ts`) as the client half of private-read access. Trigger: a
+   primitive gains product policy or keeps a single feature consumer.
 7. **No `server-only` package.** It throws outside the `react-server`
    condition and would break the vitest and tsx runners that import server
    modules (112 tests in `src/server`, 61 in `app`, scripts and spikes). The

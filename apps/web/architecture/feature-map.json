@@ -100,7 +100,7 @@
       "order": 23
     }
   ],
-  "platform": ["database", "http-guards", "query-scope", "read-timing"],
+  "platform": ["database", "http-guards", "read-timing"],
   "subFeatures": {
     "account-gateway": ["personal", "limits", "lifecycle", "native"]
   },
@@ -2664,10 +2664,10 @@
       "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-setup-page.tsx"
     },
     "src/private-query-scope.ts": {
-      "feature": "platform:query-scope",
+      "feature": "workspace-access",
       "sub": null,
       "kind": "module",
-      "target": "src/platform/query-scope/private-query-scope.ts"
+      "target": "src/features/workspace-access/interface/hooks/private-query-scope.ts"
     },
     "src/server/account-connection-catalog.ts": {
       "feature": "account-gateway",
@@ -5926,6 +5926,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/hosted-account-pool/public.ts"
+    },
+    "src/features/workspace-access/ui.ts": {
+      "feature": "workspace-access",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/workspace-access/ui.ts"
     }
   }
 }

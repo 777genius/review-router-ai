@@ -77,7 +77,7 @@
   "subFeatures": {
     "account-gateway": ["personal", "limits", "lifecycle", "native"]
   },
-  "platform": ["database", "http-guards", "query-scope", "read-timing"],
+  "platform": ["database", "http-guards", "read-timing"],
   "useEdges": [
     {
       "from": "account-gateway/lifecycle",
@@ -599,10 +599,10 @@
     },
     {
       "id": "platform-primitives",
-      "scope": "apps/web/src/platform/{database,http-guards,query-scope,read-timing}",
+      "scope": "apps/web/src/platform/{database,http-guards,read-timing}",
       "rule": "FMS universal feature ownership: module-level primitives need an architecture decision",
-      "decision": "Four narrow technical primitives without product policy live at module level (ADR 036); features import them, they import no feature, composition or app code, and client bundles never reach them.",
-      "rationale": "Each is used by several features and owns no product behavior (the Prisma client, bounded request bodies, private query scope, read timing).",
+      "decision": "Three narrow technical primitives without product policy live at module level (ADR 036); features import them, they import no feature, composition or app code, and client bundles never reach them.",
+      "rationale": "Each is used by several features and owns no product behavior (the Prisma client, bounded request bodies, read timing).",
       "owner": "ReviewRouter repository maintainers",
       "reviewTrigger": "A primitive gains product policy, or one feature becomes its only consumer."
     },

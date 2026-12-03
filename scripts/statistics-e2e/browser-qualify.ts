@@ -260,7 +260,7 @@ if (scenario === "followthrough")
     "apps/web/src/features/review-statistics/interface/statistics.module.css",
     "apps/web/src/features/review-statistics/application/statistics-url.ts",
     "apps/web/src/features/review-statistics/application/statistics-model.ts",
-    "apps/web/src/platform/query-scope/private-query-scope.ts",
+    "apps/web/src/features/workspace-access/interface/hooks/private-query-scope.ts",
     "apps/web/src/features/site-chrome/interface/components/query-provider.tsx",
     "apps/web/app/layout.tsx",
     "apps/web/src/features/site-chrome/interface/components/primary-nav.tsx",

@@ -2,7 +2,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { usePrivateQueryScope } from "../../../../platform/query-scope/private-query-scope";
 import { Button, SelectField } from "@reviewrouter/ui";
 import { RefreshCw } from "lucide-react";
 import {
@@ -43,6 +42,7 @@ import {
   unreportedUsageNote,
   type UsageMetric,
 } from "../../application/provider-usage-format";
+import { usePrivateQueryScope } from "../../../workspace-access/ui";
 
 /**
  * A call without a full report after this long keeps that state: one Gateway

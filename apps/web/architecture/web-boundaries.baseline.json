@@ -20,24 +20,6 @@
       "count": 1
     },
     {
-      "rule": "client-closure",
-      "from": "platform:query-scope",
-      "to": "-",
-      "count": 1
-    },
-    {
-      "rule": "client-closure",
-      "from": "provider-usage",
-      "to": "platform:query-scope",
-      "count": 1
-    },
-    {
-      "rule": "client-closure",
-      "from": "review-statistics",
-      "to": "platform:query-scope",
-      "count": 1
-    },
-    {
       "rule": "fms/deep-import",
       "from": "account-gateway",
       "to": "account-gateway/native",

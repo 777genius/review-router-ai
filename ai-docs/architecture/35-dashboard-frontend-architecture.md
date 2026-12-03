@@ -31,7 +31,7 @@ apps/web/src/composition
   module composition: screens assembled from feature surfaces
 
 apps/web/src/platform/<capability>
-  narrow technical primitives (database, http-guards, query-scope, read-timing)
+  narrow technical primitives (database, http-guards, read-timing)
 
 packages/ui
   reusable design system wrappers
