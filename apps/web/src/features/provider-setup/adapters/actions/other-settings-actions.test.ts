@@ -13,9 +13,9 @@ vi.mock(
     dashboardMutationAccessAuditMetadata: () => ({}),
   }),
 );
-vi.mock("../server/dashboard-provider-selections", async (importOriginal) => ({
+vi.mock("../../../provider-catalog/server", async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import("../server/dashboard-provider-selections")
+    typeof import("../../../provider-catalog/server")
   >()),
   dashboardProviderProfiles: () => ({
     changeAccessRights: mocks.changeAccessRights,

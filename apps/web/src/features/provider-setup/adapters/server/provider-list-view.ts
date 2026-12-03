@@ -13,10 +13,8 @@ import {
   type ProviderListView,
 } from "../../application/provider-list-model";
 import type { DashboardMutationActor } from "../../../workspace-access/server";
-import {
-  dashboardProviderActor,
-  dashboardProviderProfiles,
-} from "./dashboard-provider-selections";
+import { dashboardProviderActor } from "./dashboard-provider-selections";
+import { dashboardProviderProfiles } from "../../../provider-catalog/server";
 
 const unavailableConnectionStates: ReadonlySet<string> = new Set([
   "disabled",

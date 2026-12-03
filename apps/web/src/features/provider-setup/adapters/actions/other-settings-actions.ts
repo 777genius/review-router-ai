@@ -8,12 +8,10 @@ import {
   assertDashboardMutationAllowed,
   dashboardMutationAccessAuditMetadata,
 } from "../../../workspace-access/server";
-import {
-  dashboardProviderActor,
-  dashboardProviderProfiles,
-} from "../server/dashboard-provider-selections";
+import { dashboardProviderActor } from "../server/dashboard-provider-selections";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { safeDashboardErrorCode } from "../../../dashboard-mutations/public";
+import { dashboardProviderProfiles } from "../../../provider-catalog/server";
 
 export async function saveWorkspaceOtherSettingsClientAction(
   formData: FormData,

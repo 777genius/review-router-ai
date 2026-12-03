@@ -200,6 +200,10 @@
       "to": "workspace-access"
     },
     {
+      "from": "account-metadata",
+      "to": "provider-catalog"
+    },
+    {
       "from": "auth",
       "to": "dashboard-mutations"
     },

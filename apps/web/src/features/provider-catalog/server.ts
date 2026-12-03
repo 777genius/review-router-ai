@@ -5,3 +5,7 @@ export {
   getReviewModelOptions,
 } from "./adapters/server/openrouter-model-catalog";
 export type { ReviewModelOption } from "./adapters/server/openrouter-model-catalog";
+export {
+  dashboardProviderProfileWriteOptions,
+  dashboardProviderProfiles,
+} from "./adapters/server/workspace-provider-profiles";

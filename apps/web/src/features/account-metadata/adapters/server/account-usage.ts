@@ -5,12 +5,12 @@ import {
   reviewConfigurationTargetKey,
   type WorkspaceProviderProfileRepositoryPort,
 } from "@reviewrouter/features-review-config";
-import { dashboardProviderProfiles } from "../../../provider-setup/adapters/server/dashboard-provider-selections";
 import type {
   AccountUsageReview,
   AccountUsageSecretRepository,
   AccountUsageView,
 } from "../../application/account-usage-view";
+import { dashboardProviderProfiles } from "../../../provider-catalog/server";
 
 type UsageProfile = {
   readonly id: string;

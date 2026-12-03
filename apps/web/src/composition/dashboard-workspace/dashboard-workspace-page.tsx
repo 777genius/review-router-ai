@@ -166,7 +166,6 @@ import {
   type ProviderSetupRepositoryContext,
   type ProviderSetupDialogTarget,
   BulkProviderSetupAction,
-  dashboardProviderProfiles,
 } from "../../features/provider-setup/server";
 import { refreshRepositoryAccessClientAction } from "../../features/repository/adapters/actions/repository-access-actions";
 import { retryOutboxEventClientAction } from "../../features/repository/adapters/actions/outbox-retry-actions";
@@ -267,6 +266,7 @@ import {
   type AccountsPage,
   type AccountsResult,
 } from "../../features/account-gateway/public";
+import { dashboardProviderProfiles } from "../../features/provider-catalog/server";
 
 type DashboardWorkspaceData = {
   runtimeReleases?: DashboardRuntimeReleases | null;

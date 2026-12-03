@@ -4,7 +4,6 @@ export { handleProviderListGet } from "./adapters/inbound-http/provider-list-rou
 export { handleProviderSetupGet } from "./adapters/inbound-http/provider-setup-route";
 export {
   dashboardProviderActor,
-  dashboardProviderProfiles,
   dashboardReviewConfigurations,
 } from "./adapters/server/dashboard-provider-selections";
 export {

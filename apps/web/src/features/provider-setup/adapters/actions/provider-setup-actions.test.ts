@@ -60,7 +60,13 @@ vi.mock("../server/dashboard-review-configuration-validation", () => ({
     scope: () => {},
   }),
 }));
-vi.mock("../server/dashboard-provider-selections", async (importOriginal) => {
+vi.mock("../server/dashboard-provider-selections", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../server/dashboard-provider-selections")
+  >()),
+  dashboardSelectionDependencies: () => ({}),
+}));
+vi.mock("../../../provider-catalog/server", async (importOriginal) => {
   type Input = {
     readonly actor: { readonly userId: string };
     readonly gate: (facts: unknown) => void;
@@ -99,9 +105,8 @@ vi.mock("../server/dashboard-provider-selections", async (importOriginal) => {
   };
   return {
     ...(await importOriginal<
-      typeof import("../server/dashboard-provider-selections")
+      typeof import("../../../provider-catalog/server")
     >()),
-    dashboardSelectionDependencies: () => ({}),
     dashboardProviderProfiles: () => ({
       readManagementFacts: async (input: Pick<Input, "actor">) =>
         mocks.authority.role === "none"

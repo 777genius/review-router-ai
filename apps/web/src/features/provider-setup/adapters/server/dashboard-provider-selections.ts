@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
 import { canAdminWorkspace } from "@reviewrouter/features-auth";
-import { readPersonalAccountSharingEnabled } from "@reviewrouter/features-provider-accounts/composition";
 import {
   managedApiKeyProviderTypes,
   parseProviderProfileDraft,
@@ -19,33 +18,16 @@ import {
 import {
   PrismaReviewConfigurationRepository,
   PrismaReviewPolicyHeadReader,
-  PrismaWorkspaceProviderProfileRepository,
-  type ProviderProfileWriteOptions,
 } from "@reviewrouter/features-review-config/composition";
+import {
+  dashboardProviderProfileWriteOptions,
+  dashboardProviderProfiles,
+} from "../../../provider-catalog/server";
 import type { DashboardMutationActor } from "../../../workspace-access/server";
 import {
   dashboardSelectionValidator,
   type DashboardValidatedRepository,
 } from "./dashboard-review-configuration-validation";
-
-/** The deployment's trusted composition of provider profile writers. */
-export function dashboardProviderProfileWriteOptions(
-  env: NodeJS.ProcessEnv = process.env,
-): ProviderProfileWriteOptions {
-  return {
-    operatorWorkspaceId: env.ACCOUNT_GATEWAY_OPERATOR_WORKSPACE_ID,
-    personalAccountsEnabled: readPersonalAccountSharingEnabled(env),
-  };
-}
-
-export function dashboardProviderProfiles(
-  prisma: PrismaClient,
-): PrismaWorkspaceProviderProfileRepository {
-  return new PrismaWorkspaceProviderProfileRepository(
-    prisma,
-    dashboardProviderProfileWriteOptions(),
-  );
-}
 
 /** The dashboard's review policy store for one signed-in user. */
 export function dashboardReviewConfigurations(

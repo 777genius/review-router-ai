@@ -135,12 +135,6 @@
     },
     {
       "rule": "fms/deep-import",
-      "from": "account-metadata",
-      "to": "provider-setup",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
       "from": "app",
       "to": "repository",
       "count": 1
@@ -197,7 +191,7 @@
       "rule": "fms/feature-cycle",
       "from": "-",
       "to": "-",
-      "count": 9
+      "count": 6
     },
     {
       "rule": "fms/layer-direction",
@@ -279,12 +273,6 @@
     },
     {
       "rule": "fms/layer-direction",
-      "from": "account-metadata",
-      "to": "provider-setup",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
       "from": "codex-oauth-rotating",
       "to": "provider-setup",
       "count": 5
@@ -360,12 +348,6 @@
       "from": "review-skills",
       "to": "review-skills",
       "count": 2
-    },
-    {
-      "rule": "fms/load-cycle",
-      "from": "account-gateway",
-      "to": "-",
-      "count": 1
     },
     {
       "rule": "fms/not-visible",

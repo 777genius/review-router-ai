@@ -27,10 +27,7 @@ import {
   canDashboardActorMutateRepository,
   type DashboardMutationActor,
 } from "../../../workspace-access/server";
-import {
-  dashboardProviderActor,
-  dashboardProviderProfiles,
-} from "./dashboard-provider-selections";
+import { dashboardProviderActor } from "./dashboard-provider-selections";
 import {
   productionPersonalAccounts,
   loadAccountsBootstrap,
@@ -39,6 +36,7 @@ import {
   gatewaySetupProvidersForProfiles,
   nativeSetupProvidersForProfiles,
 } from "../../../provider-catalog/public";
+import { dashboardProviderProfiles } from "../../../provider-catalog/server";
 
 /** GitHub permission checks one dialog view runs at once. */
 const GITHUB_PERMISSION_CHECK_CONCURRENCY = 5;

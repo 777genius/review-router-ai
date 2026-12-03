@@ -5896,6 +5896,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/account-gateway/application/account-views.ts"
+    },
+    "src/features/provider-catalog/adapters/server/workspace-provider-profiles.ts": {
+      "feature": "provider-catalog",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-catalog/adapters/server/workspace-provider-profiles.ts"
     }
   }
 }

@@ -38,7 +38,6 @@ import {
 import {
   assertDialogSelectableCredential,
   dashboardProviderActor,
-  dashboardProviderProfiles,
   dashboardProviderSelection,
   dashboardRepositoryCapability,
   dashboardSelectionDependencies,
@@ -62,6 +61,7 @@ import {
   type ProviderSetupDenialReason,
 } from "../../application/provider-setup-model";
 import { safeDashboardErrorCode } from "../../../dashboard-mutations/public";
+import { dashboardProviderProfiles } from "../../../provider-catalog/server";
 
 /** Outcome of one repository of a provider assignment. */
 export type ProviderSetupAssignmentResult = Readonly<{
