@@ -1,0 +1,1805 @@
+{
+  "schema": "reviewrouter.web-boundaries-baseline.v1",
+  "entries": [
+    {
+      "rule": "adapters-kind",
+      "from": "memory",
+      "to": "-",
+      "count": 3
+    },
+    {
+      "rule": "adapters-kind",
+      "from": "review-history",
+      "to": "-",
+      "count": 1
+    },
+    {
+      "rule": "adapters-kind",
+      "from": "review-statistics",
+      "to": "-",
+      "count": 1
+    },
+    {
+      "rule": "client-closure",
+      "from": "dashboard-navigation",
+      "to": "source-connections",
+      "count": 1
+    },
+    {
+      "rule": "client-closure",
+      "from": "dashboard-shell",
+      "to": "source-connections",
+      "count": 1
+    },
+    {
+      "rule": "client-closure",
+      "from": "platform:query-scope",
+      "to": "-",
+      "count": 1
+    },
+    {
+      "rule": "client-closure",
+      "from": "provider-setup",
+      "to": "provider-setup",
+      "count": 3
+    },
+    {
+      "rule": "client-closure",
+      "from": "provider-usage",
+      "to": "platform:query-scope",
+      "count": 1
+    },
+    {
+      "rule": "client-closure",
+      "from": "review-statistics",
+      "to": "platform:query-scope",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway",
+      "to": "account-gateway/lifecycle",
+      "count": 7
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway",
+      "to": "account-gateway/limits",
+      "count": 10
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway",
+      "to": "account-gateway/native",
+      "count": 11
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway",
+      "to": "account-gateway/personal",
+      "count": 15
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway",
+      "to": "account-metadata",
+      "count": 10
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway",
+      "to": "dashboard-mutations",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway",
+      "to": "dashboard-navigation",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway",
+      "to": "provider-catalog",
+      "count": 35
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway",
+      "to": "provider-setup",
+      "count": 4
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway",
+      "to": "site-chrome",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway",
+      "to": "workspace-access",
+      "count": 3
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/lifecycle",
+      "to": "account-gateway",
+      "count": 12
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/lifecycle",
+      "to": "account-gateway/limits",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/lifecycle",
+      "to": "account-gateway/personal",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/lifecycle",
+      "to": "account-metadata",
+      "count": 2
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/lifecycle",
+      "to": "dashboard-navigation",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/lifecycle",
+      "to": "workspace-access",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/limits",
+      "to": "account-gateway",
+      "count": 17
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/limits",
+      "to": "account-gateway/personal",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/limits",
+      "to": "account-metadata",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/native",
+      "to": "account-gateway",
+      "count": 14
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/native",
+      "to": "account-gateway/lifecycle",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/native",
+      "to": "provider-catalog",
+      "count": 8
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/personal",
+      "to": "account-gateway",
+      "count": 53
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/personal",
+      "to": "account-gateway/lifecycle",
+      "count": 14
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/personal",
+      "to": "account-gateway/limits",
+      "count": 7
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/personal",
+      "to": "account-gateway/native",
+      "count": 7
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/personal",
+      "to": "account-metadata",
+      "count": 6
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/personal",
+      "to": "dashboard-mutations",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/personal",
+      "to": "dashboard-navigation",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/personal",
+      "to": "provider-catalog",
+      "count": 10
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/personal",
+      "to": "site-chrome",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-gateway/personal",
+      "to": "workspace-access",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "account-metadata",
+      "to": "provider-setup",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "app",
+      "to": "account-gateway",
+      "count": 3
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "app",
+      "to": "auth",
+      "count": 5
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "app",
+      "to": "codex-oauth-rotating",
+      "count": 18
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "app",
+      "to": "context-tools",
+      "count": 4
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "app",
+      "to": "dashboard-mutations",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "app",
+      "to": "dashboard-shell",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "app",
+      "to": "hosted-account-pool",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "app",
+      "to": "marketing",
+      "count": 7
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "app",
+      "to": "memory",
+      "count": 3
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "app",
+      "to": "provider-catalog",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "app",
+      "to": "provider-setup",
+      "count": 5
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "app",
+      "to": "provider-usage",
+      "count": 3
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "app",
+      "to": "repository",
+      "count": 4
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "app",
+      "to": "review-history",
+      "count": 6
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "app",
+      "to": "review-statistics",
+      "count": 2
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "app",
+      "to": "site-chrome",
+      "count": 6
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "app",
+      "to": "site-identity",
+      "count": 29
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "app",
+      "to": "source-connections",
+      "count": 8
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "auth",
+      "to": "dashboard-mutations",
+      "count": 3
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "auth",
+      "to": "provider-catalog",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "auth",
+      "to": "site-identity",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "codex-oauth-rotating",
+      "to": "account-gateway",
+      "count": 2
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "codex-oauth-rotating",
+      "to": "context-tools",
+      "count": 2
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "codex-oauth-rotating",
+      "to": "dashboard-mutations",
+      "count": 16
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "codex-oauth-rotating",
+      "to": "dashboard-navigation",
+      "count": 2
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "codex-oauth-rotating",
+      "to": "hosted-account-pool",
+      "count": 4
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "codex-oauth-rotating",
+      "to": "provider-setup",
+      "count": 10
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "codex-oauth-rotating",
+      "to": "repository",
+      "count": 4
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "codex-oauth-rotating",
+      "to": "workflow-provisioning",
+      "count": 25
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "codex-oauth-rotating",
+      "to": "workspace-access",
+      "count": 12
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "composition",
+      "to": "account-gateway",
+      "count": 9
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "composition",
+      "to": "codex-oauth-rotating",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "composition",
+      "to": "context-tools",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "composition",
+      "to": "dashboard-mutations",
+      "count": 7
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "composition",
+      "to": "dashboard-navigation",
+      "count": 3
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "composition",
+      "to": "dashboard-shell",
+      "count": 2
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "composition",
+      "to": "dashboard-workspace",
+      "count": 2
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "composition",
+      "to": "hosted-account-pool",
+      "count": 2
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "composition",
+      "to": "memory",
+      "count": 5
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "composition",
+      "to": "provider-catalog",
+      "count": 3
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "composition",
+      "to": "provider-setup",
+      "count": 11
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "composition",
+      "to": "provider-usage",
+      "count": 2
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "composition",
+      "to": "repository",
+      "count": 21
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "composition",
+      "to": "review-history",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "composition",
+      "to": "review-skills",
+      "count": 2
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "composition",
+      "to": "review-statistics",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "composition",
+      "to": "site-chrome",
+      "count": 2
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "composition",
+      "to": "source-connections",
+      "count": 7
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "composition",
+      "to": "workflow-provisioning",
+      "count": 2
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "composition",
+      "to": "workspace-access",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "context-tools",
+      "to": "site-chrome",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "context-tools",
+      "to": "workflow-provisioning",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "context-tools",
+      "to": "workspace-access",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "dashboard-navigation",
+      "to": "site-chrome",
+      "count": 3
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "dashboard-navigation",
+      "to": "source-connections",
+      "count": 6
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "dashboard-shell",
+      "to": "dashboard-navigation",
+      "count": 3
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "dashboard-shell",
+      "to": "site-chrome",
+      "count": 2
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "dashboard-shell",
+      "to": "source-connections",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "dashboard-workspace",
+      "to": "dashboard-navigation",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "dashboard-workspace",
+      "to": "provider-catalog",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "dashboard-workspace",
+      "to": "repository",
+      "count": 4
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "dashboard-workspace",
+      "to": "site-chrome",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "dashboard-workspace",
+      "to": "source-connections",
+      "count": 6
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "dashboard-workspace",
+      "to": "workspace-access",
+      "count": 2
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "hosted-account-pool",
+      "to": "dashboard-mutations",
+      "count": 8
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "hosted-account-pool",
+      "to": "dashboard-navigation",
+      "count": 3
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "hosted-account-pool",
+      "to": "dashboard-shell",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "hosted-account-pool",
+      "to": "repository",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "hosted-account-pool",
+      "to": "workspace-access",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "marketing",
+      "to": "provider-catalog",
+      "count": 7
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "marketing",
+      "to": "site-chrome",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "marketing",
+      "to": "site-identity",
+      "count": 8
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "marketing",
+      "to": "source-connections",
+      "count": 5
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "marketing",
+      "to": "workflow-provisioning",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "marketing",
+      "to": "workspace-access",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "memory",
+      "to": "dashboard-mutations",
+      "count": 5
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "memory",
+      "to": "dashboard-navigation",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "memory",
+      "to": "provider-setup",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "memory",
+      "to": "workflow-provisioning",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "memory",
+      "to": "workspace-access",
+      "count": 4
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "provider-catalog",
+      "to": "account-gateway",
+      "count": 4
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "provider-catalog",
+      "to": "provider-setup",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "provider-setup",
+      "to": "account-gateway",
+      "count": 50
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "provider-setup",
+      "to": "context-tools",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "provider-setup",
+      "to": "dashboard-mutations",
+      "count": 16
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "provider-setup",
+      "to": "dashboard-navigation",
+      "count": 4
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "provider-setup",
+      "to": "hosted-account-pool",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "provider-setup",
+      "to": "provider-catalog",
+      "count": 25
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "provider-setup",
+      "to": "repository",
+      "count": 13
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "provider-setup",
+      "to": "workflow-provisioning",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "provider-setup",
+      "to": "workspace-access",
+      "count": 14
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "provider-usage",
+      "to": "dashboard-navigation",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "provider-usage",
+      "to": "workspace-access",
+      "count": 2
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "repository",
+      "to": "auth",
+      "count": 2
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "repository",
+      "to": "context-tools",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "repository",
+      "to": "dashboard-mutations",
+      "count": 29
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "repository",
+      "to": "dashboard-navigation",
+      "count": 5
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "repository",
+      "to": "provider-catalog",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "repository",
+      "to": "provider-setup",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "repository",
+      "to": "site-chrome",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "repository",
+      "to": "site-identity",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "repository",
+      "to": "source-connections",
+      "count": 9
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "repository",
+      "to": "workspace-access",
+      "count": 11
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "review-history",
+      "to": "workspace-access",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "review-skills",
+      "to": "dashboard-mutations",
+      "count": 2
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "review-skills",
+      "to": "repository",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "review-skills",
+      "to": "workspace-access",
+      "count": 4
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "review-statistics",
+      "to": "workspace-access",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "site-chrome",
+      "to": "auth",
+      "count": 3
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "site-chrome",
+      "to": "site-identity",
+      "count": 4
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "source-connections",
+      "to": "auth",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "source-connections",
+      "to": "dashboard-mutations",
+      "count": 2
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "source-connections",
+      "to": "provider-catalog",
+      "count": 1
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "source-connections",
+      "to": "site-identity",
+      "count": 2
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "source-connections",
+      "to": "workflow-provisioning",
+      "count": 3
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "source-connections",
+      "to": "workspace-access",
+      "count": 9
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "workspace-access",
+      "to": "auth",
+      "count": 9
+    },
+    {
+      "rule": "fms/deep-import",
+      "from": "workspace-access",
+      "to": "dashboard-mutations",
+      "count": 2
+    },
+    {
+      "rule": "fms/feature-cycle",
+      "from": "-",
+      "to": "-",
+      "count": 14
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway",
+      "to": "account-gateway",
+      "count": 3
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway",
+      "to": "account-gateway/lifecycle",
+      "count": 6
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway",
+      "to": "account-gateway/limits",
+      "count": 8
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway",
+      "to": "account-gateway/native",
+      "count": 10
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway",
+      "to": "account-gateway/personal",
+      "count": 14
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway",
+      "to": "account-metadata",
+      "count": 10
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway",
+      "to": "dashboard-mutations",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway",
+      "to": "dashboard-navigation",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway",
+      "to": "provider-catalog",
+      "count": 29
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway",
+      "to": "site-chrome",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway",
+      "to": "workspace-access",
+      "count": 3
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/lifecycle",
+      "to": "account-gateway",
+      "count": 9
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/lifecycle",
+      "to": "account-gateway/limits",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/lifecycle",
+      "to": "account-gateway/personal",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/lifecycle",
+      "to": "account-metadata",
+      "count": 2
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/lifecycle",
+      "to": "dashboard-navigation",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/lifecycle",
+      "to": "workspace-access",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/limits",
+      "to": "account-gateway",
+      "count": 11
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/limits",
+      "to": "account-gateway/limits",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/limits",
+      "to": "account-gateway/personal",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/limits",
+      "to": "account-metadata",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/native",
+      "to": "account-gateway",
+      "count": 13
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/native",
+      "to": "account-gateway/lifecycle",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/native",
+      "to": "provider-catalog",
+      "count": 8
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/personal",
+      "to": "account-gateway",
+      "count": 44
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/personal",
+      "to": "account-gateway/lifecycle",
+      "count": 11
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/personal",
+      "to": "account-gateway/limits",
+      "count": 7
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/personal",
+      "to": "account-gateway/native",
+      "count": 7
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/personal",
+      "to": "account-metadata",
+      "count": 5
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/personal",
+      "to": "dashboard-mutations",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/personal",
+      "to": "dashboard-navigation",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/personal",
+      "to": "provider-catalog",
+      "count": 8
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/personal",
+      "to": "site-chrome",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-gateway/personal",
+      "to": "workspace-access",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "account-metadata",
+      "to": "provider-setup",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "auth",
+      "to": "dashboard-mutations",
+      "count": 3
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "auth",
+      "to": "provider-catalog",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "auth",
+      "to": "site-identity",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "codex-oauth-rotating",
+      "to": "account-gateway",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "codex-oauth-rotating",
+      "to": "context-tools",
+      "count": 2
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "codex-oauth-rotating",
+      "to": "dashboard-mutations",
+      "count": 15
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "codex-oauth-rotating",
+      "to": "dashboard-navigation",
+      "count": 2
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "codex-oauth-rotating",
+      "to": "hosted-account-pool",
+      "count": 4
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "codex-oauth-rotating",
+      "to": "provider-setup",
+      "count": 10
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "codex-oauth-rotating",
+      "to": "repository",
+      "count": 4
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "codex-oauth-rotating",
+      "to": "workflow-provisioning",
+      "count": 22
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "codex-oauth-rotating",
+      "to": "workspace-access",
+      "count": 12
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "context-tools",
+      "to": "site-chrome",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "context-tools",
+      "to": "workflow-provisioning",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "context-tools",
+      "to": "workspace-access",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "dashboard-navigation",
+      "to": "site-chrome",
+      "count": 3
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "dashboard-navigation",
+      "to": "source-connections",
+      "count": 6
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "dashboard-shell",
+      "to": "dashboard-navigation",
+      "count": 2
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "dashboard-shell",
+      "to": "site-chrome",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "dashboard-shell",
+      "to": "source-connections",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "dashboard-workspace",
+      "to": "dashboard-navigation",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "dashboard-workspace",
+      "to": "provider-catalog",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "dashboard-workspace",
+      "to": "repository",
+      "count": 4
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "dashboard-workspace",
+      "to": "site-chrome",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "dashboard-workspace",
+      "to": "source-connections",
+      "count": 4
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "dashboard-workspace",
+      "to": "workspace-access",
+      "count": 2
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "hosted-account-pool",
+      "to": "dashboard-mutations",
+      "count": 8
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "hosted-account-pool",
+      "to": "dashboard-navigation",
+      "count": 3
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "hosted-account-pool",
+      "to": "dashboard-shell",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "hosted-account-pool",
+      "to": "hosted-account-pool",
+      "count": 2
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "hosted-account-pool",
+      "to": "repository",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "hosted-account-pool",
+      "to": "workspace-access",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "marketing",
+      "to": "provider-catalog",
+      "count": 7
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "marketing",
+      "to": "site-chrome",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "marketing",
+      "to": "site-identity",
+      "count": 8
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "marketing",
+      "to": "source-connections",
+      "count": 5
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "marketing",
+      "to": "workflow-provisioning",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "marketing",
+      "to": "workspace-access",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "memory",
+      "to": "dashboard-mutations",
+      "count": 5
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "memory",
+      "to": "dashboard-navigation",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "memory",
+      "to": "provider-setup",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "memory",
+      "to": "workflow-provisioning",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "memory",
+      "to": "workspace-access",
+      "count": 4
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "provider-catalog",
+      "to": "account-gateway",
+      "count": 2
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "provider-setup",
+      "to": "account-gateway",
+      "count": 37
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "provider-setup",
+      "to": "context-tools",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "provider-setup",
+      "to": "dashboard-mutations",
+      "count": 15
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "provider-setup",
+      "to": "dashboard-navigation",
+      "count": 4
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "provider-setup",
+      "to": "hosted-account-pool",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "provider-setup",
+      "to": "provider-catalog",
+      "count": 17
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "provider-setup",
+      "to": "repository",
+      "count": 11
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "provider-setup",
+      "to": "workflow-provisioning",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "provider-setup",
+      "to": "workspace-access",
+      "count": 13
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "provider-usage",
+      "to": "dashboard-navigation",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "provider-usage",
+      "to": "provider-usage",
+      "count": 3
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "provider-usage",
+      "to": "workspace-access",
+      "count": 2
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "repository",
+      "to": "auth",
+      "count": 2
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "repository",
+      "to": "codex-oauth-rotating",
+      "count": 3
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "repository",
+      "to": "context-tools",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "repository",
+      "to": "dashboard-mutations",
+      "count": 27
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "repository",
+      "to": "dashboard-navigation",
+      "count": 4
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "repository",
+      "to": "provider-catalog",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "repository",
+      "to": "provider-setup",
+      "count": 2
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "repository",
+      "to": "repository",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "repository",
+      "to": "site-chrome",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "repository",
+      "to": "site-identity",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "repository",
+      "to": "source-connections",
+      "count": 9
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "repository",
+      "to": "workspace-access",
+      "count": 10
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "review-history",
+      "to": "workspace-access",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "review-skills",
+      "to": "dashboard-mutations",
+      "count": 2
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "review-skills",
+      "to": "repository",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "review-skills",
+      "to": "review-skills",
+      "count": 2
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "review-skills",
+      "to": "workspace-access",
+      "count": 4
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "review-statistics",
+      "to": "workspace-access",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "site-chrome",
+      "to": "auth",
+      "count": 3
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "site-chrome",
+      "to": "site-identity",
+      "count": 4
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "source-connections",
+      "to": "auth",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "source-connections",
+      "to": "dashboard-mutations",
+      "count": 2
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "source-connections",
+      "to": "provider-catalog",
+      "count": 1
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "source-connections",
+      "to": "site-identity",
+      "count": 2
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "source-connections",
+      "to": "workflow-provisioning",
+      "count": 3
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "source-connections",
+      "to": "workspace-access",
+      "count": 9
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "workspace-access",
+      "to": "auth",
+      "count": 7
+    },
+    {
+      "rule": "fms/layer-direction",
+      "from": "workspace-access",
+      "to": "dashboard-mutations",
+      "count": 2
+    },
+    {
+      "rule": "fms/load-cycle",
+      "from": "account-gateway",
+      "to": "-",
+      "count": 1
+    },
+    {
+      "rule": "fms/not-visible",
+      "from": "app",
+      "to": "account-gateway/personal",
+      "count": 1
+    },
+    {
+      "rule": "fms/not-visible",
+      "from": "composition",
+      "to": "account-gateway/personal",
+      "count": 1
+    },
+    {
+      "rule": "fms/not-visible",
+      "from": "provider-setup",
+      "to": "account-gateway/personal",
+      "count": 5
+    },
+    {
+      "rule": "fms/use-undeclared",
+      "from": "repository",
+      "to": "codex-oauth-rotating",
+      "count": 3
+    },
+    {
+      "rule": "fms/use-undeclared",
+      "from": "repository",
+      "to": "provider-setup",
+      "count": 2
+    },
+    {
+      "rule": "own-layer",
+      "from": "account-gateway",
+      "to": "account-gateway",
+      "count": 7
+    },
+    {
+      "rule": "own-layer",
+      "from": "account-gateway/lifecycle",
+      "to": "account-gateway/lifecycle",
+      "count": 1
+    },
+    {
+      "rule": "own-layer",
+      "from": "account-gateway/native",
+      "to": "account-gateway/native",
+      "count": 1
+    },
+    {
+      "rule": "own-layer",
+      "from": "account-metadata",
+      "to": "account-metadata",
+      "count": 1
+    },
+    {
+      "rule": "own-layer",
+      "from": "context-tools",
+      "to": "context-tools",
+      "count": 2
+    },
+    {
+      "rule": "own-layer",
+      "from": "hosted-account-pool",
+      "to": "hosted-account-pool",
+      "count": 2
+    },
+    {
+      "rule": "own-layer",
+      "from": "provider-setup",
+      "to": "provider-setup",
+      "count": 3
+    },
+    {
+      "rule": "own-layer",
+      "from": "provider-usage",
+      "to": "provider-usage",
+      "count": 1
+    },
+    {
+      "rule": "own-layer",
+      "from": "repository",
+      "to": "repository",
+      "count": 2
+    },
+    {
+      "rule": "own-layer",
+      "from": "review-history",
+      "to": "review-history",
+      "count": 1
+    },
+    {
+      "rule": "own-layer",
+      "from": "review-skills",
+      "to": "review-skills",
+      "count": 1
+    },
+    {
+      "rule": "own-layer",
+      "from": "review-statistics",
+      "to": "review-statistics",
+      "count": 1
+    },
+    {
+      "rule": "own-layer",
+      "from": "source-connections",
+      "to": "source-connections",
+      "count": 1
+    }
+  ]
+}

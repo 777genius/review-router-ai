@@ -494,7 +494,7 @@
   ],
   "republications": [],
   "enforcement": {
-    "mode": "transition",
+    "mode": "ratchet",
     "featureMap": "apps/web/architecture/feature-map.json",
     "baseline": "apps/web/architecture/web-boundaries.baseline.json",
     "useServerSnapshot": "apps/web/architecture/use-server-exports.json",
