@@ -154,12 +154,6 @@
     {
       "rule": "fms/deep-import",
       "from": "app",
-      "to": "dashboard-shell",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "app",
       "to": "hosted-account-pool",
       "count": 1
     },
@@ -232,12 +226,6 @@
     {
       "rule": "fms/deep-import",
       "from": "composition",
-      "to": "dashboard-shell",
-      "count": 2
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "composition",
       "to": "dashboard-workspace",
       "count": 2
     },
@@ -299,12 +287,6 @@
       "rule": "fms/deep-import",
       "from": "dashboard-shell",
       "to": "source-connections",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "hosted-account-pool",
-      "to": "dashboard-shell",
       "count": 1
     },
     {
@@ -473,12 +455,6 @@
       "rule": "fms/layer-direction",
       "from": "dashboard-shell",
       "to": "source-connections",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "hosted-account-pool",
-      "to": "dashboard-shell",
       "count": 1
     },
     {

@@ -257,8 +257,8 @@ import { Suspense, type ReactNode } from "react";
 import {
   DashboardShell,
   DashboardShellSnapshot,
-} from "../../features/dashboard-shell/interface/components/dashboard-shell";
-import { DashboardSectionLoading } from "../../features/dashboard-shell/interface/components/dashboard-section-loading";
+} from "../../features/dashboard-shell/server";
+import { DashboardSectionLoading } from "../../features/dashboard-shell/ui";
 import {
   selectDashboardWorkspace,
   dashboardWorkspaceUrlKey,

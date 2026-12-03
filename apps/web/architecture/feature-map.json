@@ -5776,6 +5776,18 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/account-gateway/ui.ts"
+    },
+    "src/features/dashboard-shell/server.ts": {
+      "feature": "dashboard-shell",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/dashboard-shell/server.ts"
+    },
+    "src/features/dashboard-shell/ui.ts": {
+      "feature": "dashboard-shell",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/dashboard-shell/ui.ts"
     }
   }
 }
