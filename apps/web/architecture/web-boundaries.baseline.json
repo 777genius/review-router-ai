@@ -202,12 +202,6 @@
     {
       "rule": "fms/deep-import",
       "from": "composition",
-      "to": "review-skills",
-      "count": 2
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "composition",
       "to": "review-statistics",
       "count": 1
     },

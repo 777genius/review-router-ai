@@ -5836,6 +5836,18 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/memory/ui.ts"
+    },
+    "src/features/review-skills/server.ts": {
+      "feature": "review-skills",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/review-skills/server.ts"
+    },
+    "src/features/review-skills/ui.ts": {
+      "feature": "review-skills",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/review-skills/ui.ts"
     }
   }
 }
