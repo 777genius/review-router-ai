@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DashboardWorkspacePage,
   DashboardSectionContent,
+} from "./dashboard-workspace-entry";
+import {
   listDashboardRepositoryAccess,
   WorkspaceCard,
 } from "./dashboard-workspace-page";
@@ -1117,7 +1119,7 @@ describe("dashboard server loading boundaries", () => {
   it("shares one persistent route layout across dashboard and Accounts while keeping previews outside it", () => {
     const route = (path: string) => new URL(path, import.meta.url);
     const workspacePageSource = readFileSync(
-      route("./dashboard-workspace-page.tsx"),
+      route("./dashboard-workspace-entry.tsx"),
       "utf8",
     );
     expect(

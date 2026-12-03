@@ -6490,6 +6490,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/provider-setup/interface/components/provider-setup-dialog-shell.tsx"
+    },
+    "src/composition/dashboard-workspace/dashboard-workspace-entry.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/dashboard-workspace-entry.tsx"
     }
   }
 }
