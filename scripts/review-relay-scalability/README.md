@@ -56,7 +56,7 @@ pnpm review-relay:capacity:e2e
 ```
 
 Long runs require complete, drained baselines from clean matching source,
-Action inputs, PG version and admission mode:
+Action inputs, Node/PG versions and admission mode:
 
 ```sh
 REVIEW_ROUTER_RELAY_LOAD_MODE=steady \
@@ -71,6 +71,10 @@ after warm-up, five minutes at 2x and 15 minutes plus 400 ms at 0.5x, preserving
 the same relay and original work. Long modes use the ordinary 2-second profile,
 bound the schedule to 4,096 originals and do not compress time. A batch rate is
 a measured lower bound, not a maximum sustainable rate.
+
+The overload gate checks generator lag separately for the high-arrival and
+recovery phases; each p95 must remain within two 200 ms worker ticks. Inspect
+actual arrival timestamps and phase counts before interpreting pressure or drain.
 
 ## Evidence
 
@@ -91,3 +95,8 @@ pre-workflow intent/runner queue, DB pool wait, subscription capacity and real
 Native physical custody are explicitly unmeasured. Existing joined Native E2E
 qualifies custody separately. See the [plan](../../ai-docs/plans/2026-12-03-review-relay-scalability.md)
 for the conditional admission-queue decision.
+
+The [recorded qualification](../../ai-docs/deployments/2026-12-03-review-relay-scalability.md)
+preserves successful, failed, interrupted and unexecuted cases. Its frozen-source
+reports remain historical when the runner or candidate changes; generate new
+matching baselines for subsequent long runs.
