@@ -1665,7 +1665,7 @@
       "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-connect-wizard.tsx"
     },
     "app/setup/gitlab/page.tsx": {
-      "feature": "repository",
+      "feature": "source-connections",
       "sub": null,
       "kind": "route",
       "target": "app/setup/gitlab/page.tsx"
@@ -2350,6 +2350,24 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/source-connections/application/source-installation-copy.ts"
+    },
+    "src/features/source-connections/interface/components/connections-page.tsx": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/interface/components/connections-page.tsx"
+    },
+    "src/features/source-connections/interface/components/disconnect-page.tsx": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/interface/components/disconnect-page.tsx"
+    },
+    "src/features/source-connections/interface/components/setup/gitlab/gitlab-setup-page.tsx": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-setup-page.tsx"
     },
     "src/private-query-scope.ts": {
       "feature": "platform:query-scope",
