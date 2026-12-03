@@ -1,4 +1,4 @@
-import { workflowSetupOutcomePresentation } from "./dashboard-copy";
+import { workflowSetupOutcomePresentation } from "../../src/features/dashboard-mutations/application/dashboard-error-copy";
 import { inspectConfiguredRuntimeMigrationTarget } from "../../src/features/workflow-provisioning/adapters/server/workflow-provisioning/approved-codex-runtime-migration-ref";
 import { savedProviderIdentity } from "../../src/features/account-gateway/adapters/server/provider-identity";
 import { randomUUID } from "node:crypto";
@@ -231,19 +231,23 @@ import {
   RepositorySessionSourceSelector,
 } from "../../src/features/hosted-account-pool/interface/components/hosted-pool-settings";
 import { loadHostedPoolDashboardView } from "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard";
+import { buildInstallationSettingsUrl } from "../../src/features/source-connections/application/source-installation-copy";
+import { dashboardErrorText } from "../../src/features/dashboard-mutations/application/dashboard-error-copy";
 import {
-  buildInstallationSettingsUrl,
-  dashboardErrorText,
   dashboardNoticeText,
   dashboardNoticeTitle,
   dashboardNoticeTone,
-  isProviderSecretCheckError,
+} from "../../src/features/dashboard-mutations/application/dashboard-notice-copy";
+import { isProviderSecretCheckError } from "../../src/features/provider-setup/application/provider-secret-check-errors";
+import {
   isSetupRecoveryIssue,
-  repositoryAccessPresentation,
-  repositoryAccessErrorPresentation,
   repositoryWorkflowUpdateCopy,
   repositoryWorkflowVerificationCopy,
-} from "./dashboard-copy";
+} from "../../src/features/repository/application/repository-setup-copy";
+import {
+  repositoryAccessPresentation,
+  repositoryAccessErrorPresentation,
+} from "../../src/features/dashboard-mutations/application/dashboard-repository-access-copy";
 import {
   SourceProviderLabel,
   SourceProviderLogo,

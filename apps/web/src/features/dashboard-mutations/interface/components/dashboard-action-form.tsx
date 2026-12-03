@@ -1,11 +1,11 @@
 "use client";
 
-import { workflowSetupOutcomePresentation } from "../../../../../app/dashboard/dashboard-copy";
+import { workflowSetupOutcomePresentation } from "../../application/dashboard-error-copy";
 
 import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ActionToast } from "./action-toast";
-import { repositoryAccessErrorPresentation } from "../../../../../app/dashboard/dashboard-copy";
+import { repositoryAccessErrorPresentation } from "../../application/dashboard-repository-access-copy";
 
 export type DashboardActionFormAction = (
   formData: FormData,

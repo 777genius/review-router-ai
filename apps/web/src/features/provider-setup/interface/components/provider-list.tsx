@@ -47,7 +47,7 @@ import type {
 } from "../../../account-gateway/adapters/server/account-gateway-accounts";
 import { getGatewaySetupAccounts } from "../../adapters/server/dashboard-provider-setup-readiness";
 import type { GatewayAgentProfileOption } from "../../../account-gateway/adapters/server/gateway-agent-profile-options";
-import { dashboardErrorText } from "../../../../../app/dashboard/dashboard-copy";
+import { dashboardErrorText } from "../../../dashboard-mutations/application/dashboard-error-copy";
 import { useGatewayModelAccounts } from "../../../account-gateway/interface/components/gateway-model-account-options";
 import { GatewayModelCatalogStatus } from "../../../account-gateway/interface/components/gateway-model-catalog-status";
 import { GatewayConnectionTest } from "../../../account-gateway/interface/components/gateway-connection-test";

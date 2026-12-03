@@ -8,11 +8,11 @@ import {
   type DashboardWorkspace,
 } from "../../../source-connections/adapters/server/dashboard-workspace-model";
 import { dashboardSectionHref } from "../../../dashboard-navigation/application/dashboard-section";
+import { buildInstallationSettingsUrl } from "../../../source-connections/application/source-installation-copy";
 import {
-  buildInstallationSettingsUrl,
   orgRulesetErrorText,
   orgRulesetStatusTone,
-} from "../../../../../app/dashboard/dashboard-copy";
+} from "../../application/org-ruleset-copy";
 import { safeGitHubDashboardLink } from "../../adapters/server/safe-dashboard-link";
 import { DashboardActionForm } from "../../../dashboard-mutations/interface/components/dashboard-action-form";
 import { enableOrgRulesetWorkflowClientAction } from "../../../../../app/dashboard/actions";

@@ -1,4 +1,4 @@
-import { isMemoryError } from "../../../../app/dashboard/dashboard-copy";
+import { isMemoryError } from "./memory-error-codes";
 
 export type DashboardSection =
   | "repositories"

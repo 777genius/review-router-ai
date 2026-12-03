@@ -106,7 +106,6 @@
   },
   "splitHubs": [
     "app/dashboard/actions.ts",
-    "app/dashboard/dashboard-copy.ts",
     "app/dashboard/dashboard-workspace-page.tsx"
   ],
   "resolutions": [
@@ -134,6 +133,11 @@
       "edge": "account-gateway/limits -> personal (account-limits-actions -> personal-account-composition)",
       "phase": 3,
       "action": "narrow port from core instead of personal composition"
+    },
+    {
+      "edge": "dashboard-mutations (dashboard-error-copy.ts, dashboard-action-form.tsx) -> repository/application/dashboard-repository-access-copy.ts",
+      "phase": "1b",
+      "action": "move dashboard-repository-access-copy.ts into dashboard-mutations: the dashboard-copy hub was its only importer, and the dashboard error copy for repository_access_* codes needs it"
     }
   ],
   "entries": {
@@ -700,12 +704,6 @@
       "kind": "module",
       "target": "src/features/dashboard-shell/interface/components/dashboard-collapsible-shell.tsx"
     },
-    "app/dashboard/dashboard-copy.ts": {
-      "feature": "SPLIT",
-      "sub": null,
-      "kind": "split-hub",
-      "target": null
-    },
     "app/dashboard/dashboard-error-codes.ts": {
       "feature": "dashboard-mutations",
       "sub": null,
@@ -731,10 +729,10 @@
       "target": "src/features/repository/interface/components/dashboard-org-ruleset-card.tsx"
     },
     "app/dashboard/dashboard-repository-access-copy.ts": {
-      "feature": "repository",
+      "feature": "dashboard-mutations",
       "sub": null,
       "kind": "module",
-      "target": "src/features/repository/application/dashboard-repository-access-copy.ts"
+      "target": "src/features/dashboard-mutations/application/dashboard-repository-access-copy.ts"
     },
     "app/dashboard/dashboard-section-loading.tsx": {
       "feature": "dashboard-shell",
@@ -1884,11 +1882,35 @@
       "kind": "module",
       "target": "src/features/provider-catalog/application/subscription-profiles.ts"
     },
+    "src/features/auth/application/csv-env.ts": {
+      "feature": "auth",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/auth/application/csv-env.ts"
+    },
     "src/features/context-tools/mcp-catalog.ts": {
       "feature": "context-tools",
       "sub": null,
       "kind": "module",
       "target": "src/features/context-tools/application/mcp-catalog.ts"
+    },
+    "src/features/dashboard-mutations/application/dashboard-error-copy.ts": {
+      "feature": "dashboard-mutations",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/dashboard-mutations/application/dashboard-error-copy.ts"
+    },
+    "src/features/dashboard-mutations/application/dashboard-notice-copy.ts": {
+      "feature": "dashboard-mutations",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/dashboard-mutations/application/dashboard-notice-copy.ts"
+    },
+    "src/features/dashboard-navigation/application/memory-error-codes.ts": {
+      "feature": "dashboard-navigation",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/dashboard-navigation/application/memory-error-codes.ts"
     },
     "src/features/memory/adapters/memory-dashboard-api.ts": {
       "feature": "memory",
@@ -1950,6 +1972,12 @@
       "kind": "module",
       "target": "src/features/provider-catalog/application/api-key-storage.ts"
     },
+    "src/features/provider-setup/application/provider-secret-check-errors.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/application/provider-secret-check-errors.ts"
+    },
     "src/features/provider-setup/domain/daily-request-limit.ts": {
       "feature": "provider-setup",
       "sub": null,
@@ -1997,6 +2025,18 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/repository/application/repository-setup-state.ts"
+    },
+    "src/features/repository/application/org-ruleset-copy.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/application/org-ruleset-copy.ts"
+    },
+    "src/features/repository/application/repository-setup-copy.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/application/repository-setup-copy.ts"
     },
     "src/features/review-history/adapters/history-api.ts": {
       "feature": "review-history",
@@ -2165,6 +2205,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/review-statistics/interface/statistics-view.tsx"
+    },
+    "src/features/source-connections/application/source-installation-copy.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/application/source-installation-copy.ts"
     },
     "src/private-query-scope.ts": {
       "feature": "platform:query-scope",
@@ -3372,13 +3418,6 @@
       "target": "src/features/dashboard-shell/interface/components/dashboard-collapsible-shell.test.tsx",
       "testHow": "stem"
     },
-    "app/dashboard/dashboard-copy.test.ts": {
-      "feature": "SPLIT",
-      "sub": null,
-      "kind": "test",
-      "target": null,
-      "testHow": "stem"
-    },
     "app/dashboard/dashboard-error-codes.test.ts": {
       "feature": "dashboard-mutations",
       "sub": null,
@@ -3951,6 +3990,20 @@
       "sub": null,
       "kind": "test",
       "target": "src/features/provider-catalog/application/review-reasoning-capabilities.test.ts",
+      "testHow": "stem"
+    },
+    "src/features/dashboard-mutations/application/dashboard-error-copy.test.ts": {
+      "feature": "dashboard-mutations",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/dashboard-mutations/application/dashboard-error-copy.test.ts",
+      "testHow": "stem"
+    },
+    "src/features/dashboard-mutations/application/dashboard-repository-access-copy.test.ts": {
+      "feature": "dashboard-mutations",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/dashboard-mutations/application/dashboard-repository-access-copy.test.ts",
       "testHow": "stem"
     },
     "src/features/memory/adapters/memory-dashboard-cache.test.ts": {

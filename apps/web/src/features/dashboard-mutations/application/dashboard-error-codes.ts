@@ -1,4 +1,4 @@
-import { hasDedicatedDashboardErrorCopy } from "../../../../app/dashboard/dashboard-copy";
+import { hasDedicatedDashboardErrorCopy } from "./dashboard-error-copy";
 
 export function safeDashboardErrorCode(error: unknown): string {
   const message = error instanceof Error ? error.message : "unknown_error";

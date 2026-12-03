@@ -6,7 +6,7 @@ import {
   SourceProviderLogo,
 } from "../../../provider-catalog/interface/components/source-provider-logo";
 import { dashboardSectionHref } from "../../../dashboard-navigation/application/dashboard-section";
-import { formatAccountTypeLabel } from "../../../../../app/dashboard/dashboard-copy";
+import { formatAccountTypeLabel } from "../../../source-connections/application/source-installation-copy";
 import { latestInstallationPerAccount } from "../../../source-connections/adapters/server/dashboard-workspace-model";
 import { RepositoryScanRequestForm } from "../../../repository/interface/components/repository-scan-status";
 import type { repositoryScanKey } from "../../../repository/adapters/outbound-http/repository-scan-api";

@@ -13,13 +13,15 @@ import {
 } from "./repository-setup-action-button";
 import {
   dashboardErrorText as sharedDashboardErrorText,
-  dashboardNoticeText,
-  repositoryAccessErrorPresentation,
+  workflowSetupOutcomePresentation,
+} from "../../../dashboard-mutations/application/dashboard-error-copy";
+import { dashboardNoticeText } from "../../../dashboard-mutations/application/dashboard-notice-copy";
+import { repositoryAccessErrorPresentation } from "../../../dashboard-mutations/application/dashboard-repository-access-copy";
+import {
   repositorySetupProgressSummary,
   repositoryWorkflowUpdateCopy,
   repositoryWorkflowVerificationCopy,
-  workflowSetupOutcomePresentation,
-} from "../../../../../app/dashboard/dashboard-copy";
+} from "../../application/repository-setup-copy";
 import {
   providerSetupConfirmedEventName,
   refreshAfterSetupEvent,

@@ -36,7 +36,7 @@ import {
   GatewayBindingStatus,
 } from "./gateway-account-status";
 import { getGatewaySetupAccounts } from "../../adapters/server/dashboard-provider-setup-readiness";
-import { dashboardErrorText } from "../../../../../app/dashboard/dashboard-copy";
+import { dashboardErrorText } from "../../../dashboard-mutations/application/dashboard-error-copy";
 import { GatewayAccountLoadMore } from "./gateway-account-load-more";
 import { GatewayReviewerRowStatus } from "./gateway-reviewer-row-status";
 import { DailyLimitNotice } from "./daily-limit-notice";
