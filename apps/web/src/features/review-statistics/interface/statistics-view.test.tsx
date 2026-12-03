@@ -23,7 +23,10 @@ import {
   statisticsReportKey,
   statisticsScopeKey,
 } from "../adapters/statistics-api";
-import { issueFixture, statisticsFixture } from "../statistics.test-fixtures";
+import {
+  issueFixture,
+  statisticsFixture,
+} from "../application/statistics.test-fixtures";
 const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("../adapters/statistics-api", async () => ({

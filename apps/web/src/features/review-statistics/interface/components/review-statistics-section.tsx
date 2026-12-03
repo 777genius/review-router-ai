@@ -3,19 +3,19 @@ import { unstable_rethrow } from "next/navigation";
 import {
   loadStatisticsReport,
   statisticsErrorStatus,
-} from "../../src/server/review-statistics";
-import { StatisticsView } from "../../src/features/review-statistics/interface/statistics-view";
+} from "../../adapters/server/review-statistics";
+import { StatisticsView } from "../statistics-view";
 import {
   StatisticsInvalidFilters,
   StatisticsFilterRecovery,
-} from "../../src/features/review-statistics/interface/statistics-filter-controls";
+} from "../statistics-filter-controls";
 import {
   statisticsFilterFromUrl,
   statisticsActivityMetricFromUrl,
   statisticsSearchParams,
-} from "../../src/features/review-statistics/application/statistics-url";
-import { StatisticsRetry } from "../../src/features/review-statistics/interface/statistics-retry";
-import styles from "../../src/features/review-statistics/interface/statistics.module.css";
+} from "../../application/statistics-url";
+import { StatisticsRetry } from "../statistics-retry";
+import styles from "../statistics.module.css";
 export async function ReviewStatisticsSection({
   workspaceId,
   params = {},

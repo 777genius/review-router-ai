@@ -3,7 +3,7 @@ import {
   loadStatisticsReport,
   readStatisticsFilter,
   statisticsErrorStatus,
-} from "../../../../src/server/review-statistics";
+} from "../../../../src/features/review-statistics/adapters/server/review-statistics";
 export const dynamic = "force-dynamic";
 const headers = { "cache-control": "private, no-store" };
 export async function GET(request: NextRequest) {

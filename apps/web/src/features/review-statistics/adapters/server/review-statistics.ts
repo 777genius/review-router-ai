@@ -1,4 +1,4 @@
-import { timeAnalyticsRead } from "../platform/read-timing/analytics-read-timing";
+import { timeAnalyticsRead } from "../../../../platform/read-timing/analytics-read-timing";
 import {
   StatisticsAccessError,
   StatisticsValidationError,
@@ -11,9 +11,9 @@ import { createReviewHistoryFeature } from "@reviewrouter/features-review-histor
 import type {
   StatisticsIssuesResponse,
   StatisticsIssueView,
-} from "../features/review-statistics/application/statistics-model";
-import { getDashboardSignedInActor } from "../features/workspace-access/adapters/server/dashboard-mutations";
-import { getPrisma } from "../platform/database/prisma";
+} from "../../application/statistics-model";
+import { getDashboardSignedInActor } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { getPrisma } from "../../../../platform/database/prisma";
 
 export class StatisticsSignInRequiredError extends Error {
   constructor() {

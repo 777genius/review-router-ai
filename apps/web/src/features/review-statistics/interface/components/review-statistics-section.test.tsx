@@ -3,12 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { StatisticsAccessError } from "@reviewrouter/features-review-statistics";
 import { redirect } from "next/navigation";
 import { DynamicServerError } from "next/dist/client/components/hooks-server-context";
-import { statisticsFixture } from "../../src/features/review-statistics/statistics.test-fixtures";
+import { statisticsFixture } from "../../application/statistics.test-fixtures";
 const mocks = vi.hoisted(() => ({ load: vi.fn(), refresh: vi.fn() }));
-vi.mock("../../src/server/review-statistics", async () => ({
+vi.mock("../../adapters/server/review-statistics", async () => ({
   ...(await vi.importActual<
-    typeof import("../../src/server/review-statistics")
-  >("../../src/server/review-statistics")),
+    typeof import("../../adapters/server/review-statistics")
+  >("../../adapters/server/review-statistics")),
   loadStatisticsReport: mocks.load,
 }));
 vi.mock("next/navigation", async (importOriginal) => ({

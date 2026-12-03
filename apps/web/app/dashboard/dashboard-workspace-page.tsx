@@ -7,7 +7,7 @@ import {
   type DashboardRuntimeReleases,
 } from "../../src/features/workflow-provisioning/adapters/server/review-runtime-readiness";
 import { createPrismaReviewRunControlRepositories } from "@reviewrouter/features-review-run-control/composition";
-import { ReviewStatisticsSection } from "./review-statistics-section";
+import { ReviewStatisticsSection } from "../../src/features/review-statistics/interface/components/review-statistics-section";
 import { ReviewHistorySection } from "./review-history-section";
 import { ReviewSkillsSection } from "../../src/features/review-skills/interface/components/review-skills-section";
 import { RepositorySkillsDialog } from "../../src/features/review-skills/interface/components/repository-skills-dialog";

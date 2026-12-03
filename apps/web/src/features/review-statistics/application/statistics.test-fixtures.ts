@@ -3,7 +3,7 @@ import {
   StatisticsSeverity,
   type StatisticsReport,
 } from "@reviewrouter/features-review-statistics";
-import type { StatisticsIssueView } from "./application/statistics-model";
+import type { StatisticsIssueView } from "./statistics-model";
 export const statisticsFixture = (): StatisticsReport => ({
   period: {
     from: "2026-09-24T00:00:00.000Z",

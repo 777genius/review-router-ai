@@ -22,9 +22,10 @@ on:
       - "!apps/web/src/features/provider-usage/adapters/outbound-http/**"
       - "!apps/web/src/features/provider-usage/application/**"
       - "!apps/web/src/features/provider-usage/interface/**"
-      - "!apps/web/app/dashboard/review-statistics-*"
+      - "!apps/web/src/features/review-statistics/interface/components/**"
       - "!apps/web/app/api/dashboard/provider-usage/**"
       - "!apps/web/app/api/dashboard/review-statistics/**"
+      - "!apps/web/src/features/review-statistics/application/history-access.test.ts"
       - packages/ui/**
       - scripts/memory-ui-e2e/**
       - apps/api/**
@@ -70,9 +71,10 @@ on:
       - "!apps/web/src/features/provider-usage/adapters/outbound-http/**"
       - "!apps/web/src/features/provider-usage/application/**"
       - "!apps/web/src/features/provider-usage/interface/**"
-      - "!apps/web/app/dashboard/review-statistics-*"
+      - "!apps/web/src/features/review-statistics/interface/components/**"
       - "!apps/web/app/api/dashboard/provider-usage/**"
       - "!apps/web/app/api/dashboard/review-statistics/**"
+      - "!apps/web/src/features/review-statistics/application/history-access.test.ts"
       - packages/ui/**
       - scripts/memory-ui-e2e/**
       - apps/api/**

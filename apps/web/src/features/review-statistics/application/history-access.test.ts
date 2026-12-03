@@ -2,13 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { HistoryAccessError } from "@reviewrouter/features-review-history/contracts";
 const mocks = vi.hoisted(() => ({ issues: vi.fn(), resolve: vi.fn() }));
-vi.mock(
-  "../../../../src/features/workspace-access/adapters/server/dashboard-mutations",
-  () => ({
-    getDashboardSignedInActor: async () => ({ userId: "authorized-actor" }),
-  }),
-);
-vi.mock("../../../../src/platform/database/prisma", () => ({
+vi.mock("../../workspace-access/adapters/server/dashboard-mutations", () => ({
+  getDashboardSignedInActor: async () => ({ userId: "authorized-actor" }),
+}));
+vi.mock("../../../platform/database/prisma", () => ({
   getPrisma: () => ({ marker: "test-database" }),
 }));
 vi.mock("@reviewrouter/features-review-statistics/composition", () => ({
@@ -21,7 +18,7 @@ vi.mock("@reviewrouter/features-review-history/composition", () => ({
     reader: { resolvePullRequests: mocks.resolve },
   }),
 }));
-import { GET } from "./issues/route";
+import { GET } from "../../../../app/api/dashboard/review-statistics/issues/route";
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.issues.mockResolvedValue({ items: [], nextCursor: null });
