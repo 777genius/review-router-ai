@@ -28,7 +28,7 @@ export { ProviderSetupDialog } from "./interface/components/provider-setup-dialo
 export type {
   ProviderSetupDialogTarget,
   ProviderSetupRepositoryContext,
-} from "./interface/components/provider-setup-dialog";
+} from "./application/provider-setup-target";
 export { BulkProviderSetupAction } from "./interface/components/repository-selection";
 export {
   assertRepositoryVisibleToGitHubApp,

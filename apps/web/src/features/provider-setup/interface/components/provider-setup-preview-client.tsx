@@ -18,10 +18,8 @@ import {
 } from "../../../repository/ui";
 import { ProviderLine, type ProviderLineSummary } from "./provider-line";
 import { providerSetupQueryKeys } from "../../adapters/outbound-http/provider-setup-api";
-import {
-  ProviderSetupDialog,
-  type ProviderSetupRepositoryContext,
-} from "./provider-setup-dialog";
+import { ProviderSetupDialog } from "./provider-setup-dialog";
+import type { ProviderSetupRepositoryContext } from "../../application/provider-setup-target";
 import { BulkProviderSetupAction } from "./repository-selection";
 import type {
   AccountsPage,

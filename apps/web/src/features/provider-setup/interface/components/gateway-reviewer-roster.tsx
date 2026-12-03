@@ -39,7 +39,7 @@ import {
   providerSelectionSettingsNeedCorrection,
 } from "./provider-model-fields";
 import { saveProviderRoster } from "../../adapters/outbound-http/provider-setup-api";
-import type { ProviderSetupDialogTarget } from "./provider-setup-dialog";
+import type { ProviderSetupDialogTarget } from "../../application/provider-setup-target";
 import type {
   AccountsPage,
   AccountsResult,

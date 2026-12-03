@@ -6274,6 +6274,42 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/provider-usage/interface/components/provider-usage-values.tsx"
+    },
+    "src/features/provider-setup/application/provider-setup-target.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/application/provider-setup-target.ts"
+    },
+    "src/features/provider-setup/application/provider-choice-model.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/application/provider-choice-model.ts"
+    },
+    "src/features/provider-setup/application/provider-setup-dialog-copy.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/application/provider-setup-dialog-copy.ts"
+    },
+    "src/features/provider-setup/interface/components/provider-setup-results.tsx": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/interface/components/provider-setup-results.tsx"
+    },
+    "src/features/provider-setup/interface/components/provider-credential-step.tsx": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/interface/components/provider-credential-step.tsx"
+    },
+    "src/features/provider-setup/interface/components/provider-profile-card.tsx": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/interface/components/provider-profile-card.tsx"
     }
   }
 }

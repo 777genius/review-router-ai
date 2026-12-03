@@ -6,13 +6,9 @@ import {
   useMemo,
   useRef,
   useState,
-  type MouseEvent,
   type ReactNode,
 } from "react";
-import type {
-  ProviderApiKeyRepositoryResult,
-  ProviderSecretSetupGuidance,
-} from "@reviewrouter/features-provider-setup";
+import type { ProviderApiKeyRepositoryResult } from "@reviewrouter/features-provider-setup";
 import {
   getDefaultProviderConfigForAuthMode,
   providerKindForAuthMode,
@@ -38,7 +34,6 @@ import {
   TextField,
 } from "@reviewrouter/ui";
 import type { ProviderCredentialKind } from "@reviewrouter/features-review-config/workspace-provider-profile";
-import type { UserCiSecretAuthMode } from "@reviewrouter/features-review-config/workspace-provider-profile";
 import {
   apiKeySetupHref,
   consumeApiKeySetupIntent,
@@ -71,11 +66,8 @@ import { GatewayAccountLoadMore } from "./gateway-account-load-more";
 import {
   credentialStepLabel,
   credentialStepOf,
-  providerSetupDenialText,
   repositoryCountLabel,
   sourceTitle,
-  type CredentialStepKind,
-  type ProviderProfileOption,
   type ProviderSelectionSettings,
   type ProviderSetupDecision,
   type ProviderSetupView,
@@ -107,12 +99,6 @@ import {
 } from "./gateway-account-status";
 import type { ProviderSetupAssignmentResult } from "../../application/provider-setup-action-results";
 import {
-  CiSecretDelivery,
-  ManagedKeyDelivery,
-} from "./provider-credential-delivery";
-import type { OrganizationSecretPolicy } from "../../application/credential-delivery-model";
-import { RotatingProviderDelivery } from "./rotating-provider-delivery";
-import {
   defaultProviderSelectionSettings,
   fitProviderSelectionSettings,
   providerSelectionSettingsNeedCorrection,
@@ -126,34 +112,35 @@ import {
   useProviderSetupCompletion,
   useProviderSetupView,
 } from "../../adapters/outbound-http/provider-setup-api";
-
-/** Server-rendered facts of one repository the dialog may need offline. */
-export type ProviderSetupRepositoryContext = Readonly<{
-  id: string;
-  fullName: string;
-  visibility: string;
-  /** Write access, needed to add or confirm its credentials. */
-  canManageCredentials: boolean;
-  /** The provider it reviews with now; null when none applies. */
-  effective: Readonly<{
-    authMode: ProviderAuthMode;
-    credentialKind: ProviderCredentialKind;
-  }> | null;
-  secretGuidance: Readonly<
-    Partial<Record<UserCiSecretAuthMode, ProviderSecretSetupGuidance>>
-  > | null;
-  organizationLogin: string | null;
-  organizationSecretPolicy: OrganizationSecretPolicy | null;
-  rotatingEnabled: boolean;
-}>;
-
-export type ProviderSetupDialogTarget =
-  | Readonly<{ kind: "workspace" }>
-  | Readonly<{ kind: "repository"; repository: ProviderSetupRepositoryContext }>
-  | Readonly<{
-      kind: "repositories";
-      repositories: readonly Readonly<{ id: string; fullName: string }>[];
-    }>;
+import {
+  type ProviderSetupDialogTarget,
+  repositoryIds,
+} from "../../application/provider-setup-target";
+import {
+  type Choice,
+  type DraftProvider,
+  newProviderChoice,
+  defaultChoice,
+  type SaveOutcome,
+  credentialRequest,
+  firstAllowedSource,
+  selectionSettings,
+  sameSettings,
+} from "../../application/provider-choice-model";
+import {
+  sourceDescription,
+  deniedText,
+  actionErrorText,
+  assignmentText,
+  viewErrorText,
+} from "../../application/provider-setup-dialog-copy";
+import {
+  WorkspaceSaveResult,
+  refreshCurrentSetupPage,
+  AssignmentResults,
+} from "./provider-setup-results";
+import { CredentialStep } from "./provider-credential-step";
+import { ProfileCard } from "./provider-profile-card";
 
 export type ProviderSetupDialogProps = Readonly<{
   workspaceId: string;
@@ -186,20 +173,6 @@ export type ProviderSetupDialogProps = Readonly<{
   initialIntent?: ApiKeySetupIntent | undefined;
   initiallyOpen?: boolean;
 }>;
-
-type Choice =
-  | Readonly<{ kind: "default" }>
-  | Readonly<{ kind: "profile"; profileId: string }>
-  | Readonly<{ kind: "new"; source: ProviderSourceKey | null }>;
-
-type DraftProvider = Readonly<{
-  model: string;
-  bindingId: string;
-  apiKey: string;
-}>;
-
-const newProviderChoice = "__new__";
-const defaultChoice = "__default__";
 
 /**
  * The single place to choose a review provider: for the workspace default,
@@ -625,77 +598,6 @@ function ProviderSetupDialogBody({
   );
 }
 
-function WorkspaceSaveResult({
-  workspaceId,
-  madeDefault,
-  onDone,
-}: {
-  readonly workspaceId: string;
-  readonly madeDefault: boolean;
-  readonly onDone: () => void;
-}): React.ReactElement {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    // Let the dialog's queued opening autofocus run before focusing the result.
-    const frame = requestAnimationFrame(() => heading.current?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, []);
-  return (
-    <section className="grid gap-4" aria-label="Provider saved">
-      <div className="grid gap-2">
-        <h3
-          ref={heading}
-          tabIndex={-1}
-          className="text-base font-semibold text-cyan-50"
-        >
-          {madeDefault ? "Workspace default saved" : "Provider saved"}
-        </h3>
-        <p className="text-sm leading-6 text-slate-300">
-          {madeDefault
-            ? "Repositories without a provider of their own now inherit this choice."
-            : "Choose this provider from a repository's setup when you want to use it."}{" "}
-          Each repository still needs its workflow and connection ready before
-          reviews can run.
-        </p>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <LinkButton
-          href={dashboardSectionHref("repositories", workspaceId)}
-          size="sm"
-          onClick={refreshCurrentSetupPage}
-        >
-          Finish repository setup
-        </LinkButton>
-        <Button type="button" variant="outline" size="sm" onClick={onDone}>
-          Done
-        </Button>
-      </div>
-    </section>
-  );
-}
-
-/** A return to the current repository must also close the modal and reread setup. */
-function refreshCurrentSetupPage(event: MouseEvent<HTMLAnchorElement>): void {
-  if (
-    event.defaultPrevented ||
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey
-  )
-    return;
-  const target = new URL(event.currentTarget.href);
-  if (
-    target.origin === window.location.origin &&
-    target.pathname === window.location.pathname &&
-    target.search === window.location.search
-  ) {
-    event.preventDefault();
-    window.location.reload();
-  }
-}
-
 /** One of the dialog's two steps; the current one carries `aria-current`. */
 function StepButton({
   current,
@@ -725,21 +627,6 @@ function StepButton({
     </button>
   );
 }
-
-type SaveOutcome =
-  | Readonly<{
-      kind: "repository";
-      provider: Readonly<{
-        authMode: ProviderAuthMode;
-        credentialKind: ProviderCredentialKind;
-      }> | null;
-    }>
-  | Readonly<{ kind: "workspace"; madeDefault: boolean }>
-  | Readonly<{
-      kind: "results";
-      results: readonly ProviderSetupAssignmentResult[];
-      deliveryResults?: readonly ProviderApiKeyRepositoryResult[];
-    }>;
 
 function ProviderChoiceStep({
   workspaceId,
@@ -2260,54 +2147,6 @@ function ProviderChoiceStep({
   );
 }
 
-function ProfileCard({
-  option,
-  inUse,
-  bulk,
-  total,
-  disabledReason,
-}: {
-  readonly option: ProviderProfileOption;
-  readonly inUse: boolean;
-  readonly bulk: boolean;
-  readonly total: number;
-  readonly disabledReason: string | undefined;
-}): React.ReactElement {
-  return (
-    <RadioCard
-      value={option.id}
-      icon={
-        <ProviderAuthLogoFrame
-          authMode={option.authMode}
-          providerId={option.providerId}
-        />
-      }
-      title={option.label}
-      description={
-        bulk && option.refusedRepositoryCount > 0
-          ? `${sourceTitle(option.credentialKind, option.authMode)} · ${option.model}. Not allowed in ${option.refusedRepositoryCount} of ${repositoryCountLabel(total)}.`
-          : `${sourceTitle(option.credentialKind, option.authMode)} · ${option.model}`
-      }
-      meta={
-        <>
-          {option.isDefault ? (
-            <Badge tone="accent" size="xs">
-              Default
-            </Badge>
-          ) : null}
-          {inUse && !option.isDefault ? (
-            <Badge tone="success" size="xs">
-              In use
-            </Badge>
-          ) : null}
-        </>
-      }
-      disabled={!option.decision.allowed}
-      disabledReason={disabledReason}
-    />
-  );
-}
-
 function RepositoryList({
   repositories,
 }: {
@@ -2322,288 +2161,4 @@ function RepositoryList({
         : ""}
     </p>
   );
-}
-
-function CredentialStep({
-  workspaceId,
-  repository,
-  credentialStep,
-  authMode,
-  view,
-  onInstalled,
-  onBusyChange,
-}: {
-  readonly workspaceId: string;
-  readonly repository: ProviderSetupRepositoryContext;
-  readonly credentialStep: CredentialStepKind;
-  readonly authMode: ProviderAuthMode;
-  readonly view: ProviderSetupView | undefined;
-  readonly onInstalled: () => void;
-  readonly onBusyChange: (busy: boolean) => void;
-}): React.ReactElement {
-  const common = {
-    workspaceId,
-    repositoryId: repository.id,
-    repositoryFullName: repository.fullName,
-  };
-  switch (credentialStep) {
-    case "ci_secret": {
-      const ciAuthMode = authMode as UserCiSecretAuthMode;
-      const guidance = repository.secretGuidance?.[ciAuthMode];
-      return guidance ? (
-        <CiSecretDelivery
-          {...common}
-          repositoryVisibility={repository.visibility}
-          authMode={ciAuthMode}
-          guidance={guidance}
-          organizationLogin={repository.organizationLogin}
-          organizationSecretPolicy={repository.organizationSecretPolicy}
-          canManage={repository.canManageCredentials}
-        />
-      ) : (
-        <p className="text-sm text-slate-300">
-          Secrets are added on GitHub for GitHub repositories only.
-        </p>
-      );
-    }
-    case "managed_key": {
-      const managedAuthMode = authMode as
-        | "mimo_token_plan_api_key"
-        | "openrouter_api_key"
-        | "claude_code_api_key";
-      const option = view?.sources.find(
-        (candidate) => candidate.key === `managed_api_key:${managedAuthMode}`,
-      );
-      return (
-        <ManagedKeyDelivery
-          {...common}
-          authMode={managedAuthMode}
-          installed={
-            option?.managedKey?.installedRepositoryIds.includes(
-              repository.id,
-            ) ?? false
-          }
-          installDecisionReason={
-            option?.managedKey?.install.allowed === false
-              ? deniedText(option.managedKey.install)
-              : option
-                ? null
-                : "Loading..."
-          }
-          canManage={repository.canManageCredentials}
-          onInstalled={onInstalled}
-        />
-      );
-    }
-    case "rotating":
-      return (
-        <RotatingProviderDelivery
-          {...common}
-          enabled={repository.rotatingEnabled}
-          canManage={repository.canManageCredentials}
-          onBusyChange={onBusyChange}
-        />
-      );
-  }
-}
-
-function AssignmentResults({
-  results,
-  deliveryResults,
-  onDone,
-}: {
-  readonly results: readonly ProviderSetupAssignmentResult[];
-  readonly deliveryResults: readonly ProviderApiKeyRepositoryResult[];
-  readonly onDone: () => void;
-}): React.ReactElement {
-  const applied = results.filter((result) => result.status === "applied");
-  return (
-    <div className="grid gap-4">
-      <p role="status" className="text-sm text-slate-200">
-        {applied.length === results.length
-          ? results.length === 1
-            ? "The provider is set for the repository."
-            : `The provider is set for all ${results.length} repositories.`
-          : `The provider is set for ${applied.length} of ${repositoryCountLabel(results.length)}.`}{" "}
-        {deliveryResults.length > 0
-          ? "The API key was installed before these provider settings were assigned. Finish each repository's workflow setup before running reviews."
-          : "Repositories that need a secret or key show it as their next setup step."}
-      </p>
-      {deliveryResults.length > 0 ? (
-        <ManagedKeyResults results={deliveryResults} />
-      ) : null}
-      <ul className="grid divide-y divide-cyan-200/10 border-y border-cyan-200/10">
-        {results.map((result) => (
-          <li
-            key={result.repositoryId}
-            className="flex flex-wrap items-start justify-between gap-2 py-2.5 text-sm"
-          >
-            <span className="min-w-0 break-words font-semibold text-cyan-50">
-              {result.fullName || result.repositoryId}
-            </span>
-            <span className="flex flex-wrap items-center gap-2">
-              <Badge
-                size="xs"
-                tone={
-                  result.status === "applied"
-                    ? "success"
-                    : result.status === "denied"
-                      ? "warning"
-                      : "danger"
-                }
-              >
-                {result.status === "applied"
-                  ? "Set"
-                  : result.status === "denied"
-                    ? "Not allowed"
-                    : result.status === "conflict"
-                      ? "Changed meanwhile"
-                      : "Failed"}
-              </Badge>
-            </span>
-            {result.status !== "applied" ? (
-              <span className="w-full text-xs leading-5 text-slate-400">
-                {assignmentText(result)}
-              </span>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-      <div className="flex justify-end">
-        <Button type="button" size="sm" onClick={onDone}>
-          Done
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function sourceDescription(option: ProviderSourceOption): string {
-  switch (option.credentialKind) {
-    case "gateway_binding":
-      return "An account connected in Connections. The credential stays on the server; nothing is added to GitHub.";
-    case "managed_api_key":
-      return option.managedKey?.uploaded
-        ? "ReviewRouter installs the saved key in each repository."
-        : "An owner or admin pastes the key once; ReviewRouter installs it in each repository.";
-    case "user_ci_secret":
-      return option.authMode === "claude_code_oauth"
-        ? "Use your Claude Code subscription. Add its token directly to GitHub Secrets during repository setup."
-        : "You add the credential to the repository's GitHub secrets yourself.";
-    case "repository_rotating":
-      return "For this repository only. Connect from your computer; reviews refresh the session automatically. Finish the connection in repository setup.";
-    case "hosted_pool":
-      return "Uses this workspace's hosted Codex sessions.";
-  }
-}
-
-function credentialRequest(
-  source: ProviderSourceOption,
-  refs: Readonly<{
-    bindingId: string;
-    gatewayProfileRef: string;
-    repositoryId: string;
-  }>,
-): unknown {
-  switch (source.credentialKind) {
-    case "gateway_binding":
-      return {
-        kind: "gateway_binding",
-        bindingId: refs.bindingId,
-        gatewayProfileRef: refs.gatewayProfileRef,
-      };
-    case "managed_api_key":
-      return { kind: "managed_api_key", authMode: source.authMode };
-    case "user_ci_secret":
-      return { kind: "user_ci_secret", authMode: source.authMode };
-    case "repository_rotating":
-      return { kind: "repository_rotating", repositoryId: refs.repositoryId };
-    case "hosted_pool":
-      return { kind: "hosted_pool" };
-  }
-}
-
-function firstAllowedSource(
-  sources: readonly ProviderSourceOption[],
-): ProviderSourceOption | undefined {
-  return sources.find((source) => source.decision.allowed);
-}
-
-function repositoryIds(target: ProviderSetupDialogTarget): readonly string[] {
-  return target.kind === "workspace"
-    ? []
-    : target.kind === "repository"
-      ? [target.repository.id]
-      : target.repositories.map((repository) => repository.id);
-}
-
-function selectionSettings(
-  selection: ProviderSetupView["defaultSelection"],
-): ProviderSelectionSettings | null {
-  if (!selection) return null;
-  return {
-    ...(selection.reasoningEffort === undefined
-      ? {}
-      : { reasoningEffort: selection.reasoningEffort }),
-    agenticContext: selection.agenticContext,
-    fastMode: selection.fastMode,
-    ...(selection.agentProfileRef === undefined
-      ? {}
-      : { agentProfileRef: selection.agentProfileRef }),
-  };
-}
-
-function sameSettings(
-  left: ProviderSelectionSettings | null,
-  right: ProviderSelectionSettings | null,
-): boolean {
-  return (
-    left?.reasoningEffort === right?.reasoningEffort &&
-    left?.fastMode === right?.fastMode &&
-    left?.agenticContext === right?.agenticContext &&
-    left?.agentProfileRef === right?.agentProfileRef
-  );
-}
-
-function deniedText(decision: ProviderSetupDecision | undefined): string {
-  return decision && !decision.allowed
-    ? providerSetupDenialText(decision.reason)
-    : "";
-}
-
-function actionErrorText(
-  result: Readonly<{ error: string; reason?: string }>,
-): string {
-  return result.reason
-    ? providerSetupDenialText(
-        result.reason as Parameters<typeof providerSetupDenialText>[0],
-      )
-    : dashboardErrorText(result.error);
-}
-
-function assignmentText(result: ProviderSetupAssignmentResult): string {
-  if (result.status === "denied")
-    return result.reason
-      ? providerSetupDenialText(result.reason)
-      : dashboardErrorText(
-          result.error ?? "repository_config_mutation_forbidden",
-        );
-  if (result.status === "conflict")
-    return "This repository changed while you were choosing. Open it and try again.";
-  return dashboardErrorText(result.error ?? "dashboard_action_failed");
-}
-
-function viewErrorText(error: unknown): string {
-  const code = error instanceof Error ? error.message : "";
-  switch (code) {
-    case "sign_in_required":
-      return "Sign in again to choose a provider.";
-    case "provider_setup_forbidden":
-      return "You cannot change providers in this workspace.";
-    case "repository_not_found":
-    case "workspace_not_found":
-      return "This repository or workspace is no longer available. Refresh the page.";
-    default:
-      return "Providers could not be loaded.";
-  }
 }
