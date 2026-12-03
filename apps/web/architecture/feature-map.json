@@ -2147,6 +2147,30 @@
       "kind": "module",
       "target": "src/features/provider-setup/adapters/actions/review-config-actions.ts"
     },
+    "src/features/provider-setup/adapters/inbound-http/provider-keys-apply-route.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/adapters/inbound-http/provider-keys-apply-route.ts"
+    },
+    "src/features/provider-setup/adapters/inbound-http/provider-keys-route.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/adapters/inbound-http/provider-keys-route.ts"
+    },
+    "src/features/provider-setup/adapters/inbound-http/provider-list-route.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/adapters/inbound-http/provider-list-route.ts"
+    },
+    "src/features/provider-setup/adapters/inbound-http/provider-setup-route.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/adapters/inbound-http/provider-setup-route.ts"
+    },
     "src/features/provider-setup/api-key-storage.ts": {
       "feature": "provider-catalog",
       "sub": null,
