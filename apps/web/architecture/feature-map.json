@@ -2225,6 +2225,12 @@
       "kind": "module",
       "target": "src/features/repository/adapters/actions/repository-access-actions.ts"
     },
+    "src/features/repository/adapters/inbound-http/repository-scan-route.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/adapters/inbound-http/repository-scan-route.ts"
+    },
     "src/features/repository/application/org-ruleset-copy.ts": {
       "feature": "repository",
       "sub": null,
