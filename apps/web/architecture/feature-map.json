@@ -6136,6 +6136,24 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/provider-setup/adapters/actions/provider-profile-actions.ts"
+    },
+    "src/features/repository/application/repository-setup-issues.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/application/repository-setup-issues.ts"
+    },
+    "src/features/repository/application/provider-setup-confirmations.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/application/provider-setup-confirmations.ts"
+    },
+    "src/features/repository/interface/components/repository-setup-progress-steps.tsx": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/interface/components/repository-setup-progress-steps.tsx"
     }
   }
 }
