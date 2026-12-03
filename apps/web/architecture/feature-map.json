@@ -2165,6 +2165,18 @@
       "kind": "module",
       "target": "src/features/memory/adapters/actions/memory-item-actions.ts"
     },
+    "src/features/memory/adapters/inbound-http/memory-export-route.ts": {
+      "feature": "memory",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/memory/adapters/inbound-http/memory-export-route.ts"
+    },
+    "src/features/memory/adapters/inbound-http/memory-route.ts": {
+      "feature": "memory",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/memory/adapters/inbound-http/memory-route.ts"
+    },
     "src/features/memory/adapters/memory-dashboard-api.ts": {
       "feature": "memory",
       "sub": null,
