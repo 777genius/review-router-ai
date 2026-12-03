@@ -8,7 +8,7 @@ on:
       - .github/workflows/skills-browser.yml
       - apps/web/**
       # Public marketing-only paths do not execute dashboard, memory or OCR.
-      - "!apps/web/app/home-*"
+      - "!apps/web/src/features/marketing/interface/**"
       - "!apps/web/app/page.tsx"
       - "!apps/web/app/opengraph-image.tsx"
       - "!apps/web/app/robots.ts"

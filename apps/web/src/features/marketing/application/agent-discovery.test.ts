@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const publicFile = (name: string): string =>
-  readFileSync(new URL(`../public/${name}`, import.meta.url), "utf8");
+  readFileSync(new URL(`../../../../public/${name}`, import.meta.url), "utf8");
 
 describe("public AI-agent discovery", () => {
   it("publishes all three public machine-readable entrypoints", () => {

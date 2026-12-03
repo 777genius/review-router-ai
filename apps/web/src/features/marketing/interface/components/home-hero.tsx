@@ -1,5 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
-import { SourceProviderLogo } from "../src/features/provider-catalog/interface/components/source-provider-logo";
+import { SourceProviderLogo } from "../../../provider-catalog/interface/components/source-provider-logo";
 import { HomeCtaCluster, type HomeCtaClusterProps } from "./home-cta-cluster";
 import { HomeHeroBackdrop } from "./home-hero-backdrop";
 import { HomeHeroVideo } from "./home-hero-video";
@@ -7,7 +7,7 @@ import { HomeProviders } from "./home-providers";
 import {
   openCodeReviewRepoUrl,
   reviewRouterSourceCodeUrl,
-} from "../src/features/site-identity/application/public-urls";
+} from "../../../site-identity/application/public-urls";
 // import { HomeVisualPreview } from "./home-visual-preview";
 
 type HomeHeroProps = Omit<

@@ -215,8 +215,8 @@ test("marketing-only E2E filters keep real dashboard and shared contracts", () =
     ],
   ];
   const marketing = [
-    "apps/web/app/home-hero.tsx",
-    "apps/web/app/home-landing.module.css",
+    "apps/web/src/features/marketing/interface/components/home-hero.tsx",
+    "apps/web/src/features/marketing/interface/components/home-landing.module.css",
     "apps/web/app/page.tsx",
     "apps/web/app/pricing/page.tsx",
     "apps/web/app/privacy/page.tsx",
@@ -270,9 +270,10 @@ test("marketing-only E2E filters keep real dashboard and shared contracts", () =
         );
       }
       assert.equal(
-        ["apps/web/app/home-hero.tsx", "apps/web/app/layout.tsx"].some((path) =>
-          matchingPath(patterns, path),
-        ),
+        [
+          "apps/web/src/features/marketing/interface/components/home-hero.tsx",
+          "apps/web/app/layout.tsx",
+        ].some((path) => matchingPath(patterns, path)),
         true,
         workflow + ": mixed marketing and shared change must run",
       );

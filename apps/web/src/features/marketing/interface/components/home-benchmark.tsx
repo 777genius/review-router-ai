@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { HomeCountUp, type HomeMotionPhase } from "./home-count-up";
-import { openCodeReviewRepoUrl } from "../src/features/site-identity/application/public-urls";
+import { openCodeReviewRepoUrl } from "../../../site-identity/application/public-urls";
 
 const metrics = [
   {

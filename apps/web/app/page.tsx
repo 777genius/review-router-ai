@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { HomeFaq } from "./home-faq";
-import { HomeFeatures } from "./home-features";
-import { HomeFinalCta } from "./home-final-cta";
-import "./home-landing.css";
-import { HomeHero } from "./home-hero";
-import { HomeMotionObserver } from "./home-motion-observer";
+import { HomeFaq } from "../src/features/marketing/interface/components/home-faq";
+import { HomeFeatures } from "../src/features/marketing/interface/components/home-features";
+import { HomeFinalCta } from "../src/features/marketing/interface/components/home-final-cta";
+import "../src/features/marketing/interface/components/home-landing.css";
+import { HomeHero } from "../src/features/marketing/interface/components/home-hero";
+import { HomeMotionObserver } from "../src/features/marketing/interface/components/home-motion-observer";
 import {
   getDashboardMutationStatus,
   getDashboardWorkspaceScope,
