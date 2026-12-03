@@ -57,9 +57,18 @@ export function createLoadSchedule(
             reviewsPerSecond: baselineReviewsPerSecond * 0.5,
           },
         ];
+  const offsetAt = (phase: LoadPhase, ordinal: number) =>
+    phase.startsAtMs + (ordinal * 1000) / phase.reviewsPerSecond;
+  const countFor = (phase: LoadPhase) => {
+    const count = Math.ceil((phase.durationMs * phase.reviewsPerSecond) / 1000);
+    // A rounded product can over-count one offer exactly at the next phase.
+    return count > 0 &&
+      offsetAt(phase, count - 1) >= phase.startsAtMs + phase.durationMs
+      ? count - 1
+      : count;
+  };
   const offered = [warmup, ...phases].reduce(
-    (count, phase) =>
-      count + Math.ceil((phase.durationMs * phase.reviewsPerSecond) / 1000),
+    (count, phase) => count + countFor(phase),
     0,
   );
   if (offered > maximumScheduledReviews)
@@ -68,12 +77,12 @@ export function createLoadSchedule(
   const arrivals = (phase: LoadPhase): ScheduledReview[] =>
     Array.from(
       {
-        length: Math.ceil((phase.durationMs * phase.reviewsPerSecond) / 1000),
+        length: countFor(phase),
       },
       (_, ordinal) => ({
         index: index++,
         phase: phase.name,
-        offsetMs: phase.startsAtMs + (ordinal * 1000) / phase.reviewsPerSecond,
+        offsetMs: offsetAt(phase, ordinal),
       }),
     );
   return {
@@ -85,6 +94,24 @@ export function createLoadSchedule(
     measurementDurationMs:
       phases.at(-1)!.startsAtMs + phases.at(-1)!.durationMs,
   };
+}
+
+/** A p95 lag bound alone can hide high-load offers made after recovery starts. */
+export function offersWithinPhase(
+  rows: readonly { phase: string; offeredAt: number }[],
+  phase: LoadPhase,
+  startedAt: number,
+) {
+  const selected = rows.filter((row) => row.phase === phase.name);
+  const startsAt = startedAt + phase.startsAtMs;
+  return (
+    selected.length > 0 &&
+    selected.every(
+      (row) =>
+        row.offeredAt >= startsAt &&
+        row.offeredAt < startsAt + phase.durationMs,
+    )
+  );
 }
 
 export function distribution(values: readonly (number | null)[]) {

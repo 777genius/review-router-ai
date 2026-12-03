@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { readNativeOwnership, type NativePrepare } from "./native-accounting";
+import {
+  nativeEntryAccountingValid,
+  readNativeOwnership,
+  type NativePrepare,
+  type PersistedNativeBinding,
+} from "./native-accounting";
 
 function pin(id: string): NativePrepare {
   return {
@@ -24,7 +29,7 @@ function pin(id: string): NativePrepare {
 function fixture(pins: NativePrepare[] = [pin("one")]) {
   return {
     pinnedIntents: pins,
-    persistedRefs: new Set<string>(),
+    persistedBindings: [] as PersistedNativeBinding[],
     executions: new Map(
       pins.map((intent, i) => [`native-${i}`, { intent, closed: true }]),
     ),
@@ -61,7 +66,12 @@ describe("Native original-work ownership", () => {
 
   it("verifies persisted bindings and account ownership before any model request", () => {
     const input = fixture();
-    input.persistedRefs.add("native-0");
+    input.persistedBindings.push({
+      executionRef: "native-0",
+      operationId: input.pinnedIntents[0]!.operationId,
+      accountRef: input.pinnedIntents[0]!.accountRefs[0]!,
+      deadline: input.pinnedIntents[0]!.deadline,
+    });
     input.accountOwner = () => "foreign-workspace";
     expect(() => readNativeOwnership(input)).toThrow("escaped its workspace");
     input.accountOwner = () => "workspace-a";
@@ -94,5 +104,54 @@ describe("Native original-work ownership", () => {
     input.executions.set("foreign", { intent: pin("foreign"), closed: true });
     expect(readNativeOwnership(input).refs.size).toBe(0);
     expect(input.claimedRefs.size).toBe(0);
+  });
+
+  it("rejects swapped persisted refs even when both operations belong to the same original", () => {
+    const input = fixture([pin("a"), pin("b")]);
+    input.persistedBindings = input.pinnedIntents.map((intent, index) => ({
+      executionRef: `native-${1 - index}`,
+      operationId: intent.operationId,
+      accountRef: intent.accountRefs[0]!,
+      deadline: intent.deadline,
+    }));
+    expect(() => readNativeOwnership(input)).toThrow(
+      "binding operation mismatch",
+    );
+  });
+
+  it.each(["accountRef", "deadline"] as const)(
+    "rejects a persisted binding with a changed %s",
+    (field) => {
+      const input = fixture();
+      const intent = input.pinnedIntents[0]!;
+      input.persistedBindings.push({
+        executionRef: "native-0",
+        operationId: intent.operationId,
+        accountRef: intent.accountRefs[0]!,
+        deadline: intent.deadline,
+        [field]: "changed",
+      });
+      expect(() => readNativeOwnership(input)).toThrow(
+        `binding ${field === "accountRef" ? "account" : "deadline"} mismatch`,
+      );
+    },
+  );
+
+  it("qualifies exact reviewer counts before a report can become a baseline", () => {
+    const row = (counts: number[], outcome = "completed") => ({
+      outcome,
+      nativeEntries: counts.reduce((sum, count) => sum + count, 0),
+      nativeEntriesPerPreparation: counts,
+    });
+    expect(nativeEntryAccountingValid(row([7]), 1)).toBe(true);
+    expect(nativeEntryAccountingValid(row([6]), 1)).toBe(false);
+    expect(nativeEntryAccountingValid(row([7, 7]), 2)).toBe(true);
+    expect(nativeEntryAccountingValid(row([8, 6]), 2)).toBe(false);
+    expect(nativeEntryAccountingValid(row([14]), 2)).toBe(false);
+    expect(nativeEntryAccountingValid(row([7]), 2)).toBe(false);
+    expect(nativeEntryAccountingValid(row([1, 0], "unknown"), 2)).toBe(true);
+    expect(
+      nativeEntryAccountingValid({ ...row([7]), nativeEntries: 6 }, 1),
+    ).toBe(false);
   });
 });

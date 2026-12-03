@@ -1,6 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  readdir,
+  readlink,
+  realpath,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import { getHeapStatistics } from "node:v8";
 
@@ -17,6 +23,53 @@ type CaseResult = {
 const output = path.resolve(
   process.argv[2] ?? "tmp/review-relay-scalability/runner-results.json",
 );
+const rawRoot = path.resolve("tmp/review-relay-scalability");
+const caseReportName = /^(short|parallel|slow)-(\d+|steady|overload)\.json$/;
+async function reportDestination(file: string, depth = 0): Promise<string> {
+  if (depth > 32) throw new Error("relay_load_status_path_unavailable");
+  try {
+    return await realpath(file);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  // Resolve a dangling report link, or its nearest existing parent, before
+  // setup can fail and write a status receipt through that alias.
+  const link = await readlink(file).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== "ENOENT" && error.code !== "EINVAL") throw error;
+    return null;
+  });
+  if (link !== null)
+    return reportDestination(path.resolve(path.dirname(file), link), depth + 1);
+  return path.join(
+    await reportDestination(path.dirname(file), depth + 1),
+    path.basename(file),
+  );
+}
+try {
+  const destination = await reportDestination(output);
+  const rawDestination = await reportDestination(rawRoot);
+  const rawCases = (
+    await readdir(rawRoot).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return [];
+    })
+  ).filter((file) => caseReportName.test(file));
+  let conflicts =
+    (path.dirname(output) === rawRoot &&
+      caseReportName.test(path.basename(output))) ||
+    (path.dirname(destination) === rawDestination &&
+      caseReportName.test(path.basename(destination)));
+  for (const file of rawCases)
+    conflicts ||=
+      destination === (await reportDestination(path.join(rawRoot, file)));
+  if (conflicts) {
+    console.error("relay_load_status_conflicts_with_case_report");
+    process.exit(1);
+  }
+} catch {
+  console.error("relay_load_status_path_unavailable");
+  process.exit(1);
+}
 const cases: CaseResult[] = [];
 const startedAt = new Date().toISOString();
 let sourceAfterSha: string | null = null;

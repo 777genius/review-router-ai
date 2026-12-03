@@ -1,5 +1,9 @@
 import { expect, it } from "vitest";
-import { createLoadSchedule, distribution } from "./load-schedule";
+import {
+  createLoadSchedule,
+  distribution,
+  offersWithinPhase,
+} from "./load-schedule";
 
 it("offers a full real hour at 80 percent after a separate warm-up cohort", () => {
   const schedule = createLoadSchedule("steady", 0.5);
@@ -71,4 +75,55 @@ it("reports sample counts and unavailable percentiles without inventing zero lat
     p95: 100,
     p99: 100,
   });
+});
+
+it("keeps rounded offers strictly inside their phase and totals the emitted arrivals", () => {
+  const schedule = createLoadSchedule("overload", 128 / 600);
+  const overload = schedule.measuredArrivals.filter(
+    (arrival) => arrival.phase === "overload",
+  );
+  expect(overload).toHaveLength(128);
+  for (const phase of [schedule.warmup, ...schedule.phases]) {
+    const arrivals =
+      phase.name === "warmup"
+        ? schedule.warmupArrivals
+        : schedule.measuredArrivals.filter(
+            (arrival) => arrival.phase === phase.name,
+          );
+    expect(
+      arrivals.every(
+        (arrival) =>
+          arrival.offsetMs >= phase.startsAtMs &&
+          arrival.offsetMs < phase.startsAtMs + phase.durationMs,
+      ),
+    ).toBe(true);
+  }
+  const all = [...schedule.warmupArrivals, ...schedule.measuredArrivals];
+  expect(schedule.offered).toBe(all.length);
+  expect(all.map((arrival) => arrival.index)).toEqual(
+    all.map((_, index) => index),
+  );
+});
+
+it("rejects overload offers in recovery even when phase p95 lag passes", () => {
+  const phase = createLoadSchedule("overload", 0.5).phases[0]!;
+  const start = 1000;
+  const rows = Array.from({ length: 300 }, (_, index) => ({
+    phase: "overload",
+    offeredAt: start + index * 1000,
+  }));
+  expect(offersWithinPhase(rows, phase, start)).toBe(true);
+  for (const row of rows.slice(-10)) row.offeredAt = start + 302_000;
+  expect(
+    distribution(rows.map((row, index) => row.offeredAt - start - index * 1000))
+      .p95,
+  ).toBe(0);
+  expect(offersWithinPhase(rows, phase, start)).toBe(false);
+  expect(
+    offersWithinPhase(
+      [{ phase: "overload", offeredAt: start + 300_000 }],
+      phase,
+      start,
+    ),
+  ).toBe(false);
 });

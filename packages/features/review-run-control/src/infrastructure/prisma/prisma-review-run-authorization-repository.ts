@@ -176,10 +176,9 @@ export class PrismaReviewRunAuthorizationRepository
           { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
         );
       } catch (error) {
-        if (
-          attempt < authorizationTransactionRetryLimit &&
-          isRetryableAuthorizationTransactionConflict(error)
-        ) {
+        const retryableConflict =
+          isRetryableAuthorizationTransactionConflict(error);
+        if (attempt < authorizationTransactionRetryLimit && retryableConflict) {
           // Spread concurrent first inserts across the same bounded backoff
           // window as execution mutations: less than 480 ms in total.
           const windowMs =
@@ -194,6 +193,7 @@ export class PrismaReviewRunAuthorizationRepository
         }
         if (
           error instanceof RuntimeSnapshotAdmissionExpired ||
+          retryableConflict ||
           isPrismaTransactionConflictError(error)
         ) {
           return {
@@ -469,7 +469,7 @@ export class PrismaReviewRunAuthorizationRepository
 function isRetryableAuthorizationTransactionConflict(error: unknown): boolean {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     if (error.code === "P2034") return true;
-    if (error.code !== "P2010") return false;
+    if (error.code !== "P2010" && error.code !== "P2039") return false;
     const meta = error.meta;
     const adapterError = meta?.driverAdapterError;
     const cause =
@@ -489,6 +489,8 @@ function isRetryableAuthorizationTransactionConflict(error: unknown): boolean {
       code !== originalCode
     )
       return false;
+    // Prisma wraps ORM deadlocks as P2039; require the driver SQLSTATE.
+    if (error.code === "P2039") return originalCode === "40P01";
     const sqlState = originalCode ?? code;
     return sqlState === "40001" || sqlState === "40P01";
   }

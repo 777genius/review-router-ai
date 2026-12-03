@@ -5,11 +5,39 @@ export type NativePrepare = Awaited<
   ReturnType<typeof nativeGateway>
 >["preparations"][number];
 
+export type PersistedNativeBinding = Readonly<{
+  executionRef: string;
+  operationId: string;
+  accountRef: string;
+  deadline: string;
+}>;
+
+/** Every completed reviewer contributes exactly seven unique fixture turns. */
+export function nativeEntryAccountingValid(
+  row: {
+    outcome: string;
+    nativeEntries: number;
+    nativeEntriesPerPreparation: readonly number[];
+  },
+  reviewersPerReview: number,
+) {
+  const counts = row.nativeEntriesPerPreparation;
+  return (
+    counts.every(
+      (count) => Number.isSafeInteger(count) && count >= 0 && count <= 7,
+    ) &&
+    row.nativeEntries === counts.reduce((sum, count) => sum + count, 0) &&
+    (row.outcome !== "completed" ||
+      (counts.length === reviewersPerReview &&
+        counts.every((count) => count === 7)))
+  );
+}
+
 /** Observe ownership, including cleanup after a failed binding attachment.
  * Matching an operation does not grant authority or determine its model effect. */
 export function readNativeOwnership(input: {
   pinnedIntents: readonly NativePrepare[];
-  persistedRefs: ReadonlySet<string>;
+  persistedBindings: readonly PersistedNativeBinding[];
   executions: ReadonlyMap<string, { intent: NativePrepare; closed: boolean }>;
   accountOwner: (accountRef: string) => string | undefined;
   workspaceOwnerRef: string;
@@ -23,7 +51,28 @@ export function readNativeOwnership(input: {
     input.pinnedIntents.length,
     "duplicate pinned operation",
   );
-  const refs = new Set(input.persistedRefs);
+  const persistedRefs = new Set<string>();
+  for (const binding of input.persistedBindings) {
+    const execution = input.executions.get(binding.executionRef);
+    assert.ok(execution, "persisted binding has no Native execution");
+    assert.equal(
+      binding.operationId,
+      execution.intent.operationId,
+      "persisted binding operation mismatch",
+    );
+    assert.deepEqual(
+      [binding.accountRef],
+      execution.intent.accountRefs,
+      "persisted binding account mismatch",
+    );
+    assert.equal(
+      binding.deadline,
+      execution.intent.deadline,
+      "persisted binding deadline mismatch",
+    );
+    persistedRefs.add(binding.executionRef);
+  }
+  const refs = new Set(persistedRefs);
   for (const [ref, execution] of input.executions) {
     if (pins.has(execution.intent.operationId)) refs.add(ref);
   }
@@ -56,7 +105,7 @@ export function readNativeOwnership(input: {
       );
     seenOperations.add(pin.operationId);
     input.claimedRefs.add(ref);
-    if (!input.persistedRefs.has(ref)) unattachedPreparations++;
+    if (!persistedRefs.has(ref)) unattachedPreparations++;
     if (!execution.closed) unclosedPreparations++;
   }
   return { refs, unattachedPreparations, unclosedPreparations };

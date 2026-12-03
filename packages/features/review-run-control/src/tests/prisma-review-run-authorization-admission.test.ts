@@ -377,7 +377,10 @@ async function freshnessFixture(
     authorizationWrites,
     outboxWrites,
     failNextTransaction(error: unknown, afterRollback?: () => void) {
-      failures.push({ error, afterRollback });
+      failures.push({
+        error,
+        ...(afterRollback === undefined ? {} : { afterRollback }),
+      });
     },
     loseNextCommitAcknowledgment(error: Error) {
       lostCommitAcknowledgment = error;
@@ -405,7 +408,7 @@ function prismaTransactionFailure(
   return new Prisma.PrismaClientKnownRequestError("transaction failed", {
     code,
     clientVersion: "7.9.0",
-    meta,
+    ...(meta === undefined ? {} : { meta }),
   });
 }
 
@@ -444,6 +447,14 @@ describe("atomic authorization transaction retries", () => {
       label: "nested adapter deadlock",
       error: prismaTransactionFailure("P2010", {
         driverAdapterError: { cause: { originalCode: "40P01" } },
+      }),
+    },
+    {
+      label: "ORM deadlock",
+      error: prismaTransactionFailure("P2039", {
+        driverAdapterError: {
+          cause: { kind: "postgres", originalCode: "40P01" },
+        },
       }),
     },
     {
@@ -503,6 +514,37 @@ describe("atomic authorization transaction retries", () => {
   it.each([
     { label: "transaction timeout", error: prismaTransactionFailure("P2028") },
     { label: "unique violation", error: prismaTransactionFailure("P2002") },
+    {
+      label: "ORM connection failure with deadlock diagnostic text",
+      error: prismaTransactionFailure("P2039", {
+        driverAdapterError: { cause: { originalCode: "08006" } },
+        message: "deadlock detected 40P01",
+      }),
+    },
+    {
+      label: "ORM wrapper without driver SQLSTATE",
+      error: prismaTransactionFailure("P2039", { code: "40P01" }),
+    },
+    {
+      label: "ORM wrapper with contradictory SQLSTATE",
+      error: prismaTransactionFailure("P2039", {
+        code: "40001",
+        driverAdapterError: { cause: { originalCode: "40P01" } },
+      }),
+    },
+    {
+      label: "ORM wrapper without a deadlock",
+      error: prismaTransactionFailure("P2039", {
+        driverAdapterError: { cause: { originalCode: "40001" } },
+      }),
+    },
+    {
+      label: "untyped ORM error",
+      error: Object.assign(new Error("40P01"), {
+        code: "P2039",
+        meta: { driverAdapterError: { cause: { originalCode: "40P01" } } },
+      }),
+    },
     {
       label: "permission failure",
       error: prismaTransactionFailure("P2010", { code: "42501" }),
@@ -680,10 +722,20 @@ describe("atomic authorization transaction retries", () => {
     });
   });
 
-  it("stops after five proven serialization rollbacks", async () => {
+  it.each([
+    ["serialization", prismaTransactionFailure("P2034")],
+    [
+      "ORM deadlock",
+      prismaTransactionFailure("P2039", {
+        driverAdapterError: {
+          cause: { kind: "postgres", originalCode: "40P01" },
+        },
+      }),
+    ],
+  ])("stops after five proven %s rollbacks", async (_label, failure) => {
     const f = await freshnessFixture();
     for (let attempt = 0; attempt < 5; attempt++)
-      f.failNextTransaction(prismaTransactionFailure("P2034"));
+      f.failNextTransaction(failure);
     await expect(
       f.repository.createOrRestoreReviewRunAuthorizationAtomically(f.input),
     ).resolves.toEqual({

@@ -211,18 +211,21 @@ it("bounds incomplete Responses bodies and recovers ingress slots", async () => 
     expect(warning).toHaveBeenCalledTimes(warningsBefore + 1);
     expect(warning).toHaveBeenLastCalledWith(
       "review_run_gateway_relay_saturated",
-      {
-        reason: "ingress",
-        activeIngress: 2,
-        maxInFlight: 2,
-        stopping: false,
-        capacity: expect.objectContaining({
-          resources: expect.objectContaining({
-            ingress: expect.objectContaining({ current: 2, peak: 2 }),
-          }),
-        }),
-      },
+      expect.any(String),
     );
+    const text = String(warning.mock.calls.at(-1)![1]);
+    expect(text).not.toContain("[Object]");
+    expect(JSON.parse(text)).toMatchObject({
+      reason: "ingress",
+      activeIngress: 2,
+      maxInFlight: 2,
+      stopping: false,
+      capacity: expect.objectContaining({
+        resources: expect.objectContaining({
+          ingress: expect.objectContaining({ current: 2, peak: 2 }),
+        }),
+      }),
+    });
     excess.client.destroy();
   };
   try {

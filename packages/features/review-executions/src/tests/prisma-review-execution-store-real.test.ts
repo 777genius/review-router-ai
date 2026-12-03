@@ -618,16 +618,48 @@ if (databaseUrl) {
         publicationNotAfter: new Date(now.getTime() + 2_000),
       });
       let captures = 0;
-      const executions = new PrismaReviewExecutionStore(prisma, {
+      let attempts = 0;
+      const observedDatabaseTimes: Date[] = [];
+      // Control only the time read by finalization. Locks, writes and the SQL
+      // rollback remain real; slow connection acquisition cannot skip attempt 1.
+      const clockedPrisma = {
+        $transaction: <T>(
+          callback: (transaction: Prisma.TransactionClient) => Promise<T>,
+          options?: { isolationLevel?: Prisma.TransactionIsolationLevel },
+        ) =>
+          prisma.$transaction((transaction) => {
+            const observedAt =
+              attempts++ === 0 ? now : command.publicationNotAfter;
+            const queryRaw = transaction.$queryRaw.bind(transaction);
+            return callback(
+              new Proxy(transaction, {
+                get(target, key, receiver) {
+                  if (key !== "$queryRaw")
+                    return Reflect.get(target, key, receiver);
+                  return (
+                    query: Prisma.Sql | TemplateStringsArray,
+                    ...values: unknown[]
+                  ) => {
+                    if (
+                      "sql" in query &&
+                      query.sql ===
+                        'SELECT floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint AS "epochMs"'
+                    ) {
+                      observedDatabaseTimes.push(observedAt);
+                      return Promise.resolve([
+                        { epochMs: BigInt(observedAt.getTime()) },
+                      ]);
+                    }
+                    return queryRaw(query, ...values);
+                  };
+                },
+              }),
+            );
+          }, options),
+      } as unknown as PrismaClient;
+      const executions = new PrismaReviewExecutionStore(clockedPrisma, {
         async progressCapture(transaction) {
           captures += 1;
-          // Let the absolute database-time bound elapse after the first SQL
-          // writes; a retry must not rebase the authority window.
-          await transaction.$executeRaw`
-            SELECT pg_sleep(GREATEST(0, EXTRACT(EPOCH FROM (
-              ${command.publicationNotAfter}::timestamptz - clock_timestamp()
-            ))) + 0.02)
-          `;
           await transaction.$executeRaw`
             DO $$ BEGIN
               RAISE EXCEPTION 'fixture finalization rollback at expiry'
@@ -641,6 +673,8 @@ if (databaseUrl) {
         status: ReviewExecutionFinalizeStatus.PublicationWindowExpired,
       });
       expect(captures).toBe(1);
+      expect(attempts).toBe(2);
+      expect(observedDatabaseTimes).toEqual([now, command.publicationNotAfter]);
       expect(await executions.findExecution(command.executionId)).toEqual(
         running.snapshot,
       );

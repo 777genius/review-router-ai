@@ -34,6 +34,8 @@ export const actionProcessConfiguration = {
 } as const;
 export const digest = (value: string | Buffer) =>
   createHash("sha256").update(value).digest("hex");
+export const preloadNodeOptions = (preload: string) =>
+  `--require=${JSON.stringify(preload)}`;
 
 export async function createActionFixture(
   root: string,
@@ -139,7 +141,7 @@ export async function createActionFixture(
             NODE_ENV: "test",
             PATH: `${bin}:${path.dirname(process.execPath)}:/usr/bin:/bin`,
             HOME: path.join(work, "home"),
-            NODE_OPTIONS: `--require=${preload}`,
+            NODE_OPTIONS: preloadNodeOptions(preload),
             NODE_COMPILE_CACHE: path.resolve(
               "tmp/review-relay-scalability/action-compile-cache",
             ),

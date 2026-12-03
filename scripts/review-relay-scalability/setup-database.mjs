@@ -5,6 +5,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { requireRelayDatabaseUrl } from "./database-safety.mjs";
 import { runProviderScopeConcurrencyOperation } from "../manage-review-provider-scope-concurrency.mjs";
 import {
   disposableBefore87HandoffSql,
@@ -20,18 +21,10 @@ import {
 // A new local test cluster is required. Never retrofit the baseline-closed
 // migration, modify its guard, or erase an existing database to make it pass.
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const databaseUrl = new URL(process.env.REVIEW_ROUTER_TEST_DATABASE_URL ?? "");
+const databaseUrl = requireRelayDatabaseUrl(
+  process.env.REVIEW_ROUTER_TEST_DATABASE_URL ?? "",
+);
 const database = databaseUrl.pathname.slice(1);
-if (
-  !["postgres:", "postgresql:"].includes(databaseUrl.protocol) ||
-  !["127.0.0.1", "localhost", "[::1]"].includes(databaseUrl.hostname) ||
-  !/^review_router_relay_(?:ci_)?test$/u.test(database) ||
-  databaseUrl.search ||
-  databaseUrl.hash ||
-  (process.env.DATABASE_URL &&
-    new URL(process.env.DATABASE_URL).href !== databaseUrl.href)
-)
-  throw new Error("relay_setup_requires_the_local_disposable_test_database");
 
 const adminUrl = new URL(databaseUrl);
 adminUrl.pathname = "/postgres";
@@ -78,7 +71,31 @@ try {
     ) AS admin,
     current_setting('server_version_num')::integer AS version,
     NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n
-      ON n.oid=c.relnamespace WHERE n.nspname='public') AS empty,
+      ON n.oid=c.relnamespace WHERE n.nspname='public')
+      AND NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n
+        ON n.oid=p.pronamespace WHERE n.nspname='public')
+      AND NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n
+        ON n.oid=t.typnamespace WHERE n.nspname='public')
+      AND NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname NOT IN
+        ('public','pg_catalog','information_schema','pg_toast'))
+      AND NOT EXISTS (SELECT 1 FROM pg_default_acl) AS empty,
+    (SELECT pg_get_userbyid(datdba)=current_user AND datacl IS NULL
+      FROM pg_database WHERE datname=current_database())
+      AND (SELECT pg_get_userbyid(nspowner)='pg_database_owner'
+        FROM pg_namespace WHERE nspname='public')
+      AND has_schema_privilege(current_user,'public','CREATE')
+      AND (SELECT count(*) FROM pg_namespace n,
+        LATERAL aclexplode(n.nspacl) acl WHERE n.nspname='public')=3
+      AND NOT EXISTS (SELECT 1 FROM pg_namespace n,
+        LATERAL aclexplode(n.nspacl) acl WHERE n.nspname='public'
+        AND (NOT ((acl.grantee='pg_database_owner'::regrole
+          AND acl.privilege_type IN ('CREATE','USAGE'))
+          OR (acl.grantee=0 AND acl.privilege_type='USAGE'))
+          OR acl.grantor<>n.nspowner OR acl.is_grantable))
+      AND NOT EXISTS (SELECT 1 FROM pg_roles r
+        WHERE NOT r.rolsuper AND r.rolname<>'pg_database_owner'
+          AND (has_schema_privilege(r.oid,'public','CREATE')
+            OR has_database_privilege(r.oid,current_database(),'CREATE'))) AS fresh_authority,
     NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN
       ('reviewrouter_release_schema_owner','reviewrouter_release_migration')) AS no_release_pair`,
   );
@@ -86,12 +103,15 @@ try {
   if (
     !state?.admin ||
     !state.empty ||
+    !state.fresh_authority ||
     !state.no_release_pair ||
     state.version < 170000 ||
     state.version >= 180000
   )
     throw new Error("relay_setup_requires_a_fresh_disposable_pg17_cluster");
 
+  // All role-independent catalog/ACL checks precede cluster writes. The full
+  // release-pair checks below require roles created by the stock bootstrap.
   // Reuse the established CI construction: one baseline database creates the
   // canonical cluster roles; the load database sees the complete release pair
   // before its first stock migration.

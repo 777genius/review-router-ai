@@ -1,8 +1,13 @@
 import { execFile } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { isDeepStrictEqual, promisify } from "node:util";
 import * as gateway from "@agent-teams/account-gateway/contracts";
 
@@ -96,8 +101,11 @@ export async function nativeGateway(
   const modelReads: gateway.AccountModelsRequest[] = [];
   let active = 0,
     maxActive = 0;
-  const server = createServer(async (request, response) => {
+  const shutdown = new AbortController();
+  const handlers = new Set<Promise<unknown>>();
+  const handle = async (request: IncomingMessage, response: ServerResponse) => {
     try {
+      shutdown.signal.throwIfAborted();
       calls.push(`${request.method} ${request.url}`);
       const chunks: Buffer[] = [];
       for await (const chunk of request) chunks.push(Buffer.from(chunk));
@@ -258,12 +266,14 @@ export async function nativeGateway(
         closeAttempts.push(attempt);
         // Server-side ACK write timing, not proof of remote receipt or custody.
         response.once("finish", () => {
-          attempt.acknowledgedAt = performance.now();
+          if (!shutdown.signal.aborted)
+            attempt.acknowledgedAt = performance.now();
         });
         if (options.closeDelayMs)
-          await new Promise<void>((resolve) =>
-            setTimeout(resolve, options.closeDelayMs),
-          );
+          await delay(options.closeDelayMs, undefined, {
+            signal: shutdown.signal,
+          });
+        shutdown.signal.throwIfAborted();
         selected!.closed = true;
         selected!.closedAt = performance.now();
         closes.push(execution[1]!);
@@ -301,39 +311,44 @@ export async function nativeGateway(
         selected!.active++;
         selected!.dispatched++;
         requestModels.push(body.model);
+        const responseId = `response-${requestModels.length}`;
         requestSettings.push({
           model: body.model,
           effort: body.reasoning?.effort,
         });
         active++;
         maxActive = Math.max(maxActive, active);
-        const slow = requests.size === 1 && options.slowFirstRequestMs;
-        if (slow) {
-          response.writeHead(200, {
-            "content-type": "text/event-stream",
-            "x-gateway-request-ref": requestRef,
+        try {
+          const slow = requests.size === 1 && options.slowFirstRequestMs;
+          if (slow) {
+            response.writeHead(200, {
+              "content-type": "text/event-stream",
+              "x-gateway-request-ref": requestRef,
+            });
+            response.write(
+              'event: response.created\ndata: {"type":"response.created"}\n\n',
+            );
+          }
+          await delay(slow || options.requestDelayMs || 250, undefined, {
+            signal: shutdown.signal,
           });
-          response.write(
-            'event: response.created\ndata: {"type":"response.created"}\n\n',
+          shutdown.signal.throwIfAborted();
+          observed.completed = true;
+          observed.completedAt = performance.now();
+          if (!slow)
+            response.writeHead(200, {
+              "content-type": "text/event-stream",
+              "x-gateway-request-ref": String(
+                request.headers["x-gateway-request-id"],
+              ),
+            });
+          response.end(
+            `event: response.completed\ndata: ${JSON.stringify({ type: "response.completed", response: { id: responseId, status: "completed", model: body.model, output: [], usage: { input_tokens: 11, output_tokens: 7, total_tokens: 18 } } })}\n\n`,
           );
+        } finally {
+          active--;
+          selected!.active--;
         }
-        await new Promise<void>((resolve) =>
-          setTimeout(resolve, slow || options.requestDelayMs || 250),
-        );
-        active--;
-        selected!.active--;
-        observed.completed = true;
-        observed.completedAt = performance.now();
-        if (!slow)
-          response.writeHead(200, {
-            "content-type": "text/event-stream",
-            "x-gateway-request-ref": String(
-              request.headers["x-gateway-request-id"],
-            ),
-          });
-        response.end(
-          `event: response.completed\ndata: ${JSON.stringify({ type: "response.completed", response: { id: `response-${requestModels.length}`, status: "completed", model: body.model, output: [], usage: { input_tokens: 11, output_tokens: 7, total_tokens: 18 } } })}\n\n`,
-        );
         return;
       }
       const status = /^\/v1\/executions\/([^/]+)\/requests\/([^/]+)$/.exec(
@@ -356,9 +371,20 @@ export async function nativeGateway(
       }
       json(404, { error: "synthetic_route_missing" });
     } catch (error) {
-      response.writeHead(500).end(String(error));
+      if (shutdown.signal.aborted || response.destroyed) return;
+      if (response.headersSent) response.destroy();
+      else response.writeHead(500).end(String(error));
     }
+  };
+  const server = createServer((request, response) => {
+    const task = handle(request, response);
+    handlers.add(task);
+    void task.then(
+      () => handlers.delete(task),
+      () => handlers.delete(task),
+    );
   });
+  let closing: Promise<void> | undefined;
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {
     accounts,
@@ -375,12 +401,18 @@ export async function nativeGateway(
       return maxActive;
     },
     origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
-    close: async () => {
-      server.closeAllConnections();
-      await new Promise<void>((resolve, reject) =>
-        server.close((error) => (error ? reject(error) : resolve())),
-      );
-    },
+    close: () =>
+      (closing ??= (async () => {
+        // Stop accepting first, then release every delayed handler before returning.
+        const closed = new Promise<void>((resolve, reject) =>
+          server.close((error) => (error ? reject(error) : resolve())),
+        );
+        shutdown.abort();
+        server.closeAllConnections();
+        const results = await Promise.allSettled([closed, ...handlers]);
+        const failed = results.find((result) => result.status === "rejected");
+        if (failed?.status === "rejected") throw failed.reason;
+      })()),
   };
 }
 

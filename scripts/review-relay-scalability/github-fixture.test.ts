@@ -4,7 +4,10 @@ import { createReviewRunGatewayTerminalRunReader } from "../../apps/api/src/revi
 import { FakeGitHubTransport } from "../review-action-v2-production-e2e/support/fake-github";
 import { createGitHubFixture, type Scope } from "./github-fixture";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 function fixture() {
   const repository = {
@@ -152,5 +155,55 @@ describe("shared GitHub workload scope boundary", () => {
         )
       ).status,
     ).toBe(200);
+  });
+
+  it("keeps the first comment publication time across later non-comment mutations", async () => {
+    const { scopes, fetch } = fixture();
+    const tokenResponse = await fetch(
+      "https://api.github.com/app/installations/200/access_tokens",
+      { method: "POST", body: "{}" },
+    );
+    const { token } = (await tokenResponse.json()) as { token: string };
+    const headers = { authorization: `Bearer ${token}` };
+    const prefix = "https://api.github.com/repos/reviewrouter-e2e/relay-load-0";
+    expect(
+      (
+        await fetch(`${prefix}/issues/42/comments`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ body: "Review result" }),
+        })
+      ).status,
+    ).toBe(201);
+    const scope = scopes[0]!;
+    const publishedAt = scope.publishedAt;
+    expect(publishedAt).toBeTypeOf("number");
+    vi.spyOn(performance, "now").mockReturnValue(publishedAt! + 10_000);
+    expect(
+      (
+        await fetch(`${prefix}/check-runs`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            name: "ReviewRouter",
+            output: { title: "Completed", summary: "Complete" },
+          }),
+        })
+      ).status,
+    ).toBe(201);
+    expect(scope.publishedAt).toBe(publishedAt);
+    expect(
+      (
+        await fetch(
+          `${prefix}/issues/comments/${scope.github.comments[0]!.id}`,
+          {
+            method: "PATCH",
+            headers,
+            body: JSON.stringify({ body: "Updated review result" }),
+          },
+        )
+      ).status,
+    ).toBe(200);
+    expect(scope.publishedAt).toBe(publishedAt);
   });
 });

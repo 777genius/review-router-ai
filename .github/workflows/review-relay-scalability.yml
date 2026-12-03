@@ -131,6 +131,10 @@ jobs:
             scripts/review-relay-scalability/github-fixture.test.ts \
             scripts/review-relay-scalability/native-accounting.test.ts \
             scripts/review-relay-scalability/worker-diagnostics.test.ts \
+            scripts/review-relay-scalability/fixture-safety.test.ts \
+            scripts/review-relay-scalability/workload-fixture.test.ts \
+            scripts/review-relay-scalability/setup-database.test.ts \
+            apps/api/src/test-support/gateway-paired-fixture.test.ts \
             --maxWorkers=1 --no-file-parallelism
       - name: Run overlapping compiled Action plumbing smoke
         id: load
@@ -154,6 +158,10 @@ jobs:
           const expected = process.env.REVIEW_ROUTER_RELAY_LOAD_STEPS.split(',').length;
           if (!results.success || results.numPassedTests !== expected || results.numPendingTests !== 0 || results.numFailedTests !== 0) {
             throw new Error('relay_scalability_smoke_requires_every_selected_step_to_pass');
+          }
+          const shared = JSON.parse(readFileSync('tmp/review-relay-scalability/short-6.json', 'utf8'));
+          if (shared.capacity.resources.sessions.peak < 2) {
+            throw new Error('relay_scalability_smoke_requires_observed_overlap');
           }
           NODE
       - name: Preserve exact-run scalability reports

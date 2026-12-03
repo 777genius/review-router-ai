@@ -1,10 +1,11 @@
 import { it } from "vitest";
-import { relayLoadCases, relayLoadEnabled, runScalabilityCase } from "./runner";
 
-for (const selected of relayLoadCases) {
-  (relayLoadEnabled ? it : it.skip)(
-    selected.name,
-    () => runScalabilityCase(selected.reviews, "vitest"),
-    selected.timeoutMs,
-  );
-}
+if (process.env.REVIEW_ROUTER_RELAY_SCALABILITY_E2E === "1") {
+  const { relayLoadCases, runScalabilityCase } = await import("./runner");
+  for (const selected of relayLoadCases)
+    it(
+      selected.name,
+      () => runScalabilityCase(selected.reviews, "vitest"),
+      selected.timeoutMs,
+    );
+} else it.skip("relay scalability requires explicit opt-in", () => {});

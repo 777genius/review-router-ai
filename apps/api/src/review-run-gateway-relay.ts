@@ -365,17 +365,20 @@ export function createReviewRunGatewayRelay(input: {
   function saturated(reason: "in_flight" | "sessions" | "close_authority") {
     capacity.refuse(reason);
     try {
-      console.warn("review_run_gateway_relay_saturated", {
-        reason,
-        retainedSessions: sessions.size,
-        inFlight,
-        cleanupInFlight,
-        closeAuthorityInFlight,
-        maxSessions: policy.maxSessions,
-        maxInFlight: policy.maxInFlight,
-        stopping,
-        capacity: capacity.snapshot(),
-      });
+      console.warn(
+        "review_run_gateway_relay_saturated",
+        JSON.stringify({
+          reason,
+          retainedSessions: sessions.size,
+          inFlight,
+          cleanupInFlight,
+          closeAuthorityInFlight,
+          maxSessions: policy.maxSessions,
+          maxInFlight: policy.maxInFlight,
+          stopping,
+          capacity: capacity.snapshot(),
+        }),
+      );
     } catch {
       // Observation cannot change admission or release retained custody.
     }
@@ -2578,13 +2581,16 @@ export async function registerReviewRunGatewayRelayRoutes(
           if (stopping || activeIngress.size >= relay.policy.maxInFlight) {
             relay.capacity.refuse("ingress");
             try {
-              console.warn("review_run_gateway_relay_saturated", {
-                reason: "ingress",
-                activeIngress: activeIngress.size,
-                maxInFlight: relay.policy.maxInFlight,
-                stopping,
-                capacity: relay.capacity.snapshot(),
-              });
+              console.warn(
+                "review_run_gateway_relay_saturated",
+                JSON.stringify({
+                  reason: "ingress",
+                  activeIngress: activeIngress.size,
+                  maxInFlight: relay.policy.maxInFlight,
+                  stopping,
+                  capacity: relay.capacity.snapshot(),
+                }),
+              );
             } catch {
               // Diagnostics must preserve refusal and ingress ownership.
             }

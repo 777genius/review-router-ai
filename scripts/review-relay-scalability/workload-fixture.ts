@@ -21,12 +21,57 @@ import {
   resetReviewActionV2E2EDatabase,
 } from "../review-action-v2-production-e2e/support/review-action-v2-e2e-harness";
 import { createActionFixture } from "./action-fixture";
+import { requireRelayDatabaseUrl } from "./database-safety.mjs";
 import { createGitHubFixture } from "./github-fixture";
 import { createScopes, models, profileId } from "./scope-fixture";
 import {
   summarizeWorkerError,
   summarizeWorkerFailure,
 } from "./worker-diagnostics";
+
+const errorCodes = new Set<string>([
+  ...Object.values(ReviewActionV2ProtocolErrorCode),
+  "relay_saturated",
+  "relay_unknown",
+  "relay_unavailable",
+  "authorization_denied",
+  "admission_limited",
+  "checkout_saturated",
+  "checkout_unavailable",
+  "checkout_cancelled",
+  "invalid_request",
+]);
+const effects = new Set([
+  "not_dispatched",
+  "dispatch_started",
+  "completed",
+  "effect_unknown",
+]);
+
+export function readSafeHttpFailure(payload: unknown) {
+  let error: unknown;
+  if (typeof payload === "string" && payload.length <= 16_384) {
+    try {
+      error = JSON.parse(payload)?.error;
+    } catch {
+      // Non-JSON failure bodies carry no safe structured evidence.
+    }
+  }
+  const detail =
+    typeof error === "object" && error !== null
+      ? (error as { code?: unknown; errorCode?: unknown; effect?: unknown })
+      : {};
+  const code =
+    typeof error === "string" ? error : (detail.code ?? detail.errorCode);
+  return {
+    code:
+      typeof code === "string" && errorCodes.has(code) ? code : "unclassified",
+    effect:
+      typeof detail.effect === "string" && effects.has(detail.effect)
+        ? detail.effect
+        : null,
+  };
+}
 
 export type WorkloadOptions = {
   databaseUrl: string;
@@ -39,6 +84,7 @@ export type WorkloadOptions = {
 };
 
 export async function createWorkloadFixture(options: WorkloadOptions) {
+  requireRelayDatabaseUrl(options.databaseUrl);
   // Exactly one production composition, pool and relay serve every scope.
   const networkFetch = globalThis.fetch;
   await mkdir(path.resolve("tmp/review-relay-scalability"), {
@@ -47,15 +93,7 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
   const root = await mkdtemp(
     path.resolve("tmp/review-relay-scalability/work-"),
   );
-  const native = await nativeGateway({
-    requestDelayMs: options.requestDelayMs,
-    ...(options.closeDelayMs === undefined
-      ? {}
-      : { closeDelayMs: options.closeDelayMs }),
-    ...(options.profile === "slow"
-      ? { slowFirstRequestMs: options.slowFirstRequestMs ?? 60_000 }
-      : {}),
-  });
+  let nativeFixture: Awaited<ReturnType<typeof nativeGateway>> | undefined;
   let fixture:
     | Awaited<ReturnType<typeof createReviewActionV2E2EHarness>>
     | undefined;
@@ -87,14 +125,36 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
   const protocolFailures: Array<Record<string, unknown>> = [];
   const close = async () => {
     clearInterval(workerTimer);
-    await workerPass;
-    await app.close();
-    await fixture?.close();
-    await native.close();
-    globalThis.fetch = networkFetch;
-    await rm(root, { recursive: true, force: true });
+    const failures: unknown[] = [];
+    for (const cleanup of [
+      () => workerPass,
+      () => app.close(),
+      () => fixture?.close(),
+      () => nativeFixture?.close(),
+      () => {
+        globalThis.fetch = networkFetch;
+      },
+      () => rm(root, { recursive: true, force: true }),
+    ]) {
+      try {
+        await cleanup();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length)
+      throw new AggregateError(failures, "load_fixture_cleanup_failed");
   };
   try {
+    const native = (nativeFixture = await nativeGateway({
+      requestDelayMs: options.requestDelayMs,
+      ...(options.closeDelayMs === undefined
+        ? {}
+        : { closeDelayMs: options.closeDelayMs }),
+      ...(options.profile === "slow"
+        ? { slowFirstRequestMs: options.slowFirstRequestMs ?? 60_000 }
+        : {}),
+    }));
     await resetReviewActionV2E2EDatabase(options.databaseUrl);
     const action = await createActionFixture(root, options.actionSourceDir);
     const parallel = options.profile === "parallel";
@@ -186,24 +246,6 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
       networkFetch,
     );
     globalThis.fetch = externalFetch;
-    const errorCodes = new Set<string>([
-      ...Object.values(ReviewActionV2ProtocolErrorCode),
-      "relay_saturated",
-      "relay_unknown",
-      "relay_unavailable",
-      "authorization_denied",
-      "admission_limited",
-      "checkout_saturated",
-      "checkout_unavailable",
-      "checkout_cancelled",
-      "invalid_request",
-    ]);
-    const effects = new Set([
-      "not_dispatched",
-      "dispatch_started",
-      "completed",
-      "effect_unknown",
-    ]);
     // This header is fixture-only observation, never an authorization input.
     app.addHook("onSend", async (request, reply, payload) => {
       const index = request.headers["x-review-load-index"];
@@ -211,25 +253,9 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
         typeof index === "string" ? scopes[Number(index)] : undefined;
       if (reply.statusCode < 400 || !scope || scope.httpFailures.length >= 16)
         return payload;
-      let error: { code?: unknown; errorCode?: unknown; effect?: unknown } = {};
-      if (typeof payload === "string" && payload.length <= 16_384) {
-        try {
-          error = (JSON.parse(payload) as { error?: typeof error }).error ?? {};
-        } catch {
-          /* Non-JSON failure bodies carry no safe structured evidence. */
-        }
-      }
-      const code = error.code ?? error.errorCode;
       scope.httpFailures.push({
         httpStatus: reply.statusCode,
-        code:
-          typeof code === "string" && errorCodes.has(code)
-            ? code
-            : "unclassified",
-        effect:
-          typeof error.effect === "string" && effects.has(error.effect)
-            ? error.effect
-            : null,
+        ...readSafeHttpFailure(payload),
         at: performance.now(),
       });
       return payload;
@@ -347,7 +373,18 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
       close,
     };
   } catch (error) {
-    await close();
+    const cleanupErrors: unknown[] = [];
+    try {
+      await close();
+    } catch (cleanupError) {
+      cleanupErrors.push(cleanupError);
+    }
+    if (cleanupErrors.length)
+      throw new AggregateError(
+        [error, ...cleanupErrors],
+        "load_fixture_setup_and_cleanup_failed",
+        { cause: error },
+      );
     throw error;
   }
 }

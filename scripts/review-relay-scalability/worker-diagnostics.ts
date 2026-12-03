@@ -39,6 +39,7 @@ const prismaCodes = [
   "P2025",
   "P2028",
   "P2034",
+  "P2039",
 ] as const;
 const names = [
   "Error",

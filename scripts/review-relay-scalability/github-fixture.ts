@@ -124,6 +124,11 @@ export function createGitHubFixture(
           patch: repository.patch,
         },
       ]);
+    const commentsBefore = github.comments.length;
+    const createsComment =
+      request.method === "POST" &&
+      url.pathname ===
+        `/repos/${github.options.owner}/${github.options.repo}/issues/${github.options.pullRequestNumber}/comments`;
     const response = await github.fetch(request);
     if (request.method === "GET" && url.pathname.endsWith("/pulls/42"))
       return Response.json({
@@ -133,8 +138,12 @@ export function createGitHubFixture(
         html_url: `https://github.com/${github.options.owner}/${github.options.repo}/pull/42`,
         user: { login: "fixture-owner" },
       });
-    if (mutation && response.ok && github.comments.length > 0)
-      selected.publishedAt = performance.now();
+    if (
+      createsComment &&
+      response.ok &&
+      github.comments.length > commentsBefore
+    )
+      selected.publishedAt ??= performance.now();
     return response;
   };
 }

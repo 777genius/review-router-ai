@@ -3,6 +3,7 @@ import { createServer, type Server, type ServerResponse } from "node:http";
 import { createHash } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { setImmediate } from "node:timers/promises";
+import { format } from "node:util";
 import Fastify from "fastify";
 import { afterEach, expect, it, vi } from "vitest";
 import type * as c from "@agent-teams/account-gateway/contracts";
@@ -4641,6 +4642,15 @@ it("throwing reclaim logger preserves HTTP refusal and unknown native custody", 
     expect(capacity.resources.sessions.current).toBe(1);
     expect(capacity.resources.pendingCleanup.current).toBe(1);
     expect(capacity.refusals.sessions).toBe(1);
+    const saturation = log.mock.calls.find(
+      ([event]) => event === "review_run_gateway_relay_saturated",
+    );
+    expect(saturation).toBeDefined();
+    expect(format(...saturation!)).not.toContain("[Object]");
+    expect(format(...saturation!)).toContain('"current":1');
+    expect(
+      JSON.parse(String(saturation![1])).capacity.resources.sessions,
+    ).toMatchObject({ current: 1, peak: 1, slotMs: expect.any(Number) });
   } finally {
     log.mockRestore();
     await app.close();
@@ -7956,10 +7966,10 @@ it("drains more retained sessions than cleanup slots during shutdown", async () 
         expect(f.authorization(id).state).toBe(
           ReviewRunAuthorizationState.Revoked,
         );
+      expect(
+        f.relay.capacity.snapshot().resources.cleanupWaiting.current,
+      ).toBeGreaterThan(0);
     });
-    expect(
-      f.relay.capacity.snapshot().resources.cleanupWaiting.current,
-    ).toBeGreaterThan(0);
     gate.release();
     await Promise.all([first, shutdown]);
     expect(f.nativeCloses).toHaveLength(ids.length);

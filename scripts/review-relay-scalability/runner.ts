@@ -11,12 +11,16 @@ import {
   parseReviewRunGatewayExecutionBinding,
   parseReviewRunRuntimeSnapshot,
 } from "../../packages/features/review-run-control/src/index";
-import { readNativeOwnership } from "./native-accounting";
+import {
+  nativeEntryAccountingValid,
+  readNativeOwnership,
+} from "./native-accounting";
 import { summarizeWorkerError } from "./worker-diagnostics";
 import { ReviewCompletionSafeReason } from "../../packages/features/review-processes/src/index";
 import {
   createLoadSchedule,
   distribution,
+  offersWithinPhase,
   workerTickMs,
   type LoadPhase,
 } from "./load-schedule";
@@ -104,6 +108,7 @@ const sourceFiles = [
   "scripts/review-relay-scalability/github-fixture.ts",
   "scripts/review-relay-scalability/action-fixture.ts",
   "scripts/review-relay-scalability/load-schedule.ts",
+  "scripts/review-relay-scalability/database-safety.mjs",
   "scripts/review-relay-scalability/native-accounting.ts",
   "scripts/review-relay-scalability/worker-diagnostics.ts",
   "scripts/review-relay-scalability/scalability.e2e.test.ts",
@@ -154,6 +159,9 @@ async function captureSource() {
   };
 }
 type Source = Awaited<ReturnType<typeof captureSource>>;
+// Static dependencies are loaded once per process. Later cases must still use
+// this same checkout, rather than relabeling already loaded code with a new HEAD.
+const sourceAtModuleLoad = relayLoadEnabled ? await captureSource() : null;
 type Workload = Awaited<ReturnType<typeof createWorkloadFixture>>;
 type Run = Omit<Awaited<ReturnType<Workload["run"]>>, "launchedAt"> & {
   launchedAt: number | null;
@@ -175,6 +183,25 @@ async function readBaseline(
   const report = object(JSON.parse(raw.toString()));
   const qualification = object(report.qualification);
   const inputSource = object(report.sourceBefore);
+  const baselineEntriesValid =
+    Array.isArray(report.rows) &&
+    report.rows.length === report.offered &&
+    report.rows.every((value) => {
+      const row = object(value);
+      return (
+        row.outcome === "completed" &&
+        typeof row.nativeEntries === "number" &&
+        Array.isArray(row.nativeEntriesPerPreparation) &&
+        nativeEntryAccountingValid(
+          {
+            outcome: row.outcome,
+            nativeEntries: row.nativeEntries,
+            nativeEntriesPerPreparation: row.nativeEntriesPerPreparation,
+          },
+          1,
+        )
+      );
+    });
   if (
     report.schemaVersion !== "reviewrouter.relay-scalability-lab.v2" ||
     report.mode !== "burst" ||
@@ -195,8 +222,12 @@ async function readBaseline(
       actionProcessConfiguration,
     ) ||
     qualification.completeCohort !== true ||
+    qualification.nativeEntryAccountingValid !== true ||
+    qualification.capacityLimitsRespected !== true ||
+    !baselineEntriesValid ||
     qualification.resourceCostsAvailable !== true ||
     report.sourceUnchanged !== true ||
+    !isDeepStrictEqual(report.sourceAtModuleLoad, inputSource) ||
     inputSource.sourceDirty !== false ||
     source.sourceDirty ||
     inputSource.actionTrackedFilesStatus !== "" ||
@@ -214,11 +245,14 @@ async function readBaseline(
     );
   const rate = Number(report.completedPerMinute) / 60;
   const p95 = object(report.firstModelToPublicationMs).p95;
+  const actionPublicationP95 = object(report.actionLaunchToPublicationMs).p95;
   if (
     !Number.isFinite(rate) ||
     rate <= 0 ||
     typeof p95 !== "number" ||
-    !Number.isFinite(p95)
+    !Number.isFinite(p95) ||
+    typeof actionPublicationP95 !== "number" ||
+    !Number.isFinite(actionPublicationP95)
   )
     throw new Error("relay_load_baseline_measurement_missing");
   return {
@@ -226,6 +260,7 @@ async function readBaseline(
     serverSha: inputSource.serverSha,
     observedBatchReviewsPerSecond: rate,
     singleP95Ms: single ? p95 : null,
+    singleActionLaunchToPublicationP95Ms: single ? actionPublicationP95 : null,
     offered: report.offered,
     admissionConcurrency: report.admissionConcurrency,
   };
@@ -322,8 +357,8 @@ async function readRows(f: Workload, results: readonly Run[]) {
     const completion = completions.find(
       (row) => row.executionId === execution?.executionId,
     );
-    const persistedRefs = new Set(
-      (authorization
+    const persistedBindings = (
+      authorization
         ? [
             authorization.gatewayExecutionCanonicalJson,
             ...authorization.gatewayAllocationExecutions.map(
@@ -331,11 +366,8 @@ async function readRows(f: Workload, results: readonly Run[]) {
             ),
           ]
         : []
-      ).flatMap((value) =>
-        value
-          ? [parseReviewRunGatewayExecutionBinding(value).executionRef]
-          : [],
-      ),
+    ).flatMap((value) =>
+      value ? [parseReviewRunGatewayExecutionBinding(value)] : [],
     );
     const snapshot = parseReviewRunRuntimeSnapshot(
       authorization?.runtimeSnapshotCanonicalJson ?? null,
@@ -359,7 +391,7 @@ async function readRows(f: Workload, results: readonly Run[]) {
         limits: { ...pin.limits },
         deadline: snapshot!.deadline,
       })),
-      persistedRefs,
+      persistedBindings,
       executions: f.native.executions,
       accountOwner: (accountRef) => f.native.accounts.get(accountRef)?.ownerRef,
       workspaceOwnerRef:
@@ -452,6 +484,10 @@ async function readRows(f: Workload, results: readonly Run[]) {
       completionClaimUntil: completion?.claimUntil?.toISOString() ?? null,
       publications: scope.github.comments.length,
       nativeEntries: requests.length,
+      nativeEntriesPerPreparation: [...refs].map(
+        (ref) =>
+          requests.filter((request) => request.executionRef === ref).length,
+      ),
       nativePendingEntries: nativePending,
       nativePreparations: refs.size,
       nativeUnattachedPreparations: ownership.unattachedPreparations,
@@ -529,12 +565,21 @@ export const relayLoadCases = (mode === "burst" ? steps : [0]).map(
     timeoutMs,
   }),
 );
+export const relayLoadReportPath = (reviews: number) =>
+  path.resolve(
+    `tmp/review-relay-scalability/${profile}-${mode === "burst" ? reviews : mode}.json`,
+  );
 
 export async function runScalabilityCase(
   reviews: number,
   framework: LoadFramework,
 ) {
   const sourceBefore = await captureSource();
+  assert.deepEqual(
+    sourceBefore,
+    sourceAtModuleLoad,
+    "relay_load_source_changed_since_module_load",
+  );
   const baselinePath = process.env.REVIEW_ROUTER_RELAY_BASELINE_REPORT;
   if (mode !== "burst" && !baselinePath)
     throw new Error("relay_load_measured_baseline_required");
@@ -640,27 +685,104 @@ export async function runScalabilityCase(
       return result;
     };
     if (schedule) {
+      const warmupStartedAt = new Date().toISOString();
       const warmupAt = performance.now();
-      await Promise.all(
-        schedule.warmupArrivals.map((arrival) => runArrival(arrival, warmupAt)),
-      );
-      await delay(
-        Math.max(0, warmupAt + schedule.warmup.durationMs - performance.now()),
-      );
-      await f.drainWorker({ resumeAfter: true });
-      f.checkWorker();
-      const warmup = await readRows(f, allResults);
-      assert.equal(
-        warmup.rows.every((row) => row.outcome === "completed"),
-        true,
-        JSON.stringify(warmup.rows),
-      );
-      assert.equal(
-        Object.values(
-          f.fixture.routes.accountGatewayRelay!.capacity.snapshot().resources,
-        ).every((resource) => resource.current === 0),
-        true,
-      );
+      let warmup: Awaited<ReturnType<typeof readRows>> | null = null;
+      try {
+        await Promise.all(
+          schedule.warmupArrivals.map((arrival) =>
+            runArrival(arrival, warmupAt),
+          ),
+        );
+        await delay(
+          Math.max(
+            0,
+            warmupAt + schedule.warmup.durationMs - performance.now(),
+          ),
+        );
+        await f.drainWorker({ resumeAfter: true });
+        f.checkWorker();
+        warmup = await readRows(f, allResults);
+        assert.equal(
+          warmup.rows.every(
+            (row) =>
+              row.outcome === "completed" && nativeEntryAccountingValid(row, 1),
+          ),
+          true,
+          JSON.stringify(warmup.rows),
+        );
+        assert.equal(
+          Object.values(
+            f.fixture.routes.accountGatewayRelay!.capacity.snapshot().resources,
+          ).every((resource) => resource.current === 0),
+          true,
+        );
+      } catch (error) {
+        // Stop the worker before reconciling a rejected warm-up. Cleanup may
+        // recover work, but cannot erase the failure or start the measured phase.
+        await f.drainWorker().catch(() => undefined);
+        let accountingFailure: ReturnType<typeof summarizeWorkerError> | null =
+          null;
+        try {
+          warmup = await readRows(f, allResults);
+        } catch (readError) {
+          accountingFailure = summarizeWorkerError(readError);
+        }
+        const sourceAfter = await captureSource();
+        const capacity =
+          f.fixture.routes.accountGatewayRelay!.capacity.snapshot();
+        await writeFile(
+          relayLoadReportPath(reviews),
+          JSON.stringify(
+            {
+              schemaVersion: "reviewrouter.relay-scalability-warmup-failure.v1",
+              mode,
+              profile,
+              warmupStartedAt,
+              recordedAt: new Date().toISOString(),
+              measurementStarted: false,
+              measuredOffered: 0,
+              serverSha: sourceBefore.serverSha,
+              actionSha: sourceBefore.actionSha,
+              sourceBefore,
+              sourceAtModuleLoad,
+              sourceAfter,
+              sourceUnchanged: isDeepStrictEqual(sourceBefore, sourceAfter),
+              framework,
+              nodeVersion: process.version,
+              harnessHeapSizeLimitBytes,
+              actionProcessConfiguration,
+              baseline,
+              singleBaseline: single,
+              warmup: {
+                ...schedule.warmup,
+                scheduledReviews: schedule.warmupArrivals.length,
+              },
+              offered: allResults.length,
+              completed:
+                warmup?.rows.filter((row) => row.outcome === "completed")
+                  .length ?? null,
+              originals: allResults,
+              rows: warmup?.rows ?? null,
+              accountingFailure,
+              warmupFailure: summarizeWorkerError(error),
+              workerDiagnostics: f.workerDiagnostics,
+              capacity,
+              qualification: {
+                completeCohort: false,
+                resourceCostsAvailable: false,
+                laboratorySustainedRateQualified: false,
+                sustainedRateQualified: false,
+                overloadDrainQualified: false,
+                planSteadyQualified: false,
+              },
+            },
+            null,
+            2,
+          ) + "\n",
+        );
+        throw error;
+      }
     }
     const before = f.fixture.routes.accountGatewayRelay!.capacity.snapshot();
     const measuredStartedAt = new Date().toISOString();
@@ -726,10 +848,24 @@ export async function runScalabilityCase(
       admissionUnchanged &&
       admissionBefore.activated &&
       admissionBefore.legacyProviderVoteIndex === null;
+    const reviewersPerReview = profile === "parallel" ? 2 : 1;
+    const expectedEntries = 7 * reviewersPerReview;
+    const nativeEntriesValid = observed.rows.every((row) =>
+      nativeEntryAccountingValid(row, reviewersPerReview),
+    );
+    const capacityLimitsRespected =
+      capacity.resources.ingress.peak <= 6 &&
+      capacity.resources.inFlight.peak <= 6 &&
+      capacity.resources.sessions.peak <= 16;
     const completeCohort =
-      completed === arrivals.length && observed.unmatchedNativeExecutions === 0;
+      completed === arrivals.length &&
+      observed.unmatchedNativeExecutions === 0 &&
+      nativeEntriesValid;
     const resourceCostsAvailable =
       completeCohort &&
+      capacityLimitsRespected &&
+      f.native.requests.size === totalReviews * expectedEntries &&
+      f.native.closes.length === f.native.preparations.length &&
       workerHealthy &&
       !sampleError &&
       drained &&
@@ -760,6 +896,9 @@ export async function runScalabilityCase(
           : [row.firstModelToPublicationMs],
       ),
     );
+    const actionLaunchToPublicationMs = distribution(
+      rows.map((row) => row.publicationMs),
+    );
     const schedulingLagMs = distribution(
       rows.map((row) => row.schedulingLagMs),
     );
@@ -770,6 +909,20 @@ export async function runScalabilityCase(
         ? null
         : firstModelToPublicationMs.p95 !== null &&
           firstModelToPublicationMs.p95 <= ordinaryLatencyLimitMs;
+    const actionLaunchToPublicationLimitMs =
+      single?.singleActionLaunchToPublicationP95Ms == null
+        ? null
+        : single.singleActionLaunchToPublicationP95Ms * 1.5;
+    const actionLaunchToPublicationLatencyMet =
+      actionLaunchToPublicationLimitMs === null
+        ? null
+        : actionLaunchToPublicationMs.samples === arrivals.length &&
+          actionLaunchToPublicationMs.p95 !== null &&
+          actionLaunchToPublicationMs.p95 <= actionLaunchToPublicationLimitMs;
+    const overloadOffersWithinPhase =
+      mode === "overload"
+        ? offersWithinPhase(rows, schedule!.phases[0]!, offeredAt)
+        : null;
     const backlogAtRecovery =
       mode === "overload"
         ? rows.filter(
@@ -820,6 +973,7 @@ export async function runScalabilityCase(
       actionSha: sourceBefore.actionSha,
       sourceDirty: sourceBefore.sourceDirty,
       sourceBefore,
+      sourceAtModuleLoad,
       sourceAfter,
       sourceUnchanged,
       artifactSha256: f.artifactDigest,
@@ -881,11 +1035,8 @@ export async function runScalabilityCase(
         ),
       ),
       firstModelToPublicationMs,
-      publicationMs: distribution(
-        rows.flatMap((row) =>
-          row.publicationMs === null ? [] : [row.publicationMs],
-        ),
-      ),
+      actionLaunchToPublicationMs,
+      publicationMs: actionLaunchToPublicationMs,
       requestServiceMs: distribution(
         measuredNativeRequests.flatMap((row) =>
           row.completedAt === undefined
@@ -926,6 +1077,8 @@ export async function runScalabilityCase(
       ),
       qualification: {
         completeCohort,
+        nativeEntryAccountingValid: nativeEntriesValid,
+        capacityLimitsRespected,
         drained,
         resourceCostsAvailable,
         unavailableReason: resourceCostsAvailable
@@ -933,18 +1086,30 @@ export async function runScalabilityCase(
           : "censored_undrained_changed_source_or_upstream_admission_confounder",
         ordinaryLatencyLimitMs,
         ordinaryLatencyMet,
+        actionLaunchToPublicationLimitMs,
+        actionLaunchToPublicationLatencyMet,
         steadyRateFloor,
-        sustainedRateQualified:
+        laboratorySustainedRateQualified:
           mode === "steady" &&
           resourceCostsAvailable &&
           ordinaryLatencyMet &&
+          actionLaunchToPublicationLatencyMet &&
           elapsedMs >= 3_600_000 &&
           (completed * 1000) / elapsedMs >= steadyRateFloor! &&
           schedulingLagMs.p95 !== null &&
           schedulingLagMs.p95 <= 2 * workerTickMs,
+        sustainedRateQualified: false,
+        planSteadyQualified: false,
+        planQueueWaitP95Ms: null,
+        planQueueWaitQualified: null,
+        planPostAdmissionEndToEndP95Ms: null,
+        planPostAdmissionEndToEndQualified: null,
+        steadyQualificationBoundary:
+          "Laboratory arrivals start compiled Actions directly. Action launch to publication is measured; App-first enqueue, admission and GitHub runner queue are not observed.",
         overloadDrainQualified:
           mode === "overload" &&
           resourceCostsAvailable &&
+          overloadOffersWithinPhase === true &&
           // Global p95 can hide delayed offers within either finite phase.
           ["overload", "recovery"].every((phase) => {
             const lag = distribution(
@@ -958,6 +1123,7 @@ export async function runScalabilityCase(
           observedDrainMs !== null &&
           observedDrainMs <= estimatedDrainMs * 1.5 + 2 * workerTickMs,
         productionQueueWaitP95Ms: null,
+        overloadOffersWithinPhase,
         productionQueueReason:
           "Actions start directly; pre-workflow ReviewRequestedIntent scheduling and GitHub runner queue are outside this fixture.",
       },
@@ -1018,9 +1184,7 @@ export async function runScalabilityCase(
         "Real compiled Action, one production API/worker/relay and PostgreSQL; synthetic agent, SCM and Gateway/provider HTTP. RSS is sampled for the whole harness process. A completed batch rate is not sustained capacity.",
     };
     await writeFile(
-      path.resolve(
-        `tmp/review-relay-scalability/${profile}-${mode === "burst" ? reviews : mode}.json`,
-      ),
+      relayLoadReportPath(reviews),
       JSON.stringify(report, null, 2) + "\n",
     );
     assert.equal(
@@ -1048,8 +1212,12 @@ export async function runScalabilityCase(
     assert.ok(capacity.resources.ingress.peak <= 6);
     assert.ok(capacity.resources.inFlight.peak <= 6);
     assert.ok(capacity.resources.sessions.peak <= 16);
-    const expectedEntries = 7 * (profile === "parallel" ? 2 : 1);
     for (const row of rows) {
+      assert.equal(
+        nativeEntryAccountingValid(row, reviewersPerReview),
+        true,
+        "Native turns do not match the owned reviewer allocations",
+      );
       assert.ok(row.nativeEntries <= expectedEntries);
       if (row.outcome === "completed")
         assert.equal(row.nativeEntries, expectedEntries);
@@ -1068,7 +1236,7 @@ export async function runScalabilityCase(
     }
     if (mode === "steady")
       assert.equal(
-        report.qualification.sustainedRateQualified,
+        report.qualification.laboratorySustainedRateQualified,
         true,
         JSON.stringify(report.qualification),
       );

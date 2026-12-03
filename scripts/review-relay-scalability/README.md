@@ -120,12 +120,25 @@ The overload gate checks generator lag separately for the high-arrival and
 recovery phases; each p95 must remain within two 200 ms worker ticks. Inspect
 actual arrival timestamps and phase counts before interpreting pressure or drain.
 
+The steady report distinguishes laboratory qualification from the complete plan.
+`laboratorySustainedRateQualified` requires a full hour, complete original-work
+accounting, healthy worker and drain, bounded generator lag and both model-entry
+and Action-launch-to-publication p95 within 1.5x their matching single-review
+baseline. This fixture starts at Action launch: it does not measure the App-first
+intent or GitHub runner queue. Those plan metrics remain `null`, and
+`planSteadyQualified` and the legacy `sustainedRateQualified` remain `false`.
+Use the measured resource pressure and downstream headroom for the conditional
+admission decision; neither flag alone proves the need for a queue.
+
 ## Opt-in capacity job
 
 The `Review relay scalability smoke` workflow keeps its short default smoke.
-Its separate capacity job runs when the PR has the `ci:relay-capacity` label,
-or a manual workflow run selects `capacity_qualification`. It checks out the
-exact PR head, uses a standard GitHub-hosted Ubuntu runner and records actual
+Its separate capacity job runs on the next PR synchronization or ready event
+when the PR has the `ci:relay-capacity` label. Adding the label alone does not
+restart an in-progress qualification. Alternatively, select the candidate branch
+in a manual workflow run and enable `capacity_qualification`; verify the reported
+SHA matches the intended candidate. Manual dispatch measures that selected branch.
+PR runs check out the exact PR head, use a standard GitHub-hosted Ubuntu runner and record actual
 CPU and memory alongside the source revision. This isolates simultaneous
 compiled-Action startup from a memory-constrained development executor.
 
@@ -159,6 +172,10 @@ failed; unattached and unclosed preparations remain separate observations and
 do not turn an unknown original into a successful review. Resource ceilings are
 null for incomplete, undrained, changed-source or confounded cohorts. Refusal
 counters count attempts, while outcomes count distinct original reviews.
+Each completed reviewer must own exactly seven Native model entries; a matching
+global total cannot hide a missing turn or duplicate entry in another preparation.
+Failed warm-up writes its own reconciled failure report before measured arrivals
+begin and cannot qualify a baseline or a long run.
 
 RSS describes the sampled harness process, lock waiters are sampled PG values,
 and close latency describes synthetic server ACK writes. Production demand,
