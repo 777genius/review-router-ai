@@ -14,7 +14,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { checkProviderRepositorySecretClientAction } from "../actions";
-import { providerSetupConfirmedEventName } from "../repository-setup-optimistic-events";
+import { providerSetupConfirmedEventName } from "../../../src/features/repository/application/repository-setup-optimistic-events";
 import { RotatingProviderDelivery } from "./provider-credential-delivery";
 import { providerSetupQueryKeys } from "./provider-setup-api";
 

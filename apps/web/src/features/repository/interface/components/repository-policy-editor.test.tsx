@@ -12,11 +12,11 @@ import type { WorkspaceReviewSettings } from "@reviewrouter/features-review-conf
 import {
   readRepositoryReviewSettingsForm,
   readWorkspaceReviewSettingsForm,
-} from "../../src/features/dashboard-mutations/application/dashboard-action-form-readers";
+} from "../../../dashboard-mutations/application/dashboard-action-form-readers";
 import {
   clearRepositoryReviewConfigClientAction,
   saveWorkspaceReviewConfigClientAction,
-} from "./actions";
+} from "../../../../../app/dashboard/actions";
 import {
   RepositoryPolicyEditor,
   ReviewSettingsForm,
@@ -36,7 +36,7 @@ vi.mock("sonner", () => ({
   toast: { custom: vi.fn(), dismiss: vi.fn() },
 }));
 
-vi.mock("./actions", () => ({
+vi.mock("../../../../../app/dashboard/actions", () => ({
   clearRepositoryReviewConfigClientAction: vi.fn(),
   saveRepositoryReviewConfigClientAction: vi.fn(),
   saveWorkspaceReviewConfigClientAction: vi.fn(),

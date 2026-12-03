@@ -133,7 +133,7 @@ import {
   assertGatewayReviewActorUnchanged,
   assertRepositoryConfigMutable,
   loadDashboardRepository,
-} from "../../src/server/dashboard-repository-guards";
+} from "../../src/features/repository/adapters/server/dashboard-repository-guards";
 import { refreshGitHubUserRepositoryAccess } from "../../src/features/workspace-access/adapters/server/github-user-repository-access";
 import { getPrisma } from "../../src/platform/database/prisma";
 import { inspectSetupPullRequest } from "../../src/features/workflow-provisioning/adapters/server/setup-pull-request-status";

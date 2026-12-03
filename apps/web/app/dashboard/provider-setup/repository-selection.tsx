@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { repositoryCountLabel } from "../../../src/features/provider-setup/provider-setup-model";
-import { useRepositorySelection } from "../repository-action-selection";
+import { useRepositorySelection } from "../../../src/features/repository/interface/components/repository-action-selection";
 import {
   ProviderSetupDialog,
   type ProviderSetupDialogProps,

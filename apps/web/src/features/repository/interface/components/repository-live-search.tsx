@@ -27,8 +27,8 @@ import {
 import {
   RepositoryNameLink,
   RepositoryStarsBadge,
-} from "../repository-row-display";
-import { RepositoryVisibilityBadge } from "../repository-visibility-badge";
+} from "./repository-row-display";
+import { RepositoryVisibilityBadge } from "./repository-visibility-badge";
 import {
   readRepositorySetupFilter,
   repositoryMatchesSetupFilter,
@@ -36,12 +36,12 @@ import {
   writeRepositorySetupFilter,
   type RepositorySetupFilter,
   type RepositorySetupState,
-} from "../../src/features/repository-setup/repository-setup-state";
+} from "../../application/repository-setup-state";
 import {
   SourceProviderLogo,
   sourceProviderName,
   type SourceProvider,
-} from "../../src/features/provider-catalog/interface/components/source-provider-logo";
+} from "../../../provider-catalog/interface/components/source-provider-logo";
 
 export type RepositorySearchIndexItem = {
   readonly id: string;

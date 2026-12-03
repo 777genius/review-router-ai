@@ -1,8 +1,8 @@
-import { repositoryAccessErrorPresentation } from "./dashboard-repository-access-copy";
+import { repositoryAccessErrorPresentation } from "../../src/features/repository/application/dashboard-repository-access-copy";
 export {
   repositoryAccessPresentation,
   repositoryAccessErrorPresentation,
-} from "./dashboard-repository-access-copy";
+} from "../../src/features/repository/application/dashboard-repository-access-copy";
 
 type DashboardWorkspaceInstallation = {
   readonly accountLogin: string;

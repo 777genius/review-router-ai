@@ -6,7 +6,7 @@ import { Button, LinkButton } from "@reviewrouter/ui";
 import type { ProviderAuthMode } from "@reviewrouter/features-review-providers";
 import type { ReviewRuntimeCompatibility } from "@reviewrouter/features-provider-setup";
 import type { GatewayReviewV2ProvisioningResult } from "@reviewrouter/features-workflow-provisioning";
-import { ActionToast } from "../../src/features/dashboard-mutations/interface/components/action-toast";
+import { ActionToast } from "../../../dashboard-mutations/interface/components/action-toast";
 import {
   RepositorySetupActionButton,
   RepositorySetupMergedButton,
@@ -19,7 +19,7 @@ import {
   repositoryWorkflowUpdateCopy,
   repositoryWorkflowVerificationCopy,
   workflowSetupOutcomePresentation,
-} from "./dashboard-copy";
+} from "../../../../../app/dashboard/dashboard-copy";
 import {
   providerSetupConfirmedEventName,
   refreshAfterSetupEvent,
@@ -27,7 +27,7 @@ import {
   setupPullRequestMergedEventName,
   type ProviderSetupConfirmedEventDetail,
   type SetupPullRequestMergedEventDetail,
-} from "./repository-setup-optimistic-events";
+} from "../../application/repository-setup-optimistic-events";
 import {
   hasCompletedWorkflowSetup,
   repositorySetupScopeKey,

@@ -8,8 +8,8 @@ import {
 import { dashboardSectionHref } from "../../src/features/dashboard-navigation/application/dashboard-section";
 import { formatAccountTypeLabel } from "./dashboard-copy";
 import { latestInstallationPerAccount } from "../../src/features/source-connections/adapters/server/dashboard-workspace-model";
-import { RepositoryScanRequestForm } from "./repository-scan-status";
-import type { repositoryScanKey } from "./repository-scan-api";
+import { RepositoryScanRequestForm } from "../../src/features/repository/interface/components/repository-scan-status";
+import type { repositoryScanKey } from "../../src/features/repository/adapters/outbound-http/repository-scan-api";
 
 export type WorkspaceSourceInstallation = {
   readonly accountLogin: string;

@@ -5,8 +5,8 @@ import {
   type EntitlementFeature,
 } from "@reviewrouter/features-entitlements";
 import type { PrismaClient } from "@reviewrouter/platform-db";
-import type { DashboardMutationActor } from "../features/workspace-access/adapters/server/dashboard-mutations";
-import { sameLocalPrincipal } from "../features/auth/adapters/server/dashboard-principal";
+import type { DashboardMutationActor } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { sameLocalPrincipal } from "../../../auth/adapters/server/dashboard-principal";
 
 /** A GitHub repository of the workspace as dashboard mutations read it. */
 export type DashboardRepository = Readonly<{

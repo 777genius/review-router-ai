@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { repositoryScanBackoffMs } from "../../src/features/repository-scan/repository-scan-model";
+import { repositoryScanBackoffMs } from "../../application/repository-scan-model";
 
 /** The signed webhook normally arrives in seconds; then the buttons remain. */
 const SETUP_INSTALL_REFRESH_LIMIT_MS = 5 * 60_000;

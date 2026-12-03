@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { GET } from "./route";
-import { GET as v2GET } from "../v2.svg/route";
+import { GET } from "../../../../../../app/review-banner/v1.svg/route";
+import { GET as v2GET } from "../../../../../../app/review-banner/v2.svg/route";
 
 const request = (query: string, headers?: HeadersInit) =>
   new Request(

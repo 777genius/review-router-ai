@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ComponentProps, ReactNode } from "react";
-import type { DashboardWorkspace } from "../../src/features/dashboard-navigation/interface/components/dashboard-workspace-navigation";
+import type { DashboardWorkspace } from "../../../dashboard-navigation/interface/components/dashboard-workspace-navigation";
 import { OrgRulesetAdvancedCard } from "./dashboard-org-ruleset-card";
 
-vi.mock("./actions", () => ({
+vi.mock("../../../../../app/dashboard/actions", () => ({
   enableOrgRulesetWorkflowClientAction: vi.fn(),
 }));
 vi.mock(
-  "../../src/features/dashboard-mutations/interface/components/dashboard-action-form",
+  "../../../dashboard-mutations/interface/components/dashboard-action-form",
   () => ({
     DashboardActionForm: ({ children }: { readonly children: ReactNode }) => (
       <form>{children}</form>
@@ -16,7 +16,7 @@ vi.mock(
   }),
 );
 vi.mock(
-  "../../src/features/source-connections/interface/components/github-app-install-permission-dialog",
+  "../../../source-connections/interface/components/github-app-install-permission-dialog",
   () => ({
     GitHubAppInstallPermissionDialog: ({
       children,

@@ -54,7 +54,7 @@ import {
   assertRepositoryConfigMutable,
   loadDashboardRepository,
   type DashboardRepository,
-} from "../../src/server/dashboard-repository-guards";
+} from "../../src/features/repository/adapters/server/dashboard-repository-guards";
 import { getPrisma } from "../../src/platform/database/prisma";
 import {
   managedKeyDenial,

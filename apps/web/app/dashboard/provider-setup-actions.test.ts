@@ -39,12 +39,15 @@ vi.mock(
     }),
   }),
 );
-vi.mock("../../src/server/dashboard-repository-guards", () => ({
-  assertDashboardEntitlement: mocks.entitlement,
-  assertGatewayReviewActorUnchanged: vi.fn(),
-  assertRepositoryConfigMutable: vi.fn(),
-  loadDashboardRepository: mocks.loadRepository,
-}));
+vi.mock(
+  "../../src/features/repository/adapters/server/dashboard-repository-guards",
+  () => ({
+    assertDashboardEntitlement: mocks.entitlement,
+    assertGatewayReviewActorUnchanged: vi.fn(),
+    assertRepositoryConfigMutable: vi.fn(),
+    loadDashboardRepository: mocks.loadRepository,
+  }),
+);
 vi.mock("../../src/platform/database/prisma", () => ({
   getPrisma: () => ({
     repositoryConnection: { findMany: mocks.findRepositories },

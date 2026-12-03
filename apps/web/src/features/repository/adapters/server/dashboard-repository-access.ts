@@ -3,14 +3,14 @@ import {
   canDashboardActorConfigureRepository,
   canDashboardActorMutateRepository,
   type DashboardMutationActor,
-} from "../features/workspace-access/adapters/server/dashboard-mutations";
-import type { getDashboardWorkspaceScope } from "../features/workspace-access/adapters/server/dashboard-mutations";
+} from "../../../workspace-access/adapters/server/dashboard-mutations";
+import type { getDashboardWorkspaceScope } from "../../../workspace-access/adapters/server/dashboard-mutations";
 import {
   listGitHubUserRepositoryAccess,
   type GitHubUserRepositoryAccessScope,
   type GitHubUserRepositoryAccessStatus,
-} from "../features/workspace-access/adapters/server/github-user-repository-access";
-import { getPrisma } from "../platform/database/prisma";
+} from "../../../workspace-access/adapters/server/github-user-repository-access";
+import { getPrisma } from "../../../../platform/database/prisma";
 
 /**
  * Read-only repository visibility is separate from dashboard rendering.

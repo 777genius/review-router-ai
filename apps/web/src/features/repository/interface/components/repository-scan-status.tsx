@@ -19,15 +19,15 @@ import {
   summarizeRepositoryScan,
   type RepositoryScanInstallation,
   type RepositoryScanSnapshot,
-} from "../../src/features/repository-scan/repository-scan-model";
-import { FormSubmitButton } from "../../src/features/dashboard-mutations/interface/components/form-submit-button";
-import { requestInstallationSyncClientAction } from "./actions";
-import { DashboardActionForm } from "../../src/features/dashboard-mutations/interface/components/dashboard-action-form";
+} from "../../application/repository-scan-model";
+import { FormSubmitButton } from "../../../dashboard-mutations/interface/components/form-submit-button";
+import { requestInstallationSyncClientAction } from "../../../../../app/dashboard/actions";
+import { DashboardActionForm } from "../../../dashboard-mutations/interface/components/dashboard-action-form";
 import {
   fetchRepositoryScan,
   isRepositoryScanAccessFailure,
   repositoryScanKey,
-} from "./repository-scan-api";
+} from "../../adapters/outbound-http/repository-scan-api";
 
 export type RepositoryScanScope = {
   readonly actorId: string;

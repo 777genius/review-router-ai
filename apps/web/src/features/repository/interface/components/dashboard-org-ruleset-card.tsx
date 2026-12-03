@@ -6,18 +6,18 @@ import {
 import {
   dashboardWorkspaceUrlKey,
   type DashboardWorkspace,
-} from "../../src/features/source-connections/adapters/server/dashboard-workspace-model";
-import { dashboardSectionHref } from "../../src/features/dashboard-navigation/application/dashboard-section";
+} from "../../../source-connections/adapters/server/dashboard-workspace-model";
+import { dashboardSectionHref } from "../../../dashboard-navigation/application/dashboard-section";
 import {
   buildInstallationSettingsUrl,
   orgRulesetErrorText,
   orgRulesetStatusTone,
-} from "./dashboard-copy";
-import { safeGitHubDashboardLink } from "../../src/server/safe-dashboard-link";
-import { DashboardActionForm } from "../../src/features/dashboard-mutations/interface/components/dashboard-action-form";
-import { enableOrgRulesetWorkflowClientAction } from "./actions";
-import { FormSubmitButton } from "../../src/features/dashboard-mutations/interface/components/form-submit-button";
-import { GitHubAppInstallPermissionDialog } from "../../src/features/source-connections/interface/components/github-app-install-permission-dialog";
+} from "../../../../../app/dashboard/dashboard-copy";
+import { safeGitHubDashboardLink } from "../../adapters/server/safe-dashboard-link";
+import { DashboardActionForm } from "../../../dashboard-mutations/interface/components/dashboard-action-form";
+import { enableOrgRulesetWorkflowClientAction } from "../../../../../app/dashboard/actions";
+import { FormSubmitButton } from "../../../dashboard-mutations/interface/components/form-submit-button";
+import { GitHubAppInstallPermissionDialog } from "../../../source-connections/interface/components/github-app-install-permission-dialog";
 
 // Presentational server component; authorization remains in the existing Server Action.
 export function OrgRulesetAdvancedCard({

@@ -12,15 +12,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   RepositoryScanInstallation,
   RepositoryScanSnapshot,
-} from "../../src/features/repository-scan/repository-scan-model";
-import { requestInstallationSyncClientAction } from "./actions";
+} from "../../application/repository-scan-model";
+import { requestInstallationSyncClientAction } from "../../../../../app/dashboard/actions";
 import { RepositoryScanStatus } from "./repository-scan-status";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
-vi.mock("./actions", () => ({
+vi.mock("../../../../../app/dashboard/actions", () => ({
   requestInstallationSyncClientAction: vi.fn(async () => ({
     params: { notice: "sync_requested", workspace: "workspace-1" },
   })),

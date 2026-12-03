@@ -37,7 +37,7 @@ import { BulkProviderSetupAction } from "./repository-selection";
 import {
   RepositorySelectionCheckbox,
   RepositorySelectionProvider,
-} from "../repository-action-selection";
+} from "../../../src/features/repository/interface/components/repository-action-selection";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),

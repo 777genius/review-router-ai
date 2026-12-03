@@ -13,14 +13,14 @@ import { toast } from "sonner";
 import type { ProviderSecretSetupGuidance } from "@reviewrouter/features-provider-setup";
 import type { ProviderAuthMode } from "@reviewrouter/features-review-providers";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ProviderSetupDialog } from "./provider-setup/provider-setup-dialog";
+import { ProviderSetupDialog } from "../../../../../app/dashboard/provider-setup/provider-setup-dialog";
 import {
   checkProviderRepositorySecretClientAction,
   confirmSetupPullRequestMergedClientAction,
   createSetupPullRequestClientAction,
-} from "./actions";
+} from "../../../../../app/dashboard/actions";
 import { RepositorySetupProgressPanel } from "./repository-setup-progress-panel";
-import { DashboardActionForm } from "../../src/features/dashboard-mutations/interface/components/dashboard-action-form";
+import { DashboardActionForm } from "../../../dashboard-mutations/interface/components/dashboard-action-form";
 import {
   RepositorySetupActionButton,
   RepositorySetupMergedButton,
@@ -28,7 +28,7 @@ import {
 import {
   providerSetupConfirmedEvent,
   setupPullRequestMergedEvent,
-} from "./repository-setup-optimistic-events";
+} from "../../application/repository-setup-optimistic-events";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 
@@ -41,7 +41,7 @@ vi.mock("sonner", () => ({
   },
 }));
 
-vi.mock("./actions", () => ({
+vi.mock("../../../../../app/dashboard/actions", () => ({
   checkProviderRepositorySecretClientAction: vi.fn(async () => ({
     status: "missing",
   })),
@@ -49,7 +49,7 @@ vi.mock("./actions", () => ({
   createSetupPullRequestClientAction: vi.fn(),
 }));
 
-vi.mock("./provider-setup-actions", () => ({
+vi.mock("../../../../../app/dashboard/provider-setup-actions", () => ({
   inheritWorkspaceDefaultProviderAction: vi.fn(),
   saveProviderSetupAction: vi.fn(),
 }));

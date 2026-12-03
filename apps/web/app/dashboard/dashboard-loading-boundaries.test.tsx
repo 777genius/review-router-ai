@@ -308,9 +308,12 @@ vi.mock("@reviewrouter/features-repositories", () => ({
     listWorkspaceRepositories = fixtures.spies.repositories;
   },
 }));
-vi.mock("../../src/server/repository-scan", () => ({
-  loadRepositoryScanSnapshot: fixtures.spies.repositoryScan,
-}));
+vi.mock(
+  "../../src/features/repository/adapters/server/repository-scan",
+  () => ({
+    loadRepositoryScanSnapshot: fixtures.spies.repositoryScan,
+  }),
+);
 vi.mock("@reviewrouter/features-repo-health", () => ({
   PrismaRepositoryHealthRepository: fixtures.EmptyStore,
   listWorkspaceRepositoryHealth: fixtures.spies.health,

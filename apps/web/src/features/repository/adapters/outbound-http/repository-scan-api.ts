@@ -1,4 +1,4 @@
-import type { RepositoryScanSnapshot } from "../../src/features/repository-scan/repository-scan-model";
+import type { RepositoryScanSnapshot } from "../../application/repository-scan-model";
 
 export const repositoryScanKey = (actorId: string, workspaceId: string) =>
   ["repository-scan", actorId, workspaceId] as const;

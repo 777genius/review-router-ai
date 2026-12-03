@@ -1,4 +1,4 @@
-import { safeGitHubDashboardLink } from "../../src/server/safe-dashboard-link";
+import { safeGitHubDashboardLink } from "../adapters/server/safe-dashboard-link";
 
 type DashboardRepositorySource = {
   readonly provider: "github" | "gitlab";

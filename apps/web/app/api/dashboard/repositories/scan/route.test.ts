@@ -16,9 +16,12 @@ vi.mock(
 vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({}),
 }));
-vi.mock("../../../../../src/server/repository-scan", () => ({
-  loadRepositoryScanSnapshot: mocks.loadRepositoryScanSnapshot,
-}));
+vi.mock(
+  "../../../../../src/features/repository/adapters/server/repository-scan",
+  () => ({
+    loadRepositoryScanSnapshot: mocks.loadRepositoryScanSnapshot,
+  }),
+);
 
 const snapshot = {
   installations: [],

@@ -3,8 +3,8 @@ import { PrismaInstallationSyncStatusReader } from "@reviewrouter/features-githu
 import {
   repositoryScanStateOf,
   type RepositoryScanSnapshot,
-} from "../features/repository-scan/repository-scan-model";
-import { latestInstallationPerAccount } from "../features/source-connections/adapters/server/dashboard-workspace-model";
+} from "../../application/repository-scan-model";
+import { latestInstallationPerAccount } from "../../../source-connections/adapters/server/dashboard-workspace-model";
 
 /**
  * Repository scan progress of one workspace. Callers authorize workspace-wide

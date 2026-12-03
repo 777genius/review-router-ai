@@ -19,7 +19,7 @@ import {
   providerSetupConfirmedEvent,
   providerSetupConfirmedEventName,
   setupPullRequestMergedEvent,
-} from "./repository-setup-optimistic-events";
+} from "../../application/repository-setup-optimistic-events";
 
 afterEach(() => {
   cleanup();

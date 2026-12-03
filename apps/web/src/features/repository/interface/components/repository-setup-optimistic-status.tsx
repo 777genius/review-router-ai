@@ -6,13 +6,13 @@ import type {
   ReviewRuntimeCompatibility,
 } from "@reviewrouter/features-provider-setup";
 import type { ProviderAuthMode } from "@reviewrouter/features-review-providers";
-import { repositorySetupProgressSummary } from "./dashboard-copy";
+import { repositorySetupProgressSummary } from "../../../../../app/dashboard/dashboard-copy";
 import {
   providerSetupConfirmedEventName,
   setupPullRequestMergedEventName,
   type ProviderSetupConfirmedEventDetail,
   type SetupPullRequestMergedEventDetail,
-} from "./repository-setup-optimistic-events";
+} from "../../application/repository-setup-optimistic-events";
 
 export type SetupStep = RepositorySetupStepId;
 

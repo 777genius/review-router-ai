@@ -1,21 +1,21 @@
 "use client";
 
-import { workflowSetupOutcomePresentation } from "./dashboard-copy";
+import { workflowSetupOutcomePresentation } from "../../../../../app/dashboard/dashboard-copy";
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactElement } from "react";
 import { Button } from "@reviewrouter/ui";
-import { ActionToast } from "../../src/features/dashboard-mutations/interface/components/action-toast";
+import { ActionToast } from "../../../dashboard-mutations/interface/components/action-toast";
 import {
   dashboardErrorText,
   dashboardNoticeText,
   repositoryAccessErrorPresentation,
   repositoryWorkflowUpdateCopy,
-} from "./dashboard-copy";
+} from "../../../../../app/dashboard/dashboard-copy";
 import {
   confirmSetupPullRequestMergedClientAction,
   createSetupPullRequestClientAction,
-} from "./actions";
+} from "../../../../../app/dashboard/actions";
 
 type SetupActionToast = {
   readonly key: number;

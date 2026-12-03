@@ -13,7 +13,7 @@ import type {
   AccountsPage,
   AccountsResult,
 } from "../../../src/server/account-gateway-accounts";
-import { RepositorySetupProgressPanel } from "../repository-setup-progress-panel";
+import { RepositorySetupProgressPanel } from "../../../src/features/repository/interface/components/repository-setup-progress-panel";
 import { ProviderLine, type ProviderLineSummary } from "./provider-line";
 import { providerSetupQueryKeys } from "./provider-setup-api";
 import {
@@ -25,7 +25,7 @@ import {
   RepositorySelectionCheckbox,
   RepositorySelectionProvider,
   RepositorySelectionToolbar,
-} from "../repository-action-selection";
+} from "../../../src/features/repository/interface/components/repository-action-selection";
 
 /**
  * Fixture-only rendering of the provider lines and dialog for visual review

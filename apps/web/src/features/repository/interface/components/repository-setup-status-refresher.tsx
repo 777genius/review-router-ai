@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { confirmSetupPullRequestMergedClientAction } from "./actions";
-import { setupPullRequestMergedEvent } from "./repository-setup-optimistic-events";
+import { confirmSetupPullRequestMergedClientAction } from "../../../../../app/dashboard/actions";
+import { setupPullRequestMergedEvent } from "../../application/repository-setup-optimistic-events";
 
 export function RepositorySetupStatusRefresher({
   enabled,
