@@ -1,9 +1,9 @@
-import { fact } from "../../../../packages/features/provider-usage/src/tests/fixture";
-import { selectProjection } from "../../../../packages/features/provider-usage/src/domain/usage";
+import { fact } from "../../../../../../../packages/features/provider-usage/src/tests/fixture";
+import { selectProjection } from "../../../../../../../packages/features/provider-usage/src/domain/usage";
 import { PGlite } from "@electric-sql/pglite";
 import type { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { PrismaOperatorUsageReportReader } from "../../../../packages/features/provider-usage/src/infrastructure/prisma-operator-usage-report-reader";
+import { PrismaOperatorUsageReportReader } from "../../../../../../../packages/features/provider-usage/src/infrastructure/prisma-operator-usage-report-reader";
 
 // Exercise authorization SQL against disposable PostgreSQL, including foreign admins.
 describe("operator usage authorization", () => {

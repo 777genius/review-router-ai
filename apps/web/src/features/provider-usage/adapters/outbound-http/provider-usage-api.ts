@@ -4,7 +4,7 @@ import type {
   ProviderUsageSeedScope,
   ProviderUsageResponse,
   UsageFilters,
-} from "./provider-usage-model";
+} from "../../application/provider-usage-model";
 
 export function normalizeUsageFilters(filters: UsageFilters): UsageFilters {
   return Object.fromEntries(

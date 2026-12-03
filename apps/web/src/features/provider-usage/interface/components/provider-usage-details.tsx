@@ -1,6 +1,6 @@
-import { dashboardSectionHref } from "../../src/features/dashboard-navigation/application/dashboard-section";
+import { dashboardSectionHref } from "../../../dashboard-navigation/application/dashboard-section";
 import type { ReactNode } from "react";
-import type { ProviderUsageReport } from "./provider-usage-model";
+import type { ProviderUsageReport } from "../../application/provider-usage-model";
 import { DailyUsageTable } from "./provider-usage-charts";
 import { ObservationTable, UsagePageNavigation } from "./provider-usage-tables";
 import {
@@ -9,8 +9,8 @@ import {
   PARTIAL_DAY_NOTE,
   TOKEN_LOWER_BOUND_NOTE,
   tokenCoverage,
-} from "./provider-usage-format";
-import type { CostBucket } from "./provider-usage-format";
+} from "../../application/provider-usage-format";
+import type { CostBucket } from "../../application/provider-usage-format";
 
 export function UsageDetails({
   workspaceId,

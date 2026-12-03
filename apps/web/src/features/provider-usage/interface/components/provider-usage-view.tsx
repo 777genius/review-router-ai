@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { usePrivateQueryScope } from "../../src/platform/query-scope/private-query-scope";
+import { usePrivateQueryScope } from "../../../../platform/query-scope/private-query-scope";
 import { Button, SelectField } from "@reviewrouter/ui";
 import { RefreshCw } from "lucide-react";
 import {
@@ -11,12 +11,12 @@ import {
   isProviderUsageAccessFailure,
   isProviderUsageScopeMismatch,
   providerUsageKey,
-} from "./provider-usage-api";
+} from "../../adapters/outbound-http/provider-usage-api";
 import type {
   ProviderUsageReport,
   ProviderUsageSeedScope,
   UsageFilters,
-} from "./provider-usage-model";
+} from "../../application/provider-usage-model";
 import { UsageCharts } from "./provider-usage-charts";
 import {
   ModelUsageTable,
@@ -27,7 +27,7 @@ import { UsageDetails } from "./provider-usage-details";
 import {
   useUsagePagination,
   type UsagePageCursor,
-} from "./provider-usage-pagination";
+} from "../../application/provider-usage-pagination";
 import {
   valuationLabel,
   humanUtc,
@@ -42,7 +42,7 @@ import {
   tokenCoverage,
   unreportedUsageNote,
   type UsageMetric,
-} from "./provider-usage-format";
+} from "../../application/provider-usage-format";
 
 /**
  * A call without a full report after this long keeps that state: one Gateway

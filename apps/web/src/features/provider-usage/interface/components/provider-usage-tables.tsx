@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Button } from "@reviewrouter/ui";
-import type { ProviderUsageReport } from "./provider-usage-model";
+import type { ProviderUsageReport } from "../../application/provider-usage-model";
 import {
   currencyCostsLabel,
   count,
@@ -20,7 +20,7 @@ import {
   tokenCoverage,
   usagePricing,
   type UsagePricing,
-} from "./provider-usage-format";
+} from "../../application/provider-usage-format";
 import type { UsageTotals } from "@reviewrouter/features-provider-usage";
 
 type ModelRow = ProviderUsageReport["overview"]["models"][number];

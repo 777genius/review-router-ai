@@ -12,7 +12,7 @@ import {
   createGatewayUsageSource,
   gatewayUsageCallId,
 } from "../../../apps/api/src/provider-usage-gateway-source";
-import { buildUsageReport } from "../../../apps/web/src/server/provider-usage-view-model";
+import { buildUsageReport } from "../../../apps/web/src/features/provider-usage/adapters/server/provider-usage-view-model";
 import { createNativeConnectionConsumerControlClient } from "../../../apps/web/src/features/account-gateway/features/native/adapters/server/native-connection-client";
 import type { JoinedDispatchTrace } from "./provider-subscriptions-dispatch-trace";
 

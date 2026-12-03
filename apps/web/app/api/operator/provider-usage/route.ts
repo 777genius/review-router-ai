@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { loadOperatorProviderUsage } from "../../../../src/server/provider-usage-operator-report";
-import type { UsageFilters } from "../../../../src/server/provider-usage-view-model";
+import { loadOperatorProviderUsage } from "../../../../src/features/provider-usage/adapters/server/provider-usage-operator-report";
+import type { UsageFilters } from "../../../../src/features/provider-usage/adapters/server/provider-usage-view-model";
 export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;

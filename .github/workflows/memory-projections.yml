@@ -19,7 +19,9 @@ on:
       - "!apps/web/app/refund-policy/**"
       - "!apps/web/app/security/**"
       # Statistics-only UI routes are qualified by statistics-followthrough-browser.
-      - "!apps/web/app/dashboard/provider-usage-*"
+      - "!apps/web/src/features/provider-usage/adapters/outbound-http/**"
+      - "!apps/web/src/features/provider-usage/application/**"
+      - "!apps/web/src/features/provider-usage/interface/**"
       - "!apps/web/app/dashboard/review-statistics-*"
       - "!apps/web/app/api/dashboard/provider-usage/**"
       - "!apps/web/app/api/dashboard/review-statistics/**"
@@ -65,7 +67,9 @@ on:
       - "!apps/web/app/refund-policy/**"
       - "!apps/web/app/security/**"
       # Statistics-only UI routes are qualified by statistics-followthrough-browser.
-      - "!apps/web/app/dashboard/provider-usage-*"
+      - "!apps/web/src/features/provider-usage/adapters/outbound-http/**"
+      - "!apps/web/src/features/provider-usage/application/**"
+      - "!apps/web/src/features/provider-usage/interface/**"
       - "!apps/web/app/dashboard/review-statistics-*"
       - "!apps/web/app/api/dashboard/provider-usage/**"
       - "!apps/web/app/api/dashboard/review-statistics/**"

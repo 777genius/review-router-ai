@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildUsageReport } from "../../src/server/provider-usage-view-model";
+import { buildUsageReport } from "../adapters/server/provider-usage-view-model";
 import type { UsagePeriodReport } from "@reviewrouter/features-provider-usage";
 function usageReportFixture(): UsagePeriodReport {
   return {

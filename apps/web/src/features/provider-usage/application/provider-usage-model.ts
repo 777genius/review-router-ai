@@ -2,8 +2,8 @@ export type {
   ProviderUsageReport,
   UsageFilters,
   UsageReportRow,
-} from "../../src/server/provider-usage-view-model";
-import type { ProviderUsageReport } from "../../src/server/provider-usage-view-model";
+} from "../adapters/server/provider-usage-view-model";
+import type { ProviderUsageReport } from "../adapters/server/provider-usage-view-model";
 export type ProviderUsageScope = {
   actorId: string;
   workspaceId: string;

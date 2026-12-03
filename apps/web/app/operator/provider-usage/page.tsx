@@ -1,4 +1,4 @@
-import { loadOperatorProviderUsage } from "../../../src/server/provider-usage-operator-report";
+import { loadOperatorProviderUsage } from "../../../src/features/provider-usage/adapters/server/provider-usage-operator-report";
 export const dynamic = "force-dynamic";
 
 export default async function OperatorProviderUsagePage() {

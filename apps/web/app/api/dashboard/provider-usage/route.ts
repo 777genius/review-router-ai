@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isDatabaseAcquisitionTimeout } from "@reviewrouter/platform-db";
-import { loadProviderUsage } from "../../../../src/server/provider-usage-report";
-import type { UsageFilters } from "../../../../src/server/provider-usage-view-model";
+import { loadProviderUsage } from "../../../../src/features/provider-usage/adapters/server/provider-usage-report";
+import type { UsageFilters } from "../../../../src/features/provider-usage/adapters/server/provider-usage-view-model";
 export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;

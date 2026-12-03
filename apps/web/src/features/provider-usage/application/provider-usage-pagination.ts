@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { normalizeUsageFilters } from "./provider-usage-api";
+import { normalizeUsageFilters } from "../adapters/outbound-http/provider-usage-api";
 import type { UsageFilters } from "./provider-usage-model";
 
 export type UsagePageCursor = "after" | "runAfter" | "coverageAfter";

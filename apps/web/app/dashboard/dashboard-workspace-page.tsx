@@ -13,8 +13,8 @@ import { ReviewSkillsSection } from "../../src/features/review-skills/interface/
 import { RepositorySkillsDialog } from "../../src/features/review-skills/interface/components/repository-skills-dialog";
 import { listDashboardContextConnections } from "../../src/features/context-tools/adapters/server/context-tools";
 import type { ContextConnectionMetadata } from "@reviewrouter/features-review-context-tools";
-import { loadProviderUsage } from "../../src/server/provider-usage-report";
-import { ProviderUsageView } from "./provider-usage-view";
+import { loadProviderUsage } from "../../src/features/provider-usage/adapters/server/provider-usage-report";
+import { ProviderUsageView } from "../../src/features/provider-usage/interface/components/provider-usage-view";
 import { WorkspaceOtherSettings } from "../../src/features/provider-setup/interface/components/workspace-other-settings";
 import { Badge, LinkButton } from "@reviewrouter/ui";
 import {

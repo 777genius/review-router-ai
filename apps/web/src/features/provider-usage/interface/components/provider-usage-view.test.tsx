@@ -13,16 +13,19 @@ import { StrictMode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ProviderUsageView } from "./provider-usage-view";
 import { ModelUsageTable, RunUsageTable } from "./provider-usage-tables";
-import type { ProviderUsageReport, UsageFilters } from "./provider-usage-model";
+import type {
+  ProviderUsageReport,
+  UsageFilters,
+} from "../../application/provider-usage-model";
 import {
   fetchProviderUsage,
   ProviderUsageError,
   providerUsageKey,
-} from "./provider-usage-api";
-vi.mock("./provider-usage-api", async () => ({
-  ...(await vi.importActual<typeof import("./provider-usage-api")>(
-    "./provider-usage-api",
-  )),
+} from "../../adapters/outbound-http/provider-usage-api";
+vi.mock("../../adapters/outbound-http/provider-usage-api", async () => ({
+  ...(await vi.importActual<
+    typeof import("../../adapters/outbound-http/provider-usage-api")
+  >("../../adapters/outbound-http/provider-usage-api")),
   fetchProviderUsage: vi.fn(),
 }));
 // Exercise report orchestration independently of the shared popup's geometry.

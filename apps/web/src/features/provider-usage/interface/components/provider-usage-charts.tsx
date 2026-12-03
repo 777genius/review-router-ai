@@ -10,7 +10,7 @@ import {
   YAxis,
 } from "recharts";
 import { UsageCosts, UsageCoverage } from "./provider-usage-tables";
-import type { ProviderUsageReport } from "./provider-usage-model";
+import type { ProviderUsageReport } from "../../application/provider-usage-model";
 import {
   chartNumber,
   costAxisLabel,
@@ -30,7 +30,7 @@ import {
   shortIdentity,
   type CostBucket,
   type UsageMetric,
-} from "./provider-usage-format";
+} from "../../application/provider-usage-format";
 
 type Props = {
   report: ProviderUsageReport;
