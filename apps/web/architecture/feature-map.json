@@ -6190,6 +6190,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/provider-setup/interface/components/provider-confirm-action-dialog.tsx"
+    },
+    "src/features/review-skills/interface/components/skill-repositories-dialog.tsx": {
+      "feature": "review-skills",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/review-skills/interface/components/skill-repositories-dialog.tsx"
     }
   }
 }
