@@ -8,7 +8,7 @@ on:
       - "apps/web/app/home-*"
       - "apps/web/app/page.tsx"
       - "apps/web/app/layout.tsx"
-      - "apps/web/app/primary-nav.tsx"
+      - "apps/web/src/features/site-chrome/interface/components/primary-nav.tsx"
       - "scripts/landing-browser-e2e.mjs"
   workflow_dispatch:
 

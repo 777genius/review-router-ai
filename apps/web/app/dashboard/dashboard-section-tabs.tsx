@@ -15,7 +15,7 @@ import {
   Settings2,
   type LucideIcon,
 } from "lucide-react";
-import { useNavigationFeedback } from "../navigation-feedback";
+import { useNavigationFeedback } from "../../src/features/site-chrome/interface/components/navigation-feedback";
 import { dashboardClientNavigationHref } from "./dashboard-section";
 
 const dashboardSectionIcons: Record<string, LucideIcon> = {

@@ -1,5 +1,5 @@
 import { Badge } from "@reviewrouter/ui";
-import { GitHubAccountAvatar } from "../github-account-avatar";
+import { GitHubAccountAvatar } from "../../src/features/site-chrome/interface/components/github-account-avatar";
 import { GitLabBetaConnectButton } from "../../src/features/source-connections/interface/components/gitlab-beta-connect-button";
 import {
   SourceProviderLabel,

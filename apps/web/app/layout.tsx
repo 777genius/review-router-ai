@@ -5,13 +5,17 @@ import { unstable_rethrow } from "next/navigation";
 import { GitBranch, LifeBuoy, Mail, ShieldCheck } from "lucide-react";
 import { AppToaster } from "../src/features/dashboard-mutations/interface/components/app-toaster";
 import { AuthSignInProvider } from "../src/features/auth/interface/components/auth-sign-in-context";
-import { DashboardAwareFooter } from "./dashboard-aware-footer";
+import { DashboardAwareFooter } from "../src/features/site-chrome/interface/components/dashboard-aware-footer";
 import { LogoMark } from "../src/features/site-identity/interface/components/logo-mark";
-import { CompactPrimaryNav, MobilePrimaryNav, PrimaryNav } from "./primary-nav";
-import { HeaderProfileMenu } from "./header-profile-menu";
-import { QueryProvider } from "./query-provider";
-import { ThemeToggle } from "./theme-toggle";
-import { NavigationFeedbackProvider } from "./navigation-feedback";
+import {
+  CompactPrimaryNav,
+  MobilePrimaryNav,
+  PrimaryNav,
+} from "../src/features/site-chrome/interface/components/primary-nav";
+import { HeaderProfileMenu } from "../src/features/site-chrome/interface/components/header-profile-menu";
+import { QueryProvider } from "../src/features/site-chrome/interface/components/query-provider";
+import { ThemeToggle } from "../src/features/site-chrome/interface/components/theme-toggle";
+import { NavigationFeedbackProvider } from "../src/features/site-chrome/interface/components/navigation-feedback";
 import "./globals.css";
 import {
   reviewRouterContactEmail,

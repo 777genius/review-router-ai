@@ -227,7 +227,7 @@ test("marketing-only E2E filters keep real dashboard and shared contracts", () =
   ];
   const shared = [
     "apps/web/app/layout.tsx",
-    "apps/web/app/primary-nav.tsx",
+    "apps/web/src/features/site-chrome/interface/components/primary-nav.tsx",
     "apps/web/app/globals.css",
     "apps/web/app/dashboard/review-skills-section.tsx",
     "apps/web/src/server/review-skills-reader.ts",
@@ -404,7 +404,7 @@ test("statistics-only routes use dedicated browser E2E, not Skills, Memory or OC
   ];
   const shared = [
     "apps/web/app/layout.tsx",
-    "apps/web/app/primary-nav.tsx",
+    "apps/web/src/features/site-chrome/interface/components/primary-nav.tsx",
     "apps/web/app/dashboard/dashboard-workspace-page.tsx",
   ];
   for (const path of own) {

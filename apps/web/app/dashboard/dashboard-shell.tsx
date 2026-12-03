@@ -9,7 +9,7 @@ import {
 } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { buildPendingOrganizationInstallRequest } from "../../src/features/source-connections/adapters/server/dashboard-app-install-request";
-import { useNavigationFeedback } from "../navigation-feedback";
+import { useNavigationFeedback } from "../../src/features/site-chrome/interface/components/navigation-feedback";
 import { DashboardCollapsibleShell } from "./dashboard-collapsible-shell";
 import { DashboardSectionLoading } from "./dashboard-section-loading";
 import { resolveDashboardSection } from "./dashboard-section";

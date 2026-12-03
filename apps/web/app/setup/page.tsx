@@ -14,7 +14,7 @@ import { ActionToast } from "../../src/features/dashboard-mutations/interface/co
 import { ConnectSourceDialog } from "../../src/features/source-connections/interface/components/connect-source-dialog";
 import { GitHubAppInstallPermissionDialog } from "../../src/features/source-connections/interface/components/github-app-install-permission-dialog";
 import { GitHubSignInButton } from "../../src/features/auth/interface/components/github-sign-in-button";
-import { LoadingLinkButton } from "../loading-link-button";
+import { LoadingLinkButton } from "../../src/features/site-chrome/interface/components/loading-link-button";
 import { LogoMark } from "../../src/features/site-identity/interface/components/logo-mark";
 import { safeGitHubDashboardLink } from "../../src/server/safe-dashboard-link";
 import { createNoIndexPageMetadata } from "../../src/features/site-identity/application/seo";

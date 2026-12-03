@@ -166,7 +166,7 @@ import {
   type ReviewModelOption,
 } from "../../src/features/provider-catalog/adapters/server/openrouter-model-catalog";
 import { FormSubmitButton } from "../../src/features/dashboard-mutations/interface/components/form-submit-button";
-import { GitHubAccountAvatar } from "../github-account-avatar";
+import { GitHubAccountAvatar } from "../../src/features/site-chrome/interface/components/github-account-avatar";
 import { ActionToast } from "../../src/features/dashboard-mutations/interface/components/action-toast";
 import { ConnectSourceDialog } from "../../src/features/source-connections/interface/components/connect-source-dialog";
 import { RepositoryVisibilityBadge } from "../repository-visibility-badge";
@@ -251,7 +251,7 @@ import {
 
 import { Suspense, type ReactNode } from "react";
 import { DashboardShell, DashboardShellSnapshot } from "./dashboard-shell";
-import { NavigationContentReady } from "../navigation-feedback";
+import { NavigationContentReady } from "../../src/features/site-chrome/interface/components/navigation-feedback";
 import { DashboardSectionLoading } from "./dashboard-section-loading";
 import { OrgRulesetAdvancedCard } from "./dashboard-org-ruleset-card";
 import {
