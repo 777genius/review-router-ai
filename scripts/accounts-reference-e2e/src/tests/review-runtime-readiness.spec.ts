@@ -17,12 +17,10 @@ const repository = (page: Page, key: string) =>
 
 // Rows also expose product-pause status; locate the runtime readiness message.
 const runtimeReadinessStatus = (row: Locator) =>
-  row
-    .getByRole("status")
-    .filter({
-      hasText:
-        /installed review workflow needs an update|has not verified this repository/,
-    });
+  row.getByRole("status").filter({
+    hasText:
+      /installed review workflow needs an update|has not verified this repository/,
+  });
 
 test.describe("review runtime readiness", () => {
   for (const viewport of [

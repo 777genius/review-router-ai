@@ -218,6 +218,7 @@ async function assertConsumedReceipt(
   }
 }
 
+let ownsSchedulingFixture = false;
 try {
   const sessions = await Promise.all([
     observeDatabaseSession(apiPrisma, "reviewrouter_api"),
@@ -246,6 +247,33 @@ try {
     "rr-rehearsal-web",
     "rr-rehearsal-effect-authority",
   ]);
+  // Current-source admission reads this policy; the frozen historical96 catalog
+  // predates it. This disposable projection qualifies the runtime proof only,
+  // not migration 000173, and is removed before historical catalog checks.
+  const schedulingRelations = await adminPrisma.$queryRaw<
+    readonly { relation: string | null }[]
+  >`SELECT to_regclass('public."ReviewSchedulingPause"')::text AS relation`;
+  if (schedulingRelations[0]?.relation !== null) {
+    throw new Error("runtime proof scheduling fixture requires absent table");
+  }
+  await adminPrisma.$executeRaw`
+    CREATE TABLE public."ReviewSchedulingPause" (
+      "workspaceId" TEXT NOT NULL,
+      "scopeKey" TEXT NOT NULL,
+      "paused" BOOLEAN NOT NULL,
+      PRIMARY KEY ("workspaceId", "scopeKey")
+    )
+  `;
+  ownsSchedulingFixture = true;
+  await adminPrisma.$executeRaw`
+    INSERT INTO public."ReviewSchedulingPause" ("workspaceId", "scopeKey", "paused")
+    VALUES ('ws-proof', 'workspace', false)
+  `;
+  // FOR SHARE needs an UPDATE privilege as well as SELECT.
+  await adminPrisma.$executeRaw`
+    GRANT SELECT, UPDATE ("paused") ON public."ReviewSchedulingPause"
+    TO reviewrouter_api, reviewrouter_web
+  `;
   let now = await readDatabaseClock(webPrisma);
   // Keep the fixture on the rehearsed historical catalog, independent of current Prisma defaults.
   await adminPrisma.$executeRaw`
@@ -1325,10 +1353,16 @@ try {
     throw new Error("runtime proof left an unconsumed authority receipt");
   }
 } finally {
-  await Promise.all([
-    adminPrisma.$disconnect(),
-    apiPrisma.$disconnect(),
-    webPrisma.$disconnect(),
-    effectAuthorityPrisma.$disconnect(),
-  ]);
+  try {
+    if (ownsSchedulingFixture) {
+      await adminPrisma.$executeRaw`DROP TABLE public."ReviewSchedulingPause"`;
+    }
+  } finally {
+    await Promise.all([
+      adminPrisma.$disconnect(),
+      apiPrisma.$disconnect(),
+      webPrisma.$disconnect(),
+      effectAuthorityPrisma.$disconnect(),
+    ]);
+  }
 }
