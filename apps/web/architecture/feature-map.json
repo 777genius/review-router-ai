@@ -2175,19 +2175,19 @@
       "feature": "memory",
       "sub": null,
       "kind": "module",
-      "target": "src/features/memory/adapters/memory-dashboard-api.ts"
+      "target": "src/features/memory/adapters/outbound-http/memory-dashboard-api.ts"
     },
     "src/features/memory/adapters/memory-dashboard-cache.ts": {
       "feature": "memory",
       "sub": null,
       "kind": "module",
-      "target": "src/features/memory/adapters/memory-dashboard-cache.ts"
+      "target": "src/features/memory/interface/state/memory-dashboard-cache.ts"
     },
     "src/features/memory/adapters/memory-dashboard-controller.ts": {
       "feature": "memory",
       "sub": null,
       "kind": "module",
-      "target": "src/features/memory/adapters/memory-dashboard-controller.ts"
+      "target": "src/features/memory/adapters/server/memory-dashboard-controller.ts"
     },
     "src/features/memory/application/memory-knowledge-view.ts": {
       "feature": "memory",
@@ -2409,7 +2409,7 @@
       "feature": "review-history",
       "sub": null,
       "kind": "module",
-      "target": "src/features/review-history/adapters/history-api.ts"
+      "target": "src/features/review-history/adapters/outbound-http/history-api.ts"
     },
     "src/features/review-history/application/history-presentation.ts": {
       "feature": "review-history",
@@ -2517,7 +2517,7 @@
       "feature": "review-statistics",
       "sub": null,
       "kind": "module",
-      "target": "src/features/review-statistics/adapters/statistics-api.ts"
+      "target": "src/features/review-statistics/adapters/outbound-http/statistics-api.ts"
     },
     "src/features/review-statistics/application/statistics-model.ts": {
       "feature": "review-statistics",
@@ -4461,14 +4461,14 @@
       "feature": "memory",
       "sub": null,
       "kind": "test",
-      "target": "src/features/memory/adapters/memory-dashboard-cache.test.ts",
+      "target": "src/features/memory/interface/state/memory-dashboard-cache.test.ts",
       "testHow": "stem"
     },
     "src/features/memory/adapters/memory-dashboard-controller.test.ts": {
       "feature": "memory",
       "sub": null,
       "kind": "test",
-      "target": "src/features/memory/adapters/memory-dashboard-controller.test.ts",
+      "target": "src/features/memory/adapters/server/memory-dashboard-controller.test.ts",
       "testHow": "stem"
     },
     "src/features/memory/interface/components/memory-knowledge-screen.test.tsx": {
@@ -4573,7 +4573,7 @@
       "feature": "review-statistics",
       "sub": null,
       "kind": "test",
-      "target": "src/features/review-statistics/adapters/statistics-api.test.ts",
+      "target": "src/features/review-statistics/adapters/outbound-http/statistics-api.test.ts",
       "testHow": "stem"
     },
     "src/features/review-statistics/application/statistics-presentation.test.ts": {

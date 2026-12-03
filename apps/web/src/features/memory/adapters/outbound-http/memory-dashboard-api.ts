@@ -3,7 +3,7 @@ import type {
   MemoryKnowledgePage,
   MemoryOperationView,
   MemoryScopeSelection,
-} from "../application/memory-knowledge-view";
+} from "../../application/memory-knowledge-view";
 
 export interface MemoryDashboardApi {
   list(

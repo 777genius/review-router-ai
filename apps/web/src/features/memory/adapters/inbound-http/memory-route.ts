@@ -5,7 +5,7 @@ import {
   mutateDashboardMemoryKnowledge,
   readDashboardMemoryOperation,
 } from "../server/dashboard-memory-knowledge";
-import { memoryDashboardPublicError } from "../memory-dashboard-controller";
+import { memoryDashboardPublicError } from "../server/memory-dashboard-controller";
 
 const headers = {
   "Cache-Control": "private, no-store, max-age=0",

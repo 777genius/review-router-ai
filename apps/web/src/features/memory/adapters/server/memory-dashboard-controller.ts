@@ -14,7 +14,7 @@ import {
   type MemoryKnowledgePage,
   type MemoryOperationView,
   type MemoryScopeSelection,
-} from "../application/memory-knowledge-view";
+} from "../../application/memory-knowledge-view";
 
 type Dependencies = {
   readonly service: MemoryKnowledgeService;

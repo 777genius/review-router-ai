@@ -15,7 +15,7 @@ import {
 import {
   createMemoryDashboardController,
   memoryDashboardScope,
-} from "../memory-dashboard-controller";
+} from "./memory-dashboard-controller";
 import type {
   MemoryDashboardMutation,
   MemoryScopeSelection,

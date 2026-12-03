@@ -1,8 +1,8 @@
 import { QueryClient } from "@tanstack/react-query";
 import { expect, it } from "vitest";
-import type { MemoryKnowledgePage } from "../application/memory-knowledge-view";
-import { memoryKnowledgePreviewData } from "../interface/components/memory-knowledge-preview-data";
-import { memoryPageKey } from "./memory-dashboard-api";
+import type { MemoryKnowledgePage } from "../../application/memory-knowledge-view";
+import { memoryKnowledgePreviewData } from "../components/memory-knowledge-preview-data";
+import { memoryPageKey } from "../../adapters/outbound-http/memory-dashboard-api";
 import { redactForgottenEntryAcrossCachedPages } from "./memory-dashboard-cache";
 
 it("drains an already fulfilled old read before redacting, even when the next refresh fails", async () => {

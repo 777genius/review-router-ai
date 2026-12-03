@@ -21,7 +21,7 @@ import {
   isStatisticsAccessFailure,
   statisticsReportKey,
   isStatisticsScopeMismatch,
-} from "../adapters/statistics-api";
+} from "../adapters/outbound-http/statistics-api";
 import {
   instantLabel,
   periodLabel,

@@ -4,7 +4,7 @@ import type {
   MemoryKnowledgePage,
   MemoryEntryView,
   MemoryOperationView,
-} from "../application/memory-knowledge-view";
+} from "../../application/memory-knowledge-view";
 
 /** A confirmed removal must outlive a failed refresh of any cached scope page. */
 export async function redactForgottenEntryAcrossCachedPages(

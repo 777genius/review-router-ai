@@ -2,24 +2,6 @@
   "schema": "reviewrouter.web-boundaries-baseline.v1",
   "entries": [
     {
-      "rule": "adapters-kind",
-      "from": "memory",
-      "to": "-",
-      "count": 3
-    },
-    {
-      "rule": "adapters-kind",
-      "from": "review-history",
-      "to": "-",
-      "count": 1
-    },
-    {
-      "rule": "adapters-kind",
-      "from": "review-statistics",
-      "to": "-",
-      "count": 1
-    },
-    {
       "rule": "fms/deep-import",
       "from": "account-gateway",
       "to": "account-gateway/native",

@@ -7,7 +7,7 @@ import type {
   StatisticsReportResponse,
   StatisticsIssuesResponse,
   StatisticsIssueViewPage,
-} from "../application/statistics-model";
+} from "../../application/statistics-model";
 
 export const statisticsScopeKey = (actorId: string, workspaceId: string) =>
   ["review-statistics", actorId, workspaceId] as const;

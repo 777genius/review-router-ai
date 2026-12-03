@@ -22,8 +22,8 @@ import {
   memoryOperationKey,
   memoryPageKey,
   type MemoryDashboardApi,
-} from "../../adapters/memory-dashboard-api";
-import { redactForgottenEntryAcrossCachedPages } from "../../adapters/memory-dashboard-cache";
+} from "../../adapters/outbound-http/memory-dashboard-api";
+import { redactForgottenEntryAcrossCachedPages } from "../state/memory-dashboard-cache";
 import type {
   MemoryDashboardMutation,
   MemoryEntryView,

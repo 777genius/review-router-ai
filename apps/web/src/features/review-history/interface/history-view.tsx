@@ -15,7 +15,7 @@ import {
   historyScopeKey,
   isHistoryAccessFailure,
   HistoryRequestError,
-} from "../adapters/history-api";
+} from "../adapters/outbound-http/history-api";
 import {
   defaultHistoryFilters,
   historyDay,
