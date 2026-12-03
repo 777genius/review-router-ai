@@ -4458,6 +4458,11 @@ it("shares one close under concurrent capacity pressure and admits at most one n
     // while its native acknowledgement is deliberately held at the boundary.
     await setImmediate();
     expect(f.nativeCloses).toHaveLength(1);
+    const held = f.relay.capacity.snapshot();
+    expect(held.resources.sessions.current).toBe(1);
+    expect(held.resources.pendingCleanup.current).toBe(1);
+    expect(held.resources.cleanup.current).toBe(1);
+    expect(held.resources.sessions.slotMs).toBeGreaterThan(0);
     gate.release();
     const outcomes = await pendingOutcomes;
     expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(1);
@@ -4632,6 +4637,10 @@ it("throwing reclaim logger preserves HTTP refusal and unknown native custody", 
     expect([...f.nativeExecutions.values()]).toEqual(["active"]);
     expect(f.intents).toHaveLength(1);
     expect(f.admissions).toHaveLength(1);
+    const capacity = f.relay.capacity.snapshot();
+    expect(capacity.resources.sessions.current).toBe(1);
+    expect(capacity.resources.pendingCleanup.current).toBe(1);
+    expect(capacity.refusals.sessions).toBe(1);
   } finally {
     log.mockRestore();
     await app.close();
@@ -7948,11 +7957,22 @@ it("drains more retained sessions than cleanup slots during shutdown", async () 
           ReviewRunAuthorizationState.Revoked,
         );
     });
+    expect(
+      f.relay.capacity.snapshot().resources.cleanupWaiting.current,
+    ).toBeGreaterThan(0);
     gate.release();
     await Promise.all([first, shutdown]);
     expect(f.nativeCloses).toHaveLength(ids.length);
     expect(new Set(f.nativeCloses)).toEqual(new Set(f.nativeExecutions.keys()));
     expect([...f.nativeExecutions.values()]).toEqual(ids.map(() => "closed"));
+    const capacity = f.relay.capacity.snapshot();
+    expect(capacity.resources.sessions.peak).toBe(ids.length);
+    expect(capacity.resources.cleanup.peak).toBeLessThanOrEqual(
+      f.relay.policy.maxInFlight,
+    );
+    expect(capacity.resources.cleanupWaiting.peak).toBeGreaterThan(0);
+    for (const resource of Object.values(capacity.resources))
+      expect(resource.current).toBe(0);
   } finally {
     gate?.release();
     await Promise.allSettled([first, shutdown]);

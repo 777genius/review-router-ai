@@ -11,6 +11,11 @@ remains authoritative for release gates, migration order, approvals, and tags.
 Task files add feature-specific instructions and actual environment evidence.
 They do not grant deployment permission or replace existing operational runbooks.
 
+[Shared review relay capacity qualification](2026-12-03-review-relay-scalability.md)
+tracks Draft PR #1056, fixed-cardinality resource observations and the shared-relay
+compiled Action/PostgreSQL workload. Qualification is in progress; staging and
+production are pending.
+
 [Workspace and repository review pause](2026-12-03-review-scheduling-pause.md)
 tracks additive migration `000173`, new-admission guards and dashboard controls.
 Implementation is under qualification; staging and production are pending.
