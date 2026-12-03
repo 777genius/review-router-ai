@@ -1,3 +1,6 @@
+import type { QueryClient } from "@tanstack/react-query";
+import { rereadQueries } from "../../../dashboard-mutations/public";
+
 export const keys = {
   sources: (scope: string) => ["personal-accounts", scope, "sources"] as const,
   grants: (scope: string, sourceId: string) =>
@@ -58,4 +61,27 @@ export function workspaceKey(): string {
   return typeof window === "undefined"
     ? ""
     : (new URL(window.location.href).searchParams.get("workspace") ?? "");
+}
+
+export async function refreshPersonalAccountViews(
+  client: QueryClient,
+  scope: string,
+) {
+  await rereadQueries(
+    client,
+    (key) =>
+      (key[0] === "personal-accounts" &&
+        key[1] === scope &&
+        ["sources", "grants", "organizations", "access-summaries"].includes(
+          String(key[2]),
+        )) ||
+      (["accounts-overview", "account-options", "account-option"].includes(
+        String(key[0]),
+      ) &&
+        typeof key[1] === "string" &&
+        key[1].startsWith(`${scope}:workspace:`)) ||
+      // Connection management pages of the owner and of the workspace in the
+      // same list: a detach or attach changes the actions their rows offer.
+      (key[0] === "gateway-accounts" && key[2] === "page"),
+  );
 }

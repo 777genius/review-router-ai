@@ -17,10 +17,8 @@ import type {
   PersonalSource,
 } from "../../application/personal-accounts";
 import { useContext } from "react";
-import {
-  PersonalAccountControls,
-  refreshPersonalAccountViews,
-} from "./personal-account-controls";
+import { PersonalAccountControls } from "./personal-account-controls";
+import { refreshPersonalAccountViews } from "../state/personal-account-state";
 import { OwnConnectionIdsContext } from "../../features/lifecycle/ui";
 
 const clients = new Set<QueryClient>();

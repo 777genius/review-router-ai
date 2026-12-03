@@ -47,7 +47,7 @@ import type {
 } from "../../application/account-views";
 import { AccountStatusLine } from "./account-status-icon";
 
-import { refreshPersonalAccountViews } from "./personal-account-controls";
+import { refreshPersonalAccountViews } from "../state/personal-account-state";
 import {
   useGatewayModelAccountsQueryClient,
   type GatewayModelAccountsApi,

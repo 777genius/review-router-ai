@@ -53,7 +53,7 @@ import {
   removedFromWorkspaceText,
 } from "../../application/accounts-copy";
 import { useConnectTarget } from "./account-connect-target";
-import { refreshPersonalAccountViews } from "./personal-account-controls";
+import { refreshPersonalAccountViews } from "../state/personal-account-state";
 import { AccountIdentity } from "./account-identity";
 import { AccountStatusLine } from "./account-status-icon";
 import { readAccountResult } from "../../application/account-read-result";

@@ -57,7 +57,6 @@ import { AccountStatusLine } from "./account-status-icon";
 import { AccountOwner } from "./account-owner";
 import { AccountUsageLine } from "../../../account-metadata/ui";
 import { useCurrentGatewayModelAccountsCache } from "./gateway-model-account-options";
-import { rereadQueries } from "../../../dashboard-mutations/public";
 import {
   readOwnAccessSummaries,
   type OwnAccountGrant,
@@ -73,6 +72,7 @@ import { AccountActionsMenu } from "../../features/lifecycle/ui";
 import {
   keys,
   noncePattern,
+  refreshPersonalAccountViews,
   savedPairs,
   workspaceKey,
   type PairContext,
@@ -86,29 +86,6 @@ import { AccessSummaryChips } from "./personal-account-access-chips";
 import { ShareDialog } from "./personal-account-share-dialog";
 import { WorkspaceAccess } from "./personal-account-workspace-access";
 import { OperationStatus } from "./personal-account-operation-status";
-
-export async function refreshPersonalAccountViews(
-  client: QueryClient,
-  scope: string,
-) {
-  await rereadQueries(
-    client,
-    (key) =>
-      (key[0] === "personal-accounts" &&
-        key[1] === scope &&
-        ["sources", "grants", "organizations", "access-summaries"].includes(
-          String(key[2]),
-        )) ||
-      (["accounts-overview", "account-options", "account-option"].includes(
-        String(key[0]),
-      ) &&
-        typeof key[1] === "string" &&
-        key[1].startsWith(`${scope}:workspace:`)) ||
-      // Connection management pages of the owner and of the workspace in the
-      // same list: a detach or attach changes the actions their rows offer.
-      (key[0] === "gateway-accounts" && key[2] === "page"),
-  );
-}
 
 /** The combined Connections list of a shared workspace. */
 export type PersonalWorkspaceList = {
