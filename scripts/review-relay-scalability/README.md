@@ -37,6 +37,20 @@ separate DB and relay process for each concurrent qualification mode.
 
 ## Runs
 
+The package command executes the shared scenario directly with Node and `tsx`,
+without a separate Vitest controller/worker. CI keeps a thin Vitest adapter over
+the same runner and assertions. Reports record the framework and actual V8 heap
+limit; baselines must match both. Any harness memory setting, such as
+`NODE_OPTIONS=--max-old-space-size=512`, must be kept the same across baselines
+and their long runs.
+
+The direct runner writes `tmp/review-relay-scalability/runner-results.json` with
+per-case status and bounded errors. An optional positional argument chooses that
+status file. Its case deadlines match the CI adapter (70 minutes steady,
+30 minutes overload, or the existing burst bound); a hard timeout exits 124 and
+cannot qualify an incomplete report or establish a clean drain. Normal runs
+retain the existing 240-second timeout for each Action.
+
 Short CI plumbing smoke has overlapping arrivals one second apart:
 
 ```sh
@@ -100,7 +114,10 @@ Do not retry an entire original review to conceal an ambiguous result.
 
 The report verifies actual SQL tenant/run ownership and Native fixture account
 ownership, records every original outcome and arrival/launch/publication timing,
-and integrates resource slot-time from monotonic clocks. Resource ceilings are
+and integrates resource slot-time from monotonic clocks. Native preparations
+are matched to the complete frozen operation intent even when binding attachment
+failed; unattached and unclosed preparations remain separate observations and
+do not turn an unknown original into a successful review. Resource ceilings are
 null for incomplete, undrained, changed-source or confounded cohorts. Refusal
 counters count attempts, while outcomes count distinct original reviews.
 

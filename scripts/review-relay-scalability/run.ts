@@ -1,0 +1,153 @@
+import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { getHeapStatistics } from "node:v8";
+
+type Failure = { name: string; message: string };
+type CaseResult = {
+  name: string;
+  reviews: number;
+  timeoutMs: number;
+  status: "pending" | "running" | "passed" | "failed";
+  startedAt?: string;
+  endedAt?: string;
+  error?: Failure;
+};
+const output = path.resolve(
+  process.argv[2] ?? "tmp/review-relay-scalability/runner-results.json",
+);
+const cases: CaseResult[] = [];
+const startedAt = new Date().toISOString();
+let sourceAfterSha: string | null = null;
+let setupError: Failure | undefined;
+function sourceSha() {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 10_000,
+    }).trim();
+  } catch {
+    return null;
+  }
+}
+const sourceBeforeSha = sourceSha();
+function failure(error: unknown): Failure {
+  const name = error instanceof Error ? error.name : "Error";
+  const message = error instanceof Error ? error.message : "";
+  // SQL/transport exceptions can contain credentials or bodies. The raw load
+  // report already contains bounded outcome diagnostics, so keep CLI errors finite.
+  return {
+    name: [
+      "Error",
+      "AssertionError",
+      "TypeError",
+      "RangeError",
+      "AbortError",
+    ].includes(name)
+      ? name
+      : "Error",
+    message: /^relay_load_[a-z0-9_]{1,120}$/.test(message)
+      ? message
+      : name === "AssertionError"
+        ? "relay_load_assertion_failed"
+        : "relay_load_case_failed",
+  };
+}
+function report(endedAt: string | null) {
+  const numPassedTests = cases.filter((row) => row.status === "passed").length;
+  const numFailedTests = cases.filter((row) => row.status === "failed").length;
+  const numPendingTests = cases.length - numPassedTests - numFailedTests;
+  return (
+    JSON.stringify(
+      {
+        schemaVersion: "reviewrouter.relay-scalability-runner.v1",
+        framework: "node-direct",
+        nodeVersion: process.version,
+        harnessHeapSizeLimitBytes: getHeapStatistics().heap_size_limit,
+        sourceBeforeSha,
+        sourceAfterSha,
+        startedAt,
+        endedAt,
+        numTotalTests: cases.length,
+        numPassedTests,
+        numFailedTests,
+        numPendingTests,
+        numTodoTests: 0,
+        success:
+          endedAt !== null &&
+          !setupError &&
+          cases.length > 0 &&
+          numFailedTests === 0 &&
+          numPendingTests === 0,
+        ...(setupError ? { setupError } : {}),
+        cases,
+      },
+      null,
+      2,
+    ) + "\n"
+  );
+}
+await mkdir(path.dirname(output), { recursive: true });
+try {
+  if (process.argv.length > 3)
+    throw new Error("relay_load_cli_accepts_one_output_path");
+  process.env.REVIEW_ROUTER_RELAY_SCALABILITY_E2E ??= "1";
+  const { relayLoadCases, relayLoadEnabled, runScalabilityCase } =
+    await import("./runner.ts");
+  if (!relayLoadEnabled)
+    throw new Error("relay_load_cli_requires_enabled_fixture");
+  cases.push(
+    ...relayLoadCases.map((selected) => ({
+      ...selected,
+      status: "pending" as const,
+    })),
+  );
+  await writeFile(output, report(null));
+  for (const selected of cases) {
+    selected.status = "running";
+    selected.startedAt = new Date().toISOString();
+    await writeFile(output, report(null));
+    const deadline = setTimeout(() => {
+      selected.status = "failed";
+      selected.endedAt = new Date().toISOString();
+      selected.error = { name: "Error", message: "relay_load_case_timeout" };
+      // Hard termination cannot qualify a partial cohort or prove cleanup.
+      // Save the failure before exiting; normal runs keep the per-Action timeout.
+      writeFileSync(output, report(selected.endedAt));
+      process.exit(124);
+    }, selected.timeoutMs);
+    deadline.unref();
+    try {
+      await runScalabilityCase(selected.reviews, "node-direct");
+      selected.status = "passed";
+    } catch (error) {
+      selected.status = "failed";
+      selected.error = failure(error);
+    } finally {
+      clearTimeout(deadline);
+      selected.endedAt = new Date().toISOString();
+      await writeFile(output, report(null));
+    }
+    console.log(
+      JSON.stringify({
+        name: selected.name,
+        status: selected.status,
+        ...(selected.error ? { error: selected.error } : {}),
+      }),
+    );
+  }
+} catch (error) {
+  setupError = failure(error);
+} finally {
+  sourceAfterSha = sourceSha();
+  const result = report(new Date().toISOString());
+  await writeFile(output, result);
+  if (
+    setupError ||
+    cases.length === 0 ||
+    cases.some((row) => row.status !== "passed")
+  )
+    process.exitCode = 1;
+}

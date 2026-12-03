@@ -122,6 +122,7 @@ jobs:
             apps/api/src/review-run-gateway-byte-limits.test.ts \
             scripts/review-relay-scalability/load-schedule.test.ts \
             scripts/review-relay-scalability/github-fixture.test.ts \
+            scripts/review-relay-scalability/native-accounting.test.ts \
             --maxWorkers=1 --no-file-parallelism
       - name: Run overlapping compiled Action plumbing smoke
         id: load
