@@ -3,7 +3,7 @@ import { getPrisma } from "../../../../platform/database/prisma";
 import { resolveCodexRotatingSetupManifestForNonce } from "@reviewrouter/features-provider-setup/composition";
 import { requireReviewRouterDatabaseRecoveryWitness } from "@reviewrouter/platform-config";
 
-export async function handleGet(request: Request): Promise<
+export async function handleSetupManifestGet(request: Request): Promise<
   NextResponse<
     | {
         readonly manifestBase64: string;

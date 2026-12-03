@@ -13,7 +13,9 @@ const querySchema = z
   })
   .strict();
 
-export async function handleGet(request: Request): Promise<Response> {
+export async function handleContextToolsImportGet(
+  request: Request,
+): Promise<Response> {
   const query = querySchema.safeParse(
     Object.fromEntries(new URL(request.url).searchParams),
   );

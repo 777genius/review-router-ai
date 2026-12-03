@@ -48,7 +48,7 @@ const mutation = z.discriminatedUnion("action", [
 const invalid = () =>
   Response.json({ error: "memory_invalid_input" }, { status: 400, headers });
 
-export async function handleGet(request: Request): Promise<Response> {
+export async function handleMemoryGet(request: Request): Promise<Response> {
   try {
     const query = new URL(request.url).searchParams;
     if ([...query.keys()].some((key) => query.getAll(key).length !== 1))
@@ -92,7 +92,7 @@ export async function handleGet(request: Request): Promise<Response> {
   }
 }
 
-export async function handlePost(request: Request): Promise<Response> {
+export async function handleMemoryPost(request: Request): Promise<Response> {
   if (
     request.headers.get("content-type")?.split(";")[0]?.trim() !==
     "application/json"

@@ -5,7 +5,9 @@ import {
   codexRotatingSetupLedgerHttpError,
 } from "../server/codex-rotating-setup-ledger";
 
-export async function handlePost(request: Request): Promise<NextResponse> {
+export async function handleSetupDispatchPost(
+  request: Request,
+): Promise<NextResponse> {
   try {
     const result = await codexRotatingSetupLedger.authorizeAndPutSecret(
       await readBoundedRequestJson(request, 1_100_000),

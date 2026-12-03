@@ -6,7 +6,7 @@ import {
 
 const headers = { "cache-control": "private, no-store" };
 
-export async function handleGet(request: NextRequest) {
+export async function handleReviewStatisticsIssuesGet(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const workspaceId = params.get("workspaceId");
   if (!workspaceId)

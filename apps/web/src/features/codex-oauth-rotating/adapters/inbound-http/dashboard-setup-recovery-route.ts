@@ -10,7 +10,9 @@ import {
 import { PrismaCodexRotatingSetupRecovery } from "@reviewrouter/features-provider-setup/composition";
 import { requireReviewRouterDatabaseRecoveryWitness } from "@reviewrouter/platform-config";
 
-export async function handleGet(request: Request): Promise<NextResponse> {
+export async function handleDashboardSetupRecoveryGet(
+  request: Request,
+): Promise<NextResponse> {
   try {
     const url = new URL(request.url);
     const workspaceId = url.searchParams.get("workspaceId")?.trim() ?? "";
@@ -78,7 +80,9 @@ export async function handleGet(request: Request): Promise<NextResponse> {
   }
 }
 
-export async function handlePost(request: Request): Promise<NextResponse> {
+export async function handleDashboardSetupRecoveryPost(
+  request: Request,
+): Promise<NextResponse> {
   try {
     const formData = await request.formData();
     const workspaceId = readFormValue(formData, "workspaceId");

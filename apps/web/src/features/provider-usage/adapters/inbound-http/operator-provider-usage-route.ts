@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { loadOperatorProviderUsage } from "../server/provider-usage-operator-report";
 import type { UsageFilters } from "../server/provider-usage-view-model";
 
-export async function handleGet(request: NextRequest) {
+export async function handleOperatorProviderUsageGet(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const filters: UsageFilters = {};
   for (const key of [

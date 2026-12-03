@@ -9,7 +9,9 @@ import { assertDashboardWorkspaceAdminAllowed } from "../../../workspace-access/
 import { getPrisma } from "../../../../platform/database/prisma";
 import { PrismaProviderApiKeyStore } from "../server/provider-api-keys";
 
-export async function handleGet(request: NextRequest): Promise<NextResponse> {
+export async function handleProviderKeysGet(
+  request: NextRequest,
+): Promise<NextResponse> {
   const workspaceId = request.nextUrl.searchParams.get("workspace")?.trim();
   const providerType = providerApiKeyProviderSchema.safeParse(
     request.nextUrl.searchParams.get("providerType"),

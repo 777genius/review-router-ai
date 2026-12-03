@@ -6,7 +6,9 @@ import {
   githubConnectionFailureResponse,
 } from "../server/github-connection-http";
 
-export async function handlePost(request: NextRequest): Promise<Response> {
+export async function handleGitHubConnectionBeginPost(
+  request: NextRequest,
+): Promise<Response> {
   try {
     const revision = await readGitHubConnectionMutation(request);
     const url = await beginGitHubConnection(

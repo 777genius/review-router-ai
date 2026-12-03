@@ -12,7 +12,9 @@ const requestSchema = z
   })
   .strict();
 
-export async function handlePost(request: Request): Promise<NextResponse> {
+export async function handleCliSetupCommandPost(
+  request: Request,
+): Promise<NextResponse> {
   try {
     const accessToken = readBearerToken(request);
     const body = requestSchema.parse(

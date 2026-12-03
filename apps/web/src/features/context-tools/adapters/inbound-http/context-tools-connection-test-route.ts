@@ -19,7 +19,9 @@ const headers = { "Cache-Control": "no-store" };
 const failure = (error: string, status: number) =>
   Response.json({ ok: false, tools: [], error }, { status, headers });
 
-export async function handlePost(request: Request): Promise<Response> {
+export async function handleContextToolsConnectionTestPost(
+  request: Request,
+): Promise<Response> {
   try {
     const body = await readContextToolsRequest(request);
     if (body instanceof Response) {

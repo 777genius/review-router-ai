@@ -3,7 +3,7 @@ import { isDatabaseAcquisitionTimeout } from "@reviewrouter/platform-db";
 import { loadProviderUsage } from "../server/provider-usage-report";
 import type { UsageFilters } from "../server/provider-usage-view-model";
 
-export async function handleGet(request: NextRequest) {
+export async function handleDashboardProviderUsageGet(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const workspace = params.get("workspace");
   if (!workspace)

@@ -1,5 +1,5 @@
-import { handleGet } from "../../../src/features/provider-catalog/adapters/inbound-http/provider-model-catalog-route";
+import { handleProviderModelCatalogGet } from "../../../src/features/provider-catalog/adapters/inbound-http/provider-model-catalog-route";
 
 export const dynamic = "force-dynamic";
 
-export const GET = handleGet;
+export const GET = handleProviderModelCatalogGet;

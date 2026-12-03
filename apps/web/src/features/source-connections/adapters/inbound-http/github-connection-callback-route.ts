@@ -8,7 +8,9 @@ import {
   githubConnectionRedirect,
 } from "../server/github-connection-http";
 
-export async function handleGet(request: NextRequest): Promise<Response> {
+export async function handleGitHubConnectionCallbackGet(
+  request: NextRequest,
+): Promise<Response> {
   try {
     const input = readGitHubConnectionCallback(request);
     const dependencies = createGitHubConnectionDependencies(request);

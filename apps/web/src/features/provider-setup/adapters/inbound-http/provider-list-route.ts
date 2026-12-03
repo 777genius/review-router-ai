@@ -7,7 +7,9 @@ import { loadProviderListView } from "../server/provider-list-view";
  * The workspace Providers list of the signed-in member: `?workspace=<id>`.
  * The same read as the server-rendered list, refetched after provider writes.
  */
-export async function handleGet(request: NextRequest): Promise<NextResponse> {
+export async function handleProviderListGet(
+  request: NextRequest,
+): Promise<NextResponse> {
   const workspaceId = request.nextUrl.searchParams.get("workspace")?.trim();
   if (!workspaceId)
     return NextResponse.json({ error: "workspace_required" }, { status: 400 });

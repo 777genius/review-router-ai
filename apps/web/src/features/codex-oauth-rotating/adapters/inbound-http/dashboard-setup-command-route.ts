@@ -3,7 +3,9 @@ import { assertDashboardRepositoryMutationAllowed } from "../../../workspace-acc
 import { getPrisma } from "../../../../platform/database/prisma";
 import { issueCodexRotatingSetupForRepository } from "../server/codex-rotating-setup-command";
 
-export async function handlePost(request: Request): Promise<
+export async function handleDashboardSetupCommandPost(
+  request: Request,
+): Promise<
   NextResponse<
     | {
         readonly command: string;

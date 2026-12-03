@@ -8,7 +8,9 @@ import {
   codexRotatingSetupLedgerHttpError,
 } from "../server/codex-rotating-setup-ledger";
 
-export async function handlePost(request: Request): Promise<NextResponse> {
+export async function handleSetupPreparePost(
+  request: Request,
+): Promise<NextResponse> {
   let payload: unknown;
   try {
     payload = await readBoundedRequestJson(request, 1_100_000);

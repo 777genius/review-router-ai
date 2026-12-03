@@ -14,7 +14,9 @@ const bodySchema = z
   })
   .strict();
 
-export async function handlePost(request: Request): Promise<NextResponse> {
+export async function handleGitLabInstallPost(
+  request: Request,
+): Promise<NextResponse> {
   try {
     const body = bodySchema.parse(
       await readBoundedRequestJson(request, 65_536),

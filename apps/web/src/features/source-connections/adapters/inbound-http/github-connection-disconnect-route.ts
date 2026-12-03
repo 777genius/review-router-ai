@@ -8,7 +8,9 @@ import {
   githubConnectionRedirect,
 } from "../server/github-connection-http";
 
-export async function handlePost(request: NextRequest): Promise<Response> {
+export async function handleGitHubConnectionDisconnectPost(
+  request: NextRequest,
+): Promise<Response> {
   try {
     const revision = await readGitHubConnectionMutation(request);
     const dependencies = createGitHubConnectionDependencies(request);

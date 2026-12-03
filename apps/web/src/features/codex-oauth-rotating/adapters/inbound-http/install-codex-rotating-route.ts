@@ -1,6 +1,6 @@
 import { readLocalRotatingInstallerSource } from "@/features/workflow-provisioning/adapters/server/codex-rotating-seed-script";
 
-export function handleGet(): Response {
+export function handleInstallCodexRotatingGet(): Response {
   return new Response(readLocalRotatingInstallerSource(), {
     status: 200,
     headers: {

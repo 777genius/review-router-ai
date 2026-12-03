@@ -30,7 +30,9 @@ const applyProviderApiKeyRequestSchema = z
   })
   .strict();
 
-export async function handlePost(request: Request): Promise<NextResponse> {
+export async function handleProviderKeysApplyPost(
+  request: Request,
+): Promise<NextResponse> {
   let body: unknown;
   try {
     // Includes a fully JSON-escaped 16 KiB key and 100 supported repository IDs.

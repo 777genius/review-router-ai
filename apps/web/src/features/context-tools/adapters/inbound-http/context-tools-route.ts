@@ -26,7 +26,9 @@ const invalid = () =>
     { status: 400, headers },
   );
 
-export async function handleGet(request: Request): Promise<Response> {
+export async function handleContextToolsGet(
+  request: Request,
+): Promise<Response> {
   const workspaceId = workspaceIdSchema.safeParse(
     new URL(request.url).searchParams.get("workspaceId"),
   );
@@ -45,7 +47,9 @@ export async function handleGet(request: Request): Promise<Response> {
   }
 }
 
-export async function handlePost(request: Request): Promise<Response> {
+export async function handleContextToolsPost(
+  request: Request,
+): Promise<Response> {
   try {
     const body = await readContextToolsRequest(request);
     if (body instanceof Response) return body;

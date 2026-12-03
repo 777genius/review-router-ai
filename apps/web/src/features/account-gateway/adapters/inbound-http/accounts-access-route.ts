@@ -41,7 +41,7 @@ const reply = (value: unknown) => Response.json(value, { headers });
 /** Bounded private observations. Sharing reads only DB. Lifecycle may persist
  * exact original Gateway GET facts under CAS; it never reserves, claims, sends
  * account ingress, or delivers a fence through this GET. */
-export async function handleGet(request: Request) {
+export async function handleAccountsAccessGet(request: Request) {
   try {
     const query = new URL(request.url).searchParams;
     if (

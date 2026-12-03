@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { resolveGitLabCodexInstallRedirect } from "@/features/workflow-provisioning/adapters/server/codex-seed-script-url";
 
-export function handleGet(request: Request): NextResponse {
+export function handleInstallCodexGitLabGet(request: Request): NextResponse {
   const accept = request.headers.get("accept") ?? "";
   if (accept.includes("text/html")) {
     return NextResponse.redirect(

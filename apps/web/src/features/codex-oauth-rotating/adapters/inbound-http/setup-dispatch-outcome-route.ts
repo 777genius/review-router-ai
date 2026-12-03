@@ -5,7 +5,9 @@ import {
   codexRotatingSetupLedgerHttpError,
 } from "../server/codex-rotating-setup-ledger";
 
-export async function handlePost(request: Request): Promise<NextResponse> {
+export async function handleSetupDispatchOutcomePost(
+  request: Request,
+): Promise<NextResponse> {
   try {
     return NextResponse.json(
       await codexRotatingSetupLedger.recordOutcome(

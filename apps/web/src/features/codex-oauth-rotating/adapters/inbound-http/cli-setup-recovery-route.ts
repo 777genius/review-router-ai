@@ -24,7 +24,9 @@ const requestSchema = z
   })
   .strict();
 
-export async function handlePost(request: Request): Promise<NextResponse> {
+export async function handleCliSetupRecoveryPost(
+  request: Request,
+): Promise<NextResponse> {
   try {
     const accessToken = readBearerToken(request);
     const rawBody: unknown = await readBoundedRequestJson(request, 32_768);

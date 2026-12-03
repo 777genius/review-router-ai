@@ -1,5 +1,5 @@
-import { handleGet } from "../../../../src/features/provider-setup/adapters/inbound-http/provider-keys-route";
+import { handleProviderKeysGet } from "../../../../src/features/provider-setup/adapters/inbound-http/provider-keys-route";
 
 export const dynamic = "force-dynamic";
 
-export const GET = handleGet;
+export const GET = handleProviderKeysGet;

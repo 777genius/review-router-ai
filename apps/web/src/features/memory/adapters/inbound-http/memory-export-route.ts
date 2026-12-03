@@ -9,7 +9,9 @@ const headers = {
 
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,160}$/);
 
-export async function handleGet(request: Request): Promise<Response> {
+export async function handleMemoryExportGet(
+  request: Request,
+): Promise<Response> {
   const query = new URL(request.url).searchParams;
   if ([...query.keys()].some((key) => query.getAll(key).length !== 1))
     return Response.json(

@@ -23,7 +23,7 @@ const querySchema = z.strictObject({
 });
 
 /** Reads the stored native snapshot only. Browser IDs never select a remote owner. */
-export async function handleGet(request: Request) {
+export async function handleAccountsLimitsGet(request: Request) {
   try {
     const query = new URL(request.url).searchParams;
     if ([...query.keys()].some((key) => query.getAll(key).length !== 1))

@@ -10,7 +10,9 @@ import {
  * The provider dialog view of one target: `?workspace=<id>` for the
  * workspace default, plus one `repository=<id>` per fixed repository.
  */
-export async function handleGet(request: NextRequest): Promise<NextResponse> {
+export async function handleProviderSetupGet(
+  request: NextRequest,
+): Promise<NextResponse> {
   const workspaceId = request.nextUrl.searchParams.get("workspace")?.trim();
   const repositoryIds = request.nextUrl.searchParams
     .getAll("repository")

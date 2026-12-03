@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-export async function handlePost(): Promise<
+export async function handleSetupConfirmPost(): Promise<
   NextResponse<{ readonly error: string }>
 > {
   return NextResponse.json(

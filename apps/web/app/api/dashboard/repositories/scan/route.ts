@@ -1,5 +1,5 @@
-import { handleGet } from "../../../../../src/features/repository/adapters/inbound-http/repository-scan-route";
+import { handleRepositoryScanGet } from "../../../../../src/features/repository/adapters/inbound-http/repository-scan-route";
 
 export const dynamic = "force-dynamic";
 
-export const GET = handleGet;
+export const GET = handleRepositoryScanGet;

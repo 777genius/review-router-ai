@@ -5,7 +5,9 @@ import { getPrisma } from "../../../../platform/database/prisma";
 import { readBoundedRequestJson } from "../../../../platform/http-guards/bounded-request-body";
 import { exchangeConfiguredCodexRuntimeMigration } from "../server/codex-runtime-migration-composition";
 
-export async function handlePost(request: Request): Promise<NextResponse> {
+export async function handleRuntimeMigrationExchangePost(
+  request: Request,
+): Promise<NextResponse> {
   const headers = { "Cache-Control": "no-store" };
   try {
     const oidcToken = /^Bearer ([^\s]+)$/u.exec(

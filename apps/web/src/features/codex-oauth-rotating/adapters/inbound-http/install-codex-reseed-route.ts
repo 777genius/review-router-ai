@@ -5,7 +5,7 @@ printf '%s\n' 'Open the ReviewRouter Dashboard and copy the repository-specific 
 exit 1
 `;
 
-export function handleGet(): Response {
+export function handleInstallCodexReseedGet(): Response {
   return new Response(retiredReseedBootstrap, {
     status: 200,
     headers: {

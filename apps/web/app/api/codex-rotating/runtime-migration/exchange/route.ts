@@ -1,3 +1,3 @@
-import { handlePost } from "../../../../../src/features/codex-oauth-rotating/adapters/inbound-http/runtime-migration-exchange-route";
+import { handleRuntimeMigrationExchangePost } from "../../../../../src/features/codex-oauth-rotating/adapters/inbound-http/runtime-migration-exchange-route";
 
-export const POST = handlePost;
+export const POST = handleRuntimeMigrationExchangePost;

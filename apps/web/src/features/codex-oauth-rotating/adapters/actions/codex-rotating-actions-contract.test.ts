@@ -144,9 +144,11 @@ describe("dashboard rotating namespace activation contract", () => {
       "utf8",
     );
     expect(cliRoute).toMatch(
-      /^import \{ handlePost \} from "[./]+\/src\/features\/codex-oauth-rotating\/adapters\/inbound-http\/cli-workflow-activate-route";$/mu,
+      /^import \{ handleCliWorkflowActivatePost \} from "[./]+\/src\/features\/codex-oauth-rotating\/adapters\/inbound-http\/cli-workflow-activate-route";$/mu,
     );
-    expect(cliRoute).toMatch(/^export const POST = handlePost;$/mu);
+    expect(cliRoute).toMatch(
+      /^export const POST = handleCliWorkflowActivatePost;$/mu,
+    );
     const policy = readFileSync(
       new URL(
         "../server/codex-rotating-writer-schema-policy.ts",
@@ -197,7 +199,7 @@ describe("dashboard rotating namespace activation contract", () => {
       {
         name: "CLI activation",
         source: cli,
-        start: "export async function handlePost",
+        start: "export async function handleCliWorkflowActivatePost",
         end: "function readBearerToken",
         markers: [
           "writerSchemaPolicy: createCodexRotatingWriterSchemaPolicy()",
