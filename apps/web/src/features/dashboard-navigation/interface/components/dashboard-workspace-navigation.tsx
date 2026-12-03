@@ -11,10 +11,10 @@ export {
 export type {
   DashboardWorkspace,
   DashboardWorkspaceSummary,
-} from "../../../source-connections/adapters/server/dashboard-workspace-model";
-export type { DashboardOrganizationSecretPolicy } from "../../../source-connections/adapters/server/dashboard-organization-secret-policy";
-import type { PendingOrganizationInstallRequest } from "../../../source-connections/adapters/server/dashboard-app-install-request";
-import { ConnectSourceDialog } from "../../../source-connections/interface/components/connect-source-dialog";
+} from "../../../source-connections/ui";
+export type { DashboardOrganizationSecretPolicy } from "../../../source-connections/ui";
+import type { PendingOrganizationInstallRequest } from "../../../source-connections/ui";
+import { ConnectSourceDialog } from "../../../source-connections/ui";
 import {
   DashboardWorkspaceTabs,
   workspaceAddTabClass,

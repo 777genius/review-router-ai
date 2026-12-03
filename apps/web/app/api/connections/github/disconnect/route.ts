@@ -1,3 +1,3 @@
-import { handleGitHubConnectionDisconnectPost } from "../../../../../src/features/source-connections/adapters/inbound-http/github-connection-disconnect-route";
+import { handleGitHubConnectionDisconnectPost } from "../../../../../src/features/source-connections/server";
 
 export const POST = handleGitHubConnectionDisconnectPost;

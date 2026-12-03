@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { createNoIndexPageMetadata } from "../../../src/features/site-identity/public";
 import type { ComponentProps } from "react";
-import { GitLabSetupPage } from "../../../src/features/source-connections/interface/components/setup/gitlab/gitlab-setup-page";
+import { GitLabSetupPage } from "../../../src/features/source-connections/server";
 
 export const dynamic = "force-dynamic";
 

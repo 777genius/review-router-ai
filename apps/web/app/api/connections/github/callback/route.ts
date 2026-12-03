@@ -1,3 +1,3 @@
-import { handleGitHubConnectionCallbackGet } from "../../../../../src/features/source-connections/adapters/inbound-http/github-connection-callback-route";
+import { handleGitHubConnectionCallbackGet } from "../../../../../src/features/source-connections/server";
 
 export const GET = handleGitHubConnectionCallbackGet;

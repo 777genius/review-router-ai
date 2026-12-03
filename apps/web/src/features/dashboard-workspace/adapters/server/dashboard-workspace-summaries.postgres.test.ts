@@ -5,7 +5,7 @@ import {
   type PrismaClient,
 } from "@reviewrouter/platform-db";
 import { createDashboardWorkspaceSummaryLoader } from "./dashboard-workspace-summaries";
-import { selectDashboardWorkspace } from "../../../source-connections/adapters/server/dashboard-workspace-model";
+import { selectDashboardWorkspace } from "../../../source-connections/server";
 
 const databaseUrl = process.env.REVIEW_ROUTER_TEST_DATABASE_URL;
 describe.skipIf(!databaseUrl)(

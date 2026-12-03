@@ -291,12 +291,6 @@
     },
     {
       "rule": "fms/deep-import",
-      "from": "app",
-      "to": "source-connections",
-      "count": 8
-    },
-    {
-      "rule": "fms/deep-import",
       "from": "codex-oauth-rotating",
       "to": "account-gateway",
       "count": 2
@@ -435,12 +429,6 @@
     },
     {
       "rule": "fms/deep-import",
-      "from": "composition",
-      "to": "source-connections",
-      "count": 7
-    },
-    {
-      "rule": "fms/deep-import",
       "from": "context-tools",
       "to": "site-chrome",
       "count": 1
@@ -455,7 +443,7 @@
       "rule": "fms/deep-import",
       "from": "dashboard-navigation",
       "to": "source-connections",
-      "count": 6
+      "count": 2
     },
     {
       "rule": "fms/deep-import",
@@ -495,12 +483,6 @@
     },
     {
       "rule": "fms/deep-import",
-      "from": "dashboard-workspace",
-      "to": "source-connections",
-      "count": 6
-    },
-    {
-      "rule": "fms/deep-import",
       "from": "hosted-account-pool",
       "to": "dashboard-navigation",
       "count": 3
@@ -522,12 +504,6 @@
       "from": "marketing",
       "to": "site-chrome",
       "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "marketing",
-      "to": "source-connections",
-      "count": 5
     },
     {
       "rule": "fms/deep-import",
@@ -612,12 +588,6 @@
       "from": "repository",
       "to": "site-chrome",
       "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "repository",
-      "to": "source-connections",
-      "count": 9
     },
     {
       "rule": "fms/deep-import",
@@ -845,7 +815,7 @@
       "rule": "fms/layer-direction",
       "from": "dashboard-navigation",
       "to": "source-connections",
-      "count": 6
+      "count": 2
     },
     {
       "rule": "fms/layer-direction",
@@ -882,12 +852,6 @@
       "from": "dashboard-workspace",
       "to": "site-chrome",
       "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "dashboard-workspace",
-      "to": "source-connections",
-      "count": 4
     },
     {
       "rule": "fms/layer-direction",
@@ -918,12 +882,6 @@
       "from": "marketing",
       "to": "site-chrome",
       "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "marketing",
-      "to": "source-connections",
-      "count": 5
     },
     {
       "rule": "fms/layer-direction",
@@ -1026,12 +984,6 @@
       "from": "repository",
       "to": "site-chrome",
       "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "repository",
-      "to": "source-connections",
-      "count": 9
     },
     {
       "rule": "fms/layer-direction",

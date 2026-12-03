@@ -5590,6 +5590,24 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/workspace-access/server.ts"
+    },
+    "src/features/source-connections/public.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/public.ts"
+    },
+    "src/features/source-connections/server.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/server.ts"
+    },
+    "src/features/source-connections/ui.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/ui.ts"
     }
   }
 }

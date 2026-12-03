@@ -126,7 +126,7 @@ import {
 } from "../../features/dashboard-workspace/adapters/server/dashboard-shell-data";
 import { type DashboardRepositoryAccessScope } from "../../features/repository/adapters/server/dashboard-repository-access";
 export { listDashboardRepositoryAccess } from "../../features/repository/adapters/server/dashboard-repository-access";
-import { loadOrganizationSecretPolicy } from "../../features/source-connections/adapters/server/dashboard-organization-secret-policy-github";
+import { loadOrganizationSecretPolicy } from "../../features/source-connections/server";
 import { loadProviderListView } from "../../features/provider-setup/adapters/server/provider-list-view";
 import type { ProviderListView } from "../../features/provider-setup/application/provider-list-model";
 import {
@@ -144,8 +144,8 @@ import {
   setHostedPoolAccountStateClientAction,
   removeHostedPoolAccountClientAction,
 } from "../../features/hosted-account-pool/adapters/actions/hosted-pool-account-actions";
-import { getGitHubAppInstallUrl } from "../../features/source-connections/adapters/server/github-app-install-url";
-import { buildPendingOrganizationInstallRequest } from "../../features/source-connections/adapters/server/dashboard-app-install-request";
+import { getGitHubAppInstallUrl } from "../../features/source-connections/server";
+import { buildPendingOrganizationInstallRequest } from "../../features/source-connections/server";
 import { safeGitHubDashboardLink } from "../../features/repository/adapters/server/safe-dashboard-link";
 import { buildRepositorySearchText } from "../../features/repository/adapters/server/repository-search";
 import {
@@ -179,9 +179,9 @@ import {
   DashboardActionForm,
 } from "../../features/dashboard-mutations/ui";
 import { GitHubAccountAvatar } from "../../features/site-chrome/interface/components/github-account-avatar";
-import { ConnectSourceDialog } from "../../features/source-connections/interface/components/connect-source-dialog";
+import { ConnectSourceDialog } from "../../features/source-connections/ui";
 import { RepositoryVisibilityBadge } from "../../features/repository/interface/components/repository-visibility-badge";
-import { DashboardInstallRequestToast } from "../../features/source-connections/interface/components/dashboard-install-request-toast";
+import { DashboardInstallRequestToast } from "../../features/source-connections/ui";
 import { ProvidersHubNav } from "../../features/dashboard-navigation/interface/components/dashboard-section-tabs";
 import {
   dashboardClientNavigationHref,
@@ -234,14 +234,14 @@ import { WorkspaceSourceConnectionPanel } from "../../features/dashboard-workspa
 import { RepositoryScanStatus } from "../../features/repository/interface/components/repository-scan-status";
 import { repositoryScanKey } from "../../features/repository/adapters/outbound-http/repository-scan-api";
 import { loadRepositoryScanSnapshot } from "../../features/repository/adapters/server/repository-scan";
-import { latestInstallationPerAccount } from "../../features/source-connections/adapters/server/dashboard-workspace-model";
+import { latestInstallationPerAccount } from "../../features/source-connections/server";
 import type { RepositoryScanSnapshot } from "../../features/repository/application/repository-scan-model";
 import {
   HostedPoolSettingsPanel,
   RepositorySessionSourceSelector,
 } from "../../features/hosted-account-pool/interface/components/hosted-pool-settings";
 import { loadHostedPoolDashboardView } from "../../features/hosted-account-pool/adapters/server/hosted-pool-dashboard";
-import { buildInstallationSettingsUrl } from "../../features/source-connections/application/source-installation-copy";
+import { buildInstallationSettingsUrl } from "../../features/source-connections/public";
 import { isProviderSecretCheckError } from "../../features/provider-setup/application/provider-secret-check-errors";
 import {
   isSetupRecoveryIssue,

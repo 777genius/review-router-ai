@@ -1,3 +1,3 @@
-import { handleGitLabDiscoverPost } from "../../../../../src/features/source-connections/adapters/inbound-http/gitlab-discover-route";
+import { handleGitLabDiscoverPost } from "../../../../../src/features/source-connections/server";
 
 export const POST = handleGitLabDiscoverPost;

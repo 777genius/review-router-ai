@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { createNoIndexPageMetadata } from "../../src/features/site-identity/public";
 import type { ComponentProps } from "react";
-import { ConnectionsPage } from "../../src/features/source-connections/interface/components/connections-page";
+import { ConnectionsPage } from "../../src/features/source-connections/server";
 
 export const dynamic = "force-dynamic";
 

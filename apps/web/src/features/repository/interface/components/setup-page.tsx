@@ -5,13 +5,13 @@ import {
   getDashboardWorkspaceScope,
   type DashboardWorkspaceScope,
 } from "../../../workspace-access/server";
-import { countConnectedGitHubInstallations } from "../../../source-connections/adapters/server/connected-installations";
-import { getGitHubAppInstallUrl } from "../../../source-connections/adapters/server/github-app-install-url";
-import { buildGitHubAppSetupNotice } from "../../../source-connections/adapters/server/github-app-setup-notice";
+import { countConnectedGitHubInstallations } from "../../../source-connections/server";
+import { getGitHubAppInstallUrl } from "../../../source-connections/server";
+import { buildGitHubAppSetupNotice } from "../../../source-connections/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { ActionToast } from "../../../dashboard-mutations/ui";
-import { ConnectSourceDialog } from "../../../source-connections/interface/components/connect-source-dialog";
-import { GitHubAppInstallPermissionDialog } from "../../../source-connections/interface/components/github-app-install-permission-dialog";
+import { ConnectSourceDialog } from "../../../source-connections/ui";
+import { GitHubAppInstallPermissionDialog } from "../../../source-connections/ui";
 import { GitHubSignInButton } from "../../../auth/ui";
 import { LoadingLinkButton } from "../../../site-chrome/interface/components/loading-link-button";
 import { LogoMark } from "../../../site-identity/ui";

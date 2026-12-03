@@ -1,3 +1,3 @@
-import { handleGitLabInstallPost } from "../../../../../src/features/source-connections/adapters/inbound-http/gitlab-install-route";
+import { handleGitLabInstallPost } from "../../../../../src/features/source-connections/server";
 
 export const POST = handleGitLabInstallPost;

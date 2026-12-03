@@ -22,7 +22,7 @@ import {
   TabsTrigger,
 } from "@reviewrouter/ui";
 import { resolveCodexSeedScriptUrl } from "../../../workflow-provisioning/server";
-import { githubSecretPermissionDocs } from "../../../source-connections/application/github-app-permission-doc-links";
+import { githubSecretPermissionDocs } from "../../../source-connections/public";
 
 const secretCommand = `# Copy the full repo-scoped Codex command from the ReviewRouter dashboard.
 # It uses ${resolveCodexSeedScriptUrl()} with a short-lived setup nonce and writes one server-issued versioned namespace directly to GitHub Actions secrets.`;

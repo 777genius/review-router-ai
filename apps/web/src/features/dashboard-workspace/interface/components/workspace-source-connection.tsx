@@ -1,13 +1,13 @@
 import { Badge } from "@reviewrouter/ui";
 import { GitHubAccountAvatar } from "../../../site-chrome/interface/components/github-account-avatar";
-import { GitLabBetaConnectButton } from "../../../source-connections/interface/components/gitlab-beta-connect-button";
+import { GitLabBetaConnectButton } from "../../../source-connections/ui";
 import {
   SourceProviderLabel,
   SourceProviderLogo,
 } from "../../../provider-catalog/ui";
 import { dashboardSectionHref } from "../../../dashboard-navigation/application/dashboard-section";
-import { formatAccountTypeLabel } from "../../../source-connections/application/source-installation-copy";
-import { latestInstallationPerAccount } from "../../../source-connections/adapters/server/dashboard-workspace-model";
+import { formatAccountTypeLabel } from "../../../source-connections/public";
+import { latestInstallationPerAccount } from "../../../source-connections/server";
 import { RepositoryScanRequestForm } from "../../../repository/interface/components/repository-scan-status";
 import type { repositoryScanKey } from "../../../repository/adapters/outbound-http/repository-scan-api";
 

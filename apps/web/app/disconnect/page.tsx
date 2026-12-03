@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { createPublicPageMetadata } from "../../src/features/site-identity/public";
-import { DisconnectPage } from "../../src/features/source-connections/interface/components/disconnect-page";
+import { DisconnectPage } from "../../src/features/source-connections/ui";
 
 export const metadata: Metadata = createPublicPageMetadata({
   title: "Disconnect ReviewRouter",

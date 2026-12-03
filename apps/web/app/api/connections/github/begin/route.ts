@@ -1,3 +1,3 @@
-import { handleGitHubConnectionBeginPost } from "../../../../../src/features/source-connections/adapters/inbound-http/github-connection-begin-route";
+import { handleGitHubConnectionBeginPost } from "../../../../../src/features/source-connections/server";
 
 export const POST = handleGitHubConnectionBeginPost;
