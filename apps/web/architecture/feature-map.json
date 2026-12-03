@@ -5860,6 +5860,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/provider-usage/server.ts"
+    },
+    "src/features/review-statistics/server.ts": {
+      "feature": "review-statistics",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/review-statistics/server.ts"
     }
   }
 }

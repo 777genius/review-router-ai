@@ -27,7 +27,7 @@ import {
 } from "../../features/account-gateway/server";
 import { randomUUID } from "node:crypto";
 import { createPrismaReviewRunControlRepositories } from "@reviewrouter/features-review-run-control/composition";
-import { ReviewStatisticsSection } from "../../features/review-statistics/interface/components/review-statistics-section";
+import { ReviewStatisticsSection } from "../../features/review-statistics/server";
 import { ReviewHistorySection } from "../../features/review-history/interface/components/review-history-section";
 import { ReviewSkillsSection } from "../../features/review-skills/server";
 import { RepositorySkillsDialog } from "../../features/review-skills/ui";

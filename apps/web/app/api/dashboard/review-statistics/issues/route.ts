@@ -1,4 +1,4 @@
-import { handleReviewStatisticsIssuesGet } from "../../../../../src/features/review-statistics/adapters/inbound-http/review-statistics-issues-route";
+import { handleReviewStatisticsIssuesGet } from "../../../../../src/features/review-statistics/server";
 
 export const dynamic = "force-dynamic";
 
