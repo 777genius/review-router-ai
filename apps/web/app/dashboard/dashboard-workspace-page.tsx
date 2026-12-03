@@ -129,13 +129,15 @@ import {
 import {
   refreshRepositoryAccessClientAction,
   retryOutboxEventClientAction,
+  setHostedRepositorySessionSourceClientAction,
+} from "./actions";
+import {
   importHostedPoolAccountClientAction,
   pollHostedPoolDeviceLoginClientAction,
   startHostedPoolDeviceLoginClientAction,
   setHostedPoolAccountStateClientAction,
   removeHostedPoolAccountClientAction,
-  setHostedRepositorySessionSourceClientAction,
-} from "./actions";
+} from "../../src/features/hosted-account-pool/adapters/actions/hosted-pool-account-actions";
 import { getGitHubAppInstallUrl } from "../../src/features/source-connections/adapters/server/github-app-install-url";
 import { buildPendingOrganizationInstallRequest } from "../../src/features/source-connections/adapters/server/dashboard-app-install-request";
 import { safeGitHubDashboardLink } from "../../src/features/repository/adapters/server/safe-dashboard-link";

@@ -232,12 +232,17 @@ vi.mock(
     RepositorySessionSourceSelector: () => null,
   }),
 );
+vi.mock(
+  "../../../hosted-account-pool/adapters/actions/hosted-pool-account-actions",
+  () => ({
+    importHostedPoolAccountClientAction: vi.fn(),
+    startHostedPoolDeviceLoginClientAction: vi.fn(),
+    pollHostedPoolDeviceLoginClientAction: vi.fn(),
+    setHostedPoolAccountStateClientAction: vi.fn(),
+    removeHostedPoolAccountClientAction: vi.fn(),
+  }),
+);
 vi.mock("../../../../../app/dashboard/actions", () => ({
-  importHostedPoolAccountClientAction: vi.fn(),
-  startHostedPoolDeviceLoginClientAction: vi.fn(),
-  pollHostedPoolDeviceLoginClientAction: vi.fn(),
-  setHostedPoolAccountStateClientAction: vi.fn(),
-  removeHostedPoolAccountClientAction: vi.fn(),
   setHostedRepositorySessionSourceClientAction: vi.fn(),
 }));
 vi.mock("../../../../platform/database/prisma", () => ({

@@ -1930,6 +1930,12 @@
       "kind": "module",
       "target": "src/features/dashboard-navigation/application/memory-error-codes.ts"
     },
+    "src/features/hosted-account-pool/adapters/actions/hosted-pool-account-actions.ts": {
+      "feature": "hosted-account-pool",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/hosted-account-pool/adapters/actions/hosted-pool-account-actions.ts"
+    },
     "src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard-dependencies.ts": {
       "feature": "hosted-account-pool",
       "sub": null,

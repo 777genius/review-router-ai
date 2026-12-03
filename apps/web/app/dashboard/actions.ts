@@ -1,56 +1,17 @@
 "use server";
 
-import { readGitHubWorkflowCommitSha } from "@reviewrouter/features-workflow-provisioning/composition";
-import { WorkflowProvisioningOutcomeError } from "@reviewrouter/features-workflow-provisioning";
-import { providerApiConfigurationMode } from "@reviewrouter/features-review-config";
-import { contextToolsWorkflowSecrets } from "../../src/features/context-tools/adapters/server/context-tools";
-import { randomUUID } from "node:crypto";
-import { revalidatePath } from "next/cache";
-import { recordAuditEvent } from "@reviewrouter/features-audit-log";
-import { PrismaAuditLogRepository } from "@reviewrouter/features-audit-log/composition";
-import { OutboxInstallationSyncRequester } from "@reviewrouter/features-github-installations";
 import {
-  PrismaOutboxEventRepository,
-  retryDeadLetterOutboxEvent,
-} from "@reviewrouter/features-outbox";
+  readGitHubWorkflowCommitSha,
+  OctokitWorkflowSetupGateway,
+  PrismaWorkflowProvisioningRepository,
+  PrismaCurrentWorkflowSetupQuery,
+  PrismaWorkflowProvisioningStatusAuthority,
+  PrismaWorkflowProvisioningTarget,
+  createInstalledGatewayReviewConfirmation,
+  supportsInstalledGatewayReviewConfirmation,
+} from "@reviewrouter/features-workflow-provisioning/composition";
 import {
-  OctokitOrgRulesetSetupGateway,
-  PrismaOrgRulesetProvisioningRepository,
-  requestOrgRulesetProvisioning,
-  type OrgRulesetEnforcement,
-  type OrgRulesetScope,
-} from "@reviewrouter/features-org-ruleset-provisioning";
-import {
-  saveRepositoryReviewSettings,
-  saveWorkspaceReviewSettings,
-  type RepositoryReviewSettings,
-} from "@reviewrouter/features-review-config";
-import type { PrismaClient } from "@reviewrouter/platform-db";
-import { resolveApprovedSecretsRuntimeActionRef } from "../../src/features/workflow-provisioning/adapters/server/workflow-provisioning/approved-secrets-action-ref";
-import {
-  continueCodexRuntimeMigrationSetup,
-  readPendingCodexRuntimeMigration,
-  withCodexRuntimeMigrationCleanup,
-} from "../../src/features/codex-oauth-rotating/adapters/server/codex-runtime-migration-setup";
-import {
-  CodexDeviceAuthGateway,
-  PrismaHostedCodexDeviceLoginStore,
-  type HostedAccountSafeSummary,
-} from "@reviewrouter/features-hosted-account-pool";
-import {
-  qualifiedGatewayInteractionRuntimeSha,
-  isConflictReviewFallbackAllowedForRepository,
-  isWorkflowProvisioningEnabled,
-  isHostedCodexPoolEnabled,
-  requireReviewRouterDatabaseRecoveryWitness,
-  createGithubHostedPoolActionCatalog,
-  resolveHostedPoolActionReleaseForProvision,
-  resolveReviewRouterActionRef,
-  resolveReviewRouterCodexRotatingActionRef,
-  resolveReviewRouterCodexRotatingTrustedActionRefs,
-} from "@reviewrouter/platform-config";
-import { OctokitRepositoryWorkflowProbe } from "@reviewrouter/features-repo-health";
-import {
+  WorkflowProvisioningOutcomeError,
   CodexRotatingReviewActionV2Mode,
   codexWorkflowPathForRepository,
   defaultCodexRotatingWorkflowPath,
@@ -80,14 +41,47 @@ import {
   reviewRouterWorkflowContract,
 } from "@reviewrouter/features-workflow-provisioning";
 import {
-  OctokitWorkflowSetupGateway,
-  PrismaWorkflowProvisioningRepository,
-  PrismaCurrentWorkflowSetupQuery,
-  PrismaWorkflowProvisioningStatusAuthority,
-  PrismaWorkflowProvisioningTarget,
-  createInstalledGatewayReviewConfirmation,
-  supportsInstalledGatewayReviewConfirmation,
-} from "@reviewrouter/features-workflow-provisioning/composition";
+  providerApiConfigurationMode,
+  saveRepositoryReviewSettings,
+  saveWorkspaceReviewSettings,
+  type RepositoryReviewSettings,
+} from "@reviewrouter/features-review-config";
+import { contextToolsWorkflowSecrets } from "../../src/features/context-tools/adapters/server/context-tools";
+import { revalidatePath } from "next/cache";
+import { recordAuditEvent } from "@reviewrouter/features-audit-log";
+import { PrismaAuditLogRepository } from "@reviewrouter/features-audit-log/composition";
+import { OutboxInstallationSyncRequester } from "@reviewrouter/features-github-installations";
+import {
+  PrismaOutboxEventRepository,
+  retryDeadLetterOutboxEvent,
+} from "@reviewrouter/features-outbox";
+import {
+  OctokitOrgRulesetSetupGateway,
+  PrismaOrgRulesetProvisioningRepository,
+  requestOrgRulesetProvisioning,
+  type OrgRulesetEnforcement,
+  type OrgRulesetScope,
+} from "@reviewrouter/features-org-ruleset-provisioning";
+import type { PrismaClient } from "@reviewrouter/platform-db";
+import { resolveApprovedSecretsRuntimeActionRef } from "../../src/features/workflow-provisioning/adapters/server/workflow-provisioning/approved-secrets-action-ref";
+import {
+  continueCodexRuntimeMigrationSetup,
+  readPendingCodexRuntimeMigration,
+  withCodexRuntimeMigrationCleanup,
+} from "../../src/features/codex-oauth-rotating/adapters/server/codex-runtime-migration-setup";
+import {
+  qualifiedGatewayInteractionRuntimeSha,
+  isConflictReviewFallbackAllowedForRepository,
+  isWorkflowProvisioningEnabled,
+  isHostedCodexPoolEnabled,
+  requireReviewRouterDatabaseRecoveryWitness,
+  createGithubHostedPoolActionCatalog,
+  resolveHostedPoolActionReleaseForProvision,
+  resolveReviewRouterActionRef,
+  resolveReviewRouterCodexRotatingActionRef,
+  resolveReviewRouterCodexRotatingTrustedActionRefs,
+} from "@reviewrouter/platform-config";
+import { OctokitRepositoryWorkflowProbe } from "@reviewrouter/features-repo-health";
 import {
   confirmCodexRotatingSetupReadiness,
   inspectCodexRotatingSetupReadiness,
@@ -138,6 +132,7 @@ import {
   readReviewPolicyExpectedVersion,
   readWorkflowStyle,
   readWorkspaceReviewSettingsForm,
+  readNonNegativeInteger,
 } from "../../src/features/dashboard-mutations/application/dashboard-action-form-readers";
 import {
   dashboardUntrustedWorkflowPathFromError,
@@ -150,17 +145,14 @@ import {
   assertOrgRulesetOrganizationPlanAllowed,
 } from "../../src/features/provider-setup/application/dashboard-github-verification";
 import {
-  changeHostedPoolAccountState,
   changeHostedRepositorySessionSource,
-  importHostedPoolAccount,
-  removeHostedPoolAccount,
-  pollHostedPoolDeviceLogin,
-  startHostedPoolDeviceLogin,
-  type HostedPoolDeviceLoginDependencies,
   type HostedSessionSource,
 } from "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard";
 import { createPrismaHostedPoolDashboardMutationPort } from "../../src/features/hosted-account-pool/adapters/server/prisma-hosted-pool-mutations";
-import { assertCodexRotatingReviewConfigAllowed } from "../../src/features/provider-setup/adapters/server/dashboard-review-configuration-validation";
+import {
+  assertCodexRotatingReviewConfigAllowed,
+  assertCodexRotatingProviderSetupAllowed,
+} from "../../src/features/provider-setup/adapters/server/dashboard-review-configuration-validation";
 import {
   dashboardProviderActor,
   dashboardRepositoryCapability,
@@ -168,12 +160,6 @@ import {
   dashboardSelectionDependencies,
 } from "../../src/features/provider-setup/adapters/server/dashboard-provider-selections";
 import { provisionGatewayReviewV2Repository } from "../../src/features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning";
-import {
-  revalidateDashboard,
-  redirectWithParams,
-  redirectAfterMutation,
-} from "../../src/features/dashboard-navigation/adapters/server/dashboard-mutation-navigation";
-import { workflowProvisioningOutcomeParams } from "../../src/features/dashboard-mutations/application/workflow-provisioning-outcome-params";
 import { createHostedPoolDashboardMutationDependencies } from "../../src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard-dependencies";
 import {
   resolveDashboardSetupBaseBranch,
@@ -186,8 +172,12 @@ import {
   codexRotatingWorkflowSecretInputs,
   resolveCodexRotatingProviderInstanceId,
 } from "../../src/features/codex-oauth-rotating/adapters/server/dashboard-setup-provisioning";
-import { readNonNegativeInteger } from "../../src/features/dashboard-mutations/application/dashboard-action-form-readers";
-import { assertCodexRotatingProviderSetupAllowed } from "../../src/features/provider-setup/adapters/server/dashboard-review-configuration-validation";
+import {
+  revalidateDashboard,
+  redirectWithParams,
+  redirectAfterMutation,
+} from "../../src/features/dashboard-navigation/adapters/server/dashboard-mutation-navigation";
+import { workflowProvisioningOutcomeParams } from "../../src/features/dashboard-mutations/application/workflow-provisioning-outcome-params";
 
 export async function requestInstallationSyncAction(
   formData: FormData,
@@ -197,224 +187,6 @@ export async function requestInstallationSyncAction(
   revalidateDashboard();
   revalidatePath("/setup");
   redirectAfterMutation(formData, params);
-}
-
-export async function importHostedPoolAccountClientAction(
-  formData: FormData,
-): Promise<{ readonly params: Record<string, string> }> {
-  const workspaceId = readFormString(formData, "workspaceId");
-  const file = formData.get("authJson");
-  let authJson = new Uint8Array();
-  try {
-    await importHostedPoolAccount(
-      {
-        workspaceId,
-        label: readFormString(formData, "label"),
-        priority: readNonNegativeInteger(formData, "priority"),
-        authJson: async () => {
-          if (!(file instanceof File))
-            throw new Error("hosted_account_auth_file_invalid");
-          authJson = new Uint8Array(await file.arrayBuffer());
-          return authJson;
-        },
-      },
-      createHostedPoolDashboardMutationDependencies(),
-    );
-    revalidateDashboard();
-    return {
-      params: {
-        notice: "hosted_pool_account_added",
-        workspace: workspaceId,
-        section: "setup",
-      },
-    };
-  } catch (error) {
-    return {
-      params: {
-        error: safeDashboardErrorCode(error),
-        workspace: workspaceId,
-        section: "setup",
-      },
-    };
-  } finally {
-    authJson.fill(0);
-  }
-}
-
-export async function startHostedPoolDeviceLoginClientAction(
-  formData: FormData,
-): Promise<
-  | {
-      readonly ok: true;
-      readonly loginId: string;
-      readonly userCode: string;
-      readonly verificationUrl: string;
-      readonly expiresAt: string;
-      readonly intervalSeconds: number;
-    }
-  | { readonly ok: false; readonly params: Record<string, string> }
-> {
-  const workspaceId = readFormString(formData, "workspaceId");
-  try {
-    const started = await startHostedPoolDeviceLogin(
-      {
-        workspaceId,
-        label: readFormString(formData, "label"),
-        priority: readNonNegativeInteger(formData, "priority"),
-        ...(formData.get("accountId") !== null
-          ? {
-              reconnectTarget: {
-                accountId: readFormString(formData, "accountId"),
-                expectedGeneration: readNonNegativeInteger(
-                  formData,
-                  "expectedGeneration",
-                ),
-                expectedHealthVersion: readNonNegativeInteger(
-                  formData,
-                  "expectedHealthVersion",
-                ),
-              },
-            }
-          : {}),
-      },
-      createHostedPoolDeviceLoginDependencies(),
-    );
-    return { ok: true, ...started };
-  } catch (error) {
-    return {
-      ok: false,
-      params: {
-        error: safeDashboardErrorCode(error),
-        workspace: workspaceId,
-        section: "setup",
-      },
-    };
-  }
-}
-
-export async function pollHostedPoolDeviceLoginClientAction(
-  formData: FormData,
-): Promise<
-  | {
-      readonly ok: true;
-      readonly status: "pending";
-      readonly loginId: string;
-      readonly userCode: string;
-      readonly verificationUrl: string;
-      readonly expiresAt: string;
-    }
-  | {
-      readonly ok: true;
-      readonly status: "imported";
-      readonly account?: HostedAccountSafeSummary;
-      readonly params: Record<string, string>;
-    }
-  | { readonly ok: false; readonly params: Record<string, string> }
-> {
-  const workspaceId = readFormString(formData, "workspaceId");
-  try {
-    const polled = await pollHostedPoolDeviceLogin(
-      {
-        workspaceId,
-        loginId: readFormString(formData, "loginId"),
-      },
-      createHostedPoolDeviceLoginDependencies(),
-    );
-    if (polled.status === "imported") {
-      revalidateDashboard();
-      return {
-        ok: true,
-        status: "imported",
-        ...(polled.account ? { account: polled.account } : {}),
-        params: {
-          notice: "hosted_pool_account_added",
-          workspace: workspaceId,
-          section: "setup",
-        },
-      };
-    }
-    return { ok: true, ...polled };
-  } catch (error) {
-    return {
-      ok: false,
-      params: {
-        error: safeDashboardErrorCode(error),
-        workspace: workspaceId,
-        section: "setup",
-      },
-    };
-  }
-}
-
-export async function setHostedPoolAccountStateClientAction(
-  formData: FormData,
-): Promise<{ readonly params: Record<string, string> }> {
-  const workspaceId = readFormString(formData, "workspaceId");
-  try {
-    const state = readFormString(formData, "state");
-    if (state !== "healthy" && state !== "paused")
-      throw new Error("hosted_account_state_invalid");
-    await changeHostedPoolAccountState(
-      {
-        workspaceId,
-        accountId: readFormString(formData, "accountId"),
-        state,
-        expectedVersion: readNonNegativeInteger(formData, "expectedVersion"),
-      },
-      createHostedPoolDashboardMutationDependencies(),
-    );
-    revalidateDashboard();
-    return {
-      params: {
-        notice:
-          state === "paused"
-            ? "hosted_pool_account_paused"
-            : "hosted_pool_account_resumed",
-        workspace: workspaceId,
-        section: "setup",
-      },
-    };
-  } catch (error) {
-    return {
-      params: {
-        error: safeDashboardErrorCode(error),
-        workspace: workspaceId,
-        section: "setup",
-      },
-    };
-  }
-}
-
-export async function removeHostedPoolAccountClientAction(
-  formData: FormData,
-): Promise<{ readonly params: Record<string, string> }> {
-  const workspaceId = readFormString(formData, "workspaceId");
-  try {
-    await removeHostedPoolAccount(
-      {
-        workspaceId,
-        accountId: readFormString(formData, "accountId"),
-        expectedVersion: readNonNegativeInteger(formData, "expectedVersion"),
-      },
-      createHostedPoolDashboardMutationDependencies(),
-    );
-    revalidateDashboard();
-    return {
-      params: {
-        notice: "hosted_pool_account_removed",
-        workspace: workspaceId,
-        section: "setup",
-      },
-    };
-  } catch (error) {
-    return {
-      params: {
-        error: safeDashboardErrorCode(error),
-        workspace: workspaceId,
-        section: "setup",
-      },
-    };
-  }
 }
 
 export async function setHostedRepositorySessionSourceClientAction(
@@ -763,21 +535,6 @@ async function provisionPendingRepositoryOwnedWorkflow(input: {
         },
       ),
   );
-}
-
-function createHostedPoolDeviceLoginDependencies(): HostedPoolDeviceLoginDependencies {
-  return {
-    ...createHostedPoolDashboardMutationDependencies(),
-    deviceLoginStore: new PrismaHostedCodexDeviceLoginStore(
-      getPrisma() as unknown as ConstructorParameters<
-        typeof PrismaHostedCodexDeviceLoginStore
-      >[0],
-    ),
-    deviceAuth: new CodexDeviceAuthGateway({
-      fetch: globalThis.fetch.bind(globalThis),
-    }),
-    createLoginId: () => randomUUID(),
-  };
 }
 
 export async function requestInstallationSyncClientAction(
