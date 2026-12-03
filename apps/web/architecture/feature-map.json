@@ -1829,6 +1829,18 @@
       "kind": "module",
       "target": "src/features/account-gateway/application/account-diagnosis.ts"
     },
+    "src/features/account-gateway/adapters/inbound-http/accounts-access-route.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/adapters/inbound-http/accounts-access-route.ts"
+    },
+    "src/features/account-gateway/adapters/inbound-http/accounts-limits-route.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/adapters/inbound-http/accounts-limits-route.ts"
+    },
     "src/features/account-gateway/connection-capabilities.ts": {
       "feature": "provider-catalog",
       "sub": null,
