@@ -1,7 +1,7 @@
 import {
   handleMemoryGet,
   handleMemoryPost,
-} from "../../../../src/features/memory/adapters/inbound-http/memory-route";
+} from "../../../../src/features/memory/server";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

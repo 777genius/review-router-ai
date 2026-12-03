@@ -142,12 +142,6 @@
     {
       "rule": "fms/deep-import",
       "from": "app",
-      "to": "memory",
-      "count": 3
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "app",
       "to": "provider-usage",
       "count": 3
     },
@@ -192,12 +186,6 @@
       "from": "composition",
       "to": "dashboard-workspace",
       "count": 2
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "composition",
-      "to": "memory",
-      "count": 5
     },
     {
       "rule": "fms/deep-import",

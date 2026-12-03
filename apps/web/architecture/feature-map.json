@@ -5824,6 +5824,18 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/codex-oauth-rotating/server.ts"
+    },
+    "src/features/memory/server.ts": {
+      "feature": "memory",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/memory/server.ts"
+    },
+    "src/features/memory/ui.ts": {
+      "feature": "memory",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/memory/ui.ts"
     }
   }
 }

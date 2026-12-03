@@ -231,11 +231,15 @@ import {
   PROVIDER_SETUP_MAX_REPOSITORIES,
   isProviderSecretCheckError,
 } from "../../features/provider-setup/public";
-import { MemoryKnowledgeWorkspace } from "../../features/memory/interface/components/memory-knowledge-workspace";
-import { loadDashboardMemoryKnowledge } from "../../features/memory/adapters/server/dashboard-memory-knowledge";
-import { loadDashboardMemorySettings } from "../../features/memory/adapters/server/dashboard-memory-settings";
-import { MemorySettings } from "../../features/memory/interface/components/memory-settings";
-import { memoryDashboardPublicError } from "../../features/memory/adapters/memory-dashboard-controller";
+import {
+  MemoryKnowledgeWorkspace,
+  MemorySettings,
+} from "../../features/memory/ui";
+import {
+  loadDashboardMemoryKnowledge,
+  loadDashboardMemorySettings,
+  memoryDashboardPublicError,
+} from "../../features/memory/server";
 import { WorkspaceSourceConnectionPanel } from "../../features/dashboard-workspace/interface/components/workspace-source-connection";
 import type { RepositoryScanSnapshot } from "../../features/repository/public";
 import {

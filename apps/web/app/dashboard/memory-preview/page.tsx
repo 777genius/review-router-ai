@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { createNoIndexPageMetadata } from "../../../src/features/site-identity/public";
-import { MemoryPreviewPage } from "../../../src/features/memory/interface/components/memory-preview-page";
+import { MemoryPreviewPage } from "../../../src/features/memory/ui";
 
 export const dynamic = "force-dynamic";
 
