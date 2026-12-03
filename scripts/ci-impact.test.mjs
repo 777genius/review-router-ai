@@ -400,8 +400,8 @@ test("statistics-only routes use dedicated browser E2E, not Skills, Memory or OC
   );
   const statisticsPaths = workflowPaths(statisticsFile, "pull_request");
   const own = [
-    "apps/web/app/dashboard/provider-usage-card.tsx",
-    "apps/web/app/dashboard/review-statistics-summary.tsx",
+    "apps/web/src/features/provider-usage/interface/components/provider-usage-card.tsx",
+    "apps/web/src/features/review-statistics/interface/components/review-statistics-summary.tsx",
     "apps/web/app/api/dashboard/provider-usage/route.ts",
     "apps/web/app/api/dashboard/review-statistics/route.ts",
   ];
