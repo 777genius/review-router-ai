@@ -6322,6 +6322,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/provider-setup/interface/components/provider-setup-step-button.tsx"
+    },
+    "src/features/review-skills/interface/components/skill-catalog-result.tsx": {
+      "feature": "review-skills",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/review-skills/interface/components/skill-catalog-result.tsx"
     }
   }
 }
