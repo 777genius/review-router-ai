@@ -314,26 +314,39 @@ describe("locked provider new-work eligibility", () => {
       };
       const tx = {
         $executeRawUnsafe: vi.fn(),
-        $queryRaw: vi.fn(async (q: { strings: readonly string[] }) => {
-          const sql = q.strings.join("");
-          if (sql.includes("FOR UPDATE OF identity")) {
-            const replay = sql.includes("identity, repository, installation");
-            order.push(replay ? "replay lock" : "identity lock");
-            // Deterministically model elapsed database time during this lock.
-            if ((mode === "replay") === replay)
-              databaseNow = deadline.getTime() + offset;
-            return replay
-              ? [{ version: 1 }]
-              : [{ id: namespace.id, identityVersion: 1 }];
-          }
-          if (sql.includes('FROM "CodexOAuthSecretNamespace"')) {
-            order.push("namespace lock");
-            return [namespace];
-          }
-          if (sql.includes('FROM "CodexOAuthWorkflowCompatibility"'))
-            return [compatibility];
-          return [];
-        }),
+        $queryRaw: vi.fn(
+          async (q: TemplateStringsArray | { strings: readonly string[] }) => {
+            const sql = ("strings" in q ? q.strings : q).join("");
+            if (sql.includes("pg_advisory_xact_lock_shared")) {
+              order.push("scheduling guard");
+              return [{ locked: 1 }];
+            }
+            if (sql.includes('FROM "ReviewSchedulingPause"')) {
+              order.push("scheduling state");
+              return [{ scopeKey: "workspace", paused: false }];
+            }
+            if (sql.includes("FOR UPDATE OF identity")) {
+              const replay = sql.includes("identity, repository, installation");
+              order.push(replay ? "replay lock" : "identity lock");
+              // Deterministically model elapsed database time during this lock.
+              if ((mode === "replay") === replay)
+                databaseNow = deadline.getTime() + offset;
+              return replay
+                ? [{ version: 1 }]
+                : [{ id: namespace.id, identityVersion: 1 }];
+            }
+            if (sql.includes('FROM "CodexOAuthSecretNamespace"')) {
+              order.push("namespace lock");
+              return [namespace];
+            }
+            if (sql.includes('FROM "CodexOAuthWorkflowCompatibility"'))
+              return [compatibility];
+            return [];
+          },
+        ),
+        repositoryConnection: {
+          findFirst: vi.fn(async () => ({ id: scope.repositoryId })),
+        },
         codexOAuthProviderInstance: {
           findUnique: vi.fn(async () => provider),
           update: vi.fn(async () => ({})),
@@ -399,6 +412,9 @@ describe("locked provider new-work eligibility", () => {
           expect(tx.codexOAuthLease.upsert).not.toHaveBeenCalled();
         else expect(tx.codexOAuthLease.upsert).toHaveBeenCalledOnce();
       }
+      expect(order[0]).toBe("scheduling guard");
+      if (mode === "acquisition" && offset < 0)
+        expect(order).toContain("scheduling state");
       expect(order.indexOf("namespace lock")).toBeLessThan(
         order.indexOf("identity lock"),
       );

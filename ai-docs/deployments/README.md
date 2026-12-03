@@ -11,6 +11,10 @@ remains authoritative for release gates, migration order, approvals, and tags.
 Task files add feature-specific instructions and actual environment evidence.
 They do not grant deployment permission or replace existing operational runbooks.
 
+[Workspace and repository review pause](2026-12-03-review-scheduling-pause.md)
+tracks additive migration `000173`, new-admission guards and dashboard controls.
+Implementation is under qualification; staging and production are pending.
+
 Relay retained-session saturation: [incident diagnostics and root recovery](2026-11-29-relay-retained-session-saturation.md)
 track the confirmed 16/16 session limit and six historical failed close attempts.
 The [Action 246 rollout](2026-12-01-paired-action-246.md) records the separately

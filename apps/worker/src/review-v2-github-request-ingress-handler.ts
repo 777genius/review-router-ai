@@ -86,6 +86,22 @@ export function createGitHubReviewRequestIngressHandler(dependencies: {
       if (
         external.commandKind === GitHubReviewRequestIngressCommandKind.Request
       ) {
+        if (repository.reviewSchedulingAvailable === false) {
+          // Existing outbox retry/dead-letter diagnostics surface the scoped
+          // integrity fault; cancellation and admitted cleanup still proceed.
+          throw retryableReviewRequestIngressError(
+            "review_scheduling_state_incomplete",
+          );
+        }
+        if (repository.reviewsPaused) {
+          dependencies.logger?.info(
+            "Review request ignored while reviews are paused",
+            {
+              repositoryConnectionId: repository.repositoryId,
+            },
+          );
+          return;
+        }
         // Run authorization requires an active hosted lane. Without one, a
         // dispatched workflow can only be refused (mutation_authority_unavailable)
         // or fail to dispatch, so the request is ignored like an unselected repo.

@@ -26,6 +26,7 @@ export class PrismaWorkspaceReviewSettings {
   async otherSettings(workspaceId: string): Promise<
     Readonly<{
       reviewDraftPullRequests: boolean;
+      reviewsPaused: boolean;
       providerManagementAdminOnly: boolean;
     }>
   > {
@@ -33,11 +34,16 @@ export class PrismaWorkspaceReviewSettings {
       where: { id: workspaceId },
       select: {
         reviewDraftPullRequests: true,
+        reviewSchedulingPauses: {
+          where: { scopeKey: "workspace" },
+          select: { paused: true },
+        },
         providerManagementAdminOnly: true,
       },
     });
     return {
       reviewDraftPullRequests: workspace?.reviewDraftPullRequests === true,
+      reviewsPaused: workspace?.reviewSchedulingPauses?.[0]?.paused === true,
       providerManagementAdminOnly:
         workspace?.providerManagementAdminOnly === true,
     };

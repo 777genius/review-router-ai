@@ -177,6 +177,10 @@ export type ActionRepositoryContext = {
   readonly owner: string;
   /** Durable SCM binding epoch; changes on every unbind/rebind cycle. */
   readonly identityBindingEpoch?: string;
+  /** Effective product pause; never invalidates an already admitted run. */
+  readonly reviewsPaused?: boolean;
+  /** Missing scheduling policy is an integrity fault, separate from user pause. */
+  readonly reviewSchedulingAvailable?: boolean;
   readonly selected: boolean;
   readonly trustedWorkflowRefs?: readonly string[];
   readonly installationStatus:

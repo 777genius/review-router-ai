@@ -70,7 +70,13 @@ describe("Prisma selected-release admission precondition", () => {
       const create = vi.fn();
       const furtherFenceRead = new Error("base_precondition_passed");
       const transaction = {
-        $queryRaw: vi.fn(async () => []),
+        $queryRaw: vi.fn(schedulingRows),
+        $executeRaw: vi.fn(async () => 0),
+        repositoryConnection: {
+          findFirst: async ({ where }: { where: { id: string } }) => ({
+            id: where.id,
+          }),
+        },
         reviewRunAuthorization: { findUnique: vi.fn(async () => null), create },
         scmRepositoryIdentity: { findUnique: vi.fn(async () => ({})) },
         reviewMutationAuthority: { findUnique: vi.fn(async () => ({})) },
@@ -219,7 +225,13 @@ async function freshnessFixture(
     const authorizations = [...committedAuthorizations];
     const outbox = [...committedOutbox];
     const transaction = {
-      $queryRaw: async () => [],
+      $queryRaw: schedulingRows,
+      $executeRaw: vi.fn(async () => 0),
+      repositoryConnection: {
+        findFirst: async ({ where }: { where: { id: string } }) => ({
+          id: where.id,
+        }),
+      },
       reviewRunAuthorization: {
         findUnique: async ({
           where,
@@ -413,3 +425,26 @@ it("keeps legacy admissions without a runtime snapshot outside the native final 
   expect(f.fresh).not.toHaveBeenCalled();
   expect(f.committed()).toEqual({ authorizations: 1, outbox: 1, rollbacks: 0 });
 });
+
+function schedulingRows(
+  query: TemplateStringsArray | Prisma.Sql,
+  ...values: unknown[]
+) {
+  const text = Array.isArray(query)
+    ? query.join("")
+    : (query as Prisma.Sql).sql;
+  const parameters = Array.isArray(query)
+    ? values
+    : (query as Prisma.Sql).values;
+  const scopeKey = parameters.find(
+    (value) => typeof value === "string" && value.startsWith("repo:"),
+  );
+  return Promise.resolve(
+    text.includes('FROM "ReviewSchedulingPause"')
+      ? [
+          { scopeKey: "workspace", paused: false },
+          { scopeKey, paused: false },
+        ]
+      : [],
+  );
+}

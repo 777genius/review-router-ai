@@ -52,6 +52,37 @@ describe("GitHub review request ingress handler", () => {
     });
   });
 
+  it("ignores new requests while product reviews are paused", async () => {
+    const execute = vi.fn(async () => undefined);
+    const handler = createGitHubReviewRequestIngressHandler({
+      repositories: repositoryGateway(true),
+      identities: identityGateway(),
+      authorities: authorityGateway(ReviewMutationMode.V2Active),
+      application: { execute } as never,
+      readyQuietPeriodMs: 15_000,
+      draftQuietPeriodMs: 45_000,
+      retentionMs: 86_400_000,
+    });
+    await handler.handle(event());
+    expect(execute).not.toHaveBeenCalled();
+  });
+  it("reports missing scheduling state as a retryable coded ingress failure", async () => {
+    const execute = vi.fn(async () => undefined);
+    const handler = createGitHubReviewRequestIngressHandler({
+      repositories: repositoryGateway(false, false),
+      identities: identityGateway(),
+      authorities: authorityGateway(ReviewMutationMode.V2Active),
+      application: { execute } as never,
+      readyQuietPeriodMs: 15_000,
+      draftQuietPeriodMs: 45_000,
+      retentionMs: 86_400_000,
+    });
+    await expect(handler.handle(event())).rejects.toMatchObject({
+      code: "review_scheduling_state_incomplete",
+      retryable: true,
+    });
+    expect(execute).not.toHaveBeenCalled();
+  });
   // Production regression: repositories with the managed workflow but a
   // v1_open or missing hosted lane were dispatched and every run was refused
   // with review_run_authorize:mutation_authority_unavailable.
@@ -87,11 +118,11 @@ describe("GitHub review request ingress handler", () => {
     },
   );
 
-  it("still forwards a cancellation without an active hosted lane", async () => {
+  it("still forwards a cancellation without an active hosted lane or scheduling state", async () => {
     const execute = vi.fn(async () => undefined);
     const authorities = authorityGateway(null);
     const handler = createGitHubReviewRequestIngressHandler({
-      repositories: repositoryGateway(),
+      repositories: repositoryGateway(true, false),
       identities: identityGateway(),
       authorities,
       application: { execute } as never,
@@ -156,7 +187,10 @@ describe("GitHub review request ingress handler", () => {
   });
 });
 
-function repositoryGateway() {
+function repositoryGateway(
+  reviewsPaused = false,
+  reviewSchedulingAvailable?: boolean,
+) {
   return {
     findSelectedRepositoryByGithubId: async () => ({
       workspaceId: "workspace-1",
@@ -166,6 +200,8 @@ function repositoryGateway() {
       fullName: "777genius/agent-teams-ai",
       owner: "777genius",
       selected: true,
+      reviewsPaused,
+      reviewSchedulingAvailable,
       installationStatus: "active",
     }),
   } as never;

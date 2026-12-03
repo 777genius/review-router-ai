@@ -407,6 +407,25 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
+  // Ordinary product policy: exact additive pause table/seed trigger only.
+  // Project this reviewed tail before the exact 182/183 predecessors,
+  // managed92 SQL, historical96 SQL and runtime activation authority.
+  const schedulingPause = catalog.find(
+    (row) => row.migrationName === "000173_review_scheduling_pause",
+  );
+  if (schedulingPause) {
+    if (
+      catalog.length !==
+        (catalog.some((row) => row.migrationName === "000172_pr_monitor_revision_index")
+          ? 184
+          : 183) ||
+      catalog.at(-1) !== schedulingPause ||
+      schedulingPause.checksum !==
+        "c14da3cdd2789809875fde781b89e338825772b9b0728e74ba74cdee8b6d4af5"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
   // The PR Monitor read index is checkout-only; preserve the frozen repair SQL.
   const prMonitorRevisionIndex = catalog.find(
     (row) => row.migrationName === "000172_pr_monitor_revision_index",

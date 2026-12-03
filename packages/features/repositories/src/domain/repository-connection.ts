@@ -18,6 +18,7 @@ export type RepositoryConnectionSummary = GitHubRepositorySnapshot & {
   readonly externalRepositoryId: string;
   readonly sourceBaseUrl: string;
   readonly selected: boolean;
+  readonly reviewsPaused?: boolean;
   readonly setupStatus:
     | "not_configured"
     | "setup_pr_open"

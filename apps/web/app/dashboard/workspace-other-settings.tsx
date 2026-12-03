@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Checkbox } from "@reviewrouter/ui";
 import { FormSubmitButton } from "../form-submit-button";
 import { DashboardActionForm } from "./dashboard-action-form";
+import { ReviewPauseControl } from "./review-pause-control";
 import {
   saveWorkspaceAccessRightsClientAction,
   saveWorkspaceOtherSettingsClientAction,
@@ -15,12 +16,14 @@ import {
 export function WorkspaceOtherSettings({
   workspaceId,
   reviewDraftPullRequests,
+  reviewsPaused = false,
   providerManagementAdminOnly,
   canEdit,
   mutationsEnabled = true,
 }: {
   readonly workspaceId: string;
   readonly reviewDraftPullRequests: boolean;
+  readonly reviewsPaused?: boolean;
   readonly providerManagementAdminOnly: boolean;
   /** The viewer may change these settings and changes are on. */
   readonly canEdit: boolean;
@@ -37,6 +40,11 @@ export function WorkspaceOtherSettings({
           {readOnlyText}
         </p>
       ) : null}
+      <ReviewPauseControl
+        workspaceId={workspaceId}
+        paused={reviewsPaused}
+        canEdit={canEdit}
+      />
       <OtherSettingsForm
         title="Reviews"
         formKey={`${workspaceId}:drafts:${reviewDraftPullRequests}`}

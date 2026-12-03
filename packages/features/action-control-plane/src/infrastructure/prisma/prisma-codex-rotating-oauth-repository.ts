@@ -7,6 +7,8 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import {
   PostgresTransactionClock,
+  acquireReviewSchedulingGuard,
+  readReviewSchedulingState,
   type TransactionClock,
 } from "@reviewrouter/platform-db";
 import {
@@ -418,6 +420,11 @@ export class PrismaCodexRotatingOAuthRepository
     let leaseKey = `${input.providerInstanceId}:${input.githubRunId}:${input.githubRunAttempt}`;
 
     return this.prisma.$transaction(async (tx) => {
+      await acquireReviewSchedulingGuard(
+        tx,
+        input.repository.workspaceId,
+        "read",
+      );
       await setBoundedProviderRowWaits(tx);
       // A shared transaction-scoped advisory lock makes every admitted
       // prelease attempt observable in pg_locks until the lease transaction
@@ -584,7 +591,6 @@ export class PrismaCodexRotatingOAuthRepository
       // compatibility and use fresh time for setup and active-lease deadlines.
       now = await this.transactionClock.now(tx);
       assertWorkflowAdmission();
-      const expiresAt = new Date(now.getTime() + 15 * 60 * 1000);
       assertAutomaticRuntimeDatabaseRecoveryWitness(
         provider.activeSecretNamespace?.databaseRecoveryWitness,
         this.options.databaseRecoveryWitness,
@@ -735,6 +741,24 @@ export class PrismaCodexRotatingOAuthRepository
         }
       }
 
+      // A valid original prelease replay returned above. Pause only first
+      // acquisition; completion/writeback/recovery keep their existing paths.
+      const scheduling = await readReviewSchedulingState(
+        tx,
+        input.repository.workspaceId,
+        input.repository.repositoryId,
+      );
+      if (
+        !scheduling ||
+        scheduling.workspacePaused ||
+        scheduling.repositoryPaused
+      ) {
+        throw new Error("reviews_paused");
+      }
+      now = await this.transactionClock.now(tx);
+      assertWorkflowAdmission();
+      input.newWorkAdmissionBarrier.assertAdmitted();
+      const expiresAt = new Date(now.getTime() + 15 * 60 * 1000);
       const mutationEpoch = provider.mutationEpoch + 1n;
       await tx.codexOAuthProviderInstance.update({
         where: { id: provider.id },

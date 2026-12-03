@@ -39,7 +39,10 @@ const runtimeAuthorityMigrationNames = [
   "000170_installation_runtime_authority",
 ];
 const prMonitorRevisionIndexName = "000172_pr_monitor_revision_index";
-const currentCheckout = readRenderManagedCheckoutInventory();
+const pauseFull = readRenderManagedCheckoutInventory();
+const currentCheckout = pauseFull.filter(
+  (row) => row.migrationName !== "000173_review_scheduling_pause",
+);
 const joinedFull = currentCheckout.filter(
   (row) => row.migrationName !== prMonitorRevisionIndexName,
 );
@@ -235,6 +238,30 @@ describe("trusted historical96 checkout reader", () => {
         row.migrationName === prMonitorRevisionIndexName
           ? { ...row, checksum: "0".repeat(64) }
           : row,
+      ),
+    );
+    expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+      "render_schema_handoff_rejected:checkout_extension",
+    );
+  });
+
+  it("validates actual184 pause bytes before returning frozen historical96", () => {
+    expect(pauseFull).toHaveLength(184);
+    reader.mockReturnValueOnce(pauseFull);
+    expect(readRenderHistorical96CheckoutInventory()).toEqual(historical);
+    reader.mockReturnValueOnce(
+      pauseFull.map((row) =>
+        row.migrationName === "000173_review_scheduling_pause"
+          ? { ...row, checksum: "0".repeat(64) }
+          : row,
+      ),
+    );
+    expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+      "render_schema_handoff_rejected:checkout_extension",
+    );
+    reader.mockReturnValueOnce(
+      pauseFull.filter(
+        (row) => row.migrationName !== centralLifecycleInboxName,
       ),
     );
     expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
