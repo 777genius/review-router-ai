@@ -36,12 +36,12 @@ import {
 } from "../../application/personal-accounts";
 import {
   keys,
-  noncePattern,
   refreshPersonalAccountViews,
   savedPairs,
   workspaceKey,
   type PairContext,
 } from "../state/personal-account-state";
+import { noncePattern } from "../state/account-gateway-operation-state";
 import {
   errorText,
   isTerminalReceipt,

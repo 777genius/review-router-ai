@@ -13,8 +13,6 @@ export const keys = {
     ["personal-accounts", scope, "operation", nonce] as const,
 };
 
-export const noncePattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export type PairContext = { sourceId: string; workspaceId: string } & (
   | { kind: "attach" }
   | { kind: "revoke"; bindingId: string }
