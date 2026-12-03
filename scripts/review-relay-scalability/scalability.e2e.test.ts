@@ -153,6 +153,7 @@ async function readBaseline(file: string, source: Source, single: boolean) {
     report.waitBudgetMs !== 0 ||
     report.maxWaits !== 0 ||
     report.relayInstances !== 1 ||
+    report.nodeVersion !== process.version ||
     qualification.completeCohort !== true ||
     qualification.resourceCostsAvailable !== true ||
     report.sourceUnchanged !== true ||
@@ -835,6 +836,15 @@ const cases = mode === "burst" ? steps : [0];
           overloadDrainQualified:
             mode === "overload" &&
             resourceCostsAvailable &&
+            // Global p95 can hide delayed offers within either finite phase.
+            ["overload", "recovery"].every((phase) => {
+              const lag = distribution(
+                rows
+                  .filter((row) => row.phase === phase)
+                  .map((row) => row.schedulingLagMs),
+              );
+              return lag.p95 !== null && lag.p95 <= 2 * workerTickMs;
+            }) &&
             estimatedDrainMs !== null &&
             observedDrainMs !== null &&
             observedDrainMs <= estimatedDrainMs * 1.5 + 2 * workerTickMs,
