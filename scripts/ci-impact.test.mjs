@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
@@ -198,6 +199,15 @@ function matchingPath(patterns, path) {
   return selected;
 }
 
+function assertWebRoutingFixtures(paths) {
+  for (const path of paths) {
+    assert.ok(
+      existsSync(new URL("../" + path, import.meta.url)),
+      "Web routing fixture is missing: " + path,
+    );
+  }
+}
+
 test("marketing-only E2E filters keep real dashboard and shared contracts", () => {
   const workflows = [
     [
@@ -218,11 +228,11 @@ test("marketing-only E2E filters keep real dashboard and shared contracts", () =
   ];
   const marketing = [
     "apps/web/src/features/marketing/interface/components/home-hero.tsx",
-    "apps/web/src/features/marketing/interface/components/home-landing.module.css",
+    "apps/web/src/features/marketing/interface/components/home-landing.css",
     "apps/web/app/page.tsx",
-    "apps/web/app/pricing/page.tsx",
-    "apps/web/app/privacy/page.tsx",
-    "apps/web/app/terms/page.tsx",
+    "apps/web/app/pricing/route.ts",
+    "apps/web/app/privacy/route.ts",
+    "apps/web/app/terms/route.ts",
     "apps/web/app/security/page.tsx",
     "apps/web/app/robots.ts",
     "apps/web/app/sitemap.ts",
@@ -232,9 +242,10 @@ test("marketing-only E2E filters keep real dashboard and shared contracts", () =
     "apps/web/src/features/site-chrome/interface/components/primary-nav.tsx",
     "apps/web/app/globals.css",
     "apps/web/src/features/review-skills/interface/components/review-skills-section.tsx",
-    "apps/web/src/server/review-skills-reader.ts",
-    "apps/web/app/api/dashboard/skills/route.ts",
+    "apps/web/src/features/review-skills/adapters/server/review-skills-dashboard.ts",
+    "apps/web/src/features/review-skills/adapters/actions/review-skills-actions.ts",
   ];
+  assertWebRoutingFixtures([...marketing, ...shared]);
   for (const [workflow, events, ownFeature] of workflows) {
     const source = readFileSync(
       new URL("../.github/workflows/" + workflow, import.meta.url),
@@ -400,8 +411,8 @@ test("statistics-only routes use dedicated browser E2E, not Skills, Memory or OC
   );
   const statisticsPaths = workflowPaths(statisticsFile, "pull_request");
   const own = [
-    "apps/web/src/features/provider-usage/interface/components/provider-usage-card.tsx",
-    "apps/web/src/features/review-statistics/interface/components/review-statistics-summary.tsx",
+    "apps/web/src/features/provider-usage/interface/components/provider-usage-view.tsx",
+    "apps/web/src/features/review-statistics/interface/components/review-statistics-section.tsx",
     "apps/web/app/api/dashboard/provider-usage/route.ts",
     "apps/web/src/features/provider-usage/adapters/inbound-http/dashboard-provider-usage-route.ts",
     "apps/web/app/api/dashboard/review-statistics/route.ts",
@@ -412,6 +423,7 @@ test("statistics-only routes use dedicated browser E2E, not Skills, Memory or OC
     "apps/web/src/features/site-chrome/interface/components/primary-nav.tsx",
     "apps/web/src/composition/dashboard-workspace/dashboard-workspace-page.tsx",
   ];
+  assertWebRoutingFixtures([...own, ...shared]);
   for (const path of own) {
     assert.equal(
       matchingPath(statisticsPaths, path),

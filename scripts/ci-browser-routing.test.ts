@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { matchesGlob } from "node:path";
 import { test } from "vitest";
 
@@ -266,6 +266,12 @@ test("browser receipt, cleanup and compiler changes select their owning acceptan
 });
 
 test("extracted web composition and setup merge helpers retain browser qualification", () => {
+  const homePage =
+    "apps/web/src/features/marketing/interface/components/home-page.tsx";
+  assert.ok(
+    existsSync(new URL("../" + homePage, import.meta.url)),
+    "Web routing fixture is missing: " + homePage,
+  );
   const composition = [
     "apps/web/src/composition/dashboard-workspace/dashboard-workspace-page.tsx",
     "apps/web/src/composition/dashboard-workspace/workspace-policy-section.tsx",
@@ -293,16 +299,18 @@ test("extracted web composition and setup merge helpers retain browser qualifica
       ),
       "pull_request",
     );
-    for (const path of paths)
+    for (const path of paths) {
+      assert.ok(
+        existsSync(new URL("../" + path, import.meta.url)),
+        "Web routing fixture is missing: " + path,
+      );
       assert.equal(
         matchingPath(patterns, path),
         true,
         workflow + ": must qualify " + path,
       );
-    for (const path of [
-      "apps/web/src/features/marketing/interface/components/home-landing.tsx",
-      "docs/unrelated.md",
-    ])
+    }
+    for (const path of [homePage, "docs/unrelated.md"])
       assert.equal(
         matchingPath(patterns, path),
         false,
