@@ -6382,6 +6382,48 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/account-gateway/interface/components/personal-account-operation-status.tsx"
+    },
+    "src/features/account-gateway/interface/components/account-gateway-connection-context.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/account-gateway-connection-context.ts"
+    },
+    "src/features/account-gateway/interface/state/account-gateway-operation-state.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/state/account-gateway-operation-state.ts"
+    },
+    "src/features/account-gateway/interface/components/account-gateway-control-presentation.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/account-gateway-control-presentation.ts"
+    },
+    "src/features/account-gateway/interface/components/account-gateway-account-form.tsx": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/account-gateway-account-form.tsx"
+    },
+    "src/features/account-gateway/interface/components/account-gateway-connect-dialog.tsx": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/account-gateway-connect-dialog.tsx"
+    },
+    "src/features/account-gateway/interface/components/account-gateway-operation-continuations.tsx": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/account-gateway-operation-continuations.tsx"
+    },
+    "src/features/account-gateway/interface/components/account-gateway-operation-readback.tsx": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/account-gateway-operation-readback.tsx"
     }
   }
 }
