@@ -6509,6 +6509,12 @@
       "kind": "module",
       "target": "src/features/provider-usage/interface/components/provider-usage-overview.tsx"
     },
+    "src/features/review-skills/interface/components/repository-skill-assignment-table.tsx": {
+      "feature": "review-skills",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/review-skills/interface/components/repository-skill-assignment-table.tsx"
+    },
     "src/features/review-skills/interface/components/skill-catalog-listing.tsx": {
       "feature": "review-skills",
       "sub": null,
