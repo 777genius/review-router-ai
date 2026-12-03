@@ -324,6 +324,29 @@ describe("web feature-slice checker", () => {
     expect(rulesOf(report)).toEqual(expected);
   });
 
+  it("keeps ordinary action helpers private to their feature", () => {
+    const files = {
+      "src/features/alpha/adapters/actions/alpha-helper.ts":
+        'export async function alphaHelper(): Promise<string> { return "a"; }\n',
+      "src/features/alpha/adapters/actions/alpha-actions.ts":
+        '"use server";\nimport { alphaHelper } from "./alpha-helper";\nexport async function renameAlpha(): Promise<string> {\n  return alphaHelper();\n}\n',
+    };
+    expect(run(fixture({ files }), "strict").ok).toBe(true);
+
+    const report = run(
+      fixture({
+        files: {
+          ...files,
+          "src/features/beta/interface/components/bad.tsx":
+            'import { alphaHelper } from "@/features/alpha/adapters/actions/alpha-helper";\nexport const bad = alphaHelper;\n',
+        },
+      }),
+      "strict",
+    );
+    expect(report.ok).toBe(false);
+    expect(rulesOf(report)).toContain("fms/deep-import");
+  });
+
   it("checks only invariants in transition mode", () => {
     const boundaryViolation = {
       "src/features/beta/application/bad.ts":

@@ -127,10 +127,15 @@ function sourceKindOf(
   }
 }
 
-function targetSurfaceOf(placement: Placement): TargetSurface | null {
+function targetSurfaceOf(
+  placement: Placement,
+  facts: FileFacts | undefined,
+): TargetSurface | null {
   if (placement.scope !== "feature") return null;
   if (placement.area === "surface") return placement.surface;
-  return placement.area === "adapters" && placement.adapterKind === "actions"
+  return placement.area === "adapters" &&
+    placement.adapterKind === "actions" &&
+    facts?.directive === "use server"
     ? "actions"
     : null;
 }
@@ -280,8 +285,10 @@ function kernelInput(context: Context): FeatureModuleInput {
     (facts) => !facts.test && isWithin(facts.path, layout.featuresRoot),
   );
   const publicSurfaces = featureFiles
-    .map((facts) => facts.path)
-    .filter((path) => targetSurfaceOf(context.place(path)) !== null);
+    .filter(
+      (facts) => targetSurfaceOf(context.place(facts.path), facts) !== null,
+    )
+    .map((facts) => facts.path);
   const imports: ImportRecord[] = graph.edges.map((edge) => ({
     from: edge.from,
     to: edge.to,
@@ -344,7 +351,7 @@ function deviationCovered(context: Context): Set<string> {
     )
       continue;
     const source = sourceKindOf(from, facts);
-    const surface = targetSurfaceOf(to);
+    const surface = targetSurfaceOf(to, context.graph.files.get(edge.to));
     if (source === null || surface === null) continue;
     if (!(deviationSurfaces[source] ?? []).includes(surface)) continue;
     if (source === "domain" && !edge.typeOnly) continue;
