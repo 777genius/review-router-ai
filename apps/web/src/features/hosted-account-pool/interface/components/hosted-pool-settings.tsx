@@ -7,12 +7,12 @@ import type {
   HostedPoolDashboardView,
   HostedPoolRepositoryView,
 } from "../../adapters/server/hosted-pool-dashboard";
-import { FormSubmitButton } from "../../../dashboard-mutations/interface/components/form-submit-button";
-import { HostedPoolAccountCards } from "./hosted-pool-account-card";
 import {
+  FormSubmitButton,
   DashboardActionForm,
   type DashboardActionFormAction,
-} from "../../../dashboard-mutations/interface/components/dashboard-action-form";
+} from "../../../dashboard-mutations/ui";
+import { HostedPoolAccountCards } from "./hosted-pool-account-card";
 import {
   HostedPoolDeviceLogin,
   type HostedPoolDeviceLoginFlight,

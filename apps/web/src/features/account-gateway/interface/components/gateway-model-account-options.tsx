@@ -14,7 +14,7 @@ import {
   useInfiniteQuery,
   useQueries,
 } from "@tanstack/react-query";
-import { rereadQueries } from "../../../dashboard-mutations/application/reread-queries";
+import { rereadQueries } from "../../../dashboard-mutations/public";
 import type {
   AccountProfileView,
   AccountsPage,

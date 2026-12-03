@@ -10,8 +10,8 @@ import { getPrisma } from "../../../../platform/database/prisma";
 import {
   readFormString,
   readNonNegativeInteger,
-} from "../../../dashboard-mutations/application/dashboard-action-form-readers";
-import { safeDashboardErrorCode } from "../../../dashboard-mutations/application/dashboard-error-codes";
+  safeDashboardErrorCode,
+} from "../../../dashboard-mutations/public";
 import {
   changeHostedPoolAccountState,
   importHostedPoolAccount,

@@ -20,9 +20,11 @@ import {
   type RepositoryScanInstallation,
   type RepositoryScanSnapshot,
 } from "../../application/repository-scan-model";
-import { FormSubmitButton } from "../../../dashboard-mutations/interface/components/form-submit-button";
+import {
+  FormSubmitButton,
+  DashboardActionForm,
+} from "../../../dashboard-mutations/ui";
 import { requestInstallationSyncClientAction } from "../../adapters/actions/installation-sync-actions";
-import { DashboardActionForm } from "../../../dashboard-mutations/interface/components/dashboard-action-form";
 import {
   fetchRepositoryScan,
   isRepositoryScanAccessFailure,

@@ -6,7 +6,7 @@ import { Button, LinkButton } from "@reviewrouter/ui";
 import type { ProviderAuthMode } from "@reviewrouter/features-review-providers";
 import type { ReviewRuntimeCompatibility } from "@reviewrouter/features-provider-setup";
 import type { GatewayReviewV2ProvisioningResult } from "@reviewrouter/features-workflow-provisioning";
-import { ActionToast } from "../../../dashboard-mutations/interface/components/action-toast";
+import { ActionToast } from "../../../dashboard-mutations/ui";
 import {
   RepositorySetupActionButton,
   RepositorySetupMergedButton,
@@ -14,9 +14,9 @@ import {
 import {
   dashboardErrorText as sharedDashboardErrorText,
   workflowSetupOutcomePresentation,
-} from "../../../dashboard-mutations/application/dashboard-error-copy";
-import { dashboardNoticeText } from "../../../dashboard-mutations/application/dashboard-notice-copy";
-import { repositoryAccessErrorPresentation } from "../../../dashboard-mutations/application/dashboard-repository-access-copy";
+  dashboardNoticeText,
+  repositoryAccessErrorPresentation,
+} from "../../../dashboard-mutations/public";
 import {
   repositorySetupProgressSummary,
   repositoryWorkflowUpdateCopy,

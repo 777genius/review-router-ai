@@ -12,16 +12,16 @@ import * as RadixSelect from "@radix-ui/react-select";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { ActionToast } from "../../../dashboard-mutations/interface/components/action-toast";
-import { FormSubmitButton } from "../../../dashboard-mutations/interface/components/form-submit-button";
+import { ActionToast } from "../../../dashboard-mutations/ui";
+import { FormSubmitButton } from "../../../dashboard-mutations/ui";
 import {
   clearRepositoryReviewConfigClientAction,
   saveRepositoryReviewConfigClientAction,
   saveWorkspaceReviewConfigClientAction,
 } from "../../../provider-setup/adapters/actions/review-config-actions";
 import { ContextToolsSelectionField } from "../../../context-tools/interface/components/context-tools-selection-field";
-import { dashboardErrorText } from "../../../dashboard-mutations/application/dashboard-error-copy";
-import { repositoryPolicyFormFields } from "../../../dashboard-mutations/application/review-policy-form-contract";
+import { dashboardErrorText } from "../../../dashboard-mutations/public";
+import { repositoryPolicyFormFields } from "../../../dashboard-mutations/public";
 
 /**
  * Review settings besides the provider: blocking, limits, language, context

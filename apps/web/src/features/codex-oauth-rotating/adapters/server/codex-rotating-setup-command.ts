@@ -4,7 +4,7 @@ import {
   isCodexRotatingOAuthAllowedForRepository,
   requireReviewRouterDatabaseRecoveryWitness,
 } from "@reviewrouter/platform-config";
-import { createDashboardRateLimitPolicy } from "../../../dashboard-mutations/adapters/server/dashboard-rate-limits";
+import { createDashboardRateLimitPolicy } from "../../../dashboard-mutations/server";
 import {
   resolveCodexRotatingPublicWebUrl,
   resolveCodexRotatingSeedScriptDescriptor,

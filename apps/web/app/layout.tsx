@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { AppToaster } from "../src/features/dashboard-mutations/interface/components/app-toaster";
+import { AppToaster } from "../src/features/dashboard-mutations/ui";
 import { AuthSignInProvider } from "../src/features/auth/interface/components/auth-sign-in-context";
 import { loadHeaderProfile } from "../src/features/site-chrome/adapters/server/header-profile";
 import { themeInitScript } from "../src/features/site-chrome/application/theme-init-script";

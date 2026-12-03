@@ -58,7 +58,7 @@ import {
 import { dashboardSectionHref } from "../../../../../dashboard-navigation/application/dashboard-section";
 import { ChooseForReviewsLink } from "../../../lifecycle/interface/components/choose-for-reviews-link";
 import { useCurrentGatewayModelAccountsCache } from "../../../../interface/components/gateway-model-account-options";
-import { rereadQueries } from "../../../../../dashboard-mutations/application/reread-queries";
+import { rereadQueries } from "../../../../../dashboard-mutations/public";
 import { readOwnAccessSummaries } from "../../application/personal-accounts";
 import type {
   OwnAccountGrant,

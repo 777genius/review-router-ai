@@ -58,8 +58,8 @@ import { isWorkflowSetupAlreadyCurrent } from "../../../workflow-provisioning/ad
 import { activateConfirmedCodexNamespaceAfterWorkflowMerge } from "../server/codex-rotating-workflow-activation";
 import { activateConfirmedHostedPoolBindingAfterWorkflowMerge } from "../../../hosted-account-pool/adapters/server/hosted-pool-workflow-activation";
 import { createCodexRotatingWriterSchemaPolicy } from "../server/codex-rotating-writer-schema-policy-env";
-import { readFormString } from "../../../dashboard-mutations/application/dashboard-action-form-readers";
-import { safeDashboardErrorCode } from "../../../dashboard-mutations/application/dashboard-error-codes";
+import { readFormString } from "../../../dashboard-mutations/public";
+import { safeDashboardErrorCode } from "../../../dashboard-mutations/public";
 import { createPrismaHostedPoolDashboardMutationPort } from "../../../hosted-account-pool/adapters/server/prisma-hosted-pool-mutations";
 import { assertCodexRotatingReviewConfigAllowed } from "../../../provider-setup/adapters/server/dashboard-review-configuration-validation";
 import { provisionGatewayReviewV2Repository } from "../../../account-gateway/adapters/server/prisma-gateway-review-v2-provisioning";

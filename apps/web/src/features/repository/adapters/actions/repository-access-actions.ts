@@ -6,11 +6,13 @@ import {
   getDashboardWorkspaceScope,
   repositoryAccessRefreshErrorCode,
 } from "../../../workspace-access/adapters/server/dashboard-mutations";
-import { createDashboardRateLimitPolicy } from "../../../dashboard-mutations/adapters/server/dashboard-rate-limits";
+import { createDashboardRateLimitPolicy } from "../../../dashboard-mutations/server";
 import { refreshGitHubUserRepositoryAccess } from "../../../workspace-access/adapters/server/github-user-repository-access";
 import { getPrisma } from "../../../../platform/database/prisma";
-import { readOptionalFormString } from "../../../dashboard-mutations/application/dashboard-action-form-readers";
-import { safeDashboardErrorCode } from "../../../dashboard-mutations/application/dashboard-error-codes";
+import {
+  readOptionalFormString,
+  safeDashboardErrorCode,
+} from "../../../dashboard-mutations/public";
 import {
   revalidateDashboard,
   redirectWithParams,

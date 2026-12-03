@@ -87,7 +87,7 @@ import type {
 import { getGatewaySetupAccounts } from "../../adapters/server/dashboard-provider-setup-readiness";
 import type { GatewayAgentProfileOption } from "../../../account-gateway/adapters/server/gateway-agent-profile-options";
 import { personalAccountOriginText } from "../../../account-gateway/features/personal/application/personal-accounts";
-import { dashboardErrorText } from "../../../dashboard-mutations/application/dashboard-error-copy";
+import { dashboardErrorText } from "../../../dashboard-mutations/public";
 import {
   dashboardPath,
   dashboardSectionHref,

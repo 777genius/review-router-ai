@@ -5506,6 +5506,24 @@
       "sub": null,
       "kind": "asset",
       "target": "src/features/context-tools/adapters/server/mcp-catalog-data/uap-reviewed.json"
+    },
+    "src/features/dashboard-mutations/public.ts": {
+      "feature": "dashboard-mutations",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/dashboard-mutations/public.ts"
+    },
+    "src/features/dashboard-mutations/server.ts": {
+      "feature": "dashboard-mutations",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/dashboard-mutations/server.ts"
+    },
+    "src/features/dashboard-mutations/ui.ts": {
+      "feature": "dashboard-mutations",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/dashboard-mutations/ui.ts"
     }
   }
 }

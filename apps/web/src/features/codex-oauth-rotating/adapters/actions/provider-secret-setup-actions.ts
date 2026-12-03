@@ -9,7 +9,7 @@ import {
   createGitHubAppInstallationOctokit,
   dashboardMutationAccessAuditMetadata,
 } from "../../../workspace-access/adapters/server/dashboard-mutations";
-import { createDashboardRateLimitPolicy } from "../../../dashboard-mutations/adapters/server/dashboard-rate-limits";
+import { createDashboardRateLimitPolicy } from "../../../dashboard-mutations/server";
 import {
   assertDashboardEntitlement,
   assertRepositoryConfigMutable,
@@ -27,8 +27,8 @@ import {
   readProviderSecretScope,
   readProviderSetupConfirmationMode,
   readProviderSetupSelection,
-} from "../../../dashboard-mutations/application/dashboard-action-form-readers";
-import { safeDashboardErrorCode } from "../../../dashboard-mutations/application/dashboard-error-codes";
+  safeDashboardErrorCode,
+} from "../../../dashboard-mutations/public";
 import {
   verifyProviderSecrets,
   assertRepositoryVisibleToGitHubApp,

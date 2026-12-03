@@ -8,7 +8,7 @@ import {
 import { getGitHubAppInstallUrl } from "../../adapters/server/github-app-install-url";
 import { isGitHubAuthConfigured } from "../../../auth/application/auth-env";
 import { getPrisma } from "../../../../platform/database/prisma";
-import { FormSubmitButton } from "../../../dashboard-mutations/interface/components/form-submit-button";
+import { FormSubmitButton } from "../../../dashboard-mutations/ui";
 
 const notices: Readonly<Record<string, string>> = {
   connected:

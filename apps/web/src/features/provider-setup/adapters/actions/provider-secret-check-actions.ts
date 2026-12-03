@@ -17,7 +17,7 @@ import {
   providerSecretNamesForAuthMode,
   readFormString,
   readProviderSetupSelection,
-} from "../../../dashboard-mutations/application/dashboard-action-form-readers";
+} from "../../../dashboard-mutations/public";
 import {
   checkProviderSecretAvailability,
   assertRepositoryVisibleToGitHubApp,

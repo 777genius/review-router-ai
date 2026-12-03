@@ -1,14 +1,16 @@
 "use client";
 
-import { workflowSetupOutcomePresentation } from "../../../dashboard-mutations/application/dashboard-error-copy";
+import {
+  workflowSetupOutcomePresentation,
+  dashboardErrorText,
+  dashboardNoticeText,
+  repositoryAccessErrorPresentation,
+} from "../../../dashboard-mutations/public";
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactElement } from "react";
 import { Button } from "@reviewrouter/ui";
-import { ActionToast } from "../../../dashboard-mutations/interface/components/action-toast";
-import { dashboardErrorText } from "../../../dashboard-mutations/application/dashboard-error-copy";
-import { dashboardNoticeText } from "../../../dashboard-mutations/application/dashboard-notice-copy";
-import { repositoryAccessErrorPresentation } from "../../../dashboard-mutations/application/dashboard-repository-access-copy";
+import { ActionToast } from "../../../dashboard-mutations/ui";
 import { repositoryWorkflowUpdateCopy } from "../../application/repository-setup-copy";
 import { confirmSetupPullRequestMergedClientAction } from "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions";
 import { createSetupPullRequestClientAction } from "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-actions";

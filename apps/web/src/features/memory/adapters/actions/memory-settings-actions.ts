@@ -9,7 +9,7 @@ import {
   dashboardReviewConfigurations,
 } from "../../../provider-setup/adapters/server/dashboard-provider-selections";
 import { getPrisma } from "../../../../platform/database/prisma";
-import { safeDashboardErrorCode } from "../../../dashboard-mutations/application/dashboard-error-codes";
+import { safeDashboardErrorCode } from "../../../dashboard-mutations/public";
 
 const formSchema = z
   .object({

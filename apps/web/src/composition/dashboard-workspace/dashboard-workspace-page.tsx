@@ -1,4 +1,12 @@
-import { workflowSetupOutcomePresentation } from "../../features/dashboard-mutations/application/dashboard-error-copy";
+import {
+  workflowSetupOutcomePresentation,
+  dashboardErrorText,
+  dashboardNoticeText,
+  dashboardNoticeTitle,
+  dashboardNoticeTone,
+  repositoryAccessPresentation,
+  repositoryAccessErrorPresentation,
+} from "../../features/dashboard-mutations/public";
 import { inspectConfiguredRuntimeMigrationTarget } from "../../features/workflow-provisioning/adapters/server/workflow-provisioning/approved-codex-runtime-migration-ref";
 import { savedProviderIdentity } from "../../features/account-gateway/adapters/server/provider-identity";
 import { randomUUID } from "node:crypto";
@@ -165,9 +173,12 @@ import {
   getProviderModelCatalogs,
   type ReviewModelOption,
 } from "../../features/provider-catalog/adapters/server/openrouter-model-catalog";
-import { FormSubmitButton } from "../../features/dashboard-mutations/interface/components/form-submit-button";
+import {
+  FormSubmitButton,
+  ActionToast,
+  DashboardActionForm,
+} from "../../features/dashboard-mutations/ui";
 import { GitHubAccountAvatar } from "../../features/site-chrome/interface/components/github-account-avatar";
-import { ActionToast } from "../../features/dashboard-mutations/interface/components/action-toast";
 import { ConnectSourceDialog } from "../../features/source-connections/interface/components/connect-source-dialog";
 import { RepositoryVisibilityBadge } from "../../features/repository/interface/components/repository-visibility-badge";
 import { DashboardInstallRequestToast } from "../../features/source-connections/interface/components/dashboard-install-request-toast";
@@ -218,7 +229,6 @@ import { loadDashboardMemoryKnowledge } from "../../features/memory/adapters/ser
 import { loadDashboardMemorySettings } from "../../features/memory/adapters/server/dashboard-memory-settings";
 import { MemorySettings } from "../../features/memory/interface/components/memory-settings";
 import { memoryDashboardPublicError } from "../../features/memory/adapters/memory-dashboard-controller";
-import { DashboardActionForm } from "../../features/dashboard-mutations/interface/components/dashboard-action-form";
 import { repositorySourceUrl } from "../../features/repository/application/repository-source-url";
 import { WorkspaceSourceConnectionPanel } from "../../features/dashboard-workspace/interface/components/workspace-source-connection";
 import { RepositoryScanStatus } from "../../features/repository/interface/components/repository-scan-status";
@@ -232,22 +242,12 @@ import {
 } from "../../features/hosted-account-pool/interface/components/hosted-pool-settings";
 import { loadHostedPoolDashboardView } from "../../features/hosted-account-pool/adapters/server/hosted-pool-dashboard";
 import { buildInstallationSettingsUrl } from "../../features/source-connections/application/source-installation-copy";
-import { dashboardErrorText } from "../../features/dashboard-mutations/application/dashboard-error-copy";
-import {
-  dashboardNoticeText,
-  dashboardNoticeTitle,
-  dashboardNoticeTone,
-} from "../../features/dashboard-mutations/application/dashboard-notice-copy";
 import { isProviderSecretCheckError } from "../../features/provider-setup/application/provider-secret-check-errors";
 import {
   isSetupRecoveryIssue,
   repositoryWorkflowUpdateCopy,
   repositoryWorkflowVerificationCopy,
 } from "../../features/repository/application/repository-setup-copy";
-import {
-  repositoryAccessPresentation,
-  repositoryAccessErrorPresentation,
-} from "../../features/dashboard-mutations/application/dashboard-repository-access-copy";
 import {
   SourceProviderLabel,
   SourceProviderLogo,

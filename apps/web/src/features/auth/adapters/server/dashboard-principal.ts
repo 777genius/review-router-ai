@@ -7,7 +7,7 @@ import {
   type VisibleWorkspaceScope,
 } from "@reviewrouter/features-auth";
 import type { DashboardRepositoryCapability } from "./dashboard-access-policy";
-import { DashboardMutationRefusedError } from "../../../dashboard-mutations/adapters/server/dashboard-mutation-errors";
+import { DashboardMutationRefusedError } from "../../../dashboard-mutations/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 import type { WebAuthSession } from "../../application/composition";
 import { webAuth } from "../../application/auth-deployment";

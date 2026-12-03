@@ -1,8 +1,10 @@
 "use server";
 
 import { assertDashboardMutationAllowed } from "../../../workspace-access/adapters/server/dashboard-mutations";
-import { readFormString } from "../../../dashboard-mutations/application/dashboard-action-form-readers";
-import { safeDashboardErrorCode } from "../../../dashboard-mutations/application/dashboard-error-codes";
+import {
+  readFormString,
+  safeDashboardErrorCode,
+} from "../../../dashboard-mutations/public";
 import { redirectAfterMutation } from "../../../dashboard-navigation/adapters/server/dashboard-mutation-navigation";
 
 export async function createMemoryItemAction(

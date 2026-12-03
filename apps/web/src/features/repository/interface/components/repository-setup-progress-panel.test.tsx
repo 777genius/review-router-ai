@@ -18,7 +18,7 @@ import { checkProviderRepositorySecretClientAction } from "../../../provider-set
 import { confirmSetupPullRequestMergedClientAction } from "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions";
 import { createSetupPullRequestClientAction } from "../../../codex-oauth-rotating/adapters/actions/setup-pull-request-actions";
 import { RepositorySetupProgressPanel } from "./repository-setup-progress-panel";
-import { DashboardActionForm } from "../../../dashboard-mutations/interface/components/dashboard-action-form";
+import { DashboardActionForm } from "../../../dashboard-mutations/ui";
 import {
   RepositorySetupActionButton,
   RepositorySetupMergedButton,

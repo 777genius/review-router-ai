@@ -40,8 +40,9 @@ import { createCodexRotatingWriterSchemaPolicy } from "../server/codex-rotating-
 import {
   readFormString,
   readNonNegativeInteger,
-} from "../../../dashboard-mutations/application/dashboard-action-form-readers";
-import { safeDashboardErrorCode } from "../../../dashboard-mutations/application/dashboard-error-codes";
+  safeDashboardErrorCode,
+  workflowProvisioningOutcomeParams,
+} from "../../../dashboard-mutations/public";
 import { assertRepositoryVisibleToGitHubApp } from "../../../provider-setup/application/dashboard-github-verification";
 import {
   changeHostedRepositorySessionSource,
@@ -55,7 +56,6 @@ import {
   resolveCodexRotatingProvisioningActionRef,
 } from "../server/dashboard-setup-provisioning";
 import { revalidateDashboard } from "../../../dashboard-navigation/adapters/server/dashboard-mutation-navigation";
-import { workflowProvisioningOutcomeParams } from "../../../dashboard-mutations/application/workflow-provisioning-outcome-params";
 
 export async function setHostedRepositorySessionSourceClientAction(
   formData: FormData,
