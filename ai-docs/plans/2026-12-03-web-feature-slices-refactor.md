@@ -253,3 +253,7 @@ packages/ui                 # продуктово-нейтральное (36); 
 - Async server components секций берут загрузчики через свой `server.ts` (own-layer), как в §12 «own-layer»; `private-query-scope` переехал в `workspace-access` (ADR 036 п. 6); баннер `v2` отдаётся через `modernReviewBannerResponse` из `repository/server.ts`.
 - type-query в тестах (`typeof import(...)`, `vi.importActual`) и шпионы `vi.spyOn` идут через поверхности фич; моки путей адаптеров остаются там, где тест подменяет именно этот модуль.
 - Из профиля убраны 5 объявленных, но неиспользуемых `useEdges` (`lifecycle -> workspace-access` после переноса композиции; `context-tools`, `hosted-account-pool`, `memory`, `provider-setup` -> `site-identity`, не использовались уже на старте 3b).
+
+### Фаза 4a: промежуточный результат (2026-12-03)
+
+Разрезано 17 файлов по декларациям (подробный список и остаток - в [handoff](./2026-12-03-web-feature-slices-handoff.md), раздел «Актуальный статус»). Файлов >600 строк осталось 13; из них основной вес моно-функций (4b) у 11. Полный гейт после 4a не прогонялся из-за нехватки места на диске; `architecture:check` на `a03f525d5` - exit 0, `check.ts --strict` - 0 находок.
