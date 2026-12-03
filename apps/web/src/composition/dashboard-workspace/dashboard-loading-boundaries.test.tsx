@@ -10,7 +10,7 @@ import {
   loadDashboardSectionData,
   WorkspaceCard,
 } from "./dashboard-workspace-page";
-import type { DashboardWorkspaceSummary } from "../../features/dashboard-navigation/interface/components/dashboard-workspace-navigation";
+import type { DashboardWorkspaceSummary } from "../../features/dashboard-navigation/ui";
 import type { EffectiveReviewConfiguration } from "@reviewrouter/features-review-config";
 import type {
   AccountsPage,

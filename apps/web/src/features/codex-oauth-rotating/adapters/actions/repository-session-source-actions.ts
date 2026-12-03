@@ -57,7 +57,7 @@ import {
   selectCodexRotatingWriterSchemaVersion,
   resolveCodexRotatingProvisioningActionRef,
 } from "../server/dashboard-setup-provisioning";
-import { revalidateDashboard } from "../../../dashboard-navigation/adapters/server/dashboard-mutation-navigation";
+import { revalidateDashboard } from "../../../dashboard-navigation/server";
 
 export async function setHostedRepositorySessionSourceClientAction(
   formData: FormData,

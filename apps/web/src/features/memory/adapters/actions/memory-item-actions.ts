@@ -5,7 +5,7 @@ import {
   readFormString,
   safeDashboardErrorCode,
 } from "../../../dashboard-mutations/public";
-import { redirectAfterMutation } from "../../../dashboard-navigation/adapters/server/dashboard-mutation-navigation";
+import { redirectAfterMutation } from "../../../dashboard-navigation/server";
 
 export async function createMemoryItemAction(
   formData: FormData,

@@ -88,12 +88,6 @@
     {
       "rule": "fms/deep-import",
       "from": "account-gateway",
-      "to": "dashboard-navigation",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "account-gateway",
       "to": "provider-setup",
       "count": 4
     },
@@ -120,12 +114,6 @@
       "from": "account-gateway/lifecycle",
       "to": "account-metadata",
       "count": 2
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "account-gateway/lifecycle",
-      "to": "dashboard-navigation",
-      "count": 1
     },
     {
       "rule": "fms/deep-import",
@@ -186,12 +174,6 @@
       "from": "account-gateway/personal",
       "to": "account-metadata",
       "count": 6
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "account-gateway/personal",
-      "to": "dashboard-navigation",
-      "count": 1
     },
     {
       "rule": "fms/deep-import",
@@ -274,12 +256,6 @@
     {
       "rule": "fms/deep-import",
       "from": "codex-oauth-rotating",
-      "to": "dashboard-navigation",
-      "count": 2
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "codex-oauth-rotating",
       "to": "hosted-account-pool",
       "count": 4
     },
@@ -312,12 +288,6 @@
       "from": "composition",
       "to": "codex-oauth-rotating",
       "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "composition",
-      "to": "dashboard-navigation",
-      "count": 3
     },
     {
       "rule": "fms/deep-import",
@@ -389,18 +359,12 @@
       "rule": "fms/deep-import",
       "from": "dashboard-shell",
       "to": "dashboard-navigation",
-      "count": 3
+      "count": 1
     },
     {
       "rule": "fms/deep-import",
       "from": "dashboard-shell",
       "to": "source-connections",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "dashboard-workspace",
-      "to": "dashboard-navigation",
       "count": 1
     },
     {
@@ -412,12 +376,6 @@
     {
       "rule": "fms/deep-import",
       "from": "hosted-account-pool",
-      "to": "dashboard-navigation",
-      "count": 3
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "hosted-account-pool",
       "to": "dashboard-shell",
       "count": 1
     },
@@ -425,12 +383,6 @@
       "rule": "fms/deep-import",
       "from": "hosted-account-pool",
       "to": "repository",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "memory",
-      "to": "dashboard-navigation",
       "count": 1
     },
     {
@@ -460,12 +412,6 @@
     {
       "rule": "fms/deep-import",
       "from": "provider-setup",
-      "to": "dashboard-navigation",
-      "count": 4
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "provider-setup",
       "to": "hosted-account-pool",
       "count": 1
     },
@@ -474,18 +420,6 @@
       "from": "provider-setup",
       "to": "repository",
       "count": 13
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "provider-usage",
-      "to": "dashboard-navigation",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "repository",
-      "to": "dashboard-navigation",
-      "count": 5
     },
     {
       "rule": "fms/deep-import",
@@ -543,12 +477,6 @@
     },
     {
       "rule": "fms/layer-direction",
-      "from": "account-gateway",
-      "to": "dashboard-navigation",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
       "from": "account-gateway/lifecycle",
       "to": "account-gateway",
       "count": 9
@@ -570,12 +498,6 @@
       "from": "account-gateway/lifecycle",
       "to": "account-metadata",
       "count": 2
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "account-gateway/lifecycle",
-      "to": "dashboard-navigation",
-      "count": 1
     },
     {
       "rule": "fms/layer-direction",
@@ -645,12 +567,6 @@
     },
     {
       "rule": "fms/layer-direction",
-      "from": "account-gateway/personal",
-      "to": "dashboard-navigation",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
       "from": "account-metadata",
       "to": "provider-setup",
       "count": 1
@@ -660,12 +576,6 @@
       "from": "codex-oauth-rotating",
       "to": "account-gateway",
       "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "codex-oauth-rotating",
-      "to": "dashboard-navigation",
-      "count": 2
     },
     {
       "rule": "fms/layer-direction",
@@ -695,7 +605,7 @@
       "rule": "fms/layer-direction",
       "from": "dashboard-shell",
       "to": "dashboard-navigation",
-      "count": 2
+      "count": 1
     },
     {
       "rule": "fms/layer-direction",
@@ -706,20 +616,8 @@
     {
       "rule": "fms/layer-direction",
       "from": "dashboard-workspace",
-      "to": "dashboard-navigation",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "dashboard-workspace",
       "to": "repository",
       "count": 4
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "hosted-account-pool",
-      "to": "dashboard-navigation",
-      "count": 3
     },
     {
       "rule": "fms/layer-direction",
@@ -737,12 +635,6 @@
       "rule": "fms/layer-direction",
       "from": "hosted-account-pool",
       "to": "repository",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "memory",
-      "to": "dashboard-navigation",
       "count": 1
     },
     {
@@ -766,12 +658,6 @@
     {
       "rule": "fms/layer-direction",
       "from": "provider-setup",
-      "to": "dashboard-navigation",
-      "count": 4
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "provider-setup",
       "to": "hosted-account-pool",
       "count": 1
     },
@@ -790,12 +676,6 @@
     {
       "rule": "fms/layer-direction",
       "from": "provider-usage",
-      "to": "dashboard-navigation",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "provider-usage",
       "to": "provider-usage",
       "count": 3
     },
@@ -804,12 +684,6 @@
       "from": "repository",
       "to": "codex-oauth-rotating",
       "count": 3
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "repository",
-      "to": "dashboard-navigation",
-      "count": 4
     },
     {
       "rule": "fms/layer-direction",

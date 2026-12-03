@@ -78,7 +78,7 @@ import {
   WorkspaceUseLine,
 } from "../../features/lifecycle/interface/components/account-workspace-use";
 import { useConnectTarget } from "./account-connect-target";
-import { dashboardPath } from "../../../dashboard-navigation/application/dashboard-section";
+import { dashboardPath } from "../../../dashboard-navigation/public";
 import { refreshPersonalAccountViews } from "../../features/personal/interface/components/personal-account-controls";
 import { AccountIdentity, AccountProviderLogo } from "./account-identity";
 import { AccountStatusLine } from "./account-status-icon";

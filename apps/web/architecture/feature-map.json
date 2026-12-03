@@ -5650,6 +5650,24 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/context-tools/ui.ts"
+    },
+    "src/features/dashboard-navigation/public.ts": {
+      "feature": "dashboard-navigation",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/dashboard-navigation/public.ts"
+    },
+    "src/features/dashboard-navigation/server.ts": {
+      "feature": "dashboard-navigation",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/dashboard-navigation/server.ts"
+    },
+    "src/features/dashboard-navigation/ui.ts": {
+      "feature": "dashboard-navigation",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/dashboard-navigation/ui.ts"
     }
   }
 }

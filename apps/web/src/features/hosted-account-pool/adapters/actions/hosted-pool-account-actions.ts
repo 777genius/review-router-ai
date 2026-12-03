@@ -21,7 +21,7 @@ import {
   type HostedPoolDeviceLoginDependencies,
 } from "../server/hosted-pool-dashboard";
 import { createHostedPoolDashboardMutationDependencies } from "../server/hosted-pool-dashboard-dependencies";
-import { revalidateDashboard } from "../../../dashboard-navigation/adapters/server/dashboard-mutation-navigation";
+import { revalidateDashboard } from "../../../dashboard-navigation/server";
 
 export async function importHostedPoolAccountClientAction(
   formData: FormData,

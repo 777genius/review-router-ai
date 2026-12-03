@@ -1,6 +1,6 @@
 import type React from "react";
 import { notFound } from "next/navigation";
-import { readDashboardSearchParam } from "../../../dashboard-navigation/application/dashboard-section";
+import { readDashboardSearchParam } from "../../../dashboard-navigation/public";
 import {
   ProviderListPreviewClient,
   type ProviderListPreviewState,

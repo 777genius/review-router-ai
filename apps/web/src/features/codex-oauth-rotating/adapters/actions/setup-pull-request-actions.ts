@@ -76,7 +76,7 @@ import {
 import {
   revalidateDashboard,
   redirectAfterMutation,
-} from "../../../dashboard-navigation/adapters/server/dashboard-mutation-navigation";
+} from "../../../dashboard-navigation/server";
 
 export async function createSetupPullRequestAction(
   formData: FormData,

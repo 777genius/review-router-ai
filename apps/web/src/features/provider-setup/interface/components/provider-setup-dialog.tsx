@@ -92,7 +92,7 @@ import { dashboardErrorText } from "../../../dashboard-mutations/public";
 import {
   dashboardPath,
   dashboardSectionHref,
-} from "../../../dashboard-navigation/application/dashboard-section";
+} from "../../../dashboard-navigation/public";
 import { GatewayConnectionTest } from "../../../account-gateway/interface/components/gateway-connection-test";
 import { useGatewayModelAccounts } from "../../../account-gateway/interface/components/gateway-model-account-options";
 import { GatewayModelCatalogStatus } from "../../../account-gateway/interface/components/gateway-model-catalog-status";

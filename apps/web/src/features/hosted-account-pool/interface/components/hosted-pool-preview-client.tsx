@@ -5,11 +5,11 @@ import {
   DASHBOARD_SECTIONS,
   dashboardSectionHref,
   dashboardSectionMeta,
-} from "../../../dashboard-navigation/application/dashboard-section";
+} from "../../../dashboard-navigation/public";
 import {
   DashboardSectionCompactNav,
   DashboardSectionTabs,
-} from "../../../dashboard-navigation/interface/components/dashboard-section-tabs";
+} from "../../../dashboard-navigation/ui";
 import { HostedPoolSettingsPanel } from "./hosted-pool-settings";
 import { HostedSessionEncryptionBadge } from "./hosted-session-encryption-mark";
 import {

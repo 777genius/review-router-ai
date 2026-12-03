@@ -12,7 +12,7 @@ import { buildPendingOrganizationInstallRequest } from "../../../source-connecti
 import { useNavigationFeedback } from "../../../site-chrome/ui";
 import { DashboardCollapsibleShell } from "./dashboard-collapsible-shell";
 import { DashboardSectionLoading } from "./dashboard-section-loading";
-import { resolveDashboardSection } from "../../../dashboard-navigation/application/dashboard-section";
+import { resolveDashboardSection } from "../../../dashboard-navigation/public";
 import {
   DashboardSectionNav,
   WorkspaceSwitcher,

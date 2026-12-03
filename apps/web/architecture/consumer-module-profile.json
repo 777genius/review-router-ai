@@ -221,6 +221,10 @@
     },
     {
       "from": "codex-oauth-rotating",
+      "to": "dashboard-navigation"
+    },
+    {
+      "from": "codex-oauth-rotating",
       "to": "provider-setup"
     },
     {
@@ -338,6 +342,10 @@
     {
       "from": "memory",
       "to": "dashboard-mutations"
+    },
+    {
+      "from": "memory",
+      "to": "dashboard-navigation"
     },
     {
       "from": "memory",

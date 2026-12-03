@@ -1,5 +1,5 @@
 import { accountsCopy } from "../../../../application/accounts-copy";
-import { dashboardSectionHref } from "../../../../../dashboard-navigation/application/dashboard-section";
+import { dashboardSectionHref } from "../../../../../dashboard-navigation/public";
 
 /**
  * A usable connection is picked for reviews in Review providers. Review

@@ -7,7 +7,7 @@ import {
   dashboardWorkspaceUrlKey,
   type DashboardWorkspace,
 } from "../../../source-connections/server";
-import { dashboardSectionHref } from "../../../dashboard-navigation/application/dashboard-section";
+import { dashboardSectionHref } from "../../../dashboard-navigation/public";
 import { buildInstallationSettingsUrl } from "../../../source-connections/public";
 import {
   orgRulesetErrorText,

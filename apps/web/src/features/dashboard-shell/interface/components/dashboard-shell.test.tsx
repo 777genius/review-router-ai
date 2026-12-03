@@ -5,7 +5,7 @@ import type { ComponentProps } from "react";
 import { DashboardShell, DashboardShellSnapshot } from "./dashboard-shell";
 import { DashboardSectionLoading } from "./dashboard-section-loading";
 import { NavigationFeedbackProvider } from "../../../site-chrome/ui";
-import type { DashboardWorkspaceSummary } from "../../../dashboard-navigation/interface/components/dashboard-workspace-navigation";
+import type { DashboardWorkspaceSummary } from "../../../dashboard-navigation/ui";
 
 const route = vi.hoisted(() => ({
   pathname: "/dashboard",

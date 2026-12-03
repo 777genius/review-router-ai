@@ -55,7 +55,7 @@ import {
   useCachedAccountsOverview,
   WorkspaceUseLine,
 } from "../../../lifecycle/interface/components/account-workspace-use";
-import { dashboardSectionHref } from "../../../../../dashboard-navigation/application/dashboard-section";
+import { dashboardSectionHref } from "../../../../../dashboard-navigation/public";
 import { ChooseForReviewsLink } from "../../../lifecycle/interface/components/choose-for-reviews-link";
 import { useCurrentGatewayModelAccountsCache } from "../../../../interface/components/gateway-model-account-options";
 import { rereadQueries } from "../../../../../dashboard-mutations/public";

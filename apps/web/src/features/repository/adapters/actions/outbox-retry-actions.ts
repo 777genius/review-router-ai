@@ -18,7 +18,7 @@ import {
 import {
   revalidateDashboard,
   redirectWithParams,
-} from "../../../dashboard-navigation/adapters/server/dashboard-mutation-navigation";
+} from "../../../dashboard-navigation/server";
 
 export async function retryOutboxEventAction(
   formData: FormData,

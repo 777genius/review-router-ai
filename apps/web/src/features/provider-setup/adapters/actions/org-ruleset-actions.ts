@@ -24,7 +24,7 @@ import { assertOrgRulesetOrganizationPlanAllowed } from "../../application/dashb
 import {
   revalidateDashboard,
   redirectWithParams,
-} from "../../../dashboard-navigation/adapters/server/dashboard-mutation-navigation";
+} from "../../../dashboard-navigation/server";
 
 export async function enableOrgRulesetWorkflowAction(
   formData: FormData,

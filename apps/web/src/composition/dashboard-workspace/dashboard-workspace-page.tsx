@@ -182,7 +182,7 @@ import { GitHubAccountAvatar } from "../../features/site-chrome/ui";
 import { ConnectSourceDialog } from "../../features/source-connections/ui";
 import { RepositoryVisibilityBadge } from "../../features/repository/interface/components/repository-visibility-badge";
 import { DashboardInstallRequestToast } from "../../features/source-connections/ui";
-import { ProvidersHubNav } from "../../features/dashboard-navigation/interface/components/dashboard-section-tabs";
+import { ProvidersHubNav } from "../../features/dashboard-navigation/ui";
 import {
   dashboardClientNavigationHref,
   dashboardPath,
@@ -191,7 +191,7 @@ import {
   dashboardSectionMeta,
   resolveDashboardSection,
   type DashboardSection,
-} from "../../features/dashboard-navigation/application/dashboard-section";
+} from "../../features/dashboard-navigation/public";
 import {
   ProviderLine,
   type ProviderLineSummary,
@@ -266,7 +266,7 @@ import {
   dashboardWorkspaceUrlKey,
   type DashboardWorkspace,
   type DashboardWorkspaceSummary,
-} from "../../features/dashboard-navigation/interface/components/dashboard-workspace-navigation";
+} from "../../features/dashboard-navigation/server";
 
 type DashboardWorkspaceData = {
   runtimeReleases?: DashboardRuntimeReleases | null;
