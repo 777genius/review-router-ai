@@ -3,7 +3,7 @@
 import type { ProviderSecretScope } from "@reviewrouter/features-provider-setup";
 import type { createGitHubAppInstallationOctokit } from "../../src/server/dashboard-mutations";
 import type { loadDashboardRepository } from "../../src/server/dashboard-repository-guards";
-import { providerSecretAvailabilityStatusForError } from "./dashboard-action-form-readers";
+import { providerSecretAvailabilityStatusForError } from "../../src/features/dashboard-mutations/application/dashboard-action-form-readers";
 
 export async function verifyProviderSecrets(input: {
   readonly octokit: Awaited<

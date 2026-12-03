@@ -55,7 +55,7 @@ import {
 import { dashboardSectionHref } from "./dashboard-section";
 import { ChooseForReviewsLink } from "./choose-for-reviews-link";
 import { useCurrentGatewayModelAccountsCache } from "./gateway-model-account-options";
-import { rereadQueries } from "./reread-queries";
+import { rereadQueries } from "../../src/features/dashboard-mutations/application/reread-queries";
 import { readOwnAccessSummaries } from "../../src/features/account-gateway/personal-accounts";
 import type {
   OwnAccountGrant,

@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 import localFont from "next/font/local";
 import { unstable_rethrow } from "next/navigation";
 import { GitBranch, LifeBuoy, Mail, ShieldCheck } from "lucide-react";
-import { AppToaster } from "./app-toaster";
+import { AppToaster } from "../src/features/dashboard-mutations/interface/components/app-toaster";
 import { AuthSignInProvider } from "./auth-sign-in-context";
 import { DashboardAwareFooter } from "./dashboard-aware-footer";
 import { LogoMark } from "./logo-mark";

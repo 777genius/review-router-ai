@@ -46,17 +46,25 @@ vi.mock("@reviewrouter/features-review-config", async (importOriginal) => ({
   saveWorkspaceReviewSettings: mocks.saveWorkspaceReviewSettings,
   saveRepositoryReviewSettings: mocks.saveRepositoryReviewSettings,
 }));
-vi.mock("./dashboard-action-form-readers", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./dashboard-action-form-readers")>()),
-  readWorkspaceReviewSettingsForm: mocks.readWorkspaceReviewSettingsForm,
-  readRepositoryReviewSettingsForm: mocks.readRepositoryReviewSettingsForm,
-}));
-vi.mock("../../src/server/dashboard-rate-limits", () => ({
-  createDashboardRateLimitPolicy: () => ({
-    assertReviewConfigSaveAllowed: mocks.assertReviewConfigSaveAllowed,
-    assertWorkflowSetupPrAllowed: mocks.assertWorkflowSetupPrAllowed,
+vi.mock(
+  "../../src/features/dashboard-mutations/application/dashboard-action-form-readers",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("../../src/features/dashboard-mutations/application/dashboard-action-form-readers")
+    >()),
+    readWorkspaceReviewSettingsForm: mocks.readWorkspaceReviewSettingsForm,
+    readRepositoryReviewSettingsForm: mocks.readRepositoryReviewSettingsForm,
   }),
-}));
+);
+vi.mock(
+  "../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits",
+  () => ({
+    createDashboardRateLimitPolicy: () => ({
+      assertReviewConfigSaveAllowed: mocks.assertReviewConfigSaveAllowed,
+      assertWorkflowSetupPrAllowed: mocks.assertWorkflowSetupPrAllowed,
+    }),
+  }),
+);
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@reviewrouter/features-audit-log", () => ({

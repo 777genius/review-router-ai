@@ -5,7 +5,7 @@ import { workflowSetupOutcomePresentation } from "./dashboard-copy";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactElement } from "react";
 import { Button } from "@reviewrouter/ui";
-import { ActionToast } from "../action-toast";
+import { ActionToast } from "../../src/features/dashboard-mutations/interface/components/action-toast";
 import {
   dashboardErrorText,
   dashboardNoticeText,

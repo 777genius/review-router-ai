@@ -127,7 +127,7 @@ import {
   getDashboardWorkspaceScope,
   repositoryAccessRefreshErrorCode,
 } from "../../src/server/dashboard-mutations";
-import { createDashboardRateLimitPolicy } from "../../src/server/dashboard-rate-limits";
+import { createDashboardRateLimitPolicy } from "../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits";
 import {
   assertDashboardEntitlement,
   assertGatewayReviewActorUnchanged,
@@ -165,11 +165,11 @@ import {
   readReviewPolicyExpectedVersion,
   readWorkflowStyle,
   readWorkspaceReviewSettingsForm,
-} from "./dashboard-action-form-readers";
+} from "../../src/features/dashboard-mutations/application/dashboard-action-form-readers";
 import {
   dashboardUntrustedWorkflowPathFromError,
   safeDashboardErrorCode,
-} from "./dashboard-error-codes";
+} from "../../src/features/dashboard-mutations/application/dashboard-error-codes";
 import { dashboardPath } from "./dashboard-section";
 import {
   verifyProviderSecrets,

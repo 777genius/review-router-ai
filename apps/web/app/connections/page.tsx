@@ -9,7 +9,7 @@ import {
 import { getGitHubAppInstallUrl } from "../../src/server/github-app-install-url";
 import { isGitHubAuthConfigured } from "../../src/auth/auth-env";
 import { getPrisma } from "../../src/platform/database/prisma";
-import { FormSubmitButton } from "../form-submit-button";
+import { FormSubmitButton } from "../../src/features/dashboard-mutations/interface/components/form-submit-button";
 import { createNoIndexPageMetadata } from "../seo";
 
 export const dynamic = "force-dynamic";

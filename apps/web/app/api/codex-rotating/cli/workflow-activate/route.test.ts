@@ -27,11 +27,14 @@ vi.mock(
 vi.mock("../../../../../src/server/dashboard-mutations", () => ({
   createGitHubAppInstallationOctokit: mocks.createOctokit,
 }));
-vi.mock("../../../../../src/server/dashboard-rate-limits", () => ({
-  createDashboardRateLimitPolicy: () => ({
-    assertWorkflowActivationAllowed: mocks.assertRateLimit,
+vi.mock(
+  "../../../../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits",
+  () => ({
+    createDashboardRateLimitPolicy: () => ({
+      assertWorkflowActivationAllowed: mocks.assertRateLimit,
+    }),
   }),
-}));
+);
 vi.mock(
   "../../../../../src/server/github-cli-repository-authorization",
   () => ({ authorizeGitHubCliRepository: mocks.authorize }),

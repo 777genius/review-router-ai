@@ -7,7 +7,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Button, Checkbox } from "@reviewrouter/ui";
-import { ActionToast } from "../action-toast";
+import { ActionToast } from "../../src/features/dashboard-mutations/interface/components/action-toast";
 import type {
   ReviewSkillCapabilities,
   ReviewSkillDocument,

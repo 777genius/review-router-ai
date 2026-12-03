@@ -10,7 +10,7 @@ import { countConnectedGitHubInstallations } from "../../src/server/connected-in
 import { getGitHubAppInstallUrl } from "../../src/server/github-app-install-url";
 import { buildGitHubAppSetupNotice } from "../../src/server/github-app-setup-notice";
 import { getPrisma } from "../../src/platform/database/prisma";
-import { ActionToast } from "../action-toast";
+import { ActionToast } from "../../src/features/dashboard-mutations/interface/components/action-toast";
 import { ConnectSourceDialog } from "../connect-source-dialog";
 import { GitHubAppInstallPermissionDialog } from "../github-app-install-permission-dialog";
 import { GitHubSignInButton } from "../github-sign-in-button";

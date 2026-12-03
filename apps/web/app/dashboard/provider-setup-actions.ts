@@ -47,7 +47,7 @@ import {
   assertDashboardGatewayProviderModelAllowed,
   dashboardProfileModelChangeValidator,
 } from "../../src/server/dashboard-review-configuration-validation";
-import { createDashboardRateLimitPolicy } from "../../src/server/dashboard-rate-limits";
+import { createDashboardRateLimitPolicy } from "../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits";
 import {
   assertDashboardEntitlement,
   assertGatewayReviewActorUnchanged,
@@ -61,7 +61,7 @@ import {
   PROVIDER_SETUP_MAX_REPOSITORIES,
   type ProviderSetupDenialReason,
 } from "../../src/features/provider-setup/provider-setup-model";
-import { safeDashboardErrorCode } from "./dashboard-error-codes";
+import { safeDashboardErrorCode } from "../../src/features/dashboard-mutations/application/dashboard-error-codes";
 
 /** Outcome of one repository of a provider assignment. */
 export type ProviderSetupAssignmentResult = Readonly<{

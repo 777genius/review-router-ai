@@ -5,11 +5,14 @@ const mocks = vi.hoisted(() => ({
   issueCodexRotatingSetupCommand: vi.fn(),
 }));
 
-vi.mock("./dashboard-rate-limits", () => ({
-  createDashboardRateLimitPolicy: () => ({
-    assertReviewConfigSaveAllowed: mocks.assertReviewConfigSaveAllowed,
+vi.mock(
+  "../features/dashboard-mutations/adapters/server/dashboard-rate-limits",
+  () => ({
+    createDashboardRateLimitPolicy: () => ({
+      assertReviewConfigSaveAllowed: mocks.assertReviewConfigSaveAllowed,
+    }),
   }),
-}));
+);
 
 vi.mock("./codex-rotating-seed-script", () => ({
   resolveCodexRotatingPublicWebUrl: () => "https://reviewrouter.org/",

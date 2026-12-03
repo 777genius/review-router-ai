@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ActionToast } from "../action-toast";
+import { ActionToast } from "../../src/features/dashboard-mutations/interface/components/action-toast";
 
 type PendingOrganizationInstallRequest = {
   readonly accountLogin: string;

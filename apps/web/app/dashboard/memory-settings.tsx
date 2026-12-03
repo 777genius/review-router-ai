@@ -1,6 +1,6 @@
 import { Checkbox } from "@reviewrouter/ui";
-import { FormSubmitButton } from "../form-submit-button";
-import { DashboardActionForm } from "./dashboard-action-form";
+import { FormSubmitButton } from "../../src/features/dashboard-mutations/interface/components/form-submit-button";
+import { DashboardActionForm } from "../../src/features/dashboard-mutations/interface/components/dashboard-action-form";
 import { saveWorkspaceMemorySettingsClientAction } from "./memory-settings-actions";
 
 /** One workspace setting; repository navigation never narrows its effect. */

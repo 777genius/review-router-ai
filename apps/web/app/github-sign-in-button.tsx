@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { signIn } from "next-auth/react";
 import { Button, type ButtonProps } from "@reviewrouter/ui";
 import { endBrowserSession } from "../src/auth/browser-sign-out";
-import { showActionToast } from "./action-toast";
+import { showActionToast } from "../src/features/dashboard-mutations/interface/components/action-toast";
 import { useAuthSignInConfiguration } from "./auth-sign-in-context";
 
 type GitHubSignInButtonProps = Omit<

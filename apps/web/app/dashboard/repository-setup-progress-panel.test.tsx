@@ -20,7 +20,7 @@ import {
   createSetupPullRequestClientAction,
 } from "./actions";
 import { RepositorySetupProgressPanel } from "./repository-setup-progress-panel";
-import { DashboardActionForm } from "./dashboard-action-form";
+import { DashboardActionForm } from "../../src/features/dashboard-mutations/interface/components/dashboard-action-form";
 import {
   RepositorySetupActionButton,
   RepositorySetupMergedButton,

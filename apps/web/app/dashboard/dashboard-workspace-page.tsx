@@ -165,9 +165,9 @@ import {
   getProviderModelCatalogs,
   type ReviewModelOption,
 } from "../../src/server/openrouter-model-catalog";
-import { FormSubmitButton } from "../form-submit-button";
+import { FormSubmitButton } from "../../src/features/dashboard-mutations/interface/components/form-submit-button";
 import { GitHubAccountAvatar } from "../github-account-avatar";
-import { ActionToast } from "../action-toast";
+import { ActionToast } from "../../src/features/dashboard-mutations/interface/components/action-toast";
 import { ConnectSourceDialog } from "../connect-source-dialog";
 import { RepositoryVisibilityBadge } from "../repository-visibility-badge";
 import { DashboardInstallRequestToast } from "./dashboard-install-request-toast";
@@ -218,7 +218,7 @@ import { loadDashboardMemoryKnowledge } from "../../src/server/dashboard-memory-
 import { loadDashboardMemorySettings } from "../../src/server/dashboard-memory-settings";
 import { MemorySettings } from "./memory-settings";
 import { memoryDashboardPublicError } from "../../src/features/memory/adapters/memory-dashboard-controller";
-import { DashboardActionForm } from "./dashboard-action-form";
+import { DashboardActionForm } from "../../src/features/dashboard-mutations/interface/components/dashboard-action-form";
 import { repositorySourceUrl } from "./repository-source-url";
 import { WorkspaceSourceConnectionPanel } from "./workspace-source-connection";
 import { RepositoryScanStatus } from "./repository-scan-status";

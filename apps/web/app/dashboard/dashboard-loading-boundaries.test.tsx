@@ -199,13 +199,16 @@ vi.mock(
 vi.mock("../../src/server/review-skills-dashboard", () => ({
   loadReviewSkillsDashboard: fixtures.spies.skillsDashboard,
 }));
-vi.mock("./dashboard-action-form", () => ({
-  DashboardActionForm: ({
-    children,
-  }: {
-    readonly children: React.ReactNode;
-  }) => <form>{children}</form>,
-}));
+vi.mock(
+  "../../src/features/dashboard-mutations/interface/components/dashboard-action-form",
+  () => ({
+    DashboardActionForm: ({
+      children,
+    }: {
+      readonly children: React.ReactNode;
+    }) => <form>{children}</form>,
+  }),
+);
 vi.mock("./account-gateway-accounts-section", () => ({
   AccountGatewayAccountsSection: ({
     workspaceName,

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Checkbox } from "@reviewrouter/ui";
-import { FormSubmitButton } from "../form-submit-button";
-import { DashboardActionForm } from "./dashboard-action-form";
+import { FormSubmitButton } from "../../src/features/dashboard-mutations/interface/components/form-submit-button";
+import { DashboardActionForm } from "../../src/features/dashboard-mutations/interface/components/dashboard-action-form";
 import {
   saveWorkspaceAccessRightsClientAction,
   saveWorkspaceOtherSettingsClientAction,

@@ -11,8 +11,8 @@ import { useRouter } from "next/navigation";
 import { Copy, ExternalLink, Plus } from "lucide-react";
 import type { HostedAccountSafeSummary } from "@reviewrouter/features-hosted-account-pool";
 import { Button, LinkButton } from "@reviewrouter/ui";
-import { FormSubmitButton } from "../form-submit-button";
-import { ActionToast } from "../action-toast";
+import { FormSubmitButton } from "../../src/features/dashboard-mutations/interface/components/form-submit-button";
+import { ActionToast } from "../../src/features/dashboard-mutations/interface/components/action-toast";
 
 export type HostedPoolDeviceLoginStartResult =
   | {

@@ -14,9 +14,9 @@ import {
   orgRulesetStatusTone,
 } from "./dashboard-copy";
 import { safeGitHubDashboardLink } from "../../src/server/safe-dashboard-link";
-import { DashboardActionForm } from "./dashboard-action-form";
+import { DashboardActionForm } from "../../src/features/dashboard-mutations/interface/components/dashboard-action-form";
 import { enableOrgRulesetWorkflowClientAction } from "./actions";
-import { FormSubmitButton } from "../form-submit-button";
+import { FormSubmitButton } from "../../src/features/dashboard-mutations/interface/components/form-submit-button";
 import { GitHubAppInstallPermissionDialog } from "../github-app-install-permission-dialog";
 
 // Presentational server component; authorization remains in the existing Server Action.

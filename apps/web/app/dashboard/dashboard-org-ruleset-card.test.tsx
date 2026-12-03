@@ -7,11 +7,14 @@ import { OrgRulesetAdvancedCard } from "./dashboard-org-ruleset-card";
 vi.mock("./actions", () => ({
   enableOrgRulesetWorkflowClientAction: vi.fn(),
 }));
-vi.mock("./dashboard-action-form", () => ({
-  DashboardActionForm: ({ children }: { readonly children: ReactNode }) => (
-    <form>{children}</form>
-  ),
-}));
+vi.mock(
+  "../../src/features/dashboard-mutations/interface/components/dashboard-action-form",
+  () => ({
+    DashboardActionForm: ({ children }: { readonly children: ReactNode }) => (
+      <form>{children}</form>
+    ),
+  }),
+);
 vi.mock("../github-app-install-permission-dialog", () => ({
   GitHubAppInstallPermissionDialog: ({
     children,

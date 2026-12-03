@@ -12,7 +12,7 @@ import type { WorkspaceReviewSettings } from "@reviewrouter/features-review-conf
 import {
   readRepositoryReviewSettingsForm,
   readWorkspaceReviewSettingsForm,
-} from "./dashboard-action-form-readers";
+} from "../../src/features/dashboard-mutations/application/dashboard-action-form-readers";
 import {
   clearRepositoryReviewConfigClientAction,
   saveWorkspaceReviewConfigClientAction,

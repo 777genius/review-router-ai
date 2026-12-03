@@ -28,11 +28,14 @@ vi.mock("../../src/server/dashboard-mutations", () => ({
   assertDashboardSignedInMutationActor: mocks.signedIn,
   assertDashboardRepositoryConfigMutationAllowed: vi.fn(),
 }));
-vi.mock("../../src/server/dashboard-rate-limits", () => ({
-  createDashboardRateLimitPolicy: () => ({
-    assertReviewConfigSaveAllowed: mocks.rateLimit,
+vi.mock(
+  "../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits",
+  () => ({
+    createDashboardRateLimitPolicy: () => ({
+      assertReviewConfigSaveAllowed: mocks.rateLimit,
+    }),
   }),
-}));
+);
 vi.mock("../../src/server/dashboard-repository-guards", () => ({
   assertDashboardEntitlement: mocks.entitlement,
   assertGatewayReviewActorUnchanged: vi.fn(),

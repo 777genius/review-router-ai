@@ -4,11 +4,11 @@ import { useState } from "react";
 import { Badge, Button } from "@reviewrouter/ui";
 import { MonitorSmartphone } from "lucide-react";
 import type { HostedPoolDashboardView } from "../../src/server/hosted-pool-dashboard";
-import { FormSubmitButton } from "../form-submit-button";
+import { FormSubmitButton } from "../../src/features/dashboard-mutations/interface/components/form-submit-button";
 import {
   DashboardActionForm,
   type DashboardActionFormAction,
-} from "./dashboard-action-form";
+} from "../../src/features/dashboard-mutations/interface/components/dashboard-action-form";
 import { HostedSessionEncryptionBadge } from "./hosted-session-encryption-mark";
 
 type HostedAccountCardModel = HostedPoolDashboardView["accounts"][number];

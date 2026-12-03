@@ -20,8 +20,8 @@ import { getPrisma } from "../platform/database/prisma";
 import {
   DashboardMutationRefusedError,
   repositoryAccessRefreshErrorCode,
-} from "./dashboard-mutation-errors";
-export { repositoryAccessRefreshErrorCode } from "./dashboard-mutation-errors";
+} from "../features/dashboard-mutations/adapters/server/dashboard-mutation-errors";
+export { repositoryAccessRefreshErrorCode } from "../features/dashboard-mutations/adapters/server/dashboard-mutation-errors";
 import {
   asDashboardGitHubActor,
   assertDashboardActorCurrent,
