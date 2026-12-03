@@ -179,6 +179,26 @@ const rulesOf = (report: ReturnType<typeof run>): string[] =>
   ].sort();
 
 describe("web feature-slice checker", () => {
+  it("enforces strict boundaries by default without a baseline", () => {
+    const valid = runWebFeatureSlicesCheck({ repoRoot: fixture() });
+    expect(valid.mode).toBe("strict");
+    expect(valid.ok).toBe(true);
+
+    const invalid = runWebFeatureSlicesCheck({
+      repoRoot: fixture({
+        files: {
+          "src/features/beta/application/bad.ts":
+            'import { AlphaBadge } from "@/features/alpha/ui";\nexport const bad = AlphaBadge;\n',
+        },
+      }),
+    });
+    expect(invalid.mode).toBe("strict");
+    expect(invalid.ok).toBe(false);
+    expect(invalid.boundaries.map((item) => item.rule)).toContain(
+      "fms/layer-direction",
+    );
+  });
+
   it("accepts the target layout, the recorded deviation and sub-feature edges in strict mode", () => {
     const report = run(fixture(), "strict");
     expect(report.failures).toEqual([]);

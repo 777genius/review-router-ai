@@ -466,7 +466,7 @@
   ],
   "republications": [],
   "enforcement": {
-    "mode": "ratchet",
+    "mode": "strict",
     "featureMap": "apps/web/architecture/feature-map.json",
     "baseline": "apps/web/architecture/web-boundaries.baseline.json",
     "useServerSnapshot": "apps/web/architecture/use-server-exports.json",

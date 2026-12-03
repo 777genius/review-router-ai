@@ -95,13 +95,13 @@ commands. `pnpm architecture:web` (part of `pnpm architecture:check`) runs
 the repository oxc graph (type-only references count in the feature cycle
 graph, not in load-time cycles) plus the Next.js extension above.
 
-The profile sets the mode. `transition` (now, while files move) checks the
+The profile sets the mode. `transition` (used while files moved) checks the
 profile against `feature-map.json`, map coverage of every production file and
 the `"use server"` invariants (async-only exports, no inline server actions,
 exported names equal `use-server-exports.json`). `ratchet` (after phase 2) adds
 all boundary rules against `web-boundaries.baseline.json`, keyed by rule,
-source and target feature, which only shrinks. `strict` (phase 6) has no
-baseline.
+source and target feature, which only shrinks. The production profile now
+uses `strict`: every boundary error fails, with no baseline.
 
 ## Follow-ups and candidates
 
