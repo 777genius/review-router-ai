@@ -1,4 +1,4 @@
-import { executeReviewSkills } from "../../../app/dashboard/review-skills-actions";
+import { executeReviewSkills } from "../adapters/actions/review-skills-actions";
 import type {
   ReviewSkillsInput,
   ReviewSkillsMethod,

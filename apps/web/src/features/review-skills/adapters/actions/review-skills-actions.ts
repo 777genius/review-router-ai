@@ -7,10 +7,10 @@ import type {
   ReviewSkillsMethod,
   ReviewSkillsResponse,
   ReviewSkillsValue,
-} from "../../src/features/review-skills/contracts";
-import { getDashboardSignedInActor } from "../../src/features/workspace-access/adapters/server/dashboard-mutations";
-import { productionReviewSkills } from "../../src/server/review-skills-composition";
-import { enrichReviewSkillsResponse } from "../../src/server/review-skills-response";
+} from "../../application/contracts";
+import { getDashboardSignedInActor } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { productionReviewSkills } from "../server/review-skills-composition";
+import { enrichReviewSkillsResponse } from "../server/review-skills-response";
 import type { ReviewSkillsService } from "@reviewrouter/features-review-skills";
 
 const reads = new Set<string>([

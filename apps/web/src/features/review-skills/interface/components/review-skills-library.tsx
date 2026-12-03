@@ -7,7 +7,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Button, Checkbox } from "@reviewrouter/ui";
-import { ActionToast } from "../../src/features/dashboard-mutations/interface/components/action-toast";
+import { ActionToast } from "../../../dashboard-mutations/interface/components/action-toast";
 import type {
   ReviewSkillCapabilities,
   ReviewSkillDocument,
@@ -17,12 +17,12 @@ import type {
   ReviewSkillRepositoryTarget,
   RepositorySkillsReadiness,
   ReviewSkillsInput,
-} from "../../src/features/review-skills/contracts";
+} from "../../application/contracts";
 import {
   requestReviewSkills,
   ReviewSkillsClientError,
-} from "../../src/features/review-skills/client-adapter";
-import { reviewSkillsKeys } from "../../src/features/review-skills/query-keys";
+} from "../../application/client-adapter";
+import { reviewSkillsKeys } from "../../application/query-keys";
 import { SkillEditorDialog } from "./skill-editor-dialog";
 import { SkillCatalogDialog } from "./skill-catalog-dialog";
 import {

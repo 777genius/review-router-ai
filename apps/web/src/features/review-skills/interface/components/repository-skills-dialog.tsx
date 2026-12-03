@@ -9,14 +9,14 @@ import { Button, Checkbox } from "@reviewrouter/ui";
 import {
   requestReviewSkills,
   ReviewSkillsClientError,
-} from "../../src/features/review-skills/client-adapter";
-import { reviewSkillsKeys } from "../../src/features/review-skills/query-keys";
+} from "../../application/client-adapter";
+import { reviewSkillsKeys } from "../../application/query-keys";
 import type {
   ReviewSkillAssignmentResult,
   ReviewSkillsInput,
-} from "../../src/features/review-skills/contracts";
-import { loadReviewSkillsClientContext } from "./review-skills-actions";
-import { useRepositorySelection } from "../../src/features/repository/interface/components/repository-action-selection";
+} from "../../application/contracts";
+import { loadReviewSkillsClientContext } from "../../adapters/actions/review-skills-actions";
+import { useRepositorySelection } from "../../../repository/interface/components/repository-action-selection";
 import {
   SkillsDialog,
   SkillsError,

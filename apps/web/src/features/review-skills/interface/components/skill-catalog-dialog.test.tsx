@@ -12,10 +12,10 @@ import { useState, type ReactNode } from "react";
 import type {
   ReviewSkillImportCandidate,
   ReviewSkillScan,
-} from "../../src/features/review-skills/catalog-contracts";
+} from "../../application/catalog-contracts";
 
 const h = vi.hoisted(() => ({ request: vi.fn(), imported: vi.fn() }));
-vi.mock("../../src/features/review-skills/catalog-client-adapter", () => ({
+vi.mock("../../application/catalog-client-adapter", () => ({
   requestSkillCatalog: h.request,
   SkillCatalogClientError: class extends Error {
     constructor(
@@ -73,9 +73,9 @@ vi.mock("./review-skills-ui", async (importOriginal) => ({
   SkillsError: ({ error }: { error: unknown }) =>
     error instanceof Error ? <p role="alert">{error.message}</p> : null,
 }));
-import { SkillCatalogClientError } from "../../src/features/review-skills/catalog-client-adapter";
+import { SkillCatalogClientError } from "../../application/catalog-client-adapter";
 import { SkillCatalogDialog } from "./skill-catalog-dialog";
-import { skillCatalogKeys } from "../../src/features/review-skills/catalog-query-keys";
+import { skillCatalogKeys } from "../../application/catalog-query-keys";
 
 const expiry = "2099-01-01T00:00:00.000Z";
 function candidate(id = "candidate"): ReviewSkillImportCandidate {

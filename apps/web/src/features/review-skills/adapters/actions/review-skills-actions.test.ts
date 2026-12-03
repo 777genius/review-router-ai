@@ -11,15 +11,15 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock(
-  "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  "../../../workspace-access/adapters/server/dashboard-mutations",
   () => ({
     getDashboardSignedInActor: h.actor,
   }),
 );
-vi.mock("../../src/server/review-skills-composition", () => ({
+vi.mock("../server/review-skills-composition", () => ({
   productionReviewSkills: async () => ({ listAssignmentChoices: h.operation }),
 }));
-vi.mock("../../src/server/repository-skills-readiness", () => ({
+vi.mock("../server/repository-skills-readiness", () => ({
   readRepositorySkillsReadiness: h.readiness,
 }));
 import { executeReviewSkills } from "./review-skills-actions";

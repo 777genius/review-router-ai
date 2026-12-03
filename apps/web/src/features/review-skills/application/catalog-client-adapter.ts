@@ -1,4 +1,4 @@
-import { executeSkillCatalog } from "../../../app/dashboard/skill-catalog-actions";
+import { executeSkillCatalog } from "../adapters/actions/skill-catalog-actions";
 import type {
   SkillCatalogInput,
   SkillCatalogMethod,

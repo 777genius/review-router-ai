@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { RepositorySkillsReadiness } from "../../src/features/review-skills/contracts";
+import type { RepositorySkillsReadiness } from "../../application/contracts";
 
 export function skillsReadinessMessage(value: RepositorySkillsReadiness) {
   switch (value.reason) {

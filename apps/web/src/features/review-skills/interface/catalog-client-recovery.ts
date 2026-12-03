@@ -1,5 +1,5 @@
-import { SkillCatalogClientError } from "../catalog-client-adapter";
-import type { ReviewSkillScan } from "../catalog-contracts";
+import { SkillCatalogClientError } from "../application/catalog-client-adapter";
+import type { ReviewSkillScan } from "../application/catalog-contracts";
 
 export const isUnknown = (error: unknown) =>
   error instanceof SkillCatalogClientError && error.code === "unknown";

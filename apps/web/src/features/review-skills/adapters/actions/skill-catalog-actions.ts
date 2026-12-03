@@ -7,14 +7,14 @@ import {
   RateLimitExceededError,
   rateLimitRetryAfterSeconds,
 } from "@reviewrouter/features-rate-limits";
-import { getDashboardSignedInActor } from "../../src/features/workspace-access/adapters/server/dashboard-mutations";
-import { productionSkillCatalog } from "../../src/server/skill-catalog-composition";
+import { getDashboardSignedInActor } from "../../../workspace-access/adapters/server/dashboard-mutations";
+import { productionSkillCatalog } from "../server/skill-catalog-composition";
 import type {
   SkillCatalogInput,
   SkillCatalogMethod,
   SkillCatalogResponse,
   SkillCatalogValue,
-} from "../../src/features/review-skills/catalog-contracts";
+} from "../../application/catalog-contracts";
 
 const methods = new Set([
   "configuration",

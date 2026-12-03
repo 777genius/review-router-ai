@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "@reviewrouter/ui";
 import type { ReactNode, RefObject } from "react";
-import { skillImportListLimit } from "../../src/features/review-skills/portable-skill";
+import { skillImportListLimit } from "../../application/portable-skill";
 export const skillFieldClass =
   "w-full rounded-lg border border-cyan-200/25 bg-slate-950/70 px-3 py-2 text-sm text-cyan-50 outline-none focus:border-cyan-200 focus:ring-2 focus:ring-cyan-300/20 disabled:opacity-50";
 export const skillCellClass = "px-3 py-3 text-left align-top text-sm";

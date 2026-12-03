@@ -2,11 +2,11 @@
 import { useId, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@reviewrouter/ui";
-import type { ReviewSkillDocument } from "../../src/features/review-skills/contracts";
+import type { ReviewSkillDocument } from "../../application/contracts";
 import {
   requestReviewSkills,
   ReviewSkillsClientError,
-} from "../../src/features/review-skills/client-adapter";
+} from "../../application/client-adapter";
 import {
   SkillImportOmissions,
   SkillsDialog,
@@ -19,7 +19,7 @@ import {
   skillDownload,
   skillImportByteLimit,
   type SkillImport,
-} from "../../src/features/review-skills/portable-skill";
+} from "../../application/portable-skill";
 
 type SkillContent = Pick<
   ReviewSkillDocument,

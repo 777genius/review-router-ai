@@ -199,9 +199,12 @@ vi.mock(
   }),
 );
 
-vi.mock("../../../../server/review-skills-dashboard", () => ({
-  loadReviewSkillsDashboard: fixtures.spies.skillsDashboard,
-}));
+vi.mock(
+  "../../../review-skills/adapters/server/review-skills-dashboard",
+  () => ({
+    loadReviewSkillsDashboard: fixtures.spies.skillsDashboard,
+  }),
+);
 vi.mock(
   "../../../dashboard-mutations/interface/components/dashboard-action-form",
   () => ({

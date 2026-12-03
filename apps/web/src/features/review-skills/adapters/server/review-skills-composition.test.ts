@@ -15,7 +15,7 @@ const h = vi.hoisted(() => ({
 vi.mock("@reviewrouter/features-review-skills/composition", () => ({
   createPrismaReviewSkillsService: h.compose,
 }));
-vi.mock("../platform/database/prisma", () => ({
+vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: () => ({
     workspaceMember: { findUnique: h.membership },
     repositoryConnection: { findMany: h.repositories },
@@ -62,14 +62,14 @@ vi.mock("@reviewrouter/features-auth", () => ({
 vi.mock("@reviewrouter/platform-config", () => ({
   requireGitHubAppPrivateKey: () => "synthetic-private-key",
 }));
-vi.mock("../features/auth/application/auth-env", () => ({
+vi.mock("../../../auth/application/auth-env", () => ({
   getAuthEnvironmentStatus: () => ({ configured: true, missing: [] }),
 }));
-vi.mock("../features/auth/application/auth-options", () => ({
+vi.mock("../../../auth/application/auth-options", () => ({
   authOptions: {},
 }));
 vi.mock(
-  "../features/workspace-access/adapters/server/github-user-repository-access",
+  "../../../workspace-access/adapters/server/github-user-repository-access",
   () => ({
     updateRepositoryPermissionCacheFromLiveCheck: h.cachePermission,
   }),

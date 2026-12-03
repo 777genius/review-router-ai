@@ -7,9 +7,9 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Button } from "@reviewrouter/ui";
-import type { ReviewSkillSummary } from "../../src/features/review-skills/contracts";
-import { requestReviewSkills } from "../../src/features/review-skills/client-adapter";
-import { reviewSkillsKeys } from "../../src/features/review-skills/query-keys";
+import type { ReviewSkillSummary } from "../../application/contracts";
+import { requestReviewSkills } from "../../application/client-adapter";
+import { reviewSkillsKeys } from "../../application/query-keys";
 import {
   SkillsDialog,
   SkillsError,

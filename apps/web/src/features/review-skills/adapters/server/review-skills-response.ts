@@ -4,7 +4,7 @@ import type {
   ReviewSkillsInput,
   ReviewSkillsMethod,
   ReviewSkillsValue,
-} from "../features/review-skills/contracts";
+} from "../../application/contracts";
 import { readRepositorySkillsReadiness } from "./repository-skills-readiness";
 
 type ServiceValue<K extends ReviewSkillsMethod> = Awaited<

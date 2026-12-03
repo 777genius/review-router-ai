@@ -9,10 +9,10 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ReviewSkillsValue } from "../../src/features/review-skills/contracts";
+import type { ReviewSkillsValue } from "../../application/contracts";
 
 const h = vi.hoisted(() => ({ request: vi.fn(), close: vi.fn() }));
-vi.mock("../../src/features/review-skills/client-adapter", () => ({
+vi.mock("../../application/client-adapter", () => ({
   requestReviewSkills: h.request,
   ReviewSkillsClientError: class extends Error {
     constructor(
@@ -23,7 +23,7 @@ vi.mock("../../src/features/review-skills/client-adapter", () => ({
     }
   },
 }));
-vi.mock("./review-skills-actions", () => ({
+vi.mock("../../adapters/actions/review-skills-actions", () => ({
   loadReviewSkillsClientContext: vi.fn(),
 }));
 vi.stubGlobal(
@@ -36,8 +36,8 @@ vi.stubGlobal(
 );
 
 import { RepositorySkillsOperation } from "./repository-skills-dialog";
-import { reviewSkillsKeys } from "../../src/features/review-skills/query-keys";
-import { ReviewSkillsClientError } from "../../src/features/review-skills/client-adapter";
+import { reviewSkillsKeys } from "../../application/query-keys";
+import { ReviewSkillsClientError } from "../../application/client-adapter";
 
 const assigned: ReviewSkillsValue<"listAssignmentChoices"> = {
   items: [

@@ -231,7 +231,7 @@ test("marketing-only E2E filters keep real dashboard and shared contracts", () =
     "apps/web/app/layout.tsx",
     "apps/web/src/features/site-chrome/interface/components/primary-nav.tsx",
     "apps/web/app/globals.css",
-    "apps/web/app/dashboard/review-skills-section.tsx",
+    "apps/web/src/features/review-skills/interface/components/review-skills-section.tsx",
     "apps/web/src/server/review-skills-reader.ts",
     "apps/web/app/api/dashboard/skills/route.ts",
   ];

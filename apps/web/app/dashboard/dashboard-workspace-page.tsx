@@ -9,8 +9,8 @@ import {
 import { createPrismaReviewRunControlRepositories } from "@reviewrouter/features-review-run-control/composition";
 import { ReviewStatisticsSection } from "./review-statistics-section";
 import { ReviewHistorySection } from "./review-history-section";
-import { ReviewSkillsSection } from "./review-skills-section";
-import { RepositorySkillsDialog } from "./repository-skills-dialog";
+import { ReviewSkillsSection } from "../../src/features/review-skills/interface/components/review-skills-section";
+import { RepositorySkillsDialog } from "../../src/features/review-skills/interface/components/repository-skills-dialog";
 import { listDashboardContextConnections } from "../../src/features/context-tools/adapters/server/context-tools";
 import type { ContextConnectionMetadata } from "@reviewrouter/features-review-context-tools";
 import { loadProviderUsage } from "../../src/server/provider-usage-report";

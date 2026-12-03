@@ -22,8 +22,8 @@ import {
   requiredWorkflowTransport,
 } from "@reviewrouter/features-workflow-provisioning";
 import { reviewActionV2SupportedContracts } from "@reviewrouter/protocol-review-action-v2";
-import type { RepositorySkillsReadiness } from "../features/review-skills/contracts";
-import { getPrisma } from "../platform/database/prisma";
+import type { RepositorySkillsReadiness } from "../../application/contracts";
+import { getPrisma } from "../../../../platform/database/prisma";
 
 type Candidate = ProducerRelease | null;
 type CandidateSupport = "supported" | "unsupported" | "unavailable" | "unknown";

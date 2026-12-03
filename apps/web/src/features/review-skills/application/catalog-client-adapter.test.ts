@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const execute = vi.hoisted(() => vi.fn());
-vi.mock("../../../app/dashboard/skill-catalog-actions", () => ({
+vi.mock("../adapters/actions/skill-catalog-actions", () => ({
   executeSkillCatalog: execute,
 }));
 import { requestSkillCatalog } from "./catalog-client-adapter";

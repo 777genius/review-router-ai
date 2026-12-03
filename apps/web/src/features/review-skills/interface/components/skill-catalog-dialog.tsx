@@ -8,7 +8,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Button, Checkbox } from "@reviewrouter/ui";
-import type { ReviewSkillDocument } from "../../src/features/review-skills/contracts";
+import type { ReviewSkillDocument } from "../../application/contracts";
 import type {
   ReviewSkillCatalogSource,
   ReviewSkillImportRefusal,
@@ -16,18 +16,18 @@ import type {
   ReviewSkillScanMode,
   ReviewSkillsCatalogSelection,
   SkillCatalogInput,
-} from "../../src/features/review-skills/catalog-contracts";
+} from "../../application/catalog-contracts";
 import {
   requestSkillCatalog,
   SkillCatalogClientError,
-} from "../../src/features/review-skills/catalog-client-adapter";
-import { skillCatalogKeys } from "../../src/features/review-skills/catalog-query-keys";
+} from "../../application/catalog-client-adapter";
+import { skillCatalogKeys } from "../../application/catalog-query-keys";
 import {
   isForbidden,
   isRunning,
   isUnknown,
   retryScanRead,
-} from "../../src/features/review-skills/interface/catalog-client-recovery";
+} from "../catalog-client-recovery";
 import {
   SkillImportOmissions,
   SkillsDialog,

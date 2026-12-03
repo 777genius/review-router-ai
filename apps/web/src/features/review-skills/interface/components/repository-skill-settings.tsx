@@ -5,12 +5,12 @@ import { Button, Checkbox } from "@reviewrouter/ui";
 import type {
   ReviewSkillBindingView,
   ReviewSkillSourceRoot,
-} from "../../src/features/review-skills/contracts";
+} from "../../application/contracts";
 import {
   requestReviewSkills,
   ReviewSkillsClientError,
-} from "../../src/features/review-skills/client-adapter";
-import { reviewSkillsKeys } from "../../src/features/review-skills/query-keys";
+} from "../../application/client-adapter";
+import { reviewSkillsKeys } from "../../application/query-keys";
 import { SkillsError, skillFieldClass } from "./review-skills-ui";
 
 export type SkillBindingPathsDraft = {

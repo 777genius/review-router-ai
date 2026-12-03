@@ -1,4 +1,4 @@
-import { loadReviewSkillsDashboard } from "../../src/server/review-skills-dashboard";
+import { loadReviewSkillsDashboard } from "../../adapters/server/review-skills-dashboard";
 import { ReviewSkillsLibrary } from "./review-skills-library";
 export async function ReviewSkillsSection({
   workspaceId,
