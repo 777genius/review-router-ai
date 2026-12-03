@@ -216,6 +216,11 @@ it("bounds incomplete Responses bodies and recovers ingress slots", async () => 
         activeIngress: 2,
         maxInFlight: 2,
         stopping: false,
+        capacity: expect.objectContaining({
+          resources: expect.objectContaining({
+            ingress: expect.objectContaining({ current: 2, peak: 2 }),
+          }),
+        }),
       },
     );
     excess.client.destroy();
@@ -274,6 +279,11 @@ it("bounds incomplete Responses bodies and recovers ingress slots", async () => 
     await app.close();
     expect(await recovered.response).toBeUndefined();
     expect(await recoveredSecond.response).toBeUndefined();
+    const capacity = relay.capacity.snapshot();
+    expect(capacity.refusals.ingress).toBe(3);
+    expect(capacity.resources.ingress.slotMs).toBeGreaterThan(0);
+    for (const resource of Object.values(capacity.resources))
+      expect(resource.current).toBe(0);
   } finally {
     warning.mockRestore();
     for (const client of clients) client.destroy();
