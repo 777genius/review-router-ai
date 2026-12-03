@@ -33,9 +33,12 @@ vi.mock("./gitlab-installation-inventory", () => ({
   },
 }));
 
-vi.mock("./workflow-public-api-url", () => ({
-  resolveWorkflowPublicApiUrl: () => "https://api.reviewrouter.test",
-}));
+vi.mock(
+  "../features/workflow-provisioning/adapters/server/workflow-public-api-url",
+  () => ({
+    resolveWorkflowPublicApiUrl: () => "https://api.reviewrouter.test",
+  }),
+);
 
 import { installGitLabConnectProjects } from "./gitlab-connect";
 

@@ -4,7 +4,7 @@ import {
   reviewModelDispatchContract,
   reviewModelDispatchDescriptorDigest,
 } from "@reviewrouter/shared";
-import { workspacePolicyFixture } from "../../../../../packages/features/review-config/src/tests/current-policy-fixture";
+import { workspacePolicyFixture } from "../../../../../../../../packages/features/review-config/src/tests/current-policy-fixture";
 import type { DashboardRuntimeReleases } from "../review-runtime-readiness";
 import { resolveApprovedClaudeSubscriptionActionRef } from "./approved-claude-subscription-action-ref";
 

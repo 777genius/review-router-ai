@@ -1,4 +1,4 @@
-import { resolveReviewRouterPublicWebUrl } from "./codex-seed-script-url";
+import { resolveReviewRouterPublicWebUrl } from "../features/workflow-provisioning/adapters/server/codex-seed-script-url";
 import {
   readBoundedRequestJson,
   RequestBodyTooLargeError,

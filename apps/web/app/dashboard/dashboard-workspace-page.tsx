@@ -1,11 +1,11 @@
 import { workflowSetupOutcomePresentation } from "./dashboard-copy";
-import { inspectConfiguredRuntimeMigrationTarget } from "../../src/server/workflow-provisioning/approved-codex-runtime-migration-ref";
+import { inspectConfiguredRuntimeMigrationTarget } from "../../src/features/workflow-provisioning/adapters/server/workflow-provisioning/approved-codex-runtime-migration-ref";
 import { savedProviderIdentity } from "../../src/server/provider-identity";
 import { randomUUID } from "node:crypto";
 import {
   readDashboardRuntimeReleases,
   type DashboardRuntimeReleases,
-} from "../../src/server/review-runtime-readiness";
+} from "../../src/features/workflow-provisioning/adapters/server/review-runtime-readiness";
 import { createPrismaReviewRunControlRepositories } from "@reviewrouter/features-review-run-control/composition";
 import { ReviewStatisticsSection } from "./review-statistics-section";
 import { ReviewHistorySection } from "./review-history-section";

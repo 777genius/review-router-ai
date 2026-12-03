@@ -42,9 +42,12 @@ vi.mock(
 vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({ repositoryConnection: { findFirst: mocks.findFirst } }),
 }));
-vi.mock("../../../../../src/server/workflow-public-api-url", () => ({
-  resolveWorkflowPublicApiUrl: () => "https://api.reviewrouter.test",
-}));
+vi.mock(
+  "../../../../../src/features/workflow-provisioning/adapters/server/workflow-public-api-url",
+  () => ({
+    resolveWorkflowPublicApiUrl: () => "https://api.reviewrouter.test",
+  }),
+);
 
 import { POST } from "./route";
 

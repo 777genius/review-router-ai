@@ -8,7 +8,7 @@ import {
   identity,
   initialCandidate,
   record,
-} from "../../../../../packages/features/workflow-provisioning/src/tests/provisioning-prisma-fixture";
+} from "../../../../../../../../packages/features/workflow-provisioning/src/tests/provisioning-prisma-fixture";
 
 describe("provisioning attempt writers", () => {
   it("records the attempt before work, persists its PR and ignores stale failure/completion", async () => {

@@ -7,7 +7,7 @@ import {
   resolveReviewRouterCodexRotatingActionRef,
 } from "@reviewrouter/platform-config";
 import { resolveReviewRouterPublicWebUrl } from "./codex-seed-script-url";
-import { resolveCodexRotatingInstallerDescriptor } from "../../../../packages/shared/src/validation/codex-rotating-installer-descriptor.mjs";
+import { resolveCodexRotatingInstallerDescriptor } from "../../../../../../../packages/shared/src/validation/codex-rotating-installer-descriptor.mjs";
 
 const SCRIPT_PATH = "scripts/seed-codex-rotating-auth.sh";
 const RESEED_SCRIPT_PATH = "scripts/reseed-codex-rotating-auth.sh";

@@ -35,9 +35,12 @@ vi.mock("../../src/server/prisma-gateway-review-v2-provisioning", () => ({
   provisionGatewayReviewV2Repository: mocks.provisionGatewayReviewV2Repository,
 }));
 
-vi.mock("../../src/server/workflow-setup-readiness", () => ({
-  isWorkflowSetupAlreadyCurrent: mocks.isWorkflowSetupAlreadyCurrent,
-}));
+vi.mock(
+  "../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness",
+  () => ({
+    isWorkflowSetupAlreadyCurrent: mocks.isWorkflowSetupAlreadyCurrent,
+  }),
+);
 vi.mock("@reviewrouter/features-review-config", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("@reviewrouter/features-review-config")
@@ -111,9 +114,12 @@ vi.mock("../../src/server/hosted-pool-dashboard", () => ({
 vi.mock("../../src/server/prisma-hosted-pool-mutations", () => ({
   createPrismaHostedPoolDashboardMutationPort: vi.fn(),
 }));
-vi.mock("../../src/server/workflow-public-api-url", () => ({
-  resolveWorkflowPublicApiUrl: () => "https://api.reviewrouter.test",
-}));
+vi.mock(
+  "../../src/features/workflow-provisioning/adapters/server/workflow-public-api-url",
+  () => ({
+    resolveWorkflowPublicApiUrl: () => "https://api.reviewrouter.test",
+  }),
+);
 
 import { resolveReviewRouterActionRef } from "@reviewrouter/platform-config";
 import { parseReviewConfiguration } from "@reviewrouter/features-review-config";
@@ -137,8 +143,10 @@ import {
 } from "./actions";
 
 const { isWorkflowSetupAlreadyCurrent } = await vi.importActual<
-  typeof import("../../src/server/workflow-setup-readiness")
->("../../src/server/workflow-setup-readiness");
+  typeof import("../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness")
+>(
+  "../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness",
+);
 const { resolveReviewRuntimeEnv: resolveSavedReviewRuntimeEnv } =
   await vi.importActual<typeof import("@reviewrouter/features-review-config")>(
     "@reviewrouter/features-review-config",

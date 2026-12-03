@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { resolveReviewRouterPublicWebUrl } from "../../../../src/server/codex-seed-script-url";
+import { resolveReviewRouterPublicWebUrl } from "../../../../src/features/workflow-provisioning/adapters/server/codex-seed-script-url";
 import {
   loadDashboardMemoryKnowledge,
   mutateDashboardMemoryKnowledge,

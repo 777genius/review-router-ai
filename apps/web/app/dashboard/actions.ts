@@ -39,7 +39,7 @@ import {
 } from "@reviewrouter/features-review-config";
 import { PrismaReviewPolicyHeadReader } from "@reviewrouter/features-review-config/composition";
 import type { PrismaClient } from "@reviewrouter/platform-db";
-import { resolveApprovedSecretsRuntimeActionRef } from "../../src/server/workflow-provisioning/approved-secrets-action-ref";
+import { resolveApprovedSecretsRuntimeActionRef } from "../../src/features/workflow-provisioning/adapters/server/workflow-provisioning/approved-secrets-action-ref";
 import {
   continueCodexRuntimeMigrationSetup,
   readCodexRuntimeMigrationCandidateActionRef,
@@ -136,13 +136,13 @@ import {
 } from "../../src/server/dashboard-repository-guards";
 import { refreshGitHubUserRepositoryAccess } from "../../src/server/github-user-repository-access";
 import { getPrisma } from "../../src/platform/database/prisma";
-import { inspectSetupPullRequest } from "../../src/server/setup-pull-request-status";
+import { inspectSetupPullRequest } from "../../src/features/workflow-provisioning/adapters/server/setup-pull-request-status";
 import {
   AppFirstWorkflowSetupGateway,
   safeWorkflowSetupFallbackReason,
-} from "../../src/server/workflow-setup-gateway-fallback";
-import { resolveWorkflowPublicApiUrl } from "../../src/server/workflow-public-api-url";
-import { isWorkflowSetupAlreadyCurrent } from "../../src/server/workflow-setup-readiness";
+} from "../../src/features/workflow-provisioning/adapters/server/workflow-setup-gateway-fallback";
+import { resolveWorkflowPublicApiUrl } from "../../src/features/workflow-provisioning/adapters/server/workflow-public-api-url";
+import { isWorkflowSetupAlreadyCurrent } from "../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness";
 import { activateConfirmedCodexNamespaceAfterWorkflowMerge } from "../../src/server/codex-rotating-workflow-activation";
 import { activateConfirmedHostedPoolBindingAfterWorkflowMerge } from "../../src/server/hosted-pool-workflow-activation";
 import { PrismaCodexRotatingSetupReadiness } from "@reviewrouter/features-provider-setup/composition";

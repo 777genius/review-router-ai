@@ -11,7 +11,7 @@ import { resolveDashboardRepositoryReadiness } from "./dashboard-repository-read
 import {
   runtimeReadySha,
   runtimeReleases,
-} from "./test-support/review-runtime-readiness-fixture";
+} from "../features/workflow-provisioning/adapters/server/test-support/review-runtime-readiness-fixture";
 
 function codexConfig(
   authMode:

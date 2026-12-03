@@ -14,14 +14,17 @@ vi.mock(
   }),
 );
 
-vi.mock("./codex-rotating-seed-script", () => ({
-  resolveCodexRotatingPublicWebUrl: () => "https://reviewrouter.org/",
-  resolveCodexRotatingSeedScriptDescriptor: () => ({
-    url: "https://reviewrouter.org/install/codex-rotating",
-    version: "composition-test",
-    sha256: "a".repeat(64),
+vi.mock(
+  "../features/workflow-provisioning/adapters/server/codex-rotating-seed-script",
+  () => ({
+    resolveCodexRotatingPublicWebUrl: () => "https://reviewrouter.org/",
+    resolveCodexRotatingSeedScriptDescriptor: () => ({
+      url: "https://reviewrouter.org/install/codex-rotating",
+      version: "composition-test",
+      sha256: "a".repeat(64),
+    }),
   }),
-}));
+);
 
 vi.mock("@reviewrouter/features-provider-setup/composition", () => ({
   issueCodexRotatingSetupCommand: mocks.issueCodexRotatingSetupCommand,

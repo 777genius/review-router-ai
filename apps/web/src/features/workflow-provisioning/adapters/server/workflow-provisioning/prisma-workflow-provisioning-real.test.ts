@@ -9,12 +9,12 @@ import type {
   AuditLogRepositoryPort,
 } from "@reviewrouter/features-audit-log";
 import { PostgresLeaseLock } from "@reviewrouter/platform-locks";
-import { WorkflowGitHubFixture } from "../../../../../packages/features/workflow-provisioning/src/tests/workflow-github-fixture";
+import { WorkflowGitHubFixture } from "../../../../../../../../packages/features/workflow-provisioning/src/tests/workflow-github-fixture";
 import { OctokitWorkflowSetupGateway } from "@reviewrouter/features-workflow-provisioning/composition";
 import { provisionReviewRouterWorkflow } from "@reviewrouter/features-workflow-provisioning";
 import { PrismaWorkflowProvisioningTarget } from "@reviewrouter/features-workflow-provisioning/composition";
 import { provisionRepositoryReviewRouterWorkflow } from "@reviewrouter/features-workflow-provisioning";
-import { assertDisposableWorkflowDatabase } from "../../../../../packages/features/workflow-provisioning/src/tests/disposable-database";
+import { assertDisposableWorkflowDatabase } from "../../../../../../../../packages/features/workflow-provisioning/src/tests/disposable-database";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -31,7 +31,7 @@ import { PrismaSupportDiagnosticsRepository } from "@reviewrouter/features-suppo
 import { PrismaWorkflowProvisioningRepository } from "@reviewrouter/features-workflow-provisioning/composition";
 import { PrismaWorkflowProvisioningStatusAuthority } from "@reviewrouter/features-workflow-provisioning/composition";
 import { PrismaWorkflowProvisioningQuery } from "@reviewrouter/features-workflow-provisioning/composition";
-import { withDrainedTargetAuthorityPools } from "../../../../../scripts/lib/quiesced-target-authority";
+import { withDrainedTargetAuthorityPools } from "../../../../../../../../scripts/lib/quiesced-target-authority";
 
 const databaseUrl = process.env.REVIEW_ROUTER_TEST_DATABASE_URL;
 const withDatabase = databaseUrl ? describe : describe.skip;
@@ -116,7 +116,7 @@ withDatabase("WorkflowProvisioning PostgreSQL concurrency and transfer", () => {
   it("migrates deterministic authority and invalidates pre-existing cross-workspace rows", async () => {
     const migration = readFileSync(
       new URL(
-        "../../../../../packages/platform/db/prisma/migrations/000090_workflow_provisioning_attempt_authority/migration.sql",
+        "../../../../../../../../packages/platform/db/prisma/migrations/000090_workflow_provisioning_attempt_authority/migration.sql",
         import.meta.url,
       ),
       "utf8",
@@ -184,7 +184,7 @@ withDatabase("WorkflowProvisioning PostgreSQL concurrency and transfer", () => {
   it("drains capture target authority pools while preserving the old writer fence before 000090", async () => {
     const guard = readFileSync(
       new URL(
-        "../../../../../packages/platform/db/prisma/migrations/000089_workflow_provisioning_writer_quiescence/migration.sql",
+        "../../../../../../../../packages/platform/db/prisma/migrations/000089_workflow_provisioning_writer_quiescence/migration.sql",
         import.meta.url,
       ),
       "utf8",

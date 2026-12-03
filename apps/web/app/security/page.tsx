@@ -22,7 +22,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@reviewrouter/ui";
-import { resolveCodexSeedScriptUrl } from "@/server/codex-seed-script-url";
+import { resolveCodexSeedScriptUrl } from "@/features/workflow-provisioning/adapters/server/codex-seed-script-url";
 import { githubSecretPermissionDocs } from "../github-app-permission-doc-links";
 import { createPublicPageMetadata } from "../seo";
 

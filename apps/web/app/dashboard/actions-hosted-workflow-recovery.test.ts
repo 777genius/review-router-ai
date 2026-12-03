@@ -54,18 +54,21 @@ const mocks = vi.hoisted(() => ({
   persistReplacement: vi.fn(),
   gatewayProvisioning: vi.fn(),
 }));
-vi.mock("../../src/server/workflow-setup-readiness", async (original) => {
-  const actual =
-    await original<
-      typeof import("../../src/server/workflow-setup-readiness")
-    >();
-  return {
-    ...actual,
-    isWorkflowSetupAlreadyCurrent: mocks.readiness.mockImplementation(
-      actual.isWorkflowSetupAlreadyCurrent,
-    ),
-  };
-});
+vi.mock(
+  "../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness",
+  async (original) => {
+    const actual =
+      await original<
+        typeof import("../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness")
+      >();
+    return {
+      ...actual,
+      isWorkflowSetupAlreadyCurrent: mocks.readiness.mockImplementation(
+        actual.isWorkflowSetupAlreadyCurrent,
+      ),
+    };
+  },
+);
 // The source-fence composition fixture stops at the Gateway authority adapter.
 // Its actual policies/registry/dispatch capabilities have their own fixtures.
 vi.mock("../../src/server/prisma-gateway-review-v2-provisioning", () => ({
@@ -247,8 +250,10 @@ const { resolveReviewRuntimeEnv: resolveSavedReviewRuntimeEnv } =
   );
 const { isWorkflowSetupAlreadyCurrent: checkWorkflowReadiness } =
   await vi.importActual<
-    typeof import("../../src/server/workflow-setup-readiness")
-  >("../../src/server/workflow-setup-readiness");
+    typeof import("../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness")
+  >(
+    "../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness",
+  );
 
 const actionRef = `777genius/review-router@${"a".repeat(40)}`;
 const commitSha = "d".repeat(40);

@@ -34,7 +34,7 @@ import {
 import {
   installedReviewRuntimeCompatibility,
   type DashboardRuntimeReleases,
-} from "./review-runtime-readiness";
+} from "../features/workflow-provisioning/adapters/server/review-runtime-readiness";
 
 /**
  * The effective configuration of each repository as the single resolver

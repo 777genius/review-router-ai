@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { qualifiedGatewayInteractionRuntimeSha } from "@reviewrouter/platform-config";
-import { conversationCapabilityFixture } from "../../../../packages/platform/config/src/tests/conversation-qualification-fixture.js";
+import { conversationCapabilityFixture } from "../../../../../../../packages/platform/config/src/tests/conversation-qualification-fixture.js";
 import {
   OctokitRepositoryWorkflowProbe,
   type RepositoryWorkflowCheck,

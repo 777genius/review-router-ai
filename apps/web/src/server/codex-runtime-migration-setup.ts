@@ -21,7 +21,7 @@ import {
 import {
   resolveCodexRotatingPublicWebUrl,
   resolveCodexRotatingSeedScriptDescriptor,
-} from "./codex-rotating-seed-script";
+} from "../features/workflow-provisioning/adapters/server/codex-rotating-seed-script";
 import {
   assertConfiguredCodexRuntimeMigrationTarget,
   createCodexRuntimeMigrationGitHub,

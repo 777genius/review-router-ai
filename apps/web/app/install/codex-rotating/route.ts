@@ -1,4 +1,4 @@
-import { readLocalRotatingInstallerSource } from "@/server/codex-rotating-seed-script";
+import { readLocalRotatingInstallerSource } from "@/features/workflow-provisioning/adapters/server/codex-rotating-seed-script";
 
 export function GET(): Response {
   return new Response(readLocalRotatingInstallerSource(), {

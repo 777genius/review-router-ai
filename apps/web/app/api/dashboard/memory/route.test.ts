@@ -10,9 +10,12 @@ vi.mock("../../../../src/server/dashboard-memory-knowledge", () => ({
   mutateDashboardMemoryKnowledge: server.mutate,
   readDashboardMemoryOperation: server.progress,
 }));
-vi.mock("../../../../src/server/codex-seed-script-url", () => ({
-  resolveReviewRouterPublicWebUrl: () => "https://reviewrouter.dev",
-}));
+vi.mock(
+  "../../../../src/features/workflow-provisioning/adapters/server/codex-seed-script-url",
+  () => ({
+    resolveReviewRouterPublicWebUrl: () => "https://reviewrouter.dev",
+  }),
+);
 import { GET, POST } from "./route";
 const input = {
   workspaceId: "workspace_1",

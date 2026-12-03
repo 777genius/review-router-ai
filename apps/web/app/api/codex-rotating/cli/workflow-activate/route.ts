@@ -11,7 +11,7 @@ import { createGitHubAppInstallationOctokit } from "../../../../../src/server/da
 import { createDashboardRateLimitPolicy } from "../../../../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits";
 import { authorizeGitHubCliRepository } from "../../../../../src/server/github-cli-repository-authorization";
 import { getPrisma } from "../../../../../src/platform/database/prisma";
-import { resolveWorkflowPublicApiUrl } from "../../../../../src/server/workflow-public-api-url";
+import { resolveWorkflowPublicApiUrl } from "../../../../../src/features/workflow-provisioning/adapters/server/workflow-public-api-url";
 
 const requestSchema = z
   .object({

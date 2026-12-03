@@ -26,9 +26,12 @@ vi.mock("../platform/database/prisma", () => ({ getPrisma: mocks.getPrisma }));
 vi.mock("./dashboard-mutations", () => ({
   assertDashboardSignedInMutationActor: mocks.actor,
 }));
-vi.mock("./codex-seed-script-url", () => ({
-  resolveReviewRouterPublicWebUrl: () => "https://reviewrouter.example.test",
-}));
+vi.mock(
+  "../features/workflow-provisioning/adapters/server/codex-seed-script-url",
+  () => ({
+    resolveReviewRouterPublicWebUrl: () => "https://reviewrouter.example.test",
+  }),
+);
 vi.mock("next-auth/jwt", () => ({ getToken: mocks.token }));
 
 import { createGitHubConnectionDependencies } from "./github-connection";
