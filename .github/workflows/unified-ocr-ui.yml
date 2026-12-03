@@ -26,6 +26,8 @@ on:
       - "!apps/web/src/features/provider-usage/adapters/outbound-http/**"
       - "!apps/web/src/features/provider-usage/application/**"
       - "!apps/web/src/features/provider-usage/interface/**"
+      # The operator usage page is not a Statistics route; it runs here like its route file.
+      - "apps/web/src/features/provider-usage/interface/components/operator-provider-usage-page.tsx"
       - "!apps/web/src/features/review-statistics/interface/components/**"
       - "!apps/web/app/api/dashboard/provider-usage/**"
       - "!apps/web/app/api/dashboard/review-statistics/**"

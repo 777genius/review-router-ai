@@ -14,6 +14,7 @@ on:
       - "apps/web/src/features/provider-usage/adapters/outbound-http/**"
       - "apps/web/src/features/provider-usage/application/**"
       - "apps/web/src/features/provider-usage/interface/**"
+      - "!apps/web/src/features/provider-usage/interface/components/operator-provider-usage-page.tsx"
       - "apps/web/src/features/review-statistics/interface/components/**"
       - "apps/web/src/composition/dashboard-workspace/dashboard-workspace-page.tsx"
       - "apps/web/app/setup/gitlab/**"

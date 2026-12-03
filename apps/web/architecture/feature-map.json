@@ -1925,6 +1925,12 @@
       "kind": "module",
       "target": "src/features/codex-oauth-rotating/adapters/server/dashboard-setup-provisioning.ts"
     },
+    "src/features/context-tools/interface/components/context-tools-page.tsx": {
+      "feature": "context-tools",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/context-tools/interface/components/context-tools-page.tsx"
+    },
     "src/features/context-tools/mcp-catalog.ts": {
       "feature": "context-tools",
       "sub": null,
@@ -1972,6 +1978,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/hosted-account-pool/adapters/server/hosted-pool-dashboard-dependencies.ts"
+    },
+    "src/features/hosted-account-pool/interface/components/hosted-pool-preview-page.tsx": {
+      "feature": "hosted-account-pool",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/hosted-account-pool/interface/components/hosted-pool-preview-page.tsx"
     },
     "src/features/marketing/interface/components/compare-page.tsx": {
       "feature": "marketing",
@@ -2069,6 +2081,12 @@
       "kind": "module",
       "target": "src/features/memory/interface/components/memory-knowledge-workspace.tsx"
     },
+    "src/features/memory/interface/components/memory-preview-page.tsx": {
+      "feature": "memory",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/memory/interface/components/memory-preview-page.tsx"
+    },
     "src/features/provider-setup/account-model-catalog-freshness.ts": {
       "feature": "account-gateway",
       "sub": null,
@@ -2111,6 +2129,12 @@
       "kind": "module",
       "target": "src/features/provider-setup/domain/daily-request-limit.ts"
     },
+    "src/features/provider-setup/interface/components/provider-setup-preview-page.tsx": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/interface/components/provider-setup-preview-page.tsx"
+    },
     "src/features/provider-setup/provider-identity.ts": {
       "feature": "provider-catalog",
       "sub": null,
@@ -2140,6 +2164,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/provider-catalog/application/setup-provider.ts"
+    },
+    "src/features/provider-usage/interface/components/operator-provider-usage-page.tsx": {
+      "feature": "provider-usage",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-usage/interface/components/operator-provider-usage-page.tsx"
     },
     "src/features/repository-scan/repository-scan-model.ts": {
       "feature": "repository",
