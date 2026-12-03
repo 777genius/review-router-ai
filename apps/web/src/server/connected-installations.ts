@@ -1,4 +1,4 @@
-import type { DashboardWorkspaceScope } from "./dashboard-mutations";
+import type { DashboardWorkspaceScope } from "../features/workspace-access/adapters/server/dashboard-mutations";
 import { getPrisma } from "../platform/database/prisma";
 
 export async function countConnectedGitHubInstallations(

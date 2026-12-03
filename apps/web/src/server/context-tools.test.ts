@@ -14,10 +14,13 @@ const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   octokit: vi.fn(),
 }));
-vi.mock("./dashboard-mutations", () => ({
-  assertDashboardWorkspaceAdminAllowed: mocks.admin,
-  createGitHubAppInstallationOctokit: mocks.octokit,
-}));
+vi.mock(
+  "../features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    assertDashboardWorkspaceAdminAllowed: mocks.admin,
+    createGitHubAppInstallationOctokit: mocks.octokit,
+  }),
+);
 vi.mock("../platform/database/prisma", () => ({
   getPrisma: () => ({
     workspaceMember: { findFirst: mocks.member },

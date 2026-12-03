@@ -79,14 +79,20 @@ vi.mock("../../../../../src/features/auth/application/auth-env", () => ({
 vi.mock("../../../../../src/features/auth/application/auth-options", () => ({
   authOptions: {},
 }));
-vi.mock("../../../../../src/server/github-user-repository-access", () => ({
-  updateRepositoryPermissionCacheFromLiveCheck: mocks.updatePermissionCache,
-}));
-vi.mock("../../../../../src/server/github-user-authorization", () => ({
-  getValidGitHubUserAccessToken: vi.fn(),
-  readGitHubUserAuthorizationAuthority: () =>
-    Promise.resolve({ appSlug: "reviewrouter-test", revision: 0 }),
-}));
+vi.mock(
+  "../../../../../src/features/workspace-access/adapters/server/github-user-repository-access",
+  () => ({
+    updateRepositoryPermissionCacheFromLiveCheck: mocks.updatePermissionCache,
+  }),
+);
+vi.mock(
+  "../../../../../src/features/workspace-access/adapters/server/github-user-authorization",
+  () => ({
+    getValidGitHubUserAccessToken: vi.fn(),
+    readGitHubUserAuthorizationAuthority: () =>
+      Promise.resolve({ appSlug: "reviewrouter-test", revision: 0 }),
+  }),
+);
 
 const prisma = {
   userExternalIdentity: {

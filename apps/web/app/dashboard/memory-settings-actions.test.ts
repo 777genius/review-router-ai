@@ -5,9 +5,12 @@ vi.mock("@reviewrouter/features-review-config", async (original) => ({
   ...(await original<typeof import("@reviewrouter/features-review-config")>()),
   saveWorkspaceMemorySettings: mocks.save,
 }));
-vi.mock("../../src/server/dashboard-mutations", () => ({
-  assertDashboardMutationAllowed: mocks.authorize,
-}));
+vi.mock(
+  "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    assertDashboardMutationAllowed: mocks.authorize,
+  }),
+);
 vi.mock("../../src/server/dashboard-provider-selections", () => ({
   dashboardProviderActor: (actor: unknown) => actor,
   dashboardReviewConfigurations: () => ({}),

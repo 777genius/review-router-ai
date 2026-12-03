@@ -5,7 +5,7 @@ import {
   repositoryPermissionAllowsDashboardMutation,
   refreshGitHubUserRepositoryAccess,
 } from "./github-user-repository-access";
-import { encryptServerToken } from "../features/auth/adapters/server/token-crypto";
+import { encryptServerToken } from "../../../auth/adapters/server/token-crypto";
 
 const env = {
   GITHUB_APP_SLUG: "reviewrouter-test",

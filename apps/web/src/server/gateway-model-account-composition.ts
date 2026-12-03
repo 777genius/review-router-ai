@@ -8,7 +8,7 @@ import {
   accountGatewayUserOwnerRef,
   accountGatewayWorkspaceOwnerRef,
 } from "./account-gateway-accounts";
-import { getDashboardSignedInActor } from "./dashboard-mutations";
+import { getDashboardSignedInActor } from "../features/workspace-access/adapters/server/dashboard-mutations";
 import { createGatewayModelAccountOptions } from "./gateway-model-account-options";
 import { productionPersonalAccounts } from "./personal-account-composition";
 import { getPrisma } from "../platform/database/prisma";

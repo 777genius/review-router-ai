@@ -250,29 +250,35 @@ vi.mock("../../src/server/dashboard-provider-selections", () => ({
 vi.mock("../../src/server/provider-list-view", () => ({
   loadProviderListView: fixtures.spies.providerList,
 }));
-vi.mock("../../src/server/dashboard-mutations", () => ({
-  createGitHubAppInstallationOctokit: async () => ({
-    request: fixtures.spies.organizationRequest,
+vi.mock(
+  "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    createGitHubAppInstallationOctokit: async () => ({
+      request: fixtures.spies.organizationRequest,
+    }),
+    getDashboardMutationStatus: async () => ({
+      signedIn: true,
+      enabled: true,
+      sourceLogin: "owner",
+      sourceAvatarUrl: null,
+    }),
+    getDashboardWorkspaceScope: identity.scope,
+    getDashboardSignedInActor: identity.actor,
+    asDashboardGitHubActor: (actor: unknown) => actor,
+    canDashboardActorMutateRepository: vi.fn(async () => false),
+    canDashboardActorConfigureRepository: vi.fn(async () => false),
+    canDashboardActorAdminWorkspace: fixtures.spies.workspaceAdmin,
   }),
-  getDashboardMutationStatus: async () => ({
-    signedIn: true,
-    enabled: true,
-    sourceLogin: "owner",
-    sourceAvatarUrl: null,
-  }),
-  getDashboardWorkspaceScope: identity.scope,
-  getDashboardSignedInActor: identity.actor,
-  asDashboardGitHubActor: (actor: unknown) => actor,
-  canDashboardActorMutateRepository: vi.fn(async () => false),
-  canDashboardActorConfigureRepository: vi.fn(async () => false),
-  canDashboardActorAdminWorkspace: fixtures.spies.workspaceAdmin,
-}));
+);
 vi.mock("../../src/server/github-app-install-url", () => ({
   getGitHubAppInstallUrl: () => null,
 }));
-vi.mock("../../src/server/github-user-repository-access", () => ({
-  listGitHubUserRepositoryAccess: fixtures.spies.discovery,
-}));
+vi.mock(
+  "../../src/features/workspace-access/adapters/server/github-user-repository-access",
+  () => ({
+    listGitHubUserRepositoryAccess: fixtures.spies.discovery,
+  }),
+);
 vi.mock("@reviewrouter/features-provider-setup/composition", () => ({
   PrismaCodexRotatingSetupReadiness: fixtures.EmptyStore,
 }));

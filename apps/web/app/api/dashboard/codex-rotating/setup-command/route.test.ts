@@ -10,10 +10,13 @@ const mocks = vi.hoisted(() => ({
   issueCodexRotatingSetupForRepository: vi.fn(),
 }));
 
-vi.mock("../../../../../src/server/dashboard-mutations", () => ({
-  assertDashboardRepositoryMutationAllowed:
-    mocks.assertDashboardRepositoryMutationAllowed,
-}));
+vi.mock(
+  "../../../../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    assertDashboardRepositoryMutationAllowed:
+      mocks.assertDashboardRepositoryMutationAllowed,
+  }),
+);
 
 vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({

@@ -23,11 +23,14 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("../../src/server/dashboard-mutations", () => ({
-  assertDashboardMutationAllowed: mocks.adminGate,
-  assertDashboardSignedInMutationActor: mocks.signedIn,
-  assertDashboardRepositoryConfigMutationAllowed: vi.fn(),
-}));
+vi.mock(
+  "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    assertDashboardMutationAllowed: mocks.adminGate,
+    assertDashboardSignedInMutationActor: mocks.signedIn,
+    assertDashboardRepositoryConfigMutationAllowed: vi.fn(),
+  }),
+);
 vi.mock(
   "../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits",
   () => ({

@@ -13,10 +13,13 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("../../../../../src/server/dashboard-mutations", () => ({
-  assertDashboardWorkspaceAdminMutationAllowed:
-    mocks.assertDashboardWorkspaceAdminMutationAllowed,
-}));
+vi.mock(
+  "../../../../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    assertDashboardWorkspaceAdminMutationAllowed:
+      mocks.assertDashboardWorkspaceAdminMutationAllowed,
+  }),
+);
 
 vi.mock("@reviewrouter/features-entitlements", () => ({
   assertWorkspaceFeatureEntitlement: mocks.assertWorkspaceFeatureEntitlement,

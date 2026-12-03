@@ -10,9 +10,12 @@ const h = vi.hoisted(() => ({
   readiness: vi.fn(),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("../../src/server/dashboard-mutations", () => ({
-  getDashboardSignedInActor: h.actor,
-}));
+vi.mock(
+  "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    getDashboardSignedInActor: h.actor,
+  }),
+);
 vi.mock("../../src/server/review-skills-composition", () => ({
   productionReviewSkills: async () => ({ listAssignmentChoices: h.operation }),
 }));

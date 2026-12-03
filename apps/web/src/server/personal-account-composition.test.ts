@@ -40,9 +40,12 @@ const h = vi.hoisted(() => ({
     fence: vi.fn(),
   },
 }));
-vi.mock("./dashboard-mutations", () => ({
-  getDashboardSignedInActor: h.actor,
-}));
+vi.mock(
+  "../features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    getDashboardSignedInActor: h.actor,
+  }),
+);
 vi.mock("../platform/database/prisma", () => ({ getPrisma: h.db }));
 vi.mock("@agent-teams/account-gateway/http", async (load) => {
   const actual =

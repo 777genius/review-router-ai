@@ -5,10 +5,13 @@ const mocks = vi.hoisted(() => ({
   installGitLabConnectProjects: vi.fn(),
 }));
 
-vi.mock("../../../../../src/server/dashboard-mutations", () => ({
-  assertDashboardWorkspaceAdminMutationAllowed:
-    mocks.assertDashboardWorkspaceAdminMutationAllowed,
-}));
+vi.mock(
+  "../../../../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    assertDashboardWorkspaceAdminMutationAllowed:
+      mocks.assertDashboardWorkspaceAdminMutationAllowed,
+  }),
+);
 
 vi.mock("../../../../../src/server/gitlab-connect", () => ({
   installGitLabConnectProjects: mocks.installGitLabConnectProjects,

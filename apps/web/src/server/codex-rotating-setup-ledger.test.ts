@@ -47,9 +47,12 @@ vi.mock("@reviewrouter/features-provider-setup/composition", () => ({
   },
 }));
 
-vi.mock("./dashboard-mutations", () => ({
-  mintFreshGitHubAppRepositorySecretWriteToken: mocks.mintSecretWriteToken,
-}));
+vi.mock(
+  "../features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    mintFreshGitHubAppRepositorySecretWriteToken: mocks.mintSecretWriteToken,
+  }),
+);
 
 import { codexRotatingSetupLedger } from "./codex-rotating-setup-ledger";
 

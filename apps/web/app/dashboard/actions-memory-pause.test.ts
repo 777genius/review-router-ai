@@ -19,17 +19,20 @@ vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("../../src/platform/database/prisma", () => ({
   getPrisma: mocks.getPrisma,
 }));
-vi.mock("../../src/server/dashboard-mutations", () => ({
-  assertDashboardMutationAllowed: mocks.authenticate,
-  asDashboardGitHubActor: vi.fn(),
-  assertDashboardRepositoryConfigMutationAllowed: vi.fn(),
-  assertDashboardRepositoryMutationAllowed: vi.fn(),
-  createGitHubAppInstallationOctokit: vi.fn(),
-  createGitHubUserOctokit: vi.fn(),
-  dashboardMutationAccessAuditMetadata: vi.fn(),
-  getDashboardSignedInActor: vi.fn(),
-  getDashboardWorkspaceScope: vi.fn(),
-}));
+vi.mock(
+  "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    assertDashboardMutationAllowed: mocks.authenticate,
+    asDashboardGitHubActor: vi.fn(),
+    assertDashboardRepositoryConfigMutationAllowed: vi.fn(),
+    assertDashboardRepositoryMutationAllowed: vi.fn(),
+    createGitHubAppInstallationOctokit: vi.fn(),
+    createGitHubUserOctokit: vi.fn(),
+    dashboardMutationAccessAuditMetadata: vi.fn(),
+    getDashboardSignedInActor: vi.fn(),
+    getDashboardWorkspaceScope: vi.fn(),
+  }),
+);
 vi.mock("@reviewrouter/features-audit-log", () => ({
   recordAuditEvent: mocks.audit,
 }));

@@ -8,7 +8,7 @@ import type {
   ReviewSkillsResponse,
   ReviewSkillsValue,
 } from "../../src/features/review-skills/contracts";
-import { getDashboardSignedInActor } from "../../src/server/dashboard-mutations";
+import { getDashboardSignedInActor } from "../../src/features/workspace-access/adapters/server/dashboard-mutations";
 import { productionReviewSkills } from "../../src/server/review-skills-composition";
 import { enrichReviewSkillsResponse } from "../../src/server/review-skills-response";
 import type { ReviewSkillsService } from "@reviewrouter/features-review-skills";

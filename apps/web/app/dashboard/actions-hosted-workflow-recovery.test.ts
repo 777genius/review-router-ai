@@ -103,13 +103,16 @@ vi.mock("@reviewrouter/features-entitlements", async (original) => ({
   assertWorkspaceFeatureEntitlement: vi.fn(),
   PrismaEntitlementRepository: class {},
 }));
-vi.mock("../../src/server/dashboard-mutations", () => ({
-  assertDashboardRepositoryMutationAllowed: async () => ({
-    actor: "fake:maintainer",
+vi.mock(
+  "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    assertDashboardRepositoryMutationAllowed: async () => ({
+      actor: "fake:maintainer",
+    }),
+    createGitHubAppInstallationOctokit: mocks.createOctokit,
+    dashboardMutationAccessAuditMetadata: () => ({}),
   }),
-  createGitHubAppInstallationOctokit: mocks.createOctokit,
-  dashboardMutationAccessAuditMetadata: () => ({}),
-}));
+);
 vi.mock(
   "../../src/server/codex-rotating-workflow-activation",
   async (original) => {

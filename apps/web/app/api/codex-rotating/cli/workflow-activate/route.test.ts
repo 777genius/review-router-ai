@@ -24,9 +24,12 @@ vi.mock(
     createCodexRotatingWriterSchemaPolicy: () => mocks.writerSchemaPolicy,
   }),
 );
-vi.mock("../../../../../src/server/dashboard-mutations", () => ({
-  createGitHubAppInstallationOctokit: mocks.createOctokit,
-}));
+vi.mock(
+  "../../../../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    createGitHubAppInstallationOctokit: mocks.createOctokit,
+  }),
+);
 vi.mock(
   "../../../../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits",
   () => ({
@@ -36,7 +39,7 @@ vi.mock(
   }),
 );
 vi.mock(
-  "../../../../../src/server/github-cli-repository-authorization",
+  "../../../../../src/features/workspace-access/adapters/server/github-cli-repository-authorization",
   () => ({ authorizeGitHubCliRepository: mocks.authorize }),
 );
 vi.mock("../../../../../src/platform/database/prisma", () => ({

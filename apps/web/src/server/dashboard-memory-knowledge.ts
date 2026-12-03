@@ -24,7 +24,7 @@ import { PrismaWorkspaceMemorySettings } from "@reviewrouter/features-review-con
 import {
   createGitHubAppInstallationOctokit,
   getDashboardSignedInActor,
-} from "./dashboard-mutations";
+} from "../features/workspace-access/adapters/server/dashboard-mutations";
 import { getPrisma } from "../platform/database/prisma";
 
 /** Every browser request obtains fresh product identity. No support-login bypass. */

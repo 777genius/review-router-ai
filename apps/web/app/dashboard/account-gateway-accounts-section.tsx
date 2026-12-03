@@ -16,7 +16,7 @@ import { PersonalConnectPanel } from "./personal-connect-panel";
 import { personalManagementApi } from "./personal-management-api";
 import { WorkspaceAccountsPanel } from "./workspace-accounts-panel";
 import { accountsCopy } from "./accounts-copy";
-import { getDashboardMutationStatus } from "../../src/server/dashboard-mutations";
+import { getDashboardMutationStatus } from "../../src/features/workspace-access/adapters/server/dashboard-mutations";
 
 function ConnectionsSection({
   description,

@@ -7,9 +7,12 @@ const mocks = vi.hoisted(() => ({
   loadRepositoryScanSnapshot: vi.fn(),
 }));
 
-vi.mock("../../../../../src/server/dashboard-mutations", () => ({
-  getDashboardWorkspaceScope: mocks.getDashboardWorkspaceScope,
-}));
+vi.mock(
+  "../../../../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    getDashboardWorkspaceScope: mocks.getDashboardWorkspaceScope,
+  }),
+);
 vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({}),
 }));

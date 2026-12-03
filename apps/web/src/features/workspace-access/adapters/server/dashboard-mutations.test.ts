@@ -82,11 +82,11 @@ vi.mock("@octokit/app", () => ({
   },
 }));
 
-vi.mock("../features/auth/application/auth-env", () => ({
+vi.mock("../../../auth/application/auth-env", () => ({
   getAuthEnvironmentStatus: () => ({ configured: true, missing: [] }),
 }));
 
-vi.mock("../features/auth/application/auth-options", () => ({
+vi.mock("../../../auth/application/auth-options", () => ({
   authOptions: {},
 }));
 
@@ -101,7 +101,7 @@ vi.mock("./github-user-authorization", () => ({
     mocks.readGitHubUserAuthorizationAuthority,
 }));
 
-vi.mock("../platform/database/prisma", () => ({
+vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: mocks.getPrisma,
 }));
 

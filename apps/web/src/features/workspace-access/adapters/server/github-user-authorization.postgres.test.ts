@@ -149,7 +149,7 @@ describe.skipIf(!adminUrl)(
         await setup.query(
           await readFile(
             new URL(
-              "../../../../packages/platform/db/prisma/migrations/000012_github_user_repository_access/migration.sql",
+              "../../../../../../../packages/platform/db/prisma/migrations/000012_github_user_repository_access/migration.sql",
               import.meta.url,
             ),
             "utf8",
@@ -161,7 +161,7 @@ describe.skipIf(!adminUrl)(
         await setup.query(
           await readFile(
             new URL(
-              "../../../../packages/platform/db/prisma/migrations/000161_github_authorization_revision/migration.sql",
+              "../../../../../../../packages/platform/db/prisma/migrations/000161_github_authorization_revision/migration.sql",
               import.meta.url,
             ),
             "utf8",
@@ -177,7 +177,7 @@ describe.skipIf(!adminUrl)(
         await setup.query(
           await readFile(
             new URL(
-              "../../../../packages/platform/db/prisma/migrations/000170_github_connection_consent/migration.sql",
+              "../../../../../../../packages/platform/db/prisma/migrations/000170_github_connection_consent/migration.sql",
               import.meta.url,
             ),
             "utf8",

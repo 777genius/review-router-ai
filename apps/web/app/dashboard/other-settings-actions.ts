@@ -7,7 +7,7 @@ import { PrismaAuditLogRepository } from "@reviewrouter/features-audit-log/compo
 import {
   assertDashboardMutationAllowed,
   dashboardMutationAccessAuditMetadata,
-} from "../../src/server/dashboard-mutations";
+} from "../../src/features/workspace-access/adapters/server/dashboard-mutations";
 import {
   dashboardProviderActor,
   dashboardProviderProfiles,

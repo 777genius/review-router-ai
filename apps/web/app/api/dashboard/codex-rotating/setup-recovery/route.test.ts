@@ -8,9 +8,12 @@ const mocks = vi.hoisted(() => ({
   recoveryConstructor: vi.fn(),
 }));
 
-vi.mock("../../../../../src/server/dashboard-mutations", () => ({
-  assertDashboardRepositoryRecoveryAllowed: mocks.authorize,
-}));
+vi.mock(
+  "../../../../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    assertDashboardRepositoryRecoveryAllowed: mocks.authorize,
+  }),
+);
 vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({ repositoryConnection: { findUnique: mocks.findUnique } }),
 }));

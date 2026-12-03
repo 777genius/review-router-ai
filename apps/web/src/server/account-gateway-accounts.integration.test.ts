@@ -775,16 +775,19 @@ test.skipIf(process.env.RR_C3_ACCOUNTS_PG_TEST !== "1")(
         { workspaceAccess: access },
       );
       vi.doMock("../platform/database/prisma", () => ({ getPrisma: () => db }));
-      vi.doMock("./dashboard-mutations", () => ({
-        getDashboardSignedInActor: async () => actor,
-        assertDashboardWorkspaceAdminAllowed: async (id: string) => {
-          await assertWorkspaceAdminAllowed(
-            { workspaceId: id, ...actor },
-            { workspaceAccess: access },
-          );
-          return actor;
-        },
-      }));
+      vi.doMock(
+        "../features/workspace-access/adapters/server/dashboard-mutations",
+        () => ({
+          getDashboardSignedInActor: async () => actor,
+          assertDashboardWorkspaceAdminAllowed: async (id: string) => {
+            await assertWorkspaceAdminAllowed(
+              { workspaceId: id, ...actor },
+              { workspaceAccess: access },
+            );
+            return actor;
+          },
+        }),
+      );
       const contextKey = "synthetic-context-key-for-personal-guard";
       vi.stubEnv(
         "REVIEW_ROUTER_ACCOUNT_GATEWAY_ACCOUNTS_CONTEXT_SECRET",
@@ -867,7 +870,9 @@ test.skipIf(process.env.RR_C3_ACCOUNTS_PG_TEST !== "1")(
         );
       } finally {
         vi.doUnmock("../platform/database/prisma");
-        vi.doUnmock("./dashboard-mutations");
+        vi.doUnmock(
+          "../features/workspace-access/adapters/server/dashboard-mutations",
+        );
         vi.unstubAllEnvs();
       }
       assert.equal(

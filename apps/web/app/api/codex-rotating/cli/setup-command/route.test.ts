@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock(
-  "../../../../../src/server/github-cli-repository-authorization",
+  "../../../../../src/features/workspace-access/adapters/server/github-cli-repository-authorization",
   () => ({
     authorizeGitHubCliRepository: mocks.authorizeGitHubCliRepository,
   }),

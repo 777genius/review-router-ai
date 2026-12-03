@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getDashboardSignedInActor } from "../../../../src/server/dashboard-mutations";
+import { getDashboardSignedInActor } from "../../../../src/features/workspace-access/adapters/server/dashboard-mutations";
 import { getPrisma } from "../../../../src/platform/database/prisma";
 import { loadProviderListView } from "../../../../src/server/provider-list-view";
 

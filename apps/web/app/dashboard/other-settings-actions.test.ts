@@ -6,10 +6,13 @@ const mocks = vi.hoisted(() => ({
   audit: vi.fn(),
   changeAccessRights: vi.fn(),
 }));
-vi.mock("../../src/server/dashboard-mutations", () => ({
-  assertDashboardMutationAllowed: mocks.authorize,
-  dashboardMutationAccessAuditMetadata: () => ({}),
-}));
+vi.mock(
+  "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    assertDashboardMutationAllowed: mocks.authorize,
+    dashboardMutationAccessAuditMetadata: () => ({}),
+  }),
+);
 vi.mock(
   "../../src/server/dashboard-provider-selections",
   async (importOriginal) => ({

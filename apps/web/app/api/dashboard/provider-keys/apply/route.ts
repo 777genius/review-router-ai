@@ -11,7 +11,7 @@ import {
 } from "@reviewrouter/features-provider-setup";
 import { requireGitHubAppPrivateKey } from "@reviewrouter/platform-config";
 import { z } from "zod";
-import { assertDashboardWorkspaceAdminMutationAllowed } from "../../../../../src/server/dashboard-mutations";
+import { assertDashboardWorkspaceAdminMutationAllowed } from "../../../../../src/features/workspace-access/adapters/server/dashboard-mutations";
 import { getPrisma } from "../../../../../src/platform/database/prisma";
 import { createProviderApiKeyServiceDependencies } from "../../../../../src/server/provider-api-keys";
 import { readBoundedRequestJson } from "../../../../../src/platform/http-guards/bounded-request-body";

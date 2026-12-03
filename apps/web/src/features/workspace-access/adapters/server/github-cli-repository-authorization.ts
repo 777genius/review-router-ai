@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { repositoryPermissionAllowsRepoManagement } from "../features/auth/adapters/server/dashboard-access-policy";
+import { repositoryPermissionAllowsRepoManagement } from "../../../auth/adapters/server/dashboard-access-policy";
 
 const githubApiBaseUrl = "https://api.github.com";
 const githubApiVersion = "2022-11-28";

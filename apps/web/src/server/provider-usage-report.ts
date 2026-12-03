@@ -5,7 +5,7 @@ import {
   validateReportQuery,
   type UsageReportQuery,
 } from "@reviewrouter/features-provider-usage";
-import { getDashboardSignedInActor } from "./dashboard-mutations";
+import { getDashboardSignedInActor } from "../features/workspace-access/adapters/server/dashboard-mutations";
 import { getPrisma } from "../platform/database/prisma";
 import {
   buildUsageReport,

@@ -4,7 +4,7 @@ import { Badge } from "@reviewrouter/ui";
 import {
   getDashboardMutationStatus,
   getDashboardWorkspaceScope,
-} from "../../../src/server/dashboard-mutations";
+} from "../../../src/features/workspace-access/adapters/server/dashboard-mutations";
 import { getPrisma } from "../../../src/platform/database/prisma";
 import { LogoMark } from "../../../src/features/site-identity/interface/components/logo-mark";
 import { createNoIndexPageMetadata } from "../../../src/features/site-identity/application/seo";

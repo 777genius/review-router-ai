@@ -1,7 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
-vi.mock("./dashboard-mutations", () => ({
-  getDashboardSignedInActor: vi.fn(),
-}));
+vi.mock(
+  "../features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    getDashboardSignedInActor: vi.fn(),
+  }),
+);
 vi.mock("../platform/database/prisma", () => ({ getPrisma: vi.fn() }));
 import { usageReportQuery } from "./provider-usage-report";
 describe("usage report request bounds", () => {

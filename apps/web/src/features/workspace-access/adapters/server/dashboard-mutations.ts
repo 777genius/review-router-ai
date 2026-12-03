@@ -9,19 +9,19 @@ import {
   repositoryPermissionAllowsCapability,
   repositoryPermissionAllowsRepoManagement,
   type DashboardRepositoryCapability,
-} from "../features/auth/adapters/server/dashboard-access-policy";
+} from "../../../auth/adapters/server/dashboard-access-policy";
 import {
   getValidGitHubUserAccessToken,
   readGitHubUserAuthorizationAuthority,
 } from "./github-user-authorization";
 import { readDashboardRepositoryPermissionFacts } from "./dashboard-repository-permission-facts";
 import { updateRepositoryPermissionCacheFromLiveCheck } from "./github-user-repository-access";
-import { getPrisma } from "../platform/database/prisma";
+import { getPrisma } from "../../../../platform/database/prisma";
 import {
   DashboardMutationRefusedError,
   repositoryAccessRefreshErrorCode,
-} from "../features/dashboard-mutations/adapters/server/dashboard-mutation-errors";
-export { repositoryAccessRefreshErrorCode } from "../features/dashboard-mutations/adapters/server/dashboard-mutation-errors";
+} from "../../../dashboard-mutations/adapters/server/dashboard-mutation-errors";
+export { repositoryAccessRefreshErrorCode } from "../../../dashboard-mutations/adapters/server/dashboard-mutation-errors";
 import {
   asDashboardGitHubActor,
   assertDashboardActorCurrent,
@@ -32,14 +32,14 @@ import {
   type DashboardMutationActor,
   type DashboardMutationAccessSource,
   type DashboardWorkspaceAdminActor,
-} from "../features/auth/adapters/server/dashboard-principal";
+} from "../../../auth/adapters/server/dashboard-principal";
 export {
   asDashboardGitHubActor,
   assertDashboardWorkspaceAdminAllowed,
   getDashboardMutationStatus,
   getDashboardSignedInActor,
   getDashboardWorkspaceScope,
-} from "../features/auth/adapters/server/dashboard-principal";
+} from "../../../auth/adapters/server/dashboard-principal";
 export type {
   DashboardMutationActor,
   DashboardMutationAccessSource,
@@ -47,7 +47,7 @@ export type {
   DashboardWorkspaceAdminActor,
   DashboardGitHubMutationActor,
   DashboardWorkspaceScope,
-} from "../features/auth/adapters/server/dashboard-principal";
+} from "../../../auth/adapters/server/dashboard-principal";
 
 type GitHubRequester = {
   request: (

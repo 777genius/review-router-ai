@@ -1,5 +1,5 @@
 import { productionReviewSkills } from "./review-skills-composition";
-import { getDashboardSignedInActor } from "./dashboard-mutations";
+import { getDashboardSignedInActor } from "../features/workspace-access/adapters/server/dashboard-mutations";
 import { ReviewSkillsError } from "@reviewrouter/features-review-skills";
 export async function loadReviewSkillsDashboard(workspaceId: string) {
   const actor = await getDashboardSignedInActor();

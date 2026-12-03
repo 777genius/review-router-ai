@@ -126,7 +126,7 @@ import {
   getDashboardSignedInActor,
   getDashboardWorkspaceScope,
   repositoryAccessRefreshErrorCode,
-} from "../../src/server/dashboard-mutations";
+} from "../../src/features/workspace-access/adapters/server/dashboard-mutations";
 import { createDashboardRateLimitPolicy } from "../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits";
 import {
   assertDashboardEntitlement,
@@ -134,7 +134,7 @@ import {
   assertRepositoryConfigMutable,
   loadDashboardRepository,
 } from "../../src/server/dashboard-repository-guards";
-import { refreshGitHubUserRepositoryAccess } from "../../src/server/github-user-repository-access";
+import { refreshGitHubUserRepositoryAccess } from "../../src/features/workspace-access/adapters/server/github-user-repository-access";
 import { getPrisma } from "../../src/platform/database/prisma";
 import { inspectSetupPullRequest } from "../../src/features/workflow-provisioning/adapters/server/setup-pull-request-status";
 import {

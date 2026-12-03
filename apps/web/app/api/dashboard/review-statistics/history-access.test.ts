@@ -2,9 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { HistoryAccessError } from "@reviewrouter/features-review-history/contracts";
 const mocks = vi.hoisted(() => ({ issues: vi.fn(), resolve: vi.fn() }));
-vi.mock("../../../../src/server/dashboard-mutations", () => ({
-  getDashboardSignedInActor: async () => ({ userId: "authorized-actor" }),
-}));
+vi.mock(
+  "../../../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    getDashboardSignedInActor: async () => ({ userId: "authorized-actor" }),
+  }),
+);
 vi.mock("../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({ marker: "test-database" }),
 }));

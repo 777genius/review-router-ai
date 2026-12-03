@@ -4,7 +4,7 @@ import {
   type HistoryFilters,
 } from "@reviewrouter/features-review-history";
 import { createReviewHistoryFeature } from "@reviewrouter/features-review-history/composition";
-import { getDashboardSignedInActor } from "./dashboard-mutations";
+import { getDashboardSignedInActor } from "../features/workspace-access/adapters/server/dashboard-mutations";
 import { getPrisma } from "../platform/database/prisma";
 
 class HistorySignInRequiredError extends Error {}

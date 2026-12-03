@@ -83,20 +83,24 @@ vi.mock("@reviewrouter/features-entitlements", async (importOriginal) => ({
   assertWorkspaceFeatureEntitlement: mocks.assertWorkspaceFeatureEntitlement,
   PrismaEntitlementRepository: class PrismaEntitlementRepository {},
 }));
-vi.mock("../../src/server/dashboard-mutations", () => ({
-  asDashboardGitHubActor: vi.fn(),
-  assertDashboardMutationAllowed: mocks.assertDashboardMutationAllowed,
-  assertDashboardRepositoryConfigMutationAllowed:
-    mocks.assertDashboardRepositoryConfigMutationAllowed,
-  assertDashboardRepositoryMutationAllowed:
-    mocks.assertDashboardRepositoryMutationAllowed,
-  createGitHubAppInstallationOctokit: mocks.createGitHubAppInstallationOctokit,
-  createGitHubUserOctokit: vi.fn(),
-  dashboardMutationAccessAuditMetadata:
-    mocks.dashboardMutationAccessAuditMetadata,
-  getDashboardSignedInActor: vi.fn(),
-  getDashboardWorkspaceScope: vi.fn(),
-}));
+vi.mock(
+  "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    asDashboardGitHubActor: vi.fn(),
+    assertDashboardMutationAllowed: mocks.assertDashboardMutationAllowed,
+    assertDashboardRepositoryConfigMutationAllowed:
+      mocks.assertDashboardRepositoryConfigMutationAllowed,
+    assertDashboardRepositoryMutationAllowed:
+      mocks.assertDashboardRepositoryMutationAllowed,
+    createGitHubAppInstallationOctokit:
+      mocks.createGitHubAppInstallationOctokit,
+    createGitHubUserOctokit: vi.fn(),
+    dashboardMutationAccessAuditMetadata:
+      mocks.dashboardMutationAccessAuditMetadata,
+    getDashboardSignedInActor: vi.fn(),
+    getDashboardWorkspaceScope: vi.fn(),
+  }),
+);
 vi.mock("../../src/platform/database/prisma", () => ({
   getPrisma: mocks.getPrisma,
 }));

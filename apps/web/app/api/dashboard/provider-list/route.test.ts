@@ -7,9 +7,12 @@ const mocks = vi.hoisted(() => ({
   load: vi.fn(),
 }));
 
-vi.mock("../../../../src/server/dashboard-mutations", () => ({
-  getDashboardSignedInActor: mocks.actor,
-}));
+vi.mock(
+  "../../../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    getDashboardSignedInActor: mocks.actor,
+  }),
+);
 vi.mock("../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({}),
 }));

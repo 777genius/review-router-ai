@@ -5,7 +5,7 @@ import {
   getDashboardMutationStatus,
   getDashboardWorkspaceScope,
   type DashboardWorkspaceScope,
-} from "../../src/server/dashboard-mutations";
+} from "../../src/features/workspace-access/adapters/server/dashboard-mutations";
 import { countConnectedGitHubInstallations } from "../../src/server/connected-installations";
 import { getGitHubAppInstallUrl } from "../../src/server/github-app-install-url";
 import { buildGitHubAppSetupNotice } from "../../src/server/github-app-setup-notice";

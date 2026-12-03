@@ -8,7 +8,7 @@ import {
 import {
   decryptServerToken,
   encryptServerToken,
-} from "../features/auth/adapters/server/token-crypto";
+} from "../../../auth/adapters/server/token-crypto";
 
 const env = {
   GITHUB_APP_CLIENT_ID: "Iv23liTestClient",

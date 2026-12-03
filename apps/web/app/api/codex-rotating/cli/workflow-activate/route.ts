@@ -7,9 +7,9 @@ import {
 } from "@reviewrouter/features-entitlements";
 import { activateConfirmedCodexNamespaceAfterWorkflowMerge } from "../../../../../src/server/codex-rotating-workflow-activation";
 import { createCodexRotatingWriterSchemaPolicy } from "../../../../../src/server/codex-rotating-writer-schema-policy-env";
-import { createGitHubAppInstallationOctokit } from "../../../../../src/server/dashboard-mutations";
+import { createGitHubAppInstallationOctokit } from "../../../../../src/features/workspace-access/adapters/server/dashboard-mutations";
 import { createDashboardRateLimitPolicy } from "../../../../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits";
-import { authorizeGitHubCliRepository } from "../../../../../src/server/github-cli-repository-authorization";
+import { authorizeGitHubCliRepository } from "../../../../../src/features/workspace-access/adapters/server/github-cli-repository-authorization";
 import { getPrisma } from "../../../../../src/platform/database/prisma";
 import { resolveWorkflowPublicApiUrl } from "../../../../../src/features/workflow-provisioning/adapters/server/workflow-public-api-url";
 

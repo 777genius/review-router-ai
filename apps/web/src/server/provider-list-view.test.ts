@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DashboardMutationActor } from "./dashboard-mutations";
+import type { DashboardMutationActor } from "../features/workspace-access/adapters/server/dashboard-mutations";
 import { loadProviderListView } from "./provider-list-view";
 
 type Workspace = Readonly<{

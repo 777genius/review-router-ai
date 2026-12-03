@@ -12,7 +12,7 @@ import {
   buildProviderListView,
   type ProviderListView,
 } from "../features/provider-setup/provider-list-model";
-import type { DashboardMutationActor } from "./dashboard-mutations";
+import type { DashboardMutationActor } from "../features/workspace-access/adapters/server/dashboard-mutations";
 import {
   dashboardProviderActor,
   dashboardProviderProfiles,

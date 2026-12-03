@@ -68,9 +68,12 @@ vi.mock("../features/auth/application/auth-env", () => ({
 vi.mock("../features/auth/application/auth-options", () => ({
   authOptions: {},
 }));
-vi.mock("./github-user-repository-access", () => ({
-  updateRepositoryPermissionCacheFromLiveCheck: h.cachePermission,
-}));
+vi.mock(
+  "../features/workspace-access/adapters/server/github-user-repository-access",
+  () => ({
+    updateRepositoryPermissionCacheFromLiveCheck: h.cachePermission,
+  }),
+);
 vi.mock("@octokit/app", () => ({
   App: class App {
     getInstallationOctokit() {

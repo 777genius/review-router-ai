@@ -8,7 +8,7 @@ import { HomeMotionObserver } from "./home-motion-observer";
 import {
   getDashboardMutationStatus,
   getDashboardWorkspaceScope,
-} from "../src/server/dashboard-mutations";
+} from "../src/features/workspace-access/adapters/server/dashboard-mutations";
 import { countConnectedGitHubInstallations } from "../src/server/connected-installations";
 import { getGitHubAppInstallUrl } from "../src/server/github-app-install-url";
 import {

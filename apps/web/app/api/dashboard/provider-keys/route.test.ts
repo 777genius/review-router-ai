@@ -17,10 +17,13 @@ vi.mock("@reviewrouter/features-entitlements", () => ({
   PrismaEntitlementRepository: class PrismaEntitlementRepository {},
 }));
 
-vi.mock("../../../../src/server/dashboard-mutations", () => ({
-  assertDashboardWorkspaceAdminAllowed:
-    mocks.assertDashboardWorkspaceAdminAllowed,
-}));
+vi.mock(
+  "../../../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    assertDashboardWorkspaceAdminAllowed:
+      mocks.assertDashboardWorkspaceAdminAllowed,
+  }),
+);
 
 vi.mock("../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({

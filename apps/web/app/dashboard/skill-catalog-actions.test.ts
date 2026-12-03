@@ -12,9 +12,12 @@ const h = vi.hoisted(() => ({
   revalidate: vi.fn(),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: h.revalidate }));
-vi.mock("../../src/server/dashboard-mutations", () => ({
-  getDashboardSignedInActor: h.actor,
-}));
+vi.mock(
+  "../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    getDashboardSignedInActor: h.actor,
+  }),
+);
 vi.mock("../../src/server/skill-catalog-composition", () => ({
   productionSkillCatalog: h.factory,
 }));

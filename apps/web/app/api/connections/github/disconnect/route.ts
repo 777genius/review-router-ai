@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { disconnectGitHubConnection } from "@reviewrouter/features-auth/github-connection";
 import { createGitHubConnectionDependencies } from "../../../../../src/server/github-connection";
-import { clearEmptyRepositoryAccessCacheForUser } from "../../../../../src/server/github-repository-permission-cache";
+import { clearEmptyRepositoryAccessCacheForUser } from "../../../../../src/features/workspace-access/adapters/server/github-repository-permission-cache";
 import {
   readGitHubConnectionMutation,
   githubConnectionFailureResponse,

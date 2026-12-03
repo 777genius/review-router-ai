@@ -34,7 +34,7 @@ import {
   assertDashboardRepositoryConfigMutationAllowed,
   assertDashboardSignedInMutationActor,
   type DashboardMutationActor,
-} from "../../src/server/dashboard-mutations";
+} from "../../src/features/workspace-access/adapters/server/dashboard-mutations";
 import {
   assertDialogSelectableCredential,
   dashboardProviderActor,
