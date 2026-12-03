@@ -1,15 +1,15 @@
 import { Badge } from "@reviewrouter/ui";
-import { GitHubAccountAvatar } from "../../src/features/site-chrome/interface/components/github-account-avatar";
-import { GitLabBetaConnectButton } from "../../src/features/source-connections/interface/components/gitlab-beta-connect-button";
+import { GitHubAccountAvatar } from "../../../site-chrome/interface/components/github-account-avatar";
+import { GitLabBetaConnectButton } from "../../../source-connections/interface/components/gitlab-beta-connect-button";
 import {
   SourceProviderLabel,
   SourceProviderLogo,
-} from "../../src/features/provider-catalog/interface/components/source-provider-logo";
-import { dashboardSectionHref } from "../../src/features/dashboard-navigation/application/dashboard-section";
-import { formatAccountTypeLabel } from "./dashboard-copy";
-import { latestInstallationPerAccount } from "../../src/features/source-connections/adapters/server/dashboard-workspace-model";
-import { RepositoryScanRequestForm } from "../../src/features/repository/interface/components/repository-scan-status";
-import type { repositoryScanKey } from "../../src/features/repository/adapters/outbound-http/repository-scan-api";
+} from "../../../provider-catalog/interface/components/source-provider-logo";
+import { dashboardSectionHref } from "../../../dashboard-navigation/application/dashboard-section";
+import { formatAccountTypeLabel } from "../../../../../app/dashboard/dashboard-copy";
+import { latestInstallationPerAccount } from "../../../source-connections/adapters/server/dashboard-workspace-model";
+import { RepositoryScanRequestForm } from "../../../repository/interface/components/repository-scan-status";
+import type { repositoryScanKey } from "../../../repository/adapters/outbound-http/repository-scan-api";
 
 export type WorkspaceSourceInstallation = {
   readonly accountLogin: string;

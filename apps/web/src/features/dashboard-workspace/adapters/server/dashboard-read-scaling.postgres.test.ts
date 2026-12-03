@@ -4,11 +4,11 @@ import { PrismaRepositoryHealthRepository } from "@reviewrouter/features-repo-he
 import { PrismaSupportDiagnosticsRepository } from "@reviewrouter/features-support-diagnostics";
 import { PrismaReviewPolicyHeadReader } from "@reviewrouter/features-review-config/composition";
 import { createPrismaClient } from "@reviewrouter/platform-db";
-import { createMigratedTestDatabase } from "../../../../packages/platform/db/src/postgres-test-fixture";
+import { createMigratedTestDatabase } from "../../../../../../../packages/platform/db/src/postgres-test-fixture";
 import {
   createObservedPrismaClient,
   type ObservedPostgresQuery,
-} from "../../../../packages/platform/db/src/postgres-query-observer";
+} from "../../../../../../../packages/platform/db/src/postgres-query-observer";
 
 const adminUrl = process.env.RELIABILITY_TEST_POSTGRES_ADMIN_URL;
 

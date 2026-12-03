@@ -1,11 +1,11 @@
-import type { getDashboardWorkspaceScope } from "../features/workspace-access/adapters/server/dashboard-mutations";
+import type { getDashboardWorkspaceScope } from "../../../workspace-access/adapters/server/dashboard-mutations";
 import type { Prisma } from "@prisma/client";
-import { getPrisma } from "../platform/database/prisma";
-import type { DashboardRepositoryAccessScope } from "../features/repository/adapters/server/dashboard-repository-access";
+import { getPrisma } from "../../../../platform/database/prisma";
+import type { DashboardRepositoryAccessScope } from "../../../repository/adapters/server/dashboard-repository-access";
 import {
   filterVisibleDashboardWorkspaces,
   type DashboardWorkspaceSummary,
-} from "../features/source-connections/adapters/server/dashboard-workspace-model";
+} from "../../../source-connections/adapters/server/dashboard-workspace-model";
 
 /**
  * Owner-scoped read projection; never fetches an unselected repository through

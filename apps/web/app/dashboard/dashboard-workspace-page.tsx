@@ -115,7 +115,7 @@ import { getPrisma } from "../../src/platform/database/prisma";
 import {
   loadDashboardBaseShellData,
   loadDashboardShellData,
-} from "../../src/server/dashboard-shell-data";
+} from "../../src/features/dashboard-workspace/adapters/server/dashboard-shell-data";
 import { type DashboardRepositoryAccessScope } from "../../src/features/repository/adapters/server/dashboard-repository-access";
 export { listDashboardRepositoryAccess } from "../../src/features/repository/adapters/server/dashboard-repository-access";
 import { loadOrganizationSecretPolicy } from "../../src/features/source-connections/adapters/server/dashboard-organization-secret-policy-github";
@@ -220,7 +220,7 @@ import { MemorySettings } from "../../src/features/memory/interface/components/m
 import { memoryDashboardPublicError } from "../../src/features/memory/adapters/memory-dashboard-controller";
 import { DashboardActionForm } from "../../src/features/dashboard-mutations/interface/components/dashboard-action-form";
 import { repositorySourceUrl } from "../../src/features/repository/application/repository-source-url";
-import { WorkspaceSourceConnectionPanel } from "./workspace-source-connection";
+import { WorkspaceSourceConnectionPanel } from "../../src/features/dashboard-workspace/interface/components/workspace-source-connection";
 import { RepositoryScanStatus } from "../../src/features/repository/interface/components/repository-scan-status";
 import { repositoryScanKey } from "../../src/features/repository/adapters/outbound-http/repository-scan-api";
 import { loadRepositoryScanSnapshot } from "../../src/features/repository/adapters/server/repository-scan";

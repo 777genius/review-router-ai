@@ -3,12 +3,12 @@ import {
   getDashboardMutationStatus,
   getDashboardSignedInActor,
   getDashboardWorkspaceScope,
-} from "../features/workspace-access/adapters/server/dashboard-mutations";
+} from "../../../workspace-access/adapters/server/dashboard-mutations";
 import {
   listDashboardRepositoryAccess,
   dashboardRepositoryVisibilityChanged,
   normalizeRequestedRepositoryFullName,
-} from "../features/repository/adapters/server/dashboard-repository-access";
+} from "../../../repository/adapters/server/dashboard-repository-access";
 import { loadDashboardWorkspaceSummaries } from "./dashboard-workspace-summaries";
 
 const loadDashboardIdentity = cache(async () => {

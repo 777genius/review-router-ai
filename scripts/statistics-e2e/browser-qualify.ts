@@ -242,8 +242,8 @@ if (isHistory || scenario === "followthrough")
 if (scenario === "followthrough")
   sourceFiles.push(
     "scripts/statistics-e2e/reliability-scenario.ts",
-    "apps/web/src/server/dashboard-shell-data.ts",
-    "apps/web/src/server/dashboard-workspace-summaries.ts",
+    "apps/web/src/features/dashboard-workspace/adapters/server/dashboard-shell-data.ts",
+    "apps/web/src/features/dashboard-workspace/adapters/server/dashboard-workspace-summaries.ts",
     "apps/web/src/features/source-connections/interface/components/setup/gitlab/gitlab-connect-wizard.tsx",
     "scripts/statistics-e2e/followthrough-scenario.ts",
     "apps/web/app/dashboard/provider-usage-view.tsx",
