@@ -205,6 +205,13 @@ describe.skipIf(process.env.REVIEW_ROUTER_RUN_LOCKED_PROVIDER_PG17 !== "1")(
         ),
       ).toBe("4");
       expect(setupTableOwners()).toBe(originalSetupOwners);
+      // Checkout additions belong to the disposable administrator. This runtime
+      // reader needs SELECT plus UPDATE for the scheduling FOR SHARE fence.
+      pg.query(
+        database,
+        'GRANT SELECT, UPDATE ON "ReviewSchedulingPause" TO reviewrouter',
+        "postgres",
+      );
       pg.query(database, "ALTER ROLE reviewrouter LOGIN", "postgres");
       reader = client("provider-root-reader");
       writer = client("provider-root-writer");
@@ -555,7 +562,10 @@ describe.skipIf(process.env.REVIEW_ROUTER_RUN_LOCKED_PROVIDER_PG17 !== "1")(
           expect(blocked).toBe(true);
           releaseActive();
           expect(await activeReading).toBeNull();
-          expect(await preleaseOutcome).toHaveProperty("lease");
+          const outcome = await preleaseOutcome;
+          if (outcome && typeof outcome === "object" && "error" in outcome)
+            throw outcome.error;
+          expect(outcome).toHaveProperty("lease");
           const persisted =
             await observer.codexOAuthProviderInstance.findUniqueOrThrow({
               where: { id: "runtime-row" },
