@@ -20,10 +20,6 @@ import {
   setupProviderForGatewayProfile,
   type AccountProfileView,
 } from "../../../provider-catalog/public";
-import {
-  CredentialImportFields,
-  validCredentialImportText,
-} from "./credential-import-fields";
 
 import {
   AccountLimitsLine,
@@ -60,11 +56,6 @@ import {
 } from "@tanstack/react-query";
 import { Button, Dialog, SelectField } from "@reviewrouter/ui";
 import { ApiKeyStorageChoice } from "../../../provider-catalog/ui";
-import {
-  AccountMenuItem,
-  accountMenuItemClass,
-  useAccountMenuReturnFocus,
-} from "./account-actions-menu";
 import { Copy, ExternalLink, Plus, RefreshCw } from "lucide-react";
 import { useCurrentGatewayModelAccountsCache } from "./gateway-model-account-options";
 import {
@@ -120,6 +111,15 @@ import type {
   AccountsPage,
   AccountsResult,
 } from "../../application/account-views";
+import {
+  AccountMenuItem,
+  accountMenuItemClass,
+  useAccountMenuReturnFocus,
+} from "../../features/lifecycle/ui";
+import {
+  CredentialImportFields,
+  validCredentialImportText,
+} from "../../features/native/ui";
 
 export type AccountGatewayManagementApi = Pick<
   typeof defaultManagementApi,

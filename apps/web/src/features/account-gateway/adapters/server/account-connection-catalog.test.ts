@@ -8,8 +8,8 @@ import {
 import {
   configuredSubscriptionProfiles,
   connectionProfiles,
-  operationCompletion,
 } from "./account-connection-catalog";
+import { operationCompletion } from "../../application/operation-completion";
 
 const profileId = "glm-coding-global-responses-apikey-v1";
 const capability = {

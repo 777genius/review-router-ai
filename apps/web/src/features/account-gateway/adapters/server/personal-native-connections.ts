@@ -27,13 +27,13 @@ import { accountGatewayUserOwnerRef } from "./account-gateway-accounts";
 import {
   nativeConnectionMethodView,
   nativeCredentialView,
-  type AccountNativeConnectionIntent,
 } from "../../features/native/server";
 import type {
   AccountOperationView,
   AccountOAuthBeginView,
   AccountView,
 } from "../../application/account-views";
+import { type AccountNativeConnectionIntent } from "../../features/native/public";
 
 type NativeControl = Pick<
   ConsumerControlClient,

@@ -6,8 +6,8 @@ import {
 } from "../../../../../provider-catalog/public";
 import { z } from "zod";
 import { secretSubmission } from "@agent-teams/account-gateway/http";
-import { operationCompletion } from "../../../../adapters/server/account-connection-catalog";
 import type { AccountOAuthCompletion } from "../../../../public";
+import { operationCompletion } from "../../../../public";
 
 // Explicit v1/v2 compatibility only. V3 sends bounded opaque inputs to native.
 const uuid = z

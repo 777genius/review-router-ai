@@ -12,12 +12,7 @@ import {
   CredentialImportFields,
   credentialImportLabels,
   validCredentialImportText,
-} from "../../../../interface/components/credential-import-fields";
-import {
-  AccountMenuItem,
-  accountMenuItemClass,
-  useAccountMenuReturnFocus,
-} from "../../../../interface/components/account-actions-menu";
+} from "./credential-import-fields";
 import {
   suggestedAccountLabel,
   oauthCompletionPresentation,
@@ -27,6 +22,11 @@ import {
   type AccountOAuthReconnectIntent,
   type AccountView,
 } from "../../../../public";
+import {
+  AccountMenuItem,
+  accountMenuItemClass,
+  useAccountMenuReturnFocus,
+} from "../../../lifecycle/ui";
 
 export type OAuthFormIntent =
   | Omit<AccountOAuthIntent, "nonce">

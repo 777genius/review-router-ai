@@ -14,7 +14,7 @@ import {
   AccountMenuItem,
   accountMenuItemClass,
   useAccountMenuReturnFocus,
-} from "../../../../interface/components/account-actions-menu";
+} from "./account-actions-menu";
 import { AccountUsageWarning } from "../../../../../account-metadata/ui";
 import type { AccountView, AccountsResult } from "../../../../public";
 import { accountsCopy } from "../../../../public";

@@ -10,8 +10,11 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 import { Button, Dialog, SelectField } from "@reviewrouter/ui";
 import { AccountsAddDialog } from "./accounts-add-dialog";
-import { AccountActionsMenu, AccountMenuItem } from "./account-actions-menu";
-import { CredentialImportFields } from "./credential-import-fields";
+import {
+  AccountActionsMenu,
+  AccountMenuItem,
+} from "../../features/lifecycle/ui";
+import { CredentialImportFields } from "../../features/native/ui";
 
 afterEach(cleanup);
 

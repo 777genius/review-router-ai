@@ -3,11 +3,11 @@ import { QueryClient } from "@tanstack/react-query";
 import {
   ACCOUNT_LIMITS_AUTO_REFRESH_COOLDOWN_MS,
   accountLimitsKey,
-  accountLimitsRefreshOptions,
   claimAccountLimitsAutoRefresh,
   extractAccountLimits,
   hasNewerObservation,
 } from "./account-limits-query";
+import { accountLimitsRefreshOptions } from "../interface/state/account-limits-options";
 import {
   AccountDiagnosisError,
   type AccountDiagnosis,

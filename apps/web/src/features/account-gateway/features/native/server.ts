@@ -11,7 +11,6 @@ export {
   createNativeConnectionAdapter,
   snapshotNativeConnectionRequest,
 } from "./adapters/server/native-connection-adapter";
-export type { AccountNativeConnectionIntent } from "./adapters/server/native-connection-adapter";
 export {
   createNativeConnectionConsumerControlClient,
   createNativeConnectionManagementClient,
@@ -19,5 +18,6 @@ export {
 export {
   accountCredentialView,
   nativeConnectionMethodView,
+  nativeConnectionProfileView,
   nativeCredentialView,
 } from "./adapters/server/native-connection-view";

@@ -31,12 +31,6 @@ import {
   type InfiniteData,
 } from "@tanstack/react-query";
 import { Button, Dialog } from "@reviewrouter/ui";
-import {
-  AccountActionsMenu,
-  AccountMenuItem,
-  accountMenuItemClass,
-  useAccountMenuReturnFocus,
-} from "./account-actions-menu";
 import { AccountIdentity } from "./account-identity";
 import { AccountOwner, connectionOwnerKind } from "./account-owner";
 import { AccountUsageLine } from "../../../account-metadata/ui";
@@ -61,6 +55,12 @@ import {
   useGatewayModelAccountsQueryClient,
   type GatewayModelAccountsApi,
 } from "./gateway-model-account-options";
+import {
+  AccountActionsMenu,
+  AccountMenuItem,
+  accountMenuItemClass,
+  useAccountMenuReturnFocus,
+} from "../../features/lifecycle/ui";
 
 type DetachRequest = { bindingId: string; expectedBindingRevision: number };
 type DetachSelection = {

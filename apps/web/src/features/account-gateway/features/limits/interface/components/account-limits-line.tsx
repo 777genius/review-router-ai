@@ -13,13 +13,15 @@ import { Button } from "@reviewrouter/ui";
 import { RefreshCw } from "lucide-react";
 import { ACCOUNT_LIMITS_OBSERVATION_TTL_MS } from "@reviewrouter/features-provider-accounts/account-limits";
 import {
-  accountLimitsOptions,
   accountLimitsKey,
-  accountLimitsRefreshOptions,
   claimAccountLimitsAutoRefresh,
   releaseAccountLimits,
   removeAccountLimits,
 } from "../../application/account-limits-query";
+import {
+  accountLimitsOptions,
+  accountLimitsRefreshOptions,
+} from "../state/account-limits-options";
 import type {
   AccountLimitsRefresh,
   AccountLimitsRequest,

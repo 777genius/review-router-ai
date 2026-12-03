@@ -13,9 +13,9 @@ import {
   nativeConnectionMethodAllowed,
   nativeConnectionInputsAllowed,
   snapshotNativeConnectionInputs,
-  type NativeConnectionSelection,
   type AccountProfileView,
 } from "../../../../../provider-catalog/public";
+import type { AccountNativeConnectionIntent } from "../../application/native-connection-intent";
 
 import type {
   AccountOperationView,
@@ -23,16 +23,6 @@ import type {
   AccountsResult,
 } from "../../../../public";
 
-export type AccountNativeConnectionIntent = {
-  nonce: string;
-  connection: NativeConnectionSelection;
-  label?: string;
-  existing?: {
-    connectionId: string;
-    gatewayRevision: number;
-    mirrorRevision: number;
-  };
-};
 const nonceSchema = z.string().uuid();
 const intentSchema = z.strictObject({
   nonce: nonceSchema,

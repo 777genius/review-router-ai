@@ -38,4 +38,5 @@ export {
   canonicalMimoBaseURL,
   suggestedAccountLabel,
 } from "./application/connection-options";
+export { operationCompletion } from "./application/operation-completion";
 export { personalAccountOriginText } from "./application/personal-accounts";

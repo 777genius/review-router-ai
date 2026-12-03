@@ -8,7 +8,7 @@ import {
   subscriptionProfileProviders,
   type AccountProfileView,
 } from "../../../provider-catalog/public";
-import { nativeConnectionProfileView } from "../../features/native/adapters/server/native-connection-view";
+import { nativeConnectionProfileView } from "../../features/native/server";
 import * as c from "@agent-teams/account-gateway/contracts";
 import { GatewayError } from "@agent-teams/account-gateway/http";
 export { subscriptionProfileProviders } from "../../../provider-catalog/public";
@@ -324,21 +324,4 @@ export function connectionView(
   wire: c.ProviderConnectionCapability,
 ): NonNullable<AccountProfileView["connection"]> {
   return connectionViewFor(legacyCapability(wire));
-}
-export function operationCompletion(
-  profile: Pick<AccountProfileView, "id" | "label" | "connection" | "provider">,
-) {
-  const grok = profile.id === "grok-subscription-responses-oauth-v1";
-  const inputKind =
-    profile.connection?.completionInputKind ??
-    (grok || profile.id === "anthropic-claude-oauth-messages-v1"
-      ? "authorization_code"
-      : profile.id === "openai-codex-oauth-responses-v1"
-        ? "callback_url"
-        : "none");
-  return {
-    providerLabel: profile.label,
-    providerId: accountProviderIdentity(profile) ?? (grok ? "grok" : undefined),
-    inputKind,
-  };
 }

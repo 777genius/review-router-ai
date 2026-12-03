@@ -1,3 +1,9 @@
+export {
+  AccountActionsMenu,
+  AccountMenuItem,
+  accountMenuItemClass,
+  useAccountMenuReturnFocus,
+} from "./interface/components/account-actions-menu";
 export { AccountLifecycleControls } from "./interface/components/account-lifecycle-controls";
 export {
   OwnConnectionIdsContext,

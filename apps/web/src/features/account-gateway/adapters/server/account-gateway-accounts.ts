@@ -84,12 +84,12 @@ import {
 import {
   connectionProfiles,
   configuredSubscriptionProfiles,
-  operationCompletion,
 } from "./account-connection-catalog";
 import {
   accountLimitsReader,
   accountLimitsRefresher,
 } from "./account-limits-composition";
+import { operationCompletion } from "../../application/operation-completion";
 
 // This module is imported at runtime only by RSC/server actions. Client imports are type-only.
 type Authority = { workspaceId: string; actor: WorkspaceAccountActor };

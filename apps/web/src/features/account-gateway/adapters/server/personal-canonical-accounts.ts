@@ -11,7 +11,6 @@ import {
   oauthCompletionMatchesProfile,
   accountCredentialView,
   snapshotNativeConnectionRequest,
-  type AccountNativeConnectionIntent,
 } from "../../features/native/server";
 import { createPersonalNativeConnections } from "./personal-native-connections";
 import type { AccountInventoryRead } from "./account-inventory-enrichment";
@@ -20,7 +19,6 @@ import {
   snapshotNativeConnectionInputs,
   connectionMethodAllowed,
 } from "../../../provider-catalog/public";
-import { operationCompletion } from "./account-connection-catalog";
 import { secretSubmission } from "@agent-teams/account-gateway/http";
 import {
   lifecycleProjection,
@@ -54,6 +52,8 @@ import type {
   AccountsPage,
   AccountsResult,
 } from "../../application/account-views";
+import { operationCompletion } from "../../application/operation-completion";
+import { type AccountNativeConnectionIntent } from "../../features/native/public";
 
 const revision = z.number().int().min(1).max(2147483646);
 const label = z

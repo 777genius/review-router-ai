@@ -53,7 +53,6 @@ import type {
   AccountsResult,
   AccountView,
 } from "../../application/account-views";
-import { AccountActionsMenu } from "./account-actions-menu";
 import { AccountStatusLine } from "./account-status-icon";
 
 import { AccountOwner } from "./account-owner";
@@ -73,6 +72,7 @@ import {
   type PersonalRevokeRequest,
   type PersonalSource,
 } from "../../application/personal-accounts";
+import { AccountActionsMenu } from "../../features/lifecycle/ui";
 
 const keys = {
   sources: (scope: string) => ["personal-accounts", scope, "sources"] as const,

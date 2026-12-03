@@ -509,9 +509,9 @@
     },
     "app/dashboard/account-actions-menu.tsx": {
       "feature": "account-gateway",
-      "sub": null,
+      "sub": "lifecycle",
       "kind": "module",
-      "target": "src/features/account-gateway/interface/components/account-actions-menu.tsx"
+      "target": "src/features/account-gateway/features/lifecycle/interface/components/account-actions-menu.tsx"
     },
     "app/dashboard/account-connect-target.tsx": {
       "feature": "account-gateway",
@@ -683,9 +683,9 @@
     },
     "app/dashboard/credential-import-fields.tsx": {
       "feature": "account-gateway",
-      "sub": null,
+      "sub": "native",
       "kind": "module",
-      "target": "src/features/account-gateway/interface/components/credential-import-fields.tsx"
+      "target": "src/features/account-gateway/features/native/interface/components/credential-import-fields.tsx"
     },
     "app/dashboard/dashboard-action-form-readers.ts": {
       "feature": "dashboard-mutations",
@@ -3850,9 +3850,9 @@
     },
     "app/dashboard/credential-import-fields.test.tsx": {
       "feature": "account-gateway",
-      "sub": null,
+      "sub": "native",
       "kind": "test",
-      "target": "src/features/account-gateway/interface/components/credential-import-fields.test.tsx",
+      "target": "src/features/account-gateway/features/native/interface/components/credential-import-fields.test.tsx",
       "testHow": "stem"
     },
     "app/dashboard/dashboard-action-form-readers.test.ts": {
@@ -5938,6 +5938,30 @@
       "sub": "limits",
       "kind": "module",
       "target": "src/features/account-gateway/features/limits/application/account-limits-request.ts"
+    },
+    "src/features/account-gateway/application/operation-completion.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/application/operation-completion.ts"
+    },
+    "src/features/account-gateway/features/native/application/native-connection-intent.ts": {
+      "feature": "account-gateway",
+      "sub": "native",
+      "kind": "module",
+      "target": "src/features/account-gateway/features/native/application/native-connection-intent.ts"
+    },
+    "src/features/account-gateway/features/native/public.ts": {
+      "feature": "account-gateway",
+      "sub": "native",
+      "kind": "module",
+      "target": "src/features/account-gateway/features/native/public.ts"
+    },
+    "src/features/account-gateway/features/limits/interface/state/account-limits-options.ts": {
+      "feature": "account-gateway",
+      "sub": "limits",
+      "kind": "module",
+      "target": "src/features/account-gateway/features/limits/interface/state/account-limits-options.ts"
     }
   }
 }

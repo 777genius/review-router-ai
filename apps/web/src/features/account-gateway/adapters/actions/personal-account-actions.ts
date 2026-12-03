@@ -3,7 +3,7 @@
 import { productionPersonalAccounts } from "../server/personal-account-composition";
 import { ProviderAccountError } from "@reviewrouter/features-provider-accounts";
 import { ZodError } from "zod";
-import type { AccountNativeConnectionIntent } from "../../features/native/server";
+import type { AccountNativeConnectionIntent } from "../../features/native/public";
 import { snapshotNativeConnectionInputs } from "../../../provider-catalog/public";
 
 import type {

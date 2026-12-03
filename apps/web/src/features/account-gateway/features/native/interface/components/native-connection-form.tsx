@@ -2,12 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { Button, Dialog, SelectField } from "@reviewrouter/ui";
-import {
-  AccountMenuItem,
-  accountMenuItemClass,
-  useAccountMenuReturnFocus,
-} from "../../../../interface/components/account-actions-menu";
-import type { AccountNativeConnectionIntent } from "../../adapters/server/native-connection-adapter";
+import type { AccountNativeConnectionIntent } from "../../application/native-connection-intent";
 import {
   nativeConnectionFields,
   nativeConnectionInputsAllowed,
@@ -18,6 +13,11 @@ import {
   type AccountProfileView,
 } from "../../../../../provider-catalog/public";
 import { suggestedAccountLabel, type AccountView } from "../../../../public";
+import {
+  AccountMenuItem,
+  accountMenuItemClass,
+  useAccountMenuReturnFocus,
+} from "../../../lifecycle/ui";
 
 export type NativeConnectionSubmission = {
   intent: Omit<AccountNativeConnectionIntent, "nonce">;
