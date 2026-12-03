@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { createNoIndexPageMetadata } from "../../../../src/features/site-identity/public";
 import type { ComponentProps } from "react";
-import { ContextToolsPage } from "../../../../src/features/context-tools/interface/components/context-tools-page";
+import { ContextToolsPage } from "../../../../src/features/context-tools/server";
 
 export const dynamic = "force-dynamic";
 

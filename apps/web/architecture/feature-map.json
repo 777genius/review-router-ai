@@ -5638,6 +5638,18 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/marketing/ui.ts"
+    },
+    "src/features/context-tools/server.ts": {
+      "feature": "context-tools",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/context-tools/server.ts"
+    },
+    "src/features/context-tools/ui.ts": {
+      "feature": "context-tools",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/context-tools/ui.ts"
     }
   }
 }

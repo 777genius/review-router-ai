@@ -21,7 +21,7 @@ vi.mock(
   }),
 );
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-import { ContextToolsPage } from "../../../../src/features/context-tools/interface/components/context-tools-page";
+import { ContextToolsPage } from "../../../../src/features/context-tools/server";
 
 afterEach(() => {
   cleanup();

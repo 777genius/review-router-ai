@@ -214,12 +214,6 @@
     {
       "rule": "fms/deep-import",
       "from": "app",
-      "to": "context-tools",
-      "count": 4
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "app",
       "to": "dashboard-shell",
       "count": 1
     },
@@ -274,12 +268,6 @@
     {
       "rule": "fms/deep-import",
       "from": "codex-oauth-rotating",
-      "to": "context-tools",
-      "count": 2
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "codex-oauth-rotating",
       "to": "dashboard-mutations",
       "count": 1
     },
@@ -323,12 +311,6 @@
       "rule": "fms/deep-import",
       "from": "composition",
       "to": "codex-oauth-rotating",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "composition",
-      "to": "context-tools",
       "count": 1
     },
     {
@@ -478,12 +460,6 @@
     {
       "rule": "fms/deep-import",
       "from": "provider-setup",
-      "to": "context-tools",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "provider-setup",
       "to": "dashboard-navigation",
       "count": 4
     },
@@ -503,12 +479,6 @@
       "rule": "fms/deep-import",
       "from": "provider-usage",
       "to": "dashboard-navigation",
-      "count": 1
-    },
-    {
-      "rule": "fms/deep-import",
-      "from": "repository",
-      "to": "context-tools",
       "count": 1
     },
     {
@@ -694,12 +664,6 @@
     {
       "rule": "fms/layer-direction",
       "from": "codex-oauth-rotating",
-      "to": "context-tools",
-      "count": 2
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "codex-oauth-rotating",
       "to": "dashboard-navigation",
       "count": 2
     },
@@ -802,12 +766,6 @@
     {
       "rule": "fms/layer-direction",
       "from": "provider-setup",
-      "to": "context-tools",
-      "count": 1
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "provider-setup",
       "to": "dashboard-navigation",
       "count": 4
     },
@@ -846,12 +804,6 @@
       "from": "repository",
       "to": "codex-oauth-rotating",
       "count": 3
-    },
-    {
-      "rule": "fms/layer-direction",
-      "from": "repository",
-      "to": "context-tools",
-      "count": 1
     },
     {
       "rule": "fms/layer-direction",

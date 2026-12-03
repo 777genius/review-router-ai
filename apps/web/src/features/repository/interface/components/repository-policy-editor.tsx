@@ -19,7 +19,7 @@ import {
   saveRepositoryReviewConfigClientAction,
   saveWorkspaceReviewConfigClientAction,
 } from "../../../provider-setup/adapters/actions/review-config-actions";
-import { ContextToolsSelectionField } from "../../../context-tools/interface/components/context-tools-selection-field";
+import { ContextToolsSelectionField } from "../../../context-tools/ui";
 import { dashboardErrorText } from "../../../dashboard-mutations/public";
 import { repositoryPolicyFormFields } from "../../../dashboard-mutations/public";
 

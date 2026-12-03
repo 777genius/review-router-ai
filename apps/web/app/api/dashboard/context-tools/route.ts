@@ -1,7 +1,7 @@
 import {
   handleContextToolsGet,
   handleContextToolsPost,
-} from "../../../../src/features/context-tools/adapters/inbound-http/context-tools-route";
+} from "../../../../src/features/context-tools/server";
 
 export const dynamic = "force-dynamic";
 

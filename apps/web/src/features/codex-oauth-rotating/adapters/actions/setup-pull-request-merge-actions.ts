@@ -8,7 +8,7 @@ import {
   supportsInstalledGatewayReviewConfirmation,
 } from "@reviewrouter/features-workflow-provisioning/composition";
 import { providerApiConfigurationMode } from "@reviewrouter/features-review-config";
-import { contextToolsWorkflowSecrets } from "../../../context-tools/adapters/server/context-tools";
+import { contextToolsWorkflowSecrets } from "../../../context-tools/server";
 import { recordAuditEvent } from "@reviewrouter/features-audit-log";
 import { PrismaAuditLogRepository } from "@reviewrouter/features-audit-log/composition";
 import type { PrismaClient } from "@reviewrouter/platform-db";

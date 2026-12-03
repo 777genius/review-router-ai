@@ -15,7 +15,7 @@ import {
   reviewRouterWorkflowContract,
 } from "@reviewrouter/features-workflow-provisioning";
 import { providerApiConfigurationMode } from "@reviewrouter/features-review-config";
-import { contextToolsWorkflowSecrets } from "../../../context-tools/adapters/server/context-tools";
+import { contextToolsWorkflowSecrets } from "../../../context-tools/server";
 import { revalidatePath } from "next/cache";
 import { recordAuditEvent } from "@reviewrouter/features-audit-log";
 import { PrismaAuditLogRepository } from "@reviewrouter/features-audit-log/composition";

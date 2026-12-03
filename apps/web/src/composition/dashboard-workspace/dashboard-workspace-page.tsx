@@ -19,7 +19,7 @@ import { ReviewStatisticsSection } from "../../features/review-statistics/interf
 import { ReviewHistorySection } from "../../features/review-history/interface/components/review-history-section";
 import { ReviewSkillsSection } from "../../features/review-skills/interface/components/review-skills-section";
 import { RepositorySkillsDialog } from "../../features/review-skills/interface/components/repository-skills-dialog";
-import { listDashboardContextConnections } from "../../features/context-tools/adapters/server/context-tools";
+import { listDashboardContextConnections } from "../../features/context-tools/server";
 import type { ContextConnectionMetadata } from "@reviewrouter/features-review-context-tools";
 import { loadProviderUsage } from "../../features/provider-usage/adapters/server/provider-usage-report";
 import { ProviderUsageView } from "../../features/provider-usage/interface/components/provider-usage-view";
