@@ -135,7 +135,8 @@ describe("dashboard rotating namespace activation contract", () => {
       ),
       "utf8",
     );
-    // The served CLI route binds POST to exactly this handler.
+    // The served CLI route binds POST to exactly this handler, which the
+    // feature's server surface re-exports from the handler module.
     const cliRoute = readFileSync(
       new URL(
         "../../../../../app/api/codex-rotating/cli/workflow-activate/route.ts",
@@ -144,7 +145,14 @@ describe("dashboard rotating namespace activation contract", () => {
       "utf8",
     );
     expect(cliRoute).toMatch(
-      /^import \{ handleCliWorkflowActivatePost \} from "[./]+\/src\/features\/codex-oauth-rotating\/adapters\/inbound-http\/cli-workflow-activate-route";$/mu,
+      /^import \{ handleCliWorkflowActivatePost \} from "[./]+\/src\/features\/codex-oauth-rotating\/server";$/mu,
+    );
+    const serverSurface = readFileSync(
+      new URL("../../server.ts", import.meta.url),
+      "utf8",
+    );
+    expect(serverSurface).toMatch(
+      /^export \{[^}]*\bhandleCliWorkflowActivatePost\b[^}]*\} from "\.\/adapters\/inbound-http\/cli-workflow-activate-route";$/mu,
     );
     expect(cliRoute).toMatch(
       /^export const POST = handleCliWorkflowActivatePost;$/mu,
