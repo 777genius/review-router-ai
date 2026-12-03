@@ -11,7 +11,6 @@ const webMaxLinesCeilings = {
   "apps/web/src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions.ts": 1054,
   "apps/web/src/composition/dashboard-workspace/dashboard-workspace-page.tsx": 820,
   "apps/web/src/features/account-gateway/interface/components/personal-account-controls.tsx": 924,
-  "apps/web/src/features/provider-setup/interface/components/gateway-reviewer-roster.tsx": 779,
   "apps/web/src/features/provider-setup/interface/components/provider-setup-dialog.tsx": 1644,
   "apps/web/src/features/account-gateway/adapters/server/account-gateway-accounts.ts": 1835,
   "apps/web/src/features/account-gateway/adapters/server/personal-account-composition.ts": 787,
