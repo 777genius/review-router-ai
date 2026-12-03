@@ -9,8 +9,8 @@ import type {
 import {
   NativeConnectionForm,
   type NativeConnectionSubmission,
-} from "../../../apps/web/app/dashboard/native-connection-form";
-import { nativeConnectionProfileView } from "../../../apps/web/src/server/native-connection-view";
+} from "../../../apps/web/src/features/account-gateway/features/native/interface/components/native-connection-form";
+import { nativeConnectionProfileView } from "../../../apps/web/src/features/account-gateway/features/native/adapters/server/native-connection-view";
 
 // JSDOM is an existing pinned test dependency without a TypeScript declaration.
 // Keep its runtime boundary structural and limited to the browser objects used.

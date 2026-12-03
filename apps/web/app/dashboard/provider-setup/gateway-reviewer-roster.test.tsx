@@ -11,12 +11,12 @@ import type { ProviderSetupView } from "../../../src/features/provider-setup/pro
 import type {
   AccountsPage,
   AccountsResult,
-} from "../../../src/server/account-gateway-accounts";
+} from "../../../src/features/account-gateway/adapters/server/account-gateway-accounts";
 import { GatewayReviewerRoster } from "./gateway-reviewer-roster";
 import {
   GatewayModelAccountsProvider,
   type GatewayModelAccountsApi,
-} from "../gateway-model-account-options";
+} from "../../../src/features/account-gateway/interface/components/gateway-model-account-options";
 import { saveProviderRoster } from "./provider-setup-api";
 
 vi.mock("./provider-setup-api", () => ({ saveProviderRoster: vi.fn() }));

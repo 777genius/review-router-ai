@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   AccountIdentity,
   AccountProviderLogo,
-} from "../../../../../app/dashboard/account-identity";
+} from "../../../account-gateway/interface/components/account-identity";
 import { ProviderAuthLogoFrame } from "./provider-auth-logo";
 import { ProviderLogo } from "./provider-logo";
 import type { AccountConnectionView } from "../../application/connection-capabilities";

@@ -12,7 +12,10 @@ import {
   inspectRequiredWorkflowRequirement,
   type WorkflowRequirement,
 } from "@reviewrouter/features-workflow-provisioning";
-import type { AccountsPage, AccountsResult } from "./account-gateway-accounts";
+import type {
+  AccountsPage,
+  AccountsResult,
+} from "../features/account-gateway/adapters/server/account-gateway-accounts";
 import {
   isGatewayProviderSetupReady,
   type DashboardProviderSetupReadinessRecord,
@@ -24,7 +27,7 @@ import {
 import {
   gatewayReviewV2AuthorizationState,
   type GatewayReviewV2RepositoryReadiness,
-} from "./prisma-gateway-review-v2-provisioning";
+} from "../features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning";
 import { describeRepositoryHealth } from "../features/repository/adapters/server/repository-health-view";
 import {
   isRepositoryAvailableForSetup,

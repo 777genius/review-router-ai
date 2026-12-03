@@ -4,8 +4,8 @@ import type { ReviewProviderSelection } from "@reviewrouter/features-review-conf
 import type {
   AccountProfileView,
   AccountView,
-} from "../../../src/server/account-gateway-accounts";
-import type { useGatewayModelAccounts } from "../gateway-model-account-options";
+} from "../../../src/features/account-gateway/adapters/server/account-gateway-accounts";
+import type { useGatewayModelAccounts } from "../../../src/features/account-gateway/interface/components/gateway-model-account-options";
 import { providerSelectionSettingsNeedCorrection } from "./provider-model-fields";
 
 /**

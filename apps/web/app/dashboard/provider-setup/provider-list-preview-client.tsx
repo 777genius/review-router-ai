@@ -14,7 +14,7 @@ import {
 import type {
   AccountsPage,
   AccountsResult,
-} from "../../../src/server/account-gateway-accounts";
+} from "../../../src/features/account-gateway/adapters/server/account-gateway-accounts";
 import { ProviderList } from "./provider-list";
 import {
   providerSetupQueryKeys,

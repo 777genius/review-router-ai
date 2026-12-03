@@ -26,8 +26,8 @@ on:
       - "apps/web/src/server/accounts-*"
       - "apps/web/src/server/personal-*"
       - "apps/web/src/server/native-*"
-      - "apps/web/src/server/dashboard-gateway-accounts.ts"
-      - "apps/web/src/server/gateway-model-account-options.ts"
+      - "apps/web/src/features/account-gateway/adapters/server/dashboard-gateway-accounts.ts"
+      - "apps/web/src/features/account-gateway/adapters/server/gateway-model-account-options.ts"
       - "apps/web/src/features/account-metadata/adapters/server/account-*"
       - "apps/web/src/features/account-metadata/interface/**"
       - "apps/web/src/features/provider-catalog/application/**"
@@ -122,7 +122,7 @@ jobs:
           node scripts/local-checks/compiler-cli.ts --native --noEmit --incremental false -p scripts/tsconfig/tsconfig.provider-setup-visual.json
           node scripts/local-checks/compiler-cli.ts --native --noEmit --incremental false -p scripts/tsconfig/tsconfig.provider-subscriptions-extension.json
       - name: Qualify native fixture model and metadata authority
-        run: pnpm exec vitest run apps/web/src/server/native-visual-fixture.test.ts
+        run: pnpm exec vitest run apps/web/src/features/account-gateway/features/native/adapters/server/native-visual-fixture.test.ts
       - name: Use the primary runtime for the immutable rollback reader
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:

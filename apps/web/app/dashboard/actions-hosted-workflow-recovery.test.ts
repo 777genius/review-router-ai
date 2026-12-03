@@ -71,9 +71,12 @@ vi.mock(
 );
 // The source-fence composition fixture stops at the Gateway authority adapter.
 // Its actual policies/registry/dispatch capabilities have their own fixtures.
-vi.mock("../../src/server/prisma-gateway-review-v2-provisioning", () => ({
-  provisionGatewayReviewV2Repository: mocks.gatewayProvisioning,
-}));
+vi.mock(
+  "../../src/features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning",
+  () => ({
+    provisionGatewayReviewV2Repository: mocks.gatewayProvisioning,
+  }),
+);
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("../../src/server/hosted-pool-dashboard", () => ({}));
@@ -1319,7 +1322,7 @@ describe("hosted setup recovery composition", () => {
     mocks.gatewayProvisioning.mockImplementation(
       async (
         input: Parameters<
-          typeof import("../../src/server/prisma-gateway-review-v2-provisioning").provisionGatewayReviewV2Repository
+          typeof import("../../src/features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning").provisionGatewayReviewV2Repository
         >[0],
       ) => {
         await input.assertCurrentSetupAndSource();

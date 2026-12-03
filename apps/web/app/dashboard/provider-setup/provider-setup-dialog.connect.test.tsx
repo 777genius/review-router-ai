@@ -17,13 +17,13 @@ import type {
   AccountsPage,
   AccountsResult,
   AccountView,
-} from "../../../src/server/account-gateway-accounts";
+} from "../../../src/features/account-gateway/adapters/server/account-gateway-accounts";
 import type { CredentialImportMethod } from "../../../src/features/provider-catalog/application/connection-capabilities";
 import {
   GatewayModelAccountsProvider,
   type GatewayModelAccountsApi,
-} from "../gateway-model-account-options";
-import { PersonalConnectProvider } from "../personal-connect-panel";
+} from "../../../src/features/account-gateway/interface/components/gateway-model-account-options";
+import { PersonalConnectProvider } from "../../../src/features/account-gateway/features/personal/interface/components/personal-connect-panel";
 import {
   attachConnectedPersonalAccount,
   beginPersonalGatewayOAuth,
@@ -31,7 +31,7 @@ import {
   pollPersonalGatewayOAuth,
   readPersonalGatewayOperation,
   submitPersonalGatewayKey,
-} from "../personal-account-actions";
+} from "../../../src/features/account-gateway/features/personal/adapters/actions/personal-account-actions";
 import { useInlineGatewayConnect } from "./gateway-credential-section";
 import {
   ProviderSetupDialog,
@@ -51,36 +51,45 @@ vi.mock("../provider-setup-actions", () => ({
 }));
 // Only the server boundary is mocked; the connect form, its receipts and the
 // dialog's account options are the real components.
-vi.mock("../account-gateway-account-actions", () => ({
-  beginGatewayNativeConnection: vi.fn(),
-  continueGatewayNativeConnection: vi.fn(),
-  beginGatewayOAuth: vi.fn(),
-  completeGatewayOAuth: vi.fn(),
-  pollGatewayOAuth: vi.fn(),
-  bindGatewayAccount: vi.fn(),
-  detachGatewayAccount: vi.fn(),
-  listGatewayAccounts: vi.fn(),
-  readGatewayOperation: vi.fn(),
-  submitGatewayApiKey: vi.fn(),
-  mutateGatewayAccount: vi.fn(),
-}));
-vi.mock("../account-lifecycle-actions", () => ({
-  continueAccountLifecycleOperation: vi.fn(),
-  mutateAccountLifecycle: vi.fn(),
-  readAccountLifecycleOperation: vi.fn(),
-}));
-vi.mock("../personal-account-actions", () => ({
-  attachConnectedPersonalAccount: vi.fn(),
-  beginPersonalGatewayNativeConnection: vi.fn(),
-  continuePersonalGatewayNativeConnection: vi.fn(),
-  beginPersonalGatewayOAuth: vi.fn(),
-  completePersonalGatewayOAuth: vi.fn(),
-  listPersonalGatewayAccounts: vi.fn(),
-  mutatePersonalGatewayAccount: vi.fn(),
-  pollPersonalGatewayOAuth: vi.fn(),
-  readPersonalGatewayOperation: vi.fn(),
-  submitPersonalGatewayKey: vi.fn(),
-}));
+vi.mock(
+  "../../../src/features/account-gateway/adapters/actions/account-gateway-account-actions",
+  () => ({
+    beginGatewayNativeConnection: vi.fn(),
+    continueGatewayNativeConnection: vi.fn(),
+    beginGatewayOAuth: vi.fn(),
+    completeGatewayOAuth: vi.fn(),
+    pollGatewayOAuth: vi.fn(),
+    bindGatewayAccount: vi.fn(),
+    detachGatewayAccount: vi.fn(),
+    listGatewayAccounts: vi.fn(),
+    readGatewayOperation: vi.fn(),
+    submitGatewayApiKey: vi.fn(),
+    mutateGatewayAccount: vi.fn(),
+  }),
+);
+vi.mock(
+  "../../../src/features/account-gateway/features/lifecycle/adapters/actions/account-lifecycle-actions",
+  () => ({
+    continueAccountLifecycleOperation: vi.fn(),
+    mutateAccountLifecycle: vi.fn(),
+    readAccountLifecycleOperation: vi.fn(),
+  }),
+);
+vi.mock(
+  "../../../src/features/account-gateway/features/personal/adapters/actions/personal-account-actions",
+  () => ({
+    attachConnectedPersonalAccount: vi.fn(),
+    beginPersonalGatewayNativeConnection: vi.fn(),
+    continuePersonalGatewayNativeConnection: vi.fn(),
+    beginPersonalGatewayOAuth: vi.fn(),
+    completePersonalGatewayOAuth: vi.fn(),
+    listPersonalGatewayAccounts: vi.fn(),
+    mutatePersonalGatewayAccount: vi.fn(),
+    pollPersonalGatewayOAuth: vi.fn(),
+    readPersonalGatewayOperation: vi.fn(),
+    submitPersonalGatewayKey: vi.fn(),
+  }),
+);
 vi.stubGlobal(
   "ResizeObserver",
   class {

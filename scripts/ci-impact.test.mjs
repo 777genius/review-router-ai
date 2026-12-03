@@ -76,7 +76,9 @@ const cases = [
   ["auth implementation must be full", ["apps/web/app/auth/page.tsx"], "full"],
   [
     "client component in account pages is full",
-    ["apps/web/app/dashboard/account-limits-line.tsx"],
+    [
+      "apps/web/src/features/account-gateway/features/limits/interface/components/account-limits-line.tsx",
+    ],
     "full",
   ],
   ["backend code must be full", ["apps/api/src/index.ts"], "full"],

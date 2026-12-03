@@ -1,7 +1,7 @@
 import { z } from "zod";
 import * as c from "@agent-teams/account-gateway/contracts";
-import { productionPersonalAccounts } from "../../../../../src/server/personal-account-composition";
-import { productionAccountLifecycle } from "../../../../../src/server/account-lifecycle-composition";
+import { productionPersonalAccounts } from "../../../../../src/features/account-gateway/features/personal/adapters/server/personal-account-composition";
+import { productionAccountLifecycle } from "../../../../../src/features/account-gateway/features/lifecycle/adapters/server/account-lifecycle-composition";
 import { ProviderAccountError } from "@reviewrouter/features-provider-accounts";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

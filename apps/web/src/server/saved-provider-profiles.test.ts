@@ -5,9 +5,12 @@ import {
   savedProviderProfileFacts,
 } from "./saved-provider-profiles";
 
-vi.mock("./account-gateway-accounts", () => ({
-  accountGatewayProfilesConfiguration: () => ({ apiKeyProfiles: new Map() }),
-}));
+vi.mock(
+  "../features/account-gateway/adapters/server/account-gateway-accounts",
+  () => ({
+    accountGatewayProfilesConfiguration: () => ({ apiKeyProfiles: new Map() }),
+  }),
+);
 
 const at = new Date("2026-11-18T00:00:00Z");
 const profile = (

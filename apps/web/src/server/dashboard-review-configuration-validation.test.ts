@@ -10,23 +10,37 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../features/context-tools/adapters/server/context-tools", () => ({
   assertDashboardContextSelectionAllowed: vi.fn(async () => undefined),
 }));
-vi.mock("./gateway-agent-profile-options", () => ({
-  loadApprovedGatewayAgentProfiles: mocks.agentProfiles,
-}));
-vi.mock("./gateway-review-config-catalog", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./gateway-review-config-catalog")>()),
-  assertGatewayReviewConfigCatalogAllowed: mocks.catalogChecked,
-}));
-vi.mock("./personal-account-composition", () => ({
-  productionPersonalAccounts: async () => null,
-}));
-// A member-authorized exact binding reader works with sharing disabled too.
-vi.mock("./gateway-model-account-composition", () => ({
-  productionGatewayModelAccounts: async () => ({
-    scope: "viewer",
-    reader: { get: mocks.accountRead },
+vi.mock(
+  "../features/account-gateway/adapters/server/gateway-agent-profile-options",
+  () => ({
+    loadApprovedGatewayAgentProfiles: mocks.agentProfiles,
   }),
-}));
+);
+vi.mock(
+  "../features/account-gateway/adapters/server/gateway-review-config-catalog",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("../features/account-gateway/adapters/server/gateway-review-config-catalog")
+    >()),
+    assertGatewayReviewConfigCatalogAllowed: mocks.catalogChecked,
+  }),
+);
+vi.mock(
+  "../features/account-gateway/features/personal/adapters/server/personal-account-composition",
+  () => ({
+    productionPersonalAccounts: async () => null,
+  }),
+);
+// A member-authorized exact binding reader works with sharing disabled too.
+vi.mock(
+  "../features/account-gateway/adapters/server/gateway-model-account-composition",
+  () => ({
+    productionGatewayModelAccounts: async () => ({
+      scope: "viewer",
+      reader: { get: mocks.accountRead },
+    }),
+  }),
+);
 
 const {
   assertDashboardGatewayProviderModelAllowed,

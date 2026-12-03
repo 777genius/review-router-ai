@@ -12,14 +12,14 @@ import type {
   AccountProfileView,
   AccountsResult,
   AccountView,
-} from "./account-gateway-accounts";
-import { loadApprovedGatewayAgentProfiles } from "./gateway-agent-profile-options";
+} from "../features/account-gateway/adapters/server/account-gateway-accounts";
+import { loadApprovedGatewayAgentProfiles } from "../features/account-gateway/adapters/server/gateway-agent-profile-options";
 import {
   assertGatewayReviewAgentProfileContextAllowed,
   assertGatewayReviewConfigCatalogAllowed,
   assertGatewayReviewConfigSupported,
   type GatewaySelection,
-} from "./gateway-review-config-catalog";
+} from "../features/account-gateway/adapters/server/gateway-review-config-catalog";
 
 export type DashboardValidatedRepository = Readonly<{
   fullName: string;
@@ -276,7 +276,7 @@ async function loadGatewayReviewProfiles(
   },
 ) {
   const { productionGatewayModelAccounts } =
-    await import("./gateway-model-account-composition");
+    await import("../features/account-gateway/adapters/server/gateway-model-account-composition");
   let result: AccountsResult<{
     account: AccountView;
     profile: AccountProfileView;

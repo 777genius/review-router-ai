@@ -1,7 +1,7 @@
 import { z } from "zod";
 import * as c from "@agent-teams/account-gateway/contracts";
-import { productionPersonalAccounts } from "../../../../../src/server/personal-account-composition";
-import { accountsServerAdapter } from "../../../../../src/server/account-gateway-accounts";
+import { productionPersonalAccounts } from "../../../../../src/features/account-gateway/features/personal/adapters/server/personal-account-composition";
+import { accountsServerAdapter } from "../../../../../src/features/account-gateway/adapters/server/account-gateway-accounts";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

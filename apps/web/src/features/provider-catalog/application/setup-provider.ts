@@ -6,7 +6,7 @@ import {
   type ApiKeyProviderId,
   type ProviderKind,
 } from "@reviewrouter/features-review-providers";
-import type { AccountProfileView } from "../../../server/account-gateway-accounts";
+import type { AccountProfileView } from "../../account-gateway/adapters/server/account-gateway-accounts";
 import type {
   ProviderSourceKey,
   ProviderSourceOption,

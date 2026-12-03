@@ -7,12 +7,12 @@ import {
   type SetupProviderId,
   type SetupProvider,
 } from "../provider-catalog/application/setup-provider";
-import type { AccountProfileView } from "../../server/account-gateway-accounts";
+import type { AccountProfileView } from "../account-gateway/adapters/server/account-gateway-accounts";
 import type { AccountModelCatalogView } from "../provider-catalog/application/connection-capabilities";
 import {
   accountModelCatalogFresh,
   accountModelCatalogRequired,
-} from "./account-model-catalog-freshness";
+} from "../account-gateway/application/account-model-catalog-freshness";
 
 /**
  * A model choice. `awaitsAccountList` marks a choice blocked only because the

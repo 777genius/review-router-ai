@@ -1,6 +1,6 @@
 import type { WorkspaceProviderProfile } from "@reviewrouter/features-review-config";
 import type { ProviderSetupFacts } from "../features/provider-setup/provider-setup-model";
-import { savedProviderIdentity } from "./provider-identity";
+import { savedProviderIdentity } from "../features/account-gateway/adapters/server/provider-identity";
 
 /** Gateway bindings behind saved providers, for the provider management facts. */
 export function savedProfileBindingIds(

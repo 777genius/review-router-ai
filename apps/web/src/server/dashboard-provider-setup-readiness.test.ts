@@ -6,7 +6,10 @@ import {
   getReadyGatewayAccounts,
   isGatewayProviderSetupReady,
 } from "./dashboard-provider-setup-readiness";
-import type { AccountsPage, AccountsResult } from "./account-gateway-accounts";
+import type {
+  AccountsPage,
+  AccountsResult,
+} from "../features/account-gateway/adapters/server/account-gateway-accounts";
 
 describe("dashboard Gateway provider evidence", () => {
   it("requires a fresh catalog on the selected dynamic binding and keeps fallback explicit", () => {

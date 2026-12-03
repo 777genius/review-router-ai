@@ -12,7 +12,7 @@ import {
 import type {
   AccountsPage,
   AccountsResult,
-} from "../../../src/server/account-gateway-accounts";
+} from "../../../src/features/account-gateway/adapters/server/account-gateway-accounts";
 import { RepositorySetupProgressPanel } from "../../../src/features/repository/interface/components/repository-setup-progress-panel";
 import { ProviderLine, type ProviderLineSummary } from "./provider-line";
 import { providerSetupQueryKeys } from "./provider-setup-api";

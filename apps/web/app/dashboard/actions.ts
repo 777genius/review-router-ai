@@ -200,7 +200,7 @@ import {
   dashboardReviewConfigurations,
   dashboardSelectionDependencies,
 } from "../../src/server/dashboard-provider-selections";
-import { provisionGatewayReviewV2Repository } from "../../src/server/prisma-gateway-review-v2-provisioning";
+import { provisionGatewayReviewV2Repository } from "../../src/features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning";
 
 export async function requestInstallationSyncAction(
   formData: FormData,

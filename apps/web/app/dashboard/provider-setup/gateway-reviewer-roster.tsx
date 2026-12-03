@@ -16,8 +16,8 @@ import type {
 import type {
   AccountsPage,
   AccountsResult,
-} from "../../../src/server/account-gateway-accounts";
-import type { GatewayAgentProfileOption } from "../../../src/server/gateway-agent-profile-options";
+} from "../../../src/features/account-gateway/adapters/server/account-gateway-accounts";
+import type { GatewayAgentProfileOption } from "../../../src/features/account-gateway/adapters/server/gateway-agent-profile-options";
 import { gatewayProviderModelOptions } from "../../../src/features/provider-setup/provider-model-options";
 import {
   providerSetupDenialText,
@@ -29,8 +29,8 @@ import {
   hasDailyRequestLimit,
   soleReviewerHasDailyLimit,
 } from "../../../src/features/provider-setup/domain/daily-request-limit";
-import { useGatewayModelAccounts } from "../gateway-model-account-options";
-import { GatewayModelCatalogStatus } from "../gateway-model-catalog-status";
+import { useGatewayModelAccounts } from "../../../src/features/account-gateway/interface/components/gateway-model-account-options";
+import { GatewayModelCatalogStatus } from "../../../src/features/account-gateway/interface/components/gateway-model-catalog-status";
 import {
   GatewayAccountListStatus,
   GatewayBindingStatus,

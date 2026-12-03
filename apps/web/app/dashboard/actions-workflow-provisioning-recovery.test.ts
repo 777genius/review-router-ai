@@ -28,12 +28,19 @@ const mocks = vi.hoisted(() => ({
   provisionGatewayReviewV2Repository: vi.fn(),
   loadApprovedGatewayAgentProfiles: vi.fn(),
 }));
-vi.mock("../../src/server/gateway-agent-profile-options", () => ({
-  loadApprovedGatewayAgentProfiles: mocks.loadApprovedGatewayAgentProfiles,
-}));
-vi.mock("../../src/server/prisma-gateway-review-v2-provisioning", () => ({
-  provisionGatewayReviewV2Repository: mocks.provisionGatewayReviewV2Repository,
-}));
+vi.mock(
+  "../../src/features/account-gateway/adapters/server/gateway-agent-profile-options",
+  () => ({
+    loadApprovedGatewayAgentProfiles: mocks.loadApprovedGatewayAgentProfiles,
+  }),
+);
+vi.mock(
+  "../../src/features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning",
+  () => ({
+    provisionGatewayReviewV2Repository:
+      mocks.provisionGatewayReviewV2Repository,
+  }),
+);
 
 vi.mock(
   "../../src/features/workflow-provisioning/adapters/server/workflow-setup-readiness",

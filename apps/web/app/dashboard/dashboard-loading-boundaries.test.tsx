@@ -15,7 +15,7 @@ import type { EffectiveReviewConfiguration } from "@reviewrouter/features-review
 import type {
   AccountsPage,
   AccountsResult,
-} from "../../src/server/account-gateway-accounts";
+} from "../../src/features/account-gateway/adapters/server/account-gateway-accounts";
 
 vi.mock("next/navigation", async (importOriginal) => {
   const original = await importOriginal<typeof import("next/navigation")>();
@@ -181,16 +181,19 @@ const fixtures = vi.hoisted(() => {
 });
 const { spies } = fixtures;
 
-vi.mock("../../src/server/dashboard-gateway-accounts", () => ({
-  loadDashboardPersonalAccounts: async () => null,
-  loadDashboardGatewayAccounts: fixtures.spies.gatewayAccounts,
-  hydrateDashboardGatewayAccounts: fixtures.spies.gatewayHydration,
-}));
 vi.mock(
-  "../../src/server/prisma-gateway-review-v2-provisioning",
+  "../../src/features/account-gateway/adapters/server/dashboard-gateway-accounts",
+  () => ({
+    loadDashboardPersonalAccounts: async () => null,
+    loadDashboardGatewayAccounts: fixtures.spies.gatewayAccounts,
+    hydrateDashboardGatewayAccounts: fixtures.spies.gatewayHydration,
+  }),
+);
+vi.mock(
+  "../../src/features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("../../src/server/prisma-gateway-review-v2-provisioning")
+      typeof import("../../src/features/account-gateway/adapters/server/prisma-gateway-review-v2-provisioning")
     >()),
     readGatewayReviewV2RepositoryReadiness: async () => new Map(),
   }),
@@ -209,13 +212,16 @@ vi.mock(
     }) => <form>{children}</form>,
   }),
 );
-vi.mock("./account-gateway-accounts-section", () => ({
-  AccountGatewayAccountsSection: ({
-    workspaceName,
-  }: {
-    workspaceName?: string;
-  }) => <section>Your accounts; Accounts in {workspaceName}</section>,
-}));
+vi.mock(
+  "../../src/features/account-gateway/interface/components/account-gateway-accounts-section",
+  () => ({
+    AccountGatewayAccountsSection: ({
+      workspaceName,
+    }: {
+      workspaceName?: string;
+    }) => <section>Your accounts; Accounts in {workspaceName}</section>,
+  }),
+);
 vi.mock("./hosted-pool-settings", () => ({
   HostedPoolSettingsPanel: () => <section>Hosted pool accounts</section>,
   RepositorySessionSourceSelector: () => null,
