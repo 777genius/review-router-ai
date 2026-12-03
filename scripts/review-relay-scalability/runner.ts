@@ -626,7 +626,7 @@ export async function runScalabilityCase(
       await delay(
         Math.max(0, warmupAt + schedule.warmup.durationMs - performance.now()),
       );
-      await f.fixture.runWorkerUntilSettled(64);
+      await f.drainWorker({ resumeAfter: true });
       f.checkWorker();
       const warmup = await readRows(f, allResults);
       assert.equal(
@@ -651,7 +651,7 @@ export async function runScalabilityCase(
     const results = await resultsPromise;
     let workerHealthy = true;
     try {
-      await f.fixture.runWorkerUntilSettled(64);
+      await f.drainWorker();
       f.checkWorker();
     } catch {
       // Preserve original-work accounting before failing the qualification.

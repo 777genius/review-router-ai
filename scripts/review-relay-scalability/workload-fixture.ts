@@ -58,8 +58,13 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
   const app = Fastify({ logger: false });
   let workerTimer: ReturnType<typeof setInterval> | undefined;
   let workerPass = Promise.resolve(),
-    workerRunning = false;
+    workerRunning = false,
+    workerPaused = false;
   let workerError: unknown;
+  const checkWorker = () => {
+    if (workerError)
+      throw new Error("load_worker_failed", { cause: workerError });
+  };
   const httpFailures: Record<string, number> = {};
   const protocolFailures: Array<Record<string, unknown>> = [];
   const close = async () => {
@@ -250,10 +255,11 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
     await app.listen({ host: "127.0.0.1", port: 0 });
     const origin = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
     workerTimer = setInterval(() => {
-      if (workerRunning) return;
+      if (workerRunning || workerPaused) return;
       workerRunning = true;
       workerPass = shared
-        .runWorkerUntilSettled(64)
+        .runWorkerMaintenanceOnce()
+        .then(() => undefined)
         .catch((error: unknown) => {
           workerError ??= error;
         })
@@ -280,9 +286,19 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
           origin,
           audience: shared.env.REVIEW_ROUTER_ACTION_OIDC_AUDIENCE!,
         }),
-      checkWorker: () => {
-        if (workerError)
-          throw new Error("load_worker_failed", { cause: workerError });
+      checkWorker,
+      drainWorker: async (input: { resumeAfter?: boolean } = {}) => {
+        // Arriving work need not settle at every tick. Stop admitting background
+        // passes before the existing finite drain so the two cannot overlap.
+        workerPaused = true;
+        try {
+          await workerPass;
+          checkWorker();
+          await shared.runWorkerUntilSettled(64);
+          checkWorker();
+        } finally {
+          if (input.resumeAfter) workerPaused = false;
+        }
       },
       close,
     };

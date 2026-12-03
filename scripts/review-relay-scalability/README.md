@@ -50,6 +50,11 @@ it calls only the Action's local model proxy. The compiled Action still uses
 the pinned bundle, integrity check, transport and independent process per review.
 Both process configurations are recorded and must match their baselines.
 
+While arrivals continue, the worker performs one maintenance pass per tick.
+Warm-up and final drain pause that pump and await its current pass before using
+the existing bounded drain helper. Actual maintenance exceptions fail worker
+health; an active queue during incoming work is not itself a worker failure.
+
 The direct runner writes `tmp/review-relay-scalability/runner-results.json` with
 per-case status and bounded errors. An optional positional argument chooses that
 status file. Its case deadlines match the CI adapter (70 minutes steady,
