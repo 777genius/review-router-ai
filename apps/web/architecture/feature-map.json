@@ -3401,12 +3401,6 @@
       "kind": "module",
       "target": "src/features/review-skills/adapters/server/skill-catalog-rate-limits.ts"
     },
-    "src/server/token-crypto.ts": {
-      "feature": "auth",
-      "sub": null,
-      "kind": "module",
-      "target": "src/features/auth/adapters/server/token-crypto.ts"
-    },
     "src/server/workflow-provisioning/approved-claude-subscription-action-ref.ts": {
       "feature": "workflow-provisioning",
       "sub": null,

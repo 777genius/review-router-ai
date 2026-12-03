@@ -3,7 +3,7 @@ import {
   decryptServerToken,
   encryptServerToken,
   getTokenEncryptionStatus,
-} from "./token-crypto";
+} from "@reviewrouter/features-auth";
 
 const env = {
   REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY:

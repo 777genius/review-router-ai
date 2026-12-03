@@ -27,6 +27,6 @@ export type {
 export {
   decryptServerToken,
   encryptServerToken,
-} from "./adapters/server/token-crypto";
+} from "@reviewrouter/features-auth";
 export { webAuth } from "./application/auth-deployment";
 export { SignInPage } from "./interface/components/sign-in-page";
