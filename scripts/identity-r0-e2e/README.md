@@ -80,12 +80,14 @@ original source scope.
 
 ## Shared adapter and legacy adoption increment — 2026-12-04
 
-The actual Web, lifecycle and closure hosts now construct the checked-in optional
-[`integrations/identity`](../../integrations/identity/README.md) source package.
-Its installed bytes are verified before strict checks and runtime execution;
-the native default dependency graph remains separate. This source distribution
-requires the owning Next/worker compilation and the exact private contract
-candidate. It does not establish publication or production activation.
+The actual Web, lifecycle and closure hosts now use the adapters owned by
+`packages/features/auth/src/infrastructure/identity`, exported through
+`@reviewrouter/features-auth/identity`. The R0 fixture verifies that public
+feature export resolves to the exact reviewed source owner, and compiles the
+same adapter code used by the production Web/worker factories. The duplicate
+private `@reviewrouter/identity-integration` package has been removed. The
+native deployment selections remain unchanged. The local contract tarball is
+still TEST-only and does not establish publication or production activation.
 
 Three additional observations require the existing native owner proof, adoption
 without moving local assets, and a returning central login to that same owner.
