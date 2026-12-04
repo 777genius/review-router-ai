@@ -148,7 +148,7 @@ this table does not authorize a live selection.
 | `IDENTITY_CONSUMER_ID` | Must be `reviewrouter` |
 | `IDENTITY_ACCEPTED_POLICY_ID` | Exact accepted consumer policy from the Identity registry |
 | `IDENTITY_WEB_CLIENT_ID` / `IDENTITY_WEB_CLIENT_SECRET` | Human BFF client; code flow, PKCE S256, scope `openid profile identity.resolve:self` |
-| `IDENTITY_WEB_STATUS_CLIENT_ID` / `IDENTITY_WEB_STATUS_CLIENT_SECRET` | Separate Web workload client, only `identity.status:read` |
+| `IDENTITY_WEB_STATUS_CLIENT_ID` / `IDENTITY_WEB_STATUS_CLIENT_SECRET` | Separate Web workload client, only `identity.status:read`; distinct from the human BFF client |
 | `IDENTITY_GITHUB_BROKER_HINT` | Exact registered Identity broker hint; required to expose the GitHub sign-in choice |
 | `IDENTITY_GOOGLE_BROKER_HINT` | Optional exact registered Google broker hint; no GitLab broker is selected in this increment |
 | `IDENTITY_SESSION_COOKIE` | Secure host-only cookie name; use the approved `__Host-` name |
@@ -175,8 +175,8 @@ email matching for owner adoption.
 | --- | --- |
 | `IDENTITY_ENDPOINT`, `IDENTITY_ISSUER`, `IDENTITY_AUTHORITY_ID`, `IDENTITY_AUTHORITY_INCARNATION`, `IDENTITY_CONSUMER_ID` | Same exact registered authority scope as Web |
 | `IDENTITY_REQUEST_TIMEOUT_MS`, `IDENTITY_MAXIMUM_STATUS_AGE_MS`, `IDENTITY_CLOCK_UNCERTAINTY_MS` | Same bounded transport and evidence policy |
-| `IDENTITY_WORKER_STATUS_CLIENT_ID` / `IDENTITY_WORKER_STATUS_CLIENT_SECRET` | Worker-only workload credential, only `identity.status:read` |
-| `IDENTITY_TERMINAL_CLIENT_ID` / `IDENTITY_TERMINAL_CLIENT_SECRET` | Separate terminal workload credential, only `identity.closure:participate` |
+| `IDENTITY_WORKER_STATUS_CLIENT_ID` / `IDENTITY_WORKER_STATUS_CLIENT_SECRET` | Worker-only workload credential, only `identity.status:read`; distinct from Web status and human clients |
+| `IDENTITY_TERMINAL_CLIENT_ID` / `IDENTITY_TERMINAL_CLIENT_SECRET` | Separate terminal workload credential, only `identity.closure:participate`; distinct client ID and secret from status |
 | `IDENTITY_LIFECYCLE_NATS_URL` | TLS NATS endpoint (`tls://`); certificate verification is mandatory |
 | `IDENTITY_LIFECYCLE_NATS_USER` / `IDENTITY_LIFECYCLE_NATS_PASSWORD` | Dedicated recipient-scoped delivery credentials |
 | `IDENTITY_LIFECYCLE_NATS_STREAM` / `IDENTITY_LIFECYCLE_NATS_DURABLE` | Pre-provisioned stream and durable; ReviewRouter does not create or mutate broker resources |
