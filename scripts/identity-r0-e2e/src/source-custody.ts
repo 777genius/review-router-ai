@@ -31,6 +31,7 @@ export async function verifyReviewedSource(root: string): Promise<string> {
     "packages/features/auth/tsconfig.json",
     "packages/features/auth/tsconfig.build.json",
     "packages/features/auth/src/central-session.ts",
+    "packages/features/auth/src/tests/central-adoption.postgres.test.ts",
     "packages/features/auth/src/infrastructure/identity/closure.ts",
     "packages/features/auth/src/infrastructure/identity/configuration.ts",
     "packages/features/auth/src/infrastructure/identity/delivery.ts",
