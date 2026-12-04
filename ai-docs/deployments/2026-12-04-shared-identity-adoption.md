@@ -207,9 +207,9 @@ environment secret manager; never place values in source, CI artifacts or PRs.
    `./worker-identity-deployment`. Keep the native modules unchanged for
    never-bound/rollback compatibility and deploy only the reviewed central
    selection after all gates pass.
-5. Only then run staging migration `000174_central_owner_adoption` through the
+6. Only then run staging migration `000174_central_owner_adoption` through the
    existing migration process and perform the staging acceptance checklist.
-6. Production remains a separate operator decision after staging evidence.
+7. Production remains a separate operator decision after staging evidence.
    This code task does not create clients, secrets, npm tokens or registry
    entries and does not select production authentication.
 
