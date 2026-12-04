@@ -270,3 +270,10 @@ replace the operator's real GitHub OAuth and staging/production acceptance.
 - The R0 actual-host harness is being rebound to the auth-owned adapters and current merged Identity source. CI and actual-host results for this exact head are pending; previous cancelled runs are not evidence.
 - No npm package publication, live client/secret creation, production migration, user adoption, staging activation or production activation is claimed.
 - No production GitLab sign-in or new GitLab SCM behavior is included.
+
+
+Web shutdown ownership is explicit: the selected
+`central-auth-deployment.ts` retains the concrete `IdentitySessionAuthority`,
+exports an idempotent `closeCentralWebAuth()`, and requests close on SIGTERM
+and SIGINT. The worker selection owns its lifecycle, closure and NATS adapters
+and joins them from the existing worker shutdown path before Prisma disconnect.
