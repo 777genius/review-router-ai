@@ -47,6 +47,11 @@
       "types": "./src/infrastructure/identity/delivery.ts",
       "production": "./dist/infrastructure/identity/delivery.js",
       "default": "./src/infrastructure/identity/delivery.ts"
+    },
+    "./identity/configuration": {
+      "types": "./src/infrastructure/identity/configuration.ts",
+      "production": "./dist/infrastructure/identity/configuration.js",
+      "default": "./src/infrastructure/identity/configuration.ts"
     }
   },
   "dependencies": {
