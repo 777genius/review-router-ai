@@ -244,6 +244,9 @@ const lifecycleCases = [
 const expectedCases = [
   "native-Web-original-JWT-and-SCM-baseline",
   ...webCases,
+  "legacy-native-owner-proof",
+  "legacy-owner-adopted-with-assets",
+  "adopted-owner-returning-central-login",
   ...lifecycleCases,
 ];
 assert.equal(expectedCases.length, priorActualHostCaseCount(scope));
@@ -272,7 +275,7 @@ try {
   assert.equal(process.platform, "linux");
   reviewed = await snapshot(root, required("SOURCE_REVISION"));
   authority = await snapshot(producer, required("PRODUCER_REVISION"));
-  assert.equal(authority.commit, "4ddfb9e96fb8bfd0ff88a71eb217372f7ad99bc3");
+  assert.equal(authority.commit, "94b7fa3db21c7ab87001ecfbc793f70d536747b1");
   const listed = required("FIXTURE_PATHS").split("\n").filter(Boolean).sort();
   assert.equal(new Set(listed).size, listed.length);
   const nativePaths = new Set([
@@ -284,7 +287,8 @@ try {
     reviewed.files
       .filter(
         (file) =>
-          file.path.startsWith("scripts/identity-r0-e2e/") &&
+          (file.path.startsWith("scripts/identity-r0-e2e/") ||
+            file.path.startsWith("integrations/identity/")) &&
           !nativePaths.has(file.path),
       )
       .map((file) => file.path)
@@ -479,6 +483,12 @@ try {
     );
   }
   await phase("fixture-strict-before", consumerPnpm, ["run", "check"], fixture);
+  await phase(
+    "identity-integration-http",
+    consumerPnpm,
+    ["run", "test:integration"],
+    fixture,
+  );
   await runLifecyclePostgres();
   // next typegen is a separately observed native output; the runner starts from
   // the exact checked-in tree before it selects the two construction modules.
@@ -1007,6 +1017,8 @@ async function copyRuntimeArtifact(): Promise<void> {
       "central-dashboard",
       "central-home",
       "restart-denied",
+      "adoption-native-proof",
+      "adoption-connected",
       "social-signin-390-light",
       "social-signin-390-dark",
       "social-signin-1440-light",

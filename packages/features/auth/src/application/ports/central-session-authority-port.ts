@@ -24,6 +24,8 @@ export interface CentralResolvedAdmission extends CentralSessionUse {
 
 export interface CentralSessionAuthorityPort {
   resolve(accessToken: string): Promise<CentralResolvedAdmission>;
+  /** Refresh existing live authority before SQL; never renew the human proof. */
+  prepare?(tokenDigest: string): Promise<void>;
   use(
     tokenDigest: string,
     facts: CentralSessionFacts,

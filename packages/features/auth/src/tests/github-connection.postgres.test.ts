@@ -129,7 +129,15 @@ describe.skipIf(!adminUrl)(
         select: { id: true },
       });
       expect(issued.id).toMatch(/^c[0-9a-z]{24}$/u);
-      const centralActor = { ...actor, sessionId: issued.id };
+      current = { ...actor, sessionId: issued.id };
+      await expect(authorize()).rejects.toMatchObject({
+        code: "sign-in-required",
+      });
+      const centralActor = {
+        ...actor,
+        sessionId: issued.id,
+        centralAuthorityValid: () => true,
+      };
       current = centralActor;
       const before = await database.identitySnapshot();
       const input = await authorize();

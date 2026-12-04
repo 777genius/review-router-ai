@@ -20,6 +20,14 @@ import {
   createConnectionOAuthFixture,
 } from "./github-connection-oauth-fixture";
 import { createConnectionTestDatabase } from "./github-connection-postgres-fixture";
+import { PrismaCentralLifecycleStore } from "../infrastructure/prisma/prisma-central-lifecycle-store";
+import { PrismaCentralSessionStore } from "../infrastructure/prisma/prisma-central-session-store";
+import { sessionFacts } from "../infrastructure/prisma/central-session-records";
+import { centralTestConsumerId } from "./central-session-postgres-fixture";
+import {
+  lifecycleEvent,
+  lifecycleLockKey,
+} from "./central-lifecycle-test-facts";
 
 const adminUrl = process.env.AUTH_TEST_POSTGRES_ADMIN_URL;
 if (process.env.GITHUB_AUTH_REQUIRE_POSTGRES === "1" && !adminUrl)
@@ -72,6 +80,150 @@ describe.skipIf(!adminUrl)(
         )
         .toBe(count);
     }
+
+    async function claimedCentralReconnect(centralAuthorityValid = () => true) {
+      const nativeActor = await dependencies.principals.read();
+      if (!nativeActor) throw new Error("actor_required");
+      const issued = await database.prisma.authSession.findFirstOrThrow({
+        where: { userId: nativeActor.userId },
+        include: { binding: { include: { user: true } } },
+      });
+      const actor = {
+        userId: issued.userId,
+        sessionId: issued.id,
+        centralAuthorityValid,
+      };
+      dependencies = {
+        ...dependencies,
+        principals: {
+          async read() {
+            return actor;
+          },
+        },
+      };
+      await completeGitHubConnection(
+        await provider.authorize(
+          await beginGitHubConnection(null, dependencies),
+        ),
+        dependencies,
+      );
+      const original =
+        await database.prisma.gitHubUserAuthorization.findFirstOrThrow();
+      const input = await provider.authorize(
+        await beginGitHubConnection(original.revision, dependencies),
+      );
+      const claim = await database.store.claim({
+        actor,
+        state: input.state,
+        configuration: provider.configuration,
+      });
+      const grant = await provider.client.exchange({
+        state: input.state,
+        code: input.result.code,
+        claim,
+      });
+      return { issued, actor, original, claim, grant };
+    }
+
+    it.each(["pending-lifecycle", "terminal-closure"] as const)(
+      "keeps the prior SCM grant when %s commits before a central consent completion",
+      async (denial) => {
+        const { issued, original, claim, grant } =
+          await claimedCentralReconnect();
+        const event = lifecycleEvent(sessionFacts(issued), {
+          accountRevision: issued.issuedAccountRevision + 1n,
+          securityEpoch: issued.issuedSecurityEpoch + 1n,
+        });
+        const lifecycle = new PrismaCentralLifecycleStore(
+          database.prisma,
+          event,
+        );
+        const sessions = new PrismaCentralSessionStore(database.prisma, {
+          consumerId: centralTestConsumerId,
+        });
+        const lock = await database.sql.connect();
+        const attempts: Promise<unknown>[] = [];
+        try {
+          await lock.query("BEGIN");
+          await lock.query(
+            "SELECT pg_advisory_xact_lock(hashtextextended($1,0))",
+            [lifecycleLockKey(event)],
+          );
+          const denied =
+            denial === "pending-lifecycle"
+              ? lifecycle.receive(event)
+              : sessions.recordClosureFence({
+                  authorityId: event.authorityId,
+                  authorityIncarnation: event.authorityIncarnation,
+                  accountId: event.accountId,
+                  closureRevision: event.accountRevision,
+                  participantGeneration: event.attachmentGeneration,
+                  manifestVersion: 1,
+                });
+          void denied.catch(() => undefined);
+          attempts.push(denied);
+          await waiting(1, "pg_advisory_xact_lock");
+          const complete = database.store.complete(claim, grant);
+          void complete.catch(() => undefined);
+          attempts.push(complete);
+          await waiting(2, "pg_advisory_xact_lock");
+          await lock.query("COMMIT");
+          await denied;
+          await expect(complete).rejects.toMatchObject({
+            code: "sign-in-required",
+          });
+          expect(
+            await database.prisma.gitHubUserAuthorization.findFirstOrThrow(),
+          ).toEqual(original);
+          // Pending receipt alone denies, before status reconciliation revokes
+          // AuthSession. Closure instead carries the durable terminal fence.
+          const session = await database.prisma.authSession.findUniqueOrThrow({
+            where: { id: issued.id },
+          });
+          expect(session.revokedAt === null).toBe(
+            denial === "pending-lifecycle",
+          );
+        } finally {
+          await lock.query("ROLLBACK");
+          lock.release();
+          await Promise.allSettled(attempts);
+        }
+      },
+    );
+
+    it("rolls back a central grant when its original live proof expires during a User lock wait", async () => {
+      let proofClock = 0;
+      const { actor, issued, original, claim, grant } =
+        await claimedCentralReconnect(() => proofClock < 1);
+      const lock = await database.sql.connect();
+      let completion: Promise<void> | undefined;
+      try {
+        await lock.query("BEGIN");
+        await lock.query('SELECT id FROM "User" WHERE id=$1 FOR UPDATE', [
+          actor.userId,
+        ]);
+        completion = database.store.complete(claim, grant);
+        void completion.catch(() => undefined);
+        await waiting(1, 'FROM "User"');
+        proofClock = 1;
+        await lock.query("COMMIT");
+        await expect(completion).rejects.toMatchObject({
+          code: "sign-in-required",
+        });
+        expect(
+          await database.prisma.gitHubUserAuthorization.findFirstOrThrow(),
+        ).toEqual(original);
+        expect(
+          await database.prisma.authSession.findUniqueOrThrow({
+            where: { id: issued.id },
+          }),
+        ).toMatchObject({ revokedAt: null, expiresAt: issued.expiresAt });
+      } finally {
+        await lock.query("ROLLBACK");
+        lock.release();
+        if (completion) await Promise.allSettled([completion]);
+      }
+    });
 
     it.each(["consent", "sign-in"] as const)(
       "serializes a concurrent legacy sign-in with %s first, without adopting the SCM owner's identity",

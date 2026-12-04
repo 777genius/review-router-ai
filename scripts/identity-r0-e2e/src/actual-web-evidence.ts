@@ -22,6 +22,7 @@ const ownedFiles = [
   "actual-web-consent.ts",
   "actual-web-faults.ts",
   "actual-web-browser.ts",
+  "actual-web-adoption-browser.ts",
   "actual-web-prerequisites.ts",
   "actual-web-environment.ts",
   "actual-web-custody.ts",

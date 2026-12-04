@@ -2,11 +2,14 @@ import Link from "next/link";
 import Image from "next/image";
 import { Badge } from "@reviewrouter/ui";
 import { CentralSignInButton } from "./central-sign-in-button";
+import { CentralAdoption } from "./central-adoption";
 
 export function CentralSignIn({
   callbackUrl,
   brokerHints,
   failed,
+  adoptionEnabled = false,
+  adoptionReady = false,
 }: {
   readonly callbackUrl: string;
   readonly brokerHints: Readonly<{
@@ -15,6 +18,8 @@ export function CentralSignIn({
     google?: string;
   }>;
   readonly failed: boolean;
+  readonly adoptionEnabled?: boolean;
+  readonly adoptionReady?: boolean;
 }): React.ReactElement {
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-10 sm:px-6">
@@ -36,63 +41,75 @@ export function CentralSignIn({
             account is not linked automatically by email or provider login.
           </div>
         ) : null}
-        <div className="mt-6 grid gap-3">
-          <CentralSignInButton
-            callbackUrl={callbackUrl}
-            choice="existing-bound"
-          >
-            Continue with Identity
-          </CentralSignInButton>
-          {brokerHints.github ? (
-            <CentralSignInButton
-              callbackUrl={callbackUrl}
-              choice="existing-bound"
-              brokerHint={brokerHints.github}
-            >
-              Continue with GitHub through Identity
-            </CentralSignInButton>
-          ) : null}
-          {brokerHints.gitlab ? (
-            <CentralSignInButton
-              callbackUrl={callbackUrl}
-              choice="existing-bound"
-              brokerHint={brokerHints.gitlab}
-            >
-              Continue with GitLab.com through Identity
-            </CentralSignInButton>
-          ) : null}
-          {brokerHints.google ? (
-            <CentralSignInButton
-              callbackUrl={callbackUrl}
-              choice="existing-bound"
-              brokerHint={brokerHints.google}
-              appearance="google"
-            >
-              <Image
-                src="/auth/google-g.png"
-                alt=""
-                width={200}
-                height={204}
-                className="h-5 w-auto shrink-0"
-                unoptimized
-              />
-              Continue with Google
-            </CentralSignInButton>
-          ) : null}
-        </div>
-        <div className="mt-8 border-t border-cyan-200/15 pt-6">
-          <h2 className="text-lg font-semibold text-cyan-50">
-            New to ReviewRouter?
-          </h2>
-          <p className="mb-4 mt-2 text-sm leading-6 text-slate-300">
-            Create a separate local account only if you have no existing
-            ReviewRouter account. This does not transfer repositories,
-            workspaces, credentials or an older account.
-          </p>
-          <CentralSignInButton callbackUrl={callbackUrl} choice="explicit-new">
-            Create a separate ReviewRouter account
-          </CentralSignInButton>
-        </div>
+        {adoptionEnabled && adoptionReady ? (
+          <CentralAdoption ready callbackUrl={callbackUrl} />
+        ) : (
+          <>
+            <div className="mt-6 grid gap-3">
+              <CentralSignInButton
+                callbackUrl={callbackUrl}
+                choice="existing-bound"
+              >
+                Continue with Identity
+              </CentralSignInButton>
+              {brokerHints.github ? (
+                <CentralSignInButton
+                  callbackUrl={callbackUrl}
+                  choice="existing-bound"
+                  brokerHint={brokerHints.github}
+                >
+                  Continue with GitHub through Identity
+                </CentralSignInButton>
+              ) : null}
+              {brokerHints.gitlab ? (
+                <CentralSignInButton
+                  callbackUrl={callbackUrl}
+                  choice="existing-bound"
+                  brokerHint={brokerHints.gitlab}
+                >
+                  Continue with GitLab.com through Identity
+                </CentralSignInButton>
+              ) : null}
+              {brokerHints.google ? (
+                <CentralSignInButton
+                  callbackUrl={callbackUrl}
+                  choice="existing-bound"
+                  brokerHint={brokerHints.google}
+                  appearance="google"
+                >
+                  <Image
+                    src="/auth/google-g.png"
+                    alt=""
+                    width={200}
+                    height={204}
+                    className="h-5 w-auto shrink-0"
+                    unoptimized
+                  />
+                  Continue with Google
+                </CentralSignInButton>
+              ) : null}
+            </div>
+            {adoptionEnabled ? (
+              <CentralAdoption ready={false} callbackUrl={callbackUrl} />
+            ) : null}
+            <div className="mt-8 border-t border-cyan-200/15 pt-6">
+              <h2 className="text-lg font-semibold text-cyan-50">
+                New to ReviewRouter?
+              </h2>
+              <p className="mb-4 mt-2 text-sm leading-6 text-slate-300">
+                Create a separate local account only if you have no existing
+                ReviewRouter account. This does not transfer repositories,
+                workspaces, credentials or an older account.
+              </p>
+              <CentralSignInButton
+                callbackUrl={callbackUrl}
+                choice="explicit-new"
+              >
+                Create a separate ReviewRouter account
+              </CentralSignInButton>
+            </div>
+          </>
+        )}
         <Link
           href="/support"
           className="mt-6 inline-block text-sm text-cyan-200 underline underline-offset-4"

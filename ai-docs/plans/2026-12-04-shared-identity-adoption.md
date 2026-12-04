@@ -103,14 +103,14 @@ is introduced by this plan.
 
 Extend existing suites, retaining independent expected outcomes:
 
-| Changed boundary | Necessary new evidence |
-| --- | --- |
-| Adoption persistence | Same local user/assets; wrong owner, stale/browser-mismatched/replayed intent rejected without partial rows |
-| Adoption concurrency | Competing owner/adoption and central closure serialize against existing history/fences |
-| Native guard | Never-bound native access remains; all historical central bindings refuse native authority |
-| SCM grant | Pending central denial or closure cannot commit a fresh grant |
-| Adapter | Real constructor, scoped credentials, cancellation/unavailability, original proof deadline and status-before-SQL |
-| Browser | Fresh native proof → explicit central connection → same workspace/SCM owner → repeat login and denial/logout/restart |
+| Changed boundary     | Necessary new evidence                                                                                               |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Adoption persistence | Same local user/assets; wrong owner, stale/browser-mismatched/replayed intent rejected without partial rows          |
+| Adoption concurrency | Competing owner/adoption and central closure serialize against existing history/fences                               |
+| Native guard         | Never-bound native access remains; all historical central bindings refuse native authority                           |
+| SCM grant            | Pending central denial or closure cannot commit a fresh grant                                                        |
+| Adapter              | Real constructor, scoped credentials, cancellation/unavailability, original proof deadline and status-before-SQL     |
+| Browser              | Fresh native proof → explicit central connection → same workspace/SCM owner → repeat login and denial/logout/restart |
 
 Reuse existing Identity second-consumer/proof tests and ReviewRouter actual-host
 and joint-consumer tests. Do not multiply provider matrices, duplicate pure SDK

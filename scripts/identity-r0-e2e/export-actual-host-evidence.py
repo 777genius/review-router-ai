@@ -30,6 +30,10 @@ SOCIAL_PNG_NAMES = [
     "runtime/screens/social-signin-" + str(width) + "-" + theme + ".png"
     for width in (390, 1440) for theme in ("light", "dark")
 ]
+ADOPTION_PNG_NAMES = [
+    "runtime/screens/adoption-native-proof.png",
+    "runtime/screens/adoption-connected.png",
+]
 BROKER_JOINT_JSON_NAMES = [
     "joint-" + provider + "/" + name
     for provider in ("github", "google")
@@ -40,9 +44,9 @@ BROKER_JOINT_PNG_NAMES = [
     for provider in ("github", "google")
     for name in ("reviewrouter-admitted", "gettok-admitted", "reviewrouter-denied", "gettok-denied")
 ]
-ALLOWED_MEMBERS.update(SOCIAL_PNG_NAMES + BROKER_JOINT_JSON_NAMES + BROKER_JOINT_PNG_NAMES)
+ALLOWED_MEMBERS.update(SOCIAL_PNG_NAMES + ADOPTION_PNG_NAMES + BROKER_JOINT_JSON_NAMES + BROKER_JOINT_PNG_NAMES)
 JSON_NAMES += BROKER_JOINT_JSON_NAMES
-PNG_NAMES += SOCIAL_PNG_NAMES + BROKER_JOINT_PNG_NAMES
+PNG_NAMES += SOCIAL_PNG_NAMES + ADOPTION_PNG_NAMES + BROKER_JOINT_PNG_NAMES
 SOCIAL_CASES = [
     "github-explicit-new-owner-through-built-in-broker",
     "github-existing-bound-owner-retained-no-scm-grant",
@@ -57,6 +61,7 @@ OPTIONAL_SUCCESS_MEMBERS = {
     "runtime/native/source-before.json", "runtime/native/source-after.json",
     "runtime/native/next-env.d.ts",
 }
+OPTIONAL_SUCCESS_MEMBERS.update(ADOPTION_PNG_NAMES)
 SHARD_COUNT = 8
 CHUNK_CHARACTERS = 40000
 SELECTED_RAW_LIMIT = 10485760
@@ -64,9 +69,9 @@ MAX_CARRIER_BYTES_PER_SHARD = 1900000
 ARCHIVE_LIMIT = 75497472
 SOURCE_FILE_LIMIT = 8192
 EXPORTER_PATH = "scripts/identity-r0-e2e/export-actual-host-evidence.py"
-PRODUCER_REVISION = "4ddfb9e96fb8bfd0ff88a71eb217372f7ad99bc3"
-PRODUCER_TREE = "6f4f6f6e78ae20267870a31dc19b9cd2fc23545a"
-PRODUCER_COUNT = 212
+PRODUCER_REVISION = "94b7fa3db21c7ab87001ecfbc793f70d536747b1"
+PRODUCER_TREE = "cdbc0f4fb71b60709d4b7dbc4db1786b4fe16db8"
+PRODUCER_COUNT = 218
 GETTOK_REVISION = "126caec24d9fbb6eb9b90d1c9e8f70ac5697c70f"
 GETTOK_TREE = "61aae53ed09f35625c1f9abd0dcc847c6562d98c"
 GETTOK_FILE_LIMIT = 12000
@@ -513,7 +518,7 @@ def validate_diagnostics(files, manifest):
              and result.get("identityCommit") == PRODUCER_REVISION,
              "successful-owner-state")
         actual = result.get("actualHost")
-        case_count = 27
+        case_count = 30
         need(isinstance(actual, dict) and actual.get("actualHost") == "passed"
              and actual.get("actualHostScope") == scope
              and isinstance(actual.get("requiredCases"), list)

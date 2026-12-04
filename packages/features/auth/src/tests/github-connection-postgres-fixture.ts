@@ -45,7 +45,7 @@ export async function createConnectionTestDatabase(adminUrl: string) {
     store,
     async reset(): Promise<void> {
       await database.sql
-        .query(`TRUNCATE "RepositoryPermissionCache", "GitHubUserAuthorization",
+        .query(`TRUNCATE "CentralLifecycleInbox", "CentralLifecycleFloor", "RepositoryPermissionCache", "GitHubUserAuthorization",
         "GitHubConnectionIntent", "GitHubConsentSessionFence", "RepositoryConnection", "GitHubInstallation", "AuthSession",
         "CentralAccountBinding", "CentralClosedAccountFence", "WorkspaceMember", "Workspace",
         "UserExternalIdentity", "User" CASCADE`);

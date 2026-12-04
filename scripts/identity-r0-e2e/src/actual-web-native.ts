@@ -22,6 +22,10 @@ import {
 import { runNativeWebBaseline, sourceAfterNext } from "./actual-web-custody.ts";
 import { prepareActualWebEnvironment } from "./actual-web-environment.ts";
 import { actualWebCases, exerciseActualWeb } from "./actual-web-browser.ts";
+import {
+  actualWebAdoptionCases,
+  exerciseActualWebAdoption,
+} from "./actual-web-adoption-browser.ts";
 import { exerciseSocialBrokers } from "./actual-web-social-browser.ts";
 import {
   openActualWebContext,
@@ -186,6 +190,7 @@ async function run(): Promise<void> {
       lifecycle,
       authorityPostgresVersion: versions.authorityPostgresVersion,
       socialProfile: "github-gitlab-google",
+      adoption: true,
     });
     const authorityOwner = environment;
     cleanups.push({
@@ -275,6 +280,19 @@ async function run(): Promise<void> {
       ...actualWebCases,
     ]);
 
+    stage = "actual-Web-adoption-cases";
+    assert.ok(environment.adoption !== undefined);
+    webObservations.push(
+      ...(await exerciseActualWebAdoption({
+        browser,
+        database: environment.database,
+        screens,
+        signal,
+        native: environment.adoption,
+        complete,
+      })),
+    );
+
     stage = "actual-worker-admission";
     const workerLog = join(logs, "actual-worker.log");
     const contextOwner = await openActualWebContext(browser);
@@ -361,6 +379,7 @@ async function run(): Promise<void> {
     assert.deepEqual(completed, [
       "native-Web-original-JWT-and-SCM-baseline",
       ...actualWebCases,
+      ...actualWebAdoptionCases,
       ...ordinaryLifecycleCases,
     ]);
   } catch (error) {
@@ -468,6 +487,7 @@ async function run(): Promise<void> {
     requiredCases: [
       "native-Web-original-JWT-and-SCM-baseline",
       ...actualWebCases,
+      ...actualWebAdoptionCases,
       ...ordinaryLifecycleCases,
     ],
     completedCases: completed,

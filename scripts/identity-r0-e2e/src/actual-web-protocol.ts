@@ -135,7 +135,8 @@ async function providerLogin(context: BrowserContext, destination: URL) {
 /** Real product button, public NextAuth CSRF and real isolated OIDC provider. */
 export async function loginThroughUi(
   context: BrowserContext,
-  choice: "existing-bound" | "explicit-new",
+  choice: "existing-bound" | "explicit-new" | "adopt-existing",
+  username = "fixture-r0",
 ) {
   const page = await context.newPage();
   let callback: string | undefined;
@@ -169,12 +170,16 @@ export async function loginThroughUi(
   try {
     const signIn = new URL(origin + "/auth/signin");
     signIn.searchParams.set("callbackUrl", origin + "/connections");
+    if (choice === "adopt-existing")
+      signIn.searchParams.set("adoption", "ready");
     await page.goto(signIn.href);
     const button = page.getByRole("button", {
       name:
-        choice === "explicit-new"
-          ? "Create a separate ReviewRouter account"
-          : "Continue with Identity",
+        choice === "adopt-existing"
+          ? "Continue with Identity and connect"
+          : choice === "explicit-new"
+            ? "Create a separate ReviewRouter account"
+            : "Continue with Identity",
       exact: true,
     });
     await Promise.all([
@@ -182,7 +187,7 @@ export async function loginThroughUi(
       button.click(),
     ]);
     authorization({ url: page.url() });
-    await page.locator("input[name=username]").fill("fixture-r0");
+    await page.locator("input[name=username]").fill(username);
     await page
       .locator("input[name=password]")
       .fill(required("RR_R0_USER_PASSWORD"));

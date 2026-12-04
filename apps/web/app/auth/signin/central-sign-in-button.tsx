@@ -13,7 +13,7 @@ export function CentralSignInButton({
   children,
 }: {
   readonly callbackUrl: string;
-  readonly choice: "existing-bound" | "explicit-new";
+  readonly choice: "existing-bound" | "explicit-new" | "adopt-existing";
   readonly brokerHint?: string;
   readonly appearance?: "google";
   readonly children: React.ReactNode;

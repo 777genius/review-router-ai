@@ -8,7 +8,6 @@ import { encryptServerToken } from "../github/token-crypto";
 import type { GitHubUserAuthorizationEnvironment } from "../github/github-user-authorization-authority";
 import {
   assertConnectionRevision,
-  assertConsentSessionOpen,
   connectionDatabaseTime,
   consentDigest,
   lockConnectionUser,
@@ -17,6 +16,10 @@ import {
   validateConnectionRevision,
 } from "./github-connection-records";
 import { lockExternalIdentityOwner } from "./external-identity-owner";
+import {
+  assertGitHubConsentDeadline,
+  lockGitHubConsentActor,
+} from "./github-consent-central-session";
 
 export async function commitGitHubConnectionGrant(
   prisma: PrismaClient,
@@ -41,7 +44,7 @@ export async function commitGitHubConnectionGrant(
       : encryptServerToken(grant.refreshToken, env);
   try {
     await prisma.$transaction(async (tx) => {
-      await assertConsentSessionOpen(tx, consentDigest(actor.sessionId));
+      const sessionDeadline = await lockGitHubConsentActor(tx, actor);
       const githubUserId = BigInt(grant.githubUserId);
       await lockExternalIdentityOwner(tx, "github", githubUserId.toString());
       await lockConnectionUser(tx, actor.userId);
@@ -62,6 +65,7 @@ export async function commitGitHubConnectionGrant(
         expectedRevision,
       );
       const now = await connectionDatabaseTime(tx);
+      assertGitHubConsentDeadline(actor, sessionDeadline, now);
       if (
         intent === null ||
         intent.status !== "claimed" ||
@@ -138,6 +142,7 @@ export async function commitGitHubConnectionGrant(
         },
       });
       const completedAt = await connectionDatabaseTime(tx);
+      assertGitHubConsentDeadline(actor, sessionDeadline, completedAt);
       if (
         intent.expiresAt <= completedAt ||
         (grant.accessTokenExpiresAt !== null &&
@@ -150,6 +155,11 @@ export async function commitGitHubConnectionGrant(
         where: { stateDigest },
         data: { status: "completed", completedAt },
       });
+      assertGitHubConsentDeadline(
+        actor,
+        sessionDeadline,
+        await connectionDatabaseTime(tx),
+      );
     });
   } catch (error) {
     if (

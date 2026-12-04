@@ -81,7 +81,12 @@ export default async function SignInPage({
       <CentralSignIn
         callbackUrl={callbackUrl}
         brokerHints={configuration.brokerHints}
-        failed={error !== null && error !== ""}
+        failed={
+          (error !== null && error !== "") ||
+          readParam(params.adoption) === "unavailable"
+        }
+        adoptionEnabled={configuration.adoption === true}
+        adoptionReady={readParam(params.adoption) === "ready"}
       />
     );
   const issue = error

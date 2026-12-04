@@ -3,6 +3,19 @@ import type {
   CentralSessionStorePort,
   CentralSessionTransactionPort,
 } from "../../application/ports/central-session-store-port";
+import type {
+  CentralAdoptionReference,
+  CentralAdoptionStorePort,
+  CentralNativeAdoptionProof,
+} from "../../application/ports/central-adoption-store-port";
+import {
+  beginAdoption,
+  claimAdoption,
+  copyAdoptionReference,
+  proveNativeAdoption,
+  readAdoption,
+} from "./central-adoption-records";
+import { PrismaCentralAdoptionTransaction } from "./prisma-central-adoption-transaction";
 import {
   CentralSessionFailure,
   copyCentralAdmission,
@@ -37,7 +50,9 @@ import {
 class DeclinedTransaction extends Error {}
 
 /** Borrows Prisma from the outer owner; it owns no token, clock origin or network client. */
-export class PrismaCentralSessionStore implements CentralSessionStorePort {
+export class PrismaCentralSessionStore
+  implements CentralSessionStorePort, CentralAdoptionStorePort
+{
   private readonly prisma: Pick<
     PrismaCentralSessionQueryClient,
     "$transaction"
@@ -100,6 +115,58 @@ export class PrismaCentralSessionStore implements CentralSessionStorePort {
       async (transaction) =>
         new PrismaLocalSessionTransaction(transaction, this.consumerId),
       work,
+    );
+  }
+
+  beginAdoption(
+    input: CentralAdoptionReference & { readonly expiresAt: Date },
+  ) {
+    return beginAdoption(this.prisma, input);
+  }
+
+  proveNativeAdoption(input: CentralNativeAdoptionProof) {
+    return proveNativeAdoption(this.prisma, input);
+  }
+
+  readAdoption(input: CentralAdoptionReference) {
+    return readAdoption(this.prisma, input);
+  }
+
+  async withAdoption(
+    input: CentralAdmissionFacts,
+    reference: CentralAdoptionReference,
+    work: (transaction: CentralLoginTransactionPort) => Promise<boolean>,
+  ): Promise<boolean> {
+    const admission = copyCentralAdmission(input);
+    const intent = copyAdoptionReference(reference);
+    return this.run<PrismaCentralAdoptionTransaction>(
+      async (transaction) => {
+        // The explicit-new preparation requires no existing central binding;
+        // it acquires the same account lock and checks existing lifecycle fences.
+        await this.prepareLogin(transaction, admission, "explicit-new");
+        const owner = await claimAdoption(transaction, intent);
+        const now = await databaseTime(transaction);
+        await transaction.centralAccountBinding.create({
+          data: {
+            ...accountWhere(admission)
+              .authorityId_authorityIncarnation_accountId,
+            userId: owner.userId,
+            observedAccountRevision: admission.accountRevision,
+            observedSecurityEpoch: admission.securityEpoch,
+            observedAttachmentGeneration: admission.attachmentGeneration,
+            createdAt: now,
+            factsRecordedAt: now,
+          },
+        });
+        return new PrismaCentralAdoptionTransaction(
+          transaction,
+          admission,
+          this.consumerId,
+          owner,
+        );
+      },
+      work,
+      (transaction) => transaction.verifyAdoptionBeforeCommit(),
     );
   }
 
