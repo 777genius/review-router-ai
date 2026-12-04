@@ -302,7 +302,15 @@ consent, or the actual-host qualification framework.
 Acceptance requires exact registry bytes and lock integrity, compiled Web and
 worker artifacts, actual-host execution of the existing scenarios, explicit
 credential separation, exact callback paths, TLS, adapter shutdown, and
-post-merge main verification. Native selectors remain unchanged in this code
-increment. No live clients, secrets, package publication, production migration,
-authentication switch, user adoption, GitLab production broker or SCM
-integration, or multi-process proof transfer is included.
+post-merge main verification. The public `0.1.0` contract package release does
+not itself qualify the Identity service runtime: the Identity v1 documentation
+still identifies the service implementation as a TEST candidate. Before any
+production selector change, the Identity operator must separately qualify the
+real provider Authorization Code + S256 PKCE/state/nonce and JWT path, replay
+and wrong-verifier denial, workload-purpose separation, disabled alternative
+grants, provider-session liveness/expiry and closure semantics. R6 consumes only
+`PROVIDER_SESSION_CONTROL_V1`; it does not enable independent continuity or
+renew human proof through status refresh. Native selectors remain unchanged in
+this code increment. No live clients, secrets, package publication, production
+migration, authentication switch, user adoption, GitLab production broker or
+SCM integration, or multi-process proof transfer is included.
