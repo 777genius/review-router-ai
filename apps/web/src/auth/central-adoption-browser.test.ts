@@ -212,6 +212,13 @@ describe("existing owner browser intent", () => {
     await expect(
       flow.admission(request("/api/auth/signin/identity"), intentDigest),
     ).rejects.toThrow("intent_unavailable");
+    const wrongBrowserCookie = `${adoptionCookieName}=different-browser-session`;
+    await expect(
+      flow.admission(
+        request("/api/auth/signin/identity", wrongBrowserCookie),
+        intentDigest,
+      ),
+    ).rejects.toThrow("intent_unavailable");
     const elapsed = vi
       .spyOn(performance, "now")
       .mockReturnValue(performance.now() + 121_000);
