@@ -99,6 +99,23 @@ function stubWorkerConfiguration(
 }
 
 describe("production shared Identity worker configuration", () => {
+  it("rejects controlled peer overrides outside the test environment", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+
+    await expect(
+      createProductionWorkerIdentityLifecycle(
+        {
+          prisma: {} as never,
+          signal: new AbortController().signal,
+        },
+        {} as never,
+      ),
+    ).rejects.toThrow("central_identity_test_overrides_forbidden");
+    expect(mocks.createLifecycleAuthority).not.toHaveBeenCalled();
+    expect(mocks.createClosureAuthority).not.toHaveBeenCalled();
+    expect(mocks.createDelivery).not.toHaveBeenCalled();
+  });
+
   it("fails closed when the Identity endpoint is missing", async () => {
     await expect(
       createProductionWorkerIdentityLifecycle({
@@ -183,6 +200,7 @@ describe("production shared Identity worker configuration", () => {
       }),
     );
 
+    await worker.close();
     await worker.close();
     expect(mocks.lifecycleClose).toHaveBeenCalledOnce();
     expect(mocks.authorityClose).toHaveBeenCalledOnce();
