@@ -278,23 +278,58 @@ try {
   assert.equal(authority.commit, "94b7fa3db21c7ab87001ecfbc793f70d536747b1");
   const listed = required("FIXTURE_PATHS").split("\n").filter(Boolean).sort();
   assert.equal(new Set(listed).size, listed.length);
+  const fixturePrefixes = [
+    "scripts/identity-r0-e2e/",
+    "integrations/identity/",
+  ];
+  const productionSources = new Set([
+    "pnpm-lock.yaml",
+    "packages/features/auth/package.json",
+    "packages/features/auth/tsconfig.json",
+    "packages/features/auth/tsconfig.build.json",
+    "packages/features/auth/src/central-session.ts",
+    "packages/features/auth/src/infrastructure/identity/closure.ts",
+    "packages/features/auth/src/infrastructure/identity/configuration.ts",
+    "packages/features/auth/src/infrastructure/identity/delivery.ts",
+    "packages/features/auth/src/infrastructure/identity/http.ts",
+    "packages/features/auth/src/infrastructure/identity/index.ts",
+    "packages/features/auth/src/infrastructure/identity/lifecycle.ts",
+    "packages/features/auth/src/infrastructure/identity/session.ts",
+    "packages/features/auth/src/infrastructure/identity/wire.ts",
+    "apps/web/next.config.ts",
+    "apps/web/src/auth/central-production-composition.ts",
+    "apps/web/src/auth/central-production-composition.test.ts",
+    "apps/web/src/auth/central-auth-deployment.ts",
+    "apps/worker/src/worker-identity-production.ts",
+    "apps/worker/src/worker-identity-production.test.ts",
+    "apps/worker/src/worker-identity-deployment.ts",
+    "apps/worker/src/worker-identity-central-deployment.ts",
+  ]);
   const nativePaths = new Set([
     "scripts/identity-r0-e2e/pnpm-lock.yaml",
     "scripts/identity-r0-e2e/next-env.d.ts",
     "scripts/identity-r0-e2e/tsconfig.tsbuildinfo",
   ]);
+  const fixtureListed = listed.filter((path) =>
+    fixturePrefixes.some((prefix) => path.startsWith(prefix)),
+  );
   assert.deepEqual(
     reviewed.files
       .filter(
         (file) =>
-          (file.path.startsWith("scripts/identity-r0-e2e/") ||
-            file.path.startsWith("integrations/identity/")) &&
+          fixturePrefixes.some((prefix) => file.path.startsWith(prefix)) &&
           !nativePaths.has(file.path),
       )
       .map((file) => file.path)
       .sort(),
-    listed,
+    fixtureListed,
   );
+  assert.deepEqual(
+    listed.filter((path) => !fixtureListed.includes(path)).sort(),
+    [...productionSources].sort(),
+  );
+  for (const path of productionSources)
+    assert.ok(reviewed.files.some((file) => file.path === path), path);
   await json(join(artifact, "source-before.json"), {
     consumer: reviewed,
     producer: authority,
