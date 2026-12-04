@@ -123,6 +123,7 @@ describe("canonical release migration transition", () => {
         name !== "000170_installation_runtime_authority" &&
         name !== "000171_repository_webhook_mutation_authority" &&
         name !== "000172_central_identity_lifecycle_inbox" &&
+        name !== "000172_pr_monitor_revision_index" &&
         name !== "000173_review_scheduling_pause" &&
         name !== "000174_central_owner_adoption",
     );
@@ -485,6 +486,7 @@ describe("canonical release migration transition", () => {
           row.migrationName !==
             "000171_repository_webhook_mutation_authority" &&
           row.migrationName !== "000172_central_identity_lifecycle_inbox" &&
+          row.migrationName !== "000172_pr_monitor_revision_index" &&
           row.migrationName !== "000173_review_scheduling_pause" &&
           row.migrationName !== "000174_central_owner_adoption" &&
           row.migrationName !== "000156_verified_thread_reply",

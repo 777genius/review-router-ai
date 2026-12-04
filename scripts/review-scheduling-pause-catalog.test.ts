@@ -15,16 +15,16 @@ const adoptionChecksum =
 describe("review scheduling pause and central adoption migration classification", () => {
   it("admits exact application-only SQL while retaining predecessor and frozen execution catalogs", () => {
     const current = readRenderManagedCheckoutInventory();
-    expect(current).toHaveLength(184);
+    expect(current).toHaveLength(185);
     expect(current.at(-1)).toEqual({
       migrationName: adoptionMigrationName,
       checksum: adoptionChecksum,
     });
     const pause = current.slice(0, -1);
-    expect(pause).toHaveLength(183);
+    expect(pause).toHaveLength(184);
     expect(pause.at(-1)).toEqual({ migrationName, checksum });
     const predecessor = pause.slice(0, -1);
-    expect(predecessor).toHaveLength(182);
+    expect(predecessor).toHaveLength(183);
     expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(
       partitionRenderSchemaHandoffCheckout(pause),
     );

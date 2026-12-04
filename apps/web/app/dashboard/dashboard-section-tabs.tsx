@@ -21,6 +21,7 @@ import { dashboardClientNavigationHref } from "./dashboard-section";
 const dashboardSectionIcons: Record<string, LucideIcon> = {
   repositories: GitPullRequest,
   reviews: History,
+  "pull-requests": GitPullRequest,
   skills: BookOpen,
   "context-tools": Plug,
   memory: Brain,

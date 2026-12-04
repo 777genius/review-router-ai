@@ -1,4 +1,9 @@
 import { Prisma } from "@prisma/client";
+import {
+  githubObservationWebhookEvents,
+  githubObservationWebhookRecordType,
+  githubObservationWebhookRecordVersion,
+} from "../../domain/github-webhook";
 
 /**
  * Local receipt order only identifies authority this receiver has already seen.
@@ -14,6 +19,15 @@ export async function isWebhookReplayEligible(
 ): Promise<boolean> {
   const rows = await client.$queryRaw<Array<{ eligible: boolean }>>(Prisma.sql`
     SELECT CASE
+      WHEN d."eventName" IN (${Prisma.join(githubObservationWebhookEvents)}) THEN
+        d."installationId" > 0
+        AND d."normalizedEvent" ->> 'type' = ${githubObservationWebhookRecordType}
+        AND jsonb_typeof(d."normalizedEvent" -> 'version') = 'number'
+        AND d."normalizedEvent" ->> 'version' = ${String(githubObservationWebhookRecordVersion)}
+        AND jsonb_typeof(d."normalizedEvent" -> 'installationId') = 'string'
+        AND d."normalizedEvent" ->> 'installationId' = d."installationId"::text
+        AND jsonb_typeof(d."normalizedEvent" -> 'repositoryId') = 'string'
+        AND (d."normalizedEvent" ->> 'repositoryId') ~ '^[1-9][0-9]*$'
       WHEN d."eventName" IN ('pull_request', 'push') THEN TRUE
       WHEN d."eventName" IN ('installation', 'installation_repositories') THEN
         d."installationId" IS NOT NULL AND NOT EXISTS (
