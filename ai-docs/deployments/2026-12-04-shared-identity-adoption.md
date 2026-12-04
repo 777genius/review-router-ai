@@ -242,3 +242,17 @@ documented bootstrap, configure npm Trusted Publishing, publish the exact
 `identity-contracts-v0.1.0` tag and verify downloaded registry bytes,
 `dist.integrity`, signatures and provenance. ReviewRouter must not pin
 `0.1.0` or claim final R6 qualification until those registry receipts exist.
+
+
+## Completion gates (do not conflate)
+
+| Gate | Status | Evidence required |
+| --- | --- | --- |
+| ReviewRouter R6 code ready | In progress | Reviewed Draft PR, exact package pin/integrity, compiled Web/worker artifacts and actual-host gates |
+| Identity package published | Pending operator | npm registry version `0.1.0`, downloaded archive integrity, signatures and provenance |
+| Staging verified | Pending operator | Exact image/source, migration receipt, live clients/policies, GitHub browser E2E and owner-preservation census |
+| Production enabled | Not enabled | Separate production approval, exact rollout record and post-deploy verification |
+
+Merging the source PR does not mark the package published. Publishing the package
+does not enable ReviewRouter. Passing controlled actual-host peers does not
+replace the operator's real GitHub OAuth and staging/production acceptance.
