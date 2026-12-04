@@ -18,14 +18,18 @@ const publicAdapterExports = [
   "@reviewrouter/features-auth/identity/closure",
   "@reviewrouter/features-auth/identity/delivery",
 ] as const;
+let installed: string | undefined;
 for (const specifier of publicAdapterExports) {
-  const installed = dirname(require.resolve(specifier));
+  const resolved = dirname(require.resolve(specifier));
   assert.equal(
     await realpath(source),
-    await realpath(installed),
+    await realpath(resolved),
     `The focused auth feature export must resolve to its reviewed adapter owner: ${specifier}`,
   );
+  if (installed === undefined) installed = resolved;
+  else assert.equal(await realpath(resolved), await realpath(installed));
 }
+assert.ok(installed !== undefined, "At least one focused adapter export is required");
 
 async function files(root: string, prefix = ""): Promise<string[]> {
   const names = await readdir(join(root, prefix));
