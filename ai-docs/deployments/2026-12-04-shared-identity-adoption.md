@@ -197,6 +197,15 @@ environment secret manager; never place values in source, CI artifacts or PRs.
 4. Verify the one-owning-Web-process topology before selecting the reviewed
    central composition. Split-request multi-instance proof continuity remains
    unqualified.
+5. The reviewed source selection is deliberately explicit and has no runtime flag:
+   `apps/web/src/auth/auth-deployment.ts` re-exports
+   `webAuth` from `./central-auth-deployment` instead of constructing
+   `createNativeWebAuth(authOptions)`; `apps/worker/src/worker.ts` imports
+   `createWorkerIdentityLifecycle` from
+   `./worker-identity-central-deployment` instead of
+   `./worker-identity-deployment`. Keep the native modules unchanged for
+   never-bound/rollback compatibility and deploy only the reviewed central
+   selection after all gates pass.
 5. Only then run staging migration `000174_central_owner_adoption` through the
    existing migration process and perform the staging acceptance checklist.
 6. Production remains a separate operator decision after staging evidence.
