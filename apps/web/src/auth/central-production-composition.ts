@@ -42,6 +42,13 @@ export function createProductionCentralWebAuth(overrides: {
   readonly githubOAuth?: Pick<OpenIdGitHubConnectionOAuth, "begin" | "proveIdentity">;
   readonly brokerHints?: CentralWebAuthDependencies["configuration"]["brokerHints"];
 } = {}) {
+  if (
+    (overrides.identity !== undefined ||
+      overrides.githubOAuth !== undefined ||
+      overrides.brokerHints !== undefined) &&
+    process.env.NODE_ENV !== "test"
+  )
+    throw new Error("central_identity_test_overrides_forbidden");
   const identity: IdentitySessionConfiguration = overrides.identity ?? {
     endpoint: required("IDENTITY_ENDPOINT"),
     issuer: required("IDENTITY_ISSUER"),
