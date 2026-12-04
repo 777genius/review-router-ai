@@ -43,7 +43,7 @@ export function createProductionCentralWebAuth(overrides: {
   >;
 } = {}) {
   const origin = required("NEXTAUTH_URL");
-  const identity: IdentitySessionConfiguration = {
+  const identity: IdentitySessionConfiguration = overrides.identity ?? {
     endpoint: required("IDENTITY_ENDPOINT"),
     issuer: required("IDENTITY_ISSUER"),
     authorityId: required("IDENTITY_AUTHORITY_ID"),
@@ -131,7 +131,7 @@ export function createProductionCentralWebAuth(overrides: {
       sessionMaxAgeSeconds,
       intentMaxAgeSeconds,
       maximumIntents: 32,
-      brokerHints: {
+      brokerHints: overrides.brokerHints ?? {
         ...(githubBrokerHint ? { github: githubBrokerHint } : {}),
         ...(googleBrokerHint ? { google: googleBrokerHint } : {}),
       },
