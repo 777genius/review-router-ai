@@ -73,6 +73,9 @@ let identityContractsLink: string | undefined;
 let identityContractsResolution:
   | { readonly source: string; readonly version: string; readonly integrity: string }
   | undefined;
+let workerCompositionEvidence:
+  | { readonly path: string; readonly bytes: number; readonly sha256: string }
+  | undefined;
 let lifecyclePostgres: Record<string, unknown> | undefined;
 let jointResult: Record<string, unknown> | undefined;
 let disposalEligible = false;
@@ -629,6 +632,12 @@ try {
     "apps/worker/dist/worker-identity-production.js",
   );
   assert.ok((await lstat(workerComposition)).isFile());
+  const workerCompositionBytes = await readFile(workerComposition);
+  workerCompositionEvidence = {
+    path: "apps/worker/dist/worker-identity-production.js",
+    bytes: workerCompositionBytes.length,
+    sha256: sha256(workerCompositionBytes),
+  };
   for (const path of [
     "packages/ui/dist/index.js",
     "packages/features/auth/dist/native/central-session-runtime.js",
@@ -1040,6 +1049,7 @@ await json(join(artifact, "native-results.json"), {
   failure,
   ordinaryLifecyclePostgres: lifecyclePostgres ?? null,
   identityContractsResolution: identityContractsResolution ?? null,
+  workerComposition: workerCompositionEvidence ?? null,
   gitlabProductPostgres: null,
   jointConsumers: jointResult ?? null,
   priorR3Qualification: "separate-needs-native-job",
