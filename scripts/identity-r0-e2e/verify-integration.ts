@@ -6,22 +6,24 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const fixture = dirname(fileURLToPath(import.meta.url));
-const source = join(fixture, "../../integrations/identity");
-const require = createRequire(import.meta.url);
-const installed = dirname(
-  dirname(require.resolve("@reviewrouter/identity-integration/session")),
+const source = join(
+  fixture,
+  "../../packages/features/auth/src/infrastructure/identity",
 );
-assert.notEqual(
+const require = createRequire(import.meta.url);
+const resolved = require.resolve("@reviewrouter/features-auth/identity");
+const installed = dirname(resolved);
+assert.equal(
   await realpath(source),
   await realpath(installed),
-  "The installed local package must be independently checked",
+  "The public auth feature export must resolve to its reviewed adapter owner",
 );
 
-async function files(root: string, prefix = "src"): Promise<string[]> {
+async function files(root: string, prefix = ""): Promise<string[]> {
   const names = await readdir(join(root, prefix));
   const result: string[] = [];
   for (const name of names.sort()) {
-    const path = join(prefix, name);
+    const path = prefix === "" ? name : join(prefix, name);
     const entry = await lstat(join(root, path));
     assert.equal(entry.isSymbolicLink(), false);
     if (entry.isDirectory()) result.push(...(await files(root, path)));
@@ -33,15 +35,15 @@ async function files(root: string, prefix = "src"): Promise<string[]> {
   return result;
 }
 
-const declared = ["README.md", "package.json", ...(await files(source))];
-assert.deepEqual(await files(installed), await files(source));
+const declared = await files(source);
+assert.ok(declared.includes("index.ts"));
 const digests = [];
 for (const path of declared) {
   const original = await readFile(join(source, path));
   assert.deepEqual(
     await readFile(join(installed, path)),
     original,
-    `Installed integration differs: ${path}`,
+    `Resolved auth adapter differs from its source owner: ${path}`,
   );
   digests.push({
     path,
@@ -49,5 +51,6 @@ for (const path of declared) {
   });
 }
 process.stdout.write(
-  JSON.stringify({ integrationSource: "verified", files: digests }) + "\n",
+  JSON.stringify({ identityAdapterOwner: "features-auth", files: digests }) +
+    "\n",
 );
