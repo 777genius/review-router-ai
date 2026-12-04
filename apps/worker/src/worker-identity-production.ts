@@ -81,6 +81,11 @@ export async function createProductionWorkerIdentityLifecycle(input: {
   };
   const workerStatus = credential("IDENTITY_WORKER_STATUS");
   const terminal = credential("IDENTITY_TERMINAL");
+  if (
+    workerStatus.clientId === terminal.clientId ||
+    workerStatus.clientSecret === terminal.clientSecret
+  )
+    throw new Error("central_identity_client_separation_invalid");
   const lifecycleConfiguration: IdentityLifecycleConfiguration = {
     ...connection,
     ...timing,
