@@ -20,6 +20,7 @@ vi.mock("./prisma", () => ({
     workspaceMember: { findUnique: h.membership },
     repositoryConnection: { findMany: h.repositories },
     userExternalIdentity: { findUnique: h.identity },
+    centralAccountBinding: { findFirst: async () => null },
   }),
 }));
 vi.mock("next-auth", async (importOriginal) => ({

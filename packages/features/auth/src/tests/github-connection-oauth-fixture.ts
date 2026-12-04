@@ -28,7 +28,11 @@ export function connectionTestGate() {
 }
 
 /** A real loopback HTTP peer exercises the public OAuth client's wire protocol. */
-export async function createConnectionOAuthFixture() {
+export async function createConnectionOAuthFixture(
+  input: {
+    readonly callbackUrl?: string;
+  } = {},
+) {
   let account = { id: 123, login: "consent-owner" };
   const codes = new Map<
     string,
@@ -45,8 +49,22 @@ export async function createConnectionOAuthFixture() {
   const configuration = {
     appSlug: connectionTestEnvironment.GITHUB_APP_SLUG,
     clientId: connectionTestEnvironment.GITHUB_APP_CLIENT_ID,
-    callbackUrl: "http://127.0.0.1:18000/api/connections/github/callback",
+    callbackUrl:
+      input.callbackUrl ??
+      "http://127.0.0.1:18000/api/connections/github/callback",
   };
+  const callback = new URL(configuration.callbackUrl);
+  assert.equal(callback.protocol, "http:");
+  assert.equal(callback.hostname, "127.0.0.1");
+  assert.equal(
+    callback.search + callback.hash + callback.username + callback.password,
+    "",
+  );
+  assert.ok(
+    ["/api/connections/github/callback", "/api/auth/callback/github"].includes(
+      callback.pathname,
+    ),
+  );
   const send = (
     response: ServerResponse,
     value: unknown,
@@ -194,6 +212,7 @@ export async function createConnectionOAuthFixture() {
     origin + "/user",
   );
   return {
+    origin,
     configuration,
     client,
     calls,

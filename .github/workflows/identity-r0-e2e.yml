@@ -8,6 +8,7 @@ on:
     paths:
       - .github/workflows/identity-r0-e2e.yml
       - scripts/identity-r0-e2e/**
+      - integrations/identity/**
       - apps/web/**
       - apps/worker/**
       - packages/platform/config/**
@@ -32,6 +33,7 @@ on:
     paths:
       - .github/workflows/identity-r0-e2e.yml
       - scripts/identity-r0-e2e/**
+      - integrations/identity/**
       - apps/web/**
       - apps/worker/**
       - packages/platform/config/**
@@ -98,12 +100,22 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       SOURCE_REVISION: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
-      PRODUCER_REVISION: 4ddfb9e96fb8bfd0ff88a71eb217372f7ad99bc3
+      PRODUCER_REVISION: 94b7fa3db21c7ab87001ecfbc793f70d536747b1
       NEXT_TELEMETRY_DISABLED: "1"
       RR_R0_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5433/review_router_identity_r0_test
       RR_R0_IDENTITY_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/identity_test
       RR_R0_KEYCLOAK_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/keycloak_identity_r0_test
       FIXTURE_PATHS: |
+        integrations/identity/README.md
+        integrations/identity/package.json
+        integrations/identity/src/closure.ts
+        integrations/identity/src/configuration.ts
+        integrations/identity/src/delivery.ts
+        integrations/identity/src/http.ts
+        integrations/identity/src/lifecycle.ts
+        integrations/identity/src/session.ts
+        integrations/identity/src/wire.ts
+        integrations/identity/tsconfig.json
         scripts/identity-r0-e2e/README.md
         scripts/identity-r0-e2e/actual-host-ci.ts
         scripts/identity-r0-e2e/actual-web-diagnostics.test.ts
@@ -111,11 +123,13 @@ jobs:
         scripts/identity-r0-e2e/app/layout.tsx
         scripts/identity-r0-e2e/app/page.tsx
         scripts/identity-r0-e2e/export-actual-host-evidence.py
+        scripts/identity-r0-e2e/integration-transport.test.ts
         scripts/identity-r0-e2e/next.config.ts
         scripts/identity-r0-e2e/package.json
         scripts/identity-r0-e2e/prepare-contracts.ts
         scripts/identity-r0-e2e/process-shutdown.test.ts
         scripts/identity-r0-e2e/src/actual-host-ci-process.ts
+        scripts/identity-r0-e2e/src/actual-web-adoption-browser.ts
         scripts/identity-r0-e2e/src/actual-web-browser.ts
         scripts/identity-r0-e2e/src/actual-web-consent.ts
         scripts/identity-r0-e2e/src/actual-web-context.ts
@@ -162,6 +176,7 @@ jobs:
         scripts/identity-r0-e2e/src/source-custody.ts
         scripts/identity-r0-e2e/src/transaction.ts
         scripts/identity-r0-e2e/tsconfig.json
+        scripts/identity-r0-e2e/verify-integration.ts
     steps:
       - name: Require an immutable consumer source revision
         shell: bash
@@ -179,7 +194,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agent-teams-ai/identity
-          ref: 4ddfb9e96fb8bfd0ff88a71eb217372f7ad99bc3
+          ref: 94b7fa3db21c7ab87001ecfbc793f70d536747b1
           path: identity
           persist-credentials: false
       - name: Verify complete checked-in source custody and the fixture lock
@@ -225,13 +240,13 @@ jobs:
           consumer = snapshot(root, os.environ["SOURCE_REVISION"])
           authority = snapshot(producer, os.environ["PRODUCER_REVISION"])
           paths = os.environ["FIXTURE_PATHS"].splitlines()
-          assert len(paths) == len(set(paths)) == 58
-          assert all(path.startswith("scripts/identity-r0-e2e/") and ".." not in Path(path).parts for path in paths)
+          assert len(paths) == len(set(paths)) == 71
+          assert all((path.startswith("scripts/identity-r0-e2e/") or path.startswith("integrations/identity/")) and ".." not in Path(path).parts for path in paths)
           lock_path = "scripts/identity-r0-e2e/pnpm-lock.yaml"
           native_paths = {lock_path, "scripts/identity-r0-e2e/next-env.d.ts", "scripts/identity-r0-e2e/tsconfig.tsbuildinfo"}
           assert lock_path in consumer["files"] and consumer["files"][lock_path]["mode"] == "100644"
           assert 0 < consumer["files"][lock_path]["bytes"] <= 1_048_576
-          checked_fixture = {path for path in consumer["files"] if path.startswith("scripts/identity-r0-e2e/")} - native_paths
+          checked_fixture = {path for path in consumer["files"] if path.startswith(("scripts/identity-r0-e2e/", "integrations/identity/"))} - native_paths
           assert checked_fixture == set(paths), "The checked-in fixture source inventory must be complete"
           submitted = [{"path": path, **consumer["files"][path]} for path in sorted(paths)]
           assert all(item["mode"] == "100644" and item["bytes"] <= 65_536 for item in submitted)
@@ -491,12 +506,16 @@ jobs:
                       versions[name] = {"version": actual["version"], "checkedInPath": workspace_links[name]}
                       continue
                   if expected.startswith("file:"):
-                      assert name == "@agent-teams/identity-contracts" and expected == "file:../../tmp/identity-r0/identity-contracts.tgz"
+                      assert (name, expected) in {
+                          ("@agent-teams/identity-contracts", "file:../../tmp/identity-r0/identity-contracts.tgz"),
+                          ("@reviewrouter/identity-integration", "file:../../integrations/identity"),
+                      }
                       continue
                   actual = json.loads((fixture / "node_modules" / name / "package.json").read_bytes())
                   assert actual["version"] == expected
                   versions[name] = actual["version"]
               phase("strict-before-runtime", [consumer_pnpm, "run", "check"], fixture, 180)
+              phase("identity-integration-http", [consumer_pnpm, "run", "test:integration"], fixture, 60)
               phase("chromium-install", ["node", "node_modules/playwright-core/cli.js", "install", "--with-deps", "chromium"], fixture)
               executable = observe(["node", "--input-type=module", "-e", "import { chromium } from 'playwright-core'; process.stdout.write(chromium.executablePath())"], fixture)
               assert Path(executable).is_absolute() and Path(executable).is_file()
@@ -651,7 +670,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       SOURCE_REVISION: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
-      PRODUCER_REVISION: 4ddfb9e96fb8bfd0ff88a71eb217372f7ad99bc3
+      PRODUCER_REVISION: 94b7fa3db21c7ab87001ecfbc793f70d536747b1
       GETTOK_NATIVE_REVISION: 126caec24d9fbb6eb9b90d1c9e8f70ac5697c70f
       RR_R0_ACTUAL_HOST_SCOPE: ${{ inputs.actual-host-scope || 'identity' }}
       NEXT_TELEMETRY_DISABLED: "1"
@@ -659,6 +678,16 @@ jobs:
       RR_R0_IDENTITY_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/identity_test
       RR_R0_KEYCLOAK_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/keycloak_identity_r0_test
       FIXTURE_PATHS: |
+        integrations/identity/README.md
+        integrations/identity/package.json
+        integrations/identity/src/closure.ts
+        integrations/identity/src/configuration.ts
+        integrations/identity/src/delivery.ts
+        integrations/identity/src/http.ts
+        integrations/identity/src/lifecycle.ts
+        integrations/identity/src/session.ts
+        integrations/identity/src/wire.ts
+        integrations/identity/tsconfig.json
         scripts/identity-r0-e2e/README.md
         scripts/identity-r0-e2e/actual-host-ci.ts
         scripts/identity-r0-e2e/actual-web-diagnostics.test.ts
@@ -666,11 +695,13 @@ jobs:
         scripts/identity-r0-e2e/app/layout.tsx
         scripts/identity-r0-e2e/app/page.tsx
         scripts/identity-r0-e2e/export-actual-host-evidence.py
+        scripts/identity-r0-e2e/integration-transport.test.ts
         scripts/identity-r0-e2e/next.config.ts
         scripts/identity-r0-e2e/package.json
         scripts/identity-r0-e2e/prepare-contracts.ts
         scripts/identity-r0-e2e/process-shutdown.test.ts
         scripts/identity-r0-e2e/src/actual-host-ci-process.ts
+        scripts/identity-r0-e2e/src/actual-web-adoption-browser.ts
         scripts/identity-r0-e2e/src/actual-web-browser.ts
         scripts/identity-r0-e2e/src/actual-web-consent.ts
         scripts/identity-r0-e2e/src/actual-web-context.ts
@@ -717,6 +748,7 @@ jobs:
         scripts/identity-r0-e2e/src/source-custody.ts
         scripts/identity-r0-e2e/src/transaction.ts
         scripts/identity-r0-e2e/tsconfig.json
+        scripts/identity-r0-e2e/verify-integration.ts
     steps:
       - name: Require an immutable consumer source revision
         shell: bash
@@ -735,7 +767,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agent-teams-ai/identity
-          ref: 4ddfb9e96fb8bfd0ff88a71eb217372f7ad99bc3
+          ref: 94b7fa3db21c7ab87001ecfbc793f70d536747b1
           path: identity
           persist-credentials: false
       - name: Check out the exact canonical GetTok joint TEST source

@@ -1,7 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { checkApplicationCompositionBoundaries } from "../lib/application-composition-boundaries.ts";
-import { collectBoundaryFiles, extractImportSpecifiers } from "./sources.ts";
+import {
+  collectAllSourceFiles,
+  collectBoundaryFiles,
+  extractImportSpecifiers,
+} from "./sources.ts";
 import { checkReviewActionV2ProtocolBoundaries } from "./action-protocol.ts";
 import { checkRevisionAwareReviewRatchet } from "./strict-review-contexts.ts";
 import { checkPrismaTransactionQuerySerialization } from "./transaction-serialization.ts";
@@ -46,6 +50,11 @@ const forbiddenImports = [
   {
     pattern: /^next-auth(?:\/.*)?$/,
     reason: "Auth.js belongs behind auth ports",
+  },
+  {
+    pattern:
+      /^(?:@agent-teams\/identity-contracts|@reviewrouter\/identity-integration)(?:\/.*)?$/,
+    reason: "shared Identity transport belongs behind local auth ports",
   },
   {
     pattern: /^@reviewrouter\/protocol-review-action-v2(?:\/.*)?$/,
@@ -102,6 +111,7 @@ export async function checkArchitectureBoundaries(
   }
 
   await checkNewFeaturePackageCompositions(root, violations);
+  await checkIdentityIntegrationBoundaries(root, violations);
   await checkReviewActionV2ProtocolBoundaries(root, violations);
   await checkRevisionAwareReviewRatchet(root, violations);
   await checkPrismaTransactionQuerySerialization(root, violations);
@@ -117,4 +127,44 @@ export async function checkArchitectureBoundaries(
   );
 
   return { checkedFiles: files.length, violations };
+}
+
+async function checkIdentityIntegrationBoundaries(
+  root: string,
+  violations: ArchitectureViolation[],
+): Promise<void> {
+  const sourceRoot = join(root, "integrations", "identity", "src");
+  if (!existsSync(sourceRoot)) return;
+  const allowedImports = new Set([
+    "@agent-teams/identity-contracts",
+    "@bufbuild/protobuf",
+    "@bufbuild/protobuf/wkt",
+    "@connectrpc/connect",
+    "@connectrpc/connect-node",
+    "@nats-io/jetstream",
+    "@nats-io/transport-node",
+    "@reviewrouter/features-auth/central-session",
+    "node:crypto",
+    "node:http",
+    "node:https",
+    "node:util",
+  ]);
+  for (const file of await collectAllSourceFiles(sourceRoot)) {
+    for (const imported of extractImportSpecifiers(
+      readFileSync(file, "utf8"),
+      file,
+    )) {
+      if (allowedImports.has(imported)) continue;
+      if (imported.startsWith(".")) {
+        const target = relative(sourceRoot, resolve(dirname(file), imported));
+        if (target !== ".." && !target.startsWith(`..${sep}`)) continue;
+      }
+      violations.push({
+        file,
+        imported,
+        reason:
+          "shared Identity integration may import only its own source, public contracts, transport libraries and the public local auth port",
+      });
+    }
+  }
 }

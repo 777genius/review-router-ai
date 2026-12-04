@@ -3,7 +3,7 @@ import type { ExternalIdentity } from "../../domain/external-identity";
 
 /** Sign-in, installation enrollment and SCM consent share this native-owner lock. */
 export async function lockExternalIdentityOwner(
-  tx: Prisma.TransactionClient,
+  tx: Pick<Prisma.TransactionClient, "$queryRaw">,
   provider: ExternalIdentity["provider"],
   externalUserId: string,
 ): Promise<void> {

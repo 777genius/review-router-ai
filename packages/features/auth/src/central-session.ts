@@ -8,7 +8,11 @@ export type {
   CentralClosureAuthorityPort,
   CentralClosurePage,
 } from "./application/ports/central-closure-authority-port";
-export { CentralSessionFailure } from "./domain/central-session";
+export {
+  CentralSessionFailure,
+  copyCentralAdmission,
+  copyCentralClosure,
+} from "./domain/central-session";
 export type {
   CentralAccountReference,
   CentralAdmissionFacts,
@@ -24,6 +28,13 @@ export type {
   CentralSessionStorePort,
   CentralSessionTransactionPort,
 } from "./application/ports/central-session-store-port";
+
+export type {
+  CentralAdoptionIntent,
+  CentralAdoptionReference,
+  CentralAdoptionStorePort,
+  CentralNativeAdoptionProof,
+} from "./application/ports/central-adoption-store-port";
 
 export { PrismaCentralLifecycleStore } from "./infrastructure/prisma/prisma-central-lifecycle-store";
 export { consumeCentralLifecycle } from "./application/use-cases/consume-central-lifecycle";

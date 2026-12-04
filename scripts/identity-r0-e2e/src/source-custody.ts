@@ -35,7 +35,8 @@ export async function verifyReviewedSource(root: string): Promise<string> {
     );
     assert.match(entry.sha256, /^[0-9a-f]{64}$/u);
     assert.ok(
-      entry.path.startsWith("scripts/identity-r0-e2e/") &&
+      (entry.path.startsWith("scripts/identity-r0-e2e/") ||
+        entry.path.startsWith("integrations/identity/")) &&
         !entry.path.split("/").includes(".."),
     );
     assert.equal(paths.has(entry.path), false);
@@ -85,6 +86,7 @@ export async function verifyReviewedSource(root: string): Promise<string> {
     }
   };
   await visit(join(root, "scripts/identity-r0-e2e"));
+  await visit(join(root, "integrations/identity"));
   assert.deepEqual(
     actual.sort(),
     [...paths].sort(),
