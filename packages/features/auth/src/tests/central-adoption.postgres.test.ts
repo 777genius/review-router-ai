@@ -115,6 +115,12 @@ describe.skipIf(!adminUrl)(
         }),
         database.prisma.workspace.findMany({ orderBy: { id: "asc" } }),
         database.prisma.workspaceMember.findMany({ orderBy: { id: "asc" } }),
+        database.prisma.workspaceEntitlement.findMany({
+          orderBy: { id: "asc" },
+        }),
+        database.prisma.repositoryConnection.findMany({
+          orderBy: { id: "asc" },
+        }),
         database.prisma.gitHubUserAuthorization.findMany({
           orderBy: { id: "asc" },
         }),
@@ -123,7 +129,7 @@ describe.skipIf(!adminUrl)(
 
     it("preserves assets and grants without restoring removed membership on adoption or returning login", async () => {
       const user = await owner();
-      await database.prisma.workspace.create({
+      const personal = await database.prisma.workspace.create({
         data: {
           personalOwnerUserId: user.id,
           slug: "retained-personal",
@@ -133,8 +139,55 @@ describe.skipIf(!adminUrl)(
       const shared = await database.prisma.workspace.create({
         data: { slug: "shared", name: "Shared" },
       });
+      const removed = await database.prisma.workspace.create({
+        data: { slug: "removed-shared", name: "Removed membership workspace" },
+      });
+      await database.prisma.workspaceEntitlement.createMany({
+        data: [
+          {
+            workspaceId: personal.id,
+            plan: "free_beta",
+            status: "active",
+            limits: { repositories: 5, reviews: 100 },
+            flags: { auditLog: true },
+          },
+          {
+            workspaceId: shared.id,
+            plan: "team",
+            status: "active",
+            limits: { repositories: 50, reviews: 1_000 },
+            flags: { auditLog: true, scmConnections: true },
+          },
+          {
+            workspaceId: removed.id,
+            plan: "legacy",
+            status: "suspended",
+            limits: { repositories: 2, reviews: 10 },
+            flags: { auditLog: false },
+          },
+        ],
+      });
       await database.prisma.workspaceMember.create({
-        data: { userId: user.id, workspaceId: shared.id, role: "member" },
+        data: { userId: user.id, workspaceId: shared.id, role: "admin" },
+      });
+      const removedMembership = await database.prisma.workspaceMember.create({
+        data: { userId: user.id, workspaceId: removed.id, role: "member" },
+      });
+      await database.prisma.workspaceMember.delete({
+        where: { id: removedMembership.id },
+      });
+      await database.prisma.repositoryConnection.create({
+        data: {
+          workspaceId: shared.id,
+          externalRepositoryId: "legacy-repository-101",
+          owner: "legacy",
+          name: "review-router",
+          fullName: "legacy/review-router",
+          defaultBranch: "main",
+          visibility: "private",
+          setupStatus: "configured",
+          selected: true,
+        },
       });
       await database.prisma.gitHubUserAuthorization.create({
         data: {
@@ -177,6 +230,22 @@ describe.skipIf(!adminUrl)(
         ),
       ).toBe(true);
       expect(await assets()).toEqual(retained);
+      expect(
+        await database.prisma.workspaceMember.findMany({
+          where: { userId: user.id },
+          select: { workspaceId: true, role: true },
+        }),
+      ).toEqual([{ workspaceId: shared.id, role: "admin" }]);
+      expect(
+        await database.prisma.workspaceMember.findFirst({
+          where: { id: removedMembership.id },
+        }),
+      ).toBeNull();
+      expect(
+        await database.prisma.repositoryConnection.findFirst({
+          where: { workspaceId: shared.id, fullName: "legacy/review-router" },
+        }),
+      ).toMatchObject({ setupStatus: "configured", selected: true });
       await expect(adopt(intent, admission)).rejects.toMatchObject({
         reason: "owner-conflict",
       });
