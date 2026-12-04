@@ -26,7 +26,6 @@
     "typescript": "7.0.2",
     "@nats-io/transport-node": "3.5.0",
     "@nats-io/jetstream": "3.5.0",
-    "@reviewrouter/identity-integration": "file:../../integrations/identity",
     "openid-client": "5.7.1"
   },
   "devDependencies": {
