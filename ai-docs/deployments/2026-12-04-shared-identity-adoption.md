@@ -16,9 +16,13 @@
 | staging     | `pending` | Not verified           | Not verified        | Qualify published dependencies, reconcile actual state and select the reviewed release. |
 | production  | `pending` | Not verified           | Not verified        | Separate operator rollout after staging and the existing R6 gates.                      |
 
-No live client, registry entry, credential, user adoption or environment change
-was performed by this task. Checked-in Web and worker deployment selections
-remain native. Controlled qualification establishes source behavior only.
+No live client, production credential, user adoption or environment
+configuration was performed by this task. The owner-controlled `0.0.0` bootstrap
+publish/reconcile step reported success, but its deprecation and registry
+readback failed with HTTP 404; the registry state is not verified and the
+supported `0.1.0` release is not published/qualified. Checked-in Web and worker
+deployment selections remain native. Controlled qualification establishes
+source behavior only.
 
 ## Applicability and prerequisites
 
