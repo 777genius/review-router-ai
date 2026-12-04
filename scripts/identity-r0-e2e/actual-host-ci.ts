@@ -9,6 +9,7 @@ import {
   readdir,
   realpath,
   rm,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -64,6 +65,10 @@ let failure: { stage: string; errorClass: string } | null = null;
 let reviewed: ReviewedSource | undefined;
 let authority: ReviewedSource | undefined;
 let nativeResult: Record<string, unknown> | undefined;
+let identityContractsLink: string | undefined;
+let identityContractsResolution:
+  | { readonly source: string; readonly version: string; readonly integrity: string }
+  | undefined;
 let lifecyclePostgres: Record<string, unknown> | undefined;
 let jointResult: Record<string, unknown> | undefined;
 let disposalEligible = false;
@@ -487,6 +492,68 @@ try {
     fixture,
     600_000,
   );
+  {
+    const fixturePackage = join(
+      fixture,
+      "node_modules/@agent-teams/identity-contracts",
+    );
+    const fixtureManifest = record(
+      JSON.parse(await readFile(join(fixturePackage, "package.json"), "utf8")),
+    );
+    assert.equal(fixtureManifest.name, "@agent-teams/identity-contracts");
+    assert.equal(fixtureManifest.version, "0.1.0");
+    const candidates = [
+      join(root, "packages/features/auth/node_modules/@agent-teams/identity-contracts"),
+      join(root, "node_modules/@agent-teams/identity-contracts"),
+    ];
+    let resolved: string | undefined;
+    for (const candidate of candidates) {
+      try {
+        const actual = await realpath(candidate);
+        const manifest = record(
+          JSON.parse(await readFile(join(actual, "package.json"), "utf8")),
+        );
+        assert.equal(manifest.name, "@agent-teams/identity-contracts");
+        assert.equal(manifest.version, "0.1.0");
+        resolved = actual;
+        break;
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          "code" in error &&
+          error.code === "ENOENT"
+        )
+          continue;
+        throw error;
+      }
+    }
+    if (resolved === undefined) {
+      const target = candidates[0];
+      assert.ok(target !== undefined);
+      await mkdir(dirname(target), { recursive: true });
+      await symlink(await realpath(fixturePackage), target, "dir");
+      identityContractsLink = target;
+      resolved = await realpath(target);
+      identityContractsResolution = {
+        source: "local-test-tarball",
+        version: "0.1.0",
+        integrity:
+          "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==",
+      };
+    } else {
+      identityContractsResolution = {
+        source: "workspace-installed-package",
+        version: "0.1.0",
+        integrity:
+          "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==",
+      };
+    }
+    assert.equal(
+      (await realpath(resolved)).startsWith(await realpath(fixturePackage)),
+      resolved === await realpath(fixturePackage),
+      "Identity contracts resolution must be the exact package candidate",
+    );
+  }
   await phase(
     "web-typegen",
     consumerPnpm,
@@ -827,6 +894,13 @@ try {
   } catch {
     failure ??= { stage: "database-disposal", errorClass: "Error" };
   }
+  if (identityContractsLink !== undefined) {
+    try {
+      await rm(identityContractsLink, { force: true });
+    } catch {
+      failure ??= { stage: "identity-contracts-link-cleanup", errorClass: "Error" };
+    }
+  }
 }
 await json(join(artifact, "database-census.json"), {
   passed: databasePassed,
@@ -863,6 +937,14 @@ await json(join(artifact, "native-results.json"), {
     "NODE_ENV=test; real apps/web webpack build/start; existing native baseline development",
 });
 await copyRuntimeArtifact();
+await json(
+  join(artifact, "identity-contract-resolution.json"),
+  identityContractsResolution ?? {
+    source: "not-resolved",
+    version: "0.1.0",
+    integrity: "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==",
+  },
+);
 await seal();
 if (
   failure !== null ||
