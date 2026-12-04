@@ -20,9 +20,13 @@ const mocks = vi.hoisted(() => ({
   lifecycleRun: vi.fn(),
 }));
 
-vi.mock("@reviewrouter/features-auth/identity", () => ({
+vi.mock("@reviewrouter/features-auth/identity/lifecycle", () => ({
   createIdentityLifecycleAuthority: mocks.createLifecycleAuthority,
+}));
+vi.mock("@reviewrouter/features-auth/identity/closure", () => ({
   createIdentityClosureAuthority: mocks.createClosureAuthority,
+}));
+vi.mock("@reviewrouter/features-auth/identity/delivery", () => ({
   IdentityLifecycleDelivery: { create: mocks.createDelivery },
 }));
 
