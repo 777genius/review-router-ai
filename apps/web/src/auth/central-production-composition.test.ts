@@ -119,6 +119,9 @@ beforeEach(() => {
 
 describe("production shared Identity Web configuration", () => {
   it("fails closed when the canonical origin is missing", () => {
+    stubValidConfiguration();
+    vi.stubEnv("NEXTAUTH_URL", "");
+
     expect(() => createProductionCentralWebAuth()).toThrow(
       "central_identity_configuration_missing",
     );
@@ -195,6 +198,7 @@ describe("production shared Identity Web configuration", () => {
       cancelConsent: (sessionId: string) => Promise<void>;
     };
     dependencies.createAuthority();
+    await webAuth.close();
     await webAuth.close();
     expect(mocks.identityAuthorityClose).toHaveBeenCalledOnce();
   });
