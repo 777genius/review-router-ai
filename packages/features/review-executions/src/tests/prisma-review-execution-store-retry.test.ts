@@ -565,7 +565,15 @@ describe("Prisma review execution transaction retries", () => {
     expect(prisma.$transaction).toHaveBeenCalledTimes(3);
   });
 
-  it("accepts only the known Prisma adapter transaction conflict structure", () => {
+  it("accepts only proven Prisma transaction rollback conflicts", () => {
+    expect(
+      isTransactionConflictError(
+        new Prisma.PrismaClientKnownRequestError("transaction outcome unknown", {
+          code: "P2028",
+          clientVersion: "test",
+        }),
+      ),
+    ).toBe(false);
     expect(isTransactionConflictError(driverAdapterWriteConflict())).toBe(true);
     expect(isTransactionConflictError(serializationConflict())).toBe(true);
     expect(
