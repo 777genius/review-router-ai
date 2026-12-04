@@ -81,10 +81,12 @@ original source scope.
 ## Shared adapter and legacy adoption increment — 2026-12-04
 
 The actual Web, lifecycle and closure hosts now use the adapters owned by
-`packages/features/auth/src/infrastructure/identity`, exported through
-the aggregate `@reviewrouter/features-auth/identity` barrel. Production Web/worker construction uses focused `@reviewrouter/features-auth/identity/*` subpaths; the R0 fixture verifies that these public
-feature export resolves to the exact reviewed source owner, and compiles the
-same adapter code used by the production Web/worker factories. The duplicate
+`packages/features/auth/src/infrastructure/identity`. The aggregate
+`@reviewrouter/features-auth/identity` barrel remains available for compatibility
+and transport tests; production Web/worker construction uses focused
+`@reviewrouter/features-auth/identity/*` subpaths. The R0 fixture verifies that
+these focused exports resolve to the exact reviewed source owner and compiles
+the same adapter code used by the production Web/worker factories. The duplicate
 private `@reviewrouter/identity-integration` package has been removed. The
 native deployment selections remain unchanged. The R0 actual-host job
 verifies the exact candidate archive SHA-512, installs that tarball and its
