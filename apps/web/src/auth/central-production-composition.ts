@@ -7,7 +7,7 @@ import { PrismaCentralSessionStore } from "@reviewrouter/features-auth/central-s
 import {
   createIdentitySessionAuthority,
   type IdentitySessionConfiguration,
-} from "@reviewrouter/features-auth/identity";
+} from "@reviewrouter/features-auth/identity/session";
 import { getPrisma } from "../server/prisma";
 import { createCentralWebAuth } from "./central-composition";
 import type { CentralWebAuthDependencies } from "./central-composition";
