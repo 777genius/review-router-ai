@@ -614,6 +614,33 @@ try {
     root,
     900_000,
   );
+  // Compile the worker-owned composition after its auth adapter dependencies.
+  // The actual worker harness later loads this exact dist module under Node's
+  // production export condition while substituting only controlled peers.
+  await phase(
+    "worker-production-composition-build",
+    consumerPnpm,
+    ["exec", "turbo", "run", "build", "--filter=@reviewrouter/worker..."],
+    root,
+    900_000,
+  );
+  const workerComposition = join(
+    root,
+    "apps/worker/dist/worker-identity-production.js",
+  );
+  assert.ok((await lstat(workerComposition)).isFile());
+  await phase(
+    "worker-production-composition-import",
+    process.execPath,
+    [
+      "--conditions=production",
+      "--input-type=module",
+      "-e",
+      "const m = await import('./apps/worker/dist/worker-identity-production.js'); if (typeof m.createProductionWorkerIdentityLifecycle !== 'function') throw new Error('compiled_worker_identity_factory_missing');",
+    ],
+    root,
+    30_000,
+  );
   for (const path of [
     "packages/ui/dist/index.js",
     "packages/features/auth/dist/native/central-session-runtime.js",
