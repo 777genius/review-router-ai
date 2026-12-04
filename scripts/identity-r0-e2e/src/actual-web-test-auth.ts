@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import {
+  PrismaCentralSessionStore,
+  type CentralSessionAuthorityPort,
+} from "@reviewrouter/features-auth/central-session";
+import {
+  OpenIdGitHubConnectionOAuth,
+  PrismaGitHubConnectionStore,
+} from "@reviewrouter/features-auth/github-connection";
 import { Issuer } from "openid-client";
-import { OpenIdGitHubConnectionOAuth } from "@reviewrouter/features-auth/github-connection";
-import { createProductionCentralWebAuth } from "../../../apps/web/src/auth/central-production-composition.ts";
+import { createCentralWebAuth } from "../../../apps/web/src/auth/central-composition.ts";
+import { getPrisma } from "../../../apps/web/src/server/prisma.ts";
+import { createIdentitySessionAuthority } from "@reviewrouter/features-auth/identity";
 import { lifecycleWorkloadClientId } from "./lifecycle-wire.ts";
 import {
   authorityId,
@@ -10,6 +20,7 @@ import {
   consumerId,
   databaseUrl,
   identityOrigin,
+  identitySource,
   incarnation,
   issuer,
   localSessionMilliseconds,
@@ -19,17 +30,30 @@ import {
   sessionCookie,
 } from "./config.ts";
 
-function setIdentityEnvironment(
-  name: string,
-  value: string | undefined,
-): void {
-  if (value === undefined) delete process.env[name];
-  else process.env[name] = value;
+function createTestAuthority(): CentralSessionAuthorityPort {
+  return createIdentitySessionAuthority({
+    endpoint: identityOrigin,
+    issuer,
+    transportSecurity: "loopback-test",
+    authorityId,
+    authorityIncarnation: incarnation,
+    consumerId,
+    policyId,
+    requestTimeoutMs: 5_000,
+    maximumStatusAgeMs: 60_000,
+    clockUncertaintyMs: clockUncertaintyMilliseconds,
+    localSessionMaxAgeMs: localSessionMilliseconds,
+    maximumLiveSessions: 32,
+    statusCredential: {
+      clientId: lifecycleWorkloadClientId,
+      clientSecret: required("RR_R5_STATUS_CLIENT_SECRET"),
+    },
+  });
 }
 
 /**
- * The actual-host harness maps isolated RR_R0 fixture inputs into the exact
- * production composition contract. Production code never reads RR_R0_*.
+ * Selected only by a reviewed source materialization of auth-deployment.ts
+ * inside the isolated TEST checkout. It does not select a production profile.
  */
 export function createActualWebTestAuth() {
   const database = databaseUrl(
@@ -54,86 +78,93 @@ export function createActualWebTestAuth() {
       socialProfile === "google" ||
       socialProfile === "github-gitlab-google",
   );
-
-  setIdentityEnvironment("NEXTAUTH_URL", origin);
-  setIdentityEnvironment("AUTH_SECRET", secret);
-  setIdentityEnvironment("IDENTITY_ENDPOINT", identityOrigin);
-  setIdentityEnvironment("IDENTITY_ISSUER", issuer);
-  setIdentityEnvironment("IDENTITY_AUTHORITY_ID", authorityId);
-  setIdentityEnvironment("IDENTITY_AUTHORITY_INCARNATION", incarnation);
-  setIdentityEnvironment("IDENTITY_CONSUMER_ID", consumerId);
-  setIdentityEnvironment("IDENTITY_ACCEPTED_POLICY_ID", policyId);
-  setIdentityEnvironment("IDENTITY_REQUEST_TIMEOUT_MS", "5000");
-  setIdentityEnvironment("IDENTITY_MAXIMUM_STATUS_AGE_MS", "60000");
-  setIdentityEnvironment(
-    "IDENTITY_CLOCK_UNCERTAINTY_MS",
-    String(clockUncertaintyMilliseconds),
-  );
-  setIdentityEnvironment(
-    "IDENTITY_LOCAL_SESSION_MAX_AGE_MS",
-    String(localSessionMilliseconds),
-  );
-  setIdentityEnvironment("IDENTITY_MAXIMUM_LIVE_SESSIONS", "32");
-  setIdentityEnvironment(
-    "IDENTITY_SESSION_MAX_AGE_SECONDS",
-    String(localSessionMilliseconds / 1_000),
-  );
-  setIdentityEnvironment("IDENTITY_SESSION_COOKIE", sessionCookie);
-  setIdentityEnvironment("IDENTITY_ADOPTION_INTENT_MAX_AGE_SECONDS", "300");
-  setIdentityEnvironment("IDENTITY_ADOPTION_NATIVE_PROOF_MAX_AGE_SECONDS", "120");
-  setIdentityEnvironment("IDENTITY_WEB_CLIENT_ID", clientId);
-  setIdentityEnvironment("IDENTITY_WEB_CLIENT_SECRET", clientSecret);
-  setIdentityEnvironment(
-    "IDENTITY_WEB_STATUS_CLIENT_ID",
-    lifecycleWorkloadClientId,
-  );
-  setIdentityEnvironment(
-    "IDENTITY_WEB_STATUS_CLIENT_SECRET",
-    required("RR_R5_STATUS_CLIENT_SECRET"),
-  );
-
-  const adoptionClientId =
-    adoptionOrigin === undefined
-      ? "unused-test-adoption-client"
-      : required("RR_R0_ADOPTION_CLIENT_ID");
-  const adoptionClientSecret =
-    adoptionOrigin === undefined
-      ? "unused-test-adoption-secret"
-      : required("RR_R0_ADOPTION_CLIENT_SECRET");
-  setIdentityEnvironment("GITHUB_APP_CLIENT_ID", adoptionClientId);
-  setIdentityEnvironment("GITHUB_APP_CLIENT_SECRET", adoptionClientSecret);
-  setIdentityEnvironment(
-    "IDENTITY_GITHUB_BROKER_HINT",
-    socialProfile === "github" || socialProfile === "github-gitlab-google"
-      ? "github"
-      : undefined,
-  );
-  setIdentityEnvironment(
-    "IDENTITY_GOOGLE_BROKER_HINT",
-    socialProfile === "google" || socialProfile === "github-gitlab-google"
-      ? "google"
-      : undefined,
-  );
-
-  const githubOAuth =
-    adoptionOrigin === undefined
-      ? undefined
-      : new OpenIdGitHubConnectionOAuth(
-          {
-            appSlug: "reviewrouter",
-            clientId: adoptionClientId,
-            callbackUrl: origin + "/api/auth/callback/github",
+  assert.equal(process.env.AUTH_SECRET, secret);
+  const authorityConfigurationIdentity = createHash("sha256")
+    .update(
+      JSON.stringify({
+        kind: "review-router-actual-web-test-v1",
+        identitySource,
+        database,
+        identityOrigin,
+        authorityId,
+        incarnation,
+        consumerId,
+        policyId,
+        localSessionMilliseconds,
+        clockUncertaintyMilliseconds,
+        maximumStatusAgeMilliseconds: 60_000,
+        maximumLiveSessions: 32,
+        issuer,
+        clientId,
+        clientSecret,
+        statusClientSecret: required("RR_R5_STATUS_CLIENT_SECRET"),
+        adoption:
+          adoptionOrigin === undefined
+            ? null
+            : {
+                origin: adoptionOrigin,
+                clientId: required("RR_R0_ADOPTION_CLIENT_ID"),
+                clientSecret: required("RR_R0_ADOPTION_CLIENT_SECRET"),
+              },
+        secret,
+      }),
+    )
+    .digest("hex");
+  const databaseOwner = getPrisma();
+  const store = new PrismaCentralSessionStore(databaseOwner, { consumerId });
+  return createCentralWebAuth({
+    configuration: {
+      origin,
+      issuer,
+      clientId,
+      clientSecret,
+      secret,
+      sessionCookie,
+      sessionMaxAgeSeconds: localSessionMilliseconds / 1_000,
+      intentMaxAgeSeconds: 300,
+      maximumIntents: 32,
+      brokerHints:
+        socialProfile === "none"
+          ? {}
+          : socialProfile === "google"
+            ? { google: "google" }
+            : {
+                github: "github",
+                ...(socialProfile === "github-gitlab-google"
+                  ? { gitlab: "gitlab", google: "google" }
+                  : {}),
+              },
+    },
+    authorityConfigurationIdentity,
+    createAuthority: createTestAuthority,
+    store,
+    ...(adoptionOrigin === undefined
+      ? {}
+      : {
+          adoption: {
+            configuration: {
+              policy: "dual-session-control" as const,
+              intentMaxAgeSeconds: 300,
+              nativeProofMaxAgeSeconds: 120,
+            },
+            store,
+            oauth: new OpenIdGitHubConnectionOAuth(
+              {
+                appSlug: "reviewrouter-adoption-test",
+                clientId: required("RR_R0_ADOPTION_CLIENT_ID"),
+                callbackUrl: origin + "/api/auth/callback/github",
+              },
+              required("RR_R0_ADOPTION_CLIENT_SECRET"),
+              new Issuer({
+                issuer: adoptionOrigin,
+                authorization_endpoint: adoptionOrigin + "/authorize",
+                token_endpoint: adoptionOrigin + "/token",
+              }),
+              adoptionOrigin + "/user",
+            ),
           },
-          adoptionClientSecret,
-          new Issuer({
-            issuer: adoptionOrigin,
-            authorization_endpoint: adoptionOrigin + "/authorize",
-            token_endpoint: adoptionOrigin + "/token",
-          }),
-          adoptionOrigin + "/user",
-        );
-
-  return createProductionCentralWebAuth(
-    githubOAuth === undefined ? {} : { githubOAuth },
-  );
+        }),
+    cancelConsent: (sessionId) =>
+      new PrismaGitHubConnectionStore(databaseOwner).cancelSession(sessionId),
+  });
 }
