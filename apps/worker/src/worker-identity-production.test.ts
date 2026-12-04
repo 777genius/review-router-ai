@@ -193,6 +193,13 @@ describe("production shared Identity worker configuration", () => {
       }),
     );
 
+    const lifecycleCall = mocks.createWorker.mock.calls.at(0);
+    expect(lifecycleCall).toBeDefined();
+    const lifecycleSignal = lifecycleCall?.[0]?.signal as AbortSignal;
+    expect(lifecycleSignal).toBeInstanceOf(AbortSignal);
+    expect(lifecycleSignal).not.toBe(signal);
+    expect(lifecycleSignal.aborted).toBe(false);
+
     await expect(worker.runMaintenance()).resolves.toBe("acknowledged");
     expect(mocks.consumeClosures).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -212,6 +219,7 @@ describe("production shared Identity worker configuration", () => {
 
     await worker.close();
     await worker.close();
+    expect(lifecycleSignal.aborted).toBe(true);
     expect(closureSignal.aborted).toBe(true);
     expect(mocks.lifecycleClose).toHaveBeenCalledOnce();
     expect(mocks.authorityClose).toHaveBeenCalledOnce();
