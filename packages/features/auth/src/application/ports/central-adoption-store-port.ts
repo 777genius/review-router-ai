@@ -35,5 +35,7 @@ export interface CentralAdoptionStorePort {
     admission: CentralAdmissionFacts,
     reference: CentralAdoptionReference,
     work: (transaction: CentralLoginTransactionPort) => Promise<boolean>,
+    /** Synchronous original-proof validity, checked after the last local await. */
+    validBeforeCommit: () => boolean,
   ): Promise<boolean>;
 }

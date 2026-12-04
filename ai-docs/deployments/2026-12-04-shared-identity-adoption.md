@@ -4,6 +4,7 @@
 - Goal: explicitly connect an existing GitHub ReviewRouter owner to shared Identity while preserving local users, workspaces, memberships, roles and SCM grants.
 - Affected targets: Web auth, existing lifecycle worker, PostgreSQL and optional Identity integration packaging.
 - Implementation: [PR #1057](https://github.com/777genius/review-router-ai/pull/1057); select its final reviewed head with successful required checks.
+- Initial implementation reference: `2f9285aa8cf04988dcb1bcff936c065067d89391`; later review corrections remain part of the final PR head to qualify.
 - Source review: ReviewRouter `e44b4c6293b66024ad805fc7681c5c59553b954b`, Identity `94b7fa3db21c7ab87001ecfbc793f70d536747b1`. These are inspected inputs, not an installed release.
 - Dependencies: existing [Identity plan](../plans/2026-11-26-unified-identity-and-scm-connections.md), [R2 persistence](2026-11-28-identity-r2-persistence.md) and [actual Web composition](2026-11-29-identity-actual-web-composition.md).
 - Last updated: `2026-12-04`.

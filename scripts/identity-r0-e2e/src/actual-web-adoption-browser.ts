@@ -68,7 +68,7 @@ async function seedNativeOwner(database: Pool) {
       ],
     );
     await connection.query(
-      'INSERT INTO "ProviderAccountConnection" (id,"ownerUserId","gatewayAccountRef","profileRef","displayName",state,"metadataRevision","updatedAt") VALUES ($1,$2,$3,\'TEST_existing_profile\',\'Existing provider account\',\'disabled\',4,now())',
+      'INSERT INTO "ProviderAccountConnection" (id,"ownerUserId","gatewayAccountRef","profileRef","displayName",state,"updatedAt") VALUES ($1,$2,$3,\'TEST_existing_profile\',\'Existing provider account\',\'disabled\',now())',
       [randomUUID(), userId, "TEST_existing_account_" + randomUUID()],
     );
     await connection.query(

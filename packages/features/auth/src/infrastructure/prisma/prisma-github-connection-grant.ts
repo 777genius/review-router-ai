@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import {
   GitHubConnectionFailure,
+  isNativeConsentSessionId,
   type GitHubConnectionGrant,
   type GitHubConsentClaim,
 } from "../../domain/github-connection";
@@ -48,6 +49,16 @@ export async function commitGitHubConnectionGrant(
       const githubUserId = BigInt(grant.githubUserId);
       await lockExternalIdentityOwner(tx, "github", githubUserId.toString());
       await lockConnectionUser(tx, actor.userId);
+      // Adoption holds this same User lock. A native waiter must observe its
+      // irreversible binding history before writing any SCM grant.
+      if (
+        isNativeConsentSessionId(actor.sessionId) &&
+        (await tx.centralAccountBinding.findFirst({
+          where: { userId: actor.userId },
+          select: { id: true },
+        })) !== null
+      )
+        throw new GitHubConnectionFailure("sign-in-required");
       await tx.$queryRaw`
       SELECT "stateDigest" FROM "GitHubConnectionIntent"
       WHERE "stateDigest" = ${stateDigest} FOR UPDATE

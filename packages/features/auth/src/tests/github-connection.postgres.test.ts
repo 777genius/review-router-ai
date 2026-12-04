@@ -129,7 +129,7 @@ describe.skipIf(!adminUrl)(
         select: { id: true },
       });
       expect(issued.id).toMatch(/^c[0-9a-z]{24}$/u);
-      current = { ...actor, sessionId: issued.id };
+      current = { userId: actor.userId, sessionId: issued.id };
       await expect(authorize()).rejects.toMatchObject({
         code: "sign-in-required",
       });
@@ -147,7 +147,7 @@ describe.skipIf(!adminUrl)(
         });
       expect(pending.sessionDigest).toBe(consentDigest(issued.id));
 
-      current = actor;
+      current = { ...actor, sessionId: randomUUID() };
       await expect(
         completeGitHubConnection(input, dependencies),
       ).rejects.toMatchObject({ code: "intent-unavailable" });

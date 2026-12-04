@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import {
   afterAll,
   afterEach,
@@ -17,13 +17,17 @@ import { consentDigest } from "../infrastructure/prisma/github-connection-record
 import { encryptServerToken } from "../infrastructure/github/token-crypto";
 import {
   connectionTestEnvironment as env,
+  connectionTestGate,
   createConnectionOAuthFixture,
 } from "./github-connection-oauth-fixture";
 import { createConnectionTestDatabase } from "./github-connection-postgres-fixture";
 import { PrismaCentralLifecycleStore } from "../infrastructure/prisma/prisma-central-lifecycle-store";
 import { PrismaCentralSessionStore } from "../infrastructure/prisma/prisma-central-session-store";
 import { sessionFacts } from "../infrastructure/prisma/central-session-records";
-import { centralTestConsumerId } from "./central-session-postgres-fixture";
+import {
+  centralAdmission,
+  centralTestConsumerId,
+} from "./central-session-postgres-fixture";
 import {
   lifecycleEvent,
   lifecycleLockKey,
@@ -82,10 +86,10 @@ describe.skipIf(!adminUrl)(
     }
 
     async function claimedCentralReconnect(centralAuthorityValid = () => true) {
-      const nativeActor = await dependencies.principals.read();
-      if (!nativeActor) throw new Error("actor_required");
+      const currentActor = await dependencies.principals.read();
+      if (!currentActor) throw new Error("actor_required");
       const issued = await database.prisma.authSession.findFirstOrThrow({
-        where: { userId: nativeActor.userId },
+        where: { userId: currentActor.userId },
         include: { binding: { include: { user: true } } },
       });
       const actor = {
@@ -222,6 +226,114 @@ describe.skipIf(!adminUrl)(
         await lock.query("ROLLBACK");
         lock.release();
         if (completion) await Promise.allSettled([completion]);
+      }
+    });
+
+    it("retains the prior native SCM grant when owner adoption wins the shared lock", async () => {
+      const nativeOwner = await new PrismaUserRepository(
+        database.prisma,
+      ).upsertExternalIdentity({
+        provider: "github",
+        externalUserId: "123",
+        login: "consent-owner",
+        primaryEmail: null,
+        avatarUrl: null,
+      });
+      const actor = { userId: nativeOwner.userId, sessionId: randomUUID() };
+      const native = {
+        ...dependencies,
+        principals: {
+          async read() {
+            return actor;
+          },
+        },
+      };
+      await completeGitHubConnection(
+        await provider.authorize(await beginGitHubConnection(null, native)),
+        native,
+      );
+      const original =
+        await database.prisma.gitHubUserAuthorization.findFirstOrThrow({
+          where: { userId: actor.userId },
+        });
+      const input = await provider.authorize(
+        await beginGitHubConnection(original.revision, native),
+      );
+      const claim = await database.store.claim({
+        actor,
+        state: input.state,
+        configuration: provider.configuration,
+      });
+      const grant = await provider.client.exchange({
+        state: input.state,
+        code: input.result.code,
+        claim,
+      });
+      const sessions = new PrismaCentralSessionStore(database.prisma, {
+        consumerId: centralTestConsumerId,
+      });
+      const reference = {
+        intentDigest: randomBytes(32).toString("hex"),
+        browserDigest: randomBytes(32).toString("hex"),
+      };
+      const expiresAt = new Date(Date.now() + 30_000);
+      await sessions.beginAdoption({ ...reference, expiresAt });
+      const proofStartedAt = new Date();
+      await sessions.proveNativeAdoption({
+        ...reference,
+        githubUserId: "123",
+        proofStartedAt,
+        proofExpiresAt: expiresAt,
+      });
+      const admission = await centralAdmission(database.sql);
+      const locked = connectionTestGate(),
+        release = connectionTestGate();
+      const attempts: Promise<unknown>[] = [];
+      try {
+        const adoption = sessions.withAdoption(
+          admission,
+          reference,
+          async (transaction) => {
+            await transaction.issueSession({
+              userId: actor.userId,
+              tokenDigest: randomBytes(32).toString("hex"),
+              requestedExpiresAt: admission.sessionDeadline,
+            });
+            locked.open();
+            await release.promise;
+            return true;
+          },
+          () => true,
+        );
+        attempts.push(adoption);
+        await Promise.race([locked.promise, adoption]);
+        const completion = database.store.complete(claim, grant);
+        void completion.catch(() => undefined);
+        attempts.push(completion);
+        await waiting(1, "pg_advisory_xact_lock");
+        release.open();
+        expect(await adoption).toBe(true);
+        await expect(completion).rejects.toMatchObject({
+          code: "sign-in-required",
+        });
+        expect(
+          await database.prisma.centralAccountBinding.count({
+            where: { userId: actor.userId },
+          }),
+        ).toBe(1);
+        expect(
+          await database.prisma.gitHubUserAuthorization.findUniqueOrThrow({
+            where: { id: original.id },
+          }),
+        ).toEqual(original);
+        expect(
+          await database.prisma.gitHubConnectionIntent.findUniqueOrThrow({
+            where: { stateDigest: claim.stateDigest },
+          }),
+        ).toMatchObject({ status: "claimed", completedAt: null });
+      } finally {
+        release.open();
+        await Promise.allSettled(attempts);
       }
     });
 
@@ -602,6 +714,35 @@ describe.skipIf(!adminUrl)(
           await database.prisma.gitHubUserAuthorization.findUniqueOrThrow({
             where: key,
           });
+        const binding =
+          await database.prisma.centralAccountBinding.findFirstOrThrow({
+            where: { userId: actor.userId },
+          });
+        const admission = await centralAdmission(database.sql, {
+          authorityId: binding.authorityId,
+          authorityIncarnation: binding.authorityIncarnation,
+          accountId: binding.accountId,
+        });
+        let freshSessionId: string | undefined;
+        const sessions = new PrismaCentralSessionStore(database.prisma, {
+          consumerId: centralTestConsumerId,
+        });
+        await sessions.withLogin(
+          admission,
+          "existing-bound",
+          async (transaction) => {
+            const issued = await transaction.issueSession({
+              userId: actor.userId,
+              tokenDigest: randomBytes(32).toString("hex"),
+              requestedExpiresAt: admission.sessionDeadline,
+            });
+            freshSessionId = issued.sessionId;
+            return true;
+          },
+        );
+        if (freshSessionId === undefined)
+          throw new Error("fresh_session_required");
+        const freshActor = { ...actor, sessionId: freshSessionId };
         const originalIdentity = await database.identitySnapshot();
         const sessionDigest = consentDigest(actor.sessionId);
         const lock = await database.sql.connect();
@@ -672,7 +813,6 @@ describe.skipIf(!adminUrl)(
             }),
           ).toEqual(fence);
 
-          const freshActor = { ...actor, sessionId: randomUUID() };
           const fresh = {
             ...dependencies,
             principals: {

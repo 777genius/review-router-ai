@@ -129,6 +129,7 @@ export class CentralSessionRequest {
             proof.facts,
             this.adoption.reference,
             adopt,
+            () => this.authorityLive(),
           );
     });
     await this.connection;

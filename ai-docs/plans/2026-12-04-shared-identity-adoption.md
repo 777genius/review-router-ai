@@ -1,6 +1,7 @@
 # Shared Identity: bounded ReviewRouter integration
 
-Status: implementation in progress; production activation is not authorized.
+Status: source implemented in [PR #1057](https://github.com/777genius/review-router-ai/pull/1057);
+final host qualification is in progress. Production activation is not authorized.
 
 Source review: ReviewRouter `e44b4c6293b66024ad805fc7681c5c59553b954b`,
 Identity `94b7fa3db21c7ab87001ecfbc793f70d536747b1`.
@@ -121,12 +122,42 @@ required quality and PR gates; queued/skipped checks are not passes.
 
 Initial delta estimate: 1,200–1,900 production/integration LOC, 500–900 new test
 and fixture LOC, and 200–350 documentation/configuration LOC. These are planning
-ranges, not a quota or completion percentage; record the measured diff later.
-Complexity 6/10, expected reliability within this bounded profile 8/10,
-confidence 8/10. The main uncertainty is adapter distribution before the first
-public contract release, not the already implemented local identity core.
+ranges, not a quota or completion percentage; the measured checkpoint is below.
+Adapter distribution before the first public contract release remains an explicit
+delivery dependency.
 
 Implementation acceptance requires working source, relevant actual checks and
 multiple independent review/fix rounds. Publication, live policy/client acceptance
 and production rollout remain separately identified operator work. Do not label
 controlled OAuth peers or test data as production acceptance.
+
+## Implementation and review record
+
+Checkpoint `2f9285aa` against inspected ReviewRouter baseline `e44b4c62`:
+
+| Area                | Physical lines added | Physical lines removed |
+| ------------------- | -------------------- | ---------------------- |
+| Product/integration | 2,594                | 89                     |
+| Tests/fixtures      | 1,828                | 754                    |
+| Docs/configuration  | 501                  | 11                     |
+
+These are physical diff counts, not logical LOC, a quota or a completion score.
+The initial estimate understated actual transport lifetime handling and the
+asset-preservation census; later review corrections are outside this checkpoint.
+
+Completed review fixes preserve historical ownership and removed memberships,
+reject contradictory native mappings, bound transport/proof lifetimes, refresh
+status before SQL, and fence central SCM consent through its transaction.
+Adoption now rechecks synchronous original-proof validity after final SQL;
+fixture corrections preserve initial provider revision and lifecycle case order.
+
+Current focused PostgreSQL 17.12 evidence is **20/20** after the precommit fix
+(7 adoption, 13 central-session cases). Earlier evidence remains separately
+**63/63 PostgreSQL**, **4 controlled HTTP cases** and **53 shared-library builds**.
+The final native SCM grant fix checks history under the existing User lock.
+Its consent/race suites passed **30/30** with zero skips, including one regression
+that verifies native success before adoption and denial when adoption wins the lock.
+
+Required CI on the final PR head and the compiled actual-host acceptance run
+remain separately pending. Local source qualification does not establish either
+of those results or authorize production activation.

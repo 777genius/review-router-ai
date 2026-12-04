@@ -136,6 +136,7 @@ export class PrismaCentralSessionStore
     input: CentralAdmissionFacts,
     reference: CentralAdoptionReference,
     work: (transaction: CentralLoginTransactionPort) => Promise<boolean>,
+    validBeforeCommit: () => boolean,
   ): Promise<boolean> {
     const admission = copyCentralAdmission(input);
     const intent = copyAdoptionReference(reference);
@@ -166,7 +167,11 @@ export class PrismaCentralSessionStore
         );
       },
       work,
-      (transaction) => transaction.verifyAdoptionBeforeCommit(),
+      async (transaction) => {
+        await transaction.verifyAdoptionBeforeCommit();
+        if (!validBeforeCommit())
+          throw new CentralSessionFailure("stale-admission");
+      },
     );
   }
 

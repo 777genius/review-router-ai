@@ -280,19 +280,6 @@ async function run(): Promise<void> {
       ...actualWebCases,
     ]);
 
-    stage = "actual-Web-adoption-cases";
-    assert.ok(environment.adoption !== undefined);
-    webObservations.push(
-      ...(await exerciseActualWebAdoption({
-        browser,
-        database: environment.database,
-        screens,
-        signal,
-        native: environment.adoption,
-        complete,
-      })),
-    );
-
     stage = "actual-worker-admission";
     const workerLog = join(logs, "actual-worker.log");
     const contextOwner = await openActualWebContext(browser);
@@ -367,6 +354,18 @@ async function run(): Promise<void> {
       assert.equal(owner.child.exitCode, null);
       assert.equal(owner.child.signalCode, null);
     }
+    stage = "actual-Web-adoption-cases";
+    assert.ok(environment.adoption !== undefined);
+    webObservations.push(
+      ...(await exerciseActualWebAdoption({
+        browser,
+        database: environment.database,
+        screens,
+        signal,
+        native: environment.adoption,
+        complete,
+      })),
+    );
     stage = "actual-social-broker-cases";
     socialEvidence = await exerciseSocialBrokers({
       browser,
@@ -379,8 +378,8 @@ async function run(): Promise<void> {
     assert.deepEqual(completed, [
       "native-Web-original-JWT-and-SCM-baseline",
       ...actualWebCases,
-      ...actualWebAdoptionCases,
       ...ordinaryLifecycleCases,
+      ...actualWebAdoptionCases,
     ]);
   } catch (error) {
     failure = actualWebFailure(stage, error);
@@ -487,8 +486,8 @@ async function run(): Promise<void> {
     requiredCases: [
       "native-Web-original-JWT-and-SCM-baseline",
       ...actualWebCases,
-      ...actualWebAdoptionCases,
       ...ordinaryLifecycleCases,
+      ...actualWebAdoptionCases,
     ],
     completedCases: completed,
     browserObservations: webObservations ?? null,

@@ -93,10 +93,15 @@ describe.skipIf(!adminUrl)(
     ) {
       let session: CentralSessionFacts | undefined;
       expect(
-        await store.withAdoption(admission, reference, async (transaction) => {
-          session = await issue(transaction);
-          return true;
-        }),
+        await store.withAdoption(
+          admission,
+          reference,
+          async (transaction) => {
+            session = await issue(transaction);
+            return true;
+          },
+          () => true,
+        ),
       ).toBe(true);
       if (session === undefined) throw new Error("session_not_issued");
       return session;
@@ -239,10 +244,15 @@ describe.skipIf(!adminUrl)(
       const intent = await proof();
       const admission = await centralAdmission(database.sql);
       expect(
-        await store.withAdoption(admission, intent, async (transaction) => {
-          await issue(transaction);
-          return false;
-        }),
+        await store.withAdoption(
+          admission,
+          intent,
+          async (transaction) => {
+            await issue(transaction);
+            return false;
+          },
+          () => true,
+        ),
       ).toBe(false);
       expect(await database.prisma.centralAccountBinding.count()).toBe(0);
       expect(await database.prisma.authSession.count()).toBe(0);
@@ -311,6 +321,7 @@ describe.skipIf(!adminUrl)(
           await finish;
           return true;
         },
+        () => true,
       );
       await started;
       const closure = store.recordClosureFence({
@@ -365,16 +376,21 @@ describe.skipIf(!adminUrl)(
       const intent = await proof(101n, 800);
       const admission = await centralAdmission(database.sql);
       await expect(
-        store.withAdoption(admission, intent, async (transaction) => {
-          await issue(transaction);
-          await expect
-            .poll(async () => (await time()) >= intent.expiresAt, {
-              timeout: 2_000,
-              interval: 20,
-            })
-            .toBe(true);
-          return true;
-        }),
+        store.withAdoption(
+          admission,
+          intent,
+          async (transaction) => {
+            await issue(transaction);
+            await expect
+              .poll(async () => (await time()) >= intent.expiresAt, {
+                timeout: 2_000,
+                interval: 20,
+              })
+              .toBe(true);
+            return true;
+          },
+          () => true,
+        ),
       ).rejects.toMatchObject({ reason: "expired-admission" });
       expect(await database.prisma.centralAccountBinding.count()).toBe(0);
       expect(await database.prisma.authSession.count()).toBe(0);
@@ -385,6 +401,81 @@ describe.skipIf(!adminUrl)(
           where: { intentDigest: intent.intentDigest },
         }),
       ).toBeNull();
+    });
+
+    it("rolls back when original proof validity ends during final SQL verification", async () => {
+      await owner();
+      const intent = await proof();
+      const admission = await centralAdmission(database.sql);
+      let valid = true,
+        holdVerification = false;
+      const blocker = await database.sql.connect();
+      const key = 710_041;
+      await blocker.query("SELECT pg_advisory_lock($1)", [key]);
+      const extended = database.prisma.$extends({
+        query: {
+          authSession: {
+            async findUnique({ args, query }) {
+              const row = await query(args);
+              if (holdVerification) {
+                holdVerification = false;
+                // Hold a completed genuine final read without replacing its data.
+                await database.sql.query(
+                  "SELECT 1 AS native_adoption_final_verification FROM pg_advisory_xact_lock($1)",
+                  [key],
+                );
+              }
+              return row;
+            },
+          },
+        },
+      });
+      const pending = new PrismaCentralSessionStore(extended, {
+        consumerId: centralTestConsumerId,
+      })
+        .withAdoption(
+          admission,
+          intent,
+          async (transaction) => {
+            await issue(transaction);
+            holdVerification = true;
+            return true;
+          },
+          () => valid,
+        )
+        .then(
+          (value) => ({ value }),
+          (error: unknown) => ({ error }),
+        );
+      try {
+        await expect
+          .poll(
+            async () => {
+              const observation = await database.sql.query<{
+                waiting: boolean;
+                wallDeadlineLive: boolean;
+              }>(
+                "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname=$1 AND wait_event_type='Lock' AND query LIKE '%native_adoption_final_verification%') AS waiting, clock_timestamp()<$2 AS \"wallDeadlineLive\"",
+                [database.name, intent.expiresAt],
+              );
+              return observation.rows[0];
+            },
+            { timeout: 2_000, interval: 10 },
+          )
+          .toEqual({ waiting: true, wallDeadlineLive: true });
+        valid = false;
+        await blocker.query("SELECT pg_advisory_unlock($1)", [key]);
+        expect(await pending).toMatchObject({
+          error: { reason: "stale-admission" },
+        });
+      } finally {
+        await blocker.query("SELECT pg_advisory_unlock($1)", [key]);
+        await pending;
+        blocker.release();
+      }
+      expect(await database.prisma.centralAccountBinding.count()).toBe(0);
+      expect(await database.prisma.authSession.count()).toBe(0);
+      expect(await store.readAdoption(intent)).not.toBeNull();
     });
   },
 );

@@ -244,10 +244,10 @@ const lifecycleCases = [
 const expectedCases = [
   "native-Web-original-JWT-and-SCM-baseline",
   ...webCases,
+  ...lifecycleCases,
   "legacy-native-owner-proof",
   "legacy-owner-adopted-with-assets",
   "adopted-owner-returning-central-login",
-  ...lifecycleCases,
 ];
 assert.equal(expectedCases.length, priorActualHostCaseCount(scope));
 assert.equal(new Set(expectedCases).size, priorActualHostCaseCount(scope));
