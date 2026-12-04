@@ -81,8 +81,12 @@ export class IdentityClosureAuthority implements CentralClosureAuthorityPort {
         decodeClosure(item, this.config),
       );
       for (let index = 1; index < participants.length; index += 1) {
+        const previous = participants[index - 1];
+        const current = participants[index];
         if (
-          participants[index - 1].accountId >= participants[index].accountId
+          previous === undefined ||
+          current === undefined ||
+          previous.accountId >= current.accountId
         )
           throw new CentralClosureFailure("invalid-evidence");
       }
