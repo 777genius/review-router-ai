@@ -1590,7 +1590,7 @@ importers:
 packages:
   '@agent-teams/identity-contracts@0.1.0':
     resolution: {integrity: sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==}
-    version: 0.1.0
+    engines: {node: '>=26.11.1 <27'}
     dependencies:
       '@bufbuild/protobuf': 2.17.0
 
