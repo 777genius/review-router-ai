@@ -27,6 +27,13 @@ function positiveInteger(name: string, maximum: number): number {
   return value;
 }
 
+function nonNegativeInteger(name: string, maximum: number): number {
+  const value = Number(required(name));
+  if (!Number.isSafeInteger(value) || value < 0 || value > maximum)
+    throw new Error("central_identity_configuration_invalid");
+  return value;
+}
+
 /**
  * Explicit production construction. The native deployment remains selected until
  * an operator-approved deployment revision selects this factory after R6.
@@ -42,7 +49,7 @@ export function createProductionCentralWebAuth() {
     policyId: required("IDENTITY_ACCEPTED_POLICY_ID"),
     requestTimeoutMs: positiveInteger("IDENTITY_REQUEST_TIMEOUT_MS", 10_000),
     maximumStatusAgeMs: positiveInteger("IDENTITY_MAXIMUM_STATUS_AGE_MS", 60_000),
-    clockUncertaintyMs: positiveInteger("IDENTITY_CLOCK_UNCERTAINTY_MS", 59_999),
+    clockUncertaintyMs: nonNegativeInteger("IDENTITY_CLOCK_UNCERTAINTY_MS", 59_999),
     localSessionMaxAgeMs: positiveInteger("IDENTITY_LOCAL_SESSION_MAX_AGE_MS", 86_400_000),
     maximumLiveSessions: positiveInteger("IDENTITY_MAXIMUM_LIVE_SESSIONS", 100_000),
     transportSecurity: "https",
