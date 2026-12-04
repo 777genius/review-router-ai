@@ -40,7 +40,7 @@ interface CentralIdentityLifecycleFactories {
  * actual-host harness. The production factory below supplies HTTPS/TLS-only
  * adapters; loopback peers are supplied only by the TEST harness.
  */
-export async function composeCentralIdentityLifecycleWorker(
+async function composeCentralIdentityLifecycleWorker(
   input: {
     readonly prisma: ReturnType<typeof createPrismaClient>;
     readonly signal: AbortSignal;
