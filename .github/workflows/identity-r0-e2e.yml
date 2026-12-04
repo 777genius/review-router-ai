@@ -479,6 +479,36 @@ jobs:
               # The same strict fixture now includes actual Web/worker callers.
               # Resolve their declared workspace graph without weakening strict.
               phase("auth-workspace-install", [consumer_pnpm, "install", "--frozen-lockfile", "--ignore-scripts"], root, 900, environment=consumer_environment)
+              contracts_tarball = root / "tmp/identity-r0/identity-contracts.tgz"
+              contracts_candidate = root / "tmp/identity-r0/contracts-candidate"
+              contracts_candidate.mkdir(parents=True, exist_ok=True)
+              phase("identity-contracts-candidate-extract", ["tar", "-xzf", str(contracts_tarball), "-C", str(contracts_candidate)], root, 30)
+              contracts_package = contracts_candidate / "package"
+              contracts_manifest = json.loads((contracts_package / "package.json").read_bytes())
+              assert contracts_manifest["name"] == "@agent-teams/identity-contracts"
+              assert contracts_manifest["version"] == "0.1.0"
+              contracts_target = root / "packages/features/auth/node_modules/@agent-teams/identity-contracts"
+              contracts_target.parent.mkdir(parents=True, exist_ok=True)
+              try:
+                  installed_contracts = json.loads((contracts_target / "package.json").read_bytes())
+                  assert installed_contracts["name"] == "@agent-teams/identity-contracts"
+                  assert installed_contracts["version"] == "0.1.0"
+                  contracts_source = "workspace-installed-package"
+              except FileNotFoundError:
+                  if contracts_target.is_symlink():
+                      contracts_target.unlink()
+                  contracts_target.symlink_to(contracts_package, target_is_directory=True)
+                  contracts_source = "local-test-candidate-tarball"
+              contracts_resolution = {
+                  "source": contracts_source,
+                  "version": "0.1.0",
+                  "integrity": "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==",
+              }
+              (root / "tmp/identity-r0/identity-contract-resolution.json").write_text(
+                  json.dumps(contracts_resolution, sort_keys=True) + "\\n",
+                  encoding="utf-8",
+              )
+              results["identityContractsResolution"] = contracts_resolution
               phase("accounts-reference-frozen-install", [consumer_pnpm, "install", "--frozen-lockfile", "--ignore-scripts"], root / "scripts/accounts-reference-e2e", 600, environment=consumer_environment)
               phase("subscription-runtime-prepare", [consumer_pnpm, "subscription-runtime:prepare"], root, 600, environment=consumer_environment)
               phase("protocol-bootstrap", [consumer_pnpm, "protocol:bootstrap"], root, 180, environment=consumer_environment)
