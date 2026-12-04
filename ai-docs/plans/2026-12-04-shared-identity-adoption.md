@@ -1,6 +1,6 @@
 # Shared Identity: bounded ReviewRouter integration
 
-Status: adoption foundation implemented in [PR #1057](https://github.com/777genius/review-router-ai/pull/1057); GetTok consumer pin [ReviewRouter #1058](https://github.com/777genius/review-router-ai/pull/1058) is merged at `ca7833e0e2ca3797d81c6ec14403f66d3691219c`; R6 production composition remains in [Draft PR #1059](https://github.com/777genius/review-router-ai/pull/1059), current head `78d36cad840261154714f21af79434166e80e716`. Exact-head CI and R0 actual-host qualification are pending. Production activation is not authorized.
+Status: adoption foundation implemented in [PR #1057](https://github.com/777genius/review-router-ai/pull/1057); GetTok consumer pin [ReviewRouter #1058](https://github.com/777genius/review-router-ai/pull/1058) is merged at `ca7833e0e2ca3797d81c6ec14403f66d3691219c`; R6 production composition remains in [Draft PR #1059](https://github.com/777genius/review-router-ai/pull/1059). The PR is the source of truth for its current exact head and checks. Exact-head CI and R0 actual-host qualification are pending. Production activation is not authorized.
 
 Source review: historical ReviewRouter foundation `e44b4c6293b66024ad805fc7681c5c59553b954b`; supported Identity contracts merge `6727046d621e409317a2a488fbe29d32684840a3`; current R6 consumer work is tracked in Draft PR #1059.
 This delta plan refines the [owner's gist](https://gist.github.com/777genius/2a9b9f1208ddcbfd77913d0a42dc1c82)
