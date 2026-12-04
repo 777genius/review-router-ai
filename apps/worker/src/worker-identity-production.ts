@@ -8,10 +8,18 @@ import {
   createIdentityClosureAuthority,
   createIdentityLifecycleAuthority,
   IdentityLifecycleDelivery,
+  type IdentityClosureConfiguration,
   type IdentityConnectionConfiguration,
   type IdentityCredential,
+  type IdentityDeliveryConfiguration,
   type IdentityLifecycleConfiguration,
+  type IdentityTimingPolicy,
 } from "@reviewrouter/features-auth/identity";
+import type {
+  CentralClosureAuthorityPort,
+  CentralLifecycleAuthorityPort,
+  CentralLifecycleDeliveryPort,
+} from "@reviewrouter/features-auth/central-session";
 import {
   createCentralLifecycleWorker,
   type CentralLifecycleWorker,
@@ -35,6 +43,34 @@ function nonNegativeInteger(name: string, maximum: number): number {
   if (!Number.isSafeInteger(value) || value < 0 || value > maximum)
     throw new Error("central_identity_configuration_invalid");
   return value;
+}
+
+type OwnedClosureAuthority = CentralClosureAuthorityPort & {
+  close(): Promise<void>;
+};
+type OwnedLifecycleAuthority = CentralLifecycleAuthorityPort & {
+  close(): Promise<void>;
+};
+type OwnedLifecycleDelivery = CentralLifecycleDeliveryPort & {
+  close(): Promise<void>;
+};
+
+export interface ProductionWorkerIdentityOverrides {
+  /** Loopback is accepted only through this explicit TEST construction seam. */
+  readonly connection?: IdentityConnectionConfiguration;
+  readonly timing?: IdentityTimingPolicy;
+  readonly statusCredential?: IdentityCredential;
+  readonly terminalCredential?: IdentityCredential;
+  readonly deliveryConfiguration?: IdentityDeliveryConfiguration;
+  readonly createAuthority?: (
+    configuration: IdentityLifecycleConfiguration,
+  ) => OwnedLifecycleAuthority;
+  readonly createClosure?: (
+    configuration: IdentityClosureConfiguration,
+  ) => OwnedClosureAuthority;
+  readonly createDelivery?: (
+    configuration: IdentityDeliveryConfiguration,
+  ) => Promise<OwnedLifecycleDelivery>;
 }
 
 function scope() {
@@ -63,13 +99,21 @@ function credential(prefix: string): IdentityCredential {
  * Explicit production worker construction; no TEST materialization or selector
  * flag.
  */
-export async function createProductionWorkerIdentityLifecycle(input: {
-  readonly prisma: ReturnType<typeof createPrismaClient>;
-  readonly signal: AbortSignal;
-}): Promise<CentralLifecycleWorker> {
+export async function createProductionWorkerIdentityLifecycle(
+  input: {
+    readonly prisma: ReturnType<typeof createPrismaClient>;
+    readonly signal: AbortSignal;
+  },
+  overrides: ProductionWorkerIdentityOverrides = {},
+): Promise<CentralLifecycleWorker> {
   input.signal.throwIfAborted();
-  const connection = scope();
-  const timing = {
+  const connection = overrides.connection ?? scope();
+  if (
+    connection.consumerId !== "reviewrouter" &&
+    connection.transportSecurity !== "loopback-test"
+  )
+    throw new Error("central_identity_consumer_mismatch");
+  const timing = overrides.timing ?? {
     maximumStatusAgeMs: positiveInteger(
       "IDENTITY_MAXIMUM_STATUS_AGE_MS",
       60_000,
@@ -79,8 +123,10 @@ export async function createProductionWorkerIdentityLifecycle(input: {
       59_999,
     ),
   };
-  const workerStatus = credential("IDENTITY_WORKER_STATUS");
-  const terminal = credential("IDENTITY_TERMINAL");
+  const workerStatus =
+    overrides.statusCredential ?? credential("IDENTITY_WORKER_STATUS");
+  const terminal =
+    overrides.terminalCredential ?? credential("IDENTITY_TERMINAL");
   if (
     workerStatus.clientId === terminal.clientId ||
     workerStatus.clientSecret === terminal.clientSecret
@@ -95,15 +141,16 @@ export async function createProductionWorkerIdentityLifecycle(input: {
     ...connection,
     terminalCredential: terminal,
   };
-  const deliveryConfiguration = {
-    ...connection,
-    address: required("IDENTITY_LIFECYCLE_NATS_URL"),
-    user: required("IDENTITY_LIFECYCLE_NATS_USER"),
-    password: required("IDENTITY_LIFECYCLE_NATS_PASSWORD"),
-    stream: required("IDENTITY_LIFECYCLE_NATS_STREAM"),
-    durable: required("IDENTITY_LIFECYCLE_NATS_DURABLE"),
-    transportSecurity: "tls" as const,
-  };
+  const deliveryConfiguration: IdentityDeliveryConfiguration =
+    overrides.deliveryConfiguration ?? {
+      ...connection,
+      address: required("IDENTITY_LIFECYCLE_NATS_URL"),
+      user: required("IDENTITY_LIFECYCLE_NATS_USER"),
+      password: required("IDENTITY_LIFECYCLE_NATS_PASSWORD"),
+      stream: required("IDENTITY_LIFECYCLE_NATS_STREAM"),
+      durable: required("IDENTITY_LIFECYCLE_NATS_DURABLE"),
+      transportSecurity: "tls",
+    };
 
   const sessionStore = new PrismaCentralSessionStore(input.prisma, {
     consumerId: connection.consumerId,
@@ -113,12 +160,18 @@ export async function createProductionWorkerIdentityLifecycle(input: {
     authorityIncarnation: connection.authorityIncarnation,
     consumerId: connection.consumerId,
   });
-  const authority = createIdentityLifecycleAuthority(lifecycleConfiguration);
-  const closure = createIdentityClosureAuthority(closureConfiguration);
+  const authority =
+    overrides.createAuthority?.(lifecycleConfiguration) ??
+    createIdentityLifecycleAuthority(lifecycleConfiguration);
+  const closure =
+    overrides.createClosure?.(closureConfiguration) ??
+    createIdentityClosureAuthority(closureConfiguration);
   let delivery: IdentityLifecycleDelivery | undefined;
   let lifecycle: CentralLifecycleWorker | undefined;
   try {
-    delivery = await IdentityLifecycleDelivery.create(deliveryConfiguration);
+    delivery =
+      (await overrides.createDelivery?.(deliveryConfiguration)) ??
+      (await IdentityLifecycleDelivery.create(deliveryConfiguration));
     input.signal.throwIfAborted();
     lifecycle = createCentralLifecycleWorker({
       authority,
