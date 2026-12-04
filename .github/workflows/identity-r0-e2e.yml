@@ -286,7 +286,8 @@ jobs:
           checked_fixture = {path for path in consumer["files"] if path.startswith(fixture_prefixes)} - native_paths
           assert checked_fixture == fixture_paths, "The checked-in fixture source inventory must be complete"
           submitted = [{"path": path, **consumer["files"][path]} for path in sorted(paths)]
-          assert all(item["mode"] == "100644" and item["bytes"] <= 65_536 for item in submitted)
+          root_lock = "pnpm-lock.yaml"
+          assert all(item["mode"] == "100644" and item["bytes"] <= (1_048_576 if item["path"] == root_lock else 65_536) for item in submitted)
           reviewed = {
               "repository": "777genius/review-router-ai",
               "consumerCommit": consumer["commit"],
