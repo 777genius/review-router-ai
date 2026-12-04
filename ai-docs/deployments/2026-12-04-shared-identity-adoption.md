@@ -149,7 +149,8 @@ this table does not authorize a live selection.
 | `IDENTITY_ACCEPTED_POLICY_ID` | Exact accepted consumer policy from the Identity registry |
 | `IDENTITY_WEB_CLIENT_ID` / `IDENTITY_WEB_CLIENT_SECRET` | Human BFF client; code flow, PKCE S256, scope `openid profile identity.resolve:self` |
 | `IDENTITY_WEB_STATUS_CLIENT_ID` / `IDENTITY_WEB_STATUS_CLIENT_SECRET` | Separate Web workload client, only `identity.status:read` |
-| `IDENTITY_GITHUB_BROKER_HINT` | Exact registered Identity broker hint used by the GitHub sign-in choice |
+| `IDENTITY_GITHUB_BROKER_HINT` | Exact registered Identity broker hint; required to expose the GitHub sign-in choice |
+| `IDENTITY_GOOGLE_BROKER_HINT` | Optional exact registered Google broker hint; no GitLab broker is selected in this increment |
 | `IDENTITY_SESSION_COOKIE` | Secure host-only cookie name; use the approved `__Host-` name |
 | `IDENTITY_SESSION_MAX_AGE_SECONDS` | Local session ceiling; may shorten, never extend the source proof |
 | `IDENTITY_REQUEST_TIMEOUT_MS` | Bounded Identity HTTP timeout, 1–10,000 ms |
