@@ -112,6 +112,7 @@ jobs:
         packages/features/auth/tsconfig.json
         packages/features/auth/tsconfig.build.json
         packages/features/auth/src/central-session.ts
+        packages/features/auth/src/tests/central-adoption.postgres.test.ts
         packages/features/auth/src/infrastructure/identity/closure.ts
         packages/features/auth/src/infrastructure/identity/configuration.ts
         packages/features/auth/src/infrastructure/identity/delivery.ts
@@ -253,7 +254,7 @@ jobs:
           consumer = snapshot(root, os.environ["SOURCE_REVISION"])
           authority = snapshot(producer, os.environ["PRODUCER_REVISION"])
           paths = os.environ["FIXTURE_PATHS"].splitlines()
-          assert len(paths) == len(set(paths)) == 84
+          assert len(paths) == len(set(paths)) == 85
           fixture_prefixes = ("scripts/identity-r0-e2e/", "integrations/identity/")
           production_sources = {
               "pnpm-lock.yaml",
@@ -261,6 +262,7 @@ jobs:
               "packages/features/auth/tsconfig.json",
               "packages/features/auth/tsconfig.build.json",
               "packages/features/auth/src/central-session.ts",
+              "packages/features/auth/src/tests/central-adoption.postgres.test.ts",
               "packages/features/auth/src/infrastructure/identity/closure.ts",
               "packages/features/auth/src/infrastructure/identity/configuration.ts",
               "packages/features/auth/src/infrastructure/identity/delivery.ts",
@@ -524,7 +526,7 @@ jobs:
               phase("auth-layer-boundaries", ["node", "scripts/check-architecture-boundaries.mjs"], root, 60, environment=consumer_environment)
               postgres_report = temporary / "rr-r0-auth-postgres.json"
               postgres_environment = dict(consumer_environment, AUTH_TEST_POSTGRES_ADMIN_URL="postgres://postgres:postgres@127.0.0.1:5433/postgres")
-              phase("auth-postgres", [consumer_pnpm, "exec", "vitest", "run", "packages/features/auth/src/tests/prisma-central-session-store.postgres.test.ts", "packages/features/auth/src/tests/prisma-user-repository.postgres.test.ts", "packages/features/auth/src/tests/prisma-workspace-membership-repository.test.ts", "--reporter=json", "--outputFile=" + str(postgres_report)], root, 180, environment=postgres_environment)
+              phase("auth-postgres", [consumer_pnpm, "exec", "vitest", "run", "packages/features/auth/src/tests/prisma-central-session-store.postgres.test.ts", "packages/features/auth/src/tests/prisma-user-repository.postgres.test.ts", "packages/features/auth/src/tests/prisma-workspace-membership-repository.test.ts", "packages/features/auth/src/tests/central-adoption.postgres.test.ts", "--reporter=json", "--outputFile=" + str(postgres_report)], root, 240, environment=postgres_environment)
               assert 0 < postgres_report.stat().st_size <= 1_048_576
               postgres = json.loads(postgres_report.read_bytes())
               assertions = [case for suite in postgres["testResults"] for case in suite["assertionResults"]]
@@ -536,17 +538,29 @@ jobs:
                   "packages/features/auth/src/tests/prisma-central-session-store.postgres.test.ts": 13,
                   "packages/features/auth/src/tests/prisma-user-repository.postgres.test.ts": 12,
                   "packages/features/auth/src/tests/prisma-workspace-membership-repository.test.ts": 3,
+                  "packages/features/auth/src/tests/central-adoption.postgres.test.ts": 7,
               }
               observed_files = {}
               for suite in postgres["testResults"]:
                   path = str(Path(suite["name"]).relative_to(root))
                   assert path in required_files and path not in observed_files and suite["status"] == "passed"
                   observed_files[path] = len(suite["assertionResults"])
-              assert observed_files == required_files and len(assertions) == 28
+              assert observed_files == required_files and len(assertions) == 35
               central = [case["title"] for case in assertions if case["fullName"].startswith("central auth persistence on PostgreSQL ")]
               assert sorted(central) == sorted(expected_postgres_cases)
+              expected_adoption_cases = [
+                  "preserves assets and grants without restoring removed membership on adoption or returning login",
+                  "rejects missing proof, browser changes, unknown native IDs and conflicting identity history",
+                  "rolls back intent consumption, binding and session when delivery declines",
+                  "serializes competing central accounts for one native owner and retains the winning receipt",
+                  "serializes closure with adoption and rejects a retired owner or already closed account",
+                  "rechecks the original native deadline at commit and cleans expired unconsumed intents",
+                  "rolls back when original proof validity ends during final SQL verification",
+              ]
+              adoption = [case["title"] for case in assertions if case["fullName"].startswith("explicit existing-owner adoption on PostgreSQL ")]
+              assert sorted(adoption) == sorted(expected_adoption_cases)
               (artifact / "auth-postgres.json").write_bytes(postgres_report.read_bytes())
-              results["authPostgres"] = {"centralCases": len(central), "passedTests": len(assertions), "pendingTests": 0}
+              results["authPostgres"] = {"centralCases": len(central), "adoptionCases": len(adoption), "passedTests": len(assertions), "pendingTests": 0}
               closure_report = temporary / "rr-r0-auth-closure-unit.json"
               phase("auth-closure-unit", [consumer_pnpm, "exec", "vitest", "run", "packages/features/auth/src/tests/consume-central-closures.test.ts", "--reporter=json", "--outputFile=" + str(closure_report)], root, 60, environment=consumer_environment)
               assert 0 < closure_report.stat().st_size <= 1_048_576
@@ -764,6 +778,7 @@ jobs:
         packages/features/auth/tsconfig.json
         packages/features/auth/tsconfig.build.json
         packages/features/auth/src/central-session.ts
+        packages/features/auth/src/tests/central-adoption.postgres.test.ts
         packages/features/auth/src/infrastructure/identity/closure.ts
         packages/features/auth/src/infrastructure/identity/configuration.ts
         packages/features/auth/src/infrastructure/identity/delivery.ts
