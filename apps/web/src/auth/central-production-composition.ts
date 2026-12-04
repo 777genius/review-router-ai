@@ -38,7 +38,9 @@ function nonNegativeInteger(name: string, maximum: number): number {
  * Explicit production construction. The native deployment remains selected until
  * an operator-approved deployment revision selects this factory after R6.
  */
-export function createProductionCentralWebAuth() {
+export function createProductionCentralWebAuth(overrides: {
+  readonly githubOAuth?: Pick<OpenIdGitHubConnectionOAuth, "begin" | "proveIdentity">;
+} = {}) {
   const origin = required("NEXTAUTH_URL");
   const identity: IdentitySessionConfiguration = {
     endpoint: required("IDENTITY_ENDPOINT"),
@@ -73,7 +75,7 @@ export function createProductionCentralWebAuth() {
 
   const githubClientId = required("GITHUB_APP_CLIENT_ID");
   const githubClientSecret = required("GITHUB_APP_CLIENT_SECRET");
-  const githubBrokerHint = required("IDENTITY_GITHUB_BROKER_HINT");
+  const githubBrokerHint = process.env.IDENTITY_GITHUB_BROKER_HINT?.trim();
   const prisma = getPrisma();
   const store = new PrismaCentralSessionStore(prisma, {
     consumerId: identity.consumerId,
@@ -105,7 +107,10 @@ export function createProductionCentralWebAuth() {
       sessionMaxAgeSeconds,
       intentMaxAgeSeconds,
       maximumIntents: 32,
-      brokerHints: { github: githubBrokerHint },
+      brokerHints:
+        githubBrokerHint === undefined || githubBrokerHint === ""
+          ? {}
+          : { github: githubBrokerHint },
     },
     authorityConfigurationIdentity,
     createAuthority: () => createIdentitySessionAuthority(identity),
@@ -117,14 +122,16 @@ export function createProductionCentralWebAuth() {
         nativeProofMaxAgeSeconds,
       },
       store,
-      oauth: new OpenIdGitHubConnectionOAuth(
-        {
-          appSlug: "reviewrouter",
-          clientId: githubClientId,
-          callbackUrl: new URL("/api/auth/callback/github", origin).href,
-        },
-        githubClientSecret,
-      ),
+      oauth:
+        overrides.githubOAuth ??
+        new OpenIdGitHubConnectionOAuth(
+          {
+            appSlug: "reviewrouter",
+            clientId: githubClientId,
+            callbackUrl: new URL("/api/auth/callback/github", origin).href,
+          },
+          githubClientSecret,
+        ),
     },
     cancelConsent: (sessionId) =>
       new PrismaGitHubConnectionStore(prisma).cancelSession(sessionId),
