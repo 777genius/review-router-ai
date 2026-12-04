@@ -427,6 +427,64 @@ try {
     root,
     900_000,
   );
+  {
+    const tarball = join(root, "tmp/identity-r0/identity-contracts.tgz");
+    const extracted = join(temporary, "identity-contracts-candidate");
+    await mkdir(extracted, { recursive: true });
+    await phase(
+      "identity-contracts-candidate-extract",
+      "tar",
+      ["-xzf", tarball, "-C", extracted],
+      root,
+      30_000,
+    );
+    const candidatePackage = join(extracted, "package");
+    const candidateManifest = record(
+      JSON.parse(
+        await readFile(join(candidatePackage, "package.json"), "utf8"),
+      ),
+    );
+    assert.equal(candidateManifest.name, "@agent-teams/identity-contracts");
+    assert.equal(candidateManifest.version, "0.1.0");
+    const target = join(
+      root,
+      "packages/features/auth/node_modules/@agent-teams/identity-contracts",
+    );
+    let installed: string | undefined;
+    try {
+      installed = await realpath(target);
+    } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        !("code" in error) ||
+        error.code !== "ENOENT"
+      )
+        throw error;
+    }
+    if (installed !== undefined) {
+      const manifest = record(
+        JSON.parse(await readFile(join(installed, "package.json"), "utf8")),
+      );
+      assert.equal(manifest.name, "@agent-teams/identity-contracts");
+      assert.equal(manifest.version, "0.1.0");
+      identityContractsResolution = {
+        source: "workspace-installed-package",
+        version: "0.1.0",
+        integrity:
+          "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==",
+      };
+    } else {
+      await mkdir(dirname(target), { recursive: true });
+      await symlink(candidatePackage, target, "dir");
+      identityContractsLink = target;
+      identityContractsResolution = {
+        source: "local-test-candidate-tarball",
+        version: "0.1.0",
+        integrity:
+          "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==",
+      };
+    }
+  }
   await phase(
     "accounts-reference-frozen-install",
     consumerPnpm,
@@ -492,68 +550,6 @@ try {
     fixture,
     600_000,
   );
-  {
-    const fixturePackage = join(
-      fixture,
-      "node_modules/@agent-teams/identity-contracts",
-    );
-    const fixtureManifest = record(
-      JSON.parse(await readFile(join(fixturePackage, "package.json"), "utf8")),
-    );
-    assert.equal(fixtureManifest.name, "@agent-teams/identity-contracts");
-    assert.equal(fixtureManifest.version, "0.1.0");
-    const candidates = [
-      join(root, "packages/features/auth/node_modules/@agent-teams/identity-contracts"),
-      join(root, "node_modules/@agent-teams/identity-contracts"),
-    ];
-    let resolved: string | undefined;
-    for (const candidate of candidates) {
-      try {
-        const actual = await realpath(candidate);
-        const manifest = record(
-          JSON.parse(await readFile(join(actual, "package.json"), "utf8")),
-        );
-        assert.equal(manifest.name, "@agent-teams/identity-contracts");
-        assert.equal(manifest.version, "0.1.0");
-        resolved = actual;
-        break;
-      } catch (error) {
-        if (
-          error instanceof Error &&
-          "code" in error &&
-          error.code === "ENOENT"
-        )
-          continue;
-        throw error;
-      }
-    }
-    if (resolved === undefined) {
-      const target = candidates[0];
-      assert.ok(target !== undefined);
-      await mkdir(dirname(target), { recursive: true });
-      await symlink(await realpath(fixturePackage), target, "dir");
-      identityContractsLink = target;
-      resolved = await realpath(target);
-      identityContractsResolution = {
-        source: "local-test-tarball",
-        version: "0.1.0",
-        integrity:
-          "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==",
-      };
-    } else {
-      identityContractsResolution = {
-        source: "workspace-installed-package",
-        version: "0.1.0",
-        integrity:
-          "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==",
-      };
-    }
-    assert.equal(
-      (await realpath(resolved)).startsWith(await realpath(fixturePackage)),
-      resolved === await realpath(fixturePackage),
-      "Identity contracts resolution must be the exact package candidate",
-    );
-  }
   await phase(
     "web-typegen",
     consumerPnpm,
