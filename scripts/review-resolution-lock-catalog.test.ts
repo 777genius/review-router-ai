@@ -9,7 +9,9 @@ import {
 describe("review resolution lock migration catalog", () => {
   it("accepts the exact extension and its predecessor but rejects altered bytes", () => {
     const checkout = readRenderManagedCheckoutInventory().filter(
-      (row) => row.migrationName !== "000173_review_scheduling_pause",
+      (row) =>
+        row.migrationName !== "000173_review_scheduling_pause" &&
+        row.migrationName !== "000174_central_owner_adoption",
     );
     expect(checkout).toHaveLength(183);
     expect(() => partitionRenderSchemaHandoffCheckout(checkout)).not.toThrow();

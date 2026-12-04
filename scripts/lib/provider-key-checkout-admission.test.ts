@@ -59,6 +59,7 @@ const originalHistory = readRenderManagedCheckoutInventory()
       row.migrationName !== "000172_central_identity_lifecycle_inbox" &&
       row.migrationName !== "000172_pr_monitor_revision_index" &&
       row.migrationName !== "000173_review_scheduling_pause" &&
+      row.migrationName !== "000174_central_owner_adoption" &&
       row.migrationName !== "000152_review_run_gateway_allocations" &&
       row.migrationName !== "000152_memory_automatic_source" &&
       row.migrationName !== "000153_conversation_processing" &&

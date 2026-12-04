@@ -87,6 +87,7 @@ vi.mock("../../../../../src/server/github-user-authorization", () => ({
 }));
 
 const prisma = {
+  centralAccountBinding: { findFirst: async () => null },
   userExternalIdentity: {
     findUnique: () =>
       Promise.resolve({

@@ -9,21 +9,35 @@ import { resolvePreReleaseMigrationExclusions } from "./rehearse-private-pg17-ro
 const migrationName = "000173_review_scheduling_pause";
 const checksum =
   "c14da3cdd2789809875fde781b89e338825772b9b0728e74ba74cdee8b6d4af5";
-describe("review scheduling pause migration classification", () => {
+const adoptionMigrationName = "000174_central_owner_adoption";
+const adoptionChecksum =
+  "dea326091377235c7289ceb7aa58cff8e2f437f3555b1cf771994f2f0112154a";
+describe("review scheduling pause and central adoption migration classification", () => {
   it("admits exact application-only SQL while retaining predecessor and frozen execution catalogs", () => {
     const current = readRenderManagedCheckoutInventory();
-    expect(current).toHaveLength(184);
-    expect(current.at(-1)).toEqual({ migrationName, checksum });
-    const predecessor = current.slice(0, -1);
+    expect(current).toHaveLength(185);
+    expect(current.at(-1)).toEqual({
+      migrationName: adoptionMigrationName,
+      checksum: adoptionChecksum,
+    });
+    const pause = current.slice(0, -1);
+    expect(pause).toHaveLength(184);
+    expect(pause.at(-1)).toEqual({ migrationName, checksum });
+    const predecessor = pause.slice(0, -1);
     expect(predecessor).toHaveLength(183);
+    expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(
+      partitionRenderSchemaHandoffCheckout(pause),
+    );
     expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(
       partitionRenderSchemaHandoffCheckout(predecessor),
     );
     const historical = readRenderHistorical96CheckoutInventory();
     expect(historical).toHaveLength(96);
-    expect(historical.some((row) => row.migrationName === migrationName)).toBe(
-      false,
-    );
+    expect(
+      historical.some((row) =>
+        [migrationName, adoptionMigrationName].includes(row.migrationName),
+      ),
+    ).toBe(false);
     expect(
       createHash("sha256")
         .update(
@@ -37,7 +51,7 @@ describe("review scheduling pause migration classification", () => {
       resolvePreReleaseMigrationExclusions(
         current.map((row) => row.migrationName),
       ),
-    ).toContain(migrationName);
+    ).toEqual(expect.arrayContaining([migrationName, adoptionMigrationName]));
   });
   it("rejects altered bytes, incomplete predecessors and unreviewed successors", () => {
     const current = readRenderManagedCheckoutInventory();
@@ -46,14 +60,19 @@ describe("review scheduling pause migration classification", () => {
         ? { ...row, checksum: "0".repeat(64) }
         : row,
     );
+    const alteredAdoption = current.map((row) =>
+      row.migrationName === adoptionMigrationName
+        ? { ...row, checksum: "0".repeat(64) }
+        : row,
+    );
     const incomplete = current.filter(
       (row) => row.migrationName !== "000172_central_identity_lifecycle_inbox",
     );
     const unknown = [
       ...current,
-      { migrationName: "000174_unreviewed_change", checksum: "0".repeat(64) },
+      { migrationName: "000175_unreviewed_change", checksum: "0".repeat(64) },
     ];
-    for (const candidate of [altered, incomplete, unknown])
+    for (const candidate of [altered, alteredAdoption, incomplete, unknown])
       expect(() => partitionRenderSchemaHandoffCheckout(candidate)).toThrow(
         "checkout_extension",
       );

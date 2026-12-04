@@ -108,6 +108,7 @@ model User {
   memberships                     WorkspaceMember[]
   externalIdentities              UserExternalIdentity[]
   centralAccountBindings          CentralAccountBinding[]
+  centralAdoptionIntents          CentralAdoptionIntent[]
   githubAuthorizations            GitHubUserAuthorization[]
   githubConnectionIntents         GitHubConnectionIntent[]
   gitLabInstallations             GitLabInstallation[]
@@ -366,6 +367,25 @@ model CentralClosedAccountFence {
   recordedAt            DateTime @db.Timestamptz(3)
 
   @@id([authorityId, authorityIncarnation, accountId])
+}
+
+// One explicit native-owner operation; no OAuth token or browser secret is retained.
+model CentralAdoptionIntent {
+  intentDigest         String    @id @db.Char(64)
+  browserDigest        String    @db.Char(64)
+  createdAt            DateTime  @db.Timestamptz(3)
+  expiresAt            DateTime  @db.Timestamptz(3)
+  userId               String?
+  githubUserId         BigInt?
+  nativeProofStartedAt DateTime? @db.Timestamptz(3)
+  nativeProofExpiresAt DateTime? @db.Timestamptz(3)
+  consumedAt           DateTime? @db.Timestamptz(3)
+  bindingId            String?
+  sessionId            String?
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([expiresAt])
 }
 
 model UserExternalIdentity {

@@ -83,6 +83,7 @@ const runtimeAuthorityMigrationNames = [
 const repositoryWebhookAuthorityMigrationName =
   "000171_repository_webhook_mutation_authority";
 const centralLifecycleInboxName = "000172_central_identity_lifecycle_inbox";
+const centralOwnerAdoptionName = "000174_central_owner_adoption";
 const identityCheckoutMigrationNames = [
   "000169_central_identity_sessions",
   "000170_github_connection_consent",
@@ -108,7 +109,8 @@ const readJoinedCheckout182Inventory = () =>
   readRenderManagedCheckoutInventory().filter(
     (row) =>
       row.migrationName !== prMonitorRevisionIndexName &&
-      row.migrationName !== "000173_review_scheduling_pause",
+      row.migrationName !== "000173_review_scheduling_pause" &&
+      row.migrationName !== centralOwnerAdoptionName,
   );
 // Preserve the qualified Identity178 and main179 predecessors by their exact names.
 const readIdentityCheckout178Inventory = () =>
@@ -322,6 +324,7 @@ const canonicalPrismaMigrationNames =
       name !== centralLifecycleInboxName &&
       name !== prMonitorRevisionIndexName &&
       name !== "000173_review_scheduling_pause" &&
+      name !== centralOwnerAdoptionName &&
       !runtimeAuthorityMigrationNames.includes(name) &&
       name !== usageMemberReportIndexName &&
       name !== verifiedReplyMigrationName &&
@@ -731,7 +734,9 @@ describe("explicit checkout partition with an unchanged managed92 validator", ()
 
   it("admits only the exact PR Monitor index after checkout182", () => {
     const current = readRenderManagedCheckoutInventory().filter(
-      (row) => row.migrationName !== "000173_review_scheduling_pause",
+      (row) =>
+        row.migrationName !== "000173_review_scheduling_pause" &&
+        row.migrationName !== centralOwnerAdoptionName,
     );
     expect(current).toHaveLength(183);
     expect(current.at(-1)).toEqual({
@@ -3744,6 +3749,7 @@ describe("complete filesystem checkout inventory", () => {
         centralLifecycleInboxName,
         prMonitorRevisionIndexName,
         "000173_review_scheduling_pause",
+        centralOwnerAdoptionName,
       ])
         rmSync(join(migrations, name), { recursive: true });
     if (count !== undefined) {
@@ -3862,10 +3868,10 @@ describe("complete filesystem checkout inventory", () => {
     };
   }
 
-  it("reads the exact current184 SQL checkout with its canonical inventory", async () => {
+  it("reads the exact current185 SQL checkout with its canonical inventory", async () => {
     const fixture = await checkout(undefined, true);
     const inventory = readdirSync(fixture.migrations).sort();
-    expect(inventory).toHaveLength(184);
+    expect(inventory).toHaveLength(185);
     expect(inventory).toEqual(fixture.canonical.canonicalPrismaMigrationNames);
     expect(fixture.read()).toEqual(catalog);
     expect(
@@ -3875,12 +3881,13 @@ describe("complete filesystem checkout inventory", () => {
     ).toEqual([]);
   });
 
-  it("preserves main179 and Identity178 from the complete current184 SQL checkout", async () => {
+  it("preserves main179 and Identity178 from the complete current185 SQL checkout", async () => {
     const incoming = await checkout(undefined, true);
     for (const name of [
       ...centralIdentityMigrationNames,
       prMonitorRevisionIndexName,
       "000173_review_scheduling_pause",
+      centralOwnerAdoptionName,
     ])
       rmSync(join(incoming.migrations, name), { recursive: true });
     expect(readdirSync(incoming.migrations)).toHaveLength(179);
@@ -3901,12 +3908,13 @@ describe("complete filesystem checkout inventory", () => {
     expect(identity.read()).toEqual(catalog);
   });
 
-  it("checks every current184 SQL tail before any historical projection", async () => {
+  it("checks every current185 SQL tail before any historical projection", async () => {
     const fixture = await checkout(undefined, true);
     for (const name of [
       ...joinedCheckoutMigrationNames,
       prMonitorRevisionIndexName,
       "000173_review_scheduling_pause",
+      centralOwnerAdoptionName,
     ]) {
       const sql = join(fixture.migrations, name, "migration.sql");
       const original = readFileSync(sql);

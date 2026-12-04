@@ -407,6 +407,26 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
+  // Owner adoption is an ordinary application migration. Bind its exact bytes
+  // before reusing the unchanged pause and historical catalog validators.
+  const centralOwnerAdoption = catalog.find(
+    (row) => row.migrationName === "000174_central_owner_adoption",
+  );
+  if (centralOwnerAdoption) {
+    if (
+      catalog.length !==
+        (catalog.some(
+          (row) => row.migrationName === "000172_pr_monitor_revision_index",
+        )
+          ? 185
+          : 184) ||
+      catalog.at(-1) !== centralOwnerAdoption ||
+      centralOwnerAdoption.checksum !==
+        "dea326091377235c7289ceb7aa58cff8e2f437f3555b1cf771994f2f0112154a"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
   // Ordinary product policy: exact additive pause table/seed trigger only.
   // Project this reviewed tail before the exact 182/183 predecessors,
   // managed92 SQL, historical96 SQL and runtime activation authority.

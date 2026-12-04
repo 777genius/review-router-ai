@@ -16,6 +16,8 @@ export default defineConfig({
       // Qualified separately through the disposable node:test entrypoint.
       "scripts/local-checks/lint-format-safety.test.ts",
       "scripts/hindsight-e2e/**/*.test.ts",
+      // Run by node:test with the optional Identity fixture dependencies.
+      "scripts/identity-r0-e2e/integration-transport.test.ts",
       // Executed by node:test after Vitest in the root test command.
       "scripts/conversation-evals/eval-risk.test.ts",
       "scripts/conversation-evals/memory-quality-gate.test.ts",

@@ -273,14 +273,33 @@ export async function prepareOrdinaryLifecycleBroker(
     });
     await runtimeManager.consumers.info(lifecycleStream, lifecycleDurable);
     await assert.rejects(runtimeManager.streams.info("OTHER_IDENTITY_TEST"));
-    // Qualify the same restricted delivery adapter before the real Web run.
-    // Construction and close perform no pulls or acknowledgements.
+    // Qualify cancellation between fetch creation and iterator startup against
+    // the same restricted native consumer used by the real Web run.
     const delivery = await TestCentralLifecycleDelivery.create({
       address: owner.address,
       user: "reviewrouter-delivery",
       password: secrets.consumer,
     });
-    await delivery.close();
+    const cancelled = new AbortController();
+    const receiving = delivery.next(cancelled.signal);
+    cancelled.abort();
+    let cancellationTimer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        Promise.all([
+          assert.rejects(receiving, { reason: "delivery-incomplete" }),
+          delivery.close(),
+        ]),
+        new Promise<never>((_resolve, reject) => {
+          cancellationTimer = setTimeout(
+            () => reject(new Error("TEST delivery cancellation did not join")),
+            3_000,
+          );
+        }),
+      ]);
+    } finally {
+      clearTimeout(cancellationTimer);
+    }
 
     let closing: Promise<void> | undefined;
     const privateWork = new Set<Promise<unknown>>();
