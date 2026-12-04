@@ -83,7 +83,7 @@ jobs:
         image: postgres:17.10@sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317
         env:
           POSTGRES_USER: relay_fixture
-          POSTGRES_PASSWORD: relay_ci_fixture_only
+          POSTGRES_PASSWORD: ${{ format('relay-ci-{0}-{1}', github.run_id, github.run_attempt) }}
           POSTGRES_DB: review_router_relay_ci_test
         ports: [5432:5432]
         options: >-
@@ -92,8 +92,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://relay_fixture:relay_ci_fixture_only@127.0.0.1:5432/review_router_relay_ci_test
-      REVIEW_ROUTER_TEST_DATABASE_URL: postgresql://relay_fixture:relay_ci_fixture_only@127.0.0.1:5432/review_router_relay_ci_test
+      DATABASE_URL: postgresql://relay_fixture:${{ format('relay-ci-{0}-{1}', github.run_id, github.run_attempt) }}@127.0.0.1:5432/review_router_relay_ci_test
+      REVIEW_ROUTER_TEST_DATABASE_URL: postgresql://relay_fixture:${{ format('relay-ci-{0}-{1}', github.run_id, github.run_attempt) }}@127.0.0.1:5432/review_router_relay_ci_test
       REVIEW_ROUTER_ACTION_SOURCE_DIR: ${{ github.workspace }}/tmp/review-relay-scalability/compiled-action
     steps:
       - name: Checkout candidate
@@ -194,7 +194,7 @@ jobs:
         image: postgres:17.10@sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317
         env:
           POSTGRES_USER: relay_fixture
-          POSTGRES_PASSWORD: relay_ci_fixture_only
+          POSTGRES_PASSWORD: ${{ format('relay-ci-{0}-{1}', github.run_id, github.run_attempt) }}
           POSTGRES_DB: review_router_relay_ci_test
         ports: [5432:5432]
         options: >-
@@ -203,8 +203,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://relay_fixture:relay_ci_fixture_only@127.0.0.1:5432/review_router_relay_ci_test
-      REVIEW_ROUTER_TEST_DATABASE_URL: postgresql://relay_fixture:relay_ci_fixture_only@127.0.0.1:5432/review_router_relay_ci_test
+      DATABASE_URL: postgresql://relay_fixture:${{ format('relay-ci-{0}-{1}', github.run_id, github.run_attempt) }}@127.0.0.1:5432/review_router_relay_ci_test
+      REVIEW_ROUTER_TEST_DATABASE_URL: postgresql://relay_fixture:${{ format('relay-ci-{0}-{1}', github.run_id, github.run_attempt) }}@127.0.0.1:5432/review_router_relay_ci_test
       REVIEW_ROUTER_ACTION_SOURCE_DIR: ${{ github.workspace }}/tmp/review-relay-scalability/compiled-action
     steps:
       - name: Checkout exact candidate head
