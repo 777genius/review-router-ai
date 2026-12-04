@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
+import { getServerSession } from "next-auth";
 import { NextRequest } from "next/server";
 import { CentralAdoptionBrowser } from "./central-adoption-browser";
 import type { CentralAdoptionStorePort } from "@reviewrouter/features-auth/central-session";
@@ -8,7 +11,7 @@ import * as callbacks from "../server/github-connection-http";
 const origin = "https://reviewrouter.example";
 const state = "a".repeat(43);
 const intentDigest = createHash("sha256").update(state).digest("hex");
-function fixture(maximumIntents = 128) {
+function fixture(maximumIntents = 128, sessionCookie = "rr-session") {
   const nativeProven = new Map<string, string>();
   const store: CentralAdoptionStorePort = {
     beginAdoption: vi.fn(async () => undefined),
@@ -42,7 +45,7 @@ function fixture(maximumIntents = 128) {
     flow: new CentralAdoptionBrowser(
       origin,
       "TEST_".repeat(10),
-      "rr-session",
+      sessionCookie,
       {
         configuration: {
           policy: "dual-session-control",
@@ -83,7 +86,8 @@ function gate() {
 
 describe("existing owner browser intent", () => {
   it("carries native proof only with the same encrypted browser cookie", async () => {
-    const { flow, oauth, store } = fixture(1);
+    const sessionCookie = "__Host-rr-session";
+    const { flow, oauth, store } = fixture(1, sessionCookie);
     const failedState = "b".repeat(43);
     oauth.begin.mockReturnValueOnce({
       state: failedState,
@@ -106,8 +110,12 @@ describe("existing owner browser intent", () => {
     const started = await flow.begin(startRequest(destination));
     expect(started.status).toBe(303);
     const setCookie = started.headers.get("set-cookie") ?? "";
+    const adoptionCookieName = setCookie.slice(0, setCookie.indexOf("="));
+    expect(adoptionCookieName).toMatch(/^__Host-/u);
     expect(setCookie).toContain("HttpOnly");
     expect(setCookie).toContain("Secure");
+    expect(setCookie).toContain("Path=/");
+    expect(setCookie).not.toContain("Domain=");
     expect(setCookie).not.toContain("v".repeat(43));
     const cookie = setCookie.split(";")[0];
     await expect(
@@ -149,6 +157,50 @@ describe("existing owner browser intent", () => {
       expect.objectContaining({ githubUserId: "12345" }),
     );
     expect(store.proveNativeAdoption).toHaveBeenCalledTimes(1);
+
+    // A normal session read must leave the separate native proof untouched.
+    const socket = new Socket();
+    const sessionRequest = Object.assign(new IncomingMessage(socket), {
+      cookies: Object.fromEntries(
+        request("/api/auth/session", cookie)
+          .cookies.getAll()
+          .map(({ name, value }) => [name, value] as const),
+      ),
+    });
+    const sessionResponse = new ServerResponse(sessionRequest);
+    const getSessionAndUser = vi.fn(async () => null);
+    const previousNextAuthUrl = process.env.NEXTAUTH_URL;
+    process.env.NEXTAUTH_URL = origin;
+    try {
+      await expect(
+        getServerSession(sessionRequest, sessionResponse, {
+          providers: [],
+          secret: "TEST_".repeat(10),
+          session: { strategy: "database" },
+          cookies: {
+            sessionToken: {
+              name: sessionCookie,
+              options: {
+                httpOnly: true,
+                sameSite: "lax",
+                path: "/",
+                secure: true,
+              },
+            },
+          },
+          adapter: { getSessionAndUser },
+        }),
+      ).resolves.toBeNull();
+      expect(getSessionAndUser).not.toHaveBeenCalled();
+      expect(sessionResponse.getHeader("Set-Cookie") ?? []).not.toContainEqual(
+        expect.stringMatching(`^${adoptionCookieName}=`),
+      );
+    } finally {
+      if (previousNextAuthUrl === undefined) delete process.env.NEXTAUTH_URL;
+      else process.env.NEXTAUTH_URL = previousNextAuthUrl;
+      socket.destroy();
+    }
+
     const admission = await flow.admission(
       request("/api/auth/signin/identity", cookie),
       intentDigest,

@@ -223,6 +223,15 @@ only consistent renaming of minified local identifiers. The normal public Action
 source sync follows successful main CI; stable tag promotion remains part of its
 existing release process.
 
+Compiled actual-host qualification then reached 28 of 30 cases on `684a65c`,
+including native proof and stale-tab refusal. The remaining continuation exposed
+a cookie-name collision: NextAuth treats every cookie beginning with its session
+name as a session chunk, so an ordinary session read deleted the adoption proof.
+The proof cookie now uses a separate name while retaining its browser security
+prefix. The existing browser test calls the public NextAuth session reader
+before checking that the same proof still admits continuation; no test case or
+harness was added.
+
 Required CI on the final PR head and the compiled actual-host acceptance run
 are recorded separately in the PR. Local source qualification does not establish
 either of those results or authorize production activation.

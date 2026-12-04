@@ -70,7 +70,12 @@ export class CentralAdoptionBrowser {
       maximumIntents > 128
     )
       throw new Error("central_adoption_configuration_invalid");
-    this.cookie = sessionCookie + "-adoption";
+    // NextAuth treats every cookie with the session-name prefix as a chunk.
+    // The browser proof must retain its security prefix under a separate name.
+    const prefix = sessionCookie.match(/^__(?:Host|Secure)-/u)?.[0] ?? "";
+    this.cookie = prefix + "rr-adoption-" + sessionCookie.slice(prefix.length);
+    if (this.cookie.startsWith(sessionCookie))
+      throw new Error("central_adoption_configuration_invalid");
     this.secure = new URL(origin).protocol === "https:";
     this.policy = Object.freeze({ ...policy });
   }
