@@ -73,8 +73,8 @@ importers:
 packages:
 
   '@agent-teams/identity-contracts@file:../../tmp/identity-r0/identity-contracts.tgz':
-    resolution: {integrity: sha512-IhkOrlwqonCu7aM0XPcoTY+PeBXvMOc628GFi7Oy4gKAs9s8HPPaIxN8Rfk0EMqUz0/pLpOznR7GN3R8Uv/00g==, tarball: file:../../tmp/identity-r0/identity-contracts.tgz}
-    version: 0.0.0
+    resolution: {integrity: sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==, tarball: file:../../tmp/identity-r0/identity-contracts.tgz}
+    version: 0.1.0
 
   '@babel/runtime@7.29.16':
     resolution: {integrity: sha512-LKBjGopxrQE0aFucNL69OyyyF143MOWUULEOftU3oCgyD35Sy84UUpVnt/sNvTb7ZmCyALSt7om+fojlW35zYQ==}
