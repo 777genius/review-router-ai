@@ -450,40 +450,18 @@ try {
       root,
       "packages/features/auth/node_modules/@agent-teams/identity-contracts",
     );
-    let installed: string | undefined;
-    try {
-      installed = await realpath(target);
-    } catch (error) {
-      if (
-        !(error instanceof Error) ||
-        !("code" in error) ||
-        error.code !== "ENOENT"
-      )
-        throw error;
-    }
-    if (installed !== undefined) {
-      const manifest = record(
-        JSON.parse(await readFile(join(installed, "package.json"), "utf8")),
-      );
-      assert.equal(manifest.name, "@agent-teams/identity-contracts");
-      assert.equal(manifest.version, "0.1.0");
-      identityContractsResolution = {
-        source: "workspace-installed-package",
-        version: "0.1.0",
-        integrity:
-          "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==",
-      };
-    } else {
-      await mkdir(dirname(target), { recursive: true });
-      await symlink(candidatePackage, target, "dir");
-      identityContractsLink = target;
-      identityContractsResolution = {
-        source: "local-test-candidate-tarball",
-        version: "0.1.0",
-        integrity:
-          "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==",
-      };
-    }
+    // Always bind the workspace build to the exact source-built candidate
+    // tarball. A same-version registry install is not accepted as byte identity.
+    await rm(target, { recursive: true, force: true });
+    await mkdir(dirname(target), { recursive: true });
+    await symlink(candidatePackage, target, "dir");
+    identityContractsLink = target;
+    identityContractsResolution = {
+      source: "local-test-candidate-tarball",
+      version: "0.1.0",
+      integrity:
+        "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==",
+    };
   }
   await phase(
     "accounts-reference-frozen-install",
