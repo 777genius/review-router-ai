@@ -71,6 +71,8 @@ EXPORTER_PATH = "scripts/identity-r0-e2e/export-actual-host-evidence.py"
 PRODUCER_REVISION = "6727046d621e409317a2a488fbe29d32684840a3"
 PRODUCER_TREE = "4710175c01aaac278f88660d367fbb7e71d3ce89"
 PRODUCER_COUNT = 224
+IDENTITY_CONTRACTS_VERSION = "0.1.0"
+IDENTITY_CONTRACTS_INTEGRITY = "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA=="
 GETTOK_REVISION = "126caec24d9fbb6eb9b90d1c9e8f70ac5697c70f"
 GETTOK_TREE = "61aae53ed09f35625c1f9abd0dcc847c6562d98c"
 GETTOK_FILE_LIMIT = 12000
@@ -504,6 +506,13 @@ def validate_diagnostics(files, manifest):
          and result.get("identityCommit") in {None, PRODUCER_REVISION}, "result-source-binding")
     need(type(result.get("fullSourceCustody")) is bool
          and type(result.get("databaseDisposal")) is bool, "result-custody-booleans")
+    if REPOSITORY == "777genius/review-router-ai" and OWNER_OUTCOME == "success":
+        candidate = result.get("identityContractsResolution")
+        need(candidate == {
+            "source": "local-test-candidate-tarball",
+            "version": IDENTITY_CONTRACTS_VERSION,
+            "integrity": IDENTITY_CONTRACTS_INTEGRITY,
+        }, "identity-candidate-integrity-binding")
     scope = os.environ.get("RR_EXPORT_ACTUAL_HOST_SCOPE", "identity")
     need(scope == "identity"
          and result.get("actualHostScope") == scope, "actual-host-scope-binding")
