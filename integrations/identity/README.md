@@ -68,12 +68,16 @@ by the existing isolated test constructors and never by the production
 composition. Human, Web status, worker status, terminal closure and NATS
 credentials remain separate.
 
-The auth feature package declares the Identity contracts dependency as optional
-and exact-versioned. Do not commit its version or lockfile integrity until the
-operator has published the supported package and independently verified its
-registry SHA-512 and provenance. R6 must then build the actual compiled Web and
-worker artifacts with that published package. The private fixture tarball and
-this document are not production dependencies.
+The auth feature package declares the Identity contracts dependency as
+optional and exact-versioned at `0.1.0`. The current Draft PR lockfile carries
+the source-built candidate archive integrity as a provisional qualification
+input; it is not registry evidence and must not be treated as a verified
+shipping dependency. After the operator publishes the supported package, verify
+the downloaded registry tarball, `dist.integrity`, signature and provenance
+against the candidate. Regenerate the consumer lock from the registry if any
+resolved metadata or integrity differs, then rerun the exact shipping Web/worker
+build and R6 actual-host qualification. The private fixture tarball is never a
+production dependency.
 
 ## Qualification
 
