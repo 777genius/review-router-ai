@@ -75,6 +75,7 @@ export function createProductionCentralWebAuth(overrides: {
 
   const githubClientId = required("GITHUB_APP_CLIENT_ID");
   const githubClientSecret = required("GITHUB_APP_CLIENT_SECRET");
+  const githubAppSlug = required("GITHUB_APP_SLUG");
   const githubBrokerHint = process.env.IDENTITY_GITHUB_BROKER_HINT?.trim();
   const googleBrokerHint = process.env.IDENTITY_GOOGLE_BROKER_HINT?.trim();
   const prisma = getPrisma();
@@ -89,6 +90,7 @@ export function createProductionCentralWebAuth(overrides: {
       authSecret,
       githubClientId,
       githubClientSecret,
+      githubAppSlug,
       githubBrokerHint,
       sessionCookie,
       sessionMaxAgeSeconds,
@@ -127,7 +129,7 @@ export function createProductionCentralWebAuth(overrides: {
         overrides.githubOAuth ??
         new OpenIdGitHubConnectionOAuth(
           {
-            appSlug: "reviewrouter",
+            appSlug: githubAppSlug,
             clientId: githubClientId,
             callbackUrl: new URL("/api/auth/callback/github", origin).href,
           },
