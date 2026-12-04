@@ -91,7 +91,7 @@ export function createProductionCentralWebAuth(overrides: {
     throw new Error("central_identity_cookie_policy_invalid");
   const sessionMaxAgeSeconds = positiveInteger(
     "IDENTITY_SESSION_MAX_AGE_SECONDS",
-    300,
+    86_400,
   );
   const intentMaxAgeSeconds = positiveInteger(
     "IDENTITY_ADOPTION_INTENT_MAX_AGE_SECONDS",
