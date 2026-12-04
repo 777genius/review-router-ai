@@ -77,12 +77,22 @@ export class IdentityClosureAuthority implements CentralClosureAuthorityPort {
     )
       throw new CentralClosureFailure("invalid-evidence");
     try {
-      return {
-        participants: value.participants.map((item) =>
-          decodeClosure(item, this.config),
-        ),
-        nextAfterAccountId: value.nextAfterAccountId,
-      };
+      const participants = value.participants.map((item) =>
+        decodeClosure(item, this.config),
+      );
+      for (let index = 1; index < participants.length; index += 1) {
+        if (
+          participants[index - 1].accountId >= participants[index].accountId
+        )
+          throw new CentralClosureFailure("invalid-evidence");
+      }
+      const expectedCursor =
+        participants.length === centralClosurePageLimit
+          ? (participants.at(-1)?.accountId ?? "")
+          : "";
+      if (value.nextAfterAccountId !== expectedCursor)
+        throw new CentralClosureFailure("invalid-evidence");
+      return { participants, nextAfterAccountId: expectedCursor };
     } catch {
       throw new CentralClosureFailure("invalid-evidence");
     }
