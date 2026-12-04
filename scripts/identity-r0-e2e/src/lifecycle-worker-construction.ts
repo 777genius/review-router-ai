@@ -1,10 +1,9 @@
 import type { createPrismaClient } from "@reviewrouter/platform-db";
 import {
-  createProductionWorkerIdentityLifecycle,
+  composeCentralIdentityLifecycleWorker,
 } from "../../../../apps/worker/src/worker-identity-production.ts";
 import type {
   IdentityConnectionConfiguration,
-  IdentityCredential,
   IdentityDeliveryConfiguration,
 } from "@reviewrouter/features-auth/identity";
 import type { CentralLifecycleWorker } from "../../../../apps/worker/src/central-lifecycle-worker-runtime.ts";
@@ -15,13 +14,10 @@ import {
   lifecycleDurable,
   lifecycleScope,
   lifecycleStream,
-  lifecycleWorkloadClientId,
 } from "./lifecycle-wire.ts";
 import {
-  clockUncertaintyMilliseconds,
   identityOrigin,
   issuer,
-  terminalClientId,
   required,
 } from "./config.ts";
 
@@ -42,18 +38,8 @@ export async function createTestWorkerIdentityLifecycle(input: {
     requestTimeoutMs: 5_000,
     transportSecurity: "loopback-test",
   };
-  const statusCredential: IdentityCredential = {
-    clientId: lifecycleWorkloadClientId,
-    clientSecret: required("RR_R5_STATUS_CLIENT_SECRET"),
-  };
-  const terminalCredential: IdentityCredential = {
-    clientId: terminalClientId,
-    clientSecret: required("RR_R5_TERMINAL_CLIENT_SECRET"),
-  };
-  const timing = {
-    maximumStatusAgeMs: 60_000,
-    clockUncertaintyMs: clockUncertaintyMilliseconds,
-  };
+  const statusSecret = required("RR_R5_STATUS_CLIENT_SECRET");
+  const terminalSecret = required("RR_R5_TERMINAL_CLIENT_SECRET");
   const deliveryConfiguration: IdentityDeliveryConfiguration = {
     ...connection,
     address: required("RR_R5_NATS_URL"),
@@ -64,20 +50,12 @@ export async function createTestWorkerIdentityLifecycle(input: {
     transportSecurity: "loopback-test",
   };
 
-  return createProductionWorkerIdentityLifecycle(input, {
+  return composeCentralIdentityLifecycleWorker(input, {
     connection,
-    timing,
-    statusCredential,
-    terminalCredential,
-    deliveryConfiguration,
-    createAuthority: () =>
-      new TestCentralLifecycleAuthority(statusCredential.clientSecret),
+    createAuthority: () => new TestCentralLifecycleAuthority(statusSecret),
     createClosure: () =>
-      TestCentralClosureAuthority.create(
-        terminalCredential.clientSecret,
-        input.signal,
-      ),
-    createDelivery: async () =>
+      TestCentralClosureAuthority.create(terminalSecret, input.signal),
+    createDelivery: () =>
       TestCentralLifecycleDelivery.create({
         address: deliveryConfiguration.address,
         user: deliveryConfiguration.user,
