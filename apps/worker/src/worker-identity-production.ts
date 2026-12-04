@@ -202,6 +202,11 @@ export async function createProductionWorkerIdentityLifecycle(
     throw new Error("central_identity_test_overrides_forbidden");
   const connection = testOverrides?.connection ?? scope();
   if (
+    testOverrides === undefined &&
+    connection.consumerId !== "reviewrouter"
+  )
+    throw new Error("central_identity_consumer_mismatch");
+  if (
     testOverrides !== undefined &&
     connection.transportSecurity !== "loopback-test"
   )
@@ -251,6 +256,13 @@ export async function createProductionWorkerIdentityLifecycle(
     deliveryConfiguration.transportSecurity !== "loopback-test"
   )
     throw new Error("central_identity_test_transport_invalid");
+  if (
+    deliveryConfiguration.authorityId !== connection.authorityId ||
+    deliveryConfiguration.authorityIncarnation !==
+      connection.authorityIncarnation ||
+    deliveryConfiguration.consumerId !== connection.consumerId
+  )
+    throw new Error("central_identity_delivery_scope_mismatch");
 
   return composeCentralIdentityLifecycleWorker(input, {
     connection,
