@@ -59,7 +59,10 @@ function credential(prefix: string): IdentityCredential {
   };
 }
 
-/** Explicit production worker construction; no TEST materialization or selector flag. */
+/**
+ * Explicit production worker construction; no TEST materialization or selector
+ * flag.
+ */
 export async function createProductionWorkerIdentityLifecycle(input: {
   readonly prisma: ReturnType<typeof createPrismaClient>;
   readonly signal: AbortSignal;
@@ -119,7 +122,9 @@ export async function createProductionWorkerIdentityLifecycle(input: {
       signal: input.signal,
     });
     let closureCursor = "";
-    let pending: Promise<"idle" | "acknowledged" | "not-configured"> | undefined;
+    let pending:
+      | Promise<"idle" | "acknowledged" | "not-configured">
+      | undefined;
     let closing: Promise<void> | undefined;
 
     const run = async (): Promise<"idle" | "acknowledged"> => {
@@ -142,7 +147,9 @@ export async function createProductionWorkerIdentityLifecycle(input: {
     return {
       runMaintenance() {
         if (closing !== undefined || input.signal.aborted)
-          return Promise.reject(new Error("central_identity_worker_stopping"));
+          return Promise.reject(
+            new Error("central_identity_worker_stopping"),
+          );
         pending ??= run().finally(() => {
           pending = undefined;
         });
