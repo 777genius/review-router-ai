@@ -308,6 +308,7 @@ try {
     "apps/web/next.config.ts",
     "apps/web/src/auth/central-production-composition.ts",
     "apps/web/src/auth/central-production-composition.test.ts",
+    "apps/web/src/auth/central-adoption-browser.test.ts",
     "apps/web/src/auth/central-auth-deployment.ts",
     "apps/worker/src/worker-identity-production.ts",
     "apps/worker/src/worker-identity-production.test.ts",
