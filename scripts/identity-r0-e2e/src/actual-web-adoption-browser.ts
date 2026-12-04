@@ -169,6 +169,53 @@ export async function exerciseActualWebAdoption(input: {
         exact: true,
       })
       .waitFor();
+    const readyUrl = nativePage.url();
+    const staleUrl = new URL(readyUrl);
+    assert.match(
+      staleUrl.searchParams.get("adoptionIntent") ?? "",
+      /^[0-9a-f]{64}$/u,
+    );
+    assert.notEqual(
+      staleUrl.searchParams.get("adoptionIntent"),
+      "0".repeat(64),
+    );
+    staleUrl.searchParams.set("adoptionIntent", "0".repeat(64));
+    const stalePage = await context.newPage();
+    await stalePage.goto(staleUrl.href);
+    const [refused] = await Promise.all([
+      stalePage.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return (
+          url.origin === origin &&
+          url.pathname === "/api/auth/signin/identity" &&
+          response.request().method() === "POST"
+        );
+      }),
+      stalePage.waitForURL(
+        (url) =>
+          url.origin === origin &&
+          url.pathname === "/auth/signin" &&
+          url.searchParams.get("adoption") === "restart",
+      ),
+      stalePage
+        .getByRole("button", {
+          name: "Continue with Identity and connect",
+          exact: true,
+        })
+        .click(),
+    ]);
+    assert.equal(refused.status(), 401);
+    await stalePage
+      .getByRole("alert")
+      .filter({ hasText: "Start connecting again" })
+      .waitFor();
+    await stalePage
+      .getByRole("button", {
+        name: "Connect an existing GitHub account",
+        exact: true,
+      })
+      .waitFor();
+    await stalePage.close();
     await assertNoSessionCookie(context);
     assert.deepEqual(await readActualSession(context), {});
     assert.deepEqual(await ownerCounts(input.database), before);
@@ -184,6 +231,7 @@ export async function exerciseActualWebAdoption(input: {
       context,
       "adopt-existing",
       "fixture-adoption",
+      readyUrl,
     );
     assert.equal(callbackStatus, 302);
     const adopted = await session(input.database, await token(context));

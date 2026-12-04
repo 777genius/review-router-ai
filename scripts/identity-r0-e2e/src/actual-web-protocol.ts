@@ -90,6 +90,7 @@ function authorization(value: unknown): URL {
     assert.equal(url.searchParams.getAll(key).length, 1);
   }
   assert.equal(url.searchParams.has("admission"), false);
+  assert.equal(url.searchParams.has("adoptionIntent"), false);
   assert.equal(url.searchParams.has("kc_idp_hint"), false);
   return url;
 }
@@ -137,6 +138,7 @@ export async function loginThroughUi(
   context: BrowserContext,
   choice: "existing-bound" | "explicit-new" | "adopt-existing",
   username = "fixture-r0",
+  adoptionReadyUrl?: string,
 ) {
   const page = await context.newPage();
   let callback: string | undefined;
@@ -168,10 +170,20 @@ export async function loginThroughUi(
   page.on("request", observe);
   page.on("response", observeResponse);
   try {
-    const signIn = new URL(origin + "/auth/signin");
-    signIn.searchParams.set("callbackUrl", origin + "/connections");
-    if (choice === "adopt-existing")
-      signIn.searchParams.set("adoption", "ready");
+    const signIn = new URL(adoptionReadyUrl ?? origin + "/auth/signin");
+    assert.equal(signIn.origin, origin);
+    assert.equal(signIn.pathname, "/auth/signin");
+    if (choice === "adopt-existing") {
+      assert.ok(adoptionReadyUrl !== undefined);
+      assert.equal(signIn.searchParams.get("adoption"), "ready");
+      assert.match(
+        signIn.searchParams.get("adoptionIntent") ?? "",
+        /^[0-9a-f]{64}$/u,
+      );
+    } else {
+      assert.equal(adoptionReadyUrl, undefined);
+      signIn.searchParams.set("callbackUrl", origin + "/connections");
+    }
     await page.goto(signIn.href);
     const button = page.getByRole("button", {
       name:

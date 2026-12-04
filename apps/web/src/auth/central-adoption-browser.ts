@@ -91,10 +91,13 @@ export class CentralAdoptionBrowser {
   private redirect(
     result: "ready" | "unavailable",
     callbackUrl = this.origin + "/dashboard",
+    intentDigest?: string,
   ): NextResponse {
     const url = new URL("/auth/signin", this.origin);
     url.searchParams.set("adoption", result);
     url.searchParams.set("callbackUrl", callbackUrl);
+    if (intentDigest !== undefined)
+      url.searchParams.set("adoptionIntent", intentDigest);
     const response = NextResponse.redirect(url, 303);
     response.headers.set("Cache-Control", "no-store");
     response.headers.set("Referrer-Policy", "no-referrer");
@@ -137,12 +140,17 @@ export class CentralAdoptionBrowser {
     };
   }
 
-  async admission(request: NextRequest): Promise<CentralSessionAdoption> {
+  async admission(
+    request: NextRequest,
+    expectedIntentDigest: string,
+  ): Promise<CentralSessionAdoption> {
     const intent = await this.read(request);
     const reference = {
       intentDigest: digest(intent.state),
       browserDigest: digest(intent.browser),
     };
+    if (reference.intentDigest !== expectedIntentDigest)
+      throw new Error("central_adoption_intent_mismatch");
     const entry = this.pending.get(reference.intentDigest);
     const valid = () =>
       entry !== undefined &&
@@ -260,7 +268,7 @@ export class CentralAdoptionBrowser {
         throw new Error("central_adoption_native_proof_required");
       }
       if (entry.nativeDeadline !== undefined)
-        return this.redirect("ready", callbackUrl);
+        return this.redirect("ready", callbackUrl, key);
       if (entry.nativeProof === undefined) {
         owned = { key, entry };
         if (callback.result.kind !== "code")
@@ -270,7 +278,7 @@ export class CentralAdoptionBrowser {
       await entry.nativeProof;
       if (this.pending.get(key) !== entry || !this.live(entry))
         throw new Error("central_adoption_native_proof_required");
-      return this.redirect("ready", callbackUrl);
+      return this.redirect("ready", callbackUrl, key);
     } catch {
       if (owned !== undefined && this.pending.get(owned.key) === owned.entry)
         this.discard(owned.key);

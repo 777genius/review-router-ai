@@ -43,6 +43,13 @@ function unavailable(status = 503): Response {
   );
 }
 
+function restartAdoption(origin: string): Response {
+  return Response.json(
+    { url: origin + "/auth/signin?adoption=restart" },
+    { status: 401, headers: { "Cache-Control": "no-store" } },
+  );
+}
+
 async function abandonRequest(owner: CentralSessionRequest): Promise<void> {
   try {
     await owner.finish(false);
@@ -164,7 +171,7 @@ export function createCentralWebAuth(
           "error_description",
           "error_uri",
         ]
-      : ["admission", "kc_idp_hint", "callbackUrl"];
+      : ["admission", "adoptionIntent", "kc_idp_hint", "callbackUrl"];
     if (signin || callback) {
       if (request.nextUrl.search.length > 8_192) return unavailable(400);
       for (const key of request.nextUrl.searchParams.keys()) {
@@ -177,12 +184,15 @@ export function createCentralWebAuth(
     }
     const choice =
       request.nextUrl.searchParams.get("admission") ?? "existing-bound";
+    const expectedAdoption = request.nextUrl.searchParams.get("adoptionIntent");
     if (
       signin &&
       choice !== "existing-bound" &&
       choice !== "explicit-new" &&
       choice !== "adopt-existing"
     )
+      return unavailable(400);
+    if (signin && choice !== "adopt-existing" && expectedAdoption !== null)
       return unavailable(400);
     const hint = request.nextUrl.searchParams.get("kc_idp_hint");
     if (
@@ -203,7 +213,10 @@ export function createCentralWebAuth(
         intent?.adoption !== undefined
       ) {
         if (adoption === undefined) return unavailable(400);
-        adoptionIntent = await adoption.admission(request);
+        adoptionIntent = await adoption.admission(
+          request,
+          (signin ? expectedAdoption : intent?.adoption?.intentDigest) ?? "",
+        );
         if (
           callback &&
           (intent?.adoption?.intentDigest !==
@@ -214,7 +227,9 @@ export function createCentralWebAuth(
           return unavailable(401);
       }
     } catch {
-      return unavailable(401);
+      return signin && choice === "adopt-existing"
+        ? restartAdoption(configuration.origin)
+        : unavailable(401);
     }
     const owner = ownerFor(
       intent?.choice ?? "existing-bound",
@@ -234,6 +249,7 @@ export function createCentralWebAuth(
       // body, cookies and CSRF token to the public handler without that selector.
       const url = new URL(request.url);
       url.searchParams.delete("admission");
+      url.searchParams.delete("adoptionIntent");
       const forwarded = new NextRequest(new Request(url, request));
       const response = await handleAuthRoute(forwarded, context, options);
       const accepted = !callback || (await owner.accepts(response));

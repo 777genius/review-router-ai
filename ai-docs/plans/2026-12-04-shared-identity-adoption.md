@@ -195,6 +195,15 @@ rejection and owner close join; it passed against pinned NATS 2.15.3 with zero
 messages, pending acknowledgements or deliveries. Fixture and original adapter
 strict checks, installed-source custody and scoped lint passed on these changes.
 
+A later pass binds the ready-page continuation to its exact intent digest before
+registering an Identity sign-in state. A stale tab receives an explicit restart
+page; the local selector is removed before forwarding to the issuer. The existing
+browser qualification follows the actual callback's ready URL and verifies stale
+continuation refusal before continuing the valid attempt. The duplicate-callback
+test now observes parsing after cookie decoding before releasing the first
+exchange. PostgreSQL test cleanup disposes its blocker session before joining
+work that may still be waiting for that session's advisory lock.
+
 Required CI on the final PR head and the compiled actual-host acceptance run
 are recorded separately in the PR. Local source qualification does not establish
 either of those results or authorize production activation.

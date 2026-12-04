@@ -424,9 +424,7 @@ describe.skipIf(!adminUrl)(
       const admission = await centralAdmission(database.sql);
       let valid = true,
         holdVerification = false;
-      const blocker = await database.sql.connect();
       const key = 710_041;
-      await blocker.query("SELECT pg_advisory_lock($1)", [key]);
       const extended = database.prisma.$extends({
         query: {
           authSession: {
@@ -445,24 +443,27 @@ describe.skipIf(!adminUrl)(
           },
         },
       });
-      const pending = new PrismaCentralSessionStore(extended, {
-        consumerId: centralTestConsumerId,
-      })
-        .withAdoption(
-          admission,
-          intent,
-          async (transaction) => {
-            await issue(transaction);
-            holdVerification = true;
-            return true;
-          },
-          () => valid,
-        )
-        .then(
-          (value) => ({ value }),
-          (error: unknown) => ({ error }),
-        );
+      let pending: Promise<unknown> | undefined;
+      const blocker = await database.sql.connect();
       try {
+        await blocker.query("SELECT pg_advisory_lock($1)", [key]);
+        pending = new PrismaCentralSessionStore(extended, {
+          consumerId: centralTestConsumerId,
+        })
+          .withAdoption(
+            admission,
+            intent,
+            async (transaction) => {
+              await issue(transaction);
+              holdVerification = true;
+              return true;
+            },
+            () => valid,
+          )
+          .then(
+            (value) => ({ value }),
+            (error: unknown) => ({ error }),
+          );
         await expect
           .poll(
             async () => {
@@ -484,9 +485,9 @@ describe.skipIf(!adminUrl)(
           error: { reason: "stale-admission" },
         });
       } finally {
-        await blocker.query("SELECT pg_advisory_unlock($1)", [key]);
+        // End this disposable session before joining work that may await its lock.
+        blocker.release(true);
         await pending;
-        blocker.release();
       }
       expect(await database.prisma.centralAccountBinding.count()).toBe(0);
       expect(await database.prisma.authSession.count()).toBe(0);

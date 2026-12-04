@@ -1,26 +1,31 @@
 import { describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
 import { NextRequest } from "next/server";
 import { CentralAdoptionBrowser } from "./central-adoption-browser";
 import type { CentralAdoptionStorePort } from "@reviewrouter/features-auth/central-session";
+import * as callbacks from "../server/github-connection-http";
 
 const origin = "https://reviewrouter.example";
 const state = "a".repeat(43);
+const intentDigest = createHash("sha256").update(state).digest("hex");
 function fixture(maximumIntents = 128) {
-  let nativeProven = false;
+  const nativeProven = new Map<string, string>();
   const store: CentralAdoptionStorePort = {
     beginAdoption: vi.fn(async () => undefined),
-    proveNativeAdoption: vi.fn(async () => {
-      nativeProven = true;
+    proveNativeAdoption: vi.fn(async (proof) => {
+      const userId = "owner-" + proof.githubUserId;
+      nativeProven.set(proof.intentDigest, userId);
       return {
-        userId: "original-user",
+        userId,
         expiresAt: new Date(Date.now() + 60_000),
       };
     }),
-    readAdoption: vi.fn(async () =>
-      nativeProven
-        ? { userId: "original-user", expiresAt: new Date(Date.now() + 60_000) }
-        : null,
-    ),
+    readAdoption: vi.fn(async (reference) => {
+      const userId = nativeProven.get(reference.intentDigest);
+      return userId === undefined
+        ? null
+        : { userId, expiresAt: new Date(Date.now() + 60_000) };
+    }),
     withAdoption: async () => false,
   };
   const oauth = {
@@ -106,7 +111,10 @@ describe("existing owner browser intent", () => {
     expect(setCookie).not.toContain("v".repeat(43));
     const cookie = setCookie.split(";")[0];
     await expect(
-      flow.admission(request("/api/auth/signin/identity", cookie)),
+      flow.admission(
+        request("/api/auth/signin/identity", cookie),
+        intentDigest,
+      ),
     ).rejects.toThrow("native_proof_required");
     const callbackPath = `/api/auth/callback/github?state=${state}&code=TEST_code`;
     expect(
@@ -126,6 +134,7 @@ describe("existing owner browser intent", () => {
     const accepted = await flow.callback(request(callbackPath, cookie));
     const location = new URL(accepted.headers.get("location") ?? "");
     expect(location.searchParams.get("adoption")).toBe("ready");
+    expect(location.searchParams.get("adoptionIntent")).toBe(intentDigest);
     expect(location.searchParams.get("callbackUrl")).toBe(origin + destination);
     expect(accepted.headers.has("set-cookie")).toBe(false);
     const repeated = await flow.callback(request(callbackPath, cookie));
@@ -142,13 +151,14 @@ describe("existing owner browser intent", () => {
     expect(store.proveNativeAdoption).toHaveBeenCalledTimes(1);
     const admission = await flow.admission(
       request("/api/auth/signin/identity", cookie),
+      intentDigest,
     );
     expect(admission.reference.intentDigest).toMatch(/^[0-9a-f]{64}$/u);
     expect(admission.reference.browserDigest).toMatch(/^[0-9a-f]{64}$/u);
     expect(admission.store).toBe(store);
     expect(admission.valid()).toBe(true);
     await expect(
-      flow.admission(request("/api/auth/signin/identity")),
+      flow.admission(request("/api/auth/signin/identity"), intentDigest),
     ).rejects.toThrow("intent_unavailable");
     const elapsed = vi
       .spyOn(performance, "now")
@@ -156,7 +166,10 @@ describe("existing owner browser intent", () => {
     try {
       expect(admission.valid()).toBe(false);
       await expect(
-        flow.admission(request("/api/auth/signin/identity", cookie)),
+        flow.admission(
+          request("/api/auth/signin/identity", cookie),
+          intentDigest,
+        ),
       ).rejects.toThrow("native_proof_required");
     } finally {
       elapsed.mockRestore();
@@ -177,6 +190,16 @@ describe("existing owner browser intent", () => {
     const path = `/api/auth/callback/github?state=${state}&code=TEST_code`;
     const first = flow.callback(request(path, cookie));
     const pending = [first];
+    const secondParsed = gate();
+    const secondRequest = request(path, cookie);
+    const parse = callbacks.readGitHubConnectionCallback;
+    const parsed = vi
+      .spyOn(callbacks, "readGitHubConnectionCallback")
+      .mockImplementation((incoming) => {
+        const result = parse(incoming);
+        if (incoming === secondRequest) secondParsed.open();
+        return result;
+      });
     try {
       await Promise.race([
         entered.promise,
@@ -184,9 +207,26 @@ describe("existing owner browser intent", () => {
           throw new Error("native_callback_completed_before_exchange");
         }),
       ]);
-      pending.push(flow.callback(request(path, cookie)));
+      let secondCompleted = false;
+      const second = flow.callback(secondRequest).then((response) => {
+        secondCompleted = true;
+        return response;
+      });
+      pending.push(second);
+      await Promise.race([
+        secondParsed.promise,
+        second.then(() => {
+          throw new Error("duplicate_completed_before_parsing");
+        }),
+      ]);
+      // Parsing follows cookie decoding. There is no await from this parser to
+      // the pending-proof wait, so the duplicate must now be waiting for proof.
+      expect(secondCompleted).toBe(false);
       await expect(
-        flow.admission(request("/api/auth/signin/identity", cookie)),
+        flow.admission(
+          request("/api/auth/signin/identity", cookie),
+          intentDigest,
+        ),
       ).rejects.toThrow("native_proof_required");
       release.open();
       for (const response of await Promise.all(pending)) {
@@ -197,14 +237,19 @@ describe("existing owner browser intent", () => {
       expect(store.proveNativeAdoption).toHaveBeenCalledTimes(1);
       const admission = await flow.admission(
         request("/api/auth/signin/identity", cookie),
+        intentDigest,
       );
       expect(admission.valid()).toBe(true);
       flow.discard(admission.reference.intentDigest);
       expect(admission.valid()).toBe(false);
       await expect(
-        flow.admission(request("/api/auth/signin/identity", cookie)),
+        flow.admission(
+          request("/api/auth/signin/identity", cookie),
+          intentDigest,
+        ),
       ).rejects.toThrow("native_proof_required");
     } finally {
+      parsed.mockRestore();
       release.open();
       await Promise.allSettled(pending);
     }
@@ -272,17 +317,87 @@ describe("existing owner browser intent", () => {
       ).toBe(origin + "/setup/new");
       expect(
         (
-          await flow.admission(request("/api/auth/signin/identity", nextCookie))
+          await flow.admission(
+            request("/api/auth/signin/identity", nextCookie),
+            new URL(next.headers.get("location") ?? "").searchParams.get(
+              "adoptionIntent",
+            ) ?? "",
+          )
         ).valid(),
       ).toBe(true);
       await expect(
-        flow.admission(request("/api/auth/signin/identity", firstCookie)),
+        flow.admission(
+          request("/api/auth/signin/identity", firstCookie),
+          intentDigest,
+        ),
       ).rejects.toThrow("native_proof_required");
       expect(oauth.proveIdentity).toHaveBeenCalledTimes(2);
     } finally {
       release.open();
       await oldCallback;
     }
+  });
+
+  it("binds a ready page to its own native proof when another tab completes a different owner", async () => {
+    const { flow, oauth, store } = fixture();
+    const firstStart = await flow.begin(startRequest("/setup"));
+    const firstCookie = firstStart.headers.get("set-cookie")?.split(";")[0];
+    const firstReady = await flow.callback(
+      request(
+        `/api/auth/callback/github?state=${state}&code=TEST_A`,
+        firstCookie,
+      ),
+    );
+    const firstIntent =
+      new URL(firstReady.headers.get("location") ?? "").searchParams.get(
+        "adoptionIntent",
+      ) ?? "";
+    expect(firstIntent).toBe(intentDigest);
+    const secondState = "b".repeat(43);
+    oauth.begin.mockReturnValueOnce({
+      state: secondState,
+      verifier: "w".repeat(43),
+      authorizationUrl: `https://github.com/login/oauth/authorize?state=${secondState}`,
+    });
+    oauth.proveIdentity.mockResolvedValueOnce({ githubUserId: "67890" });
+    const secondStart = await flow.begin(startRequest("/setup"));
+    const secondCookie = secondStart.headers.get("set-cookie")?.split(";")[0];
+    const secondReady = await flow.callback(
+      request(
+        `/api/auth/callback/github?state=${secondState}&code=TEST_B`,
+        secondCookie,
+      ),
+    );
+    const secondIntent =
+      new URL(secondReady.headers.get("location") ?? "").searchParams.get(
+        "adoptionIntent",
+      ) ?? "";
+    expect(secondIntent).toMatch(/^[0-9a-f]{64}$/u);
+    expect(secondIntent).not.toBe(firstIntent);
+    for (const stale of [firstIntent, ""])
+      await expect(
+        flow.admission(
+          request("/api/auth/signin/identity", secondCookie),
+          stale,
+        ),
+      ).rejects.toThrow("intent_mismatch");
+    expect(store.readAdoption).not.toHaveBeenCalled();
+    const second = await flow.admission(
+      request("/api/auth/signin/identity", secondCookie),
+      secondIntent,
+    );
+    expect(second.valid()).toBe(true);
+    expect(await store.readAdoption(second.reference)).toMatchObject({
+      userId: "owner-67890",
+    });
+    const first = await flow.admission(
+      request("/api/auth/signin/identity", firstCookie),
+      firstIntent,
+    );
+    expect(first.valid()).toBe(true);
+    expect(await store.readAdoption(first.reference)).toMatchObject({
+      userId: "owner-12345",
+    });
   });
 
   it.each([undefined, "https://other.example"])(

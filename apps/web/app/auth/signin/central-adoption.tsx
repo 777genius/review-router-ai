@@ -3,12 +3,13 @@ import { Button } from "@reviewrouter/ui";
 import { CentralSignInButton } from "./central-sign-in-button";
 
 export function CentralAdoption({
-  ready,
+  intent,
   callbackUrl,
 }: {
-  readonly ready: boolean;
+  readonly intent?: string;
   readonly callbackUrl: string;
 }): React.ReactElement {
+  const ready = intent !== undefined;
   return (
     <div className="mt-8 border-t border-cyan-200/15 pt-6">
       <h2 className="text-lg font-semibold text-cyan-50">
@@ -24,6 +25,7 @@ export function CentralAdoption({
           <CentralSignInButton
             callbackUrl={callbackUrl}
             choice="adopt-existing"
+            adoptionIntent={intent}
           >
             Continue with Identity and connect
           </CentralSignInButton>

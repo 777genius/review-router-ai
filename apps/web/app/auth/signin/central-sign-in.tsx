@@ -9,7 +9,8 @@ export function CentralSignIn({
   brokerHints,
   failed,
   adoptionEnabled = false,
-  adoptionReady = false,
+  adoptionIntent,
+  adoptionRestart = false,
 }: {
   readonly callbackUrl: string;
   readonly brokerHints: Readonly<{
@@ -19,7 +20,8 @@ export function CentralSignIn({
   }>;
   readonly failed: boolean;
   readonly adoptionEnabled?: boolean;
-  readonly adoptionReady?: boolean;
+  readonly adoptionIntent?: string;
+  readonly adoptionRestart?: boolean;
 }): React.ReactElement {
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-10 sm:px-6">
@@ -37,12 +39,13 @@ export function CentralSignIn({
             role="alert"
             className="mt-5 rounded-xl border border-amber-300/30 p-4 text-sm text-slate-100"
           >
-            Sign-in did not complete. Try again. An existing ReviewRouter
-            account is not linked automatically by email or provider login.
+            {adoptionRestart
+              ? "This connection attempt changed or expired. Start connecting again with the GitHub account you want to keep."
+              : "Sign-in did not complete. Try again. An existing ReviewRouter account is not linked automatically by email or provider login."}
           </div>
         ) : null}
-        {adoptionEnabled && adoptionReady ? (
-          <CentralAdoption ready callbackUrl={callbackUrl} />
+        {adoptionEnabled && adoptionIntent !== undefined ? (
+          <CentralAdoption intent={adoptionIntent} callbackUrl={callbackUrl} />
         ) : (
           <>
             <div className="mt-6 grid gap-3">
@@ -90,7 +93,7 @@ export function CentralSignIn({
               ) : null}
             </div>
             {adoptionEnabled ? (
-              <CentralAdoption ready={false} callbackUrl={callbackUrl} />
+              <CentralAdoption callbackUrl={callbackUrl} />
             ) : null}
             <div className="mt-8 border-t border-cyan-200/15 pt-6">
               <h2 className="text-lg font-semibold text-cyan-50">
