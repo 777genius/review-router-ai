@@ -3,27 +3,133 @@ import {
   consumeCentralClosures,
   PrismaCentralLifecycleStore,
   PrismaCentralSessionStore,
+  type CentralClosureAuthorityPort,
 } from "@reviewrouter/features-auth/central-session";
 import {
   createIdentityClosureAuthority,
   createIdentityLifecycleAuthority,
   IdentityLifecycleDelivery,
-  type IdentityClosureConfiguration,
   type IdentityConnectionConfiguration,
   type IdentityCredential,
   type IdentityDeliveryConfiguration,
   type IdentityLifecycleConfiguration,
   type IdentityTimingPolicy,
 } from "@reviewrouter/features-auth/identity";
-import type {
-  CentralClosureAuthorityPort,
-  CentralLifecycleAuthorityPort,
-  CentralLifecycleDeliveryPort,
-} from "@reviewrouter/features-auth/central-session";
 import {
   createCentralLifecycleWorker,
   type CentralLifecycleWorker,
+  type OwnedCentralLifecycleAuthority,
+  type OwnedCentralLifecycleDelivery,
 } from "./central-lifecycle-worker-runtime";
+
+type OwnedCentralClosureAuthority = CentralClosureAuthorityPort & {
+  close(): Promise<void>;
+};
+
+interface CentralIdentityLifecycleFactories {
+  readonly connection: IdentityConnectionConfiguration;
+  readonly createAuthority: () => OwnedCentralLifecycleAuthority;
+  readonly createClosure: () =>
+    | OwnedCentralClosureAuthority
+    | Promise<OwnedCentralClosureAuthority>;
+  readonly createDelivery: () => Promise<OwnedCentralLifecycleDelivery>;
+}
+
+/**
+ * Shared construction owner used by production and the existing controlled
+ * actual-host harness. The production factory below supplies HTTPS/TLS-only
+ * adapters; loopback peers are supplied only by the TEST harness.
+ */
+export async function composeCentralIdentityLifecycleWorker(
+  input: {
+    readonly prisma: ReturnType<typeof createPrismaClient>;
+    readonly signal: AbortSignal;
+  },
+  factories: CentralIdentityLifecycleFactories,
+): Promise<CentralLifecycleWorker> {
+  input.signal.throwIfAborted();
+  const scope = {
+    authorityId: factories.connection.authorityId,
+    authorityIncarnation: factories.connection.authorityIncarnation,
+    consumerId: factories.connection.consumerId,
+  };
+  const sessionStore = new PrismaCentralSessionStore(input.prisma, {
+    consumerId: scope.consumerId,
+  });
+  const lifecycleStore = new PrismaCentralLifecycleStore(input.prisma, scope);
+  let authority: OwnedCentralLifecycleAuthority | undefined;
+  let closure: OwnedCentralClosureAuthority | undefined;
+  let delivery: OwnedCentralLifecycleDelivery | undefined;
+  let lifecycle: CentralLifecycleWorker | undefined;
+  try {
+    authority = factories.createAuthority();
+    closure = await factories.createClosure();
+    delivery = await factories.createDelivery();
+    input.signal.throwIfAborted();
+    lifecycle = createCentralLifecycleWorker({
+      authority,
+      delivery,
+      store: lifecycleStore,
+      signal: input.signal,
+    });
+    let closureCursor = "";
+    let pending:
+      | Promise<"idle" | "acknowledged" | "not-configured">
+      | undefined;
+    let closing: Promise<void> | undefined;
+
+    const run = async (): Promise<"idle" | "acknowledged"> => {
+      const [lifecycleResult, closed] = await Promise.allSettled([
+        lifecycle!.runMaintenance(),
+        consumeCentralClosures(
+          { afterAccountId: closureCursor, signal: input.signal },
+          { authority: closure!, store: sessionStore },
+        ),
+      ]);
+      if (lifecycleResult.status === "rejected") throw lifecycleResult.reason;
+      if (closed.status === "rejected") throw closed.reason;
+      closureCursor = closed.value.nextAfterAccountId;
+      return lifecycleResult.value === "acknowledged" ||
+        closed.value.reported > 0
+        ? "acknowledged"
+        : "idle";
+    };
+
+    return {
+      runMaintenance() {
+        if (closing !== undefined || input.signal.aborted) {
+          return Promise.reject(
+            new Error("central_identity_worker_stopping"),
+          );
+        }
+        pending ??= run().finally(() => {
+          pending = undefined;
+        });
+        return pending;
+      },
+      close() {
+        closing ??= (async () => {
+          const results = await Promise.allSettled([
+            lifecycle!.close(),
+            closure!.close(),
+          ]);
+          await pending?.catch(() => undefined);
+          if (results.some((result) => result.status === "rejected"))
+            throw new Error("central_identity_worker_close_failed");
+        })();
+        return closing;
+      },
+    };
+  } catch (error) {
+    await Promise.allSettled([
+      lifecycle?.close(),
+      authority?.close(),
+      closure?.close(),
+      delivery?.close(),
+    ]);
+    throw error;
+  }
+}
 
 function required(name: string): string {
   const value = process.env[name]?.trim();
@@ -45,47 +151,19 @@ function nonNegativeInteger(name: string, maximum: number): number {
   return value;
 }
 
-type OwnedClosureAuthority = CentralClosureAuthorityPort & {
-  close(): Promise<void>;
-};
-type OwnedLifecycleAuthority = CentralLifecycleAuthorityPort & {
-  close(): Promise<void>;
-};
-type OwnedLifecycleDelivery = CentralLifecycleDeliveryPort & {
-  close(): Promise<void>;
-};
-
-export interface ProductionWorkerIdentityOverrides {
-  /** Loopback is accepted only through this explicit TEST construction seam. */
-  readonly connection?: IdentityConnectionConfiguration;
-  readonly timing?: IdentityTimingPolicy;
-  readonly statusCredential?: IdentityCredential;
-  readonly terminalCredential?: IdentityCredential;
-  readonly deliveryConfiguration?: IdentityDeliveryConfiguration;
-  readonly createAuthority?: (
-    configuration: IdentityLifecycleConfiguration,
-  ) => OwnedLifecycleAuthority;
-  readonly createClosure?: (
-    configuration: IdentityClosureConfiguration,
-  ) => OwnedClosureAuthority;
-  readonly createDelivery?: (
-    configuration: IdentityDeliveryConfiguration,
-  ) => Promise<OwnedLifecycleDelivery>;
-}
-
-function scope() {
-  const value = {
+function scope(): IdentityConnectionConfiguration {
+  const value: IdentityConnectionConfiguration = {
     endpoint: required("IDENTITY_ENDPOINT"),
     issuer: required("IDENTITY_ISSUER"),
     authorityId: required("IDENTITY_AUTHORITY_ID"),
     authorityIncarnation: required("IDENTITY_AUTHORITY_INCARNATION"),
     consumerId: required("IDENTITY_CONSUMER_ID"),
     requestTimeoutMs: positiveInteger("IDENTITY_REQUEST_TIMEOUT_MS", 10_000),
-    transportSecurity: "https" as const,
+    transportSecurity: "https",
   };
   if (value.consumerId !== "reviewrouter")
     throw new Error("central_identity_consumer_mismatch");
-  return value satisfies IdentityConnectionConfiguration;
+  return value;
 }
 
 function credential(prefix: string): IdentityCredential {
@@ -95,25 +173,14 @@ function credential(prefix: string): IdentityCredential {
   };
 }
 
-/**
- * Explicit production worker construction; no TEST materialization or selector
- * flag.
- */
-export async function createProductionWorkerIdentityLifecycle(
-  input: {
-    readonly prisma: ReturnType<typeof createPrismaClient>;
-    readonly signal: AbortSignal;
-  },
-  overrides: ProductionWorkerIdentityOverrides = {},
-): Promise<CentralLifecycleWorker> {
+/** Explicit production worker construction; no TEST materialization or selector flag. */
+export async function createProductionWorkerIdentityLifecycle(input: {
+  readonly prisma: ReturnType<typeof createPrismaClient>;
+  readonly signal: AbortSignal;
+}): Promise<CentralLifecycleWorker> {
   input.signal.throwIfAborted();
-  const connection = overrides.connection ?? scope();
-  if (
-    connection.consumerId !== "reviewrouter" &&
-    connection.transportSecurity !== "loopback-test"
-  )
-    throw new Error("central_identity_consumer_mismatch");
-  const timing = overrides.timing ?? {
+  const connection = scope();
+  const timing: IdentityTimingPolicy = {
     maximumStatusAgeMs: positiveInteger(
       "IDENTITY_MAXIMUM_STATUS_AGE_MS",
       60_000,
@@ -123,10 +190,8 @@ export async function createProductionWorkerIdentityLifecycle(
       59_999,
     ),
   };
-  const workerStatus =
-    overrides.statusCredential ?? credential("IDENTITY_WORKER_STATUS");
-  const terminal =
-    overrides.terminalCredential ?? credential("IDENTITY_TERMINAL");
+  const workerStatus = credential("IDENTITY_WORKER_STATUS");
+  const terminal = credential("IDENTITY_TERMINAL");
   if (
     workerStatus.clientId === terminal.clientId ||
     workerStatus.clientSecret === terminal.clientSecret
@@ -141,98 +206,25 @@ export async function createProductionWorkerIdentityLifecycle(
     ...connection,
     terminalCredential: terminal,
   };
-  const deliveryConfiguration: IdentityDeliveryConfiguration =
-    overrides.deliveryConfiguration ?? {
-      ...connection,
-      address: required("IDENTITY_LIFECYCLE_NATS_URL"),
-      user: required("IDENTITY_LIFECYCLE_NATS_USER"),
-      password: required("IDENTITY_LIFECYCLE_NATS_PASSWORD"),
-      stream: required("IDENTITY_LIFECYCLE_NATS_STREAM"),
-      durable: required("IDENTITY_LIFECYCLE_NATS_DURABLE"),
-      transportSecurity: "tls",
-    };
-
-  const sessionStore = new PrismaCentralSessionStore(input.prisma, {
-    consumerId: connection.consumerId,
-  });
-  const lifecycleStore = new PrismaCentralLifecycleStore(input.prisma, {
+  const deliveryConfiguration: IdentityDeliveryConfiguration = {
     authorityId: connection.authorityId,
     authorityIncarnation: connection.authorityIncarnation,
     consumerId: connection.consumerId,
+    address: required("IDENTITY_LIFECYCLE_NATS_URL"),
+    user: required("IDENTITY_LIFECYCLE_NATS_USER"),
+    password: required("IDENTITY_LIFECYCLE_NATS_PASSWORD"),
+    stream: required("IDENTITY_LIFECYCLE_NATS_STREAM"),
+    durable: required("IDENTITY_LIFECYCLE_NATS_DURABLE"),
+    transportSecurity: "tls",
+  };
+
+  return composeCentralIdentityLifecycleWorker(input, {
+    connection,
+    createAuthority: () =>
+      createIdentityLifecycleAuthority(lifecycleConfiguration),
+    createClosure: () =>
+      createIdentityClosureAuthority(closureConfiguration),
+    createDelivery: () =>
+      IdentityLifecycleDelivery.create(deliveryConfiguration),
   });
-  const authority =
-    overrides.createAuthority?.(lifecycleConfiguration) ??
-    createIdentityLifecycleAuthority(lifecycleConfiguration);
-  const closure =
-    overrides.createClosure?.(closureConfiguration) ??
-    createIdentityClosureAuthority(closureConfiguration);
-  let delivery: IdentityLifecycleDelivery | undefined;
-  let lifecycle: CentralLifecycleWorker | undefined;
-  try {
-    delivery =
-      (await overrides.createDelivery?.(deliveryConfiguration)) ??
-      (await IdentityLifecycleDelivery.create(deliveryConfiguration));
-    input.signal.throwIfAborted();
-    lifecycle = createCentralLifecycleWorker({
-      authority,
-      delivery,
-      store: lifecycleStore,
-      signal: input.signal,
-    });
-    let closureCursor = "";
-    let pending:
-      | Promise<"idle" | "acknowledged" | "not-configured">
-      | undefined;
-    let closing: Promise<void> | undefined;
-
-    const run = async (): Promise<"idle" | "acknowledged"> => {
-      const [lifecycleResult, closed] = await Promise.allSettled([
-        lifecycle!.runMaintenance(),
-        consumeCentralClosures(
-          { afterAccountId: closureCursor, signal: input.signal },
-          { authority: closure, store: sessionStore },
-        ),
-      ]);
-      if (lifecycleResult.status === "rejected") throw lifecycleResult.reason;
-      if (closed.status === "rejected") throw closed.reason;
-      closureCursor = closed.value.nextAfterAccountId;
-      return lifecycleResult.value === "acknowledged" ||
-        closed.value.reported > 0
-        ? "acknowledged"
-        : "idle";
-    };
-
-    return {
-      runMaintenance() {
-        if (closing !== undefined || input.signal.aborted)
-          return Promise.reject(
-            new Error("central_identity_worker_stopping"),
-          );
-        pending ??= run().finally(() => {
-          pending = undefined;
-        });
-        return pending;
-      },
-      close() {
-        closing ??= (async () => {
-          const results = await Promise.allSettled([
-            lifecycle!.close(),
-            closure.close(),
-          ]);
-          await pending?.catch(() => undefined);
-          if (results.some((result) => result.status === "rejected"))
-            throw new Error("central_identity_worker_close_failed");
-        })();
-        return closing;
-      },
-    };
-  } catch (error) {
-    await Promise.allSettled([
-      lifecycle?.close(),
-      authority.close(),
-      closure.close(),
-      delivery?.close(),
-    ]);
-    throw error;
-  }
 }
