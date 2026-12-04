@@ -629,18 +629,6 @@ try {
     "apps/worker/dist/worker-identity-production.js",
   );
   assert.ok((await lstat(workerComposition)).isFile());
-  await phase(
-    "worker-production-composition-import",
-    process.execPath,
-    [
-      "--conditions=production",
-      "--input-type=module",
-      "-e",
-      "const m = await import('./apps/worker/dist/worker-identity-production.js'); if (typeof m.createProductionWorkerIdentityLifecycle !== 'function') throw new Error('compiled_worker_identity_factory_missing');",
-    ],
-    root,
-    30_000,
-  );
   for (const path of [
     "packages/ui/dist/index.js",
     "packages/features/auth/dist/native/central-session-runtime.js",
@@ -655,6 +643,18 @@ try {
     ["scripts/rewrite-dist-esm-imports.mjs"],
     root,
     60_000,
+  );
+  await phase(
+    "worker-production-composition-import",
+    process.execPath,
+    [
+      "--conditions=production",
+      "--input-type=module",
+      "-e",
+      "const m = await import('./apps/worker/dist/worker-identity-production.js'); if (typeof m.createProductionWorkerIdentityLifecycle !== 'function') throw new Error('compiled_worker_identity_factory_missing');",
+    ],
+    root,
+    30_000,
   );
   await phase(
     "fixture-frozen-install",
