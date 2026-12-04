@@ -1,4 +1,4 @@
-import { IdentityLifecycleDelivery } from "@reviewrouter/features-auth/identity";
+import { IdentityLifecycleDelivery } from "@reviewrouter/features-auth/identity/delivery";
 import {
   CentralLifecycleFailure,
   type CentralLifecycleDeliveryPort,
