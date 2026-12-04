@@ -64,6 +64,7 @@ export async function createProductionWorkerIdentityLifecycle(input: {
   readonly prisma: ReturnType<typeof createPrismaClient>;
   readonly signal: AbortSignal;
 }): Promise<CentralLifecycleWorker> {
+  input.signal.throwIfAborted();
   const connection = scope();
   const timing = {
     maximumStatusAgeMs: positiveInteger(
