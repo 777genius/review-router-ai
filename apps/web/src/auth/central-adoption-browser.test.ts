@@ -219,6 +219,7 @@ describe("existing owner browser intent", () => {
         intentDigest,
       ),
     ).rejects.toThrow("intent_unavailable");
+    expect(store.readAdoption).not.toHaveBeenCalled();
     const elapsed = vi
       .spyOn(performance, "now")
       .mockReturnValue(performance.now() + 121_000);
