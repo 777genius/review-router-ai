@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   resolveCodexRotatingSetupManifestForNonce: vi.fn(),
 }));
 
-vi.mock("../../../../src/server/prisma", () => ({
+vi.mock("../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({ transaction: "route-test" }),
 }));
 vi.mock("@reviewrouter/features-provider-setup/composition", () => ({

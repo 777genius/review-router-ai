@@ -8,10 +8,13 @@ const mocks = vi.hoisted(() => ({
   })),
 }));
 
-vi.mock("../../../../src/server/codex-rotating-setup-ledger", () => ({
-  codexRotatingSetupLedger: { recordOutcome: mocks.recordOutcome },
-  codexRotatingSetupLedgerHttpError: mocks.mapError,
-}));
+vi.mock(
+  "../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-setup-ledger",
+  () => ({
+    codexRotatingSetupLedger: { recordOutcome: mocks.recordOutcome },
+    codexRotatingSetupLedgerHttpError: mocks.mapError,
+  }),
+);
 
 import { POST } from "./route";
 

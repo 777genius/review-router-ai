@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { matchesGlob } from "node:path";
 import { test } from "vitest";
 
@@ -257,6 +257,60 @@ test("browser receipt, cleanup and compiler changes select their owning acceptan
       "scripts/check-unrelated-results.test.ts",
       "docs/unrelated.md",
     ])
+      assert.equal(
+        matchingPath(patterns, path),
+        false,
+        workflow + ": ownership widened to " + path,
+      );
+  }
+});
+
+test("extracted web composition and setup merge helpers retain browser qualification", () => {
+  const homePage =
+    "apps/web/src/features/marketing/interface/components/home-page.tsx";
+  assert.ok(
+    existsSync(new URL("../" + homePage, import.meta.url)),
+    "Web routing fixture is missing: " + homePage,
+  );
+  const composition = [
+    "apps/web/src/composition/dashboard-workspace/dashboard-workspace-page.tsx",
+    "apps/web/src/composition/dashboard-workspace/workspace-policy-section.tsx",
+    "apps/web/src/composition/dashboard-workspace/workspace-diagnostics.tsx",
+    "apps/web/src/composition/dashboard-workspace/repository-table.tsx",
+  ];
+  for (const [workflow, paths] of [
+    [
+      "native-accounts-browser.yml",
+      [
+        ...composition,
+        "apps/web/src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions.ts",
+        "apps/web/src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-merge-scope.ts",
+        "apps/web/src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-merge-verification.ts",
+        "apps/web/src/features/account-gateway/interface/hooks/use-account-gateway-operations.ts",
+        "apps/web/src/features/provider-setup/interface/hooks/use-provider-choice-controller.tsx",
+      ],
+    ],
+    ["statistics-followthrough-browser.yml", composition],
+  ] as const) {
+    const patterns = workflowPaths(
+      readFileSync(
+        new URL("../.github/workflows/" + workflow, import.meta.url),
+        "utf8",
+      ),
+      "pull_request",
+    );
+    for (const path of paths) {
+      assert.ok(
+        existsSync(new URL("../" + path, import.meta.url)),
+        "Web routing fixture is missing: " + path,
+      );
+      assert.equal(
+        matchingPath(patterns, path),
+        true,
+        workflow + ": must qualify " + path,
+      );
+    }
+    for (const path of [homePage, "docs/unrelated.md"])
       assert.equal(
         matchingPath(patterns, path),
         false,

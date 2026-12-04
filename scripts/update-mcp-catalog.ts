@@ -250,7 +250,7 @@ const snapshot = {
 };
 const destination = fileURLToPath(
   new URL(
-    "../apps/web/src/server/mcp-catalog-data/uap-reviewed.json",
+    "../apps/web/src/features/context-tools/adapters/server/mcp-catalog-data/uap-reviewed.json",
     import.meta.url,
   ),
 );

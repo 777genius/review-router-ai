@@ -6,7 +6,7 @@ import {
   fetchHistoryRuns,
   historyRunsKey,
   isHistoryAccessFailure,
-} from "../adapters/history-api";
+} from "../adapters/outbound-http/history-api";
 import {
   historyInstant,
   historyStatusLabels,

@@ -487,12 +487,12 @@ describe("observation-backed Codex rotating rollout verifier", () => {
         ...(name === "compatibilityProbe"
           ? {
               sourceFile:
-                "apps/web/src/server/codex-rotating-one-shot-curl.real.test.ts",
+                "apps/web/src/features/codex-oauth-rotating/adapters/server/codex-rotating-one-shot-curl.real.test.ts",
               sourceFileSha256: digest(
                 readFileSync(
                   join(
                     process.cwd(),
-                    "apps/web/src/server/codex-rotating-one-shot-curl.real.test.ts",
+                    "apps/web/src/features/codex-oauth-rotating/adapters/server/codex-rotating-one-shot-curl.real.test.ts",
                   ),
                 ),
               ),
@@ -3086,7 +3086,7 @@ function observedFixture(): any {
       sha256: digest(Buffer.from(JSON.stringify(artifacts[name]))),
     };
   evidence.artifacts.compatibilityProbe.sourceFile =
-    "apps/web/src/server/codex-rotating-one-shot-curl.real.test.ts";
+    "apps/web/src/features/codex-oauth-rotating/adapters/server/codex-rotating-one-shot-curl.real.test.ts";
   evidence.artifacts.compatibilityProbe.sourceFileSha256 = sourceDigest(
     evidence.artifacts.compatibilityProbe.sourceFile,
   );

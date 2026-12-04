@@ -8,12 +8,15 @@ const mocks = vi.hoisted(() => ({
   })),
 }));
 
-vi.mock("../../../../src/server/codex-rotating-setup-ledger", () => ({
-  codexRotatingSetupLedger: {
-    authorizeAndPutSecret: mocks.authorizeAndPutSecret,
-  },
-  codexRotatingSetupLedgerHttpError: mocks.mapError,
-}));
+vi.mock(
+  "../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-setup-ledger",
+  () => ({
+    codexRotatingSetupLedger: {
+      authorizeAndPutSecret: mocks.authorizeAndPutSecret,
+    },
+    codexRotatingSetupLedgerHttpError: mocks.mapError,
+  }),
+);
 
 import { POST } from "./route";
 

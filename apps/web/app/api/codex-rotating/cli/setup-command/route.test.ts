@@ -11,16 +11,19 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock(
-  "../../../../../src/server/github-cli-repository-authorization",
+  "../../../../../src/features/workspace-access/adapters/server/github-cli-repository-authorization",
   () => ({
     authorizeGitHubCliRepository: mocks.authorizeGitHubCliRepository,
   }),
 );
-vi.mock("../../../../../src/server/codex-rotating-setup-command", () => ({
-  issueCodexRotatingSetupForRepository:
-    mocks.issueCodexRotatingSetupForRepository,
-}));
-vi.mock("../../../../../src/server/prisma", () => ({
+vi.mock(
+  "../../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-setup-command",
+  () => ({
+    issueCodexRotatingSetupForRepository:
+      mocks.issueCodexRotatingSetupForRepository,
+  }),
+);
+vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({ repositoryConnection: { findFirst: mocks.findFirst } }),
 }));
 

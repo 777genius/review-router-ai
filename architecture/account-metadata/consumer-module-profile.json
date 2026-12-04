@@ -49,9 +49,9 @@
     "ownedResources": []
   },
   "fixedAdapters": [
-    "apps/web/src/server/account-metadata-sdk-reader.ts",
-    "apps/web/src/server/account-metadata-service.ts",
-    "apps/web/src/server/account-metadata/authorization.ts"
+    "apps/web/src/features/account-metadata/adapters/server/account-metadata-sdk-reader.ts",
+    "apps/web/src/features/account-metadata/adapters/server/account-metadata-service.ts",
+    "apps/web/src/features/account-metadata/adapters/server/account-metadata/authorization.ts"
   ],
   "publicSurfaces": [
     "packages/features/provider-accounts/src/account-metadata/application/ports/account-metadata.ts",

@@ -8,14 +8,20 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-vi.mock("../../../../src/server/context-tools", () => ({
-  listDashboardContextConnections: vi.fn(async () => []),
-}));
-vi.mock("../../../../src/server/mcp-catalog", () => ({
-  listDashboardMcpCatalogPresets: () => [],
-}));
+vi.mock(
+  "../../../../src/features/context-tools/adapters/server/context-tools",
+  () => ({
+    listDashboardContextConnections: vi.fn(async () => []),
+  }),
+);
+vi.mock(
+  "../../../../src/features/context-tools/adapters/server/mcp-catalog",
+  () => ({
+    listDashboardMcpCatalogPresets: () => [],
+  }),
+);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-import ContextToolsPage from "./page";
+import { ContextToolsPage } from "../../../../src/features/context-tools/server";
 
 afterEach(() => {
   cleanup();

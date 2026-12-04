@@ -1,27 +1,3 @@
-import type { NextRequest } from "next/server";
-import { beginGitHubConnection } from "@reviewrouter/features-auth/github-connection";
-import { createGitHubConnectionDependencies } from "../../../../../src/server/github-connection";
-import {
-  readGitHubConnectionMutation,
-  githubConnectionFailureResponse,
-} from "../../../../../src/server/github-connection-http";
+import { handleGitHubConnectionBeginPost } from "../../../../../src/features/source-connections/server";
 
-export async function POST(request: NextRequest): Promise<Response> {
-  try {
-    const revision = await readGitHubConnectionMutation(request);
-    const url = await beginGitHubConnection(
-      revision,
-      createGitHubConnectionDependencies(request),
-    );
-    return new Response(null, {
-      status: 303,
-      headers: {
-        Location: url,
-        "Cache-Control": "no-store",
-        "Referrer-Policy": "no-referrer",
-      },
-    });
-  } catch (error) {
-    return githubConnectionFailureResponse(error);
-  }
-}
+export const POST = handleGitHubConnectionBeginPost;

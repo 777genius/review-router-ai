@@ -22,14 +22,17 @@ import {
   StatisticsRequestError,
   statisticsReportKey,
   statisticsScopeKey,
-} from "../adapters/statistics-api";
-import { issueFixture, statisticsFixture } from "../statistics.test-fixtures";
+} from "../adapters/outbound-http/statistics-api";
+import {
+  issueFixture,
+  statisticsFixture,
+} from "../application/statistics.test-fixtures";
 const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
-vi.mock("../adapters/statistics-api", async () => ({
-  ...(await vi.importActual<typeof import("../adapters/statistics-api")>(
-    "../adapters/statistics-api",
-  )),
+vi.mock("../adapters/outbound-http/statistics-api", async () => ({
+  ...(await vi.importActual<
+    typeof import("../adapters/outbound-http/statistics-api")
+  >("../adapters/outbound-http/statistics-api")),
   fetchStatisticsReport: vi.fn(),
   fetchStatisticsIssues: vi.fn(),
 }));

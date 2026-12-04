@@ -13,7 +13,7 @@ import {
   MemoryDashboardApiError,
   memoryDashboardApi,
   memoryPageKey,
-} from "../../adapters/memory-dashboard-api";
+} from "../../adapters/outbound-http/memory-dashboard-api";
 import { memoryKnowledgePreviewData } from "./memory-knowledge-preview";
 import { MemoryKnowledgeWorkspace } from "./memory-knowledge-workspace";
 import type { MemoryOperationView } from "../../application/memory-knowledge-view";

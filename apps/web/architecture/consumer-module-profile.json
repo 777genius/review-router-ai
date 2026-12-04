@@ -1,0 +1,566 @@
+{
+  "scope": "apps/web as one production module (Next.js application): feature slices in src/features, module composition in src/composition, narrow platform primitives in src/platform, Next.js routing in app. No organization-wide claim.",
+  "standards": {
+    "featureModuleStandard": {
+      "id": "agent-teams.feature-module-standard",
+      "version": "v1.1",
+      "repository": "agent-teams-ai/.github",
+      "path": "docs/architecture/feature-module-standard/v1.1.md",
+      "digest": "sha256:cfa088ef7396139554fe5e3bcc839271b23299c6b60c569a3a7f1cd7c9f0bc6c"
+    }
+  },
+  "packages": {
+    "@agent-teams/feature-module-standard": "0.4.8"
+  },
+  "module": {
+    "root": "apps/web",
+    "applicationRoot": "apps/web/app",
+    "featuresRoot": "apps/web/src/features",
+    "compositionRoot": "apps/web/src/composition",
+    "platformRoot": "apps/web/src/platform",
+    "vendorRoot": "apps/web/vendor",
+    "rootFiles": ["apps/web/instrumentation.ts", "apps/web/next.config.ts"],
+    "excluded": [
+      "apps/web/architecture",
+      "apps/web/public",
+      "apps/web/next-env.d.ts",
+      "apps/web/package.json",
+      "apps/web/postcss.config.mjs",
+      "apps/web/tsconfig.json"
+    ]
+  },
+  "layout": {
+    "roles": {
+      "domain": "domain",
+      "application": "application",
+      "adapters": "adapters",
+      "interface": "adapters",
+      "public.ts": "application",
+      "ui.ts": "adapters",
+      "server.ts": "adapters"
+    },
+    "adapterKinds": ["server", "actions", "inbound-http", "outbound-http"],
+    "surfaces": {
+      "public.ts": "public",
+      "ui.ts": "ui",
+      "server.ts": "server"
+    }
+  },
+  "tests": "Colocated with the code they exercise; a test belongs to the deepest feature that contains it. Test helpers (*.test-*, test-support/) inside a feature are its testing surface.",
+  "loadTimeReferences": "Static imports and re-exports, side-effect imports, import() and require() load at run time. import type, export type, imports or re-exports whose every specifier is type-only, and import(\"x\").T type queries do not; they still count in the feature cycle graph.",
+  "features": [
+    "dashboard-mutations",
+    "workflow-provisioning",
+    "site-identity",
+    "provider-catalog",
+    "auth",
+    "workspace-access",
+    "source-connections",
+    "site-chrome",
+    "marketing",
+    "context-tools",
+    "dashboard-navigation",
+    "repository",
+    "account-metadata",
+    "account-gateway",
+    "dashboard-shell",
+    "hosted-account-pool",
+    "provider-setup",
+    "codex-oauth-rotating",
+    "memory",
+    "review-skills",
+    "dashboard-workspace",
+    "provider-usage",
+    "review-statistics",
+    "review-history"
+  ],
+  "subFeatures": {
+    "account-gateway": ["limits", "lifecycle", "native"]
+  },
+  "platform": ["database", "http-guards", "read-timing"],
+  "useEdges": [
+    {
+      "from": "account-gateway/lifecycle",
+      "to": "account-gateway"
+    },
+    {
+      "from": "account-gateway/lifecycle",
+      "to": "account-gateway/limits"
+    },
+    {
+      "from": "account-gateway/lifecycle",
+      "to": "account-metadata"
+    },
+    {
+      "from": "account-gateway/lifecycle",
+      "to": "dashboard-navigation"
+    },
+    {
+      "from": "account-gateway/limits",
+      "to": "account-gateway"
+    },
+    {
+      "from": "account-gateway/limits",
+      "to": "account-metadata"
+    },
+    {
+      "from": "account-gateway/native",
+      "to": "account-gateway"
+    },
+    {
+      "from": "account-gateway/native",
+      "to": "account-gateway/lifecycle"
+    },
+    {
+      "from": "account-gateway/native",
+      "to": "provider-catalog"
+    },
+    {
+      "from": "account-gateway",
+      "to": "account-gateway/lifecycle"
+    },
+    {
+      "from": "account-gateway",
+      "to": "account-gateway/limits"
+    },
+    {
+      "from": "account-gateway",
+      "to": "account-gateway/native"
+    },
+    {
+      "from": "account-gateway",
+      "to": "account-metadata"
+    },
+    {
+      "from": "account-gateway",
+      "to": "dashboard-mutations"
+    },
+    {
+      "from": "account-gateway",
+      "to": "dashboard-navigation"
+    },
+    {
+      "from": "account-gateway",
+      "to": "provider-catalog"
+    },
+    {
+      "from": "account-gateway",
+      "to": "site-chrome"
+    },
+    {
+      "from": "account-gateway",
+      "to": "workspace-access"
+    },
+    {
+      "from": "account-metadata",
+      "to": "provider-catalog"
+    },
+    {
+      "from": "auth",
+      "to": "dashboard-mutations"
+    },
+    {
+      "from": "auth",
+      "to": "provider-catalog"
+    },
+    {
+      "from": "auth",
+      "to": "site-identity"
+    },
+    {
+      "from": "codex-oauth-rotating",
+      "to": "account-gateway"
+    },
+    {
+      "from": "codex-oauth-rotating",
+      "to": "context-tools"
+    },
+    {
+      "from": "codex-oauth-rotating",
+      "to": "dashboard-mutations"
+    },
+    {
+      "from": "codex-oauth-rotating",
+      "to": "dashboard-navigation"
+    },
+    {
+      "from": "codex-oauth-rotating",
+      "to": "hosted-account-pool"
+    },
+    {
+      "from": "codex-oauth-rotating",
+      "to": "provider-setup"
+    },
+    {
+      "from": "codex-oauth-rotating",
+      "to": "repository"
+    },
+    {
+      "from": "codex-oauth-rotating",
+      "to": "workflow-provisioning"
+    },
+    {
+      "from": "codex-oauth-rotating",
+      "to": "workspace-access"
+    },
+    {
+      "from": "context-tools",
+      "to": "site-chrome"
+    },
+    {
+      "from": "context-tools",
+      "to": "workflow-provisioning"
+    },
+    {
+      "from": "context-tools",
+      "to": "workspace-access"
+    },
+    {
+      "from": "dashboard-navigation",
+      "to": "site-chrome"
+    },
+    {
+      "from": "dashboard-navigation",
+      "to": "source-connections"
+    },
+    {
+      "from": "dashboard-shell",
+      "to": "dashboard-navigation"
+    },
+    {
+      "from": "dashboard-shell",
+      "to": "site-chrome"
+    },
+    {
+      "from": "dashboard-shell",
+      "to": "source-connections"
+    },
+    {
+      "from": "dashboard-workspace",
+      "to": "dashboard-navigation"
+    },
+    {
+      "from": "dashboard-workspace",
+      "to": "provider-catalog"
+    },
+    {
+      "from": "dashboard-workspace",
+      "to": "repository"
+    },
+    {
+      "from": "dashboard-workspace",
+      "to": "site-chrome"
+    },
+    {
+      "from": "dashboard-workspace",
+      "to": "source-connections"
+    },
+    {
+      "from": "dashboard-workspace",
+      "to": "workspace-access"
+    },
+    {
+      "from": "hosted-account-pool",
+      "to": "dashboard-mutations"
+    },
+    {
+      "from": "hosted-account-pool",
+      "to": "dashboard-navigation"
+    },
+    {
+      "from": "hosted-account-pool",
+      "to": "dashboard-shell"
+    },
+    {
+      "from": "hosted-account-pool",
+      "to": "repository"
+    },
+    {
+      "from": "hosted-account-pool",
+      "to": "workspace-access"
+    },
+    {
+      "from": "marketing",
+      "to": "provider-catalog"
+    },
+    {
+      "from": "marketing",
+      "to": "site-chrome"
+    },
+    {
+      "from": "marketing",
+      "to": "site-identity"
+    },
+    {
+      "from": "marketing",
+      "to": "source-connections"
+    },
+    {
+      "from": "marketing",
+      "to": "workflow-provisioning"
+    },
+    {
+      "from": "marketing",
+      "to": "workspace-access"
+    },
+    {
+      "from": "memory",
+      "to": "dashboard-mutations"
+    },
+    {
+      "from": "memory",
+      "to": "dashboard-navigation"
+    },
+    {
+      "from": "memory",
+      "to": "provider-setup"
+    },
+    {
+      "from": "memory",
+      "to": "workflow-provisioning"
+    },
+    {
+      "from": "memory",
+      "to": "workspace-access"
+    },
+    {
+      "from": "provider-setup",
+      "to": "account-gateway"
+    },
+    {
+      "from": "provider-setup",
+      "to": "context-tools"
+    },
+    {
+      "from": "provider-setup",
+      "to": "dashboard-mutations"
+    },
+    {
+      "from": "provider-setup",
+      "to": "dashboard-navigation"
+    },
+    {
+      "from": "provider-setup",
+      "to": "hosted-account-pool"
+    },
+    {
+      "from": "provider-setup",
+      "to": "provider-catalog"
+    },
+    {
+      "from": "provider-setup",
+      "to": "repository"
+    },
+    {
+      "from": "provider-setup",
+      "to": "workflow-provisioning"
+    },
+    {
+      "from": "provider-setup",
+      "to": "workspace-access"
+    },
+    {
+      "from": "provider-usage",
+      "to": "dashboard-navigation"
+    },
+    {
+      "from": "provider-usage",
+      "to": "workspace-access"
+    },
+    {
+      "from": "repository",
+      "to": "auth"
+    },
+    {
+      "from": "repository",
+      "to": "context-tools"
+    },
+    {
+      "from": "repository",
+      "to": "dashboard-mutations"
+    },
+    {
+      "from": "repository",
+      "to": "dashboard-navigation"
+    },
+    {
+      "from": "repository",
+      "to": "provider-catalog"
+    },
+    {
+      "from": "repository",
+      "to": "site-chrome"
+    },
+    {
+      "from": "repository",
+      "to": "site-identity"
+    },
+    {
+      "from": "repository",
+      "to": "source-connections"
+    },
+    {
+      "from": "repository",
+      "to": "workspace-access"
+    },
+    {
+      "from": "review-history",
+      "to": "workspace-access"
+    },
+    {
+      "from": "review-skills",
+      "to": "dashboard-mutations"
+    },
+    {
+      "from": "review-skills",
+      "to": "repository"
+    },
+    {
+      "from": "review-skills",
+      "to": "workspace-access"
+    },
+    {
+      "from": "review-statistics",
+      "to": "workspace-access"
+    },
+    {
+      "from": "site-chrome",
+      "to": "auth"
+    },
+    {
+      "from": "site-chrome",
+      "to": "site-identity"
+    },
+    {
+      "from": "source-connections",
+      "to": "auth"
+    },
+    {
+      "from": "source-connections",
+      "to": "dashboard-mutations"
+    },
+    {
+      "from": "source-connections",
+      "to": "provider-catalog"
+    },
+    {
+      "from": "source-connections",
+      "to": "site-identity"
+    },
+    {
+      "from": "source-connections",
+      "to": "workflow-provisioning"
+    },
+    {
+      "from": "source-connections",
+      "to": "workspace-access"
+    },
+    {
+      "from": "workspace-access",
+      "to": "auth"
+    },
+    {
+      "from": "workspace-access",
+      "to": "dashboard-mutations"
+    }
+  ],
+  "republications": [],
+  "enforcement": {
+    "mode": "strict",
+    "featureMap": "apps/web/architecture/feature-map.json",
+    "baseline": "apps/web/architecture/web-boundaries.baseline.json",
+    "useServerSnapshot": "apps/web/architecture/use-server-exports.json",
+    "schedule": "transition during phases 1-2 (profile, feature-map coverage, \"use server\" exports); ratchet after phase 2 with a baseline that only decreases; strict at phase 6 with the baseline deleted"
+  },
+  "deviations": [
+    {
+      "id": "interface-role",
+      "scope": "apps/web/src/features/**/interface",
+      "rule": "FMS layer roles (domain, application, contracts, adapters, composition, testing)",
+      "decision": "interface/{components,hooks,state} (React components, hooks, UI state) maps to the adapters role; the kernel would otherwise skip these files silently.",
+      "rationale": "UI is a presentation adapter of the feature core; a new role would widen the pinned kernel.",
+      "owner": "ReviewRouter repository maintainers",
+      "reviewTrigger": "An FMS successor defines a presentation role, or the shared Next.js FMS extension (ADR 036) lands."
+    },
+    {
+      "id": "adapters-use-curated-surfaces",
+      "scope": "cross-feature imports from interface and adapters/*, and type-only imports from domain",
+      "rule": "FMS v1.1 lines 693-695: adapters reach sibling features through their own application core and composition",
+      "decision": "interface and adapters/{server,actions,inbound-http} import public.ts, server.ts, adapters/actions/* (interface also ui.ts; client interface never server.ts); adapters/outbound-http imports public.ts; domain imports public.ts types only; every such edge is declared in useEdges. The checker filters exactly these kernel layer-direction findings; all others fail.",
+      "rationale": "414 cross-feature file edges at the plan base (interface 257, adapters/server 103, inbound-http 25, actions 11); routing them through own ports would add one-consumer ports (plan §3).",
+      "owner": "ReviewRouter repository maintainers",
+      "reviewTrigger": "A cross-feature edge needs a second implementation or isolation only a port provides, or cross-feature adapter edges stop shrinking after phase 3."
+    },
+    {
+      "id": "curated-surfaces",
+      "scope": "public.ts, ui.ts, server.ts and adapters/actions/* of every feature",
+      "rule": "FMS public entrypoint and internal API",
+      "decision": "A feature exposes up to three curated files with named re-exports only (public.ts client-safe types and pure functions, ui.ts client-safe components, server.ts server loaders and read models) plus its \"use server\" modules; all are given to the kernel as public surfaces of one module. export * and own logic in a surface fail.",
+      "rationale": "Next.js needs the client/server split visible in the import path; named re-exports keep the surface reviewable (replaces the barrel ban of architecture document 83 §6 for these files).",
+      "owner": "ReviewRouter repository maintainers",
+      "reviewTrigger": "An FMS successor defines client and server surfaces, or a surface grows into a barrel over a layer."
+    },
+    {
+      "id": "no-contracts-layer",
+      "scope": "apps/web/src/features",
+      "rule": "FMS contracts layer",
+      "decision": "Web features have no contracts role; external contracts live in packages/* and apps/api.",
+      "rationale": "The web application owns no outer-boundary schema of its own.",
+      "owner": "ReviewRouter repository maintainers",
+      "reviewTrigger": "A web feature starts to own a transport schema or Published Language."
+    },
+    {
+      "id": "colocated-tests",
+      "scope": "apps/web",
+      "rule": "FMS test ownership (module test root)",
+      "decision": "Tests and test helpers stay next to the code; no mirrored test root.",
+      "rationale": "Existing vitest suites and source-reading contract tests are colocated; a mirrored root would move hundreds of tests without benefit.",
+      "owner": "ReviewRouter repository maintainers",
+      "reviewTrigger": "A feature needs contract or integration suites that do not fit next to one source file."
+    },
+    {
+      "id": "sub-features-account-gateway-only",
+      "scope": "apps/web/src/features/account-gateway/features/{limits,lifecycle,native}",
+      "rule": "FMS sub-features",
+      "decision": "Only account-gateway declares sub-features; every other feature is flat.",
+      "rationale": "account-gateway holds about a quarter of the production web code with parts that use the parent's contracts and share its lifecycle.",
+      "owner": "ReviewRouter repository maintainers",
+      "reviewTrigger": "Another feature grows parts that use only its contracts, or a sub-feature gains a consumer outside account-gateway."
+    },
+    {
+      "id": "platform-primitives",
+      "scope": "apps/web/src/platform/{database,http-guards,read-timing}",
+      "rule": "FMS universal feature ownership: module-level primitives need an architecture decision",
+      "decision": "Three narrow technical primitives without product policy live at module level (ADR 036); features import them, they import no feature, composition or app code, and client bundles never reach them.",
+      "rationale": "Each is used by several features and owns no product behavior (the Prisma client, bounded request bodies, read timing).",
+      "owner": "ReviewRouter repository maintainers",
+      "reviewTrigger": "A primitive gains product policy, or one feature becomes its only consumer."
+    },
+    {
+      "id": "no-server-only-package",
+      "scope": "apps/web",
+      "rule": "Next.js server-only marker (local extension)",
+      "decision": "The server-only package is not used; the client import closure of this checker and next build guard the boundary.",
+      "rationale": "server-only throws outside the react-server condition and would break vitest and tsx runners that import server modules.",
+      "owner": "ReviewRouter repository maintainers",
+      "reviewTrigger": "The test runners resolve the react-server condition, or a leak passes both the closure and next build."
+    }
+  ],
+  "localExtensions": [
+    "feature-map.json covers every production file of apps/web (DoD 2 of the plan)",
+    "\"use server\" modules export only async functions, no inline server actions, exported names equal use-server-exports.json",
+    "runtime import closure of every \"use client\" file, cut at \"use server\" modules, reaches no adapters/server, adapters/inbound-http, server.ts or src/platform",
+    "app/ holds only Next.js convention files; features import no app, composition or legacy code; platform imports no product code",
+    "within a feature: adapters do not import interface; interface reaches its server adapters only through server.ts; only interface and surfaces use the own surfaces"
+  ],
+  "decisionRecords": ["ai-docs/decisions/036-web-feature-slices.md"],
+  "architectureDocuments": [
+    "ai-docs/architecture/35-dashboard-frontend-architecture.md",
+    "ai-docs/architecture/37-frontend-clean-architecture.md",
+    "ai-docs/plans/2026-12-03-web-feature-slices-refactor.md"
+  ],
+  "blockingCommands": [
+    "pnpm architecture:web",
+    "pnpm exec vitest run scripts/web-feature-slices"
+  ]
+}

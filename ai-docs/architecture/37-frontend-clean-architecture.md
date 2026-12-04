@@ -39,6 +39,10 @@ For features with meaningful business/UI logic:
 
 ```text
 apps/web/src/features/<feature>/
+  public.ts      client-safe types and pure functions
+  ui.ts          client-safe components
+  server.ts      server loaders, read models, server components
+
   domain/
     entities/
     value-objects/
@@ -52,22 +56,25 @@ apps/web/src/features/<feature>/
     view-models/
 
   adapters/
-    trpc/
-    browser-storage/
-    telemetry/
+    server/          server data access and read models
+    actions/         "use server" modules (async exports only)
+    inbound-http/    logic behind app/**/route.ts handlers
+    outbound-http/   client-safe HTTP clients
 
   interface/
     components/
     hooks/
     forms/
     state/
-    routes/
 
-  tests/
-    unit/
-    component/
-    integration/
+  features/<sub-feature>/   only in account-gateway (FMS sub-features)
 ```
+
+Folders exist only when they hold a real file. Tests live next to the code they exercise. `apps/web/app` keeps only Next.js convention files; screens assembled from several features live in `apps/web/src/composition/`, and the narrow technical primitives in `apps/web/src/platform/<capability>/` ([ADR-036](../decisions/036-web-feature-slices.md)).
+
+## Public Surfaces
+
+`public.ts`, `ui.ts` and `server.ts` are the curated entrypoints of a feature: named re-exports of its own layers, never `export *` and never own logic. Together with `adapters/actions/*` they are the only files other features, composition and routes import. Inside a feature, code imports its layers directly; only interface code uses the feature's own surfaces. A `"use client"` file never imports `server.ts`, and its runtime imports never reach `adapters/server`, `adapters/inbound-http` or `src/platform`.
 
 Small display-only features may collapse folders, but they must not violate dependency direction.
 
@@ -95,6 +102,10 @@ Forbidden:
 - application importing Base UI
 - adapters importing React components
 - `packages/ui` importing product features
+- features importing `app/**`, `src/composition` or another feature's internals
+- a cycle in the feature graph, type-only imports included
+
+Across features, interface and server-side adapters use the other feature's curated surfaces directly over an edge declared in `apps/web/architecture/consumer-module-profile.json`; this is a recorded deviation from the Feature Module Standard (ADR-036). The full matrix is in the [web feature-slices plan](../plans/2026-12-03-web-feature-slices-refactor.md) §4.3, and `pnpm architecture:web` enforces it.
 
 ## Example: Repository Setup
 
@@ -114,10 +125,10 @@ features/repository-setup/
     mappers/
       to-setup-view-model.ts
   adapters/
-    trpc/
-      trpc-repository-setup-gateway.ts
-    browser/
-      browser-clipboard-adapter.ts
+    outbound-http/
+      repository-setup-api.ts
+    actions/
+      repository-setup-actions.ts
   interface/
     components/
       RepositorySetupPage.tsx
@@ -125,8 +136,11 @@ features/repository-setup/
       SetupCommandBlock.tsx
     hooks/
       useRepositorySetupScreen.ts
+      useClipboard.ts
     state/
       repositorySetupUiStore.ts
+  public.ts
+  ui.ts
 ```
 
 ## Ports
@@ -253,3 +267,4 @@ Before merging frontend code:
 - Is a route doing business logic? If yes, move it to feature application/interface hooks.
 - Does application code import React/Next/tRPC? If yes, dependency direction is wrong.
 - Is a shared component product-specific? If yes, keep it out of `packages/ui`.
+- Does every new production file have an owner in `apps/web/architecture/feature-map.json`, and does `pnpm architecture:web` pass?

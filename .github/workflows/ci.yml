@@ -1021,7 +1021,7 @@ jobs:
           GOMAXPROCS=2 node scripts/local-checks/compiler-cli.ts --native --noEmit -p scripts/tsconfig/tsconfig.hosted-pool-operations.json
           results="$RUNNER_TEMP/provider-setup-postgres-results.json"
           pnpm exec vitest run \
-            apps/web/src/server/codex-runtime-migration.postgres.test.ts \
+            apps/web/src/features/codex-oauth-rotating/adapters/server/codex-runtime-migration.postgres.test.ts \
             scripts/locked-provider.pg17.real.test.ts \
             --maxWorkers=1 --reporter=default --reporter=json --outputFile="$results"
           node scripts/check-provider-setup-postgres-results.ts "$results"

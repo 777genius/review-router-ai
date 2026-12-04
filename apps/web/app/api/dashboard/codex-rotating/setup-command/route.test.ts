@@ -10,21 +10,27 @@ const mocks = vi.hoisted(() => ({
   issueCodexRotatingSetupForRepository: vi.fn(),
 }));
 
-vi.mock("../../../../../src/server/dashboard-mutations", () => ({
-  assertDashboardRepositoryMutationAllowed:
-    mocks.assertDashboardRepositoryMutationAllowed,
-}));
+vi.mock(
+  "../../../../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    assertDashboardRepositoryMutationAllowed:
+      mocks.assertDashboardRepositoryMutationAllowed,
+  }),
+);
 
-vi.mock("../../../../../src/server/prisma", () => ({
+vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({
     repositoryConnection: { findUnique: mocks.findUnique },
   }),
 }));
 
-vi.mock("../../../../../src/server/codex-rotating-setup-command", () => ({
-  issueCodexRotatingSetupForRepository:
-    mocks.issueCodexRotatingSetupForRepository,
-}));
+vi.mock(
+  "../../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-setup-command",
+  () => ({
+    issueCodexRotatingSetupForRepository:
+      mocks.issueCodexRotatingSetupForRepository,
+  }),
+);
 
 import { POST } from "./route";
 
