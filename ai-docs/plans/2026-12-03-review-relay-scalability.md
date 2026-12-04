@@ -6,26 +6,69 @@
 
 ## Статус реализации и квалификации
 
-Этап A реализован в [Draft PR #1056](https://github.com/777genius/review-router-ai/pull/1056):
-ограниченные наблюдения relay, shared compiled-Action/PG17 fixture, конечные
-нагрузочные сценарии и CI smoke. Измерения привязаны к чистому `3d567615`;
-последующее усиление проверок baseline/runtime и темпа фаз — `4de2f51`.
+Этап A реализован в [PR #1056](https://github.com/777genius/review-router-ai/pull/1056):
+ограниченные наблюдения relay, shared compiled-Action/PG fixture и конечные
+нагрузочные сценарии. Продолжение добавляет узкий повтор authorization/finalization
+SQL-транзакции при доказанном serialization/deadlock rollback: не более пяти
+попыток, с повторной проверкой fences, прежними identities и абсолютными сроками.
+Неизвестный commit, сеть и доменный отказ не разрешают повтор workflow/model dispatch.
+Новой очереди, scheduler, durable state, миграции и public Action ABI нет;
+лимиты одного relay остаются 16 sessions / 6 requests.
 
-Равномерная ordinary-серия завершила 64/64 ревью на четырёх workspace:
-448 model entries, 18,1426 завершения/мин с финальным drain, без unknown и
-HTTP/protocol failures. Это проверенная скорость конечной серии. Burst 6/16/32
-выявил ошибки и unknown; burst 64 и часть slow/parallel прерваны без полного
-отчёта. Часовой прогон остановлен до итогового отчёта: post-stop БД содержит
-318 публикаций, включая 15 warm-up; остаются пять active authorizations и
-четыре running executions. Это частичный результат, не часовой PASS.
-Полная overload/recovery-приёмка не выполнена.
+Implementation candidate — `31e1d27409d006db76ff0bbf78514bb807a739b1`; последующий
+коммит документации имеет другой HEAD. Завершённые PG/Native/load проверки ниже
+принадлежат clean `f675ecc5f75d94d744c5da6fb9af29277d718530`. Четыре production-файла
+побайтово совпадают с 31e1; это не новая load/tooling attestation. Перевод maintained
+Node tools в strict TypeScript изменил границу файлов/imports. Прогоны f675 не
+переименовываются в новый SHA; [continuation summary](../deployments/evidence/2026-12-03-review-relay-scalability-continuation.json)
+сохраняет source-equivalence receipt и changed-tool boundary.
 
-Квалификация A остаётся частичной. Условие B не доказано: production-приток,
-очередь до workflow и запас реального downstream не измерены; burst-результаты
-смешивают реальные relay refusals, upstream SSI и ограничения стенда.
-Производственный rollout не выполнялся. [Точный отчёт, исходы и архив JSON](../deployments/2026-12-03-review-relay-scalability.md).
-Фактический объём до финальных документов: production +110/−6 строк,
-tests/fixtures/CI/tooling +2 637 net; исходная оценка ниже сохранена как историческая.
+| Проверка                     | Завершённый результат                                                                                                                  |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Transaction unit             | 84/84 PASS: 43 authorization + 41 finalization, один contextual repeat при 2048 MiB; копия в batch — то же исполнение                  |
+| PG dispatch/runtime          | 64/64 PASS, без пропусков; Node26.11.1 / PG17.10, clean f675 до/после                                                                  |
+| Real Native private/public   | 2 выбранных PASS на каждом Node24.21.0/26.11.1; по 7 других cases не запускались; четыре custody proofs                                |
+| Compiled-Action plumbing     | Ordinary 1/6 и parallel 1: 3 выбранных PASS, clean f675; уменьшенная задержка не является capacity baseline                            |
+| Build/typecheck/architecture | Составная проверка завершена; начальный precommit source и прерывания сохранены, root remaining имеет clean f675 snapshots             |
+| Strict TypeScript tooling    | 21 focused tests и 15 mock scenarios PASS; strict typecheck/lint/format PASS, manifest hashes совпадают с 31e1; PG/load не запускались |
+| CLI alias preflight          | 6 ожидаемых отказов PASS; это не выполненная нагрузка                                                                                  |
+
+Локальный strict baseline f675 / Node24.21.0 / PG17.12: **1 PASS / 1 FAIL**.
+Single прошёл; из 64 originals — **27 completed, 4 подтверждённых преддиспетчерских
+отказа, 4 failed-known, 29 unknown**. Cohort неполон, drain не подтверждён,
+resource costs и capacity reference не квалифицированы. После паузы 89.189 s
+originals 35–63 были предложены за 2.294 ms около t=192.082 s вместо равномерных
+3 s arrivals; p95 scheduling lag — 78.084 s. Memory pressure и пробелы observer
+ограничивают causal inference. Конкретный runtime defect не установлен, runtime
+regression не исключён. Fail-fast цепочка остановилась после baseline: следующий
+локальный час **не запускался**.
+
+Текущие matrices/hour/overload **pending и unqualified**. Opt-in CI выполняет
+ordinary/parallel/slow 1/6/16/32/64, собственный strict single/64 baseline, реальный
+час steady и 5-minute overload + 15-minute recovery на одном runner, Node24.21.0 /
+PG17.10. На 4 декабря 2026, 00:34 UTC, 31e1 CI оставался pending/queued без runner;
+нового шестифазного артефакта нет. Финальный CI проверяет собственный точный PR HEAD.
+Обязательные gates ещё не завершены; обычный merge остаётся заблокирован.
+
+Положительный direct-Action час может установить только
+`laboratorySustainedRateQualified`: полный интервал/cohort/drain, скорость и
+Action-launch→publication p95 ≤1.5× matching single baseline. App-first queue wait,
+post-admission end-to-end и production/provider quota/headroom не измерены;
+`sustainedRateQualified` и `planSteadyQualified` остаются false.
+
+**B пока не обоснован измерениями.** Нужны реальные arrivals и продолжительное
+relay-first saturation/starvation при downstream progress/headroom без более раннего
+ограничителя checkout, SQL, генератора или host. Synthetic downstream может доказать
+инженерный trigger, но не production capacity. Отсутствие production-ряда само по
+себе не является основанием отложить B; здесь не изолирована причинная граница relay.
+
+[Отчёт и архивы](../deployments/2026-12-03-review-relay-scalability.md) сохраняют
+все прежние исходы, включая 83/1 unit timeout с неустановленной причиной и setup
+failure до PG tests. Поздний PASS не доказывает исправление исходного timeout.
+На snapshot e283 production proper занимал четыре файла, +452/−211 строк;
+остальной рост — fixtures/tests/tooling/provenance. Исходная оценка ниже историческая.
+Новые scheduler/state/protocol не добавлены. Merge и staging/production rollout
+ещё не заявлены; deployment record описывает совместимый rollout API и worker.
 
 ## Уточнение перед реализацией
 

@@ -12,11 +12,20 @@ Task files add feature-specific instructions and actual environment evidence.
 They do not grant deployment permission or replace existing operational runbooks.
 
 [Shared review relay capacity qualification](2026-12-03-review-relay-scalability.md)
-tracks Draft PR #1056, fixed-cardinality resource observations and the shared-relay
-compiled Action/PostgreSQL workload. Stage A is implemented and partly qualified:
-paced64 passed, burst/profile cases failed or interrupted, and the hour/overload
-acceptance remains incomplete. Evidence and exact outcomes are preserved; B is
-not justified by the available measurements. Staging and production are pending.
+tracks [PR #1056](https://github.com/777genius/review-router-ai/pull/1056): bounded
+relay diagnostics, narrow SQL-abort transaction retries, and the compiled-Action /
+PostgreSQL workload. Implementation candidate is `31e1d274`; clean `f675ecc5`
+evidence covers 64 PG cases, the reused contextual 84-case unit result, private and
+public Native cases on Node 24/26, and reduced Action plumbing. The four production
+files are identical between those commits; changed TypeScript tooling remains an
+explicit evidence boundary. The latest local paced 64-review baseline failed:
+27 completed, 29 unknown, four confirmed pre-dispatch rejections and four known
+failures. Its dependent hour did not start. Current CI matrices, real-hour steady
+and overload/recovery remain pending/unqualified; incomplete required gates block
+normal merge. Valid sustained relay-first causality has not established the
+conditional Stage B trigger; missing production traffic alone is not the reason.
+API/worker staging and production rollout remain pending. The report preserves
+historical failures and links the source-bound evidence archive.
 
 [Workspace and repository review pause](2026-12-03-review-scheduling-pause.md)
 tracks additive migration `000173`, new-admission guards and dashboard controls.
