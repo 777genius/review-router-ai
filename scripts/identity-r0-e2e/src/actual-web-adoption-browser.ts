@@ -205,6 +205,10 @@ export async function exerciseActualWebAdoption(input: {
         .click(),
     ]);
     assert.equal(refused.status(), 401);
+    assert.equal(
+      new URL(stalePage.url()).searchParams.get("callbackUrl"),
+      origin + "/connections",
+    );
     await stalePage
       .getByRole("alert")
       .filter({ hasText: "Start connecting again" })

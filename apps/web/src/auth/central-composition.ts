@@ -7,8 +7,10 @@ import type {
   CentralSessionStorePort,
 } from "@reviewrouter/features-auth/central-session";
 import { prepareCentralSessionRuntime } from "@reviewrouter/features-auth/native/central-session-runtime";
+import { readBoundedRequestText } from "../server/bounded-request-body";
 import { handleAuthRoute, type AuthRouteContext } from "./auth-route";
 import {
+  centralCallbackUrl,
   centralRequestOriginMatches,
   validateCentralWebAuthConfiguration,
   type CentralWebAuthConfiguration,
@@ -43,9 +45,30 @@ function unavailable(status = 503): Response {
   );
 }
 
-function restartAdoption(origin: string): Response {
+async function restartAdoption(
+  request: NextRequest,
+  origin: string,
+): Promise<Response> {
+  let callbackUrl = origin + "/dashboard";
+  try {
+    const form = new URLSearchParams(
+      await readBoundedRequestText(request, 4_096),
+    );
+    if (form.getAll("callbackUrl").length === 1) {
+      const destination = centralCallbackUrl(
+        form.get("callbackUrl") || "/dashboard",
+        origin,
+      );
+      if (destination.length <= 1_024) callbackUrl = destination;
+    }
+  } catch {
+    // An unreadable destination keeps the ordinary sign-in fallback.
+  }
+  const url = new URL("/auth/signin", origin);
+  url.searchParams.set("adoption", "restart");
+  url.searchParams.set("callbackUrl", callbackUrl);
   return Response.json(
-    { url: origin + "/auth/signin?adoption=restart" },
+    { url: url.href },
     { status: 401, headers: { "Cache-Control": "no-store" } },
   );
 }
@@ -228,7 +251,7 @@ export function createCentralWebAuth(
       }
     } catch {
       return signin && choice === "adopt-existing"
-        ? restartAdoption(configuration.origin)
+        ? restartAdoption(request, configuration.origin)
         : unavailable(401);
     }
     const owner = ownerFor(
