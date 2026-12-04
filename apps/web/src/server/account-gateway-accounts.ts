@@ -6,6 +6,7 @@ import {
   oauthMethodFor,
 } from "./legacy-oauth-credentials";
 import { createNativeConnectionAdapter } from "./native-connection-adapter";
+import type { DashboardIdentityReadClient } from "./dashboard-principal";
 import { createNativeConnectionManagementClient } from "./native-connection-client";
 import {
   connectionMethodAllowed,
@@ -2378,14 +2379,8 @@ async function production() {
   const access = new PrismaWorkspaceAccessRepository(prisma);
   async function authorizeContext(
     context: string,
-    authorizationDb?: Pick<
-      typeof prisma,
-      | "user"
-      | "workspace"
-      | "workspaceMember"
-      | "userExternalIdentity"
-      | "centralAccountBinding"
-    >,
+    authorizationDb?: DashboardIdentityReadClient &
+      Pick<typeof prisma, "workspace" | "workspaceMember">,
   ) {
     const [body, signature, extra] = context.split(".");
     if (!body || !signature || extra || !/^[A-Za-z0-9_-]+$/.test(body))
