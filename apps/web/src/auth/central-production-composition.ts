@@ -3,9 +3,7 @@ import {
   OpenIdGitHubConnectionOAuth,
   PrismaGitHubConnectionStore,
 } from "@reviewrouter/features-auth/github-connection";
-import {
-  PrismaCentralSessionStore,
-} from "@reviewrouter/features-auth/central-session";
+import { PrismaCentralSessionStore } from "@reviewrouter/features-auth/central-session";
 import {
   createIdentitySessionAuthority,
   type IdentitySessionConfiguration,
@@ -39,7 +37,10 @@ function nonNegativeInteger(name: string, maximum: number): number {
  * an operator-approved deployment revision selects this factory after R6.
  */
 export function createProductionCentralWebAuth(overrides: {
-  readonly githubOAuth?: Pick<OpenIdGitHubConnectionOAuth, "begin" | "proveIdentity">;
+  readonly githubOAuth?: Pick<
+    OpenIdGitHubConnectionOAuth,
+    "begin" | "proveIdentity"
+  >;
 } = {}) {
   const origin = required("NEXTAUTH_URL");
   const identity: IdentitySessionConfiguration = {
@@ -50,9 +51,18 @@ export function createProductionCentralWebAuth(overrides: {
     consumerId: required("IDENTITY_CONSUMER_ID"),
     policyId: required("IDENTITY_ACCEPTED_POLICY_ID"),
     requestTimeoutMs: positiveInteger("IDENTITY_REQUEST_TIMEOUT_MS", 10_000),
-    maximumStatusAgeMs: positiveInteger("IDENTITY_MAXIMUM_STATUS_AGE_MS", 60_000),
-    clockUncertaintyMs: nonNegativeInteger("IDENTITY_CLOCK_UNCERTAINTY_MS", 59_999),
-    localSessionMaxAgeMs: positiveInteger("IDENTITY_LOCAL_SESSION_MAX_AGE_MS", 86_400_000),
+    maximumStatusAgeMs: positiveInteger(
+      "IDENTITY_MAXIMUM_STATUS_AGE_MS",
+      60_000,
+    ),
+    clockUncertaintyMs: nonNegativeInteger(
+      "IDENTITY_CLOCK_UNCERTAINTY_MS",
+      59_999,
+    ),
+    localSessionMaxAgeMs: positiveInteger(
+      "IDENTITY_LOCAL_SESSION_MAX_AGE_MS",
+      86_400_000,
+    ),
     maximumLiveSessions: positiveInteger("IDENTITY_MAXIMUM_LIVE_SESSIONS", 100_000),
     transportSecurity: "https",
     statusCredential: {
@@ -67,9 +77,18 @@ export function createProductionCentralWebAuth(overrides: {
   const humanClientSecret = required("IDENTITY_WEB_CLIENT_SECRET");
   const authSecret = required("AUTH_SECRET");
   const sessionCookie = required("IDENTITY_SESSION_COOKIE");
-  const sessionMaxAgeSeconds = positiveInteger("IDENTITY_SESSION_MAX_AGE_SECONDS", 86_400);
-  const intentMaxAgeSeconds = positiveInteger("IDENTITY_ADOPTION_INTENT_MAX_AGE_SECONDS", 600);
-  const nativeProofMaxAgeSeconds = positiveInteger("IDENTITY_ADOPTION_NATIVE_PROOF_MAX_AGE_SECONDS", intentMaxAgeSeconds);
+  const sessionMaxAgeSeconds = positiveInteger(
+    "IDENTITY_SESSION_MAX_AGE_SECONDS",
+    86_400,
+  );
+  const intentMaxAgeSeconds = positiveInteger(
+    "IDENTITY_ADOPTION_INTENT_MAX_AGE_SECONDS",
+    600,
+  );
+  const nativeProofMaxAgeSeconds = positiveInteger(
+    "IDENTITY_ADOPTION_NATIVE_PROOF_MAX_AGE_SECONDS",
+    intentMaxAgeSeconds,
+  );
   if (nativeProofMaxAgeSeconds > intentMaxAgeSeconds)
     throw new Error("central_identity_adoption_policy_invalid");
 
@@ -83,20 +102,22 @@ export function createProductionCentralWebAuth(overrides: {
     consumerId: identity.consumerId,
   });
   const authorityConfigurationIdentity = createHash("sha256")
-    .update(JSON.stringify({
-      identity,
-      humanClientId,
-      humanClientSecret,
-      authSecret,
-      githubClientId,
-      githubClientSecret,
-      githubAppSlug,
-      githubBrokerHint,
-      sessionCookie,
-      sessionMaxAgeSeconds,
-      intentMaxAgeSeconds,
-      nativeProofMaxAgeSeconds,
-    }))
+    .update(
+      JSON.stringify({
+        identity,
+        humanClientId,
+        humanClientSecret,
+        authSecret,
+        githubClientId,
+        githubClientSecret,
+        githubAppSlug,
+        githubBrokerHint,
+        sessionCookie,
+        sessionMaxAgeSeconds,
+        intentMaxAgeSeconds,
+        nativeProofMaxAgeSeconds,
+      }),
+    )
     .digest("hex");
 
   const dependencies: CentralWebAuthDependencies = {
