@@ -152,6 +152,11 @@ custody квалифицируется отдельным joined Native E2E, н�
 Доказательства: [continuation summary](../deployments/evidence/2026-12-04-review-relay-scalability-continuation.json),
 [manifest](../deployments/evidence/2026-12-04-review-relay-scalability-continuation-manifest.json)
 и [полный raw archive](../deployments/evidence/2026-12-04-review-relay-scalability-continuation-reports.tar.gz).
+Manifest от 3 декабря с `schemaVersion` v1 — сохранённый исторический input,
+включённый в архив как `unchanged_original_json_bytes`; manifest от 4 декабря
+с `schemaVersion` v4 — текущая схема selection/archive для continuation evidence.
+Это разные датированные snapshot-форматы, не конкурирующие объявления одной
+версии; исходный v1 не переписывается и не используется как схема нового v4.
 Пути capacity members: `tmp/relay-scalability/ci-capacity-c756-47360733852-1/`
 с `capacity-readback-audit.json`, `secondary-independent-readback.json`,
 `terminal-ci-receipt.json` и всеми исходными `raw/` JSON. Функциональный smoke
