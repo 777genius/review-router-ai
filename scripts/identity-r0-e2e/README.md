@@ -93,7 +93,9 @@ Three additional observations require the existing native owner proof, adoption
 without moving local assets, and a returning central login to that same owner.
 All 30 actual-host observations, six social broker cases and the existing joint
 SSO runs remain required. This increment uses producer
-`6727046d621e409317a2a488fbe29d32684840a3`; historical receipts below retain their
+`6727046d621e409317a2a488fbe29d32684840a3` and joint consumer GetTok
+`fc6e7776331dfb071958668456aaf3aa6aebf3ff` (Git tree
+`7f29dded283f989307e2d9420a3b62dc039c081c`); historical receipts below retain their
 original revisions. Complete native/browser execution is recorded only by the
 corresponding inspected run artifact.
 
