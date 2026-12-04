@@ -7,10 +7,6 @@ import { Button, Dialog } from "@reviewrouter/ui";
 import { Copy, ExternalLink } from "lucide-react";
 import type { ConnectWorkspaceAttachment } from "../../application/personal-accounts";
 import { type OAuthCompletionPresentation } from "../../application/account-connection-presentation";
-import {
-  continueGatewayNativeConnection,
-  completeGatewayOAuth,
-} from "../../adapters/actions/account-gateway-account-actions";
 import type {
   AccountOperationView,
   AccountsResult,

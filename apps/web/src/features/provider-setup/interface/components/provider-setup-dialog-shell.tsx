@@ -46,10 +46,7 @@ import {
   useProviderSetupCompletion,
   useProviderSetupView,
 } from "../../adapters/outbound-http/provider-setup-api";
-import {
-  type ProviderSetupDialogTarget,
-  repositoryIds,
-} from "../../application/provider-setup-target";
+import type { ProviderSetupDialogTarget } from "../../application/provider-setup-target";
 import { viewErrorText } from "../../application/provider-setup-dialog-copy";
 import {
   WorkspaceSaveResult,

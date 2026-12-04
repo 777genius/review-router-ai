@@ -10,7 +10,6 @@ import {
 import { useEffect, useRef, useState, useContext } from "react";
 import { Button, Dialog, SelectField } from "@reviewrouter/ui";
 import { ApiKeyStorageChoice } from "../../../provider-catalog/ui";
-import { Copy } from "lucide-react";
 import { accountsCopy } from "../../application/accounts-copy";
 import { useConnectTarget } from "./account-connect-target";
 import {

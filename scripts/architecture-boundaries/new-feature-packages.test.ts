@@ -414,6 +414,17 @@ describe("Get Modular default for new feature packages", () => {
           stdio: ["ignore", "pipe", "pipe"],
         },
       );
+    expect(run).toThrow(/account metadata host seam file is missing/);
+    put(
+      root,
+      "apps/web/src/features/account-metadata/adapters/server/account-metadata-service.ts",
+      "export {};\n",
+    );
+    put(
+      root,
+      "apps/web/src/features/account-metadata/adapters/server/account-metadata-sdk-reader.ts",
+      "export {};\n",
+    );
     expect(run()).toContain("Architecture boundary check passed");
     put(root, prefix + "/src/composition/root.ts", "export const item = {};\n");
     expect(run).toThrow(/Get Modular Assembly descriptors/);
