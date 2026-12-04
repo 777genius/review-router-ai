@@ -1,6 +1,6 @@
 # Shared Identity: bounded ReviewRouter integration
 
-Status: adoption foundation implemented in [PR #1057](https://github.com/777genius/review-router-ai/pull/1057); R6 production composition is in [Draft PR #1059](https://github.com/777genius/review-router-ai/pull/1059). Exact-head checks and actual-host qualification for the R6 consumer remain pending. Production activation is not authorized.
+Status: adoption foundation implemented in [PR #1057](https://github.com/777genius/review-router-ai/pull/1057); GetTok consumer pin [ReviewRouter #1058](https://github.com/777genius/review-router-ai/pull/1058) is merged at `ca7833e0e2ca3797d81c6ec14403f66d3691219c`; R6 production composition remains in [Draft PR #1059](https://github.com/777genius/review-router-ai/pull/1059), current head `78d36cad840261154714f21af79434166e80e716`. Exact-head CI and R0 actual-host qualification are pending. Production activation is not authorized.
 
 Source review: historical ReviewRouter foundation `e44b4c6293b66024ad805fc7681c5c59553b954b`; supported Identity contracts merge `6727046d621e409317a2a488fbe29d32684840a3`; current R6 consumer work is tracked in Draft PR #1059.
 This delta plan refines the [owner's gist](https://gist.github.com/777genius/2a9b9f1208ddcbfd77913d0a42dc1c82)
@@ -266,27 +266,15 @@ consent, or the actual-host qualification framework.
 
 ### Dependency order
 
-1. Identity package preparation [#21](https://github.com/agent-teams-ai/identity/pull/21)
-   is merged. The one-time `0.0.0` bootstrap must happen before the supported
-   version bump. The prematurely merged [#23](https://github.com/agent-teams-ai/identity/pull/23)
-   is being corrected by [#24](https://github.com/agent-teams-ai/identity/pull/24).
-   After bootstrap and Trusted Publishing setup, prepare/merge the separate
-   `0.1.0` version/changelog PR, then require the registry integrity and
-   provenance receipt before consumer adoption.
-2. Only after registry publication, pin the exact 0.1.0 registry package in
-   the auth feature's optional dependency and the existing R0 qualification
-   graph. Commit the registry integrity in both lockfiles. Remove the local
-   candidate tarball preparation from the consumer qualification path.
-3. Keep adapters under
-   `packages/features/auth/src/infrastructure/identity`, exported through
-   `@reviewrouter/features-auth/identity`. Do not maintain a second private
-   integration package.
-4. Build the explicit Web and worker production compositions from those
-   adapters. The checked-in default selectors remain native until an
-   operator-approved deployment revision selects the central modules.
-5. Reuse the existing R0 actual-host harness for compiled Web/worker,
-   adoption, lifecycle, closure, denial, expiry, restart, SCM fencing and
-   shutdown. Do not add another qualification framework or provider matrix.
+1. Identity PR [#23](https://github.com/agent-teams-ai/identity/pull/23) already prepared and merged the supported source version `0.1.0` at `6727046d621e409317a2a488fbe29d32684840a3`. No further version-bump PR is required for this first release.
+2. Identity PR [#28](https://github.com/agent-teams-ai/identity/pull/28) merged the pinned Go/Protobuf generator setup at `be4bcf9ae126a3a853c2e1de293ec9f8e559f065`. On that exact protected-main commit, Identity CI, Repository Admission, PostgreSQL Recovery Drill and GetTok conformance all passed.
+3. The one-time bootstrap for unsupported `0.0.0` remains an operator-owned prerequisite. Run `47432000095` attempt 1 completed packing and the publish/reconcile step but failed during deprecation/registry readback with HTTP 404. Attempt 2 is waiting for owner approval of the protected `npm-package-bootstrap` environment. Do not treat this as a supported release or verified registry artifact.
+4. After the bootstrap is reconciled and its temporary token is removed, configure npm Trusted Publishing and create the protected tag `identity-contracts-v0.1.0` on the exact supported main commit. The existing OIDC release workflow must verify registry archive bytes, SHA-512 integrity, signatures, provenance and the retained SBOM. Consumer shipping qualification must wait for that receipt.
+5. ReviewRouter keeps `@agent-teams/identity-contracts@0.1.0` optional and exact-versioned. Its lockfile candidate integrity and source-built R0 tarball are source evidence only; neither is registry evidence. After publication, independently verify the registry artifact, regenerate the consumer lock with registry integrity and qualify compiled Web/worker artifacts against it.
+6. ReviewRouter PR [#1058](https://github.com/777genius/review-router-ai/pull/1058) is merged at `ca7833e0e2ca3797d81c6ec14403f66d3691219c`, pinning GetTok commit `fc6e7776331dfb071958668456aaf3aa6aebf3ff` and tree `7f29dded283f989307e2d9420a3b62dc039c081c`. R6's workflow, evidence exporter and README use the same pair.
+7. Keep adapters under `packages/features/auth/src/infrastructure/identity`, exported through `@reviewrouter/features-auth/identity`. Do not maintain a second private integration package.
+8. Build the explicit Web and worker production compositions from those adapters. The checked-in default selectors remain native until an operator-approved deployment revision selects the central modules.
+9. Reuse the existing R0 actual-host harness for compiled Web/worker, adoption, lifecycle, closure, denial, expiry, restart, SCM fencing and shutdown. Its candidate path installs the exact source-built tarball and dependencies in an isolated npm prefix; this qualifies source behavior only. Do not add another qualification framework or provider matrix.
 
 ### Changed implementation boundaries
 
