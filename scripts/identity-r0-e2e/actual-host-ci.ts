@@ -275,7 +275,7 @@ try {
   assert.equal(process.platform, "linux");
   reviewed = await snapshot(root, required("SOURCE_REVISION"));
   authority = await snapshot(producer, required("PRODUCER_REVISION"));
-  assert.equal(authority.commit, "94b7fa3db21c7ab87001ecfbc793f70d536747b1");
+  assert.equal(authority.commit, "6727046d621e409317a2a488fbe29d32684840a3");
   const listed = required("FIXTURE_PATHS").split("\n").filter(Boolean).sort();
   assert.equal(new Set(listed).size, listed.length);
   const fixturePrefixes = [
