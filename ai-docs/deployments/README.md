@@ -12,8 +12,9 @@ Task files add feature-specific instructions and actual environment evidence.
 They do not grant deployment permission or replace existing operational runbooks.
 
 Shared Identity: [explicit adoption of an existing ReviewRouter owner](2026-12-04-shared-identity-adoption.md)
-tracks PR #1057, additive migration `000174`, optional adapter source and compatible
-native rollback. Published dependency qualification, live client acceptance,
+tracks PR #1057, additive migration `000174`, optional adapter source, compatible
+native rollback and derived conflict-runtime source sync. Published dependency
+qualification, live client acceptance,
 staging and production remain pending; the selected profile is native.
 
 [Workspace and repository review pause](2026-12-03-review-scheduling-pause.md)

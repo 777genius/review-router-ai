@@ -2,7 +2,7 @@
 
 - Task ID: `2026-12-04-shared-identity-adoption`.
 - Goal: explicitly connect an existing GitHub ReviewRouter owner to shared Identity while preserving local users, workspaces, memberships, roles and SCM grants.
-- Affected targets: Web auth, existing lifecycle worker, PostgreSQL and optional Identity integration packaging.
+- Affected targets: Web auth, existing lifecycle worker, PostgreSQL, optional Identity integration packaging and the derived conflict-runtime artifact.
 - Implementation: [PR #1057](https://github.com/777genius/review-router-ai/pull/1057); select its final reviewed head with successful required checks.
 - Initial implementation reference: `2f9285aa8cf04988dcb1bcff936c065067d89391`; later review corrections remain part of the final PR head to qualify.
 - Source review: ReviewRouter `e44b4c6293b66024ad805fc7681c5c59553b954b`, Identity `94b7fa3db21c7ab87001ecfbc793f70d536747b1`. These are inspected inputs, not an installed release.
@@ -26,6 +26,17 @@ Additive migration `000174_central_owner_adoption` stores hashed intent/browser
 identifiers, original proof timestamps and the atomic binding/session outcome.
 It stores no OAuth code, access token or PKCE verifier and migrates no users
 automatically. Apply it after the existing central session/lifecycle migrations.
+
+The existing release catalog admits `000174` as an ordinary application migration
+only with its checked-in SQL checksum. Frozen managed92 and historical96
+execution catalogs and the historical rehearsal exclude this addition.
+
+The derived `action-dist/conflict-runtime.cjs` is regenerated with
+`node scripts/build-conflict-runtime.ts` and verified with its `--check` mode.
+After protected merge and successful main CI, verify the existing public Action
+source-sync workflow and the matching artifact on public `main`; record those
+source publication results in the PR. Stable `v1`/`workflow-v1` promotion follows
+the separate release process and does not activate central Web authentication.
 
 The optional [integration source](../../integrations/identity/README.md) uses the
 public Identity contracts. Its qualification graph uses an exact, genuinely built

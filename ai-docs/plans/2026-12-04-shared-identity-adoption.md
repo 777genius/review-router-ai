@@ -204,6 +204,25 @@ test now observes parsing after cookie decoding before releasing the first
 exchange. PostgreSQL test cleanup disposes its blocker session before joining
 work that may still be waiting for that session's advisory lock.
 
+Hosted CI then exposed a stale migration census in the existing gateway
+PostgreSQL test. The correction also registers the exact `000174` SQL checksum
+with the existing release catalog, updates current-checkout expectations to 184
+and excludes the addition from frozen predecessor fixtures. The existing
+managed92 and historical96 SQL manifests remain unchanged. The selected gateway
+PostgreSQL case passed locally; its separately opted-in H case was not selected.
+
+The native R0 run also found an early source-provenance mismatch: its reviewed
+manifest already included 61 fixture and 10 integration files, while the runtime
+verifier still admitted only the fixture root. The verifier now checks both exact
+roots with the same byte hashes and complete path-set equality, before services
+or browser cases start.
+
+Source certification also required regenerating `action-dist/conflict-runtime.cjs`
+through its existing owning builder and byte-parity check. Artifact review found
+only consistent renaming of minified local identifiers. The normal public Action
+source sync follows successful main CI; stable tag promotion remains part of its
+existing release process.
+
 Required CI on the final PR head and the compiled actual-host acceptance run
 are recorded separately in the PR. Local source qualification does not establish
 either of those results or authorize production activation.
