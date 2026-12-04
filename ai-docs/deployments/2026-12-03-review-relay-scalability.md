@@ -9,27 +9,27 @@
 
 ## Environment status
 
-| Environment | Status    | Actual deployed version / image | Last verified | Next step                                                                               |
-| ----------- | --------- | ------------------------------- | ------------- | --------------------------------------------------------------------------------------- |
-| Staging     | `pending` | Not verified for this task      | Not verified  | Complete qualification and select an authorized release containing this implementation. |
-| Production  | `pending` | Not verified for this task      | Not verified  | Reconcile the actual fleet and complete the authorized coordinated API/worker rollout.  |
+| Environment | Status    | Actual deployed version / image | Last verified | Next step                                                                              |
+| ----------- | --------- | ------------------------------- | ------------- | -------------------------------------------------------------------------------------- |
+| Staging     | `pending` | Not verified for this task      | Not verified  | Select an authorized release, retaining the laboratory qualification limits below.     |
+| Production  | `pending` | Not verified for this task      | Not verified  | Reconcile the actual fleet and complete the authorized coordinated API/worker rollout. |
 
 No deployment was performed in this task. `pending` does not assert that an environment is absent or describe its unrelated currently installed version.
 
-Stage A is implemented in [PR #1056](https://github.com/777genius/review-router-ai/pull/1056),
-with functional evidence and negative load results preserved. The historical tooling
-candidate is `31e1d27409d006db76ff0bbf78514bb807a739b1`; later publication and
-fixture corrections retain their own source boundaries. Latest completed source
-`21340fdbf62d29ef2531e102da16ff114f676576` passed main CI, both required gates,
-hosted smoke and four joined Gateway/Native custody executions. Capacity finished
-16 selected passes / three burst64 worker failures; its strict 64/64 baseline,
-463/463 real hour and 170/170 overload/recovery passed. Identity failed worker
-cleanup after all 27 then-required host cases. The next candidate combines current
-main ee68af14, the owned-worker launch correction and isolated SQL observations;
-it requires fresh complete CI, 30 Identity host cases and the full capacity matrix.
-Historical a07/77 results and all negative evidence retain their original source.
-This record claims no staging/production deployment; PR #1056 records the
-subsequent merge and final-check state.
+Stage A is implemented in [PR #1056](https://github.com/777genius/review-router-ai/pull/1056).
+The completed workload on `c756eb40eba3516a5b25db93b50c1c8c3488900b` passes
+all 19 selected matrix assertions, the strict 64/64 baseline, a 463/463 real hour
+and 170/170 overload/recovery. It combines main `ee68af14`, direct owned-worker
+launch and an isolated, preflighted SQL observer. Nine diagnostic burst cohorts
+remain incomplete: 225 originals are unknown and one has a known partial outcome.
+Those outcomes remain outside complete-cohort throughput/resource-cost qualification.
+The plan's step 5 closes A with explicit passed and unpassed criteria; both the
+causal trigger for B and evidence that B is unnecessary remain unestablished.
+The latest results qualify a finite laboratory workload, not production capacity,
+App-first queue/fairness or a measured maximum sustainable rate. Historical
+negative results retain their exact bytes and original source identities.
+Staging and production remain pending; PR #1056 records subsequent final-head
+checks, merge and checks on the actual merged main commit.
 
 ## Implemented scope
 
@@ -57,7 +57,165 @@ remain 16 sessions / 6 requests. Compiled Action stays at
 Counters are observations: refusal attempts, physical close custody, publication
 and model-effect knowledge remain distinct.
 
+## Current c756 qualification and limits
+
+The current runtime source is `c756eb40eba3516a5b25db93b50c1c8c3488900b`,
+tree `a28cd081645550b74db0cbb1fc279485a0fa7c33`. The full
+[Relay workflow 47360733852](https://github.com/777genius/review-router-ai/actions/runs/47360733852)
+and its capacity/smoke jobs finished successfully on attempt 1. Capacity raw
+timestamps span **15:24:49.152–17:16:57.365 UTC on 4 December 2026**. The capacity
+runner uses `node-direct`; the separate 50 ms functional smoke uses Vitest.
+
+All 26 raw capacity JSON files were checked against the original artifact ZIP
+(777,698 bytes, SHA256 `b69053fa1f33dca340a1e0e6f968fcbd117671500ab680077287c984b18c7b12`).
+Two independent readbacks verified the formulas, outcomes and source boundary:
+26 immutable runtime files × 3 snapshots × 19 reports = **1,482 matching digests**.
+Every report retains one production API/worker pool max12, a separate observer
+pool max1, a successful observer preflight, worker health, complete physical
+relay drain and zero synthetic Native fixture residue. Returned, thrown and
+recovery worker failures are zero.
+The old213 burst64 connection-timeout failures did not recur in this series;
+this does not prove the sampler was their sole historical cause.
+
+The host has four logical CPUs, AMD EPYC 9V45, 16,759,431,168 bytes of memory,
+Node24.21.0 and PG17.10. Fixed Action heap parameters remain old128/semi4 with
+the shared compile cache; the synthetic agent remains old32/semi1. Relay limits
+remain 16/6, ordinary modeled service delay 2,000 ms and worker polling 200 ms.
+The fixture has four workspaces; parallel uses two reviewers, and slow uses a
+60,000 ms first request. Host/runtime differences prevent causal performance
+comparisons with earlier series.
+
+| Current proof                 | Observed result                                                                                                         | Qualification boundary                                                                                                                           |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Hosted regression and smoke   | 447/447 regressions and 2/2 smoke cases; seven originals/publications, 49 model entries and seven ACKs                  | Functional 50 ms plumbing; actual synthetic checkout `ea305db98fc40cdb811bfcedb75d59f59ae83d5d` has exactly the c756 tree                        |
+| Strict single and staggered64 | 1/1 and 64/64; 398.694596482 s for 64                                                                                   | Fresh calibration μ = 9.631432263902 reviews/min; 6,000 ms stagger, not simultaneous burst64 or maximum throughput                               |
+| Real hour at 0.8μ             | 463/463 plus eight separate warm-up originals; target 7.705145811/min, observed 7.679411331/min through drain           | All actual offers inside 3,600,000 ms; rate/latency/health/drain gates pass                                                                      |
+| Overload/recovery             | 170/170: 97 at 2μ over 300,000 ms, 73 at 0.5μ over 900,400 ms; eight separate warm-up originals                         | Backlog 7 drains in 19.817216347 s against 131.221664471 s allowance                                                                             |
+| Real Gateway/Native custody   | Four selected private/public executions on Node24.21.0/26.11.1, each with one publication                               | Original paid turn preserved; held close ACK denies a successor; one identical successor only; functional custody, not capacity                  |
+| Identity actual host          | All 30 required cases and 95 phases pass; all six process/environment cleanup rows and two authority shutdown rows pass | Current source and new adoption cases; external-provider acceptance remains false; successful worker cleanup does not expose a numeric exit code |
+
+The hour's Action-launch→publication p95 is **20.555780867 s**, below its fresh
+single-baseline limit **29.6025765165 s**. First-model→publication p95 is
+16.505603100 s against 24.2808451455 s. Scheduling-lag p95 is 1.647161 ms against
+400 ms, and HTTP/protocol failures are zero. The 463 measured originals account
+for 3,241 model entries; with warm-up there are 3,297 entries and 471 preparations/ACKs.
+`laboratorySustainedRateQualified=true`; the broader `planSteadyQualified` and
+`sustainedRateQualified` remain false because the App-first and post-admission
+boundaries are not measured.
+
+Overload/recovery records **62 HTTP503 attempts**: ingress 1 and inFlight 61;
+six precede publication and 56 follow it. These are not 62 rejected originals.
+The retained phase observations identify Responses for the six early failures;
+they do not identify the endpoint of the later 56. All 170 measured originals
+complete, with 1,190 measured model entries; including warm-up there are 1,246
+entries and 178 preparations/ACKs. Recovery timing, worker health and physical
+drain pass without changing the existing gate.
+
+### Incomplete burst cohorts retained
+
+Each cell is **completed / failed_known / unknown**. The 15 diagnostic burst
+assertions pass their accounting contract; that contract does not require every
+offered original to complete. Every 16/32/64 cohort below remains incomplete,
+with resource-cost and throughput-ceiling outputs unavailable.
+
+| Simultaneous originals |    Ordinary | Parallel reviewers | Slow stream |
+| ---------------------: | ----------: | -----------------: | ----------: |
+|                      1 |   1 / 0 / 0 |          1 / 0 / 0 |   1 / 0 / 0 |
+|                      6 |   6 / 0 / 0 |          6 / 0 / 0 |   6 / 0 / 0 |
+|                     16 |  12 / 0 / 4 |         11 / 0 / 5 |  12 / 0 / 4 |
+|                     32 | 12 / 1 / 19 |        12 / 0 / 20 | 14 / 0 / 18 |
+|                     64 | 13 / 0 / 51 |        12 / 0 / 52 | 12 / 0 / 52 |
+
+Across all 15 bursts, 357 originals comprise 131 completed, 225 unknown and one
+`failed_known`. Ordinary32 row26/workspace2 retains `partial`, `blocked_partial`
+and `partial_coverage_published`, two completion attempts, one partial publication,
+seven Native entries, exit1/signal null and no physical residue. Its one
+publication is not a successful completion: the cohort has 12 completed originals
+and 13 publications. Retained observations show authorize500 `ambiguous_outcome`,
+then successful authorize/checkout, 15 Responses503 `relay_saturated`/
+`not_dispatched`, six200 responses and a final null response observation.
+No bounded deadline/root-cause code is retained. The evidence proves this partial
+outcome, not its cause or a specific component defect. The harness field
+`actionExited=false` denotes unsuccessful `execFile`, not a surviving child.
+
+Ordinary/parallel/slow6 launch→publication p95 is 29.327106688/46.409001447/
+84.662108396 s. Even complete parallel6 retains 97 HTTP503 attempts. Complete
+small cohorts therefore do not imply an error-free HTTP path; larger burst
+HTTP500/protocol failures also remain in the raw reports.
+
+### Passed criteria, open limits and source custody
+
+The strict64 baseline reports 15.691892011 request-slot seconds and 17.160023814
+retained-allocation seconds per completed review. Algebraic ceilings are
+6/15.691892011 = 0.382363070 reviews/s and 16/17.160023814 = 0.932399638 reviews/s.
+These are resource-accounting bounds, not measured maximum sustained capacity.
+Only the ordinary profile has a qualified real-hour laboratory run.
+
+Mean overload inFlight is 5.268671080/6 and weighted host CPU is 70.6110963%;
+42/58 fully contained pressure intervals retain refusals. The first recorded
+peak at six precedes the first retained refusal; no sampled CPU value reaches 90%.
+Those observations do not separate relay service, child Action execution, SQL
+pool wait or scheduling causes. App-first queue age/fairness, post-admission
+end-to-end latency, real subscription/provider capacity and production arrival
+series remain unmeasured. `firstLimiterEstablished`, `stageBTriggerEstablished`
+and `stageBUnnecessaryEstablished` all remain false. No queue is added.
+
+| Criterion                                                                | Current disposition                                                      |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| Finite 19-case matrix, source/topology consistency and worker health     | PASS, independently checked                                              |
+| Strict calibration, real-hour laboratory rate/latency and overload drain | PASS within the fixed fixture                                            |
+| Completion of every diagnostic burst cohort                              | NOT PASSED: nine incomplete cohorts and one known partial outcome remain |
+| App-first queue/fairness and full plan steady-state qualification        | NOT MEASURED / not qualified                                             |
+| Causal first limiter and conditional B trigger or lack of necessity      | NOT ESTABLISHED                                                          |
+| Production capacity and staging/production rollout                       | NOT QUALIFIED / pending                                                  |
+
+All **nine owning workflows** on c756 attempt 1 completed successfully. A fresh
+GitHub inventory at 17:44:07 UTC confirms both required checks, `Quality Gates`
+and `Dedicated Release Authority PG17 contract`, on the exact head and GitHub
+Actions app15368. Main CI has 14 successful jobs and the expected PR-only skip
+of the full private PG16→PG17 rehearsal. Identity has all 10 successful jobs,
+including every step of all eight exporter shards; it closed at 17:40:12 UTC.
+
+| Owning workflow                             | Completed run                                                                         |
+| ------------------------------------------- | ------------------------------------------------------------------------------------- |
+| CI                                          | [47360733867](https://github.com/777genius/review-router-ai/actions/runs/47360733867) |
+| Identity R0 compatibility E2E               | [47360734034](https://github.com/777genius/review-router-ai/actions/runs/47360734034) |
+| Review relay scalability smoke and capacity | [47360733852](https://github.com/777genius/review-router-ai/actions/runs/47360733852) |
+| Hindsight native qualification              | [47360734090](https://github.com/777genius/review-router-ai/actions/runs/47360734090) |
+| Account Gateway long-run P115               | [47360733953](https://github.com/777genius/review-router-ai/actions/runs/47360733953) |
+| Account Gateway operator grants S           | [47360733964](https://github.com/777genius/review-router-ai/actions/runs/47360733964) |
+| Unified OCR acceptance                      | [47360733841](https://github.com/777genius/review-router-ai/actions/runs/47360733841) |
+| Memory authority and delivery               | [47360733911](https://github.com/777genius/review-router-ai/actions/runs/47360733911) |
+| Skills browser acceptance                   | [47360733787](https://github.com/777genius/review-router-ai/actions/runs/47360733787) |
+
+The current source includes migration174 from main;
+older213 measurements and its 27 host cases do not qualify it. Focused local
+Identity13/13 and observer 62 unique cases also remain precommit evidence: one
+initial CLI dependency-resolution failure and a separate interrupted lint
+attempt are preserved, not renamed as clean-c756 executions.
+
+The [4 December summary](evidence/2026-12-04-review-relay-scalability-continuation.json),
+[manifest](evidence/2026-12-04-review-relay-scalability-continuation-manifest.json)
+and [JSON archive](evidence/2026-12-04-review-relay-scalability-continuation-reports.tar.gz)
+contain **285 JSON payloads**: all 194 predecessor payloads byte-for-byte, their
+full historical summary and hash-only boundaries, plus 91 explicitly selected
+current proofs. Expanded payloads total 33,083,057 bytes; the archive is 3,355,442
+bytes with SHA256 `861ddde83912b6260acd08fc4bdec0869632950ced207b22f91792dde2eda973`.
+The manifest separately records 81 new verified hash-only references. Two archive
+builds are byte-identical, and every archived member matches its recorded bytes.
+Primary
+capacity audit SHA256 is `240466b46ec0d0de5482bfda2e25b63640cacf9aa97143f5bf32436ce129c97a`;
+the separate formula/source readback is
+`0f0969d8d35cd69dd91970d1e73d7de091ac4a2438437d6453e78fa0b331db0b`.
+The final evidence-only commit must preserve every tracked path/mode and every
+blob outside the seven declared documentation/evidence files. Its immutable
+source guard and fresh owning CI are additional gates; neither is implied by
+this c756 workload record.
+
 ## Completed evidence and source boundary
+
+The following sections preserve historical checkpoints. Their actual source
+identities, failed outcomes and qualification limits remain unchanged.
 
 The completed PG/Native batch belongs to clean
 `f675ecc5f75d94d744c5da6fb9af29277d718530`, with matching before/after snapshots and
@@ -154,7 +312,8 @@ unchanged at SHA256 `e43c911c646b2a7e600a3f897c21c84498a83887827087059a78a374ee9
 A separate [4 December continuation summary](evidence/2026-12-04-review-relay-scalability-continuation.json),
 [manifest](evidence/2026-12-04-review-relay-scalability-continuation-manifest.json)
 and [JSON archive](evidence/2026-12-04-review-relay-scalability-continuation-reports.tar.gz)
-retain **137 unique JSON records**. The original 62 retain their exact bytes,
+first retained **137 unique JSON records**, now nested unchanged in the current
+continuation. The original 62 retain their exact bytes,
 source paths and historical summary: 14 functional raw proofs, 12 metadata
 references, their descriptor, five hosted-smoke records, and 26 raw a07 capacity
 reports/receipts plus four bounded audits. Another 58 records preserve current77
@@ -509,22 +668,28 @@ for generic exit143, prior exits, forced kill or incomplete group drain. Its 13
 focused tests passed on the candidate combined with main ee68af14.
 
 Code inspection found the SQL sampler borrowing the API/worker pool every 100 ms.
-The candidate gives those observations one separate fixture-owned connection,
+The c756 correction gives those observations one separate fixture-owned connection,
 completes its first query before offers, and includes it in partial-setup cleanup.
 The production pool remains max12; query/cadence, generator profiles, simultaneous
 bursts, deadlines and health gates are unchanged. This fixes observer coupling;
-only a new full series can establish whether burst64 failures are resolved.
-Incoming main changes the Prisma/schema and Identity inputs, so neither old213
-capacity nor its 27 host cases qualify the combined source. Keep the capacity
-label for the fresh series and require all 30 current Identity host cases.
+the fresh series above records no burst64 worker failures, without establishing
+the cause of the historical failures. Integrated main changes the Prisma/schema
+and Identity inputs, so neither old213 capacity nor its 27 host cases qualify the
+combined source. The new series used the capacity label and all 30 current
+Identity host cases; their distinct source boundary is retained above.
 
 The [continuation evidence](evidence/2026-12-04-review-relay-scalability-continuation.json)
-retains original bytes, terminal receipts and independent audits. Full capacity
-acceptance is still incomplete, and both Stage B decision flags remain false.
+retains original bytes, terminal receipts and independent audits. This historical
+213 matrix remains 16/19 with three failures; the current matrix passes 19/19.
+Full plan/production capacity remains unqualified, and both Stage B decision
+flags remain false.
 
 ## Conditional B decision and retained failures
 
-Current evidence does not isolate B's causal trigger. The exact38 CI baseline
+Current c756 evidence supports Stage A closure under plan step 5 with the explicit
+unpassed criteria above. It does not establish either B decision flag. Historical
+series below retain their own observations and are not substitutes for the current
+source qualification. The exact38 CI baseline
 records 1251 relay 503s, arrival lag p95 7.985 ms, Native service p95 2008.591 ms,
 63 preparations/ACKs and full drain. Its capacity counters record 1,326,665.270
 in-flight slot-ms over 248,502.945 ms: mean occupancy is 5.339 of six slots

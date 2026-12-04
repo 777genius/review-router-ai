@@ -18,10 +18,147 @@ SQL-транзакции при доказанном serialization/deadlock roll
 ложного `superseded_no_effect`; фактический доменный gate и возможный внешний
 эффект сохраняют отдельные исходы. Повтор сверяет прежнюю operation/attempt и
 абсолютные сроки, в том числе после потерянного ответа на совершённый begin.
-Новой очереди, scheduler, durable state, миграции и public Action ABI нет;
-лимиты одного relay остаются 16 sessions / 6 requests.
+Эти изменения relay не добавляют очередь, scheduler, durable state, миграцию
+или public Action ABI; лимиты одного relay остаются 16 sessions / 6 requests.
 
-### Последний завершённый прогон и следующий candidate
+### Завершённая лабораторная квалификация c756
+
+Совмещённый исходник `c756eb40eba3516a5b25db93b50c1c8c3488900b`
+(tree `a28cd081645550b74db0cbb1fc279485a0fa7c33`) включает `main` ee68af14
+с Shared Identity/migration000174 и отдельный SQL observer. Его собственный
+[Relay workflow 47360733852](https://github.com/777genius/review-router-ai/actions/runs/47360733852),
+attempt 1, завершился **SUCCESS** 4 декабря в 17:17:04 UTC: capacity job
+145137227676 и smoke job 145137228346 прошли. Полная конечная матрица дала
+**19/19 assertions PASS**; основной и отдельный независимый readback проверили
+26 raw JSON, 19 reports, 57 чистых snapshots и **1482** сравнения digest с
+immutable c756/Action Git objects. Это новый прогон; результаты 213 не
+переименованы и не использованы как его baselines.
+
+Стенд — GitHub-hosted Ubuntu, четыре logical CPU, Node 24.21.0, PG 17.10,
+один relay 16/6, четыре workspace и семь синтетических model turns на reviewer.
+Обычный service delay — 2 s; parallel использует двух reviewers, а slow —
+60 s для первого запроса. Capacity запускается через `node-direct`. Во всех 19 reports API и
+worker делят прежний production pool max12; отдельный observer pool max1
+прошёл исходный запрос до offers. Все worker returned/thrown/recovery failure
+counters равны нулю, SQL sampling успешен, физические ресурсы relay дренированы,
+остатки synthetic Native fixture равны нулю. В трёх burst64 исторические
+connection timeouts не воспроизвелись.
+Это не доказывает, что прежний sampler был единственной причиной сбоев 213.
+Лимиты, arrival profiles, память процессов, deadlines и acceptance assertions
+в этой серии не ослаблялись.
+
+Smoke на фактическом synthetic merge `ea305db98fc40cdb811bfcedb75d59f59ae83d5d`
+имеет тот же tree, что c756; raw сохраняет этот checkout SHA. Проверены
+**447/447 regressions** и **2/2 compiled-Action smoke cases**: 7/7 originals,
+49 model entries, ноль HTTP/protocol/worker failures и полный drain. Его
+Vitest framework и 50 ms service delay дают функциональную квалификацию;
+`capacityQualification=false`. Все девять owning workflows c756 attempt 1
+завершились SUCCESS; Identity включает native, все 30 actual-host cases и
+восемь exporter shards. Полный inventory приведён в реестре внедрений.
+CI итогового документационного коммита, merge и проверки фактического main SHA
+фиксируются отдельно в PR; этот c756 checkpoint их не подменяет.
+
+#### Исходы одновременных burst
+
+C — completed original, F — `failed_known`, U — unknown. На каждой ступени
+число исходных offers одинаково для трёх профилей; confirmed predispatch
+rejections и unfinished равны нулю. Parallel использует двух reviewers.
+
+| Профиль                  | 1: C/F/U | 6: C/F/U | 16: C/F/U | 32: C/F/U | 64: C/F/U |
+| ------------------------ | -------- | -------- | --------- | --------- | --------- |
+| Ordinary                 | 1/0/0    | 6/0/0    | 12/0/4    | 12/1/19   | 13/0/51   |
+| Parallel                 | 1/0/0    | 6/0/0    | 11/0/5    | 12/0/20   | 12/0/52   |
+| Slow, первый stream 60 s | 1/0/0    | 6/0/0    | 12/0/4    | 14/0/18   | 12/0/52   |
+
+Все **девять** cohorts 16/32/64 неполны: `completeCohort=false`,
+`resourceCostsAvailable=false`. Всего в диагностических burst — 357 offers,
+131 completed, **225 unknown и 1 failed_known**. Accounting PASS подтверждает
+учёт исходных работ и физические пределы, но не полное завершение этих cohorts
+и не их устойчивую пропускную способность.
+
+Ordinary32 row26/workspace2 сохранил `executionState=partial`,
+`completionState=blocked_partial`, safe reason `partial_coverage_published`,
+exit1, одну partial publication и семь Native entries. Наблюдаются authorize500
+`ambiguous_outcome` без подтверждённого effect, затем authorize201/checkout200;
+Responses дали 15 отказов503 `relay_saturated / not_dispatched`, шесть200 и
+последний sample без ответа. Одна публикация не делает original completed.
+В отчёте нет bounded deadline/root-cause кода: нельзя объявить доказанной ни
+ожидаемую причину timeout, ни новый дефект конкретного runtime-компонента.
+Worker failure counters равны нулю; физические ресурсы relay дренированы,
+остатки synthetic Native fixture этого case равны нулю.
+
+#### Строгая калибровка, час и overload
+
+Оба strict baselines используют фиксированный interval **6000 ms**; это не
+одновременный burst64. Baseline64 завершил 64/64 за 398.694596 s, его
+калибровочная μ = **0.160523871 reviews/s = 9.631432264 reviews/min**.
+μ не является измеренным максимумом устойчивой производительности.
+
+| Полный cohort            | Completed/offered | Elapsed с drain | First-model→publication p95 | Action-launch→publication p95 |
+| ------------------------ | ----------------- | --------------- | --------------------------- | ----------------------------- |
+| Single baseline          | 1/1               | 20.405895 s     | 16.187230 s                 | 19.735051 s                   |
+| Baseline64, interval 6 s | 64/64             | 398.694596 s    | 16.990967 s                 | 21.013922 s                   |
+| Час при 0.8μ             | 463/463           | 3617.464777 s   | 16.505603 s                 | 20.555781 s                   |
+| Overload/recovery        | 170/170           | 1217.529999 s   | 18.428475 s                 | 23.836701 s                   |
+
+Часовой schedule длится ровно **3600000 ms** после отдельно завершённых
+8 warm-up originals. Все offers внутри часа, ранних offers нет; lag p95
+1.647 ms ≤ 400 ms. Completion rate **0.127990189/s** выше вычисленного floor
+**0.127542064/s**. Оба p95 ниже 1.5× matching single baseline: **24.280845 s**
+и **29.602577 s**. HTTP/protocol/worker failures — 0; измерены 3241 Native
+entries (463×7), с warm-up — 3297; preparations/close ACKs — 471/471.
+`laboratorySustainedRateQualified=true`, но `planSteadyQualified=false` и
+`sustainedRateQualified=false` сохраняются.
+
+Overload — **300000 ms при 2μ**, recovery — **900400 ms при 0.5μ**;
+измеренные originals — **97+73**, отдельно warm-up — 8. Все offers внутри
+своих фаз; lag p95 3.262/1.598 ms ≤ 400 ms. Backlog 7 дренирован за
+**19.817216 s**, оценка 87.214443 s, allowance **131.221664 s**.
+`overloadDrainQualified=true`; 1190 measured Native entries, с warm-up — 1246,
+preparations/close ACKs — 178/178. Сохранены **62 HTTP503**: ingress1/inFlight61,
+6 до публикации и 56 после. Endpoint поздних ошибок не восстанавливается из
+догадки. Overload latency — наблюдение, не дополнительное условие drain gate.
+
+Средняя стоимость часового полного cohort — **15.503376 request-slot s** и
+**16.901148 retained-allocation s** на завершённое ревью. Значения `6/Sreq`
+**0.387012 reviews/s** и `16/Sret` **0.946681 reviews/s** — алгебраические
+пределы этих ресурсов; они не учитывают все прочие ограничения и не являются
+измеренным максимумом. В overload первый sampled in-flight peak6 наблюдался
+на 24.899 s, первый retained refusal — на 42.497 s; weighted host CPU по
+полностью входящим в фазу интервалам — 70.61%, mean in-flight — 5.269.
+Такой порядок наблюдений не устанавливает причинный первый ограничитель.
+
+#### Шаг 5: результат и границы приёмки A
+
+Независимое чтение исходников, raw reports и формул закрывает лабораторную
+часть шага 5 на c756 в следующей области; исходная полная приёмка плана не
+переименовывается в PASS.
+
+| Критерий                                                                                                                                               | Результат c756                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Один relay 16/6, compiled Action/PG, source binding, учёт всех originals, worker health и физический drain                                             | PASS во всех 19 выбранных assertions; raw outcomes сохранены отдельно от assertion status.                                                         |
+| Strict single/64 baselines, реальный час при 0.8μ, latency/rate/offer gates, overload/recovery drain                                                   | PASS на собственных matching baselines и GitHub-hosted стенде.                                                                                     |
+| Полное завершение simultaneous burst16/32/64                                                                                                           | Не пройдено: девять неполных cohorts, 225 unknown и один partial/failed_known.                                                                     |
+| App-first enqueue/admission/runner queue, post-admission end-to-end, mixed-profile/workspace fairness, DB pool wait и representative production demand | Не измерены; null/false не заменены нулями или PASS. Отдельная квалификация Hetzner/production отсутствует.                                        |
+| Измеренный устойчивый максимум, причинный первый limiter и downstream headroom, условие A→B                                                            | Не установлены. `stageBTriggerEstablished=false`, `stageBUnnecessaryEstablished=false`; отсутствие доказанного trigger не доказывает ненужность B. |
+| Owning CI на c756 attempt 1                                                                                                                            | PASS: все девять workflows, оба required gates и все восемь Identity exporters.                                                                    |
+| CI итогового документационного коммита, merge, actual-main CI и rollout                                                                                | Отдельные последующие gates в PR; staging и production остаются pending, deployment не выполнялся.                                                 |
+
+Завершение этой работы на A сохраняет указанную границу нагрузки и отрицательные
+результаты: `matrixQualificationPassed=true`, `fullCapacityQualified=false`.
+B не реализован; его приёмка ниже остаётся условной. Реальная Native
+custody квалифицируется отдельным joined Native E2E, не синтетическими ACK здесь.
+
+Доказательства: [continuation summary](../deployments/evidence/2026-12-04-review-relay-scalability-continuation.json),
+[manifest](../deployments/evidence/2026-12-04-review-relay-scalability-continuation-manifest.json)
+и [полный raw archive](../deployments/evidence/2026-12-04-review-relay-scalability-continuation-reports.tar.gz).
+Пути capacity members: `tmp/relay-scalability/ci-capacity-c756-47360733852-1/`
+с `capacity-readback-audit.json`, `secondary-independent-readback.json`,
+`terminal-ci-receipt.json` и всеми исходными `raw/` JSON. Функциональный smoke
+и его actual-checkout binding находятся под
+`tmp/relay-scalability/ci-smoke-c756-47360733852-1/`.
+
+### Исторический checkpoint 213 и подготовка c756
 
 Clean `21340fdbf62d29ef2531e102da16ff114f676576` завершил
 [capacity CI](https://github.com/777genius/review-router-ai/actions/runs/47334288213)
@@ -53,21 +190,25 @@ Smoke подтвердил 444 regressions и два compiled-Action cases; Sour
 сохраняет безопасные stop facts; generic exit143 и forced kill остаются ошибками.
 Три изменённых файла прошли независимое review и 13/13 focused tests.
 
-Следующий candidate включает актуальный `main` ee68af14 (Shared Identity,
-migration000174) и изолирует SQL observer от production pool. Код подтвердил,
+Подготовленный после 213 candidate включил `main` ee68af14 (Shared Identity,
+migration000174) и изолировал SQL observer от production pool. Код подтвердил,
 что прежний sampler каждые 100 ms занимал соединение общего API/worker pool;
 это нежелательная связь измерителя с измеряемым ресурсом, но не доказанная
 единственная причина исторических сбоев. Отдельный observer pool max1 выполняет
 первый прежний запрос до offers и закрывается при любом исходе setup. Production
 pool max12, 64 одновременных offers, память/приоритет генератора, все deadlines
 и worker-health assertions сохраняются. Новая топология записывается в отчёты.
-Нужен полный новый прогон на совмещённом SHA, включая 30 Identity host cases.
-Новые Prisma/schema и fixture inputs исключают повторное использование 213
-для квалификации этого candidate. Ни B trigger, ни ненужность B не доказаны.
+Тогда требовался полный новый прогон на совмещённом SHA, включая 30 Identity
+host cases. Новые Prisma/schema и fixture inputs исключили повторное
+использование 213 для его квалификации; новый c756 результат приведён выше.
+Ни B trigger, ни ненужность B этим историческим срезом не доказаны.
 Исходные 26 capacity JSON, terminal receipts и независимый аудит сохранены
 в [continuation evidence](../deployments/evidence/2026-12-04-review-relay-scalability-continuation.json).
 
 ### Исторические проверки и исправления
+
+Статусы следующих опытов относятся только к указанным историческим исходникам;
+они не заменяют завершённую квалификацию c756 и сохраняют прежние failures.
 
 Исторический tooling candidate — `31e1d27409d006db76ff0bbf78514bb807a739b1`;
 последующее исправление publication имеет отдельную границу исходников.
@@ -458,7 +599,10 @@ artifact identity и абсолютные сроки остаются прежн
 5. Провести независимое ревью diff и результатов A, исправить существенные
    замечания, обновить этот план и реестр внедрений. При отсутствии trigger B
    закончить на A с точными пройденными и непройденными критериями и явной
-   границей нагрузки.
+   границей нагрузки. Для c756 результат записан в разделе
+   [«Шаг 5: результат и границы приёмки A»](#шаг-5-результат-и-границы-приёмки-a):
+   конечная лабораторная матрица прошла; неполные burst cohorts и неизмеренные
+   критерии полной приёмки остаются открытыми. Оба B flags сохраняются false.
 6. При доказанном trigger реализовать B в этом же PR. После реализации
    выполнить B-specific приёмку: лимиты backlog и fairness между workspace,
    гонку двух workers, `terminalize` против позднего OIDC `authorize`, expiry

@@ -17,7 +17,7 @@ The previous 80/1 MiB size-oriented profile remains in historical reports.
 A bounded bootstrap comparison on the same compiled Action measured lower
 CPU/GC cost at 128/4, with increased RSS. This motivates the fixture setting;
 it is not a capacity result or proof that a 64-way startup failure is resolved.
-Baselines and long phases must be measured again with matching process settings.
+A changed process profile requires fresh matching baselines and long phases.
 
 ## Setup
 
@@ -47,10 +47,12 @@ separate DB and relay process for each concurrent qualification mode.
 
 ## Runs
 
-The package command executes the shared scenario directly with Node and `tsx`,
-without a separate Vitest controller/worker. CI keeps a thin Vitest adapter over
-the same runner and assertions. Reports record the framework and actual V8 heap
-limit; baselines must match both. Any harness memory setting, such as
+The package command and opt-in CI capacity job execute the shared scenario
+directly with Node and `tsx`, without a separate Vitest controller/worker;
+their reports record `framework: "node-direct"`. The short CI smoke uses the
+thin Vitest adapter over the same runner and assertions. Reports record the
+framework and actual V8 heap limit; baselines must match both. A Vitest smoke
+report cannot qualify a node-direct capacity baseline. Any harness memory setting, such as
 `NODE_OPTIONS=--max-old-space-size=512`, must be kept the same across baselines
 and their long runs.
 
@@ -102,8 +104,11 @@ after partial setup failure. The API and worker still share their original
 12-connection pool; diagnostic queries cannot borrow its connections. Sampling
 keeps the same query, 100 ms cadence, failure reporting and pending-query drain.
 Every report records this fixed topology and matching baselines must use it.
-This removes measurement-induced pool competition; a new full matrix must show
-whether it resolves the earlier 64-way worker connection timeouts.
+This removes direct observer use of the production pool. The completed c756
+matrix below did not reproduce the earlier 64-way worker connection timeouts;
+that observation does not establish the sampler as their sole cause. Historical
+213 failures remain failures, and changed source or topology needs fresh matching
+baselines and qualification.
 
 The direct runner writes `tmp/review-relay-scalability/runner-results.json` with
 per-case status and bounded errors. An optional positional argument chooses that
@@ -147,7 +152,7 @@ Set `REVIEW_ROUTER_RELAY_LOAD_PROFILE=slow` for one 60-second stream or
 `parallel` for v4 with two reviewers/allocations and seven turns per reviewer.
 `REVIEW_ROUTER_RELAY_CLOSE_DELAY_MS` delays synthetic close acknowledgements.
 
-Commit the candidate before measuring baselines. The next fixed calibration uses
+Commit the candidate before measuring baselines. The fixed calibration uses
 a single review and a strict 64-review cohort offered every six seconds:
 
 ```sh
@@ -156,11 +161,13 @@ pnpm review-relay:capacity:e2e
 ```
 
 The previous three-second candidate failed its strict cohort and remains in the
-historical evidence. Six seconds is an unqualified calibration input until all
-64 originals complete and drain; it does not prove recovery of the three-second
-profile. The simultaneous burst matrix and every qualification assertion remain
-unchanged. A measured batch rate is a lower bound: doubling a conservative rate
-may not saturate the relay, so the overload schedule alone does not prove pressure.
+historical evidence. The completed c756 series qualified its own 6,000 ms
+calibration with all 64 originals completed and drained; each new candidate
+still needs its own matching qualification. This does not prove recovery of the
+three-second profile. The simultaneous burst matrix and every qualification
+assertion remain unchanged. A measured batch rate calibrates this schedule;
+doubling a conservative rate may not saturate the relay, so the overload schedule
+alone does not prove pressure or a maximum sustainable rate.
 
 Long runs require complete, drained baselines from clean matching source,
 Action inputs, Node/PG versions and admission mode:
@@ -231,6 +238,93 @@ Reports and terminal receipts are kept in distinct directories and uploaded
 even after failure. Never combine a local baseline with a different runner's
 overload or steady result. A host-killed generator is an interrupted experiment,
 not a relay capacity measurement.
+
+## Completed c756 laboratory qualification
+
+Source `c756eb40eba3516a5b25db93b50c1c8c3488900b`, tree
+`a28cd081645550b74db0cbb1fc279485a0fa7c33`, includes merged main ee68af14
+(Shared Identity/migration000174) and the separate SQL observer. Its own
+[workflow 47360733852](https://github.com/777genius/review-router-ai/actions/runs/47360733852),
+attempt 1, completed successfully on 2026-12-04: capacity job 145137227676 and
+smoke job 145137228346. The primary and separate independent capacity readbacks
+verified all 26 raw JSON files, 19 reports, 57 clean source snapshots and 1,482
+immutable digest comparisons. They also verified the shared production pool max12,
+observer pool max1 and successful preflight in every report. All worker failure
+counters were zero, SQL sampling succeeded, physical relay resources drained,
+and synthetic Native fixture residue was zero. The fixture uses four workspaces,
+two reviewers for parallel, and a 60,000 ms first request for slow; ordinary
+modeled service delay is 2,000 ms. Earlier 213 outcomes are retained under their
+original source identity.
+
+All **19 selected assertions passed**, including diagnostic burst accounting.
+That does not imply complete burst cohorts. Here C/F/U means completed /
+failed_known / unknown original reviews:
+
+| Profile  | 1: C/F/U | 6: C/F/U | 16: C/F/U | 32: C/F/U | 64: C/F/U |
+| -------- | -------- | -------- | --------- | --------- | --------- |
+| Ordinary | 1/0/0    | 6/0/0    | 12/0/4    | 12/1/19   | 13/0/51   |
+| Parallel | 1/0/0    | 6/0/0    | 11/0/5    | 12/0/20   | 12/0/52   |
+| Slow     | 1/0/0    | 6/0/0    | 12/0/4    | 14/0/18   | 12/0/52   |
+
+All nine 16/32/64 cohorts remain incomplete, with unavailable resource costs.
+The 357 burst originals comprise 131 completed, **225 unknown and one
+failed_known**. Ordinary32 row 26 records `partial` / `blocked_partial` /
+`partial_coverage_published`, exit code 1, one partial publication and seven Native
+entries. Its phase observations contain authorize 500 `ambiguous_outcome`, then
+authorize 201/checkout 200, 15 Responses 503 `relay_saturated / not_dispatched`,
+six Responses 200 and a last sample with no response. No recorded bounded
+deadline/root-cause code establishes why that original became partial; it is
+not relabelled as completed, an expected timeout, or a proven new runtime defect.
+
+The strict single and 64-review baselines both use the fixed 6,000 ms interval.
+Baseline64 completed **64/64 in 398.694596 s**, giving calibration
+**μ = 0.160523871 reviews/s (9.631432264/min)**. The real one-hour schedule at
+0.8μ completed **463/463**, following eight separately drained warm-up originals.
+All offers were inside the hour; lag p95 was 1.647 ms, below 400 ms. Completion
+rate 0.127990189/s exceeded the calculated floor 0.127542064/s. First-model and
+Action-launch publication p95 were **16.505603 s / 20.555781 s**, below their
+matching single-review limits **24.280845 s / 29.602577 s**. HTTP/protocol/worker
+failures were zero, with complete accounting and drain.
+
+Overload/recovery completed **170/170** measured originals (97+73), with a
+separate eight-original warm-up: 300,000 ms at 2μ followed by 900,400 ms at 0.5μ.
+Every offer stayed inside its phase; p95 lag was 3.262/1.598 ms. Backlog 7 drained
+in **19.817216 s**, within **131.221664 s** allowance. Retained failures include
+**62 HTTP 503** (ingress 1/in-flight 61): six before publication and 56 afterward.
+Later failures have no inferred endpoint. Overload latency is reported, not
+added as an acceptance requirement for the drain gate.
+
+For the complete hour cohort, mean request-slot cost 15.503376 s and retained
+allocation cost 16.901148 s imply algebraic resource ceilings **6/Sreq = 0.387012**
+and **16/Sret = 0.946681 reviews/s**. These are not measured sustainable maxima;
+neither is the baseline calibration μ. App-first queue/admission/runner time,
+post-admission end-to-end, mixed-profile/workspace fairness, DB pool wait,
+representative production demand and causal first limiter remain unmeasured or
+unestablished. `laboratorySustainedRateQualified=true` and
+`overloadDrainQualified=true`; `planSteadyQualified=false`,
+`sustainedRateQualified=false`, `stageBTriggerEstablished=false` and
+`stageBUnnecessaryEstablished=false`. This closes the finite laboratory
+readback: `matrixQualificationPassed=true`, `fullCapacityQualified=false`.
+Complete production acceptance and the decision to implement B remain open.
+
+The separate Vitest smoke passed 447 regressions and 2 smoke cases with 7/7
+originals and 49 model entries, zero HTTP/protocol/worker failures and full drain.
+It retains actual checkout `ea305db98fc40cdb811bfcedb75d59f59ae83d5d`, whose
+tree equals c756, and its 50 ms functional-only boundary. All nine owning c756
+workflows on attempt 1 completed successfully, including Identity's eight
+exporter shards. Final-head/merge/main gates are recorded separately in PR #1056; staging and production
+remain pending. Runtime, thresholds and CI selection are unchanged by this
+documentation checkpoint.
+
+The [continuation summary](../../ai-docs/deployments/evidence/2026-12-04-review-relay-scalability-continuation.json),
+[manifest](../../ai-docs/deployments/evidence/2026-12-04-review-relay-scalability-continuation-manifest.json)
+and [raw archive](../../ai-docs/deployments/evidence/2026-12-04-review-relay-scalability-continuation-reports.tar.gz)
+retain `tmp/relay-scalability/ci-capacity-c756-47360733852-1/` members:
+`capacity-readback-audit.json`, `secondary-independent-readback.json`,
+`terminal-ci-receipt.json` and the full `raw/` inventory. Smoke evidence and
+actual-checkout binding are under
+`tmp/relay-scalability/ci-smoke-c756-47360733852-1/`. The plan records the
+[passed and unpassed Stage A criteria](../../ai-docs/plans/2026-12-03-review-relay-scalability.md#шаг-5-результат-и-границы-приёмки-a).
 
 ## Evidence
 
