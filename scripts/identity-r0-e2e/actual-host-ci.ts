@@ -523,7 +523,7 @@ try {
         await readFile(join(installedPackage, "package.json"), "utf8"),
       ),
     );
-    assert.equal(installedManifest.name, " @agent-teams/identity-contracts".trim());
+    assert.equal(installedManifest.name, "@agent-teams/identity-contracts");
     assert.equal(installedManifest.version, "0.1.0");
     const installedDependencies = record(installedManifest.dependencies);
     assert.equal(installedDependencies["@bufbuild/protobuf"], "2.17.0");
