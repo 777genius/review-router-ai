@@ -203,8 +203,10 @@ describe("production shared Identity worker configuration", () => {
         authority: expect.objectContaining({ close: expect.any(Function) }),
       }),
     );
-    const closureSignal = mocks.consumeClosures.mock.calls[0][0]
-      .signal as AbortSignal;
+    const closureCall = mocks.consumeClosures.mock.calls.at(0);
+    expect(closureCall).toBeDefined();
+    const closureSignal = closureCall?.[0]?.signal as AbortSignal;
+    expect(closureSignal).toBeInstanceOf(AbortSignal);
     expect(closureSignal).not.toBe(signal);
     expect(closureSignal.aborted).toBe(false);
 
