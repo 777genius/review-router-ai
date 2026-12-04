@@ -154,7 +154,10 @@ export function createProductionCentralWebAuth(overrides: {
       },
     },
     authorityConfigurationIdentity,
-    createAuthority: () => createIdentitySessionAuthority(identity),
+    createAuthority: () => {
+      ownedAuthority = createIdentitySessionAuthority(identity);
+      return ownedAuthority;
+    },
     store,
     adoption: {
       configuration: {
