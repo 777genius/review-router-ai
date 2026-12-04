@@ -111,3 +111,30 @@ R6 still requires an immutable published qualified Identity contract artifact,
 matching package/lock pins, supported provider and live-client acceptance, the
 explicit migration policy, and the separately operated source selection. Do not
 ship the private candidate tarball as an unannounced normal runtime dependency.
+
+
+## Production composition ownership
+
+The shared adapters are now owned by the existing auth feature package under
+`packages/features/auth/src/infrastructure/identity` and exported through
+`@reviewrouter/features-auth/identity`. This keeps the adapters inside the
+existing compiled feature boundary rather than shipping the private
+`integrations/identity` source package as a production dependency.
+
+- Web production construction: `apps/web/src/auth/central-production-composition.ts`.
+  It uses the existing `createCentralWebAuth`, `PrismaCentralSessionStore`,
+  `OpenIdGitHubConnectionOAuth` and SCM consent cancellation port.
+- Worker production construction: `apps/worker/src/worker-identity-production.ts`.
+  It uses the existing lifecycle worker, Prisma stores, pre-provisioned NATS
+  durable and separate terminal closure adapter.
+- The existing `auth-deployment.ts` and `worker-identity-deployment.ts`
+  remain native selections. No runtime feature flag or implicit fallback was
+  added. The operator must select the reviewed factories only in a separately
+  approved deployment revision after R6 and staging acceptance.
+- The actual-host qualification must call these same production factories with
+  isolated controlled peers and fixture-only inputs supplied by its test host.
+  Production modules themselves must not read `RR_R0_*` / `RR_R5_*`, materialize
+  fixture source, or accept loopback transport.
+- `@agent-teams/identity-contracts` remains an optional exact-version package
+  dependency of the auth feature. Its supported registry version and integrity
+  must be committed only after the operator publishes and verifies the release.
