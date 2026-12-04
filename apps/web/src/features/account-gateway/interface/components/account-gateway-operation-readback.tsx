@@ -16,13 +16,6 @@ import {
   operationStateText,
   type OAuthCompletionPresentation,
 } from "../../application/account-connection-presentation";
-import {
-  continueGatewayNativeConnection,
-  completeGatewayOAuth,
-  pollGatewayOAuth,
-  readGatewayOperation,
-  submitGatewayApiKey,
-} from "../../adapters/actions/account-gateway-account-actions";
 import type {
   AccountOperationView,
   AccountsResult,

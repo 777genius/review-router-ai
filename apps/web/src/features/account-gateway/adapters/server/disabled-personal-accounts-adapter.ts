@@ -34,7 +34,6 @@ import type {
   AccountOAuthBeginView,
   AccountOAuthCompletion,
 } from "../../application/account-views";
-import { connectionProfiles } from "./account-connection-catalog";
 import { operationCompletion } from "../../application/operation-completion";
 import {
   uuid,
