@@ -210,3 +210,25 @@ production GitLab sign-in or add GitLab SCM behavior in this increment. A later
 increment must separately qualify GitLab broker registration, real provider
 E2E, provider-instance namespace and safe adoption of existing GitLab-only users.
 Historical GitLab identities must never be assigned to an inferred instance.
+
+
+## Supported Identity contracts release status
+
+As of 2026-12-04:
+
+- Identity PR [#23](https://github.com/agent-teams-ai/identity/pull/23) is merged.
+- Supported source version: `@agent-teams/identity-contracts@0.1.0`.
+- Identity protected-main merge: `6727046d621e409317a2a488fbe29d32684840a3`.
+- Exact PR-head qualification passed: Identity CI, native authentication, GetTok conformance, PostgreSQL recovery, repository admission, contract candidate generation and isolated packed consumer.
+- Candidate source: `7f2c444208d0a53e3d1646b0f66f7d25198c2e48`.
+- Candidate package tree: `6ed801f3fa8fd9c34ee27c73c2e2ef54a2808929`.
+- Candidate archive SHA-512:
+  `sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==`.
+
+The value above is the reviewed candidate archive integrity only. It is not
+npm registry integrity, provenance or proof of publication. The protected-main
+push workflows must finish successfully; the operator must then perform the
+documented bootstrap, configure npm Trusted Publishing, publish the exact
+`identity-contracts-v0.1.0` tag and verify downloaded registry bytes,
+`dist.integrity`, signatures and provenance. ReviewRouter must not pin
+`0.1.0` or claim final R6 qualification until those registry receipts exist.
