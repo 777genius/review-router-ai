@@ -6,8 +6,6 @@ import type {
   IdentityConnectionConfiguration,
   IdentityCredential,
   IdentityDeliveryConfiguration,
-  IdentityLifecycleConfiguration,
-  IdentityClosureConfiguration,
 } from "@reviewrouter/features-auth/identity";
 import type { CentralLifecycleWorker } from "../../../../apps/worker/src/central-lifecycle-worker-runtime.ts";
 import { TestCentralClosureAuthority } from "./closure-authority.ts";
@@ -55,15 +53,6 @@ export async function createTestWorkerIdentityLifecycle(input: {
   const timing = {
     maximumStatusAgeMs: 60_000,
     clockUncertaintyMs: clockUncertaintyMilliseconds,
-  };
-  const lifecycleConfiguration: IdentityLifecycleConfiguration = {
-    ...connection,
-    ...timing,
-    statusCredential,
-  };
-  const closureConfiguration: IdentityClosureConfiguration = {
-    ...connection,
-    terminalCredential,
   };
   const deliveryConfiguration: IdentityDeliveryConfiguration = {
     ...connection,
