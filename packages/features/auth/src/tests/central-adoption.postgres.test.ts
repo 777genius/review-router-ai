@@ -115,6 +115,9 @@ describe.skipIf(!adminUrl)(
         }),
         database.prisma.workspace.findMany({ orderBy: { id: "asc" } }),
         database.prisma.workspaceMember.findMany({ orderBy: { id: "asc" } }),
+        database.prisma.gitHubInstallation.findMany({
+          orderBy: { id: "asc" },
+        }),
         database.prisma.workspaceEntitlement.findMany({
           orderBy: { id: "asc" },
         }),
@@ -176,9 +179,21 @@ describe.skipIf(!adminUrl)(
       await database.prisma.workspaceMember.delete({
         where: { id: removedMembership.id },
       });
+      const installation = await database.prisma.gitHubInstallation.create({
+        data: {
+          workspaceId: shared.id,
+          githubInstallationId: 91_010_100n,
+          accountLogin: "legacy",
+          accountType: "Organization",
+          repositorySelection: "selected",
+          status: "active",
+        },
+      });
       await database.prisma.repositoryConnection.create({
         data: {
           workspaceId: shared.id,
+          installationId: installation.id,
+          githubRepositoryId: 91_020_100n,
           externalRepositoryId: "legacy-repository-101",
           owner: "legacy",
           name: "review-router",
@@ -242,10 +257,24 @@ describe.skipIf(!adminUrl)(
         }),
       ).toBeNull();
       expect(
+        await database.prisma.gitHubInstallation.findFirst({
+          where: { id: installation.id },
+        }),
+      ).toMatchObject({
+        githubInstallationId: 91_010_100n,
+        repositorySelection: "selected",
+        status: "active",
+      });
+      expect(
         await database.prisma.repositoryConnection.findFirst({
           where: { workspaceId: shared.id, fullName: "legacy/review-router" },
         }),
-      ).toMatchObject({ setupStatus: "configured", selected: true });
+      ).toMatchObject({
+        installationId: installation.id,
+        githubRepositoryId: 91_020_100n,
+        setupStatus: "configured",
+        selected: true,
+      });
       await expect(adopt(intent, admission)).rejects.toMatchObject({
         reason: "owner-conflict",
       });
