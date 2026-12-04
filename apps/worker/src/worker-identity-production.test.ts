@@ -197,15 +197,19 @@ describe("production shared Identity worker configuration", () => {
     expect(mocks.consumeClosures).toHaveBeenCalledWith(
       expect.objectContaining({
         afterAccountId: "",
-        signal,
+        signal: expect.any(AbortSignal),
       }),
       expect.objectContaining({
         authority: expect.objectContaining({ close: expect.any(Function) }),
       }),
     );
+    const closureSignal = mocks.consumeClosures.mock.calls[0][0].signal as AbortSignal;
+    expect(closureSignal).not.toBe(signal);
+    expect(closureSignal.aborted).toBe(false);
 
     await worker.close();
     await worker.close();
+    expect(closureSignal.aborted).toBe(true);
     expect(mocks.lifecycleClose).toHaveBeenCalledOnce();
     expect(mocks.authorityClose).toHaveBeenCalledOnce();
     expect(mocks.deliveryClose).toHaveBeenCalledOnce();
