@@ -640,7 +640,7 @@ export class PrismaReviewExecutionStore
           { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
         );
       } catch (error) {
-        if (isSerializationError(error)) {
+        if (isRetryableSerializationError(error)) {
           if (attempt < transactionRetryLimit) {
             await pauseBeforeTransactionRetry(command.scope, attempt);
             continue;
