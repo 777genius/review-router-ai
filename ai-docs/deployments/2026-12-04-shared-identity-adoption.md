@@ -287,3 +287,12 @@ deleted or migrated by this increment. Do not select the central profile for a
 population that must retain immediate GitLab-only login until the separate
 GitLab broker/adoption increment or an explicitly approved population rollout
 is complete. Already-bound owners still must not fall back to native authority.
+
+
+Recommended initial bounded values (operator may choose lower values after
+checking the registered Identity policy): request timeout 5,000 ms; maximum
+status age 60,000 ms; clock uncertainty 1,000 ms; local session ceiling
+300,000 ms; NextAuth session cookie ceiling 300 seconds; adoption intent
+300 seconds; native GitHub proof 120 seconds; and maximum live sessions
+10,000. The implementation requires every value explicitly and rejects
+out-of-range or inconsistent values; these recommendations are not defaults.
