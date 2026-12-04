@@ -13,7 +13,7 @@ import {
 import { connectNodeAdapter } from "@connectrpc/connect-node";
 import { createIdentitySessionAuthority } from "@reviewrouter/features-auth/identity/session";
 import { createIdentityLifecycleAuthority } from "@reviewrouter/features-auth/identity/lifecycle";
-import { createIdentityClosureAuthority } from "@reviewrouter/features-auth/identity";
+import { createIdentityClosureAuthority } from "@reviewrouter/features-auth/identity/closure";
 import { IdentityLifecycleDelivery } from "@reviewrouter/features-auth/identity";
 import type { CentralSessionFacts } from "@reviewrouter/features-auth/central-session";
 
