@@ -295,77 +295,107 @@ test("real session adapter refreshes before SQL, coalesces refresh and preserves
   }
 });
 
-test("closure transport rejects unordered pages and cursors that do not match a full page", async () => {
+test("closure transport validates page ordering and exact full/partial cursors", async () => {
+  const participant = (id: string) => ({
+    account: {
+      accountId: id,
+      authorityIncarnation: scope.authorityIncarnation,
+    },
+    closureRevision: 4n,
+    participantGeneration: 1n,
+    manifestVersion: 1,
+  });
   const unordered = await fixture({
     participants: [
-      {
-        account: {
-          accountId: "019abcde-0000-7000-8000-000000000002",
-          authorityIncarnation: scope.authorityIncarnation,
-        },
-        closureRevision: 4n,
-        participantGeneration: 1n,
-        manifestVersion: 1,
-      },
-      {
-        account: {
-          accountId: "019abcde-0000-7000-8000-000000000001",
-          authorityIncarnation: scope.authorityIncarnation,
-        },
-        closureRevision: 4n,
-        participantGeneration: 1n,
-        manifestVersion: 1,
-      },
+      participant("019abcde-0000-7000-8000-000000000002"),
+      participant("019abcde-0000-7000-8000-000000000001"),
     ],
     nextAfterAccountId: "",
   });
-  const authority = createIdentityClosureAuthority({
+  const unorderedAuthority = createIdentityClosureAuthority({
     ...unordered.config,
     terminalCredential,
   });
   try {
     await assert.rejects(
-      authority.listPending("", new AbortController().signal),
+      unorderedAuthority.listPending("", new AbortController().signal),
       (error: unknown) =>
         error instanceof CentralClosureFailure &&
         error.reason === "invalid-evidence",
     );
   } finally {
-    await authority.close();
+    await unorderedAuthority.close();
     await unordered.close();
   }
 
-  const invalidCursor = await fixture({
-    participants: [
-      {
-        account: {
-          accountId: "019abcde-0000-7000-8000-000000000001",
-          authorityIncarnation: scope.authorityIncarnation,
-        },
-        closureRevision: 4n,
-        participantGeneration: 1n,
-        manifestVersion: 1,
-      },
-    ],
-    nextAfterAccountId: "019abcde-0000-7000-8000-000000000001",
+  const fullPage = Array.from({ length: 16 }, (_, index) =>
+    participant(
+      "019abcde-0000-7000-8000-" +
+        (index + 1).toString(16).padStart(12, "0"),
+    ),
+  );
+  const fullPageCursor = fullPage[fullPage.length - 1]?.account.accountId;
+  assert.ok(fullPageCursor !== undefined);
+  const validFullPage = await fixture({
+    participants: fullPage,
+    nextAfterAccountId: fullPageCursor,
   });
-  const cursorAuthority = createIdentityClosureAuthority({
-    ...invalidCursor.config,
+  const validFullAuthority = createIdentityClosureAuthority({
+    ...validFullPage.config,
+    terminalCredential,
+  });
+  try {
+    const page = await validFullAuthority.listPending(
+      "",
+      new AbortController().signal,
+    );
+    assert.equal(page.participants.length, 16);
+    assert.equal(page.nextAfterAccountId, fullPageCursor);
+  } finally {
+    await validFullAuthority.close();
+    await validFullPage.close();
+  }
+
+  const invalidFullCursor = await fixture({
+    participants: fullPage,
+    nextAfterAccountId: fullPage[0]?.account.accountId ?? "",
+  });
+  const invalidFullAuthority = createIdentityClosureAuthority({
+    ...invalidFullCursor.config,
     terminalCredential,
   });
   try {
     await assert.rejects(
-      cursorAuthority.listPending("", new AbortController().signal),
+      invalidFullAuthority.listPending("", new AbortController().signal),
       (error: unknown) =>
         error instanceof CentralClosureFailure &&
         error.reason === "invalid-evidence",
     );
   } finally {
-    await cursorAuthority.close();
-    await invalidCursor.close();
+    await invalidFullAuthority.close();
+    await invalidFullCursor.close();
+  }
+
+  const invalidPartialCursor = await fixture({
+    participants: [participant("019abcde-0000-7000-8000-000000000001")],
+    nextAfterAccountId: "019abcde-0000-7000-8000-000000000001",
+  });
+  const invalidPartialAuthority = createIdentityClosureAuthority({
+    ...invalidPartialCursor.config,
+    terminalCredential,
+  });
+  try {
+    await assert.rejects(
+      invalidPartialAuthority.listPending("", new AbortController().signal),
+      (error: unknown) =>
+        error instanceof CentralClosureFailure &&
+        error.reason === "invalid-evidence",
+    );
+  } finally {
+    await invalidPartialAuthority.close();
+    await invalidPartialCursor.close();
   }
 });
-
 test("forget and restart cannot restore authority from persisted rows or delayed status", async () => {
   const peer = await fixture();
   const authority = createIdentitySessionAuthority(peer.config);
