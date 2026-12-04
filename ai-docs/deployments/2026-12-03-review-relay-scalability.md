@@ -44,8 +44,9 @@ and `transactionRetryLimit` plus `isRetryableFinalizationConflict` in
 Each attempt preserves original IDs, runtime snapshots, fences and absolute deadlines.
 Commit-unknown, network and domain failures do not authorize workflow or provider replay.
 
-Publication keeps its existing three-attempt SQL transaction limit and now uses
-the same structured rollback classification. Before an external effect, unavailable
+Publication keeps its existing three-attempt SQL transaction limit in
+`packages/features/review-publishing/src/v2/infrastructure/prisma/prisma-review-publication-repository.ts`
+and now uses the same structured rollback classification. Before an external effect, unavailable
 storage or freshness facts at `beginOperation` leave the operation retryable instead
 of falsely recording supersession. Actual typed domain rejections retain their
 terminal result, and possible external effects retain ambiguity handling. A retry
