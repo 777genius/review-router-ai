@@ -5,7 +5,7 @@ ReviewRouter shared Identity integration. It is not a separately installed
 runtime package. The implementation is owned by the existing auth feature:
 
 - Adapters: `packages/features/auth/src/infrastructure/identity`
-- Public feature export: `@reviewrouter/features-auth/identity`
+- Focused feature exports: `@reviewrouter/features-auth/identity/session` for Web, and `/lifecycle`, `/closure`, `/delivery` for worker construction; shared types/configuration use `/identity/configuration`
 - Web composition: `apps/web/src/auth/central-production-composition.ts`
 - Explicit Web deployment selection: `apps/web/src/auth/central-auth-deployment.ts`
   (exports `closeCentralWebAuth()` and joins it on SIGTERM/SIGINT)
