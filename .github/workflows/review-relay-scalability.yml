@@ -145,6 +145,7 @@ jobs:
             --maxWorkers=1 --no-file-parallelism
       - name: Run overlapping compiled Action plumbing smoke
         id: load
+        shell: bash
         env:
           REVIEW_ROUTER_RELAY_SCALABILITY_E2E: "1"
           REVIEW_ROUTER_RELAY_LOAD_STEPS: "1,6"
