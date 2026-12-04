@@ -536,6 +536,20 @@ try {
       ),
     );
     assert.equal(installedProtobuf.version, "2.17.0");
+    const protobufIntegrity =
+      "sha512-hcPkSz6D7MiTU/5VBBhK+kxaYDoOdQ6yJRFJ3kS8Nydp+VZXfg1vrpABKPNod8bXMufsVCmiUJVIKFzCzta4uw==";
+    assert.ok(consumerLock.includes("integrity: " + protobufIntegrity));
+    const candidateLock = record(
+      JSON.parse(
+        await readFile(join(candidateInstall, "package-lock.json"), "utf8"),
+      ),
+    );
+    const candidateLockPackages = record(candidateLock.packages);
+    const installedProtobufLock = record(
+      candidateLockPackages["node_modules/@bufbuild/protobuf"],
+    );
+    assert.equal(installedProtobufLock.version, "2.17.0");
+    assert.equal(installedProtobufLock.integrity, protobufIntegrity);
     const target = join(
       root,
       "packages/features/auth/node_modules/@agent-teams/identity-contracts",
