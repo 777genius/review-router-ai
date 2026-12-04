@@ -712,6 +712,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     optionalDependencies:
+      '@agent-teams/identity-contracts':
+        specifier: 0.1.0
+        version: 0.1.0
       '@bufbuild/protobuf':
         specifier: 2.17.0
         version: 2.17.0
@@ -1585,6 +1588,12 @@ importers:
         version: 3.2.2(tailwind-merge@3.5.0)(tailwindcss@4.2.4)
 
 packages:
+  '@agent-teams/identity-contracts@0.1.0':
+    resolution: {integrity: sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==}
+    version: 0.1.0
+    dependencies:
+      '@bufbuild/protobuf': 2.17.0
+
   '@bufbuild/protobuf@2.17.0':
     resolution: {integrity: sha512-hcPkSz6D7MiTU/5VBBhK+kxaYDoOdQ6yJRFJ3kS8Nydp+VZXfg1vrpABKPNod8bXMufsVCmiUJVIKFzCzta4uw==}
 
@@ -7622,6 +7631,10 @@ packages:
         optional: true
 
 snapshots:
+
+  '@agent-teams/identity-contracts@0.1.0':
+    dependencies:
+      '@bufbuild/protobuf': 2.17.0
 
   '@actions/artifact@6.3.1(supports-color@8.1.1)':
     dependencies:
