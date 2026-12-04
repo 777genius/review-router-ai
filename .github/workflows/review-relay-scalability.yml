@@ -120,7 +120,7 @@ jobs:
           pnpm --filter @reviewrouter/shared build
           node scripts/rewrite-dist-esm-imports.mjs
       - name: Prepare disposable PostgreSQL with scoped provider concurrency
-        run: node scripts/review-relay-scalability/setup-database.mjs
+        run: node scripts/review-relay-scalability/setup-database.ts
       - name: Check bounded relay diagnostics and transport regressions
         run: |
           pnpm exec vitest run \
@@ -224,12 +224,12 @@ jobs:
           pnpm --filter @reviewrouter/shared build
           node scripts/rewrite-dist-esm-imports.mjs
       - name: Prepare disposable PostgreSQL with scoped provider concurrency
-        run: node scripts/review-relay-scalability/setup-database.mjs
+        run: node scripts/review-relay-scalability/setup-database.ts
       - name: Run fixed matrices, baselines, one-hour steady and overload recovery
         id: capacity
         env:
           NODE_OPTIONS: --max-old-space-size=512
-        run: node scripts/review-relay-scalability/run-capacity-matrix.mjs
+        run: node scripts/review-relay-scalability/run-capacity-matrix.ts
       - name: Preserve exact-head qualification reports
         if: ${{ always() && steps.capacity.outcome != 'skipped' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -12,13 +12,81 @@ import {
 import os from "node:os";
 import path from "node:path";
 
+type ProcessResult = { exitCode: number | null; signal: NodeJS.Signals | null };
+type ReportSummary = { file: string } & (
+  | { unavailable: true }
+  | {
+      unavailable?: false;
+      // Preserve partial observations; only validated fields qualify a phase.
+      offered: unknown;
+      completed: unknown;
+      outcomeCounts: unknown;
+      qualification: unknown;
+    }
+);
+type Phase = {
+  name: string;
+  profile: string;
+  steps: number[];
+  status: "pending" | "running" | "passed" | "failed" | "blocked";
+  reports: ReportSummary[];
+  startedAt?: string;
+  endedAt?: string;
+  exitCode?: number | null;
+  signal?: NodeJS.Signals | null;
+  reason?: "matching_strict_baseline_failed" | "prior_phase_interrupted";
+  interrupted?: true;
+};
+type CompletedReceipt = {
+  schemaVersion: "reviewrouter.relay-scalability-runner.v1";
+  framework: "node-direct";
+  nodeVersion: "v24.21.0";
+  sourceBeforeSha: string;
+  sourceAfterSha: string;
+  success: boolean;
+  endedAt: string;
+  numTotalTests: number;
+  numPassedTests: number;
+  numFailedTests: number;
+  numPendingTests: 0;
+  numTodoTests: 0;
+  cases: { reviews: number; status: "passed" | "failed"; endedAt: string }[];
+};
+type MatrixSummary = {
+  schemaVersion: "reviewrouter.relay-capacity-matrix.v1";
+  sourceSha: string;
+  actionSha: string;
+  startedAt: string;
+  endedAt: string | null;
+  success: boolean;
+  host: {
+    platform: NodeJS.Platform;
+    architecture: string;
+    kernel: string;
+    logicalCpus: number;
+    cpuModel: string | null;
+    totalMemoryBytes: number;
+    nodeVersion: string;
+    runnerImage: string | null;
+    runnerImageVersion: string | null;
+  };
+  phases: Phase[];
+  actionBundleSha256?: string;
+  sourceUnchanged?: boolean;
+  setupOrCollectionError?: "relay_capacity_run_failed";
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 // A fixed, opt-in CI qualification. Keep scheduling and assertions in runner.ts.
 const actionSha = "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3";
 const rawRoot = path.resolve("tmp/review-relay-scalability");
 const outputRoot = path.join(rawRoot, "capacity-matrix");
 const logRoot = path.join(rawRoot, "capacity-logs");
 const priorRoot = path.join(rawRoot, `prior-capacity-${Date.now()}`);
-const git = (args) =>
+const git = (args: string[]): string =>
   execFileSync("git", args, {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
@@ -34,8 +102,8 @@ const phases = [
   { name: "baseline", profile: "short", steps: [1, 64] },
   { name: "steady", profile: "short", steps: [0] },
   { name: "overload", profile: "short", steps: [0] },
-].map((phase) => ({ ...phase, status: "pending", reports: [] }));
-const summary = {
+].map<Phase>((phase) => ({ ...phase, status: "pending", reports: [] }));
+const summary: MatrixSummary = {
   schemaVersion: "reviewrouter.relay-capacity-matrix.v1",
   sourceSha,
   actionSha,
@@ -64,16 +132,25 @@ const save = () =>
     path.join(outputRoot, "matrix-results.json"),
     `${JSON.stringify(summary, null, 2)}\n`,
   );
-const json = async (file) => JSON.parse(await readFile(file, "utf8"));
-async function note(text) {
+const json = async (file: string): Promise<unknown> =>
+  JSON.parse(await readFile(file, "utf8"));
+async function note(text: string): Promise<void> {
   console.log(text);
   if (process.env.GITHUB_STEP_SUMMARY)
     await appendFile(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
 }
-function completedReceipt(receipt, phase) {
-  if (!receipt || !Array.isArray(receipt.cases)) return false;
-  const passed = receipt.cases.filter((row) => row?.status === "passed").length;
-  const failed = receipt.cases.filter((row) => row?.status === "failed").length;
+function completedReceipt(
+  receipt: unknown,
+  phase: Phase,
+): receipt is CompletedReceipt {
+  if (!isRecord(receipt) || !Array.isArray(receipt.cases)) return false;
+  const cases: unknown[] = receipt.cases;
+  const passed = cases.filter(
+    (row) => isRecord(row) && row.status === "passed",
+  ).length;
+  const failed = cases.filter(
+    (row) => isRecord(row) && row.status === "failed",
+  ).length;
   return (
     receipt.schemaVersion === "reviewrouter.relay-scalability-runner.v1" &&
     receipt.framework === "node-direct" &&
@@ -90,10 +167,12 @@ function completedReceipt(receipt, phase) {
     passed + failed === phase.steps.length &&
     receipt.numPendingTests === 0 &&
     receipt.numTodoTests === 0 &&
-    receipt.cases.length === phase.steps.length &&
-    receipt.cases.every(
+    cases.length === phase.steps.length &&
+    cases.every(
       (row, i) =>
-        row?.reviews === phase.steps[i] &&
+        isRecord(row) &&
+        typeof row.reviews === "number" &&
+        row.reviews === phase.steps[i] &&
         (row.status === "passed" || row.status === "failed") &&
         typeof row.endedAt === "string" &&
         Number.isFinite(Date.parse(row.endedAt)),
@@ -125,7 +204,7 @@ try {
     const accountingOnly = mode === "burst" && !baseline;
     if (
       mode !== "burst" &&
-      phases.find((row) => row.name === "baseline").status !== "passed"
+      phases.find((row) => row.name === "baseline")?.status !== "passed"
     ) {
       phase.status = "blocked";
       phase.reason = "matching_strict_baseline_failed";
@@ -145,7 +224,7 @@ try {
       try {
         await rename(raw, path.join(priorRoot, phase.name, file));
       } catch (error) {
-        if (error.code !== "ENOENT") throw error;
+        if (!isRecord(error) || error.code !== "ENOENT") throw error;
       }
       // Writes go directly into this invocation's artifact, including on cancellation.
       // Previous raw files stay outside the upload glob and cannot satisfy this run.
@@ -155,7 +234,7 @@ try {
     phase.startedAt = new Date().toISOString();
     await save();
     const log = openSync(path.join(logRoot, `${phase.name}.log`), "wx");
-    const result = await new Promise((resolve) => {
+    const result = await new Promise<ProcessResult>((resolve) => {
       const child = spawn(
         process.execPath,
         [
@@ -202,6 +281,11 @@ try {
     for (const file of expected) {
       try {
         const report = await json(path.join(phaseRoot, file));
+        if (!isRecord(report))
+          throw new Error("relay_capacity_raw_report_invalid");
+        const qualification = isRecord(report.qualification)
+          ? report.qualification
+          : undefined;
         phase.reports.push({
           file,
           offered: report.offered,
@@ -218,12 +302,11 @@ try {
           report.profile === phase.profile &&
           report.mode === mode &&
           report.burstAccountingOnly === accountingOnly &&
-          (!baseline ||
-            report.qualification?.resourceCostsAvailable === true) &&
+          (!baseline || qualification?.resourceCostsAvailable === true) &&
           (mode !== "steady" ||
-            report.qualification?.laboratorySustainedRateQualified === true) &&
+            qualification?.laboratorySustainedRateQualified === true) &&
           (mode !== "overload" ||
-            report.qualification?.overloadDrainQualified === true);
+            qualification?.overloadDrainQualified === true);
       } catch {
         reportsValid = false;
         phase.reports.push({ file, unavailable: true });

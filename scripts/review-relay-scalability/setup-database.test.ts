@@ -44,7 +44,7 @@ describe("relay database setup preflight", () => {
           },
         ],
       });
-      await expect(vi.importActual("./setup-database.mjs")).rejects.toThrow(
+      await expect(vi.importActual("./setup-database.ts")).rejects.toThrow(
         "relay_setup_requires_a_fresh_disposable_pg17_cluster",
       );
       expect(mocks.query).toHaveBeenCalledOnce();

@@ -26,8 +26,12 @@ Create a fresh local PG17 cluster with database `review_router_relay_test` or
 `REVIEW_ROUTER_TEST_DATABASE_URL` to its owner connection, then run:
 
 ```sh
-node scripts/review-relay-scalability/setup-database.mjs
+node scripts/review-relay-scalability/setup-database.ts
 ```
+
+Setup and capacity orchestration use pinned Node 24.21.0's built-in TypeScript
+stripping. These maintained tools are checked by `tsconfig.tooling.json`; the
+workload runner keeps its existing `tsx` loader.
 
 This reuses stock migrations, existing role handoffs and restricted operator
 activation of scoped provider concurrency. It rejects a nonlocal, nonempty or

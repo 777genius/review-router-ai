@@ -108,7 +108,7 @@ const sourceFiles = [
   "scripts/review-relay-scalability/github-fixture.ts",
   "scripts/review-relay-scalability/action-fixture.ts",
   "scripts/review-relay-scalability/load-schedule.ts",
-  "scripts/review-relay-scalability/database-safety.mjs",
+  "scripts/review-relay-scalability/database-safety.ts",
   "scripts/review-relay-scalability/native-accounting.ts",
   "scripts/review-relay-scalability/worker-diagnostics.ts",
   "scripts/review-relay-scalability/scalability.e2e.test.ts",

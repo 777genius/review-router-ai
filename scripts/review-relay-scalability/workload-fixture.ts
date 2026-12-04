@@ -21,7 +21,7 @@ import {
   resetReviewActionV2E2EDatabase,
 } from "../review-action-v2-production-e2e/support/review-action-v2-e2e-harness";
 import { createActionFixture } from "./action-fixture";
-import { requireRelayDatabaseUrl } from "./database-safety.mjs";
+import { requireRelayDatabaseUrl } from "./database-safety.ts";
 import { createGitHubFixture } from "./github-fixture";
 import { createScopes, models, profileId } from "./scope-fixture";
 import {

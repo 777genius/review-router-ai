@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { preloadNodeOptions } from "./action-fixture";
-import { requireRelayDatabaseUrl } from "./database-safety.mjs";
+import { requireRelayDatabaseUrl } from "./database-safety.ts";
 
 describe("relay fixture target and process boundaries", () => {
   it.each(["review_router_relay_test", "review_router_relay_ci_test"])(

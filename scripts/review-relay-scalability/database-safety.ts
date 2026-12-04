@@ -1,9 +1,9 @@
 // Shared by setup and the destructive workload reset; accepts only this lab's
 // two dedicated loopback targets, without URL options or a conflicting target.
 export function requireRelayDatabaseUrl(
-  value,
-  configured = process.env.DATABASE_URL,
-) {
+  value: string,
+  configured: string | undefined = process.env.DATABASE_URL,
+): URL {
   try {
     const parsed = new URL(value);
     if (

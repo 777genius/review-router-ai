@@ -5,7 +5,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { requireRelayDatabaseUrl } from "./database-safety.mjs";
+import { requireRelayDatabaseUrl } from "./database-safety.ts";
 import { runProviderScopeConcurrencyOperation } from "../manage-review-provider-scope-concurrency.mjs";
 import {
   disposableBefore87HandoffSql,
@@ -32,18 +32,42 @@ const bootstrapUrl = new URL(databaseUrl);
 bootstrapUrl.pathname = `/${database}_roles`;
 const reportDirectory = join(root, "tmp/review-relay-scalability");
 mkdirSync(reportDirectory, { recursive: true });
-const catalogs = [];
-async function query(url, sql) {
+type FreshDatabaseState = {
+  admin: boolean;
+  version: number;
+  empty: boolean;
+  fresh_authority: boolean;
+  no_release_pair: boolean;
+};
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isFreshDatabaseState(value: unknown): value is FreshDatabaseState {
+  return (
+    isRecord(value) &&
+    typeof value.admin === "boolean" &&
+    typeof value.version === "number" &&
+    Number.isSafeInteger(value.version) &&
+    typeof value.empty === "boolean" &&
+    typeof value.fresh_authority === "boolean" &&
+    typeof value.no_release_pair === "boolean"
+  );
+}
+const catalogs: string[] = [];
+async function query(
+  url: URL,
+  sql: string,
+): Promise<pg.QueryResult<Record<string, unknown>>> {
   const client = new pg.Client({ connectionString: url.href });
   await client.connect();
   try {
-    return await client.query(sql);
+    return await client.query<Record<string, unknown>>(sql);
   } finally {
     await client.end();
   }
 }
-function migrate(url, config) {
-  const env = { ...process.env, DATABASE_URL: url.href };
+function migrate(url: URL, config?: string): void {
+  const env: NodeJS.ProcessEnv = { ...process.env, DATABASE_URL: url.href };
   delete env.REVIEW_ROUTER_DATABASE_URL_FILE;
   const args = config
     ? [
@@ -101,7 +125,8 @@ try {
   );
   const state = fresh.rows[0];
   if (
-    !state?.admin ||
+    !isFreshDatabaseState(state) ||
+    !state.admin ||
     !state.empty ||
     !state.fresh_authority ||
     !state.no_release_pair ||
@@ -152,20 +177,31 @@ try {
     operation: "activate",
     databaseUrl: releaseUrl.href,
   });
-  if (status.activated !== true || status.legacyProviderVoteIndex !== null)
+  if (
+    !isRecord(status) ||
+    status.activated !== true ||
+    status.legacyProviderVoteIndex !== null
+  )
     throw new Error("relay_setup_scoped_concurrency_not_activated");
   await query(databaseUrl, disposableFullChainVerificationSql);
   const ledger = await query(
     databaseUrl,
     "SELECT count(*)::integer AS migrations FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL",
   );
+  const migrations = ledger.rows[0]?.migrations;
+  if (
+    typeof migrations !== "number" ||
+    !Number.isSafeInteger(migrations) ||
+    migrations < 0
+  )
+    throw new Error("relay_setup_invalid_migration_ledger");
   writeFileSync(
     join(reportDirectory, "database-setup.json"),
     JSON.stringify(
       {
         schemaVersion: "reviewrouter.relay-scalability-database.v1",
         postgresVersionNum: state.version,
-        migrations: ledger.rows[0].migrations,
+        migrations,
         scopedProviderConcurrency: status,
       },
       null,
