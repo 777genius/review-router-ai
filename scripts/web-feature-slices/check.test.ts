@@ -372,7 +372,7 @@ describe("web feature-slice checker", () => {
       fixture({
         files: {
           "src/features/alpha/application/present.ts":
-            "export const present = true;\\n",
+            "export const present = true;\n",
         },
         extraEntries: {
           "src/features/alpha/application/present.ts": {
