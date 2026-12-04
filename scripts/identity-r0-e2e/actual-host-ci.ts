@@ -632,12 +632,6 @@ try {
     "apps/worker/dist/worker-identity-production.js",
   );
   assert.ok((await lstat(workerComposition)).isFile());
-  const workerCompositionBytes = await readFile(workerComposition);
-  workerCompositionEvidence = {
-    path: "apps/worker/dist/worker-identity-production.js",
-    bytes: workerCompositionBytes.length,
-    sha256: sha256(workerCompositionBytes),
-  };
   for (const path of [
     "packages/ui/dist/index.js",
     "packages/features/auth/dist/native/central-session-runtime.js",
@@ -653,6 +647,13 @@ try {
     root,
     60_000,
   );
+  assert.ok((await lstat(workerComposition)).isFile());
+  const workerCompositionBytes = await readFile(workerComposition);
+  workerCompositionEvidence = {
+    path: "apps/worker/dist/worker-identity-production.js",
+    bytes: workerCompositionBytes.length,
+    sha256: sha256(workerCompositionBytes),
+  };
   await phase(
     "worker-production-composition-import",
     process.execPath,
