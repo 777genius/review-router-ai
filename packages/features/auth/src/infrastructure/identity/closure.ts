@@ -77,6 +77,8 @@ export class IdentityClosureAuthority implements CentralClosureAuthorityPort {
     )
       throw new CentralClosureFailure("invalid-evidence");
     try {
+      if (value.participants.length > centralClosurePageLimit)
+        throw new CentralClosureFailure("invalid-evidence");
       const participants = value.participants.map((item) =>
         decodeClosure(item, this.config),
       );
