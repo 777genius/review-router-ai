@@ -4,10 +4,8 @@ import {
   PrismaGitHubConnectionStore,
 } from "@reviewrouter/features-auth/github-connection";
 import { PrismaCentralSessionStore } from "@reviewrouter/features-auth/central-session";
-import {
-  createIdentitySessionAuthority,
-  type IdentitySessionConfiguration,
-} from "@reviewrouter/features-auth/identity/session";
+import { createIdentitySessionAuthority } from "@reviewrouter/features-auth/identity/session";
+import type { IdentitySessionConfiguration } from "@reviewrouter/features-auth/identity/configuration";
 import { getPrisma } from "../server/prisma";
 import { createCentralWebAuth } from "./central-composition";
 import type { CentralWebAuthDependencies } from "./central-composition";
