@@ -110,6 +110,11 @@ Each broker run requires one authorization, token exchange and profile read
 for both real applications, local logout isolation and lifecycle denial.
 Both applications must send the selected broker hint on their shortcut.
 
+This section records historical controlled TEST-provider coverage only. It is
+not a production GitLab enablement. The current ReviewRouter increment preserves
+native GitLab behavior and provider ports but excludes production GitLab broker
+registration, GitLab SCM integration, and GitLab-only account adoption.
+
 The GitHub and Google joint profiles import one already email-verified Keycloak
 account with an explicit federated binding to the controlled provider's stable
 subject before startup. The imported email and subject come from the same
