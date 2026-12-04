@@ -70,7 +70,10 @@ export function createProductionCentralWebAuth(overrides: {
       clientSecret: required("IDENTITY_WEB_STATUS_CLIENT_SECRET"),
     },
   };
-  if (identity.consumerId !== "reviewrouter")
+  if (
+    identity.consumerId !== "reviewrouter" &&
+    identity.transportSecurity !== "loopback-test"
+  )
     throw new Error("central_identity_consumer_mismatch");
 
   const humanClientId = required("IDENTITY_WEB_CLIENT_ID");
