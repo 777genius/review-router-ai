@@ -49,8 +49,7 @@ export function ProviderUsageOverview({
           description={
             data.totals.tokens.total === null
               ? "No total token measurements"
-              : (tokenCoverage(data.totals).totalHint ??
-                "Known token subtotal")
+              : (tokenCoverage(data.totals).totalHint ?? "Known token subtotal")
           }
         />
         <Kpi
@@ -94,15 +93,15 @@ export function ProviderUsageOverview({
       </dl>
       {buckets.length ? (
         <p className="text-xs text-slate-400">
-          Reported is a provider-supplied valuation; Estimated is a
-          calculated valuation. Neither is an invoice. Bases stay separate;
-          no currency conversion.
+          Reported is a provider-supplied valuation; Estimated is a calculated
+          valuation. Neither is an invoice. Bases stay separate; no currency
+          conversion.
         </p>
       ) : null}
       {!data.overview.daily.length ? (
         <p className="text-sm text-slate-400">
-          No measured observations for this interval. Telemetry and coverage
-          are unknown.
+          No measured observations for this interval. Telemetry and coverage are
+          unknown.
         </p>
       ) : null}
       <div className="space-y-3">

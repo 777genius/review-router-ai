@@ -262,21 +262,21 @@ packages/ui                 # продуктово-нейтральное (36); 
 
 Code checkpoint: `eee45308a89357d2d4819e78ff50feb37413c2bd` (Draft PR #1055). Механические выносы соседних деклараций продолжены в пределах apps/web; тела переносимых деклараций сохранены, импорты, потребители, feature-map и потолки ESLint обновлены в соответствующих коммитах. Отдельно исправлена классификация публичных Server Actions и добавлен regression fixture.
 
-| Файл | Строк до продолжения | Строк на checkpoint |
-| --- | ---: | ---: |
-| account-gateway-account-controls.tsx | 2909 | 1358 |
-| account-gateway-accounts.ts | 2371 | 1835 |
-| provider-setup-dialog.tsx | 2137 | 1644 |
-| personal-account-controls.tsx | 1875 | 947 |
-| dashboard-workspace-page.tsx | 1228 | 820 |
-| setup-pull-request-merge-actions.ts | 1081 | 1054 |
-| personal-canonical-accounts.ts | 1081 | 1044 |
-| gateway-reviewer-roster.tsx | 896 | 779 |
-| personal-account-composition.ts | 791 | 787 |
-| repository-skills-dialog.tsx | 742 | 692 |
-| skill-catalog-dialog.tsx | 779 | 680 |
-| provider-usage-view.tsx | 701 | 701 |
-| account-lifecycle-controls.tsx | 608 | 608 |
+| Файл                                 | Строк до продолжения | Строк на checkpoint |
+| ------------------------------------ | -------------------: | ------------------: |
+| account-gateway-account-controls.tsx |                 2909 |                1358 |
+| account-gateway-accounts.ts          |                 2371 |                1835 |
+| provider-setup-dialog.tsx            |                 2137 |                1644 |
+| personal-account-controls.tsx        |                 1875 |                 947 |
+| dashboard-workspace-page.tsx         |                 1228 |                 820 |
+| setup-pull-request-merge-actions.ts  |                 1081 |                1054 |
+| personal-canonical-accounts.ts       |                 1081 |                1044 |
+| gateway-reviewer-roster.tsx          |                  896 |                 779 |
+| personal-account-composition.ts      |                  791 |                 787 |
+| repository-skills-dialog.tsx         |                  742 |                 692 |
+| skill-catalog-dialog.tsx             |                  779 |                 680 |
+| provider-usage-view.tsx              |                  701 |                 701 |
+| account-lifecycle-controls.tsx       |                  608 |                 608 |
 
 В ветку без переписывания истории интегрирован main `e44b4c6293b66024ad805fc7681c5c59553b954b` (merge commit `d9599cea6`): сохранены изменения #1054, включая Server Action, контроль паузы, read model, тесты и экспортный snapshot. PR не мержился, main не изменялся. На code checkpoint конфликтов с main нет.
 
@@ -292,4 +292,3 @@ Code checkpoint: `8f41354e530d90f0979195a17c0b2e5505143b08` (PR #1055, Draft; и
 - Статическое ревью на `44e2d33a`: 1031 запись feature map без отсутствующих и повторных путей; проверены 162 изменённых/новых тестовых файла, 251 локальная mock-ссылка и 20 статических ссылок new URL внутри web. Сохранены 73 явных Next page/route файла и HTTP-методы/segment config 52 изменённых HTTP-модулей. Это не замена Vitest, сборке и browser E2E.
 
 Остаток: см. актуальную точку продолжения в [handoff](./2026-12-03-web-feature-slices-handoff.md). Не считать пропущенные Draft jobs успешными. До готовности оставить PR в Draft; без явного разрешения владельца не мержить и не деплоить.
-

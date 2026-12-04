@@ -61,14 +61,14 @@ export function WorkspaceDiagnostics({
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <Badge tone={workspaceHealth.tone}>Readiness</Badge>
           <span className="text-xs uppercase tracking-[0.16em] text-slate-400">
-            {workspaceHealth.ready} ready / {workspaceHealth.settingUp}{" "}
-            setting up / {workspaceHealth.attention} attention /{" "}
+            {workspaceHealth.ready} ready / {workspaceHealth.settingUp} setting
+            up / {workspaceHealth.attention} attention /{" "}
             {workspaceHealth.notSetUp} not set up
           </span>
         </div>
         <p className="text-sm leading-6 text-slate-300">
-          This is metadata-only repository health. It does not include
-          code, diffs, prompts, or provider output.
+          This is metadata-only repository health. It does not include code,
+          diffs, prompts, or provider output.
         </p>
       </div>
 
@@ -115,9 +115,7 @@ export function WorkspaceDiagnostics({
           {supportDiagnostics.recentAuditActions.length > 0 ? (
             <p className="mt-3 text-xs leading-5 text-slate-400">
               Recent audit actions:{" "}
-              {supportDiagnostics.recentAuditActions
-                .slice(0, 4)
-                .join(", ")}
+              {supportDiagnostics.recentAuditActions.slice(0, 4).join(", ")}
             </p>
           ) : null}
         </div>
@@ -127,9 +125,7 @@ export function WorkspaceDiagnostics({
         <>
           <div className="rounded-[1.5rem] border border-cyan-200/10 bg-slate-950/60 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <Badge
-                tone={outboxFailures.length > 0 ? "warning" : "success"}
-              >
+              <Badge tone={outboxFailures.length > 0 ? "warning" : "success"}>
                 Operational queue
               </Badge>
               <span className="text-xs uppercase tracking-[0.16em] text-slate-400">
@@ -153,9 +149,7 @@ export function WorkspaceDiagnostics({
                       </p>
                       <p className="mt-1 text-xs leading-5 text-slate-300">
                         Attempts {event.attempts}/{event.maxAttempts}
-                        {event.lastErrorCode
-                          ? ` - ${event.lastErrorCode}`
-                          : ""}
+                        {event.lastErrorCode ? ` - ${event.lastErrorCode}` : ""}
                       </p>
                       {event.safeLastErrorSummary ? (
                         <details className="mt-1">
@@ -185,17 +179,12 @@ export function WorkspaceDiagnostics({
                         name="workspaceId"
                         value={workspace.id}
                       />
-                      <input
-                        type="hidden"
-                        name="eventId"
-                        value={event.id}
-                      />
+                      <input type="hidden" name="eventId" value={event.id} />
                       <FormSubmitButton
                         variant="outline"
                         size="sm"
                         disabled={
-                          !mutationsEnabled ||
-                          event.status !== "dead_letter"
+                          !mutationsEnabled || event.status !== "dead_letter"
                         }
                         idleLabel="Retry"
                         pendingLabel="Retrying..."
@@ -212,9 +201,7 @@ export function WorkspaceDiagnostics({
               Recent audit
             </p>
             {workspace.auditEvents.length === 0 ? (
-              <p className="text-sm text-slate-400">
-                No audit events yet.
-              </p>
+              <p className="text-sm text-slate-400">No audit events yet.</p>
             ) : (
               <ul className="space-y-2 text-sm text-slate-300">
                 {workspace.auditEvents.map((event) => (

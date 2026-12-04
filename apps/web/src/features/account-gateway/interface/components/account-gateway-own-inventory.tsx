@@ -125,16 +125,12 @@ export function AccountGatewayOwnInventory({
                   account,
                   // A failed reread keeps the previous rows on screen.
                   refreshFailed: pageFailed,
-                  localAction: lifecycleActivities.get(
-                    account.connectionId,
-                  ),
+                  localAction: lifecycleActivities.get(account.connectionId),
                   pendingChange: account.binding?.fencePending,
                 })}
               />
               {personal ? null : (
-                <WorkspaceUseLine
-                  use={bindingWorkspaceUse(account.binding)}
-                />
+                <WorkspaceUseLine use={bindingWorkspaceUse(account.binding)} />
               )}
             </div>
             {account.state === "quarantined" ? (

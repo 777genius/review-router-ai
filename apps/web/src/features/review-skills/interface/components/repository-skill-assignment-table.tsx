@@ -66,38 +66,19 @@ export function RepositorySkillAssignmentTable({
           {repositoryIds.length} selected repositories.
         </caption>
         <thead role="rowgroup" className="hidden lg:table-header-group">
-          <tr
-            role="row"
-            className="border-b border-cyan-200/20 text-slate-400"
-          >
+          <tr role="row" className="border-b border-cyan-200/20 text-slate-400">
             {!assignedOnly ? (
-              <th
-                role="columnheader"
-                scope="col"
-                className={skillCellClass}
-              >
+              <th role="columnheader" scope="col" className={skillCellClass}>
                 Select
               </th>
             ) : null}
-            <th
-              role="columnheader"
-              scope="col"
-              className={skillCellClass}
-            >
+            <th role="columnheader" scope="col" className={skillCellClass}>
               Name and description
             </th>
-            <th
-              role="columnheader"
-              scope="col"
-              className={skillCellClass}
-            >
+            <th role="columnheader" scope="col" className={skillCellClass}>
               Author / source
             </th>
-            <th
-              role="columnheader"
-              scope="col"
-              className={skillCellClass}
-            >
+            <th role="columnheader" scope="col" className={skillCellClass}>
               {assignedOnly ? "Actions" : "Assigned"}
             </th>
           </tr>
@@ -154,8 +135,7 @@ export function RepositorySkillAssignmentTable({
                 row.bindings[0] ? (
                   <>
                     <p className="my-2 break-words text-xs text-slate-400">
-                      Applies to:{" "}
-                      {skillScopeSummary(row.bindings[0].scope)}
+                      Applies to: {skillScopeSummary(row.bindings[0].scope)}
                     </p>
                     <SkillBindingPaths
                       key={row.skillId}
@@ -178,9 +158,7 @@ export function RepositorySkillAssignmentTable({
                 role="cell"
                 className={`${skillResponsiveCellClass} break-words text-slate-400`}
               >
-                <span className={skillMobileLabelClass}>
-                  Author / source
-                </span>
+                <span className={skillMobileLabelClass}>Author / source</span>
                 {row.authorName ?? "—"}
                 <br />
                 {row.sourceWorkspaceName ?? "Unavailable source"}

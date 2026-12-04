@@ -52,7 +52,11 @@ async function confirmSetupPullRequestMergedMutation(
   } | null = null;
 
   try {
-    const scope = await loadConfirmedSetupScope(prisma, workspaceId, repositoryId);
+    const scope = await loadConfirmedSetupScope(
+      prisma,
+      workspaceId,
+      repositoryId,
+    );
     const {
       writerSchemaPolicy,
       repository,

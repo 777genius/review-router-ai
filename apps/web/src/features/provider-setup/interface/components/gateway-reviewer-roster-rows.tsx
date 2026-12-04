@@ -171,9 +171,7 @@ export function GatewayReviewerRosterRows({
                   size="sm"
                   disabled={blocked || rows.length === 1}
                   title={
-                    rows.length === 1
-                      ? "Keep at least one reviewer"
-                      : undefined
+                    rows.length === 1 ? "Keep at least one reviewer" : undefined
                   }
                   onClick={() => removeReviewer(row.id)}
                 >

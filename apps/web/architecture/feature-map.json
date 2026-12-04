@@ -100,17 +100,9 @@
       "order": 23
     }
   ],
-  "platform": [
-    "database",
-    "http-guards",
-    "read-timing"
-  ],
+  "platform": ["database", "http-guards", "read-timing"],
   "subFeatures": {
-    "account-gateway": [
-      "limits",
-      "lifecycle",
-      "native"
-    ]
+    "account-gateway": ["limits", "lifecycle", "native"]
   },
   "splitHubs": [],
   "resolutions": [

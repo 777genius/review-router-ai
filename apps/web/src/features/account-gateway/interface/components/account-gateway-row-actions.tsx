@@ -50,8 +50,7 @@ export function AccountGatewayRowActions({
   ) => Promise<void>;
   readonly bind: (account: AccountView) => void;
 }): React.ReactElement {
-  const sourceBusy =
-    disabled || lifecycleActivities.has(account.connectionId);
+  const sourceBusy = disabled || lifecycleActivities.has(account.connectionId);
   const manageReason = sourceBusy
     ? "The connection is updating — try again later."
     : account.canManage !== true
@@ -83,8 +82,7 @@ export function AccountGatewayRowActions({
       !account.connection?.nativeMethods &&
       account.state !== "disabled" &&
       account.state !== "tombstoned" &&
-      profiles.find((p) => p.id === account.profileId)
-        ?.canReconnect ? (
+      profiles.find((p) => p.id === account.profileId)?.canReconnect ? (
         <AccountForm
           account={account}
           mode="reconnect"
@@ -100,13 +98,10 @@ export function AccountGatewayRowActions({
       account.profileId !== "anthropic-claude-oauth-messages-v1" &&
       account.state !== "disabled" &&
       account.state !== "tombstoned" &&
-      profiles.find((p) => p.id === account.profileId)
-        ?.canReconnect ? (
+      profiles.find((p) => p.id === account.profileId)?.canReconnect ? (
         <OAuthForm
           account={account}
-          profiles={profiles.filter(
-            (p) => p.id === account.profileId,
-          )}
+          profiles={profiles.filter((p) => p.id === account.profileId)}
           disabled={sourceBusy || account.canManage !== true}
           disabledReason={manageReason}
           begin={beginOAuth}
@@ -117,12 +112,9 @@ export function AccountGatewayRowActions({
       {account.connection?.nativeMethods &&
       account.state !== "disabled" &&
       account.state !== "tombstoned" &&
-      profiles.find((p) => p.id === account.profileId)
-        ?.canReconnect ? (
+      profiles.find((p) => p.id === account.profileId)?.canReconnect ? (
         <NativeConnectionForm
-          profile={
-            profiles.find((p) => p.id === account.profileId)!
-          }
+          profile={profiles.find((p) => p.id === account.profileId)!}
           account={account}
           disabled={sourceBusy || account.canManage !== true}
           disabledReason={manageReason}

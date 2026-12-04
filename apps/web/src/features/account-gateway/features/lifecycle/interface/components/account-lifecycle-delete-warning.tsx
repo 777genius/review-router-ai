@@ -23,8 +23,7 @@ export function AccountLifecycleDeleteWarning({
       )}
       {accessSummary ? (
         <p className="mt-3 text-sm">
-          Organizations with visible access:{" "}
-          {accessSummary.organizationCount}.
+          Organizations with visible access: {accessSummary.organizationCount}.
           {accessSummary.hasRestrictedAccess ? ` ${accountsCopy.privacy}.` : ""}
         </p>
       ) : null}

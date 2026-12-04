@@ -22,7 +22,10 @@ import type {
 import { readAccountResult } from "../../application/account-read-result";
 import { useCurrentGatewayModelAccountsCache } from "../components/gateway-model-account-options";
 import { refreshPersonalAccountViews } from "../state/personal-account-state";
-import { operationKey, pageKey } from "../state/account-gateway-operation-state";
+import {
+  operationKey,
+  pageKey,
+} from "../state/account-gateway-operation-state";
 import type { AccountGatewayManagementApi } from "../state/account-gateway-management-api";
 
 /** Owns the authorized account inventory and its limits/readback fence. */
