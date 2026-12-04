@@ -21,7 +21,7 @@ import type {
   IdentityConnectionConfiguration,
   IdentityCredential,
   IdentityTimingPolicy,
-} from "@reviewrouter/features-auth/identity/session";
+} from "@reviewrouter/features-auth/identity/configuration";
 import {
   createCentralLifecycleWorker,
   type CentralLifecycleWorker,
