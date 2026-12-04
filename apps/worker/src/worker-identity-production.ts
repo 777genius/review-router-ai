@@ -121,12 +121,14 @@ export async function composeCentralIdentityLifecycleWorker(
       },
     };
   } catch (error) {
-    await Promise.allSettled([
-      lifecycle?.close(),
-      authority?.close(),
-      closure?.close(),
-      delivery?.close(),
-    ]);
+    const cleanup: Promise<void>[] = [];
+    if (lifecycle !== undefined) cleanup.push(lifecycle.close());
+    else {
+      if (authority !== undefined) cleanup.push(authority.close());
+      if (delivery !== undefined) cleanup.push(delivery.close());
+    }
+    if (closure !== undefined) cleanup.push(closure.close());
+    await Promise.allSettled(cleanup);
     throw error;
   }
 }
