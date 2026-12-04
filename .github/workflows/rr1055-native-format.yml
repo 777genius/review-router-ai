@@ -1,0 +1,60 @@
+name: RR1055 Native Formatter
+
+on:
+  push:
+    branches:
+      - automation/rr1055-native-format
+
+permissions:
+  contents: write
+
+jobs:
+  format-and-qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout integrated candidate
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "26.11.1"
+
+      - name: Install pinned pnpm
+        run: npm install --global --ignore-scripts --no-audit --no-fund pnpm@11.28.7
+
+      - name: Install locked workspace dependencies
+        run: node scripts/install-private-dependencies.mjs --frozen-lockfile
+
+      - name: Format the integrated workspace with its native formatter
+        run: pnpm exec prettier --write .
+
+      - name: Verify repository formatting
+        run: pnpm format:check
+
+      - name: Run feature-map checker regression tests
+        run: pnpm exec vitest run scripts/web-feature-slices/check.test.ts --maxWorkers=1 --reporter=default
+
+      - name: Run static quality gates
+        run: pnpm check:fast
+
+      - name: Commit formatter output on this temporary branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u
+          git reset -- .github/workflows/rr1055-native-format.yml
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(web): format integrated feature slices"
+            git push origin HEAD:refs/heads/automation/rr1055-native-format
+          else
+            echo "No formatter changes to commit"
+          fi

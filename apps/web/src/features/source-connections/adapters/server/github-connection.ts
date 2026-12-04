@@ -12,6 +12,7 @@ import { resolveGitHubUserAuthorizationAppSlug } from "@reviewrouter/features-au
 import { assertDashboardSignedInMutationActor } from "../../../workspace-access/server";
 import { resolveReviewRouterPublicWebUrl } from "../../../workflow-provisioning/server";
 import { getPrisma } from "../../../../platform/database/prisma";
+import { webAuth } from "../../../auth/server";
 
 export function createGitHubConnectionDependencies(
   request: NextRequest,
@@ -37,10 +38,33 @@ export function createGitHubConnectionDependencies(
           // The selected central reader just re-read SQL and live authority.
           // Its opaque session is not a legacy JWT and is never decoded as one.
           const principal = actor.localPrincipal;
-          return principal.centralBinding !== null &&
-            isCentralConsentSessionId(principal.sessionId)
-            ? { userId: principal.userId, sessionId: principal.sessionId }
-            : null;
+          const binding = principal.centralBinding;
+          if (
+            binding === null ||
+            !isCentralConsentSessionId(principal.sessionId)
+          )
+            return null;
+          const authenticated = await webAuth.readSession();
+          const session = authenticated.central?.session;
+          const authority = authenticated.authority;
+          if (
+            authenticated.central?.user.userId !== principal.userId ||
+            session?.sessionId !== principal.sessionId ||
+            session.bindingId !== binding.bindingId ||
+            session.bindingRevision.toString() !== binding.bindingRevision ||
+            session.accountRevision.toString() !== binding.accountRevision ||
+            session.securityEpoch.toString() !== binding.securityEpoch ||
+            session.attachmentGeneration.toString() !==
+              binding.attachmentGeneration ||
+            authority === null ||
+            !authority.valid()
+          )
+            return null;
+          return {
+            userId: principal.userId,
+            sessionId: principal.sessionId,
+            centralAuthorityValid: authority.valid.bind(authority),
+          };
         }
         // Decode afresh after waits. jti changes on rolling JWT encoding; this
         // explicit generation changes only after a new successful sign-in.

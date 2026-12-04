@@ -1,0 +1,35 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "@agent-teams/identity-contracts": [
+        "../../scripts/identity-r0-e2e/node_modules/@agent-teams/identity-contracts/dist/index.d.ts"
+      ],
+      "@bufbuild/protobuf": [
+        "../../scripts/identity-r0-e2e/node_modules/@bufbuild/protobuf"
+      ],
+      "@connectrpc/connect": [
+        "../../scripts/identity-r0-e2e/node_modules/@connectrpc/connect"
+      ],
+      "@connectrpc/connect-node": [
+        "../../scripts/identity-r0-e2e/node_modules/@connectrpc/connect-node"
+      ],
+      "@nats-io/transport-node": [
+        "../../scripts/identity-r0-e2e/node_modules/@nats-io/transport-node"
+      ],
+      "@nats-io/jetstream": [
+        "../../scripts/identity-r0-e2e/node_modules/@nats-io/jetstream"
+      ],
+      "@bufbuild/protobuf/*": [
+        "../../scripts/identity-r0-e2e/node_modules/@bufbuild/protobuf/dist/esm/*"
+      ],
+      "@reviewrouter/features-auth/*": [
+        "../../packages/features/auth/src/*.ts"
+      ],
+      "@reviewrouter/identity-integration/*": ["./src/*.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "tests/**/*.ts"]
+}

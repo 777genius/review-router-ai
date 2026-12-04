@@ -8,12 +8,14 @@ import { showActionToast } from "../../../../../dashboard-mutations/ui";
 export function CentralSignInButton({
   callbackUrl,
   choice,
+  adoptionIntent,
   brokerHint,
   appearance,
   children,
 }: {
   readonly callbackUrl: string;
-  readonly choice: "existing-bound" | "explicit-new";
+  readonly choice: "existing-bound" | "explicit-new" | "adopt-existing";
+  readonly adoptionIntent?: string;
   readonly brokerHint?: string;
   readonly appearance?: "google";
   readonly children: React.ReactNode;
@@ -44,6 +46,7 @@ export function CentralSignInButton({
         setPending(true);
         const authorization = {
           admission: choice,
+          ...(adoptionIntent === undefined ? {} : { adoptionIntent }),
           ...(brokerHint === undefined ? {} : { kc_idp_hint: brokerHint }),
         };
         void signIn("identity", { callbackUrl }, authorization)

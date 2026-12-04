@@ -13,7 +13,7 @@ import {
 // The joint stage requires every case in the explicitly selected predecessor.
 export function priorActualHostCaseCount(scope: ActualHostScope): number {
   assert.equal(scope, "identity");
-  return 27;
+  return 30;
 }
 
 export const jointBrowserCases = [

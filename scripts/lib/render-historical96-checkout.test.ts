@@ -20,6 +20,7 @@ const reader = vi.mocked(readRenderManagedCheckoutInventory);
 // Preserve old immutable-prefix fixtures through 000124 explicitly.
 // The complete current checkout is exercised separately.
 const centralLifecycleInboxName = "000172_central_identity_lifecycle_inbox";
+const centralOwnerAdoptionName = "000174_central_owner_adoption";
 const withdrawnGitLabMigrations = [
   {
     migrationName: "000171_gitlab_identity_instance_expand",
@@ -38,7 +39,10 @@ const runtimeAuthorityMigrationNames = [
   "000169_review_resolution_repository_lock",
   "000170_installation_runtime_authority",
 ];
-const pauseFull = readRenderManagedCheckoutInventory();
+const adoptionFull = readRenderManagedCheckoutInventory();
+const pauseFull = adoptionFull.filter(
+  (row) => row.migrationName !== centralOwnerAdoptionName,
+);
 const joinedFull = pauseFull.filter(
   (row) => row.migrationName !== "000173_review_scheduling_pause",
 );
@@ -222,20 +226,26 @@ describe("trusted historical96 checkout reader", () => {
     }
   });
 
-  it("validates actual183 pause bytes before returning frozen historical96", () => {
+  it("validates actual184 adoption and frozen183 pause bytes before returning historical96", () => {
+    expect(adoptionFull).toHaveLength(184);
     expect(pauseFull).toHaveLength(183);
-    reader.mockReturnValueOnce(pauseFull);
-    expect(readRenderHistorical96CheckoutInventory()).toEqual(historical);
-    reader.mockReturnValueOnce(
-      pauseFull.map((row) =>
-        row.migrationName === "000173_review_scheduling_pause"
-          ? { ...row, checksum: "0".repeat(64) }
-          : row,
-      ),
-    );
-    expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
-      "render_schema_handoff_rejected:checkout_extension",
-    );
+    for (const [current, migrationName] of [
+      [adoptionFull, centralOwnerAdoptionName],
+      [pauseFull, "000173_review_scheduling_pause"],
+    ] as const) {
+      reader.mockReturnValueOnce(current);
+      expect(readRenderHistorical96CheckoutInventory()).toEqual(historical);
+      reader.mockReturnValueOnce(
+        current.map((row) =>
+          row.migrationName === migrationName
+            ? { ...row, checksum: "0".repeat(64) }
+            : row,
+        ),
+      );
+      expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+        "render_schema_handoff_rejected:checkout_extension",
+      );
+    }
     reader.mockReturnValueOnce(
       pauseFull.filter(
         (row) => row.migrationName !== centralLifecycleInboxName,

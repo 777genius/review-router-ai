@@ -191,7 +191,10 @@ async function holdAction(
       (!matchesInput || matchesInput(input))
     ) {
       captured = true;
-      const response = await route.fetch();
+      // Close the probe connection after its response instead of retaining it.
+      const response = await route.fetch({
+        headers: { ...request.headers(), connection: "close" },
+      });
       expect(response.ok()).toBe(true);
       committed = true;
       await released;

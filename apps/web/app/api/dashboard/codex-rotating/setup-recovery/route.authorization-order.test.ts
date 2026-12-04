@@ -95,6 +95,7 @@ vi.mock(
 );
 
 const prisma = {
+  centralAccountBinding: { findFirst: async () => null },
   userExternalIdentity: {
     findUnique: () =>
       Promise.resolve({

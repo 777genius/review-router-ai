@@ -30,3 +30,4 @@ export {
 } from "@reviewrouter/features-auth";
 export { webAuth } from "./application/auth-deployment";
 export { SignInPage } from "./interface/components/sign-in-page";
+export { readGitHubConnectionCallback } from "./application/github-connection-callback";

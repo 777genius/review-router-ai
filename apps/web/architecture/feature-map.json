@@ -433,6 +433,12 @@
       "kind": "module",
       "target": "src/features/auth/interface/components/auth-sign-in-context.tsx"
     },
+    "app/auth/signin/central-adoption.tsx": {
+      "feature": "auth",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/auth/interface/components/auth/signin/central-adoption.tsx"
+    },
     "app/auth/signin/central-sign-in-button.tsx": {
       "feature": "auth",
       "sub": null,
@@ -1770,6 +1776,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/auth/application/browser-sign-out.ts"
+    },
+    "src/auth/central-adoption-browser.ts": {
+      "feature": "auth",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/auth/application/central-adoption-browser.ts"
     },
     "src/auth/central-auth-configuration.ts": {
       "feature": "auth",
@@ -4418,6 +4430,13 @@
       "target": "src/features/auth/application/central-auth-options.test.ts",
       "testHow": "stem"
     },
+    "src/auth/central-adoption-browser.test.ts": {
+      "feature": "auth",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/auth/application/central-adoption-browser.test.ts",
+      "testHow": "stem"
+    },
     "src/auth/central-session-request.test.ts": {
       "feature": "auth",
       "sub": null,
@@ -5556,6 +5575,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/provider-catalog/ui.ts"
+    },
+    "src/features/auth/application/github-connection-callback.ts": {
+      "feature": "auth",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/auth/application/github-connection-callback.ts"
     },
     "src/features/auth/public.ts": {
       "feature": "auth",

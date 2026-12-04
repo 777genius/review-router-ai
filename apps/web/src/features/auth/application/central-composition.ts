@@ -7,14 +7,21 @@ import type {
   CentralSessionStorePort,
 } from "@reviewrouter/features-auth/central-session";
 import { prepareCentralSessionRuntime } from "@reviewrouter/features-auth/native/central-session-runtime";
+import { readBoundedRequestText } from "../../../platform/http-guards/bounded-request-body";
 import { handleAuthRoute, type AuthRouteContext } from "./auth-route";
 import {
+  centralCallbackUrl,
   centralRequestOriginMatches,
   validateCentralWebAuthConfiguration,
   type CentralWebAuthConfiguration,
 } from "./central-auth-configuration";
 import { createCentralAuthOptions } from "./central-auth-options";
 import { CentralSessionRequest } from "./central-session-request";
+import type { CentralSessionAdoption } from "./central-session-request";
+import {
+  CentralAdoptionBrowser,
+  type CentralAdoptionDependencies,
+} from "./central-adoption-browser";
 import { CentralSignInIntents } from "./central-signin-intents";
 import type { WebAuthComposition, WebAuthSession } from "./composition";
 
@@ -28,12 +35,41 @@ export interface CentralWebAuthDependencies {
   readonly createAuthority: () => CentralSessionAuthorityPort;
   readonly store: CentralSessionStorePort;
   readonly cancelConsent: (sessionId: string) => Promise<void>;
+  readonly adoption?: CentralAdoptionDependencies;
 }
 
 function unavailable(status = 503): Response {
   return Response.json(
     { error: "central_auth_unavailable" },
     { status, headers: { "Cache-Control": "no-store" } },
+  );
+}
+
+async function restartAdoption(
+  request: NextRequest,
+  origin: string,
+): Promise<Response> {
+  let callbackUrl = origin + "/dashboard";
+  try {
+    const form = new URLSearchParams(
+      await readBoundedRequestText(request, 4_096),
+    );
+    if (form.getAll("callbackUrl").length === 1) {
+      const destination = centralCallbackUrl(
+        form.get("callbackUrl") || "/dashboard",
+        origin,
+      );
+      if (destination.length <= 1_024) callbackUrl = destination;
+    }
+  } catch {
+    // An unreadable destination keeps the ordinary sign-in fallback.
+  }
+  const url = new URL("/auth/signin", origin);
+  url.searchParams.set("adoption", "restart");
+  url.searchParams.set("callbackUrl", callbackUrl);
+  return Response.json(
+    { url: url.href },
+    { status: 401, headers: { "Cache-Control": "no-store" } },
   );
 }
 
@@ -84,6 +120,7 @@ export function createCentralWebAuth(
       JSON.stringify({
         configuration,
         authority: dependencies.authorityConfigurationIdentity,
+        adoption: dependencies.adoption?.configuration,
       }),
     )
     .digest("hex");
@@ -95,7 +132,21 @@ export function createCentralWebAuth(
     configuration.maximumIntents,
     configuration.intentMaxAgeSeconds,
   );
-  const ownerFor = (choice: CentralLoginChoice, target: string) =>
+  const adoption =
+    dependencies.adoption === undefined
+      ? undefined
+      : new CentralAdoptionBrowser(
+          configuration.origin,
+          configuration.secret,
+          configuration.sessionCookie,
+          dependencies.adoption,
+          configuration.maximumIntents,
+        );
+  const ownerFor = (
+    choice: CentralLoginChoice,
+    target: string,
+    adoptionIntent?: CentralSessionAdoption,
+  ) =>
     new CentralSessionRequest(
       dependencies.store,
       authority,
@@ -103,6 +154,7 @@ export function createCentralWebAuth(
       target,
       configuration.sessionCookie,
       dependencies.cancelConsent,
+      adoptionIntent,
     );
 
   async function handleRoute(
@@ -114,6 +166,17 @@ export function createCentralWebAuth(
     const signin = nextauth[0] === "signin" && nextauth[1] === "identity";
     if (!centralRequestOriginMatches(request, configuration.origin))
       return unavailable(400);
+    if (nextauth.length === 1 && nextauth[0] === "adoption")
+      return adoption === undefined
+        ? unavailable(404)
+        : adoption.begin(request);
+    if (
+      nextauth.length === 2 &&
+      nextauth[0] === "callback" &&
+      nextauth[1] === "github" &&
+      adoption !== undefined
+    )
+      return adoption.callback(request);
     if (
       (callback || (nextauth[0] === "signin" && nextauth[1] !== undefined)) &&
       nextauth[1] !== "identity"
@@ -131,7 +194,7 @@ export function createCentralWebAuth(
           "error_description",
           "error_uri",
         ]
-      : ["admission", "kc_idp_hint", "callbackUrl"];
+      : ["admission", "adoptionIntent", "kc_idp_hint", "callbackUrl"];
     if (signin || callback) {
       if (request.nextUrl.search.length > 8_192) return unavailable(400);
       for (const key of request.nextUrl.searchParams.keys()) {
@@ -144,7 +207,15 @@ export function createCentralWebAuth(
     }
     const choice =
       request.nextUrl.searchParams.get("admission") ?? "existing-bound";
-    if (signin && choice !== "existing-bound" && choice !== "explicit-new")
+    const expectedAdoption = request.nextUrl.searchParams.get("adoptionIntent");
+    if (
+      signin &&
+      choice !== "existing-bound" &&
+      choice !== "explicit-new" &&
+      choice !== "adopt-existing"
+    )
+      return unavailable(400);
+    if (signin && choice !== "adopt-existing" && expectedAdoption !== null)
       return unavailable(400);
     const hint = request.nextUrl.searchParams.get("kc_idp_hint");
     if (
@@ -155,16 +226,38 @@ export function createCentralWebAuth(
       return unavailable(400);
 
     let intent;
+    let adoptionIntent: CentralSessionAdoption | undefined;
     try {
       intent = callback
         ? intents.take(request.nextUrl.searchParams.get("state") ?? "")
         : undefined;
+      if (
+        (signin && choice === "adopt-existing") ||
+        intent?.adoption !== undefined
+      ) {
+        if (adoption === undefined) return unavailable(400);
+        adoptionIntent = await adoption.admission(
+          request,
+          (signin ? expectedAdoption : intent?.adoption?.intentDigest) ?? "",
+        );
+        if (
+          callback &&
+          (intent?.adoption?.intentDigest !==
+            adoptionIntent.reference.intentDigest ||
+            intent.adoption.browserDigest !==
+              adoptionIntent.reference.browserDigest)
+        )
+          return unavailable(401);
+      }
     } catch {
-      return unavailable(401);
+      return signin && choice === "adopt-existing"
+        ? restartAdoption(request, configuration.origin)
+        : unavailable(401);
     }
     const owner = ownerFor(
       intent?.choice ?? "existing-bound",
       intent?.callbackUrl ?? configuration.origin,
+      adoptionIntent,
     );
     const target = { value: configuration.origin };
     const options = createCentralAuthOptions(
@@ -179,6 +272,7 @@ export function createCentralWebAuth(
       // body, cookies and CSRF token to the public handler without that selector.
       const url = new URL(request.url);
       url.searchParams.delete("admission");
+      url.searchParams.delete("adoptionIntent");
       const forwarded = new NextRequest(new Request(url, request));
       const response = await handleAuthRoute(forwarded, context, options);
       const accepted = !callback || (await owner.accepts(response));
@@ -200,11 +294,22 @@ export function createCentralWebAuth(
         )
           return unavailable(401);
         const state = authorization.searchParams.get("state") ?? "";
-        if (choice !== "existing-bound" && choice !== "explicit-new")
+        if (
+          choice !== "existing-bound" &&
+          choice !== "explicit-new" &&
+          choice !== "adopt-existing"
+        )
           return unavailable(400);
-        intents.register(state, choice, target.value);
+        intents.register(
+          state,
+          choice,
+          target.value,
+          adoptionIntent?.reference,
+        );
       }
       if (!owner.canDeliver()) return unavailable();
+      if (callback && adoptionIntent !== undefined)
+        adoption?.discard(adoptionIntent.reference.intentDigest);
       return response;
     } catch {
       await abandonRequest(owner);
@@ -245,6 +350,7 @@ export function createCentralWebAuth(
       kind: "central",
       provider: "identity",
       brokerHints: configuration.brokerHints,
+      ...(adoption === undefined ? {} : { adoption: true }),
     }),
     handleRoute,
     readSession,

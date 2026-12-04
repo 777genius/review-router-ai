@@ -16,7 +16,10 @@ export interface CentralAdmissionFacts extends CentralAccountReference {
   readonly sessionDeadline: Date;
 }
 
-export type CentralLoginChoice = "existing-bound" | "explicit-new";
+export type CentralLoginChoice =
+  | "existing-bound"
+  | "explicit-new"
+  | "adopt-existing";
 
 export interface CentralUserFacts {
   readonly userId: string;
@@ -43,6 +46,7 @@ export interface CentralClosureReference extends CentralAccountReference {
 
 export type CentralSessionFailureReason =
   | "invalid-input"
+  | "intent-unavailable"
   | "migration-required"
   | "repair-required"
   | "owner-conflict"

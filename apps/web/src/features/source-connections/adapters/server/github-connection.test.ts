@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   oauth: vi.fn(class OAuth {}),
   actor: vi.fn(),
   token: vi.fn(),
+  readSession: vi.fn(),
+  centralAuthorityValid: vi.fn(),
 }));
 vi.mock(
   "@reviewrouter/features-auth/github-connection",
@@ -38,6 +40,9 @@ vi.mock(
   }),
 );
 vi.mock("next-auth/jwt", () => ({ getToken: mocks.token }));
+vi.mock("../../../auth/application/auth-deployment", () => ({
+  webAuth: { readSession: mocks.readSession },
+}));
 
 import { createGitHubConnectionDependencies } from "./github-connection";
 
@@ -47,6 +52,7 @@ const request = new NextRequest(
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.getPrisma.mockReturnValue(mocks.database);
+  mocks.centralAuthorityValid.mockReturnValue(true);
   vi.stubEnv("GITHUB_APP_CLIENT_ID", "TEST-client");
   vi.stubEnv("GITHUB_APP_CLIENT_SECRET", "TEST-client-secret");
   vi.stubEnv("AUTH_SECRET", "TEST-auth-secret");
@@ -116,16 +122,56 @@ describe("GitHub consent dependency configuration", () => {
     const localPrincipal = {
       userId: "TEST-user",
       sessionId,
-      centralBinding: { bindingId: "TEST-binding" },
+      centralBinding: {
+        bindingId: "TEST-binding",
+        bindingRevision: "1",
+        accountRevision: "1",
+        securityEpoch: "1",
+        attachmentGeneration: "1",
+      },
     };
+    const authenticated = {
+      central: {
+        user: { userId: localPrincipal.userId },
+        session: {
+          sessionId,
+          bindingId: "TEST-binding",
+          bindingRevision: 1n,
+          accountRevision: 1n,
+          securityEpoch: 1n,
+          attachmentGeneration: 1n,
+        },
+      },
+      authority: { valid: mocks.centralAuthorityValid },
+    };
+    mocks.readSession.mockResolvedValue(authenticated);
     mocks.actor.mockResolvedValue({
       sourceProvider: null,
       localPrincipal,
     });
-    await expect(dependencies.principals.read()).resolves.toEqual({
+    const actor = await dependencies.principals.read();
+    expect(actor).toEqual({
       userId: "TEST-user",
       sessionId,
+      centralAuthorityValid: expect.any(Function),
     });
+    expect(actor?.centralAuthorityValid?.()).toBe(true);
+    mocks.centralAuthorityValid.mockReturnValue(false);
+    expect(actor?.centralAuthorityValid?.()).toBe(false);
+    await expect(dependencies.principals.read()).resolves.toBeNull();
+    mocks.centralAuthorityValid.mockReturnValue(true);
+    mocks.readSession.mockResolvedValue({
+      ...authenticated,
+      central: {
+        ...authenticated.central,
+        session: {
+          ...authenticated.central.session,
+          sessionId: "c" + "b".repeat(24),
+        },
+      },
+    });
+    await expect(dependencies.principals.read()).resolves.toBeNull();
+    mocks.readSession.mockResolvedValue(authenticated);
     for (const invalid of [
       null,
       "c" + "a".repeat(23),
