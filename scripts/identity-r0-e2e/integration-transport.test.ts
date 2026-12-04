@@ -15,7 +15,10 @@ import { createIdentitySessionAuthority } from "@reviewrouter/features-auth/iden
 import { createIdentityLifecycleAuthority } from "@reviewrouter/features-auth/identity/lifecycle";
 import { createIdentityClosureAuthority } from "@reviewrouter/features-auth/identity/closure";
 import { IdentityLifecycleDelivery } from "@reviewrouter/features-auth/identity/delivery";
-import type { CentralSessionFacts } from "@reviewrouter/features-auth/central-session";
+import {
+  CentralClosureFailure,
+  type CentralSessionFacts,
+} from "@reviewrouter/features-auth/central-session";
 
 const scope = {
   authorityId: "integration",
@@ -33,7 +36,18 @@ const terminalCredential = {
 };
 const at = (ms: number) => timestampFromDate(new Date(ms));
 
-async function fixture() {
+async function fixture(closurePage?: {
+  readonly participants: readonly {
+    readonly account: {
+      readonly accountId: string;
+      readonly authorityIncarnation: string;
+    };
+    readonly closureRevision: bigint;
+    readonly participantGeneration: bigint;
+    readonly manifestVersion: number;
+  }[];
+  readonly nextAfterAccountId: string;
+}) {
   let denied = false;
   let held = false;
   let heldGrant = false;
@@ -104,19 +118,22 @@ async function fixture() {
             "Bearer fixture-terminal-token",
           );
           assert.equal(request.limit, 16);
-          return {
-            participants: [
-              {
-                account: {
-                  accountId,
-                  authorityIncarnation: scope.authorityIncarnation,
+          return (
+            closurePage ?? {
+              participants: [
+                {
+                  account: {
+                    accountId,
+                    authorityIncarnation: scope.authorityIncarnation,
+                  },
+                  closureRevision: 4n,
+                  participantGeneration: 1n,
+                  manifestVersion: 1,
                 },
-                closureRevision: 4n,
-                participantGeneration: 1n,
-                manifestVersion: 1,
-              },
-            ],
-          };
+              ],
+              nextAfterAccountId: "",
+            }
+          );
         },
         reportClosure(request, context) {
           assert.equal(
@@ -275,6 +292,77 @@ test("real session adapter refreshes before SQL, coalesces refresh and preserves
   } finally {
     await authority.close();
     await peer.close();
+  }
+});
+
+test("closure transport rejects unordered pages and cursors that do not match a full page", async () => {
+  const unordered = await fixture({
+    participants: [
+      {
+        account: {
+          accountId: "019abcde-0000-7000-8000-000000000002",
+          authorityIncarnation: scope.authorityIncarnation,
+        },
+        closureRevision: 4n,
+        participantGeneration: 1n,
+        manifestVersion: 1,
+      },
+      {
+        account: {
+          accountId: "019abcde-0000-7000-8000-000000000001",
+          authorityIncarnation: scope.authorityIncarnation,
+        },
+        closureRevision: 4n,
+        participantGeneration: 1n,
+        manifestVersion: 1,
+      },
+    ],
+    nextAfterAccountId: "",
+  });
+  const authority = createIdentityClosureAuthority({
+    ...unordered.config,
+    terminalCredential,
+  });
+  try {
+    await assert.rejects(
+      authority.listPending("", new AbortController().signal),
+      (error: unknown) =>
+        error instanceof CentralClosureFailure &&
+        error.reason === "invalid-evidence",
+    );
+  } finally {
+    await authority.close();
+    await unordered.close();
+  }
+
+  const invalidCursor = await fixture({
+    participants: [
+      {
+        account: {
+          accountId: "019abcde-0000-7000-8000-000000000001",
+          authorityIncarnation: scope.authorityIncarnation,
+        },
+        closureRevision: 4n,
+        participantGeneration: 1n,
+        manifestVersion: 1,
+      },
+    ],
+    nextAfterAccountId: "019abcde-0000-7000-8000-000000000001",
+  });
+  const cursorAuthority = createIdentityClosureAuthority({
+    ...invalidCursor.config,
+    terminalCredential,
+  });
+  try {
+    await assert.rejects(
+      cursorAuthority.listPending("", new AbortController().signal),
+      (error: unknown) =>
+        error instanceof CentralClosureFailure &&
+        error.reason === "invalid-evidence",
+    );
+  } finally {
+    await cursorAuthority.close();
+    await invalidCursor.close();
   }
 });
 
