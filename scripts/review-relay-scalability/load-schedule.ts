@@ -96,7 +96,8 @@ export function createLoadSchedule(
   };
 }
 
-/** A p95 lag bound alone can hide high-load offers made after recovery starts. */
+/** A p95 lag bound can hide offers outside any phase. Completion/drain may
+ * continue later; only actual offers must stay within the scheduled interval. */
 export function offersWithinPhase(
   rows: readonly { phase: string; offeredAt: number }[],
   phase: LoadPhase,

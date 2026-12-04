@@ -5,6 +5,7 @@ import {
   readdir,
   readlink,
   realpath,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
@@ -45,8 +46,30 @@ async function reportDestination(file: string, depth = 0): Promise<string> {
     path.basename(file),
   );
 }
+async function reportTarget(file: string) {
+  const [destination, identity] = await Promise.all([
+    reportDestination(file),
+    stat(file, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return null;
+    }),
+  ]);
+  return { destination, identity };
+}
+function sameReport(
+  left: Awaited<ReturnType<typeof reportTarget>>,
+  right: Awaited<ReturnType<typeof reportTarget>>,
+) {
+  return (
+    left.destination === right.destination ||
+    (left.identity !== null &&
+      right.identity !== null &&
+      left.identity.dev === right.identity.dev &&
+      left.identity.ino === right.identity.ino)
+  );
+}
 try {
-  const destination = await reportDestination(output);
+  const target = await reportTarget(output);
   const rawDestination = await reportDestination(rawRoot);
   const rawCases = (
     await readdir(rawRoot).catch((error: NodeJS.ErrnoException) => {
@@ -57,14 +80,35 @@ try {
   let conflicts =
     (path.dirname(output) === rawRoot &&
       caseReportName.test(path.basename(output))) ||
-    (path.dirname(destination) === rawDestination &&
-      caseReportName.test(path.basename(destination)));
+    (path.dirname(target.destination) === rawDestination &&
+      caseReportName.test(path.basename(target.destination)));
   for (const file of rawCases)
-    conflicts ||=
-      destination === (await reportDestination(path.join(rawRoot, file)));
+    conflicts ||= sameReport(
+      target,
+      await reportTarget(path.join(rawRoot, file)),
+    );
   if (conflicts) {
     console.error("relay_load_status_conflicts_with_case_report");
     process.exit(1);
+  }
+  const batchBaseline = process.env.REVIEW_ROUTER_RELAY_BASELINE_REPORT;
+  const singleBaseline = process.env.REVIEW_ROUTER_RELAY_SINGLE_REPORT;
+  const inputs =
+    batchBaseline === undefined
+      ? singleBaseline === undefined
+        ? []
+        : [singleBaseline]
+      : [
+          batchBaseline,
+          singleBaseline ??
+            path.join(path.dirname(batchBaseline), "short-1.json"),
+        ];
+  // Preserve configured inputs even when setup fails before they can be read.
+  for (const file of inputs) {
+    if (sameReport(target, await reportTarget(path.resolve(file)))) {
+      console.error("relay_load_status_conflicts_with_baseline_report");
+      process.exit(1);
+    }
   }
 } catch {
   console.error("relay_load_status_path_unavailable");

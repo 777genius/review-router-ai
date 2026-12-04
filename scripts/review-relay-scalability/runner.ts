@@ -116,6 +116,7 @@ const sourceFiles = [
   "scripts/review-relay-scalability/native-accounting.ts",
   "scripts/review-relay-scalability/worker-diagnostics.ts",
   "scripts/review-relay-scalability/phase-observation.ts",
+  "scripts/review-relay-scalability/case-settlement.ts",
   "scripts/review-relay-scalability/scalability.e2e.test.ts",
   "scripts/review-relay-scalability/runner.ts",
   "scripts/review-relay-scalability/run.ts",
@@ -824,10 +825,13 @@ export async function runScalabilityCase(
       workerDrainFailure = summarizeWorkerError(error);
     }
     clearInterval(sampler);
+    const endedAt = performance.now();
+    const measuredEndedAt = new Date().toISOString();
+    const capacity = f.fixture.routes.accountGatewayRelay!.capacity.snapshot();
+    // Diagnostic I/O may finish later; it must not extend the workload interval
+    // or add resource slot time after the completion/drain cutoff.
     await samplePass;
     await hostSamplePass;
-    const endedAt = performance.now();
-    const capacity = f.fixture.routes.accountGatewayRelay!.capacity.snapshot();
     const observed = await readRows(f, allResults);
     const measuredIndices = new Set(results.map((row) => row.index));
     const rows = observed.rows
@@ -943,6 +947,14 @@ export async function runScalabilityCase(
       mode === "overload"
         ? offersWithinPhase(rows, schedule!.phases[0]!, offeredAt)
         : null;
+    const recoveryOffersWithinPhase =
+      mode === "overload"
+        ? offersWithinPhase(rows, schedule!.phases[1]!, offeredAt)
+        : null;
+    const steadyOffersWithinPhase =
+      mode === "steady"
+        ? offersWithinPhase(rows, schedule!.phases[0]!, offeredAt)
+        : null;
     const backlogAtRecovery =
       mode === "overload"
         ? rows.filter(
@@ -1020,7 +1032,7 @@ export async function runScalabilityCase(
       slowFirstRequestMs: profile === "slow" ? slowFirstRequestMs : null,
       arrivalIntervalMs: mode === "burst" ? arrivalIntervalMs : null,
       measuredStartedAt,
-      measuredEndedAt: new Date().toISOString(),
+      measuredEndedAt,
       wallElapsedMs: elapsedMs,
       warmup: schedule
         ? { ...schedule.warmup, completed: schedule.warmupArrivals.length }
@@ -1109,9 +1121,11 @@ export async function runScalabilityCase(
         actionLaunchToPublicationLimitMs,
         actionLaunchToPublicationLatencyMet,
         steadyRateFloor,
+        steadyOffersWithinPhase,
         laboratorySustainedRateQualified:
           mode === "steady" &&
           resourceCostsAvailable &&
+          steadyOffersWithinPhase === true &&
           ordinaryLatencyMet &&
           actionLaunchToPublicationLatencyMet &&
           elapsedMs >= 3_600_000 &&
@@ -1130,6 +1144,7 @@ export async function runScalabilityCase(
           mode === "overload" &&
           resourceCostsAvailable &&
           overloadOffersWithinPhase === true &&
+          recoveryOffersWithinPhase === true &&
           // Global p95 can hide delayed offers within either finite phase.
           ["overload", "recovery"].every((phase) => {
             const lag = distribution(
@@ -1144,6 +1159,7 @@ export async function runScalabilityCase(
           observedDrainMs <= estimatedDrainMs * 1.5 + 2 * workerTickMs,
         productionQueueWaitP95Ms: null,
         overloadOffersWithinPhase,
+        recoveryOffersWithinPhase,
         productionQueueReason:
           "Actions start directly; pre-workflow ReviewRequestedIntent scheduling and GitHub runner queue are outside this fixture.",
       },

@@ -188,6 +188,7 @@ type HostSample = {
 };
 type HostInputs = {
   now: () => number;
+  cadenceNow: () => number;
   cpus: () => ReadonlyArray<Pick<CpuInfo, "times">>;
   cpuUsage: () => NodeJS.CpuUsage;
   readMeminfo: () => Promise<string>;
@@ -202,6 +203,7 @@ function validCounter(value: number) {
 export function createHostObservation(
   inputs: HostInputs = {
     now: () => performance.now(),
+    cadenceNow: () => Number(process.hrtime.bigint()) / 1_000_000,
     cpus,
     cpuUsage: () => process.cpuUsage(),
     readMeminfo: () => readFile("/proc/meminfo", "utf8"),
@@ -212,7 +214,10 @@ export function createHostObservation(
   const samples: HostSample[] = [];
   let attempts = 0,
     droppedSamples = 0;
-  let lastAttemptAt: number | null = null;
+  let lastCadenceAt: number | null = null;
+  const cadenceErrors: Partial<
+    Record<"clock_unavailable" | "clock_invalid" | "clock_reversed", number>
+  > = {};
   let previous: {
     atMs: number | null;
     cpus: CpuCounters[] | null;
@@ -319,6 +324,35 @@ export function createHostObservation(
   return {
     sample(): Promise<void> {
       if (running) return pass;
+      // Sampling cadence is independent of the diagnostic timestamp. A failed
+      // observation clock must not turn the 100 ms harness tick into sampling.
+      let cadenceAt: number;
+      try {
+        cadenceAt = inputs.cadenceNow();
+      } catch {
+        cadenceErrors.clock_unavailable =
+          (cadenceErrors.clock_unavailable ?? 0) + 1;
+        return pass;
+      }
+      if (!Number.isFinite(cadenceAt) || cadenceAt < 0) {
+        cadenceErrors.clock_invalid = (cadenceErrors.clock_invalid ?? 0) + 1;
+        return pass;
+      }
+      if (lastCadenceAt !== null && cadenceAt < lastCadenceAt) {
+        cadenceErrors.clock_reversed = (cadenceErrors.clock_reversed ?? 0) + 1;
+        return pass;
+      }
+      if (
+        lastCadenceAt !== null &&
+        cadenceAt - lastCadenceAt < hostSampleIntervalMs
+      )
+        return pass;
+      lastCadenceAt = cadenceAt;
+      attempts++;
+      if (samples.length >= hostSampleLimit) {
+        droppedSamples++;
+        return pass;
+      }
       const errors: HostObservationError[] = [];
       let atMs: number | null = null;
       try {
@@ -327,19 +361,6 @@ export function createHostObservation(
         else errors.push("clock_invalid");
       } catch {
         errors.push("clock_unavailable");
-      }
-      if (
-        atMs !== null &&
-        lastAttemptAt !== null &&
-        atMs >= lastAttemptAt &&
-        atMs - lastAttemptAt < hostSampleIntervalMs
-      )
-        return pass;
-      lastAttemptAt = atMs;
-      attempts++;
-      if (samples.length >= hostSampleLimit) {
-        droppedSamples++;
-        return pass;
       }
       running = true;
       pass = capture(atMs, errors)
@@ -367,6 +388,7 @@ export function createHostObservation(
         sampleLimit: hostSampleLimit,
         attempts,
         droppedSamples,
+        cadenceErrors: { ...cadenceErrors },
         samples: structuredClone(samples),
         boundary:
           "Host CPU includes unrelated processes. Parent CPU excludes Action children. HTTP phase timings alone do not measure database pool wait. Times are process-monotonic; the first CPU sample establishes a baseline.",

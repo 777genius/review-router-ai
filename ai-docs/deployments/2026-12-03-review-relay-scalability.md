@@ -5,7 +5,7 @@
 - Affected deployment targets: API and worker; the disposable laboratory tools are not production activation steps.
 - Historical tooling reference: `31e1d27409d006db76ff0bbf78514bb807a739b1`; the later publication correction has a separate source boundary in [PR #1056](https://github.com/777genius/review-router-ai/pull/1056).
 - Dependencies: ordinary coordinated server release through the existing release process; no new migration or Action activation.
-- Qualification snapshot: `2026-12-04 03:32 UTC`; this is evidence time, not a release or deployment receipt.
+- Qualification snapshot: `2026-12-04 04:30 UTC`; this is evidence time, not a release or deployment receipt.
 
 ## Environment status
 
@@ -86,6 +86,18 @@ reconciliation of a committed begin after its response is lost, with one SCM
 mutation and unchanged durable attempt/deadlines. Its owner strict typecheck and
 lint passed. These are patch-level unit/static checks, not a new PG/Native/load run.
 
+Clean `126be82064337b214b32df5b50a5da0c215e5e2e` subsequently passed three selected
+real PG17.12 publication cases (eight unselected) and ordinary compiled Action 1/6
+plus parallel 1. The eight originals produced eight publications, 63 model entries,
+nine preparations and nine close ACKs; worker health passed and every physical
+relay current/Native residue was zero. All 24 source digests matched immutable
+126 blobs. The parallel authorization remained active; physical drain is not
+claimed as terminalization of that authorization. Reduced 50 ms delays make this
+functional evidence, not capacity. A preceding cold-copy ENOSPC happened before
+PG/tests started; its partial copy was removed and the separate resumed batch
+completed with exit 0 and confirmed PG shutdown. Later fixture corrections require
+their own source-bound qualification.
+
 Completed artifacts: [continuation summary](evidence/2026-12-03-review-relay-scalability-continuation.json),
 [exact manifest](evidence/2026-12-03-review-relay-scalability-continuation-manifest.json),
 and [allowlisted JSON archive](evidence/2026-12-03-review-relay-scalability-continuation-reports.tar.gz).
@@ -147,9 +159,17 @@ terminal receipts block remaining phases; completed negative cases remain record
 Job timeout is 210 minutes against 197.8 minutes of case deadlines, allowing 12.2
 minutes for setup/overhead. Queued, skipped and absent reports are not PASS.
 
-A valid direct-Action hour can set only `laboratorySustainedRateQualified`: complete
-interval/cohort/drain, the offered-rate floor, and measured Action-launch publication
-p95 within 1.5 times its matching single reference. App-first queue wait and
+A valid direct-Action hour can set only `laboratorySustainedRateQualified`: every
+actual offer must fall within the declared hour, and the full cohort must complete
+and drain. Completed reviews per second, measured through the end of workload
+drain, must meet `steadyRateFloor`; meeting the planned offered rate alone is
+insufficient. That floor allows the existing ordinary-latency limit, measured
+runner-preparation p99 and two worker ticks beyond the hour. Both first-model-entry
+to publication and Action-launch to publication p95 must stay within 1.5 times
+their matching single references, and scheduling-lag p95 must stay within two
+200 ms worker ticks. Offers inside the hour may finish during drain. Overload and
+recovery offers must each stay within their own declared phase, independently of
+their per-phase p95 lag gates. App-first queue wait and
 post-admission end-to-end remain null/unmeasured; `sustainedRateQualified` and
 `planSteadyQualified` stay false. Production inflow, runner queue, subscription quota,
 DB pool-wait durations and real provider headroom remain outside these measurements.
@@ -157,8 +177,11 @@ DB pool-wait durations and real provider headroom remain outside these measureme
 ## Conditional B decision and retained failures
 
 Current evidence does not isolate B's causal trigger. The exact38 CI baseline
-establishes sustained relay pressure: 1251 relay 503s, arrival lag p95 7.985 ms,
-Native service p95 2008.591 ms, 63 preparations/ACKs and full drain. However,
+records 1251 relay 503s, arrival lag p95 7.985 ms, Native service p95 2008.591 ms,
+63 preparations/ACKs and full drain. Its capacity counters record 1,326,665.270
+in-flight slot-ms over 248,502.945 ms: mean occupancy is 5.339 of six slots
+(88.98%). This is aggregate occupancy over 248.503 seconds, not refusal duration
+or proof of continuous saturation. However,
 launch-to-first-Native delay already grows before the first observed 503. SQL and
 authorization inside occupied relay slots, and child Action CPU scheduling, are
 not separated by those reports. Neither low generator lag nor sampled lock-waiter

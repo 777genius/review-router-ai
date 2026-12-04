@@ -64,9 +64,11 @@ CI capacity на clean `38b1fa2c3512e3d37dc70a715786c4cd74acb2d5` заверши
 ordinary/parallel/slow matrix прошли 1/6/16/32, case 64 не прошёл; PASS режима
 accounting сохраняет отрицательные исходы и не означает zero-loss capacity.
 Strict baseline дал **62 completed, 1 failed-known, 1 confirmed predispatch
-rejection** из 64 при healthy worker и полном drain. Его 1251 relay 503,
-arrival lag p95 7.985 ms и Native service p95 2008.591 ms устанавливают длительное
-локальное давление, но не изолируют первый ограничитель. Час steady и overload
+rejection** из 64 при healthy worker и полном drain. Записаны 1251 relay 503,
+arrival lag p95 7.985 ms и Native service p95 2008.591 ms. Из capacity-счётчиков
+средняя занятость inFlight равна 1 326 665.270 slot-ms / 248 502.945 ms =
+5.339 из 6 slots (88.98%). Это агрегат по 248.503 s, не длительность отказов
+и не доказательство непрерывного насыщения или первого ограничителя. Час steady и overload
 **не запускались**: штатный gate отверг baseline. [Точный CI run](https://github.com/777genius/review-router-ai/actions/runs/47238413646)
 содержит 22 исходных JSON в capacity artifact `15805403700`; SHA256 ZIP —
 `0fd91ef02e0f4e1192118ae24812b4bc70a0a3052649900e51f9fb9d2875fbe6`.
@@ -90,14 +92,24 @@ case, общий для warm-up и final drain; production retry/deadlines не 
 историческую причину; новая регрессия проверяет сам подтверждённый путь кода.
 Capacity acceptance остаётся **unqualified**; обязательные gates ещё не завершены.
 
+На clean `126be82064337b214b32df5b50a5da0c215e5e2e` завершены три выбранных
+publication PG17.12 cases (8 других не запускались) и ordinary Action 1/6 плюс
+parallel 1. Все 8 originals завершены с 8 публикациями, 63 model entries,
+9 preparations и 9 ACK; worker healthy, physical currents и Native residues — 0.
+Все 24 source digests совпали с immutable Git blobs. Это функциональный прогон
+с задержкой 50 ms, не capacity; retained active authorization в parallel case
+не переименовывается в terminal authorization. Первый setup остановился на
+нехватке диска до запуска БД/тестов; отдельное продолжение завершилось exit 0
+и штатным shutdown PG. Следующие fixture corrections имеют свою source boundary.
+
 Положительный direct-Action час может установить только
 `laboratorySustainedRateQualified`: полный интервал/cohort/drain, скорость и
 Action-launch→publication p95 ≤1.5× matching single baseline. App-first queue wait,
 post-admission end-to-end и production/provider quota/headroom не измерены;
 `sustainedRateQualified` и `planSteadyQualified` остаются false.
 
-**Причинный trigger B пока не изолирован.** CI доказал длительное заполнение
-relay, но launch→first Native растёт ещё до первого наблюдаемого 503. Работа
+**Причинный trigger B пока не изолирован.** CI показал среднюю занятость
+relay 88.98%, но launch→first Native растёт ещё до первого наблюдаемого 503. Работа
 авторизации/SQL внутри уже занятого relay slot и CPU дочерних Action не разделены
 в том отчёте; малый scheduling lag и число DB lock waiters этого не доказывают.
 Нужны реальные arrivals и продолжительное relay-first saturation/starvation при

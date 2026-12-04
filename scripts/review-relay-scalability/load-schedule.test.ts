@@ -127,3 +127,43 @@ it("rejects overload offers in recovery even when phase p95 lag passes", () => {
     ),
   ).toBe(false);
 });
+
+it.each(["steady", "recovery"] as const)(
+  "requires every %s offer inside its phase even when p95 lag passes, while allowing later drain",
+  (name) => {
+    const schedule = createLoadSchedule(
+      name === "steady" ? "steady" : "overload",
+      0.5,
+    );
+    const phase = schedule.phases.find((row) => row.name === name)!;
+    const start = 1000;
+    const phaseEnd = start + phase.startsAtMs + phase.durationMs;
+    const rows = schedule.measuredArrivals
+      .filter((row) => row.phase === name)
+      .map((row) => ({
+        phase: row.phase,
+        scheduledAt: start + row.offsetMs,
+        offeredAt: start + row.offsetMs,
+        publishedAt: phaseEnd + 10_000,
+        endedAt: phaseEnd + 10_100,
+      }));
+    expect(offersWithinPhase(rows, phase, start)).toBe(true);
+    const late = rows.map((row, index) =>
+      index === rows.length - 1 ? { ...row, offeredAt: phaseEnd } : row,
+    );
+    expect(
+      distribution(late.map((row) => row.offeredAt - row.scheduledAt)).p95,
+    ).toBe(0);
+    expect(offersWithinPhase(late, phase, start)).toBe(false);
+    expect(
+      offersWithinPhase(
+        [
+          { ...rows[0]!, offeredAt: start + phase.startsAtMs - 1 },
+          ...rows.slice(1),
+        ],
+        phase,
+        start,
+      ),
+    ).toBe(false);
+  },
+);

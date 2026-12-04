@@ -1,5 +1,11 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
 import { nativeGateway } from "./gateway-paired-fixture";
+
+vi.mock("node:timers/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:timers/promises")>();
+  return { ...actual, setTimeout: vi.fn(actual.setTimeout) };
+});
 
 async function prepared(options: Parameters<typeof nativeGateway>[0]) {
   const native = await nativeGateway(options);
@@ -65,15 +71,25 @@ async function prepared(options: Parameters<typeof nativeGateway>[0]) {
 
 describe("paired native fixture lifecycle", () => {
   it("retains distinct admission-time response IDs when requests finish out of order", async () => {
-    const f = await prepared({ slowFirstRequestMs: 100, requestDelayMs: 1 });
+    const f = await prepared({ slowFirstRequestMs: 1, requestDelayMs: 1 });
+    let releaseFirst!: () => void;
+    const firstCompletion = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    // Hold the first admitted request until the second has actually completed.
+    vi.mocked(delay).mockReturnValueOnce(firstCompletion);
     try {
       const first = await f.request("request-1");
       const second = await f.request("request-2");
       expect(await second.text()).toContain('"id":"response-2"');
-      expect(await first.text()).toContain('"id":"response-1"');
+      expect(f.native.requests.get("request-1")?.completed).toBe(false);
       expect(f.native.maxActive).toBe(2);
+      releaseFirst();
+      expect(await first.text()).toContain('"id":"response-1"');
     } finally {
+      releaseFirst();
       await f.native.close();
+      vi.mocked(delay).mockReset();
     }
   });
 

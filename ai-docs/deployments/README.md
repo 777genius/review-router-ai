@@ -27,8 +27,11 @@ fixed separately; safe recovery-error and HTTP/host phase observation address
 remaining diagnostic gaps. The publication SQL predicate and pre-effect begin
 error handling are corrected separately, with the existing three-attempt limit
 and durable attempt/deadline identities retained. The old four-file equivalence
-does not attest these two publication files. Capacity remains unqualified and required gates are
-incomplete. Sustained relay pressure is observed, but its first-limiter boundary
+does not attest these two publication files. Clean `126be820` passed three selected
+publication PG cases and three reduced compiled-Action cases: eight originals,
+eight publications and nine close ACKs; these are functional evidence only.
+Capacity remains unqualified and required gates are incomplete. Mean relay slot
+occupancy of 88.98% is measured in exact38 CI, but its first-limiter boundary
 has not yet established the conditional Stage B trigger.
 API/worker staging and production rollout remain pending. The report preserves
 historical failures and links the source-bound evidence archive.

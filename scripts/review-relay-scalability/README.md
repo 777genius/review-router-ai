@@ -97,6 +97,13 @@ status file. Its case deadlines match the CI adapter (70 minutes steady,
 cannot qualify an incomplete report or establish a clean drain. Normal runs
 retain the existing 240-second timeout for each Action.
 
+The Vitest adapter starts a case only after the previous callback and its cleanup
+have settled. A timeout or cancellation prevents later cases from starting;
+teardown awaits the original callback within the existing hook timeout. A failed
+timeout does not certify drain. Before writing any status receipt, the CLI rejects
+paths that alias a case report or a configured batch/single baseline, including
+the effective default single baseline, symbolic links and existing hard links.
+
 Short CI plumbing smoke has overlapping arrivals one second apart:
 
 ```sh
@@ -156,6 +163,12 @@ after warm-up, five minutes at 2x and 15 minutes plus 400 ms at 0.5x, preserving
 the same relay and original work. Long modes use the ordinary 2-second profile,
 bound the schedule to 4,096 originals and do not compress time. A batch rate is
 a measured lower bound, not a maximum sustainable rate.
+
+Every actual steady offer must fall inside the measured hour; its completion may
+occur during final drain. Completed reviews per second over the interval through
+workload drain must meet the recorded `steadyRateFloor`, which includes the
+ordinary latency, observed preparation and worker-tick drain allowance. Each
+overload and recovery offer must likewise fall inside its own phase.
 
 The overload gate checks generator lag separately for the high-arrival and
 recovery phases; each p95 must remain within two 200 ms worker ticks. Inspect

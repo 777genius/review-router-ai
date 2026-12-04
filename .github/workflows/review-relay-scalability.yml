@@ -128,6 +128,8 @@ jobs:
             apps/api/src/review-run-gateway-close-diagnostic.test.ts \
             apps/api/src/review-run-gateway-byte-limits.test.ts \
             scripts/review-relay-scalability/load-schedule.test.ts \
+            scripts/review-relay-scalability/case-settlement.test.ts \
+            scripts/review-relay-scalability/run-safety.test.ts \
             scripts/review-relay-scalability/github-fixture.test.ts \
             scripts/review-relay-scalability/native-accounting.test.ts \
             scripts/review-relay-scalability/worker-diagnostics.test.ts \

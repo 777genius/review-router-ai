@@ -240,6 +240,7 @@ function hostFixture() {
   };
   const inputs = {
     now: () => state.now,
+    cadenceNow: () => state.now,
     cpus: () => state.cpus,
     cpuUsage: () => state.processCpu,
     readMeminfo: async () => state.meminfo,
@@ -249,6 +250,87 @@ function hostFixture() {
 }
 
 describe("bounded host observation", () => {
+  it.each(["throws", "invalid", "backwards"] as const)(
+    "keeps the five-second cadence when the diagnostic clock %s",
+    async (failure) => {
+      const { state, inputs } = hostFixture();
+      inputs.now = () => {
+        if (failure === "throws") throw new Error("private-marker");
+        return failure === "invalid" ? NaN : 10_000 - state.now;
+      };
+      const capacity = createReviewRunGatewayCapacity(() => state.now);
+      let capacityReads = 0;
+      const observer = createHostObservation(inputs, () => {
+        capacityReads++;
+        return capacity.snapshot();
+      });
+      await observer.sample();
+      for (let tick = 1; tick < 50; tick++) {
+        state.now = tick * 100;
+        await observer.sample();
+      }
+      expect(observer.snapshot()).toMatchObject({
+        attempts: 1,
+        droppedSamples: 0,
+      });
+      expect(observer.snapshot().samples).toHaveLength(1);
+      expect(capacityReads).toBe(1);
+      state.now = 5_000;
+      await observer.sample();
+      const report = observer.snapshot();
+      expect(report).toMatchObject({
+        attempts: 2,
+        droppedSamples: 0,
+        sampleLimit: 900,
+        cadenceErrors: {},
+      });
+      expect(report.samples).toHaveLength(2);
+      expect(capacityReads).toBe(2);
+      expect(report.samples[1]!.errors).toContain(
+        failure === "throws"
+          ? "clock_unavailable"
+          : failure === "invalid"
+            ? "clock_invalid"
+            : "interval_invalid",
+      );
+      expect(JSON.stringify(report)).not.toContain("private-marker");
+    },
+  );
+
+  it("skips failed or reversed cadence-clock readings without consuming sample capacity", async () => {
+    const { state, inputs } = hostFixture();
+    inputs.cadenceNow = () => {
+      throw new Error("private-marker");
+    };
+    const observer = createHostObservation(inputs);
+    for (let tick = 0; tick < 50; tick++) await observer.sample();
+    inputs.cadenceNow = () => NaN;
+    await observer.sample();
+    expect(observer.snapshot()).toMatchObject({
+      attempts: 0,
+      droppedSamples: 0,
+      samples: [],
+      cadenceErrors: { clock_unavailable: 50, clock_invalid: 1 },
+    });
+    inputs.cadenceNow = () => state.now;
+    state.now = 100;
+    await observer.sample();
+    state.now = 50;
+    await observer.sample();
+    expect(observer.snapshot()).toMatchObject({
+      attempts: 1,
+      cadenceErrors: {
+        clock_unavailable: 50,
+        clock_invalid: 1,
+        clock_reversed: 1,
+      },
+    });
+    state.now = 5_100;
+    await observer.sample();
+    expect(observer.snapshot().samples).toHaveLength(2);
+    expect(JSON.stringify(observer.snapshot())).not.toContain("private-marker");
+  });
+
   it("samples every five seconds and separates host CPU from parent CPU deltas", async () => {
     const { state, inputs } = hostFixture();
     const observer = createHostObservation(inputs);
