@@ -164,7 +164,7 @@ this table does not authorize a live selection.
 | `IDENTITY_LOCAL_SESSION_MAX_AGE_MS` | Local session ceiling in milliseconds |
 | `IDENTITY_MAXIMUM_LIVE_SESSIONS` | Bounded process-owned proof capacity, at most 10,000 |
 | `IDENTITY_ADOPTION_INTENT_MAX_AGE_SECONDS` | Operator-approved browser intent lifetime, 1–300 seconds |
-| `IDENTITY_ADOPTION_NATIVE_PROOF_MAX_AGE_SECONDS` | Operator-approved native GitHub proof lifetime; positive and no greater than intent lifetime |
+| `IDENTITY_ADOPTION_NATIVE_PROOF_MAX_AGE_SECONDS` | Operator-approved native GitHub proof lifetime, 1–120 seconds and no greater than intent lifetime |
 | `GITHUB_APP_CLIENT_ID` / `GITHUB_APP_CLIENT_SECRET` / `GITHUB_APP_SLUG` | Existing GitHub App OAuth credentials and exact registered slug for direct adoption proof only; no App installation or permission change |
 
 The central human callback is exactly
@@ -229,30 +229,18 @@ Historical GitLab identities must never be assigned to an inferred instance.
 
 ## Supported Identity contracts release status
 
-The Identity package-preparation PR [#21](https://github.com/agent-teams-ai/identity/pull/21)
-is merged at `990e2d184050a2a1cd3a1a8a8ee2f101ecc35bb5`. The existing release
-runbook requires the one-time `0.0.0` bootstrap before the supported version
-bump.
+The public package source is prepared on protected Identity main:
 
-The separate version-bump PR [#23](https://github.com/agent-teams-ai/identity/pull/23)
-was merged prematurely and is being corrected by
-[Identity #24](https://github.com/agent-teams-ai/identity/pull/24). Do not tag,
-publish or pin `0.1.0` from the premature state. After #24 restores the
-bootstrap manifest and its exact main checks pass, the operator must:
+- Identity PR [#21](https://github.com/agent-teams-ai/identity/pull/21) prepared the public package.
+- Identity PR [#23](https://github.com/agent-teams-ai/identity/pull/23) merged the supported `0.1.0` source at `6727046d621e409317a2a488fbe29d32684840a3`.
+- Identity PR [#24](https://github.com/agent-teams-ai/identity/pull/24) corrected exact-main CI evidence selection for bootstrap/release and made the PostgreSQL recovery workflow run on protected-main pushes.
+- Identity PR [#28](https://github.com/agent-teams-ai/identity/pull/28) merged at `be4bcf9ae126a3a853c2e1de293ec9f8e559f065`; it installs the pinned Go 1.27.4, `protoc-gen-go` 1.36.12 and `protoc-gen-connect-go` 1.21.1 required by both publication workflows. Its exact-head Identity CI, GetTok conformance and repository-admission checks passed.
 
-1. Bootstrap `0.0.0` from the exact protected-main commit, verify registry
-   integrity and deprecation, then revoke/remove the temporary token.
-2. Configure npm Trusted Publishing and the protected release-tag environment.
-3. Re-open the prepared `0.1.0` version/changelog change as a separate reviewed
-   PR after bootstrap succeeds.
-4. Merge that version bump after exact-head CI, then tag and publish
-   `identity-contracts-v0.1.0` through the existing OIDC release workflow.
-5. Verify the downloaded registry archive, `dist.integrity`, signatures and
-   provenance before ReviewRouter adopts it.
+The earlier one-time bootstrap run `47425311350` failed during `pnpm contracts:check` because the bootstrap workflow had not installed `protoc-gen-go`. It failed before packing, registry reconciliation or publication. The workflow correction is now merged, but a new owner-dispatched bootstrap attempt is still required on the current protected-main commit with the bounded temporary npm token and exact creation/expiry timestamps. This task does not dispatch that owner-controlled publication workflow or handle the token.
 
-No supported npm version, registry integrity or provenance is currently
-confirmed. The ReviewRouter R6 dependency and final qualification remain
-pending this operator-owned sequence.
+After successful bootstrap and deprecation of the unsupported `0.0.0` artifact, configure/verify npm Trusted Publishing and push the reviewed `identity-contracts-v0.1.0` tag through the existing OIDC release workflow. Verify downloaded registry bytes, `dist.integrity`, signatures and provenance. The supported source candidate archive remains separate from registry evidence.
+
+No supported npm version, registry integrity or provenance is currently confirmed. ReviewRouter's checked-in lock records the reviewed candidate integrity, while the controlled R0 host must use that exact candidate archive; neither substitutes for the operator-published registry artifact. Final R6 shipping-artifact qualification and merge remain pending.
 
 ## Completion gates (do not conflate)
 
