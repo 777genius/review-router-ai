@@ -3,11 +3,11 @@
 - Task ID: `2026-12-04-shared-identity-adoption`.
 - Goal: explicitly connect an existing GitHub ReviewRouter owner to shared Identity while preserving local users, workspaces, memberships, roles and SCM grants.
 - Affected targets: Web auth, existing lifecycle worker, PostgreSQL, auth-owned Identity transport adapters, optional exact-version contracts dependency and the existing derived conflict-runtime artifact.
-- Implementation foundation: [ReviewRouter #1057](https://github.com/777genius/review-router-ai/pull/1057) contains adoption and ownership safeguards. R6 consumer composition is in [Draft ReviewRouter #1059](https://github.com/777genius/review-router-ai/pull/1059), exact current head `d83805eeeecb0832d779400dc30c4beb5f590e38`; it is not merged or deployed.
+- Implementation foundation: [ReviewRouter #1057](https://github.com/777genius/review-router-ai/pull/1057) contains adoption and ownership safeguards. [ReviewRouter #1058](https://github.com/777genius/review-router-ai/pull/1058) is merged at `ca7833e0e2ca3797d81c6ec14403f66d3691219c`, pinning the exact GetTok consumer source. R6 consumer composition remains in [Draft ReviewRouter #1059](https://github.com/777genius/review-router-ai/pull/1059); see the PR for its current exact head. It is not merged or deployed.
 - Initial implementation reference: `2f9285aa8cf04988dcb1bcff936c065067d89391`; later review corrections remain part of #1057's final head.
-- Source review: historical ReviewRouter foundation `e44b4c6293b66024ad805fc7681c5c59553b954b`; supported Identity contracts source merge `6727046d621e409317a2a488fbe29d32684840a3`; R6 consumer candidate `d83805eeeecb0832d779400dc30c4beb5f590e38`. The Identity source merge is not proof of npm publication.
+- Source review: historical ReviewRouter foundation `e44b4c6293b66024ad805fc7681c5c59553b954b`; supported Identity contracts source merge `6727046d621e409317a2a488fbe29d32684840a3`; current Identity main after PR #28 `be4bcf9ae126a3a853c2e1de293ec9f8e559f065`; GetTok consumer commit `fc6e7776331dfb071958668456aaf3aa6aebf3ff` / tree `7f29dded283f989307e2d9420a3b62dc039c081c`. Identity source merge is not proof of npm publication.
 - Dependencies: existing [Identity plan](../plans/2026-11-26-unified-identity-and-scm-connections.md), [R2 persistence](2026-11-28-identity-r2-persistence.md) and [actual Web composition](2026-11-29-identity-actual-web-composition.md).
-- Last updated: `2026-12-04`.
+- Last updated: `2026-12-05`.
 
 ## Environment status
 
@@ -236,11 +236,11 @@ The public package source is prepared on protected Identity main:
 - Identity PR [#24](https://github.com/agent-teams-ai/identity/pull/24) corrected exact-main CI evidence selection for bootstrap/release and made the PostgreSQL recovery workflow run on protected-main pushes.
 - Identity PR [#28](https://github.com/agent-teams-ai/identity/pull/28) merged at `be4bcf9ae126a3a853c2e1de293ec9f8e559f065`; it installs the pinned Go 1.27.4, `protoc-gen-go` 1.36.12 and `protoc-gen-connect-go` 1.21.1 required by both publication workflows. Its exact-head Identity CI, GetTok conformance and repository-admission checks passed.
 
-The earlier one-time bootstrap run `47425311350` failed during `pnpm contracts:check` because the bootstrap workflow had not installed `protoc-gen-go`. It failed before packing, registry reconciliation or publication. The workflow correction is now merged. A new owner-dispatched bootstrap run `47432000095` targets the exact current protected-main commit `be4bcf9ae126a3a853c2e1de293ec9f8e559f065`; as of 2026-12-04 21:50 UTC it remains in GitHub's `waiting` state before the job has started. The bounded temporary npm token and exact creation/expiry timestamps are handled by that owner-controlled workflow. No registry publication is claimed until the job completes and the registry bytes are verified.
+The earlier bootstrap run `47425311350` failed before packing because the workflow lacked `protoc-gen-go`; Identity PR #28 corrected the pinned Go/Protobuf setup. For run `47432000095` on exact protected-main commit `be4bcf9ae126a3a853c2e1de293ec9f8e559f065`, attempt 1 completed build, pack, registry reconciliation and the publish/reconcile step, but the subsequent deprecation/registry readback failed with HTTP 404. Attempt 2 is currently `waiting` for owner approval of the protected `npm-package-bootstrap` environment. The temporary token and its creation/expiry timestamps remain owner-controlled. No verified bootstrap registry receipt or supported `0.1.0` publication is claimed.
 
 After successful bootstrap and deprecation of the unsupported `0.0.0` artifact, configure/verify npm Trusted Publishing and push the reviewed `identity-contracts-v0.1.0` tag through the existing OIDC release workflow. Verify downloaded registry bytes, `dist.integrity`, signatures and provenance. The supported source candidate archive remains separate from registry evidence.
 
-No supported npm version, registry integrity or provenance is currently confirmed. ReviewRouter's checked-in lock records the reviewed candidate integrity, while the controlled R0 host must use that exact candidate archive; neither substitutes for the operator-published registry artifact. Final R6 shipping-artifact qualification and merge remain pending.
+No supported npm version, registry integrity or provenance is currently confirmed. ReviewRouter's checked-in lock records the reviewed candidate integrity, while the controlled R0 host installs that exact source-built candidate and its dependencies in an isolated prefix; neither substitutes for the operator-published registry artifact. Final R6 shipping-artifact qualification and merge remain pending.
 
 ## Completion gates (do not conflate)
 
@@ -258,9 +258,11 @@ replace the operator's real GitHub OAuth and staging/production acceptance.
 
 ## R6 consumer implementation status
 
-- ReviewRouter Draft PR: [#1059](https://github.com/777genius/review-router-ai/pull/1059), head `d83805eeeecb0832d779400dc30c4beb5f590e38`.
+- ReviewRouter Draft PR: [#1059](https://github.com/777genius/review-router-ai/pull/1059); see the PR for the current exact head.
 - Production composition source is explicit for Web and worker, while the checked-in native deployment selections remain unchanged.
-- The R0 actual-host harness is being rebound to the auth-owned adapters and current merged Identity source. CI and actual-host results for this exact head are pending; previous cancelled runs are not evidence.
+- ReviewRouter #1058 is merged at `ca7833e0e2ca3797d81c6ec14403f66d3691219c`; R6 now pins GetTok `fc6e7776331dfb071958668456aaf3aa6aebf3ff` and tree `7f29dded283f989307e2d9420a3b62dc039c081c` in the R0 workflow and evidence exporter.
+- The R0 actual-host harness installs the exact source-built Identity candidate and its declared dependencies in an isolated npm prefix before linking it. This is candidate/source qualification, not published-package qualification.
+- The latest R6 CI and R0 actual-host runs are recreated on the latest PR head; their results must be checked against that exact SHA. Earlier queued/cancelled runs are not evidence.
 - No npm package publication, live client/secret creation, production migration, user adoption, staging activation or production activation is claimed.
 - No production GitLab sign-in or new GitLab SCM behavior is included.
 
