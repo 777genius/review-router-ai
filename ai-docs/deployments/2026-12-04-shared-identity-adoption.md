@@ -162,8 +162,8 @@ this table does not authorize a live selection.
 | `IDENTITY_MAXIMUM_STATUS_AGE_MS` | Status freshness ceiling, 1–60,000 ms |
 | `IDENTITY_CLOCK_UNCERTAINTY_MS` | Non-negative clock uncertainty, strictly below maximum status age |
 | `IDENTITY_LOCAL_SESSION_MAX_AGE_MS` | Local session ceiling in milliseconds |
-| `IDENTITY_MAXIMUM_LIVE_SESSIONS` | Bounded process-owned proof capacity, at most 100,000 |
-| `IDENTITY_ADOPTION_INTENT_MAX_AGE_SECONDS` | Operator-approved browser intent lifetime, 1–600 seconds |
+| `IDENTITY_MAXIMUM_LIVE_SESSIONS` | Bounded process-owned proof capacity, at most 10,000 |
+| `IDENTITY_ADOPTION_INTENT_MAX_AGE_SECONDS` | Operator-approved browser intent lifetime, 1–300 seconds |
 | `IDENTITY_ADOPTION_NATIVE_PROOF_MAX_AGE_SECONDS` | Operator-approved native GitHub proof lifetime; positive and no greater than intent lifetime |
 | `GITHUB_APP_CLIENT_ID` / `GITHUB_APP_CLIENT_SECRET` / `GITHUB_APP_SLUG` | Existing GitHub App OAuth credentials and exact registered slug for direct adoption proof only; no App installation or permission change |
 
