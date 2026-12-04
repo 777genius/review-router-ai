@@ -95,6 +95,15 @@ package by its real path so Node resolves dependencies from the same package
 root. This source-built candidate remains TEST-only and does not establish
 registry publication or production activation.
 
+The same actual-host job builds the worker package after the auth feature's
+compiled adapters are ready, locates the compiled
+`worker-identity-production.js`, and imports it under Node's `production`
+export condition. The actual worker lifecycle harness then uses that compiled
+factory with the existing controlled Identity/NATS peers, exercising lifecycle,
+closure reconciliation, acknowledgement and owned shutdown. The Web host is
+built by the existing Next production build; neither compiled artifact selects
+central authentication in the checked-in native deployment.
+
 Three additional observations require the existing native owner proof, adoption
 without moving local assets, and a returning central login to that same owner.
 All 30 actual-host observations, six social broker cases and the existing joint
