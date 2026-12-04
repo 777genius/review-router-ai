@@ -78,8 +78,16 @@ export function createProductionCentralWebAuth(overrides: {
 
   const humanClientId = required("IDENTITY_WEB_CLIENT_ID");
   const humanClientSecret = required("IDENTITY_WEB_CLIENT_SECRET");
+  const statusClient = identity.statusCredential;
+  if (
+    humanClientId === statusClient.clientId ||
+    humanClientSecret === statusClient.clientSecret
+  )
+    throw new Error("central_identity_client_separation_invalid");
   const authSecret = required("AUTH_SECRET");
   const sessionCookie = required("IDENTITY_SESSION_COOKIE");
+  if (!sessionCookie.startsWith("__Host-"))
+    throw new Error("central_identity_cookie_policy_invalid");
   const sessionMaxAgeSeconds = positiveInteger(
     "IDENTITY_SESSION_MAX_AGE_SECONDS",
     86_400,
@@ -92,13 +100,16 @@ export function createProductionCentralWebAuth(overrides: {
     "IDENTITY_ADOPTION_NATIVE_PROOF_MAX_AGE_SECONDS",
     intentMaxAgeSeconds,
   );
-  if (nativeProofMaxAgeSeconds > intentMaxAgeSeconds)
+  if (
+    nativeProofMaxAgeSeconds > intentMaxAgeSeconds ||
+    sessionMaxAgeSeconds * 1_000 > identity.localSessionMaxAgeMs
+  )
     throw new Error("central_identity_adoption_policy_invalid");
 
   const githubClientId = required("GITHUB_APP_CLIENT_ID");
   const githubClientSecret = required("GITHUB_APP_CLIENT_SECRET");
   const githubAppSlug = required("GITHUB_APP_SLUG");
-  const githubBrokerHint = process.env.IDENTITY_GITHUB_BROKER_HINT?.trim();
+  const githubBrokerHint = required("IDENTITY_GITHUB_BROKER_HINT");
   const googleBrokerHint = process.env.IDENTITY_GOOGLE_BROKER_HINT?.trim();
   const prisma = getPrisma();
   const store = new PrismaCentralSessionStore(prisma, {
