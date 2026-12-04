@@ -120,7 +120,7 @@ an existing verified authority account, not mailbox verification or first-ever
 upstream account enrollment.
 
 The exact producer is `4ddfb9e96fb8bfd0ff88a71eb217372f7ad99bc3`; the paired
-GetTok source is `fc6e7776331dfb071958668456aaf3aa6aebf3ff`. Earlier receipts
+GetTok source is `fc6e7776331dfb071958668456aaf3aa6aebf3ff` (Git tree `7f29dded283f989307e2d9420a3b62dc039c081c`). Earlier receipts
 retain their original revisions. New native execution and visual review remain
 pending until this increment's run artifacts are inspected.
 
