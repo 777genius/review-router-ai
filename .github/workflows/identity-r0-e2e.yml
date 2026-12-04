@@ -671,7 +671,7 @@ jobs:
     env:
       SOURCE_REVISION: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
       PRODUCER_REVISION: 94b7fa3db21c7ab87001ecfbc793f70d536747b1
-      GETTOK_NATIVE_REVISION: 126caec24d9fbb6eb9b90d1c9e8f70ac5697c70f
+      GETTOK_NATIVE_REVISION: fc6e7776331dfb071958668456aaf3aa6aebf3ff
       RR_R0_ACTUAL_HOST_SCOPE: ${{ inputs.actual-host-scope || 'identity' }}
       NEXT_TELEMETRY_DISABLED: "1"
       RR_R0_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5433/review_router_identity_r0_test
