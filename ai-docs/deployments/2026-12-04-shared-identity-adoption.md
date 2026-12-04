@@ -159,7 +159,7 @@ this table does not authorize a live selection.
 | `IDENTITY_MAXIMUM_LIVE_SESSIONS` | Bounded process-owned proof capacity, at most 100,000 |
 | `IDENTITY_ADOPTION_INTENT_MAX_AGE_SECONDS` | Operator-approved browser intent lifetime, 1–600 seconds |
 | `IDENTITY_ADOPTION_NATIVE_PROOF_MAX_AGE_SECONDS` | Operator-approved native GitHub proof lifetime; positive and no greater than intent lifetime |
-| `GITHUB_APP_CLIENT_ID` / `GITHUB_APP_CLIENT_SECRET` | Existing GitHub OAuth credentials for direct adoption proof only; no App installation or permission change |
+| `GITHUB_APP_CLIENT_ID` / `GITHUB_APP_CLIENT_SECRET` / `GITHUB_APP_SLUG` | Existing GitHub App OAuth credentials and exact registered slug for direct adoption proof only; no App installation or permission change |
 
 The central human callback is exactly
 `/api/auth/callback/identity`. The existing native GitHub adoption callback is
