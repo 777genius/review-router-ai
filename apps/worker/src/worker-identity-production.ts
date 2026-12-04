@@ -9,6 +9,7 @@ import {
   createIdentityClosureAuthority,
   createIdentityLifecycleAuthority,
   IdentityLifecycleDelivery,
+  type IdentityClosureConfiguration,
   type IdentityConnectionConfiguration,
   type IdentityCredential,
   type IdentityDeliveryConfiguration,
@@ -25,6 +26,19 @@ import {
 type OwnedCentralClosureAuthority = CentralClosureAuthorityPort & {
   close(): Promise<void>;
 };
+
+export interface ProductionWorkerIdentityTestOverrides {
+  readonly connection: IdentityConnectionConfiguration;
+  readonly timing: IdentityTimingPolicy;
+  readonly statusCredential: IdentityCredential;
+  readonly terminalCredential: IdentityCredential;
+  readonly deliveryConfiguration: IdentityDeliveryConfiguration;
+  readonly createAuthority: () => OwnedCentralLifecycleAuthority;
+  readonly createClosure: () =>
+    | OwnedCentralClosureAuthority
+    | Promise<OwnedCentralClosureAuthority>;
+  readonly createDelivery: () => Promise<OwnedCentralLifecycleDelivery>;
+}
 
 interface CentralIdentityLifecycleFactories {
   readonly connection: IdentityConnectionConfiguration;
@@ -176,13 +190,23 @@ function credential(prefix: string): IdentityCredential {
 }
 
 /** Explicit production worker construction; no TEST materialization or selector flag. */
-export async function createProductionWorkerIdentityLifecycle(input: {
-  readonly prisma: ReturnType<typeof createPrismaClient>;
-  readonly signal: AbortSignal;
-}): Promise<CentralLifecycleWorker> {
+export async function createProductionWorkerIdentityLifecycle(
+  input: {
+    readonly prisma: ReturnType<typeof createPrismaClient>;
+    readonly signal: AbortSignal;
+  },
+  testOverrides?: ProductionWorkerIdentityTestOverrides,
+): Promise<CentralLifecycleWorker> {
   input.signal.throwIfAborted();
-  const connection = scope();
-  const timing: IdentityTimingPolicy = {
+  if (testOverrides !== undefined && process.env.NODE_ENV !== "test")
+    throw new Error("central_identity_test_overrides_forbidden");
+  const connection = testOverrides?.connection ?? scope();
+  if (
+    testOverrides !== undefined &&
+    connection.transportSecurity !== "loopback-test"
+  )
+    throw new Error("central_identity_test_transport_invalid");
+  const timing: IdentityTimingPolicy = testOverrides?.timing ?? {
     maximumStatusAgeMs: positiveInteger(
       "IDENTITY_MAXIMUM_STATUS_AGE_MS",
       60_000,
@@ -192,8 +216,10 @@ export async function createProductionWorkerIdentityLifecycle(input: {
       59_999,
     ),
   };
-  const workerStatus = credential("IDENTITY_WORKER_STATUS");
-  const terminal = credential("IDENTITY_TERMINAL");
+  const workerStatus =
+    testOverrides?.statusCredential ?? credential("IDENTITY_WORKER_STATUS");
+  const terminal =
+    testOverrides?.terminalCredential ?? credential("IDENTITY_TERMINAL");
   if (
     workerStatus.clientId === terminal.clientId ||
     workerStatus.clientSecret === terminal.clientSecret
@@ -204,29 +230,38 @@ export async function createProductionWorkerIdentityLifecycle(input: {
     ...timing,
     statusCredential: workerStatus,
   };
-  const closureConfiguration = {
+  const closureConfiguration: IdentityClosureConfiguration = {
     ...connection,
     terminalCredential: terminal,
   };
-  const deliveryConfiguration: IdentityDeliveryConfiguration = {
-    authorityId: connection.authorityId,
-    authorityIncarnation: connection.authorityIncarnation,
-    consumerId: connection.consumerId,
-    address: required("IDENTITY_LIFECYCLE_NATS_URL"),
-    user: required("IDENTITY_LIFECYCLE_NATS_USER"),
-    password: required("IDENTITY_LIFECYCLE_NATS_PASSWORD"),
-    stream: required("IDENTITY_LIFECYCLE_NATS_STREAM"),
-    durable: required("IDENTITY_LIFECYCLE_NATS_DURABLE"),
-    transportSecurity: "tls",
-  };
+  const deliveryConfiguration: IdentityDeliveryConfiguration =
+    testOverrides?.deliveryConfiguration ?? {
+      authorityId: connection.authorityId,
+      authorityIncarnation: connection.authorityIncarnation,
+      consumerId: connection.consumerId,
+      address: required("IDENTITY_LIFECYCLE_NATS_URL"),
+      user: required("IDENTITY_LIFECYCLE_NATS_USER"),
+      password: required("IDENTITY_LIFECYCLE_NATS_PASSWORD"),
+      stream: required("IDENTITY_LIFECYCLE_NATS_STREAM"),
+      durable: required("IDENTITY_LIFECYCLE_NATS_DURABLE"),
+      transportSecurity: "tls",
+    };
+  if (
+    testOverrides !== undefined &&
+    deliveryConfiguration.transportSecurity !== "loopback-test"
+  )
+    throw new Error("central_identity_test_transport_invalid");
 
   return composeCentralIdentityLifecycleWorker(input, {
     connection,
-    createAuthority: () =>
-      createIdentityLifecycleAuthority(lifecycleConfiguration),
-    createClosure: () =>
-      createIdentityClosureAuthority(closureConfiguration),
-    createDelivery: () =>
-      IdentityLifecycleDelivery.create(deliveryConfiguration),
+    createAuthority:
+      testOverrides?.createAuthority ??
+      (() => createIdentityLifecycleAuthority(lifecycleConfiguration)),
+    createClosure:
+      testOverrides?.createClosure ??
+      (() => createIdentityClosureAuthority(closureConfiguration)),
+    createDelivery:
+      testOverrides?.createDelivery ??
+      (() => IdentityLifecycleDelivery.create(deliveryConfiguration)),
   });
 }
