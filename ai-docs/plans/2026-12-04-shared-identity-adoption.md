@@ -1,7 +1,8 @@
 # Shared Identity: bounded ReviewRouter integration
 
 Status: source implemented in [PR #1057](https://github.com/777genius/review-router-ai/pull/1057);
-final host qualification is in progress. Production activation is not authorized.
+exact-head checks and host qualification are recorded there. Production
+activation is not authorized.
 
 Source review: ReviewRouter `e44b4c6293b66024ad805fc7681c5c59553b954b`,
 Identity `94b7fa3db21c7ab87001ecfbc793f70d536747b1`.
@@ -77,6 +78,9 @@ a ReviewRouter owner. Email, display names and broker hints never prove ownershi
   no network IO. A status read never renews the original human proof.
 - Process restart or lost proof origin requests sign-in. No new refresh-token
   subsystem, distributed proof cache or automatic fallback is introduced.
+- The qualified central Web profile uses one owning process for the entire
+  login/adoption and authenticated session lifetime. Verify that topology before
+  activation; split-request multi-instance routing is outside this increment.
 - Qualify the actual adapter constructor using the existing controlled host.
   Keep unreleased contract-candidate dependencies explicit and out of the normal
   native production dependency path. Published compatibility remains an R6 gate.
@@ -158,6 +162,39 @@ The final native SCM grant fix checks history under the existing User lock.
 Its consent/race suites passed **30/30** with zero skips, including one regression
 that verifies native success before adoption and denial when adoption wins the lock.
 
+### PR review follow-up
+
+The fifteen inline review findings were checked against current source. The
+bounded corrections preserve callback destinations, share a duplicate native
+exchange without refreshing proof, and discard only the owning process entry.
+A late response leaves the finite encrypted cookie alone because another tab
+may have replaced it; the cookie has no authority without its live entry.
+
+Transport corrections require verified NATS TLS, use the client's existing
+reconnect lifecycle, bound each read independently of reconnection, preserve
+invalid-evidence diagnostics, reject cancellation after cleanup, and retain a
+valid human proof while only its status needs refresh. Token URLs are built from
+validated paths, including rejection of bare query/fragment delimiters.
+
+Two suggestions remain explicit scope/contract decisions: multi-instance proof
+continuity is not introduced (the one-process activation prerequisite is now
+documented), and workload token scope stays exact. The pinned
+[Keycloak response builder](https://github.com/keycloak/keycloak/blob/e514445f9dcdabc5bdcf67cab56c1e49655de067/services/src/main/java/org/keycloak/protocol/oidc/TokenManager.java)
+sets the granted scope; generic OAuth optionality does not change this approved
+issuer contract or authorize broader purpose grants.
+
+The existing native source inventory now checks its actual 71 files, and the
+closed artifact allowlist requires both adoption screenshots on success. Existing
+PostgreSQL race tests now join all started transactions and prove they reached
+session issuance before the intended expiry. No scenario matrix or new harness
+was added; the corrected adoption suite passed **7/7**, with zero skips.
+The browser/request/auth-options suite passed **13/13**, and the controlled
+HTTP/TCP suite passed **5/5**. An independent review also found an immediate-abort
+NATS iterator cleanup hang. The existing broker preflight now checks that read
+rejection and owner close join; it passed against pinned NATS 2.15.3 with zero
+messages, pending acknowledgements or deliveries. Fixture and original adapter
+strict checks, installed-source custody and scoped lint passed on these changes.
+
 Required CI on the final PR head and the compiled actual-host acceptance run
-remain separately pending. Local source qualification does not establish either
-of those results or authorize production activation.
+are recorded separately in the PR. Local source qualification does not establish
+either of those results or authorize production activation.

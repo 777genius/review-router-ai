@@ -19,7 +19,11 @@ import {
   type CentralLifecycleDelivery,
   type CentralLifecycleDeliveryPort,
 } from "@reviewrouter/features-auth/central-session";
-import { requireConfiguration, type IdentityScope } from "./configuration.ts";
+import {
+  IdentityIntegrationFailure,
+  requireConfiguration,
+  type IdentityScope,
+} from "./configuration.ts";
 import { decodeEvent } from "./wire.ts";
 
 export interface IdentityDeliveryConfiguration extends IdentityScope {
@@ -75,11 +79,16 @@ export class IdentityLifecycleDelivery implements CentralLifecycleDeliveryPort {
     const subject = "identity.lifecycle.v1." + scope.consumerId;
     const connection = await connect({
       servers: config.address,
+      tls:
+        config.transportSecurity === "loopback-test"
+          ? null
+          : { rejectUnauthorized: true },
       user: config.user,
       pass: config.password,
       inboxPrefix: "_INBOX.identity.consumer." + scope.consumerId,
       timeout: 3_000,
-      reconnect: false,
+      reconnect: true,
+      maxReconnectAttempts: -1,
       ignoreClusterUpdates: true,
       pingInterval: 5_000,
       maxPingOut: 2,
@@ -145,7 +154,9 @@ export class IdentityLifecycleDelivery implements CentralLifecycleDeliveryPort {
     signal: AbortSignal,
   ): Promise<CentralLifecycleDelivery | undefined> {
     const active = AbortSignal.any([signal, this.stop.signal]);
-    active.throwIfAborted();
+    // The broker pull expiry pauses during reconnect; this read still settles.
+    const reading = AbortSignal.any([active, AbortSignal.timeout(3_000)]);
+    reading.throwIfAborted();
     const messages = await this.consumer.fetch({
       max_messages: 1,
       expires: 2_000,
@@ -155,14 +166,14 @@ export class IdentityLifecycleDelivery implements CentralLifecycleDeliveryPort {
     const abort = () => {
       abortClose ??= messages.close();
     };
-    active.addEventListener("abort", abort, { once: true });
-    if (active.aborted) abort();
+    reading.addEventListener("abort", abort, { once: true });
+    if (reading.aborted) abort();
     let delivery: CentralLifecycleDelivery | undefined;
     let failure: CentralLifecycleFailure | undefined;
     try {
-      active.throwIfAborted();
+      // A cancelled fetch still needs to drain the client's queued stop.
       for await (const message of messages) {
-        active.throwIfAborted();
+        reading.throwIfAborted();
         if (
           message.subject !== this.subject ||
           message.data.length === 0 ||
@@ -194,15 +205,18 @@ export class IdentityLifecycleDelivery implements CentralLifecycleDeliveryPort {
         });
         break;
       }
-      if (delivery === undefined) active.throwIfAborted();
+      if (delivery === undefined) reading.throwIfAborted();
     } catch (error) {
       failure = new CentralLifecycleFailure(
         error instanceof CentralLifecycleFailure
           ? error.reason
-          : "delivery-incomplete",
+          : error instanceof IdentityIntegrationFailure &&
+              error.reason === "invalid-evidence"
+            ? "invalid-evidence"
+            : "delivery-incomplete",
       );
     } finally {
-      active.removeEventListener("abort", abort);
+      reading.removeEventListener("abort", abort);
       const results = await Promise.allSettled([
         messages.close(),
         messages.closed(),
@@ -218,6 +232,8 @@ export class IdentityLifecycleDelivery implements CentralLifecycleDeliveryPort {
       )
         failure = new CentralLifecycleFailure("delivery-incomplete");
     }
+    if (failure === undefined && reading.aborted)
+      failure = new CentralLifecycleFailure("delivery-incomplete");
     if (failure !== undefined) throw failure;
     return delivery;
   }

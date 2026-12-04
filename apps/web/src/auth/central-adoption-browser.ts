@@ -3,7 +3,9 @@ import { decode, encode } from "next-auth/jwt";
 import { NextRequest, NextResponse } from "next/server";
 import type { CentralAdoptionStorePort } from "@reviewrouter/features-auth/central-session";
 import type { OpenIdGitHubConnectionOAuth } from "@reviewrouter/features-auth/github-connection";
+import { readBoundedRequestText } from "../server/bounded-request-body";
 import { readGitHubConnectionCallback } from "../server/github-connection-http";
+import { centralCallbackUrl } from "./central-auth-configuration";
 import type { CentralSessionAdoption } from "./central-session-request";
 
 const salt = "reviewrouter-central-owner-adoption-v1";
@@ -28,6 +30,7 @@ interface BrowserIntent {
   readonly browser: string;
   readonly verifier: string;
   readonly deadline: number;
+  readonly callbackUrl: string;
 }
 
 interface LiveIntent {
@@ -36,9 +39,10 @@ interface LiveIntent {
   readonly expiresAt: number;
   readonly deadline: number;
   nativeDeadline?: number;
+  nativeProof?: Promise<void>;
 }
 
-/** Two explicit sign-ins share one encrypted, browser-held intent. */
+/** Both sign-ins use one browser intent and the same process's original clock. */
 export class CentralAdoptionBrowser {
   private readonly cookie: string;
   private readonly secure: boolean;
@@ -84,21 +88,23 @@ export class CentralAdoptionBrowser {
       if (!this.live(entry)) this.pending.delete(key);
   }
 
-  private redirect(result: "ready" | "unavailable"): NextResponse {
+  private redirect(
+    result: "ready" | "unavailable",
+    callbackUrl = this.origin + "/dashboard",
+  ): NextResponse {
     const url = new URL("/auth/signin", this.origin);
     url.searchParams.set("adoption", result);
+    url.searchParams.set("callbackUrl", callbackUrl);
     const response = NextResponse.redirect(url, 303);
     response.headers.set("Cache-Control", "no-store");
     response.headers.set("Referrer-Policy", "no-referrer");
     return response;
   }
 
-  clear(response: Response, intentDigest?: string): void {
-    if (intentDigest !== undefined) this.pending.delete(intentDigest);
-    response.headers.append(
-      "Set-Cookie",
-      `${this.cookie}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${this.secure ? "; Secure" : ""}`,
-    );
+  discard(intentDigest: string): void {
+    this.pending.delete(intentDigest);
+    // A late response cannot know whether another tab replaced the shared
+    // cookie. Let it expire or be replaced; it has no authority without this entry.
   }
 
   private async read(request: NextRequest): Promise<BrowserIntent> {
@@ -116,7 +122,10 @@ export class CentralAdoptionBrowser {
       !/^[A-Za-z0-9_-]{43,128}$/u.test(data.verifier) ||
       typeof data.deadline !== "number" ||
       !Number.isSafeInteger(data.deadline) ||
-      data.deadline <= Date.now()
+      data.deadline <= Date.now() ||
+      typeof data.callbackUrl !== "string" ||
+      data.callbackUrl.length > 1_024 ||
+      centralCallbackUrl(data.callbackUrl, this.origin) !== data.callbackUrl
     )
       throw new Error("central_adoption_intent_unavailable");
     return {
@@ -124,6 +133,7 @@ export class CentralAdoptionBrowser {
       browser: data.browser,
       verifier: data.verifier,
       deadline: data.deadline,
+      callbackUrl: data.callbackUrl,
     };
   }
 
@@ -158,7 +168,21 @@ export class CentralAdoptionBrowser {
     )
       return new Response(null, { status: 400 });
     let key: string | undefined;
+    let callbackUrl = this.origin + "/dashboard";
     try {
+      const form = new URLSearchParams(
+        await readBoundedRequestText(request, 4_096),
+      );
+      if (
+        form.getAll("callbackUrl").length > 1 ||
+        [...form.keys()].some((key) => key !== "callbackUrl")
+      )
+        throw new Error("central_adoption_destination_invalid");
+      const proposedUrl = centralCallbackUrl(
+        form.get("callbackUrl") ?? "/dashboard",
+        this.origin,
+      );
+      if (proposedUrl.length <= 1_024) callbackUrl = proposedUrl;
       this.sweep();
       if (this.pending.size >= this.maximumIntents)
         throw new Error("central_adoption_capacity");
@@ -190,6 +214,7 @@ export class CentralAdoptionBrowser {
           browser,
           verifier: start.verifier,
           deadline,
+          callbackUrl,
         },
       });
       await this.dependencies.store.beginAdoption({
@@ -210,17 +235,17 @@ export class CentralAdoptionBrowser {
       response.headers.set("Referrer-Policy", "no-referrer");
       return response;
     } catch {
-      if (key !== undefined) this.pending.delete(key);
-      const response = this.redirect("unavailable");
-      this.clear(response);
-      return response;
+      if (key !== undefined) this.discard(key);
+      return this.redirect("unavailable", callbackUrl);
     }
   }
 
   async callback(request: NextRequest): Promise<Response> {
-    let verifiedKey: string | undefined;
+    let owned: { key: string; entry: LiveIntent } | undefined;
+    let callbackUrl = this.origin + "/dashboard";
     try {
       const intent = await this.read(request);
+      callbackUrl = intent.callbackUrl;
       const callback = readGitHubConnectionCallback(request);
       const key = digest(intent.state);
       const entry = this.pending.get(key);
@@ -230,49 +255,59 @@ export class CentralAdoptionBrowser {
         entry.browserDigest !== digest(intent.browser)
       )
         throw new Error("central_adoption_native_proof_required");
-      verifiedKey = key;
-      if (
-        callback.result.kind !== "code" ||
-        entry.nativeDeadline !== undefined ||
-        !this.live(entry)
-      )
+      if (!this.live(entry)) {
+        this.discard(key);
         throw new Error("central_adoption_native_proof_required");
-      const startedAt = Date.now();
-      const startedMonotonic = performance.now();
-      const maxAgeMs = this.policy.nativeProofMaxAgeSeconds * 1_000;
-      const proof = await this.dependencies.oauth.proveIdentity({
-        state: callback.state,
-        code: callback.result.code,
-        verifier: intent.verifier,
-        ...(callback.result.issuer === undefined
-          ? {}
-          : { issuer: callback.result.issuer }),
-      });
-      if (
-        performance.now() - startedMonotonic >= maxAgeMs ||
-        Date.now() < startedAt
-      )
-        throw new Error("central_adoption_native_proof_expired");
-      await this.dependencies.store.proveNativeAdoption({
-        intentDigest: digest(intent.state),
-        browserDigest: digest(intent.browser),
-        githubUserId: proof.githubUserId,
-        proofStartedAt: new Date(startedAt),
-        proofExpiresAt: new Date(
-          Math.min(intent.deadline, startedAt + maxAgeMs),
-        ),
-      });
-      entry.nativeDeadline = Math.min(
-        entry.deadline,
-        startedMonotonic + maxAgeMs,
-      );
-      if (!this.live(entry))
-        throw new Error("central_adoption_native_proof_expired");
-      return this.redirect("ready");
+      }
+      if (entry.nativeDeadline !== undefined)
+        return this.redirect("ready", callbackUrl);
+      if (entry.nativeProof === undefined) {
+        owned = { key, entry };
+        if (callback.result.kind !== "code")
+          throw new Error("central_adoption_native_proof_required");
+        entry.nativeProof = this.prove(intent, callback.result, entry);
+      }
+      await entry.nativeProof;
+      if (this.pending.get(key) !== entry || !this.live(entry))
+        throw new Error("central_adoption_native_proof_required");
+      return this.redirect("ready", callbackUrl);
     } catch {
-      const response = this.redirect("unavailable");
-      this.clear(response, verifiedKey);
-      return response;
+      if (owned !== undefined && this.pending.get(owned.key) === owned.entry)
+        this.discard(owned.key);
+      return this.redirect("unavailable", callbackUrl);
     }
+  }
+
+  private async prove(
+    intent: BrowserIntent,
+    result: { readonly code: string; readonly issuer?: string },
+    entry: LiveIntent,
+  ): Promise<void> {
+    const startedAt = Date.now();
+    const startedMonotonic = performance.now();
+    const maxAgeMs = this.policy.nativeProofMaxAgeSeconds * 1_000;
+    const proof = await this.dependencies.oauth.proveIdentity({
+      state: intent.state,
+      code: result.code,
+      verifier: intent.verifier,
+      ...(result.issuer === undefined ? {} : { issuer: result.issuer }),
+    });
+    if (
+      performance.now() - startedMonotonic >= maxAgeMs ||
+      Date.now() < startedAt ||
+      !this.live(entry)
+    )
+      throw new Error("central_adoption_native_proof_expired");
+    await this.dependencies.store.proveNativeAdoption({
+      intentDigest: digest(intent.state),
+      browserDigest: digest(intent.browser),
+      githubUserId: proof.githubUserId,
+      proofStartedAt: new Date(startedAt),
+      proofExpiresAt: new Date(Math.min(intent.deadline, startedAt + maxAgeMs)),
+    });
+    entry.nativeDeadline = Math.min(
+      entry.deadline,
+      startedMonotonic + maxAgeMs,
+    );
   }
 }

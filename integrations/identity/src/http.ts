@@ -27,9 +27,8 @@ export class IdentityHttp {
   constructor(config: IdentityConnectionConfiguration) {
     validateConnection(config);
     this.timeoutMs = config.requestTimeoutMs;
-    this.tokenEndpoint = new URL(
-      config.issuer + "/protocol/openid-connect/token",
-    );
+    this.tokenEndpoint = new URL(config.issuer);
+    this.tokenEndpoint.pathname += "/protocol/openid-connect/token";
     const options = {
       keepAlive: true,
       maxSockets: 8,

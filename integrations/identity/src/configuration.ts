@@ -74,8 +74,8 @@ export function connectionAddress(
   requireConfiguration(
     address.username === "" &&
       address.password === "" &&
-      address.search === "" &&
-      address.hash === "" &&
+      !value.includes("?") &&
+      !value.includes("#") &&
       (test
         ? address.protocol === "http:" &&
           (address.hostname === "127.0.0.1" || address.hostname === "[::1]")

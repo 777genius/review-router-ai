@@ -52,6 +52,13 @@ Construction explicitly selects `dual-session-control` and proof ages: fresh
 OAuth exchanges for both accounts, without promising provider password entry or
 MFA. TEST policy IDs and age values are not accepted live configuration.
 
+This increment qualifies one owning central Web process. Native adoption,
+central callbacks and authenticated session reads must reach that process.
+Verify this topology before activation: split-request multi-instance routing and
+proof transfer are not qualified. Durable database rows do not reconstruct
+process-owned proof. A lost process requires fresh sign-in and a new attempt for
+unfinished adoption; this requirement is not a claim about a deployed topology.
+
 ## Ordered rollout
 
 1. Follow the [release process](../operations/07-environments-and-release-management.md).

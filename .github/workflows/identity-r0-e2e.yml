@@ -240,7 +240,7 @@ jobs:
           consumer = snapshot(root, os.environ["SOURCE_REVISION"])
           authority = snapshot(producer, os.environ["PRODUCER_REVISION"])
           paths = os.environ["FIXTURE_PATHS"].splitlines()
-          assert len(paths) == len(set(paths)) == 58
+          assert len(paths) == len(set(paths)) == 71
           assert all((path.startswith("scripts/identity-r0-e2e/") or path.startswith("integrations/identity/")) and ".." not in Path(path).parts for path in paths)
           lock_path = "scripts/identity-r0-e2e/pnpm-lock.yaml"
           native_paths = {lock_path, "scripts/identity-r0-e2e/next-env.d.ts", "scripts/identity-r0-e2e/tsconfig.tsbuildinfo"}

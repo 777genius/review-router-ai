@@ -61,7 +61,6 @@ OPTIONAL_SUCCESS_MEMBERS = {
     "runtime/native/source-before.json", "runtime/native/source-after.json",
     "runtime/native/next-env.d.ts",
 }
-OPTIONAL_SUCCESS_MEMBERS.update(ADOPTION_PNG_NAMES)
 SHARD_COUNT = 8
 CHUNK_CHARACTERS = 40000
 SELECTED_RAW_LIMIT = 10485760

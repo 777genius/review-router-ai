@@ -290,11 +290,13 @@ export class IdentitySessionAuthority implements CentralSessionAuthorityPort {
     this.sweep();
     const entry = this.sessions.get(digest);
     if (entry === undefined || !entry.active) return undefined;
-    if (
-      !isDeepStrictEqual(entry.facts, sessionSnapshot(facts)) ||
-      !this.live(entry)
-    ) {
+    if (!isDeepStrictEqual(entry.facts, sessionSnapshot(facts))) {
       this.sessions.delete(digest);
+      return undefined;
+    }
+    if (!this.live(entry)) {
+      // Status expiry alone keeps the proof for the refresh in prepare.
+      if (!this.live(entry, false)) this.sessions.delete(digest);
       return undefined;
     }
     return {

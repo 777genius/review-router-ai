@@ -316,6 +316,8 @@ const centralNames = [
   "social-signin-390-dark.png",
   "social-signin-1440-light.png",
   "social-signin-1440-dark.png",
+  "adoption-native-proof.png",
+  "adoption-connected.png",
 ].map((name) => "screens/" + name);
 const nativeJson = [
   "manifest.json",

@@ -270,7 +270,7 @@ export function createCentralWebAuth(
       }
       if (!owner.canDeliver()) return unavailable();
       if (callback && adoptionIntent !== undefined)
-        adoption?.clear(response, adoptionIntent.reference.intentDigest);
+        adoption?.discard(adoptionIntent.reference.intentDigest);
       return response;
     } catch {
       await abandonRequest(owner);

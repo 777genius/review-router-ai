@@ -83,10 +83,20 @@ owned adapters. The Web composition retains its one process authority. Keep its
 configuration identity stable for a selected construction; changing that identity
 requires a new process/authority and therefore reauthentication.
 
+The qualified central Web topology for this increment uses one owning Web process.
+Native adoption start/callback, central sign-in/callback and authenticated session
+reads must reach that process. Split-request multi-instance routing and proof
+transfer are not qualified. Durable intent/session rows cannot reconstruct proof
+authority. Verify this topology before activation; process loss requires fresh
+sign-in and restarting an unfinished adoption.
+
 HTTPS/TLS is the default. Only disposable fixture constructors select
 `transportSecurity: "loopback-test"`, which permits numeric loopback addresses.
 No environment variable switches deployment selection or disables verification.
 All outbound operations are bounded and errors omit provider bodies and credentials.
+The NATS client reconnects while its owner is alive, using its normal backoff and
+bounded connection attempts. Each delivery read has its own wall-clock deadline;
+`close()` stops reconnecting and joins pending work. This does not renew human proof.
 
 ## Qualification and release
 

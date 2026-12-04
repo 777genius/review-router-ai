@@ -28,7 +28,7 @@ export function CentralAdoption({
             Continue with Identity and connect
           </CentralSignInButton>
           <Link
-            href="/auth/signin"
+            href={`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`}
             className="mt-3 inline-block text-sm text-cyan-200 underline underline-offset-4"
           >
             Cancel and return to sign-in
@@ -36,6 +36,7 @@ export function CentralAdoption({
         </>
       ) : (
         <form action="/api/auth/adoption" method="post">
+          <input type="hidden" name="callbackUrl" value={callbackUrl} />
           <Button
             type="submit"
             variant="outline"

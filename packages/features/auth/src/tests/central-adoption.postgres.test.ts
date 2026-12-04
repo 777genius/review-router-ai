@@ -323,14 +323,21 @@ describe.skipIf(!adminUrl)(
         },
         () => true,
       );
-      await started;
-      const closure = store.recordClosureFence({
-        ...admission,
-        closureRevision: 2n,
-        participantGeneration: 1n,
-        manifestVersion: 1,
-      });
+      let settled: Promise<unknown> = Promise.allSettled([adopting]);
       try {
+        await Promise.race([
+          started,
+          adopting.then(() => {
+            throw new Error("adoption_finished_before_gate");
+          }),
+        ]);
+        const closure = store.recordClosureFence({
+          ...admission,
+          closureRevision: 2n,
+          participantGeneration: 1n,
+          manifestVersion: 1,
+        });
+        settled = Promise.allSettled([adopting, closure]);
         await expect
           .poll(
             async () => {
@@ -343,11 +350,13 @@ describe.skipIf(!adminUrl)(
             { timeout: 2_000, interval: 10 },
           )
           .toBe(true);
+        release();
+        expect(await adopting).toBe(true);
+        await closure;
       } finally {
         release();
+        await settled;
       }
-      expect(await adopting).toBe(true);
-      await closure;
       expect(
         await database.prisma.authSession.findFirstOrThrow(),
       ).toMatchObject({ revokedAt: expect.any(Date) });
@@ -373,25 +382,31 @@ describe.skipIf(!adminUrl)(
 
     it("rechecks the original native deadline at commit and cleans expired unconsumed intents", async () => {
       await owner();
-      const intent = await proof(101n, 800);
       const admission = await centralAdmission(database.sql);
+      const intent = await proof(101n, 2_000);
+      let issuedSession = false,
+        observedExpiryAfterIssue = false;
       await expect(
         store.withAdoption(
           admission,
           intent,
           async (transaction) => {
             await issue(transaction);
+            issuedSession = true;
             await expect
               .poll(async () => (await time()) >= intent.expiresAt, {
-                timeout: 2_000,
+                timeout: 3_000,
                 interval: 20,
               })
               .toBe(true);
+            observedExpiryAfterIssue = true;
             return true;
           },
           () => true,
         ),
       ).rejects.toMatchObject({ reason: "expired-admission" });
+      expect(issuedSession).toBe(true);
+      expect(observedExpiryAfterIssue).toBe(true);
       expect(await database.prisma.centralAccountBinding.count()).toBe(0);
       expect(await database.prisma.authSession.count()).toBe(0);
       expect(await store.readAdoption(intent)).toBeNull();

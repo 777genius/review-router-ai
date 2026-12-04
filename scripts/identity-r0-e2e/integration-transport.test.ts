@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
+import { createServer as createNetServer, type Socket } from "node:net";
 import { test } from "node:test";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
@@ -13,6 +14,7 @@ import { connectNodeAdapter } from "@connectrpc/connect-node";
 import { createIdentitySessionAuthority } from "@reviewrouter/identity-integration/session";
 import { createIdentityLifecycleAuthority } from "@reviewrouter/identity-integration/lifecycle";
 import { createIdentityClosureAuthority } from "@reviewrouter/identity-integration/closure";
+import { IdentityLifecycleDelivery } from "@reviewrouter/identity-integration/delivery";
 import type { CentralSessionFacts } from "@reviewrouter/features-auth/central-session";
 
 const scope = {
@@ -254,10 +256,13 @@ test("real session adapter refreshes before SQL, coalesces refresh and preserves
     );
     assert.equal(authority.use(issued.tokenDigest, issued)?.valid(), true);
     assert.equal(peer.reads, 0);
+    await new Promise<void>((resolve) => setTimeout(resolve, 1_050));
     const started = peer.hold();
     const first = authority.prepare(issued.tokenDigest);
     const second = authority.prepare(issued.tokenDigest);
     await started;
+    await new Promise<void>((resolve) => setTimeout(resolve, 1_050));
+    assert.equal(authority.use(issued.tokenDigest, issued), undefined);
     peer.release();
     await Promise.all([first, second]);
     assert.equal(peer.reads, 1);
@@ -350,6 +355,14 @@ test("HTTPS is mandatory by default and a hung credential response discards the 
   assert.throws(() =>
     createIdentitySessionAuthority({ ...config, transportSecurity: "https" }),
   );
+  for (const delimiter of ["?", "#"]) {
+    assert.throws(() =>
+      createIdentitySessionAuthority({
+        ...config,
+        issuer: config.issuer + delimiter,
+      }),
+    );
+  }
   const authority = createIdentitySessionAuthority(config);
   try {
     const admission = await authority.resolve("human-fixture");
@@ -368,5 +381,45 @@ test("HTTPS is mandatory by default and a hung credential response discards the 
     peer.release();
     await authority.close();
     await peer.close();
+  }
+});
+
+test("the default NATS transport refuses a plaintext peer before authentication", async () => {
+  let received = "";
+  const sockets = new Set<Socket>();
+  const server = createNetServer((socket) => {
+    sockets.add(socket);
+    socket.once("close", () => sockets.delete(socket));
+    socket.on("data", (chunk) => {
+      received += chunk.toString("utf8");
+      socket.end();
+    });
+    socket.write(
+      'INFO {"server_id":"fixture","version":"2.15.3","proto":1,"max_payload":8192,"auth_required":true,"tls_required":false}\r\n',
+    );
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address !== null && typeof address === "object");
+  try {
+    await assert.rejects(
+      IdentityLifecycleDelivery.create({
+        ...scope,
+        address: `tls://127.0.0.1:${address.port}`,
+        user: "fixture-user",
+        password: "fixture-password",
+        stream: "FIXTURE",
+        durable: "review-router",
+      }),
+    );
+    assert.equal(received, "");
+  } finally {
+    for (const socket of sockets) socket.destroy();
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) =>
+        error === undefined ? resolve() : reject(error),
+      ),
+    );
   }
 });
