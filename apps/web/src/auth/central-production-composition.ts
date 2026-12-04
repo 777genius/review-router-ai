@@ -76,6 +76,7 @@ export function createProductionCentralWebAuth(overrides: {
   const githubClientId = required("GITHUB_APP_CLIENT_ID");
   const githubClientSecret = required("GITHUB_APP_CLIENT_SECRET");
   const githubBrokerHint = process.env.IDENTITY_GITHUB_BROKER_HINT?.trim();
+  const googleBrokerHint = process.env.IDENTITY_GOOGLE_BROKER_HINT?.trim();
   const prisma = getPrisma();
   const store = new PrismaCentralSessionStore(prisma, {
     consumerId: identity.consumerId,
@@ -107,10 +108,10 @@ export function createProductionCentralWebAuth(overrides: {
       sessionMaxAgeSeconds,
       intentMaxAgeSeconds,
       maximumIntents: 32,
-      brokerHints:
-        githubBrokerHint === undefined || githubBrokerHint === ""
-          ? {}
-          : { github: githubBrokerHint },
+      brokerHints: {
+        ...(githubBrokerHint ? { github: githubBrokerHint } : {}),
+        ...(googleBrokerHint ? { google: googleBrokerHint } : {}),
+      },
     },
     authorityConfigurationIdentity,
     createAuthority: () => createIdentitySessionAuthority(identity),
