@@ -34,6 +34,10 @@ import { readActualWebReleaseRoleReceipt } from "./src/actual-web-prerequisites.
 import { disposableReleaseMigrationRoleCleanupSql } from "../self-hosted-e2e/disposable-release-role-fixture.mjs";
 
 const scope = actualHostScope(process.env.RR_R0_ACTUAL_HOST_SCOPE);
+const identityContractsIntegrity =
+  "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==";
+const identityContractsArchiveSha256 =
+  "8b0e129f6e72940930949031ddd85f00d8cc1284980b67031b748c597fcb421b";
 const execute = promisify(execFile);
 const root = await realpath(
   resolve(dirname(fileURLToPath(import.meta.url)), "../.."),
@@ -429,6 +433,39 @@ try {
   );
   {
     const tarball = join(root, "tmp/identity-r0/identity-contracts.tgz");
+    const tarballMetadata = await lstat(tarball);
+    assert.ok(tarballMetadata.isFile() && !tarballMetadata.isSymbolicLink());
+    const tarballBytes = await readFile(tarball);
+    const actualIntegrity =
+      "sha512-" + createHash("sha512").update(tarballBytes).digest("base64");
+    assert.equal(sha256(tarballBytes), identityContractsArchiveSha256);
+    assert.equal(actualIntegrity, identityContractsIntegrity);
+    const provenance = record(
+      JSON.parse(
+        await readFile(
+          join(root, "tmp/identity-r0/contracts-provenance.json"),
+          "utf8",
+        ),
+      ),
+    );
+    assert.deepEqual(Object.keys(provenance).sort(), [
+      "identityCommit",
+      "operation",
+      "qualification",
+      "sha256",
+      "sourceInputs",
+    ]);
+    assert.equal(provenance.identityCommit, authority?.commit);
+    assert.equal(provenance.sha256, identityContractsArchiveSha256);
+    assert.equal(
+      provenance.operation,
+      "producer-declared-native-build-and-pnpm-pack",
+    );
+    assert.equal(
+      provenance.qualification,
+      "materialized-test-candidate-not-published-sdk",
+    );
+    assert.ok(Array.isArray(provenance.sourceInputs));
     const extracted = join(temporary, "identity-contracts-candidate");
     await mkdir(extracted, { recursive: true });
     await phase(
@@ -460,7 +497,7 @@ try {
       source: "local-test-candidate-tarball",
       version: "0.1.0",
       integrity:
-        "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==",
+        identityContractsIntegrity,
     };
   }
   await phase(
