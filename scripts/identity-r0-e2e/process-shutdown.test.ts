@@ -50,6 +50,14 @@ async function stopFixture(
 describe.skipIf(process.platform !== "linux")(
   "owned process stop evidence",
   () => {
+    it("accepts a direct worker that handles its own TERM and exits zero", async () => {
+      const reason = await stopFixture(
+        'process.on("SIGTERM", () => process.exit(0)); setInterval(() => {}, 60_000); console.log("ready");',
+        "ready",
+      );
+      expect(reason).toBeUndefined();
+    });
+
     it("rejects numeric 143 from the generic worker after its own TERM", async () => {
       const reason = await stopFixture(
         'process.on("SIGTERM", () => process.exit(143)); setInterval(() => {}, 60_000); console.log("ready");',

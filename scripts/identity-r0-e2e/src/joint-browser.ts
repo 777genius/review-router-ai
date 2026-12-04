@@ -577,8 +577,8 @@ async function run(): Promise<void> {
     signal.throwIfAborted();
     const workerLog = join(logs, "joint-worker.log");
     worker = await start(
-      "pnpm",
-      ["exec", "tsx", "apps/worker/src/worker.ts"],
+      process.execPath,
+      ["--import", "tsx", "apps/worker/src/worker.ts"],
       root,
       workerLog,
       process.env,
