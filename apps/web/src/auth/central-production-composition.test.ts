@@ -52,7 +52,7 @@ vi.mock("@reviewrouter/features-auth/github-connection", () => ({
   },
 }));
 
-vi.mock("@reviewrouter/features-auth/identity", () => ({
+vi.mock("@reviewrouter/features-auth/identity/session", () => ({
   createIdentitySessionAuthority: mocks.createIdentitySessionAuthority,
 }));
 
