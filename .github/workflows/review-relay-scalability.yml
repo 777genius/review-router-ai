@@ -182,7 +182,7 @@ jobs:
           retention-days: 14
 
   capacity:
-    # Opt-in only; ordinary PRs retain the short smoke and existing required gates.
+    # Opt-in only: the label is evaluated on PR sync/ready events; label-only events do not dispatch this workflow.
     if: ${{ (github.event_name == 'workflow_dispatch' && inputs.capacity_qualification) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:relay-capacity')) }}
     name: Shared relay burst, steady and overload qualification
     runs-on: ubuntu-latest
