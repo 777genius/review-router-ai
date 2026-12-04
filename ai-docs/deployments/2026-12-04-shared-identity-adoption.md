@@ -126,3 +126,87 @@ procedure and record the impact.
 | Time (UTC)   | Environment          | Operator   | Actual version / image | Observed result                                          | Next action                                                                        |
 | ------------ | -------------------- | ---------- | ---------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | Not executed | staging / production | Unassigned | Not verified           | Source implementation and controlled qualification only. | Complete publication, policy/client acceptance and existing rollout prerequisites. |
+
+
+## Production operator configuration contract (R6)
+
+The following names are the production composition inputs. They are deliberately
+separate from every `RR_R0_*` / `RR_R5_*` fixture input. The checked-in
+deployment remains native until publication and R6 qualification are accepted;
+this table does not authorize a live selection.
+
+### Web process
+
+| Input | Purpose / validation |
+| --- | --- |
+| `NEXTAUTH_URL` | Canonical public HTTPS ReviewRouter origin; no path, credentials, query or fragment |
+| `AUTH_SECRET` | Existing NextAuth secret, at least 32 characters; never log |
+| `IDENTITY_ENDPOINT` | Canonical HTTPS Identity API endpoint; no URL credentials, query or fragment |
+| `IDENTITY_ISSUER` | Exact HTTPS OIDC issuer; path identifies the realm, no trailing slash |
+| `IDENTITY_AUTHORITY_ID` | Exact registered authority identifier |
+| `IDENTITY_AUTHORITY_INCARNATION` | Exact registered authority incarnation; never infer from endpoint |
+| `IDENTITY_CONSUMER_ID` | Must be `reviewrouter` |
+| `IDENTITY_ACCEPTED_POLICY_ID` | Exact accepted consumer policy from the Identity registry |
+| `IDENTITY_WEB_CLIENT_ID` / `IDENTITY_WEB_CLIENT_SECRET` | Human BFF client; code flow, PKCE S256, scope `openid profile identity.resolve:self` |
+| `IDENTITY_WEB_STATUS_CLIENT_ID` / `IDENTITY_WEB_STATUS_CLIENT_SECRET` | Separate Web workload client, only `identity.status:read` |
+| `IDENTITY_GITHUB_BROKER_HINT` | Exact registered Identity broker hint used by the GitHub sign-in choice |
+| `IDENTITY_SESSION_COOKIE` | Secure host-only cookie name; use the approved `__Host-` name |
+| `IDENTITY_SESSION_MAX_AGE_SECONDS` | Local session ceiling; may shorten, never extend the source proof |
+| `IDENTITY_REQUEST_TIMEOUT_MS` | Bounded Identity HTTP timeout, 1–10,000 ms |
+| `IDENTITY_MAXIMUM_STATUS_AGE_MS` | Status freshness ceiling, 1–60,000 ms |
+| `IDENTITY_CLOCK_UNCERTAINTY_MS` | Non-negative clock uncertainty, strictly below maximum status age |
+| `IDENTITY_LOCAL_SESSION_MAX_AGE_MS` | Local session ceiling in milliseconds |
+| `IDENTITY_MAXIMUM_LIVE_SESSIONS` | Bounded process-owned proof capacity, at most 100,000 |
+| `IDENTITY_ADOPTION_INTENT_MAX_AGE_SECONDS` | Operator-approved browser intent lifetime, 1–600 seconds |
+| `IDENTITY_ADOPTION_NATIVE_PROOF_MAX_AGE_SECONDS` | Operator-approved native GitHub proof lifetime; positive and no greater than intent lifetime |
+| `GITHUB_APP_CLIENT_ID` / `GITHUB_APP_CLIENT_SECRET` | Existing GitHub OAuth credentials for direct adoption proof only; no App installation or permission change |
+
+The central human callback is exactly
+`/api/auth/callback/identity`. The existing native GitHub adoption callback is
+exactly `/api/auth/callback/github`. The latter proves control of the historical
+ReviewRouter GitHub owner; it does not persist a provider token or create an SCM
+connection. The human callback uses the Identity broker and never substitutes
+email matching for owner adoption.
+
+### Worker process
+
+| Input | Purpose / validation |
+| --- | --- |
+| `IDENTITY_ENDPOINT`, `IDENTITY_ISSUER`, `IDENTITY_AUTHORITY_ID`, `IDENTITY_AUTHORITY_INCARNATION`, `IDENTITY_CONSUMER_ID` | Same exact registered authority scope as Web |
+| `IDENTITY_REQUEST_TIMEOUT_MS`, `IDENTITY_MAXIMUM_STATUS_AGE_MS`, `IDENTITY_CLOCK_UNCERTAINTY_MS` | Same bounded transport and evidence policy |
+| `IDENTITY_WORKER_STATUS_CLIENT_ID` / `IDENTITY_WORKER_STATUS_CLIENT_SECRET` | Worker-only workload credential, only `identity.status:read` |
+| `IDENTITY_TERMINAL_CLIENT_ID` / `IDENTITY_TERMINAL_CLIENT_SECRET` | Separate terminal workload credential, only `identity.closure:participate` |
+| `IDENTITY_LIFECYCLE_NATS_URL` | TLS NATS endpoint (`tls://`); certificate verification is mandatory |
+| `IDENTITY_LIFECYCLE_NATS_USER` / `IDENTITY_LIFECYCLE_NATS_PASSWORD` | Dedicated recipient-scoped delivery credentials |
+| `IDENTITY_LIFECYCLE_NATS_STREAM` / `IDENTITY_LIFECYCLE_NATS_DURABLE` | Pre-provisioned stream and durable; ReviewRouter does not create or mutate broker resources |
+
+The lifecycle consumer validates the existing stream/durable policy and consumes
+only `identity.lifecycle.v1.reviewrouter`. The worker does not provision NATS
+resources. Web status, worker status, terminal closure and NATS credentials are
+separate from the human BFF credentials. Keep all secrets in the existing
+environment secret manager; never place values in source, CI artifacts or PRs.
+
+### Selection and validation order
+
+1. Publish and verify the supported Identity contracts release and its registry
+   integrity/provenance.
+2. Build Web and worker from the exact R6 dependency lock; verify that the
+   compiled output contains no fixture materialization or `RR_R0_*` references.
+3. Reconcile the exact authority/incarnation, consumer, accepted policy, broker
+   hint, callbacks, scopes, TLS and credentials with the Identity operator.
+4. Verify the one-owning-Web-process topology before selecting the reviewed
+   central composition. Split-request multi-instance proof continuity remains
+   unqualified.
+5. Only then run staging migration `000174_central_owner_adoption` through the
+   existing migration process and perform the staging acceptance checklist.
+6. Production remains a separate operator decision after staging evidence.
+   This code task does not create clients, secrets, npm tokens or registry
+   entries and does not select production authentication.
+
+## Future GitLab increment (explicitly excluded)
+
+Preserve existing GitLab provider ports and broker-hint support, but do not enable
+production GitLab sign-in or add GitLab SCM behavior in this increment. A later
+increment must separately qualify GitLab broker registration, real provider
+E2E, provider-instance namespace and safe adoption of existing GitLab-only users.
+Historical GitLab identities must never be assigned to an inferred instance.
