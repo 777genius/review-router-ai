@@ -42,7 +42,6 @@ export function createProductionCentralWebAuth(overrides: {
   readonly githubOAuth?: Pick<OpenIdGitHubConnectionOAuth, "begin" | "proveIdentity">;
   readonly brokerHints?: CentralWebAuthDependencies["configuration"]["brokerHints"];
 } = {}) {
-  const origin = required("NEXTAUTH_URL");
   const identity: IdentitySessionConfiguration = overrides.identity ?? {
     endpoint: required("IDENTITY_ENDPOINT"),
     issuer: required("IDENTITY_ISSUER"),
@@ -74,6 +73,29 @@ export function createProductionCentralWebAuth(overrides: {
     },
   };
   const loopbackTest = identity.transportSecurity === "loopback-test";
+  const origin = required("NEXTAUTH_URL");
+  let parsedOrigin: URL;
+  try {
+    parsedOrigin = new URL(origin);
+  } catch {
+    throw new Error("central_identity_origin_invalid");
+  }
+  const loopbackHost = ["127.0.0.1", "[::1]", "localhost"].includes(
+    parsedOrigin.hostname,
+  );
+  if (
+    parsedOrigin.origin !== origin ||
+    parsedOrigin.pathname !== "/" ||
+    parsedOrigin.search !== "" ||
+    parsedOrigin.hash !== "" ||
+    parsedOrigin.username !== "" ||
+    parsedOrigin.password !== "" ||
+    (!loopbackTest && parsedOrigin.protocol !== "https:") ||
+    (loopbackTest &&
+      parsedOrigin.protocol !== "https:" &&
+      !(parsedOrigin.protocol === "http:" && loopbackHost))
+  )
+    throw new Error("central_identity_origin_invalid");
   if (identity.consumerId !== "reviewrouter" && !loopbackTest)
     throw new Error("central_identity_consumer_mismatch");
 
@@ -137,6 +159,9 @@ export function createProductionCentralWebAuth(overrides: {
     )
     .digest("hex");
 
+  let ownedAuthority:
+    | ReturnType<typeof createIdentitySessionAuthority>
+    | undefined;
   const dependencies: CentralWebAuthDependencies = {
     configuration: {
       origin,
@@ -180,5 +205,13 @@ export function createProductionCentralWebAuth(overrides: {
     cancelConsent: (sessionId) =>
       new PrismaGitHubConnectionStore(prisma).cancelSession(sessionId),
   };
-  return createCentralWebAuth(dependencies);
+  const composition = createCentralWebAuth(dependencies);
+  let closing: Promise<void> | undefined;
+  return {
+    ...composition,
+    close: () => {
+      closing ??= ownedAuthority?.close() ?? Promise.resolve();
+      return closing;
+    },
+  };
 }
