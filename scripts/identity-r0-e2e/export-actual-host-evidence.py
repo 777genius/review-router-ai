@@ -513,6 +513,13 @@ def validate_diagnostics(files, manifest):
             "version": IDENTITY_CONTRACTS_VERSION,
             "integrity": IDENTITY_CONTRACTS_INTEGRITY,
         }, "identity-candidate-integrity-binding")
+        worker = result.get("workerComposition")
+        need(isinstance(worker, dict)
+             and worker.get("path") == "apps/worker/dist/worker-identity-production.js"
+             and type(worker.get("bytes")) is int and worker["bytes"] > 0
+             and isinstance(worker.get("sha256"), str)
+             and re.fullmatch(r"[a-f0-9]{64}", worker["sha256"]) is not None,
+             "compiled-worker-composition-evidence")
     scope = os.environ.get("RR_EXPORT_ACTUAL_HOST_SCOPE", "identity")
     need(scope == "identity"
          and result.get("actualHostScope") == scope, "actual-host-scope-binding")
