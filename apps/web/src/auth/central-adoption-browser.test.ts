@@ -213,6 +213,7 @@ describe("existing owner browser intent", () => {
     await expect(
       flow.admission(request("/api/auth/signin/identity"), intentDigest),
     ).rejects.toThrow("intent_unavailable");
+    vi.mocked(store.readAdoption).mockClear();
     const wrongBrowserToken = await encode({
       token: {
         purpose: "reviewrouter-central-owner-adoption-v1",
