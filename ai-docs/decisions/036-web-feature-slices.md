@@ -101,7 +101,9 @@ the `"use server"` invariants (async-only exports, no inline server actions,
 exported names equal `use-server-exports.json`). `ratchet` (after phase 2) adds
 all boundary rules against `web-boundaries.baseline.json`, keyed by rule,
 source and target feature, which only shrinks. The production profile now
-uses `strict`: every boundary error fails, with no baseline.
+uses `strict`: every boundary error fails without reading a baseline file.
+The baseline path remains in the profile for `ratchet` mode, which requires an
+existing baseline.
 
 ## Follow-ups and candidates
 

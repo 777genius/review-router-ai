@@ -21,8 +21,8 @@ import {
   accountGatewayUserOwnerRef,
   accountGatewayWorkspaceOwnerRef,
   createAccountsAdapter,
-  createDisabledPersonalAccountsAdapter,
 } from "./account-gateway-accounts";
+import { createDisabledPersonalAccountsAdapter } from "./disabled-personal-accounts-adapter";
 
 const profileId = "openai-codex-oauth-responses-v1";
 const grokProfileId = "grok-subscription-responses-oauth-v1";

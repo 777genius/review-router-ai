@@ -12,7 +12,7 @@ import {
   type PersonalCanonicalReceipt,
 } from "@reviewrouter/features-provider-accounts/synchronization";
 import { createPersonalCanonicalAccounts } from "./personal-canonical-accounts";
-import type { createDisabledPersonalAccountsAdapter } from "./account-gateway-accounts";
+import type { createDisabledPersonalAccountsAdapter } from "./disabled-personal-accounts-adapter";
 type ConnectReceipt = Awaited<
   ReturnType<
     ReturnType<typeof createDisabledPersonalAccountsAdapter>["operation"]
