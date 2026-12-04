@@ -253,6 +253,22 @@ After successful bootstrap and deprecation of the unsupported `0.0.0` artifact, 
 
 No supported npm version, registry integrity or provenance is currently confirmed. ReviewRouter's checked-in lock records the reviewed candidate integrity, while the controlled R0 host installs that exact source-built candidate and its dependencies in an isolated prefix; neither substitutes for the operator-published registry artifact. Final R6 shipping-artifact qualification and merge remain pending.
 
+The public package release and the Identity service's production qualification
+are separate gates. The Identity contracts README and
+`docs/contracts/identity-v1-test-candidate.md` explicitly describe the current
+v1 service implementation as a TEST candidate and do not claim the complete
+account lifecycle or stronger authentication profile is production-qualified.
+Publishing `0.1.0`, verifying its registry integrity and provenance, or passing
+ReviewRouter's controlled peers does not change that status. Before central
+production selection, the Identity operator must separately qualify the real
+provider Authorization Code + S256 PKCE/state/nonce and JWT-verification path,
+code replay/wrong-verifier denial, workload-purpose separation, disabled
+alternative grants, provider-session liveness/expiry and the accepted closure
+semantics. ReviewRouter R6 only consumes the bounded
+`PROVIDER_SESSION_CONTROL_V1` profile; it does not enable
+`INDEPENDENT_CONTINUITY_V1` or extend human proof through status refresh.
+The short proof lease remains an explicit accepted policy/rollout input.
+
 ## Completion gates (do not conflate)
 
 | Gate | Status | Evidence required |
