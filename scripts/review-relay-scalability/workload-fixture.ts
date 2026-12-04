@@ -23,6 +23,7 @@ import {
 import { createActionFixture } from "./action-fixture";
 import { requireRelayDatabaseUrl } from "./database-safety.ts";
 import { createGitHubFixture } from "./github-fixture";
+import { attachPhaseObservation } from "./phase-observation";
 import { createScopes, models, profileId } from "./scope-fixture";
 import {
   summarizeWorkerError,
@@ -81,6 +82,7 @@ export type WorkloadOptions = {
   profile: "short" | "slow" | "parallel";
   slowFirstRequestMs?: number;
   closeDelayMs?: number;
+  retryDeadlineAtMs?: number;
 };
 
 export async function createWorkloadFixture(options: WorkloadOptions) {
@@ -111,6 +113,11 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
     >,
     thrownFailureCount: 0,
     thrownFailures: [] as Array<{
+      observedAtMs: number;
+      error: ReturnType<typeof summarizeWorkerError>;
+    }>,
+    recoveryFailureCount: 0,
+    recoveryFailures: [] as Array<{
       observedAtMs: number;
       error: ReturnType<typeof summarizeWorkerError>;
     }>,
@@ -169,6 +176,14 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
       modelTransport: "account_gateway",
       repositoryProviderSelection: "none",
       agentProfiles: [action.approved],
+      observeRecoveryFailure: (error) => {
+        workerDiagnostics.recoveryFailureCount += 1;
+        if (workerDiagnostics.recoveryFailures.length < 64)
+          workerDiagnostics.recoveryFailures.push({
+            observedAtMs: performance.now(),
+            error: summarizeWorkerError(error),
+          });
+      },
       ...(parallel
         ? {
             reviewerPlanProfile: {
@@ -239,6 +254,7 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
       options.reviews,
       parallel,
     );
+    attachPhaseObservation(app, scopes);
     const externalFetch = createGitHubFixture(
       scopes,
       action.repository,
@@ -364,7 +380,12 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
           await workerPass;
           // Still attempt cleanup after an observed failure; the final health
           // check preserves it even if a later maintenance pass recovers.
-          await shared.runWorkerUntilSettled(64);
+          await shared.runWorkerUntilSettled(
+            64,
+            options.retryDeadlineAtMs === undefined
+              ? {}
+              : { retryDeadlineAtMs: options.retryDeadlineAtMs },
+          );
           checkWorker();
         } finally {
           if (input.resumeAfter) workerPaused = false;

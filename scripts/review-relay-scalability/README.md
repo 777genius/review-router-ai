@@ -63,6 +63,33 @@ Final drain still attempts cleanup after an observed failure; recovery does not
 erase that failure. An active queue during incoming work is not itself a worker
 failure.
 
+Load scenarios pass one absolute monotonic retry deadline from their existing
+case timeout through warm-up and final drain. The driver can wait for a persisted
+completion retry beyond five seconds while time remains in that same case;
+maintenance and earlier waits consume that deadline. It neither reschedules the
+stored retry nor grants a fresh timeout to each drain. Other paired tests keep
+the helper's default five-second total wait budget and single-pass fault probes.
+
+Recovery exceptions are observed before the production worker reduces them to a
+safe summary. The fixture retains at most 64 fixed-code observations with monotonic
+timestamps; it rethrows the original error and keeps the failed worker-health result.
+No raw exception text, credentials, request bodies or database queries enter the
+report. Known database-acquisition timeouts use the existing database classifier;
+diagnostic SQLSTATE values do not authorize a retry.
+
+The report's source inventory also binds the publication executor and SQL repository.
+Their focused regressions cover structured transaction rollback, the unchanged
+three-attempt limit, unavailable begin facts and a lost committed-begin response.
+Publication retries retain the original durable attempt and absolute deadlines;
+unavailable storage is not evidence of supersession or of an absent prior commit.
+
+Bounded per-original HTTP observations distinguish authorization, checkout and
+Responses ingress/response times from the existing Action-launch and Native-entry
+timestamps. A five-second host timeline records CPU counters and available memory.
+Host CPU includes unrelated processes, and HTTP durations do not independently
+measure database-pool wait. These observations help locate an earlier limiter;
+they do not change workload arrival times, limits or qualification assertions.
+
 The direct runner writes `tmp/review-relay-scalability/runner-results.json` with
 per-case status and bounded errors. An optional positional argument chooses that
 status file. Its case deadlines match the CI adapter (70 minutes steady,
@@ -76,6 +103,9 @@ Short CI plumbing smoke has overlapping arrivals one second apart:
 REVIEW_ROUTER_RELAY_LOAD_STEPS=1,6 REVIEW_ROUTER_RELAY_TURN_DELAY_MS=50 \
 REVIEW_ROUTER_RELAY_ARRIVAL_INTERVAL_MS=1000 pnpm review-relay:capacity:e2e
 ```
+
+Both CI jobs keep the compiled Action checkout under ignored `tmp/`, so the
+fixture checkout does not make the server's source snapshot dirty.
 
 The diagnostic burst matrix uses the plan's seven 2-second turns:
 
@@ -95,13 +125,20 @@ Set `REVIEW_ROUTER_RELAY_LOAD_PROFILE=slow` for one 60-second stream or
 `parallel` for v4 with two reviewers/allocations and seven turns per reviewer.
 `REVIEW_ROUTER_RELAY_CLOSE_DELAY_MS` delays synthetic close acknowledgements.
 
-Commit the candidate before measuring baselines. For example, measure a single
-review and a healthy 64-review cohort offered every three seconds:
+Commit the candidate before measuring baselines. The next fixed calibration uses
+a single review and a strict 64-review cohort offered every six seconds:
 
 ```sh
-REVIEW_ROUTER_RELAY_LOAD_STEPS=1,64 REVIEW_ROUTER_RELAY_ARRIVAL_INTERVAL_MS=3000 \
+REVIEW_ROUTER_RELAY_LOAD_STEPS=1,64 REVIEW_ROUTER_RELAY_ARRIVAL_INTERVAL_MS=6000 \
 pnpm review-relay:capacity:e2e
 ```
+
+The previous three-second candidate failed its strict cohort and remains in the
+historical evidence. Six seconds is an unqualified calibration input until all
+64 originals complete and drain; it does not prove recovery of the three-second
+profile. The simultaneous burst matrix and every qualification assertion remain
+unchanged. A measured batch rate is a lower bound: doubling a conservative rate
+may not saturate the relay, so the overload schedule alone does not prove pressure.
 
 Long runs require complete, drained baselines from clean matching source,
 Action inputs, Node/PG versions and admission mode:

@@ -94,7 +94,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://relay_fixture:relay_ci_fixture_only@127.0.0.1:5432/review_router_relay_ci_test
       REVIEW_ROUTER_TEST_DATABASE_URL: postgresql://relay_fixture:relay_ci_fixture_only@127.0.0.1:5432/review_router_relay_ci_test
-      REVIEW_ROUTER_ACTION_SOURCE_DIR: ${{ github.workspace }}/.paired/review-router-action
+      REVIEW_ROUTER_ACTION_SOURCE_DIR: ${{ github.workspace }}/tmp/review-relay-scalability/compiled-action
     steps:
       - name: Checkout candidate
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -105,7 +105,7 @@ jobs:
         with:
           repository: 777genius/review-router
           ref: a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3
-          path: .paired/review-router-action
+          path: tmp/review-relay-scalability/compiled-action
           persist-credentials: false
       - name: Setup pinned Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -131,9 +131,14 @@ jobs:
             scripts/review-relay-scalability/github-fixture.test.ts \
             scripts/review-relay-scalability/native-accounting.test.ts \
             scripts/review-relay-scalability/worker-diagnostics.test.ts \
+            scripts/review-relay-scalability/phase-observation.test.ts \
             scripts/review-relay-scalability/fixture-safety.test.ts \
             scripts/review-relay-scalability/workload-fixture.test.ts \
             scripts/review-relay-scalability/setup-database.test.ts \
+            scripts/review-action-v2-production-e2e/support/review-action-v2-worker-drain.test.ts \
+            scripts/review-action-v2-production-e2e/support/review-action-v2-recovery-observer.test.ts \
+            packages/features/review-publishing/src/v2/tests/prisma-review-publication-transaction-retry.test.ts \
+            packages/features/review-publishing/src/v2/tests/review-publication-executor.test.ts \
             apps/api/src/test-support/gateway-paired-fixture.test.ts \
             --maxWorkers=1 --no-file-parallelism
       - name: Run overlapping compiled Action plumbing smoke
@@ -178,7 +183,7 @@ jobs:
     if: ${{ (github.event_name == 'workflow_dispatch' && inputs.capacity_qualification) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:relay-capacity')) }}
     name: Shared relay burst, steady and overload qualification
     runs-on: ubuntu-latest
-    # Existing case deadlines total at most 191.4 minutes; allow setup/artifact time.
+    # Case deadlines total at most 197.8 minutes; allow setup/artifact time.
     # Includes a real hour of steady arrivals; partial/cancelled results cannot qualify.
     timeout-minutes: 210
     services:

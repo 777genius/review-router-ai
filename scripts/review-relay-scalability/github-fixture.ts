@@ -1,5 +1,6 @@
 import type { createActionFixture } from "./action-fixture";
 import type { FakeGitHubTransport } from "../review-action-v2-production-e2e/support/fake-github";
+import type { HttpPhaseObservation } from "./phase-observation";
 
 export type Scope = {
   index: number;
@@ -8,6 +9,7 @@ export type Scope = {
   repositoryConnectionId: string;
   github: FakeGitHubTransport;
   publishedAt?: number;
+  phaseObservation?: HttpPhaseObservation;
   httpFailures: Array<{
     httpStatus: number;
     code: string;

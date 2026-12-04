@@ -16,6 +16,7 @@ import {
   readNativeOwnership,
 } from "./native-accounting";
 import { summarizeWorkerError } from "./worker-diagnostics";
+import { createHostObservation, snapshotHttpPhases } from "./phase-observation";
 import { ReviewCompletionSafeReason } from "../../packages/features/review-processes/src/index";
 import {
   createLoadSchedule,
@@ -103,6 +104,9 @@ const sourceFiles = [
   "apps/api/src/test-support/gateway-paired-fixture.ts",
   "packages/features/review-run-control/src/infrastructure/prisma/prisma-review-run-authorization-repository.ts",
   "packages/features/review-executions/src/infrastructure/prisma/prisma-review-execution-store.ts",
+  "packages/features/review-publishing/src/v2/application/use-cases/execute-review-publication-operation.ts",
+  "packages/features/review-publishing/src/v2/infrastructure/prisma/prisma-review-publication-repository.ts",
+  "packages/platform/db/src/database-availability.ts",
   "scripts/review-relay-scalability/workload-fixture.ts",
   "scripts/review-relay-scalability/scope-fixture.ts",
   "scripts/review-relay-scalability/github-fixture.ts",
@@ -111,11 +115,14 @@ const sourceFiles = [
   "scripts/review-relay-scalability/database-safety.ts",
   "scripts/review-relay-scalability/native-accounting.ts",
   "scripts/review-relay-scalability/worker-diagnostics.ts",
+  "scripts/review-relay-scalability/phase-observation.ts",
   "scripts/review-relay-scalability/scalability.e2e.test.ts",
   "scripts/review-relay-scalability/runner.ts",
   "scripts/review-relay-scalability/run.ts",
   "scripts/review-action-v2-production-e2e/support/fake-github.ts",
   "scripts/review-action-v2-production-e2e/support/review-action-v2-e2e-harness.ts",
+  "scripts/review-action-v2-production-e2e/support/review-action-v2-worker-drain.ts",
+  "scripts/review-action-v2-production-e2e/support/review-action-v2-recovery-observer.ts",
 ];
 async function captureSource() {
   const [rr, action, dirty, diff, actionTracked] = await Promise.all([
@@ -489,6 +496,7 @@ async function readRows(f: Workload, results: readonly Run[]) {
           requests.filter((request) => request.executionRef === ref).length,
       ),
       nativePendingEntries: nativePending,
+      firstModelAtMs: firstModelAt,
       nativePreparations: refs.size,
       nativeUnattachedPreparations: ownership.unattachedPreparations,
       nativeUnclosedPreparations: ownership.unclosedPreparations,
@@ -518,6 +526,7 @@ async function readRows(f: Workload, results: readonly Run[]) {
           : scope.publishedAt - result.launchedAt,
       publishedAt: delivered ? (scope.publishedAt ?? null) : null,
       httpFailures: scope.httpFailures,
+      httpPhaseObservation: snapshotHttpPhases(scope.phaseObservation),
     };
   });
   return {
@@ -573,6 +582,7 @@ export const relayLoadReportPath = (reviews: number) =>
 export async function runScalabilityCase(
   reviews: number,
   framework: LoadFramework,
+  retryDeadlineAtMs: number,
 ) {
   const sourceBefore = await captureSource();
   assert.deepEqual(
@@ -617,6 +627,7 @@ export async function runScalabilityCase(
     requestDelayMs,
     slowFirstRequestMs,
     closeDelayMs,
+    retryDeadlineAtMs,
   });
   let maxRssBytes = process.memoryUsage().rss,
     maxDatabaseLockWaiters = 0,
@@ -624,7 +635,12 @@ export async function runScalabilityCase(
   let lockSamplePending = false,
     sampleError = false;
   let samplePass = Promise.resolve();
+  const hostObservation = createHostObservation(undefined, () =>
+    f.fixture.routes.accountGatewayRelay!.capacity.snapshot(),
+  );
+  let hostSamplePass = hostObservation.sample();
   const sampler = setInterval(() => {
+    hostSamplePass = hostObservation.sample();
     maxRssBytes = Math.max(maxRssBytes, process.memoryUsage().rss);
     if (lockSamplePending) return;
     lockSamplePending = true;
@@ -731,6 +747,8 @@ export async function runScalabilityCase(
         const sourceAfter = await captureSource();
         const capacity =
           f.fixture.routes.accountGatewayRelay!.capacity.snapshot();
+        clearInterval(sampler);
+        await hostSamplePass;
         await writeFile(
           relayLoadReportPath(reviews),
           JSON.stringify(
@@ -767,6 +785,7 @@ export async function runScalabilityCase(
               accountingFailure,
               warmupFailure: summarizeWorkerError(error),
               workerDiagnostics: f.workerDiagnostics,
+              hostObservation: hostObservation.snapshot(),
               capacity,
               qualification: {
                 completeCohort: false,
@@ -806,6 +825,7 @@ export async function runScalabilityCase(
     }
     clearInterval(sampler);
     await samplePass;
+    await hostSamplePass;
     const endedAt = performance.now();
     const capacity = f.fixture.routes.accountGatewayRelay!.capacity.snapshot();
     const observed = await readRows(f, allResults);
@@ -1162,6 +1182,7 @@ export async function runScalabilityCase(
         ).length,
       },
       sampledHarnessProcessRssMaxBytes: maxRssBytes,
+      hostObservation: hostObservation.snapshot(),
       sampledDatabaseLockWaiters: sampleCount ? maxDatabaseLockWaiters : null,
       databaseSamples: sampleCount,
       databaseSamplingFailed: sampleError,
@@ -1251,6 +1272,7 @@ export async function runScalabilityCase(
   } finally {
     clearInterval(sampler);
     await samplePass;
+    await hostSamplePass;
     await f.close();
   }
 }

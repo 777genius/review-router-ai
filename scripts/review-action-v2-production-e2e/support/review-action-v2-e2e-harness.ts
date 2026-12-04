@@ -139,6 +139,10 @@ import {
 } from "../../../apps/worker/src/review-v2-worker-runtime.js";
 import { FakeGitHubTransport, type FakeGitHubRevision } from "./fake-github.js";
 import { drainReviewActionV2Worker } from "./review-action-v2-worker-drain.js";
+import {
+  observeReviewActionV2RecoveryFailure,
+  type ReviewActionV2RecoveryFailureObserver,
+} from "./review-action-v2-recovery-observer.js";
 
 const lifecycleVerificationExtensionV1 = {
   extensionId: lifecycleVerificationContract.extensionId,
@@ -227,6 +231,8 @@ export type ReviewActionV2E2EHarnessOptions = Readonly<{
   investigationEmergencyValue?: () => string;
   investigationProductionEffects?: boolean;
   beforeFakeGitHubRead?: (request: Request) => Promise<void>;
+  /** Fixture-only observation before production captures a recovery failure. */
+  observeRecoveryFailure?: ReviewActionV2RecoveryFailureObserver;
   protocolMaxAttemptsPerSlot?: number;
   prDescriptionProfile?: boolean;
   lifecycleVerificationProfile?: boolean;
@@ -639,6 +645,16 @@ export class ReviewActionV2E2EHarness {
           statistics.outboxWriter,
         ),
       });
+      const observeRecoveryFailure = options.observeRecoveryFailure;
+      if (observeRecoveryFailure) {
+        const recovery = productionWorker.runtime.schedulers.recovery;
+        const scanNextPage = recovery.scanNextPage.bind(recovery);
+        recovery.scanNextPage = () =>
+          observeReviewActionV2RecoveryFailure(
+            scanNextPage,
+            observeRecoveryFailure,
+          );
+      }
       const worker = createReviewV2WorkerFeature({
         env,
         createEnabledRuntime: () => productionWorker,
@@ -1571,7 +1587,10 @@ export class ReviewActionV2E2EHarness {
     return this.worker.runMaintenance();
   }
 
-  async runWorkerUntilSettled(maxPasses = 12): Promise<void> {
+  async runWorkerUntilSettled(
+    maxPasses = 12,
+    options: { readonly retryDeadlineAtMs?: number } = {},
+  ): Promise<void> {
     const settled = await drainReviewActionV2Worker(
       {
         runMaintenance: () => this.runWorkerMaintenanceOnce(),
@@ -1589,6 +1608,7 @@ export class ReviewActionV2E2EHarness {
           })) > 0,
         nextEligibleAt: () => this.nextWorkerEligibleAt(),
         signal: this.workerDrainAbort.signal,
+        ...options,
       },
       maxPasses,
     );

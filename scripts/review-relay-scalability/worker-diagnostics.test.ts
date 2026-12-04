@@ -66,17 +66,22 @@ describe("bounded worker diagnostics", () => {
     ).toBe("load_worker_returned_failures");
   });
 
-  it.each(["40001", "40P01"])(
-    "records typed Prisma metadata %s without its SQL or message",
-    (state) => {
+  it.each([
+    ["P2010", "40001"],
+    ["P2010", "40P01"],
+    ["P2039", "40001"],
+    ["P2039", "40P01"],
+  ] as const)(
+    "records typed Prisma %s metadata %s without its SQL or message",
+    (code, state) => {
       const error = new Prisma.PrismaClientKnownRequestError(secret, {
-        code: "P2010",
+        code,
         clientVersion: "test",
         meta: { code: state, message: secret, query: secret },
       });
       expect(summarizeWorkerError(error)).toEqual({
         name: "PrismaClientKnownRequestError",
-        code: "P2010",
+        code,
         sqlState: state,
         cause: null,
       });
@@ -111,23 +116,74 @@ describe("bounded worker diagnostics", () => {
     });
   });
 
-  it("reads only allowed SQLSTATE from nested typed Prisma adapter metadata", () => {
-    const error = new Prisma.PrismaClientKnownRequestError(secret, {
-      code: "P2010",
-      clientVersion: "test",
-      meta: {
-        driverAdapterError: {
-          cause: { originalCode: "40P01", originalMessage: secret },
+  it.each(["P2010", "P2039"])(
+    "reads only allowed SQLSTATE from nested typed Prisma %s adapter metadata",
+    (code) => {
+      const error = new Prisma.PrismaClientKnownRequestError(secret, {
+        code,
+        clientVersion: "test",
+        meta: {
+          driverAdapterError: {
+            cause: { originalCode: "40P01", originalMessage: secret },
+          },
+          query: secret,
         },
-        query: secret,
-      },
+      });
+      expect(summarizeWorkerError(error)).toEqual({
+        name: "PrismaClientKnownRequestError",
+        code,
+        sqlState: "40P01",
+        cause: null,
+      });
+    },
+  );
+
+  it.each([
+    new Error("timeout exceeded when trying to connect"),
+    new Prisma.PrismaClientKnownRequestError(
+      "Transaction API error: Unable to start a transaction in the given time.",
+      { code: "P2028", clientVersion: "test" },
+    ),
+  ])(
+    "labels an admitted database acquisition timeout without copying its message",
+    (error) => {
+      expect(summarizeWorkerError(error)).toEqual({
+        name: error.name,
+        code: "database_acquisition_timeout",
+        sqlState: null,
+        cause: null,
+      });
+    },
+  );
+
+  it("does not infer acquisition timeout or SQLSTATE from free-form text", () => {
+    for (const message of [
+      `timeout exceeded when trying to connect ${secret}`,
+      "Transaction API error: Unable to start a transaction in the given time.",
+      "40001 timeout exceeded when trying to connect",
+    ])
+      expect(summarizeWorkerError(new Error(message)).code).toBe(
+        "unclassified",
+      );
+    const executionTimeout = new Prisma.PrismaClientKnownRequestError(secret, {
+      code: "P2028",
+      clientVersion: "test",
     });
-    expect(summarizeWorkerError(error)).toEqual({
+    expect(summarizeWorkerError(executionTimeout).code).toBe("P2028");
+    const unstructured = new Prisma.PrismaClientKnownRequestError(secret, {
+      code: "P2039",
+      clientVersion: "test",
+      meta: { code: "23505", message: "40001 " + secret },
+    });
+    expect(summarizeWorkerError(unstructured)).toEqual({
       name: "PrismaClientKnownRequestError",
-      code: "P2010",
-      sqlState: "40P01",
+      code: "P2039",
+      sqlState: null,
       cause: null,
     });
+    expect(JSON.stringify(summarizeWorkerError(unstructured))).not.toContain(
+      secret,
+    );
   });
 
   it("records bounded adapter facts without copying the driver cause", () => {

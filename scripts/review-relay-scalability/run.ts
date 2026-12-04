@@ -162,6 +162,7 @@ try {
     selected.status = "running";
     selected.startedAt = new Date().toISOString();
     await writeFile(output, report(null));
+    const retryDeadlineAtMs = performance.now() + selected.timeoutMs;
     const deadline = setTimeout(() => {
       selected.status = "failed";
       selected.endedAt = new Date().toISOString();
@@ -173,7 +174,11 @@ try {
     }, selected.timeoutMs);
     deadline.unref();
     try {
-      await runScalabilityCase(selected.reviews, "node-direct");
+      await runScalabilityCase(
+        selected.reviews,
+        "node-direct",
+        retryDeadlineAtMs,
+      );
       selected.status = "passed";
     } catch (error) {
       selected.status = "failed";

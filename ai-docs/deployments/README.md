@@ -14,16 +14,22 @@ They do not grant deployment permission or replace existing operational runbooks
 [Shared review relay capacity qualification](2026-12-03-review-relay-scalability.md)
 tracks [PR #1056](https://github.com/777genius/review-router-ai/pull/1056): bounded
 relay diagnostics, narrow SQL-abort transaction retries, and the compiled-Action /
-PostgreSQL workload. Implementation candidate is `31e1d274`; clean `f675ecc5`
+PostgreSQL workload. Historical tooling candidate is `31e1d274`; clean `f675ecc5`
 evidence covers 64 PG cases, the reused contextual 84-case unit result, private and
 public Native cases on Node 24/26, and reduced Action plumbing. The four production
 files are identical between those commits; changed TypeScript tooling remains an
 explicit evidence boundary. The latest local paced 64-review baseline failed:
 27 completed, 29 unknown, four confirmed pre-dispatch rejections and four known
-failures. Its dependent hour did not start. Current CI matrices, real-hour steady
-and overload/recovery remain pending/unqualified; incomplete required gates block
-normal merge. Valid sustained relay-first causality has not established the
-conditional Stage B trigger; missing production traffic alone is not the reason.
+failures. Its dependent hour did not start. Exact38 CI later completed 13 selected
+cases and failed 4; its strict baseline completed 62/64 with healthy worker and
+full drain, so both long phases did not start. A premature test-driver drain is
+fixed separately; safe recovery-error and HTTP/host phase observation address
+remaining diagnostic gaps. The publication SQL predicate and pre-effect begin
+error handling are corrected separately, with the existing three-attempt limit
+and durable attempt/deadline identities retained. The old four-file equivalence
+does not attest these two publication files. Capacity remains unqualified and required gates are
+incomplete. Sustained relay pressure is observed, but its first-limiter boundary
+has not yet established the conditional Stage B trigger.
 API/worker staging and production rollout remain pending. The report preserves
 historical failures and links the source-bound evidence archive.
 

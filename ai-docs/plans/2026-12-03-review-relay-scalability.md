@@ -12,16 +12,26 @@
 SQL-транзакции при доказанном serialization/deadlock rollback: не более пяти
 попыток, с повторной проверкой fences, прежними identities и абсолютными сроками.
 Неизвестный commit, сеть и доменный отказ не разрешают повтор workflow/model dispatch.
+В publication сохранён существующий предел трёх SQL-попыток; его классификация
+доказанного rollback приведена к тому же структурному контракту. Ошибка хранения
+или недоступные факты до `beginOperation` сохраняют retryable operation вместо
+ложного `superseded_no_effect`; фактический доменный gate и возможный внешний
+эффект сохраняют отдельные исходы. Повтор сверяет прежнюю operation/attempt и
+абсолютные сроки, в том числе после потерянного ответа на совершённый begin.
 Новой очереди, scheduler, durable state, миграции и public Action ABI нет;
 лимиты одного relay остаются 16 sessions / 6 requests.
 
-Implementation candidate — `31e1d27409d006db76ff0bbf78514bb807a739b1`; последующий
-коммит документации имеет другой HEAD. Завершённые PG/Native/load проверки ниже
+Исторический tooling candidate — `31e1d27409d006db76ff0bbf78514bb807a739b1`;
+последующее исправление publication имеет отдельную границу исходников.
+Завершённые PG/Native/load проверки ниже
 принадлежат clean `f675ecc5f75d94d744c5da6fb9af29277d718530`. Четыре production-файла
 побайтово совпадают с 31e1; это не новая load/tooling attestation. Перевод maintained
 Node tools в strict TypeScript изменил границу файлов/imports. Прогоны f675 не
 переименовываются в новый SHA; [continuation summary](../deployments/evidence/2026-12-03-review-relay-scalability-continuation.json)
 сохраняет source-equivalence receipt и changed-tool boundary.
+Эта историческая эквивалентность ограничена перечисленными четырьмя файлами:
+новое исправление publication repository/executor требует собственных проверок.
+Оба production-файла включены в source inventory следующих нагрузочных отчётов.
 
 | Проверка                     | Завершённый результат                                                                                                                  |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -33,6 +43,12 @@ Node tools в strict TypeScript изменил границу файлов/impor
 | Strict TypeScript tooling    | 21 focused tests и 15 mock scenarios PASS; strict typecheck/lint/format PASS, manifest hashes совпадают с 31e1; PG/load не запускались |
 | CLI alias preflight          | 6 ожидаемых отказов PASS; это не выполненная нагрузка                                                                                  |
 
+Исправление publication прошло 82/82 focused unit cases: весь executor suite
+54/54 и 28 проверок SQL retry. Проверены свежая версия после rollback, предел
+трёх попыток, отказ от повтора при неизвестном commit и продолжение той же
+операции после потерянного begin ACK с единственной SCM-мутацией. Это precommit
+unit-проверка нового patch; она не переименовывает старые PG/Native/load результаты.
+
 Локальный strict baseline f675 / Node24.21.0 / PG17.12: **1 PASS / 1 FAIL**.
 Single прошёл; из 64 originals — **27 completed, 4 подтверждённых преддиспетчерских
 отказа, 4 failed-known, 29 unknown**. Cohort неполон, drain не подтверждён,
@@ -43,12 +59,36 @@ originals 35–63 были предложены за 2.294 ms около t=192.0
 regression не исключён. Fail-fast цепочка остановилась после baseline: следующий
 локальный час **не запускался**.
 
-Текущие matrices/hour/overload **pending и unqualified**. Opt-in CI выполняет
-ordinary/parallel/slow 1/6/16/32/64, собственный strict single/64 baseline, реальный
-час steady и 5-minute overload + 15-minute recovery на одном runner, Node24.21.0 /
-PG17.10. На 4 декабря 2026, 00:34 UTC, 31e1 CI оставался pending/queued без runner;
-нового шестифазного артефакта нет. Финальный CI проверяет собственный точный PR HEAD.
-Обязательные gates ещё не завершены; обычный merge остаётся заблокирован.
+CI capacity на clean `38b1fa2c3512e3d37dc70a715786c4cd74acb2d5` завершился
+4 декабря 2026, 03:32 UTC: **13 selected cases PASS / 4 FAIL**. В каждой
+ordinary/parallel/slow matrix прошли 1/6/16/32, case 64 не прошёл; PASS режима
+accounting сохраняет отрицательные исходы и не означает zero-loss capacity.
+Strict baseline дал **62 completed, 1 failed-known, 1 confirmed predispatch
+rejection** из 64 при healthy worker и полном drain. Его 1251 relay 503,
+arrival lag p95 7.985 ms и Native service p95 2008.591 ms устанавливают длительное
+локальное давление, но не изолируют первый ограничитель. Час steady и overload
+**не запускались**: штатный gate отверг baseline. [Точный CI run](https://github.com/777genius/review-router-ai/actions/runs/47238413646)
+содержит 22 исходных JSON в capacity artifact `15805403700`; SHA256 ZIP —
+`0fd91ef02e0f4e1192118ae24812b4bc70a0a3052649900e51f9fb9d2875fbe6`.
+
+Следующий опыт заранее задаёт baseline cadence 6 s вместо невыдержанного 3 s.
+Это кандидат на здоровую опорную серию: прежние strict 1/64, полный drain и все
+assertions обязательны; одновременные burst не меняются. Новый PASS не докажет
+восстановление при 3 s. Удвоение консервативной measured rate само по себе также
+не гарантирует saturation: фактические pressure/backlog остаются измерениями.
+
+В smoke и ordinary64 найден отдельный дефект тестового drain: его прежний
+пятисекундный бюджет прекращал ожидание раньше сохранённого snapshot retry.
+Load driver теперь использует один абсолютный monotonic deadline существующего
+case, общий для warm-up и final drain; production retry/deadlines не меняются.
+Другие paired tests сохраняют прежний пятисекундный бюджет. Все три burst64
+также записали ранний `review_v2.recovery / unclassified`; исходная причина
+в старом отчёте отсутствует. Следующий прогон сохраняет ограниченную диагностику
+исходного исключения и времена HTTP/host-фаз, не подменяя ими исправление причины.
+Отдельно code review установил дефект классификации publication begin. Близкий
+по времени SQL rollback в CI не содержит связи с failed original и не доказывает
+историческую причину; новая регрессия проверяет сам подтверждённый путь кода.
+Capacity acceptance остаётся **unqualified**; обязательные gates ещё не завершены.
 
 Положительный direct-Action час может установить только
 `laboratorySustainedRateQualified`: полный интервал/cohort/drain, скорость и
@@ -56,11 +96,15 @@ Action-launch→publication p95 ≤1.5× matching single baseline. App-first que
 post-admission end-to-end и production/provider quota/headroom не измерены;
 `sustainedRateQualified` и `planSteadyQualified` остаются false.
 
-**B пока не обоснован измерениями.** Нужны реальные arrivals и продолжительное
-relay-first saturation/starvation при downstream progress/headroom без более раннего
-ограничителя checkout, SQL, генератора или host. Synthetic downstream может доказать
-инженерный trigger, но не production capacity. Отсутствие production-ряда само по
-себе не является основанием отложить B; здесь не изолирована причинная граница relay.
+**Причинный trigger B пока не изолирован.** CI доказал длительное заполнение
+relay, но launch→first Native растёт ещё до первого наблюдаемого 503. Работа
+авторизации/SQL внутри уже занятого relay slot и CPU дочерних Action не разделены
+в том отчёте; малый scheduling lag и число DB lock waiters этого не доказывают.
+Нужны реальные arrivals и продолжительное relay-first saturation/starvation при
+downstream progress/headroom без более раннего ограничителя checkout, SQL,
+генератора или host. Synthetic downstream может доказать инженерный trigger,
+но не production capacity. Отсутствие production-ряда само по себе не является
+основанием отложить B; следующая проверка уточняет именно причинную границу.
 
 [Отчёт и архивы](../deployments/2026-12-03-review-relay-scalability.md) сохраняют
 все прежние исходы, включая 83/1 unit timeout с неустановленной причиной и setup

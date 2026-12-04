@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { isDatabaseAcquisitionTimeout } from "../../packages/platform/db/src/database-availability";
 
 const phases = [
   "review_v2.recovery",
@@ -81,6 +82,7 @@ export type WorkerErrorSummary = {
   code:
     | (typeof messages)[number]
     | (typeof prismaCodes)[number]
+    | "database_acquisition_timeout"
     | "transaction_write_conflict"
     | "unclassified";
   sqlState: "40001" | "40P01" | null;
@@ -102,7 +104,7 @@ export function summarizeWorkerError(error: unknown): WorkerErrorSummary {
     result.code = allowed(value.message, messages);
     if (value instanceof Prisma.PrismaClientKnownRequestError) {
       result.code = allowed(value.code, prismaCodes);
-      if (value.code === "P2010") {
+      if (value.code === "P2010" || value.code === "P2039") {
         const adapterCause = record(
           record(value.meta?.driverAdapterError)?.cause,
         );
@@ -115,6 +117,8 @@ export function summarizeWorkerError(error: unknown): WorkerErrorSummary {
         result.code = "transaction_write_conflict";
       result.sqlState = sqlState(cause?.originalCode);
     }
+    if (isDatabaseAcquisitionTimeout(value))
+      result.code = "database_acquisition_timeout";
     if (depth < 2 && value.cause instanceof Error)
       result.cause = summarize(value.cause, depth + 1);
     return result;

@@ -3,9 +3,9 @@
 - Task ID: `2026-12-03-review-relay-scalability`.
 - Goal: expose shared-relay pressure and preserve review completion through proven transaction rollbacks while keeping original identities and effect boundaries.
 - Affected deployment targets: API and worker; the disposable laboratory tools are not production activation steps.
-- Implementation reference: `31e1d27409d006db76ff0bbf78514bb807a739b1` in [PR #1056](https://github.com/777genius/review-router-ai/pull/1056).
+- Historical tooling reference: `31e1d27409d006db76ff0bbf78514bb807a739b1`; the later publication correction has a separate source boundary in [PR #1056](https://github.com/777genius/review-router-ai/pull/1056).
 - Dependencies: ordinary coordinated server release through the existing release process; no new migration or Action activation.
-- Qualification snapshot: `2026-12-04 00:34 UTC`; this is evidence time, not a release or deployment receipt.
+- Qualification snapshot: `2026-12-04 03:32 UTC`; this is evidence time, not a release or deployment receipt.
 
 ## Environment status
 
@@ -17,10 +17,11 @@
 No deployment was performed in this task. `pending` does not assert that an environment is absent or describe its unrelated currently installed version.
 
 Stage A is implemented in [PR #1056](https://github.com/777genius/review-router-ai/pull/1056),
-with functional evidence and negative load results preserved. Implementation source:
-`31e1d27409d006db76ff0bbf78514bb807a739b1`; a documentation-only commit necessarily
-has a later HEAD. Capacity acceptance is incomplete. Current matrices, real-hour
-steady and overload/recovery are pending/unqualified; required gates have not
+with functional evidence and negative load results preserved. The historical tooling
+candidate is `31e1d27409d006db76ff0bbf78514bb807a739b1`; subsequent publication
+changes require their own qualification. Capacity acceptance is incomplete. The first exact38 CI matrices
+finished with 13 selected cases passed and 4 failed; strict baseline was incomplete,
+so real-hour steady and overload/recovery did not start. Required gates have not
 completed, so normal merge remains blocked. This record claims no merge or
 staging/production deployment.
 
@@ -32,6 +33,15 @@ whole-transaction retries in authorization and execution finalization. At most f
 attempts are allowed, only on structured serialization/deadlock rollback evidence.
 Each attempt preserves original IDs, runtime snapshots, fences and absolute deadlines.
 Commit-unknown, network and domain failures do not authorize workflow or provider replay.
+
+Publication keeps its existing three-attempt SQL transaction limit and now uses
+the same structured rollback classification. Before an external effect, unavailable
+storage or freshness facts at `beginOperation` leave the operation retryable instead
+of falsely recording supersession. Actual typed domain rejections retain their
+terminal result, and possible external effects retain ambiguity handling. A retry
+reconciles the same durable operation/attempt and absolute deadlines, including a
+lost response after a committed begin; it does not infer that the prior SQL rolled
+back or authorize a duplicate SCM mutation.
 
 Deployment affects API and worker owners of those paths. It adds no schema, durable
 scheduler/state, admission queue, public HTTP endpoint or Action ABI. Relay limits
@@ -65,6 +75,16 @@ attestation. The maintained-tool conversion changed the helper path/import bound
 reports keep their actual f675 identity. The summary records that boundary explicitly
 and does not relabel earlier runs as current-head tests. Lint keeps its separate
 evidence; composed static coverage is not one clean-head CI execution.
+This historical equivalence covers only its four listed files. It does not attest
+the later publication repository/executor correction; both files are now explicit
+inputs to the next load report's source inventory and require fresh validation.
+
+The publication correction passed 82 focused unit cases before commit: the full
+54-case executor suite and 28 SQL retry cases. They cover a fresh version fence
+after rollback, exactly three attempts, rejection of unknown commit evidence and
+reconciliation of a committed begin after its response is lost, with one SCM
+mutation and unchanged durable attempt/deadlines. Its owner strict typecheck and
+lint passed. These are patch-level unit/static checks, not a new PG/Native/load run.
 
 Completed artifacts: [continuation summary](evidence/2026-12-03-review-relay-scalability-continuation.json),
 [exact manifest](evidence/2026-12-03-review-relay-scalability-continuation-manifest.json),
@@ -89,14 +109,42 @@ its following local hour **did not start**.
 The opt-in CI sequence is ordinary/parallel/slow matrices at 1/6/16/32/64, its own
 strict single/64 baseline, a real 60-minute steady experiment, and five-minute
 overload plus fifteen-minute recovery on the same runner, Node24.21.0 / PG17.10.
-At the recorded 2026-12-04 00:34 UTC observation, 31e1 CI remained pending/queued
-without an assigned runner. No current completed six-phase artifact is available.
-Final CI checks its own exact PR HEAD and matching baseline; all current
-matrix/hour/overload acceptance remains pending and unqualified.
+The [first exact38 CI run](https://github.com/777genius/review-router-ai/actions/runs/47238413646)
+finished on 2026-12-04 at 03:32 UTC: each burst matrix passed 1/6/16/32 and failed 64;
+strict baseline passed the single and failed 64. Accounting PASS at 16/32 retains
+negative outcomes and does not establish complete-cohort capacity. Baseline64
+recorded **62 completed, 1 failed-known, 1 confirmed predispatch rejection**, zero
+unknown/unfinished, healthy worker and full resource drain. It nevertheless failed
+the unchanged strict gate, so both long phases did not start. Host: 4 logical CPUs,
+15.61 GiB RAM, Node24.21.0 / PG17.10, node-direct. All 17 load reports retain clean
+source38 and the pinned Action. Artifact 15805403700 contains 22 original JSONs;
+ZIP SHA256 is `0fd91ef02e0f4e1192118ae24812b4bc70a0a3052649900e51f9fb9d2875fbe6`.
+The continuation archive now retains these 22 raw capacity JSONs and four raw
+smoke JSONs in a separate historical CI collection with their original source
+identities and compact verification receipts. It contains 188 JSON records,
+preserving every earlier raw payload; qualification remains incomplete.
+
+The next experiment fixes baseline arrivals at six seconds, retaining the failed
+three-second source38 cohort separately. It still requires strict 1/64 completion
+and drain on the same source/host before either long phase. Simultaneous bursts
+and acceptance gates are unchanged; a new result would qualify only its measured
+lower-rate profile, and the nominal 2x schedule does not itself prove saturation.
+
+Smoke and ordinary64 also exposed a test-driver cutoff before a persisted snapshot
+retry. The load driver now shares one absolute monotonic case deadline across
+warm-up/final drains, without changing production retry timestamps or outer case
+timeouts. The ordinary paired helper retains its default five-second wait budget.
+All three 64-burst cases additionally returned an early unclassified recovery error;
+the original structured cause was not retained. Fixture-only recovery observation
+and bounded HTTP/host phase timings address that evidence gap, not the unknown
+underlying cause. Source38 outcomes are not relabelled after these harness changes.
+Code review separately established the publication begin classification defect.
+A nearby SQL rollback in CI lacks original identity correlation and is not claimed
+as the historical cause of the failed publication.
 
 Failed baseline blocks both long phases. Interrupted harnesses and invalid/incomplete
 terminal receipts block remaining phases; completed negative cases remain recorded.
-Job timeout is 210 minutes against 191.4 minutes of case deadlines, allowing 18.6
+Job timeout is 210 minutes against 197.8 minutes of case deadlines, allowing 12.2
 minutes for setup/overhead. Queued, skipped and absent reports are not PASS.
 
 A valid direct-Action hour can set only `laboratorySustainedRateQualified`: complete
@@ -108,8 +156,13 @@ DB pool-wait durations and real provider headroom remain outside these measureme
 
 ## Conditional B decision and retained failures
 
-Current evidence does not establish B's causal trigger. The local failed run does
-not isolate sustained relay-first saturation/starvation as the first limiter.
+Current evidence does not isolate B's causal trigger. The exact38 CI baseline
+establishes sustained relay pressure: 1251 relay 503s, arrival lag p95 7.985 ms,
+Native service p95 2008.591 ms, 63 preparations/ACKs and full drain. However,
+launch-to-first-Native delay already grows before the first observed 503. SQL and
+authorization inside occupied relay slots, and child Action CPU scheduling, are
+not separated by those reports. Neither low generator lag nor sampled lock-waiter
+counts prove their absence. The earlier local failed run also remains confounded.
 Synthetic downstream can establish an engineering trigger when real arrivals,
 every original outcome, downstream progress/headroom and absence of an earlier
 checkout/SQL/generator/host bound support it. That does not establish production

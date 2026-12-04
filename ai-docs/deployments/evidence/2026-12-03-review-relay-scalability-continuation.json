@@ -212,6 +212,7 @@
       "onlyCiAndReadmeChanges": false,
       "originalInventoryFiles": 18,
       "originalSourceSha": "f675ecc5f75d94d744c5da6fb9af29277d718530",
+      "productionComparisonIsOnlyListedFiles": true,
       "productionFilesCompared": [
         "apps/api/src/review-run-gateway-relay.ts",
         "apps/api/src/review-run-gateway-capacity.ts",
@@ -221,6 +222,7 @@
       "productionFilesUnchanged": true,
       "sameRuntimeInventoryAndBytes": false,
       "sourceRelabelled": false,
+      "unlistedPublicationFilesAttested": false,
       "verified": false
     },
     "testSelections": [
@@ -258,10 +260,10 @@
     }
   },
   "archive": {
-    "bytes": 177941,
-    "entries": 141,
+    "bytes": 316289,
+    "entries": 188,
     "file": "2026-12-03-review-relay-scalability-continuation-reports.tar.gz",
-    "sha256": "cb4d7a092054e1a5918d628c707189ce40878544aa06fe2b3cb60ec77218b1ec"
+    "sha256": "e6ab1e036af38cd3abe9f94ea453b05d7336fc97d5283c30b3b9799380cc9ad0"
   },
   "availability": [
     {
@@ -658,6 +660,46 @@
       "executionState": "passed",
       "expectedReport": "short-1.json",
       "historicalAttempt": false,
+      "postReviewPlumbingSmoke": true,
+      "precommitPlumbingSmoke": false,
+      "run": "entrypoint-38b1fa2-ordinary",
+      "sourceEligible": false,
+      "status": "reported_source_bound_plumbing_smoke"
+    },
+    {
+      "executionState": "passed",
+      "expectedReport": "short-6.json",
+      "historicalAttempt": false,
+      "postReviewPlumbingSmoke": true,
+      "precommitPlumbingSmoke": false,
+      "run": "entrypoint-38b1fa2-ordinary",
+      "sourceEligible": false,
+      "status": "reported_source_bound_plumbing_smoke"
+    },
+    {
+      "executionState": null,
+      "expectedReport": "parallel-1.json",
+      "historicalAttempt": false,
+      "postReviewPlumbingSmoke": true,
+      "precommitPlumbingSmoke": false,
+      "run": "entrypoint-38b1fa2-parallel-interrupted",
+      "sourceEligible": false,
+      "status": "interrupted_or_unqualified_record"
+    },
+    {
+      "executionState": "passed",
+      "expectedReport": "parallel-1.json",
+      "historicalAttempt": false,
+      "postReviewPlumbingSmoke": true,
+      "precommitPlumbingSmoke": false,
+      "run": "entrypoint-38b1fa2-parallel-continuation",
+      "sourceEligible": false,
+      "status": "reported_source_bound_plumbing_smoke"
+    },
+    {
+      "executionState": "passed",
+      "expectedReport": "short-1.json",
+      "historicalAttempt": false,
       "postReviewPlumbingSmoke": false,
       "precommitPlumbingSmoke": false,
       "run": "continuation-smoke",
@@ -840,7 +882,7 @@
       "historicalAttempt": false,
       "postReviewPlumbingSmoke": false,
       "precommitPlumbingSmoke": false,
-      "run": "ci-31e1d27-ordinary-burst",
+      "run": "ci-38b1fa2-ordinary-burst",
       "sourceEligible": false,
       "status": "missing"
     },
@@ -850,7 +892,7 @@
       "historicalAttempt": false,
       "postReviewPlumbingSmoke": false,
       "precommitPlumbingSmoke": false,
-      "run": "ci-31e1d27-ordinary-burst",
+      "run": "ci-38b1fa2-ordinary-burst",
       "sourceEligible": false,
       "status": "missing"
     },
@@ -860,7 +902,7 @@
       "historicalAttempt": false,
       "postReviewPlumbingSmoke": false,
       "precommitPlumbingSmoke": false,
-      "run": "ci-31e1d27-ordinary-burst",
+      "run": "ci-38b1fa2-ordinary-burst",
       "sourceEligible": false,
       "status": "missing"
     },
@@ -870,7 +912,7 @@
       "historicalAttempt": false,
       "postReviewPlumbingSmoke": false,
       "precommitPlumbingSmoke": false,
-      "run": "ci-31e1d27-ordinary-burst",
+      "run": "ci-38b1fa2-ordinary-burst",
       "sourceEligible": false,
       "status": "missing"
     },
@@ -880,7 +922,7 @@
       "historicalAttempt": false,
       "postReviewPlumbingSmoke": false,
       "precommitPlumbingSmoke": false,
-      "run": "ci-31e1d27-ordinary-burst",
+      "run": "ci-38b1fa2-ordinary-burst",
       "sourceEligible": false,
       "status": "missing"
     },
@@ -890,7 +932,7 @@
       "historicalAttempt": false,
       "postReviewPlumbingSmoke": false,
       "precommitPlumbingSmoke": false,
-      "run": "ci-31e1d27-parallel-burst",
+      "run": "ci-38b1fa2-parallel-burst",
       "sourceEligible": false,
       "status": "missing"
     },
@@ -900,7 +942,7 @@
       "historicalAttempt": false,
       "postReviewPlumbingSmoke": false,
       "precommitPlumbingSmoke": false,
-      "run": "ci-31e1d27-parallel-burst",
+      "run": "ci-38b1fa2-parallel-burst",
       "sourceEligible": false,
       "status": "missing"
     },
@@ -910,7 +952,7 @@
       "historicalAttempt": false,
       "postReviewPlumbingSmoke": false,
       "precommitPlumbingSmoke": false,
-      "run": "ci-31e1d27-parallel-burst",
+      "run": "ci-38b1fa2-parallel-burst",
       "sourceEligible": false,
       "status": "missing"
     },
@@ -920,7 +962,7 @@
       "historicalAttempt": false,
       "postReviewPlumbingSmoke": false,
       "precommitPlumbingSmoke": false,
-      "run": "ci-31e1d27-parallel-burst",
+      "run": "ci-38b1fa2-parallel-burst",
       "sourceEligible": false,
       "status": "missing"
     },
@@ -930,7 +972,7 @@
       "historicalAttempt": false,
       "postReviewPlumbingSmoke": false,
       "precommitPlumbingSmoke": false,
-      "run": "ci-31e1d27-parallel-burst",
+      "run": "ci-38b1fa2-parallel-burst",
       "sourceEligible": false,
       "status": "missing"
     },
@@ -940,7 +982,7 @@
       "historicalAttempt": false,
       "postReviewPlumbingSmoke": false,
       "precommitPlumbingSmoke": false,
-      "run": "ci-31e1d27-slow-burst",
+      "run": "ci-38b1fa2-slow-burst",
       "sourceEligible": false,
       "status": "missing"
     },
@@ -950,7 +992,7 @@
       "historicalAttempt": false,
       "postReviewPlumbingSmoke": false,
       "precommitPlumbingSmoke": false,
-      "run": "ci-31e1d27-slow-burst",
+      "run": "ci-38b1fa2-slow-burst",
       "sourceEligible": false,
       "status": "missing"
     },
@@ -960,7 +1002,7 @@
       "historicalAttempt": false,
       "postReviewPlumbingSmoke": false,
       "precommitPlumbingSmoke": false,
-      "run": "ci-31e1d27-slow-burst",
+      "run": "ci-38b1fa2-slow-burst",
       "sourceEligible": false,
       "status": "missing"
     },
@@ -970,7 +1012,7 @@
       "historicalAttempt": false,
       "postReviewPlumbingSmoke": false,
       "precommitPlumbingSmoke": false,
-      "run": "ci-31e1d27-slow-burst",
+      "run": "ci-38b1fa2-slow-burst",
       "sourceEligible": false,
       "status": "missing"
     },
@@ -980,7 +1022,7 @@
       "historicalAttempt": false,
       "postReviewPlumbingSmoke": false,
       "precommitPlumbingSmoke": false,
-      "run": "ci-31e1d27-slow-burst",
+      "run": "ci-38b1fa2-slow-burst",
       "sourceEligible": false,
       "status": "missing"
     },
@@ -990,7 +1032,7 @@
       "historicalAttempt": false,
       "postReviewPlumbingSmoke": false,
       "precommitPlumbingSmoke": false,
-      "run": "ci-31e1d27-baseline",
+      "run": "ci-38b1fa2-baseline",
       "sourceEligible": false,
       "status": "missing"
     },
@@ -1000,7 +1042,7 @@
       "historicalAttempt": false,
       "postReviewPlumbingSmoke": false,
       "precommitPlumbingSmoke": false,
-      "run": "ci-31e1d27-baseline",
+      "run": "ci-38b1fa2-baseline",
       "sourceEligible": false,
       "status": "missing"
     },
@@ -1010,7 +1052,7 @@
       "historicalAttempt": false,
       "postReviewPlumbingSmoke": false,
       "precommitPlumbingSmoke": false,
-      "run": "ci-31e1d27-steady",
+      "run": "ci-38b1fa2-steady",
       "sourceEligible": false,
       "status": "missing"
     },
@@ -1020,13 +1062,14 @@
       "historicalAttempt": false,
       "postReviewPlumbingSmoke": false,
       "precommitPlumbingSmoke": false,
-      "run": "ci-31e1d27-overload",
+      "run": "ci-38b1fa2-overload",
       "sourceEligible": false,
       "status": "missing"
     }
   ],
   "candidate": {
     "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+    "ciSourceSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
     "environment": "local",
     "nodeVersion": "v24.21.0",
     "postgresqlVersion": "17.12",
@@ -1038,7 +1081,7 @@
     "available": false,
     "capacityQualification": false,
     "complete": false,
-    "evidence": "ci/31e1d27/matrix-results.json",
+    "evidence": "ci/38b1fa2/matrix-results.json",
     "host": null,
     "phaseInventoryBinding": {
       "phases": [
@@ -1051,7 +1094,7 @@
       ],
       "sha256": "b2cddd0bb0ca0c1b27812e8a8fa9e1f872968de390b515f33f009e1e87d5437e",
       "sourceFile": "scripts/review-relay-scalability/run-capacity-matrix.ts",
-      "sourceSha": "31e1d27409d006db76ff0bbf78514bb807a739b1",
+      "sourceSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
       "variant": "six-phase-with-steady",
       "verified": true
     },
@@ -1069,12 +1112,13 @@
     "reportedSuccess": null,
     "sourceBinding": {
       "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+      "ciSourceSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
       "environment": "github-capacity-matrix",
       "measurementEnvironment": "github-capacity-matrix",
       "nodeVersion": "v24.21.0",
       "postgresqlVersion": "17.10",
       "recordedAt": "2026-12-04T00:36:57.534579+00:00",
-      "serverSha": "31e1d27409d006db76ff0bbf78514bb807a739b1"
+      "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5"
     },
     "sourceMetadataVerified": false
   },
@@ -1897,6 +1941,91 @@
       "sourceBinding": "diagnostic_configuration_is_not_a_source_attestation"
     }
   ],
+  "entrypointFunctionalVerification": {
+    "capacityQualification": false,
+    "continuationSourceLifecycleAndCleanupVerified": true,
+    "largeBurstOrRealHourHostFitnessEstablished": false,
+    "limitation": "Setup and three reduced-delay scenarios have independent terminal proofs on 38b1fa2. The original parallel attempt remains interrupted with unknown terminal outcome and cause; the separate continuation does not rewrite it. Ordinary6 retains one recovered HTTP500 ambiguous_outcome. Fifty-millisecond turns, low concurrency and short observer samples do not qualify capacity, a 64-work burst, a real hour, App-first metrics or stage B.",
+    "metadataEvidence": {
+      "continuation-lifecycle": "entrypoint-functional38/continuation-lifecycle.json",
+      "continuation-source-after": "entrypoint-functional38/continuation-source-after.json",
+      "continuation-source-before": "entrypoint-functional38/continuation-source-before.json",
+      "functional-summary": "entrypoint-functional38/functional-summary.json",
+      "original-source-before": "entrypoint-functional38/original-source-before.json",
+      "setup": "entrypoint-functional38/setup.json"
+    },
+    "originalInterruptedAttempt": {
+      "capacityQualification": false,
+      "cause": "unestablished",
+      "evidence": "load/entrypoint-38b1fa2-parallel-interrupted/interrupted.json",
+      "overallBatchPass": false,
+      "partialReceiptVerified": true,
+      "terminalExitCode": null
+    },
+    "preservedPriorInputsVerified": true,
+    "sameCommitAsCiSource": true,
+    "sameCommitAsImplementationCandidate": false,
+    "setupImmutableSourceDigests": {
+      "scripts/review-relay-scalability/database-safety.ts": "4ae9aeb9ba1d0de37413eba7dc63b3be7ab79b19d44f767aab6ec7d1b05060ee",
+      "scripts/review-relay-scalability/setup-database.ts": "86c4d02a7af013f6aeffafe2baa5678d861b4c8702cac053bd0546bee6d5a8c0"
+    },
+    "setupThreeScenariosVerified": true,
+    "sourceBinding": {
+      "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+      "environment": "local-reduced-delay-functional",
+      "framework": "node-direct",
+      "harnessHeapSizeLimitBytes": 738197504,
+      "nodeVersion": "v24.21.0",
+      "postgresqlVersion": "17.12",
+      "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5"
+    },
+    "summaryInputHashesVerified": true,
+    "terminalFunctionalCases": [
+      {
+        "capacityQualification": false,
+        "evidence": "load/entrypoint-38b1fa2-ordinary/short-1.json",
+        "functionalResultVerified": true,
+        "httpFailures": {},
+        "modelEntriesPerPreparation": [[7]],
+        "observedHttpFailuresByOriginal": [],
+        "publications": 1
+      },
+      {
+        "capacityQualification": false,
+        "evidence": "load/entrypoint-38b1fa2-ordinary/short-6.json",
+        "functionalResultVerified": true,
+        "httpFailures": {
+          "500": 1
+        },
+        "modelEntriesPerPreparation": [[7], [7], [7], [7], [7], [7]],
+        "observedHttpFailuresByOriginal": [
+          {
+            "failures": [
+              {
+                "at": 29949.068414,
+                "code": "ambiguous_outcome",
+                "effect": null,
+                "httpStatus": 500
+              }
+            ],
+            "finalOutcome": "completed",
+            "index": 3
+          }
+        ],
+        "publications": 6
+      },
+      {
+        "capacityQualification": false,
+        "evidence": "load/entrypoint-38b1fa2-parallel-continuation/parallel-1.json",
+        "functionalResultVerified": true,
+        "httpFailures": {},
+        "modelEntriesPerPreparation": [[7, 7]],
+        "observedHttpFailuresByOriginal": [],
+        "publications": 1
+      }
+    ],
+    "threeCompletedScenariosVerified": true
+  },
   "evidenceManifest": [
     {
       "bytes": 451,
@@ -2035,6 +2164,294 @@
       "sourcePath": "tmp/relay-scalability/results/runtime-memory-probe-64/run-configuration.json"
     },
     {
+      "bytes": 2046,
+      "capture": "unchanged_raw_bytes",
+      "kind": "entrypoint_functional_receipt",
+      "path": "entrypoint-functional38/continuation-lifecycle.json",
+      "sha256": "6ae1de56cdfbaef6d6e31f4a7e0d33c2b15320acf8575dc30a6a1998d4dd4a53",
+      "sourcePath": "tmp/relay-scalability/results/entrypoint-38b1fa2-parallel-resume-20261204T013443Z/lifecycle.json"
+    },
+    {
+      "bytes": 789,
+      "capture": "unchanged_raw_bytes",
+      "kind": "entrypoint_functional_receipt",
+      "path": "entrypoint-functional38/continuation-source-after.json",
+      "sha256": "4ad67db49988c6523dfa3ae0180a14202737a4063f8ac350606646c9ae6f0ec5",
+      "sourcePath": "tmp/relay-scalability/results/entrypoint-38b1fa2-parallel-resume-20261204T013443Z/source-after.json"
+    },
+    {
+      "bytes": 3425,
+      "capture": "unchanged_raw_bytes",
+      "kind": "entrypoint_functional_receipt",
+      "path": "entrypoint-functional38/continuation-source-before.json",
+      "sha256": "63292fdf62993a68beaa9c806ad27933adde80c683233cc5b6a1d2cf1d70a1e8",
+      "sourcePath": "tmp/relay-scalability/results/entrypoint-38b1fa2-parallel-resume-20261204T013443Z/source-before.json"
+    },
+    {
+      "bytes": 4923,
+      "capture": "unchanged_raw_bytes",
+      "kind": "entrypoint_functional_receipt",
+      "path": "entrypoint-functional38/functional-summary.json",
+      "sha256": "42f142981a70192322f6eeccd99326b76dba706f9a8e958e1283cea36193b6d5",
+      "sourcePath": "tmp/relay-scalability/results/entrypoint-38b1fa2-parallel-resume-20261204T013443Z/functional-summary.json"
+    },
+    {
+      "bytes": 2119,
+      "capture": "unchanged_raw_bytes",
+      "kind": "entrypoint_functional_receipt",
+      "path": "entrypoint-functional38/original-source-before.json",
+      "sha256": "057e4414e7ddb4e3e003f377c47caafd69d31d5b57202852dad712803fc43d11",
+      "sourcePath": "tmp/relay-scalability/results/entrypoint-38b1fa2-20261204T011323Z/source-before.json"
+    },
+    {
+      "bytes": 1892,
+      "capture": "unchanged_raw_bytes",
+      "kind": "entrypoint_functional_receipt",
+      "path": "entrypoint-functional38/setup.json",
+      "sha256": "7f23c0642a165d88c73305534a61edb61372bd09dbe2afae7d7143ad2b9d7739",
+      "sourcePath": "tmp/relay-scalability/results/entrypoint-38b1fa2-20261204T011323Z/setup-verification.json"
+    },
+    {
+      "bytes": 1132,
+      "capture": "derived_allowlisted_metadata_with_input_hashes",
+      "kind": "historical_ci_metadata",
+      "path": "historical-ci/47238413646-1/capacity/artifact-receipt.json",
+      "sha256": "a08564a24451984affe07cb8b4dfe260608033eafc437d02409daec7d539ace4",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/artifact-receipt.json"
+    },
+    {
+      "bytes": 4051,
+      "capture": "derived_allowlisted_metadata_with_input_hashes",
+      "kind": "historical_ci_metadata",
+      "path": "historical-ci/47238413646-1/capacity/audit.json",
+      "sha256": "abfa3ae9cfe52e10f918de05674002f0ee389014ce6e42143258000f43aa01f9",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/audit.json"
+    },
+    {
+      "bytes": 1151,
+      "capture": "unchanged_raw_bytes",
+      "kind": "test",
+      "path": "historical-ci/47238413646-1/capacity/baseline/runner-results.json",
+      "sha256": "51b3f395fb5cb698c5a3192d145bdc05fe318dad684b54c06af35424e194ae5b",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/baseline/runner-results.json"
+    },
+    {
+      "bytes": 18248,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "historical-ci/47238413646-1/capacity/baseline/short-1.json",
+      "sha256": "865c5bf2c99f5ce663077548211f67c2fde1e4a1d4c0a336c958492b86e9d8f6",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/baseline/short-1.json"
+    },
+    {
+      "bytes": 182818,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "historical-ci/47238413646-1/capacity/baseline/short-64.json",
+      "sha256": "920f8beba15c091bf7ddf3a17705ede41812ef783b72a5d44c37b50b613eb2eb",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/baseline/short-64.json"
+    },
+    {
+      "bytes": 31577,
+      "capture": "unchanged_raw_bytes",
+      "kind": "matrix",
+      "path": "historical-ci/47238413646-1/capacity/matrix-results.json",
+      "sha256": "e61e04d7ba543d2172ff6f54e70041b49439a9ed999356e10c10f0dee9b17925",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/matrix-results.json"
+    },
+    {
+      "bytes": 1920,
+      "capture": "unchanged_raw_bytes",
+      "kind": "test",
+      "path": "historical-ci/47238413646-1/capacity/ordinary-burst/runner-results.json",
+      "sha256": "fa87347693b9d8f8dac8cb67973eb364920141c4b72a3837c560b4e027094fe5",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/ordinary-burst/runner-results.json"
+    },
+    {
+      "bytes": 18286,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "historical-ci/47238413646-1/capacity/ordinary-burst/short-1.json",
+      "sha256": "ddaa7e5384c2f9a78742235a6f36840fe98e386572a7f634c83e9561d00eff0c",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/ordinary-burst/short-1.json"
+    },
+    {
+      "bytes": 54535,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "historical-ci/47238413646-1/capacity/ordinary-burst/short-16.json",
+      "sha256": "f28d3bdc2072f3154e6b4a04af290957b70683cc14c5fa9f44012b1e0c579364",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/ordinary-burst/short-16.json"
+    },
+    {
+      "bytes": 88294,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "historical-ci/47238413646-1/capacity/ordinary-burst/short-32.json",
+      "sha256": "e108dd3fdfdd9218a373dbcc00b52f013f86f7a6154acd556262c43a40ce2dba",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/ordinary-burst/short-32.json"
+    },
+    {
+      "bytes": 24717,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "historical-ci/47238413646-1/capacity/ordinary-burst/short-6.json",
+      "sha256": "cdce14a2f1efd0c501ba3c8f1487e55efd6206be4997b74e8b7f159de93d3c58",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/ordinary-burst/short-6.json"
+    },
+    {
+      "bytes": 137569,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "historical-ci/47238413646-1/capacity/ordinary-burst/short-64.json",
+      "sha256": "7968243e41635f13042b5bb11580d85e1aa3856d9fcc7ba315b7f8c6d8e4aa1f",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/ordinary-burst/short-64.json"
+    },
+    {
+      "bytes": 18286,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "historical-ci/47238413646-1/capacity/parallel-burst/parallel-1.json",
+      "sha256": "e7b0eb2d4509d9893d133a8867cb85ac2c9a8615450149b9c0244ce64124e721",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/parallel-burst/parallel-1.json"
+    },
+    {
+      "bytes": 68246,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "historical-ci/47238413646-1/capacity/parallel-burst/parallel-16.json",
+      "sha256": "1ab1f56d43f914957a70a357d3a887d362f1f90a9137956c6dfb02987ae22b14",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/parallel-burst/parallel-16.json"
+    },
+    {
+      "bytes": 96512,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "historical-ci/47238413646-1/capacity/parallel-burst/parallel-32.json",
+      "sha256": "f407c414ccdd5665e94c16acbf2e6263af022e47e48632c6343f5e10fec7ede3",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/parallel-burst/parallel-32.json"
+    },
+    {
+      "bytes": 35319,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "historical-ci/47238413646-1/capacity/parallel-burst/parallel-6.json",
+      "sha256": "5480869a0580d596042ee281f4ac6fdb7e509be70562cfcbc15d71556886b4e2",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/parallel-burst/parallel-6.json"
+    },
+    {
+      "bytes": 154491,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "historical-ci/47238413646-1/capacity/parallel-burst/parallel-64.json",
+      "sha256": "67675fcc8144711c97b3e9f312c46dd03d6891c9ff8ebb008e1d4c63fbe8e509",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/parallel-burst/parallel-64.json"
+    },
+    {
+      "bytes": 1920,
+      "capture": "unchanged_raw_bytes",
+      "kind": "test",
+      "path": "historical-ci/47238413646-1/capacity/parallel-burst/runner-results.json",
+      "sha256": "091c2480325ed00641c51f0d8402d7a6bda00b1ceea7bb7cb9b003cca004bf5e",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/parallel-burst/runner-results.json"
+    },
+    {
+      "bytes": 1920,
+      "capture": "unchanged_raw_bytes",
+      "kind": "test",
+      "path": "historical-ci/47238413646-1/capacity/slow-burst/runner-results.json",
+      "sha256": "dfe1bc15450083dc108dbc54408dac281d1bbbb7529095730ae8761cfd1d3a9e",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/slow-burst/runner-results.json"
+    },
+    {
+      "bytes": 18276,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "historical-ci/47238413646-1/capacity/slow-burst/slow-1.json",
+      "sha256": "3bffbd4de9abc5ce455ec238041732c4894395bc28dfe76616eb8ace4648e17e",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/slow-burst/slow-1.json"
+    },
+    {
+      "bytes": 55929,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "historical-ci/47238413646-1/capacity/slow-burst/slow-16.json",
+      "sha256": "12f1083d2767b058ca678b919e80492659df71e767a9ebcb2f89aef5e19f0295",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/slow-burst/slow-16.json"
+    },
+    {
+      "bytes": 93372,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "historical-ci/47238413646-1/capacity/slow-burst/slow-32.json",
+      "sha256": "1379c3aaa3a5f70f43677b4aad72898c3944bb4786d5cd38665fe072c42f5a5f",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/slow-burst/slow-32.json"
+    },
+    {
+      "bytes": 24792,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "historical-ci/47238413646-1/capacity/slow-burst/slow-6.json",
+      "sha256": "e9d97115abf367cca7135444315154e9bca3e88f82511e0f576b89d25c30198c",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/slow-burst/slow-6.json"
+    },
+    {
+      "bytes": 144183,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "historical-ci/47238413646-1/capacity/slow-burst/slow-64.json",
+      "sha256": "9951a993dad952565cc7701eb9e7ed862a74373ca0cadf0546921602a5f5e963",
+      "sourcePath": "tmp/relay-scalability/ci-capacity-38b1fa2-47238413646-1/extracted/slow-burst/slow-64.json"
+    },
+    {
+      "bytes": 3368,
+      "capture": "derived_allowlisted_metadata_with_input_hashes",
+      "kind": "historical_ci_metadata",
+      "path": "historical-ci/47238413646-1/merge-tree-equivalence.json",
+      "sha256": "13a9af8df0ab84c5dabca32787f34c720245f9c453163032cb9a16e3af486680",
+      "sourcePath": "tmp/relay-scalability/finalization/ci-merge-source-equivalence.json"
+    },
+    {
+      "bytes": 1118,
+      "capture": "derived_allowlisted_metadata_with_input_hashes",
+      "kind": "historical_ci_metadata",
+      "path": "historical-ci/47238413646-1/smoke/artifact-receipt.json",
+      "sha256": "755ad407982d6c5678357c3f17752aa24159beeeaeae24fa197bcd6d65becc85",
+      "sourcePath": "tmp/relay-scalability/ci-smoke-13ee988-47238413646-1/artifact-receipt.json"
+    },
+    {
+      "bytes": 296,
+      "capture": "unchanged_raw_bytes",
+      "kind": "database_setup",
+      "path": "historical-ci/47238413646-1/smoke/database-setup.json",
+      "sha256": "86cfcffdcc57e9848da928f61cc094c180a9e9a118a28025ac6e82de63631227",
+      "sourcePath": "tmp/relay-scalability/ci-smoke-13ee988-47238413646-1/extracted/database-setup.json"
+    },
+    {
+      "bytes": 18319,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "historical-ci/47238413646-1/smoke/short-1.json",
+      "sha256": "9306011fb732634cbb9b419a1941f39444f9e9c1abe05129aff580cb6a1b755b",
+      "sourcePath": "tmp/relay-scalability/ci-smoke-13ee988-47238413646-1/extracted/short-1.json"
+    },
+    {
+      "bytes": 25035,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "historical-ci/47238413646-1/smoke/short-6.json",
+      "sha256": "c2785e6107f38ff2d068d747b629be218b95a965ce6107cf884e03c71bfaec22",
+      "sourcePath": "tmp/relay-scalability/ci-smoke-13ee988-47238413646-1/extracted/short-6.json"
+    },
+    {
+      "bytes": 1597,
+      "capture": "unchanged_raw_bytes",
+      "kind": "test",
+      "path": "historical-ci/47238413646-1/smoke/vitest-results.json",
+      "sha256": "69d36176df94f2c2aeb30191669a6f38e6223c26785db78e3ff19b2ee3088a8c",
+      "sourcePath": "tmp/relay-scalability/ci-smoke-13ee988-47238413646-1/extracted/vitest-results.json"
+    },
+    {
       "bytes": 1344,
       "capture": "derived_numeric_aggregate_raw_observer_not_archived",
       "kind": "host",
@@ -2097,6 +2514,30 @@
       "path": "host/continuation-steady-c91733e-interrupted/host-observer-aggregate.json",
       "sha256": "cef8034f2edac341a23d1a9098b395ec3ac0708fec8bdc250190984dc5ca069f",
       "sourcePath": "tmp/relay-scalability/results/continuation-steady-c91733e-interrupted/host-memory.jsonl"
+    },
+    {
+      "bytes": 1357,
+      "capture": "derived_numeric_aggregate_raw_observer_not_archived",
+      "kind": "host",
+      "path": "host/entrypoint-38b1fa2-ordinary/host-observer-aggregate.json",
+      "sha256": "f89f51b468a0ea73a110b5d43957171e92d33860567ddfc94d473f571cb18b7c",
+      "sourcePath": "tmp/relay-scalability/results/entrypoint-38b1fa2-20261204T011323Z/ordinary/host-memory.jsonl"
+    },
+    {
+      "bytes": 1372,
+      "capture": "derived_numeric_aggregate_raw_observer_not_archived",
+      "kind": "host",
+      "path": "host/entrypoint-38b1fa2-parallel-continuation/host-observer-aggregate.json",
+      "sha256": "f9435bd6ae514360f06fafe1fecfb613a53d9ca373b395e830a5b8aafb84d379",
+      "sourcePath": "tmp/relay-scalability/results/entrypoint-38b1fa2-parallel-resume-20261204T013443Z/parallel/host-memory.jsonl"
+    },
+    {
+      "bytes": 1354,
+      "capture": "derived_numeric_aggregate_raw_observer_not_archived",
+      "kind": "host",
+      "path": "host/entrypoint-38b1fa2-parallel-interrupted/host-observer-aggregate.json",
+      "sha256": "c0e027a871d70bf59210686bb79a1a33db722c6264033de42cc1c8988e3c1a85",
+      "sourcePath": "tmp/relay-scalability/results/entrypoint-38b1fa2-20261204T011323Z/parallel/host-memory.jsonl"
     },
     {
       "bytes": 1334,
@@ -2353,6 +2794,38 @@
       "path": "load/direct-runner-smoke/short-6.json",
       "sha256": "813731720bd476e761083a72fefc343c02772af2b4e6ec91c72b07c92e7bd708",
       "sourcePath": "tmp/relay-scalability/results/direct-runner-smoke/short-6.json"
+    },
+    {
+      "bytes": 18315,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "load/entrypoint-38b1fa2-ordinary/short-1.json",
+      "sha256": "0f5156c5e459d4958be111dc1bea8815cec15d4bdd0c43f087ad64ee34c662a2",
+      "sourcePath": "tmp/relay-scalability/results/entrypoint-38b1fa2-20261204T011323Z/ordinary/short-1.json"
+    },
+    {
+      "bytes": 24951,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "load/entrypoint-38b1fa2-ordinary/short-6.json",
+      "sha256": "80ee9d6ad6dc4ae3a22f67d868f77d175454b79de32666fff7a4c23fa4d8c168",
+      "sourcePath": "tmp/relay-scalability/results/entrypoint-38b1fa2-20261204T011323Z/ordinary/short-6.json"
+    },
+    {
+      "bytes": 18357,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "load/entrypoint-38b1fa2-parallel-continuation/parallel-1.json",
+      "sha256": "2c04868a2c5866c7f3d328e86f8a0d406d325b8fad083fc0e9077b8664e49942",
+      "sourcePath": "tmp/relay-scalability/results/entrypoint-38b1fa2-parallel-resume-20261204T013443Z/parallel/parallel-1.json"
+    },
+    {
+      "bytes": 2314,
+      "capture": "unchanged_raw_bytes",
+      "kind": "load",
+      "path": "load/entrypoint-38b1fa2-parallel-interrupted/interrupted.json",
+      "sha256": "06fea33fab894824327eb009d2a8d1421c6bcbf78ff56cf0e9ff7c3df27072d2",
+      "sourcePath": "tmp/relay-scalability/results/entrypoint-38b1fa2-20261204T011323Z/parallel/interrupted.json"
     },
     {
       "bytes": 13572,
@@ -2811,12 +3284,20 @@
       "sourcePath": "tmp/relay-scalability/review-fixes/transactions/unit.json"
     },
     {
-      "bytes": 260,
+      "bytes": 321,
       "capture": "unchanged_raw_bytes",
       "kind": "candidate",
       "path": "source/continuation-candidate.json",
-      "sha256": "8e8b05f219a37ff1b92d441bda872668d939debff1c9fb6d2481fa1356cec05c",
+      "sha256": "182372156d84d0509909ee5f953950cac6247ce71ec4c6b02049a92bc42dde9f",
       "sourcePath": "tmp/relay-scalability/continuation-candidate.json"
+    },
+    {
+      "bytes": 260,
+      "capture": "unchanged_raw_bytes",
+      "kind": "historical_candidate",
+      "path": "source/historical-141/continuation-candidate.json",
+      "sha256": "8e8b05f219a37ff1b92d441bda872668d939debff1c9fb6d2481fa1356cec05c",
+      "sourcePath": "tmp/relay-scalability/ci38-evidence-extension-before/tracked141-candidate.json"
     },
     {
       "bytes": 1070,
@@ -2905,6 +3386,30 @@
       "path": "tests/direct-runner-smoke/runner-results.json",
       "sha256": "a5621ace4a44fd4f2b4daf280a319e8603af280e5786babf02690207d13a3f6f",
       "sourcePath": "tmp/relay-scalability/results/direct-runner-smoke/runner-results.json"
+    },
+    {
+      "bytes": 1039,
+      "capture": "unchanged_raw_bytes",
+      "kind": "test",
+      "path": "tests/entrypoint-38b1fa2-ordinary/runner-results.json",
+      "sha256": "65249c0772982fc38ff656f6bfbd80ab715df4050958e226dd8dc45c2cf6af15",
+      "sourcePath": "tmp/relay-scalability/results/entrypoint-38b1fa2-20261204T011323Z/ordinary/runner-results.json"
+    },
+    {
+      "bytes": 784,
+      "capture": "unchanged_raw_bytes",
+      "kind": "test",
+      "path": "tests/entrypoint-38b1fa2-parallel-continuation/runner-results.json",
+      "sha256": "79d405678476e445bcb9af1340cf3ac420e16dabbef91f6ccd5913c1b786e497",
+      "sourcePath": "tmp/relay-scalability/results/entrypoint-38b1fa2-parallel-resume-20261204T013443Z/parallel/runner-results.json"
+    },
+    {
+      "bytes": 681,
+      "capture": "unchanged_raw_bytes",
+      "kind": "test",
+      "path": "tests/entrypoint-38b1fa2-parallel-interrupted/runner-results.json",
+      "sha256": "15065fbfed154ade362ba3d019a95aee46eb77cef11050248f1869ae6d6efd98",
+      "sourcePath": "tmp/relay-scalability/results/entrypoint-38b1fa2-20261204T011323Z/parallel/runner-results.json"
     },
     {
       "bytes": 1039,
@@ -3057,6 +3562,7 @@
     "onlyCiAndReadmeChanges": false,
     "originalInventoryFiles": 18,
     "originalSourceSha": "f675ecc5f75d94d744c5da6fb9af29277d718530",
+    "productionComparisonIsOnlyListedFiles": true,
     "productionFilesCompared": [
       "apps/api/src/review-run-gateway-relay.ts",
       "apps/api/src/review-run-gateway-capacity.ts",
@@ -3066,7 +3572,1807 @@
     "productionFilesUnchanged": true,
     "sameRuntimeInventoryAndBytes": false,
     "sourceRelabelled": false,
+    "unlistedPublicationFilesAttested": false,
     "verified": false
+  },
+  "historicalCiExecutions": {
+    "boundary": "Terminal negative CI is retained independently of the current candidate selector. The 13 passed and 4 failed capacity cases are observations, not sustained capacity. Smoke stays on dirty merge 13ee; equality of tracked trees never relabels its checkout. Historical four-file equivalence does not attest later publication changes.",
+    "capacityQualification": false,
+    "currentCandidateQualification": false,
+    "executions": [
+      {
+        "artifactReceipt": "historical-ci/47238413646-1/capacity/artifact-receipt.json",
+        "auditEvidence": "historical-ci/47238413646-1/capacity/audit.json",
+        "capacityQualification": false,
+        "caseReceiptTotals": {
+          "failed": 4,
+          "passed": 13
+        },
+        "cases": [
+          {
+            "accountingConsistent": true,
+            "capacityLimitsIndependentlyRespected": true,
+            "capacityQualification": false,
+            "completed": 1,
+            "currentCandidateQualification": false,
+            "evidence": "historical-ci/47238413646-1/capacity/baseline/short-1.json",
+            "executionReceipt": {
+              "case": "one relay accounts for burst original Actions (burst size 1)",
+              "evidence": "historical-ci/47238413646-1/capacity/baseline/runner-results.json",
+              "framework": "node-direct",
+              "passed": true,
+              "recordedCaseStatus": "passed",
+              "runnerComplete": true,
+              "sourceAttestation": false,
+              "state": "passed"
+            },
+            "framework": "node-direct",
+            "harnessHeapSizeLimitBytes": 738197504,
+            "historicalAttempt": true,
+            "httpFailures": {},
+            "independentlyDrained": true,
+            "nativeEntryAccountingVerified": true,
+            "nativeFixture": {
+              "closeAcks": 1,
+              "maxActive": 1,
+              "measuredRequests": 7,
+              "pendingCloseAcks": 0,
+              "preparations": 1,
+              "remainingExecutions": 0,
+              "unfinishedRequests": 0,
+              "uniqueRequests": 7,
+              "unmatchedNativeExecutions": 0
+            },
+            "nodeVersion": "v24.21.0",
+            "observedOutcomeCounts": {
+              "completed": 1,
+              "confirmed_predispatch_rejection": 0,
+              "failed_known": 0,
+              "unfinished": 0,
+              "unknown": 0
+            },
+            "offered": 1,
+            "peakResources": {
+              "cleanup": 1,
+              "cleanupWaiting": 0,
+              "closeAuthority": 1,
+              "closing": 1,
+              "inFlight": 1,
+              "ingress": 1,
+              "pendingCleanup": 1,
+              "sessions": 1,
+              "unrestoredClose": 0
+            },
+            "postgresqlVersion": "PostgreSQL 17.10 (Debian 17.10-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+            "protocolFailureObservations": 0,
+            "rawSha256": "865c5bf2c99f5ce663077548211f67c2fde1e4a1d4c0a336c958492b86e9d8f6",
+            "refusalAttempts": {
+              "close_authority": 0,
+              "in_flight": 0,
+              "ingress": 0,
+              "sessions": 0
+            },
+            "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+            "sourceAttestationVerified": true,
+            "sourceDirty": false,
+            "sourceRejectionReasons": [
+              "historical_attempt_excluded_from_current_candidate_qualification"
+            ],
+            "sourceUnchanged": true,
+            "workerDiagnostics": {
+              "maintenancePasses": 102,
+              "returnedFailureCount": 0,
+              "returnedFailures": [],
+              "thrownFailureCount": 0,
+              "thrownFailures": []
+            },
+            "workerDrainFailure": null,
+            "workerHealthy": true
+          },
+          {
+            "accountingConsistent": true,
+            "capacityLimitsIndependentlyRespected": true,
+            "capacityQualification": false,
+            "completed": 62,
+            "currentCandidateQualification": false,
+            "evidence": "historical-ci/47238413646-1/capacity/baseline/short-64.json",
+            "executionReceipt": {
+              "case": "one relay accounts for burst original Actions (burst size 64)",
+              "evidence": "historical-ci/47238413646-1/capacity/baseline/runner-results.json",
+              "framework": "node-direct",
+              "passed": false,
+              "recordedCaseStatus": "failed",
+              "runnerComplete": true,
+              "sourceAttestation": false,
+              "state": "failed"
+            },
+            "framework": "node-direct",
+            "harnessHeapSizeLimitBytes": 738197504,
+            "historicalAttempt": true,
+            "httpFailures": {
+              "503": 1251
+            },
+            "independentlyDrained": true,
+            "nativeEntryAccountingVerified": true,
+            "nativeFixture": {
+              "closeAcks": 63,
+              "maxActive": 6,
+              "measuredRequests": 441,
+              "pendingCloseAcks": 0,
+              "preparations": 63,
+              "remainingExecutions": 0,
+              "unfinishedRequests": 0,
+              "uniqueRequests": 441,
+              "unmatchedNativeExecutions": 0
+            },
+            "nodeVersion": "v24.21.0",
+            "observedOutcomeCounts": {
+              "completed": 62,
+              "confirmed_predispatch_rejection": 1,
+              "failed_known": 1,
+              "unfinished": 0,
+              "unknown": 0
+            },
+            "offered": 64,
+            "peakResources": {
+              "cleanup": 1,
+              "cleanupWaiting": 0,
+              "closeAuthority": 1,
+              "closing": 1,
+              "inFlight": 6,
+              "ingress": 6,
+              "pendingCleanup": 1,
+              "sessions": 16,
+              "unrestoredClose": 1
+            },
+            "postgresqlVersion": "PostgreSQL 17.10 (Debian 17.10-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+            "protocolFailureObservations": 0,
+            "rawSha256": "920f8beba15c091bf7ddf3a17705ede41812ef783b72a5d44c37b50b613eb2eb",
+            "refusalAttempts": {
+              "close_authority": 0,
+              "in_flight": 47,
+              "ingress": 1202,
+              "sessions": 2
+            },
+            "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+            "sourceAttestationVerified": true,
+            "sourceDirty": false,
+            "sourceRejectionReasons": [
+              "historical_attempt_excluded_from_current_candidate_qualification"
+            ],
+            "sourceUnchanged": true,
+            "workerDiagnostics": {
+              "maintenancePasses": 625,
+              "returnedFailureCount": 0,
+              "returnedFailures": [],
+              "thrownFailureCount": 0,
+              "thrownFailures": []
+            },
+            "workerDrainFailure": null,
+            "workerHealthy": true
+          },
+          {
+            "accountingConsistent": true,
+            "capacityLimitsIndependentlyRespected": true,
+            "capacityQualification": false,
+            "completed": 1,
+            "currentCandidateQualification": false,
+            "evidence": "historical-ci/47238413646-1/capacity/ordinary-burst/short-1.json",
+            "executionReceipt": {
+              "case": "one relay accounts for burst original Actions (burst size 1)",
+              "evidence": "historical-ci/47238413646-1/capacity/ordinary-burst/runner-results.json",
+              "framework": "node-direct",
+              "passed": true,
+              "recordedCaseStatus": "passed",
+              "runnerComplete": true,
+              "sourceAttestation": false,
+              "state": "passed"
+            },
+            "framework": "node-direct",
+            "harnessHeapSizeLimitBytes": 738197504,
+            "historicalAttempt": true,
+            "httpFailures": {},
+            "independentlyDrained": true,
+            "nativeEntryAccountingVerified": true,
+            "nativeFixture": {
+              "closeAcks": 1,
+              "maxActive": 1,
+              "measuredRequests": 7,
+              "pendingCloseAcks": 0,
+              "preparations": 1,
+              "remainingExecutions": 0,
+              "unfinishedRequests": 0,
+              "uniqueRequests": 7,
+              "unmatchedNativeExecutions": 0
+            },
+            "nodeVersion": "v24.21.0",
+            "observedOutcomeCounts": {
+              "completed": 1,
+              "confirmed_predispatch_rejection": 0,
+              "failed_known": 0,
+              "unfinished": 0,
+              "unknown": 0
+            },
+            "offered": 1,
+            "peakResources": {
+              "cleanup": 1,
+              "cleanupWaiting": 0,
+              "closeAuthority": 1,
+              "closing": 1,
+              "inFlight": 1,
+              "ingress": 1,
+              "pendingCleanup": 1,
+              "sessions": 1,
+              "unrestoredClose": 0
+            },
+            "postgresqlVersion": "PostgreSQL 17.10 (Debian 17.10-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+            "protocolFailureObservations": 0,
+            "rawSha256": "ddaa7e5384c2f9a78742235a6f36840fe98e386572a7f634c83e9561d00eff0c",
+            "refusalAttempts": {
+              "close_authority": 0,
+              "in_flight": 0,
+              "ingress": 0,
+              "sessions": 0
+            },
+            "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+            "sourceAttestationVerified": true,
+            "sourceDirty": false,
+            "sourceRejectionReasons": [
+              "historical_attempt_excluded_from_current_candidate_qualification"
+            ],
+            "sourceUnchanged": true,
+            "workerDiagnostics": {
+              "maintenancePasses": 104,
+              "returnedFailureCount": 0,
+              "returnedFailures": [],
+              "thrownFailureCount": 0,
+              "thrownFailures": []
+            },
+            "workerDrainFailure": null,
+            "workerHealthy": true
+          },
+          {
+            "accountingConsistent": true,
+            "capacityLimitsIndependentlyRespected": true,
+            "capacityQualification": false,
+            "completed": 12,
+            "currentCandidateQualification": false,
+            "evidence": "historical-ci/47238413646-1/capacity/ordinary-burst/short-16.json",
+            "executionReceipt": {
+              "case": "one relay accounts for burst original Actions (burst size 16)",
+              "evidence": "historical-ci/47238413646-1/capacity/ordinary-burst/runner-results.json",
+              "framework": "node-direct",
+              "passed": true,
+              "recordedCaseStatus": "passed",
+              "runnerComplete": true,
+              "sourceAttestation": false,
+              "state": "passed"
+            },
+            "framework": "node-direct",
+            "harnessHeapSizeLimitBytes": 738197504,
+            "historicalAttempt": true,
+            "httpFailures": {
+              "500": 4,
+              "503": 98
+            },
+            "independentlyDrained": true,
+            "nativeEntryAccountingVerified": true,
+            "nativeFixture": {
+              "closeAcks": 12,
+              "maxActive": 6,
+              "measuredRequests": 84,
+              "pendingCloseAcks": 0,
+              "preparations": 12,
+              "remainingExecutions": 0,
+              "unfinishedRequests": 0,
+              "uniqueRequests": 84,
+              "unmatchedNativeExecutions": 0
+            },
+            "nodeVersion": "v24.21.0",
+            "observedOutcomeCounts": {
+              "completed": 12,
+              "confirmed_predispatch_rejection": 0,
+              "failed_known": 0,
+              "unfinished": 0,
+              "unknown": 4
+            },
+            "offered": 16,
+            "peakResources": {
+              "cleanup": 1,
+              "cleanupWaiting": 0,
+              "closeAuthority": 2,
+              "closing": 1,
+              "inFlight": 6,
+              "ingress": 6,
+              "pendingCleanup": 1,
+              "sessions": 11,
+              "unrestoredClose": 1
+            },
+            "postgresqlVersion": "PostgreSQL 17.10 (Debian 17.10-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+            "protocolFailureObservations": 4,
+            "rawSha256": "f28d3bdc2072f3154e6b4a04af290957b70683cc14c5fa9f44012b1e0c579364",
+            "refusalAttempts": {
+              "close_authority": 0,
+              "in_flight": 6,
+              "ingress": 88,
+              "sessions": 0
+            },
+            "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+            "sourceAttestationVerified": true,
+            "sourceDirty": false,
+            "sourceRejectionReasons": [
+              "historical_attempt_excluded_from_current_candidate_qualification"
+            ],
+            "sourceUnchanged": true,
+            "workerDiagnostics": {
+              "maintenancePasses": 303,
+              "returnedFailureCount": 0,
+              "returnedFailures": [],
+              "thrownFailureCount": 0,
+              "thrownFailures": []
+            },
+            "workerDrainFailure": null,
+            "workerHealthy": true
+          },
+          {
+            "accountingConsistent": true,
+            "capacityLimitsIndependentlyRespected": true,
+            "capacityQualification": false,
+            "completed": 14,
+            "currentCandidateQualification": false,
+            "evidence": "historical-ci/47238413646-1/capacity/ordinary-burst/short-32.json",
+            "executionReceipt": {
+              "case": "one relay accounts for burst original Actions (burst size 32)",
+              "evidence": "historical-ci/47238413646-1/capacity/ordinary-burst/runner-results.json",
+              "framework": "node-direct",
+              "passed": true,
+              "recordedCaseStatus": "passed",
+              "runnerComplete": true,
+              "sourceAttestation": false,
+              "state": "passed"
+            },
+            "framework": "node-direct",
+            "harnessHeapSizeLimitBytes": 738197504,
+            "historicalAttempt": true,
+            "httpFailures": {
+              "500": 19,
+              "503": 159
+            },
+            "independentlyDrained": true,
+            "nativeEntryAccountingVerified": true,
+            "nativeFixture": {
+              "closeAcks": 14,
+              "maxActive": 6,
+              "measuredRequests": 98,
+              "pendingCloseAcks": 0,
+              "preparations": 14,
+              "remainingExecutions": 0,
+              "unfinishedRequests": 0,
+              "uniqueRequests": 98,
+              "unmatchedNativeExecutions": 0
+            },
+            "nodeVersion": "v24.21.0",
+            "observedOutcomeCounts": {
+              "completed": 14,
+              "confirmed_predispatch_rejection": 0,
+              "failed_known": 0,
+              "unfinished": 0,
+              "unknown": 18
+            },
+            "offered": 32,
+            "peakResources": {
+              "cleanup": 1,
+              "cleanupWaiting": 0,
+              "closeAuthority": 6,
+              "closing": 4,
+              "inFlight": 6,
+              "ingress": 6,
+              "pendingCleanup": 1,
+              "sessions": 9,
+              "unrestoredClose": 4
+            },
+            "postgresqlVersion": "PostgreSQL 17.10 (Debian 17.10-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+            "protocolFailureObservations": 19,
+            "rawSha256": "e108dd3fdfdd9218a373dbcc00b52f013f86f7a6154acd556262c43a40ce2dba",
+            "refusalAttempts": {
+              "close_authority": 3,
+              "in_flight": 7,
+              "ingress": 136,
+              "sessions": 0
+            },
+            "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+            "sourceAttestationVerified": true,
+            "sourceDirty": false,
+            "sourceRejectionReasons": [
+              "historical_attempt_excluded_from_current_candidate_qualification"
+            ],
+            "sourceUnchanged": true,
+            "workerDiagnostics": {
+              "maintenancePasses": 440,
+              "returnedFailureCount": 0,
+              "returnedFailures": [],
+              "thrownFailureCount": 0,
+              "thrownFailures": []
+            },
+            "workerDrainFailure": null,
+            "workerHealthy": true
+          },
+          {
+            "accountingConsistent": true,
+            "capacityLimitsIndependentlyRespected": true,
+            "capacityQualification": false,
+            "completed": 6,
+            "currentCandidateQualification": false,
+            "evidence": "historical-ci/47238413646-1/capacity/ordinary-burst/short-6.json",
+            "executionReceipt": {
+              "case": "one relay accounts for burst original Actions (burst size 6)",
+              "evidence": "historical-ci/47238413646-1/capacity/ordinary-burst/runner-results.json",
+              "framework": "node-direct",
+              "passed": true,
+              "recordedCaseStatus": "passed",
+              "runnerComplete": true,
+              "sourceAttestation": false,
+              "state": "passed"
+            },
+            "framework": "node-direct",
+            "harnessHeapSizeLimitBytes": 738197504,
+            "historicalAttempt": true,
+            "httpFailures": {},
+            "independentlyDrained": true,
+            "nativeEntryAccountingVerified": true,
+            "nativeFixture": {
+              "closeAcks": 6,
+              "maxActive": 6,
+              "measuredRequests": 42,
+              "pendingCloseAcks": 0,
+              "preparations": 6,
+              "remainingExecutions": 0,
+              "unfinishedRequests": 0,
+              "uniqueRequests": 42,
+              "unmatchedNativeExecutions": 0
+            },
+            "nodeVersion": "v24.21.0",
+            "observedOutcomeCounts": {
+              "completed": 6,
+              "confirmed_predispatch_rejection": 0,
+              "failed_known": 0,
+              "unfinished": 0,
+              "unknown": 0
+            },
+            "offered": 6,
+            "peakResources": {
+              "cleanup": 1,
+              "cleanupWaiting": 0,
+              "closeAuthority": 2,
+              "closing": 1,
+              "inFlight": 6,
+              "ingress": 6,
+              "pendingCleanup": 1,
+              "sessions": 6,
+              "unrestoredClose": 0
+            },
+            "postgresqlVersion": "PostgreSQL 17.10 (Debian 17.10-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+            "protocolFailureObservations": 0,
+            "rawSha256": "cdce14a2f1efd0c501ba3c8f1487e55efd6206be4997b74e8b7f159de93d3c58",
+            "refusalAttempts": {
+              "close_authority": 0,
+              "in_flight": 0,
+              "ingress": 0,
+              "sessions": 0
+            },
+            "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+            "sourceAttestationVerified": true,
+            "sourceDirty": false,
+            "sourceRejectionReasons": [
+              "historical_attempt_excluded_from_current_candidate_qualification"
+            ],
+            "sourceUnchanged": true,
+            "workerDiagnostics": {
+              "maintenancePasses": 154,
+              "returnedFailureCount": 0,
+              "returnedFailures": [],
+              "thrownFailureCount": 0,
+              "thrownFailures": []
+            },
+            "workerDrainFailure": null,
+            "workerHealthy": true
+          },
+          {
+            "accountingConsistent": true,
+            "capacityLimitsIndependentlyRespected": true,
+            "capacityQualification": false,
+            "completed": 11,
+            "currentCandidateQualification": false,
+            "evidence": "historical-ci/47238413646-1/capacity/ordinary-burst/short-64.json",
+            "executionReceipt": {
+              "case": "one relay accounts for burst original Actions (burst size 64)",
+              "evidence": "historical-ci/47238413646-1/capacity/ordinary-burst/runner-results.json",
+              "framework": "node-direct",
+              "passed": false,
+              "recordedCaseStatus": "failed",
+              "runnerComplete": true,
+              "sourceAttestation": false,
+              "state": "failed"
+            },
+            "framework": "node-direct",
+            "harnessHeapSizeLimitBytes": 738197504,
+            "historicalAttempt": true,
+            "httpFailures": {
+              "500": 41,
+              "503": 132
+            },
+            "independentlyDrained": true,
+            "nativeEntryAccountingVerified": true,
+            "nativeFixture": {
+              "closeAcks": 12,
+              "maxActive": 6,
+              "measuredRequests": 84,
+              "pendingCloseAcks": 0,
+              "preparations": 12,
+              "remainingExecutions": 0,
+              "unfinishedRequests": 0,
+              "uniqueRequests": 84,
+              "unmatchedNativeExecutions": 0
+            },
+            "nodeVersion": "v24.21.0",
+            "observedOutcomeCounts": {
+              "completed": 11,
+              "confirmed_predispatch_rejection": 0,
+              "failed_known": 0,
+              "unfinished": 1,
+              "unknown": 52
+            },
+            "offered": 64,
+            "peakResources": {
+              "cleanup": 1,
+              "cleanupWaiting": 0,
+              "closeAuthority": 6,
+              "closing": 3,
+              "inFlight": 6,
+              "ingress": 6,
+              "pendingCleanup": 1,
+              "sessions": 8,
+              "unrestoredClose": 3
+            },
+            "postgresqlVersion": "PostgreSQL 17.10 (Debian 17.10-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+            "protocolFailureObservations": 41,
+            "rawSha256": "7968243e41635f13042b5bb11580d85e1aa3856d9fcc7ba315b7f8c6d8e4aa1f",
+            "refusalAttempts": {
+              "close_authority": 19,
+              "in_flight": 4,
+              "ingress": 70,
+              "sessions": 0
+            },
+            "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+            "sourceAttestationVerified": true,
+            "sourceDirty": false,
+            "sourceRejectionReasons": [
+              "historical_attempt_excluded_from_current_candidate_qualification"
+            ],
+            "sourceUnchanged": true,
+            "workerDiagnostics": {
+              "maintenancePasses": 443,
+              "returnedFailureCount": 1,
+              "returnedFailures": [
+                {
+                  "code": "unclassified",
+                  "observedAtMs": 240163.575408,
+                  "phase": "review_v2.recovery"
+                }
+              ],
+              "thrownFailureCount": 0,
+              "thrownFailures": []
+            },
+            "workerDrainFailure": {
+              "cause": null,
+              "code": "review_v2_e2e_worker_did_not_settle",
+              "name": "Error",
+              "sqlState": null
+            },
+            "workerHealthy": false
+          },
+          {
+            "accountingConsistent": true,
+            "capacityLimitsIndependentlyRespected": true,
+            "capacityQualification": false,
+            "completed": 1,
+            "currentCandidateQualification": false,
+            "evidence": "historical-ci/47238413646-1/capacity/parallel-burst/parallel-1.json",
+            "executionReceipt": {
+              "case": "one relay accounts for burst original Actions (burst size 1)",
+              "evidence": "historical-ci/47238413646-1/capacity/parallel-burst/runner-results.json",
+              "framework": "node-direct",
+              "passed": true,
+              "recordedCaseStatus": "passed",
+              "runnerComplete": true,
+              "sourceAttestation": false,
+              "state": "passed"
+            },
+            "framework": "node-direct",
+            "harnessHeapSizeLimitBytes": 738197504,
+            "historicalAttempt": true,
+            "httpFailures": {},
+            "independentlyDrained": true,
+            "nativeEntryAccountingVerified": true,
+            "nativeFixture": {
+              "closeAcks": 2,
+              "maxActive": 2,
+              "measuredRequests": 14,
+              "pendingCloseAcks": 0,
+              "preparations": 2,
+              "remainingExecutions": 0,
+              "unfinishedRequests": 0,
+              "uniqueRequests": 14,
+              "unmatchedNativeExecutions": 0
+            },
+            "nodeVersion": "v24.21.0",
+            "observedOutcomeCounts": {
+              "completed": 1,
+              "confirmed_predispatch_rejection": 0,
+              "failed_known": 0,
+              "unfinished": 0,
+              "unknown": 0
+            },
+            "offered": 1,
+            "peakResources": {
+              "cleanup": 1,
+              "cleanupWaiting": 0,
+              "closeAuthority": 1,
+              "closing": 1,
+              "inFlight": 2,
+              "ingress": 2,
+              "pendingCleanup": 2,
+              "sessions": 2,
+              "unrestoredClose": 0
+            },
+            "postgresqlVersion": "PostgreSQL 17.10 (Debian 17.10-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+            "protocolFailureObservations": 0,
+            "rawSha256": "e7b0eb2d4509d9893d133a8867cb85ac2c9a8615450149b9c0244ce64124e721",
+            "refusalAttempts": {
+              "close_authority": 0,
+              "in_flight": 0,
+              "ingress": 0,
+              "sessions": 0
+            },
+            "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+            "sourceAttestationVerified": true,
+            "sourceDirty": false,
+            "sourceRejectionReasons": [
+              "historical_attempt_excluded_from_current_candidate_qualification"
+            ],
+            "sourceUnchanged": true,
+            "workerDiagnostics": {
+              "maintenancePasses": 103,
+              "returnedFailureCount": 0,
+              "returnedFailures": [],
+              "thrownFailureCount": 0,
+              "thrownFailures": []
+            },
+            "workerDrainFailure": null,
+            "workerHealthy": true
+          },
+          {
+            "accountingConsistent": true,
+            "capacityLimitsIndependentlyRespected": true,
+            "capacityQualification": false,
+            "completed": 11,
+            "currentCandidateQualification": false,
+            "evidence": "historical-ci/47238413646-1/capacity/parallel-burst/parallel-16.json",
+            "executionReceipt": {
+              "case": "one relay accounts for burst original Actions (burst size 16)",
+              "evidence": "historical-ci/47238413646-1/capacity/parallel-burst/runner-results.json",
+              "framework": "node-direct",
+              "passed": true,
+              "recordedCaseStatus": "passed",
+              "runnerComplete": true,
+              "sourceAttestation": false,
+              "state": "passed"
+            },
+            "framework": "node-direct",
+            "harnessHeapSizeLimitBytes": 738197504,
+            "historicalAttempt": true,
+            "httpFailures": {
+              "500": 8,
+              "503": 547
+            },
+            "independentlyDrained": true,
+            "nativeEntryAccountingVerified": true,
+            "nativeFixture": {
+              "closeAcks": 23,
+              "maxActive": 6,
+              "measuredRequests": 161,
+              "pendingCloseAcks": 0,
+              "preparations": 23,
+              "remainingExecutions": 0,
+              "unfinishedRequests": 0,
+              "uniqueRequests": 161,
+              "unmatchedNativeExecutions": 0
+            },
+            "nodeVersion": "v24.21.0",
+            "observedOutcomeCounts": {
+              "completed": 11,
+              "confirmed_predispatch_rejection": 0,
+              "failed_known": 1,
+              "unfinished": 0,
+              "unknown": 4
+            },
+            "offered": 16,
+            "peakResources": {
+              "cleanup": 1,
+              "cleanupWaiting": 0,
+              "closeAuthority": 2,
+              "closing": 1,
+              "inFlight": 6,
+              "ingress": 6,
+              "pendingCleanup": 2,
+              "sessions": 16,
+              "unrestoredClose": 1
+            },
+            "postgresqlVersion": "PostgreSQL 17.10 (Debian 17.10-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+            "protocolFailureObservations": 7,
+            "rawSha256": "1ab1f56d43f914957a70a357d3a887d362f1f90a9137956c6dfb02987ae22b14",
+            "refusalAttempts": {
+              "close_authority": 0,
+              "in_flight": 12,
+              "ingress": 530,
+              "sessions": 1
+            },
+            "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+            "sourceAttestationVerified": true,
+            "sourceDirty": false,
+            "sourceRejectionReasons": [
+              "historical_attempt_excluded_from_current_candidate_qualification"
+            ],
+            "sourceUnchanged": true,
+            "workerDiagnostics": {
+              "maintenancePasses": 467,
+              "returnedFailureCount": 0,
+              "returnedFailures": [],
+              "thrownFailureCount": 0,
+              "thrownFailures": []
+            },
+            "workerDrainFailure": null,
+            "workerHealthy": true
+          },
+          {
+            "accountingConsistent": true,
+            "capacityLimitsIndependentlyRespected": true,
+            "capacityQualification": false,
+            "completed": 12,
+            "currentCandidateQualification": false,
+            "evidence": "historical-ci/47238413646-1/capacity/parallel-burst/parallel-32.json",
+            "executionReceipt": {
+              "case": "one relay accounts for burst original Actions (burst size 32)",
+              "evidence": "historical-ci/47238413646-1/capacity/parallel-burst/runner-results.json",
+              "framework": "node-direct",
+              "passed": true,
+              "recordedCaseStatus": "passed",
+              "runnerComplete": true,
+              "sourceAttestation": false,
+              "state": "passed"
+            },
+            "framework": "node-direct",
+            "harnessHeapSizeLimitBytes": 738197504,
+            "historicalAttempt": true,
+            "httpFailures": {
+              "500": 19,
+              "503": 594
+            },
+            "independentlyDrained": true,
+            "nativeEntryAccountingVerified": true,
+            "nativeFixture": {
+              "closeAcks": 24,
+              "maxActive": 6,
+              "measuredRequests": 168,
+              "pendingCloseAcks": 0,
+              "preparations": 24,
+              "remainingExecutions": 0,
+              "unfinishedRequests": 0,
+              "uniqueRequests": 168,
+              "unmatchedNativeExecutions": 0
+            },
+            "nodeVersion": "v24.21.0",
+            "observedOutcomeCounts": {
+              "completed": 12,
+              "confirmed_predispatch_rejection": 0,
+              "failed_known": 0,
+              "unfinished": 0,
+              "unknown": 20
+            },
+            "offered": 32,
+            "peakResources": {
+              "cleanup": 6,
+              "cleanupWaiting": 0,
+              "closeAuthority": 6,
+              "closing": 6,
+              "inFlight": 6,
+              "ingress": 6,
+              "pendingCleanup": 6,
+              "sessions": 16,
+              "unrestoredClose": 6
+            },
+            "postgresqlVersion": "PostgreSQL 17.10 (Debian 17.10-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+            "protocolFailureObservations": 19,
+            "rawSha256": "f407c414ccdd5665e94c16acbf2e6263af022e47e48632c6343f5e10fec7ede3",
+            "refusalAttempts": {
+              "close_authority": 6,
+              "in_flight": 13,
+              "ingress": 558,
+              "sessions": 2
+            },
+            "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+            "sourceAttestationVerified": true,
+            "sourceDirty": false,
+            "sourceRejectionReasons": [
+              "historical_attempt_excluded_from_current_candidate_qualification"
+            ],
+            "sourceUnchanged": true,
+            "workerDiagnostics": {
+              "maintenancePasses": 564,
+              "returnedFailureCount": 0,
+              "returnedFailures": [],
+              "thrownFailureCount": 0,
+              "thrownFailures": []
+            },
+            "workerDrainFailure": null,
+            "workerHealthy": true
+          },
+          {
+            "accountingConsistent": true,
+            "capacityLimitsIndependentlyRespected": true,
+            "capacityQualification": false,
+            "completed": 6,
+            "currentCandidateQualification": false,
+            "evidence": "historical-ci/47238413646-1/capacity/parallel-burst/parallel-6.json",
+            "executionReceipt": {
+              "case": "one relay accounts for burst original Actions (burst size 6)",
+              "evidence": "historical-ci/47238413646-1/capacity/parallel-burst/runner-results.json",
+              "framework": "node-direct",
+              "passed": true,
+              "recordedCaseStatus": "passed",
+              "runnerComplete": true,
+              "sourceAttestation": false,
+              "state": "passed"
+            },
+            "framework": "node-direct",
+            "harnessHeapSizeLimitBytes": 738197504,
+            "historicalAttempt": true,
+            "httpFailures": {
+              "503": 100
+            },
+            "independentlyDrained": true,
+            "nativeEntryAccountingVerified": true,
+            "nativeFixture": {
+              "closeAcks": 12,
+              "maxActive": 6,
+              "measuredRequests": 84,
+              "pendingCloseAcks": 0,
+              "preparations": 12,
+              "remainingExecutions": 0,
+              "unfinishedRequests": 0,
+              "uniqueRequests": 84,
+              "unmatchedNativeExecutions": 0
+            },
+            "nodeVersion": "v24.21.0",
+            "observedOutcomeCounts": {
+              "completed": 6,
+              "confirmed_predispatch_rejection": 0,
+              "failed_known": 0,
+              "unfinished": 0,
+              "unknown": 0
+            },
+            "offered": 6,
+            "peakResources": {
+              "cleanup": 1,
+              "cleanupWaiting": 0,
+              "closeAuthority": 1,
+              "closing": 1,
+              "inFlight": 6,
+              "ingress": 6,
+              "pendingCleanup": 2,
+              "sessions": 12,
+              "unrestoredClose": 0
+            },
+            "postgresqlVersion": "PostgreSQL 17.10 (Debian 17.10-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+            "protocolFailureObservations": 0,
+            "rawSha256": "5480869a0580d596042ee281f4ac6fdb7e509be70562cfcbc15d71556886b4e2",
+            "refusalAttempts": {
+              "close_authority": 0,
+              "in_flight": 4,
+              "ingress": 96,
+              "sessions": 0
+            },
+            "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+            "sourceAttestationVerified": true,
+            "sourceDirty": false,
+            "sourceRejectionReasons": [
+              "historical_attempt_excluded_from_current_candidate_qualification"
+            ],
+            "sourceUnchanged": true,
+            "workerDiagnostics": {
+              "maintenancePasses": 232,
+              "returnedFailureCount": 0,
+              "returnedFailures": [],
+              "thrownFailureCount": 0,
+              "thrownFailures": []
+            },
+            "workerDrainFailure": null,
+            "workerHealthy": true
+          },
+          {
+            "accountingConsistent": true,
+            "capacityLimitsIndependentlyRespected": true,
+            "capacityQualification": false,
+            "completed": 12,
+            "currentCandidateQualification": false,
+            "evidence": "historical-ci/47238413646-1/capacity/parallel-burst/parallel-64.json",
+            "executionReceipt": {
+              "case": "one relay accounts for burst original Actions (burst size 64)",
+              "evidence": "historical-ci/47238413646-1/capacity/parallel-burst/runner-results.json",
+              "framework": "node-direct",
+              "passed": false,
+              "recordedCaseStatus": "failed",
+              "runnerComplete": true,
+              "sourceAttestation": false,
+              "state": "failed"
+            },
+            "framework": "node-direct",
+            "harnessHeapSizeLimitBytes": 738197504,
+            "historicalAttempt": true,
+            "httpFailures": {
+              "500": 39,
+              "503": 701
+            },
+            "independentlyDrained": true,
+            "nativeEntryAccountingVerified": true,
+            "nativeFixture": {
+              "closeAcks": 25,
+              "maxActive": 6,
+              "measuredRequests": 175,
+              "pendingCloseAcks": 0,
+              "preparations": 25,
+              "remainingExecutions": 0,
+              "unfinishedRequests": 0,
+              "uniqueRequests": 175,
+              "unmatchedNativeExecutions": 0
+            },
+            "nodeVersion": "v24.21.0",
+            "observedOutcomeCounts": {
+              "completed": 12,
+              "confirmed_predispatch_rejection": 0,
+              "failed_known": 1,
+              "unfinished": 0,
+              "unknown": 51
+            },
+            "offered": 64,
+            "peakResources": {
+              "cleanup": 6,
+              "cleanupWaiting": 0,
+              "closeAuthority": 6,
+              "closing": 6,
+              "inFlight": 6,
+              "ingress": 6,
+              "pendingCleanup": 6,
+              "sessions": 16,
+              "unrestoredClose": 6
+            },
+            "postgresqlVersion": "PostgreSQL 17.10 (Debian 17.10-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+            "protocolFailureObservations": 39,
+            "rawSha256": "67675fcc8144711c97b3e9f312c46dd03d6891c9ff8ebb008e1d4c63fbe8e509",
+            "refusalAttempts": {
+              "close_authority": 22,
+              "in_flight": 15,
+              "ingress": 618,
+              "sessions": 6
+            },
+            "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+            "sourceAttestationVerified": true,
+            "sourceDirty": false,
+            "sourceRejectionReasons": [
+              "historical_attempt_excluded_from_current_candidate_qualification"
+            ],
+            "sourceUnchanged": true,
+            "workerDiagnostics": {
+              "maintenancePasses": 656,
+              "returnedFailureCount": 1,
+              "returnedFailures": [
+                {
+                  "code": "unclassified",
+                  "observedAtMs": 316124.239609,
+                  "phase": "review_v2.recovery"
+                }
+              ],
+              "thrownFailureCount": 0,
+              "thrownFailures": []
+            },
+            "workerDrainFailure": {
+              "cause": null,
+              "code": "load_worker_returned_failures",
+              "name": "Error",
+              "sqlState": null
+            },
+            "workerHealthy": false
+          },
+          {
+            "accountingConsistent": true,
+            "capacityLimitsIndependentlyRespected": true,
+            "capacityQualification": false,
+            "completed": 1,
+            "currentCandidateQualification": false,
+            "evidence": "historical-ci/47238413646-1/capacity/slow-burst/slow-1.json",
+            "executionReceipt": {
+              "case": "one relay accounts for burst original Actions (burst size 1)",
+              "evidence": "historical-ci/47238413646-1/capacity/slow-burst/runner-results.json",
+              "framework": "node-direct",
+              "passed": true,
+              "recordedCaseStatus": "passed",
+              "runnerComplete": true,
+              "sourceAttestation": false,
+              "state": "passed"
+            },
+            "framework": "node-direct",
+            "harnessHeapSizeLimitBytes": 738197504,
+            "historicalAttempt": true,
+            "httpFailures": {},
+            "independentlyDrained": true,
+            "nativeEntryAccountingVerified": true,
+            "nativeFixture": {
+              "closeAcks": 1,
+              "maxActive": 1,
+              "measuredRequests": 7,
+              "pendingCloseAcks": 0,
+              "preparations": 1,
+              "remainingExecutions": 0,
+              "unfinishedRequests": 0,
+              "uniqueRequests": 7,
+              "unmatchedNativeExecutions": 0
+            },
+            "nodeVersion": "v24.21.0",
+            "observedOutcomeCounts": {
+              "completed": 1,
+              "confirmed_predispatch_rejection": 0,
+              "failed_known": 0,
+              "unfinished": 0,
+              "unknown": 0
+            },
+            "offered": 1,
+            "peakResources": {
+              "cleanup": 1,
+              "cleanupWaiting": 0,
+              "closeAuthority": 1,
+              "closing": 1,
+              "inFlight": 1,
+              "ingress": 1,
+              "pendingCleanup": 1,
+              "sessions": 1,
+              "unrestoredClose": 0
+            },
+            "postgresqlVersion": "PostgreSQL 17.10 (Debian 17.10-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+            "protocolFailureObservations": 0,
+            "rawSha256": "3bffbd4de9abc5ce455ec238041732c4894395bc28dfe76616eb8ace4648e17e",
+            "refusalAttempts": {
+              "close_authority": 0,
+              "in_flight": 0,
+              "ingress": 0,
+              "sessions": 0
+            },
+            "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+            "sourceAttestationVerified": true,
+            "sourceDirty": false,
+            "sourceRejectionReasons": [
+              "historical_attempt_excluded_from_current_candidate_qualification"
+            ],
+            "sourceUnchanged": true,
+            "workerDiagnostics": {
+              "maintenancePasses": 389,
+              "returnedFailureCount": 0,
+              "returnedFailures": [],
+              "thrownFailureCount": 0,
+              "thrownFailures": []
+            },
+            "workerDrainFailure": null,
+            "workerHealthy": true
+          },
+          {
+            "accountingConsistent": true,
+            "capacityLimitsIndependentlyRespected": true,
+            "capacityQualification": false,
+            "completed": 11,
+            "currentCandidateQualification": false,
+            "evidence": "historical-ci/47238413646-1/capacity/slow-burst/slow-16.json",
+            "executionReceipt": {
+              "case": "one relay accounts for burst original Actions (burst size 16)",
+              "evidence": "historical-ci/47238413646-1/capacity/slow-burst/runner-results.json",
+              "framework": "node-direct",
+              "passed": true,
+              "recordedCaseStatus": "passed",
+              "runnerComplete": true,
+              "sourceAttestation": false,
+              "state": "passed"
+            },
+            "framework": "node-direct",
+            "harnessHeapSizeLimitBytes": 738197504,
+            "historicalAttempt": true,
+            "httpFailures": {
+              "500": 6,
+              "503": 114
+            },
+            "independentlyDrained": true,
+            "nativeEntryAccountingVerified": true,
+            "nativeFixture": {
+              "closeAcks": 12,
+              "maxActive": 6,
+              "measuredRequests": 84,
+              "pendingCloseAcks": 0,
+              "preparations": 12,
+              "remainingExecutions": 0,
+              "unfinishedRequests": 0,
+              "uniqueRequests": 84,
+              "unmatchedNativeExecutions": 0
+            },
+            "nodeVersion": "v24.21.0",
+            "observedOutcomeCounts": {
+              "completed": 11,
+              "confirmed_predispatch_rejection": 0,
+              "failed_known": 1,
+              "unfinished": 0,
+              "unknown": 4
+            },
+            "offered": 16,
+            "peakResources": {
+              "cleanup": 1,
+              "cleanupWaiting": 0,
+              "closeAuthority": 2,
+              "closing": 1,
+              "inFlight": 6,
+              "ingress": 6,
+              "pendingCleanup": 1,
+              "sessions": 11,
+              "unrestoredClose": 1
+            },
+            "postgresqlVersion": "PostgreSQL 17.10 (Debian 17.10-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+            "protocolFailureObservations": 6,
+            "rawSha256": "12f1083d2767b058ca678b919e80492659df71e767a9ebcb2f89aef5e19f0295",
+            "refusalAttempts": {
+              "close_authority": 0,
+              "in_flight": 5,
+              "ingress": 105,
+              "sessions": 0
+            },
+            "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+            "sourceAttestationVerified": true,
+            "sourceDirty": false,
+            "sourceRejectionReasons": [
+              "historical_attempt_excluded_from_current_candidate_qualification"
+            ],
+            "sourceUnchanged": true,
+            "workerDiagnostics": {
+              "maintenancePasses": 517,
+              "returnedFailureCount": 0,
+              "returnedFailures": [],
+              "thrownFailureCount": 0,
+              "thrownFailures": []
+            },
+            "workerDrainFailure": null,
+            "workerHealthy": true
+          },
+          {
+            "accountingConsistent": true,
+            "capacityLimitsIndependentlyRespected": true,
+            "capacityQualification": false,
+            "completed": 16,
+            "currentCandidateQualification": false,
+            "evidence": "historical-ci/47238413646-1/capacity/slow-burst/slow-32.json",
+            "executionReceipt": {
+              "case": "one relay accounts for burst original Actions (burst size 32)",
+              "evidence": "historical-ci/47238413646-1/capacity/slow-burst/runner-results.json",
+              "framework": "node-direct",
+              "passed": true,
+              "recordedCaseStatus": "passed",
+              "runnerComplete": true,
+              "sourceAttestation": false,
+              "state": "passed"
+            },
+            "framework": "node-direct",
+            "harnessHeapSizeLimitBytes": 738197504,
+            "historicalAttempt": true,
+            "httpFailures": {
+              "500": 16,
+              "503": 263
+            },
+            "independentlyDrained": true,
+            "nativeEntryAccountingVerified": true,
+            "nativeFixture": {
+              "closeAcks": 16,
+              "maxActive": 6,
+              "measuredRequests": 112,
+              "pendingCloseAcks": 0,
+              "preparations": 16,
+              "remainingExecutions": 0,
+              "unfinishedRequests": 0,
+              "uniqueRequests": 112,
+              "unmatchedNativeExecutions": 0
+            },
+            "nodeVersion": "v24.21.0",
+            "observedOutcomeCounts": {
+              "completed": 16,
+              "confirmed_predispatch_rejection": 0,
+              "failed_known": 0,
+              "unfinished": 0,
+              "unknown": 16
+            },
+            "offered": 32,
+            "peakResources": {
+              "cleanup": 1,
+              "cleanupWaiting": 0,
+              "closeAuthority": 6,
+              "closing": 3,
+              "inFlight": 6,
+              "ingress": 6,
+              "pendingCleanup": 1,
+              "sessions": 9,
+              "unrestoredClose": 3
+            },
+            "postgresqlVersion": "PostgreSQL 17.10 (Debian 17.10-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+            "protocolFailureObservations": 16,
+            "rawSha256": "1379c3aaa3a5f70f43677b4aad72898c3944bb4786d5cd38665fe072c42f5a5f",
+            "refusalAttempts": {
+              "close_authority": 2,
+              "in_flight": 8,
+              "ingress": 240,
+              "sessions": 0
+            },
+            "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+            "sourceAttestationVerified": true,
+            "sourceDirty": false,
+            "sourceRejectionReasons": [
+              "historical_attempt_excluded_from_current_candidate_qualification"
+            ],
+            "sourceUnchanged": true,
+            "workerDiagnostics": {
+              "maintenancePasses": 575,
+              "returnedFailureCount": 0,
+              "returnedFailures": [],
+              "thrownFailureCount": 0,
+              "thrownFailures": []
+            },
+            "workerDrainFailure": null,
+            "workerHealthy": true
+          },
+          {
+            "accountingConsistent": true,
+            "capacityLimitsIndependentlyRespected": true,
+            "capacityQualification": false,
+            "completed": 5,
+            "currentCandidateQualification": false,
+            "evidence": "historical-ci/47238413646-1/capacity/slow-burst/slow-6.json",
+            "executionReceipt": {
+              "case": "one relay accounts for burst original Actions (burst size 6)",
+              "evidence": "historical-ci/47238413646-1/capacity/slow-burst/runner-results.json",
+              "framework": "node-direct",
+              "passed": true,
+              "recordedCaseStatus": "passed",
+              "runnerComplete": true,
+              "sourceAttestation": false,
+              "state": "passed"
+            },
+            "framework": "node-direct",
+            "harnessHeapSizeLimitBytes": 738197504,
+            "historicalAttempt": true,
+            "httpFailures": {},
+            "independentlyDrained": true,
+            "nativeEntryAccountingVerified": true,
+            "nativeFixture": {
+              "closeAcks": 6,
+              "maxActive": 6,
+              "measuredRequests": 42,
+              "pendingCloseAcks": 0,
+              "preparations": 6,
+              "remainingExecutions": 0,
+              "unfinishedRequests": 0,
+              "uniqueRequests": 42,
+              "unmatchedNativeExecutions": 0
+            },
+            "nodeVersion": "v24.21.0",
+            "observedOutcomeCounts": {
+              "completed": 5,
+              "confirmed_predispatch_rejection": 0,
+              "failed_known": 1,
+              "unfinished": 0,
+              "unknown": 0
+            },
+            "offered": 6,
+            "peakResources": {
+              "cleanup": 1,
+              "cleanupWaiting": 0,
+              "closeAuthority": 1,
+              "closing": 1,
+              "inFlight": 6,
+              "ingress": 6,
+              "pendingCleanup": 1,
+              "sessions": 6,
+              "unrestoredClose": 0
+            },
+            "postgresqlVersion": "PostgreSQL 17.10 (Debian 17.10-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+            "protocolFailureObservations": 0,
+            "rawSha256": "e9d97115abf367cca7135444315154e9bca3e88f82511e0f576b89d25c30198c",
+            "refusalAttempts": {
+              "close_authority": 0,
+              "in_flight": 0,
+              "ingress": 0,
+              "sessions": 0
+            },
+            "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+            "sourceAttestationVerified": true,
+            "sourceDirty": false,
+            "sourceRejectionReasons": [
+              "historical_attempt_excluded_from_current_candidate_qualification"
+            ],
+            "sourceUnchanged": true,
+            "workerDiagnostics": {
+              "maintenancePasses": 430,
+              "returnedFailureCount": 0,
+              "returnedFailures": [],
+              "thrownFailureCount": 0,
+              "thrownFailures": []
+            },
+            "workerDrainFailure": null,
+            "workerHealthy": true
+          },
+          {
+            "accountingConsistent": true,
+            "capacityLimitsIndependentlyRespected": true,
+            "capacityQualification": false,
+            "completed": 13,
+            "currentCandidateQualification": false,
+            "evidence": "historical-ci/47238413646-1/capacity/slow-burst/slow-64.json",
+            "executionReceipt": {
+              "case": "one relay accounts for burst original Actions (burst size 64)",
+              "evidence": "historical-ci/47238413646-1/capacity/slow-burst/runner-results.json",
+              "framework": "node-direct",
+              "passed": false,
+              "recordedCaseStatus": "failed",
+              "runnerComplete": true,
+              "sourceAttestation": false,
+              "state": "failed"
+            },
+            "framework": "node-direct",
+            "harnessHeapSizeLimitBytes": 738197504,
+            "historicalAttempt": true,
+            "httpFailures": {
+              "500": 38,
+              "503": 208
+            },
+            "independentlyDrained": true,
+            "nativeEntryAccountingVerified": true,
+            "nativeFixture": {
+              "closeAcks": 13,
+              "maxActive": 6,
+              "measuredRequests": 91,
+              "pendingCloseAcks": 0,
+              "preparations": 13,
+              "remainingExecutions": 0,
+              "unfinishedRequests": 0,
+              "uniqueRequests": 91,
+              "unmatchedNativeExecutions": 0
+            },
+            "nodeVersion": "v24.21.0",
+            "observedOutcomeCounts": {
+              "completed": 13,
+              "confirmed_predispatch_rejection": 0,
+              "failed_known": 0,
+              "unfinished": 0,
+              "unknown": 51
+            },
+            "offered": 64,
+            "peakResources": {
+              "cleanup": 1,
+              "cleanupWaiting": 0,
+              "closeAuthority": 6,
+              "closing": 4,
+              "inFlight": 6,
+              "ingress": 6,
+              "pendingCleanup": 1,
+              "sessions": 10,
+              "unrestoredClose": 4
+            },
+            "postgresqlVersion": "PostgreSQL 17.10 (Debian 17.10-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+            "protocolFailureObservations": 38,
+            "rawSha256": "9951a993dad952565cc7701eb9e7ed862a74373ca0cadf0546921602a5f5e963",
+            "refusalAttempts": {
+              "close_authority": 23,
+              "in_flight": 2,
+              "ingress": 142,
+              "sessions": 0
+            },
+            "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+            "sourceAttestationVerified": true,
+            "sourceDirty": false,
+            "sourceRejectionReasons": [
+              "historical_attempt_excluded_from_current_candidate_qualification"
+            ],
+            "sourceUnchanged": true,
+            "workerDiagnostics": {
+              "maintenancePasses": 638,
+              "returnedFailureCount": 1,
+              "returnedFailures": [
+                {
+                  "code": "unclassified",
+                  "observedAtMs": 420942.406444,
+                  "phase": "review_v2.recovery"
+                }
+              ],
+              "thrownFailureCount": 0,
+              "thrownFailures": []
+            },
+            "workerDrainFailure": {
+              "cause": null,
+              "code": "load_worker_returned_failures",
+              "name": "Error",
+              "sqlState": null
+            },
+            "workerHealthy": false
+          }
+        ],
+        "currentCandidateQualification": false,
+        "historicalAttempt": true,
+        "host": {
+          "architecture": "x64",
+          "cpuModel": "AMD EPYC 9V45 96-Core Processor",
+          "kernel": "7.0.0-1020-azure",
+          "logicalCpus": 4,
+          "nodeVersion": "v24.21.0",
+          "platform": "linux",
+          "runnerImage": "ubuntu26",
+          "runnerImageVersion": "20261129.15.1",
+          "totalMemoryBytes": 16759431168
+        },
+        "immutableRuntimeInventoryFiles": 18,
+        "label": "capacity",
+        "matrixEvidence": "historical-ci/47238413646-1/capacity/matrix-results.json",
+        "matrixSourceMetadataVerified": true,
+        "phaseInventoryBinding": {
+          "phases": [
+            "ordinary-burst",
+            "parallel-burst",
+            "slow-burst",
+            "baseline",
+            "steady",
+            "overload"
+          ],
+          "sha256": "b2cddd0bb0ca0c1b27812e8a8fa9e1f872968de390b515f33f009e1e87d5437e",
+          "sourceFile": "scripts/review-relay-scalability/run-capacity-matrix.ts",
+          "sourceSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+          "variant": "six-phase-with-steady",
+          "verified": true
+        },
+        "phases": [
+          {
+            "endedAt": "2026-12-04T03:09:49.921Z",
+            "exitCode": 1,
+            "name": "ordinary-burst",
+            "profile": "short",
+            "reason": null,
+            "reports": 5,
+            "signal": null,
+            "startedAt": "2026-12-04T03:03:49.845Z",
+            "status": "failed",
+            "steps": [1, 6, 16, 32, 64]
+          },
+          {
+            "endedAt": "2026-12-04T03:17:45.129Z",
+            "exitCode": 1,
+            "name": "parallel-burst",
+            "profile": "parallel",
+            "reason": null,
+            "reports": 5,
+            "signal": null,
+            "startedAt": "2026-12-04T03:09:49.925Z",
+            "status": "failed",
+            "steps": [1, 6, 16, 32, 64]
+          },
+          {
+            "endedAt": "2026-12-04T03:27:24.538Z",
+            "exitCode": 1,
+            "name": "slow-burst",
+            "profile": "slow",
+            "reason": null,
+            "reports": 5,
+            "signal": null,
+            "startedAt": "2026-12-04T03:17:45.134Z",
+            "status": "failed",
+            "steps": [1, 6, 16, 32, 64]
+          },
+          {
+            "endedAt": "2026-12-04T03:31:57.431Z",
+            "exitCode": 1,
+            "name": "baseline",
+            "profile": "short",
+            "reason": null,
+            "reports": 2,
+            "signal": null,
+            "startedAt": "2026-12-04T03:27:24.542Z",
+            "status": "failed",
+            "steps": [1, 64]
+          },
+          {
+            "endedAt": null,
+            "exitCode": null,
+            "name": "steady",
+            "profile": "short",
+            "reason": "matching_strict_baseline_failed",
+            "reports": 0,
+            "signal": null,
+            "startedAt": null,
+            "status": "blocked",
+            "steps": [0]
+          },
+          {
+            "endedAt": null,
+            "exitCode": null,
+            "name": "overload",
+            "profile": "short",
+            "reason": "matching_strict_baseline_failed",
+            "reports": 0,
+            "signal": null,
+            "startedAt": null,
+            "status": "blocked",
+            "steps": [0]
+          }
+        ],
+        "rawEvidence": [
+          "historical-ci/47238413646-1/capacity/baseline/runner-results.json",
+          "historical-ci/47238413646-1/capacity/baseline/short-1.json",
+          "historical-ci/47238413646-1/capacity/baseline/short-64.json",
+          "historical-ci/47238413646-1/capacity/matrix-results.json",
+          "historical-ci/47238413646-1/capacity/ordinary-burst/runner-results.json",
+          "historical-ci/47238413646-1/capacity/ordinary-burst/short-1.json",
+          "historical-ci/47238413646-1/capacity/ordinary-burst/short-16.json",
+          "historical-ci/47238413646-1/capacity/ordinary-burst/short-32.json",
+          "historical-ci/47238413646-1/capacity/ordinary-burst/short-6.json",
+          "historical-ci/47238413646-1/capacity/ordinary-burst/short-64.json",
+          "historical-ci/47238413646-1/capacity/parallel-burst/parallel-1.json",
+          "historical-ci/47238413646-1/capacity/parallel-burst/parallel-16.json",
+          "historical-ci/47238413646-1/capacity/parallel-burst/parallel-32.json",
+          "historical-ci/47238413646-1/capacity/parallel-burst/parallel-6.json",
+          "historical-ci/47238413646-1/capacity/parallel-burst/parallel-64.json",
+          "historical-ci/47238413646-1/capacity/parallel-burst/runner-results.json",
+          "historical-ci/47238413646-1/capacity/slow-burst/runner-results.json",
+          "historical-ci/47238413646-1/capacity/slow-burst/slow-1.json",
+          "historical-ci/47238413646-1/capacity/slow-burst/slow-16.json",
+          "historical-ci/47238413646-1/capacity/slow-burst/slow-32.json",
+          "historical-ci/47238413646-1/capacity/slow-burst/slow-6.json",
+          "historical-ci/47238413646-1/capacity/slow-burst/slow-64.json"
+        ],
+        "sameCommitAsImplementationCandidate": false,
+        "sameCommitAsSelectedCiSource": true,
+        "sourceBinding": {
+          "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+          "environment": "github-capacity-matrix",
+          "framework": "node-direct",
+          "harnessHeapSizeLimitBytes": 738197504,
+          "nodeVersion": "v24.21.0",
+          "postgresqlVersion": "17.10",
+          "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5"
+        },
+        "sourceInventoryBinding": "own_immutable38_commit_blobs",
+        "steadyAndOverloadStarted": false,
+        "treeEquivalenceEvidence": null,
+        "workflowHeadSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5"
+      },
+      {
+        "artifactReceipt": "historical-ci/47238413646-1/smoke/artifact-receipt.json",
+        "capacityQualification": false,
+        "caseReceiptTotals": {
+          "failed": 1,
+          "passed": 1
+        },
+        "cases": [
+          {
+            "accountingConsistent": true,
+            "capacityLimitsIndependentlyRespected": true,
+            "capacityQualification": false,
+            "completed": 1,
+            "currentCandidateQualification": false,
+            "evidence": "historical-ci/47238413646-1/smoke/short-1.json",
+            "executionReceipt": {
+              "case": "one relay accounts for burst original Actions (burst size 1)",
+              "evidence": "historical-ci/47238413646-1/smoke/vitest-results.json",
+              "framework": "vitest",
+              "passed": true,
+              "recordedCaseStatus": "passed",
+              "runnerComplete": true,
+              "sourceAttestation": false,
+              "state": "passed"
+            },
+            "framework": "vitest",
+            "harnessHeapSizeLimitBytes": 4496293888,
+            "historicalAttempt": true,
+            "httpFailures": {},
+            "independentlyDrained": true,
+            "nativeEntryAccountingVerified": true,
+            "nativeFixture": {
+              "closeAcks": 1,
+              "maxActive": 1,
+              "measuredRequests": 7,
+              "pendingCloseAcks": 0,
+              "preparations": 1,
+              "remainingExecutions": 0,
+              "unfinishedRequests": 0,
+              "uniqueRequests": 7,
+              "unmatchedNativeExecutions": 0
+            },
+            "nodeVersion": "v24.21.0",
+            "observedOutcomeCounts": {
+              "completed": 1,
+              "confirmed_predispatch_rejection": 0,
+              "failed_known": 0,
+              "unfinished": 0,
+              "unknown": 0
+            },
+            "offered": 1,
+            "peakResources": {
+              "cleanup": 1,
+              "cleanupWaiting": 0,
+              "closeAuthority": 1,
+              "closing": 1,
+              "inFlight": 1,
+              "ingress": 1,
+              "pendingCleanup": 1,
+              "sessions": 1,
+              "unrestoredClose": 0
+            },
+            "postgresqlVersion": "PostgreSQL 17.10 (Debian 17.10-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+            "protocolFailureObservations": 0,
+            "rawSha256": "9306011fb732634cbb9b419a1941f39444f9e9c1abe05129aff580cb6a1b755b",
+            "refusalAttempts": {
+              "close_authority": 0,
+              "in_flight": 0,
+              "ingress": 0,
+              "sessions": 0
+            },
+            "serverSha": "13ee9882341bf1f0bd7a5488f742ad0947e49741",
+            "sourceAttestationVerified": false,
+            "sourceDirty": true,
+            "sourceRejectionReasons": [
+              "source_not_attested_clean",
+              "historical_attempt_excluded_from_current_candidate_qualification",
+              "reduced_profile_plumbing_smoke_excluded_from_capacity_qualification"
+            ],
+            "sourceUnchanged": true,
+            "workerDiagnostics": {
+              "maintenancePasses": 42,
+              "returnedFailureCount": 0,
+              "returnedFailures": [],
+              "thrownFailureCount": 0,
+              "thrownFailures": []
+            },
+            "workerDrainFailure": null,
+            "workerHealthy": true
+          },
+          {
+            "accountingConsistent": true,
+            "capacityLimitsIndependentlyRespected": true,
+            "capacityQualification": false,
+            "completed": 5,
+            "currentCandidateQualification": false,
+            "evidence": "historical-ci/47238413646-1/smoke/short-6.json",
+            "executionReceipt": {
+              "case": "one relay accounts for burst original Actions (burst size 6)",
+              "evidence": "historical-ci/47238413646-1/smoke/vitest-results.json",
+              "framework": "vitest",
+              "passed": false,
+              "recordedCaseStatus": "failed",
+              "runnerComplete": true,
+              "sourceAttestation": false,
+              "state": "failed"
+            },
+            "framework": "vitest",
+            "harnessHeapSizeLimitBytes": 4496293888,
+            "historicalAttempt": true,
+            "httpFailures": {
+              "500": 1
+            },
+            "independentlyDrained": true,
+            "nativeEntryAccountingVerified": true,
+            "nativeFixture": {
+              "closeAcks": 6,
+              "maxActive": 2,
+              "measuredRequests": 42,
+              "pendingCloseAcks": 0,
+              "preparations": 6,
+              "remainingExecutions": 0,
+              "unfinishedRequests": 0,
+              "uniqueRequests": 42,
+              "unmatchedNativeExecutions": 0
+            },
+            "nodeVersion": "v24.21.0",
+            "observedOutcomeCounts": {
+              "completed": 5,
+              "confirmed_predispatch_rejection": 0,
+              "failed_known": 0,
+              "unfinished": 1,
+              "unknown": 0
+            },
+            "offered": 6,
+            "peakResources": {
+              "cleanup": 1,
+              "cleanupWaiting": 0,
+              "closeAuthority": 1,
+              "closing": 1,
+              "inFlight": 5,
+              "ingress": 5,
+              "pendingCleanup": 1,
+              "sessions": 6,
+              "unrestoredClose": 0
+            },
+            "postgresqlVersion": "PostgreSQL 17.10 (Debian 17.10-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+            "protocolFailureObservations": 0,
+            "rawSha256": "c2785e6107f38ff2d068d747b629be218b95a965ce6107cf884e03c71bfaec22",
+            "refusalAttempts": {
+              "close_authority": 0,
+              "in_flight": 0,
+              "ingress": 0,
+              "sessions": 0
+            },
+            "serverSha": "13ee9882341bf1f0bd7a5488f742ad0947e49741",
+            "sourceAttestationVerified": false,
+            "sourceDirty": true,
+            "sourceRejectionReasons": [
+              "source_not_attested_clean",
+              "historical_attempt_excluded_from_current_candidate_qualification",
+              "reduced_profile_plumbing_smoke_excluded_from_capacity_qualification"
+            ],
+            "sourceUnchanged": true,
+            "workerDiagnostics": {
+              "maintenancePasses": 116,
+              "returnedFailureCount": 0,
+              "returnedFailures": [],
+              "thrownFailureCount": 0,
+              "thrownFailures": []
+            },
+            "workerDrainFailure": {
+              "cause": null,
+              "code": "review_v2_e2e_worker_did_not_settle",
+              "name": "Error",
+              "sqlState": null
+            },
+            "workerHealthy": false
+          }
+        ],
+        "currentCandidateQualification": false,
+        "historicalAttempt": true,
+        "immutableRuntimeInventoryFiles": 18,
+        "label": "smoke",
+        "rawEvidence": [
+          "historical-ci/47238413646-1/smoke/database-setup.json",
+          "historical-ci/47238413646-1/smoke/short-1.json",
+          "historical-ci/47238413646-1/smoke/short-6.json",
+          "historical-ci/47238413646-1/smoke/vitest-results.json"
+        ],
+        "sameCommitAsImplementationCandidate": false,
+        "sameCommitAsSelectedCiSource": false,
+        "sourceBinding": {
+          "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+          "environment": "github-smoke-synthetic-merge",
+          "framework": "vitest",
+          "harnessHeapSizeLimitBytes": 4496293888,
+          "nodeVersion": "v24.21.0",
+          "postgresqlVersion": "17.10",
+          "serverSha": "13ee9882341bf1f0bd7a5488f742ad0947e49741"
+        },
+        "sourceInventoryBinding": "recorded_merge_tree_equivalence_to_immutable38_blobs",
+        "treeEquivalenceEvidence": "historical-ci/47238413646-1/merge-tree-equivalence.json",
+        "workflowHeadSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5"
+      }
+    ],
+    "immutableHistoricalInventoryFiles": 18,
+    "preCiDescriptorBoundary": "The 141-entry archive had no ciSourceSha. Its exact descriptor bytes are retained separately; the selected candidate descriptor already acquired ciSourceSha38 before the 157-entry checkpoint. The implementation candidate remains31.",
+    "preservedPreCiCandidateEvidence": "source/historical-141/continuation-candidate.json",
+    "rawJsonFiles": 26,
+    "runAttempt": 1,
+    "runId": 47238413646,
+    "workflowHeadSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5"
   },
   "hostObserverAggregates": [
     {
@@ -3409,6 +5715,132 @@
       "aggregate": {
         "capacityQualification": false,
         "captureStatus": "numeric_snapshot_aggregate_not_a_completion_receipt",
+        "firstSampleAtUnix": 1796346875.7483597,
+        "hostAvailableMinKiB": 1872696,
+        "invalidSamplesExcluded": 0,
+        "lastSampleAtUnix": 1796346933.979241,
+        "limitations": [
+          "Host/process-category RSS is not isolated API RSS or a cgroup memory limit.",
+          "An observer span cannot substitute for complete workload rows, qualification flags, or a full measured interval."
+        ],
+        "maximumSampleGapMs": 2068.9611434936523,
+        "observedSpanMs": 58230.881214141846,
+        "processCountPeakByCategory": {
+          "compiledAction": 6,
+          "nodeOther": 6,
+          "other": 8,
+          "postgres": 18,
+          "syntheticCodex": 0
+        },
+        "rssPeakByCategoryKiB": {
+          "compiledAction": 1015160,
+          "nodeOther": 719072,
+          "other": 26464,
+          "postgres": 538252,
+          "syntheticCodex": 0
+        },
+        "rssPeakKiB": 2258668,
+        "schemaVersion": "reviewrouter.relay-scalability-host-observer-aggregate.v1",
+        "sourceBinding": "observer_is_not_a_source_attestation",
+        "sourceInput": {
+          "archivedRawInput": false,
+          "capturedBytes": 7047,
+          "endsWithNewline": true,
+          "path": "tmp/relay-scalability/results/entrypoint-38b1fa2-20261204T011323Z/ordinary/host-memory.jsonl",
+          "sha256": "ec567af136ceea2e81be84a2882883620079f2e464e63e9dca3ab69dd0301acc"
+        },
+        "validSamples": 30
+      },
+      "evidence": "host/entrypoint-38b1fa2-ordinary/host-observer-aggregate.json"
+    },
+    {
+      "aggregate": {
+        "capacityQualification": false,
+        "captureStatus": "numeric_snapshot_aggregate_not_a_completion_receipt",
+        "firstSampleAtUnix": 1796348102.5465808,
+        "hostAvailableMinKiB": 5362424,
+        "invalidSamplesExcluded": 0,
+        "lastSampleAtUnix": 1796348130.6520038,
+        "limitations": [
+          "Host/process-category RSS is not isolated API RSS or a cgroup memory limit.",
+          "An observer span cannot substitute for complete workload rows, qualification flags, or a full measured interval."
+        ],
+        "maximumSampleGapMs": 2032.273530960083,
+        "observedSpanMs": 28105.422973632812,
+        "processCountPeakByCategory": {
+          "compiledAction": 1,
+          "nodeOther": 5,
+          "other": 6,
+          "postgres": 16,
+          "syntheticCodex": 0
+        },
+        "rssPeakByCategoryKiB": {
+          "compiledAction": 166948,
+          "nodeOther": 578404,
+          "other": 18332,
+          "postgres": 354608,
+          "syntheticCodex": 0
+        },
+        "rssPeakKiB": 1076616,
+        "schemaVersion": "reviewrouter.relay-scalability-host-observer-aggregate.v1",
+        "sourceBinding": "observer_is_not_a_source_attestation",
+        "sourceInput": {
+          "archivedRawInput": false,
+          "capturedBytes": 3526,
+          "endsWithNewline": true,
+          "path": "tmp/relay-scalability/results/entrypoint-38b1fa2-parallel-resume-20261204T013443Z/parallel/host-memory.jsonl",
+          "sha256": "3540a51ce405dae27a6fca06e1c09b4746e0bbeca1c20dd6780f39b1a6d008b0"
+        },
+        "validSamples": 15
+      },
+      "evidence": "host/entrypoint-38b1fa2-parallel-continuation/host-observer-aggregate.json"
+    },
+    {
+      "aggregate": {
+        "capacityQualification": false,
+        "captureStatus": "numeric_snapshot_aggregate_not_a_completion_receipt",
+        "firstSampleAtUnix": 1796346936.0139987,
+        "hostAvailableMinKiB": 1241368,
+        "invalidSamplesExcluded": 0,
+        "lastSampleAtUnix": 1796346950.045711,
+        "limitations": [
+          "Host/process-category RSS is not isolated API RSS or a cgroup memory limit.",
+          "An observer span cannot substitute for complete workload rows, qualification flags, or a full measured interval."
+        ],
+        "maximumSampleGapMs": 2012.6283168792725,
+        "observedSpanMs": 14031.712293624878,
+        "processCountPeakByCategory": {
+          "compiledAction": 1,
+          "nodeOther": 2,
+          "other": 8,
+          "postgres": 16,
+          "syntheticCodex": 0
+        },
+        "rssPeakByCategoryKiB": {
+          "compiledAction": 148932,
+          "nodeOther": 434360,
+          "other": 26256,
+          "postgres": 252372,
+          "syntheticCodex": 0
+        },
+        "rssPeakKiB": 811484,
+        "schemaVersion": "reviewrouter.relay-scalability-host-observer-aggregate.v1",
+        "sourceBinding": "observer_is_not_a_source_attestation",
+        "sourceInput": {
+          "archivedRawInput": false,
+          "capturedBytes": 1996,
+          "endsWithNewline": true,
+          "path": "tmp/relay-scalability/results/entrypoint-38b1fa2-20261204T011323Z/parallel/host-memory.jsonl",
+          "sha256": "6be131c6d06f747709687105afe2c21722fa6bef3de4ea19ce3b8033195e18d8"
+        },
+        "validSamples": 8
+      },
+      "evidence": "host/entrypoint-38b1fa2-parallel-interrupted/host-observer-aggregate.json"
+    },
+    {
+      "aggregate": {
+        "capacityQualification": false,
+        "captureStatus": "numeric_snapshot_aggregate_not_a_completion_receipt",
         "firstSampleAtUnix": 1796335467.8142564,
         "hostAvailableMinKiB": 6769044,
         "invalidSamplesExcluded": 0,
@@ -3497,8 +5929,10 @@
     "capacityDecision": "Not decided by this assembler; observed results do not prescribe stage B.",
     "cliAndStaticReceipts": "CLI preflight expects bounded rejection, not a successful workload. Static commands retain their dirty precommit and split interruption/continuation boundary; completed individual commands are not an exact-head CI gate or clean-source attestation.",
     "contextualUnitRepeat": "The first clean-start 83/1 timeout is retained separately and its cause remains unestablished. The unchanged-source contextual 84/84 repeat at 2048 MiB configured old-space has its own clean terminal receipt and numeric observer snapshots. The raw unit copied into the later PG/Native batch is the same execution; unit-reuse metadata and matching raw hashes prevent counting it as a third repeat. A successful repeat is not proof of a fix.",
+    "entrypointFunctionalContinuation": "The clean38 setup and ordinary scenarios, interrupted original parallel, and separately completed parallel continuation retain their own receipts and runtime. Reduced-delay plumbing never becomes a capacity baseline; the ordinary6 recovered HTTP500 remains visible. Neither a later PASS nor missing terminal transport identifies the interrupted attempt's cause.",
     "environments": "Long-run baselines must match measurement environment, exact recorded PostgreSQL runtime, Node, framework and heap. Local PG17.12 and GitHub PG17.10 are separate source-bound measurements; common code does not authorize cross-environment rate or latency references.",
     "executionReceipts": "Load JSON is written before final assertions and cleanup. Qualification additionally requires a matching terminal passed case receipt; running, missing or failed receipts never qualify a report.",
+    "historicalCiExecutions": "The 22 capacity and 4 smoke raw JSON files from run 47238413646/1 retain their pinned artifact bytes, actual checkout/runtime and terminal outcomes even when the current CI source changes. No temporary download URLs or raw logs are archived. Capacity 13 passed/4 failed and blocked long phases remain negative; dirty merge13ee smoke cannot qualify clean38 or later publication changes.",
     "history": "The earlier tracked 38-JSON archive remains separate and unchanged; no historical observation is relabelled as continuation evidence.",
     "laboratoryBoundary": "Only laboratorySustainedRateQualified may qualify a real-hour direct-Action lab run, including measured Action-launch-to-publication p95. Legacy sustainedRateQualified and planSteadyQualified remain false; unmeasured App-first queue/post-admission metrics remain null. No old flag is promoted to the new laboratory gate.",
     "longRuns": "Positive sustained/drain claims require actual qualification flags, complete intervals and phase counts, clean candidate source, complete/drained cohorts and archived same-source baselines.",
@@ -3653,6 +6087,83 @@
         "nodeVersion": "v24.21.0",
         "postgresqlVersion": "17.12",
         "serverSha": "c91733e194663b8e1d023a41ce5490643d411444"
+      },
+      "sourceBinding": "interruption_marker_reports_last_known_source_not_final_attestation"
+    },
+    {
+      "accounting": "incomplete",
+      "capacityQualification": false,
+      "evidence": "load/entrypoint-38b1fa2-parallel-interrupted/interrupted.json",
+      "historicalAttempt": false,
+      "record": {
+        "batchExitCodeReceiptPresent": false,
+        "cause": "unestablished; not classified as OOM, code failure, timeout or PASS",
+        "classification": "execution_transport_lost_without_terminal_result",
+        "lastPollObservation": "aborted by user after 2.8s",
+        "mode": "burst",
+        "observationAt": "2026-12-04T01:34:43.458281+00:00",
+        "oldCloneTouchedOrRestarted": false,
+        "oldPidNamespaceLiveness": "not addressable; PID file alone is not liveness evidence",
+        "oldPostmasterPidFilePresent": true,
+        "originalExecSession": 75267,
+        "preservedFiles": {
+          "ordinary/runner-results.json": {
+            "bytes": 1039,
+            "modifiedAt": "2026-12-04T01:15:12.637908+00:00",
+            "sha256": "65249c0772982fc38ff656f6bfbd80ab715df4050958e226dd8dc45c2cf6af15"
+          },
+          "ordinary/short-1.json": {
+            "bytes": 18315,
+            "modifiedAt": "2026-12-04T01:15:35.813934+00:00",
+            "sha256": "0f5156c5e459d4958be111dc1bea8815cec15d4bdd0c43f087ad64ee34c662a2"
+          },
+          "ordinary/short-6.json": {
+            "bytes": 24951,
+            "modifiedAt": "2026-12-04T01:15:35.816284+00:00",
+            "sha256": "80ee9d6ad6dc4ae3a22f67d868f77d175454b79de32666fff7a4c23fa4d8c168"
+          },
+          "parallel/host-memory.jsonl": {
+            "bytes": 1996,
+            "modifiedAt": "2026-12-04T01:15:50.042736+00:00",
+            "sha256": "6be131c6d06f747709687105afe2c21722fa6bef3de4ea19ce3b8033195e18d8"
+          },
+          "parallel/run.log": {
+            "bytes": 533,
+            "modifiedAt": "2026-12-04T01:15:45.922644+00:00",
+            "sha256": "94ea8f2a66f7dd96a4e1c52e04459113bc2e3ef1fe76ce1c10217ca40c558a6c"
+          },
+          "parallel/runner-results.json": {
+            "bytes": 681,
+            "modifiedAt": "2026-12-04T01:15:39.078489+00:00",
+            "sha256": "15065fbfed154ade362ba3d019a95aee46eb77cef11050248f1869ae6d6efd98"
+          },
+          "setup-verification.json": {
+            "bytes": 1892,
+            "modifiedAt": "2026-12-04T01:14:34.058130+00:00",
+            "sha256": "7f23c0642a165d88c73305534a61edb61372bd09dbe2afae7d7143ad2b9d7739"
+          }
+        },
+        "profile": "parallel",
+        "qualified": false,
+        "runLockObservedFree": true,
+        "runnerStatus": {
+          "endedAt": null,
+          "failed": 0,
+          "passed": 0,
+          "pending": 1
+        },
+        "schemaVersion": "reviewrouter.relay-scalability-interrupted.v1",
+        "sourceSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+        "terminalHandleObservation": "Unknown process id 75267"
+      },
+      "reportedSourceBinding": {
+        "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+        "environment": "local-reduced-delay-functional",
+        "framework": "node-direct",
+        "harnessHeapSizeLimitBytes": 738197504,
+        "nodeVersion": "v24.21.0",
+        "postgresqlVersion": "17.12",
+        "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5"
       },
       "sourceBinding": "interruption_marker_reports_last_known_source_not_final_attestation"
     },
@@ -4801,6 +7312,7 @@
         "onlyCiAndReadmeChanges": false,
         "originalInventoryFiles": 18,
         "originalSourceSha": "f675ecc5f75d94d744c5da6fb9af29277d718530",
+        "productionComparisonIsOnlyListedFiles": true,
         "productionFilesCompared": [
           "apps/api/src/review-run-gateway-relay.ts",
           "apps/api/src/review-run-gateway-capacity.ts",
@@ -4810,6 +7322,7 @@
         "productionFilesUnchanged": true,
         "sameRuntimeInventoryAndBytes": false,
         "sourceRelabelled": false,
+        "unlistedPublicationFilesAttested": false,
         "verified": false
       },
       "sourceRejectionReasons": [
@@ -5084,6 +7597,7 @@
         "onlyCiAndReadmeChanges": false,
         "originalInventoryFiles": 18,
         "originalSourceSha": "f675ecc5f75d94d744c5da6fb9af29277d718530",
+        "productionComparisonIsOnlyListedFiles": true,
         "productionFilesCompared": [
           "apps/api/src/review-run-gateway-relay.ts",
           "apps/api/src/review-run-gateway-capacity.ts",
@@ -5093,6 +7607,7 @@
         "productionFilesUnchanged": true,
         "sameRuntimeInventoryAndBytes": false,
         "sourceRelabelled": false,
+        "unlistedPublicationFilesAttested": false,
         "verified": false
       },
       "sourceRejectionReasons": [
@@ -8060,6 +10575,7 @@
       },
       "reportedSourceBinding": {
         "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+        "ciSourceSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
         "environment": "local",
         "nodeVersion": "v24.21.0",
         "postgresqlVersion": "17.12",
@@ -8271,6 +10787,7 @@
       },
       "reportedSourceBinding": {
         "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+        "ciSourceSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
         "environment": "local",
         "nodeVersion": "v24.21.0",
         "postgresqlVersion": "17.12",
@@ -8728,6 +11245,734 @@
       "wallElapsedMs": 17662.251641000003,
       "warmup": null,
       "workerDiagnostics": null,
+      "workerDrainFailure": null,
+      "workerHealthy": true
+    },
+    {
+      "accountingConsistent": true,
+      "actionEndToEndMs": {
+        "p50": 9713.486803,
+        "p95": 9713.486803,
+        "p99": 9713.486803,
+        "samples": 1
+      },
+      "actionLaunchToPublicationMs": {
+        "p50": 8993.367189999999,
+        "p95": 8993.367189999999,
+        "p99": 8993.367189999999,
+        "samples": 1
+      },
+      "actionProcessConfiguration": {
+        "compileCache": "shared_fixture_cache",
+        "nodeArguments": [
+          "--optimize-for-size",
+          "--max-old-space-size=80",
+          "--max-semi-space-size=1"
+        ],
+        "syntheticAgent": {
+          "inheritedActionPreload": false,
+          "nodeArguments": [
+            "--optimize-for-size",
+            "--max-old-space-size=32",
+            "--max-semi-space-size=1"
+          ],
+          "transport": "node_http"
+        }
+      },
+      "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+      "activeWorkspaces": 1,
+      "allOriginalReviews": 1,
+      "allocationRetentionMs": {
+        "p50": 3761.8338940000012,
+        "p95": 3761.8338940000012,
+        "p99": 3761.8338940000012,
+        "samples": 1
+      },
+      "arrivalIntervalMs": 1000,
+      "baseline": null,
+      "baselineEligible": false,
+      "batchResourceCeilingReviewsPerSecond": {
+        "requests": 2.922954057152817,
+        "retained": 4.227250110391797
+      },
+      "burstAccountingOnly": false,
+      "capacityLimitsIndependentlyRespected": true,
+      "capacityQualification": {
+        "burstIsOnlyAnObservation": true,
+        "laboratorySustainedRateQualified": false,
+        "overloadDrainQualified": false,
+        "planSteadyQualified": false,
+        "sustainedRateQualified": false
+      },
+      "closeDelayMs": 0,
+      "completeCohortVerified": true,
+      "completed": 1,
+      "completedPerMinute": 6.1548512764105325,
+      "databaseSamplingFailed": false,
+      "evidence": "load/entrypoint-38b1fa2-ordinary/short-1.json",
+      "executionReceipt": {
+        "case": "one relay accounts for burst original Actions (burst size 1)",
+        "evidence": "tests/entrypoint-38b1fa2-ordinary/runner-results.json",
+        "framework": "node-direct",
+        "passed": true,
+        "recordedCaseStatus": "passed",
+        "runnerComplete": true,
+        "sourceAttestation": false,
+        "state": "passed"
+      },
+      "finalResources": {
+        "cleanup": 0,
+        "cleanupWaiting": 0,
+        "closeAuthority": 0,
+        "closing": 0,
+        "inFlight": 0,
+        "ingress": 0,
+        "pendingCleanup": 0,
+        "sessions": 0,
+        "unrestoredClose": 0
+      },
+      "firstModelToPublicationMs": {
+        "p50": 2909.965898999999,
+        "p95": 2909.965898999999,
+        "p99": 2909.965898999999,
+        "samples": 1
+      },
+      "fixtureCloseAckWriteMs": {
+        "p50": 0.16753299999982119,
+        "p95": 0.16753299999982119,
+        "p99": 0.16753299999982119,
+        "samples": 1
+      },
+      "framework": "node-direct",
+      "globalEntryAndCloseTotalsVerified": true,
+      "harnessHeapSizeLimitBytes": 738197504,
+      "historicalAttempt": false,
+      "httpFailures": {},
+      "independentArrivalAudit": [],
+      "independentlyDrained": true,
+      "measuredEndedAt": "2026-12-04T01:14:50.322Z",
+      "measuredPhases": null,
+      "measuredStartedAt": "2026-12-04T01:14:40.520Z",
+      "measurementEnvironment": "local-reduced-delay-functional",
+      "mode": "burst",
+      "moduleSourceMatchesBefore": true,
+      "nativeEntryAccountingVerified": true,
+      "nativeFixture": {
+        "closeAcks": 1,
+        "maxActive": 1,
+        "measuredRequests": 7,
+        "pendingCloseAcks": 0,
+        "preparations": 1,
+        "remainingExecutions": 0,
+        "unfinishedRequests": 0,
+        "uniqueRequests": 7,
+        "unmatchedNativeExecutions": 0
+      },
+      "nodeVersion": "v24.21.0",
+      "observedOutcomeCounts": {
+        "completed": 1,
+        "confirmed_predispatch_rejection": 0,
+        "failed_known": 0,
+        "unfinished": 0,
+        "unknown": 0
+      },
+      "offered": 1,
+      "oldestUnpublishedOriginalAgeMs": 0,
+      "outcomeCounts": {
+        "completed": 1,
+        "confirmed_predispatch_rejection": 0,
+        "failed_known": 0,
+        "unfinished": 0,
+        "unknown": 0
+      },
+      "overloadDrain": null,
+      "peakResources": {
+        "cleanup": 1,
+        "cleanupWaiting": 0,
+        "closeAuthority": 1,
+        "closing": 1,
+        "inFlight": 1,
+        "ingress": 1,
+        "pendingCleanup": 1,
+        "sessions": 1,
+        "unrestoredClose": 0
+      },
+      "postReviewPlumbingSmoke": true,
+      "postgresqlVersion": "PostgreSQL 17.12 (Debian 17.12-0+deb13u1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+      "precommitPlumbingSmoke": false,
+      "profile": "short",
+      "protocolFailureObservations": 0,
+      "publicationMs": {
+        "p50": 8993.367189999999,
+        "p95": 8993.367189999999,
+        "p99": 8993.367189999999,
+        "samples": 1
+      },
+      "qualification": {
+        "actionLaunchToPublicationLatencyMet": null,
+        "actionLaunchToPublicationLimitMs": null,
+        "capacityLimitsRespected": true,
+        "completeCohort": true,
+        "drained": true,
+        "laboratorySustainedRateQualified": false,
+        "nativeEntryAccountingValid": true,
+        "ordinaryLatencyLimitMs": null,
+        "ordinaryLatencyMet": null,
+        "overloadDrainQualified": false,
+        "overloadOffersWithinPhase": null,
+        "planPostAdmissionEndToEndP95Ms": null,
+        "planPostAdmissionEndToEndQualified": null,
+        "planQueueWaitP95Ms": null,
+        "planQueueWaitQualified": null,
+        "planSteadyQualified": false,
+        "productionQueueReason": "Actions start directly; pre-workflow ReviewRequestedIntent scheduling and GitHub runner queue are outside this fixture.",
+        "productionQueueWaitP95Ms": null,
+        "resourceCostsAvailable": true,
+        "steadyQualificationBoundary": "Laboratory arrivals start compiled Actions directly. Action launch to publication is measured; App-first enqueue, admission and GitHub runner queue are not observed.",
+        "steadyRateFloor": null,
+        "sustainedRateQualified": false,
+        "unavailableReason": null
+      },
+      "rawSha256": "0f5156c5e459d4958be111dc1bea8815cec15d4bdd0c43f087ad64ee34c662a2",
+      "refusalAttempts": {
+        "close_authority": 0,
+        "in_flight": 0,
+        "ingress": 0,
+        "sessions": 0
+      },
+      "reportedSourceBinding": {
+        "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+        "environment": "local-reduced-delay-functional",
+        "framework": "node-direct",
+        "harnessHeapSizeLimitBytes": 738197504,
+        "nodeVersion": "v24.21.0",
+        "postgresqlVersion": "17.12",
+        "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5"
+      },
+      "requestDelayMs": 50,
+      "requestServiceMs": {
+        "p50": 50.477546000000075,
+        "p95": 50.978651999999784,
+        "p99": 50.978651999999784,
+        "samples": 7
+      },
+      "requestSlotSecondsPerCompletedReview": 2.052717860999999,
+      "resourceCostMeasurementEligible": false,
+      "retainedAllocationSecondsPerCompletedReview": 3.7849664869999997,
+      "sampledDatabaseLockWaiters": 0,
+      "sampledHarnessProcessRssMaxBytes": 486674432,
+      "schedulingLagMs": {
+        "p50": 1.2621540000000095,
+        "p95": 1.2621540000000095,
+        "p99": 1.2621540000000095,
+        "samples": 1
+      },
+      "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+      "singleBaseline": null,
+      "slowFirstRequestMs": null,
+      "sourceAttestationVerified": true,
+      "sourceDirty": false,
+      "sourceEligible": false,
+      "sourceRejectionReasons": [
+        "reduced_profile_plumbing_smoke_excluded_from_capacity_qualification"
+      ],
+      "sourceUnchanged": true,
+      "unpublishedOriginalsAtStop": 0,
+      "wallElapsedMs": 9748.407769,
+      "warmup": null,
+      "workerDiagnostics": {
+        "maintenancePasses": 45,
+        "returnedFailureCount": 0,
+        "returnedFailures": [],
+        "thrownFailureCount": 0,
+        "thrownFailures": []
+      },
+      "workerDrainFailure": null,
+      "workerHealthy": true
+    },
+    {
+      "accountingConsistent": true,
+      "actionEndToEndMs": {
+        "p50": 13060.262244000001,
+        "p95": 18182.807456999995,
+        "p99": 18182.807456999995,
+        "samples": 6
+      },
+      "actionLaunchToPublicationMs": {
+        "p50": 11940.523207999999,
+        "p95": 12555.70332,
+        "p99": 12555.70332,
+        "samples": 6
+      },
+      "actionProcessConfiguration": {
+        "compileCache": "shared_fixture_cache",
+        "nodeArguments": [
+          "--optimize-for-size",
+          "--max-old-space-size=80",
+          "--max-semi-space-size=1"
+        ],
+        "syntheticAgent": {
+          "inheritedActionPreload": false,
+          "nodeArguments": [
+            "--optimize-for-size",
+            "--max-old-space-size=32",
+            "--max-semi-space-size=1"
+          ],
+          "transport": "node_http"
+        }
+      },
+      "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+      "activeWorkspaces": 4,
+      "allOriginalReviews": 6,
+      "allocationRetentionMs": {
+        "p50": 5673.549903000003,
+        "p95": 11021.867617,
+        "p99": 11021.867617,
+        "samples": 6
+      },
+      "arrivalIntervalMs": 1000,
+      "baseline": null,
+      "baselineEligible": false,
+      "batchResourceCeilingReviewsPerSecond": {
+        "requests": 1.6403126494013274,
+        "retained": 2.420144506062582
+      },
+      "burstAccountingOnly": false,
+      "capacityLimitsIndependentlyRespected": true,
+      "capacityQualification": {
+        "burstIsOnlyAnObservation": true,
+        "laboratorySustainedRateQualified": false,
+        "overloadDrainQualified": false,
+        "planSteadyQualified": false,
+        "sustainedRateQualified": false
+      },
+      "closeDelayMs": 0,
+      "completeCohortVerified": true,
+      "completed": 6,
+      "completedPerMinute": 16.95369208020532,
+      "databaseSamplingFailed": false,
+      "evidence": "load/entrypoint-38b1fa2-ordinary/short-6.json",
+      "executionReceipt": {
+        "case": "one relay accounts for burst original Actions (burst size 6)",
+        "evidence": "tests/entrypoint-38b1fa2-ordinary/runner-results.json",
+        "framework": "node-direct",
+        "passed": true,
+        "recordedCaseStatus": "passed",
+        "runnerComplete": true,
+        "sourceAttestation": false,
+        "state": "passed"
+      },
+      "finalResources": {
+        "cleanup": 0,
+        "cleanupWaiting": 0,
+        "closeAuthority": 0,
+        "closing": 0,
+        "inFlight": 0,
+        "ingress": 0,
+        "pendingCleanup": 0,
+        "sessions": 0,
+        "unrestoredClose": 0
+      },
+      "firstModelToPublicationMs": {
+        "p50": 4505.666685,
+        "p95": 5198.343846,
+        "p99": 5198.343846,
+        "samples": 6
+      },
+      "fixtureCloseAckWriteMs": {
+        "p50": 0.1091149999992922,
+        "p95": 0.14993600000161678,
+        "p99": 0.14993600000161678,
+        "samples": 6
+      },
+      "framework": "node-direct",
+      "globalEntryAndCloseTotalsVerified": true,
+      "harnessHeapSizeLimitBytes": 738197504,
+      "historicalAttempt": false,
+      "httpFailures": {
+        "500": 1
+      },
+      "independentArrivalAudit": [],
+      "independentlyDrained": true,
+      "measuredEndedAt": "2026-12-04T01:15:12.620Z",
+      "measuredPhases": null,
+      "measuredStartedAt": "2026-12-04T01:14:51.187Z",
+      "measurementEnvironment": "local-reduced-delay-functional",
+      "mode": "burst",
+      "moduleSourceMatchesBefore": true,
+      "nativeEntryAccountingVerified": true,
+      "nativeFixture": {
+        "closeAcks": 6,
+        "maxActive": 2,
+        "measuredRequests": 42,
+        "pendingCloseAcks": 0,
+        "preparations": 6,
+        "remainingExecutions": 0,
+        "unfinishedRequests": 0,
+        "uniqueRequests": 42,
+        "unmatchedNativeExecutions": 0
+      },
+      "nodeVersion": "v24.21.0",
+      "observedOutcomeCounts": {
+        "completed": 6,
+        "confirmed_predispatch_rejection": 0,
+        "failed_known": 0,
+        "unfinished": 0,
+        "unknown": 0
+      },
+      "offered": 6,
+      "oldestUnpublishedOriginalAgeMs": 0,
+      "outcomeCounts": {
+        "completed": 6,
+        "confirmed_predispatch_rejection": 0,
+        "failed_known": 0,
+        "unfinished": 0,
+        "unknown": 0
+      },
+      "overloadDrain": null,
+      "peakResources": {
+        "cleanup": 1,
+        "cleanupWaiting": 0,
+        "closeAuthority": 1,
+        "closing": 1,
+        "inFlight": 5,
+        "ingress": 5,
+        "pendingCleanup": 1,
+        "sessions": 6,
+        "unrestoredClose": 0
+      },
+      "postReviewPlumbingSmoke": true,
+      "postgresqlVersion": "PostgreSQL 17.12 (Debian 17.12-0+deb13u1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+      "precommitPlumbingSmoke": false,
+      "profile": "short",
+      "protocolFailureObservations": 0,
+      "publicationMs": {
+        "p50": 11940.523207999999,
+        "p95": 12555.70332,
+        "p99": 12555.70332,
+        "samples": 6
+      },
+      "qualification": {
+        "actionLaunchToPublicationLatencyMet": null,
+        "actionLaunchToPublicationLimitMs": null,
+        "capacityLimitsRespected": true,
+        "completeCohort": true,
+        "drained": true,
+        "laboratorySustainedRateQualified": false,
+        "nativeEntryAccountingValid": true,
+        "ordinaryLatencyLimitMs": null,
+        "ordinaryLatencyMet": null,
+        "overloadDrainQualified": false,
+        "overloadOffersWithinPhase": null,
+        "planPostAdmissionEndToEndP95Ms": null,
+        "planPostAdmissionEndToEndQualified": null,
+        "planQueueWaitP95Ms": null,
+        "planQueueWaitQualified": null,
+        "planSteadyQualified": false,
+        "productionQueueReason": "Actions start directly; pre-workflow ReviewRequestedIntent scheduling and GitHub runner queue are outside this fixture.",
+        "productionQueueWaitP95Ms": null,
+        "resourceCostsAvailable": true,
+        "steadyQualificationBoundary": "Laboratory arrivals start compiled Actions directly. Action launch to publication is measured; App-first enqueue, admission and GitHub runner queue are not observed.",
+        "steadyRateFloor": null,
+        "sustainedRateQualified": false,
+        "unavailableReason": null
+      },
+      "rawSha256": "80ee9d6ad6dc4ae3a22f67d868f77d175454b79de32666fff7a4c23fa4d8c168",
+      "refusalAttempts": {
+        "close_authority": 0,
+        "in_flight": 0,
+        "ingress": 0,
+        "sessions": 0
+      },
+      "reportedSourceBinding": {
+        "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+        "environment": "local-reduced-delay-functional",
+        "framework": "node-direct",
+        "harnessHeapSizeLimitBytes": 738197504,
+        "nodeVersion": "v24.21.0",
+        "postgresqlVersion": "17.12",
+        "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5"
+      },
+      "requestDelayMs": 50,
+      "requestServiceMs": {
+        "p50": 50.08385899999848,
+        "p95": 52.358698000000004,
+        "p99": 55.486487000001944,
+        "samples": 42
+      },
+      "requestSlotSecondsPerCompletedReview": 3.6578392553333345,
+      "resourceCostMeasurementEligible": false,
+      "retainedAllocationSecondsPerCompletedReview": 6.611175473166667,
+      "sampledDatabaseLockWaiters": 0,
+      "sampledHarnessProcessRssMaxBytes": 518438912,
+      "schedulingLagMs": {
+        "p50": 1.1594909999985248,
+        "p95": 4.0282139999981155,
+        "p99": 4.0282139999981155,
+        "samples": 6
+      },
+      "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+      "singleBaseline": null,
+      "slowFirstRequestMs": null,
+      "sourceAttestationVerified": true,
+      "sourceDirty": false,
+      "sourceEligible": false,
+      "sourceRejectionReasons": [
+        "reduced_profile_plumbing_smoke_excluded_from_capacity_qualification"
+      ],
+      "sourceUnchanged": true,
+      "unpublishedOriginalsAtStop": 0,
+      "wallElapsedMs": 21234.312756,
+      "warmup": null,
+      "workerDiagnostics": {
+        "maintenancePasses": 81,
+        "returnedFailureCount": 0,
+        "returnedFailures": [],
+        "thrownFailureCount": 0,
+        "thrownFailures": []
+      },
+      "workerDrainFailure": null,
+      "workerHealthy": true
+    },
+    {
+      "accountingConsistent": true,
+      "actionEndToEndMs": {
+        "p50": 8394.143544999999,
+        "p95": 8394.143544999999,
+        "p99": 8394.143544999999,
+        "samples": 1
+      },
+      "actionLaunchToPublicationMs": {
+        "p50": 7566.539869000001,
+        "p95": 7566.539869000001,
+        "p99": 7566.539869000001,
+        "samples": 1
+      },
+      "actionProcessConfiguration": {
+        "compileCache": "shared_fixture_cache",
+        "nodeArguments": [
+          "--optimize-for-size",
+          "--max-old-space-size=80",
+          "--max-semi-space-size=1"
+        ],
+        "syntheticAgent": {
+          "inheritedActionPreload": false,
+          "nodeArguments": [
+            "--optimize-for-size",
+            "--max-old-space-size=32",
+            "--max-semi-space-size=1"
+          ],
+          "transport": "node_http"
+        }
+      },
+      "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+      "activeWorkspaces": 1,
+      "allOriginalReviews": 1,
+      "allocationRetentionMs": {
+        "p50": 3356.6641120000004,
+        "p95": 3446.5679529999998,
+        "p99": 3446.5679529999998,
+        "samples": 2
+      },
+      "arrivalIntervalMs": 1000,
+      "baseline": null,
+      "baselineEligible": false,
+      "batchResourceCeilingReviewsPerSecond": {
+        "requests": 1.5285176138807475,
+        "retained": 2.3338471158700536
+      },
+      "burstAccountingOnly": false,
+      "capacityLimitsIndependentlyRespected": true,
+      "capacityQualification": {
+        "burstIsOnlyAnObservation": true,
+        "laboratorySustainedRateQualified": false,
+        "overloadDrainQualified": false,
+        "planSteadyQualified": false,
+        "sustainedRateQualified": false
+      },
+      "closeDelayMs": 0,
+      "completeCohortVerified": true,
+      "completed": 1,
+      "completedPerMinute": 7.120057680669518,
+      "databaseSamplingFailed": false,
+      "evidence": "load/entrypoint-38b1fa2-parallel-continuation/parallel-1.json",
+      "executionReceipt": {
+        "case": "one relay accounts for burst original Actions (burst size 1)",
+        "evidence": "tests/entrypoint-38b1fa2-parallel-continuation/runner-results.json",
+        "framework": "node-direct",
+        "passed": true,
+        "recordedCaseStatus": "passed",
+        "runnerComplete": true,
+        "sourceAttestation": false,
+        "state": "passed"
+      },
+      "finalResources": {
+        "cleanup": 0,
+        "cleanupWaiting": 0,
+        "closeAuthority": 0,
+        "closing": 0,
+        "inFlight": 0,
+        "ingress": 0,
+        "pendingCleanup": 0,
+        "sessions": 0,
+        "unrestoredClose": 0
+      },
+      "firstModelToPublicationMs": {
+        "p50": 2481.4965470000006,
+        "p95": 2481.4965470000006,
+        "p99": 2481.4965470000006,
+        "samples": 1
+      },
+      "fixtureCloseAckWriteMs": {
+        "p50": 0.06274500000108674,
+        "p95": 0.13076799999907962,
+        "p99": 0.13076799999907962,
+        "samples": 2
+      },
+      "framework": "node-direct",
+      "globalEntryAndCloseTotalsVerified": true,
+      "harnessHeapSizeLimitBytes": 738197504,
+      "historicalAttempt": false,
+      "httpFailures": {},
+      "independentArrivalAudit": [],
+      "independentlyDrained": true,
+      "measuredEndedAt": "2026-12-04T01:35:15.648Z",
+      "measuredPhases": null,
+      "measuredStartedAt": "2026-12-04T01:35:07.181Z",
+      "measurementEnvironment": "local-reduced-delay-functional",
+      "mode": "burst",
+      "moduleSourceMatchesBefore": true,
+      "nativeEntryAccountingVerified": true,
+      "nativeFixture": {
+        "closeAcks": 2,
+        "maxActive": 2,
+        "measuredRequests": 14,
+        "pendingCloseAcks": 0,
+        "preparations": 2,
+        "remainingExecutions": 0,
+        "unfinishedRequests": 0,
+        "uniqueRequests": 14,
+        "unmatchedNativeExecutions": 0
+      },
+      "nodeVersion": "v24.21.0",
+      "observedOutcomeCounts": {
+        "completed": 1,
+        "confirmed_predispatch_rejection": 0,
+        "failed_known": 0,
+        "unfinished": 0,
+        "unknown": 0
+      },
+      "offered": 1,
+      "oldestUnpublishedOriginalAgeMs": 0,
+      "outcomeCounts": {
+        "completed": 1,
+        "confirmed_predispatch_rejection": 0,
+        "failed_known": 0,
+        "unfinished": 0,
+        "unknown": 0
+      },
+      "overloadDrain": null,
+      "peakResources": {
+        "cleanup": 1,
+        "cleanupWaiting": 0,
+        "closeAuthority": 1,
+        "closing": 1,
+        "inFlight": 2,
+        "ingress": 2,
+        "pendingCleanup": 2,
+        "sessions": 2,
+        "unrestoredClose": 0
+      },
+      "postReviewPlumbingSmoke": true,
+      "postgresqlVersion": "PostgreSQL 17.12 (Debian 17.12-0+deb13u1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+      "precommitPlumbingSmoke": false,
+      "profile": "parallel",
+      "protocolFailureObservations": 0,
+      "publicationMs": {
+        "p50": 7566.539869000001,
+        "p95": 7566.539869000001,
+        "p99": 7566.539869000001,
+        "samples": 1
+      },
+      "qualification": {
+        "actionLaunchToPublicationLatencyMet": null,
+        "actionLaunchToPublicationLimitMs": null,
+        "capacityLimitsRespected": true,
+        "completeCohort": true,
+        "drained": true,
+        "laboratorySustainedRateQualified": false,
+        "nativeEntryAccountingValid": true,
+        "ordinaryLatencyLimitMs": null,
+        "ordinaryLatencyMet": null,
+        "overloadDrainQualified": false,
+        "overloadOffersWithinPhase": null,
+        "planPostAdmissionEndToEndP95Ms": null,
+        "planPostAdmissionEndToEndQualified": null,
+        "planQueueWaitP95Ms": null,
+        "planQueueWaitQualified": null,
+        "planSteadyQualified": false,
+        "productionQueueReason": "Actions start directly; pre-workflow ReviewRequestedIntent scheduling and GitHub runner queue are outside this fixture.",
+        "productionQueueWaitP95Ms": null,
+        "resourceCostsAvailable": true,
+        "steadyQualificationBoundary": "Laboratory arrivals start compiled Actions directly. Action launch to publication is measured; App-first enqueue, admission and GitHub runner queue are not observed.",
+        "steadyRateFloor": null,
+        "sustainedRateQualified": false,
+        "unavailableReason": null
+      },
+      "rawSha256": "2c04868a2c5866c7f3d328e86f8a0d406d325b8fad083fc0e9077b8664e49942",
+      "refusalAttempts": {
+        "close_authority": 0,
+        "in_flight": 0,
+        "ingress": 0,
+        "sessions": 0
+      },
+      "reportedSourceBinding": {
+        "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+        "environment": "local-reduced-delay-functional",
+        "framework": "node-direct",
+        "harnessHeapSizeLimitBytes": 738197504,
+        "nodeVersion": "v24.21.0",
+        "postgresqlVersion": "17.12",
+        "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5"
+      },
+      "requestDelayMs": 50,
+      "requestServiceMs": {
+        "p50": 49.92459400000007,
+        "p95": 50.89244399999916,
+        "p99": 50.89244399999916,
+        "samples": 14
+      },
+      "requestSlotSecondsPerCompletedReview": 3.925371841000002,
+      "resourceCostMeasurementEligible": false,
+      "retainedAllocationSecondsPerCompletedReview": 6.855633297999999,
+      "sampledDatabaseLockWaiters": 1,
+      "sampledHarnessProcessRssMaxBytes": 489889792,
+      "schedulingLagMs": {
+        "p50": 1.2916000000004715,
+        "p95": 1.2916000000004715,
+        "p99": 1.2916000000004715,
+        "samples": 1
+      },
+      "serverSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+      "singleBaseline": null,
+      "slowFirstRequestMs": null,
+      "sourceAttestationVerified": true,
+      "sourceDirty": false,
+      "sourceEligible": false,
+      "sourceRejectionReasons": [
+        "reduced_profile_plumbing_smoke_excluded_from_capacity_qualification"
+      ],
+      "sourceUnchanged": true,
+      "unpublishedOriginalsAtStop": 0,
+      "wallElapsedMs": 8426.898024000002,
+      "warmup": null,
+      "workerDiagnostics": {
+        "maintenancePasses": 41,
+        "returnedFailureCount": 0,
+        "returnedFailures": [],
+        "thrownFailureCount": 0,
+        "thrownFailures": []
+      },
       "workerDrainFailure": null,
       "workerHealthy": true
     },
@@ -9418,6 +12663,7 @@
         "onlyCiAndReadmeChanges": false,
         "originalInventoryFiles": 18,
         "originalSourceSha": "f675ecc5f75d94d744c5da6fb9af29277d718530",
+        "productionComparisonIsOnlyListedFiles": true,
         "productionFilesCompared": [
           "apps/api/src/review-run-gateway-relay.ts",
           "apps/api/src/review-run-gateway-capacity.ts",
@@ -9427,6 +12673,7 @@
         "productionFilesUnchanged": true,
         "sameRuntimeInventoryAndBytes": false,
         "sourceRelabelled": false,
+        "unlistedPublicationFilesAttested": false,
         "verified": false
       },
       "sourceRejectionReasons": [
@@ -9699,6 +12946,7 @@
         "onlyCiAndReadmeChanges": false,
         "originalInventoryFiles": 18,
         "originalSourceSha": "f675ecc5f75d94d744c5da6fb9af29277d718530",
+        "productionComparisonIsOnlyListedFiles": true,
         "productionFilesCompared": [
           "apps/api/src/review-run-gateway-relay.ts",
           "apps/api/src/review-run-gateway-capacity.ts",
@@ -9708,6 +12956,7 @@
         "productionFilesUnchanged": true,
         "sameRuntimeInventoryAndBytes": false,
         "sourceRelabelled": false,
+        "unlistedPublicationFilesAttested": false,
         "verified": false
       },
       "sourceRejectionReasons": [
@@ -9980,6 +13229,7 @@
         "onlyCiAndReadmeChanges": false,
         "originalInventoryFiles": 18,
         "originalSourceSha": "f675ecc5f75d94d744c5da6fb9af29277d718530",
+        "productionComparisonIsOnlyListedFiles": true,
         "productionFilesCompared": [
           "apps/api/src/review-run-gateway-relay.ts",
           "apps/api/src/review-run-gateway-capacity.ts",
@@ -9989,6 +13239,7 @@
         "productionFilesUnchanged": true,
         "sameRuntimeInventoryAndBytes": false,
         "sourceRelabelled": false,
+        "unlistedPublicationFilesAttested": false,
         "verified": false
       },
       "sourceRejectionReasons": [
@@ -10916,14 +14167,14 @@
     "workerHealthy": false
   },
   "manifest": {
-    "bytes": 52763,
+    "bytes": 70707,
     "file": "2026-12-03-review-relay-scalability-continuation-manifest.json",
-    "sha256": "c790b3d29dba4c1cc29c33699f2e012f4b716b26af7a190a28c3d24d5c0238e9"
+    "sha256": "b335c57052f62397f59259b9557f3f1e516157b0a3f5bc6137427b96b03c8108"
   },
   "missingOptionalOrPendingInputs": [
     {
       "kind": "matrix",
-      "path": "tmp/relay-scalability/ci-capacity-31e1d27/capacity-matrix/matrix-results.json"
+      "path": "tmp/relay-scalability/ci-capacity-38b1fa2/capacity-matrix/matrix-results.json"
     },
     {
       "kind": "test",
@@ -11110,6 +14361,7 @@
         "onlyCiAndReadmeChanges": false,
         "originalInventoryFiles": 18,
         "originalSourceSha": "f675ecc5f75d94d744c5da6fb9af29277d718530",
+        "productionComparisonIsOnlyListedFiles": true,
         "productionFilesCompared": [
           "apps/api/src/review-run-gateway-relay.ts",
           "apps/api/src/review-run-gateway-capacity.ts",
@@ -11119,6 +14371,7 @@
         "productionFilesUnchanged": true,
         "sameRuntimeInventoryAndBytes": false,
         "sourceRelabelled": false,
+        "unlistedPublicationFilesAttested": false,
         "verified": false
       },
       "ingressWarning": {
@@ -11754,6 +15007,54 @@
     },
     {
       "capacityQualification": false,
+      "evidence": "tests/entrypoint-38b1fa2-ordinary/runner-results.json",
+      "framework": "node-direct",
+      "numFailedTests": 0,
+      "numPassedTests": 2,
+      "numPendingTests": 0,
+      "numTodoTests": 0,
+      "numTotalTests": 2,
+      "reportedSourceAfterSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+      "reportedSourceBeforeSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+      "reportedSourceSha": null,
+      "sourceBinding": "runner_status_is_not_a_source_attestation",
+      "startTime": null,
+      "success": true
+    },
+    {
+      "capacityQualification": false,
+      "evidence": "tests/entrypoint-38b1fa2-parallel-continuation/runner-results.json",
+      "framework": "node-direct",
+      "numFailedTests": 0,
+      "numPassedTests": 1,
+      "numPendingTests": 0,
+      "numTodoTests": 0,
+      "numTotalTests": 1,
+      "reportedSourceAfterSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+      "reportedSourceBeforeSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+      "reportedSourceSha": null,
+      "sourceBinding": "runner_status_is_not_a_source_attestation",
+      "startTime": null,
+      "success": true
+    },
+    {
+      "capacityQualification": false,
+      "evidence": "tests/entrypoint-38b1fa2-parallel-interrupted/runner-results.json",
+      "framework": "node-direct",
+      "numFailedTests": 0,
+      "numPassedTests": 0,
+      "numPendingTests": 1,
+      "numTodoTests": 0,
+      "numTotalTests": 1,
+      "reportedSourceAfterSha": null,
+      "reportedSourceBeforeSha": "38b1fa2c3512e3d37dc70a715786c4cd74acb2d5",
+      "reportedSourceSha": null,
+      "sourceBinding": "runner_status_is_not_a_source_attestation",
+      "startTime": null,
+      "success": false
+    },
+    {
+      "capacityQualification": false,
       "evidence": "tests/generator-memory-smoke/runner-results.json",
       "framework": "node-direct",
       "numFailedTests": 0,
@@ -12165,6 +15466,7 @@
       "onlyCiAndReadmeChanges": false,
       "originalInventoryFiles": 18,
       "originalSourceSha": "f675ecc5f75d94d744c5da6fb9af29277d718530",
+      "productionComparisonIsOnlyListedFiles": true,
       "productionFilesCompared": [
         "apps/api/src/review-run-gateway-relay.ts",
         "apps/api/src/review-run-gateway-capacity.ts",
@@ -12174,6 +15476,7 @@
       "productionFilesUnchanged": true,
       "sameRuntimeInventoryAndBytes": false,
       "sourceRelabelled": false,
+      "unlistedPublicationFilesAttested": false,
       "verified": false
     },
     "sourceSha": "f675ecc5f75d94d744c5da6fb9af29277d718530",
@@ -12266,8 +15569,15 @@
     "postgresOrActionWorkloadExecuted": false,
     "productionEquivalence": {
       "evidence": "source/production-source-equivalence.json",
+      "filesCompared": [
+        "apps/api/src/review-run-gateway-capacity.ts",
+        "apps/api/src/review-run-gateway-relay.ts",
+        "packages/features/review-executions/src/infrastructure/prisma/prisma-review-execution-store.ts",
+        "packages/features/review-run-control/src/infrastructure/prisma/prisma-review-run-authorization-repository.ts"
+      ],
       "fourProductionFilesVerifiedIdentical": true,
-      "scope": "production_only_not_load_or_tooling_attestation"
+      "scope": "only_the_four_listed_files_not_other_production_load_or_tooling_attestation",
+      "unlistedPublicationFilesAttested": false
     },
     "recordedResultsAndSourceBytesVerified": true,
     "recordedStaticExitsVerified": true,

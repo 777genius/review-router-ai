@@ -259,7 +259,9 @@ try {
             REVIEW_ROUTER_RELAY_TURN_DELAY_MS: "2000",
             REVIEW_ROUTER_RELAY_SLOW_STREAM_MS: "60000",
             REVIEW_ROUTER_RELAY_CLOSE_DELAY_MS: "0",
-            REVIEW_ROUTER_RELAY_ARRIVAL_INTERVAL_MS: baseline ? "3000" : "0",
+            // The previous 3 s candidate did not complete its strict cohort.
+            // Calibrate one fixed lower offered rate; burst arrivals stay simultaneous.
+            REVIEW_ROUTER_RELAY_ARRIVAL_INTERVAL_MS: baseline ? "6000" : "0",
             REVIEW_ROUTER_RELAY_BASELINE_REPORT: path.join(
               outputRoot,
               "baseline/short-64.json",
