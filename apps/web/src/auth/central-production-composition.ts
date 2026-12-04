@@ -36,12 +36,7 @@ function nonNegativeInteger(name: string, maximum: number): number {
  * Explicit production construction. The native deployment remains selected until
  * an operator-approved deployment revision selects this factory after R6.
  */
-export function createProductionCentralWebAuth(overrides: {
-  readonly githubOAuth?: Pick<
-    OpenIdGitHubConnectionOAuth,
-    "begin" | "proveIdentity"
-  >;
-} = {}) {
+export function createProductionCentralWebAuth() {
   const origin = required("NEXTAUTH_URL");
   const identity: IdentitySessionConfiguration = {
     endpoint: required("IDENTITY_ENDPOINT"),
@@ -63,7 +58,10 @@ export function createProductionCentralWebAuth(overrides: {
       "IDENTITY_LOCAL_SESSION_MAX_AGE_MS",
       86_400_000,
     ),
-    maximumLiveSessions: positiveInteger("IDENTITY_MAXIMUM_LIVE_SESSIONS", 100_000),
+    maximumLiveSessions: positiveInteger(
+      "IDENTITY_MAXIMUM_LIVE_SESSIONS",
+      100_000,
+    ),
     transportSecurity: "https",
     statusCredential: {
       clientId: required("IDENTITY_WEB_STATUS_CLIENT_ID"),
@@ -157,16 +155,14 @@ export function createProductionCentralWebAuth(overrides: {
         nativeProofMaxAgeSeconds,
       },
       store,
-      oauth:
-        overrides.githubOAuth ??
-        new OpenIdGitHubConnectionOAuth(
-          {
-            appSlug: githubAppSlug,
-            clientId: githubClientId,
-            callbackUrl: new URL("/api/auth/callback/github", origin).href,
-          },
-          githubClientSecret,
-        ),
+      oauth: new OpenIdGitHubConnectionOAuth(
+        {
+          appSlug: githubAppSlug,
+          clientId: githubClientId,
+          callbackUrl: new URL("/api/auth/callback/github", origin).href,
+        },
+        githubClientSecret,
+      ),
     },
     cancelConsent: (sessionId) =>
       new PrismaGitHubConnectionStore(prisma).cancelSession(sessionId),
