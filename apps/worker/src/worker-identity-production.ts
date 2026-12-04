@@ -68,6 +68,8 @@ async function composeCentralIdentityLifecycleWorker(
   factories: CentralIdentityLifecycleFactories,
 ): Promise<CentralLifecycleWorker> {
   input.signal.throwIfAborted();
+  const stop = new AbortController();
+  const signal = AbortSignal.any([input.signal, stop.signal]);
   const scope = {
     authorityId: factories.connection.authorityId,
     authorityIncarnation: factories.connection.authorityIncarnation,
@@ -85,12 +87,12 @@ async function composeCentralIdentityLifecycleWorker(
     authority = factories.createAuthority();
     closure = await factories.createClosure();
     delivery = await factories.createDelivery();
-    input.signal.throwIfAborted();
+    signal.throwIfAborted();
     lifecycle = createCentralLifecycleWorker({
       authority,
       delivery,
       store: lifecycleStore,
-      signal: input.signal,
+      signal,
     });
     let closureCursor = "";
     let pending:
@@ -102,7 +104,7 @@ async function composeCentralIdentityLifecycleWorker(
       const [lifecycleResult, closed] = await Promise.allSettled([
         lifecycle!.runMaintenance(),
         consumeCentralClosures(
-          { afterAccountId: closureCursor, signal: input.signal },
+          { afterAccountId: closureCursor, signal },
           { authority: closure!, store: sessionStore },
         ),
       ]);
@@ -117,7 +119,7 @@ async function composeCentralIdentityLifecycleWorker(
 
     return {
       runMaintenance() {
-        if (closing !== undefined || input.signal.aborted) {
+        if (closing !== undefined || signal.aborted) {
           return Promise.reject(
             new Error("central_identity_worker_stopping"),
           );
@@ -129,6 +131,7 @@ async function composeCentralIdentityLifecycleWorker(
       },
       close() {
         closing ??= (async () => {
+          stop.abort();
           const results = await Promise.allSettled([
             lifecycle!.close(),
             closure!.close(),
