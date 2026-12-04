@@ -11,7 +11,7 @@ import {
   IdentityService,
 } from "@agent-teams/identity-contracts";
 import { connectNodeAdapter } from "@connectrpc/connect-node";
-import { createIdentitySessionAuthority } from "@reviewrouter/features-auth/identity";
+import { createIdentitySessionAuthority } from "@reviewrouter/features-auth/identity/session";
 import { createIdentityLifecycleAuthority } from "@reviewrouter/features-auth/identity";
 import { createIdentityClosureAuthority } from "@reviewrouter/features-auth/identity";
 import { IdentityLifecycleDelivery } from "@reviewrouter/features-auth/identity";
