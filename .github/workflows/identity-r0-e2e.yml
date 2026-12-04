@@ -582,6 +582,17 @@ jobs:
               assert all(case["status"] == "passed" for case in adoption_browser_cases)
               (artifact / "adoption-browser.json").write_bytes(adoption_browser_report.read_bytes())
               results["adoptionBrowser"] = {"passedTests": len(adoption_browser_cases), "pendingTests": 0}
+              web_composition_report = temporary / "rr-r0-web-production-composition.json"
+              phase("web-production-composition", [consumer_pnpm, "exec", "vitest", "run", "apps/web/src/auth/central-production-composition.test.ts", "--reporter=json", "--outputFile=" + str(web_composition_report)], root, 120, environment=consumer_environment)
+              assert 0 < web_composition_report.stat().st_size <= 1_048_576
+              web_composition = json.loads(web_composition_report.read_bytes())
+              web_composition_cases = [case for suite in web_composition["testResults"] for case in suite["assertionResults"]]
+              assert web_composition["success"] is True and web_composition["numPassedTests"] == web_composition["numTotalTests"] == len(web_composition_cases) == 6
+              assert web_composition["numPendingTests"] == web_composition["numTodoTests"] == 0
+              assert len(web_composition["testResults"]) == 1 and Path(web_composition["testResults"][0]["name"]).relative_to(root).as_posix() == "apps/web/src/auth/central-production-composition.test.ts"
+              assert all(case["status"] == "passed" for case in web_composition_cases)
+              (artifact / "web-production-composition.json").write_bytes(web_composition_report.read_bytes())
+              results["webProductionComposition"] = {"passedTests": len(web_composition_cases), "pendingTests": 0}
               lock_digest = hashlib.sha256((fixture / "pnpm-lock.yaml").read_bytes()).hexdigest()
               phase("fixture-frozen-install", [consumer_pnpm, "install", "--ignore-workspace", "--ignore-scripts", "--frozen-lockfile"], fixture)
               assert hashlib.sha256((fixture / "pnpm-lock.yaml").read_bytes()).hexdigest() == lock_digest
