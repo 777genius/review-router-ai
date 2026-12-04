@@ -122,14 +122,18 @@ export async function createProductionWorkerIdentityLifecycle(input: {
     let closing: Promise<void> | undefined;
 
     const run = async (): Promise<"idle" | "acknowledged"> => {
-      const lifecycleResult = await lifecycle!.runMaintenance();
-      input.signal.throwIfAborted();
-      const closed = await consumeCentralClosures(
-        { afterAccountId: closureCursor, signal: input.signal },
-        { authority: closure, store: sessionStore },
-      );
-      closureCursor = closed.nextAfterAccountId;
-      return lifecycleResult === "acknowledged" || closed.reported > 0
+      const [lifecycleResult, closed] = await Promise.allSettled([
+        lifecycle!.runMaintenance(),
+        consumeCentralClosures(
+          { afterAccountId: closureCursor, signal: input.signal },
+          { authority: closure, store: sessionStore },
+        ),
+      ]);
+      if (lifecycleResult.status === "rejected") throw lifecycleResult.reason;
+      if (closed.status === "rejected") throw closed.reason;
+      closureCursor = closed.value.nextAfterAccountId;
+      return lifecycleResult.value === "acknowledged" ||
+        closed.value.reported > 0
         ? "acknowledged"
         : "idle";
     };
