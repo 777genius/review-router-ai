@@ -16,6 +16,8 @@ export function isCentralConsentSessionId(value: unknown): value is string {
 export interface GitHubConnectionActor {
   readonly userId: string;
   readonly sessionId: string;
+  /** Required for central sessions; the original in-memory proof is never serialized. */
+  readonly centralAuthorityValid?: () => boolean;
 }
 
 export interface GitHubConnectionConfiguration {
@@ -69,6 +71,19 @@ export class GitHubConnectionFailure extends Error {
   }
 }
 
+/** Native sessions retain their existing contract. Central authority never defaults to live. */
+export function requireLiveGitHubConnectionActor(
+  actor: GitHubConnectionActor,
+): void {
+  if (!isCentralConsentSessionId(actor.sessionId)) return;
+  try {
+    if (actor.centralAuthorityValid?.() === true) return;
+  } catch {
+    // A failed owning proof check is the same closed denial as an expired proof.
+  }
+  throw new GitHubConnectionFailure("sign-in-required");
+}
+
 export function requireSameGitHubConnectionActor(
   expected: GitHubConnectionActor,
   current: GitHubConnectionActor | null,
@@ -79,4 +94,6 @@ export function requireSameGitHubConnectionActor(
     current.sessionId !== expected.sessionId
   )
     throw new GitHubConnectionFailure("sign-in-required");
+  requireLiveGitHubConnectionActor(expected);
+  requireLiveGitHubConnectionActor(current);
 }

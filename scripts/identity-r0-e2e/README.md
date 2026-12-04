@@ -6,7 +6,7 @@ Its current R2 extension consumes auth-owned Prisma persistence through public
 package exports. Production providers, cookies, principal and login defaults
 remain unchanged. It uses the public NextAuth 4.24.15 API,
 the existing Next 16.4.6 runtime, real Keycloak, real PostgreSQL and reviewed
-Identity candidate `4ddfb9e96fb8bfd0ff88a71eb217372f7ad99bc3`.
+Identity candidate `94b7fa3db21c7ab87001ecfbc793f70d536747b1`.
 The owning native build/pack, full auth and fixture strict checks, targeted lint
 for thirteen TypeScript files and matching fixture-lock generation passed on
 consumer `25d62051` in
@@ -77,6 +77,23 @@ The closed 14/all 13 artifact, source census, retained 92 cases, migrations
 and cleanup were verified. Two PNGs and zero completed contexts do not
 complete the matrix. Earlier R0/R2/R5 and R3 predecessor results retain their
 original source scope.
+
+## Shared adapter and legacy adoption increment — 2026-12-04
+
+The actual Web, lifecycle and closure hosts now construct the checked-in optional
+[`integrations/identity`](../../integrations/identity/README.md) source package.
+Its installed bytes are verified before strict checks and runtime execution;
+the native default dependency graph remains separate. This source distribution
+requires the owning Next/worker compilation and the exact private contract
+candidate. It does not establish publication or production activation.
+
+Three additional observations require the existing native owner proof, adoption
+without moving local assets, and a returning central login to that same owner.
+All 30 actual-host observations, six social broker cases and the existing joint
+SSO runs remain required. This increment uses producer
+`94b7fa3db21c7ab87001ecfbc793f70d536747b1`; historical receipts below retain their
+original revisions. Complete native/browser execution is recorded only by the
+corresponding inspected run artifact.
 
 ## Social broker increment — 2026-12-01
 

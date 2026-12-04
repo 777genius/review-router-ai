@@ -90,6 +90,7 @@ function authorization(value: unknown): URL {
     assert.equal(url.searchParams.getAll(key).length, 1);
   }
   assert.equal(url.searchParams.has("admission"), false);
+  assert.equal(url.searchParams.has("adoptionIntent"), false);
   assert.equal(url.searchParams.has("kc_idp_hint"), false);
   return url;
 }
@@ -135,7 +136,9 @@ async function providerLogin(context: BrowserContext, destination: URL) {
 /** Real product button, public NextAuth CSRF and real isolated OIDC provider. */
 export async function loginThroughUi(
   context: BrowserContext,
-  choice: "existing-bound" | "explicit-new",
+  choice: "existing-bound" | "explicit-new" | "adopt-existing",
+  username = "fixture-r0",
+  adoptionReadyUrl?: string,
 ) {
   const page = await context.newPage();
   let callback: string | undefined;
@@ -167,14 +170,28 @@ export async function loginThroughUi(
   page.on("request", observe);
   page.on("response", observeResponse);
   try {
-    const signIn = new URL(origin + "/auth/signin");
-    signIn.searchParams.set("callbackUrl", origin + "/connections");
+    const signIn = new URL(adoptionReadyUrl ?? origin + "/auth/signin");
+    assert.equal(signIn.origin, origin);
+    assert.equal(signIn.pathname, "/auth/signin");
+    if (choice === "adopt-existing") {
+      assert.ok(adoptionReadyUrl !== undefined);
+      assert.equal(signIn.searchParams.get("adoption"), "ready");
+      assert.match(
+        signIn.searchParams.get("adoptionIntent") ?? "",
+        /^[0-9a-f]{64}$/u,
+      );
+    } else {
+      assert.equal(adoptionReadyUrl, undefined);
+      signIn.searchParams.set("callbackUrl", origin + "/connections");
+    }
     await page.goto(signIn.href);
     const button = page.getByRole("button", {
       name:
-        choice === "explicit-new"
-          ? "Create a separate ReviewRouter account"
-          : "Continue with Identity",
+        choice === "adopt-existing"
+          ? "Continue with Identity and connect"
+          : choice === "explicit-new"
+            ? "Create a separate ReviewRouter account"
+            : "Continue with Identity",
       exact: true,
     });
     await Promise.all([
@@ -182,7 +199,7 @@ export async function loginThroughUi(
       button.click(),
     ]);
     authorization({ url: page.url() });
-    await page.locator("input[name=username]").fill("fixture-r0");
+    await page.locator("input[name=username]").fill(username);
     await page
       .locator("input[name=password]")
       .fill(required("RR_R0_USER_PASSWORD"));

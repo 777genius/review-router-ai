@@ -19,15 +19,17 @@ No deployment was performed in this task. `pending` does not assert that an envi
 Stage A is implemented in [PR #1056](https://github.com/777genius/review-router-ai/pull/1056),
 with functional evidence and negative load results preserved. The historical tooling
 candidate is `31e1d27409d006db76ff0bbf78514bb807a739b1`; later publication and
-fixture corrections retain their own source boundaries. Current candidate
-`77f9734a336ac7df9deca3e1d62c60d2ac313c93` has passed local/hosted functional
-smoke, full owning static checks, Source/Certification and four fresh joined
-Gateway/Native custody executions. All Identity jobs and both required CI gates
-passed. Capacity completed with 16 selected passes and three failures, so its
-acceptance remains incomplete. The predecessor a07 series remains
-16 selected cases passed / 3 failed, including its positive strict baseline and
-real hour. This record claims no staging/production deployment; PR #1056 records
-the subsequent merge and final-check state.
+fixture corrections retain their own source boundaries. Latest completed source
+`21340fdbf62d29ef2531e102da16ff114f676576` passed main CI, both required gates,
+hosted smoke and four joined Gateway/Native custody executions. Capacity finished
+16 selected passes / three burst64 worker failures; its strict 64/64 baseline,
+463/463 real hour and 170/170 overload/recovery passed. Identity failed worker
+cleanup after all 27 then-required host cases. The next candidate combines current
+main ee68af14, the owned-worker launch correction and isolated SQL observations;
+it requires fresh complete CI, 30 Identity host cases and the full capacity matrix.
+Historical a07/77 results and all negative evidence retain their original source.
+This record claims no staging/production deployment; PR #1056 records the
+subsequent merge and final-check state.
 
 ## Implemented scope
 
@@ -346,7 +348,7 @@ functional/static/custody checks separately from the failed capacity sequence.
 Full capacity acceptance remains **unqualified**; all raw results are retained
 and the remaining failures require a measured correction and fresh qualification.
 
-### Current 77f9734 functional, static and Native evidence
+### Historical 77f9734 functional, static and Native evidence
 
 Clean `77f9734a336ac7df9deca3e1d62c60d2ac313c93` passed the local actual-Vitest
 ordinary 1/6 adapter on Node24.21.0 / PG17.12: two selected cases, seven completed
@@ -411,7 +413,7 @@ external social providers, production activation and a new visual review are not
 claimed. The 12,329,227-byte artifact 15832282980 has SHA256
 `5fafc0f7b1d38aa8b64fa95630322363c1731473085c9c33738ee17e6dedae42`.
 
-### Current 77f9734 capacity result
+### Historical 77f9734 capacity result
 
 The full [capacity run](https://github.com/777genius/review-router-ai/actions/runs/47300967452)
 finished at 11:35:18 UTC with **16 selected PASS / 3 FAIL**, no pending cases.
@@ -472,6 +474,53 @@ resolution of 64-way failure. Existing baseline/hour results are not reused for
 the changed profile. Result SHA256:
 `a3955177984296de2403be370f8e5b8f50f34ae980b30db436491ea75851cf63`.
 Full changed-source qualification is required.
+
+### Completed 21340fd series and observer correction
+
+The [213 capacity run](https://github.com/777genius/review-router-ai/actions/runs/47334288213)
+ended at 14:24:16 UTC with **16 selected PASS / 3 FAIL**. Artifact 15851025517
+contains 773,733 ZIP bytes, SHA256
+`c9c5af7ab07d0e4d1c230389467acbcbb759317c051821a65283fee5a50f6533`.
+All 26 raw JSON files and 1,425 runtime-source digest comparisons were checked.
+Ordinary/parallel/slow burst64 each recorded one recovery new-connection timeout
+before authorize/model ingress; completed/unknown counts are 12/52, 12/52 and
+11/53. Each retained its failed worker-health result despite physical drain.
+Bracketing host CPU was 90–100% with 8.6–10.2 GiB available memory. Neither those
+samples nor the exact pg-pool timeout identify the delayed connection stage.
+
+Strict baselines passed, including 64/64 in 398.869 seconds at 9.62723 reviews/min.
+The hour completed 463/463 at 0.8 of that measured rate, after eight separate warm-up
+originals. Offers stayed inside the hour; launch-to-publication p95 was 20.291 s
+against 30.640 s. Worker health, rate/latency gates and physical drain passed,
+with zero HTTP/protocol failures. Overload/recovery completed all 170 originals
+(97+73), with phase containment/lag and worker health passing; backlog eight
+drained in 22.991 s against 149.976 s. It retained 110 HTTP503 attempts: 32 ingress
+and 78 inFlight, 39 before publication and 71 after. These are attempt counts,
+not 110 rejected originals. Mean inFlight occupancy was 5.375/6; mean host CPU
+was 83.715% in overload and 20.698% in recovery. Earlier hosts differed, so no
+causal improvement is attributed to the changed Action memory profile.
+
+Main CI and all six auxiliary workflows passed; smoke passed 444 regressions and
+two actual compiled-Action cases. Four fresh private/public Native custody proofs
+passed on Node24/26. Identity actual-host failed worker cleanup after all 27 host
+cases; exact old exit/signal is unavailable. The three-file correction uses direct
+Node ownership and safely serializes owned stop facts, retaining strict failure
+for generic exit143, prior exits, forced kill or incomplete group drain. Its 13
+focused tests passed on the candidate combined with main ee68af14.
+
+Code inspection found the SQL sampler borrowing the API/worker pool every 100 ms.
+The candidate gives those observations one separate fixture-owned connection,
+completes its first query before offers, and includes it in partial-setup cleanup.
+The production pool remains max12; query/cadence, generator profiles, simultaneous
+bursts, deadlines and health gates are unchanged. This fixes observer coupling;
+only a new full series can establish whether burst64 failures are resolved.
+Incoming main changes the Prisma/schema and Identity inputs, so neither old213
+capacity nor its 27 host cases qualify the combined source. Keep the capacity
+label for the fresh series and require all 30 current Identity host cases.
+
+The [continuation evidence](evidence/2026-12-04-review-relay-scalability-continuation.json)
+retains original bytes, terminal receipts and independent audits. Full capacity
+acceptance is still incomplete, and both Stage B decision flags remain false.
 
 ## Conditional B decision and retained failures
 

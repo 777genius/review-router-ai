@@ -22,7 +22,7 @@ import {
 
 export type DashboardIdentityReadClient = Pick<
   PrismaClient,
-  "user" | "userExternalIdentity"
+  "user" | "userExternalIdentity" | "centralAccountBinding"
 >;
 
 export interface DashboardPrincipalRead {
@@ -99,6 +99,18 @@ export async function readDashboardPrincipal(
   live(authenticated);
   if (user === null || !localIdentityMatchesSession(identity, user))
     return { principal: null, hasSession: authenticated.session !== null };
+  // Binding history is irreversible. Native rollback serves never-bound owners
+  // only; it cannot restore access after a central denial or closed binding.
+  // Keep this read outside the RSC identity cache so later mutation rechecks
+  // observe adoption that committed while an earlier permission read waited.
+  const centralBinding = await (
+    prisma ?? getPrisma()
+  ).centralAccountBinding.findFirst({
+    where: { userId: user.id },
+    select: { id: true },
+  });
+  live(authenticated);
+  if (centralBinding !== null) return { principal: null, hasSession: true };
   return {
     hasSession: true,
     principal: {

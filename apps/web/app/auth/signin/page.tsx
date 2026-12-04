@@ -75,13 +75,26 @@ export default async function SignInPage({
   const params = searchParams ? await searchParams : {};
   const callbackUrl = readSafeCallbackUrl(readParam(params.callbackUrl));
   const error = readParam(params.error);
+  const adoptionIntent = readParam(params.adoptionIntent);
+  const adoptionRestart = readParam(params.adoption) === "restart";
   const configuration = webAuth.publicConfiguration();
   if (configuration.kind === "central")
     return (
       <CentralSignIn
         callbackUrl={callbackUrl}
         brokerHints={configuration.brokerHints}
-        failed={error !== null && error !== ""}
+        failed={
+          (error !== null && error !== "") ||
+          readParam(params.adoption) === "unavailable" ||
+          adoptionRestart
+        }
+        adoptionEnabled={configuration.adoption === true}
+        {...(readParam(params.adoption) === "ready" &&
+        adoptionIntent !== null &&
+        /^[0-9a-f]{64}$/u.test(adoptionIntent)
+          ? { adoptionIntent }
+          : {})}
+        adoptionRestart={adoptionRestart}
       />
     );
   const issue = error

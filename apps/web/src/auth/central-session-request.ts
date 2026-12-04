@@ -12,7 +12,17 @@ import {
   type CentralSessionStorePort,
   type CentralSessionTransactionPort,
   type CentralSessionUse,
+  type CentralAdoptionStorePort,
 } from "@reviewrouter/features-auth/central-session";
+
+export interface CentralSessionAdoption {
+  valid(): boolean;
+  readonly store: CentralAdoptionStorePort;
+  readonly reference: {
+    readonly intentDigest: string;
+    readonly browserDigest: string;
+  };
+}
 
 export function centralSessionDigest(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -41,6 +51,7 @@ export class CentralSessionRequest {
     private readonly callbackUrl: string,
     private readonly sessionCookie: string,
     private readonly cancelConsent: (sessionId: string) => Promise<void>,
+    private readonly adoption?: CentralSessionAdoption,
   ) {}
 
   private require(condition: unknown): asserts condition {
@@ -102,16 +113,25 @@ export class CentralSessionRequest {
     this.require(this.connection === undefined && this.proof === undefined);
     this.require(proof.valid());
     this.proof = proof;
-    const choice = (await this.store.hasBinding(proof.facts))
-      ? "existing-bound"
-      : this.choice;
+    const choice =
+      this.adoption !== undefined || (await this.store.hasBinding(proof.facts))
+        ? "existing-bound"
+        : this.choice;
     this.require(this.authorityLive());
-    this.connection = this.open((work) =>
-      this.store.withLogin(proof.facts, choice, async (context) => {
+    this.connection = this.open((work) => {
+      const adopt = async (context: CentralLoginTransactionPort) => {
         this.loginContext = context;
         return work(context);
-      }),
-    );
+      };
+      return this.adoption === undefined
+        ? this.store.withLogin(proof.facts, choice, adopt)
+        : this.adoption.store.withAdoption(
+            proof.facts,
+            this.adoption.reference,
+            adopt,
+            () => this.authorityLive(),
+          );
+    });
     await this.connection;
     this.require(this.authorityLive());
   }
@@ -162,6 +182,10 @@ export class CentralSessionRequest {
     // otherwise its session callback could reuse stale authenticated facts.
     this.lastRead = null;
     this.uses.clear();
+    // Repeated library reads already own this request's transaction.
+    // Only the initial preflight may perform remote status IO.
+    if (this.connection === undefined)
+      await this.authority.prepare?.(tokenDigest);
     const facts = await (await this.session()).findSession(tokenDigest);
     if (facts === null) {
       this.authority.forget(tokenDigest);
@@ -183,6 +207,7 @@ export class CentralSessionRequest {
 
   private authorityLive(): boolean {
     return (
+      (this.adoption === undefined || this.adoption.valid()) &&
       (this.proof === undefined || this.proof.valid()) &&
       (this.reservation === undefined || this.reservation.valid()) &&
       [...this.uses.values()].every((use) => use.valid())

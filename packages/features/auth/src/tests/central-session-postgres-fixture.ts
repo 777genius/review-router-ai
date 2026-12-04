@@ -94,6 +94,15 @@ export async function createCentralSessionTestDatabase(
         "utf8",
       ),
     );
+    await sql.query(
+      await readFile(
+        new URL(
+          "../../../../platform/db/prisma/migrations/000174_central_owner_adoption/migration.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
     return {
       name,
       sql,

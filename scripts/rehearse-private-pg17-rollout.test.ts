@@ -1307,9 +1307,10 @@ describe("disposable dual-version rehearsal", () => {
         name !== "000170_installation_runtime_authority" &&
         name !== "000171_repository_webhook_mutation_authority" &&
         name !== "000172_central_identity_lifecycle_inbox" &&
-        name !== "000173_review_scheduling_pause",
+        name !== "000173_review_scheduling_pause" &&
+        name !== "000174_central_owner_adoption",
     );
-    expect(migrationNames).toHaveLength(183);
+    expect(migrationNames).toHaveLength(184);
     const legacyMigrationNames = currentMigrationNames.filter(
       (name) =>
         name !== "000155_usage_member_report_index" &&
@@ -1699,6 +1700,7 @@ describe("disposable dual-version rehearsal", () => {
       "000171_repository_webhook_mutation_authority",
       "000172_central_identity_lifecycle_inbox",
       "000173_review_scheduling_pause",
+      "000174_central_owner_adoption",
       "000150_skills_catalog_security",
       "000151_review_history",
       "000152_memory_automatic_source",
@@ -1837,6 +1839,7 @@ describe("disposable dual-version rehearsal", () => {
         "000171_repository_webhook_mutation_authority",
         "000172_central_identity_lifecycle_inbox",
         "000173_review_scheduling_pause",
+        "000174_central_owner_adoption",
       ].flatMap((migrationName) => [
         names.filter((name) => name !== migrationName),
         [...names, migrationName],
@@ -2020,6 +2023,7 @@ describe("disposable dual-version rehearsal", () => {
     "000171_repository_webhook_mutation_authority",
     "000172_central_identity_lifecycle_inbox",
     "000173_review_scheduling_pause",
+    "000174_central_owner_adoption",
   ])(
     "excludes %s only from the historical fixture and preserves current source bytes",
     (migration) => {
@@ -2119,6 +2123,7 @@ describe("disposable dual-version rehearsal", () => {
                 name !== "000171_repository_webhook_mutation_authority" &&
                 name !== "000172_central_identity_lifecycle_inbox" &&
                 name !== "000173_review_scheduling_pause" &&
+                name !== "000174_central_owner_adoption" &&
                 name !== "000155_usage_member_report_index" &&
                 name !== "000156_verified_thread_reply" &&
                 name !== "000154_unified_model_dispatch" &&

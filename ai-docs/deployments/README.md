@@ -14,23 +14,27 @@ They do not grant deployment permission or replace existing operational runbooks
 [Shared review relay capacity qualification](2026-12-03-review-relay-scalability.md)
 tracks [PR #1056](https://github.com/777genius/review-router-ai/pull/1056): bounded
 relay diagnostics, narrow SQL-abort transaction retries, publication begin recovery,
-and a shared compiled-Action / PostgreSQL workload. Current 77f9734 has passed
-local functional smoke, 444 hosted regressions plus two smoke cases, full static
-and Source/Certification checks, and four fresh joined Gateway/Native custody
-executions through private/public ingress on Node24/26. The actual hosted checkout
-6f7605a retains its source identity and has the same Git tree as 77f9734. Identity
-actual-host and all evidence shards passed, as did both required CI gates.
-The full current-source capacity sequence finished **16 selected PASS / 3 FAIL**:
-strict 64/64 baseline and the 463/463 real hour passed; parallel64/slow64 retained
-early PostgreSQL connection timeouts, and overload completed 154/170 originals
-under 97% mean host CPU. Recovery offers now all respect the phase boundary.
-Historical a07 retains **16 selected cases passed / 3 failed**, including its
-positive 64/64 strict baseline and 463/463 real hour, two burst64 worker failures
-and the 1.033358 ms early recovery offer. Accounting PASS does not imply a
-complete burst cohort. Full capacity is not yet qualified, and neither B's
-causal trigger nor its lack of necessity has been established. Earlier negative
-evidence and archives remain preserved. App-first queue and production provider
-capacity are unmeasured; API/worker staging and production rollout remain pending.
+and a shared compiled-Action / PostgreSQL workload. Latest completed source21340fd
+passed main CI, both required gates, 444 hosted regressions plus two smoke cases,
+and four joined private/public Gateway/Native custody executions on Node24/26.
+Its full capacity series finished **16 selected PASS / 3 FAIL**: strict64/64,
+the 463/463 real hour and 170/170 overload/recovery passed; all three burst64
+profiles retained an early worker new-connection timeout. Identity failed worker
+cleanup after all 27 then-required host cases. The next candidate combines main
+ee68af14 with direct owned-worker launch and a separate preflighted SQL observer
+connection; unchanged gates must qualify it with all 30 Identity host cases and
+a new complete capacity matrix. Old213 measurements cannot qualify the changed
+Prisma/schema and fixture inputs. Accounting PASS does not imply a complete burst
+cohort; both B's causal trigger and its lack of necessity remain unestablished.
+Historical reports and negative evidence are preserved. App-first queue and
+production provider capacity are unmeasured; API/worker staging and production
+rollout remain pending.
+
+Shared Identity: [explicit adoption of an existing ReviewRouter owner](2026-12-04-shared-identity-adoption.md)
+tracks PR #1057, additive migration `000174`, optional adapter source, compatible
+native rollback and derived conflict-runtime source sync. Published dependency
+qualification, live client acceptance,
+staging and production remain pending; the selected profile is native.
 
 [Workspace and repository review pause](2026-12-03-review-scheduling-pause.md)
 tracks additive migration `000173`, new-admission guards and dashboard controls.

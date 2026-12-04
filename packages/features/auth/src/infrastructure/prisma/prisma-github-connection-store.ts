@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import type { GitHubConnectionStorePort } from "../../application/ports/github-connection-port";
 import {
   GitHubConnectionFailure,
+  requireLiveGitHubConnectionActor,
   type GitHubConnectionActor,
   type GitHubConnectionConfiguration,
   type GitHubConnectionGrant,
@@ -93,6 +94,7 @@ export class PrismaGitHubConnectionStore implements GitHubConnectionStorePort {
     readonly start: GitHubConsentStart;
   }): Promise<void> {
     validateConnectionActor(input.actor);
+    requireLiveGitHubConnectionActor(input.actor);
     validateConnectionConfiguration(input.configuration);
     validateConnectionRevision(input.expectedRevision);
     validateConsentState(input.start.state);
@@ -170,6 +172,7 @@ export class PrismaGitHubConnectionStore implements GitHubConnectionStorePort {
     readonly state: string;
   }): Promise<GitHubConsentClaim> {
     validateConnectionActor(input.actor);
+    requireLiveGitHubConnectionActor(input.actor);
     validateConnectionConfiguration(input.configuration);
     validateConsentState(input.state);
     const stateDigest = consentDigest(input.state);

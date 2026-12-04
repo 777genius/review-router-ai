@@ -51,6 +51,9 @@ describe("central session request read freshness", () => {
       ),
     } as unknown as CentralSessionStorePort;
     const authority = {
+      prepare: vi.fn(async () => {
+        expect(store.withSession).not.toHaveBeenCalled();
+      }),
       resolve: vi.fn(async () => {
         throw new Error("not_used");
       }),
@@ -71,7 +74,40 @@ describe("central session request read freshness", () => {
     await expect(owner.finish(true)).resolves.toBe(true);
 
     expect(authority.forget).toHaveBeenCalledWith(tokenDigest);
+    expect(authority.prepare).toHaveBeenCalledExactlyOnceWith(tokenDigest);
     expect(owner.authenticatedRead()).toBeNull();
     expect(() => owner.presentedSessionExpiry()).toThrow("stale-admission");
+  });
+
+  it("does not open SQL when remote status preflight fails", async () => {
+    const withSession = vi.fn();
+    const authority: CentralSessionAuthorityPort = {
+      resolve: async () => {
+        throw new Error("unused");
+      },
+      prepare: async () => {
+        throw new Error("identity_unavailable");
+      },
+      use: () => undefined,
+      forget: () => undefined,
+    };
+    const store: CentralSessionStorePort = {
+      hasBinding: async () => false,
+      withLogin: async () => false,
+      withSession,
+      recordClosureFence: async () => ({ recordedAt: new Date() }),
+    };
+    const owner = new CentralSessionRequest(
+      store,
+      authority,
+      "existing-bound",
+      "https://reviewrouter.example/dashboard",
+      "rr-session",
+      async () => undefined,
+    );
+    await expect(owner.readSession("b".repeat(64))).rejects.toThrow(
+      "identity_unavailable",
+    );
+    expect(withSession).not.toHaveBeenCalled();
   });
 });

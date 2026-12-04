@@ -96,6 +96,15 @@ Host CPU includes unrelated processes, and HTTP durations do not independently
 measure database-pool wait. These observations help locate an earlier limiter;
 they do not change workload arrival times, limits or qualification assertions.
 
+SQL lock sampling uses a separate fixture-owned pool with one connection. Its
+first observation completes before Action offers, and cleanup disconnects it even
+after partial setup failure. The API and worker still share their original
+12-connection pool; diagnostic queries cannot borrow its connections. Sampling
+keeps the same query, 100 ms cadence, failure reporting and pending-query drain.
+Every report records this fixed topology and matching baselines must use it.
+This removes measurement-induced pool competition; a new full matrix must show
+whether it resolves the earlier 64-way worker connection timeouts.
+
 The direct runner writes `tmp/review-relay-scalability/runner-results.json` with
 per-case status and bounded errors. An optional positional argument chooses that
 status file. Its case deadlines match the CI adapter (70 minutes steady,

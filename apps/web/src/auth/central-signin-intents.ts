@@ -5,6 +5,10 @@ export interface CentralSignInIntent {
   readonly choice: CentralLoginChoice;
   readonly callbackUrl: string;
   readonly deadline: number;
+  readonly adoption?: {
+    readonly intentDigest: string;
+    readonly browserDigest: string;
+  };
 }
 
 /** Public NextAuth state binds this choice to its real CSRF/PKCE login flow. */
@@ -26,7 +30,10 @@ export class CentralSignInIntents {
     state: string,
     choice: CentralLoginChoice,
     callbackUrl: string,
+    adoption?: CentralSignInIntent["adoption"],
   ): void {
+    if ((choice === "adopt-existing") !== (adoption !== undefined))
+      throw new Error("central_signin_adoption_invalid");
     const now = performance.now();
     for (const [key, intent] of this.pending) {
       if (intent.deadline <= now) this.pending.delete(key);
@@ -38,6 +45,9 @@ export class CentralSignInIntents {
       choice,
       callbackUrl,
       deadline: now + this.maximumAgeSeconds * 1_000,
+      ...(adoption === undefined
+        ? {}
+        : { adoption: Object.freeze({ ...adoption }) }),
     });
   }
 

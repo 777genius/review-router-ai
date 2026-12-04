@@ -29,6 +29,9 @@ importers:
       '@reviewrouter/features-auth':
         specifier: link:../../packages/features/auth
         version: link:../../packages/features/auth
+      '@reviewrouter/identity-integration':
+        specifier: file:../../integrations/identity
+        version: file:../../integrations/identity(@agent-teams/identity-contracts@file:../../tmp/identity-r0/identity-contracts.tgz)(@bufbuild/protobuf@2.17.0)(@connectrpc/connect-node@2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0)))(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))(@nats-io/jetstream@3.5.0)(@nats-io/transport-node@3.5.0)(@reviewrouter/features-auth@..+packages+features+auth)
       '@reviewrouter/platform-db':
         specifier: link:../../packages/platform/db
         version: link:../../packages/platform/db
@@ -38,6 +41,9 @@ importers:
       next-auth:
         specifier: 4.24.15
         version: 4.24.15(next@16.4.6(@types/node@22.19.17)(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+      openid-client:
+        specifier: 5.7.1
+        version: 5.7.1
       pg:
         specifier: 8.23.0
         version: 8.23.0
@@ -490,6 +496,17 @@ packages:
 
   '@panva/hkdf@1.2.1':
     resolution: {integrity: sha512-6oclG6Y3PiDFcoyk8srjLfVKyMfVCKJ27JwNPViuXziFpmdz+MZnZN/aKY0JGXgYuO/VghU0jcOAZgWXZ1Dmrw==}
+
+  '@reviewrouter/identity-integration@file:../../integrations/identity':
+    resolution: {directory: ../../integrations/identity, type: directory}
+    peerDependencies:
+      '@agent-teams/identity-contracts': 0.0.0
+      '@bufbuild/protobuf': 2.17.0
+      '@connectrpc/connect': 2.3.0
+      '@connectrpc/connect-node': 2.3.0
+      '@nats-io/jetstream': 3.5.0
+      '@nats-io/transport-node': 3.5.0
+      '@reviewrouter/features-auth': 0.0.0
 
   '@swc/helpers@0.5.23':
     resolution: {integrity: sha512-5lSsMOTXURePglDfvuAQUqkGek9Hg2kksOYay2m0+XR++b2NWYL/4sWyuvVBIs8oKnJaxkdi9whaL/sqN13afw==}
@@ -1128,6 +1145,16 @@ snapshots:
     optional: true
 
   '@panva/hkdf@1.2.1': {}
+
+  '@reviewrouter/identity-integration@file:../../integrations/identity(@agent-teams/identity-contracts@file:../../tmp/identity-r0/identity-contracts.tgz)(@bufbuild/protobuf@2.17.0)(@connectrpc/connect-node@2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0)))(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))(@nats-io/jetstream@3.5.0)(@nats-io/transport-node@3.5.0)(@reviewrouter/features-auth@..+packages+features+auth)':
+    dependencies:
+      '@agent-teams/identity-contracts': file:../../tmp/identity-r0/identity-contracts.tgz
+      '@bufbuild/protobuf': 2.17.0
+      '@connectrpc/connect': 2.3.0(@bufbuild/protobuf@2.17.0)
+      '@connectrpc/connect-node': 2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))
+      '@nats-io/jetstream': 3.5.0
+      '@nats-io/transport-node': 3.5.0
+      '@reviewrouter/features-auth': link:../../packages/features/auth
 
   '@swc/helpers@0.5.23':
     dependencies:

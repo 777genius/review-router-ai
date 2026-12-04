@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => ({
   appClose: vi.fn(),
   nativeClose: vi.fn(),
   fixtureClose: vi.fn(),
+  observerClose: vi.fn(),
+  observerQuery: vi.fn<() => Promise<Array<{ count: bigint }>>>(),
   nativeGateway: vi.fn(),
   reset: vi.fn(),
   action: vi.fn(),
@@ -25,6 +27,12 @@ vi.mock("fastify", () => ({
     all: vi.fn(),
     listen: mocks.listen,
     server: { address: () => ({ port: 12345 }) },
+  }),
+}));
+vi.mock("../../packages/platform/db/src/index", () => ({
+  createPrismaClient: () => ({
+    $queryRaw: mocks.observerQuery,
+    $disconnect: mocks.observerClose,
   }),
 }));
 vi.mock(
@@ -95,6 +103,7 @@ beforeEach(() => {
   });
   mocks.action.mockResolvedValue({ approved: {}, run: mocks.run });
   mocks.scopes.mockResolvedValue([]);
+  mocks.observerQuery.mockResolvedValue([{ count: 0n }]);
   mocks.maintenance.mockResolvedValue({ failures: [] });
 });
 afterEach(() => {
@@ -187,6 +196,73 @@ describe("workload fixture safety", () => {
       await fixture.close();
     }
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("awaits the observer preflight before exposing Actions or starting worker maintenance", async () => {
+    const entered = deferred<void>();
+    const query = deferred<Array<{ count: bigint }>>();
+    mocks.observerQuery.mockImplementationOnce(() => {
+      entered.resolve();
+      return query.promise;
+    });
+    let returned = false;
+    const setup = createWorkloadFixture(options).then((fixture) => {
+      returned = true;
+      return fixture;
+    });
+    await entered.promise;
+    expect(returned).toBe(false);
+    expect(mocks.maintenance).not.toHaveBeenCalled();
+    expect(mocks.run).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    query.resolve([{ count: 0n }]);
+    const fixture = await setup;
+    try {
+      expect(fixture.databaseObserverPreflightPassed).toBe(true);
+      expect(mocks.maintenance).toHaveBeenCalledOnce();
+    } finally {
+      await fixture.close();
+    }
+    expect(mocks.observerClose).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("preserves an observer preflight failure and closes every acquired owner", async () => {
+    const failure = new Error(
+      "Connection terminated due to connection timeout",
+    );
+    mocks.observerQuery.mockRejectedValueOnce(failure);
+    await expect(createWorkloadFixture(options)).rejects.toBe(failure);
+    expect(mocks.observerQuery).toHaveBeenCalledOnce();
+    expect(mocks.maintenance).not.toHaveBeenCalled();
+    expect(mocks.run).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(mocks.appClose).toHaveBeenCalledOnce();
+    expect(mocks.fixtureClose).toHaveBeenCalledOnce();
+    expect(mocks.observerClose).toHaveBeenCalledOnce();
+    expect(mocks.nativeClose).toHaveBeenCalledOnce();
+    expect(globalThis.fetch).toBe(networkFetch);
+    await expect(
+      access(mocks.action.mock.calls[0]![0] as string),
+    ).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("still closes the observer after an earlier cleanup error and preserves both failures", async () => {
+    const fixture = await createWorkloadFixture(options);
+    const productionFailure = new Error("production_close_failed");
+    const observerFailure = new Error("observer_close_failed");
+    mocks.fixtureClose.mockRejectedValueOnce(productionFailure);
+    mocks.observerClose.mockRejectedValueOnce(observerFailure);
+    await expect(fixture.close()).rejects.toMatchObject({
+      errors: [productionFailure, observerFailure],
+    });
+    expect(mocks.observerClose).toHaveBeenCalledOnce();
+    expect(mocks.nativeClose).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(globalThis.fetch).toBe(networkFetch);
+    await expect(access(fixture.root)).rejects.toMatchObject({
+      code: "ENOENT",
+    });
   });
 
   it("fails setup on a returned readiness failure without retrying or starting Actions", async () => {

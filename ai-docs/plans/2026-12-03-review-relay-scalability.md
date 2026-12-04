@@ -21,6 +21,54 @@ SQL-транзакции при доказанном serialization/deadlock roll
 Новой очереди, scheduler, durable state, миграции и public Action ABI нет;
 лимиты одного relay остаются 16 sessions / 6 requests.
 
+### Последний завершённый прогон и следующий candidate
+
+Clean `21340fdbf62d29ef2531e102da16ff114f676576` завершил
+[capacity CI](https://github.com/777genius/review-router-ai/actions/runs/47334288213)
+4 декабря, 14:24:16 UTC: **16 selected PASS / 3 FAIL**. Все три ошибки —
+ordinary/parallel/slow burst64: по одному `review_v2.recovery` с
+`database_connection_timeout`, до первого наблюдаемого authorize/model ingress.
+Завершены соответственно 12/12/11 originals; остальные 52/52/53 остаются unknown.
+Это таймаут создания нового соединения закреплённого pg-pool; фактическая стадия
+задержки соединения и причинный вклад CPU не установлены.
+
+Строгие single/64 baselines прошли. Baseline64 завершил **64/64** за 398.869 s,
+measured μ = 9.62723 reviews/min. Час при 0.8μ завершил **463/463** после
+восьми отдельных warm-up originals; все offers находятся внутри часа,
+launch→publication p95 **20.291 s ≤ 30.640 s**, worker healthy, полный drain,
+HTTP/protocol failures — 0. Overload/recovery завершил **170/170** originals
+(97+73); backlog 8 дренирован за **22.991 s ≤ 149.976 s**. Все фазовые
+offers/lag, worker health и drain прошли. Сохранены 110 HTTP503-попыток:
+32 ingress и 78 inFlight, 39 до публикации и 71 после. Полная матрица остаётся
+неквалифицированной из-за трёх burst64 failures. Это лабораторный результат;
+`planSteadyQualified` и `sustainedRateQualified` остаются false.
+
+[Основной CI](https://github.com/777genius/review-router-ai/actions/runs/47334288132)
+и шесть auxiliary workflows на 213 прошли, включая оба required contexts.
+Smoke подтвердил 444 regressions и два compiled-Action cases; Source Certification
+подтвердил четыре private/public Gateway/Native исполнения на Node24/26.
+[Identity](https://github.com/777genius/review-router-ai/actions/runs/47334288168)
+не прошёл остановку worker после всех 27 тогдашних host cases. Старые exit/signal
+не сохранены. Узкое исправление запускает owned worker напрямую через Node и
+сохраняет безопасные stop facts; generic exit143 и forced kill остаются ошибками.
+Три изменённых файла прошли независимое review и 13/13 focused tests.
+
+Следующий candidate включает актуальный `main` ee68af14 (Shared Identity,
+migration000174) и изолирует SQL observer от production pool. Код подтвердил,
+что прежний sampler каждые 100 ms занимал соединение общего API/worker pool;
+это нежелательная связь измерителя с измеряемым ресурсом, но не доказанная
+единственная причина исторических сбоев. Отдельный observer pool max1 выполняет
+первый прежний запрос до offers и закрывается при любом исходе setup. Production
+pool max12, 64 одновременных offers, память/приоритет генератора, все deadlines
+и worker-health assertions сохраняются. Новая топология записывается в отчёты.
+Нужен полный новый прогон на совмещённом SHA, включая 30 Identity host cases.
+Новые Prisma/schema и fixture inputs исключают повторное использование 213
+для квалификации этого candidate. Ни B trigger, ни ненужность B не доказаны.
+Исходные 26 capacity JSON, terminal receipts и независимый аудит сохранены
+в [continuation evidence](../deployments/evidence/2026-12-04-review-relay-scalability-continuation.json).
+
+### Исторические проверки и исправления
+
 Исторический tooling candidate — `31e1d27409d006db76ff0bbf78514bb807a739b1`;
 последующее исправление publication имеет отдельную границу исходников.
 Завершённые PG/Native/load проверки ниже
@@ -204,7 +252,7 @@ floor; первый TS2550 результат сохранён. Это не по
 a07 main CI и Identity actual-host завершились неуспешно на семи ошибках
 `NODE_ENV`; PG17 contract и остальные выбранные runtime jobs прошли.
 
-### Текущая квалификация 77f9734
+### Историческая квалификация 77f9734
 
 Clean `77f9734a336ac7df9deca3e1d62c60d2ac313c93` прошёл локальный actual-Vitest
 ordinary 1/6 на Node24.21.0 / PG17.12: 2/2 selected PASS, семь завершённых

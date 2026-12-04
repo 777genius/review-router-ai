@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import Fastify from "fastify";
+import { createPrismaClient } from "../../packages/platform/db/src/index";
 import {
   registerReviewActionV2ProtocolInfoRoute,
   registerReviewEvidenceV2Routes,
@@ -85,9 +86,19 @@ export type WorkloadOptions = {
   retryDeadlineAtMs?: number;
 };
 
+export const workloadDatabaseTopology = {
+  production: { pools: 1, maxConnections: 12, sharedBy: ["api", "worker"] },
+  observer: {
+    pools: 1,
+    maxConnections: 1,
+    preflight: "pg_stat_activity_lock_waiters",
+  },
+} as const;
+
 export async function createWorkloadFixture(options: WorkloadOptions) {
   requireRelayDatabaseUrl(options.databaseUrl);
-  // Exactly one production composition, pool and relay serve every scope.
+  // One production composition, pool and relay serve every scope. The SQL
+  // observer owns a separate connection so sampling cannot occupy that pool.
   const networkFetch = globalThis.fetch;
   await mkdir(path.resolve("tmp/review-relay-scalability"), {
     recursive: true,
@@ -99,6 +110,7 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
   let fixture:
     | Awaited<ReturnType<typeof createReviewActionV2E2EHarness>>
     | undefined;
+  let observer: ReturnType<typeof createPrismaClient> | undefined;
   const app = Fastify({ logger: false });
   let workerTimer: ReturnType<typeof setInterval> | undefined;
   let workerPass = Promise.resolve(),
@@ -137,6 +149,7 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
       () => workerPass,
       () => app.close(),
       () => fixture?.close(),
+      () => observer?.$disconnect(),
       () => nativeFixture?.close(),
       () => {
         globalThis.fetch = networkFetch;
@@ -345,6 +358,18 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
       )
         throw new Error("load_worker_readiness_deadline_reached");
     };
+    checkReadinessDeadline();
+    const observerClient = (observer = createPrismaClient({
+      databaseUrl: options.databaseUrl,
+      poolMax: workloadDatabaseTopology.observer.maxConnections,
+    }));
+    const sampleDatabaseLockWaiters = () =>
+      observerClient.$queryRaw<Array<{ count: bigint }>>`
+        SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
+      `;
+    // Complete the actual sampling query before offers. Its original connection
+    // budget and any failure remain effective; setup never retries this query.
+    await sampleDatabaseLockWaiters();
     // Establish worker readiness before Action offers, through the same observed
     // maintenance method used under load. This is one pass, not an error retry
     // or a new deadline; any failure still fails setup and runs full cleanup.
@@ -374,6 +399,8 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
       httpFailures,
       protocolFailures,
       workerDiagnostics,
+      sampleDatabaseLockWaiters,
+      databaseObserverPreflightPassed: true as const,
       run: (
         index: number,
         arrival: { scheduledAt?: number; offeredAt?: number } = {},

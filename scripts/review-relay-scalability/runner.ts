@@ -5,7 +5,10 @@ import { setTimeout as delay } from "node:timers/promises";
 import { isDeepStrictEqual, promisify } from "node:util";
 import assert from "node:assert/strict";
 import { getHeapStatistics } from "node:v8";
-import { createWorkloadFixture } from "./workload-fixture";
+import {
+  createWorkloadFixture,
+  workloadDatabaseTopology,
+} from "./workload-fixture";
 import { actionProcessConfiguration, digest } from "./action-fixture";
 import {
   parseReviewRunGatewayExecutionBinding,
@@ -108,6 +111,7 @@ const sourceFiles = [
   "packages/features/review-publishing/src/v2/application/use-cases/execute-review-publication-operation.ts",
   "packages/features/review-publishing/src/v2/infrastructure/prisma/prisma-review-publication-repository.ts",
   "packages/platform/db/src/database-availability.ts",
+  "packages/platform/db/src/index.ts",
   "scripts/review-relay-scalability/workload-fixture.ts",
   "scripts/review-relay-scalability/scope-fixture.ts",
   "scripts/review-relay-scalability/github-fixture.ts",
@@ -230,6 +234,8 @@ async function readBaseline(
       report.actionProcessConfiguration,
       actionProcessConfiguration,
     ) ||
+    !isDeepStrictEqual(report.databaseTopology, workloadDatabaseTopology) ||
+    report.databaseObserverPreflightPassed !== true ||
     qualification.completeCohort !== true ||
     qualification.nativeEntryAccountingValid !== true ||
     qualification.capacityLimitsRespected !== true ||
@@ -646,9 +652,8 @@ export async function runScalabilityCase(
     maxRssBytes = Math.max(maxRssBytes, process.memoryUsage().rss);
     if (lockSamplePending) return;
     lockSamplePending = true;
-    samplePass = f.fixture.prisma.$queryRaw<Array<{ count: bigint }>>`
-      SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
-    `
+    samplePass = f
+      .sampleDatabaseLockWaiters()
       .then((rows) => {
         sampleCount++;
         maxDatabaseLockWaiters = Math.max(
@@ -771,6 +776,9 @@ export async function runScalabilityCase(
               nodeVersion: process.version,
               harnessHeapSizeLimitBytes,
               actionProcessConfiguration,
+              databaseTopology: workloadDatabaseTopology,
+              databaseObserverPreflightPassed:
+                f.databaseObserverPreflightPassed,
               baseline,
               singleBaseline: single,
               warmup: {
@@ -1207,6 +1215,8 @@ export async function runScalabilityCase(
       sampledDatabaseLockWaiters: sampleCount ? maxDatabaseLockWaiters : null,
       databaseSamples: sampleCount,
       databaseSamplingFailed: sampleError,
+      databaseTopology: workloadDatabaseTopology,
+      databaseObserverPreflightPassed: f.databaseObserverPreflightPassed,
       workerHealthy,
       workerDiagnostics: f.workerDiagnostics,
       workerDrainFailure,
@@ -1223,7 +1233,7 @@ export async function runScalabilityCase(
         "database_pool_wait",
       ],
       fixtureBoundary:
-        "Real compiled Action, one production API/worker/relay and PostgreSQL; synthetic agent, SCM and Gateway/provider HTTP. RSS is sampled for the whole harness process. A completed batch rate is not sustained capacity.",
+        "Real compiled Action, one production API/worker/relay and PostgreSQL; one shared production pool (max 12) and one preflighted observer pool (max 1). Synthetic agent, SCM and Gateway/provider HTTP. RSS is sampled for the whole harness process. A completed batch rate is not sustained capacity.",
     };
     await writeFile(
       relayLoadReportPath(reviews),
