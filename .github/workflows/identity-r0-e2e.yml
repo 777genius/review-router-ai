@@ -107,7 +107,10 @@ jobs:
       RR_R0_KEYCLOAK_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/keycloak_identity_r0_test
       FIXTURE_PATHS: |
         integrations/identity/README.md
+        pnpm-lock.yaml
         packages/features/auth/package.json
+        packages/features/auth/tsconfig.json
+        packages/features/auth/tsconfig.build.json
         packages/features/auth/src/central-session.ts
         packages/features/auth/src/infrastructure/identity/closure.ts
         packages/features/auth/src/infrastructure/identity/configuration.ts
@@ -117,9 +120,12 @@ jobs:
         packages/features/auth/src/infrastructure/identity/lifecycle.ts
         packages/features/auth/src/infrastructure/identity/session.ts
         packages/features/auth/src/infrastructure/identity/wire.ts
+        apps/web/next.config.ts
         apps/web/src/auth/central-production-composition.ts
+        apps/web/src/auth/central-production-composition.test.ts
         apps/web/src/auth/central-auth-deployment.ts
         apps/worker/src/worker-identity-production.ts
+        apps/worker/src/worker-identity-production.test.ts
         apps/worker/src/worker-identity-deployment.ts
         apps/worker/src/worker-identity-central-deployment.ts
         scripts/identity-r0-e2e/README.md
@@ -246,10 +252,13 @@ jobs:
           consumer = snapshot(root, os.environ["SOURCE_REVISION"])
           authority = snapshot(producer, os.environ["PRODUCER_REVISION"])
           paths = os.environ["FIXTURE_PATHS"].splitlines()
-          assert len(paths) == len(set(paths)) == 77
+          assert len(paths) == len(set(paths)) == 83
           fixture_prefixes = ("scripts/identity-r0-e2e/", "integrations/identity/")
           production_sources = {
+              "pnpm-lock.yaml",
               "packages/features/auth/package.json",
+              "packages/features/auth/tsconfig.json",
+              "packages/features/auth/tsconfig.build.json",
               "packages/features/auth/src/central-session.ts",
               "packages/features/auth/src/infrastructure/identity/closure.ts",
               "packages/features/auth/src/infrastructure/identity/configuration.ts",
@@ -259,9 +268,12 @@ jobs:
               "packages/features/auth/src/infrastructure/identity/lifecycle.ts",
               "packages/features/auth/src/infrastructure/identity/session.ts",
               "packages/features/auth/src/infrastructure/identity/wire.ts",
+              "apps/web/next.config.ts",
               "apps/web/src/auth/central-production-composition.ts",
+              "apps/web/src/auth/central-production-composition.test.ts",
               "apps/web/src/auth/central-auth-deployment.ts",
               "apps/worker/src/worker-identity-production.ts",
+              "apps/worker/src/worker-identity-production.test.ts",
               "apps/worker/src/worker-identity-deployment.ts",
               "apps/worker/src/worker-identity-central-deployment.ts",
           }
@@ -703,7 +715,10 @@ jobs:
       RR_R0_KEYCLOAK_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/keycloak_identity_r0_test
       FIXTURE_PATHS: |
         integrations/identity/README.md
+        pnpm-lock.yaml
         packages/features/auth/package.json
+        packages/features/auth/tsconfig.json
+        packages/features/auth/tsconfig.build.json
         packages/features/auth/src/central-session.ts
         packages/features/auth/src/infrastructure/identity/closure.ts
         packages/features/auth/src/infrastructure/identity/configuration.ts
@@ -713,9 +728,12 @@ jobs:
         packages/features/auth/src/infrastructure/identity/lifecycle.ts
         packages/features/auth/src/infrastructure/identity/session.ts
         packages/features/auth/src/infrastructure/identity/wire.ts
+        apps/web/next.config.ts
         apps/web/src/auth/central-production-composition.ts
+        apps/web/src/auth/central-production-composition.test.ts
         apps/web/src/auth/central-auth-deployment.ts
         apps/worker/src/worker-identity-production.ts
+        apps/worker/src/worker-identity-production.test.ts
         apps/worker/src/worker-identity-deployment.ts
         apps/worker/src/worker-identity-central-deployment.ts
         scripts/identity-r0-e2e/README.md
