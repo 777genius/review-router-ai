@@ -292,6 +292,7 @@ replace the operator's real GitHub OAuth and staging/production acceptance.
 - ReviewRouter Draft PR: [#1059](https://github.com/777genius/review-router-ai/pull/1059); see the PR for the current exact head.
 - Production composition source is explicit for Web and worker, while the checked-in native deployment selections remain unchanged.
 - ReviewRouter #1058 is merged at `ca7833e0e2ca3797d81c6ec14403f66d3691219c`; R6 now pins GetTok `fc6e7776331dfb071958668456aaf3aa6aebf3ff` and tree `7f29dded283f989307e2d9420a3b62dc039c081c` in the R0 workflow and evidence exporter.
+- The #1058 post-merge main verification is still in progress: main CI run `47435001511` has the impact-selection job PASS while required static, quality, migration, hosted-runtime and E2E jobs remain queued; main Identity R0 run `47435001505` is queued. Do not report post-merge main verification as complete until those exact-main jobs finish.
 - The R0 actual-host harness installs the exact source-built Identity candidate and its declared dependencies in an isolated npm prefix before linking it. This is candidate/source qualification, not published-package qualification.
 - The latest R6 CI and R0 actual-host runs are recreated on the latest PR head; their results must be checked against that exact SHA. Earlier queued/cancelled runs are not evidence.
 - No npm package publication, live client/secret creation, production migration, user adoption, staging activation or production activation is claimed.
