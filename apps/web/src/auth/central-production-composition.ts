@@ -43,7 +43,7 @@ export function createProductionCentralWebAuth(overrides: {
   >;
 } = {}) {
   const origin = required("NEXTAUTH_URL");
-  const identity: IdentitySessionConfiguration = overrides.identity ?? {
+  const identity: IdentitySessionConfiguration = {
     endpoint: required("IDENTITY_ENDPOINT"),
     issuer: required("IDENTITY_ISSUER"),
     authorityId: required("IDENTITY_AUTHORITY_ID"),
@@ -70,10 +70,7 @@ export function createProductionCentralWebAuth(overrides: {
       clientSecret: required("IDENTITY_WEB_STATUS_CLIENT_SECRET"),
     },
   };
-  if (
-    identity.consumerId !== "reviewrouter" &&
-    identity.transportSecurity !== "loopback-test"
-  )
+  if (identity.consumerId !== "reviewrouter")
     throw new Error("central_identity_consumer_mismatch");
 
   const humanClientId = required("IDENTITY_WEB_CLIENT_ID");
@@ -145,8 +142,8 @@ export function createProductionCentralWebAuth(overrides: {
       sessionMaxAgeSeconds,
       intentMaxAgeSeconds,
       maximumIntents: 32,
-      brokerHints: overrides.brokerHints ?? {
-        ...(githubBrokerHint ? { github: githubBrokerHint } : {}),
+      brokerHints: {
+        github: githubBrokerHint,
         ...(googleBrokerHint ? { google: googleBrokerHint } : {}),
       },
     },
