@@ -100,7 +100,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       SOURCE_REVISION: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
-      PRODUCER_REVISION: 94b7fa3db21c7ab87001ecfbc793f70d536747b1
+      PRODUCER_REVISION: 6727046d621e409317a2a488fbe29d32684840a3
       NEXT_TELEMETRY_DISABLED: "1"
       RR_R0_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5433/review_router_identity_r0_test
       RR_R0_IDENTITY_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/identity_test
@@ -206,7 +206,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agent-teams-ai/identity
-          ref: 94b7fa3db21c7ab87001ecfbc793f70d536747b1
+          ref: 6727046d621e409317a2a488fbe29d32684840a3
           path: identity
           persist-credentials: false
       - name: Verify complete checked-in source custody and the fixture lock
@@ -706,7 +706,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       SOURCE_REVISION: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
-      PRODUCER_REVISION: 94b7fa3db21c7ab87001ecfbc793f70d536747b1
+      PRODUCER_REVISION: 6727046d621e409317a2a488fbe29d32684840a3
       GETTOK_NATIVE_REVISION: 126caec24d9fbb6eb9b90d1c9e8f70ac5697c70f
       RR_R0_ACTUAL_HOST_SCOPE: ${{ inputs.actual-host-scope || 'identity' }}
       NEXT_TELEMETRY_DISABLED: "1"
@@ -815,7 +815,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agent-teams-ai/identity
-          ref: 94b7fa3db21c7ab87001ecfbc793f70d536747b1
+          ref: 6727046d621e409317a2a488fbe29d32684840a3
           path: identity
           persist-credentials: false
       - name: Check out the exact canonical GetTok joint TEST source
