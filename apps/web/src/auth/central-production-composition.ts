@@ -36,9 +36,14 @@ function nonNegativeInteger(name: string, maximum: number): number {
  * Explicit production construction. The native deployment remains selected until
  * an operator-approved deployment revision selects this factory after R6.
  */
-export function createProductionCentralWebAuth() {
+export function createProductionCentralWebAuth(overrides: {
+  /** Controlled loopback peers and broker aliases are TEST-only construction inputs. */
+  readonly identity?: IdentitySessionConfiguration;
+  readonly githubOAuth?: Pick<OpenIdGitHubConnectionOAuth, "begin" | "proveIdentity">;
+  readonly brokerHints?: CentralWebAuthDependencies["configuration"]["brokerHints"];
+} = {}) {
   const origin = required("NEXTAUTH_URL");
-  const identity: IdentitySessionConfiguration = {
+  const identity: IdentitySessionConfiguration = overrides.identity ?? {
     endpoint: required("IDENTITY_ENDPOINT"),
     issuer: required("IDENTITY_ISSUER"),
     authorityId: required("IDENTITY_AUTHORITY_ID"),
@@ -68,7 +73,8 @@ export function createProductionCentralWebAuth() {
       clientSecret: required("IDENTITY_WEB_STATUS_CLIENT_SECRET"),
     },
   };
-  if (identity.consumerId !== "reviewrouter")
+  const loopbackTest = identity.transportSecurity === "loopback-test";
+  if (identity.consumerId !== "reviewrouter" && !loopbackTest)
     throw new Error("central_identity_consumer_mismatch");
 
   const humanClientId = required("IDENTITY_WEB_CLIENT_ID");
@@ -81,7 +87,7 @@ export function createProductionCentralWebAuth() {
     throw new Error("central_identity_client_separation_invalid");
   const authSecret = required("AUTH_SECRET");
   const sessionCookie = required("IDENTITY_SESSION_COOKIE");
-  if (!sessionCookie.startsWith("__Host-"))
+  if (!loopbackTest && !sessionCookie.startsWith("__Host-"))
     throw new Error("central_identity_cookie_policy_invalid");
   const sessionMaxAgeSeconds = positiveInteger(
     "IDENTITY_SESSION_MAX_AGE_SECONDS",
@@ -104,7 +110,9 @@ export function createProductionCentralWebAuth() {
   const githubClientId = required("GITHUB_APP_CLIENT_ID");
   const githubClientSecret = required("GITHUB_APP_CLIENT_SECRET");
   const githubAppSlug = required("GITHUB_APP_SLUG");
-  const githubBrokerHint = required("IDENTITY_GITHUB_BROKER_HINT");
+  const githubBrokerHint = process.env.IDENTITY_GITHUB_BROKER_HINT?.trim();
+  if (!overrides.brokerHints && !githubBrokerHint)
+    throw new Error("central_identity_configuration_missing");
   const googleBrokerHint = process.env.IDENTITY_GOOGLE_BROKER_HINT?.trim();
   const prisma = getPrisma();
   const store = new PrismaCentralSessionStore(prisma, {
@@ -140,8 +148,8 @@ export function createProductionCentralWebAuth() {
       sessionMaxAgeSeconds,
       intentMaxAgeSeconds,
       maximumIntents: 32,
-      brokerHints: {
-        github: githubBrokerHint,
+      brokerHints: overrides.brokerHints ?? {
+        github: githubBrokerHint!,
         ...(googleBrokerHint ? { google: googleBrokerHint } : {}),
       },
     },
@@ -155,14 +163,16 @@ export function createProductionCentralWebAuth() {
         nativeProofMaxAgeSeconds,
       },
       store,
-      oauth: new OpenIdGitHubConnectionOAuth(
-        {
-          appSlug: githubAppSlug,
-          clientId: githubClientId,
-          callbackUrl: new URL("/api/auth/callback/github", origin).href,
-        },
-        githubClientSecret,
-      ),
+      oauth:
+        overrides.githubOAuth ??
+        new OpenIdGitHubConnectionOAuth(
+          {
+            appSlug: githubAppSlug,
+            clientId: githubClientId,
+            callbackUrl: new URL("/api/auth/callback/github", origin).href,
+          },
+          githubClientSecret,
+        ),
     },
     cancelConsent: (sessionId) =>
       new PrismaGitHubConnectionStore(prisma).cancelSession(sessionId),
