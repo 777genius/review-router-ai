@@ -1141,7 +1141,11 @@ export class PrismaReviewExecutionStore
         if (isUniqueConstraintError(error)) {
           return this.resolveFinalizationRace(command);
         }
-        if (retryableConflict || isSerializationError(error)) {
+        if (
+          retryableConflict ||
+          isSerializationError(error) ||
+          isUnknownFinalizationOutcome(error)
+        ) {
           return { status: ReviewExecutionFinalizeStatus.Conflict };
         }
         throw error;
@@ -2495,6 +2499,13 @@ function isLegacyProviderVoteLaneUniqueConstraintError(
     metadata.includes(legacyBridgeMessage) ||
     error.message.includes(legacyConstraint) ||
     error.message.includes(legacyBridgeMessage)
+  );
+}
+
+function isUnknownFinalizationOutcome(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2028"
   );
 }
 
