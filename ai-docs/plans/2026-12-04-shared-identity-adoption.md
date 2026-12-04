@@ -1,11 +1,8 @@
 # Shared Identity: bounded ReviewRouter integration
 
-Status: source implemented in [PR #1057](https://github.com/777genius/review-router-ai/pull/1057);
-exact-head checks and host qualification are recorded there. Production
-activation is not authorized.
+Status: adoption foundation implemented in [PR #1057](https://github.com/777genius/review-router-ai/pull/1057); R6 production composition is in [Draft PR #1059](https://github.com/777genius/review-router-ai/pull/1059). Exact-head checks and actual-host qualification for the R6 consumer remain pending. Production activation is not authorized.
 
-Source review: ReviewRouter `e44b4c6293b66024ad805fc7681c5c59553b954b`,
-Identity `94b7fa3db21c7ab87001ecfbc793f70d536747b1`.
+Source review: historical ReviewRouter foundation `e44b4c6293b66024ad805fc7681c5c59553b954b`; supported Identity contracts merge `6727046d621e409317a2a488fbe29d32684840a3`; current R6 consumer work is tracked in Draft PR #1059.
 This delta plan refines the [owner's gist](https://gist.github.com/777genius/2a9b9f1208ddcbfd77913d0a42dc1c82)
 and the [existing integration plan](2026-11-26-unified-identity-and-scm-connections.md).
 It does not replace the accepted identity, lifecycle or product ownership rules.
@@ -235,3 +232,27 @@ harness was added.
 Required CI on the final PR head and the compiled actual-host acceptance run
 are recorded separately in the PR. Local source qualification does not establish
 either of those results or authorize production activation.
+
+
+## R6 implementation outcome
+
+The R6 consumer continuation moves the transport adapters behind the existing
+auth feature boundary at
+`packages/features/auth/src/infrastructure/identity`; the former private
+`integrations/identity` runtime package is not retained. Production Web and
+worker construction use the existing central session, lifecycle, closure and
+SCM-consent ports. Native deployment selection remains unchanged until the
+operator completes package publication, exact shipping-artifact qualification
+and staging acceptance.
+
+Identity contracts PR #23 is merged at
+`6727046d621e409317a2a488fbe29d32684840a3` with source package version
+`0.1.0`. The candidate build passed its packed-consumer smoke, but no npm
+registry integrity/provenance or publication is claimed. ReviewRouter PR #1059
+must remain unmerged until the operator-published package is verified and the
+consumer lockfile records the actual registry integrity. The R0 controlled host
+may qualify source behavior; it cannot substitute for the published-artifact
+gate or real GitHub production E2E.
+
+Production GitLab sign-in, new GitLab SCM integration, live clients/secrets,
+production migration, authentication switch and user adoption remain excluded.
