@@ -1,4 +1,4 @@
-import { WorkflowProvisioningOutcomeError } from "@reviewrouter/features-workflow-provisioning";
+import type { WorkflowProvisioningOutcomeError } from "@reviewrouter/features-workflow-provisioning";
 import {
   dashboardUntrustedWorkflowPathFromError,
   safeDashboardErrorCode,

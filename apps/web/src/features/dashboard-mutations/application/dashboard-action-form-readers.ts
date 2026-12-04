@@ -10,7 +10,7 @@ import {
   STORED_REVIEW_POLICY_SCHEMA_VERSION,
   type RepositoryReviewSettings,
   type WorkspaceReviewSettings,
-} from "@reviewrouter/features-review-config";
+} from "@reviewrouter/features-review-config/review-policy-document";
 import type { MemoryScope } from "@reviewrouter/features-memory";
 import {
   getProviderSecretNames,
