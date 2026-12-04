@@ -266,10 +266,13 @@ consent, or the actual-host qualification framework.
 
 ### Dependency order
 
-1. Identity contracts source version 0.1.0 is prepared and merged in
-   [Identity #23](https://github.com/agent-teams-ai/identity/pull/23).
-   The operator must publish it through the existing OIDC release runbook and
-   provide the registry archive integrity and provenance receipt.
+1. Identity package preparation [#21](https://github.com/agent-teams-ai/identity/pull/21)
+   is merged. The one-time `0.0.0` bootstrap must happen before the supported
+   version bump. The prematurely merged [#23](https://github.com/agent-teams-ai/identity/pull/23)
+   is being corrected by [#24](https://github.com/agent-teams-ai/identity/pull/24).
+   After bootstrap and Trusted Publishing setup, prepare/merge the separate
+   `0.1.0` version/changelog PR, then require the registry integrity and
+   provenance receipt before consumer adoption.
 2. Only after registry publication, pin the exact 0.1.0 registry package in
    the auth feature's optional dependency and the existing R0 qualification
    graph. Commit the registry integrity in both lockfiles. Remove the local
