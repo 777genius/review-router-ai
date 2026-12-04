@@ -61,7 +61,9 @@ import {
 import type { ReviewExecutionScope } from "../../domain/review-execution";
 import {
   databaseRelativeDate,
+  isRetryableTransactionConflictError,
   isTransactionConflictError,
+  isUniqueConstraintError,
 } from "./prisma-review-execution-utils";
 import {
   admissionStateToPrisma,
@@ -435,7 +437,7 @@ export class PrismaReviewRequestedIntentStore
       } catch (error) {
         if (
           !(error instanceof ConcurrentIntentMutationError) &&
-          !isConcurrencyError(error)
+          !isRetryableIntentTransactionConflict(error)
         ) {
           throw error;
         }
@@ -532,7 +534,7 @@ export class PrismaReviewRequestedIntentStore
           { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
         );
       } catch (error) {
-        if (!isConcurrencyError(error)) {
+        if (!isRetryableIntentTransactionConflict(error)) {
           throw error;
         }
         lastConcurrencyError = error;
@@ -1488,45 +1490,15 @@ function isConcurrencyError(error: unknown): boolean {
   );
 }
 
+function isRetryableIntentTransactionConflict(error: unknown): boolean {
+  return (
+    isUniqueConstraintError(error) ||
+    isRetryableTransactionConflictError(error)
+  );
+}
+
 function isRetryableRecordDispatchConflict(error: unknown): boolean {
-  if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    if (error.code === "P2034") return true;
-    if (error.code !== "P2010") return false;
-    const meta = error.meta;
-    const adapterError = meta?.driverAdapterError;
-    const cause =
-      typeof adapterError === "object" &&
-      adapterError !== null &&
-      "cause" in adapterError
-        ? adapterError.cause
-        : undefined;
-    const originalCode =
-      typeof cause === "object" && cause !== null && "originalCode" in cause
-        ? cause.originalCode
-        : undefined;
-    const code = meta?.code === "N/A" ? undefined : meta?.code;
-    if (
-      code !== undefined &&
-      originalCode !== undefined &&
-      code !== originalCode
-    )
-      return false;
-    const sqlState = originalCode ?? code;
-    return sqlState === "40001" || sqlState === "40P01";
-  }
-  if (!(error instanceof Error) || error.name !== "DriverAdapterError")
-    return false;
-  const cause = (error as Error & { readonly cause?: unknown }).cause;
-  if (
-    typeof cause !== "object" ||
-    cause === null ||
-    !("kind" in cause) ||
-    cause.kind !== "TransactionWriteConflict"
-  )
-    return false;
-  if (!("originalCode" in cause) || cause.originalCode === undefined)
-    return true;
-  return cause.originalCode === "40001" || cause.originalCode === "40P01";
+  return isRetryableTransactionConflictError(error);
 }
 
 function pauseBeforeDispatchTransactionRetry(): Promise<void> {
