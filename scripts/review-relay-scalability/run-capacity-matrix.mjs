@@ -32,6 +32,7 @@ const phases = [
   { name: "parallel-burst", profile: "parallel", steps: [1, 6, 16, 32, 64] },
   { name: "slow-burst", profile: "slow", steps: [1, 6, 16, 32, 64] },
   { name: "baseline", profile: "short", steps: [1, 64] },
+  { name: "steady", profile: "short", steps: [0] },
   { name: "overload", profile: "short", steps: [0] },
 ].map((phase) => ({ ...phase, status: "pending", reports: [] }));
 const summary = {
@@ -113,25 +114,30 @@ try {
     .update(await readFile(path.join(actionDir, "dist/index.js")))
     .digest("hex");
   await note(
-    `## Relay capacity qualification\n\nSource: \`${sourceSha}\` · Action: \`${actionSha}\`\n\nNode ${process.version}; ${summary.host.logicalCpus} CPUs (${summary.host.cpuModel}); ${(summary.host.totalMemoryBytes / 2 ** 30).toFixed(2)} GiB RAM; ${process.platform}/${process.arch}.\n\nBurst accounting passes do not establish zero-loss capacity. The real-hour steady run is separate.`,
+    `## Relay capacity qualification\n\nSource: \`${sourceSha}\` · Action: \`${actionSha}\`\n\nNode ${process.version}; ${summary.host.logicalCpus} CPUs (${summary.host.cpuModel}); ${(summary.host.totalMemoryBytes / 2 ** 30).toFixed(2)} GiB RAM; ${process.platform}/${process.arch}.\n\nBurst accounting passes do not establish zero-loss capacity. Long phases use this job's matching strict baseline; steady measures a real hour.`,
   );
   for (const phase of phases) {
+    const mode =
+      phase.name === "steady" || phase.name === "overload"
+        ? phase.name
+        : "burst";
+    const baseline = phase.name === "baseline";
+    const accountingOnly = mode === "burst" && !baseline;
     if (
-      phase.name === "overload" &&
+      mode !== "burst" &&
       phases.find((row) => row.name === "baseline").status !== "passed"
     ) {
       phase.status = "blocked";
       phase.reason = "matching_strict_baseline_failed";
       await save();
-      await note("- overload: blocked (matching strict baseline failed)");
-      break;
+      await note(`- ${phase.name}: blocked (matching strict baseline failed)`);
+      continue;
     }
-    const overload = phase.name === "overload";
-    const baseline = phase.name === "baseline";
     const phaseRoot = path.join(outputRoot, phase.name);
-    const expected = overload
-      ? ["short-overload.json"]
-      : phase.steps.map((n) => `${phase.profile}-${n}.json`);
+    const expected =
+      mode !== "burst"
+        ? [`short-${mode}.json`]
+        : phase.steps.map((n) => `${phase.profile}-${n}.json`);
     await mkdir(phaseRoot);
     await mkdir(path.join(priorRoot, phase.name), { recursive: true });
     for (const file of expected) {
@@ -164,13 +170,13 @@ try {
             ...process.env,
             NODE_OPTIONS: "--max-old-space-size=512",
             REVIEW_ROUTER_RELAY_SCALABILITY_E2E: "1",
-            REVIEW_ROUTER_RELAY_LOAD_MODE: overload ? "overload" : "burst",
+            REVIEW_ROUTER_RELAY_LOAD_MODE: mode,
             REVIEW_ROUTER_RELAY_LOAD_PROFILE: phase.profile,
-            REVIEW_ROUTER_RELAY_LOAD_STEPS: overload
+            REVIEW_ROUTER_RELAY_LOAD_STEPS:
+              mode !== "burst" ? "1" : phase.steps.join(","),
+            REVIEW_ROUTER_RELAY_BURST_ACCOUNTING_ONLY: accountingOnly
               ? "1"
-              : phase.steps.join(","),
-            REVIEW_ROUTER_RELAY_BURST_ACCOUNTING_ONLY:
-              baseline || overload ? "0" : "1",
+              : "0",
             REVIEW_ROUTER_RELAY_TURN_DELAY_MS: "2000",
             REVIEW_ROUTER_RELAY_SLOW_STREAM_MS: "60000",
             REVIEW_ROUTER_RELAY_CLOSE_DELAY_MS: "0",
@@ -210,11 +216,14 @@ try {
           report.sourceUnchanged === true &&
           report.sourceDirty === false &&
           report.profile === phase.profile &&
-          report.mode === (overload ? "overload" : "burst") &&
-          report.burstAccountingOnly === !(baseline || overload) &&
+          report.mode === mode &&
+          report.burstAccountingOnly === accountingOnly &&
           (!baseline ||
             report.qualification?.resourceCostsAvailable === true) &&
-          (!overload || report.qualification?.overloadDrainQualified === true);
+          (mode !== "steady" ||
+            report.qualification?.laboratorySustainedRateQualified === true) &&
+          (mode !== "overload" ||
+            report.qualification?.overloadDrainQualified === true);
       } catch {
         reportsValid = false;
         phase.reports.push({ file, unavailable: true });

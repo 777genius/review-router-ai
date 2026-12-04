@@ -143,17 +143,23 @@ CPU and memory alongside the source revision. This isolates simultaneous
 compiled-Action startup from a memory-constrained development executor.
 
 The job runs ordinary, parallel-reviewer and slow-stream accounting matrices
-at 1, 6, 16, 32 and 64 originals, then a strict single/64 paced baseline and
-the full five-minute overload plus fifteen-minute recovery. Negative cases
-remain in the artifact and do not prevent the remaining matrices from running.
-Overload requires the job's own successful, matching baseline. Every selected
-terminal case must pass for the job to succeed; accounting success alone does
-not certify a complete cohort or sustainable capacity.
+at 1, 6, 16, 32 and 64 originals, then a strict single/64 paced baseline,
+a real 60-minute steady experiment and the full five-minute overload plus
+fifteen-minute recovery. Both long phases require the job's own successful,
+matching baseline and run sequentially on that same host, runtime and configuration.
+The 210-minute job limit covers the existing finite case deadlines and setup;
+it does not shorten the workload schedules or change per-case limits.
+
+Negative cases with complete terminal receipts remain in the artifact and do
+not prevent later phases from running. A failed baseline blocks both long phases.
+A killed harness, missing or incomplete receipt blocks all remaining phases.
+Every selected terminal case and its raw report must pass for the job to succeed;
+accounting success alone does not certify a complete cohort or sustainable
+capacity. Steady success uses the existing laboratory qualification gate; the
+unobserved App-first queue and admission criteria remain unqualified.
 
 Reports and terminal receipts are kept in distinct directories and uploaded
-even after failure. The opt-in job does not run the one-hour steady experiment:
-run it separately with a complete baseline from the same source, runtime and
-configuration. Never combine a local baseline with a different runner's
+even after failure. Never combine a local baseline with a different runner's
 overload or steady result. A host-killed generator is an interrupted experiment,
 not a relay capacity measurement.
 

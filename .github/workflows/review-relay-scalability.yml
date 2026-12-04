@@ -1,12 +1,12 @@
 name: Review relay scalability smoke
 
-# Short overlapping plumbing smoke with the compiled Action and real PG17.
-# This is not the plan's 60-minute soak or a production/provider capacity claim.
+# Default overlapping plumbing smoke; full-hour laboratory qualification is opt-in.
+# Fixture measurements do not establish production/provider capacity.
 on:
   workflow_dispatch:
     inputs:
       capacity_qualification:
-        description: Run the full burst matrix and overload recovery
+        description: Run burst matrices, one-hour steady and overload recovery
         type: boolean
         required: false
         default: false
@@ -176,11 +176,11 @@ jobs:
   capacity:
     # Opt-in only; ordinary PRs retain the short smoke and existing required gates.
     if: ${{ (github.event_name == 'workflow_dispatch' && inputs.capacity_qualification) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:relay-capacity')) }}
-    name: Shared relay burst and overload qualification
+    name: Shared relay burst, steady and overload qualification
     runs-on: ubuntu-latest
-    # Three finite matrices, strict baselines and real 20-minute overload/recovery.
-    # The real-hour steady run is separate; partial/cancelled results cannot qualify.
-    timeout-minutes: 120
+    # Existing case deadlines total at most 191.4 minutes; allow setup/artifact time.
+    # Includes a real hour of steady arrivals; partial/cancelled results cannot qualify.
+    timeout-minutes: 210
     services:
       postgres:
         image: postgres:17.10@sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317
@@ -225,7 +225,7 @@ jobs:
           node scripts/rewrite-dist-esm-imports.mjs
       - name: Prepare disposable PostgreSQL with scoped provider concurrency
         run: node scripts/review-relay-scalability/setup-database.mjs
-      - name: Run fixed burst matrix, baselines and overload recovery
+      - name: Run fixed matrices, baselines, one-hour steady and overload recovery
         id: capacity
         env:
           NODE_OPTIONS: --max-old-space-size=512
