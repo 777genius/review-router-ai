@@ -376,6 +376,35 @@ test("closure transport validates page ordering and exact full/partial cursors",
     await invalidFullCursor.close();
   }
 
+  const oversizedPage = Array.from({ length: 17 }, (_, index) =>
+    participant(
+      "019abcde-0000-7000-8000-" +
+        (index + 1).toString(16).padStart(12, "0"),
+    ),
+  );
+  const oversizedCursor =
+    oversizedPage[oversizedPage.length - 1]?.account.accountId;
+  assert.ok(oversizedCursor !== undefined);
+  const oversized = await fixture({
+    participants: oversizedPage,
+    nextAfterAccountId: oversizedCursor,
+  });
+  const oversizedAuthority = createIdentityClosureAuthority({
+    ...oversized.config,
+    terminalCredential,
+  });
+  try {
+    await assert.rejects(
+      oversizedAuthority.listPending("", new AbortController().signal),
+      (error: unknown) =>
+        error instanceof CentralClosureFailure &&
+        error.reason === "invalid-evidence",
+    );
+  } finally {
+    await oversizedAuthority.close();
+    await oversized.close();
+  }
+
   const invalidPartialCursor = await fixture({
     participants: [participant("019abcde-0000-7000-8000-000000000001")],
     nextAfterAccountId: "019abcde-0000-7000-8000-000000000001",
