@@ -14,24 +14,23 @@ They do not grant deployment permission or replace existing operational runbooks
 [Shared review relay capacity qualification](2026-12-03-review-relay-scalability.md)
 tracks [PR #1056](https://github.com/777genius/review-router-ai/pull/1056): bounded
 relay diagnostics, narrow SQL-abort transaction retries, publication begin recovery,
-and a shared compiled-Action / PostgreSQL workload. Exact a07 CI completed all
-six capacity phases with **16 selected cases passed / 3 failed**. Its six-second
-strict baseline completed 64/64; the real-hour laboratory steady phase completed
-463/463 with full drain and measured rate/latency gates passed. Ordinary64 and
-parallel64 retained early worker recovery errors. Overload completed 170/170
-but failed its strict phase boundary because one recovery offer was 1.033358 ms
-early. Burst accounting PASS retains incomplete cohorts, including known failures
-and unknown outcomes; it is not zero-loss capacity. The continuation corrects
-absolute timer waiting, fixture maintenance readiness and the exact
-`NODE_ENV` tooling type error. Forty-six unique focused tests and inherited
-scoped strict checks passed; fresh full CI, Identity actual-host, smoke and
-capacity on the changed runtime remain required. Full capacity is unqualified.
-The a07 overload confirms recurring pressure but does not isolate relay-first
-causality; neither the Stage B trigger nor B's lack of necessity is established.
-The report preserves source-bound functional proofs for 126/a07, hosted merge
-smoke, all earlier negative results, the unchanged 188-record archive and a
-separate 62-record continuation. App-first queue and production provider capacity
-remain unmeasured. API/worker staging and production rollout remain pending.
+and a shared compiled-Action / PostgreSQL workload. Current 77f9734 has passed
+local functional smoke, 444 hosted regressions plus two smoke cases, full static
+and Source/Certification checks, and four fresh joined Gateway/Native custody
+executions through private/public ingress on Node24/26. The actual hosted checkout
+6f7605a retains its source identity and has the same Git tree as 77f9734. Identity
+actual-host and all evidence shards passed, as did both required CI gates.
+The full current-source capacity sequence finished **16 selected PASS / 3 FAIL**:
+strict 64/64 baseline and the 463/463 real hour passed; parallel64/slow64 retained
+early PostgreSQL connection timeouts, and overload completed 154/170 originals
+under 97% mean host CPU. Recovery offers now all respect the phase boundary.
+Historical a07 retains **16 selected cases passed / 3 failed**, including its
+positive 64/64 strict baseline and 463/463 real hour, two burst64 worker failures
+and the 1.033358 ms early recovery offer. Accounting PASS does not imply a
+complete burst cohort. Full capacity is not yet qualified, and neither B's
+causal trigger nor its lack of necessity has been established. Earlier negative
+evidence and archives remain preserved. App-first queue and production provider
+capacity are unmeasured; API/worker staging and production rollout remain pending.
 
 [Workspace and repository review pause](2026-12-03-review-scheduling-pause.md)
 tracks additive migration `000173`, new-admission guards and dashboard controls.

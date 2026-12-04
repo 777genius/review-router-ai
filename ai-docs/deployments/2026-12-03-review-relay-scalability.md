@@ -5,7 +5,7 @@
 - Affected deployment targets: API and worker; the disposable laboratory tools are not production activation steps.
 - Historical tooling reference: `31e1d27409d006db76ff0bbf78514bb807a739b1`; the later publication correction has a separate source boundary in [PR #1056](https://github.com/777genius/review-router-ai/pull/1056).
 - Dependencies: ordinary coordinated server release through the existing release process; no new migration or Action activation.
-- Qualification snapshot: `2026-12-04 08:17 UTC`; this is evidence time, not a release or deployment receipt.
+- Qualification snapshot: `2026-12-04`; this is evidence time, not a release or deployment receipt.
 
 ## Environment status
 
@@ -18,13 +18,16 @@ No deployment was performed in this task. `pending` does not assert that an envi
 
 Stage A is implemented in [PR #1056](https://github.com/777genius/review-router-ai/pull/1056),
 with functional evidence and negative load results preserved. The historical tooling
-candidate is `31e1d27409d006db76ff0bbf78514bb807a739b1`; subsequent publication
-changes require their own qualification. Capacity acceptance is incomplete. The
-latest exact-a07 series finished with 16 selected cases passed and 3 failed:
-strict single/64 baseline and the real-hour laboratory steady phase passed;
-two burst64 cases and overload/recovery failed. Corrections below require a new
-source-bound full run. Main CI and Identity actual-host failed the same tooling
-type prerequisite. This record claims no merge or staging/production deployment.
+candidate is `31e1d27409d006db76ff0bbf78514bb807a739b1`; later publication and
+fixture corrections retain their own source boundaries. Current candidate
+`77f9734a336ac7df9deca3e1d62c60d2ac313c93` has passed local/hosted functional
+smoke, full owning static checks, Source/Certification and four fresh joined
+Gateway/Native custody executions. All Identity jobs and both required CI gates
+passed. Capacity completed with 16 selected passes and three failures, so its
+acceptance remains incomplete. The predecessor a07 series remains
+16 selected cases passed / 3 failed, including its positive strict baseline and
+real hour. This record claims no staging/production deployment; PR #1056 records
+the subsequent merge and final-check state.
 
 ## Implemented scope
 
@@ -149,10 +152,15 @@ unchanged at SHA256 `e43c911c646b2a7e600a3f897c21c84498a83887827087059a78a374ee9
 A separate [4 December continuation summary](evidence/2026-12-04-review-relay-scalability-continuation.json),
 [manifest](evidence/2026-12-04-review-relay-scalability-continuation-manifest.json)
 and [JSON archive](evidence/2026-12-04-review-relay-scalability-continuation-reports.tar.gz)
-retain **62 additional unique JSON records**: 14 functional raw proofs, 12
-metadata references, their descriptor, five hosted-smoke records, and 26 raw
-a07 capacity reports/receipts plus four bounded audits. Their source paths and
-bytes remain unchanged. Nested log/source references are hash-only boundaries,
+retain **137 unique JSON records**. The original 62 retain their exact bytes,
+source paths and historical summary: 14 functional raw proofs, 12 metadata
+references, their descriptor, five hosted-smoke records, and 26 raw a07 capacity
+reports/receipts plus four bounded audits. Another 58 records preserve current77
+functional, custody, CI and capacity evidence, including every failed load case.
+The final 17 contain the bounded bootstrap diagnostic and both local compiler
+attempts. Both compiler processes ended with SIGKILL and no TypeScript diagnostics;
+their cause is unestablished and neither is a PASS. Lint, format and diff checks
+passed; the candidate still requires full owning CI. Nested log/source references are hash-only boundaries,
 not claims that those raw logs are included. The preceding 188-record archive
 remains byte-identical at SHA256
 `e6ab1e036af38cd3abe9f94ea453b05d7336fc97d5283c30b3b9799380cc9ad0`.
@@ -298,7 +306,7 @@ original105 was offered at monotonic 378336.031955 ms, before its scheduled
 phase boundary 378337.065313 ms. The 1.033358 ms early wake-up of the one-shot
 fractional timer is retained as a failure, never changed to a historical PASS.
 
-### Continuation corrections awaiting new-source qualification
+### Continuation corrections and their source boundary
 
 The generator now waits for the same absolute monotonic target, rounding each
 positive timer wait upward and rechecking after waking. It uses that helper for
@@ -333,8 +341,137 @@ The dedicated PG17 contract and all selected main runtime jobs passed.
 The `Partial<NodeJS.ProcessEnv>` correction above addresses the exact type
 contract. The timer and readiness changes additionally alter measured runtime
 inputs, so the earlier type-only input-equivalence receipt cannot qualify this
-combined patch. Fresh full CI, Identity actual-host, smoke and the complete
-capacity sequence remain required. Full capacity acceptance is **unqualified**.
+combined patch. The current-source results below establish the completed
+functional/static/custody checks separately from the failed capacity sequence.
+Full capacity acceptance remains **unqualified**; all raw results are retained
+and the remaining failures require a measured correction and fresh qualification.
+
+### Current 77f9734 functional, static and Native evidence
+
+Clean `77f9734a336ac7df9deca3e1d62c60d2ac313c93` passed the local actual-Vitest
+ordinary 1/6 adapter on Node24.21.0 / PG17.12: two selected cases, seven completed
+originals/publications, 49 model entries and seven close ACKs. All 25 source
+digests matched immutable Git blobs, every physical residue was zero, and worker,
+HTTP and protocol failures were absent. PostgreSQL stopped normally. This used
+50 ms turns and 1000 ms arrivals and is functional evidence only.
+
+[Hosted smoke 47300967452](https://github.com/777genius/review-router-ai/actions/runs/47300967452)
+passed 444/444 regression cases in 18 files and both ordinary 1/6 cases on
+Node24.21.0 / PG17.10. Its actual source is synthetic merge
+`6f7605afbbc59fca92119238e366bb8311ca997d`; official Git Data confirms that its
+whole Git tree equals 77f9734 without renaming the checkout. Six source snapshots
+match all 25 immutable input digests. All seven originals completed with seven
+publications, 49 model entries and seven close ACKs; failure counters and physical
+residues were zero. Artifact 15827391021 is 15,548 ZIP bytes, SHA256
+`c38ba73884c532ef987087e5de984c5e60e5b899d965168a24e22c329cf3cb7a`.
+
+The [main CI](https://github.com/777genius/review-router-ai/actions/runs/47300967462)
+has passed complete Static Checks, Source/Certification, DB Contract/Migration,
+the required dedicated PG17 contract, self-hosted E2E, hosted OCI build without
+publishing, and all three managed PG17 migration jobs. The former missing
+`NODE_ENV` prerequisite has passed the complete owning compiler; earlier local
+SIGKILLs retain their original unsuccessful status. Final Quality Gates passed
+at 11:49:09 UTC. All nine workflows are terminal: eight successful and one failed
+capacity workflow; 33 successful jobs, one failed capacity job and one expected
+PG16→17 rehearsal skip. Both required contexts passed on exact head 77f9734.
+
+Source/Certification also produced **four fresh joined Gateway/Native custody
+executions** on actual checkout 6f7605a: private/public ingress on each
+Node24.21.0 and Node26.11.1, two selected passes and seven unselected cases per
+runtime. Action/Gateway/Native pins are a24b2a25/c0bd71fb/8397de16. The pinned and
+actually pulled PostgreSQL image is 17.10; these JSONs contain no separate SQL
+`version()` readback. Every execution records three spent dispatches, two
+completed provider turns, one original Gateway grant and one publication.
+Held ACK denies a successor; permitted recovery creates one identical successor
+for the attested unpaid request and preserves the original paid turn. All four
+canonical Go fixture executions
+passed with no skip. Passed owning cleanup and per-runtime PostgreSQL container
+removal precede artifact upload; these six JSONs are not a separate process census.
+
+Artifact 15833657595 is 12,944 ZIP bytes, SHA256
+`e6b98a3ed73e7a36581c0cafdfbb8ba4dbf3b438dc13941ed267cd9fedc39d6b`.
+Its six raw JSONs are byte-equal to their ZIP members. The independent audit binds
+source through the actual checkout log, immutable workflow/owning test and the
+official whole-tree equivalence receipt; it does not invent a per-report consumer
+SHA. Native proof completion was 11:07:41 UTC on Node24 and 11:08:09 UTC on Node26.
+Historical f675 executions remain separate. This is current joined custody
+evidence, not capacity or production-provider qualification.
+
+[Identity actual-host](https://github.com/777genius/review-router-ai/actions/runs/47300967444)
+separately passed full owning tooling, Web and worker strict checks before and
+after runtime. Its independently audited artifact has 27/27 actual-host
+observations including seven worker cases, 15/15 ordinary PostgreSQL lifecycle
+cases and three SSO modes with 6/6 cases each. All 94 captured phases exited zero
+with complete capture and drained process groups. App/browser/authority cleanup
+and disposal of owned test databases/release role passed. Its full consumer
+source census matches 77f9734; runtime materialization has exactly two declared
+TEST construction substitutions. Identity Native is distinct from the
+Gateway/Native proofs above. All ten workflow jobs, including eight evidence shards, passed;
+external social providers, production activation and a new visual review are not
+claimed. The 12,329,227-byte artifact 15832282980 has SHA256
+`5fafc0f7b1d38aa8b64fa95630322363c1731473085c9c33738ee17e6dedae42`.
+
+### Current 77f9734 capacity result
+
+The full [capacity run](https://github.com/777genius/review-router-ai/actions/runs/47300967452)
+finished at 11:35:18 UTC with **16 selected PASS / 3 FAIL**, no pending cases.
+Artifact 15834769658 is 830,197 ZIP bytes, SHA256
+`dffceeb6bbca4ff891d6ff202fdb92da4aebff77bc929328d06e4a37b38a827b`.
+Its 26 unchanged JSON reports/receipts contain 19 complete source inventories;
+all 1,425 digest comparisons match immutable 77 and all snapshots are clean.
+
+Ordinary bursts passed all five accounting checks; negative original outcomes
+remain recorded. Parallel64 and slow64 failed worker health after one new
+PostgreSQL connection timed out in recovery approximately six seconds after
+offers. Both failures precede first authorize/relay/model ingress. Bracketing CPU
+samples are 95–100%, with memory available and awaited readiness confirmed.
+The exact finite diagnostic identifies pg-pool's new-connection timeout, not a
+wait for an existing pool slot. Pool occupancy and connect lifecycle were not
+recorded, so this is not proof of the underlying cause or a production retry case.
+
+Strict single/64 baselines passed with full completion and drain. Baseline64
+completed in 398,675.307 ms at 9.631898 reviews/min. The real hour offered and
+completed **463/463** originals over 3,600,000 scheduled ms, with 3,618,345.155 ms
+wall time including drain. Launch→publication p95 was 21,343.685 ms against
+30,375.146 ms; first-model→publication p95 was 16,777.930 ms against 23,764.342 ms.
+All offers were inside the hour, worker health and drain passed. One HTTP500
+`ambiguous_outcome` on original34 ultimately completed with seven entries and
+one publication; a zero-HTTP-error claim would be false. This establishes only
+the source-bound laboratory sustained-rate result.
+
+Overload/recovery completed **154/170** originals: 12 confirmed predispatch
+rejections, three failed-known and one unknown remain. All 73 recovery originals
+completed; all 16 negative outcomes belong to the overload phase. All 97+73
+offers are inside their original windows, none early; the first recovery offer
+was 2.423 ms after its boundary. Worker health and physical drain passed, but
+the incomplete cohort leaves overload drain qualification false and resource
+costs/drain estimates null. The 168 measured publication events include partial
+outcomes and must not replace the 154 completed originals.
+
+Fully contained overload intervals record weighted host CPU 97.05%, compared
+with 26.89% in recovery. Parent-process CPU is 0.472 logical core of 3.882 whole-host
+cores; the remaining CPU is unattributed to Action, PostgreSQL or other processes.
+CPU first exceeds 90% before the first retained 503 but after the first observed
+inFlight peak of six. This does not isolate the first limiter. Memory available
+stays at least 8.829 GB in those overload intervals.
+
+A single bounded bootstrap diagnostic compared the unchanged compiled Action
+under old80/semi1/optimize-for-size and old128/semi4 without optimize-for-size.
+Each profile had a separate cold-cache warm-up, followed by measured A/B/B/A:
+six valid processes total, each reaching one authorize and the expected exit1
+after a controlled 403/never. No PG/model/publication operation was admitted.
+Mean CPU to authorize fell from 3,447.450 to 2,206.190 ms (36.0%); observed GC
+duration fell from 434.431 to 218.717 ms (49.7%). Mean peak RSS to authorize grew
+from 136.033 to 154.436 MiB. CPU includes all process threads; GC event duration
+is not direct GC CPU time. Local host conditions differ from hosted CI.
+
+Only the fixed Action generator profile changes to 128/4; the synthetic agent,
+priority, bundle, arrival schedule, timeouts and gates remain unchanged. This
+measured tradeoff motivates the candidate but does not establish the cause or
+resolution of 64-way failure. Existing baseline/hour results are not reused for
+the changed profile. Result SHA256:
+`a3955177984296de2403be370f8e5b8f50f34ae980b30db436491ea75851cf63`.
+Full changed-source qualification is required.
 
 ## Conditional B decision and retained failures
 

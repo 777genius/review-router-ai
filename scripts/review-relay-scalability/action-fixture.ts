@@ -14,13 +14,10 @@ import type { FakeGitHubTransport } from "../review-action-v2-production-e2e/sup
 
 const exec = promisify(execFile);
 // These are fixture-process memory bounds, not API/relay capacity settings.
-// Keep real independent Action processes affordable on a shared load generator.
+// Keep independent Actions bounded without the measured bootstrap GC cost of
+// the previous 80 MiB old / 1 MiB semi-space profile with optimize-for-size.
 export const actionProcessConfiguration = {
-  nodeArguments: [
-    "--optimize-for-size",
-    "--max-old-space-size=80",
-    "--max-semi-space-size=1",
-  ],
+  nodeArguments: ["--max-old-space-size=128", "--max-semi-space-size=4"],
   compileCache: "shared_fixture_cache",
   syntheticAgent: {
     transport: "node_http",

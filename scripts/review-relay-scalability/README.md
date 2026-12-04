@@ -7,11 +7,17 @@ transports. Each reviewer makes seven model requests through the real relay.
 Limits remain 16 retained sessions and six active requests.
 
 Every original runs in its own compiled-Action process, checkout and home.
-The generator bounds each Action's V8 old space to 80 MiB and semi-space to
-1 MiB, enables size-oriented optimization and shares Node's compile cache
+The generator bounds each Action's V8 old space to 128 MiB and semi-space to
+4 MiB, without size-oriented optimization, and shares Node's compile cache
 between fixture runs. These test-process settings are recorded in every
 report and matched by baseline validation; they do not change API, relay or
 production Action configuration. Burst arrivals remain simultaneous.
+
+The previous 80/1 MiB size-oriented profile remains in historical reports.
+A bounded bootstrap comparison on the same compiled Action measured lower
+CPU/GC cost at 128/4, with increased RSS. This motivates the fixture setting;
+it is not a capacity result or proof that a 64-way startup failure is resolved.
+Baselines and long phases must be measured again with matching process settings.
 
 ## Setup
 

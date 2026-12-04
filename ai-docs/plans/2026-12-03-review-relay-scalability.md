@@ -203,8 +203,92 @@ cases; это те же случаи, не ещё десять уникальн�
 floor; первый TS2550 результат сохранён. Это не полный owning-project check.
 a07 main CI и Identity actual-host завершились неуспешно на семи ошибках
 `NODE_ENV`; PG17 contract и остальные выбранные runtime jobs прошли.
-Свежие full CI, smoke и полная capacity-серия исправленного кода ещё обязательны.
-**Capacity acceptance остаётся unqualified.**
+
+### Текущая квалификация 77f9734
+
+Clean `77f9734a336ac7df9deca3e1d62c60d2ac313c93` прошёл локальный actual-Vitest
+ordinary 1/6 на Node24.21.0 / PG17.12: 2/2 selected PASS, семь завершённых
+originals/публикаций, 49 model entries и семь close ACK. Worker, HTTP и protocol
+failures отсутствуют, физические остатки нулевые; PG остановлен штатно. Все
+25 source digests совпали с immutable blobs. Задержки 50 ms и arrivals 1000 ms
+делают этот прогон функциональным, не capacity baseline.
+
+Hosted smoke в [run 47300967452](https://github.com/777genius/review-router-ai/actions/runs/47300967452)
+прошёл 444/444 regression cases в 18 файлах и оба ordinary 1/6 cases с теми же
+7 completed / 7 publications / 49 entries / 7 ACK и нулевыми physical residues.
+Фактический checkout — `6f7605afbbc59fca92119238e366bb8311ca997d`;
+official Git Data подтверждает одинаковый Git tree с 77f9734, SHA отчётов
+сохраняется исходным. Все шесть snapshots двух отчётов сверены по 25 digests.
+Это отдельное functional evidence на Node24.21.0 / PG17.10.
+
+В [main CI 47300967462](https://github.com/777genius/review-router-ai/actions/runs/47300967462)
+полные Static Checks, Source/Certification, DB Contract/Migration, dedicated PG17,
+self-hosted E2E, hosted OCI build и три managed PG17 migration jobs завершились
+успешно. Прежняя ошибка `NODE_ENV` пройдена полным owning-project compiler;
+исторический локальный SIGKILL остаётся отдельной неуспешной попыткой.
+Итоговые Quality Gates также прошли. Все девять workflows завершены:
+восемь SUCCESS и один FAILURE — capacity; 33 jobs SUCCESS, один FAILURE
+и один ожидаемый skip полного PG16→17 rehearsal. Оба обязательных check
+context успешны на точном 77f9734.
+
+Этот же Source/Certification выполнил **четыре свежих Gateway/Native custody
+исполнения**: private/public ingress на каждом Node24.21.0 и Node26.11.1,
+по два selected PASS и семь unselected cases. Фактический source — 6f7605a
+с тем же tree, что 77f9734; Action/Gateway/Native pins остались
+a24b2a25/c0bd71fb/8397de16, использован закреплённый образ PG17.10.
+В каждом исполнении — три spent dispatches, два completed provider turns,
+один original Gateway grant и одна публикация. Held ACK запрещает successor;
+после подтверждённого восстановления создаётся ровно один successor того же
+доказанно неоплаченного запроса, первоначальный оплаченный turn сохранён.
+Все шесть raw JSON совпадают с ZIP;
+независимый audit проверил source binding, pins и owning assertions.
+Эти новые исполнения не переименовывают исторические f675 proofs и не являются
+измерением Native/provider capacity.
+
+[Identity actual-host](https://github.com/777genius/review-router-ai/actions/runs/47300967444)
+отдельно прошёл полные owning tooling/Web/worker strict checks до и после runtime,
+27/27 host observations, включая семь worker cases, 15/15 PostgreSQL lifecycle
+cases и по 6/6 SSO cases в трёх режимах. Все 94 captured phases завершены exit 0,
+с drained process groups и подтверждённой очисткой test resources. Его TEST
+materialization сохраняет две объявленные construction substitutions;
+Identity Native не заменяет Gateway/Native custody. Все десять jobs workflow,
+включая восемь evidence shards, прошли; production activation этим не заявлена.
+
+Полный прогон 77f9734 завершился: **16 selected PASS / 3 FAIL**, все 19 случаев
+исполнены. Все 26 JSON сохранены, 1 425 source-digest comparisons совпали
+с immutable 77. Ordinary даёт пять accounting PASS; parallel64 и slow64
+падают на worker health. В обоих случаях новое PostgreSQL-соединение не
+установилось за штатный срок примерно через шесть секунд после offers, ещё
+до первого authorize/relay/model ingress. CPU samples вокруг ошибки — 95–100%,
+память доступна. Awaited readiness подтверждена; состояние pool и момент
+начала/завершения connect не измерены, поэтому причина timeout не установлена.
+
+Strict single/64 baseline прошли полностью. Собственная скорость baseline64 —
+9.631898 reviews/min. Реальный час завершил и дренировал **463/463** originals;
+Action-launch→publication p95 21.344 s при лимите 30.375 s. Один HTTP500
+`ambiguous_outcome` у original34 закончился completed и сохранён в отчёте.
+Нулевые ошибки HTTP для этого часа не заявляются.
+
+В overload/recovery завершены **154/170** originals: 12 подтверждённых
+predispatch rejections, три failed-known и один unknown. Все 73 recovery originals
+завершились. Все 97+73 actual offers внутри своих фаз; первая recovery offer
+на 2.423 ms позже границы. Это подтверждает timer fix, но не overload acceptance.
+Worker здоров, физический drain полный, однако partial publications не заменяют
+complete cohort. CPU в полностью включённых overload intervals в среднем 97.05%,
+в recovery — 26.89%; parent использует 0.472 logical core из общих 3.882.
+Остальные CPU затраты нельзя приписать Action или PostgreSQL без наблюдения.
+**Capacity acceptance остаётся unqualified.** Ограниченное bootstrap-сравнение
+на неизменённом compiled Action выполнило отдельный warm-up и два измерения
+каждого профиля. Все шесть процессов дошли до одного authorize и завершились
+ожидаемым exit1 после контролируемого 403/never; PG/model/publication не исполнялись.
+Переход с optimize-for-size / old80 / semi1 на old128 / semi4 без optimize-for-size
+снизил средний process CPU до authorize с 3 447 до 2 206 ms (36.0%), длительность
+наблюдённых GC — с 434 до 219 ms (49.7%). Средний peak RSS к authorize вырос
+со 136.0 до 154.4 MiB; к exit средний peak нового профиля — 157.0 MiB.
+Изменён только этот фиксированный профиль генератора; synthetic agent и priority
+остались прежними. Малый последовательный probe не доказывает устранение
+64-way timeout и не является E2E/capacity PASS. Для изменённого input нужны новые
+baseline/hour/overload. Таймауты, 64 simultaneous offers и критерии сохранены.
 
 Положительный direct-Action час может установить только
 `laboratorySustainedRateQualified`: полный интервал/cohort/drain, скорость и
