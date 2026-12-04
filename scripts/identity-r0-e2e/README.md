@@ -91,7 +91,9 @@ Three additional observations require the existing native owner proof, adoption
 without moving local assets, and a returning central login to that same owner.
 All 30 actual-host observations, six social broker cases and the existing joint
 SSO runs remain required. This increment uses producer
-`94b7fa3db21c7ab87001ecfbc793f70d536747b1`; historical receipts below retain their
+`94b7fa3db21c7ab87001ecfbc793f70d536747b1` and joint consumer GetTok
+`fc6e7776331dfb071958668456aaf3aa6aebf3ff` (Git tree
+`7f29dded283f989307e2d9420a3b62dc039c081c`); historical receipts below retain their
 original revisions. Complete native/browser execution is recorded only by the
 corresponding inspected run artifact.
 
@@ -120,7 +122,7 @@ an existing verified authority account, not mailbox verification or first-ever
 upstream account enrollment.
 
 The exact producer is `4ddfb9e96fb8bfd0ff88a71eb217372f7ad99bc3`; the paired
-GetTok source is `fc6e7776331dfb071958668456aaf3aa6aebf3ff` (Git tree `7f29dded283f989307e2d9420a3b62dc039c081c`). Earlier receipts
+GetTok source is `126caec24d9fbb6eb9b90d1c9e8f70ac5697c70f`. Earlier receipts
 retain their original revisions. New native execution and visual review remain
 pending until this increment's run artifacts are inspected.
 
