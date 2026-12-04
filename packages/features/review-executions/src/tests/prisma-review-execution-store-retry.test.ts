@@ -9,7 +9,10 @@ import {
   ReviewObservationAttachmentStatus,
 } from "../application/ports/review-execution-ports";
 import { PrismaReviewExecutionStore } from "../infrastructure/prisma/prisma-review-execution-store";
-import { isTransactionConflictError } from "../infrastructure/prisma/prisma-review-execution-utils";
+import {
+  isRetryableTransactionConflictError,
+  isTransactionConflictError,
+} from "../infrastructure/prisma/prisma-review-execution-utils";
 import { ReviewInvocationLeasePurpose } from "../domain/review-execution";
 import { ReviewExecutionState } from "../domain/review-execution";
 
@@ -602,6 +605,72 @@ describe("Prisma review execution transaction retries", () => {
         Object.assign(new Error("TransactionWriteConflict"), {
           name: "DriverAdapterError",
           cause: "TransactionWriteConflict",
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("authorizes retries only from structured SQL rollback evidence", () => {
+    expect(isRetryableTransactionConflictError(serializationConflict())).toBe(true);
+    expect(
+      isRetryableTransactionConflictError(finalizationSqlFailure({ code: "40001" })),
+    ).toBe(true);
+    expect(
+      isRetryableTransactionConflictError(
+        finalizationSqlFailure({
+          code: "N/A",
+          driverAdapterError: { cause: { originalCode: "40P01" } },
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isRetryableTransactionConflictError(finalizationSqlFailure({ code: "N/A" })),
+    ).toBe(false);
+    expect(
+      isRetryableTransactionConflictError(
+        finalizationSqlFailure({
+          code: "23505",
+          message: "duplicate key 40001",
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      isRetryableTransactionConflictError(
+        finalizationSqlFailure({
+          code: "23505",
+          driverAdapterError: { cause: { originalCode: "40001" } },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      isRetryableTransactionConflictError(
+        finalizationOrmFailure({
+          driverAdapterError: {
+            cause: { kind: "postgres", originalCode: "40P01" },
+          },
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isRetryableTransactionConflictError(
+        finalizationOrmFailure({
+          driverAdapterError: { cause: { originalCode: "40001" } },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      isRetryableTransactionConflictError(
+        new Prisma.PrismaClientKnownRequestError("transaction outcome unknown", {
+          code: "P2028",
+          clientVersion: "test",
+        }),
+      ),
+    ).toBe(false);
+    expect(isRetryableTransactionConflictError(driverAdapterWriteConflict())).toBe(true);
+    expect(
+      isRetryableTransactionConflictError(
+        Object.assign(driverAdapterWriteConflict(), {
+          cause: { kind: "TransactionWriteConflict", originalCode: "08006" },
         }),
       ),
     ).toBe(false);

@@ -113,6 +113,7 @@ import {
 } from "./prisma-review-execution-snapshot";
 import {
   databaseRelativeDate,
+  isRetryableTransactionConflictError,
   isTransactionConflictError,
 } from "./prisma-review-execution-utils";
 type Transaction = Prisma.TransactionClient;
@@ -494,7 +495,7 @@ export class PrismaReviewExecutionStore
         if (isUniqueConstraintError(error)) {
           return this.resolvePrepareRace(command);
         }
-        if (isSerializationError(error)) {
+        if (isRetryableSerializationError(error)) {
           if (attempt < transactionRetryLimit) {
             await pauseBeforeTransactionRetry(command.scope, attempt);
             continue;
@@ -886,7 +887,7 @@ export class PrismaReviewExecutionStore
         if (isUniqueConstraintError(error)) {
           return this.resolveLeaseAcquireRace(command);
         }
-        if (isSerializationError(error)) {
+        if (isRetryableSerializationError(error)) {
           if (attempt < acquireTransactionRetryLimit) {
             await pauseBeforeTransactionRetry(command.scope, attempt);
             continue;
@@ -1504,7 +1505,7 @@ export class PrismaReviewExecutionStore
               }
             : { status: ReviewObservationAttachmentStatus.Conflict };
         }
-        if (isSerializationError(error) && attempt < 3) continue;
+        if (isRetryableSerializationError(error) && attempt < 3) continue;
         throw error;
       }
     }
@@ -1736,7 +1737,7 @@ export class PrismaReviewExecutionStore
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
     } catch (error) {
-      if (isSerializationError(error)) {
+      if (isRetryableSerializationError(error)) {
         // A concurrent renew or reclaim won the race; the caller retries and
         // re-observes the lane.
         return true;
@@ -2550,6 +2551,13 @@ function isRetryableFinalizationConflict(error: unknown): boolean {
   if (!("originalCode" in cause) || cause.originalCode === undefined)
     return true;
   return cause.originalCode === "40001" || cause.originalCode === "40P01";
+}
+
+function isRetryableSerializationError(error: unknown): boolean {
+  return (
+    error instanceof ConcurrentExecutionMutationError ||
+    isRetryableTransactionConflictError(error)
+  );
 }
 
 function isSerializationError(error: unknown): boolean {
