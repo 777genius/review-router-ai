@@ -301,8 +301,13 @@ async function run(): Promise<void> {
       checkNetwork("server-network-worker-admission");
       stage = "actual-worker-start";
       worker = await start(
-        "pnpm",
-        ["exec", "tsx", "apps/worker/src/worker.ts"],
+        process.execPath,
+        [
+          "--conditions=production",
+          "--import",
+          "tsx",
+          "apps/worker/src/worker.ts",
+        ],
         root,
         workerLog,
         { ...environment.environment, ...lifecycle.workerEnvironment },
