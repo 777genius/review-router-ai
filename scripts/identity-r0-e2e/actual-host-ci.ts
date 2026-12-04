@@ -926,6 +926,7 @@ await json(join(artifact, "native-results.json"), {
   actualHost: nativeResult ?? null,
   failure,
   ordinaryLifecyclePostgres: lifecyclePostgres ?? null,
+  identityContractsResolution: identityContractsResolution ?? null,
   gitlabProductPostgres: null,
   jointConsumers: jointResult ?? null,
   priorR3Qualification: "separate-needs-native-job",
@@ -933,14 +934,6 @@ await json(join(artifact, "native-results.json"), {
     "NODE_ENV=test; real apps/web webpack build/start; existing native baseline development",
 });
 await copyRuntimeArtifact();
-await json(
-  join(artifact, "identity-contract-resolution.json"),
-  identityContractsResolution ?? {
-    source: "not-resolved",
-    version: "0.1.0",
-    integrity: "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==",
-  },
-);
 await seal();
 if (
   failure !== null ||
