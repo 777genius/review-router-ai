@@ -54,8 +54,8 @@ export function createProductionCentralWebAuth() {
     maximumLiveSessions: positiveInteger("IDENTITY_MAXIMUM_LIVE_SESSIONS", 100_000),
     transportSecurity: "https",
     statusCredential: {
-      clientId: required("IDENTITY_STATUS_CLIENT_ID"),
-      clientSecret: required("IDENTITY_STATUS_CLIENT_SECRET"),
+      clientId: required("IDENTITY_WEB_STATUS_CLIENT_ID"),
+      clientSecret: required("IDENTITY_WEB_STATUS_CLIENT_SECRET"),
     },
   };
   if (identity.consumerId !== "reviewrouter")
