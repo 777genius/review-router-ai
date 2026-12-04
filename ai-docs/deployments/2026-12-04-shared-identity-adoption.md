@@ -2,10 +2,10 @@
 
 - Task ID: `2026-12-04-shared-identity-adoption`.
 - Goal: explicitly connect an existing GitHub ReviewRouter owner to shared Identity while preserving local users, workspaces, memberships, roles and SCM grants.
-- Affected targets: Web auth, existing lifecycle worker, PostgreSQL, optional Identity integration packaging and the derived conflict-runtime artifact.
-- Implementation: [PR #1057](https://github.com/777genius/review-router-ai/pull/1057); select its final reviewed head with successful required checks.
-- Initial implementation reference: `2f9285aa8cf04988dcb1bcff936c065067d89391`; later review corrections remain part of the final PR head to qualify.
-- Source review: ReviewRouter `e44b4c6293b66024ad805fc7681c5c59553b954b`, Identity `94b7fa3db21c7ab87001ecfbc793f70d536747b1`. These are inspected inputs, not an installed release.
+- Affected targets: Web auth, existing lifecycle worker, PostgreSQL, auth-owned Identity transport adapters, optional exact-version contracts dependency and the existing derived conflict-runtime artifact.
+- Implementation foundation: [ReviewRouter #1057](https://github.com/777genius/review-router-ai/pull/1057) contains adoption and ownership safeguards. R6 consumer composition is in [Draft ReviewRouter #1059](https://github.com/777genius/review-router-ai/pull/1059), exact current head `d83805eeeecb0832d779400dc30c4beb5f590e38`; it is not merged or deployed.
+- Initial implementation reference: `2f9285aa8cf04988dcb1bcff936c065067d89391`; later review corrections remain part of #1057's final head.
+- Source review: historical ReviewRouter foundation `e44b4c6293b66024ad805fc7681c5c59553b954b`; supported Identity contracts source merge `6727046d621e409317a2a488fbe29d32684840a3`; R6 consumer candidate `d83805eeeecb0832d779400dc30c4beb5f590e38`. The Identity source merge is not proof of npm publication.
 - Dependencies: existing [Identity plan](../plans/2026-11-26-unified-identity-and-scm-connections.md), [R2 persistence](2026-11-28-identity-r2-persistence.md) and [actual Web composition](2026-11-29-identity-actual-web-composition.md).
 - Last updated: `2026-12-04`.
 
@@ -38,12 +38,17 @@ source-sync workflow and the matching artifact on public `main`; record those
 source publication results in the PR. Stable `v1`/`workflow-v1` promotion follows
 the separate release process and does not activate central Web authentication.
 
-The optional [integration source](../../integrations/identity/README.md) uses the
-public Identity contracts. Its qualification graph uses an exact, genuinely built
-private candidate. Its source exports require the owning Web/worker build.
-Before activation, qualify an immutable published contract, pin the deployment
-dependency graph and verify the compiled artifacts. This candidate is not a
-published SDK or production packaging result.
+The shared transport adapters are now owned by
+`packages/features/auth/src/infrastructure/identity` and exported through
+`@reviewrouter/features-auth/identity`; `integrations/identity/README.md` documents
+the ownership boundary but is not an installable runtime package. The auth
+feature declares the supported contracts as an optional exact `0.1.0`
+dependency. Identity PR #23 is merged, and its candidate archive passed the
+packed consumer smoke, but the package has not been published. Before activation,
+the operator must publish it through the existing Trusted Publishing process,
+verify registry bytes/integrity/provenance, and then qualify the consumer against
+the registry artifact and exact compiled Web/worker outputs. Candidate archive
+integrity is not represented as registry integrity.
 
 The operator supplies the canonical HTTPS origin, exact issuer, consumer,
 authority/incarnation and accepted policy. Keep these clients separate:
@@ -256,3 +261,12 @@ documented bootstrap, configure npm Trusted Publishing, publish the exact
 Merging the source PR does not mark the package published. Publishing the package
 does not enable ReviewRouter. Passing controlled actual-host peers does not
 replace the operator's real GitHub OAuth and staging/production acceptance.
+
+
+## R6 consumer implementation status
+
+- ReviewRouter Draft PR: [#1059](https://github.com/777genius/review-router-ai/pull/1059), head `d83805eeeecb0832d779400dc30c4beb5f590e38`.
+- Production composition source is explicit for Web and worker, while the checked-in native deployment selections remain unchanged.
+- The R0 actual-host harness is being rebound to the auth-owned adapters and current merged Identity source. CI and actual-host results for this exact head are pending; previous cancelled runs are not evidence.
+- No npm package publication, live client/secret creation, production migration, user adoption, staging activation or production activation is claimed.
+- No production GitLab sign-in or new GitLab SCM behavior is included.
