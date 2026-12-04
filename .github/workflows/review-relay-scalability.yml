@@ -11,7 +11,7 @@ on:
         required: false
         default: false
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
     paths:
       - .github/workflows/review-relay-scalability.yml
       - apps/api/src/review-*.ts
@@ -182,7 +182,7 @@ jobs:
           retention-days: 14
 
   capacity:
-    # Opt-in only: the label is evaluated on PR sync/ready events; label-only events do not dispatch this workflow.
+    # Opt-in only: PR sync/ready/label events evaluate the capacity label.
     if: ${{ (github.event_name == 'workflow_dispatch' && inputs.capacity_qualification) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:relay-capacity')) }}
     name: Shared relay burst, steady and overload qualification
     runs-on: ubuntu-latest
