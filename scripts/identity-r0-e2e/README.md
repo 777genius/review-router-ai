@@ -82,7 +82,7 @@ original source scope.
 
 The actual Web, lifecycle and closure hosts now use the adapters owned by
 `packages/features/auth/src/infrastructure/identity`, exported through
-`@reviewrouter/features-auth/identity`. The R0 fixture verifies that public
+the aggregate `@reviewrouter/features-auth/identity` barrel. Production Web/worker construction uses focused `@reviewrouter/features-auth/identity/*` subpaths; the R0 fixture verifies that these public
 feature export resolves to the exact reviewed source owner, and compiles the
 same adapter code used by the production Web/worker factories. The duplicate
 private `@reviewrouter/identity-integration` package has been removed. The
