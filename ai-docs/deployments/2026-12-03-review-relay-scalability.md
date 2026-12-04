@@ -37,6 +37,8 @@ The change adds fixed-cardinality relay observations and a shared compiled-Actio
 PostgreSQL laboratory runner. It also fixes observed SQL abort paths with bounded
 whole-transaction retries in authorization and execution finalization. At most five
 attempts are allowed, only on structured serialization/deadlock rollback evidence.
+These are implementation guarantees, not guarantees enforced by this record; re-check
+the companion source and its tests together before relying on these limits in any release.
 The limits are enforced by `authorizationTransactionRetryLimit` in
 `packages/features/review-run-control/src/infrastructure/prisma/prisma-review-run-authorization-repository.ts`
 and `transactionRetryLimit` plus `isRetryableFinalizationConflict` in
@@ -748,10 +750,12 @@ Staging and production remain pending. Follow the existing
 [release process](../operations/07-environments-and-release-management.md) after
 required checks and release approvals; this record is not deployment authorization.
 
-Deploy the reviewed server build coherently to API and worker owners that perform
-authorization and execution finalization. Preserve existing schema, admission
-settings, relay limits, Action pin and transport contracts. Disposable database
-repair and load fixtures are laboratory tooling, not production migrations/configuration.
+Only after the existing release process authorizes the release and the relevant
+environment status is no longer `pending`, deploy the reviewed server build coherently
+to API and worker owners that perform authorization and execution finalization.
+Preserve existing schema, admission settings, relay limits, Action pin and transport
+contracts. Disposable database repair and load fixtures are laboratory tooling,
+not production migrations/configuration. This handoff does not itself authorize deployment.
 
 Use the existing controlled App-first canary and normal publication/cleanup checks.
 Observe bounded retry/fence outcomes, worker progress and relay occupancy/refusal/
