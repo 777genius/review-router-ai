@@ -277,3 +277,13 @@ Web shutdown ownership is explicit: the selected
 exports an idempotent `closeCentralWebAuth()`, and requests close on SIGTERM
 and SIGINT. The worker selection owns its lifecycle, closure and NATS adapters
 and joins them from the existing worker shutdown path before Prisma disconnect.
+
+
+The central production selector intentionally exposes only the registered GitHub
+Identity broker (and an optional explicitly registered Google broker). It does
+not route GitLab sign-in through Identity. The existing native GitLab provider
+and native deployment composition remain unchanged in source and are not
+deleted or migrated by this increment. Do not select the central profile for a
+population that must retain immediate GitLab-only login until the separate
+GitLab broker/adoption increment or an explicitly approved population rollout
+is complete. Already-bound owners still must not fall back to native authority.
