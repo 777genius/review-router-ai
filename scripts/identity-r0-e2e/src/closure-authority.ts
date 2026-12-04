@@ -1,4 +1,4 @@
-import { createIdentityClosureAuthority } from "@reviewrouter/features-auth/identity";
+import { createIdentityClosureAuthority } from "@reviewrouter/features-auth/identity/closure";
 import type {
   CentralClosureAuthorityPort,
   CentralClosureReference,
