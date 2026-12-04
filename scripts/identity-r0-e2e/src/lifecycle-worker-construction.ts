@@ -1,12 +1,12 @@
 import type { createPrismaClient } from "@reviewrouter/platform-db";
 import {
   composeCentralIdentityLifecycleWorker,
-} from "../../../../apps/worker/src/worker-identity-production.ts";
+} from "../../../apps/worker/src/worker-identity-production.ts";
 import type {
   IdentityConnectionConfiguration,
   IdentityDeliveryConfiguration,
 } from "@reviewrouter/features-auth/identity";
-import type { CentralLifecycleWorker } from "../../../../apps/worker/src/central-lifecycle-worker-runtime.ts";
+import type { CentralLifecycleWorker } from "../../../apps/worker/src/central-lifecycle-worker-runtime.ts";
 import { TestCentralClosureAuthority } from "./closure-authority.ts";
 import { TestCentralLifecycleAuthority } from "./lifecycle-authority.ts";
 import { TestCentralLifecycleDelivery } from "./lifecycle-delivery.ts";
