@@ -107,11 +107,15 @@ unfinished adoption; this requirement is not a claim about a deployed topology.
 
 ## Verification and completion
 
-Require unchanged local user/workspace/member/SCM-owner identifiers and grants,
-including a deliberately removed membership remaining removed. Verify lifecycle
-denial, closure fencing, logout, restart, expired proof and pending SCM consent
-in the selected environment. Wrong browser, owner conflict, stale proof and
-consumed intents must cause no partial ownership or grant writes.
+The R0 PostgreSQL adoption regression snapshots local users, external identities,
+workspaces, memberships/roles, workspace entitlements, GitHub App installations,
+repository connections and GitHub authorizations. It retains an admin membership
+and existing installation/repository link while a separately deleted membership
+must remain absent after adoption and returning central login. Require unchanged
+local identifiers and assets in the selected environment. Verify lifecycle
+denial, closure fencing, logout, restart, expired proof and pending SCM consent.
+Wrong browser, owner conflict, stale proof and consumed intents must cause no
+partial ownership or grant writes.
 
 Status IO happens before SQL and never renews the original human proof. Lost
 process-owned proof requires sign-in. An in-progress adoption must restart after
