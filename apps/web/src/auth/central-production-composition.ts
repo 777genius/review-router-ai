@@ -65,7 +65,7 @@ export function createProductionCentralWebAuth(overrides: {
     ),
     maximumLiveSessions: positiveInteger(
       "IDENTITY_MAXIMUM_LIVE_SESSIONS",
-      100_000,
+      10_000,
     ),
     transportSecurity: "https",
     statusCredential: {
@@ -91,15 +91,15 @@ export function createProductionCentralWebAuth(overrides: {
     throw new Error("central_identity_cookie_policy_invalid");
   const sessionMaxAgeSeconds = positiveInteger(
     "IDENTITY_SESSION_MAX_AGE_SECONDS",
-    86_400,
+    300,
   );
   const intentMaxAgeSeconds = positiveInteger(
     "IDENTITY_ADOPTION_INTENT_MAX_AGE_SECONDS",
-    600,
+    300,
   );
   const nativeProofMaxAgeSeconds = positiveInteger(
     "IDENTITY_ADOPTION_NATIVE_PROOF_MAX_AGE_SECONDS",
-    intentMaxAgeSeconds,
+    120,
   );
   if (
     nativeProofMaxAgeSeconds > intentMaxAgeSeconds ||
