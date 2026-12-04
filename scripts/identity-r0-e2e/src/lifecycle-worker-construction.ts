@@ -5,9 +5,9 @@ import {
 import type {
   IdentityConnectionConfiguration,
   IdentityCredential,
-  IdentityDeliveryConfiguration,
   IdentityTimingPolicy,
-} from "@reviewrouter/features-auth/identity";
+} from "@reviewrouter/features-auth/identity/configuration";
+import type { IdentityDeliveryConfiguration } from "@reviewrouter/features-auth/identity/delivery";
 import type { CentralLifecycleWorker } from "../../../apps/worker/src/central-lifecycle-worker-runtime.ts";
 import { TestCentralClosureAuthority } from "./closure-authority.ts";
 import { TestCentralLifecycleAuthority } from "./lifecycle-authority.ts";
