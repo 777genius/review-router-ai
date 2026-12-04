@@ -214,6 +214,7 @@ describe("production shared Identity worker configuration", () => {
     expect(closureCall).toBeDefined();
     const closureSignal = closureCall?.[0]?.signal as AbortSignal;
     expect(closureSignal).toBeInstanceOf(AbortSignal);
+    expect(closureSignal).toBe(lifecycleSignal);
     expect(closureSignal).not.toBe(signal);
     expect(closureSignal.aborted).toBe(false);
 
