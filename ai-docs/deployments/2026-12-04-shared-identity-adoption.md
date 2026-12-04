@@ -229,25 +229,30 @@ Historical GitLab identities must never be assigned to an inferred instance.
 
 ## Supported Identity contracts release status
 
-As of 2026-12-04:
+The Identity package-preparation PR [#21](https://github.com/agent-teams-ai/identity/pull/21)
+is merged at `990e2d184050a2a1cd3a1a8a8ee2f101ecc35bb5`. The existing release
+runbook requires the one-time `0.0.0` bootstrap before the supported version
+bump.
 
-- Identity PR [#23](https://github.com/agent-teams-ai/identity/pull/23) is merged.
-- Supported source version: `@agent-teams/identity-contracts@0.1.0`.
-- Identity protected-main merge: `6727046d621e409317a2a488fbe29d32684840a3`.
-- Exact PR-head qualification passed: Identity CI, native authentication, GetTok conformance, PostgreSQL recovery, repository admission, contract candidate generation and isolated packed consumer.
-- Candidate source: `7f2c444208d0a53e3d1646b0f66f7d25198c2e48`.
-- Candidate package tree: `6ed801f3fa8fd9c34ee27c73c2e2ef54a2808929`.
-- Candidate archive SHA-512:
-  `sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==`.
+The separate version-bump PR [#23](https://github.com/agent-teams-ai/identity/pull/23)
+was merged prematurely and is being corrected by
+[Identity #24](https://github.com/agent-teams-ai/identity/pull/24). Do not tag,
+publish or pin `0.1.0` from the premature state. After #24 restores the
+bootstrap manifest and its exact main checks pass, the operator must:
 
-The value above is the reviewed candidate archive integrity only. It is not
-npm registry integrity, provenance or proof of publication. The protected-main
-push workflows must finish successfully; the operator must then perform the
-documented bootstrap, configure npm Trusted Publishing, publish the exact
-`identity-contracts-v0.1.0` tag and verify downloaded registry bytes,
-`dist.integrity`, signatures and provenance. ReviewRouter must not pin
-`0.1.0` or claim final R6 qualification until those registry receipts exist.
+1. Bootstrap `0.0.0` from the exact protected-main commit, verify registry
+   integrity and deprecation, then revoke/remove the temporary token.
+2. Configure npm Trusted Publishing and the protected release-tag environment.
+3. Re-open the prepared `0.1.0` version/changelog change as a separate reviewed
+   PR after bootstrap succeeds.
+4. Merge that version bump after exact-head CI, then tag and publish
+   `identity-contracts-v0.1.0` through the existing OIDC release workflow.
+5. Verify the downloaded registry archive, `dist.integrity`, signatures and
+   provenance before ReviewRouter adopts it.
 
+No supported npm version, registry integrity or provenance is currently
+confirmed. The ReviewRouter R6 dependency and final qualification remain
+pending this operator-owned sequence.
 
 ## Completion gates (do not conflate)
 
