@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { getServerSession } from "next-auth";
+import { encode } from "next-auth/jwt";
 import { NextRequest } from "next/server";
 import { CentralAdoptionBrowser } from "./central-adoption-browser";
 import type { CentralAdoptionStorePort } from "@reviewrouter/features-auth/central-session";
@@ -212,13 +213,26 @@ describe("existing owner browser intent", () => {
     await expect(
       flow.admission(request("/api/auth/signin/identity"), intentDigest),
     ).rejects.toThrow("intent_unavailable");
-    const wrongBrowserCookie = `${adoptionCookieName}=different-browser-session`;
+    const wrongBrowserToken = await encode({
+      token: {
+        purpose: "reviewrouter-central-owner-adoption-v1",
+        state,
+        browser: "x".repeat(43),
+        verifier: "w".repeat(43),
+        deadline: Date.now() + 60_000,
+        callbackUrl: origin + destination,
+      },
+      secret: "TEST_".repeat(10),
+      salt: "reviewrouter-central-owner-adoption-v1",
+      maxAge: 300,
+    });
+    const wrongBrowserCookie = `${adoptionCookieName}=${wrongBrowserToken}`;
     await expect(
       flow.admission(
         request("/api/auth/signin/identity", wrongBrowserCookie),
         intentDigest,
       ),
-    ).rejects.toThrow("intent_unavailable");
+    ).rejects.toThrow("native_proof_required");
     expect(store.readAdoption).not.toHaveBeenCalled();
     const elapsed = vi
       .spyOn(performance, "now")
