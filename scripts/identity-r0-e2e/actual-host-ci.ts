@@ -440,6 +440,17 @@ try {
       "sha512-" + createHash("sha512").update(tarballBytes).digest("base64");
     assert.equal(sha256(tarballBytes), identityContractsArchiveSha256);
     assert.equal(actualIntegrity, identityContractsIntegrity);
+    const consumerLock = await readFile(join(root, "pnpm-lock.yaml"), "utf8");
+    assert.ok(consumerLock.includes("integrity: " + identityContractsIntegrity));
+    const authPackage = record(
+      JSON.parse(
+        await readFile(join(root, "packages/features/auth/package.json"), "utf8"),
+      ),
+    );
+    assert.equal(
+      record(authPackage.optionalDependencies)["@agent-teams/identity-contracts"],
+      "0.1.0",
+    );
     const provenance = record(
       JSON.parse(
         await readFile(
