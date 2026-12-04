@@ -28,8 +28,10 @@ source behavior only.
 
 Additive migration `000174_central_owner_adoption` stores hashed intent/browser
 identifiers, original proof timestamps and the atomic binding/session outcome.
-It stores no OAuth code, access token or PKCE verifier and migrates no users
-automatically. Apply it after the existing central session/lifecycle migrations.
+Its checked-in SQL SHA-256 is
+`dea326091377235c7289ceb7aa58cff8e2f437f3555b1cf771994f2f0112154a`, matching
+the ordinary application migration catalog. It stores no OAuth code, access
+token or PKCE verifier and migrates no users automatically. Apply it after the existing central session/lifecycle migrations.
 
 The existing release catalog admits `000174` as an ordinary application migration
 only with its checked-in SQL checksum. Frozen managed92 and historical96
