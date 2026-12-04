@@ -37,6 +37,10 @@ The change adds fixed-cardinality relay observations and a shared compiled-Actio
 PostgreSQL laboratory runner. It also fixes observed SQL abort paths with bounded
 whole-transaction retries in authorization and execution finalization. At most five
 attempts are allowed, only on structured serialization/deadlock rollback evidence.
+The limits are enforced by `authorizationTransactionRetryLimit` in
+`packages/features/review-run-control/src/infrastructure/prisma/prisma-review-run-authorization-repository.ts`
+and `transactionRetryLimit` plus `isRetryableFinalizationConflict` in
+`packages/features/review-executions/src/infrastructure/prisma/prisma-review-execution-store.ts`.
 Each attempt preserves original IDs, runtime snapshots, fences and absolute deadlines.
 Commit-unknown, network and domain failures do not authorize workflow or provider replay.
 
