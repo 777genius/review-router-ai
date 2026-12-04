@@ -6,16 +6,22 @@ import {
   type CentralClosureAuthorityPort,
 } from "@reviewrouter/features-auth/central-session";
 import {
-  createIdentityClosureAuthority,
   createIdentityLifecycleAuthority,
-  IdentityLifecycleDelivery,
-  type IdentityClosureConfiguration,
-  type IdentityConnectionConfiguration,
-  type IdentityCredential,
-  type IdentityDeliveryConfiguration,
   type IdentityLifecycleConfiguration,
-  type IdentityTimingPolicy,
-} from "@reviewrouter/features-auth/identity";
+} from "@reviewrouter/features-auth/identity/lifecycle";
+import {
+  createIdentityClosureAuthority,
+  type IdentityClosureConfiguration,
+} from "@reviewrouter/features-auth/identity/closure";
+import {
+  IdentityLifecycleDelivery,
+  type IdentityDeliveryConfiguration,
+} from "@reviewrouter/features-auth/identity/delivery";
+import type {
+  IdentityConnectionConfiguration,
+  IdentityCredential,
+  IdentityTimingPolicy,
+} from "@reviewrouter/features-auth/identity/session";
 import {
   createCentralLifecycleWorker,
   type CentralLifecycleWorker,
