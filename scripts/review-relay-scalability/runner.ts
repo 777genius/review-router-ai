@@ -22,6 +22,7 @@ import {
   createLoadSchedule,
   distribution,
   offersWithinPhase,
+  waitForScheduledTime,
   workerTickMs,
   type LoadPhase,
 } from "./load-schedule";
@@ -674,7 +675,7 @@ export async function runScalabilityCase(
       start: number,
     ) => {
       const scheduledAt = start + arrival.offsetMs;
-      await delay(Math.max(0, scheduledAt - performance.now()));
+      await waitForScheduledTime(scheduledAt, () => performance.now(), delay);
       const offeredAt = performance.now();
       let result: Run;
       try {
@@ -711,11 +712,10 @@ export async function runScalabilityCase(
             runArrival(arrival, warmupAt),
           ),
         );
-        await delay(
-          Math.max(
-            0,
-            warmupAt + schedule.warmup.durationMs - performance.now(),
-          ),
+        await waitForScheduledTime(
+          warmupAt + schedule.warmup.durationMs,
+          () => performance.now(),
+          delay,
         );
         await f.drainWorker({ resumeAfter: true });
         f.checkWorker();
@@ -810,7 +810,12 @@ export async function runScalabilityCase(
     // Open arrivals: later work is not held back by an earlier Action's completion.
     const pending = arrivals.map((arrival) => runArrival(arrival, offeredAt));
     const resultsPromise = Promise.all(pending);
-    if (schedule) await delay(schedule.measurementDurationMs);
+    if (schedule)
+      await waitForScheduledTime(
+        offeredAt + schedule.measurementDurationMs,
+        () => performance.now(),
+        delay,
+      );
     const results = await resultsPromise;
     let workerHealthy = true;
     let workerDrainFailure: ReturnType<typeof summarizeWorkerError> | null =

@@ -186,6 +186,40 @@ describe("bounded worker diagnostics", () => {
     );
   });
 
+  it("recognizes only the exact pg-pool connection timeout without exporting its cause text", () => {
+    const error = new Error("Connection terminated due to connection timeout", {
+      cause: new Error(secret),
+    });
+    error.stack = secret;
+    const summary = summarizeWorkerError(error);
+    expect(summary).toEqual({
+      name: "Error",
+      code: "database_connection_timeout",
+      sqlState: null,
+      cause: {
+        name: "Error",
+        code: "unclassified",
+        sqlState: null,
+        cause: null,
+      },
+    });
+    expect(JSON.stringify(summary)).not.toContain(secret);
+    for (const message of [
+      `Connection terminated due to connection timeout ${secret}`,
+      "connection terminated due to connection timeout",
+      "Connection terminated unexpectedly",
+    ])
+      expect(summarizeWorkerError(new Error(message)).code).toBe(
+        "unclassified",
+      );
+    expect(
+      summarizeWorkerError({
+        name: "Error",
+        message: "Connection terminated due to connection timeout",
+      }).code,
+    ).toBe("unclassified");
+  });
+
   it("records bounded adapter facts without copying the driver cause", () => {
     const error = new Error(secret, {
       cause: {

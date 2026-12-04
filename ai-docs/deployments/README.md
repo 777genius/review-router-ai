@@ -13,28 +13,25 @@ They do not grant deployment permission or replace existing operational runbooks
 
 [Shared review relay capacity qualification](2026-12-03-review-relay-scalability.md)
 tracks [PR #1056](https://github.com/777genius/review-router-ai/pull/1056): bounded
-relay diagnostics, narrow SQL-abort transaction retries, and the compiled-Action /
-PostgreSQL workload. Historical tooling candidate is `31e1d274`; clean `f675ecc5`
-evidence covers 64 PG cases, the reused contextual 84-case unit result, private and
-public Native cases on Node 24/26, and reduced Action plumbing. The four production
-files are identical between those commits; changed TypeScript tooling remains an
-explicit evidence boundary. The latest local paced 64-review baseline failed:
-27 completed, 29 unknown, four confirmed pre-dispatch rejections and four known
-failures. Its dependent hour did not start. Exact38 CI later completed 13 selected
-cases and failed 4; its strict baseline completed 62/64 with healthy worker and
-full drain, so both long phases did not start. A premature test-driver drain is
-fixed separately; safe recovery-error and HTTP/host phase observation address
-remaining diagnostic gaps. The publication SQL predicate and pre-effect begin
-error handling are corrected separately, with the existing three-attempt limit
-and durable attempt/deadline identities retained. The old four-file equivalence
-does not attest these two publication files. Clean `126be820` passed three selected
-publication PG cases and three reduced compiled-Action cases: eight originals,
-eight publications and nine close ACKs; these are functional evidence only.
-Capacity remains unqualified and required gates are incomplete. Mean relay slot
-occupancy of 88.98% is measured in exact38 CI, but its first-limiter boundary
-has not yet established the conditional Stage B trigger.
-API/worker staging and production rollout remain pending. The report preserves
-historical failures and links the source-bound evidence archive.
+relay diagnostics, narrow SQL-abort transaction retries, publication begin recovery,
+and a shared compiled-Action / PostgreSQL workload. Exact a07 CI completed all
+six capacity phases with **16 selected cases passed / 3 failed**. Its six-second
+strict baseline completed 64/64; the real-hour laboratory steady phase completed
+463/463 with full drain and measured rate/latency gates passed. Ordinary64 and
+parallel64 retained early worker recovery errors. Overload completed 170/170
+but failed its strict phase boundary because one recovery offer was 1.033358 ms
+early. Burst accounting PASS retains incomplete cohorts, including known failures
+and unknown outcomes; it is not zero-loss capacity. The continuation corrects
+absolute timer waiting, fixture maintenance readiness and the exact
+`NODE_ENV` tooling type error. Forty-six unique focused tests and inherited
+scoped strict checks passed; fresh full CI, Identity actual-host, smoke and
+capacity on the changed runtime remain required. Full capacity is unqualified.
+The a07 overload confirms recurring pressure but does not isolate relay-first
+causality; neither the Stage B trigger nor B's lack of necessity is established.
+The report preserves source-bound functional proofs for 126/a07, hosted merge
+smoke, all earlier negative results, the unchanged 188-record archive and a
+separate 62-record continuation. App-first queue and production provider capacity
+remain unmeasured. API/worker staging and production rollout remain pending.
 
 [Workspace and repository review pause](2026-12-03-review-scheduling-pause.md)
 tracks additive migration `000173`, new-admission guards and dashboard controls.

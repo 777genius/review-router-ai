@@ -3,6 +3,7 @@ import {
   createLoadSchedule,
   distribution,
   offersWithinPhase,
+  waitForScheduledTime,
 } from "./load-schedule";
 
 it("offers a full real hour at 80 percent after a separate warm-up cohort", () => {
@@ -167,3 +168,50 @@ it.each(["steady", "recovery"] as const)(
     ).toBe(false);
   },
 );
+
+it("rechecks an early timer wake before offering the first recovery review", async () => {
+  const phase = createLoadSchedule("overload", 0.1605426439255561).phases[1]!;
+  const start = 78337.065313;
+  const scheduledAt = start + phase.startsAtMs;
+  let now = scheduledAt - 10;
+  let wakeups = 0;
+  await waitForScheduledTime(
+    scheduledAt,
+    () => now,
+    async (delayMs) => {
+      expect(delayMs).toBeGreaterThan(0);
+      expect(Number.isInteger(delayMs)).toBe(true);
+      now = ++wakeups === 1 ? 378336.031955 : now + delayMs;
+    },
+  );
+  expect(wakeups).toBeGreaterThan(1);
+  expect(now).toBeGreaterThanOrEqual(scheduledAt);
+  expect(
+    offersWithinPhase([{ phase: "recovery", offeredAt: now }], phase, start),
+  ).toBe(true);
+});
+
+it("keeps the original scheduled time after an overslept timer", async () => {
+  let now = 100;
+  let wakeups = 0;
+  await waitForScheduledTime(
+    110.25,
+    () => now,
+    async () => {
+      wakeups++;
+      now = 120;
+    },
+  );
+  expect(wakeups).toBe(1);
+  expect(now).toBe(120);
+});
+
+it("does not delay arrivals whose absolute scheduled time has already passed", async () => {
+  await waitForScheduledTime(
+    100,
+    () => 101,
+    async () => {
+      throw new Error("unexpected wait for an already due arrival");
+    },
+  );
+});

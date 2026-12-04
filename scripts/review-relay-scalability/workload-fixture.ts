@@ -338,6 +338,20 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
     });
     await app.listen({ host: "127.0.0.1", port: 0 });
     const origin = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+    const checkReadinessDeadline = () => {
+      if (
+        options.retryDeadlineAtMs !== undefined &&
+        performance.now() >= options.retryDeadlineAtMs
+      )
+        throw new Error("load_worker_readiness_deadline_reached");
+    };
+    // Establish worker readiness before Action offers, through the same observed
+    // maintenance method used under load. This is one pass, not an error retry
+    // or a new deadline; any failure still fails setup and runs full cleanup.
+    checkReadinessDeadline();
+    await shared.runWorkerMaintenanceOnce();
+    checkWorker();
+    checkReadinessDeadline();
     workerTimer = setInterval(() => {
       if (workerRunning || workerPaused) return;
       workerRunning = true;

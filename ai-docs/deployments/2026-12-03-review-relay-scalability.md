@@ -5,7 +5,7 @@
 - Affected deployment targets: API and worker; the disposable laboratory tools are not production activation steps.
 - Historical tooling reference: `31e1d27409d006db76ff0bbf78514bb807a739b1`; the later publication correction has a separate source boundary in [PR #1056](https://github.com/777genius/review-router-ai/pull/1056).
 - Dependencies: ordinary coordinated server release through the existing release process; no new migration or Action activation.
-- Qualification snapshot: `2026-12-04 04:30 UTC`; this is evidence time, not a release or deployment receipt.
+- Qualification snapshot: `2026-12-04 08:17 UTC`; this is evidence time, not a release or deployment receipt.
 
 ## Environment status
 
@@ -19,11 +19,12 @@ No deployment was performed in this task. `pending` does not assert that an envi
 Stage A is implemented in [PR #1056](https://github.com/777genius/review-router-ai/pull/1056),
 with functional evidence and negative load results preserved. The historical tooling
 candidate is `31e1d27409d006db76ff0bbf78514bb807a739b1`; subsequent publication
-changes require their own qualification. Capacity acceptance is incomplete. The first exact38 CI matrices
-finished with 13 selected cases passed and 4 failed; strict baseline was incomplete,
-so real-hour steady and overload/recovery did not start. Required gates have not
-completed, so normal merge remains blocked. This record claims no merge or
-staging/production deployment.
+changes require their own qualification. Capacity acceptance is incomplete. The
+latest exact-a07 series finished with 16 selected cases passed and 3 failed:
+strict single/64 baseline and the real-hour laboratory steady phase passed;
+two burst64 cases and overload/recovery failed. Corrections below require a new
+source-bound full run. Main CI and Identity actual-host failed the same tooling
+type prerequisite. This record claims no merge or staging/production deployment.
 
 ## Implemented scope
 
@@ -98,6 +99,45 @@ PG/tests started; its partial copy was removed and the separate resumed batch
 completed with exit 0 and confirmed PG shutdown. Later fixture corrections require
 their own source-bound qualification.
 
+The a07 fixture corrections preserve absolute phase/case deadlines and raw
+reports. A prior timed-out Vitest callback settles before the next reset; host
+cadence uses independent monotonic time; workload timing stops before diagnostic
+I/O; steady and recovery offers stay inside their own windows. Forty-four unique
+focused cases passed: 23 observation/schedule, 18 CLI/settlement and three controlled
+overlap cases. Scoped strict checking, lint and formatting passed. A separate
+full-API compiler attempt ended with SIGKILL of unestablished cause and remains
+negative evidence.
+
+Clean `a07f4811e4017c21cc93a8ae3554ee6ee58b2aea` passed the actual Vitest
+ordinary 1/6 adapter: two selected cases, seven originals/publications, 49 model
+entries and seven close ACKs, with matching 25-file source snapshots and normal
+PG17.12 shutdown. The first ignored auditor rejected the full PostgreSQL version
+string; its false result and launcher exit 1 remain preserved. Vitest and PG stop
+exited 0. Corrected independent readback checked unchanged raw files without
+rerunning the workload. Reduced 50 ms delays qualify plumbing only.
+
+Hosted smoke in [run 47271379372](https://github.com/777genius/review-router-ai/actions/runs/47271379372)
+passed 434 regression cases in 18 files and both ordinary 1/6 cases. Its actual
+source is synthetic merge `c0b1837624f8250f748537ae43ad63eade8d3f68`; official Git
+tree readback matches a07 without renaming that source. Node24.21.0 / PG17.10 /
+Vitest produced seven originals/publications, 49 model entries and seven close
+ACKs; worker and HTTP failures were absent and physical residue was zero.
+One original recorded four completion attempts; all originals durably completed.
+Artifact `15812998090` contains four unchanged raw JSONs. Its ZIP is 15,807 bytes,
+SHA256 `e39c07f42e60f675c63d6293ca381af74348caeeb6093fc7ac74bf1d4d70a34a`.
+This is functional evidence, not a capacity baseline.
+
+The a07 full tooling and Identity actual-host checks exposed seven missing
+`NODE_ENV` errors before actual-host runtime. Next's ambient declaration requires
+that property in `NodeJS.ProcessEnv`; the test helper's parameter contains only
+overrides. Its correction to `Partial<NodeJS.ProcessEnv>` leaves the complete
+child-environment merge, runtime behavior and assertions unchanged. Nine focused
+regressions, lint and strict checking with the real Next declaration passed.
+The local full-tooling attempt ended with SIGKILL of unestablished cause, not a
+PASS. Pinned esbuild produced identical 6,954-byte JavaScript before and after:
+SHA256 `cfbd877ea86cdf236590aeb6149f1b685223940452598f2b5877a6664cce7817`.
+Fresh full CI on the published correction remains a separate requirement.
+
 Completed artifacts: [continuation summary](evidence/2026-12-03-review-relay-scalability-continuation.json),
 [exact manifest](evidence/2026-12-03-review-relay-scalability-continuation-manifest.json),
 and [allowlisted JSON archive](evidence/2026-12-03-review-relay-scalability-continuation-reports.tar.gz).
@@ -106,7 +146,20 @@ credentials and request bodies are excluded. The [historical machine summary](ev
 [38-JSON archive](evidence/2026-12-03-review-relay-scalability-reports.tar.gz) remains
 unchanged at SHA256 `e43c911c646b2a7e600a3f897c21c84498a83887827087059a78a374ee9d40d2`.
 
-## Negative local result and pending capacity acceptance
+A separate [4 December continuation summary](evidence/2026-12-04-review-relay-scalability-continuation.json),
+[manifest](evidence/2026-12-04-review-relay-scalability-continuation-manifest.json)
+and [JSON archive](evidence/2026-12-04-review-relay-scalability-continuation-reports.tar.gz)
+retain **62 additional unique JSON records**: 14 functional raw proofs, 12
+metadata references, their descriptor, five hosted-smoke records, and 26 raw
+a07 capacity reports/receipts plus four bounded audits. Their source paths and
+bytes remain unchanged. Nested log/source references are hash-only boundaries,
+not claims that those raw logs are included. The preceding 188-record archive
+remains byte-identical at SHA256
+`e6ab1e036af38cd3abe9f94ea453b05d7336fc97d5283c30b3b9799380cc9ad0`.
+Each continuation retains actual source identity; none retroactively qualifies
+the subsequent runtime correction.
+
+## Capacity results and retained negative evidence
 
 The f675 local strict baseline returned one passed single and one failed 64-original
 case: **27 completed, 4 confirmed predispatch rejections, 4 failed-known and
@@ -136,11 +189,11 @@ smoke JSONs in a separate historical CI collection with their original source
 identities and compact verification receipts. It contains 188 JSON records,
 preserving every earlier raw payload; qualification remains incomplete.
 
-The next experiment fixes baseline arrivals at six seconds, retaining the failed
-three-second source38 cohort separately. It still requires strict 1/64 completion
-and drain on the same source/host before either long phase. Simultaneous bursts
-and acceptance gates are unchanged; a new result would qualify only its measured
-lower-rate profile, and the nominal 2x schedule does not itself prove saturation.
+The a07 experiment predeclared baseline arrivals at six seconds, retaining the
+failed three-second source38 cohort separately. Strict 1/64 completion and drain
+on that same source/host remained prerequisites for both long phases. Simultaneous
+bursts and acceptance gates were unchanged; its positive result qualifies only
+the measured lower-rate profile, and nominal 2x input alone does not prove saturation.
 
 Smoke and ordinary64 also exposed a test-driver cutoff before a persisted snapshot
 retry. The load driver now shares one absolute monotonic case deadline across
@@ -174,6 +227,115 @@ post-admission end-to-end remain null/unmeasured; `sustainedRateQualified` and
 `planSteadyQualified` stay false. Production inflow, runner queue, subscription quota,
 DB pool-wait durations and real provider headroom remain outside these measurements.
 
+### Exact a07 capacity series
+
+The [a07 run](https://github.com/777genius/review-router-ai/actions/runs/47271379372)
+finished on 2026-12-04 at 07:31:48 UTC with **16 selected cases passed / 3 failed**.
+It produced all 26 expected JSONs: 19 case reports, six phase receipts and the
+matrix summary. The artifact is [15819368827](https://github.com/777genius/review-router-ai/actions/runs/47271379372/artifacts/15819368827),
+769,139 ZIP bytes, SHA256
+`9ba867b1a49955e7826c0395d133d0ca39dc6a45ef145e66da9ce276bba728af`.
+Every extracted byte matches the ZIP; all 1,425 comparisons of 25 runtime source
+digests across three snapshots in each report match immutable a07 Git blobs.
+The same sequential matrix job used four AMD EPYC 9V74 CPUs, 15.61 GiB RAM,
+Node24.21.0 / PG17.10, node-direct and an actual heap limit of 738,197,504 bytes.
+A shared job proves the same-run host boundary; reports do not independently
+fingerprint each host.
+
+| Phase                 | Case result         | Interpretation                                                |
+| --------------------- | ------------------- | ------------------------------------------------------------- |
+| Ordinary 1/6/16/32/64 | 4 passed / 1 failed | Case64 retained an early worker recovery failure              |
+| Parallel 1/6/16/32/64 | 4 passed / 1 failed | Case64 retained an early worker recovery failure              |
+| Slow 1/6/16/32/64     | 5 passed            | Accounting only; case64 had 12 completed / 52 unknown         |
+| Strict baseline 1/64  | 2 passed            | Both complete and drained, healthy worker, six-second cadence |
+| Real-hour steady      | 1 passed            | 463/463 measured originals; laboratory qualification only     |
+| Overload / recovery   | 1 failed            | 170/170 completed; one recovery offer was 1.033358 ms early   |
+
+Accounting PASS does not mean zero-loss. Ordinary32 and slow32 each retained
+11 completed, one failed-known and 20 unknown originals; parallel6 retained
+five completed and one unknown. Both failed-known rows are persisted terminal
+partial outcomes with a successful partial publication (`partial_coverage_published`):
+ordinary original12 has seven Native entries; slow original27 has one. Each has
+one publication and a fully drained preparation. Both record exit1 and one retained
+500 `ambiguous_outcome` followed by retained 503 `not_dispatched` refusals.
+The 16-entry HTTP cap is not a full history, and exact Action failure cause was
+not retained. These are correctly counted incomplete reviews, not successful
+cohorts; an additional production defect is not established by those records.
+Every original remains in the raw reports.
+The two burst64 failures each contain one returned `review_v2.recovery`
+Error with a cause before the first observed authorize. Their original message
+was not retained, so its historical cause is unknown; nearby later SQL
+serialization logs do not establish it.
+
+The single baseline completed in 20.707 s with seven model entries.
+Baseline64 completed all 64 originals, 64 publications and 448 model entries
+in 398.648 s, yielding μ = 0.1605426439255561 reviews/s.
+Both were healthy and fully drained with observed peak sessions/inFlight of
+1/1 and 3/3 respectively. The raw single/64 hashes are
+`98dccbfb95072a7e04b6a36174bef7c5c3902b6df0b141eced2b34c8fa5709f0` and
+`c365976e8f304f86fb04271ec51a78e54f8f06dadca630b20e30d9708e54be23`;
+both long-phase references match those exact bytes.
+
+Steady offered **463 measured originals over a full 3,600,000 ms hour**, after
+eight separate warm-ups, at 0.8μ = 7.706047 reviews/min.
+All 463 completed with 463 publications and 3,241 measured model entries;
+wall time including drain was 3,617,387.893 ms (06:09:45.644–07:10:03.032 UTC).
+Actual completion rate was 0.127992909/s against a floor of 0.127571873/s.
+First-model-to-publication p95 was 16.230 s against 23.711 s; Action-launch-to-
+publication p95 was 20.897 s against 30.076 s. Every offer was inside the hour,
+scheduling lag p95 was 0.586 ms against 400 ms, and worker, HTTP, protocol and
+relay-refusal failures were zero. Physical currents and Native residue were zero.
+This establishes `laboratorySustainedRateQualified: true`, while the unmeasured
+App-first metrics remain null and `planSteadyQualified`/`sustainedRateQualified`
+remain false.
+
+Overload/recovery completed all **97 + 73 measured originals**, 170 publications
+and 1,190 measured model entries, with eight warm-ups separate.
+Worker health, model accounting, latencies, scheduling-lag gates and physical
+drain passed. Backlog at recovery was eight and drained in 22,845.736 ms against
+149,892.991 ms allowance. Only `recoveryOffersWithinPhase` failed:
+original105 was offered at monotonic 378336.031955 ms, before its scheduled
+phase boundary 378337.065313 ms. The 1.033358 ms early wake-up of the one-shot
+fractional timer is retained as a failure, never changed to a historical PASS.
+
+### Continuation corrections awaiting new-source qualification
+
+The generator now waits for the same absolute monotonic target, rounding each
+positive timer wait upward and rechecking after waking. It uses that helper for
+arrivals, warm-up end and measured end. Rates, original counts, strict phase
+bounds, deadlines and drain/accounting remain unchanged; no tolerance was added.
+
+The workload fixture previously returned without awaiting its first maintenance
+pass. It now awaits exactly one observed pass before starting the background
+interval and returning the fixture, checking the original case deadline before
+and after settlement. Returned and thrown failures remain visible; the error
+latch is not cleared. There is no retry, renewed timeout or promise race.
+This is a verified readiness gap, not proof of the historical burst64 cause or
+a claim that every connection in the pool has been warmed. The exact pinned
+pg-pool connection-timeout message receives a finite diagnostic code, without
+exporting messages or adding a production retry predicate.
+
+The combined continuation passed **46 unique focused tests**: 11 scheduling,
+nine CLI/environment, ten fixture and 16 diagnostic cases. Lint and formatting
+passed. After replacing a new test-only ES2024 Promise API with an ordinary
+Promise, the same ten fixture cases passed again; they are not ten additional
+unique cases. The first four TS2550 errors remain recorded. The following
+inherited strict check of all eight changed files, their transitive imports and
+the actual Next ambient declaration passed on the unchanged ES2022 floor
+(2026-12-04 08:16:30–08:16:47 UTC). This is scoped static evidence, not the full
+owning-project compiler or a new load execution.
+
+The a07 main CI had 11 successful jobs, one expected skip and three failures:
+Source/Certification, Static Checks and the final Quality Gates all failed the
+same seven missing-`NODE_ENV` errors. Identity actual-host stopped at that
+tooling prerequisite before runtime; its native/evidence shards passed.
+The dedicated PG17 contract and all selected main runtime jobs passed.
+The `Partial<NodeJS.ProcessEnv>` correction above addresses the exact type
+contract. The timer and readiness changes additionally alter measured runtime
+inputs, so the earlier type-only input-equivalence receipt cannot qualify this
+combined patch. Fresh full CI, Identity actual-host, smoke and the complete
+capacity sequence remain required. Full capacity acceptance is **unqualified**.
+
 ## Conditional B decision and retained failures
 
 Current evidence does not isolate B's causal trigger. The exact38 CI baseline
@@ -191,6 +353,28 @@ every original outcome, downstream progress/headroom and absence of an earlier
 checkout/SQL/generator/host bound support it. That does not establish production
 capacity. Missing production traffic alone is not the reason to defer B; no queue
 has been added without the required causal evidence.
+
+The a07 overload provides finer observations but still does not isolate the
+trigger. Its 71 HTTP 503s comprise 66 inFlight and five ingress refusals, with no
+session or close-authority refusal. They recur from t=44.536 s to t=309.084 s;
+44 of 50 fully contained pressure intervals contain refusals, with mean inFlight
+5.534/6 (92.23%). Nine successive samples at six span 40.221 s between endpoints;
+sampling is not continuous-saturation proof. CPU reached 90.30% before the first
+503 but after the first peak at six, so neither relay-first nor host-first
+causality is established. Launch-to-first-Native delay had grown before the first
+503; DB pool wait is unmeasured. Small generator scheduling lag and sampled SQL
+lock-waiters do not establish absence of child execution or pool contention.
+Native p95 remained 2,001.958 ms and close ACK write p95 0.120 ms.
+
+All 97 overload originals completed across the four workspaces (25/24/24/24);
+backlog stayed at eight or nine and recovery drained it. Only eight HTTP failures
+preceded publication, affecting seven originals which all completed; the other
+63 followed already-successful publication. Endpoint was not retained, so no
+close/status attribution is inferred. Neither starvation nor absence of a need
+for B is proven. The audit keeps both `stageBTriggerEstablished` and
+`stageBUnnecessaryEstablished` false. Plan step5 permits completing A with
+explicit passed/unpassed criteria when the conditional trigger is not established;
+it does not authorize weakening qualification or ignoring a demonstrated trigger.
 
 The archives retain earlier negative bursts, SIGKILL interruptions, c917's deliberate
 SIGINT hour interruption, and the two earlier f675 correctness-verification attempts. The first f675 unit

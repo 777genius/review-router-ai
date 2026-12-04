@@ -96,6 +96,20 @@ export function createLoadSchedule(
   };
 }
 
+/** A timer can resolve before a fractional target. Keep the original monotonic
+ * deadline so an early wake cannot offer work in the preceding phase. */
+export async function waitForScheduledTime(
+  scheduledAt: number,
+  now: () => number,
+  wait: (delayMs: number) => Promise<unknown>,
+) {
+  let remaining = scheduledAt - now();
+  while (remaining > 0) {
+    await wait(Math.ceil(remaining));
+    remaining = scheduledAt - now();
+  }
+}
+
 /** A p95 lag bound can hide offers outside any phase. Completion/drain may
  * continue later; only actual offers must stay within the scheduled interval. */
 export function offersWithinPhase(

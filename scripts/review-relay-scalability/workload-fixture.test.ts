@@ -8,9 +8,45 @@ const mocks = vi.hoisted(() => ({
   nativeGateway: vi.fn(),
   reset: vi.fn(),
   action: vi.fn(),
+  run: vi.fn(),
   scopes: vi.fn(),
+  listen: vi.fn(),
+  maintenance: vi.fn<
+    () => Promise<{
+      failures: Array<{ phase: string; safeErrorSummary: string }>;
+    }>
+  >(),
 }));
-vi.mock("fastify", () => ({ default: () => ({ close: mocks.appClose }) }));
+vi.mock("fastify", () => ({
+  default: () => ({
+    close: mocks.appClose,
+    addHook: vi.fn(),
+    get: vi.fn(),
+    all: vi.fn(),
+    listen: mocks.listen,
+    server: { address: () => ({ port: 12345 }) },
+  }),
+}));
+vi.mock(
+  "../../packages/features/action-control-plane/src/v2/interface/index",
+  () => ({
+    registerReviewActionV2ProtocolInfoRoute: vi.fn(),
+    registerReviewEvidenceV2Routes: vi.fn(),
+    registerReviewExecutionV2Routes: vi.fn(),
+    registerReviewPublicationRequestV2Routes: vi.fn(),
+    registerReviewRunControlV2Routes: vi.fn(),
+    registerReviewSnapshotReadV2Routes: vi.fn(),
+  }),
+);
+vi.mock("../../apps/api/src/review-run-gateway-checkout", () => ({
+  registerReviewRunGatewayCheckoutRoute: vi.fn(),
+}));
+vi.mock("../../apps/api/src/review-run-gateway-relay", () => ({
+  registerReviewRunGatewayRelayRoutes: vi.fn(),
+}));
+vi.mock("../../apps/api/src/review-run-skills", () => ({
+  registerReviewRunSkillsRoute: vi.fn(),
+}));
 vi.mock("../../apps/api/src/test-support/gateway-paired-fixture", () => ({
   nativeGateway: mocks.nativeGateway,
 }));
@@ -20,7 +56,8 @@ vi.mock(
     resetReviewActionV2E2EDatabase: mocks.reset,
     createReviewActionV2E2EHarness: async () => ({
       close: mocks.fixtureClose,
-      runWorkerMaintenanceOnce: async () => ({ failures: [] }),
+      runWorkerMaintenanceOnce: mocks.maintenance,
+      routes: { runControl: {} },
     }),
   }),
 );
@@ -32,6 +69,14 @@ vi.mock("./scope-fixture", () => ({
 }));
 import { createWorkloadFixture, readSafeHttpFailure } from "./workload-fixture";
 
+function deferred<T>() {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  const promise = new Promise<T>((accept) => {
+    resolve = accept;
+  });
+  return { promise, resolve };
+}
+
 const networkFetch = globalThis.fetch;
 const options = {
   databaseUrl: "postgresql://127.0.0.1/review_router_relay_test",
@@ -42,16 +87,21 @@ const options = {
 };
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   vi.stubEnv("DATABASE_URL", options.databaseUrl);
   mocks.nativeGateway.mockResolvedValue({
     origin: "http://127.0.0.1:1",
     close: mocks.nativeClose,
   });
-  mocks.action.mockResolvedValue({ approved: {} });
+  mocks.action.mockResolvedValue({ approved: {}, run: mocks.run });
+  mocks.scopes.mockResolvedValue([]);
+  mocks.maintenance.mockResolvedValue({ failures: [] });
 });
 afterEach(() => {
   globalThis.fetch = networkFetch;
   vi.unstubAllEnvs();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe("workload fixture safety", () => {
@@ -106,6 +156,132 @@ describe("workload fixture safety", () => {
     await expect(
       access(mocks.action.mock.calls[0]![0] as string),
     ).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("withholds the fixture and background timer until one observed maintenance pass succeeds", async () => {
+    const entered = deferred<void>();
+    const pass = deferred<{ failures: [] }>();
+    mocks.maintenance.mockImplementationOnce(() => {
+      entered.resolve();
+      return pass.promise;
+    });
+    let returned = false;
+    const setup = createWorkloadFixture(options).then((fixture) => {
+      returned = true;
+      return fixture;
+    });
+    await entered.promise;
+    expect(mocks.listen).toHaveBeenCalledOnce();
+    expect(returned).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(mocks.run).not.toHaveBeenCalled();
+    pass.resolve({ failures: [] });
+    const fixture = await setup;
+    try {
+      expect(mocks.maintenance).toHaveBeenCalledOnce();
+      expect(fixture.workerDiagnostics.maintenancePasses).toBe(1);
+      expect(fixture.checkWorker).not.toThrow();
+      expect(vi.getTimerCount()).toBe(1);
+      expect(mocks.run).not.toHaveBeenCalled();
+    } finally {
+      await fixture.close();
+    }
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("fails setup on a returned readiness failure without retrying or starting Actions", async () => {
+    mocks.maintenance.mockResolvedValueOnce({
+      failures: [
+        { phase: "review_v2.recovery", safeErrorSummary: "unclassified" },
+      ],
+    });
+    await expect(createWorkloadFixture(options)).rejects.toThrow(
+      "load_worker_returned_failures",
+    );
+    expect(mocks.maintenance).toHaveBeenCalledOnce();
+    expect(mocks.run).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(mocks.appClose).toHaveBeenCalledOnce();
+    expect(mocks.fixtureClose).toHaveBeenCalledOnce();
+    expect(mocks.nativeClose).toHaveBeenCalledOnce();
+    expect(globalThis.fetch).toBe(networkFetch);
+    await expect(
+      access(mocks.action.mock.calls[0]![0] as string),
+    ).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("preserves a thrown readiness error and performs cleanup before rejecting setup", async () => {
+    const error = new Error("Connection terminated due to connection timeout");
+    mocks.maintenance.mockRejectedValueOnce(error);
+    await expect(createWorkloadFixture(options)).rejects.toBe(error);
+    expect(mocks.maintenance).toHaveBeenCalledOnce();
+    expect(mocks.run).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(mocks.fixtureClose).toHaveBeenCalledOnce();
+    expect(mocks.nativeClose).toHaveBeenCalledOnce();
+    expect(globalThis.fetch).toBe(networkFetch);
+  });
+
+  it("does not start readiness after the original case deadline", async () => {
+    vi.spyOn(performance, "now").mockReturnValue(100);
+    await expect(
+      createWorkloadFixture({ ...options, retryDeadlineAtMs: 100 }),
+    ).rejects.toThrow("load_worker_readiness_deadline_reached");
+    expect(mocks.maintenance).not.toHaveBeenCalled();
+    expect(mocks.run).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(mocks.fixtureClose).toHaveBeenCalledOnce();
+  });
+
+  it("charges readiness to the original deadline and awaits settlement before cleanup", async () => {
+    let now = 99;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const entered = deferred<void>();
+    const pass = deferred<{ failures: [] }>();
+    mocks.maintenance.mockImplementationOnce(() => {
+      entered.resolve();
+      return pass.promise;
+    });
+    const setup = createWorkloadFixture({
+      ...options,
+      retryDeadlineAtMs: 100,
+    });
+    await entered.promise;
+    now = 100;
+    expect(mocks.fixtureClose).not.toHaveBeenCalled();
+    pass.resolve({ failures: [] });
+    await expect(setup).rejects.toThrow(
+      "load_worker_readiness_deadline_reached",
+    );
+    expect(mocks.maintenance).toHaveBeenCalledOnce();
+    expect(mocks.run).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(mocks.fixtureClose).toHaveBeenCalledOnce();
+  });
+
+  it("never clears observed failures after a subsequent successful maintenance pass", async () => {
+    const fixture = await createWorkloadFixture(options);
+    try {
+      mocks.maintenance.mockResolvedValueOnce({
+        failures: [
+          { phase: "review_v2.recovery", safeErrorSummary: "unclassified" },
+        ],
+      });
+      await fixture.fixture.runWorkerMaintenanceOnce();
+      await fixture.fixture.runWorkerMaintenanceOnce();
+      expect(fixture.workerDiagnostics.maintenancePasses).toBe(3);
+      expect(fixture.workerDiagnostics.returnedFailureCount).toBe(1);
+      expect(fixture.workerDiagnostics.returnedFailures).toEqual([
+        {
+          phase: "review_v2.recovery",
+          code: "unclassified",
+          observedAtMs: expect.any(Number),
+        },
+      ]);
+      expect(fixture.checkWorker).toThrow("load_worker_returned_failures");
+    } finally {
+      await fixture.close();
+    }
   });
 
   it("accepts string and structured allowlisted errors without retaining bodies or unknown values", () => {

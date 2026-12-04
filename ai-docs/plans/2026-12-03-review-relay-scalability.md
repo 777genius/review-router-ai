@@ -73,11 +73,11 @@ arrival lag p95 7.985 ms и Native service p95 2008.591 ms. Из capacity-счё
 содержит 22 исходных JSON в capacity artifact `15805403700`; SHA256 ZIP —
 `0fd91ef02e0f4e1192118ae24812b4bc70a0a3052649900e51f9fb9d2875fbe6`.
 
-Следующий опыт заранее задаёт baseline cadence 6 s вместо невыдержанного 3 s.
-Это кандидат на здоровую опорную серию: прежние strict 1/64, полный drain и все
-assertions обязательны; одновременные burst не меняются. Новый PASS не докажет
-восстановление при 3 s. Удвоение консервативной measured rate само по себе также
-не гарантирует saturation: фактические pressure/backlog остаются измерениями.
+Для следующего опыта baseline cadence заранее изменён с невыдержанных 3 s на 6 s.
+Прежние strict 1/64, полный drain и все assertions сохранены; одновременные burst
+не менялись. Успешный шестисекундный baseline ниже не квалифицирует прежний
+трёхсекундный профиль. Удвоение консервативной measured rate само по себе также
+не доказывает saturation: фактические pressure/backlog остаются измерениями.
 
 В smoke и ordinary64 найден отдельный дефект тестового drain: его прежний
 пятисекундный бюджет прекращал ожидание раньше сохранённого snapshot retry.
@@ -90,7 +90,8 @@ case, общий для warm-up и final drain; production retry/deadlines не 
 Отдельно code review установил дефект классификации publication begin. Близкий
 по времени SQL rollback в CI не содержит связи с failed original и не доказывает
 историческую причину; новая регрессия проверяет сам подтверждённый путь кода.
-Capacity acceptance остаётся **unqualified**; обязательные gates ещё не завершены.
+Этот исторический результат остаётся отрицательным; последующие измерения и
+исправления имеют отдельные границы исходников.
 
 На clean `126be82064337b214b32df5b50a5da0c215e5e2e` завершены три выбранных
 publication PG17.12 cases (8 других не запускались) и ordinary Action 1/6 плюс
@@ -102,23 +103,134 @@ parallel 1. Все 8 originals завершены с 8 публикациями,
 нехватке диска до запуска БД/тестов; отдельное продолжение завершилось exit 0
 и штатным shutdown PG. Следующие fixture corrections имеют свою source boundary.
 
+Fixture corrections в a07 сохраняют абсолютные phase/case deadlines и raw reports:
+завершение прежнего Vitest callback предшествует следующему reset, host cadence не
+зависит от диагностических часов, workload time фиксируется до диагностического I/O,
+а steady/recovery offers проверяются внутри своих окон. Проверены 44 уникальных
+focused cases: 23 observation/schedule, 18 CLI/settlement и 3 controlled-overlap.
+Scoped strict/lint/format прошли; отдельный полный API compiler был SIGKILLed и
+сохранён как неуспешная попытка, без утверждения об установленной причине.
+
+На clean `a07f4811e4017c21cc93a8ae3554ee6ee58b2aea` отдельно прошёл actual-Vitest
+ordinary 1/6: 2 выбранных cases, 7 originals/публикаций, 49 model entries и 7 close
+ACK; все 25 source digests совпали с immutable Git blobs, PG17.12 остановлен штатно.
+Первый ignored audit ошибочно отверг формат PostgreSQL version: его false и launcher
+exit 1 сохранены. Vitest и PG stop завершились exit 0; исправленный readback проверил
+прежние raw hashes без повторного workload. Это reduced-delay functional proof.
+
+Hosted smoke в [run 47271379372](https://github.com/777genius/review-router-ai/actions/runs/47271379372)
+прошёл 434 regression cases в 18 файлах и оба ordinary 1/6 cases. Его фактический
+checkout — `c0b1837624f8250f748537ae43ad63eade8d3f68`; Git tree совпадает с a07,
+но SHA сохраняется исходным. На Node24.21.0 / PG17.10 / Vitest семь originals
+дали 7 публикаций, 49 model entries и 7 close ACK; worker/HTTP failures отсутствуют,
+физические holds освобождены. У одной работы записаны четыре completion attempts;
+все работы durably completed. Это functional smoke, не capacity baseline.
+
+В a07 общий tooling check и Identity actual-host остановились на семи TypeScript
+errors до actual-host runtime: ambient types Next требуют `NODE_ENV` в
+`NodeJS.ProcessEnv`, а тестовый helper принимает только overrides. Исправление
+параметра на `Partial<NodeJS.ProcessEnv>` сохраняет сборку полного child environment
+из `process.env`. Его 9/9 regression cases, lint и strict check с фактическим Next
+declaration прошли. Полный локальный tooling compiler завершился SIGKILL неизвестной
+причины и не является PASS. Pinned esbuild выдал побайтно одинаковый JavaScript:
+6 954 bytes, SHA256 `cfbd877ea86cdf236590aeb6149f1b685223940452598f2b5877a6664cce7817`.
+Свежий полный CI опубликованного исправления проверяется отдельно от измерения a07.
+
+На clean `a07f4811e4017c21cc93a8ae3554ee6ee58b2aea` [полная CI-серия](https://github.com/777genius/review-router-ai/actions/runs/47271379372)
+завершилась 4 декабря, 07:31:48 UTC: **16 selected cases PASS / 3 FAIL**.
+Сохранены все 26 JSON: 19 отчётов, 6 phase receipts и matrix summary.
+Все 1 425 сравнений 25 source digests в трёх snapshots каждого отчёта совпали
+с immutable a07 blobs. Один runner: 4 CPU / 15.61 GiB, Node24.21.0 / PG17.10,
+node-direct, actual heap limit 738 197 504 bytes; Action и лимиты 16/6 прежние.
+
+| Фаза a07                    | Результат       | Граница вывода                                                                                     |
+| --------------------------- | --------------- | -------------------------------------------------------------------------------------------------- |
+| Ordinary burst 1/6/16/32/64 | 4 PASS / 1 FAIL | На 64 — ранняя ошибка worker recovery; accounting PASS меньших ступеней сохраняет неполные cohorts |
+| Parallel burst 1/6/16/32/64 | 4 PASS / 1 FAIL | На 64 — ранняя ошибка worker recovery; completed count не подменяется числом предложенных работ    |
+| Slow burst 1/6/16/32/64     | 5 PASS          | Это accounting; на 64 только 12 completed / 52 unknown                                             |
+| Strict baseline 1/64        | 2 PASS          | 1/1 и 64/64 completed, healthy worker, полный drain; cadence 6 s                                   |
+| Steady                      | 1 PASS          | 463/463 measured originals за реальный час, только laboratory qualification                        |
+| Overload / recovery         | 1 FAIL          | Все 170 originals completed; один recovery offer на 1.033358 ms раньше границы                     |
+
+В ordinary32 и slow32 сохранены по 11 completed / 1 failed-known / 20 unknown;
+в parallel6 — 5 completed / 1 unknown. Эти исходы не становятся успешными
+ревью из-за PASS учёта. Оба failed-known — terminal partial с опубликованным
+частичным результатом (`partial_coverage_published`): ordinary original12 имеет
+7 Native entries, slow original27 — 1; у каждого одна публикация и полный drain.
+У обоих сохранён `ambiguous_outcome` 500 и последующие подтверждённые
+`not_dispatched` 503, но HTTP history ограничена 16 записями и точная причина
+Action failure отсутствует. Дополнительный production defect этим не доказан;
+это неполные ревью, а не успешный cohort. Raw reports сохраняют каждую работу.
+
+Baseline64 завершился за 398.648 s, measured μ = 0.160542644 reviews/s.
+Steady предъявил 463 работы за полный интервал 3 600 000 ms при 0.8μ
+(7.706047 reviews/min); wall с drain — 3 617 387.893 ms.
+Завершены все 463 работы с 463 публикациями и 3 241 measured model entries;
+8 warm-up учитываются отдельно. Completion rate 0.127992909/s выше floor
+0.127571873/s; launch→publication p95 20.897 s ниже matching limit 30.076 s.
+Все offers внутри часа, scheduling lag p95 0.586 ms, worker/HTTP/protocol
+failures и relay refusals — 0, physical holds освобождены. Это устанавливает
+`laboratorySustainedRateQualified: true`; App-first очередь и production
+provider capacity не измерены, `planSteadyQualified`/`sustainedRateQualified`
+остаются false.
+
+Overload сохранил 97 overload + 73 recovery originals, 170 публикаций и 1 190
+measured model entries; все завершены, worker healthy и полный drain.
+Backlog 8 в начале recovery ушёл за 22.846 s при allowance 149.893 s.
+Единственный неуспешный conjunct — `recoveryOffersWithinPhase`:
+первый recovery offer случился на 1.033358 ms раньше назначенного срока.
+Однократный fractional timer мог проснуться раньше; исправление повторно
+проверяет тот же absolute monotonic deadline после каждого положительного
+ожидания. Rates, число originals, фазовые границы и assertions не ослабляются.
+Исторический overload остаётся FAIL; новый исходный код требует нового опыта.
+
+В ordinary64 и parallel64 возвращена ровно одна ранняя ошибка
+`review_v2.recovery` до первого наблюдаемого authorize. Сохранённая форма —
+неклассифицированный Error с cause; исходное сообщение не записано, поэтому
+конкретная историческая причина не установлена. Поздние SQL rollbacks её
+не доказывают. Подтверждён разрыв readiness fixture: она возвращалась, не дождавшись
+первого maintenance pass. Исправление ожидает ровно один наблюдаемый проход до
+запуска worker interval и предъявления нагрузки, проверяя прежний case deadline
+до и после. Ошибки не очищаются, повтор/новый бюджет не добавляются.
+Точная строка connection timeout закреплённого pg-pool получает конечный
+диагностический code; это наблюдение, не разрешение SQL/workflow/model retry.
+
+Продолжение включает три regression cases абсолютного ожидания и readiness/error
+cases: **46 уникальных focused tests PASS**, lint/format PASS. После исправления
+тестового использования ES2024 API на стандартный Promise повторены 10 fixture
+cases; это те же случаи, не ещё десять уникальных. Scoped strict check всех
+8 изменённых файлов с настоящим Next declaration прошёл на неизменном ES2022
+floor; первый TS2550 результат сохранён. Это не полный owning-project check.
+a07 main CI и Identity actual-host завершились неуспешно на семи ошибках
+`NODE_ENV`; PG17 contract и остальные выбранные runtime jobs прошли.
+Свежие full CI, smoke и полная capacity-серия исправленного кода ещё обязательны.
+**Capacity acceptance остаётся unqualified.**
+
 Положительный direct-Action час может установить только
 `laboratorySustainedRateQualified`: полный интервал/cohort/drain, скорость и
 Action-launch→publication p95 ≤1.5× matching single baseline. App-first queue wait,
 post-admission end-to-end и production/provider quota/headroom не измерены;
 `sustainedRateQualified` и `planSteadyQualified` остаются false.
 
-**Причинный trigger B пока не изолирован.** CI показал среднюю занятость
-relay 88.98%, но launch→first Native растёт ещё до первого наблюдаемого 503. Работа
-авторизации/SQL внутри уже занятого relay slot и CPU дочерних Action не разделены
-в том отчёте; малый scheduling lag и число DB lock waiters этого не доказывают.
-Нужны реальные arrivals и продолжительное relay-first saturation/starvation при
-downstream progress/headroom без более раннего ограничителя checkout, SQL,
-генератора или host. Synthetic downstream может доказать инженерный trigger,
-но не production capacity. Отсутствие production-ряда само по себе не является
-основанием отложить B; следующая проверка уточняет именно причинную границу.
+**Причинный trigger B пока не изолирован.** Исторический CI38 дал среднюю
+занятость 88.98%, но не разделил работу SQL и CPU дочерних Action внутри relay
+slot. В a07 overload записан 71 HTTP 503: 66 inFlight и 5 ingress, без session
+или close-authority refusals. Отказы повторялись от t=44.536 s до t=309.084 s;
+средняя занятость полностью включённых pressure intervals — 5.534/6 (92.23%).
+Девять последовательных samples на 6 охватывают 40.221 s между endpoints,
+но не доказывают непрерывное насыщение. CPU уже достиг 90.30% до первого 503,
+однако после первого peak 6: ни relay-first, ни host-first причинность не
+установлена. DB pool wait не измерен; малый generator lag и lock-waiter count
+не заменяют это измерение. Все 97 overload originals завершены во всех четырёх
+workspace; 63 из 71 HTTP failures произошли уже после успешной публикации,
+endpoint в отчёте отсутствует. Ни starvation, ни отсутствие необходимости B
+этим не доказаны. `stageBTriggerEstablished` и `stageBUnnecessaryEstablished`
+оба false. По шагу 5 ниже A может завершиться с точными пройденными и
+непройденными критериями; отсутствие production-ряда само по себе не является
+основанием отложить доказанный инженерный trigger.
 
-[Отчёт и архивы](../deployments/2026-12-03-review-relay-scalability.md) сохраняют
+[Отчёт и архивы](../deployments/2026-12-03-review-relay-scalability.md), включая
+[отдельное продолжение 4 декабря](../deployments/evidence/2026-12-04-review-relay-scalability-continuation.json), сохраняют
 все прежние исходы, включая 83/1 unit timeout с неустановленной причиной и setup
 failure до PG tests. Поздний PASS не доказывает исправление исходного timeout.
 На snapshot e283 production proper занимал четыре файла, +452/−211 строк;

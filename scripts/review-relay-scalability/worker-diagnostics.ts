@@ -17,6 +17,7 @@ const phases = [
 const messages = [
   "load_worker_failed",
   "load_worker_returned_failures",
+  "load_worker_readiness_deadline_reached",
   "review_v2_e2e_worker_did_not_settle",
   "review_v2_e2e_worker_closed",
   "review_completion_advance_failed",
@@ -83,6 +84,7 @@ export type WorkerErrorSummary = {
     | (typeof messages)[number]
     | (typeof prismaCodes)[number]
     | "database_acquisition_timeout"
+    | "database_connection_timeout"
     | "transaction_write_conflict"
     | "unclassified";
   sqlState: "40001" | "40P01" | null;
@@ -119,6 +121,10 @@ export function summarizeWorkerError(error: unknown): WorkerErrorSummary {
     }
     if (isDatabaseAcquisitionTimeout(value))
       result.code = "database_acquisition_timeout";
+    // pg-pool emits this exact message when a new connection times out. Keep
+    // it distinct from queue acquisition; this observation never enables retry.
+    if (value.message === "Connection terminated due to connection timeout")
+      result.code = "database_connection_timeout";
     if (depth < 2 && value.cause instanceof Error)
       result.cause = summarize(value.cause, depth + 1);
     return result;

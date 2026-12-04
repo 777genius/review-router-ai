@@ -35,7 +35,10 @@ async function fixture() {
     batch,
     single,
     close: () => rm(root, { recursive: true, force: true }),
-    run: async (output: string, environment: NodeJS.ProcessEnv = {}) => {
+    run: async (
+      output: string,
+      environment: Partial<NodeJS.ProcessEnv> = {},
+    ) => {
       const env: NodeJS.ProcessEnv = { ...process.env };
       for (const name of Object.keys(env))
         if (name.startsWith("REVIEW_ROUTER_RELAY_")) delete env[name];
