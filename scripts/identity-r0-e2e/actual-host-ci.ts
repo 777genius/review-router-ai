@@ -494,15 +494,59 @@ try {
     );
     assert.equal(candidateManifest.name, "@agent-teams/identity-contracts");
     assert.equal(candidateManifest.version, "0.1.0");
+    // Install the exact verified candidate archive into an isolated package
+    // root first. Node resolves dependencies from the package's real path, not
+    // from the workspace symlink that points at it.
+    const candidateInstall = join(temporary, "identity-contracts-install");
+    await mkdir(candidateInstall, { recursive: true });
+    await phase(
+      "identity-contracts-candidate-install",
+      "npm",
+      [
+        "install",
+        "--prefix",
+        candidateInstall,
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund",
+        tarball,
+      ],
+      root,
+      180_000,
+    );
+    const installedPackage = join(
+      candidateInstall,
+      "node_modules/@agent-teams/identity-contracts",
+    );
+    const installedManifest = record(
+      JSON.parse(
+        await readFile(join(installedPackage, "package.json"), "utf8"),
+      ),
+    );
+    assert.equal(installedManifest.name, " @agent-teams/identity-contracts".trim());
+    assert.equal(installedManifest.version, "0.1.0");
+    const installedDependencies = record(installedManifest.dependencies);
+    assert.equal(installedDependencies["@bufbuild/protobuf"], "2.17.0");
+    const installedProtobuf = record(
+      JSON.parse(
+        await readFile(
+          join(candidateInstall, "node_modules/@bufbuild/protobuf/package.json"),
+          "utf8",
+        ),
+      ),
+    );
+    assert.equal(installedProtobuf.version, "2.17.0");
     const target = join(
       root,
       "packages/features/auth/node_modules/@agent-teams/identity-contracts",
     );
     // Always bind the workspace build to the exact source-built candidate
-    // tarball. A same-version registry install is not accepted as byte identity.
+    // tarball and its installed dependency graph. A same-version registry
+    // install is not accepted as byte identity.
     await rm(target, { recursive: true, force: true });
     await mkdir(dirname(target), { recursive: true });
-    await symlink(candidatePackage, target, "dir");
+    await symlink(installedPackage, target, "dir");
+    assert.equal(await realpath(target), await realpath(installedPackage));
     identityContractsLink = target;
     identityContractsResolution = {
       source: "local-test-candidate-tarball",
