@@ -256,3 +256,62 @@ gate or real GitHub production E2E.
 
 Production GitLab sign-in, new GitLab SCM integration, live clients/secrets,
 production migration, authentication switch and user adoption remain excluded.
+
+
+## R6: published contracts and production composition
+
+This is a delivery increment after the already-merged adoption implementation.
+It must not duplicate adoption, ownership history, lifecycle fences, SCM
+consent, or the actual-host qualification framework.
+
+### Dependency order
+
+1. Identity contracts source version 0.1.0 is prepared and merged in
+   [Identity #23](https://github.com/agent-teams-ai/identity/pull/23).
+   The operator must publish it through the existing OIDC release runbook and
+   provide the registry archive integrity and provenance receipt.
+2. Only after registry publication, pin the exact 0.1.0 registry package in
+   the auth feature's optional dependency and the existing R0 qualification
+   graph. Commit the registry integrity in both lockfiles. Remove the local
+   candidate tarball preparation from the consumer qualification path.
+3. Keep adapters under
+   `packages/features/auth/src/infrastructure/identity`, exported through
+   `@reviewrouter/features-auth/identity`. Do not maintain a second private
+   integration package.
+4. Build the explicit Web and worker production compositions from those
+   adapters. The checked-in default selectors remain native until an
+   operator-approved deployment revision selects the central modules.
+5. Reuse the existing R0 actual-host harness for compiled Web/worker,
+   adoption, lifecycle, closure, denial, expiry, restart, SCM fencing and
+   shutdown. Do not add another qualification framework or provider matrix.
+
+### Changed implementation boundaries
+
+- `packages/features/auth/package.json` and the root lockfile: optional
+  Identity contracts and transport dependencies, exact registry resolution.
+- `apps/web/src/auth/central-production-composition.ts`:
+  required HTTPS configuration, code/PKCE Identity client, separate status
+  credential, explicit existing GitHub adoption callback, authority close.
+- `apps/web/src/auth/central-auth-deployment.ts`:
+  explicit production selector and process shutdown ownership; not selected
+  by the default native deployment.
+- `apps/worker/src/worker-identity-production.ts`:
+  separate status and terminal credentials, TLS NATS delivery, closure
+  reconciliation, bounded shutdown and owned-adapter cleanup.
+- `apps/worker/src/worker-identity-central-deployment.ts`:
+  explicit production selector; not selected by the default native worker.
+- `scripts/identity-r0-e2e` and its existing workflow:
+  exercise the auth-owned adapter sources and bind production source custody.
+- `ai-docs/deployments/2026-12-04-shared-identity-adoption.md`:
+  operator configuration, package receipt, selector instructions, rollout
+  and rollback status.
+
+### Acceptance and non-goals
+
+Acceptance requires exact registry bytes and lock integrity, compiled Web and
+worker artifacts, actual-host execution of the existing scenarios, explicit
+credential separation, exact callback paths, TLS, adapter shutdown, and
+post-merge main verification. Native selectors remain unchanged in this code
+increment. No live clients, secrets, package publication, production migration,
+authentication switch, user adoption, GitLab production broker or SCM
+integration, or multi-process proof transfer is included.
