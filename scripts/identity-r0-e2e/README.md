@@ -86,8 +86,12 @@ The actual Web, lifecycle and closure hosts now use the adapters owned by
 feature export resolves to the exact reviewed source owner, and compiles the
 same adapter code used by the production Web/worker factories. The duplicate
 private `@reviewrouter/identity-integration` package has been removed. The
-native deployment selections remain unchanged. The local contract tarball is
-still TEST-only and does not establish publication or production activation.
+native deployment selections remain unchanged. The R0 actual-host job
+verifies the exact candidate archive SHA-512, installs that tarball and its
+declared dependencies into an isolated npm prefix, then links the installed
+package by its real path so Node resolves dependencies from the same package
+root. This source-built candidate remains TEST-only and does not establish
+registry publication or production activation.
 
 Three additional observations require the existing native owner proof, adoption
 without moving local assets, and a returning central login to that same owner.
