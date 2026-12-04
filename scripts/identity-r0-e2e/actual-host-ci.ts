@@ -9,6 +9,7 @@ import {
   readdir,
   realpath,
   rm,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -33,6 +34,10 @@ import { readActualWebReleaseRoleReceipt } from "./src/actual-web-prerequisites.
 import { disposableReleaseMigrationRoleCleanupSql } from "../self-hosted-e2e/disposable-release-role-fixture.mjs";
 
 const scope = actualHostScope(process.env.RR_R0_ACTUAL_HOST_SCOPE);
+const identityContractsIntegrity =
+  "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==";
+const identityContractsArchiveSha256 =
+  "8b0e129f6e72940930949031ddd85f00d8cc1284980b67031b748c597fcb421b";
 const execute = promisify(execFile);
 const root = await realpath(
   resolve(dirname(fileURLToPath(import.meta.url)), "../.."),
@@ -64,6 +69,10 @@ let failure: { stage: string; errorClass: string } | null = null;
 let reviewed: ReviewedSource | undefined;
 let authority: ReviewedSource | undefined;
 let nativeResult: Record<string, unknown> | undefined;
+let identityContractsLink: string | undefined;
+let identityContractsResolution:
+  | { readonly source: string; readonly version: string; readonly integrity: string }
+  | undefined;
 let lifecyclePostgres: Record<string, unknown> | undefined;
 let jointResult: Record<string, unknown> | undefined;
 let disposalEligible = false;
@@ -275,26 +284,61 @@ try {
   assert.equal(process.platform, "linux");
   reviewed = await snapshot(root, required("SOURCE_REVISION"));
   authority = await snapshot(producer, required("PRODUCER_REVISION"));
-  assert.equal(authority.commit, "94b7fa3db21c7ab87001ecfbc793f70d536747b1");
+  assert.equal(authority.commit, "6727046d621e409317a2a488fbe29d32684840a3");
   const listed = required("FIXTURE_PATHS").split("\n").filter(Boolean).sort();
   assert.equal(new Set(listed).size, listed.length);
+  const fixturePrefixes = [
+    "scripts/identity-r0-e2e/",
+    "integrations/identity/",
+  ];
+  const productionSources = new Set([
+    "pnpm-lock.yaml",
+    "packages/features/auth/package.json",
+    "packages/features/auth/tsconfig.json",
+    "packages/features/auth/tsconfig.build.json",
+    "packages/features/auth/src/central-session.ts",
+    "packages/features/auth/src/infrastructure/identity/closure.ts",
+    "packages/features/auth/src/infrastructure/identity/configuration.ts",
+    "packages/features/auth/src/infrastructure/identity/delivery.ts",
+    "packages/features/auth/src/infrastructure/identity/http.ts",
+    "packages/features/auth/src/infrastructure/identity/index.ts",
+    "packages/features/auth/src/infrastructure/identity/lifecycle.ts",
+    "packages/features/auth/src/infrastructure/identity/session.ts",
+    "packages/features/auth/src/infrastructure/identity/wire.ts",
+    "apps/web/next.config.ts",
+    "apps/web/src/auth/central-production-composition.ts",
+    "apps/web/src/auth/central-production-composition.test.ts",
+    "apps/web/src/auth/central-auth-deployment.ts",
+    "apps/worker/src/worker-identity-production.ts",
+    "apps/worker/src/worker-identity-production.test.ts",
+    "apps/worker/src/worker-identity-deployment.ts",
+    "apps/worker/src/worker-identity-central-deployment.ts",
+  ]);
   const nativePaths = new Set([
     "scripts/identity-r0-e2e/pnpm-lock.yaml",
     "scripts/identity-r0-e2e/next-env.d.ts",
     "scripts/identity-r0-e2e/tsconfig.tsbuildinfo",
   ]);
+  const fixtureListed = listed.filter((path) =>
+    fixturePrefixes.some((prefix) => path.startsWith(prefix)),
+  );
   assert.deepEqual(
     reviewed.files
       .filter(
         (file) =>
-          (file.path.startsWith("scripts/identity-r0-e2e/") ||
-            file.path.startsWith("integrations/identity/")) &&
+          fixturePrefixes.some((prefix) => file.path.startsWith(prefix)) &&
           !nativePaths.has(file.path),
       )
       .map((file) => file.path)
       .sort(),
-    listed,
+    fixtureListed,
   );
+  assert.deepEqual(
+    listed.filter((path) => !fixtureListed.includes(path)).sort(),
+    [...productionSources].sort(),
+  );
+  for (const path of productionSources)
+    assert.ok(reviewed.files.some((file) => file.path === path), path);
   await json(join(artifact, "source-before.json"), {
     consumer: reviewed,
     producer: authority,
@@ -387,6 +431,130 @@ try {
     root,
     900_000,
   );
+  {
+    const tarball = join(root, "tmp/identity-r0/identity-contracts.tgz");
+    const tarballMetadata = await lstat(tarball);
+    assert.ok(tarballMetadata.isFile() && !tarballMetadata.isSymbolicLink());
+    const tarballBytes = await readFile(tarball);
+    const actualIntegrity =
+      "sha512-" + createHash("sha512").update(tarballBytes).digest("base64");
+    assert.equal(sha256(tarballBytes), identityContractsArchiveSha256);
+    assert.equal(actualIntegrity, identityContractsIntegrity);
+    const consumerLock = await readFile(join(root, "pnpm-lock.yaml"), "utf8");
+    assert.ok(consumerLock.includes("integrity: " + identityContractsIntegrity));
+    const authPackage = record(
+      JSON.parse(
+        await readFile(join(root, "packages/features/auth/package.json"), "utf8"),
+      ),
+    );
+    assert.equal(
+      record(authPackage.optionalDependencies)["@agent-teams/identity-contracts"],
+      "0.1.0",
+    );
+    const provenance = record(
+      JSON.parse(
+        await readFile(
+          join(root, "tmp/identity-r0/contracts-provenance.json"),
+          "utf8",
+        ),
+      ),
+    );
+    assert.deepEqual(Object.keys(provenance).sort(), [
+      "identityCommit",
+      "operation",
+      "qualification",
+      "sha256",
+      "sourceInputs",
+    ]);
+    assert.equal(provenance.identityCommit, authority?.commit);
+    assert.equal(provenance.sha256, identityContractsArchiveSha256);
+    assert.equal(
+      provenance.operation,
+      "producer-declared-native-build-and-pnpm-pack",
+    );
+    assert.equal(
+      provenance.qualification,
+      "materialized-test-candidate-not-published-sdk",
+    );
+    assert.ok(Array.isArray(provenance.sourceInputs));
+    const extracted = join(temporary, "identity-contracts-candidate");
+    await mkdir(extracted, { recursive: true });
+    await phase(
+      "identity-contracts-candidate-extract",
+      "tar",
+      ["-xzf", tarball, "-C", extracted],
+      root,
+      30_000,
+    );
+    const candidatePackage = join(extracted, "package");
+    const candidateManifest = record(
+      JSON.parse(
+        await readFile(join(candidatePackage, "package.json"), "utf8"),
+      ),
+    );
+    assert.equal(candidateManifest.name, "@agent-teams/identity-contracts");
+    assert.equal(candidateManifest.version, "0.1.0");
+    // Install the exact verified candidate archive into an isolated package
+    // root first. Node resolves dependencies from the package's real path, not
+    // from the workspace symlink that points at it.
+    const candidateInstall = join(temporary, "identity-contracts-install");
+    await mkdir(candidateInstall, { recursive: true });
+    await phase(
+      "identity-contracts-candidate-install",
+      "npm",
+      [
+        "install",
+        "--prefix",
+        candidateInstall,
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund",
+        tarball,
+      ],
+      root,
+      180_000,
+    );
+    const installedPackage = join(
+      candidateInstall,
+      "node_modules/@agent-teams/identity-contracts",
+    );
+    const installedManifest = record(
+      JSON.parse(
+        await readFile(join(installedPackage, "package.json"), "utf8"),
+      ),
+    );
+    assert.equal(installedManifest.name, "@agent-teams/identity-contracts");
+    assert.equal(installedManifest.version, "0.1.0");
+    const installedDependencies = record(installedManifest.dependencies);
+    assert.equal(installedDependencies["@bufbuild/protobuf"], "2.17.0");
+    const installedProtobuf = record(
+      JSON.parse(
+        await readFile(
+          join(candidateInstall, "node_modules/@bufbuild/protobuf/package.json"),
+          "utf8",
+        ),
+      ),
+    );
+    assert.equal(installedProtobuf.version, "2.17.0");
+    const target = join(
+      root,
+      "packages/features/auth/node_modules/@agent-teams/identity-contracts",
+    );
+    // Always bind the workspace build to the exact source-built candidate
+    // tarball and its installed dependency graph. A same-version registry
+    // install is not accepted as byte identity.
+    await rm(target, { recursive: true, force: true });
+    await mkdir(dirname(target), { recursive: true });
+    await symlink(installedPackage, target, "dir");
+    assert.equal(await realpath(target), await realpath(installedPackage));
+    identityContractsLink = target;
+    identityContractsResolution = {
+      source: "local-test-candidate-tarball",
+      version: "0.1.0",
+      integrity:
+        identityContractsIntegrity,
+    };
+  }
   await phase(
     "accounts-reference-frozen-install",
     consumerPnpm,
@@ -792,6 +960,13 @@ try {
   } catch {
     failure ??= { stage: "database-disposal", errorClass: "Error" };
   }
+  if (identityContractsLink !== undefined) {
+    try {
+      await rm(identityContractsLink, { force: true });
+    } catch {
+      failure ??= { stage: "identity-contracts-link-cleanup", errorClass: "Error" };
+    }
+  }
 }
 await json(join(artifact, "database-census.json"), {
   passed: databasePassed,
@@ -821,6 +996,7 @@ await json(join(artifact, "native-results.json"), {
   actualHost: nativeResult ?? null,
   failure,
   ordinaryLifecyclePostgres: lifecyclePostgres ?? null,
+  identityContractsResolution: identityContractsResolution ?? null,
   gitlabProductPostgres: null,
   jointConsumers: jointResult ?? null,
   priorR3Qualification: "separate-needs-native-job",

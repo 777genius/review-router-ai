@@ -14,7 +14,7 @@ import {
   type CentralSessionFacts,
   type CentralSessionReservation,
   type CentralSessionUse,
-} from "@reviewrouter/features-auth/central-session";
+} from "../../central-session.ts";
 import {
   copyCredential,
   IdentityIntegrationFailure,

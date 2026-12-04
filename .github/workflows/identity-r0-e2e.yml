@@ -100,22 +100,34 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       SOURCE_REVISION: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
-      PRODUCER_REVISION: 94b7fa3db21c7ab87001ecfbc793f70d536747b1
+      PRODUCER_REVISION: 6727046d621e409317a2a488fbe29d32684840a3
       NEXT_TELEMETRY_DISABLED: "1"
       RR_R0_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5433/review_router_identity_r0_test
       RR_R0_IDENTITY_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/identity_test
       RR_R0_KEYCLOAK_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/keycloak_identity_r0_test
       FIXTURE_PATHS: |
         integrations/identity/README.md
-        integrations/identity/package.json
-        integrations/identity/src/closure.ts
-        integrations/identity/src/configuration.ts
-        integrations/identity/src/delivery.ts
-        integrations/identity/src/http.ts
-        integrations/identity/src/lifecycle.ts
-        integrations/identity/src/session.ts
-        integrations/identity/src/wire.ts
-        integrations/identity/tsconfig.json
+        pnpm-lock.yaml
+        packages/features/auth/package.json
+        packages/features/auth/tsconfig.json
+        packages/features/auth/tsconfig.build.json
+        packages/features/auth/src/central-session.ts
+        packages/features/auth/src/infrastructure/identity/closure.ts
+        packages/features/auth/src/infrastructure/identity/configuration.ts
+        packages/features/auth/src/infrastructure/identity/delivery.ts
+        packages/features/auth/src/infrastructure/identity/http.ts
+        packages/features/auth/src/infrastructure/identity/index.ts
+        packages/features/auth/src/infrastructure/identity/lifecycle.ts
+        packages/features/auth/src/infrastructure/identity/session.ts
+        packages/features/auth/src/infrastructure/identity/wire.ts
+        apps/web/next.config.ts
+        apps/web/src/auth/central-production-composition.ts
+        apps/web/src/auth/central-production-composition.test.ts
+        apps/web/src/auth/central-auth-deployment.ts
+        apps/worker/src/worker-identity-production.ts
+        apps/worker/src/worker-identity-production.test.ts
+        apps/worker/src/worker-identity-deployment.ts
+        apps/worker/src/worker-identity-central-deployment.ts
         scripts/identity-r0-e2e/README.md
         scripts/identity-r0-e2e/actual-host-ci.ts
         scripts/identity-r0-e2e/actual-web-diagnostics.test.ts
@@ -194,7 +206,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agent-teams-ai/identity
-          ref: 94b7fa3db21c7ab87001ecfbc793f70d536747b1
+          ref: 6727046d621e409317a2a488fbe29d32684840a3
           path: identity
           persist-credentials: false
       - name: Verify complete checked-in source custody and the fixture lock
@@ -240,16 +252,42 @@ jobs:
           consumer = snapshot(root, os.environ["SOURCE_REVISION"])
           authority = snapshot(producer, os.environ["PRODUCER_REVISION"])
           paths = os.environ["FIXTURE_PATHS"].splitlines()
-          assert len(paths) == len(set(paths)) == 71
-          assert all((path.startswith("scripts/identity-r0-e2e/") or path.startswith("integrations/identity/")) and ".." not in Path(path).parts for path in paths)
+          assert len(paths) == len(set(paths)) == 83
+          fixture_prefixes = ("scripts/identity-r0-e2e/", "integrations/identity/")
+          production_sources = {
+              "pnpm-lock.yaml",
+              "packages/features/auth/package.json",
+              "packages/features/auth/tsconfig.json",
+              "packages/features/auth/tsconfig.build.json",
+              "packages/features/auth/src/central-session.ts",
+              "packages/features/auth/src/infrastructure/identity/closure.ts",
+              "packages/features/auth/src/infrastructure/identity/configuration.ts",
+              "packages/features/auth/src/infrastructure/identity/delivery.ts",
+              "packages/features/auth/src/infrastructure/identity/http.ts",
+              "packages/features/auth/src/infrastructure/identity/index.ts",
+              "packages/features/auth/src/infrastructure/identity/lifecycle.ts",
+              "packages/features/auth/src/infrastructure/identity/session.ts",
+              "packages/features/auth/src/infrastructure/identity/wire.ts",
+              "apps/web/next.config.ts",
+              "apps/web/src/auth/central-production-composition.ts",
+              "apps/web/src/auth/central-production-composition.test.ts",
+              "apps/web/src/auth/central-auth-deployment.ts",
+              "apps/worker/src/worker-identity-production.ts",
+              "apps/worker/src/worker-identity-production.test.ts",
+              "apps/worker/src/worker-identity-deployment.ts",
+              "apps/worker/src/worker-identity-central-deployment.ts",
+          }
+          assert all((path.startswith(fixture_prefixes) or path in production_sources) and ".." not in Path(path).parts for path in paths)
           lock_path = "scripts/identity-r0-e2e/pnpm-lock.yaml"
           native_paths = {lock_path, "scripts/identity-r0-e2e/next-env.d.ts", "scripts/identity-r0-e2e/tsconfig.tsbuildinfo"}
           assert lock_path in consumer["files"] and consumer["files"][lock_path]["mode"] == "100644"
           assert 0 < consumer["files"][lock_path]["bytes"] <= 1_048_576
-          checked_fixture = {path for path in consumer["files"] if path.startswith(("scripts/identity-r0-e2e/", "integrations/identity/"))} - native_paths
-          assert checked_fixture == set(paths), "The checked-in fixture source inventory must be complete"
+          fixture_paths = {path for path in paths if path.startswith(fixture_prefixes)}
+          checked_fixture = {path for path in consumer["files"] if path.startswith(fixture_prefixes)} - native_paths
+          assert checked_fixture == fixture_paths, "The checked-in fixture source inventory must be complete"
           submitted = [{"path": path, **consumer["files"][path]} for path in sorted(paths)]
-          assert all(item["mode"] == "100644" and item["bytes"] <= 65_536 for item in submitted)
+          root_lock = "pnpm-lock.yaml"
+          assert all(item["mode"] == "100644" and item["bytes"] <= (1_048_576 if item["path"] == root_lock else 65_536) for item in submitted)
           reviewed = {
               "repository": "777genius/review-router-ai",
               "consumerCommit": consumer["commit"],
@@ -442,6 +480,36 @@ jobs:
               # The same strict fixture now includes actual Web/worker callers.
               # Resolve their declared workspace graph without weakening strict.
               phase("auth-workspace-install", [consumer_pnpm, "install", "--frozen-lockfile", "--ignore-scripts"], root, 900, environment=consumer_environment)
+              contracts_tarball = root / "tmp/identity-r0/identity-contracts.tgz"
+              contracts_candidate = root / "tmp/identity-r0/contracts-candidate"
+              contracts_candidate.mkdir(parents=True, exist_ok=True)
+              phase("identity-contracts-candidate-extract", ["tar", "-xzf", str(contracts_tarball), "-C", str(contracts_candidate)], root, 30)
+              contracts_package = contracts_candidate / "package"
+              contracts_manifest = json.loads((contracts_package / "package.json").read_bytes())
+              assert contracts_manifest["name"] == "@agent-teams/identity-contracts"
+              assert contracts_manifest["version"] == "0.1.0"
+              contracts_target = root / "packages/features/auth/node_modules/@agent-teams/identity-contracts"
+              contracts_target.parent.mkdir(parents=True, exist_ok=True)
+              try:
+                  installed_contracts = json.loads((contracts_target / "package.json").read_bytes())
+                  assert installed_contracts["name"] == "@agent-teams/identity-contracts"
+                  assert installed_contracts["version"] == "0.1.0"
+                  contracts_source = "workspace-installed-package"
+              except FileNotFoundError:
+                  if contracts_target.is_symlink():
+                      contracts_target.unlink()
+                  contracts_target.symlink_to(contracts_package, target_is_directory=True)
+                  contracts_source = "local-test-candidate-tarball"
+              contracts_resolution = {
+                  "source": contracts_source,
+                  "version": "0.1.0",
+                  "integrity": "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==",
+              }
+              (root / "tmp/identity-r0/identity-contract-resolution.json").write_text(
+                  json.dumps(contracts_resolution, sort_keys=True) + "\\n",
+                  encoding="utf-8",
+              )
+              results["identityContractsResolution"] = contracts_resolution
               phase("accounts-reference-frozen-install", [consumer_pnpm, "install", "--frozen-lockfile", "--ignore-scripts"], root / "scripts/accounts-reference-e2e", 600, environment=consumer_environment)
               phase("subscription-runtime-prepare", [consumer_pnpm, "subscription-runtime:prepare"], root, 600, environment=consumer_environment)
               phase("protocol-bootstrap", [consumer_pnpm, "protocol:bootstrap"], root, 180, environment=consumer_environment)
@@ -508,7 +576,6 @@ jobs:
                   if expected.startswith("file:"):
                       assert (name, expected) in {
                           ("@agent-teams/identity-contracts", "file:../../tmp/identity-r0/identity-contracts.tgz"),
-                          ("@reviewrouter/identity-integration", "file:../../integrations/identity"),
                       }
                       continue
                   actual = json.loads((fixture / "node_modules" / name / "package.json").read_bytes())
@@ -670,7 +737,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       SOURCE_REVISION: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
-      PRODUCER_REVISION: 94b7fa3db21c7ab87001ecfbc793f70d536747b1
+      PRODUCER_REVISION: 6727046d621e409317a2a488fbe29d32684840a3
       GETTOK_NATIVE_REVISION: fc6e7776331dfb071958668456aaf3aa6aebf3ff
       RR_R0_ACTUAL_HOST_SCOPE: ${{ inputs.actual-host-scope || 'identity' }}
       NEXT_TELEMETRY_DISABLED: "1"
@@ -679,15 +746,27 @@ jobs:
       RR_R0_KEYCLOAK_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/keycloak_identity_r0_test
       FIXTURE_PATHS: |
         integrations/identity/README.md
-        integrations/identity/package.json
-        integrations/identity/src/closure.ts
-        integrations/identity/src/configuration.ts
-        integrations/identity/src/delivery.ts
-        integrations/identity/src/http.ts
-        integrations/identity/src/lifecycle.ts
-        integrations/identity/src/session.ts
-        integrations/identity/src/wire.ts
-        integrations/identity/tsconfig.json
+        pnpm-lock.yaml
+        packages/features/auth/package.json
+        packages/features/auth/tsconfig.json
+        packages/features/auth/tsconfig.build.json
+        packages/features/auth/src/central-session.ts
+        packages/features/auth/src/infrastructure/identity/closure.ts
+        packages/features/auth/src/infrastructure/identity/configuration.ts
+        packages/features/auth/src/infrastructure/identity/delivery.ts
+        packages/features/auth/src/infrastructure/identity/http.ts
+        packages/features/auth/src/infrastructure/identity/index.ts
+        packages/features/auth/src/infrastructure/identity/lifecycle.ts
+        packages/features/auth/src/infrastructure/identity/session.ts
+        packages/features/auth/src/infrastructure/identity/wire.ts
+        apps/web/next.config.ts
+        apps/web/src/auth/central-production-composition.ts
+        apps/web/src/auth/central-production-composition.test.ts
+        apps/web/src/auth/central-auth-deployment.ts
+        apps/worker/src/worker-identity-production.ts
+        apps/worker/src/worker-identity-production.test.ts
+        apps/worker/src/worker-identity-deployment.ts
+        apps/worker/src/worker-identity-central-deployment.ts
         scripts/identity-r0-e2e/README.md
         scripts/identity-r0-e2e/actual-host-ci.ts
         scripts/identity-r0-e2e/actual-web-diagnostics.test.ts
@@ -767,7 +846,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agent-teams-ai/identity
-          ref: 94b7fa3db21c7ab87001ecfbc793f70d536747b1
+          ref: 6727046d621e409317a2a488fbe29d32684840a3
           path: identity
           persist-credentials: false
       - name: Check out the exact canonical GetTok joint TEST source

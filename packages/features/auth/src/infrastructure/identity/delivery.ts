@@ -18,7 +18,7 @@ import {
   copyCentralLifecycleScope,
   type CentralLifecycleDelivery,
   type CentralLifecycleDeliveryPort,
-} from "@reviewrouter/features-auth/central-session";
+} from "../../central-session.ts";
 import {
   IdentityIntegrationFailure,
   requireConfiguration,

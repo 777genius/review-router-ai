@@ -6,7 +6,7 @@ Its current R2 extension consumes auth-owned Prisma persistence through public
 package exports. Production providers, cookies, principal and login defaults
 remain unchanged. It uses the public NextAuth 4.24.15 API,
 the existing Next 16.4.6 runtime, real Keycloak, real PostgreSQL and reviewed
-Identity candidate `94b7fa3db21c7ab87001ecfbc793f70d536747b1`.
+Identity candidate `6727046d621e409317a2a488fbe29d32684840a3`.
 The owning native build/pack, full auth and fixture strict checks, targeted lint
 for thirteen TypeScript files and matching fixture-lock generation passed on
 consumer `25d62051` in
@@ -80,18 +80,20 @@ original source scope.
 
 ## Shared adapter and legacy adoption increment — 2026-12-04
 
-The actual Web, lifecycle and closure hosts now construct the checked-in optional
-[`integrations/identity`](../../integrations/identity/README.md) source package.
-Its installed bytes are verified before strict checks and runtime execution;
-the native default dependency graph remains separate. This source distribution
-requires the owning Next/worker compilation and the exact private contract
-candidate. It does not establish publication or production activation.
+The actual Web, lifecycle and closure hosts now use the adapters owned by
+`packages/features/auth/src/infrastructure/identity`, exported through
+`@reviewrouter/features-auth/identity`. The R0 fixture verifies that public
+feature export resolves to the exact reviewed source owner, and compiles the
+same adapter code used by the production Web/worker factories. The duplicate
+private `@reviewrouter/identity-integration` package has been removed. The
+native deployment selections remain unchanged. The local contract tarball is
+still TEST-only and does not establish publication or production activation.
 
 Three additional observations require the existing native owner proof, adoption
 without moving local assets, and a returning central login to that same owner.
 All 30 actual-host observations, six social broker cases and the existing joint
 SSO runs remain required. This increment uses producer
-`94b7fa3db21c7ab87001ecfbc793f70d536747b1` and joint consumer GetTok
+`6727046d621e409317a2a488fbe29d32684840a3` and joint consumer GetTok
 `fc6e7776331dfb071958668456aaf3aa6aebf3ff` (Git tree
 `7f29dded283f989307e2d9420a3b62dc039c081c`); historical receipts below retain their
 original revisions. Complete native/browser execution is recorded only by the
@@ -109,6 +111,11 @@ fixture profiles, using the same built applications after the ordinary run.
 Each broker run requires one authorization, token exchange and profile read
 for both real applications, local logout isolation and lifecycle denial.
 Both applications must send the selected broker hint on their shortcut.
+
+This section records historical controlled TEST-provider coverage only. It is
+not a production GitLab enablement. The current ReviewRouter increment preserves
+native GitLab behavior and provider ports but excludes production GitLab broker
+registration, GitLab SCM integration, and GitLab-only account adoption.
 
 The GitHub and Google joint profiles import one already email-verified Keycloak
 account with an explicit federated binding to the controlled provider's stable

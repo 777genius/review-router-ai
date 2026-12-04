@@ -1,11 +1,8 @@
 # Shared Identity: bounded ReviewRouter integration
 
-Status: source implemented in [PR #1057](https://github.com/777genius/review-router-ai/pull/1057);
-exact-head checks and host qualification are recorded there. Production
-activation is not authorized.
+Status: adoption foundation implemented in [PR #1057](https://github.com/777genius/review-router-ai/pull/1057); R6 production composition is in [Draft PR #1059](https://github.com/777genius/review-router-ai/pull/1059). Exact-head checks and actual-host qualification for the R6 consumer remain pending. Production activation is not authorized.
 
-Source review: ReviewRouter `e44b4c6293b66024ad805fc7681c5c59553b954b`,
-Identity `94b7fa3db21c7ab87001ecfbc793f70d536747b1`.
+Source review: historical ReviewRouter foundation `e44b4c6293b66024ad805fc7681c5c59553b954b`; supported Identity contracts merge `6727046d621e409317a2a488fbe29d32684840a3`; current R6 consumer work is tracked in Draft PR #1059.
 This delta plan refines the [owner's gist](https://gist.github.com/777genius/2a9b9f1208ddcbfd77913d0a42dc1c82)
 and the [existing integration plan](2026-11-26-unified-identity-and-scm-connections.md).
 It does not replace the accepted identity, lifecycle or product ownership rules.
@@ -235,3 +232,89 @@ harness was added.
 Required CI on the final PR head and the compiled actual-host acceptance run
 are recorded separately in the PR. Local source qualification does not establish
 either of those results or authorize production activation.
+
+
+## R6 implementation outcome
+
+The R6 consumer continuation moves the transport adapters behind the existing
+auth feature boundary at
+`packages/features/auth/src/infrastructure/identity`; the former private
+`integrations/identity` runtime package is not retained. Production Web and
+worker construction use the existing central session, lifecycle, closure and
+SCM-consent ports. Native deployment selection remains unchanged until the
+operator completes package publication, exact shipping-artifact qualification
+and staging acceptance.
+
+Identity contracts PR #23 is merged at
+`6727046d621e409317a2a488fbe29d32684840a3` with source package version
+`0.1.0`. The candidate build passed its packed-consumer smoke, but no npm
+registry integrity/provenance or publication is claimed. ReviewRouter PR #1059
+must remain unmerged until the operator-published package is verified and the
+consumer lockfile records the actual registry integrity. The R0 controlled host
+may qualify source behavior; it cannot substitute for the published-artifact
+gate or real GitHub production E2E.
+
+Production GitLab sign-in, new GitLab SCM integration, live clients/secrets,
+production migration, authentication switch and user adoption remain excluded.
+
+
+## R6: published contracts and production composition
+
+This is a delivery increment after the already-merged adoption implementation.
+It must not duplicate adoption, ownership history, lifecycle fences, SCM
+consent, or the actual-host qualification framework.
+
+### Dependency order
+
+1. Identity package preparation [#21](https://github.com/agent-teams-ai/identity/pull/21)
+   is merged. The one-time `0.0.0` bootstrap must happen before the supported
+   version bump. The prematurely merged [#23](https://github.com/agent-teams-ai/identity/pull/23)
+   is being corrected by [#24](https://github.com/agent-teams-ai/identity/pull/24).
+   After bootstrap and Trusted Publishing setup, prepare/merge the separate
+   `0.1.0` version/changelog PR, then require the registry integrity and
+   provenance receipt before consumer adoption.
+2. Only after registry publication, pin the exact 0.1.0 registry package in
+   the auth feature's optional dependency and the existing R0 qualification
+   graph. Commit the registry integrity in both lockfiles. Remove the local
+   candidate tarball preparation from the consumer qualification path.
+3. Keep adapters under
+   `packages/features/auth/src/infrastructure/identity`, exported through
+   `@reviewrouter/features-auth/identity`. Do not maintain a second private
+   integration package.
+4. Build the explicit Web and worker production compositions from those
+   adapters. The checked-in default selectors remain native until an
+   operator-approved deployment revision selects the central modules.
+5. Reuse the existing R0 actual-host harness for compiled Web/worker,
+   adoption, lifecycle, closure, denial, expiry, restart, SCM fencing and
+   shutdown. Do not add another qualification framework or provider matrix.
+
+### Changed implementation boundaries
+
+- `packages/features/auth/package.json` and the root lockfile: optional
+  Identity contracts and transport dependencies, exact registry resolution.
+- `apps/web/src/auth/central-production-composition.ts`:
+  required HTTPS configuration, code/PKCE Identity client, separate status
+  credential, explicit existing GitHub adoption callback, authority close.
+- `apps/web/src/auth/central-auth-deployment.ts`:
+  explicit production selector and process shutdown ownership; not selected
+  by the default native deployment.
+- `apps/worker/src/worker-identity-production.ts`:
+  separate status and terminal credentials, TLS NATS delivery, closure
+  reconciliation, bounded shutdown and owned-adapter cleanup.
+- `apps/worker/src/worker-identity-central-deployment.ts`:
+  explicit production selector; not selected by the default native worker.
+- `scripts/identity-r0-e2e` and its existing workflow:
+  exercise the auth-owned adapter sources and bind production source custody.
+- `ai-docs/deployments/2026-12-04-shared-identity-adoption.md`:
+  operator configuration, package receipt, selector instructions, rollout
+  and rollback status.
+
+### Acceptance and non-goals
+
+Acceptance requires exact registry bytes and lock integrity, compiled Web and
+worker artifacts, actual-host execution of the existing scenarios, explicit
+credential separation, exact callback paths, TLS, adapter shutdown, and
+post-merge main verification. Native selectors remain unchanged in this code
+increment. No live clients, secrets, package publication, production migration,
+authentication switch, user adoption, GitLab production broker or SCM
+integration, or multi-process proof transfer is included.

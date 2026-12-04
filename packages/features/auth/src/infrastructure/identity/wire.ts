@@ -11,7 +11,7 @@ import {
   copyCentralLifecycleEvent,
   copyCentralLifecycleStatus,
   type CentralClosureReference,
-} from "@reviewrouter/features-auth/central-session";
+} from "../../central-session.ts";
 import {
   IdentityIntegrationFailure,
   type IdentityScope,

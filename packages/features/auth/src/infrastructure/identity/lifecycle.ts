@@ -4,7 +4,7 @@ import {
   type CentralAccountReference,
   type CentralLifecycleAuthorityPort,
   type CentralLifecycleObservation,
-} from "@reviewrouter/features-auth/central-session";
+} from "../../central-session.ts";
 import {
   copyCredential,
   IdentityIntegrationFailure,

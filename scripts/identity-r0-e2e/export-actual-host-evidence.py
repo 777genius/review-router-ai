@@ -68,9 +68,11 @@ MAX_CARRIER_BYTES_PER_SHARD = 1900000
 ARCHIVE_LIMIT = 75497472
 SOURCE_FILE_LIMIT = 8192
 EXPORTER_PATH = "scripts/identity-r0-e2e/export-actual-host-evidence.py"
-PRODUCER_REVISION = "94b7fa3db21c7ab87001ecfbc793f70d536747b1"
-PRODUCER_TREE = "cdbc0f4fb71b60709d4b7dbc4db1786b4fe16db8"
-PRODUCER_COUNT = 218
+PRODUCER_REVISION = "6727046d621e409317a2a488fbe29d32684840a3"
+PRODUCER_TREE = "4710175c01aaac278f88660d367fbb7e71d3ce89"
+PRODUCER_COUNT = 224
+IDENTITY_CONTRACTS_VERSION = "0.1.0"
+IDENTITY_CONTRACTS_INTEGRITY = "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA=="
 GETTOK_REVISION = "fc6e7776331dfb071958668456aaf3aa6aebf3ff"
 GETTOK_TREE = "7f29dded283f989307e2d9420a3b62dc039c081c"
 GETTOK_FILE_LIMIT = 12000
@@ -504,6 +506,13 @@ def validate_diagnostics(files, manifest):
          and result.get("identityCommit") in {None, PRODUCER_REVISION}, "result-source-binding")
     need(type(result.get("fullSourceCustody")) is bool
          and type(result.get("databaseDisposal")) is bool, "result-custody-booleans")
+    if REPOSITORY == "777genius/review-router-ai" and OWNER_OUTCOME == "success":
+        candidate = result.get("identityContractsResolution")
+        need(candidate == {
+            "source": "local-test-candidate-tarball",
+            "version": IDENTITY_CONTRACTS_VERSION,
+            "integrity": IDENTITY_CONTRACTS_INTEGRITY,
+        }, "identity-candidate-integrity-binding")
     scope = os.environ.get("RR_EXPORT_ACTUAL_HOST_SCOPE", "identity")
     need(scope == "identity"
          and result.get("actualHostScope") == scope, "actual-host-scope-binding")

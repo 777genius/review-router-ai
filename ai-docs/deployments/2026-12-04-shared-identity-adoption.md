@@ -2,10 +2,10 @@
 
 - Task ID: `2026-12-04-shared-identity-adoption`.
 - Goal: explicitly connect an existing GitHub ReviewRouter owner to shared Identity while preserving local users, workspaces, memberships, roles and SCM grants.
-- Affected targets: Web auth, existing lifecycle worker, PostgreSQL, optional Identity integration packaging and the derived conflict-runtime artifact.
-- Implementation: [PR #1057](https://github.com/777genius/review-router-ai/pull/1057); select its final reviewed head with successful required checks.
-- Initial implementation reference: `2f9285aa8cf04988dcb1bcff936c065067d89391`; later review corrections remain part of the final PR head to qualify.
-- Source review: ReviewRouter `e44b4c6293b66024ad805fc7681c5c59553b954b`, Identity `94b7fa3db21c7ab87001ecfbc793f70d536747b1`. These are inspected inputs, not an installed release.
+- Affected targets: Web auth, existing lifecycle worker, PostgreSQL, auth-owned Identity transport adapters, optional exact-version contracts dependency and the existing derived conflict-runtime artifact.
+- Implementation foundation: [ReviewRouter #1057](https://github.com/777genius/review-router-ai/pull/1057) contains adoption and ownership safeguards. R6 consumer composition is in [Draft ReviewRouter #1059](https://github.com/777genius/review-router-ai/pull/1059), exact current head `d83805eeeecb0832d779400dc30c4beb5f590e38`; it is not merged or deployed.
+- Initial implementation reference: `2f9285aa8cf04988dcb1bcff936c065067d89391`; later review corrections remain part of #1057's final head.
+- Source review: historical ReviewRouter foundation `e44b4c6293b66024ad805fc7681c5c59553b954b`; supported Identity contracts source merge `6727046d621e409317a2a488fbe29d32684840a3`; R6 consumer candidate `d83805eeeecb0832d779400dc30c4beb5f590e38`. The Identity source merge is not proof of npm publication.
 - Dependencies: existing [Identity plan](../plans/2026-11-26-unified-identity-and-scm-connections.md), [R2 persistence](2026-11-28-identity-r2-persistence.md) and [actual Web composition](2026-11-29-identity-actual-web-composition.md).
 - Last updated: `2026-12-04`.
 
@@ -38,12 +38,17 @@ source-sync workflow and the matching artifact on public `main`; record those
 source publication results in the PR. Stable `v1`/`workflow-v1` promotion follows
 the separate release process and does not activate central Web authentication.
 
-The optional [integration source](../../integrations/identity/README.md) uses the
-public Identity contracts. Its qualification graph uses an exact, genuinely built
-private candidate. Its source exports require the owning Web/worker build.
-Before activation, qualify an immutable published contract, pin the deployment
-dependency graph and verify the compiled artifacts. This candidate is not a
-published SDK or production packaging result.
+The shared transport adapters are now owned by
+`packages/features/auth/src/infrastructure/identity` and exported through
+`@reviewrouter/features-auth/identity`; `integrations/identity/README.md` documents
+the ownership boundary but is not an installable runtime package. The auth
+feature declares the supported contracts as an optional exact `0.1.0`
+dependency. Identity PR #23 is merged, and its candidate archive passed the
+packed consumer smoke, but the package has not been published. Before activation,
+the operator must publish it through the existing Trusted Publishing process,
+verify registry bytes/integrity/provenance, and then qualify the consumer against
+the registry artifact and exact compiled Web/worker outputs. Candidate archive
+integrity is not represented as registry integrity.
 
 The operator supplies the canonical HTTPS origin, exact issuer, consumer,
 authority/incarnation and accepted policy. Keep these clients separate:
@@ -126,3 +131,161 @@ procedure and record the impact.
 | Time (UTC)   | Environment          | Operator   | Actual version / image | Observed result                                          | Next action                                                                        |
 | ------------ | -------------------- | ---------- | ---------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | Not executed | staging / production | Unassigned | Not verified           | Source implementation and controlled qualification only. | Complete publication, policy/client acceptance and existing rollout prerequisites. |
+
+
+## Production operator configuration contract (R6)
+
+The following names are the production composition inputs. They are deliberately
+separate from every `RR_R0_*` / `RR_R5_*` fixture input. The checked-in
+deployment remains native until publication and R6 qualification are accepted;
+this table does not authorize a live selection.
+
+### Web process
+
+| Input | Purpose / validation |
+| --- | --- |
+| `NEXTAUTH_URL` | Canonical public HTTPS ReviewRouter origin; no path, credentials, query or fragment |
+| `AUTH_SECRET` | Existing NextAuth secret, at least 32 characters; never log |
+| `IDENTITY_ENDPOINT` | Canonical HTTPS Identity API endpoint; no URL credentials, query or fragment |
+| `IDENTITY_ISSUER` | Exact HTTPS OIDC issuer; path identifies the realm, no trailing slash |
+| `IDENTITY_AUTHORITY_ID` | Exact registered authority identifier |
+| `IDENTITY_AUTHORITY_INCARNATION` | Exact registered authority incarnation; never infer from endpoint |
+| `IDENTITY_CONSUMER_ID` | Must be `reviewrouter` |
+| `IDENTITY_ACCEPTED_POLICY_ID` | Exact accepted consumer policy from the Identity registry |
+| `IDENTITY_WEB_CLIENT_ID` / `IDENTITY_WEB_CLIENT_SECRET` | Human BFF client; code flow, PKCE S256, scope `openid profile identity.resolve:self` |
+| `IDENTITY_WEB_STATUS_CLIENT_ID` / `IDENTITY_WEB_STATUS_CLIENT_SECRET` | Separate Web workload client, only `identity.status:read`; distinct from the human BFF client |
+| `IDENTITY_GITHUB_BROKER_HINT` | Exact registered Identity broker hint; required to expose the GitHub sign-in choice |
+| `IDENTITY_GOOGLE_BROKER_HINT` | Optional exact registered Google broker hint; no GitLab broker is selected in this increment |
+| `IDENTITY_SESSION_COOKIE` | Secure host-only cookie name; use the approved `__Host-` name |
+| `IDENTITY_SESSION_MAX_AGE_SECONDS` | Local session ceiling; may shorten, never extend the source proof |
+| `IDENTITY_REQUEST_TIMEOUT_MS` | Bounded Identity HTTP timeout, 1–10,000 ms |
+| `IDENTITY_MAXIMUM_STATUS_AGE_MS` | Status freshness ceiling, 1–60,000 ms |
+| `IDENTITY_CLOCK_UNCERTAINTY_MS` | Non-negative clock uncertainty, strictly below maximum status age |
+| `IDENTITY_LOCAL_SESSION_MAX_AGE_MS` | Local session ceiling in milliseconds |
+| `IDENTITY_MAXIMUM_LIVE_SESSIONS` | Bounded process-owned proof capacity, at most 10,000 |
+| `IDENTITY_ADOPTION_INTENT_MAX_AGE_SECONDS` | Operator-approved browser intent lifetime, 1–300 seconds |
+| `IDENTITY_ADOPTION_NATIVE_PROOF_MAX_AGE_SECONDS` | Operator-approved native GitHub proof lifetime, 1–120 seconds and no greater than intent lifetime |
+| `GITHUB_APP_CLIENT_ID` / `GITHUB_APP_CLIENT_SECRET` / `GITHUB_APP_SLUG` | Existing GitHub App OAuth credentials and exact registered slug for direct adoption proof only; no App installation or permission change |
+
+The central human callback is exactly
+`/api/auth/callback/identity`. The existing native GitHub adoption callback is
+exactly `/api/auth/callback/github`. The latter proves control of the historical
+ReviewRouter GitHub owner; it does not persist a provider token or create an SCM
+connection. The human callback uses the Identity broker and never substitutes
+email matching for owner adoption.
+
+### Worker process
+
+| Input | Purpose / validation |
+| --- | --- |
+| `IDENTITY_ENDPOINT`, `IDENTITY_ISSUER`, `IDENTITY_AUTHORITY_ID`, `IDENTITY_AUTHORITY_INCARNATION`, `IDENTITY_CONSUMER_ID` | Same exact registered authority scope as Web |
+| `IDENTITY_REQUEST_TIMEOUT_MS`, `IDENTITY_MAXIMUM_STATUS_AGE_MS`, `IDENTITY_CLOCK_UNCERTAINTY_MS` | Same bounded transport and evidence policy |
+| `IDENTITY_WORKER_STATUS_CLIENT_ID` / `IDENTITY_WORKER_STATUS_CLIENT_SECRET` | Worker-only workload credential, only `identity.status:read`; distinct from Web status and human clients |
+| `IDENTITY_TERMINAL_CLIENT_ID` / `IDENTITY_TERMINAL_CLIENT_SECRET` | Separate terminal workload credential, only `identity.closure:participate`; distinct client ID and secret from status |
+| `IDENTITY_LIFECYCLE_NATS_URL` | TLS NATS endpoint (`tls://`); certificate verification is mandatory |
+| `IDENTITY_LIFECYCLE_NATS_USER` / `IDENTITY_LIFECYCLE_NATS_PASSWORD` | Dedicated recipient-scoped delivery credentials |
+| `IDENTITY_LIFECYCLE_NATS_STREAM` / `IDENTITY_LIFECYCLE_NATS_DURABLE` | Pre-provisioned stream and durable; ReviewRouter does not create or mutate broker resources |
+
+The lifecycle consumer validates the existing stream/durable policy and consumes
+only `identity.lifecycle.v1.reviewrouter`. The worker does not provision NATS
+resources. Web status, worker status, terminal closure and NATS credentials are
+separate from the human BFF credentials. Keep all secrets in the existing
+environment secret manager; never place values in source, CI artifacts or PRs.
+
+### Selection and validation order
+
+1. Publish and verify the supported Identity contracts release and its registry
+   integrity/provenance.
+2. Build Web and worker from the exact R6 dependency lock; verify that the
+   compiled output contains no fixture materialization or `RR_R0_*` references.
+3. Reconcile the exact authority/incarnation, consumer, accepted policy, broker
+   hint, callbacks, scopes, TLS and credentials with the Identity operator.
+4. Verify the one-owning-Web-process topology before selecting the reviewed
+   central composition. Split-request multi-instance proof continuity remains
+   unqualified.
+5. The reviewed source selection is deliberately explicit and has no runtime flag:
+   `apps/web/src/auth/auth-deployment.ts` re-exports
+   `webAuth` from `./central-auth-deployment` instead of constructing
+   `createNativeWebAuth(authOptions)`; `apps/worker/src/worker.ts` imports
+   `createWorkerIdentityLifecycle` from
+   `./worker-identity-central-deployment` instead of
+   `./worker-identity-deployment`. Keep the native modules unchanged for
+   never-bound/rollback compatibility and deploy only the reviewed central
+   selection after all gates pass.
+6. Only then run staging migration `000174_central_owner_adoption` through the
+   existing migration process and perform the staging acceptance checklist.
+7. Production remains a separate operator decision after staging evidence.
+   This code task does not create clients, secrets, npm tokens or registry
+   entries and does not select production authentication.
+
+## Future GitLab increment (explicitly excluded)
+
+Preserve existing GitLab provider ports and broker-hint support, but do not enable
+production GitLab sign-in or add GitLab SCM behavior in this increment. A later
+increment must separately qualify GitLab broker registration, real provider
+E2E, provider-instance namespace and safe adoption of existing GitLab-only users.
+Historical GitLab identities must never be assigned to an inferred instance.
+
+
+## Supported Identity contracts release status
+
+The public package source is prepared on protected Identity main:
+
+- Identity PR [#21](https://github.com/agent-teams-ai/identity/pull/21) prepared the public package.
+- Identity PR [#23](https://github.com/agent-teams-ai/identity/pull/23) merged the supported `0.1.0` source at `6727046d621e409317a2a488fbe29d32684840a3`.
+- Identity PR [#24](https://github.com/agent-teams-ai/identity/pull/24) corrected exact-main CI evidence selection for bootstrap/release and made the PostgreSQL recovery workflow run on protected-main pushes.
+- Identity PR [#28](https://github.com/agent-teams-ai/identity/pull/28) merged at `be4bcf9ae126a3a853c2e1de293ec9f8e559f065`; it installs the pinned Go 1.27.4, `protoc-gen-go` 1.36.12 and `protoc-gen-connect-go` 1.21.1 required by both publication workflows. Its exact-head Identity CI, GetTok conformance and repository-admission checks passed.
+
+The earlier one-time bootstrap run `47425311350` failed during `pnpm contracts:check` because the bootstrap workflow had not installed `protoc-gen-go`. It failed before packing, registry reconciliation or publication. The workflow correction is now merged. A new owner-dispatched bootstrap run `47432000095` targets the exact current protected-main commit `be4bcf9ae126a3a853c2e1de293ec9f8e559f065`; as of 2026-12-04 21:50 UTC it remains in GitHub's `waiting` state before the job has started. The bounded temporary npm token and exact creation/expiry timestamps are handled by that owner-controlled workflow. No registry publication is claimed until the job completes and the registry bytes are verified.
+
+After successful bootstrap and deprecation of the unsupported `0.0.0` artifact, configure/verify npm Trusted Publishing and push the reviewed `identity-contracts-v0.1.0` tag through the existing OIDC release workflow. Verify downloaded registry bytes, `dist.integrity`, signatures and provenance. The supported source candidate archive remains separate from registry evidence.
+
+No supported npm version, registry integrity or provenance is currently confirmed. ReviewRouter's checked-in lock records the reviewed candidate integrity, while the controlled R0 host must use that exact candidate archive; neither substitutes for the operator-published registry artifact. Final R6 shipping-artifact qualification and merge remain pending.
+
+## Completion gates (do not conflate)
+
+| Gate | Status | Evidence required |
+| --- | --- | --- |
+| ReviewRouter R6 code ready | In progress | Reviewed Draft PR, exact package pin/integrity, compiled Web/worker artifacts and actual-host gates |
+| Identity package published | Pending operator | npm registry version `0.1.0`, downloaded archive integrity, signatures and provenance |
+| Staging verified | Pending operator | Exact image/source, migration receipt, live clients/policies, GitHub browser E2E and owner-preservation census |
+| Production enabled | Not enabled | Separate production approval, exact rollout record and post-deploy verification |
+
+Merging the source PR does not mark the package published. Publishing the package
+does not enable ReviewRouter. Passing controlled actual-host peers does not
+replace the operator's real GitHub OAuth and staging/production acceptance.
+
+
+## R6 consumer implementation status
+
+- ReviewRouter Draft PR: [#1059](https://github.com/777genius/review-router-ai/pull/1059), head `d83805eeeecb0832d779400dc30c4beb5f590e38`.
+- Production composition source is explicit for Web and worker, while the checked-in native deployment selections remain unchanged.
+- The R0 actual-host harness is being rebound to the auth-owned adapters and current merged Identity source. CI and actual-host results for this exact head are pending; previous cancelled runs are not evidence.
+- No npm package publication, live client/secret creation, production migration, user adoption, staging activation or production activation is claimed.
+- No production GitLab sign-in or new GitLab SCM behavior is included.
+
+
+Web shutdown ownership is explicit: the selected
+`central-auth-deployment.ts` retains the concrete `IdentitySessionAuthority`,
+exports an idempotent `closeCentralWebAuth()`, and requests close on SIGTERM
+and SIGINT. The worker selection owns its lifecycle, closure and NATS adapters
+and joins them from the existing worker shutdown path before Prisma disconnect.
+
+
+The central production selector intentionally exposes only the registered GitHub
+Identity broker (and an optional explicitly registered Google broker). It does
+not route GitLab sign-in through Identity. The existing native GitLab provider
+and native deployment composition remain unchanged in source and are not
+deleted or migrated by this increment. Do not select the central profile for a
+population that must retain immediate GitLab-only login until the separate
+GitLab broker/adoption increment or an explicitly approved population rollout
+is complete. Already-bound owners still must not fall back to native authority.
+
+
+Recommended initial bounded values (operator may choose lower values after
+checking the registered Identity policy): request timeout 5,000 ms; maximum
+status age 60,000 ms; clock uncertainty 1,000 ms; local session ceiling
+300,000 ms; NextAuth session cookie ceiling 300 seconds; adoption intent
+300 seconds; native GitHub proof 120 seconds; and maximum live sessions
+10,000. The implementation requires every value explicitly and rejects
+out-of-range or inconsistent values; these recommendations are not defaults.

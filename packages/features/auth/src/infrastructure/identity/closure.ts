@@ -8,7 +8,7 @@ import {
   type CentralClosureAuthorityPort,
   type CentralClosurePage,
   type CentralClosureReference,
-} from "@reviewrouter/features-auth/central-session";
+} from "../../central-session.ts";
 import {
   copyCredential,
   IdentityIntegrationFailure,

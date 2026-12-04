@@ -11,10 +11,10 @@ import {
   IdentityService,
 } from "@agent-teams/identity-contracts";
 import { connectNodeAdapter } from "@connectrpc/connect-node";
-import { createIdentitySessionAuthority } from "@reviewrouter/identity-integration/session";
-import { createIdentityLifecycleAuthority } from "@reviewrouter/identity-integration/lifecycle";
-import { createIdentityClosureAuthority } from "@reviewrouter/identity-integration/closure";
-import { IdentityLifecycleDelivery } from "@reviewrouter/identity-integration/delivery";
+import { createIdentitySessionAuthority } from "@reviewrouter/features-auth/identity";
+import { createIdentityLifecycleAuthority } from "@reviewrouter/features-auth/identity";
+import { createIdentityClosureAuthority } from "@reviewrouter/features-auth/identity";
+import { IdentityLifecycleDelivery } from "@reviewrouter/features-auth/identity";
 import type { CentralSessionFacts } from "@reviewrouter/features-auth/central-session";
 
 const scope = {
