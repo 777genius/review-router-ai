@@ -27,6 +27,26 @@
       "types": "./src/infrastructure/identity/index.ts",
       "production": "./dist/infrastructure/identity/index.js",
       "default": "./src/infrastructure/identity/index.ts"
+    },
+    "./identity/session": {
+      "types": "./src/infrastructure/identity/session.ts",
+      "production": "./dist/infrastructure/identity/session.js",
+      "default": "./src/infrastructure/identity/session.ts"
+    },
+    "./identity/lifecycle": {
+      "types": "./src/infrastructure/identity/lifecycle.ts",
+      "production": "./dist/infrastructure/identity/lifecycle.js",
+      "default": "./src/infrastructure/identity/lifecycle.ts"
+    },
+    "./identity/closure": {
+      "types": "./src/infrastructure/identity/closure.ts",
+      "production": "./dist/infrastructure/identity/closure.js",
+      "default": "./src/infrastructure/identity/closure.ts"
+    },
+    "./identity/delivery": {
+      "types": "./src/infrastructure/identity/delivery.ts",
+      "production": "./dist/infrastructure/identity/delivery.js",
+      "default": "./src/infrastructure/identity/delivery.ts"
     }
   },
   "dependencies": {
