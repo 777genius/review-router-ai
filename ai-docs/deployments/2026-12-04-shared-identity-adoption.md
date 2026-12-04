@@ -44,14 +44,19 @@ the separate release process and does not activate central Web authentication.
 
 The shared transport adapters are now owned by
 `packages/features/auth/src/infrastructure/identity` and exported through
-`@reviewrouter/features-auth/identity`; `integrations/identity/README.md` documents
-the ownership boundary but is not an installable runtime package. The auth
-feature declares the supported contracts as an optional exact `0.1.0`
-dependency. Identity PR #23 is merged, and its candidate archive passed the
-packed consumer smoke, but the package has not been published. Before activation,
-the operator must publish it through the existing Trusted Publishing process,
-verify registry bytes/integrity/provenance, and then qualify the consumer against
-the registry artifact and exact compiled Web/worker outputs. Candidate archive
+focused `@reviewrouter/features-auth/identity/*` subpaths. Web imports only the
+session adapter; worker imports lifecycle, closure and delivery adapters
+separately, so Web does not load worker-only NATS transports.
+`integrations/identity/README.md` documents the ownership boundary but is not an
+installable runtime package. The auth feature declares the supported contracts
+as an optional exact `0.1.0` dependency. Identity PR #23 is merged, and its
+candidate archive passed the packed consumer smoke, but the supported `0.1.0`
+registry artifact is not yet verified. The unsupported `0.0.0` bootstrap publish
+attempt has unresolved registry readback/deprecation; see the release status
+below. Before activation, the operator must publish the supported package
+through the existing Trusted Publishing process, verify registry
+bytes/integrity/provenance, and then qualify the consumer against the registry
+artifact and exact compiled Web/worker outputs. Candidate archive
 integrity is not represented as registry integrity.
 
 The operator supplies the canonical HTTPS origin, exact issuer, consumer,
