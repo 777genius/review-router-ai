@@ -235,7 +235,9 @@ describe("Prisma review execution transaction retries", () => {
     },
   );
 
-  it("fences the rollout-state read behind the shared fleet cutover lock", async () => {
+  it(
+    "fences the rollout-state read behind the shared fleet cutover lock",
+    async () => {
     let releaseCutoverFence!: () => void;
     const cutoverFence = new Promise<void>((resolve) => {
       releaseCutoverFence = resolve;
@@ -278,9 +280,12 @@ describe("Prisma review execution transaction retries", () => {
         }),
       }),
     );
-  });
+    },
+  );
 
-  it("uses read committed for scope-local preparation and admission but serializable for lease fencing", async () => {
+  it(
+    "uses read committed for scope-local preparation and admission but serializable for lease fencing",
+    async () => {
     const prisma = {
       $transaction: vi
         .fn()
@@ -305,9 +310,12 @@ describe("Prisma review execution transaction retries", () => {
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     ]);
-  });
+    },
+  );
 
-  it("retries admission transaction write conflicts with a fresh transaction", async () => {
+  it(
+    "retries admission transaction write conflicts with a fresh transaction",
+    async () => {
     const prisma = {
       $transaction: vi
         .fn()
@@ -322,9 +330,12 @@ describe("Prisma review execution transaction retries", () => {
       status: ReviewExecutionAdmissionStatus.Admitted,
     });
     expect(prisma.$transaction).toHaveBeenCalledTimes(2);
-  });
+    },
+  );
 
-  it("reconciles an exact admission after bounded conflicts are exhausted", async () => {
+  it(
+    "reconciles an exact admission after bounded conflicts are exhausted",
+    async () => {
     const prisma = {
       $transaction: vi.fn().mockRejectedValue(serializationConflict()),
     };
@@ -352,9 +363,12 @@ describe("Prisma review execution transaction retries", () => {
       Prisma.TransactionIsolationLevel.ReadCommitted,
       5,
     );
-  });
+    },
+  );
 
-  it("fails admission closed when exhausted conflicts cannot be reconciled", async () => {
+  it(
+    "fails admission closed when exhausted conflicts cannot be reconciled",
+    async () => {
     const prisma = {
       $transaction: vi.fn().mockRejectedValue(driverAdapterWriteConflict()),
     };
@@ -370,9 +384,12 @@ describe("Prisma review execution transaction retries", () => {
       Prisma.TransactionIsolationLevel.ReadCommitted,
       5,
     );
-  });
+    },
+  );
 
-  it("propagates non-serialization admission failures without retrying", async () => {
+  it(
+    "propagates non-serialization admission failures without retrying",
+    async () => {
     const failure = new Error("database unavailable");
     const prisma = {
       $transaction: vi.fn().mockRejectedValue(failure),
@@ -381,9 +398,12 @@ describe("Prisma review execution transaction retries", () => {
 
     await expect(store.confirmAdmission({} as never)).rejects.toBe(failure);
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-  });
+    },
+  );
 
-  it("retries prepare serialization conflicts with a fresh transaction", async () => {
+  it(
+    "retries prepare serialization conflicts with a fresh transaction",
+    async () => {
     const scheduledDelays: number[] = [];
     const timeout = vi.spyOn(globalThis, "setTimeout").mockImplementation(((
       callback: () => void,
@@ -414,9 +434,12 @@ describe("Prisma review execution transaction retries", () => {
     expect(scheduledDelays[1]).toBeGreaterThanOrEqual(32);
     expect(scheduledDelays[1]).toBeLessThan(64);
     timeout.mockRestore();
-  });
+    },
+  );
 
-  it("reconciles prepare after bounded serialization retries are exhausted", async () => {
+  it(
+    "reconciles prepare after bounded serialization retries are exhausted",
+    async () => {
     const prisma = {
       $transaction: vi
         .fn()
@@ -439,9 +462,12 @@ describe("Prisma review execution transaction retries", () => {
       5,
     );
     expect(prisma.$transaction.mock.calls[5]?.[1]).toBeUndefined();
-  });
+    },
+  );
 
-  it("retries acquire serialization conflicts before returning the result", async () => {
+  it(
+    "retries acquire serialization conflicts before returning the result",
+    async () => {
     const prisma = {
       $transaction: vi
         .fn()
@@ -457,9 +483,12 @@ describe("Prisma review execution transaction retries", () => {
       status: ReviewInvocationLeaseAcquireStatus.Acquired,
     });
     expect(prisma.$transaction).toHaveBeenCalledTimes(3);
-  });
+    },
+  );
 
-  it("retries the Prisma adapter transaction write conflict shape", async () => {
+  it(
+    "retries the Prisma adapter transaction write conflict shape",
+    async () => {
     const prisma = {
       $transaction: vi
         .fn()
@@ -474,9 +503,12 @@ describe("Prisma review execution transaction retries", () => {
       status: ReviewInvocationLeaseAcquireStatus.Acquired,
     });
     expect(prisma.$transaction).toHaveBeenCalledTimes(2);
-  });
+    },
+  );
 
-  it("reconciles acquire after bounded serialization retries are exhausted", async () => {
+  it(
+    "reconciles acquire after bounded serialization retries are exhausted",
+    async () => {
     const scheduledDelays: number[] = [];
     const timeout = vi.spyOn(globalThis, "setTimeout").mockImplementation(((
       callback: () => void,
@@ -515,9 +547,12 @@ describe("Prisma review execution transaction retries", () => {
       scheduledDelays.reduce((total, delay) => total + delay, 0),
     ).toBeLessThanOrEqual(3_035);
     timeout.mockRestore();
-  });
+    },
+  );
 
-  it("propagates non-serialization acquire failures without retrying", async () => {
+  it(
+    "propagates non-serialization acquire failures without retrying",
+    async () => {
     const failure = new Error("database unavailable");
     const prisma = {
       $transaction: vi.fn().mockRejectedValue(failure),
@@ -526,9 +561,12 @@ describe("Prisma review execution transaction retries", () => {
 
     await expect(store.acquireLease({ scope } as never)).rejects.toBe(failure);
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-  });
+    },
+  );
 
-  it("retries serialization conflicts before returning the attachment result", async () => {
+  it(
+    "retries serialization conflicts before returning the attachment result",
+    async () => {
     const prisma = {
       $transaction: vi
         .fn()
@@ -544,9 +582,12 @@ describe("Prisma review execution transaction retries", () => {
       status: ReviewObservationAttachmentStatus.Attached,
     });
     expect(prisma.$transaction).toHaveBeenCalledTimes(3);
-  });
+    },
+  );
 
-  it("does not misreport an exhausted serialization conflict as a domain conflict", async () => {
+  it(
+    "does not misreport an exhausted serialization conflict as a domain conflict",
+    async () => {
     const conflict = serializationConflict();
     const prisma = {
       $transaction: vi.fn().mockRejectedValue(conflict),
@@ -555,9 +596,12 @@ describe("Prisma review execution transaction retries", () => {
 
     await expect(store.attachObservation({} as never)).rejects.toBe(conflict);
     expect(prisma.$transaction).toHaveBeenCalledTimes(3);
-  });
+    },
+  );
 
-  it("throws after exhausting Prisma adapter transaction write conflict retries", async () => {
+  it(
+    "throws after exhausting Prisma adapter transaction write conflict retries",
+    async () => {
     const conflict = driverAdapterWriteConflict();
     const prisma = {
       $transaction: vi.fn().mockRejectedValue(conflict),
@@ -566,7 +610,8 @@ describe("Prisma review execution transaction retries", () => {
 
     await expect(store.attachObservation({} as never)).rejects.toBe(conflict);
     expect(prisma.$transaction).toHaveBeenCalledTimes(3);
-  });
+    },
+  );
 
   it("accepts only proven Prisma transaction rollback conflicts", () => {
     expect(
@@ -689,7 +734,9 @@ describe("Prisma review execution transaction retries", () => {
     ).toBe(false);
   });
 
-  it("maps the retired vote-lane index P2002 to busy while a live incumbent holds the lane", async () => {
+  it(
+    "maps the retired vote-lane index P2002 to busy while a live incumbent holds the lane",
+    async () => {
     const prisma = {
       $transaction: vi
         .fn()
@@ -704,9 +751,12 @@ describe("Prisma review execution transaction retries", () => {
       } as never),
     ).resolves.toEqual({ status: ReviewInvocationLeaseAcquireStatus.Busy });
     expect(prisma.$transaction).toHaveBeenCalledTimes(2);
-  });
+    },
+  );
 
-  it("retries after reclaiming a stale incumbent behind the retired vote-lane index P2002", async () => {
+  it(
+    "retries after reclaiming a stale incumbent behind the retired vote-lane index P2002",
+    async () => {
     const prisma = {
       $transaction: vi
         .fn()
@@ -724,9 +774,12 @@ describe("Prisma review execution transaction retries", () => {
       } as never),
     ).resolves.toEqual({ status: ReviewInvocationLeaseAcquireStatus.Acquired });
     expect(prisma.$transaction).toHaveBeenCalledTimes(3);
-  });
+    },
+  );
 
-  it("does not map an unverified single-column P2002 directly to legacy busy", async () => {
+  it(
+    "does not map an unverified single-column P2002 directly to legacy busy",
+    async () => {
     const prisma = {
       $transaction: vi
         .fn()
@@ -741,7 +794,8 @@ describe("Prisma review execution transaction retries", () => {
       } as never),
     ).resolves.toEqual({ status: ReviewInvocationLeaseAcquireStatus.Missing });
     expect(prisma.$transaction).toHaveBeenCalledTimes(2);
-  });
+    },
+  );
 });
 
 function expectIsolationCalls(
