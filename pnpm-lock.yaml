@@ -699,19 +699,6 @@ importers:
 
   packages/features/auth:
     dependencies:
-      '@prisma/client':
-        specifier: 7.9.0
-        version: 7.9.0(prisma@7.9.0(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(typescript@7.0.2))(typescript@7.0.2)
-      '@reviewrouter/shared':
-        specifier: workspace:*
-        version: link:../../shared
-      openid-client:
-        specifier: 5.7.1
-        version: 5.7.1
-      zod:
-        specifier: ^4.4.2
-        version: 4.6.7
-    optionalDependencies:
       '@agent-teams/identity-contracts':
         specifier: 0.1.0
         version: 0.1.0
@@ -730,6 +717,18 @@ importers:
       '@nats-io/transport-node':
         specifier: 3.5.0
         version: 3.5.0
+      '@prisma/client':
+        specifier: 7.9.0
+        version: 7.9.0(prisma@7.9.0(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(typescript@7.0.2))(typescript@7.0.2)
+      '@reviewrouter/shared':
+        specifier: workspace:*
+        version: link:../../shared
+      openid-client:
+        specifier: 5.7.1
+        version: 5.7.1
+      zod:
+        specifier: ^4.4.2
+        version: 4.6.7
 
   packages/features/codex-oauth-rotating:
     dependencies:
