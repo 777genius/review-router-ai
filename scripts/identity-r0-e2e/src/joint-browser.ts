@@ -576,12 +576,13 @@ async function run(): Promise<void> {
     stage = "real-intake-barrier";
     await barrier(signal);
     signal.throwIfAborted();
-    workerLog = join(logs, "joint-worker.log");
+    const workerLogPath = join(logs, "joint-worker.log");
+    workerLog = workerLogPath;
     worker = await start(
       "pnpm",
       ["exec", "tsx", "apps/worker/src/worker.ts"],
       root,
-      workerLog,
+      workerLogPath,
       process.env,
       "worker",
     );
@@ -719,7 +720,7 @@ async function run(): Promise<void> {
     const deliveryDeadline = performance.now() + 20_000;
     for (;;) {
       alive();
-      const markers = await readLifecycleMarkerCounts(workerLog);
+      const markers = await readLifecycleMarkerCounts(workerLogPath);
       if (markers.ackConfirmed === 2 && markers.ackWithheld === 1) break;
       assert.ok(
         performance.now() < deliveryDeadline,
