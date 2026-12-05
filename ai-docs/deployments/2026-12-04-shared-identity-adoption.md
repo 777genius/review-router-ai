@@ -166,7 +166,7 @@ procedure and record the impact.
 
 | Time (UTC)   | Environment          | Operator   | Actual version / image | Observed result                                          | Next action                                                                        |
 | ------------ | -------------------- | ---------- | ---------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Not executed | staging / production | Unassigned | Not verified           | Source implementation and controlled qualification only. | Complete publication, policy/client acceptance and existing rollout prerequisites. |
+| Not executed | staging / production | Unassigned | Not verified           | Source implementation and controlled qualification only. | Complete R6 consumer qualification, policy/client acceptance and existing rollout prerequisites. |
 
 
 ## Production operator configuration contract (R6)
@@ -230,8 +230,8 @@ environment secret manager; never place values in source, CI artifacts or PRs.
 
 ### Selection and validation order
 
-1. Publish and verify the supported Identity contracts release and its registry
-   integrity/provenance.
+1. Confirm the already-published supported Identity contracts release and its
+   registry integrity/provenance against the exact consumer lockfile.
 2. Build Web and worker from the exact R6 dependency lock; verify that the
    compiled output contains no fixture materialization or `RR_R0_*` references.
 3. Reconcile the exact authority/incarnation, consumer, accepted policy, broker
@@ -301,8 +301,8 @@ The short proof lease remains an explicit accepted policy/rollout input.
 | Gate | Status | Evidence required |
 | --- | --- | --- |
 | ReviewRouter R6 code ready | In progress | Reviewed Draft PR, exact package pin/integrity, compiled Web/worker artifacts and actual-host gates |
-| Identity package published | Pending operator | npm registry version `0.1.0`, downloaded archive integrity, signatures and provenance |
-| Staging verified | Pending operator | Exact image/source, migration receipt, live clients/policies, GitHub browser E2E and owner-preservation census |
+| Identity package published | Complete | npm registry version `0.1.0`, downloaded archive integrity, signatures and provenance; release run `47446146373`, artifact `15900376033` |
+| Staging verified | Pending operator | Exact image/source, migration receipt, live clients/policies, GitHub browser E2E and selected-owner preservation checks; manual per-account checklist for any exceptional data transfer |
 | Production enabled | Not enabled | Separate production approval, exact rollout record and post-deploy verification |
 
 Merging the source PR does not mark the package published. Publishing the package
