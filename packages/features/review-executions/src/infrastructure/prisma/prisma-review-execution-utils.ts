@@ -65,10 +65,63 @@ export function isUniqueConstraintError(
   );
 }
 
+/**
+ * Only structured rollback evidence may authorize an automatic transaction
+ * retry.
+ */
+export function isRetryableTransactionConflictError(error: unknown): boolean {
+  if (isProvenDriverAdapterTransactionWriteConflict(error)) return true;
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
+  if (error.code === "P2034") return true;
+  if (error.code !== "P2010" && error.code !== "P2039") return false;
+  const meta = error.meta;
+  const adapterError = meta?.driverAdapterError;
+  const cause =
+    typeof adapterError === "object" &&
+    adapterError !== null &&
+    "cause" in adapterError
+      ? adapterError.cause
+      : undefined;
+  const originalCode =
+    typeof cause === "object" && cause !== null && "originalCode" in cause
+      ? cause.originalCode
+      : undefined;
+  const code = meta?.code === "N/A" ? undefined : meta?.code;
+  if (code !== undefined && originalCode !== undefined && code !== originalCode)
+    return false;
+  // Prisma wraps ORM deadlocks as P2039; require the driver's deadlock SQLSTATE.
+  if (error.code === "P2039") return originalCode === "40P01";
+  const sqlState = originalCode ?? code;
+  return sqlState === "40001" || sqlState === "40P01";
+}
+
+function isProvenDriverAdapterTransactionWriteConflict(
+  error: unknown,
+): boolean {
+  if (!(error instanceof Error) || error.name !== "DriverAdapterError")
+    return false;
+  const cause = (error as Error & { readonly cause?: unknown }).cause;
+  if (
+    typeof cause !== "object" ||
+    cause === null ||
+    !Object.prototype.hasOwnProperty.call(cause, "kind") ||
+    (cause as { readonly kind?: unknown }).kind !== "TransactionWriteConflict"
+  )
+    return false;
+  if (!Object.prototype.hasOwnProperty.call(cause, "originalCode")) return true;
+  const originalCode = (cause as { readonly originalCode?: unknown })
+    .originalCode;
+  return (
+    originalCode === undefined ||
+    originalCode === "40001" ||
+    originalCode === "40P01"
+  );
+}
+
 export function isTransactionConflictError(error: unknown): boolean {
   if (isDriverAdapterTransactionWriteConflict(error)) return true;
   if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
-  if (error.code === "P2034" || error.code === "P2028") return true;
+  if (error.code === "P2034") return true;
   if (error.code !== "P2010") return false;
   const details = `${safeJson(error.meta)} ${error.message}`;
   return /(?:^|\D)(?:40001|40P01)(?:\D|$)/u.test(details);

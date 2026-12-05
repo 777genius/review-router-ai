@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -307,6 +307,7 @@ async function run(): Promise<void> {
   }[] = [];
   const failures: unknown[] = [];
   let worker: OwnedProcess | undefined;
+  let workerLog: string | undefined;
   let stage = "browser-start";
   let primary: JointBrowserFailure | undefined;
   let observations:
@@ -575,12 +576,13 @@ async function run(): Promise<void> {
     stage = "real-intake-barrier";
     await barrier(signal);
     signal.throwIfAborted();
-    const workerLog = join(logs, "joint-worker.log");
+    const workerLogPath = join(logs, "joint-worker.log");
+    workerLog = workerLogPath;
     worker = await start(
-      "pnpm",
-      ["exec", "tsx", "apps/worker/src/worker.ts"],
+      join(root, "node_modules/.bin/tsx"),
+      ["apps/worker/src/worker.ts"],
       root,
-      workerLog,
+      workerLogPath,
       process.env,
     );
     const alive = (): void => {
@@ -717,7 +719,7 @@ async function run(): Promise<void> {
     const deliveryDeadline = performance.now() + 20_000;
     for (;;) {
       alive();
-      const markers = await readLifecycleMarkerCounts(workerLog);
+      const markers = await readLifecycleMarkerCounts(workerLogPath);
       if (markers.ackConfirmed === 2 && markers.ackWithheld === 1) break;
       assert.ok(
         performance.now() < deliveryDeadline,
@@ -747,7 +749,14 @@ async function run(): Promise<void> {
       [
         "worker",
         async () => {
-          if (worker !== undefined) await worker.stop();
+          if (worker !== undefined) {
+            await worker.stop();
+            assert.ok(workerLog !== undefined);
+            assert.match(
+              await readFile(workerLog, "utf8"),
+              /ReviewRouter worker stopped/u,
+            );
+          }
         },
       ],
       [

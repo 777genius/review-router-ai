@@ -1,0 +1,2405 @@
+{
+  "schemaVersion": "reviewrouter.relay-scalability-qualification.v1",
+  "generatedAt": "2026-12-03T20:26:31.923577+00:00",
+  "measurementSourceSha": "3d567615ee492692b25a85811bab460a762e251f",
+  "postMeasurementGuardCommit": "4de2f51f1a79ac7d0287c31b65249053576108c8",
+  "preImplementationBaseSha": "e44b4c6293b66024ad805fc7681c5c59553b954b",
+  "pullRequest": "https://github.com/777genius/review-router-ai/pull/1056",
+  "archive": {
+    "file": "2026-12-03-review-relay-scalability-reports.tar.gz",
+    "sha256": "e43c911c646b2a7e600a3f897c21c84498a83887827087059a78a374ee9d40d2",
+    "bytes": 73762,
+    "entries": 38,
+    "contains": "Allowlisted JSON only; no raw Action/provider stdout, credentials, or request bodies."
+  },
+  "loadCases": [
+    {
+      "evidence": "load/ordinary-burst/short-1.json",
+      "mode": "burst",
+      "profile": "short",
+      "serverSha": "3d567615ee492692b25a85811bab460a762e251f",
+      "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+      "nodeVersion": "v24.22.3",
+      "postgresqlVersion": "PostgreSQL 17.12 (Debian 17.12-0+deb13u1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+      "sourceDirty": false,
+      "sourceUnchanged": true,
+      "admissionUnchanged": true,
+      "activeWorkspaces": 1,
+      "arrivalIntervalMs": 0,
+      "requestDelayMs": 2000,
+      "slowFirstRequestMs": null,
+      "closeDelayMs": 0,
+      "measuredStartedAt": "2026-12-03T19:20:01.939Z",
+      "measuredEndedAt": "2026-12-03T19:20:22.734Z",
+      "wallElapsedMs": 20742.053108,
+      "warmup": null,
+      "baseline": null,
+      "singleBaseline": null,
+      "measuredPhases": null,
+      "allOriginalReviews": 1,
+      "offered": 1,
+      "completed": 1,
+      "outcomeCounts": {
+        "completed": 1,
+        "confirmed_predispatch_rejection": 0,
+        "failed_known": 0,
+        "unfinished": 0,
+        "unknown": 0
+      },
+      "completedPerMinute": 2.8926741093367756,
+      "actionEndToEndMs": {
+        "samples": 1,
+        "p50": 20703.612761,
+        "p95": 20703.612761,
+        "p99": 20703.612761
+      },
+      "schedulingLagMs": {
+        "samples": 1,
+        "p50": 1.3212839999996504,
+        "p95": 1.3212839999996504,
+        "p99": 1.3212839999996504
+      },
+      "firstModelToPublicationMs": {
+        "samples": 1,
+        "p50": 16101.530545000001,
+        "p95": 16101.530545000001,
+        "p99": 16101.530545000001
+      },
+      "requestServiceMs": {
+        "samples": 7,
+        "p50": 2000.5631049999993,
+        "p95": 2000.827838000001,
+        "p99": 2000.827838000001
+      },
+      "allocationRetentionMs": {
+        "samples": 1,
+        "p50": 16689.739016,
+        "p95": 16689.739016,
+        "p99": 16689.739016
+      },
+      "fixtureCloseAckWriteMs": {
+        "samples": 1,
+        "p50": 0.26800400000138325,
+        "p95": 0.26800400000138325,
+        "p99": 0.26800400000138325
+      },
+      "requestSlotSecondsPerCompletedReview": 15.220562735999998,
+      "retainedAllocationSecondsPerCompletedReview": 16.708131094,
+      "batchResourceCeilingReviewsPerSecond": {
+        "requests": 0.39420355896623144,
+        "retained": 0.957617576136071
+      },
+      "qualification": {
+        "completeCohort": true,
+        "drained": true,
+        "resourceCostsAvailable": true,
+        "unavailableReason": null,
+        "ordinaryLatencyLimitMs": null,
+        "ordinaryLatencyMet": null,
+        "steadyRateFloor": null,
+        "sustainedRateQualified": false,
+        "overloadDrainQualified": false,
+        "productionQueueWaitP95Ms": null,
+        "productionQueueReason": "Actions start directly; pre-workflow ReviewRequestedIntent scheduling and GitHub runner queue are outside this fixture."
+      },
+      "overloadDrain": null,
+      "nativeFixture": {
+        "uniqueRequests": 7,
+        "measuredRequests": 7,
+        "maxActive": 1,
+        "preparations": 1,
+        "closeAcks": 1,
+        "pendingCloseAcks": 0,
+        "remainingExecutions": 0,
+        "unmatchedNativeExecutions": 0,
+        "unfinishedRequests": 0
+      },
+      "sampledHarnessProcessRssMaxBytes": 460525568,
+      "sampledDatabaseLockWaiters": 0,
+      "databaseSamplingFailed": false,
+      "workerHealthy": true,
+      "httpFailures": {},
+      "peakResources": {
+        "ingress": 1,
+        "inFlight": 1,
+        "sessions": 1,
+        "cleanup": 1,
+        "cleanupWaiting": 0,
+        "closeAuthority": 1,
+        "unrestoredClose": 0,
+        "pendingCleanup": 1,
+        "closing": 1
+      },
+      "finalResources": {
+        "ingress": 0,
+        "inFlight": 0,
+        "sessions": 0,
+        "cleanup": 0,
+        "cleanupWaiting": 0,
+        "closeAuthority": 0,
+        "unrestoredClose": 0,
+        "pendingCleanup": 0,
+        "closing": 0
+      },
+      "refusalAttempts": {
+        "ingress": 0,
+        "in_flight": 0,
+        "sessions": 0,
+        "close_authority": 0
+      },
+      "protocolFailureObservations": 0
+    },
+    {
+      "evidence": "load/ordinary-burst/short-16.json",
+      "mode": "burst",
+      "profile": "short",
+      "serverSha": "3d567615ee492692b25a85811bab460a762e251f",
+      "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+      "nodeVersion": "v24.22.3",
+      "postgresqlVersion": "PostgreSQL 17.12 (Debian 17.12-0+deb13u1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+      "sourceDirty": false,
+      "sourceUnchanged": true,
+      "admissionUnchanged": true,
+      "activeWorkspaces": 4,
+      "arrivalIntervalMs": 0,
+      "requestDelayMs": 2000,
+      "slowFirstRequestMs": null,
+      "closeDelayMs": 0,
+      "measuredStartedAt": "2026-12-03T19:20:48.506Z",
+      "measuredEndedAt": "2026-12-03T19:21:30.943Z",
+      "wallElapsedMs": 42380.249416,
+      "warmup": null,
+      "baseline": null,
+      "singleBaseline": null,
+      "measuredPhases": null,
+      "allOriginalReviews": 16,
+      "offered": 16,
+      "completed": 8,
+      "outcomeCounts": {
+        "completed": 8,
+        "confirmed_predispatch_rejection": 0,
+        "failed_known": 0,
+        "unfinished": 0,
+        "unknown": 8
+      },
+      "completedPerMinute": 11.326030559385607,
+      "actionEndToEndMs": {
+        "samples": 16,
+        "p50": 6090.443676000003,
+        "p95": 42209.392248,
+        "p99": 42209.392248
+      },
+      "schedulingLagMs": {
+        "samples": 16,
+        "p50": 1.3352859999940847,
+        "p95": 1.3917119999969145,
+        "p99": 1.3917119999969145
+      },
+      "firstModelToPublicationMs": {
+        "samples": 8,
+        "p50": 18116.985783000004,
+        "p95": 30775.232049000006,
+        "p99": 30775.232049000006
+      },
+      "requestServiceMs": {
+        "samples": 56,
+        "p50": 2000.4195710000058,
+        "p95": 2060.1637159999955,
+        "p99": 2214.412918999995
+      },
+      "allocationRetentionMs": {
+        "samples": 8,
+        "p50": 19147.306693,
+        "p95": 31740.771670000002,
+        "p99": 31740.771670000002
+      },
+      "fixtureCloseAckWriteMs": {
+        "samples": 8,
+        "p50": 0.0740220000006957,
+        "p95": 0.14743199999793433,
+        "p99": 0.14743199999793433
+      },
+      "requestSlotSecondsPerCompletedReview": null,
+      "retainedAllocationSecondsPerCompletedReview": null,
+      "batchResourceCeilingReviewsPerSecond": null,
+      "qualification": {
+        "completeCohort": false,
+        "drained": true,
+        "resourceCostsAvailable": false,
+        "unavailableReason": "censored_undrained_changed_source_or_upstream_admission_confounder",
+        "ordinaryLatencyLimitMs": null,
+        "ordinaryLatencyMet": null,
+        "steadyRateFloor": null,
+        "sustainedRateQualified": false,
+        "overloadDrainQualified": false,
+        "productionQueueWaitP95Ms": null,
+        "productionQueueReason": "Actions start directly; pre-workflow ReviewRequestedIntent scheduling and GitHub runner queue are outside this fixture."
+      },
+      "overloadDrain": null,
+      "nativeFixture": {
+        "uniqueRequests": 56,
+        "measuredRequests": 56,
+        "maxActive": 6,
+        "preparations": 8,
+        "closeAcks": 8,
+        "pendingCloseAcks": 0,
+        "remainingExecutions": 0,
+        "unmatchedNativeExecutions": 0,
+        "unfinishedRequests": 0
+      },
+      "sampledHarnessProcessRssMaxBytes": 663355392,
+      "sampledDatabaseLockWaiters": 5,
+      "databaseSamplingFailed": false,
+      "workerHealthy": true,
+      "httpFailures": {
+        "500": 17,
+        "503": 30
+      },
+      "peakResources": {
+        "ingress": 6,
+        "inFlight": 6,
+        "sessions": 8,
+        "cleanup": 1,
+        "cleanupWaiting": 0,
+        "closeAuthority": 2,
+        "unrestoredClose": 0,
+        "pendingCleanup": 2,
+        "closing": 2
+      },
+      "finalResources": {
+        "ingress": 0,
+        "inFlight": 0,
+        "sessions": 0,
+        "cleanup": 0,
+        "cleanupWaiting": 0,
+        "closeAuthority": 0,
+        "unrestoredClose": 0,
+        "pendingCleanup": 0,
+        "closing": 0
+      },
+      "refusalAttempts": {
+        "ingress": 30,
+        "in_flight": 0,
+        "sessions": 0,
+        "close_authority": 0
+      },
+      "protocolFailureObservations": 17
+    },
+    {
+      "evidence": "load/ordinary-burst/short-32.json",
+      "mode": "burst",
+      "profile": "short",
+      "serverSha": "3d567615ee492692b25a85811bab460a762e251f",
+      "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+      "nodeVersion": "v24.22.3",
+      "postgresqlVersion": "PostgreSQL 17.12 (Debian 17.12-0+deb13u1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+      "sourceDirty": false,
+      "sourceUnchanged": true,
+      "admissionUnchanged": true,
+      "activeWorkspaces": 4,
+      "arrivalIntervalMs": 0,
+      "requestDelayMs": 2000,
+      "slowFirstRequestMs": null,
+      "closeDelayMs": 0,
+      "measuredStartedAt": "2026-12-03T19:21:32.070Z",
+      "measuredEndedAt": "2026-12-03T19:22:11.086Z",
+      "wallElapsedMs": 38918.40810100001,
+      "warmup": null,
+      "baseline": null,
+      "singleBaseline": null,
+      "measuredPhases": null,
+      "allOriginalReviews": 32,
+      "offered": 32,
+      "completed": 5,
+      "outcomeCounts": {
+        "completed": 5,
+        "confirmed_predispatch_rejection": 0,
+        "failed_known": 0,
+        "unfinished": 0,
+        "unknown": 27
+      },
+      "completedPerMinute": 7.708434507944109,
+      "actionEndToEndMs": {
+        "samples": 32,
+        "p50": 12051.541476999992,
+        "p95": 36920.972802000004,
+        "p99": 37874.89580699999
+      },
+      "schedulingLagMs": {
+        "samples": 32,
+        "p50": 1.5558789999922737,
+        "p95": 1.642890000002808,
+        "p99": 1.6581630000000587
+      },
+      "firstModelToPublicationMs": {
+        "samples": 5,
+        "p50": 18389.686231000014,
+        "p95": 19283.760498999996,
+        "p99": 19283.760498999996
+      },
+      "requestServiceMs": {
+        "samples": 42,
+        "p50": 2002.0217240000056,
+        "p95": 2105.144511000006,
+        "p99": 2224.7818370000023
+      },
+      "allocationRetentionMs": {
+        "samples": 6,
+        "p50": 19312.224857999987,
+        "p95": 21467.101533999987,
+        "p99": 21467.101533999987
+      },
+      "fixtureCloseAckWriteMs": {
+        "samples": 6,
+        "p50": 0.08852399999159388,
+        "p95": 0.10875399998622015,
+        "p99": 0.10875399998622015
+      },
+      "requestSlotSecondsPerCompletedReview": null,
+      "retainedAllocationSecondsPerCompletedReview": null,
+      "batchResourceCeilingReviewsPerSecond": null,
+      "qualification": {
+        "completeCohort": false,
+        "drained": true,
+        "resourceCostsAvailable": false,
+        "unavailableReason": "censored_undrained_changed_source_or_upstream_admission_confounder",
+        "ordinaryLatencyLimitMs": null,
+        "ordinaryLatencyMet": null,
+        "steadyRateFloor": null,
+        "sustainedRateQualified": false,
+        "overloadDrainQualified": false,
+        "productionQueueWaitP95Ms": null,
+        "productionQueueReason": "Actions start directly; pre-workflow ReviewRequestedIntent scheduling and GitHub runner queue are outside this fixture."
+      },
+      "overloadDrain": null,
+      "nativeFixture": {
+        "uniqueRequests": 42,
+        "measuredRequests": 42,
+        "maxActive": 6,
+        "preparations": 6,
+        "closeAcks": 6,
+        "pendingCloseAcks": 0,
+        "remainingExecutions": 0,
+        "unmatchedNativeExecutions": 0,
+        "unfinishedRequests": 0
+      },
+      "sampledHarnessProcessRssMaxBytes": 671105024,
+      "sampledDatabaseLockWaiters": 6,
+      "databaseSamplingFailed": false,
+      "workerHealthy": true,
+      "httpFailures": {
+        "500": 47,
+        "503": 5
+      },
+      "peakResources": {
+        "ingress": 6,
+        "inFlight": 6,
+        "sessions": 6,
+        "cleanup": 1,
+        "cleanupWaiting": 0,
+        "closeAuthority": 3,
+        "unrestoredClose": 2,
+        "pendingCleanup": 1,
+        "closing": 2
+      },
+      "finalResources": {
+        "ingress": 0,
+        "inFlight": 0,
+        "sessions": 0,
+        "cleanup": 0,
+        "cleanupWaiting": 0,
+        "closeAuthority": 0,
+        "unrestoredClose": 0,
+        "pendingCleanup": 0,
+        "closing": 0
+      },
+      "refusalAttempts": {
+        "ingress": 0,
+        "in_flight": 0,
+        "sessions": 0,
+        "close_authority": 0
+      },
+      "protocolFailureObservations": 46
+    },
+    {
+      "evidence": "load/ordinary-burst/short-6.json",
+      "mode": "burst",
+      "profile": "short",
+      "serverSha": "3d567615ee492692b25a85811bab460a762e251f",
+      "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+      "nodeVersion": "v24.22.3",
+      "postgresqlVersion": "PostgreSQL 17.12 (Debian 17.12-0+deb13u1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+      "sourceDirty": false,
+      "sourceUnchanged": true,
+      "admissionUnchanged": true,
+      "activeWorkspaces": 4,
+      "arrivalIntervalMs": 0,
+      "requestDelayMs": 2000,
+      "slowFirstRequestMs": null,
+      "closeDelayMs": 0,
+      "measuredStartedAt": "2026-12-03T19:20:23.434Z",
+      "measuredEndedAt": "2026-12-03T19:20:47.874Z",
+      "wallElapsedMs": 24391.96609,
+      "warmup": null,
+      "baseline": null,
+      "singleBaseline": null,
+      "measuredPhases": null,
+      "allOriginalReviews": 6,
+      "offered": 6,
+      "completed": 4,
+      "outcomeCounts": {
+        "completed": 4,
+        "confirmed_predispatch_rejection": 0,
+        "failed_known": 0,
+        "unfinished": 0,
+        "unknown": 2
+      },
+      "completedPerMinute": 9.839305249706502,
+      "actionEndToEndMs": {
+        "samples": 6,
+        "p50": 23247.310111,
+        "p95": 24320.3702,
+        "p99": 24320.3702
+      },
+      "schedulingLagMs": {
+        "samples": 6,
+        "p50": 6.128532999999152,
+        "p95": 6.216415999999299,
+        "p99": 6.216415999999299
+      },
+      "firstModelToPublicationMs": {
+        "samples": 4,
+        "p50": 17395.556355999994,
+        "p95": 18234.329245999994,
+        "p99": 18234.329245999994
+      },
+      "requestServiceMs": {
+        "samples": 35,
+        "p50": 2000.084821000004,
+        "p95": 2004.5357099999965,
+        "p99": 2027.671792000001
+      },
+      "allocationRetentionMs": {
+        "samples": 5,
+        "p50": 18183.700508,
+        "p95": 19170.3883,
+        "p99": 19170.3883
+      },
+      "fixtureCloseAckWriteMs": {
+        "samples": 5,
+        "p50": 0.08540899999934481,
+        "p95": 0.0944320000053267,
+        "p99": 0.0944320000053267
+      },
+      "requestSlotSecondsPerCompletedReview": null,
+      "retainedAllocationSecondsPerCompletedReview": null,
+      "batchResourceCeilingReviewsPerSecond": null,
+      "qualification": {
+        "completeCohort": false,
+        "drained": true,
+        "resourceCostsAvailable": false,
+        "unavailableReason": "censored_undrained_changed_source_or_upstream_admission_confounder",
+        "ordinaryLatencyLimitMs": null,
+        "ordinaryLatencyMet": null,
+        "steadyRateFloor": null,
+        "sustainedRateQualified": false,
+        "overloadDrainQualified": false,
+        "productionQueueWaitP95Ms": null,
+        "productionQueueReason": "Actions start directly; pre-workflow ReviewRequestedIntent scheduling and GitHub runner queue are outside this fixture."
+      },
+      "overloadDrain": null,
+      "nativeFixture": {
+        "uniqueRequests": 35,
+        "measuredRequests": 35,
+        "maxActive": 5,
+        "preparations": 5,
+        "closeAcks": 5,
+        "pendingCloseAcks": 0,
+        "remainingExecutions": 0,
+        "unmatchedNativeExecutions": 0,
+        "unfinishedRequests": 0
+      },
+      "sampledHarnessProcessRssMaxBytes": 512577536,
+      "sampledDatabaseLockWaiters": 0,
+      "databaseSamplingFailed": false,
+      "workerHealthy": true,
+      "httpFailures": {
+        "500": 4
+      },
+      "peakResources": {
+        "ingress": 5,
+        "inFlight": 5,
+        "sessions": 5,
+        "cleanup": 1,
+        "cleanupWaiting": 0,
+        "closeAuthority": 1,
+        "unrestoredClose": 0,
+        "pendingCleanup": 1,
+        "closing": 1
+      },
+      "finalResources": {
+        "ingress": 0,
+        "inFlight": 0,
+        "sessions": 0,
+        "cleanup": 0,
+        "cleanupWaiting": 0,
+        "closeAuthority": 0,
+        "unrestoredClose": 0,
+        "pendingCleanup": 0,
+        "closing": 0
+      },
+      "refusalAttempts": {
+        "ingress": 0,
+        "in_flight": 0,
+        "sessions": 0,
+        "close_authority": 0
+      },
+      "protocolFailureObservations": 4
+    },
+    {
+      "evidence": "load/ordinary-paced-baseline/short-1.json",
+      "mode": "burst",
+      "profile": "short",
+      "serverSha": "3d567615ee492692b25a85811bab460a762e251f",
+      "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+      "nodeVersion": "v24.22.3",
+      "postgresqlVersion": "PostgreSQL 17.12 (Debian 17.12-0+deb13u1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+      "sourceDirty": false,
+      "sourceUnchanged": true,
+      "admissionUnchanged": true,
+      "activeWorkspaces": 1,
+      "arrivalIntervalMs": 3000,
+      "requestDelayMs": 2000,
+      "slowFirstRequestMs": null,
+      "closeDelayMs": 0,
+      "measuredStartedAt": "2026-12-03T19:48:18.711Z",
+      "measuredEndedAt": "2026-12-03T19:48:40.251Z",
+      "wallElapsedMs": 21493.906076,
+      "warmup": null,
+      "baseline": null,
+      "singleBaseline": null,
+      "measuredPhases": null,
+      "allOriginalReviews": 1,
+      "offered": 1,
+      "completed": 1,
+      "outcomeCounts": {
+        "completed": 1,
+        "confirmed_predispatch_rejection": 0,
+        "failed_known": 0,
+        "unfinished": 0,
+        "unknown": 0
+      },
+      "completedPerMinute": 2.7914888893552825,
+      "actionEndToEndMs": {
+        "samples": 1,
+        "p50": 21462.926803000002,
+        "p95": 21462.926803000002,
+        "p99": 21462.926803000002
+      },
+      "schedulingLagMs": {
+        "samples": 1,
+        "p50": 1.2755460000007588,
+        "p95": 1.2755460000007588,
+        "p99": 1.2755460000007588
+      },
+      "firstModelToPublicationMs": {
+        "samples": 1,
+        "p50": 16159.549925,
+        "p95": 16159.549925,
+        "p99": 16159.549925
+      },
+      "requestServiceMs": {
+        "samples": 7,
+        "p50": 2000.0994040000005,
+        "p95": 2001.1101620000009,
+        "p99": 2001.1101620000009
+      },
+      "allocationRetentionMs": {
+        "samples": 1,
+        "p50": 16903.489333,
+        "p95": 16903.489333,
+        "p99": 16903.489333
+      },
+      "fixtureCloseAckWriteMs": {
+        "samples": 1,
+        "p50": 0.13493400000152178,
+        "p95": 0.13493400000152178,
+        "p99": 0.13493400000152178
+      },
+      "requestSlotSecondsPerCompletedReview": 15.317292667,
+      "retainedAllocationSecondsPerCompletedReview": 16.922371554,
+      "batchResourceCeilingReviewsPerSecond": {
+        "requests": 0.3917141318926788,
+        "retained": 0.9454939544935133
+      },
+      "qualification": {
+        "completeCohort": true,
+        "drained": true,
+        "resourceCostsAvailable": true,
+        "unavailableReason": null,
+        "ordinaryLatencyLimitMs": null,
+        "ordinaryLatencyMet": null,
+        "steadyRateFloor": null,
+        "sustainedRateQualified": false,
+        "overloadDrainQualified": false,
+        "productionQueueWaitP95Ms": null,
+        "productionQueueReason": "Actions start directly; pre-workflow ReviewRequestedIntent scheduling and GitHub runner queue are outside this fixture."
+      },
+      "overloadDrain": null,
+      "nativeFixture": {
+        "uniqueRequests": 7,
+        "measuredRequests": 7,
+        "maxActive": 1,
+        "preparations": 1,
+        "closeAcks": 1,
+        "pendingCloseAcks": 0,
+        "remainingExecutions": 0,
+        "unmatchedNativeExecutions": 0,
+        "unfinishedRequests": 0
+      },
+      "sampledHarnessProcessRssMaxBytes": 509853696,
+      "sampledDatabaseLockWaiters": 0,
+      "databaseSamplingFailed": false,
+      "workerHealthy": true,
+      "httpFailures": {},
+      "peakResources": {
+        "ingress": 1,
+        "inFlight": 1,
+        "sessions": 1,
+        "cleanup": 1,
+        "cleanupWaiting": 0,
+        "closeAuthority": 1,
+        "unrestoredClose": 0,
+        "pendingCleanup": 1,
+        "closing": 1
+      },
+      "finalResources": {
+        "ingress": 0,
+        "inFlight": 0,
+        "sessions": 0,
+        "cleanup": 0,
+        "cleanupWaiting": 0,
+        "closeAuthority": 0,
+        "unrestoredClose": 0,
+        "pendingCleanup": 0,
+        "closing": 0
+      },
+      "refusalAttempts": {
+        "ingress": 0,
+        "in_flight": 0,
+        "sessions": 0,
+        "close_authority": 0
+      },
+      "protocolFailureObservations": 0
+    },
+    {
+      "evidence": "load/ordinary-paced-baseline/short-64.json",
+      "mode": "burst",
+      "profile": "short",
+      "serverSha": "3d567615ee492692b25a85811bab460a762e251f",
+      "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+      "nodeVersion": "v24.22.3",
+      "postgresqlVersion": "PostgreSQL 17.12 (Debian 17.12-0+deb13u1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+      "sourceDirty": false,
+      "sourceUnchanged": true,
+      "admissionUnchanged": true,
+      "activeWorkspaces": 4,
+      "arrivalIntervalMs": 3000,
+      "requestDelayMs": 2000,
+      "slowFirstRequestMs": null,
+      "closeDelayMs": 0,
+      "measuredStartedAt": "2026-12-03T19:48:41.179Z",
+      "measuredEndedAt": "2026-12-03T19:52:12.977Z",
+      "wallElapsedMs": 211656.21788100002,
+      "warmup": null,
+      "baseline": null,
+      "singleBaseline": null,
+      "measuredPhases": null,
+      "allOriginalReviews": 64,
+      "offered": 64,
+      "completed": 64,
+      "outcomeCounts": {
+        "completed": 64,
+        "confirmed_predispatch_rejection": 0,
+        "failed_known": 0,
+        "unfinished": 0,
+        "unknown": 0
+      },
+      "completedPerMinute": 18.14262788234727,
+      "actionEndToEndMs": {
+        "samples": 64,
+        "p50": 20640.002668,
+        "p95": 21321.271513000014,
+        "p99": 22613.778273000004
+      },
+      "schedulingLagMs": {
+        "samples": 64,
+        "p50": -1.2854989999905229,
+        "p95": 0.3623010000155773,
+        "p99": 5.448306000005687
+      },
+      "firstModelToPublicationMs": {
+        "samples": 64,
+        "p50": 16170.735361,
+        "p95": 16725.80301600002,
+        "p99": 18059.242002999992
+      },
+      "requestServiceMs": {
+        "samples": 448,
+        "p50": 2000.024931999993,
+        "p95": 2004.3340099999914,
+        "p99": 2039.681174999976
+      },
+      "allocationRetentionMs": {
+        "samples": 64,
+        "p50": 16899.181056,
+        "p95": 17498.11320899999,
+        "p99": 18889.04973300002
+      },
+      "fixtureCloseAckWriteMs": {
+        "samples": 64,
+        "p50": 0.0746530000178609,
+        "p95": 0.16132299999298993,
+        "p99": 0.8170640000025742
+      },
+      "requestSlotSecondsPerCompletedReview": 15.610058430781232,
+      "retainedAllocationSecondsPerCompletedReview": 17.027592626406296,
+      "batchResourceCeilingReviewsPerSecond": {
+        "requests": 0.3843675554838855,
+        "retained": 0.9396513265878401
+      },
+      "qualification": {
+        "completeCohort": true,
+        "drained": true,
+        "resourceCostsAvailable": true,
+        "unavailableReason": null,
+        "ordinaryLatencyLimitMs": null,
+        "ordinaryLatencyMet": null,
+        "steadyRateFloor": null,
+        "sustainedRateQualified": false,
+        "overloadDrainQualified": false,
+        "productionQueueWaitP95Ms": null,
+        "productionQueueReason": "Actions start directly; pre-workflow ReviewRequestedIntent scheduling and GitHub runner queue are outside this fixture."
+      },
+      "overloadDrain": null,
+      "nativeFixture": {
+        "uniqueRequests": 448,
+        "measuredRequests": 448,
+        "maxActive": 6,
+        "preparations": 64,
+        "closeAcks": 64,
+        "pendingCloseAcks": 0,
+        "remainingExecutions": 0,
+        "unmatchedNativeExecutions": 0,
+        "unfinishedRequests": 0
+      },
+      "sampledHarnessProcessRssMaxBytes": 1158856704,
+      "sampledDatabaseLockWaiters": 1,
+      "databaseSamplingFailed": false,
+      "workerHealthy": true,
+      "httpFailures": {},
+      "peakResources": {
+        "ingress": 6,
+        "inFlight": 6,
+        "sessions": 6,
+        "cleanup": 1,
+        "cleanupWaiting": 0,
+        "closeAuthority": 1,
+        "unrestoredClose": 0,
+        "pendingCleanup": 1,
+        "closing": 1
+      },
+      "finalResources": {
+        "ingress": 0,
+        "inFlight": 0,
+        "sessions": 0,
+        "cleanup": 0,
+        "cleanupWaiting": 0,
+        "closeAuthority": 0,
+        "unrestoredClose": 0,
+        "pendingCleanup": 0,
+        "closing": 0
+      },
+      "refusalAttempts": {
+        "ingress": 0,
+        "in_flight": 0,
+        "sessions": 0,
+        "close_authority": 0
+      },
+      "protocolFailureObservations": 0
+    },
+    {
+      "evidence": "load/parallel-burst/parallel-1.json",
+      "mode": "burst",
+      "profile": "parallel",
+      "serverSha": "3d567615ee492692b25a85811bab460a762e251f",
+      "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+      "nodeVersion": "v24.22.3",
+      "postgresqlVersion": "PostgreSQL 17.12 (Debian 17.12-0+deb13u1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+      "sourceDirty": false,
+      "sourceUnchanged": true,
+      "admissionUnchanged": true,
+      "activeWorkspaces": 1,
+      "arrivalIntervalMs": 0,
+      "requestDelayMs": 2000,
+      "slowFirstRequestMs": null,
+      "closeDelayMs": 0,
+      "measuredStartedAt": "2026-12-03T19:35:40.370Z",
+      "measuredEndedAt": "2026-12-03T19:36:02.253Z",
+      "wallElapsedMs": 21832.389308,
+      "warmup": null,
+      "baseline": null,
+      "singleBaseline": null,
+      "measuredPhases": null,
+      "allOriginalReviews": 1,
+      "offered": 1,
+      "completed": 1,
+      "outcomeCounts": {
+        "completed": 1,
+        "confirmed_predispatch_rejection": 0,
+        "failed_known": 0,
+        "unfinished": 0,
+        "unknown": 0
+      },
+      "completedPerMinute": 2.7482104296305447,
+      "actionEndToEndMs": {
+        "samples": 1,
+        "p50": 21801.6624,
+        "p95": 21801.6624,
+        "p99": 21801.6624
+      },
+      "schedulingLagMs": {
+        "samples": 1,
+        "p50": 1.262627000000066,
+        "p95": 1.262627000000066,
+        "p99": 1.262627000000066
+      },
+      "firstModelToPublicationMs": {
+        "samples": 1,
+        "p50": 16821.917058,
+        "p95": 16821.917058,
+        "p99": 16821.917058
+      },
+      "requestServiceMs": {
+        "samples": 14,
+        "p50": 1999.849900000001,
+        "p95": 2001.6434240000017,
+        "p99": 2001.6434240000017
+      },
+      "allocationRetentionMs": {
+        "samples": 2,
+        "p50": 17526.247117,
+        "p95": 17637.00297,
+        "p99": 17637.00297
+      },
+      "fixtureCloseAckWriteMs": {
+        "samples": 2,
+        "p50": 0.1450089999998454,
+        "p95": 0.1903469999997469,
+        "p99": 0.1903469999997469
+      },
+      "requestSlotSecondsPerCompletedReview": 31.444869457000003,
+      "retainedAllocationSecondsPerCompletedReview": 35.204549629000006,
+      "batchResourceCeilingReviewsPerSecond": {
+        "requests": 0.19081014180086947,
+        "retained": 0.45448671176352395
+      },
+      "qualification": {
+        "completeCohort": true,
+        "drained": true,
+        "resourceCostsAvailable": true,
+        "unavailableReason": null,
+        "ordinaryLatencyLimitMs": null,
+        "ordinaryLatencyMet": null,
+        "steadyRateFloor": null,
+        "sustainedRateQualified": false,
+        "overloadDrainQualified": false,
+        "productionQueueWaitP95Ms": null,
+        "productionQueueReason": "Actions start directly; pre-workflow ReviewRequestedIntent scheduling and GitHub runner queue are outside this fixture."
+      },
+      "overloadDrain": null,
+      "nativeFixture": {
+        "uniqueRequests": 14,
+        "measuredRequests": 14,
+        "maxActive": 2,
+        "preparations": 2,
+        "closeAcks": 2,
+        "pendingCloseAcks": 0,
+        "remainingExecutions": 0,
+        "unmatchedNativeExecutions": 0,
+        "unfinishedRequests": 0
+      },
+      "sampledHarnessProcessRssMaxBytes": 488435712,
+      "sampledDatabaseLockWaiters": 1,
+      "databaseSamplingFailed": false,
+      "workerHealthy": true,
+      "httpFailures": {},
+      "peakResources": {
+        "ingress": 2,
+        "inFlight": 2,
+        "sessions": 2,
+        "cleanup": 1,
+        "cleanupWaiting": 0,
+        "closeAuthority": 1,
+        "unrestoredClose": 0,
+        "pendingCleanup": 2,
+        "closing": 1
+      },
+      "finalResources": {
+        "ingress": 0,
+        "inFlight": 0,
+        "sessions": 0,
+        "cleanup": 0,
+        "cleanupWaiting": 0,
+        "closeAuthority": 0,
+        "unrestoredClose": 0,
+        "pendingCleanup": 0,
+        "closing": 0
+      },
+      "refusalAttempts": {
+        "ingress": 0,
+        "in_flight": 0,
+        "sessions": 0,
+        "close_authority": 0
+      },
+      "protocolFailureObservations": 0
+    },
+    {
+      "evidence": "load/parallel-burst/parallel-16.json",
+      "mode": "burst",
+      "profile": "parallel",
+      "serverSha": "3d567615ee492692b25a85811bab460a762e251f",
+      "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+      "nodeVersion": "v24.22.3",
+      "postgresqlVersion": "PostgreSQL 17.12 (Debian 17.12-0+deb13u1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+      "sourceDirty": false,
+      "sourceUnchanged": true,
+      "admissionUnchanged": true,
+      "activeWorkspaces": 3,
+      "arrivalIntervalMs": 0,
+      "requestDelayMs": 2000,
+      "slowFirstRequestMs": null,
+      "closeDelayMs": 0,
+      "measuredStartedAt": "2026-12-03T19:36:44.001Z",
+      "measuredEndedAt": "2026-12-03T19:37:35.622Z",
+      "wallElapsedMs": 51575.97257099999,
+      "warmup": null,
+      "baseline": null,
+      "singleBaseline": null,
+      "measuredPhases": null,
+      "allOriginalReviews": 16,
+      "offered": 16,
+      "completed": 6,
+      "outcomeCounts": {
+        "completed": 6,
+        "confirmed_predispatch_rejection": 0,
+        "failed_known": 0,
+        "unfinished": 0,
+        "unknown": 10
+      },
+      "completedPerMinute": 6.979994405426296,
+      "actionEndToEndMs": {
+        "samples": 16,
+        "p50": 5962.517735000001,
+        "p95": 51398.67809999999,
+        "p99": 51398.67809999999
+      },
+      "schedulingLagMs": {
+        "samples": 16,
+        "p50": 1.3736339999886695,
+        "p95": 1.4300989999901503,
+        "p99": 1.4300989999901503
+      },
+      "firstModelToPublicationMs": {
+        "samples": 6,
+        "p50": 31186.227803999995,
+        "p95": 40393.67972099999,
+        "p99": 40393.67972099999
+      },
+      "requestServiceMs": {
+        "samples": 84,
+        "p50": 2000.088036999994,
+        "p95": 2027.0493730000017,
+        "p99": 2064.7977069999906
+      },
+      "allocationRetentionMs": {
+        "samples": 12,
+        "p50": 17822.567440999992,
+        "p95": 41506.184105999986,
+        "p99": 41506.184105999986
+      },
+      "fixtureCloseAckWriteMs": {
+        "samples": 12,
+        "p50": 0.0800909999961732,
+        "p95": 0.11894999998912681,
+        "p99": 0.11894999998912681
+      },
+      "requestSlotSecondsPerCompletedReview": null,
+      "retainedAllocationSecondsPerCompletedReview": null,
+      "batchResourceCeilingReviewsPerSecond": null,
+      "qualification": {
+        "completeCohort": false,
+        "drained": true,
+        "resourceCostsAvailable": false,
+        "unavailableReason": "censored_undrained_changed_source_or_upstream_admission_confounder",
+        "ordinaryLatencyLimitMs": null,
+        "ordinaryLatencyMet": null,
+        "steadyRateFloor": null,
+        "sustainedRateQualified": false,
+        "overloadDrainQualified": false,
+        "productionQueueWaitP95Ms": null,
+        "productionQueueReason": "Actions start directly; pre-workflow ReviewRequestedIntent scheduling and GitHub runner queue are outside this fixture."
+      },
+      "overloadDrain": null,
+      "nativeFixture": {
+        "uniqueRequests": 84,
+        "measuredRequests": 84,
+        "maxActive": 6,
+        "preparations": 12,
+        "closeAcks": 12,
+        "pendingCloseAcks": 0,
+        "remainingExecutions": 0,
+        "unmatchedNativeExecutions": 0,
+        "unfinishedRequests": 0
+      },
+      "sampledHarnessProcessRssMaxBytes": 691838976,
+      "sampledDatabaseLockWaiters": 4,
+      "databaseSamplingFailed": false,
+      "workerHealthy": true,
+      "httpFailures": {
+        "500": 19,
+        "503": 105
+      },
+      "peakResources": {
+        "ingress": 6,
+        "inFlight": 6,
+        "sessions": 11,
+        "cleanup": 1,
+        "cleanupWaiting": 0,
+        "closeAuthority": 1,
+        "unrestoredClose": 1,
+        "pendingCleanup": 2,
+        "closing": 1
+      },
+      "finalResources": {
+        "ingress": 0,
+        "inFlight": 0,
+        "sessions": 0,
+        "cleanup": 0,
+        "cleanupWaiting": 0,
+        "closeAuthority": 0,
+        "unrestoredClose": 0,
+        "pendingCleanup": 0,
+        "closing": 0
+      },
+      "refusalAttempts": {
+        "ingress": 101,
+        "in_flight": 2,
+        "sessions": 0,
+        "close_authority": 0
+      },
+      "protocolFailureObservations": 19
+    },
+    {
+      "evidence": "load/parallel-burst/parallel-6.json",
+      "mode": "burst",
+      "profile": "parallel",
+      "serverSha": "3d567615ee492692b25a85811bab460a762e251f",
+      "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+      "nodeVersion": "v24.22.3",
+      "postgresqlVersion": "PostgreSQL 17.12 (Debian 17.12-0+deb13u1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+      "sourceDirty": false,
+      "sourceUnchanged": true,
+      "admissionUnchanged": true,
+      "activeWorkspaces": 4,
+      "arrivalIntervalMs": 0,
+      "requestDelayMs": 2000,
+      "slowFirstRequestMs": null,
+      "closeDelayMs": 0,
+      "measuredStartedAt": "2026-12-03T19:36:03.023Z",
+      "measuredEndedAt": "2026-12-03T19:36:43.291Z",
+      "wallElapsedMs": 40214.258626,
+      "warmup": null,
+      "baseline": null,
+      "singleBaseline": null,
+      "measuredPhases": null,
+      "allOriginalReviews": 6,
+      "offered": 6,
+      "completed": 4,
+      "outcomeCounts": {
+        "completed": 4,
+        "confirmed_predispatch_rejection": 0,
+        "failed_known": 0,
+        "unfinished": 0,
+        "unknown": 2
+      },
+      "completedPerMinute": 5.968032439241119,
+      "actionEndToEndMs": {
+        "samples": 6,
+        "p50": 25098.614766000002,
+        "p95": 40127.483898000006,
+        "p99": 40127.483898000006
+      },
+      "schedulingLagMs": {
+        "samples": 6,
+        "p50": 1.23207999999795,
+        "p95": 1.2781289999984438,
+        "p99": 1.2781289999984438
+      },
+      "firstModelToPublicationMs": {
+        "samples": 4,
+        "p50": 18872.676493,
+        "p95": 33555.343644,
+        "p99": 33555.343644
+      },
+      "requestServiceMs": {
+        "samples": 56,
+        "p50": 2000.122018999995,
+        "p95": 2002.9460629999958,
+        "p99": 2003.7725830000054
+      },
+      "allocationRetentionMs": {
+        "samples": 8,
+        "p50": 19731.850206999996,
+        "p95": 34179.968677,
+        "p99": 34179.968677
+      },
+      "fixtureCloseAckWriteMs": {
+        "samples": 8,
+        "p50": 0.07510300001013093,
+        "p95": 0.17581500000233063,
+        "p99": 0.17581500000233063
+      },
+      "requestSlotSecondsPerCompletedReview": null,
+      "retainedAllocationSecondsPerCompletedReview": null,
+      "batchResourceCeilingReviewsPerSecond": null,
+      "qualification": {
+        "completeCohort": false,
+        "drained": true,
+        "resourceCostsAvailable": false,
+        "unavailableReason": "censored_undrained_changed_source_or_upstream_admission_confounder",
+        "ordinaryLatencyLimitMs": null,
+        "ordinaryLatencyMet": null,
+        "steadyRateFloor": null,
+        "sustainedRateQualified": false,
+        "overloadDrainQualified": false,
+        "productionQueueWaitP95Ms": null,
+        "productionQueueReason": "Actions start directly; pre-workflow ReviewRequestedIntent scheduling and GitHub runner queue are outside this fixture."
+      },
+      "overloadDrain": null,
+      "nativeFixture": {
+        "uniqueRequests": 56,
+        "measuredRequests": 56,
+        "maxActive": 6,
+        "preparations": 8,
+        "closeAcks": 8,
+        "pendingCloseAcks": 0,
+        "remainingExecutions": 0,
+        "unmatchedNativeExecutions": 0,
+        "unfinishedRequests": 0
+      },
+      "sampledHarnessProcessRssMaxBytes": 650027008,
+      "sampledDatabaseLockWaiters": 1,
+      "databaseSamplingFailed": false,
+      "workerHealthy": true,
+      "httpFailures": {
+        "500": 6,
+        "503": 33
+      },
+      "peakResources": {
+        "ingress": 6,
+        "inFlight": 6,
+        "sessions": 8,
+        "cleanup": 1,
+        "cleanupWaiting": 0,
+        "closeAuthority": 1,
+        "unrestoredClose": 0,
+        "pendingCleanup": 2,
+        "closing": 1
+      },
+      "finalResources": {
+        "ingress": 0,
+        "inFlight": 0,
+        "sessions": 0,
+        "cleanup": 0,
+        "cleanupWaiting": 0,
+        "closeAuthority": 0,
+        "unrestoredClose": 0,
+        "pendingCleanup": 0,
+        "closing": 0
+      },
+      "refusalAttempts": {
+        "ingress": 33,
+        "in_flight": 0,
+        "sessions": 0,
+        "close_authority": 0
+      },
+      "protocolFailureObservations": 6
+    },
+    {
+      "evidence": "load/slow-burst/slow-1.json",
+      "mode": "burst",
+      "profile": "slow",
+      "serverSha": "3d567615ee492692b25a85811bab460a762e251f",
+      "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+      "nodeVersion": "v24.22.3",
+      "postgresqlVersion": "PostgreSQL 17.12 (Debian 17.12-0+deb13u1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+      "sourceDirty": false,
+      "sourceUnchanged": true,
+      "admissionUnchanged": true,
+      "activeWorkspaces": 1,
+      "arrivalIntervalMs": 0,
+      "requestDelayMs": 2000,
+      "slowFirstRequestMs": 60000,
+      "closeDelayMs": 0,
+      "measuredStartedAt": "2026-12-03T19:38:12.445Z",
+      "measuredEndedAt": "2026-12-03T19:39:31.596Z",
+      "wallElapsedMs": 79106.604284,
+      "warmup": null,
+      "baseline": null,
+      "singleBaseline": null,
+      "measuredPhases": null,
+      "allOriginalReviews": 1,
+      "offered": 1,
+      "completed": 1,
+      "outcomeCounts": {
+        "completed": 1,
+        "confirmed_predispatch_rejection": 0,
+        "failed_known": 0,
+        "unfinished": 0,
+        "unknown": 0
+      },
+      "completedPerMinute": 0.7584701750639488,
+      "actionEndToEndMs": {
+        "samples": 1,
+        "p50": 79070.15362299999,
+        "p95": 79070.15362299999,
+        "p99": 79070.15362299999
+      },
+      "schedulingLagMs": {
+        "samples": 1,
+        "p50": 1.355846999998903,
+        "p95": 1.355846999998903,
+        "p99": 1.355846999998903
+      },
+      "firstModelToPublicationMs": {
+        "samples": 1,
+        "p50": 74037.749201,
+        "p95": 74037.749201,
+        "p99": 74037.749201
+      },
+      "requestServiceMs": {
+        "samples": 7,
+        "p50": 2000.5842059999995,
+        "p95": 60001.060142,
+        "p99": 60001.060142
+      },
+      "allocationRetentionMs": {
+        "samples": 1,
+        "p50": 74764.38849699999,
+        "p95": 74764.38849699999,
+        "p99": 74764.38849699999
+      },
+      "fixtureCloseAckWriteMs": {
+        "samples": 1,
+        "p50": 0.1316590000060387,
+        "p95": 0.1316590000060387,
+        "p99": 0.1316590000060387
+      },
+      "requestSlotSecondsPerCompletedReview": 73.29799921699998,
+      "retainedAllocationSecondsPerCompletedReview": 74.77933075699998,
+      "batchResourceCeilingReviewsPerSecond": {
+        "requests": 0.08185762318336817,
+        "retained": 0.21396286698516975
+      },
+      "qualification": {
+        "completeCohort": true,
+        "drained": true,
+        "resourceCostsAvailable": true,
+        "unavailableReason": null,
+        "ordinaryLatencyLimitMs": null,
+        "ordinaryLatencyMet": null,
+        "steadyRateFloor": null,
+        "sustainedRateQualified": false,
+        "overloadDrainQualified": false,
+        "productionQueueWaitP95Ms": null,
+        "productionQueueReason": "Actions start directly; pre-workflow ReviewRequestedIntent scheduling and GitHub runner queue are outside this fixture."
+      },
+      "overloadDrain": null,
+      "nativeFixture": {
+        "uniqueRequests": 7,
+        "measuredRequests": 7,
+        "maxActive": 1,
+        "preparations": 1,
+        "closeAcks": 1,
+        "pendingCloseAcks": 0,
+        "remainingExecutions": 0,
+        "unmatchedNativeExecutions": 0,
+        "unfinishedRequests": 0
+      },
+      "sampledHarnessProcessRssMaxBytes": 451973120,
+      "sampledDatabaseLockWaiters": 0,
+      "databaseSamplingFailed": false,
+      "workerHealthy": true,
+      "httpFailures": {},
+      "peakResources": {
+        "ingress": 1,
+        "inFlight": 1,
+        "sessions": 1,
+        "cleanup": 1,
+        "cleanupWaiting": 0,
+        "closeAuthority": 1,
+        "unrestoredClose": 0,
+        "pendingCleanup": 1,
+        "closing": 1
+      },
+      "finalResources": {
+        "ingress": 0,
+        "inFlight": 0,
+        "sessions": 0,
+        "cleanup": 0,
+        "cleanupWaiting": 0,
+        "closeAuthority": 0,
+        "unrestoredClose": 0,
+        "pendingCleanup": 0,
+        "closing": 0
+      },
+      "refusalAttempts": {
+        "ingress": 0,
+        "in_flight": 0,
+        "sessions": 0,
+        "close_authority": 0
+      },
+      "protocolFailureObservations": 0
+    },
+    {
+      "evidence": "load/slow-burst/slow-16.json",
+      "mode": "burst",
+      "profile": "slow",
+      "serverSha": "3d567615ee492692b25a85811bab460a762e251f",
+      "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+      "nodeVersion": "v24.22.3",
+      "postgresqlVersion": "PostgreSQL 17.12 (Debian 17.12-0+deb13u1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+      "sourceDirty": false,
+      "sourceUnchanged": true,
+      "admissionUnchanged": true,
+      "activeWorkspaces": 4,
+      "arrivalIntervalMs": 0,
+      "requestDelayMs": 2000,
+      "slowFirstRequestMs": 60000,
+      "closeDelayMs": 0,
+      "measuredStartedAt": "2026-12-03T19:40:52.827Z",
+      "measuredEndedAt": "2026-12-03T19:42:15.858Z",
+      "wallElapsedMs": 82968.129193,
+      "warmup": null,
+      "baseline": null,
+      "singleBaseline": null,
+      "measuredPhases": null,
+      "allOriginalReviews": 16,
+      "offered": 16,
+      "completed": 5,
+      "outcomeCounts": {
+        "completed": 5,
+        "confirmed_predispatch_rejection": 0,
+        "failed_known": 0,
+        "unfinished": 0,
+        "unknown": 11
+      },
+      "completedPerMinute": 3.615846264318455,
+      "actionEndToEndMs": {
+        "samples": 16,
+        "p50": 6502.271023999987,
+        "p95": 82773.337806,
+        "p99": 82773.337806
+      },
+      "schedulingLagMs": {
+        "samples": 16,
+        "p50": 1.6263850000104867,
+        "p95": 1.9761230000003707,
+        "p99": 1.9761230000003707
+      },
+      "firstModelToPublicationMs": {
+        "samples": 5,
+        "p50": 16765.968495999987,
+        "p95": 73561.325323,
+        "p99": 73561.325323
+      },
+      "requestServiceMs": {
+        "samples": 56,
+        "p50": 2000.4888480000081,
+        "p95": 2190.1210300000093,
+        "p99": 60000.91037200001
+      },
+      "allocationRetentionMs": {
+        "samples": 8,
+        "p50": 16969.342842000013,
+        "p95": 74541.71092699998,
+        "p99": 74541.71092699998
+      },
+      "fixtureCloseAckWriteMs": {
+        "samples": 8,
+        "p50": 0.07750700000906363,
+        "p95": 0.09457299998030066,
+        "p99": 0.09457299998030066
+      },
+      "requestSlotSecondsPerCompletedReview": null,
+      "retainedAllocationSecondsPerCompletedReview": null,
+      "batchResourceCeilingReviewsPerSecond": null,
+      "qualification": {
+        "completeCohort": false,
+        "drained": true,
+        "resourceCostsAvailable": false,
+        "unavailableReason": "censored_undrained_changed_source_or_upstream_admission_confounder",
+        "ordinaryLatencyLimitMs": null,
+        "ordinaryLatencyMet": null,
+        "steadyRateFloor": null,
+        "sustainedRateQualified": false,
+        "overloadDrainQualified": false,
+        "productionQueueWaitP95Ms": null,
+        "productionQueueReason": "Actions start directly; pre-workflow ReviewRequestedIntent scheduling and GitHub runner queue are outside this fixture."
+      },
+      "overloadDrain": null,
+      "nativeFixture": {
+        "uniqueRequests": 56,
+        "measuredRequests": 56,
+        "maxActive": 6,
+        "preparations": 8,
+        "closeAcks": 8,
+        "pendingCloseAcks": 0,
+        "remainingExecutions": 0,
+        "unmatchedNativeExecutions": 0,
+        "unfinishedRequests": 0
+      },
+      "sampledHarnessProcessRssMaxBytes": 584736768,
+      "sampledDatabaseLockWaiters": 5,
+      "databaseSamplingFailed": false,
+      "workerHealthy": true,
+      "httpFailures": {
+        "500": 17,
+        "503": 31
+      },
+      "peakResources": {
+        "ingress": 6,
+        "inFlight": 6,
+        "sessions": 7,
+        "cleanup": 1,
+        "cleanupWaiting": 0,
+        "closeAuthority": 1,
+        "unrestoredClose": 1,
+        "pendingCleanup": 1,
+        "closing": 1
+      },
+      "finalResources": {
+        "ingress": 0,
+        "inFlight": 0,
+        "sessions": 0,
+        "cleanup": 0,
+        "cleanupWaiting": 0,
+        "closeAuthority": 0,
+        "unrestoredClose": 0,
+        "pendingCleanup": 0,
+        "closing": 0
+      },
+      "refusalAttempts": {
+        "ingress": 30,
+        "in_flight": 0,
+        "sessions": 0,
+        "close_authority": 0
+      },
+      "protocolFailureObservations": 17
+    },
+    {
+      "evidence": "load/slow-burst/slow-6.json",
+      "mode": "burst",
+      "profile": "slow",
+      "serverSha": "3d567615ee492692b25a85811bab460a762e251f",
+      "actionSha": "a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3",
+      "nodeVersion": "v24.22.3",
+      "postgresqlVersion": "PostgreSQL 17.12 (Debian 17.12-0+deb13u1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+      "sourceDirty": false,
+      "sourceUnchanged": true,
+      "admissionUnchanged": true,
+      "activeWorkspaces": 4,
+      "arrivalIntervalMs": 0,
+      "requestDelayMs": 2000,
+      "slowFirstRequestMs": 60000,
+      "closeDelayMs": 0,
+      "measuredStartedAt": "2026-12-03T19:39:32.141Z",
+      "measuredEndedAt": "2026-12-03T19:40:52.047Z",
+      "wallElapsedMs": 79695.18592199999,
+      "warmup": null,
+      "baseline": null,
+      "singleBaseline": null,
+      "measuredPhases": null,
+      "allOriginalReviews": 6,
+      "offered": 6,
+      "completed": 5,
+      "outcomeCounts": {
+        "completed": 5,
+        "confirmed_predispatch_rejection": 0,
+        "failed_known": 0,
+        "unfinished": 0,
+        "unknown": 1
+      },
+      "completedPerMinute": 3.7643428085307282,
+      "actionEndToEndMs": {
+        "samples": 6,
+        "p50": 22733.376029000006,
+        "p95": 79617.68412299998,
+        "p99": 79617.68412299998
+      },
+      "schedulingLagMs": {
+        "samples": 6,
+        "p50": 1.2192599999980303,
+        "p95": 1.2600619999866467,
+        "p99": 1.2600619999866467
+      },
+      "firstModelToPublicationMs": {
+        "samples": 5,
+        "p50": 17417.24603000001,
+        "p95": 73674.375659,
+        "p99": 73674.375659
+      },
+      "requestServiceMs": {
+        "samples": 35,
+        "p50": 2000.0677889999934,
+        "p95": 2002.2227909999929,
+        "p99": 60000.83166899999
+      },
+      "allocationRetentionMs": {
+        "samples": 5,
+        "p50": 18484.389524,
+        "p95": 74529.64170200001,
+        "p99": 74529.64170200001
+      },
+      "fixtureCloseAckWriteMs": {
+        "samples": 5,
+        "p50": 0.10000000000582077,
+        "p95": 0.1447690000059083,
+        "p99": 0.1447690000059083
+      },
+      "requestSlotSecondsPerCompletedReview": null,
+      "retainedAllocationSecondsPerCompletedReview": null,
+      "batchResourceCeilingReviewsPerSecond": null,
+      "qualification": {
+        "completeCohort": false,
+        "drained": true,
+        "resourceCostsAvailable": false,
+        "unavailableReason": "censored_undrained_changed_source_or_upstream_admission_confounder",
+        "ordinaryLatencyLimitMs": null,
+        "ordinaryLatencyMet": null,
+        "steadyRateFloor": null,
+        "sustainedRateQualified": false,
+        "overloadDrainQualified": false,
+        "productionQueueWaitP95Ms": null,
+        "productionQueueReason": "Actions start directly; pre-workflow ReviewRequestedIntent scheduling and GitHub runner queue are outside this fixture."
+      },
+      "overloadDrain": null,
+      "nativeFixture": {
+        "uniqueRequests": 35,
+        "measuredRequests": 35,
+        "maxActive": 5,
+        "preparations": 5,
+        "closeAcks": 5,
+        "pendingCloseAcks": 0,
+        "remainingExecutions": 0,
+        "unmatchedNativeExecutions": 0,
+        "unfinishedRequests": 0
+      },
+      "sampledHarnessProcessRssMaxBytes": 603222016,
+      "sampledDatabaseLockWaiters": 0,
+      "databaseSamplingFailed": false,
+      "workerHealthy": true,
+      "httpFailures": {
+        "500": 5
+      },
+      "peakResources": {
+        "ingress": 5,
+        "inFlight": 5,
+        "sessions": 5,
+        "cleanup": 1,
+        "cleanupWaiting": 0,
+        "closeAuthority": 1,
+        "unrestoredClose": 0,
+        "pendingCleanup": 1,
+        "closing": 1
+      },
+      "finalResources": {
+        "ingress": 0,
+        "inFlight": 0,
+        "sessions": 0,
+        "cleanup": 0,
+        "cleanupWaiting": 0,
+        "closeAuthority": 0,
+        "unrestoredClose": 0,
+        "pendingCleanup": 0,
+        "closing": 0
+      },
+      "refusalAttempts": {
+        "ingress": 0,
+        "in_flight": 0,
+        "sessions": 0,
+        "close_authority": 0
+      },
+      "protocolFailureObservations": 5
+    }
+  ],
+  "interruptedRuns": [
+    {
+      "evidence": "load/ordinary-64-isolated/short-64-unqualified.json",
+      "schemaVersion": "reviewrouter.relay-scalability-interrupted.v1",
+      "lastKnownSourceSha": "3d567615ee492692b25a85811bab460a762e251f",
+      "profile": "short",
+      "mode": "burst",
+      "requestedConcurrentReviews": 64,
+      "actualOfferedReviews": null,
+      "outcomeCounts": null,
+      "capacity": null,
+      "termination": "SIGKILL",
+      "qualified": false,
+      "reason": "The measuring process exited before its final report. No complete cohort, original outcome count, or relay capacity can be inferred. No database readback was preserved before the next reset.",
+      "databaseReadback": null,
+      "runLogSha256": "6b0e49ce6dfc304d8096a295e0cdb7c9500dc6c069a221423b66a7b59cabba42"
+    },
+    {
+      "evidence": "load/ordinary-burst/short-64-unqualified.json",
+      "schemaVersion": "reviewrouter.relay-scalability-interrupted.v1",
+      "lastKnownSourceSha": "3d567615ee492692b25a85811bab460a762e251f",
+      "profile": "short",
+      "mode": "burst",
+      "requestedConcurrentReviews": 64,
+      "actualOfferedReviews": null,
+      "outcomeCounts": null,
+      "capacity": null,
+      "termination": "SIGKILL",
+      "qualified": false,
+      "reason": "The measuring process was killed before its final report. No completed cohort or relay capacity can be inferred.",
+      "databaseReadbackAt": "2026-12-03T19:27:37.954151+00:00",
+      "databaseReadback": {
+        "authorizations": 0,
+        "executions": 0,
+        "completedExecutions": 0,
+        "completedPublications": 0
+      },
+      "runLogSha256": "6f36eaec52160dfaa50bbf2c8026ec61a4a9bcbc7e346e3b84386ba528debc59"
+    },
+    {
+      "evidence": "load/overload-drain-initial-interrupted/interrupted.json",
+      "schemaVersion": "reviewrouter.relay-scalability-interrupted.v1",
+      "serverSha": "3d567615ee492692b25a85811bab460a762e251f",
+      "mode": "overload-drain",
+      "termination": "executor_session_lost_before_measurement_report",
+      "startedAt": "2026-12-03T19:56:32Z",
+      "observedAt": "2026-12-03T19:57:49.821237+00:00",
+      "qualified": false,
+      "actualOffered": null,
+      "outcomeCounts": null,
+      "capacity": null,
+      "note": "Both executor session IDs became unknown, run locks were free, only Vitest startup banner remained. No diagnosis of relay capacity or process signal is possible."
+    },
+    {
+      "evidence": "load/parallel-burst/parallel-32-unqualified.json",
+      "schemaVersion": "reviewrouter.relay-scalability-interrupted.v1",
+      "lastKnownSourceSha": "3d567615ee492692b25a85811bab460a762e251f",
+      "profile": "parallel",
+      "mode": "burst",
+      "requestedConcurrentReviews": 32,
+      "actualOfferedReviews": null,
+      "outcomeCounts": null,
+      "capacity": null,
+      "termination": "vitest_worker_exited_unexpectedly",
+      "qualified": false,
+      "reason": "The measuring worker exited before its final report. The Vitest case remained pending; it is not a pass. Database state was not captured before the following case reset.",
+      "databaseReadback": null,
+      "runLogSha256": "1ece9b42a37293ac11f4776c2710a96c5966a657024a096c6cf93e8cb8c14102"
+    },
+    {
+      "evidence": "load/slow-burst/slow-32-unqualified.json",
+      "schemaVersion": "reviewrouter.relay-scalability-interrupted.v1",
+      "lastKnownSourceSha": "3d567615ee492692b25a85811bab460a762e251f",
+      "profile": "slow",
+      "mode": "burst",
+      "requestedConcurrentReviews": 32,
+      "actualOfferedReviews": null,
+      "outcomeCounts": null,
+      "capacity": null,
+      "termination": "vitest_worker_exited_unexpectedly",
+      "qualified": false,
+      "reason": "The measuring process exited before its final report. No complete cohort, original outcome count, or relay capacity can be inferred. No database readback was preserved before the next reset.",
+      "databaseReadback": null,
+      "runLogSha256": "f3451d3c1e8e9fde61da56fd5aecc33205be4982fcf6b4602d925f2666826a79"
+    },
+    {
+      "evidence": "load/steady-hour-initial-interrupted/interrupted.json",
+      "schemaVersion": "reviewrouter.relay-scalability-interrupted.v1",
+      "serverSha": "3d567615ee492692b25a85811bab460a762e251f",
+      "mode": "steady-hour",
+      "termination": "executor_session_lost_before_measurement_report",
+      "startedAt": "2026-12-03T19:56:32Z",
+      "observedAt": "2026-12-03T19:57:49.821025+00:00",
+      "qualified": false,
+      "actualOffered": null,
+      "outcomeCounts": null,
+      "capacity": null,
+      "note": "Both executor session IDs became unknown, run locks were free, only Vitest startup banner remained. No diagnosis of relay capacity or process signal is possible."
+    },
+    {
+      "evidence": "load/steady-hour/interrupted.json",
+      "schemaVersion": "reviewrouter.relay-scalability-interrupted.v1",
+      "lastKnownSourceSha": "3d567615ee492692b25a85811bab460a762e251f",
+      "profile": "short",
+      "mode": "steady",
+      "executorStartedAt": "2026-12-03T19:57:50Z",
+      "interruptionObservedAt": "2026-12-03T20:21:59.559128+00:00",
+      "termination": "executor_cancelled_before_final_report",
+      "observerEvidence": "Polling tool returned aborted by user; subsequent session inventory was empty and the PostgreSQL run lock was free.",
+      "plannedWarmupOriginals": 15,
+      "plannedMeasuredOriginals": 871,
+      "plannedMeasuredDurationMs": 3600000,
+      "actualOfferedReviews": null,
+      "outcomeCounts": null,
+      "capacity": null,
+      "qualified": false,
+      "sustainedRateQualified": false,
+      "reason": "Only a partial progress series and post-stop database readback remain. No full-hour outcome accounting, final latency distributions or resource-drain snapshot was produced. Counts include warmup and cannot substitute for complete measured rows.",
+      "progressSamples": [
+        {
+          "at": "2026-12-03T22:00:20.405811+02:00",
+          "authorizations": 29,
+          "executions": 29,
+          "completed": 25,
+          "published": 25
+        },
+        {
+          "at": "2026-12-03T22:01:50.474734+02:00",
+          "authorizations": 51,
+          "executions": 50,
+          "completed": 46,
+          "published": 46
+        },
+        {
+          "at": "2026-12-03T22:02:20.495976+02:00",
+          "authorizations": 58,
+          "executions": 58,
+          "completed": 54,
+          "published": 54
+        },
+        {
+          "at": "2026-12-03T22:02:50.528383+02:00",
+          "authorizations": 65,
+          "executions": 65,
+          "completed": 61,
+          "published": 61
+        },
+        {
+          "at": "2026-12-03T22:04:20.59885+02:00",
+          "authorizations": 87,
+          "executions": 87,
+          "completed": 83,
+          "published": 82
+        },
+        {
+          "at": "2026-12-03T22:04:50.63052+02:00",
+          "authorizations": 94,
+          "executions": 94,
+          "completed": 90,
+          "published": 90
+        },
+        {
+          "at": "2026-12-03T22:05:20.654906+02:00",
+          "authorizations": 102,
+          "executions": 101,
+          "completed": 97,
+          "published": 97
+        },
+        {
+          "at": "2026-12-03T22:08:20.806561+02:00",
+          "authorizations": 145,
+          "executions": 145,
+          "completed": 141,
+          "published": 141
+        },
+        {
+          "at": "2026-12-03T22:08:50.830644+02:00",
+          "authorizations": 153,
+          "executions": 152,
+          "completed": 148,
+          "published": 148
+        },
+        {
+          "at": "2026-12-03T22:09:20.854904+02:00",
+          "authorizations": 160,
+          "executions": 159,
+          "completed": 155,
+          "published": 155
+        },
+        {
+          "at": "2026-12-03T22:09:50.873903+02:00",
+          "authorizations": 167,
+          "executions": 167,
+          "completed": 163,
+          "published": 162
+        },
+        {
+          "at": "2026-12-03T22:10:20.894846+02:00",
+          "authorizations": 174,
+          "executions": 174,
+          "completed": 170,
+          "published": 170
+        },
+        {
+          "at": "2026-12-03T22:10:50.918997+02:00",
+          "authorizations": 182,
+          "executions": 181,
+          "completed": 177,
+          "published": 177
+        },
+        {
+          "at": "2026-12-03T22:11:20.946041+02:00",
+          "authorizations": 189,
+          "executions": 188,
+          "completed": 185,
+          "published": 184
+        },
+        {
+          "at": "2026-12-03T22:11:50.968307+02:00",
+          "authorizations": 196,
+          "executions": 195,
+          "completed": 192,
+          "published": 191
+        },
+        {
+          "at": "2026-12-03T22:12:20.996667+02:00",
+          "authorizations": 203,
+          "executions": 203,
+          "completed": 199,
+          "published": 198
+        },
+        {
+          "at": "2026-12-03T22:12:51.016838+02:00",
+          "authorizations": 211,
+          "executions": 210,
+          "completed": 206,
+          "published": 206
+        },
+        {
+          "at": "2026-12-03T22:15:21.152696+02:00",
+          "authorizations": 247,
+          "executions": 247,
+          "completed": 242,
+          "published": 242
+        },
+        {
+          "at": "2026-12-03T22:15:51.17373+02:00",
+          "authorizations": 254,
+          "executions": 254,
+          "completed": 250,
+          "published": 249
+        },
+        {
+          "at": "2026-12-03T22:16:21.309008+02:00",
+          "authorizations": 261,
+          "executions": 261,
+          "completed": 257,
+          "published": 257
+        },
+        {
+          "at": "2026-12-03T22:16:51.338203+02:00",
+          "authorizations": 269,
+          "executions": 268,
+          "completed": 264,
+          "published": 264
+        },
+        {
+          "at": "2026-12-03T22:17:21.36859+02:00",
+          "authorizations": 276,
+          "executions": 275,
+          "completed": 272,
+          "published": 271
+        },
+        {
+          "at": "2026-12-03T22:17:51.392098+02:00",
+          "authorizations": 283,
+          "executions": 283,
+          "completed": 279,
+          "published": 279
+        },
+        {
+          "at": "2026-12-03T22:18:21.427208+02:00",
+          "authorizations": 291,
+          "executions": 290,
+          "completed": 286,
+          "published": 286
+        },
+        {
+          "at": "2026-12-03T22:18:51.4482+02:00",
+          "authorizations": 298,
+          "executions": 297,
+          "completed": 293,
+          "published": 293
+        },
+        {
+          "at": "2026-12-03T22:19:21.468517+02:00",
+          "authorizations": 305,
+          "executions": 305,
+          "completed": 301,
+          "published": 300
+        },
+        {
+          "at": "2026-12-03T22:19:51.492566+02:00",
+          "authorizations": 312,
+          "executions": 312,
+          "completed": 308,
+          "published": 308
+        },
+        {
+          "at": "2026-12-03T22:20:21.535415+02:00",
+          "authorizations": 320,
+          "executions": 319,
+          "completed": 315,
+          "published": 315
+        }
+      ],
+      "databaseReadback": {
+        "observedAt": "2026-12-03T22:21:59.428653+02:00",
+        "authorizations": 323,
+        "executions": 322,
+        "completedExecutions": 318,
+        "completedPublications": 318,
+        "activeAuthorizations": 5,
+        "runningExecutions": 4
+      },
+      "runLogSha256": "39335d634731f2d0f0e37095f27f924a0ae62ac2b73dd34eb1153c44674abd4f"
+    }
+  ],
+  "notRunRecords": [
+    {
+      "evidence": "load/overload-drain/not-run.json",
+      "schemaVersion": "reviewrouter.relay-scalability-not-run.v1",
+      "mode": "overload",
+      "profile": "short",
+      "qualified": false,
+      "actualOfferedReviews": null,
+      "outcomeCounts": null,
+      "capacity": null,
+      "recordedAt": "2026-12-03T20:22:37.814396+00:00",
+      "reason": "The steady qualification executor was stopped before its final report. No subsequent full overload/recovery run was started in this batch. The earlier initial concurrent attempt has its own interrupted record.",
+      "plannedWarmupOriginals": 15,
+      "plannedMeasuredOriginals": 319,
+      "plannedHighArrivalMs": 300000,
+      "plannedRecoveryMs": 900400
+    }
+  ],
+  "testReports": [
+    {
+      "evidence": "load/ordinary-paced-baseline/vitest.json",
+      "success": true,
+      "startTime": 1796327290000,
+      "numPassedTests": 2,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTodoTests": 0
+    },
+    {
+      "evidence": "load/parallel-burst/vitest.json",
+      "success": false,
+      "startTime": 1796326532523,
+      "numPassedTests": 1,
+      "numFailedTests": 2,
+      "numPendingTests": 1,
+      "numTodoTests": 0
+    },
+    {
+      "evidence": "load/slow-burst/vitest.json",
+      "success": false,
+      "startTime": 1796326682497,
+      "numPassedTests": 1,
+      "numFailedTests": 2,
+      "numPendingTests": 1,
+      "numTodoTests": 0
+    },
+    {
+      "evidence": "native/node-v24.21.0/results-node24.json",
+      "success": true,
+      "startTime": 1796323664092,
+      "numPassedTests": 2,
+      "numFailedTests": 0,
+      "numPendingTests": 7,
+      "numTodoTests": 0
+    },
+    {
+      "evidence": "native/node-v26.11.1/results-node26.json",
+      "success": true,
+      "startTime": 1796323286200,
+      "numPassedTests": 2,
+      "numFailedTests": 0,
+      "numPendingTests": 7,
+      "numTodoTests": 0
+    },
+    {
+      "evidence": "regressions/load-smoke-v2-results.json",
+      "success": true,
+      "startTime": 1796324600535,
+      "numPassedTests": 2,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTodoTests": 0
+    },
+    {
+      "evidence": "regressions/paired-regression-results.json",
+      "success": true,
+      "startTime": 1796324230982,
+      "numPassedTests": 7,
+      "numFailedTests": 0,
+      "numPendingTests": 2,
+      "numTodoTests": 0
+    },
+    {
+      "evidence": "regressions/pg-correctness-results.json",
+      "success": true,
+      "startTime": 1796323620701,
+      "numPassedTests": 64,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTodoTests": 0
+    },
+    {
+      "evidence": "regressions/telemetry-tests.json",
+      "success": true,
+      "startTime": 1796322601020,
+      "numPassedTests": 237,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTodoTests": 0
+    }
+  ],
+  "joinedNative": [
+    {
+      "evidence": "native/node-v24.21.0/private.json",
+      "proof": {
+        "contract": "native-non-entry-consumer/v1",
+        "mode": "private",
+        "nodeVersion": "v24.21.0",
+        "artifactDigest": "4d447abdb67af3631da69ef35eaadcbf11bbd4a0a92dd6af0af2a37daf74ac78",
+        "runnerDigest": "5f32434b9fb57c478b1e42acf9801a83300b05db7197767699bdedd272980396",
+        "spentDispatches": 3,
+        "completedProviderTurns": 2,
+        "originalGatewayGrants": 1,
+        "originalPaidTurnPreserved": true,
+        "heldAckDeniedSuccessor": true,
+        "oneIdenticalSuccessor": true,
+        "publications": 1,
+        "originalDeadline": "2026-12-03T21:58:00.630Z",
+        "observationDeadline": "2026-12-03T18:50:00.630Z",
+        "serverDeadline": "2026-12-03T21:57:27.000Z"
+      }
+    },
+    {
+      "evidence": "native/node-v24.21.0/public.json",
+      "proof": {
+        "contract": "native-non-entry-consumer/v1",
+        "mode": "public",
+        "nodeVersion": "v24.21.0",
+        "artifactDigest": "4d447abdb67af3631da69ef35eaadcbf11bbd4a0a92dd6af0af2a37daf74ac78",
+        "runnerDigest": "5f32434b9fb57c478b1e42acf9801a83300b05db7197767699bdedd272980396",
+        "spentDispatches": 3,
+        "completedProviderTurns": 2,
+        "originalGatewayGrants": 1,
+        "originalPaidTurnPreserved": true,
+        "heldAckDeniedSuccessor": true,
+        "oneIdenticalSuccessor": true,
+        "publications": 1,
+        "originalDeadline": "2026-12-03T21:58:13.251Z",
+        "observationDeadline": "2026-12-03T18:50:13.251Z",
+        "serverDeadline": "2026-12-03T21:57:40.000Z"
+      }
+    },
+    {
+      "evidence": "native/node-v26.11.1/private.json",
+      "proof": {
+        "contract": "native-non-entry-consumer/v1",
+        "mode": "private",
+        "nodeVersion": "v26.11.1",
+        "artifactDigest": "4d447abdb67af3631da69ef35eaadcbf11bbd4a0a92dd6af0af2a37daf74ac78",
+        "runnerDigest": "5f32434b9fb57c478b1e42acf9801a83300b05db7197767699bdedd272980396",
+        "spentDispatches": 3,
+        "completedProviderTurns": 2,
+        "originalGatewayGrants": 1,
+        "originalPaidTurnPreserved": true,
+        "heldAckDeniedSuccessor": true,
+        "oneIdenticalSuccessor": true,
+        "publications": 1,
+        "originalDeadline": "2026-12-03T21:51:37.246Z",
+        "observationDeadline": "2026-12-03T18:43:37.246Z",
+        "serverDeadline": "2026-12-03T21:51:03.000Z"
+      }
+    },
+    {
+      "evidence": "native/node-v26.11.1/public.json",
+      "proof": {
+        "contract": "native-non-entry-consumer/v1",
+        "mode": "public",
+        "nodeVersion": "v26.11.1",
+        "artifactDigest": "4d447abdb67af3631da69ef35eaadcbf11bbd4a0a92dd6af0af2a37daf74ac78",
+        "runnerDigest": "5f32434b9fb57c478b1e42acf9801a83300b05db7197767699bdedd272980396",
+        "spentDispatches": 3,
+        "completedProviderTurns": 2,
+        "originalGatewayGrants": 1,
+        "originalPaidTurnPreserved": true,
+        "heldAckDeniedSuccessor": true,
+        "oneIdenticalSuccessor": true,
+        "publications": 1,
+        "originalDeadline": "2026-12-03T21:51:51.027Z",
+        "observationDeadline": "2026-12-03T18:43:51.027Z",
+        "serverDeadline": "2026-12-03T21:51:17.000Z"
+      }
+    }
+  ],
+  "diagnosticProbes": [
+    {
+      "evidence": "diagnostics/probe-action-errors-final.json",
+      "capacityQualification": false,
+      "sourceBinding": "not_recorded",
+      "purpose": "Bounded error slugs, source locations and outcome counts from separate new diagnostic originals; excluded from loadCases and rates."
+    },
+    {
+      "evidence": "diagnostics/probe-action-errors-second.json",
+      "capacityQualification": false,
+      "sourceBinding": "not_recorded",
+      "purpose": "Bounded error slugs, source locations and outcome counts from separate new diagnostic originals; excluded from loadCases and rates."
+    }
+  ],
+  "evidenceManifest": [
+    {
+      "path": "diagnostics/probe-action-errors-final.json",
+      "bytes": 14323,
+      "sha256": "09524b736318d3480f64fd990473eedd190078f669c49d01f5f64b0c04f88c14"
+    },
+    {
+      "path": "diagnostics/probe-action-errors-second.json",
+      "bytes": 17005,
+      "sha256": "bd38b42b69601815a26c61a099b3303c1ffad74c0cf7a1d4bf2ac5d3200f850d"
+    },
+    {
+      "path": "load/ordinary-64-isolated/short-64-unqualified.json",
+      "bytes": 663,
+      "sha256": "f56ac8cdbd7853aa5809e2ea28535ea759985c53bcce0427f6f4bc656901d2fd"
+    },
+    {
+      "path": "load/ordinary-burst/short-1.json",
+      "bytes": 11221,
+      "sha256": "6b4c0a4176d87533f7095a5873f8f82310033702a8f445f7792deedf6e99386f"
+    },
+    {
+      "path": "load/ordinary-burst/short-16.json",
+      "bytes": 38881,
+      "sha256": "3e01fd7716e580a4858d6307c00d9d34be3f7e382edea5eace89afbdf53b03f2"
+    },
+    {
+      "path": "load/ordinary-burst/short-32.json",
+      "bytes": 65001,
+      "sha256": "b514034a0d50a001a1ad501fce1deeccb433f5f721b90887a602ec8f79342205"
+    },
+    {
+      "path": "load/ordinary-burst/short-6.json",
+      "bytes": 18073,
+      "sha256": "78d67cdede692e0259790b94d7fde3cb72e61e47869a97172a156585576cf05a"
+    },
+    {
+      "path": "load/ordinary-burst/short-64-unqualified.json",
+      "bytes": 753,
+      "sha256": "9505501c5c71596312660231b97f189b864877d913d4850248dc26c19f811112"
+    },
+    {
+      "path": "load/ordinary-paced-baseline/short-1.json",
+      "bytes": 11217,
+      "sha256": "b969b02d0cec9c288b75243cc6aeb4e507ce7e27c0815c53434f381c24af9a68"
+    },
+    {
+      "path": "load/ordinary-paced-baseline/short-64.json",
+      "bytes": 72456,
+      "sha256": "4409cdac8f2148ebcd503468f723ba28305542cbe3ed16911acbaebc31db4c0c"
+    },
+    {
+      "path": "load/ordinary-paced-baseline/vitest.json",
+      "bytes": 1213,
+      "sha256": "c2583f74907fa38bd5bea6d0ca0a2b65034a2e82f6c51cf100275501284531cb"
+    },
+    {
+      "path": "load/overload-drain-initial-interrupted/interrupted.json",
+      "bytes": 584,
+      "sha256": "252dc876c8b1bcb2aa6bba4244b2d2c23ae943eb6610497cf2d6fd2f9cd59c14"
+    },
+    {
+      "path": "load/overload-drain/not-run.json",
+      "bytes": 619,
+      "sha256": "afff56dd37283de35534902b3e32c5a61b8e9756bf51b527d25095b360fe5106"
+    },
+    {
+      "path": "load/parallel-burst/parallel-1.json",
+      "bytes": 11192,
+      "sha256": "94020db4c705c51ebb808c631cfccb4eb8ee07ed3c63f4ae6a2db551a613e6a1"
+    },
+    {
+      "path": "load/parallel-burst/parallel-16.json",
+      "bytes": 47925,
+      "sha256": "96be6ccef21cae2c2bfb011c18e81ac1c79b36ea426b6a093d510d7503c5584f"
+    },
+    {
+      "path": "load/parallel-burst/parallel-32-unqualified.json",
+      "bytes": 671,
+      "sha256": "2cb7db6a9bbe987d66f15ffb52a743f7eac36b946c6ec7aac1ecf67ad9da8fa3"
+    },
+    {
+      "path": "load/parallel-burst/parallel-6.json",
+      "bytes": 23954,
+      "sha256": "d27540b982ef26d22f27f690d5747788198c10db703b9a0dc8c87b28e96eb102"
+    },
+    {
+      "path": "load/parallel-burst/vitest.json",
+      "bytes": 32825,
+      "sha256": "f38c154087cfa060b40ecb6d415a66bf7a417bdddd4ba185e4c855431a69bc9c"
+    },
+    {
+      "path": "load/slow-burst/slow-1.json",
+      "bytes": 11215,
+      "sha256": "f5c8505ead40354ee8f8b5d0310a607d6e784a740da0159f992ad39647fcc67e"
+    },
+    {
+      "path": "load/slow-burst/slow-16.json",
+      "bytes": 39062,
+      "sha256": "34a9fdec9ebe4190e98e655cddcdeedcf23380010eae6ed7760531b7a5a03b28"
+    },
+    {
+      "path": "load/slow-burst/slow-32-unqualified.json",
+      "bytes": 688,
+      "sha256": "99b04eec400dbab645c00ff9de6433c525a52d1917c089bd3d70bdaba202d84d"
+    },
+    {
+      "path": "load/slow-burst/slow-6.json",
+      "bytes": 18610,
+      "sha256": "defab5185ae05aa2d03b2d6f140e0a58ccc0be1942736787c1899407ac9fdc76"
+    },
+    {
+      "path": "load/slow-burst/vitest.json",
+      "bytes": 24501,
+      "sha256": "cf6e6f1916fb478f4fc58132e83e09f5cb6ca7c7f758239bd0d2b1b73bd91df4"
+    },
+    {
+      "path": "load/steady-hour-initial-interrupted/interrupted.json",
+      "bytes": 581,
+      "sha256": "58f3afbe835a357b49c204bfcb00048b00522bbcf4a087f4f6ef0d29304248d4"
+    },
+    {
+      "path": "load/steady-hour/database-readback.json",
+      "bytes": 209,
+      "sha256": "6578cd2e213e0c2ed0a7170d427440ce60ed675fc96741187734a388501831c3"
+    },
+    {
+      "path": "load/steady-hour/interrupted.json",
+      "bytes": 5867,
+      "sha256": "6091fe471981ac210c48bc263ecf41639bf470ecd4ca0b587fa033c1af464420"
+    },
+    {
+      "path": "native/node-v24.21.0/private.json",
+      "bytes": 633,
+      "sha256": "0bf4498e04a227e34992d50473802ef9e08e924f0dc9e769998de29d26c087df"
+    },
+    {
+      "path": "native/node-v24.21.0/public.json",
+      "bytes": 632,
+      "sha256": "84e23fc9e3a28e0301299d5601e9c62f2a80597aa0d4a59d1efee60bb3495cbe"
+    },
+    {
+      "path": "native/node-v24.21.0/results-node24.json",
+      "bytes": 3325,
+      "sha256": "807c756a4be8b0c27dc4e76748ebc91a6f8328cd99adc18018fa1fb10a9bd334"
+    },
+    {
+      "path": "native/node-v26.11.1/private.json",
+      "bytes": 633,
+      "sha256": "7170b6c7367b8655e01a5531762107064929a1af12046f6c919d79de420adff5"
+    },
+    {
+      "path": "native/node-v26.11.1/public.json",
+      "bytes": 632,
+      "sha256": "b3c3a488f14cb4a58c7ca74de570aa63462d5706662f0e7c89995e179c911659"
+    },
+    {
+      "path": "native/node-v26.11.1/results-node26.json",
+      "bytes": 3325,
+      "sha256": "87230ccf9fb52d985073225d4e39ef42491234c0376a66d36ecfda73b57cdd45"
+    },
+    {
+      "path": "regressions/load-smoke-v2-results.json",
+      "bytes": 1211,
+      "sha256": "5adea5f5a11471c14fa7fd5384e09c6fa5c4158c458dec22f0ffc9388c60c5d6"
+    },
+    {
+      "path": "regressions/paired-regression-results.json",
+      "bytes": 3458,
+      "sha256": "d09374b89c55f8bb012d68b912b34ab978931aed73d0fa9600450997cdd996da"
+    },
+    {
+      "path": "regressions/pg-correctness-results.json",
+      "bytes": 23804,
+      "sha256": "e79688e732dfe08e68f9f9a4f65539cfe21469473a1055e4121af89fe844fcb1"
+    },
+    {
+      "path": "regressions/qualification-guard-validation.json",
+      "bytes": 1215,
+      "sha256": "0880bec2c8b68b4c95471c793cccf29ee027e4b19b7f705d5c8d9cfa7ebccd73"
+    },
+    {
+      "path": "regressions/telemetry-tests.json",
+      "bytes": 73156,
+      "sha256": "de968485d03f4a9f959fa61b66dc0c2bb0ab1faa3f94cb78597fe719885d36c6"
+    },
+    {
+      "path": "setup/database-setup.json",
+      "bytes": 297,
+      "sha256": "4af3ef3f8ddcfdb4aeb36de3b9adaae71db3bf3273d6d1fba061ceccc4554b3e"
+    }
+  ],
+  "interpretation": {
+    "loadBoundary": "One real RR API/worker/relay, compiled Action and PG17. Synthetic agent, SCM and provider HTTP; fixed 16/6 limits.",
+    "earlierRegressionSource": "Regression and joined Native tests were run during implementation. RR base HEAD can be reconstructed from reflog, but their JSON does not bind a clean final RR checkout; do not relabel them as clean-source 3d5676 runs.",
+    "batchRate": "Completed batch rate is a measured lower bound, not maximum sustainable mu.",
+    "unknown": "Physical drain and close acknowledgements do not turn unknown original outcomes into completed reviews.",
+    "notMeasured": [
+      "production_demand",
+      "App-first intent and GitHub runner queue",
+      "real Native/provider headroom",
+      "subscription capacity",
+      "isolated API RSS",
+      "database pool wait"
+    ],
+    "stageB": "Not implemented: representative sustained relay-first demand with downstream headroom is not established.",
+    "rollout": "Not performed; staging and production pending."
+  },
+  "longRunAvailability": [
+    {
+      "run": "steady-hour",
+      "expectedReport": "short-steady.json",
+      "status": "interrupted"
+    },
+    {
+      "run": "overload-drain",
+      "expectedReport": "short-overload.json",
+      "status": "not_run"
+    }
+  ],
+  "captureStatus": "complete_capture_not_an_overall_pass",
+  "notExecuted": [
+    {
+      "profile": "slow",
+      "concurrentReviews": 64,
+      "reason": "The preceding 32-review profile run lost its measuring worker; ordinary64 also terminated before reporting. This profile's 64 step was not attempted."
+    },
+    {
+      "profile": "parallel",
+      "concurrentReviews": 64,
+      "reason": "The preceding 32-review profile run lost its measuring worker; ordinary64 also terminated before reporting. This profile's 64 step was not attempted."
+    }
+  ]
+}
