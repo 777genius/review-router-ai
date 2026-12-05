@@ -3091,6 +3091,82 @@ if (databaseUrl) {
       });
     });
 
+    it("does not restore an admission link after its deadline expires during ambiguous recovery", async () => {
+      const harness = await createHarness();
+      const intentStore =
+        harness.requestedIntents as PrismaReviewRequestedIntentStore;
+      const running = await prepareAndAdmit(harness, "intent-link-expired");
+      const requestId = `request-link-expired-${randomUUID()}`;
+      const dispatched = await dispatchQueuedRequest(
+        intentStore,
+        harness.scope,
+        requestId,
+        60_000,
+      );
+      const now = new Date();
+      await intentStore.recordAdmissionDecision({
+        requestId,
+        expectedVersion: dispatched.version,
+        changedLines: 100,
+        maxChangedLines: 250_000,
+        policySnapshotId: "hosted-review-size-v1:test",
+        decisionHash: "7".repeat(64),
+        verdict: ReviewRequestAdmissionState.Admitted,
+        now,
+      });
+
+      // Model the deadline expiring after the original transaction's clock
+      // observation but before its ambiguous P2028 readback.
+      const expiredDeadline = new Date(Date.now() - 1_000);
+      await prisma.reviewRequestedIntent.update({
+        where: { requestId },
+        data: { resolutionDeadlineAt: expiredDeadline },
+      });
+      const command = {
+        requestId,
+        sourceRunId: dispatched.sourceRunId!,
+        sourceRunAttempt: dispatched.sourceRunAttempt!,
+        authorizationId: harness.authorizationId,
+        executionId: running.snapshot.execution.executionId,
+        revision: dispatched.revision,
+        // This is deliberately the earlier request timestamp. Recovery must
+        // use the database clock observed after acquiring the row lock.
+        now: new Date(expiredDeadline.getTime() - 1),
+      };
+      const lostAck = new Prisma.PrismaClientKnownRequestError(
+        "transaction outcome unknown",
+        { code: "P2028", clientVersion: "test" },
+      );
+      let transactionCalls = 0;
+      const faultedPrisma = new Proxy(prisma, {
+        get(target, property) {
+          if (property === "$transaction") {
+            return async (...args: unknown[]) => {
+              transactionCalls += 1;
+              if (transactionCalls === 1) throw lostAck;
+              const transaction = target.$transaction.bind(target) as unknown as (
+                ...input: unknown[]
+              ) => Promise<unknown>;
+              return transaction(...args);
+            };
+          }
+          return Reflect.get(target, property, target);
+        },
+      }) as PrismaClient;
+      const faultedStore = new PrismaReviewRequestedIntentStore(faultedPrisma);
+
+      await expect(faultedStore.linkAdmission(command)).rejects.toMatchObject({
+        code: "P2028",
+      });
+      expect(transactionCalls).toBe(2);
+      await expect(intentStore.findByRequestId(requestId)).resolves.toMatchObject({
+        state: ReviewRequestedIntentState.AwaitingAuthorization,
+        authorizationId: null,
+        executionId: null,
+        resolutionDeadlineAt: expiredDeadline,
+      });
+    });
+
     it.each([
       { label: "commit", shouldCommit: true },
       { label: "rollback", shouldCommit: false },
