@@ -3071,10 +3071,14 @@ if (databaseUrl) {
                   if (expireBeforeReadback) {
                     // A committed link is an idempotent readback, not a new
                     // admission. Its resolution deadline must not erase it.
+                    const expiredDeadline = new Date(
+                      (await databaseClock()).getTime() - 1_000,
+                    );
                     await target.reviewRequestedIntent.update({
                       where: { requestId },
                       data: {
-                        resolutionDeadlineAt: new Date(now.getTime() - 1_000),
+                        nextResolutionAt: null,
+                        resolutionDeadlineAt: expiredDeadline,
                       },
                     });
                   }
@@ -3111,6 +3115,7 @@ if (databaseUrl) {
           state: ReviewRequestedIntentState.Dispatched,
           authorizationId: command.authorizationId,
           executionId: command.executionId,
+          nextResolutionAt: null,
         });
       },
     );
@@ -3141,7 +3146,9 @@ if (databaseUrl) {
 
       // The first transaction evaluates and writes the admission link using
       // database time, then rolls back. The deadline expires before readback.
-      const expiredDeadline = await databaseClock();
+      const expiredDeadline = new Date(
+        (await databaseClock()).getTime() - 1_000,
+      );
       const command = {
         requestId,
         sourceRunId: dispatched.sourceRunId!,
@@ -3210,9 +3217,7 @@ if (databaseUrl) {
       }) as PrismaClient;
       const faultedStore = new PrismaReviewRequestedIntentStore(faultedPrisma);
 
-      await expect(faultedStore.linkAdmission(command)).rejects.toMatchObject({
-        code: "P2028",
-      });
+      await expect(faultedStore.linkAdmission(command)).rejects.toBe(lostAck);
       expect(transactionCalls).toBe(2);
       await expect(
         intentStore.findByRequestId(requestId),
@@ -3220,6 +3225,7 @@ if (databaseUrl) {
         state: ReviewRequestedIntentState.AwaitingAuthorization,
         authorizationId: null,
         executionId: null,
+        nextResolutionAt: expiredDeadline,
         resolutionDeadlineAt: expiredDeadline,
       });
     });
