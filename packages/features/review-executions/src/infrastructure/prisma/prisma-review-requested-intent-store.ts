@@ -930,21 +930,39 @@ export class PrismaReviewRequestedIntentStore
         )
           throw error;
         let record;
-        try {
-          record = await this.prisma.$transaction(
-            async (transaction) => {
-              // Wait for any still-running writer on this intent to commit or
-              // roll back before trusting the readback. A plain MVCC read could
-              // observe the old row while the P2028 transaction is unresolved.
-              await lockIntent(transaction, command.requestId);
-              return transaction.reviewRequestedIntent.findUnique({
-                where: { requestId: command.requestId },
-              });
-            },
-            { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
-          );
-        } catch {
-          throw error;
+        for (
+          let readAttempt = 0;
+          readAttempt < registrationTransactionMaxAttempts;
+          readAttempt += 1
+        ) {
+          try {
+            record = await this.prisma.$transaction(
+              async (transaction) => {
+                // Wait for any still-running writer on this intent to commit or
+                // roll back before trusting the readback. A plain MVCC read could
+                // observe the old row while the P2028 transaction is unresolved.
+                await lockIntent(transaction, command.requestId);
+                return transaction.reviewRequestedIntent.findUnique({
+                  where: { requestId: command.requestId },
+                });
+              },
+              { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+            );
+            break;
+          } catch (readError) {
+            // Retry only a transient readback P2028. Never replay the admission
+            // link write, and preserve its original ambiguous outcome if the
+            // locked read cannot establish the committed state.
+            if (
+              !(
+                readError instanceof Prisma.PrismaClientKnownRequestError &&
+                readError.code === "P2028"
+              ) ||
+              readAttempt + 1 === registrationTransactionMaxAttempts
+            ) {
+              throw error;
+            }
+          }
         }
         if (record !== null) {
           const intent = intentToDomain(record);
