@@ -507,12 +507,12 @@ def validate_diagnostics(files, manifest):
     need(type(result.get("fullSourceCustody")) is bool
          and type(result.get("databaseDisposal")) is bool, "result-custody-booleans")
     if REPOSITORY == "777genius/review-router-ai" and OWNER_OUTCOME == "success":
-        candidate = result.get("identityContractsResolution")
-        need(candidate == {
-            "source": "local-test-candidate-tarball",
+        registry_package = result.get("identityContractsResolution")
+        need(registry_package == {
+            "source": "npm-registry-published-archive",
             "version": IDENTITY_CONTRACTS_VERSION,
             "integrity": IDENTITY_CONTRACTS_INTEGRITY,
-        }, "identity-candidate-integrity-binding")
+        }, "identity-registry-integrity-binding")
         worker = result.get("workerComposition")
         need(isinstance(worker, dict)
              and worker.get("path") == "apps/worker/dist/worker-identity-production.js"
