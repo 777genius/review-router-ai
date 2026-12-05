@@ -339,7 +339,7 @@ jobs:
         id: consumer-pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 11.28.7
+          version: 11.28.12
           package_json_file: review-router/package.json
           dest: ~/rr-r0-consumer-pnpm
           run_install: false
@@ -480,7 +480,7 @@ jobs:
                   "producerPnpm": observe([producer_pnpm, "--version"], producer, producer_environment),
                   "consumerPnpm": observe([consumer_pnpm, "--version"], fixture),
               }
-              assert versions == {"node": "v26.11.1", "producerPnpm": "11.20.0", "consumerPnpm": "11.28.7"}
+              assert versions == {"node": "v26.11.1", "producerPnpm": "11.20.0", "consumerPnpm": "11.28.12"}
               results["toolVersions"] = versions
               phase("producer-install", [producer_pnpm, "install", "--frozen-lockfile", "--ignore-scripts"], producer, environment=producer_environment)
               phase("producer-build-and-pack", ["node", "scripts/identity-r0-e2e/prepare-contracts.ts"], root, 900, environment=producer_environment)
