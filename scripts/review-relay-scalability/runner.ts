@@ -668,7 +668,7 @@ async function reportTarget(file: string) {
   ]);
   return { destination, identity };
 }
-async function reportPathsAlias(leftPath: string, rightPath: string) {
+export async function reportPathsAlias(leftPath: string, rightPath: string) {
   // Do not lexically normalize before filesystem resolution: a symlink
   // followed by ".." can resolve to a different file than path.resolve sees.
   const [left, right] = await Promise.all([
