@@ -519,7 +519,8 @@ jobs:
               installed_contracts = json.loads((contracts_target / "package.json").read_bytes())
               assert installed_contracts["name"] == "@agent-teams/identity-contracts"
               assert installed_contracts["version"] == "0.1.0"
-              installed_protobuf = json.loads((contracts_target / "node_modules/@bufbuild/protobuf/package.json").read_bytes())
+              installed_protobuf_path = installed_contracts_path.parents[1] / "@bufbuild/protobuf/package.json"
+              installed_protobuf = json.loads(installed_protobuf_path.read_bytes())
               assert installed_protobuf["version"] == "2.17.0"
               contracts_source = "npm-registry-published-archive"
               contracts_resolution = {
