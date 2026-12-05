@@ -492,22 +492,34 @@ jobs:
               contracts_manifest = json.loads((contracts_package / "package.json").read_bytes())
               assert contracts_manifest["name"] == "@agent-teams/identity-contracts"
               assert contracts_manifest["version"] == "0.1.0"
+
+              # Compare the source-built candidate with the exact public npm
+              # archive, then require the frozen workspace install to resolve
+              # the registry package. Never fall back to a local tarball.
+              registry_directory = temporary / "identity-contracts-registry"
+              registry_directory.mkdir()
+              phase("identity-contracts-registry-pack", ["npm", "pack", "@agent-teams/identity-contracts@0.1.0", "--pack-destination", str(registry_directory)], root, 180)
+              registry_tarball = registry_directory / "agent-teams-identity-contracts-0.1.0.tgz"
+              registry_bytes = registry_tarball.read_bytes()
+              registry_sha256 = hashlib.sha256(registry_bytes).hexdigest()
+              registry_integrity = "sha512-" + __import__("base64").b64encode(hashlib.sha512(registry_bytes).digest()).decode()
+              assert registry_sha256 == "8b0e129f6e72940930949031ddd85f00d8cc1284980b67031b748c597fcb421b"
+              assert registry_integrity == "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA=="
+              assert registry_bytes == contracts_tarball.read_bytes()
+
               contracts_target = root / "packages/features/auth/node_modules/@agent-teams/identity-contracts"
-              contracts_target.parent.mkdir(parents=True, exist_ok=True)
-              try:
-                  installed_contracts = json.loads((contracts_target / "package.json").read_bytes())
-                  assert installed_contracts["name"] == "@agent-teams/identity-contracts"
-                  assert installed_contracts["version"] == "0.1.0"
-                  contracts_source = "workspace-installed-package"
-              except FileNotFoundError:
-                  if contracts_target.is_symlink():
-                      contracts_target.unlink()
-                  contracts_target.symlink_to(contracts_package, target_is_directory=True)
-                  contracts_source = "local-test-candidate-tarball"
+              installed_contracts_path = contracts_target.resolve(strict=True)
+              assert installed_contracts_path != contracts_package.resolve()
+              installed_contracts = json.loads((contracts_target / "package.json").read_bytes())
+              assert installed_contracts["name"] == "@agent-teams/identity-contracts"
+              assert installed_contracts["version"] == "0.1.0"
+              installed_protobuf = json.loads((contracts_target / "node_modules/@bufbuild/protobuf/package.json").read_bytes())
+              assert installed_protobuf["version"] == "2.17.0"
+              contracts_source = "npm-registry-published-archive"
               contracts_resolution = {
                   "source": contracts_source,
                   "version": "0.1.0",
-                  "integrity": "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==",
+                  "integrity": registry_integrity,
               }
               (root / "tmp/identity-r0/identity-contract-resolution.json").write_text(
                   json.dumps(contracts_resolution, sort_keys=True) + "\\n",
