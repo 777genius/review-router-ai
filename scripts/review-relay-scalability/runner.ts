@@ -33,6 +33,7 @@ import {
 const exec = promisify(execFile);
 const relayMaxSessions = 16;
 const relayMaxInFlight = 6;
+// One close per retained session plus bounded unowned close restorations.
 const relayMaxConcurrentCloseRecords = relayMaxSessions + relayMaxInFlight;
 export const relayLoadEnabled =
   process.env.REVIEW_ROUTER_RELAY_SCALABILITY_E2E === "1";
