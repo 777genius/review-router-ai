@@ -104,10 +104,11 @@ function writeReceiptSync(file: string, contents: string) {
     throw error;
   }
 }
+let receiptPath = output;
 try {
   const target = await reportTarget(output);
   // Preserve symlink output semantics while still writing by atomic rename.
-  const receiptPath = target.destination;
+  receiptPath = target.destination;
   const rawDestination = await reportDestination(rawRoot);
   const rawCases = (
     await readdir(rawRoot).catch((error: NodeJS.ErrnoException) => {
