@@ -29,7 +29,10 @@ for (const specifier of publicAdapterExports) {
   if (installed === undefined) installed = resolved;
   else assert.equal(await realpath(resolved), await realpath(installed));
 }
-assert.ok(installed !== undefined, "At least one focused adapter export is required");
+assert.ok(
+  installed !== undefined,
+  "At least one focused adapter export is required",
+);
 
 async function files(root: string, prefix = ""): Promise<string[]> {
   const names = await readdir(join(root, prefix));

@@ -1,11 +1,4 @@
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   createCentralWebAuth: vi.fn(),
@@ -14,13 +7,9 @@ const mocks = vi.hoisted(() => ({
   getPrisma: vi.fn(),
   identityAuthorityClose: vi.fn(),
   sessionStoreArguments: [] as unknown[][],
-  githubOAuthConfiguration: undefined as
-    | Record<string, unknown>
-    | undefined,
+  githubOAuthConfiguration: undefined as Record<string, unknown> | undefined,
   githubOAuthSecret: undefined as string | undefined,
-  centralAuthDependencies: undefined as
-    | Record<string, unknown>
-    | undefined,
+  centralAuthDependencies: undefined as Record<string, unknown> | undefined,
   composition: {
     environment: vi.fn(),
     publicConfiguration: vi.fn(),
@@ -39,10 +28,7 @@ vi.mock("@reviewrouter/features-auth/central-session", () => ({
 
 vi.mock("@reviewrouter/features-auth/github-connection", () => ({
   OpenIdGitHubConnectionOAuth: class {
-    constructor(
-      configuration: Record<string, unknown>,
-      secret: string,
-    ) {
+    constructor(configuration: Record<string, unknown>, secret: string) {
       mocks.githubOAuthConfiguration = configuration;
       mocks.githubOAuthSecret = secret;
     }
@@ -66,9 +52,7 @@ vi.mock("./central-composition", () => ({
 
 import { createProductionCentralWebAuth } from "./central-production-composition";
 
-function stubValidConfiguration(
-  overrides: Record<string, string> = {},
-): void {
+function stubValidConfiguration(overrides: Record<string, string> = {}): void {
   const values: Record<string, string> = {
     NEXTAUTH_URL: "https://reviewrouter.example",
     AUTH_SECRET: "a-secure-nextauth-secret-with-at-least-32-characters",

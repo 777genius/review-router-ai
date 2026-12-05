@@ -1,11 +1,4 @@
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   createLifecycleAuthority: vi.fn(),
@@ -76,9 +69,7 @@ beforeEach(() => {
   });
 });
 
-function stubWorkerConfiguration(
-  overrides: Record<string, string> = {},
-): void {
+function stubWorkerConfiguration(overrides: Record<string, string> = {}): void {
   const values: Record<string, string> = {
     IDENTITY_ENDPOINT: "https://identity.example/api",
     IDENTITY_ISSUER: "https://identity.example/realms/shared",

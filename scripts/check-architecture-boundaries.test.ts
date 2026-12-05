@@ -24,9 +24,10 @@ afterEach(() => {
 describe("architecture checker syntax and path regressions", () => {
   it("checks optional Identity adapters and keeps their transport out of local auth application", () => {
     const root = createFixture("export type Local = string;");
-    const adapter = "packages/features/auth/src/infrastructure/identity/session.ts";
+    const adapter =
+      "packages/features/auth/src/infrastructure/identity/session.ts";
     const publicImports =
-      'import { IdentityService } from "@agent-teams/identity-contracts";\nimport type { CentralSessionAuthorityPort } from "../../central-session.ts";';
+      'import { IdentityService } from "@agent-teams/identity-contracts";\nimport type { CentralSessionAuthorityPort } from "../../central-session";';
     writeFile(root, adapter, publicImports);
     expect(runChecker(root)).toContain("Architecture boundary check passed");
     writeFile(

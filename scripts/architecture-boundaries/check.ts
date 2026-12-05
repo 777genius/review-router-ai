@@ -53,7 +53,8 @@ const forbiddenImports = [
   },
   {
     pattern: /^@agent-teams\/identity-contracts(?:\/.*)?$/,
-    reason: "shared Identity transport belongs only in the auth infrastructure adapter",
+    reason:
+      "shared Identity transport belongs only in the auth infrastructure adapter",
   },
   {
     pattern: /^@reviewrouter\/protocol-review-action-v2(?:\/.*)?$/,
@@ -150,7 +151,7 @@ async function checkIdentityIntegrationBoundaries(
     "@connectrpc/connect-node",
     "@nats-io/jetstream",
     "@nats-io/transport-node",
-    "../../central-session.ts",
+    "../../central-session",
     "node:crypto",
     "node:http",
     "node:https",

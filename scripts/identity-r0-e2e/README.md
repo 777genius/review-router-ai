@@ -641,7 +641,7 @@ pnpm --dir scripts/identity-r0-e2e run e2e
 pnpm --dir scripts/identity-r0-e2e run check
 ```
 
-Use Node 26.11.1, consumer pnpm 11.28.12 and a separate producer pnpm 11.20.0
+Use Node 26.11.1, consumer pnpm 11.28.7 and a separate producer pnpm 11.20.0
 executable selected by `RR_R0_IDENTITY_PNPM`. The contracts preparation step
 requires `RR_R0_IDENTITY_ROOT`, verifies the exact producer commit and clean
 tracked inputs, and owns its declared native build and package operation. Provenance includes the

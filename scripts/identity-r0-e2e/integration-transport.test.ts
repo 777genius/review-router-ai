@@ -330,8 +330,7 @@ test("closure transport validates page ordering and exact full/partial cursors",
 
   const fullPage = Array.from({ length: 16 }, (_, index) =>
     participant(
-      "019abcde-0000-7000-8000-" +
-        (index + 1).toString(16).padStart(12, "0"),
+      "019abcde-0000-7000-8000-" + (index + 1).toString(16).padStart(12, "0"),
     ),
   );
   const fullPageCursor = fullPage[fullPage.length - 1]?.account.accountId;
@@ -378,8 +377,7 @@ test("closure transport validates page ordering and exact full/partial cursors",
 
   const oversizedPage = Array.from({ length: 17 }, (_, index) =>
     participant(
-      "019abcde-0000-7000-8000-" +
-        (index + 1).toString(16).padStart(12, "0"),
+      "019abcde-0000-7000-8000-" + (index + 1).toString(16).padStart(12, "0"),
     ),
   );
   const oversizedCursor =

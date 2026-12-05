@@ -34,12 +34,17 @@ function nonNegativeInteger(name: string, maximum: number): number {
  * Explicit production construction. The native deployment remains selected until
  * an operator-approved deployment revision selects this factory after R6.
  */
-export function createProductionCentralWebAuth(overrides: {
-  /** Controlled loopback peers and broker aliases are TEST-only construction inputs. */
-  readonly identity?: IdentitySessionConfiguration;
-  readonly githubOAuth?: Pick<OpenIdGitHubConnectionOAuth, "begin" | "proveIdentity">;
-  readonly brokerHints?: CentralWebAuthDependencies["configuration"]["brokerHints"];
-} = {}) {
+export function createProductionCentralWebAuth(
+  overrides: {
+    /** Controlled loopback peers and broker aliases are TEST-only construction inputs. */
+    readonly identity?: IdentitySessionConfiguration;
+    readonly githubOAuth?: Pick<
+      OpenIdGitHubConnectionOAuth,
+      "begin" | "proveIdentity"
+    >;
+    readonly brokerHints?: CentralWebAuthDependencies["configuration"]["brokerHints"];
+  } = {},
+) {
   if (
     (overrides.identity !== undefined ||
       overrides.githubOAuth !== undefined ||

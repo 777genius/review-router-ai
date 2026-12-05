@@ -1,9 +1,7 @@
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { createPrismaClient } from "@reviewrouter/platform-db";
-import type {
-  createProductionWorkerIdentityLifecycle as ProductionWorkerIdentityFactory,
-} from "../../../apps/worker/src/worker-identity-production.ts";
+import type { createProductionWorkerIdentityLifecycle as ProductionWorkerIdentityFactory } from "../../../apps/worker/src/worker-identity-production.ts";
 import type {
   IdentityConnectionConfiguration,
   IdentityCredential,
@@ -68,10 +66,7 @@ export async function createTestWorkerIdentityLifecycle(input: {
   };
 
   const compiledModuleUrl = pathToFileURL(
-    join(
-      process.cwd(),
-      "apps/worker/dist/worker-identity-production.js",
-    ),
+    join(process.cwd(), "apps/worker/dist/worker-identity-production.js"),
   ).href;
   const compiledModule = (await import(compiledModuleUrl)) as {
     createProductionWorkerIdentityLifecycle: typeof ProductionWorkerIdentityFactory;

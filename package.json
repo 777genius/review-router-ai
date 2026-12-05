@@ -8,7 +8,7 @@
     "reviewrouter": "./apps/api/dist/reviewrouter-operator-cli.js"
   },
   "type": "module",
-  "packageManager": "pnpm@11.28.12",
+  "packageManager": "pnpm@11.28.7",
   "scripts": {
     "check:changed": "agent-teams-foundation agent-workflow changed --consumer .",
     "check:fast": "pnpm lint && pnpm typecheck && pnpm architecture:check",

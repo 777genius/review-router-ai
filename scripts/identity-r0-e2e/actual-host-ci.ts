@@ -363,7 +363,7 @@ try {
     root,
     30_000,
   );
-  assert.equal(consumerVersion.trim(), "11.28.12");
+  assert.equal(consumerVersion.trim(), "11.28.7");
   assert.equal(
     (
       await phase(

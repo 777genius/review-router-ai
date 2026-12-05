@@ -120,9 +120,7 @@ async function composeCentralIdentityLifecycleWorker(
     return {
       runMaintenance() {
         if (closing !== undefined || signal.aborted) {
-          return Promise.reject(
-            new Error("central_identity_worker_stopping"),
-          );
+          return Promise.reject(new Error("central_identity_worker_stopping"));
         }
         pending ??= run().finally(() => {
           pending = undefined;
@@ -210,10 +208,7 @@ export async function createProductionWorkerIdentityLifecycle(
   if (testOverrides !== undefined && process.env.NODE_ENV !== "test")
     throw new Error("central_identity_test_overrides_forbidden");
   const connection = testOverrides?.connection ?? scope();
-  if (
-    testOverrides === undefined &&
-    connection.consumerId !== "reviewrouter"
-  )
+  if (testOverrides === undefined && connection.consumerId !== "reviewrouter")
     throw new Error("central_identity_consumer_mismatch");
   if (
     testOverrides !== undefined &&
