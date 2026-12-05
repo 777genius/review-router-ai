@@ -3084,7 +3084,12 @@ if (databaseUrl) {
       });
     });
 
-    it("waits for an in-flight admission-link transaction before reconciling P2028", async () => {
+    it.each([
+      { label: "commit", shouldCommit: true },
+      { label: "rollback", shouldCommit: false },
+    ])(
+      "waits for an in-flight admission-link transaction before reconciling P2028 ($label)",
+      async ({ shouldCommit }) => {
       const harness = await createHarness();
       const intentStore =
         harness.requestedIntents as PrismaReviewRequestedIntentStore;
@@ -3120,6 +3125,7 @@ if (databaseUrl) {
         "transaction outcome unknown",
         { code: "P2028", clientVersion: "test" },
       );
+      const rollbackError = new Error("fixture admission-link rollback");
       let transactionCalls = 0;
       let originalTransaction: Promise<unknown> | undefined;
       let enterOriginal!: () => void;
@@ -3151,6 +3157,7 @@ if (databaseUrl) {
                   // Hold the real row lock after the write, before COMMIT.
                   enterOriginal();
                   await originalHold;
+                  if (!shouldCommit) throw rollbackError;
                   return result;
                 }, args[1]);
                 void originalTransaction.catch(() => undefined);
@@ -3207,27 +3214,38 @@ if (databaseUrl) {
 
       if (originalTransaction === undefined)
         throw new Error("intent_link_original_transaction_missing");
-      await expect(originalTransaction).resolves.toBeDefined();
+      if (shouldCommit)
+        await expect(originalTransaction).resolves.toBeDefined();
+      else await expect(originalTransaction).rejects.toBe(rollbackError);
       const outcome = await linking;
-      expect(outcome).toMatchObject({
-        ok: true,
-        value: {
-          status: ReviewRequestedTransitionStatus.Restored,
-          intent: {
-            state: ReviewRequestedIntentState.Dispatched,
-            authorizationId: command.authorizationId,
-            executionId: command.executionId,
-            sourceRunId: command.sourceRunId,
-            sourceRunAttempt: command.sourceRunAttempt,
+      if (shouldCommit) {
+        expect(outcome).toMatchObject({
+          ok: true,
+          value: {
+            status: ReviewRequestedTransitionStatus.Restored,
+            intent: {
+              state: ReviewRequestedIntentState.Dispatched,
+              authorizationId: command.authorizationId,
+              executionId: command.executionId,
+              sourceRunId: command.sourceRunId,
+              sourceRunAttempt: command.sourceRunAttempt,
+            },
           },
-        },
-      });
+        });
+        await expect(intentStore.findByRequestId(requestId)).resolves.toMatchObject({
+          state: ReviewRequestedIntentState.Dispatched,
+          authorizationId: command.authorizationId,
+          executionId: command.executionId,
+        });
+      } else {
+        expect(outcome).toEqual({ ok: false, error: lostAck });
+        await expect(intentStore.findByRequestId(requestId)).resolves.toMatchObject({
+          state: ReviewRequestedIntentState.AwaitingAuthorization,
+          authorizationId: null,
+          executionId: null,
+        });
+      }
       expect(transactionCalls).toBe(2);
-      await expect(intentStore.findByRequestId(requestId)).resolves.toMatchObject({
-        state: ReviewRequestedIntentState.Dispatched,
-        authorizationId: command.authorizationId,
-        executionId: command.executionId,
-      });
     }, 15_000);
 
     it("propagates P2028 when no exact committed admission link can be read back", async () => {
