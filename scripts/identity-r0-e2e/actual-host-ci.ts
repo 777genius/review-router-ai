@@ -430,7 +430,7 @@ try {
   await phase(
     "workspace-frozen-install",
     consumerPnpm,
-    ["install", "--filter", "@reviewrouter/web...", "--filter", "@reviewrouter/worker...", "--frozen-lockfile", "--ignore-scripts"],
+    ["install", "--filter", "review-router", "--filter", "@reviewrouter/web...", "--filter", "@reviewrouter/worker...", "--frozen-lockfile", "--ignore-scripts"],
     root,
     900_000,
   );
