@@ -126,9 +126,6 @@ export function createActualWebTestAuth() {
   );
   setEnvironment("IDENTITY_ADOPTION_INTENT_MAX_AGE_SECONDS", "300");
   setEnvironment("IDENTITY_ADOPTION_NATIVE_PROOF_MAX_AGE_SECONDS", "120");
-  setEnvironment("GITHUB_APP_CLIENT_ID", adoptionClientId);
-  setEnvironment("GITHUB_APP_CLIENT_SECRET", adoptionClientSecret);
-  setEnvironment("GITHUB_APP_SLUG", "reviewrouter-adoption-test");
 
   // Bind the exact TEST construction to the reviewed producer revision without
   // letting the production module read fixture-only environment variables.

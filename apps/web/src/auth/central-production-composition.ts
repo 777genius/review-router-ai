@@ -45,11 +45,13 @@ export function createProductionCentralWebAuth(
     readonly brokerHints?: CentralWebAuthDependencies["configuration"]["brokerHints"];
   } = {},
 ) {
+  // Next replaces direct NODE_ENV reads at build time; this guard owns the
+  // running server's environment, including an isolated TEST production build.
   if (
     (overrides.identity !== undefined ||
       overrides.githubOAuth !== undefined ||
       overrides.brokerHints !== undefined) &&
-    process.env.NODE_ENV !== "test"
+    Reflect.get(process.env, "NODE_ENV") !== "test"
   )
     throw new Error("central_identity_test_overrides_forbidden");
   const identity: IdentitySessionConfiguration = overrides.identity ?? {

@@ -149,8 +149,16 @@ describe("production shared Identity Web configuration", () => {
     );
   });
 
-  it("wires GitHub code-flow adoption, exact callbacks and process-owned close", async () => {
+  it("wires production adoption and owned close while restricting TEST peers", async () => {
     stubValidConfiguration();
+    const testPeers = { brokerHints: { github: "TEST_github" } };
+    for (const environment of ["production", "development", undefined]) {
+      vi.stubEnv("NODE_ENV", environment);
+      expect(() => createProductionCentralWebAuth(testPeers)).toThrow(
+        "central_identity_test_overrides_forbidden",
+      );
+    }
+    vi.stubEnv("NODE_ENV", "production");
     const webAuth = createProductionCentralWebAuth();
 
     expect(mocks.githubOAuthConfiguration).toEqual({
@@ -185,5 +193,11 @@ describe("production shared Identity Web configuration", () => {
     await webAuth.close();
     await webAuth.close();
     expect(mocks.identityAuthorityClose).toHaveBeenCalledOnce();
+
+    vi.stubEnv("NODE_ENV", "test");
+    createProductionCentralWebAuth(testPeers);
+    expect(mocks.centralAuthDependencies).toMatchObject({
+      configuration: { brokerHints: testPeers.brokerHints },
+    });
   });
 });
