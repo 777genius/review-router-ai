@@ -81,8 +81,8 @@ function temporaryReceiptPath(file: string) {
 
 async function writeReceipt(file: string, contents: string) {
   const temporary = temporaryReceiptPath(file);
-  await writeFile(temporary, contents, { flag: "wx" });
   try {
+    await writeFile(temporary, contents, { flag: "wx" });
     await rename(temporary, file);
   } catch (error) {
     await rm(temporary, { force: true }).catch(() => undefined);
@@ -92,14 +92,14 @@ async function writeReceipt(file: string, contents: string) {
 
 function writeReceiptSync(file: string, contents: string) {
   const temporary = temporaryReceiptPath(file);
-  writeFileSync(temporary, contents, { flag: "wx" });
   try {
+    writeFileSync(temporary, contents, { flag: "wx" });
     renameSync(temporary, file);
   } catch (error) {
     try {
       rmSync(temporary, { force: true });
     } catch {
-      // Preserve the original rename failure.
+      // Preserve the original write or rename failure.
     }
     throw error;
   }
