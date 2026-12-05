@@ -3141,7 +3141,7 @@ if (databaseUrl) {
 
       // The first transaction evaluates and writes the admission link using
       // database time, then rolls back. The deadline expires before readback.
-      const expiredDeadline = new Date(now.getTime() - 1_000);
+      const expiredDeadline = await databaseClock();
       const command = {
         requestId,
         sourceRunId: dispatched.sourceRunId!,
@@ -3174,11 +3174,15 @@ if (databaseUrl) {
               if (transactionCalls === 1) {
                 try {
                   await transaction(async (client) => {
-                    await (
+                    const applied = await (
                       args[0] as (
                         client: Prisma.TransactionClient,
                       ) => Promise<unknown>
                     )(client);
+                    expect(applied).toMatchObject({
+                      status: ReviewRequestedTransitionStatus.Applied,
+                      intent: { state: ReviewRequestedIntentState.Dispatched },
+                    });
                     throw rollback;
                   }, args[1]);
                 } catch (error) {
@@ -3186,7 +3190,10 @@ if (databaseUrl) {
                 }
                 await target.reviewRequestedIntent.update({
                   where: { requestId },
-                  data: { resolutionDeadlineAt: expiredDeadline },
+                  data: {
+                    nextResolutionAt: expiredDeadline,
+                    resolutionDeadlineAt: expiredDeadline,
+                  },
                 });
                 throw lostAck;
               }
