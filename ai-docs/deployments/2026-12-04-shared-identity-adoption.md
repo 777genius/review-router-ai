@@ -2,10 +2,10 @@
 
 - Task ID: `2026-12-04-shared-identity-adoption`.
 - Goal: explicitly connect an existing GitHub ReviewRouter owner to shared Identity while preserving local users, workspaces, memberships, roles and SCM grants.
-- Affected targets: Web auth, existing lifecycle worker, PostgreSQL, auth-owned Identity transport adapters, optional exact-version contracts dependency and the existing derived conflict-runtime artifact.
+- Affected targets: Web auth, existing lifecycle worker, PostgreSQL, auth-owned Identity transport adapters, required exact-version contracts/transport dependencies and the existing derived conflict-runtime artifact.
 - Implementation foundation: [ReviewRouter #1057](https://github.com/777genius/review-router-ai/pull/1057) contains adoption and ownership safeguards. [ReviewRouter #1058](https://github.com/777genius/review-router-ai/pull/1058) is merged at `ca7833e0e2ca3797d81c6ec14403f66d3691219c`, pinning the exact GetTok consumer source. R6 consumer composition remains in [Draft ReviewRouter #1059](https://github.com/777genius/review-router-ai/pull/1059); see the PR for its current exact head. It is not merged or deployed.
 - Initial implementation reference: `2f9285aa8cf04988dcb1bcff936c065067d89391`; later review corrections remain part of #1057's final head.
-- Source review: historical ReviewRouter foundation `e44b4c6293b66024ad805fc7681c5c59553b954b`; supported Identity contracts source merge `6727046d621e409317a2a488fbe29d32684840a3`; current Identity main after PR #28 `be4bcf9ae126a3a853c2e1de293ec9f8e559f065`; GetTok consumer commit `fc6e7776331dfb071958668456aaf3aa6aebf3ff` / tree `7f29dded283f989307e2d9420a3b62dc039c081c`. Identity source merge is not proof of npm publication.
+- Source review: historical ReviewRouter foundation `e44b4c6293b66024ad805fc7681c5c59553b954b`; supported Identity contracts source merge `6727046d621e409317a2a488fbe29d32684840a3`; current Identity main after PR #28 `be4bcf9ae126a3a853c2e1de293ec9f8e559f065`; GetTok consumer commit `fc6e7776331dfb071958668456aaf3aa6aebf3ff` / tree `7f29dded283f989307e2d9420a3b62dc039c081c`. Identity contracts `0.1.0` is published and verified through npm Trusted Publishing; see release run `47446146373` and retained artifact `15900376033`.
 - Dependencies: existing [Identity plan](../plans/2026-11-26-unified-identity-and-scm-connections.md), [R2 persistence](2026-11-28-identity-r2-persistence.md) and [actual Web composition](2026-11-29-identity-actual-web-composition.md).
 - Last updated: `2026-12-05`.
 
@@ -66,8 +66,7 @@ focused `@reviewrouter/features-auth/identity/*` subpaths. Web imports only the
 session adapter; worker imports lifecycle, closure and delivery adapters
 separately, so Web does not load worker-only NATS transports.
 `integrations/identity/README.md` documents the ownership boundary but is not an
-installable runtime package. The auth feature declares the supported contracts as an optional exact
-`0.1.0` dependency. Identity PR #23 is merged. The supported `0.1.0` registry
+installable runtime package. The auth feature declares the supported Identity contracts and transport packages as regular exact-version dependencies because the production adapters statically import them; the deployment selection remains optional. Identity PR #23 is merged. The supported `0.1.0` registry
 release is verified by Identity release run `47446146373` and artifact
 `15900376033`: registry integrity matches the source-built archive, `latest`
 points to `0.1.0`, and npm signature/attestation verification passed. The
@@ -316,11 +315,11 @@ replace the operator's real GitHub OAuth and staging/production acceptance.
 - ReviewRouter Draft PR: [#1059](https://github.com/777genius/review-router-ai/pull/1059); see the PR for the current exact head.
 - Production composition source is explicit for Web and worker, while the checked-in native deployment selections remain unchanged.
 - ReviewRouter #1058 is merged at `ca7833e0e2ca3797d81c6ec14403f66d3691219c`; R6 now pins GetTok `fc6e7776331dfb071958668456aaf3aa6aebf3ff` and tree `7f29dded283f989307e2d9420a3b62dc039c081c` in the R0 workflow and evidence exporter.
-- The #1058 post-merge main verification is still in progress: main CI run `47435001511` has the impact-selection job PASS while required static, quality, migration, hosted-runtime and E2E jobs remain queued; main Identity R0 run `47435001505` is queued. Do not report post-merge main verification as complete until those exact-main jobs finish.
-- The R0 actual-host harness installs the exact source-built Identity candidate and its declared dependencies in an isolated npm prefix before linking it. This is candidate/source qualification, not published-package qualification.
+- The #1058 post-merge main verification is complete: main CI run `47435001511` passed all 15 jobs, including static checks, quality, migrations, hosted runtime, installer locks and self-hosted E2E. Main Identity R0 run `47435001505` passed native, actual-host and all eight public evidence shards.
+- The R0 harness downloads the exact published Identity contracts `0.1.0` registry archive, verifies its SHA-256/SHA-512 against the retained release receipt and source-built candidate, and requires the frozen Web/worker dependency graph to resolve the published package. No local candidate fallback is accepted.
 - The actual-host R0 stage also builds the worker dependency graph, records the compiled `apps/worker/dist/worker-identity-production.js` byte count/SHA-256, imports it under Node's `production` export condition, and uses that compiled factory in the actual worker lifecycle/closure/acknowledgement/shutdown exercise. Only controlled Identity/NATS peers are injected by the TEST construction module; the worker host and lifecycle scheduling remain the existing owners. This is still controlled-peer evidence, not a live production Identity service qualification.
 - The latest R6 CI and R0 actual-host runs are recreated on the latest PR head; their results must be checked against that exact SHA. Earlier queued/cancelled runs are not evidence.
-- No npm package publication, live client/secret creation, production migration, user adoption, staging activation or production activation is claimed.
+- Supported npm package publication is complete and verified. No live client/secret creation, production migration, user adoption, staging activation or production activation is claimed.
 - No production GitLab sign-in or new GitLab SCM behavior is included.
 
 
