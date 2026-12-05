@@ -59,12 +59,13 @@ installable runtime package. The auth feature declares the supported contracts a
 release is verified by Identity release run `47446146373` and artifact
 `15900376033`: registry integrity matches the source-built archive, `latest`
 points to `0.1.0`, and npm signature/attestation verification passed. The
-consumer lockfile records that exact registry integrity. R6 still must qualify
-a clean registry install and the exact compiled Web/worker artifacts; the
-existing R0 harness currently builds against a source-built candidate archive,
-so it must not be treated as published-artifact consumer evidence. The separate
-Identity service implementation remains a TEST candidate pending its own
-production-readiness acceptance.
+consumer lockfile records that exact registry integrity. The updated R0
+harness downloads the public registry archive, compares it byte-for-byte with
+the source-built candidate, and requires the frozen Web/worker workspace install
+to resolve the published package without a local fallback. Exact-head native
+and actual-host results are still pending and must pass before this is accepted
+as consumer shipping evidence. The separate Identity service implementation
+remains a TEST candidate pending its own production-readiness acceptance.
 
 The operator supplies the canonical HTTPS origin, exact issuer, consumer,
 authority/incarnation and accepted policy. Keep these clients separate:
