@@ -68,8 +68,10 @@ by the existing isolated test constructors and never by the production
 composition. Human, Web status, worker status, terminal closure and NATS
 credentials remain separate.
 
-The auth feature package declares the Identity contracts dependency as
-optional and exact-versioned at `0.1.0`. The supported package is published
+The auth feature package declares Identity contracts and transport packages as
+regular exact-versioned dependencies because production adapter modules import
+them statically. The integration remains optional at deployment selection time;
+the native Web/worker selectors remain the default until R6 acceptance. The supported package is published
 through npm Trusted Publishing from Identity source
 `32fdc1b768f8245f8e38a3e8544671868d205027`; release run `47446146373` retained
 registry archive, SHA-512 integrity, verified npm signatures/attestations and
