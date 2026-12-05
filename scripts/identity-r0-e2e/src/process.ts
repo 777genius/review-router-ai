@@ -77,7 +77,7 @@ export async function start(
   cwd: string,
   log: string,
   environment: NodeJS.ProcessEnv,
-  termination: "signal" | "keycloak" | "next" | "worker" = "signal",
+  termination: "signal" | "keycloak" | "next" = "signal",
 ): Promise<OwnedProcess> {
   const output = await open(log, "wx", 0o600);
   let child: ChildProcess;
@@ -158,15 +158,13 @@ export async function start(
           "R0 child required forced termination; cleanup was incomplete",
         );
       }
-      // The pinned Keycloak trap, Next server and pnpm worker wrapper may return
-      // 143 after our TERM. Explicit modes never accept a prior exit or live group.
+      // The pinned Keycloak trap and Next start-server cleanup return 143 after
+      // our TERM. Their explicit modes never accept a prior exit or a live group.
       const expectedTermination =
         wasRunning &&
         sentTermination &&
         (child.signalCode === "SIGTERM" ||
-          ((termination === "keycloak" ||
-            termination === "next" ||
-            termination === "worker") &&
+          ((termination === "keycloak" || termination === "next") &&
             child.exitCode === 143));
       if (child.exitCode !== 0 && !expectedTermination)
         throw failure("R0 child reported unsuccessful shutdown");
