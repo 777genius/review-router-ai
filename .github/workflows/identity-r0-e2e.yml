@@ -369,7 +369,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import hashlib, json, os, re, subprocess, time
+          import base64, hashlib, json, os, re, subprocess, time
           from pathlib import Path
 
           root = Path("review-router").resolve()
@@ -502,7 +502,7 @@ jobs:
               registry_tarball = registry_directory / "agent-teams-identity-contracts-0.1.0.tgz"
               registry_bytes = registry_tarball.read_bytes()
               registry_sha256 = hashlib.sha256(registry_bytes).hexdigest()
-              registry_integrity = "sha512-" + __import__("base64").b64encode(hashlib.sha512(registry_bytes).digest()).decode()
+              registry_integrity = "sha512-" + base64.b64encode(hashlib.sha512(registry_bytes).digest()).decode()
               assert registry_sha256 == "8b0e129f6e72940930949031ddd85f00d8cc1284980b67031b748c597fcb421b"
               assert registry_integrity == "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA=="
               assert registry_bytes == contracts_tarball.read_bytes()
