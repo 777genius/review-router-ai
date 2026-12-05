@@ -83,8 +83,8 @@ The current user base is small. Do not build a bulk migration framework, backgro
   login/adoption and authenticated session lifetime. Verify that topology before
   activation; split-request multi-instance routing is outside this increment.
 - Qualify the actual adapter constructor using the existing controlled host.
-  Keep unreleased contract-candidate dependencies explicit and out of the normal
-  native production dependency path. Published compatibility remains an R6 gate.
+  Consume the published exact-version contracts package in ordinary auth builds;
+  keep native Web/worker deployment selectors unchanged until R6 acceptance.
 
 ### 3. Native rollback and SCM consent
 
