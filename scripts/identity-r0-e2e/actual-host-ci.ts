@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
 import {
   copyFile,
   lstat,
@@ -451,7 +452,7 @@ try {
       ),
     );
     assert.equal(
-      record(authPackage.optionalDependencies)["@agent-teams/identity-contracts"],
+      record(authPackage.dependencies)["@agent-teams/identity-contracts"],
       "0.1.0",
     );
     const provenance = record(
@@ -527,7 +528,7 @@ try {
     );
     assert.ok(registryBytes.equals(tarballBytes));
 
-    // PNPM installed this exact optional dependency from the registry using
+    // PNPM installed this exact registry dependency from the registry using
     // the root lockfile's SHA-512 integrity. Refuse a local fallback.
     const installedPackage = join(
       root,
@@ -544,13 +545,12 @@ try {
     assert.equal(installedManifest.version, "0.1.0");
     const installedDependencies = record(installedManifest.dependencies);
     assert.equal(installedDependencies["@bufbuild/protobuf"], "2.17.0");
+    const requireFromContracts = createRequire(join(installedPackage, "package.json"));
+    const installedProtobufPath = requireFromContracts.resolve(
+      "@bufbuild/protobuf/package.json",
+    );
     const installedProtobuf = record(
-      JSON.parse(
-        await readFile(
-          join(installedPackage, "node_modules/@bufbuild/protobuf/package.json"),
-          "utf8",
-        ),
-      ),
+      JSON.parse(await readFile(installedProtobufPath, "utf8")),
     );
     assert.equal(installedProtobuf.version, "2.17.0");
     const protobufIntegrity =
