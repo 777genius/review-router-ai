@@ -458,6 +458,11 @@ jobs:
                   with raw.open("rb") as output:
                       item["log"] = output.read(262_144).decode(errors="replace")
                   item["logTruncated"] = size > 262_144
+              if result.returncode != 0 and name == "auth-workspace-install":
+                  with raw.open("r", errors="replace") as output:
+                      for line in output:
+                          if any(marker in line.lower() for marker in ["err_pnpm", "error", "undefined", "referencesToJudge", "lockfile", "cannot read", "failed"]):
+                              print("R0_AUTH_INSTALL_DIAGNOSTIC " + line[:2_000].rstrip())
               results["phases"].append(item)
               save()
               assert result.returncode == 0, "Native phase failed: " + name
@@ -483,7 +488,7 @@ jobs:
               assert not any(os.environ.get(name) for name in ["SUBSCRIPTION_RUNTIME_DEPLOY_KEY_B64", "GIT_SSH_COMMAND", "GIT_SSH_VARIANT"])
               # The same strict fixture now includes actual Web/worker callers.
               # Resolve their declared workspace graph without weakening strict.
-              phase("consumer-pnpm-reference-guard", ["node", "-e", 'const fs=require("node:fs"),path=require("node:path");const entry=fs.realpathSync(process.env.RR_R0_CONSUMER_PNPM);const root=path.resolve(path.dirname(entry),"..","..");const file=path.join(root,"dist/pnpm.mjs");let source=fs.readFileSync(file,"utf8");const needle="if (!reference.includes(";const guard=`if (reference === undefined) throw new Error("R0 undefined dependency reference alias=" + alias + " keys=" + JSON.stringify(Object.keys(deps))); `+needle;if(source.split(needle).length!==2)throw new Error("R0 PNPM diagnostic anchor mismatch");fs.writeFileSync(file,source.replace(needle,guard));console.log("R0_PNPM_REFERENCE_GUARD_INSTALLED");'], root, 30, environment=consumer_environment)
+              phase("consumer-pnpm-reference-guard", ["node", "-e", 'const fs=require("node:fs"),path=require("node:path");const entry=fs.realpathSync(process.env.RR_R0_CONSUMER_PNPM);const root=path.resolve(path.dirname(entry),"..");const file=path.join(root,"dist/pnpm.mjs");let source=fs.readFileSync(file,"utf8");const needle="if (!reference.includes(";const guard=`if (reference === undefined) throw new Error("R0 undefined dependency reference alias=" + alias + " keys=" + JSON.stringify(Object.keys(deps))); `+needle;if(source.split(needle).length!==2)throw new Error("R0 PNPM diagnostic anchor mismatch");fs.writeFileSync(file,source.replace(needle,guard));console.log("R0_PNPM_REFERENCE_GUARD_INSTALLED");'], root, 30, environment=consumer_environment)
               phase("auth-workspace-install", [consumer_pnpm, "install", "--filter", "review-router", "--filter", "@reviewrouter/web...", "--filter", "@reviewrouter/worker...", "--frozen-lockfile", "--ignore-scripts"], root, 900, environment=consumer_environment)
               contracts_tarball = root / "tmp/identity-r0/identity-contracts.tgz"
               contracts_candidate = root / "tmp/identity-r0/contracts-candidate"
