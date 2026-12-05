@@ -113,6 +113,7 @@ import {
 } from "./prisma-review-execution-snapshot";
 import {
   databaseRelativeDate,
+  isRetryableTransactionConflictError,
   isTransactionConflictError,
 } from "./prisma-review-execution-utils";
 type Transaction = Prisma.TransactionClient;
@@ -494,7 +495,7 @@ export class PrismaReviewExecutionStore
         if (isUniqueConstraintError(error)) {
           return this.resolvePrepareRace(command);
         }
-        if (isSerializationError(error)) {
+        if (isRetryableSerializationError(error)) {
           if (attempt < transactionRetryLimit) {
             await pauseBeforeTransactionRetry(command.scope, attempt);
             continue;
@@ -639,7 +640,7 @@ export class PrismaReviewExecutionStore
           { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
         );
       } catch (error) {
-        if (isSerializationError(error)) {
+        if (isRetryableSerializationError(error)) {
           if (attempt < transactionRetryLimit) {
             await pauseBeforeTransactionRetry(command.scope, attempt);
             continue;
@@ -886,7 +887,7 @@ export class PrismaReviewExecutionStore
         if (isUniqueConstraintError(error)) {
           return this.resolveLeaseAcquireRace(command);
         }
-        if (isSerializationError(error)) {
+        if (isRetryableSerializationError(error)) {
           if (attempt < acquireTransactionRetryLimit) {
             await pauseBeforeTransactionRetry(command.scope, attempt);
             continue;
@@ -998,138 +999,160 @@ export class PrismaReviewExecutionStore
   }
 
   async finalizeExecution(command: FinalizeReviewExecutionCommand) {
-    try {
-      return await this.prisma.$transaction(
-        async (transaction) => {
-          await lockScope(transaction, command.scope);
-          await lockStream(transaction, command.scope);
-          await lockExecution(transaction, command.executionId);
-          const existingRecord =
-            await transaction.finalizedReviewProjectionArtifactV2.findUnique({
-              where: { executionId: command.executionId },
-            });
-          if (existingRecord !== null) {
-            await assertFinalizedOutbox(
-              transaction,
-              command.executionId,
-              existingRecord.artifactId,
-              existingRecord.artifactHash,
-            );
-            const executionRecord =
-              await transaction.reviewExecutionV2.findUnique({
+    // Retry only proven local transaction aborts; each attempt reloads fences
+    // under the same artifact identity, versions and absolute publication bound.
+    for (let attempt = 1; attempt <= transactionRetryLimit; attempt += 1) {
+      try {
+        return await this.prisma.$transaction(
+          async (transaction) => {
+            await lockScope(transaction, command.scope);
+            await lockStream(transaction, command.scope);
+            await lockExecution(transaction, command.executionId);
+            const existingRecord =
+              await transaction.finalizedReviewProjectionArtifactV2.findUnique({
                 where: { executionId: command.executionId },
               });
-            if (executionRecord === null) {
-              throw new Error("review_execution_artifact_scope_corrupted");
+            if (existingRecord !== null) {
+              await assertFinalizedOutbox(
+                transaction,
+                command.executionId,
+                existingRecord.artifactId,
+                existingRecord.artifactHash,
+              );
+              const executionRecord =
+                await transaction.reviewExecutionV2.findUnique({
+                  where: { executionId: command.executionId },
+                });
+              if (executionRecord === null) {
+                throw new Error("review_execution_artifact_scope_corrupted");
+              }
+              const artifact = artifactFromRecord(
+                existingRecord,
+                executionRecord,
+              );
+              const replay = decideExecutionFinalizationReplay({
+                executionId: command.executionId,
+                existingArtifact: artifact,
+                existingArtifactHash: existingRecord.artifactHash,
+                artifactHash: command.artifactHash,
+              });
+              if (
+                replay.status ===
+                ExecutionFinalizationReplayDecisionStatus.Restored
+              ) {
+                return {
+                  status: ReviewExecutionFinalizeStatus.Restored,
+                  artifact: replay.artifact,
+                  snapshot: requiredSnapshot(
+                    await loadSnapshot(transaction, command.executionId),
+                  ),
+                };
+              }
+              return { status: ReviewExecutionFinalizeStatus.Conflict };
             }
-            const artifact = artifactFromRecord(
-              existingRecord,
-              executionRecord,
+            const snapshot = await loadSnapshot(
+              transaction,
+              command.executionId,
             );
-            const replay = decideExecutionFinalizationReplay({
-              executionId: command.executionId,
-              existingArtifact: artifact,
-              existingArtifactHash: existingRecord.artifactHash,
-              artifactHash: command.artifactHash,
+            if (snapshot === null) {
+              return { status: ReviewExecutionFinalizeStatus.Missing };
+            }
+            if (
+              snapshot.stream.version !== command.expectedStreamVersion ||
+              snapshot.execution.version !== command.expectedExecutionVersion
+            ) {
+              return { status: ReviewExecutionFinalizeStatus.Conflict };
+            }
+            const now = await databaseNow(transaction);
+            const decision = decideExecutionFinalization({
+              stream: snapshot.stream,
+              execution: snapshot.execution,
+              activeLeases: snapshot.activeLeases,
+              ...command,
+              now,
+              // This absolute authority bound must not grow while acquiring locks.
+              publicationNotAfter: command.publicationNotAfter,
+              retainUntil: databaseRelativeDate(
+                now,
+                command.now,
+                command.retainUntil,
+                "artifact_retention_deadline",
+              ),
             });
             if (
-              replay.status ===
-              ExecutionFinalizationReplayDecisionStatus.Restored
+              decision.status ===
+              ExecutionFinalizationDecisionStatus.PublicationWindowExpired
             ) {
               return {
-                status: ReviewExecutionFinalizeStatus.Restored,
-                artifact: replay.artifact,
-                snapshot: requiredSnapshot(
-                  await loadSnapshot(transaction, command.executionId),
-                ),
+                status: ReviewExecutionFinalizeStatus.PublicationWindowExpired,
               };
             }
-            return { status: ReviewExecutionFinalizeStatus.Conflict };
-          }
-          const snapshot = await loadSnapshot(transaction, command.executionId);
-          if (snapshot === null) {
-            return { status: ReviewExecutionFinalizeStatus.Missing };
-          }
-          if (
-            snapshot.stream.version !== command.expectedStreamVersion ||
-            snapshot.execution.version !== command.expectedExecutionVersion
-          ) {
-            return { status: ReviewExecutionFinalizeStatus.Conflict };
-          }
-          const now = await databaseNow(transaction);
-          const decision = decideExecutionFinalization({
-            stream: snapshot.stream,
-            execution: snapshot.execution,
-            activeLeases: snapshot.activeLeases,
-            ...command,
-            now,
-            // This absolute authority bound must not grow while acquiring locks.
-            publicationNotAfter: command.publicationNotAfter,
-            retainUntil: databaseRelativeDate(
-              now,
-              command.now,
-              command.retainUntil,
-              "artifact_retention_deadline",
-            ),
-          });
-          if (
-            decision.status ===
-            ExecutionFinalizationDecisionStatus.PublicationWindowExpired
-          ) {
+            if (
+              decision.status ===
+              ExecutionFinalizationDecisionStatus.NotRunnable
+            ) {
+              return { status: ReviewExecutionFinalizeStatus.NotRunnable };
+            }
+            if (
+              decision.status ===
+              ExecutionFinalizationDecisionStatus.RequiredCoverageIncomplete
+            ) {
+              return {
+                status:
+                  ReviewExecutionFinalizeStatus.RequiredCoverageIncomplete,
+              };
+            }
+            await persistLeaseStates(transaction, decision.revokedLeases);
+            await persistExecutionUpdate(
+              transaction,
+              snapshot.execution,
+              decision.execution,
+            );
+            await this.captureProgress(transaction, decision.execution);
+            await persistStreamUpdate(
+              transaction,
+              snapshot.stream,
+              decision.stream,
+            );
+            await transaction.finalizedReviewProjectionArtifactV2.create({
+              data: artifactCreateData(decision.artifact, command.artifactHash),
+            });
+            await transaction.outboxEvent.create({
+              data: finalizedOutboxData(
+                decision.artifact,
+                command.artifactHash,
+              ),
+            });
             return {
-              status: ReviewExecutionFinalizeStatus.PublicationWindowExpired,
+              status: ReviewExecutionFinalizeStatus.Finalized,
+              artifact: decision.artifact,
+              snapshot: requiredSnapshot(
+                await loadSnapshot(transaction, command.executionId),
+              ),
             };
-          }
-          if (
-            decision.status === ExecutionFinalizationDecisionStatus.NotRunnable
-          ) {
-            return { status: ReviewExecutionFinalizeStatus.NotRunnable };
-          }
-          if (
-            decision.status ===
-            ExecutionFinalizationDecisionStatus.RequiredCoverageIncomplete
-          ) {
-            return {
-              status: ReviewExecutionFinalizeStatus.RequiredCoverageIncomplete,
-            };
-          }
-          await persistLeaseStates(transaction, decision.revokedLeases);
-          await persistExecutionUpdate(
-            transaction,
-            snapshot.execution,
-            decision.execution,
-          );
-          await this.captureProgress(transaction, decision.execution);
-          await persistStreamUpdate(
-            transaction,
-            snapshot.stream,
-            decision.stream,
-          );
-          await transaction.finalizedReviewProjectionArtifactV2.create({
-            data: artifactCreateData(decision.artifact, command.artifactHash),
-          });
-          await transaction.outboxEvent.create({
-            data: finalizedOutboxData(decision.artifact, command.artifactHash),
-          });
-          return {
-            status: ReviewExecutionFinalizeStatus.Finalized,
-            artifact: decision.artifact,
-            snapshot: requiredSnapshot(
-              await loadSnapshot(transaction, command.executionId),
-            ),
-          };
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-      );
-    } catch (error) {
-      if (isUniqueConstraintError(error)) {
-        return this.resolveFinalizationRace(command);
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+        );
+      } catch (error) {
+        const retryableConflict = isRetryableTransactionConflictError(error);
+        if (retryableConflict && attempt < transactionRetryLimit) {
+          await pauseBeforeTransactionRetry(command.scope, attempt);
+          continue;
+        }
+        if (isUniqueConstraintError(error)) {
+          return this.resolveFinalizationRace(command);
+        }
+        if (
+          retryableConflict ||
+          isSerializationError(error) ||
+          isUnknownFinalizationOutcome(error)
+        ) {
+          return { status: ReviewExecutionFinalizeStatus.Conflict };
+        }
+        throw error;
       }
-      if (isSerializationError(error)) {
-        return { status: ReviewExecutionFinalizeStatus.Conflict };
-      }
-      throw error;
     }
+    throw new Error("review_execution_finalization_retry_exhausted");
   }
 
   async supersedeExecution(command: SupersedeReviewExecutionCommand) {
@@ -1482,7 +1505,7 @@ export class PrismaReviewExecutionStore
               }
             : { status: ReviewObservationAttachmentStatus.Conflict };
         }
-        if (isSerializationError(error) && attempt < 3) continue;
+        if (isRetryableSerializationError(error) && attempt < 3) continue;
         throw error;
       }
     }
@@ -1714,7 +1737,7 @@ export class PrismaReviewExecutionStore
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
     } catch (error) {
-      if (isSerializationError(error)) {
+      if (isRetryableSerializationError(error)) {
         // A concurrent renew or reclaim won the race; the caller retries and
         // re-observes the lane.
         return true;
@@ -2480,6 +2503,20 @@ function isLegacyProviderVoteLaneUniqueConstraintError(
   );
 }
 
+function isUnknownFinalizationOutcome(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2028"
+  );
+}
+
+function isRetryableSerializationError(error: unknown): boolean {
+  return (
+    error instanceof ConcurrentExecutionMutationError ||
+    isRetryableTransactionConflictError(error)
+  );
+}
+
 function isSerializationError(error: unknown): boolean {
   return (
     error instanceof ConcurrentExecutionMutationError ||
@@ -2511,8 +2548,8 @@ async function pauseBeforeTransactionRetry(
 }
 
 // Concurrent first writes to distinct scope keys can still form PostgreSQL SSI
-// dependencies on shared B-tree pages. Preparation and admission retain five
-// total attempts (under 480 ms added wait). Serializable lease acquisition gets
+// dependencies on shared B-tree pages. Preparation, admission and finalization
+// retain five total attempts (under 480 ms added wait). Lease acquisition gets
 // ten total attempts because it also fences concurrent inserts. Scope spreading
 // breaks up a burst's lockstep retries, while the 512 ms per-pause cap bounds the
 // nine acquire pauses to at most 3,035 ms in total. Genuine exhaustion still

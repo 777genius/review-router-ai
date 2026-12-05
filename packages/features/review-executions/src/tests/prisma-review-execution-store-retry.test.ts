@@ -3,16 +3,185 @@ import { describe, expect, it, vi } from "vitest";
 import {
   ReviewExecutionAdmissionStatus,
   ReviewExecutionAdmissionVerdict,
+  ReviewExecutionFinalizeStatus,
   ReviewExecutionPrepareStatus,
   ReviewInvocationLeaseAcquireStatus,
   ReviewObservationAttachmentStatus,
 } from "../application/ports/review-execution-ports";
 import { PrismaReviewExecutionStore } from "../infrastructure/prisma/prisma-review-execution-store";
-import { isTransactionConflictError } from "../infrastructure/prisma/prisma-review-execution-utils";
+import {
+  isRetryableTransactionConflictError,
+  isTransactionConflictError,
+} from "../infrastructure/prisma/prisma-review-execution-utils";
 import { ReviewInvocationLeasePurpose } from "../domain/review-execution";
 import { ReviewExecutionState } from "../domain/review-execution";
 
 describe("Prisma review execution transaction retries", () => {
+  it.each([
+    ["Prisma serialization abort", serializationConflict()],
+    ["raw serialization abort", finalizationSqlFailure({ code: "40001" })],
+    ["raw deadlock abort", finalizationSqlFailure({ code: "40P01" })],
+    [
+      "adapter raw serialization abort",
+      finalizationSqlFailure({
+        code: "N/A",
+        driverAdapterError: { cause: { originalCode: "40001" } },
+      }),
+    ],
+    [
+      "ORM deadlock abort",
+      finalizationOrmFailure({
+        driverAdapterError: {
+          cause: { kind: "postgres", originalCode: "40P01" },
+        },
+      }),
+    ],
+    ["typed adapter write conflict", driverAdapterWriteConflict()],
+    [
+      "typed adapter deadlock",
+      Object.assign(driverAdapterWriteConflict(), {
+        cause: { kind: "TransactionWriteConflict", originalCode: "40P01" },
+      }),
+    ],
+  ])("retries finalization after a proven %s", async (_label, failure) => {
+    const finalized = { status: ReviewExecutionFinalizeStatus.Finalized };
+    const prisma = {
+      $transaction: vi
+        .fn()
+        .mockRejectedValueOnce(failure)
+        .mockResolvedValueOnce(finalized),
+    };
+    const store = new PrismaReviewExecutionStore(prisma as never);
+
+    await expect(store.finalizeExecution({ scope } as never)).resolves.toEqual(
+      finalized,
+    );
+    expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+    expectIsolationCalls(
+      prisma.$transaction.mock.calls,
+      Prisma.TransactionIsolationLevel.Serializable,
+      2,
+    );
+  });
+
+  it.each([
+    [
+      "unknown transaction outcome",
+      new Prisma.PrismaClientKnownRequestError("transaction outcome unknown", {
+        code: "P2028",
+        clientVersion: "test",
+      }),
+    ],
+    ["message-only SQL state", finalizationSqlFailure({ code: "N/A" })],
+    [
+      "contradictory SQL states",
+      finalizationSqlFailure({
+        code: "40001",
+        driverAdapterError: { cause: { originalCode: "08006" } },
+      }),
+    ],
+    [
+      "adapter connection failure",
+      Object.assign(driverAdapterWriteConflict(), {
+        cause: { kind: "TransactionWriteConflict", originalCode: "08006" },
+      }),
+    ],
+  ])("does not retry finalization after %s", async (_label, failure) => {
+    const prisma = { $transaction: vi.fn().mockRejectedValue(failure) };
+    const store = new PrismaReviewExecutionStore(prisma as never);
+
+    // Preserve the existing terminal result, without treating it as rollback
+    // proof that would authorize another transaction.
+    await expect(store.finalizeExecution({ scope } as never)).resolves.toEqual({
+      status: ReviewExecutionFinalizeStatus.Conflict,
+    });
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["connection failure", new Error("connection lost during commit")],
+    ["untyped code", { code: "P2034" }],
+    [
+      "ORM connection failure",
+      finalizationOrmFailure({
+        driverAdapterError: { cause: { originalCode: "08006" } },
+      }),
+    ],
+    [
+      "ORM wrapper without driver SQLSTATE",
+      finalizationOrmFailure({ code: "40P01" }),
+    ],
+    [
+      "ORM contradictory SQLSTATE",
+      finalizationOrmFailure({
+        code: "40001",
+        driverAdapterError: { cause: { originalCode: "40P01" } },
+      }),
+    ],
+    [
+      "ORM wrapper without a deadlock",
+      finalizationOrmFailure({
+        driverAdapterError: { cause: { originalCode: "40001" } },
+      }),
+    ],
+    [
+      "untyped ORM error",
+      Object.assign(new Error("40P01"), {
+        code: "P2039",
+        meta: { driverAdapterError: { cause: { originalCode: "40P01" } } },
+      }),
+    ],
+  ])("propagates finalization %s without retrying", async (_label, failure) => {
+    const prisma = { $transaction: vi.fn().mockRejectedValue(failure) };
+    const store = new PrismaReviewExecutionStore(prisma as never);
+
+    await expect(store.finalizeExecution({ scope } as never)).rejects.toBe(
+      failure,
+    );
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["serialization", serializationConflict()],
+    [
+      "ORM deadlock",
+      finalizationOrmFailure({
+        driverAdapterError: {
+          cause: { kind: "postgres", originalCode: "40P01" },
+        },
+      }),
+    ],
+  ])(
+    "bounds finalization %s retries and preserves terminal domain conflicts",
+    async (_label, failure) => {
+      const prisma = {
+        $transaction: vi.fn().mockRejectedValue(failure),
+      };
+      const store = new PrismaReviewExecutionStore(prisma as never);
+      await expect(
+        store.finalizeExecution({ scope } as never),
+      ).resolves.toEqual({
+        status: ReviewExecutionFinalizeStatus.Conflict,
+      });
+      expect(prisma.$transaction).toHaveBeenCalledTimes(5);
+      expectIsolationCalls(
+        prisma.$transaction.mock.calls,
+        Prisma.TransactionIsolationLevel.Serializable,
+        5,
+      );
+
+      prisma.$transaction.mockReset().mockResolvedValue({
+        status: ReviewExecutionFinalizeStatus.Conflict,
+      });
+      await expect(
+        store.finalizeExecution({ scope } as never),
+      ).resolves.toEqual({
+        status: ReviewExecutionFinalizeStatus.Conflict,
+      });
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it.each([
     {
       activated: false,
@@ -75,7 +244,12 @@ describe("Prisma review execution transaction retries", () => {
     const queryRaw = vi
       .fn()
       .mockResolvedValueOnce([{ epochMs: 1_775_203_200_000n }])
-      .mockImplementationOnce(() => cutoverFence)
+      .mockImplementationOnce((query: TemplateStringsArray) => {
+        expect(query.join(" ")).toContain(
+          "pg_advisory_xact_lock_shared(1381126735, 1381192279)",
+        );
+        return cutoverFence;
+      })
       .mockResolvedValueOnce([{ activated: true }]);
     const transaction = {
       $queryRaw: queryRaw,
@@ -399,7 +573,18 @@ describe("Prisma review execution transaction retries", () => {
     expect(prisma.$transaction).toHaveBeenCalledTimes(3);
   });
 
-  it("accepts only the known Prisma adapter transaction conflict structure", () => {
+  it("accepts only proven Prisma transaction rollback conflicts", () => {
+    expect(
+      isTransactionConflictError(
+        new Prisma.PrismaClientKnownRequestError(
+          "transaction outcome unknown",
+          {
+            code: "P2028",
+            clientVersion: "test",
+          },
+        ),
+      ),
+    ).toBe(false);
     expect(isTransactionConflictError(driverAdapterWriteConflict())).toBe(true);
     expect(isTransactionConflictError(serializationConflict())).toBe(true);
     expect(
@@ -428,6 +613,83 @@ describe("Prisma review execution transaction retries", () => {
         Object.assign(new Error("TransactionWriteConflict"), {
           name: "DriverAdapterError",
           cause: "TransactionWriteConflict",
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("authorizes retries only from structured SQL rollback evidence", () => {
+    expect(isRetryableTransactionConflictError(serializationConflict())).toBe(
+      true,
+    );
+    expect(
+      isRetryableTransactionConflictError(
+        finalizationSqlFailure({ code: "40001" }),
+      ),
+    ).toBe(true);
+    expect(
+      isRetryableTransactionConflictError(
+        finalizationSqlFailure({
+          code: "N/A",
+          driverAdapterError: { cause: { originalCode: "40P01" } },
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isRetryableTransactionConflictError(
+        finalizationSqlFailure({ code: "N/A" }),
+      ),
+    ).toBe(false);
+    expect(
+      isRetryableTransactionConflictError(
+        finalizationSqlFailure({
+          code: "23505",
+          message: "duplicate key 40001",
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      isRetryableTransactionConflictError(
+        finalizationSqlFailure({
+          code: "23505",
+          driverAdapterError: { cause: { originalCode: "40001" } },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      isRetryableTransactionConflictError(
+        finalizationOrmFailure({
+          driverAdapterError: {
+            cause: { kind: "postgres", originalCode: "40P01" },
+          },
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isRetryableTransactionConflictError(
+        finalizationOrmFailure({
+          driverAdapterError: { cause: { originalCode: "40001" } },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      isRetryableTransactionConflictError(
+        new Prisma.PrismaClientKnownRequestError(
+          "transaction outcome unknown",
+          {
+            code: "P2028",
+            clientVersion: "test",
+          },
+        ),
+      ),
+    ).toBe(false);
+    expect(
+      isRetryableTransactionConflictError(driverAdapterWriteConflict()),
+    ).toBe(true);
+    expect(
+      isRetryableTransactionConflictError(
+        Object.assign(driverAdapterWriteConflict(), {
+          cause: { kind: "TransactionWriteConflict", originalCode: "08006" },
         }),
       ),
     ).toBe(false);
@@ -502,6 +764,22 @@ function serializationConflict() {
   return new Prisma.PrismaClientKnownRequestError("serialization conflict", {
     code: "P2034",
     clientVersion: "test",
+  });
+}
+
+function finalizationSqlFailure(meta: Record<string, unknown>) {
+  return new Prisma.PrismaClientKnownRequestError("raw query error 40001", {
+    code: "P2010",
+    clientVersion: "test",
+    meta,
+  });
+}
+
+function finalizationOrmFailure(meta: Record<string, unknown>) {
+  return new Prisma.PrismaClientKnownRequestError("database error 40P01", {
+    code: "P2039",
+    clientVersion: "7.9.0",
+    meta,
   });
 }
 

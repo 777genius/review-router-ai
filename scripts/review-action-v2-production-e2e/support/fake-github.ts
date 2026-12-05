@@ -156,7 +156,10 @@ export class FakeGitHubTransport {
     if (method === "GET" && attempt !== null && /^[1-9][0-9]*$/.test(attempt)) {
       return json(200, {
         id: Number(this.sourceRunId),
-        repository: { id: Number(this.options.repositoryId) },
+        repository: {
+          id: Number(this.options.repositoryId),
+          full_name: `${this.options.owner}/${this.options.repo}`,
+        },
         run_attempt: Number(attempt),
         pull_requests: [{ number: this.options.pullRequestNumber }],
         event: "workflow_dispatch",
@@ -172,7 +175,10 @@ export class FakeGitHubTransport {
     ) {
       return json(200, {
         id: Number(this.sourceRunId),
-        repository: { id: Number(this.options.repositoryId) },
+        repository: {
+          id: Number(this.options.repositoryId),
+          full_name: `${this.options.owner}/${this.options.repo}`,
+        },
         run_attempt: Number(this.sourceRunAttempt),
         pull_requests: [{ number: this.options.pullRequestNumber }],
         event: "workflow_dispatch",
