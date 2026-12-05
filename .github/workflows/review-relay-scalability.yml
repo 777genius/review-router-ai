@@ -69,11 +69,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: review-relay-scalability-${{ github.event.pull_request.number || github.ref }}
+  # Label-only events use isolated groups so they cannot cancel an active
+  # revision qualification. A new commit still cancels the superseded SHA.
+  group: review-relay-scalability-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name || 'revision' }}
   cancel-in-progress: true
 
 jobs:
   smoke:
+    if: ${{ github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'ci:github-hosted' || github.event.label.name == 'ci:relay-capacity' }}
     # Keep this independent check active for Draft PRs; existing gates are unchanged.
     name: Compiled Action relay scalability smoke
     runs-on: ${{ contains(github.event.pull_request.labels.*.name, 'ci:github-hosted') && 'ubuntu-latest' || github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || vars.CI_LINUX_CHECKS_RUNNER || vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
@@ -183,7 +186,7 @@ jobs:
 
   capacity:
     # Opt-in only: PR sync/ready/label events evaluate the capacity label.
-    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.capacity_qualification) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:relay-capacity')) }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.capacity_qualification) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:relay-capacity') && (github.event.action != 'labeled' || github.event.label.name == 'ci:relay-capacity')) }}
     name: Shared relay burst, steady and overload qualification
     runs-on: ubuntu-latest
     # Case deadlines total at most 197.8 minutes; allow setup/artifact time.

@@ -29,7 +29,7 @@ Action `a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3`.
 
 Create a fresh local PG17 cluster with database `review_router_relay_test` or
 `review_router_relay_ci_test`. Set both `DATABASE_URL` and
-`REVIEW_ROUTER_TEST_DATABASE_URL` to its owner connection, then run:
+`REVIEW_ROUTER_TEST_DATABASE_URL` to the same **superuser owner connection**, then run:
 
 ```sh
 node scripts/review-relay-scalability/setup-database.ts
@@ -127,8 +127,10 @@ the effective default single baseline, symbolic links and existing hard links.
 Short CI plumbing smoke has overlapping arrivals one second apart:
 
 ```sh
-REVIEW_ROUTER_RELAY_LOAD_STEPS=1,6 REVIEW_ROUTER_RELAY_TURN_DELAY_MS=50 \
-REVIEW_ROUTER_RELAY_ARRIVAL_INTERVAL_MS=1000 pnpm review-relay:capacity:e2e
+REVIEW_ROUTER_RELAY_SCALABILITY_E2E=1 REVIEW_ROUTER_RELAY_LOAD_STEPS=1,6 \
+REVIEW_ROUTER_RELAY_TURN_DELAY_MS=50 REVIEW_ROUTER_RELAY_ARRIVAL_INTERVAL_MS=1000 \
+pnpm exec vitest run scripts/review-relay-scalability/scalability.e2e.test.ts \
+  --maxWorkers=1 --no-file-parallelism
 ```
 
 Both CI jobs keep the compiled Action checkout under ignored `tmp/`, so the
@@ -210,8 +212,10 @@ admission decision; neither flag alone proves the need for a queue.
 
 The `Review relay scalability smoke` workflow keeps its short default smoke.
 Its separate capacity job runs on the next PR synchronization or ready event
-when the PR has the `ci:relay-capacity` label. Adding the label alone does not
-restart an in-progress qualification. Alternatively, select the candidate branch
+when the PR has the `ci:relay-capacity` label. Adding that label starts a capacity
+run; unrelated label events do not start or cancel one. Label-only runs use
+isolated concurrency groups, so adding `ci:github-hosted` to reroute the smoke
+does not cancel an active capacity run. Alternatively, select the candidate branch
 in a manual workflow run and enable `capacity_qualification`; verify the reported
 SHA matches the intended candidate. Manual dispatch measures that selected branch.
 PR runs check out the exact PR head, use a standard GitHub-hosted Ubuntu runner and record actual

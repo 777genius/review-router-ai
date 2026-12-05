@@ -3313,7 +3313,7 @@
           "timing": "The observed recovery failures occur about 7.07–8.14s after burst offers, before the first authorize, Responses ingress or native model entry. Bracketing host samples show high CPU and zero relay in-flight work.",
           "rootCauseEstablished": false,
           "samplerContentionHypothesisProven": false,
-          "causalBoundary": "Pre-relay timing rules out presenting these particular failures as measured relay saturation. The retained error classification does not distinguish connection-creation, pool waiting, observer interference, scheduler/CPU pressure or other causes. A later isolation change needs fresh evidence; it cannot rewrite these outcomes.",
+          "causalBoundary": "Pre-relay timing rules out presenting these particular failures as measured relay saturation. The exact pg-pool new-connection timeout message is classified separately as database_connection_timeout; queue acquisition is classified separately as database_acquisition_timeout. This distinguishes the observed timeout boundary, not its underlying cause: pool/server connection establishment, observer interference, scheduler/CPU pressure or another cause remain unproven. A later isolation change needs fresh evidence; it cannot rewrite these outcomes.",
           "threeFailedReports": [
             "ordinary-burst/short-64.json",
             "parallel-burst/parallel-64.json",

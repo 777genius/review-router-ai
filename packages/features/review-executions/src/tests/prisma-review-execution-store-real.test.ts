@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   createPrismaClient,
@@ -3009,6 +3009,137 @@ if (databaseUrl) {
           },
         }),
       ).resolves.toBe(1);
+    });
+
+    it("restores an exact committed admission link after losing the P2028 acknowledgement", async () => {
+      const harness = await createHarness();
+      const intentStore =
+        harness.requestedIntents as PrismaReviewRequestedIntentStore;
+      const running = await prepareAndAdmit(harness, "intent-link-lost-ack");
+      const requestId = `request-link-lost-ack-${randomUUID()}`;
+      const dispatched = await dispatchQueuedRequest(
+        intentStore,
+        harness.scope,
+        requestId,
+        60_000,
+      );
+      const now = new Date();
+      await intentStore.recordAdmissionDecision({
+        requestId,
+        expectedVersion: dispatched.version,
+        changedLines: 100,
+        maxChangedLines: 250_000,
+        policySnapshotId: "hosted-review-size-v1:test",
+        decisionHash: "7".repeat(64),
+        verdict: ReviewRequestAdmissionState.Admitted,
+        now,
+      });
+      const command = {
+        requestId,
+        sourceRunId: dispatched.sourceRunId!,
+        sourceRunAttempt: dispatched.sourceRunAttempt!,
+        authorizationId: harness.authorizationId,
+        executionId: running.snapshot.execution.executionId,
+        revision: dispatched.revision,
+        now,
+      };
+      const lostAck = new Prisma.PrismaClientKnownRequestError(
+        "transaction outcome unknown",
+        { code: "P2028", clientVersion: "test" },
+      );
+      let transactionCalls = 0;
+      const faultedPrisma = new Proxy(prisma, {
+        get(target, property) {
+          if (property === "$transaction") {
+            return async (...args: unknown[]) => {
+              transactionCalls += 1;
+              const transaction = target.$transaction.bind(target) as unknown as (
+                ...input: unknown[]
+              ) => Promise<unknown>;
+              await transaction(...args);
+              throw lostAck;
+            };
+          }
+          return Reflect.get(target, property, target);
+        },
+      }) as PrismaClient;
+      const faultedStore = new PrismaReviewRequestedIntentStore(faultedPrisma);
+
+      await expect(faultedStore.linkAdmission(command)).resolves.toMatchObject({
+        status: ReviewRequestedTransitionStatus.Restored,
+        intent: {
+          state: ReviewRequestedIntentState.Dispatched,
+          authorizationId: command.authorizationId,
+          executionId: command.executionId,
+          sourceRunId: command.sourceRunId,
+          sourceRunAttempt: command.sourceRunAttempt,
+        },
+      });
+      expect(transactionCalls).toBe(1);
+      await expect(intentStore.findByRequestId(requestId)).resolves.toMatchObject({
+        state: ReviewRequestedIntentState.Dispatched,
+        authorizationId: command.authorizationId,
+        executionId: command.executionId,
+      });
+    });
+
+    it("propagates P2028 when no exact committed admission link can be read back", async () => {
+      const harness = await createHarness();
+      const intentStore =
+        harness.requestedIntents as PrismaReviewRequestedIntentStore;
+      const running = await prepareAndAdmit(harness, "intent-link-no-commit");
+      const requestId = `request-link-no-commit-${randomUUID()}`;
+      const dispatched = await dispatchQueuedRequest(
+        intentStore,
+        harness.scope,
+        requestId,
+        60_000,
+      );
+      const now = new Date();
+      await intentStore.recordAdmissionDecision({
+        requestId,
+        expectedVersion: dispatched.version,
+        changedLines: 100,
+        maxChangedLines: 250_000,
+        policySnapshotId: "hosted-review-size-v1:test",
+        decisionHash: "7".repeat(64),
+        verdict: ReviewRequestAdmissionState.Admitted,
+        now,
+      });
+      const command = {
+        requestId,
+        sourceRunId: dispatched.sourceRunId!,
+        sourceRunAttempt: dispatched.sourceRunAttempt!,
+        authorizationId: harness.authorizationId,
+        executionId: running.snapshot.execution.executionId,
+        revision: dispatched.revision,
+        now,
+      };
+      const lostAck = new Prisma.PrismaClientKnownRequestError(
+        "transaction outcome unknown",
+        { code: "P2028", clientVersion: "test" },
+      );
+      let transactionCalls = 0;
+      const faultedPrisma = new Proxy(prisma, {
+        get(target, property) {
+          if (property === "$transaction") {
+            return async () => {
+              transactionCalls += 1;
+              throw lostAck;
+            };
+          }
+          return Reflect.get(target, property, target);
+        },
+      }) as PrismaClient;
+      const faultedStore = new PrismaReviewRequestedIntentStore(faultedPrisma);
+
+      await expect(faultedStore.linkAdmission(command)).rejects.toBe(lostAck);
+      expect(transactionCalls).toBe(1);
+      await expect(intentStore.findByRequestId(requestId)).resolves.toMatchObject({
+        state: ReviewRequestedIntentState.AwaitingAuthorization,
+        authorizationId: null,
+        executionId: null,
+      });
     });
 
     it("prunes terminal requested intents only after retention expires", async () => {

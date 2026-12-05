@@ -900,19 +900,65 @@ export class PrismaReviewRequestedIntentStore
       attempt < registrationTransactionMaxAttempts;
       attempt += 1
     ) {
-      const result = await this.transitionIntent(
-        command.requestId,
-        async (transaction, intent) =>
-          decideReviewRequestedAdmissionLink({
+      let result: {
+        readonly status: ReviewRequestedTransitionStatus;
+        readonly intent?: ReviewRequestedIntent | undefined;
+      };
+      try {
+        result = await this.transitionIntent(
+          command.requestId,
+          async (transaction, intent) =>
+            decideReviewRequestedAdmissionLink({
+              intent,
+              sourceRunId: command.sourceRunId,
+              sourceRunAttempt: command.sourceRunAttempt,
+              authorizationId: command.authorizationId,
+              executionId: command.executionId,
+              revision: command.revision,
+              now: await databaseNow(transaction),
+            }),
+        );
+      } catch (error) {
+        // P2028 does not prove rollback. Reconcile only by reading the durable
+        // intent; never repeat this write after an ambiguous transaction outcome.
+        if (
+          !(
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === "P2028"
+          )
+        )
+          throw error;
+        let record;
+        try {
+          record = await this.prisma.reviewRequestedIntent.findUnique({
+            where: { requestId: command.requestId },
+          });
+        } catch {
+          throw error;
+        }
+        if (record !== null) {
+          const intent = intentToDomain(record);
+          const recovered = decideReviewRequestedAdmissionLink({
             intent,
             sourceRunId: command.sourceRunId,
             sourceRunAttempt: command.sourceRunAttempt,
             authorizationId: command.authorizationId,
             executionId: command.executionId,
             revision: command.revision,
-            now: await databaseNow(transaction),
-          }),
-      );
+            now: command.now,
+          });
+          if (
+            recovered.status === ReviewRequestedTransitionDecisionStatus.Restored &&
+            recovered.intent.admission.state === ReviewRequestAdmissionState.Admitted
+          ) {
+            return {
+              status: ReviewRequestedTransitionStatus.Restored,
+              intent: recovered.intent,
+            };
+          }
+        }
+        throw error;
+      }
       if (result.status !== ReviewRequestedTransitionStatus.StaleClaim)
         return result;
     }
