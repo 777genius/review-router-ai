@@ -22,13 +22,17 @@ ReviewRouter owns its User IDs, workspaces, memberships, roles, entitlements,
 SCM grants and product authorization. Central provider linking does not adopt
 a ReviewRouter owner. Email, display names and broker hints never prove ownership.
 
+## Migration approach: small cohort, no bulk migration
+
+The current user base is small. Do not build a bulk migration framework, background backfill, multi-stage import orchestrator, generic reconciliation engine or elaborate rollback automation for this increment. Keep existing ReviewRouter records in place and connect an existing owner to the central account with the smallest supported explicit adoption flow. If an exceptional account needs data moved, handle that account manually with an operator-reviewed checklist and verify ownership plus the resulting User/workspace/membership/SCM records. Do not match or merge by email. Migration `000174_central_owner_adoption` is only the minimal durable proof/intent/binding schema for safe adoption; it does not copy or bulk-migrate user data. Prefer the existing migration runner and existing constraints over new infrastructure.
+
 ## Three planning passes
 
 1. **Current-source reuse:** existing central Web/NextAuth composition, Prisma
    sessions, lifecycle floors, closure fences and actual-host/joint-consumer
    harness already implement the foundation. Migration 000169 already retains
    historical uniqueness and immutable owner bindings. Preserve these; do not
-   create another identity history, lifecycle worker or test framework.
+   create another identity history, lifecycle worker, bulk data mover or test framework.
 2. **Ownership and denial:** adoption needs fresh direct GitHub control and a
    fresh central proof in one browser-bound operation. Reuse the central account
    lock and existing durable fences. SCM consent currently has its own fence;
@@ -99,7 +103,9 @@ Document one concrete configuration example and the three client purposes.
 Keep operational identifiers and secrets outside source. Record exact candidate
 revisions, actual checks, compatible rollback and remaining publication/client
 acceptance in the deployment registry. No new release gate or approval ritual
-is introduced by this plan.
+is introduced by this plan. For the small current cohort, handle any exceptional
+data transfer manually and per account rather than building a bulk migration
+pipeline.
 
 ## Bounded verification
 
