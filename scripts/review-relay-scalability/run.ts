@@ -1,10 +1,13 @@
+import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { renameSync, rmSync, writeFileSync } from "node:fs";
 import {
   mkdir,
   readdir,
   readlink,
   realpath,
+  rename,
+  rm,
   stat,
   writeFile,
 } from "node:fs/promises";
@@ -67,6 +70,39 @@ function sameReport(
       left.identity.dev === right.identity.dev &&
       left.identity.ino === right.identity.ino)
   );
+}
+
+function temporaryReceiptPath(file: string) {
+  return path.join(
+    path.dirname(file),
+    `.${path.basename(file)}.${process.pid}.${randomUUID()}.tmp`,
+  );
+}
+
+async function writeReceipt(file: string, contents: string) {
+  const temporary = temporaryReceiptPath(file);
+  await writeFile(temporary, contents, { flag: "wx" });
+  try {
+    await rename(temporary, file);
+  } catch (error) {
+    await rm(temporary, { force: true }).catch(() => undefined);
+    throw error;
+  }
+}
+
+function writeReceiptSync(file: string, contents: string) {
+  const temporary = temporaryReceiptPath(file);
+  writeFileSync(temporary, contents, { flag: "wx" });
+  try {
+    renameSync(temporary, file);
+  } catch (error) {
+    try {
+      rmSync(temporary, { force: true });
+    } catch {
+      // Preserve the original rename failure.
+    }
+    throw error;
+  }
 }
 try {
   const target = await reportTarget(output);
@@ -201,11 +237,11 @@ try {
       status: "pending" as const,
     })),
   );
-  await writeFile(output, report(null));
+  await writeReceipt(output, report(null));
   for (const selected of cases) {
     selected.status = "running";
     selected.startedAt = new Date().toISOString();
-    await writeFile(output, report(null));
+    await writeReceipt(output, report(null));
     const retryDeadlineAtMs = performance.now() + selected.timeoutMs;
     const deadline = setTimeout(() => {
       selected.status = "failed";
@@ -213,7 +249,7 @@ try {
       selected.error = { name: "Error", message: "relay_load_case_timeout" };
       // Hard termination cannot qualify a partial cohort or prove cleanup.
       // Save the failure before exiting; normal runs keep the per-Action timeout.
-      writeFileSync(output, report(selected.endedAt));
+      writeReceiptSync(output, report(selected.endedAt));
       process.exit(124);
     }, selected.timeoutMs);
     deadline.unref();
@@ -230,7 +266,7 @@ try {
     } finally {
       clearTimeout(deadline);
       selected.endedAt = new Date().toISOString();
-      await writeFile(output, report(null));
+      await writeReceipt(output, report(null));
     }
     console.log(
       JSON.stringify({
@@ -245,7 +281,7 @@ try {
 } finally {
   sourceAfterSha = sourceSha();
   const result = report(new Date().toISOString());
-  await writeFile(output, result);
+  await writeReceipt(output, result);
   if (
     setupError ||
     cases.length === 0 ||

@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, readlink, realpath, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { isDeepStrictEqual, promisify } from "node:util";
@@ -176,6 +176,26 @@ type Source = Awaited<ReturnType<typeof captureSource>>;
 // this same checkout, rather than relabeling already loaded code with a new HEAD.
 const sourceAtModuleLoad = relayLoadEnabled ? await captureSource() : null;
 type Workload = Awaited<ReturnType<typeof createWorkloadFixture>>;
+type NativeRequest = NonNullable<
+  ReturnType<Workload["native"]["requests"]["get"]>
+>;
+function snapshotNativeAccounting(native: Workload["native"]) {
+  return {
+    accounts: new Map(
+      [...native.accounts].map(([key, value]) => [key, structuredClone(value)] as const),
+    ),
+    executions: new Map(
+      [...native.executions].map(([key, value]) => [key, structuredClone(value)] as const),
+    ),
+    requests: new Map(
+      [...native.requests].map(([key, value]) => [key, structuredClone(value)] as const),
+    ),
+    preparations: structuredClone(native.preparations),
+    closes: [...native.closes],
+    closeAttempts: native.closeAttempts.map((attempt) => ({ ...attempt })),
+    maxActive: native.maxActive,
+  };
+}
 type Run = Omit<Awaited<ReturnType<Workload["run"]>>, "launchedAt"> & {
   launchedAt: number | null;
   launcherFailed: boolean;
@@ -253,7 +273,11 @@ async function readBaseline(
     inputSource.artifactSha256 !== source.artifactSha256 ||
     inputSource.agentProfilesSha256 !== source.agentProfilesSha256 ||
     inputSource.actionTrackedFilesStatus !== source.actionTrackedFilesStatus ||
-    (single ? report.offered !== 1 : Number(report.activeWorkspaces) < 4)
+    (single
+      ? report.offered !== 1
+      : report.offered !== 64 ||
+        report.arrivalIntervalMs !== 6000 ||
+        Number(report.activeWorkspaces) < 4)
   )
     throw new Error(
       "relay_load_baseline_is_not_a_matching_complete_drained_batch",
@@ -281,7 +305,11 @@ async function readBaseline(
   };
 }
 
-async function readRows(f: Workload, results: readonly Run[]) {
+async function readRows(
+  f: Workload,
+  results: readonly Run[],
+  native: ReturnType<typeof snapshotNativeAccounting> = f.native,
+) {
   const [authorizations, executions, completions] = await Promise.all([
     f.fixture.prisma.reviewRunAuthorization.findMany({
       select: {
@@ -325,6 +353,30 @@ async function readRows(f: Workload, results: readonly Run[]) {
   const scopeByRepository = new Map(
     f.scopes.map((scope) => [scope.repositoryConnectionId, scope]),
   );
+  const authorizationsByRepository = new Map<string, typeof authorizations>();
+  const authorizationById = new Map(
+    authorizations.map((row) => [row.authorizationId, row]),
+  );
+  for (const row of authorizations) {
+    const group = authorizationsByRepository.get(row.repositoryConnectionId) ?? [];
+    group.push(row);
+    authorizationsByRepository.set(row.repositoryConnectionId, group);
+  }
+  const executionsByRepository = new Map<string, typeof executions>();
+  for (const row of executions) {
+    const group = executionsByRepository.get(row.repositoryConnectionId) ?? [];
+    group.push(row);
+    executionsByRepository.set(row.repositoryConnectionId, group);
+  }
+  const completionByExecution = new Map(
+    completions.map((row) => [row.executionId, row]),
+  );
+  const requestsByExecution = new Map<string, NativeRequest[]>();
+  for (const request of native.requests.values()) {
+    const group = requestsByExecution.get(request.executionRef) ?? [];
+    group.push(request);
+    requestsByExecution.set(request.executionRef, group);
+  }
   for (const authorization of authorizations) {
     const scope = scopeByRepository.get(authorization.repositoryConnectionId);
     assert.notEqual(scope, undefined, "authorization escaped disposable scope");
@@ -337,9 +389,7 @@ async function readRows(f: Workload, results: readonly Run[]) {
     );
   }
   for (const execution of executions) {
-    const owner = authorizations.find(
-      (row) => row.authorizationId === execution.authorizationId,
-    );
+    const owner = authorizationById.get(execution.authorizationId);
     assert.notEqual(
       owner,
       undefined,
@@ -356,12 +406,10 @@ async function readRows(f: Workload, results: readonly Run[]) {
   const matchedNative = new Set<string>();
   const rows = results.map((result) => {
     const scope = f.scopes[result.index]!;
-    const ownedAuthorizations = authorizations.filter(
-      (row) => row.repositoryConnectionId === scope.repositoryConnectionId,
-    );
-    const ownedExecutions = executions.filter(
-      (row) => row.repositoryConnectionId === scope.repositoryConnectionId,
-    );
+    const ownedAuthorizations =
+      authorizationsByRepository.get(scope.repositoryConnectionId) ?? [];
+    const ownedExecutions =
+      executionsByRepository.get(scope.repositoryConnectionId) ?? [];
     assert.ok(
       ownedAuthorizations.length <= 1,
       "duplicate original authorization",
@@ -369,9 +417,9 @@ async function readRows(f: Workload, results: readonly Run[]) {
     assert.ok(ownedExecutions.length <= 1, "duplicate original execution");
     const authorization = ownedAuthorizations[0],
       execution = ownedExecutions[0];
-    const completion = completions.find(
-      (row) => row.executionId === execution?.executionId,
-    );
+    const completion = execution
+      ? completionByExecution.get(execution.executionId)
+      : undefined;
     const persistedBindings = (
       authorization
         ? [
@@ -407,25 +455,25 @@ async function readRows(f: Workload, results: readonly Run[]) {
         deadline: snapshot!.deadline,
       })),
       persistedBindings,
-      executions: f.native.executions,
-      accountOwner: (accountRef) => f.native.accounts.get(accountRef)?.ownerRef,
+      executions: native.executions,
+      accountOwner: (accountRef) => native.accounts.get(accountRef)?.ownerRef,
       workspaceOwnerRef:
         "rrw_" + digest("rr-workspace-owner-v1\0" + scope.workspaceId),
       claimedRefs: matchedNative,
     });
     const refs = ownership.refs;
-    const requests = [...f.native.requests.values()].filter((row) =>
-      refs.has(row.executionRef),
+    const requests = [...refs].flatMap(
+      (ref) => requestsByExecution.get(ref) ?? [],
     );
     for (const request of requests) {
-      const account = f.native.accounts.get(request.admission.accountRef);
+      const account = native.accounts.get(request.admission.accountRef);
       assert.equal(
         account?.ownerRef,
         "rrw_" + digest("rr-workspace-owner-v1\0" + scope.workspaceId),
         "model request escaped its workspace",
       );
       assert.ok(
-        f.native.executions
+        native.executions
           .get(request.executionRef)
           ?.intent.accountRefs?.includes(request.admission.accountRef),
       );
@@ -453,6 +501,7 @@ async function readRows(f: Workload, results: readonly Run[]) {
       !result.actionExited &&
       requests.length === 0 &&
       scope.httpFailures.length > 0 &&
+      (scope.httpFailuresOmittedCount ?? 0) === 0 &&
       scope.httpFailures.every(
         (failure) => failure.effect === "not_dispatched",
       ) &&
@@ -500,8 +549,7 @@ async function readRows(f: Workload, results: readonly Run[]) {
       publications: scope.github.comments.length,
       nativeEntries: requests.length,
       nativeEntriesPerPreparation: [...refs].map(
-        (ref) =>
-          requests.filter((request) => request.executionRef === ref).length,
+        (ref) => requestsByExecution.get(ref)?.length ?? 0,
       ),
       nativePendingEntries: nativePending,
       firstModelAtMs: firstModelAt,
@@ -534,6 +582,7 @@ async function readRows(f: Workload, results: readonly Run[]) {
           : scope.publishedAt - result.launchedAt,
       publishedAt: delivered ? (scope.publishedAt ?? null) : null,
       httpFailures: scope.httpFailures,
+      httpFailuresOmittedCount: scope.httpFailuresOmittedCount ?? 0,
       httpPhaseObservation: snapshotHttpPhases(scope.phaseObservation),
     };
   });
@@ -541,7 +590,7 @@ async function readRows(f: Workload, results: readonly Run[]) {
     rows,
     actualWorkspaceCount: new Set(authorizations.map((row) => row.workspaceId))
       .size,
-    unmatchedNativeExecutions: [...f.native.executions.keys()].filter(
+    unmatchedNativeExecutions: [...native.executions.keys()].filter(
       (ref) => !matchedNative.has(ref),
     ).length,
   };
@@ -587,6 +636,48 @@ export const relayLoadReportPath = (reviews: number) =>
     `tmp/review-relay-scalability/${profile}-${mode === "burst" ? reviews : mode}.json`,
   );
 
+async function reportDestination(file: string, depth = 0): Promise<string> {
+  if (depth > 32) throw new Error("relay_load_report_path_unavailable");
+  try {
+    return await realpath(file);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  const link = await readlink(file).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== "ENOENT" && error.code !== "EINVAL") throw error;
+    return null;
+  });
+  if (link !== null)
+    return reportDestination(path.resolve(path.dirname(file), link), depth + 1);
+  return path.join(
+    await reportDestination(path.dirname(file), depth + 1),
+    path.basename(file),
+  );
+}
+async function reportTarget(file: string) {
+  const [destination, identity] = await Promise.all([
+    reportDestination(file),
+    stat(file, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return null;
+    }),
+  ]);
+  return { destination, identity };
+}
+async function reportPathsAlias(leftPath: string, rightPath: string) {
+  const [left, right] = await Promise.all([
+    reportTarget(path.resolve(leftPath)),
+    reportTarget(path.resolve(rightPath)),
+  ]);
+  return (
+    left.destination === right.destination ||
+    (left.identity !== null &&
+      right.identity !== null &&
+      left.identity.dev === right.identity.dev &&
+      left.identity.ino === right.identity.ino)
+  );
+}
+
 export async function runScalabilityCase(
   reviews: number,
   framework: LoadFramework,
@@ -601,6 +692,20 @@ export async function runScalabilityCase(
   const baselinePath = process.env.REVIEW_ROUTER_RELAY_BASELINE_REPORT;
   if (mode !== "burst" && !baselinePath)
     throw new Error("relay_load_measured_baseline_required");
+  const singleBaselinePath =
+    mode === "burst"
+      ? undefined
+      : process.env.REVIEW_ROUTER_RELAY_SINGLE_REPORT ??
+        path.join(path.dirname(baselinePath!), "short-1.json");
+  if (
+    mode !== "burst" &&
+    (await reportPathsAlias(relayLoadReportPath(reviews), baselinePath!) ||
+      (await reportPathsAlias(
+        relayLoadReportPath(reviews),
+        singleBaselinePath!,
+      )))
+  )
+    throw new Error("relay_load_case_report_conflicts_with_baseline");
   const baseline =
     mode === "burst"
       ? null
@@ -609,8 +714,7 @@ export async function runScalabilityCase(
     mode === "burst"
       ? null
       : await readBaseline(
-          process.env.REVIEW_ROUTER_RELAY_SINGLE_REPORT ??
-            path.join(path.dirname(baselinePath!), "short-1.json"),
+          singleBaselinePath!,
           sourceBefore,
           true,
           framework,
@@ -841,11 +945,122 @@ export async function runScalabilityCase(
     const endedAt = performance.now();
     const measuredEndedAt = new Date().toISOString();
     const capacity = f.fixture.routes.accountGatewayRelay!.capacity.snapshot();
+    const nativeAtCutoff = snapshotNativeAccounting(f.native);
     // Diagnostic I/O may finish later; it must not extend the workload interval
     // or add resource slot time after the completion/drain cutoff.
     await samplePass;
     await hostSamplePass;
-    const observed = await readRows(f, allResults);
+    let observed: Awaited<ReturnType<typeof readRows>>;
+    try {
+      observed = await readRows(f, allResults, nativeAtCutoff);
+    } catch (error) {
+      const sourceAfter = await captureSource().catch(() => null);
+      const measuredNativeRequests = [...nativeAtCutoff.requests.values()].filter(
+        (row) => row.startedAt >= offeredAt,
+      );
+      const failureReport = {
+        schemaVersion: "reviewrouter.relay-scalability-lab.v2",
+        mode,
+        burstAccountingOnly,
+        profile,
+        serverSha: sourceBefore.serverSha,
+        actionSha: sourceBefore.actionSha,
+        sourceDirty: sourceBefore.sourceDirty,
+        sourceBefore,
+        sourceAtModuleLoad,
+        sourceAfter,
+        sourceUnchanged: false,
+        artifactSha256: f.artifactDigest,
+        nodeVersion: process.version,
+        harnessHeapSizeLimitBytes,
+        framework,
+        actionProcessConfiguration,
+        postgresqlVersion: admissionBefore.postgresqlVersion,
+        admissionConcurrency: admissionBefore,
+        admissionAfter: null,
+        admissionUnchanged: false,
+        relayInstances: 1,
+        seededWorkspaces: 4,
+        activeWorkspaces: null,
+        offeredWorkspaces: new Set(allResults.map((row) => f.scopes[row.index]!.workspace)).size,
+        maxSessions: 16,
+        maxInFlight: 6,
+        waitBudgetMs: 0,
+        maxWaits: 0,
+        fixtureTurnsPerReviewer: 7,
+        reviewersPerReview: profile === "parallel" ? 2 : 1,
+        requestDelayMs,
+        closeDelayMs,
+        slowFirstRequestMs: profile === "slow" ? slowFirstRequestMs : null,
+        arrivalIntervalMs: mode === "burst" ? arrivalIntervalMs : null,
+        measuredStartedAt,
+        measuredEndedAt,
+        wallElapsedMs: endedAt - offeredAt,
+        warmup: schedule
+          ? { ...schedule.warmup, completed: schedule.warmupArrivals.length }
+          : null,
+        baseline,
+        singleBaseline: single,
+        measuredPhases: schedule?.phases ?? null,
+        allOriginalReviews: totalReviews,
+        offered: arrivals.length,
+        completed: null,
+        outcomeCounts: null,
+        rows: null,
+        readbackFailure: summarizeWorkerError(error),
+        capacity,
+        nativeFixture: {
+          uniqueRequests: nativeAtCutoff.requests.size,
+          measuredRequests: measuredNativeRequests.length,
+          maxActive: nativeAtCutoff.maxActive,
+          preparations: nativeAtCutoff.preparations.length,
+          closeAcks: nativeAtCutoff.closes.length,
+          pendingCloseAcks: nativeAtCutoff.closeAttempts.filter(
+            (attempt) => attempt.acknowledgedAt === undefined,
+          ).length,
+          remainingExecutions: [...nativeAtCutoff.executions.values()].filter(
+            (row) => !row.closed,
+          ).length,
+          unmatchedNativeExecutions: null,
+          unfinishedRequests: [...nativeAtCutoff.requests.values()].filter(
+            (row) => !row.completed,
+          ).length,
+        },
+        sampledHarnessProcessRssMaxBytes: maxRssBytes,
+        hostObservation: hostObservation.snapshot(),
+        sampledDatabaseLockWaiters: sampleCount ? maxDatabaseLockWaiters : null,
+        databaseSamples: sampleCount,
+        databaseSamplingFailed: sampleError,
+        databaseTopology: workloadDatabaseTopology,
+        databaseObserverPreflightPassed: f.databaseObserverPreflightPassed,
+        workerHealthy,
+        workerDiagnostics: f.workerDiagnostics,
+        workerDrainFailure,
+        httpFailures: f.httpFailures,
+        httpFailuresOmittedCount: f.scopes.reduce(
+          (sum, scope) => sum + (scope.httpFailuresOmittedCount ?? 0),
+          0,
+        ),
+        protocolFailures: f.protocolFailures,
+        qualification: {
+          completeCohort: false,
+          nativeEntryAccountingValid: false,
+          capacityLimitsRespected: false,
+          drained: false,
+          resourceCostsAvailable: false,
+          laboratorySustainedRateQualified: false,
+          sustainedRateQualified: false,
+          planSteadyQualified: false,
+          overloadDrainQualified: false,
+          unavailableReason: "measured_readback_failed",
+        },
+      };
+      await writeFile(
+        relayLoadReportPath(reviews),
+        JSON.stringify(failureReport, null, 2) + "\n",
+      ).catch(() => undefined);
+      throw error;
+    }
     const measuredIndices = new Set(results.map((row) => row.index));
     const rows = observed.rows
       .filter((row) => measuredIndices.has(row.index))
@@ -860,10 +1075,10 @@ export async function runScalabilityCase(
       Object.values(capacity.resources).every(
         (resource) => resource.current === 0,
       ) &&
-      [...f.native.executions.values()].every(
+      [...nativeAtCutoff.executions.values()].every(
         (execution) => execution.closed,
       ) &&
-      f.native.closeAttempts.every(
+      nativeAtCutoff.closeAttempts.every(
         (attempt) => attempt.acknowledgedAt !== undefined,
       );
     const sourceAfter = await captureSource();
@@ -901,8 +1116,8 @@ export async function runScalabilityCase(
     const resourceCostsAvailable =
       completeCohort &&
       capacityLimitsRespected &&
-      f.native.requests.size === totalReviews * expectedEntries &&
-      f.native.closes.length === f.native.preparations.length &&
+      nativeAtCutoff.requests.size === totalReviews * expectedEntries &&
+      nativeAtCutoff.closes.length === nativeAtCutoff.preparations.length &&
       workerHealthy &&
       !sampleError &&
       drained &&
@@ -992,10 +1207,10 @@ export async function runScalabilityCase(
             (baseline!.observedBatchReviewsPerSecond * 0.5)) *
           1000
         : null;
-    const measuredNativeRequests = [...f.native.requests.values()].filter(
+    const measuredNativeRequests = [...nativeAtCutoff.requests.values()].filter(
       (row) => row.startedAt >= offeredAt,
     );
-    const measuredNativeExecutions = [...f.native.executions.values()].filter(
+    const measuredNativeExecutions = [...nativeAtCutoff.executions.values()].filter(
       (row) => row.preparedAt >= offeredAt,
     );
     // The finite cohort includes the final Action's drain after the last scheduled arrival.
@@ -1095,7 +1310,7 @@ export async function runScalabilityCase(
         ),
       ),
       fixtureCloseAckWriteMs: distribution(
-        f.native.closeAttempts.flatMap((attempt) =>
+        nativeAtCutoff.closeAttempts.flatMap((attempt) =>
           attempt.startedAt < offeredAt || attempt.acknowledgedAt === undefined
             ? []
             : [attempt.acknowledgedAt - attempt.startedAt],
@@ -1194,19 +1409,19 @@ export async function runScalabilityCase(
           : null,
       capacity,
       nativeFixture: {
-        uniqueRequests: f.native.requests.size,
+        uniqueRequests: nativeAtCutoff.requests.size,
         measuredRequests: measuredNativeRequests.length,
-        maxActive: f.native.maxActive,
-        preparations: f.native.preparations.length,
-        closeAcks: f.native.closes.length,
-        pendingCloseAcks: f.native.closeAttempts.filter(
+        maxActive: nativeAtCutoff.maxActive,
+        preparations: nativeAtCutoff.preparations.length,
+        closeAcks: nativeAtCutoff.closes.length,
+        pendingCloseAcks: nativeAtCutoff.closeAttempts.filter(
           (attempt) => attempt.acknowledgedAt === undefined,
         ).length,
-        remainingExecutions: [...f.native.executions.values()].filter(
+        remainingExecutions: [...nativeAtCutoff.executions.values()].filter(
           (row) => !row.closed,
         ).length,
         unmatchedNativeExecutions: observed.unmatchedNativeExecutions,
-        unfinishedRequests: [...f.native.requests.values()].filter(
+        unfinishedRequests: [...nativeAtCutoff.requests.values()].filter(
           (row) => !row.completed,
         ).length,
       },
@@ -1221,6 +1436,10 @@ export async function runScalabilityCase(
       workerDiagnostics: f.workerDiagnostics,
       workerDrainFailure,
       httpFailures: f.httpFailures,
+      httpFailuresOmittedCount: f.scopes.reduce(
+        (sum, scope) => sum + (scope.httpFailuresOmittedCount ?? 0),
+        0,
+      ),
       protocolFailures: f.protocolFailures,
       rows,
       notMeasured: [
@@ -1283,8 +1502,8 @@ export async function runScalabilityCase(
         JSON.stringify(rows),
       );
       assert.equal(drained, true);
-      assert.equal(f.native.requests.size, totalReviews * expectedEntries);
-      assert.equal(f.native.closes.length, f.native.preparations.length);
+      assert.equal(nativeAtCutoff.requests.size, totalReviews * expectedEntries);
+      assert.equal(nativeAtCutoff.closes.length, nativeAtCutoff.preparations.length);
     }
     if (mode === "steady")
       assert.equal(

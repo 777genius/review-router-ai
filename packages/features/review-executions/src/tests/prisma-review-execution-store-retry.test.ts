@@ -246,7 +246,11 @@ describe("Prisma review execution transaction retries", () => {
       const queryRaw = vi
         .fn()
         .mockResolvedValueOnce([{ epochMs: 1_775_203_200_000n }])
-        .mockImplementationOnce(() => cutoverFence)
+        .mockImplementationOnce((query: Prisma.Sql) => {
+          expect(query.sql).toContain("pg_advisory_xact_lock_shared");
+          expect(query.values).toEqual([1381126735, 1381192279]);
+          return cutoverFence;
+        })
         .mockResolvedValueOnce([{ activated: true }]);
       const transaction = {
         $queryRaw: queryRaw,
