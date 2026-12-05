@@ -3056,6 +3056,11 @@ if (databaseUrl) {
               const transaction = target.$transaction.bind(target) as unknown as (
                 ...input: unknown[]
               ) => Promise<unknown>;
+              if (transactionCalls === 2)
+                throw new Prisma.PrismaClientKnownRequestError(
+                  "transient readback timeout",
+                  { code: "P2028", clientVersion: "test" },
+                );
               const result = await transaction(...args);
               if (transactionCalls === 1) throw lostAck;
               return result;
@@ -3076,7 +3081,9 @@ if (databaseUrl) {
           sourceRunAttempt: command.sourceRunAttempt,
         },
       });
-      expect(transactionCalls).toBe(2);
+      // The write was attempted once; only the locked read is retried
+      // after its first transient P2028 failure.
+      expect(transactionCalls).toBe(3);
       await expect(intentStore.findByRequestId(requestId)).resolves.toMatchObject({
         state: ReviewRequestedIntentState.Dispatched,
         authorizationId: command.authorizationId,
