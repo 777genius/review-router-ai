@@ -68,14 +68,17 @@ describe.skipIf(process.platform !== "linux")(
       });
     });
 
-    it("accepts a running worker wrapper that exits 143 after TERM and drains", async () => {
-      const reason = await stopFixture(
-        'process.on("SIGTERM", () => process.exit(143)); setInterval(() => {}, 60_000); console.log("ready");',
-        "ready",
-        "worker",
-      );
-      expect(reason).toBeUndefined();
-    });
+    it(
+      "accepts a running worker wrapper that exits 143 after TERM and drains",
+      async () => {
+        const reason = await stopFixture(
+          'process.on("SIGTERM", () => process.exit(143)); setInterval(() => {}, 60_000); console.log("ready");',
+          "ready",
+          "worker",
+        );
+        expect(reason).toBeUndefined();
+      },
+    );
 
     it("rejects a prior 143 even for a mode that allows an owned TERM exit", async () => {
       const reason = await stopFixture("process.exit(143)", "exit", "next");
