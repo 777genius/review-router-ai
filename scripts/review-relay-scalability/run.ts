@@ -106,6 +106,8 @@ function writeReceiptSync(file: string, contents: string) {
 }
 try {
   const target = await reportTarget(output);
+  // Preserve symlink output semantics while still writing by atomic rename.
+  const receiptPath = target.destination;
   const rawDestination = await reportDestination(rawRoot);
   const rawCases = (
     await readdir(rawRoot).catch((error: NodeJS.ErrnoException) => {
@@ -222,7 +224,7 @@ function report(endedAt: string | null) {
     ) + "\n"
   );
 }
-await mkdir(path.dirname(output), { recursive: true });
+await mkdir(path.dirname(receiptPath), { recursive: true });
 try {
   if (process.argv.length > 3)
     throw new Error("relay_load_cli_accepts_one_output_path");
@@ -237,11 +239,11 @@ try {
       status: "pending" as const,
     })),
   );
-  await writeReceipt(output, report(null));
+  await writeReceipt(receiptPath, report(null));
   for (const selected of cases) {
     selected.status = "running";
     selected.startedAt = new Date().toISOString();
-    await writeReceipt(output, report(null));
+    await writeReceipt(receiptPath, report(null));
     const retryDeadlineAtMs = performance.now() + selected.timeoutMs;
     const deadline = setTimeout(() => {
       selected.status = "failed";
@@ -249,7 +251,7 @@ try {
       selected.error = { name: "Error", message: "relay_load_case_timeout" };
       // Hard termination cannot qualify a partial cohort or prove cleanup.
       // Save the failure before exiting; normal runs keep the per-Action timeout.
-      writeReceiptSync(output, report(selected.endedAt));
+      writeReceiptSync(receiptPath, report(selected.endedAt));
       process.exit(124);
     }, selected.timeoutMs);
     deadline.unref();
@@ -266,7 +268,7 @@ try {
     } finally {
       clearTimeout(deadline);
       selected.endedAt = new Date().toISOString();
-      await writeReceipt(output, report(null));
+      await writeReceipt(receiptPath, report(null));
     }
     console.log(
       JSON.stringify({
@@ -281,7 +283,7 @@ try {
 } finally {
   sourceAfterSha = sourceSha();
   const result = report(new Date().toISOString());
-  await writeReceipt(output, result);
+  await writeReceipt(receiptPath, result);
   if (
     setupError ||
     cases.length === 0 ||
