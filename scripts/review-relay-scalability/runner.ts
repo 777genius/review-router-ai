@@ -31,6 +31,9 @@ import {
 } from "./load-schedule";
 
 const exec = promisify(execFile);
+const relayMaxSessions = 16;
+const relayMaxInFlight = 6;
+const relayMaxConcurrentCloseRecords = relayMaxSessions + relayMaxInFlight;
 export const relayLoadEnabled =
   process.env.REVIEW_ROUTER_RELAY_SCALABILITY_E2E === "1";
 const harnessHeapSizeLimitBytes = getHeapStatistics().heap_size_limit;
@@ -242,8 +245,8 @@ async function readBaseline(
     report.profile !== "short" ||
     report.requestDelayMs !== 2000 ||
     report.closeDelayMs !== 0 ||
-    report.maxSessions !== 16 ||
-    report.maxInFlight !== 6 ||
+    report.maxSessions !== relayMaxSessions ||
+    report.maxInFlight !== relayMaxInFlight ||
     report.waitBudgetMs !== 0 ||
     report.maxWaits !== 0 ||
     report.relayInstances !== 1 ||
@@ -983,8 +986,8 @@ export async function runScalabilityCase(
         seededWorkspaces: 4,
         activeWorkspaces: null,
         offeredWorkspaces: new Set(allResults.map((row) => f.scopes[row.index]!.workspace)).size,
-        maxSessions: 16,
-        maxInFlight: 6,
+        maxSessions: relayMaxSessions,
+        maxInFlight: relayMaxInFlight,
         waitBudgetMs: 0,
         maxWaits: 0,
         fixtureTurnsPerReviewer: 7,
@@ -1106,9 +1109,15 @@ export async function runScalabilityCase(
       nativeEntryAccountingValid(row, reviewersPerReview),
     );
     const capacityLimitsRespected =
-      capacity.resources.ingress.peak <= 6 &&
-      capacity.resources.inFlight.peak <= 6 &&
-      capacity.resources.sessions.peak <= 16;
+      capacity.resources.ingress.peak <= relayMaxInFlight &&
+      capacity.resources.inFlight.peak <= relayMaxInFlight &&
+      capacity.resources.cleanup.peak <= relayMaxInFlight &&
+      capacity.resources.closeAuthority.peak <= relayMaxInFlight &&
+      capacity.resources.unrestoredClose.peak <= relayMaxInFlight &&
+      capacity.resources.sessions.peak <= relayMaxSessions &&
+      capacity.resources.pendingCleanup.peak <= relayMaxSessions &&
+      capacity.resources.cleanupWaiting.peak <= relayMaxSessions &&
+      capacity.resources.closing.peak <= relayMaxConcurrentCloseRecords;
     const completeCohort =
       completed === arrivals.length &&
       observed.unmatchedNativeExecutions === 0 &&
@@ -1249,8 +1258,8 @@ export async function runScalabilityCase(
       seededWorkspaces: 4,
       activeWorkspaces: observed.actualWorkspaceCount,
       offeredWorkspaces: new Set(rows.map((row) => row.workspace)).size,
-      maxSessions: 16,
-      maxInFlight: 6,
+      maxSessions: relayMaxSessions,
+      maxInFlight: relayMaxInFlight,
       waitBudgetMs: 0,
       maxWaits: 0,
       fixtureTurnsPerReviewer: 7,
@@ -1480,9 +1489,17 @@ export async function runScalabilityCase(
     );
     assert.equal(new Set(rows.map((row) => row.index)).size, arrivals.length);
     assert.equal(observed.unmatchedNativeExecutions, 0);
-    assert.ok(capacity.resources.ingress.peak <= 6);
-    assert.ok(capacity.resources.inFlight.peak <= 6);
-    assert.ok(capacity.resources.sessions.peak <= 16);
+    assert.ok(capacity.resources.ingress.peak <= relayMaxInFlight);
+    assert.ok(capacity.resources.inFlight.peak <= relayMaxInFlight);
+    assert.ok(capacity.resources.cleanup.peak <= relayMaxInFlight);
+    assert.ok(capacity.resources.closeAuthority.peak <= relayMaxInFlight);
+    assert.ok(capacity.resources.unrestoredClose.peak <= relayMaxInFlight);
+    assert.ok(capacity.resources.sessions.peak <= relayMaxSessions);
+    assert.ok(capacity.resources.pendingCleanup.peak <= relayMaxSessions);
+    assert.ok(capacity.resources.cleanupWaiting.peak <= relayMaxSessions);
+    assert.ok(
+      capacity.resources.closing.peak <= relayMaxConcurrentCloseRecords,
+    );
     for (const row of rows) {
       assert.equal(
         nativeEntryAccountingValid(row, reviewersPerReview),

@@ -7980,7 +7980,22 @@ it("drains more retained sessions than cleanup slots during shutdown", async () 
     expect(capacity.resources.cleanup.peak).toBeLessThanOrEqual(
       f.relay.policy.maxInFlight,
     );
+    expect(capacity.resources.closeAuthority.peak).toBeLessThanOrEqual(
+      f.relay.policy.maxInFlight,
+    );
+    expect(capacity.resources.unrestoredClose.peak).toBeLessThanOrEqual(
+      f.relay.policy.maxInFlight,
+    );
+    expect(capacity.resources.pendingCleanup.peak).toBeLessThanOrEqual(
+      f.relay.policy.maxSessions,
+    );
+    expect(capacity.resources.closing.peak).toBeLessThanOrEqual(
+      f.relay.policy.maxSessions + f.relay.policy.maxInFlight,
+    );
     expect(capacity.resources.cleanupWaiting.peak).toBeGreaterThan(0);
+    expect(capacity.resources.cleanupWaiting.peak).toBeLessThanOrEqual(
+      f.relay.policy.maxSessions,
+    );
     for (const resource of Object.values(capacity.resources))
       expect(resource.current).toBe(0);
   } finally {
