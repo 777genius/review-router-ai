@@ -3,7 +3,9 @@ import {
   reviewRequestedDispatchCleanupEventType,
   bindReviewRequestedDispatchCleanupTarget,
 } from "../../domain/review-requested-dispatch-cleanup";
-import { reviewRequestedStartNoticeEvent } from "../../domain/review-requested-start-notice";
+import {
+  reviewRequestedStartNoticeEvent,
+} from "../../domain/review-requested-start-notice";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import {
   acquireReviewSchedulingGuard,
