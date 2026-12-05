@@ -668,10 +668,10 @@ built only after the reviewed TEST composition is selected.
 
 Both the actual Web and joint browser fixtures launch the worker directly with
 the pinned ReviewRouter Node executable and `--import tsx`. The worker runtime,
-not the `tsx` CLI signal relay, is the owned process leader. Cleanup still
-requires the worker stop marker, a reaped leader and an empty process group
-within the existing deadline. An unexpected numeric 143, an earlier failure or
-forced termination remains a failed qualification.
+not the `tsx` CLI signal relay, is the owned process leader. Both fixtures
+require a reaped leader and an empty process group within the existing deadline.
+The joint fixture also requires the worker stop marker. An unexpected numeric
+143, an earlier failure or forced termination remains a failed qualification.
 
 Only after all 27 Identity observations pass and their processes stop does
 `actual-host-ci.ts` invoke `src/joint-native.ts`. That stage reuses the exact
