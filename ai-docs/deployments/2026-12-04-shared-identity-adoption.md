@@ -110,14 +110,17 @@ unfinished adoption; this requirement is not a claim about a deployed topology.
    deploy the compatible ever-bound-owner guard on every native authority path.
    Select only the small set of existing owners who actually need central sign-in;
    no full user-data census or bulk backfill is required.
-2. Apply the minimal `000174` schema through the existing ordered procedure.
-   Deploy compatible Web/worker artifacts; retain native selection until R6
-   prerequisites pass. Record actual versions and migration completion per
-   environment. Existing user data stays in place.
+2. Apply and verify the minimal `000174` schema after its existing central
+   session/lifecycle prerequisites through the existing ordered procedure.
+   Record successful migration completion before deploying any central Web or
+   worker selection. Compatible Web/worker artifacts retain native selection
+   until R6 prerequisites pass. Record actual versions per environment; existing
+   user data stays in place.
 3. Verify exact live client/policy readback, qualified dependency pins, TLS,
    recipient-scoped lifecycle delivery and separate workload credentials.
-   Select central Web/worker construction through the existing reviewed source
-   composition. There is no new activation environment flag.
+   After the migration receipt and R6 prerequisites are verified, select central
+   Web/worker construction through the existing reviewed source composition.
+   There is no new activation environment flag.
 4. For each selected existing GitHub owner, use the explicit connection action,
    direct native proof, then central sign-in. Verify that the same local User and
    workspace/SCM records remain attached on repeat login. If one exceptional
@@ -192,15 +195,25 @@ this table does not authorize a live selection.
 | `IDENTITY_GITHUB_BROKER_HINT`                                           | Exact registered Identity broker hint; required to expose the GitHub sign-in choice                                                      |
 | `IDENTITY_GOOGLE_BROKER_HINT`                                           | Optional exact registered Google broker hint; no GitLab broker is selected in this increment                                             |
 | `IDENTITY_SESSION_COOKIE`                                               | Secure host-only cookie name; use the approved `__Host-` name                                                                            |
-| `IDENTITY_SESSION_MAX_AGE_SECONDS`                                      | Local session ceiling; may shorten, never extend the source proof                                                                        |
+| `IDENTITY_SESSION_MAX_AGE_SECONDS`                                      | Cookie lifetime in seconds; its millisecond value must not exceed `IDENTITY_LOCAL_SESSION_MAX_AGE_MS` (see coupled limits below)         |
 | `IDENTITY_REQUEST_TIMEOUT_MS`                                           | Bounded Identity HTTP timeout, 1–10,000 ms                                                                                               |
 | `IDENTITY_MAXIMUM_STATUS_AGE_MS`                                        | Status freshness ceiling, 1–60,000 ms                                                                                                    |
 | `IDENTITY_CLOCK_UNCERTAINTY_MS`                                         | Non-negative clock uncertainty, strictly below maximum status age                                                                        |
-| `IDENTITY_LOCAL_SESSION_MAX_AGE_MS`                                     | Local session ceiling in milliseconds                                                                                                    |
+| `IDENTITY_LOCAL_SESSION_MAX_AGE_MS`                                     | Local session ceiling in milliseconds; must be at least `IDENTITY_SESSION_MAX_AGE_SECONDS * 1000` (see coupled limits below)             |
 | `IDENTITY_MAXIMUM_LIVE_SESSIONS`                                        | Bounded process-owned proof capacity, at most 10,000                                                                                     |
 | `IDENTITY_ADOPTION_INTENT_MAX_AGE_SECONDS`                              | Operator-approved browser intent lifetime, 1–300 seconds                                                                                 |
 | `IDENTITY_ADOPTION_NATIVE_PROOF_MAX_AGE_SECONDS`                        | Operator-approved native GitHub proof lifetime, 1–120 seconds and no greater than intent lifetime                                        |
 | `GITHUB_APP_CLIENT_ID` / `GITHUB_APP_CLIENT_SECRET` / `GITHUB_APP_SLUG` | Existing GitHub App OAuth credentials and exact registered slug for direct adoption proof only; no App installation or permission change |
+
+Both session limits must be positive integers:
+`IDENTITY_SESSION_MAX_AGE_SECONDS` is at most 86,400 seconds, and
+`IDENTITY_LOCAL_SESSION_MAX_AGE_MS` is at most 86,400,000 milliseconds. The
+[production Web composition](../../apps/web/src/auth/central-production-composition.ts)
+also requires
+`IDENTITY_SESSION_MAX_AGE_SECONDS * 1000 <= IDENTITY_LOCAL_SESSION_MAX_AGE_MS`;
+startup rejects an inconsistent pair with `central_identity_adoption_policy_invalid`.
+These ceilings may shorten the original
+Identity proof lifetime; they cannot extend it through status refresh.
 
 The central human callback is exactly
 `/api/auth/callback/identity`. The existing native GitHub adoption callback is
@@ -221,11 +234,30 @@ email matching for owner adoption.
 | `IDENTITY_LIFECYCLE_NATS_USER` / `IDENTITY_LIFECYCLE_NATS_PASSWORD`                                                       | Dedicated recipient-scoped delivery credentials                                                                       |
 | `IDENTITY_LIFECYCLE_NATS_STREAM` / `IDENTITY_LIFECYCLE_NATS_DURABLE`                                                      | Pre-provisioned stream and durable; ReviewRouter does not create or mutate broker resources                           |
 
-The lifecycle consumer validates the existing stream/durable policy and consumes
-only `identity.lifecycle.v1.reviewrouter`. The worker does not provision NATS
-resources. Web status, worker status, terminal closure and NATS credentials are
-separate from the human BFF credentials. Keep all secrets in the existing
-environment secret manager; never place values in source, CI artifacts or PRs.
+Before selecting the central worker, provision and read back the following NATS
+policy with the Identity/NATS operator. The
+[lifecycle delivery adapter](../../packages/features/auth/src/infrastructure/identity/delivery.ts)
+rejects a stream or durable that does not satisfy these checks with
+`delivery-incomplete`; ReviewRouter
+does not create or mutate broker resources. JetStream duration values below are
+in nanoseconds.
+
+| Resource / field                                     | Required readback                                                                                                                              |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stream `subjects`                                    | Exactly `["identity.lifecycle.v1.reviewrouter"]`; no additional subject or wildcard                                                            |
+| Stream storage / retention / discard                 | `storage=file`, `retention=limits`, `discard=new`                                                                                              |
+| Stream `max_age`                                     | Exactly `0` (no time-based expiry)                                                                                                             |
+| Stream `max_msgs`, `max_bytes`                       | Both strictly positive                                                                                                                         |
+| Stream `max_msg_size`                                | Strictly positive and at most 8,192 bytes                                                                                                      |
+| Durable identity / filter                            | `durable_name` equals `IDENTITY_LIFECYCLE_NATS_DURABLE`; `filter_subject=identity.lifecycle.v1.reviewrouter`; `filter_subjects` absent or `[]` |
+| Durable delivery / acknowledgement / replay          | `deliver_policy=all`, `ack_policy=explicit`, `replay_policy=instant`                                                                           |
+| Durable `ack_wait`, `max_deliver`, `max_ack_pending` | All present and strictly positive                                                                                                              |
+| Durable pull limits                                  | `max_batch=1`, `max_bytes=16384`, `max_expires=2000000000` (2 seconds)                                                                         |
+| Durable `inactive_threshold`                         | Absent or exactly `0`                                                                                                                          |
+
+Web status, worker status, terminal closure and NATS credentials are separate
+from the human BFF credentials. Keep all secrets in the existing environment
+secret manager; never place values in source, CI artifacts or PRs.
 
 ### Selection and validation order
 
@@ -238,7 +270,11 @@ environment secret manager; never place values in source, CI artifacts or PRs.
 4. Verify the one-owning-Web-process topology before selecting the reviewed
    central composition. Split-request multi-instance proof continuity remains
    unqualified.
-5. The reviewed source selection is deliberately explicit and has no runtime flag:
+5. While native selection remains active, apply and verify staging migration
+   `000174_central_owner_adoption` after the existing central session/lifecycle
+   prerequisites through the ordered migration process. Record the successful
+   migration receipt before deploying or starting the central Web/worker selection.
+6. The reviewed source selection is deliberately explicit and has no runtime flag:
    `apps/web/src/auth/auth-deployment.ts` re-exports
    `webAuth` from `./central-auth-deployment` instead of constructing
    `createNativeWebAuth(authOptions)`; `apps/worker/src/worker.ts` imports
@@ -246,9 +282,8 @@ environment secret manager; never place values in source, CI artifacts or PRs.
    `./worker-identity-central-deployment` instead of
    `./worker-identity-deployment`. Keep the native modules unchanged for
    never-bound/rollback compatibility and deploy only the reviewed central
-   selection after all gates pass.
-6. Only then run staging migration `000174_central_owner_adoption` through the
-   existing migration process and perform the staging acceptance checklist.
+   selection after the migration receipt and all gates pass. After deployment,
+   perform the staging acceptance checklist.
 7. Production remains a separate operator decision after staging evidence.
    This code task does not create clients, secrets, npm tokens or registry
    entries and does not select production authentication.
@@ -335,8 +370,9 @@ population that must retain immediate GitLab-only login until the separate
 GitLab broker/adoption increment or an explicitly approved population rollout
 is complete. Already-bound owners still must not fall back to native authority.
 
-Recommended initial bounded values (operator may choose lower values after
-checking the registered Identity policy): request timeout 5,000 ms; maximum
+Recommended initial bounded values (operator may choose lower values consistent
+with the registered Identity policy and the session-limit relationship above):
+request timeout 5,000 ms; maximum
 status age 60,000 ms; clock uncertainty 1,000 ms; local session ceiling
 300,000 ms; NextAuth session cookie ceiling 300 seconds; adoption intent
 300 seconds; native GitHub proof 120 seconds; and maximum live sessions
