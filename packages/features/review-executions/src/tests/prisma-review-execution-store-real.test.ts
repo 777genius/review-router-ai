@@ -3311,6 +3311,85 @@ if (databaseUrl) {
       });
     });
 
+    it("does not retry admission-link transactions on diagnostic-only or non-rollback errors", async () => {
+      const harness = await createHarness();
+      const intentStore =
+        harness.requestedIntents as PrismaReviewRequestedIntentStore;
+      const running = await prepareAndAdmit(harness, "intent-link-retry-proof");
+      const requestId = `request-link-retry-proof-${randomUUID()}`;
+      const dispatched = await dispatchQueuedRequest(
+        intentStore,
+        harness.scope,
+        requestId,
+        60_000,
+      );
+      const now = new Date();
+      await intentStore.recordAdmissionDecision({
+        requestId,
+        expectedVersion: dispatched.version,
+        changedLines: 100,
+        maxChangedLines: 250_000,
+        policySnapshotId: "hosted-review-size-v1:test",
+        decisionHash: "7".repeat(64),
+        verdict: ReviewRequestAdmissionState.Admitted,
+        now,
+      });
+      const command = {
+        requestId,
+        sourceRunId: dispatched.sourceRunId!,
+        sourceRunAttempt: dispatched.sourceRunAttempt!,
+        authorizationId: harness.authorizationId,
+        executionId: running.snapshot.execution.executionId,
+        revision: dispatched.revision,
+        now,
+      };
+      const diagnosticOnly = new Prisma.PrismaClientKnownRequestError(
+        "serialization diagnostic 40001",
+        {
+          code: "P2010",
+          clientVersion: "test",
+          meta: { code: "23505" },
+        },
+      );
+      const adapterConnectionFailure = Object.assign(
+        new Error("adapter transaction connection lost"),
+        {
+          name: "DriverAdapterError",
+          cause: {
+            kind: "TransactionWriteConflict",
+            originalCode: "08006",
+          },
+        },
+      );
+      const failures = [diagnosticOnly, adapterConnectionFailure];
+      let transactionCalls = 0;
+      const faultedPrisma = new Proxy(prisma, {
+        get(target, property) {
+          if (property === "$transaction") {
+            return async () => {
+              transactionCalls += 1;
+              throw failures.shift();
+            };
+          }
+          return Reflect.get(target, property, target);
+        },
+      }) as PrismaClient;
+      const faultedStore = new PrismaReviewRequestedIntentStore(faultedPrisma);
+
+      await expect(faultedStore.linkAdmission(command)).rejects.toBe(
+        diagnosticOnly,
+      );
+      await expect(faultedStore.linkAdmission(command)).rejects.toBe(
+        adapterConnectionFailure,
+      );
+      expect(transactionCalls).toBe(2);
+      await expect(intentStore.findByRequestId(requestId)).resolves.toMatchObject({
+        state: ReviewRequestedIntentState.AwaitingAuthorization,
+        authorizationId: null,
+        executionId: null,
+      });
+    });
+
     it("prunes terminal requested intents only after retention expires", async () => {
       const harness = await createHarness();
       const intentStore =

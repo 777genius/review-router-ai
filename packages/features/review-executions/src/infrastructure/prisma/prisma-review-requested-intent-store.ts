@@ -917,6 +917,7 @@ export class PrismaReviewRequestedIntentStore
               revision: command.revision,
               now: await databaseNow(transaction),
             }),
+          { strictRollbackConflictMapping: true },
         );
       } catch (error) {
         // P2028 does not prove rollback. Reconcile under the intent row lock;
@@ -1291,7 +1292,10 @@ export class PrismaReviewRequestedIntentStore
       transaction: Transaction,
       intent: ReviewRequestedIntent,
     ) => Promise<ReturnType<typeof decideReviewRequestedDispatch>>,
-    options?: { readonly retryRolledBackDispatchTransaction: boolean },
+    options?: {
+      readonly retryRolledBackDispatchTransaction?: boolean;
+      readonly strictRollbackConflictMapping?: boolean;
+    },
   ) {
     for (let attempt = 1; attempt <= 3; attempt += 1) {
       try {
@@ -1340,6 +1344,15 @@ export class PrismaReviewRequestedIntentStore
           if (isRetryableRecordDispatchConflict(error) && attempt < 3) {
             await pauseBeforeDispatchTransactionRetry();
             continue;
+          }
+          throw error;
+        }
+        if (options?.strictRollbackConflictMapping) {
+          if (
+            error instanceof ConcurrentIntentMutationError ||
+            isRetryableIntentTransactionConflict(error)
+          ) {
+            return { status: ReviewRequestedTransitionStatus.StaleClaim };
           }
           throw error;
         }
