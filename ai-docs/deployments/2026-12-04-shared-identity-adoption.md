@@ -17,12 +17,16 @@
 | production  | `pending` | Not verified           | Not verified        | Separate operator rollout after staging and the existing R6 gates.                      |
 
 No live client, production credential, user adoption or environment
-configuration was performed by this task. The owner-controlled `0.0.0` bootstrap
-publish/reconcile step reported success, but its deprecation and registry
-readback failed with HTTP 404; the registry state is not verified and the
-supported `0.1.0` release is not published/qualified. Checked-in Web and worker
-deployment selections remain native. Controlled qualification establishes
-source behavior only.
+configuration was performed by this task. The supported
+`@agent-teams/identity-contracts@0.1.0` package is now published through npm
+Trusted Publishing from Identity source `32fdc1b768f8245f8e38a3e8544671868d205027`.
+Release run `47446146373` retained artifact `15900376033`; its source archive and
+downloaded registry archive both verify to SHA-512
+`sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==`,
+`latest=0.1.0`, signature/attestation verification passed and the SBOM was
+retained. This establishes package publication, not R6 consumer qualification
+or Identity service production readiness. Checked-in Web and worker deployment
+selections remain native. Staging and production remain pending.
 
 ## Applicability and prerequisites
 
@@ -50,16 +54,17 @@ focused `@reviewrouter/features-auth/identity/*` subpaths. Web imports only the
 session adapter; worker imports lifecycle, closure and delivery adapters
 separately, so Web does not load worker-only NATS transports.
 `integrations/identity/README.md` documents the ownership boundary but is not an
-installable runtime package. The auth feature declares the supported contracts
-as an optional exact `0.1.0` dependency. Identity PR #23 is merged, and its
-candidate archive passed the packed consumer smoke, but the supported `0.1.0`
-registry artifact is not yet verified. The unsupported `0.0.0` bootstrap publish
-attempt has unresolved registry readback/deprecation; see the release status
-below. Before activation, the operator must publish the supported package
-through the existing Trusted Publishing process, verify registry
-bytes/integrity/provenance, and then qualify the consumer against the registry
-artifact and exact compiled Web/worker outputs. Candidate archive
-integrity is not represented as registry integrity.
+installable runtime package. The auth feature declares the supported contracts as an optional exact
+`0.1.0` dependency. Identity PR #23 is merged. The supported `0.1.0` registry
+release is verified by Identity release run `47446146373` and artifact
+`15900376033`: registry integrity matches the source-built archive, `latest`
+points to `0.1.0`, and npm signature/attestation verification passed. The
+consumer lockfile records that exact registry integrity. R6 still must qualify
+a clean registry install and the exact compiled Web/worker artifacts; the
+existing R0 harness currently builds against a source-built candidate archive,
+so it must not be treated as published-artifact consumer evidence. The separate
+Identity service implementation remains a TEST candidate pending its own
+production-readiness acceptance.
 
 The operator supplies the canonical HTTPS origin, exact issuer, consumer,
 authority/incarnation and accepted policy. Keep these clients separate:
