@@ -930,24 +930,31 @@ export class PrismaReviewRequestedIntentStore
         )
           throw error;
         let record;
+        let recoveryNow = command.now;
         for (
           let readAttempt = 0;
           readAttempt < registrationTransactionMaxAttempts;
           readAttempt += 1
         ) {
           try {
-            record = await this.prisma.$transaction(
+            const reconciliation = await this.prisma.$transaction(
               async (transaction) => {
                 // Wait for any still-running writer on this intent to commit or
                 // roll back before trusting the readback. A plain MVCC read could
                 // observe the old row while the P2028 transaction is unresolved.
                 await lockIntent(transaction, command.requestId);
-                return transaction.reviewRequestedIntent.findUnique({
-                  where: { requestId: command.requestId },
-                });
+                const now = await databaseNow(transaction);
+                return {
+                  record: await transaction.reviewRequestedIntent.findUnique({
+                    where: { requestId: command.requestId },
+                  }),
+                  now,
+                };
               },
               { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
             );
+            record = reconciliation.record;
+            recoveryNow = reconciliation.now;
             break;
           } catch (readError) {
             // Retry only a transient readback P2028. Never replay the admission
@@ -973,7 +980,7 @@ export class PrismaReviewRequestedIntentStore
             authorizationId: command.authorizationId,
             executionId: command.executionId,
             revision: command.revision,
-            now: command.now,
+            now: recoveryNow,
           });
           if (
             recovered.status === ReviewRequestedTransitionDecisionStatus.Restored &&
