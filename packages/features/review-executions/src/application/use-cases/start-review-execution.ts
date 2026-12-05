@@ -15,7 +15,10 @@ import {
   type ReviewExecutionScope,
   type ReviewWorkSlotPlan,
 } from "../../domain/review-execution";
-import { ReviewRequestedIntentState } from "../../domain/review-requested-intent";
+import {
+  ReviewRequestAdmissionState,
+  ReviewRequestedIntentState,
+} from "../../domain/review-requested-intent";
 import {
   CurrentReviewRevisionStatus,
   ReviewExecutionAdmissionStatus,
@@ -497,8 +500,19 @@ export class StartReviewExecution {
           : RequestedIntentResolutionStatus.NotRequired,
       };
     }
-    return intent.state === ReviewRequestedIntentState.AwaitingAuthorization &&
+    const awaitingAuthorization =
+      intent.state === ReviewRequestedIntentState.AwaitingAuthorization;
+    const exactDispatchedReplay =
+      intent.state === ReviewRequestedIntentState.Dispatched &&
+      intent.sourceRunId === input.sourceRunId &&
+      intent.sourceRunAttempt === input.sourceRunAttempt &&
+      intent.authorizationId === input.authorizationId &&
+      intent.executionId === input.executionId &&
+      intent.admission.state === ReviewRequestAdmissionState.Admitted;
+    return (
+      (awaitingAuthorization || exactDispatchedReplay) &&
       reviewRevisionsEqual(intent.revision, authorization.revision)
+    )
       ? {
           status: RequestedIntentResolutionStatus.Resolved,
           requestId: intent.requestId,
