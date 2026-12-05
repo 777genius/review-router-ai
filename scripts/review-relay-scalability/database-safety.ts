@@ -12,7 +12,8 @@ export function requireRelayDatabaseUrl(
       /^\/review_router_relay_(?:ci_)?test$/u.test(parsed.pathname) &&
       !parsed.search &&
       !parsed.hash &&
-      (!configured || new URL(configured).href === parsed.href)
+      configured !== undefined &&
+      new URL(configured).href === parsed.href
     )
       return parsed;
   } catch {

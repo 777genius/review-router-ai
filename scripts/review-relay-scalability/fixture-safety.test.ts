@@ -14,6 +14,15 @@ describe("relay fixture target and process boundaries", () => {
     },
   );
 
+  it("fails closed when the global database target is not configured", () => {
+    expect(() =>
+      requireRelayDatabaseUrl(
+        "postgresql://fixture:disposable@127.0.0.1:5432/review_router_relay_test",
+        "",
+      ),
+    ).toThrow("relay_load_requires_the_local_disposable_test_database");
+  });
+
   it.each([
     "postgresql://127.0.0.1/review_router_other_test",
     "postgresql://127.0.0.1/postgres",
