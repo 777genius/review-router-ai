@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createRequire } from "node:module";
 import {
   copyFile,
   lstat,
@@ -70,7 +69,11 @@ let reviewed: ReviewedSource | undefined;
 let authority: ReviewedSource | undefined;
 let nativeResult: Record<string, unknown> | undefined;
 let identityContractsResolution:
-  | { readonly source: string; readonly version: string; readonly integrity: string }
+  | {
+      readonly source: string;
+      readonly version: string;
+      readonly integrity: string;
+    }
   | undefined;
 let workerCompositionEvidence:
   | { readonly path: string; readonly bytes: number; readonly sha256: string }
@@ -342,7 +345,10 @@ try {
     [...productionSources].sort(),
   );
   for (const path of productionSources)
-    assert.ok(reviewed.files.some((file) => file.path === path), path);
+    assert.ok(
+      reviewed.files.some((file) => file.path === path),
+      path,
+    );
   await json(join(artifact, "source-before.json"), {
     consumer: reviewed,
     producer: authority,
@@ -431,7 +437,17 @@ try {
   await phase(
     "workspace-frozen-install",
     consumerPnpm,
-    ["install", "--filter", "review-router", "--filter", "@reviewrouter/web...", "--filter", "@reviewrouter/worker...", "--frozen-lockfile", "--ignore-scripts"],
+    [
+      "install",
+      "--filter",
+      "review-router",
+      "--filter",
+      "@reviewrouter/web...",
+      "--filter",
+      "@reviewrouter/worker...",
+      "--frozen-lockfile",
+      "--ignore-scripts",
+    ],
     root,
     900_000,
   );
@@ -445,10 +461,15 @@ try {
     assert.equal(sha256(tarballBytes), identityContractsArchiveSha256);
     assert.equal(actualIntegrity, identityContractsIntegrity);
     const consumerLock = await readFile(join(root, "pnpm-lock.yaml"), "utf8");
-    assert.ok(consumerLock.includes("integrity: " + identityContractsIntegrity));
+    assert.ok(
+      consumerLock.includes("integrity: " + identityContractsIntegrity),
+    );
     const authPackage = record(
       JSON.parse(
-        await readFile(join(root, "packages/features/auth/package.json"), "utf8"),
+        await readFile(
+          join(root, "packages/features/auth/package.json"),
+          "utf8",
+        ),
       ),
     );
     assert.equal(
@@ -545,13 +566,16 @@ try {
     assert.equal(installedManifest.version, "0.1.0");
     const installedDependencies = record(installedManifest.dependencies);
     assert.equal(installedDependencies["@bufbuild/protobuf"], "2.17.0");
-    const requireFromContracts = createRequire(join(installedPackage, "package.json"));
-    const installedProtobufPath = requireFromContracts.resolve(
+    // Match the native job's frozen PNPM dependency scope. Protobuf does not
+    // expose package.json through its public package exports.
+    const installedProtobufPath = join(
+      dirname(dirname(installedRealPath)),
       "@bufbuild/protobuf/package.json",
     );
     const installedProtobuf = record(
       JSON.parse(await readFile(installedProtobufPath, "utf8")),
     );
+    assert.equal(installedProtobuf.name, "@bufbuild/protobuf");
     assert.equal(installedProtobuf.version, "2.17.0");
     const protobufIntegrity =
       "sha512-hcPkSz6D7MiTU/5VBBhK+kxaYDoOdQ6yJRFJ3kS8Nydp+VZXfg1vrpABKPNod8bXMufsVCmiUJVIKFzCzta4uw==";

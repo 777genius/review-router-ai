@@ -520,6 +520,7 @@ jobs:
               assert installed_contracts["version"] == "0.1.0"
               installed_protobuf_path = installed_contracts_path.parents[1] / "@bufbuild/protobuf/package.json"
               installed_protobuf = json.loads(installed_protobuf_path.read_bytes())
+              assert installed_protobuf["name"] == "@bufbuild/protobuf"
               assert installed_protobuf["version"] == "2.17.0"
               contracts_source = "npm-registry-published-archive"
               contracts_resolution = {
@@ -528,7 +529,7 @@ jobs:
                   "integrity": registry_integrity,
               }
               (root / "tmp/identity-r0/identity-contract-resolution.json").write_text(
-                  json.dumps(contracts_resolution, sort_keys=True) + "\\n",
+                  json.dumps(contracts_resolution, sort_keys=True) + "\n",
                   encoding="utf-8",
               )
               results["identityContractsResolution"] = contracts_resolution

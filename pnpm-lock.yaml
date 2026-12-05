@@ -103,7 +103,7 @@ importers:
         specifier: ^4.2.4
         version: 4.2.4
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
       zustand:
         specifier: ^5.0.12
@@ -351,7 +351,7 @@ importers:
         specifier: ^5.10.0
         version: 5.10.0
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
 
   apps/web:
@@ -516,7 +516,7 @@ importers:
         specifier: ^2.0.7
         version: 2.0.7(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
       zustand:
         specifier: ^5.0.12
@@ -676,7 +676,7 @@ importers:
         specifier: ^6.2.3
         version: 6.2.3
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
 
   packages/features/api-demo:
@@ -694,7 +694,7 @@ importers:
         specifier: workspace:*
         version: link:../../shared
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
 
   packages/features/auth:
@@ -727,7 +727,7 @@ importers:
         specifier: 5.7.1
         version: 5.7.1
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
 
   packages/features/codex-oauth-rotating:
@@ -748,7 +748,7 @@ importers:
         specifier: ^2.9.0
         version: 2.9.0
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
 
   packages/features/conflict-review:
@@ -772,7 +772,7 @@ importers:
         specifier: workspace:*
         version: link:../../shared
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
 
   packages/features/conflict-runtime:
@@ -781,7 +781,7 @@ importers:
         specifier: workspace:*
         version: link:../action-control-plane
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
 
   packages/features/conversations:
@@ -802,7 +802,7 @@ importers:
         specifier: workspace:*
         version: link:../../platform/db
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
 
   packages/features/github-installations:
@@ -829,7 +829,7 @@ importers:
         specifier: 5.0.0
         version: 5.0.0
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
 
   packages/features/gitlab-integration:
@@ -844,7 +844,7 @@ importers:
         specifier: ^6.2.3
         version: 6.2.3
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
 
   packages/features/hosted-account-pool:
@@ -874,7 +874,7 @@ importers:
         specifier: ^5.10.0
         version: 5.10.0
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
 
   packages/features/memory:
@@ -944,7 +944,7 @@ importers:
         specifier: workspace:*
         version: link:../../shared
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
     devDependencies:
       '@reviewrouter/platform-db':
@@ -963,7 +963,7 @@ importers:
         specifier: workspace:*
         version: link:../../shared
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
     devDependencies:
       '@reviewrouter/platform-db':
@@ -1022,7 +1022,7 @@ importers:
         specifier: workspace:*
         version: link:../../shared
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
 
   packages/features/provider-usage:
@@ -1101,7 +1101,7 @@ importers:
         specifier: workspace:*
         version: link:../../shared
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
 
   packages/features/review-config:
@@ -1128,7 +1128,7 @@ importers:
         specifier: workspace:*
         version: link:../../shared
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
     devDependencies:
       '@prisma/adapter-pg':
@@ -1162,7 +1162,7 @@ importers:
         specifier: workspace:*
         version: link:../../shared
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
 
   packages/features/review-evidence:
@@ -1276,7 +1276,7 @@ importers:
         specifier: workspace:*
         version: link:../../shared
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
     devDependencies:
       vitest:
@@ -1364,58 +1364,6 @@ importers:
         version: 8.23.0
 
   packages/features/review-snapshots:
-    dependencies:
-      '@prisma/client':
-        specifier: 7.9.0
-        version: 7.9.0(prisma@7.9.0(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(typescript@7.0.2))(typescript@7.0.2)
-      '@reviewrouter/platform-db':
-        specifier: workspace:*
-        version: link:../../platform/db
-  '@bufbuild/protobuf@2.17.0':
-    resolution: {integrity: sha512-hcPkSz6D7MiTU/5VBBhK+kxaYDoOdQ6yJRFJ3kS8Nydp+VZXfg1vrpABKPNod8bXMufsVCmiUJVIKFzCzta4uw==}
-
-
-  '@connectrpc/connect-node@2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))':
-    dependencies:
-      '@bufbuild/protobuf': 2.17.0
-      '@connectrpc/connect': 2.3.0(@bufbuild/protobuf@2.17.0)
-
-
-  '@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0)':
-    dependencies:
-      '@bufbuild/protobuf': 2.17.0
-
-
-  '@nats-io/jetstream@3.5.0':
-    resolution: {integrity: sha512-+auzo9mYvcsqq+H1ZBdSslkiPF96W4zbqpAT9Ni6ComcaA+j9cLpGGYYWpDqJCRrArZ8AxVAYvd7IxukZ/9z7w==}
-    engines: {node: '>= 22'}
-
-
-  '@nats-io/nats-core@3.5.0':
-    resolution: {integrity: sha512-iHsKhlzINdpL27pxvbHhBLRs4mnAKDfYrXMReBDNqvhKb/yVxz+Vz2rXujBAUiMsfOXFzixUK4Uu/qNnDRjZvA==}
-    engines: {node: '>= 22'}
-
-
-  '@nats-io/nkeys@2.1.0':
-    resolution: {integrity: sha512-vLMgwfPouG2Utp3hHUfdmMVEGEQ202tLES/pOAOfTJR5hwWGymm2mKuo3UMYv9kNw7awpcTBfEAljFqZcFm1lA==}
-    engines: {node: '>=18.0.0'}
-
-
-  '@nats-io/nuid@3.1.0':
-    resolution: {integrity: sha512-NC+JksVZl0zwpwsO6aIvsivqcqzgI2db0gCris/bSdZx56CdyniphijTfcjieUpR4HwZEiiid67NEviQ16sveA==}
-    engines: {node: '>= 20'}
-
-
-  '@nats-io/transport-node@3.5.0':
-    resolution: {integrity: sha512-5Ebt62tnQsrrb3p+aHJt0+zRHAkxbUhhD+8HnHNBTYRgXJ2X2LgvOD19EiiAISdW7yR4IQSmsdvpfX+I5oG5ew==}
-    engines: {node: '>= 22'}
-
-
-  tweetnacl@1.0.3:
-    resolution: {integrity: sha512-6rt+RN7aOi1nGMyC4Xa5DdYiukl2UWCbcJft7YhxReBGQD7OAM8Pbxw6YMo4r2diNEA8FEmu32YOn9rhaiE5yw==}
-
-
-
     dependencies:
       '@prisma/client':
         specifier: 7.9.0
@@ -1525,7 +1473,7 @@ importers:
         specifier: workspace:*
         version: link:../../shared
       zod:
-        specifier: ^4.4.2
+        specifier: 4.6.7
         version: 4.6.7
 
   packages/platform/db:
@@ -8144,6 +8092,17 @@ snapshots:
     dependencies:
       css-tree: 3.2.1
 
+  '@bufbuild/protobuf@2.17.0': {}
+
+  '@connectrpc/connect-node@2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))':
+    dependencies:
+      '@bufbuild/protobuf': 2.17.0
+      '@connectrpc/connect': 2.3.0(@bufbuild/protobuf@2.17.0)
+
+  '@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0)':
+    dependencies:
+      '@bufbuild/protobuf': 2.17.0
+
   '@csstools/color-helpers@6.0.2': {}
 
   '@csstools/css-calc@3.2.0(@csstools/css-parser-algorithms@4.0.0(@csstools/css-tokenizer@4.0.0))(@csstools/css-tokenizer@4.0.0)':
@@ -8624,6 +8583,27 @@ snapshots:
       '@emnapi/runtime': 1.11.2
       '@tybys/wasm-util': 0.10.3
     optional: true
+
+  '@nats-io/jetstream@3.5.0':
+    dependencies:
+      '@nats-io/nats-core': 3.5.0
+
+  '@nats-io/nats-core@3.5.0':
+    dependencies:
+      '@nats-io/nkeys': 2.1.0
+      '@nats-io/nuid': 3.1.0
+
+  '@nats-io/nkeys@2.1.0':
+    dependencies:
+      tweetnacl: 1.0.3
+
+  '@nats-io/nuid@3.1.0': {}
+
+  '@nats-io/transport-node@3.5.0':
+    dependencies:
+      '@nats-io/nats-core': 3.5.0
+      '@nats-io/nkeys': 2.1.0
+      '@nats-io/nuid': 3.1.0
 
   '@next/env@16.4.6': {}
 
@@ -13076,6 +13056,8 @@ snapshots:
       '@turbo/linux-arm64': 2.10.6
       '@turbo/windows-64': 2.10.6
       '@turbo/windows-arm64': 2.10.6
+
+  tweetnacl@1.0.3: {}
 
   type-check@0.4.0:
     dependencies:

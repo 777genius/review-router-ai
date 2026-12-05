@@ -625,7 +625,7 @@ sequence from the repository root is:
 "$RR_R0_IDENTITY_PNPM" --dir "$RR_R0_IDENTITY_ROOT" install --frozen-lockfile --ignore-scripts
 node scripts/identity-r0-e2e/prepare-contracts.ts
 pnpm --dir scripts/local-checks/native install --ignore-workspace --frozen-lockfile --ignore-scripts
-pnpm --filter review-router --filter @reviewrouter/features-auth... --filter @reviewrouter/platform-db... --filter @reviewrouter/features-github-installations... install --frozen-lockfile --ignore-scripts
+pnpm --filter review-router --filter @reviewrouter/web... --filter @reviewrouter/worker... install --frozen-lockfile --ignore-scripts
 pnpm rebuild @prisma/engines prisma esbuild
 pnpm db:generate:offline
 node scripts/local-checks/compiler-cli.ts --native -p packages/shared/tsconfig.build.json
@@ -634,14 +634,14 @@ node scripts/local-checks/compiler-cli.ts --native -p packages/features/auth/tsc
 node scripts/rewrite-dist-esm-imports.mjs
 pnpm --filter @reviewrouter/features-auth typecheck
 node scripts/check-architecture-boundaries.mjs
-AUTH_TEST_POSTGRES_ADMIN_URL=postgres://postgres:postgres@127.0.0.1:5433/postgres pnpm exec vitest run packages/features/auth/src/tests/prisma-central-session-store.postgres.test.ts packages/features/auth/src/tests/prisma-user-repository.postgres.test.ts packages/features/auth/src/tests/prisma-workspace-membership-repository.test.ts
+AUTH_TEST_POSTGRES_ADMIN_URL=postgres://postgres:postgres@127.0.0.1:5433/postgres pnpm exec vitest run packages/features/auth/src/tests/prisma-central-session-store.postgres.test.ts packages/features/auth/src/tests/prisma-user-repository.postgres.test.ts packages/features/auth/src/tests/prisma-workspace-membership-repository.test.ts packages/features/auth/src/tests/central-adoption.postgres.test.ts
 pnpm --dir scripts/identity-r0-e2e install --ignore-workspace --frozen-lockfile --ignore-scripts
 pnpm --dir scripts/identity-r0-e2e run check
 pnpm --dir scripts/identity-r0-e2e run e2e
 pnpm --dir scripts/identity-r0-e2e run check
 ```
 
-Use Node 26.11.1, consumer pnpm 11.28.7 and a separate producer pnpm 11.20.0
+Use Node 26.11.1, consumer pnpm 11.28.12 and a separate producer pnpm 11.20.0
 executable selected by `RR_R0_IDENTITY_PNPM`. The contracts preparation step
 requires `RR_R0_IDENTITY_ROOT`, verifies the exact producer commit and clean
 tracked inputs, and owns its declared native build and package operation. Provenance includes the

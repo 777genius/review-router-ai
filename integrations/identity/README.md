@@ -8,7 +8,7 @@ runtime package. The implementation is owned by the existing auth feature:
 - Focused feature exports: `@reviewrouter/features-auth/identity/session` for Web, and `/lifecycle`, `/closure`, `/delivery` for worker construction; shared types/configuration use `/identity/configuration`
 - Web composition: `apps/web/src/auth/central-production-composition.ts`
 - Explicit Web deployment selection: `apps/web/src/auth/central-auth-deployment.ts`
-  (exports `closeCentralWebAuth()` and joins it on SIGTERM/SIGINT)
+  (exports `closeCentralWebAuth()` and requests it on SIGTERM/SIGINT)
 - Worker composition: `apps/worker/src/worker-identity-production.ts`
 - Explicit worker deployment selection:
   `apps/worker/src/worker-identity-central-deployment.ts`

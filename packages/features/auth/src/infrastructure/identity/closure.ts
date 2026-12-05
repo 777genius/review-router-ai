@@ -8,15 +8,15 @@ import {
   type CentralClosureAuthorityPort,
   type CentralClosurePage,
   type CentralClosureReference,
-} from "../../central-session.ts";
+} from "../../central-session";
 import {
   copyCredential,
   IdentityIntegrationFailure,
   type IdentityConnectionConfiguration,
   type IdentityCredential,
-} from "./configuration.ts";
-import { IdentityHttp } from "./http.ts";
-import { accountIdPattern, decodeClosure, encodeClosure } from "./wire.ts";
+} from "./configuration";
+import { IdentityHttp } from "./http";
+import { accountIdPattern, decodeClosure, encodeClosure } from "./wire";
 
 export interface IdentityClosureConfiguration extends IdentityConnectionConfiguration {
   readonly terminalCredential: IdentityCredential;

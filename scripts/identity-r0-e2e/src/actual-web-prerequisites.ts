@@ -96,7 +96,7 @@ export async function verifyActualWebPrerequisites(input: {
         input.signal,
       )
     ).trim(),
-    "11.28.7",
+    "11.28.12",
   );
   assert.equal(
     (

@@ -14,7 +14,7 @@ import {
   type CentralSessionFacts,
   type CentralSessionReservation,
   type CentralSessionUse,
-} from "../../central-session.ts";
+} from "../../central-session";
 import {
   copyCredential,
   IdentityIntegrationFailure,
@@ -22,9 +22,9 @@ import {
   validIdentifier,
   validateTiming,
   type IdentitySessionConfiguration,
-} from "./configuration.ts";
-import { IdentityHttp } from "./http.ts";
-import { decodeStatus, wireDate } from "./wire.ts";
+} from "./configuration";
+import { IdentityHttp } from "./http";
+import { decodeStatus, wireDate } from "./wire";
 
 function admissionSnapshot(facts: CentralAdmissionFacts) {
   return {

@@ -18,13 +18,13 @@ import {
   copyCentralLifecycleScope,
   type CentralLifecycleDelivery,
   type CentralLifecycleDeliveryPort,
-} from "../../central-session.ts";
+} from "../../central-session";
 import {
   IdentityIntegrationFailure,
   requireConfiguration,
   type IdentityScope,
-} from "./configuration.ts";
-import { decodeEvent } from "./wire.ts";
+} from "./configuration";
+import { decodeEvent } from "./wire";
 
 export interface IdentityDeliveryConfiguration extends IdentityScope {
   readonly address: string;
