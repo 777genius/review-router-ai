@@ -1,12 +1,12 @@
 import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { reportPathsAlias } from "./runner";
 
 describe("relay measured report path identity", () => {
   it("follows a symlink before resolving a following parent traversal", async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), "relay-report-alias-"));
+    const root = await mkdtemp(path.join(tmpdir(), "relay-report-alias-"));
     try {
       const raw = path.join(root, "tmp", "review-relay-scalability");
       const config = path.join(root, "config");
