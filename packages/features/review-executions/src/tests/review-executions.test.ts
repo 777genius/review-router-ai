@@ -1457,6 +1457,17 @@ describe("start and admission saga", () => {
     expect((await useCase.execute(startInput("execution-1"))).status).toBe(
       StartReviewExecutionStatus.Admitted,
     );
+    await expect(
+      useCase.execute(startInput("execution-1")),
+    ).resolves.toMatchObject({
+      status: StartReviewExecutionStatus.Restored,
+      snapshot: {
+        execution: {
+          executionId: "execution-1",
+          state: ReviewExecutionState.Running,
+        },
+      },
+    });
     expect(await intents.findByRequestId("request-start")).toMatchObject({
       state: ReviewRequestedIntentState.Dispatched,
       authorizationId: "authorization-1",
