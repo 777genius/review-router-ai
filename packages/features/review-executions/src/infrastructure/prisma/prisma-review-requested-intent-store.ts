@@ -893,8 +893,8 @@ export class PrismaReviewRequestedIntentStore
   }
 
   async linkAdmission(command: LinkReviewRequestedAdmissionCommand) {
-    // A capture gate may invalidate this Serializable snapshot. Retrying the local
-    // transaction is safe: the losing source update and outbox writes roll back.
+    // Retry only a failed local CAS or a transaction with proven rollback.
+    // Ambiguous P2028 outcomes are reconciled below and never replay this write.
     for (
       let attempt = 0;
       attempt < registrationTransactionMaxAttempts;
