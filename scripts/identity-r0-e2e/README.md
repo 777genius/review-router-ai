@@ -88,12 +88,15 @@ and transport tests; production Web/worker construction uses focused
 these focused exports resolve to the exact reviewed source owner and compiles
 the same adapter code used by the production Web/worker factories. The duplicate
 private `@reviewrouter/identity-integration` package has been removed. The
-native deployment selections remain unchanged. The R0 actual-host job
-verifies the exact candidate archive SHA-512, installs that tarball and its
-declared dependencies into an isolated npm prefix, then links the installed
-package by its real path so Node resolves dependencies from the same package
-root. This source-built candidate remains TEST-only and does not establish
-registry publication or production activation.
+native deployment selections remain unchanged. The R0 actual-host job verifies
+the source-built candidate archive SHA-512, downloads the exact public npm
+`@agent-teams/identity-contracts@0.1.0` archive, and requires byte-for-byte
+identity with the reviewed source build. It also requires the frozen PNPM
+workspace install to resolve the published registry package and verifies its
+version and Protobuf dependency before compiling Web/worker consumers. No local
+candidate fallback is accepted. This controlled qualification does not
+activate production authentication or establish Identity service runtime
+production readiness.
 
 The same actual-host job builds the worker dependency graph after the auth
 feature's compiled adapters are ready, locates the compiled
