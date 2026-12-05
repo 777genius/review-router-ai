@@ -280,7 +280,7 @@ consent, or the actual-host qualification framework.
 2. Identity PR [#28](https://github.com/agent-teams-ai/identity/pull/28) merged the pinned Go/Protobuf generator setup at `be4bcf9ae126a3a853c2e1de293ec9f8e559f065`. On that exact protected-main commit, Identity CI, Repository Admission, PostgreSQL Recovery Drill and GetTok conformance all passed.
 3. The unsupported `0.0.0` bootstrap remains historical only; its original deprecation/tag-repair issues are not a substitute for the supported package release.
 4. npm Trusted Publishing is configured and the supported OIDC release completed on the exact supported Identity source. Release run `47446146373` verifies the registry archive, SHA-512 integrity, npm signatures/attestations and retained SBOM; `latest` is `0.1.0`.
-5. ReviewRouter keeps `@agent-teams/identity-contracts@0.1.0` optional and exact-versioned. The consumer lockfile pins the verified registry integrity. R0 now downloads the public registry archive, compares it byte-for-byte with the source-built archive and requires the frozen workspace install to resolve the published package. Exact-head native and actual-host results remain pending.
+5. ReviewRouter declares `@agent-teams/identity-contracts@0.1.0` as a required exact-version dependency because production adapters statically import its contracts and transports. The consumer lockfile pins the verified registry integrity. R0 downloads the public registry archive, compares it byte-for-byte with the source-built archive and requires the frozen workspace install to resolve the published package. Exact-head native and actual-host results remain pending.
 6. ReviewRouter PR [#1058](https://github.com/777genius/review-router-ai/pull/1058) is merged at `ca7833e0e2ca3797d81c6ec14403f66d3691219c`, pinning GetTok commit `fc6e7776331dfb071958668456aaf3aa6aebf3ff` and tree `7f29dded283f989307e2d9420a3b62dc039c081c`. R6's workflow, evidence exporter and README use the same pair.
 7. Keep adapters under `packages/features/auth/src/infrastructure/identity`, exported through focused `@reviewrouter/features-auth/identity/*` subpaths so Web does not load worker-only NATS transports. Do not maintain a second private integration package.
 8. Build the explicit Web and worker production compositions from those adapters. The checked-in default selectors remain native until an operator-approved deployment revision selects the central modules.
@@ -288,8 +288,8 @@ consent, or the actual-host qualification framework.
 
 ### Changed implementation boundaries
 
-- `packages/features/auth/package.json` and the root lockfile: optional
-  Identity contracts and transport dependencies, exact registry resolution.
+- `packages/features/auth/package.json` and the root lockfile: required
+  exact-version Identity contracts and transport dependencies, exact registry resolution.
 - `apps/web/src/auth/central-production-composition.ts`:
   required HTTPS configuration, code/PKCE Identity client, separate status
   credential, explicit existing GitHub adoption callback, authority close.
