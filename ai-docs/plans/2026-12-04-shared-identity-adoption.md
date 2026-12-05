@@ -247,12 +247,16 @@ and staging acceptance.
 
 Identity contracts PR #23 is merged at
 `6727046d621e409317a2a488fbe29d32684840a3` with source package version
-`0.1.0`. The candidate build passed its packed-consumer smoke, but no npm
-registry integrity/provenance or publication is claimed. ReviewRouter PR #1059
-must remain unmerged until the operator-published package is verified and the
-consumer lockfile records the actual registry integrity. The R0 controlled host
-may qualify source behavior; it cannot substitute for the published-artifact
-gate or real GitHub production E2E.
+`0.1.0`. The supported `@agent-teams/identity-contracts@0.1.0` package was
+published through npm Trusted Publishing from source
+`32fdc1b768f8245f8e38a3e8544671868d205027`; release run `47446146373` and artifact
+`15900376033` verify registry integrity
+`sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==`,
+`latest=0.1.0`, signatures and attestations. ReviewRouter PR #1059 pins this
+registry integrity. Its updated R0 harness compares the source-built candidate
+with the downloaded registry archive and requires the frozen Web/worker install
+to resolve the published package. Exact-head R0 and actual-host results remain
+pending; this does not replace real GitHub production E2E.
 
 Production GitLab sign-in, new GitLab SCM integration, live clients/secrets,
 production migration, authentication switch and user adoption remain excluded.
@@ -268,13 +272,13 @@ consent, or the actual-host qualification framework.
 
 1. Identity PR [#23](https://github.com/agent-teams-ai/identity/pull/23) already prepared and merged the supported source version `0.1.0` at `6727046d621e409317a2a488fbe29d32684840a3`. No further version-bump PR is required for this first release.
 2. Identity PR [#28](https://github.com/agent-teams-ai/identity/pull/28) merged the pinned Go/Protobuf generator setup at `be4bcf9ae126a3a853c2e1de293ec9f8e559f065`. On that exact protected-main commit, Identity CI, Repository Admission, PostgreSQL Recovery Drill and GetTok conformance all passed.
-3. The one-time bootstrap for unsupported `0.0.0` remains an operator-owned prerequisite. Run `47432000095` attempt 1 completed packing and the publish/reconcile step but failed during deprecation/registry readback with HTTP 404. Attempt 2 was cancelled before any job step ran while the protected `npm-package-bootstrap` environment approval was pending. A fresh owner-dispatched attempt and approval are required; do not treat this as a supported release or verified registry artifact.
-4. After the bootstrap is reconciled and its temporary token is removed, configure npm Trusted Publishing and create the protected tag `identity-contracts-v0.1.0` on the exact supported main commit. The existing OIDC release workflow must verify registry archive bytes, SHA-512 integrity, signatures, provenance and the retained SBOM. Consumer shipping qualification must wait for that receipt.
-5. ReviewRouter keeps `@agent-teams/identity-contracts@0.1.0` optional and exact-versioned. Its lockfile candidate integrity and source-built R0 tarball are source evidence only; neither is registry evidence. After publication, independently verify the registry artifact, regenerate the consumer lock with registry integrity and qualify compiled Web/worker artifacts against it.
+3. The unsupported `0.0.0` bootstrap remains historical only; its original deprecation/tag-repair issues are not a substitute for the supported package release.
+4. npm Trusted Publishing is configured and the supported OIDC release completed on the exact supported Identity source. Release run `47446146373` verifies the registry archive, SHA-512 integrity, npm signatures/attestations and retained SBOM; `latest` is `0.1.0`.
+5. ReviewRouter keeps `@agent-teams/identity-contracts@0.1.0` optional and exact-versioned. The consumer lockfile pins the verified registry integrity. R0 now downloads the public registry archive, compares it byte-for-byte with the source-built archive and requires the frozen workspace install to resolve the published package. Exact-head native and actual-host results remain pending.
 6. ReviewRouter PR [#1058](https://github.com/777genius/review-router-ai/pull/1058) is merged at `ca7833e0e2ca3797d81c6ec14403f66d3691219c`, pinning GetTok commit `fc6e7776331dfb071958668456aaf3aa6aebf3ff` and tree `7f29dded283f989307e2d9420a3b62dc039c081c`. R6's workflow, evidence exporter and README use the same pair.
 7. Keep adapters under `packages/features/auth/src/infrastructure/identity`, exported through focused `@reviewrouter/features-auth/identity/*` subpaths so Web does not load worker-only NATS transports. Do not maintain a second private integration package.
 8. Build the explicit Web and worker production compositions from those adapters. The checked-in default selectors remain native until an operator-approved deployment revision selects the central modules.
-9. Reuse the existing R0 actual-host harness for compiled Web/worker, adoption, lifecycle, closure, denial, expiry, restart, SCM fencing and shutdown. Its candidate path installs the exact source-built tarball and dependencies in an isolated npm prefix; this qualifies source behavior only. Do not add another qualification framework or provider matrix.
+9. Reuse the existing R0 actual-host harness for compiled Web/worker, adoption, lifecycle, closure, denial, expiry, restart, SCM fencing and shutdown. It now verifies the source-built candidate against the public registry archive and consumes the published package from the frozen PNPM workspace install; it does not fall back to a local candidate. Do not add another qualification framework or provider matrix.
 
 ### Changed implementation boundaries
 
