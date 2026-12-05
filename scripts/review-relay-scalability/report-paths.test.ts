@@ -19,7 +19,9 @@ describe("relay measured report path identity", () => {
       await writeFile(baseline, '{"baseline":true}\n');
       await symlink(child, path.join(config, "link"), "dir");
 
-      const alias = path.join(config, "link", "..", "short-steady.json");
+      // Keep the symlink and parent traversal intact; path.join would
+      // normalize them lexically before the filesystem resolves the link.
+      const alias = `${path.join(config, "link")}/../short-steady.json`;
       expect(await reportPathsAlias(alias, baseline)).toBe(true);
       expect(
         await reportPathsAlias(path.join(config, "other.json"), baseline),
