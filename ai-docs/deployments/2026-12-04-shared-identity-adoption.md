@@ -37,6 +37,18 @@ Its checked-in SQL SHA-256 is
 the ordinary application migration catalog. It stores no OAuth code, access
 token or PKCE verifier and migrates no users automatically. Apply it after the existing central session/lifecycle migrations.
 
+### Small-cohort data movement
+
+The current user base is small, so do not build a bulk backfill, import service,
+migration orchestrator or generic reconciliation framework. Keep existing
+ReviewRouter rows and identifiers in place; normal adoption binds the existing
+owner to the central account. If an exceptional account genuinely requires data
+movement, move only that account manually through an operator-reviewed,
+repeatable checklist using the existing database/migration process. Verify the
+owner directly and compare that account's User, workspace, membership, role,
+entitlement and SCM records before and after. Never merge by email. This is an
+exceptional manual operation, not a new automated product workflow.
+
 The existing release catalog admits `000174` as an ordinary application migration
 only with its checked-in SQL checksum. Frozen managed92 and historical96
 execution catalogs and the historical rehearsal exclude this addition.
@@ -97,19 +109,22 @@ unfinished adoption; this requirement is not a claim about a deployed topology.
 1. Follow the [release process](../operations/07-environments-and-release-management.md).
    Reconcile source/image, schema and earlier Identity tasks. Before any adoption,
    deploy the compatible ever-bound-owner guard on every native authority path.
-   Capture an approved, redacted census of local users, workspaces, memberships,
-   roles and SCM-owner identifiers.
-2. Apply migration `000174` through the existing ordered procedure. Deploy
-   compatible Web/worker artifacts; retain native selection until R6 prerequisites
-   pass. Record actual versions and migration completion per environment.
+   Select only the small set of existing owners who actually need central sign-in;
+   no full user-data census or bulk backfill is required.
+2. Apply the minimal `000174` schema through the existing ordered procedure.
+   Deploy compatible Web/worker artifacts; retain native selection until R6
+   prerequisites pass. Record actual versions and migration completion per
+   environment. Existing user data stays in place.
 3. Verify exact live client/policy readback, qualified dependency pins, TLS,
    recipient-scoped lifecycle delivery and separate workload credentials.
    Select central Web/worker construction through the existing reviewed source
    composition. There is no new activation environment flag.
-4. Use an approved existing GitHub owner: explicit connection action, native proof,
-   then central sign-in. Compare the asset census and verify repeat central login
-   resolves the same local owner before widening rollout. Email matching or a
-   newly created user cannot substitute for adoption.
+4. For each selected existing GitHub owner, use the explicit connection action,
+   direct native proof, then central sign-in. Verify that the same local User and
+   workspace/SCM records remain attached on repeat login. If one exceptional
+   account needs manual data movement, do it separately and verify the before/after
+   record checklist. Email matching or a newly created user cannot substitute for
+   adoption.
 
 ## Verification and completion
 
@@ -138,7 +153,8 @@ complete environment acceptance.
 Inspect existing binding and intent outcomes before retrying. Preserve historical
 ownership, lifecycle floors, closure fences and local assets. Never delete binding
 history or reset proof deadlines as a repair. Bounded cleanup removes expired
-unconsumed intents; consumed outcomes remain durable.
+unconsumed intents; consumed outcomes remain durable. Keep retry/cleanup limited
+ to the existing intent rows; do not add a generalized migration-recovery subsystem.
 
 Retain migration `000174` and the ever-bound-owner guard on rollback. After any
 adoption, an older native artifact without this guard is incompatible. Compatible
