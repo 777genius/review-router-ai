@@ -750,8 +750,11 @@ Staging and production remain pending. Follow the existing
 [release process](../operations/07-environments-and-release-management.md) after
 required checks and release approvals; this record is not deployment authorization.
 
-Only after the existing release process authorizes the release and the relevant
-environment status is no longer `pending`, deploy the reviewed server build coherently
+Only after the existing release process authorizes the release, reconcile the
+environment's actual installed build and rollout state; `pending` means no
+verified completion is recorded and does not prove that the target build is
+absent or present. If the target build is already installed, verify it and do
+not redeploy. If it is not installed, deploy the reviewed server build coherently
 to API and worker owners that perform authorization and execution finalization.
 Preserve existing schema, admission settings, relay limits, Action pin and transport
 contracts. Disposable database repair and load fixtures are laboratory tooling,

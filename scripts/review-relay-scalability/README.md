@@ -215,9 +215,16 @@ Its separate capacity job runs on the next PR synchronization or ready event
 when the PR has the `ci:relay-capacity` label. Adding that label starts a capacity
 run; unrelated label events do not start or cancel one. Label-only runs use
 isolated concurrency groups, so adding `ci:github-hosted` to reroute the smoke
-does not cancel an active capacity run. Alternatively, select the candidate branch
-in a manual workflow run and enable `capacity_qualification`; verify the reported
-SHA matches the intended candidate. Manual dispatch measures that selected branch.
+does not cancel an active capacity run. Alternatively, dispatch the workflow against the explicit candidate branch:
+
+```sh
+gh workflow run .github/workflows/review-relay-scalability.yml \
+  --ref feat/review-relay-scalability \
+  -f capacity_qualification=true
+```
+
+Verify the reported SHA matches the intended candidate. Manual dispatch measures
+the branch selected by `--ref`.
 PR runs check out the exact PR head, use a standard GitHub-hosted Ubuntu runner and record actual
 CPU and memory alongside the source revision. This isolates simultaneous
 compiled-Action startup from a memory-constrained development executor.
