@@ -30,4 +30,33 @@ describe("relay measured report path identity", () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  it.each(["absolute", "relative"] as const)(
+    "preserves traversal in the %s target of a dangling baseline link",
+    async (kind) => {
+      const root = await mkdtemp(path.join(tmpdir(), "relay-report-alias-"));
+      try {
+        const raw = path.join(root, "raw");
+        const config = path.join(root, "config");
+        const child = path.join(raw, "child");
+        await Promise.all([mkdir(child, { recursive: true }), mkdir(config)]);
+        await symlink(child, path.join(config, "link"), "dir");
+        const baseline = path.join(root, "baseline-link.json");
+        await symlink(
+          kind === "absolute"
+            ? `${path.join(config, "link")}/../pending-baseline.json`
+            : "config/link/../pending-baseline.json",
+          baseline,
+        );
+        expect(
+          await reportPathsAlias(
+            baseline,
+            path.join(raw, "pending-baseline.json"),
+          ),
+        ).toBe(true);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
 });

@@ -43,7 +43,10 @@ async function reportDestination(file: string, depth = 0): Promise<string> {
     return null;
   });
   if (link !== null)
-    return reportDestination(path.resolve(path.dirname(file), link), depth + 1);
+    return reportDestination(
+      path.isAbsolute(link) ? link : `${path.dirname(file)}${path.sep}${link}`,
+      depth + 1,
+    );
   return path.join(
     await reportDestination(path.dirname(file), depth + 1),
     path.basename(file),
@@ -144,7 +147,8 @@ try {
         ];
   // Preserve configured inputs even when setup fails before they can be read.
   for (const file of inputs) {
-    if (sameReport(target, await reportTarget(path.resolve(file)))) {
+    // Filesystem resolution must follow symlinks before any following `..`.
+    if (sameReport(target, await reportTarget(file))) {
       console.error("relay_load_status_conflicts_with_baseline_report");
       process.exit(1);
     }

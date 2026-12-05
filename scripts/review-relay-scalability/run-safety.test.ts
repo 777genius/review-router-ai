@@ -126,6 +126,32 @@ describe("relay CLI preserves input and case report files", () => {
     expect(await readFile(single)).toEqual(originalBytes);
   });
 
+  it.each(["batch", "single"] as const)(
+    "preserves a %s baseline reached through a symlink followed by parent traversal",
+    async (kind) => {
+      const protectedFile = kind === "batch" ? f.batch : f.single;
+      const config = path.join(f.root, "config");
+      const child = path.join(path.dirname(protectedFile), "child");
+      await Promise.all([mkdir(config), mkdir(child)]);
+      await symlink(child, path.join(config, "link"), "dir");
+      // Keep the traversal intact so the filesystem follows the link first.
+      const baseline = `${path.join(config, "link")}/../${path.basename(protectedFile)}`;
+      const result = await f.run(protectedFile, {
+        REVIEW_ROUTER_RELAY_LOAD_MODE: "steady",
+        REVIEW_ROUTER_RELAY_BASELINE_REPORT:
+          kind === "batch" ? baseline : f.batch,
+        REVIEW_ROUTER_RELAY_SINGLE_REPORT:
+          kind === "single" ? baseline : f.single,
+      });
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain(
+        "relay_load_status_conflicts_with_baseline_report",
+      );
+      expect(await readFile(f.batch)).toEqual(originalBytes);
+      expect(await readFile(f.single)).toEqual(originalBytes);
+    },
+  );
+
   it.each(["case", "baseline"] as const)(
     "rejects a hardlink to an existing %s report with a different canonical path",
     async (kind) => {
@@ -175,6 +201,34 @@ describe("relay CLI preserves input and case report files", () => {
         `relay_load_status_conflicts_with_${kind === "case" ? "case" : "baseline"}_report`,
       );
       expect(existsSync(output)).toBe(false);
+    },
+  );
+
+  it.each(["absolute", "relative"] as const)(
+    "preserves a dangling baseline whose %s target contains symlink traversal",
+    async (kind) => {
+      const config = path.join(f.root, "config");
+      const child = path.join(path.dirname(f.batch), "child");
+      await Promise.all([mkdir(config), mkdir(child)]);
+      await symlink(child, path.join(config, "link"), "dir");
+      const output = path.join(path.dirname(f.batch), "pending-baseline.json");
+      const baseline = path.join(f.root, "baseline-link.json");
+      await symlink(
+        kind === "absolute"
+          ? `${path.join(config, "link")}/../pending-baseline.json`
+          : "config/link/../pending-baseline.json",
+        baseline,
+      );
+      const result = await f.run(output, {
+        REVIEW_ROUTER_RELAY_LOAD_MODE: "steady",
+        REVIEW_ROUTER_RELAY_BASELINE_REPORT: baseline,
+      });
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain(
+        "relay_load_status_conflicts_with_baseline_report",
+      );
+      expect(existsSync(output)).toBe(false);
+      expect(await readFile(f.batch)).toEqual(originalBytes);
     },
   );
 

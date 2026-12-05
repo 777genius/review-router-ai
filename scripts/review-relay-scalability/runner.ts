@@ -1,5 +1,11 @@
 import { execFile } from "node:child_process";
-import { readFile, readlink, realpath, stat, writeFile } from "node:fs/promises";
+import {
+  readFile,
+  readlink,
+  realpath,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { isDeepStrictEqual, promisify } from "node:util";
@@ -186,13 +192,19 @@ type NativeRequest = NonNullable<
 function snapshotNativeAccounting(native: Workload["native"]) {
   return {
     accounts: new Map(
-      [...native.accounts].map(([key, value]) => [key, structuredClone(value)] as const),
+      [...native.accounts].map(
+        ([key, value]) => [key, structuredClone(value)] as const,
+      ),
     ),
     executions: new Map(
-      [...native.executions].map(([key, value]) => [key, structuredClone(value)] as const),
+      [...native.executions].map(
+        ([key, value]) => [key, structuredClone(value)] as const,
+      ),
     ),
     requests: new Map(
-      [...native.requests].map(([key, value]) => [key, structuredClone(value)] as const),
+      [...native.requests].map(
+        ([key, value]) => [key, structuredClone(value)] as const,
+      ),
     ),
     preparations: structuredClone(native.preparations),
     closes: [...native.closes],
@@ -362,7 +374,8 @@ async function readRows(
     authorizations.map((row) => [row.authorizationId, row]),
   );
   for (const row of authorizations) {
-    const group = authorizationsByRepository.get(row.repositoryConnectionId) ?? [];
+    const group =
+      authorizationsByRepository.get(row.repositoryConnectionId) ?? [];
     group.push(row);
     authorizationsByRepository.set(row.repositoryConnectionId, group);
   }
@@ -652,7 +665,10 @@ async function reportDestination(file: string, depth = 0): Promise<string> {
     return null;
   });
   if (link !== null)
-    return reportDestination(path.resolve(path.dirname(file), link), depth + 1);
+    return reportDestination(
+      path.isAbsolute(link) ? link : `${path.dirname(file)}${path.sep}${link}`,
+      depth + 1,
+    );
   return path.join(
     await reportDestination(path.dirname(file), depth + 1),
     path.basename(file),
@@ -701,11 +717,11 @@ export async function runScalabilityCase(
   const singleBaselinePath =
     mode === "burst"
       ? undefined
-      : process.env.REVIEW_ROUTER_RELAY_SINGLE_REPORT ??
-        path.join(path.dirname(baselinePath!), "short-1.json");
+      : (process.env.REVIEW_ROUTER_RELAY_SINGLE_REPORT ??
+        path.join(path.dirname(baselinePath!), "short-1.json"));
   if (
     mode !== "burst" &&
-    (await reportPathsAlias(relayLoadReportPath(reviews), baselinePath!) ||
+    ((await reportPathsAlias(relayLoadReportPath(reviews), baselinePath!)) ||
       (await reportPathsAlias(
         relayLoadReportPath(reviews),
         singleBaselinePath!,
@@ -719,12 +735,7 @@ export async function runScalabilityCase(
   const single =
     mode === "burst"
       ? null
-      : await readBaseline(
-          singleBaselinePath!,
-          sourceBefore,
-          true,
-          framework,
-        );
+      : await readBaseline(singleBaselinePath!, sourceBefore, true, framework);
   const schedule =
     mode === "burst"
       ? null
@@ -961,9 +972,9 @@ export async function runScalabilityCase(
       observed = await readRows(f, allResults, nativeAtCutoff);
     } catch (error) {
       const sourceAfter = await captureSource().catch(() => null);
-      const measuredNativeRequests = [...nativeAtCutoff.requests.values()].filter(
-        (row) => row.startedAt >= offeredAt,
-      );
+      const measuredNativeRequests = [
+        ...nativeAtCutoff.requests.values(),
+      ].filter((row) => row.startedAt >= offeredAt);
       const failureReport = {
         schemaVersion: "reviewrouter.relay-scalability-lab.v2",
         mode,
@@ -988,7 +999,9 @@ export async function runScalabilityCase(
         relayInstances: 1,
         seededWorkspaces: 4,
         activeWorkspaces: null,
-        offeredWorkspaces: new Set(allResults.map((row) => f.scopes[row.index]!.workspace)).size,
+        offeredWorkspaces: new Set(
+          allResults.map((row) => f.scopes[row.index]!.workspace),
+        ).size,
         maxSessions: relayMaxSessions,
         maxInFlight: relayMaxInFlight,
         waitBudgetMs: 0,
@@ -1222,9 +1235,9 @@ export async function runScalabilityCase(
     const measuredNativeRequests = [...nativeAtCutoff.requests.values()].filter(
       (row) => row.startedAt >= offeredAt,
     );
-    const measuredNativeExecutions = [...nativeAtCutoff.executions.values()].filter(
-      (row) => row.preparedAt >= offeredAt,
-    );
+    const measuredNativeExecutions = [
+      ...nativeAtCutoff.executions.values(),
+    ].filter((row) => row.preparedAt >= offeredAt);
     // The finite cohort includes the final Action's drain after the last scheduled arrival.
     const steadyRateFloor =
       mode === "steady"
@@ -1522,8 +1535,14 @@ export async function runScalabilityCase(
         JSON.stringify(rows),
       );
       assert.equal(drained, true);
-      assert.equal(nativeAtCutoff.requests.size, totalReviews * expectedEntries);
-      assert.equal(nativeAtCutoff.closes.length, nativeAtCutoff.preparations.length);
+      assert.equal(
+        nativeAtCutoff.requests.size,
+        totalReviews * expectedEntries,
+      );
+      assert.equal(
+        nativeAtCutoff.closes.length,
+        nativeAtCutoff.preparations.length,
+      );
     }
     if (mode === "steady")
       assert.equal(
