@@ -3115,13 +3115,9 @@ if (databaseUrl) {
         now,
       });
 
-      // Model the deadline expiring after the original transaction's clock
-      // observation but before its ambiguous P2028 readback.
-      const expiredDeadline = new Date(Date.now() - 1_000);
-      await prisma.reviewRequestedIntent.update({
-        where: { requestId },
-        data: { resolutionDeadlineAt: expiredDeadline },
-      });
+      // The first transaction evaluates and writes the admission link using
+      // database time, then rolls back. The deadline expires before readback.
+      const expiredDeadline = new Date(now.getTime() - 1_000);
       const command = {
         requestId,
         sourceRunId: dispatched.sourceRunId!,
@@ -3129,25 +3125,49 @@ if (databaseUrl) {
         authorizationId: harness.authorizationId,
         executionId: running.snapshot.execution.executionId,
         revision: dispatched.revision,
-        // This is deliberately the earlier request timestamp. Recovery must
-        // use the database clock observed after acquiring the row lock.
+        // Recovery must not trust this caller-supplied earlier timestamp.
         now: new Date(expiredDeadline.getTime() - 1),
       };
       const lostAck = new Prisma.PrismaClientKnownRequestError(
         "transaction outcome unknown",
         { code: "P2028", clientVersion: "test" },
       );
+      const rollback = new Error("fixture ambiguous admission rollback");
       let transactionCalls = 0;
       const faultedPrisma = new Proxy(prisma, {
         get(target, property) {
           if (property === "$transaction") {
             return async (...args: unknown[]) => {
               transactionCalls += 1;
-              if (transactionCalls === 1) throw lostAck;
               const transaction = target.$transaction.bind(target) as unknown as (
-                ...input: unknown[]
+                operation: (client: Prisma.TransactionClient) => Promise<unknown>,
+                options?: unknown,
               ) => Promise<unknown>;
-              return transaction(...args);
+              if (transactionCalls === 1) {
+                try {
+                  await transaction(async (client) => {
+                    await (
+                      args[0] as (
+                        client: Prisma.TransactionClient,
+                      ) => Promise<unknown>
+                    )(client);
+                    throw rollback;
+                  }, args[1]);
+                } catch (error) {
+                  if (error !== rollback) throw error;
+                }
+                await target.reviewRequestedIntent.update({
+                  where: { requestId },
+                  data: { resolutionDeadlineAt: expiredDeadline },
+                });
+                throw lostAck;
+              }
+              return transaction(
+                args[0] as (
+                  client: Prisma.TransactionClient,
+                ) => Promise<unknown>,
+                args[1],
+              );
             };
           }
           return Reflect.get(target, property, target);
