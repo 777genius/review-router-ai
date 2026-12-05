@@ -69,15 +69,17 @@ composition. Human, Web status, worker status, terminal closure and NATS
 credentials remain separate.
 
 The auth feature package declares the Identity contracts dependency as
-optional and exact-versioned at `0.1.0`. The current Draft PR lockfile carries
-the source-built candidate archive integrity as a provisional qualification
-input; it is not registry evidence and must not be treated as a verified
-shipping dependency. After the operator publishes the supported package, verify
-the downloaded registry tarball, `dist.integrity`, signature and provenance
-against the candidate. Regenerate the consumer lock from the registry if any
-resolved metadata or integrity differs, then rerun the exact shipping Web/worker
-build and R6 actual-host qualification. The private fixture tarball is never a
-production dependency.
+optional and exact-versioned at `0.1.0`. The supported package is published
+through npm Trusted Publishing from Identity source
+`32fdc1b768f8245f8e38a3e8544671868d205027`; release run `47446146373` retained
+registry archive, SHA-512 integrity, verified npm signatures/attestations and
+SBOM. The registry integrity is
+`sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==`.
+The updated R0 harness downloads that exact registry archive, compares it
+byte-for-byte with the source-built candidate, and requires the frozen PNPM
+install to resolve the published package for Web/worker compilation. The
+private source candidate remains qualification evidence only and is never a
+production dependency. Exact-head R0 and actual-host results remain pending.
 
 ## Qualification
 
