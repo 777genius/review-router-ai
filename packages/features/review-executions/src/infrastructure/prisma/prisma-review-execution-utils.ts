@@ -66,7 +66,8 @@ export function isUniqueConstraintError(
 }
 
 /**
- * Only structured rollback evidence may authorize an automatic transaction retry.
+ * Only structured rollback evidence may authorize an automatic transaction
+ * retry.
  */
 export function isRetryableTransactionConflictError(error: unknown): boolean {
   if (isProvenDriverAdapterTransactionWriteConflict(error)) return true;
