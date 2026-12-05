@@ -11,7 +11,7 @@ import {
   validateConnection,
   type IdentityConnectionConfiguration,
   type IdentityCredential,
-} from "./configuration.ts";
+} from "./configuration";
 
 /** One bounded HTTP owner for public Connect calls and narrowly scoped grants. */
 export class IdentityHttp {

@@ -6,7 +6,7 @@ Its current R2 extension consumes auth-owned Prisma persistence through public
 package exports. Production providers, cookies, principal and login defaults
 remain unchanged. It uses the public NextAuth 4.24.15 API,
 the existing Next 16.4.6 runtime, real Keycloak, real PostgreSQL and reviewed
-Identity candidate `94b7fa3db21c7ab87001ecfbc793f70d536747b1`.
+Identity candidate `6727046d621e409317a2a488fbe29d32684840a3`.
 The owning native build/pack, full auth and fixture strict checks, targeted lint
 for thirteen TypeScript files and matching fixture-lock generation passed on
 consumer `25d62051` in
@@ -80,20 +80,44 @@ original source scope.
 
 ## Shared adapter and legacy adoption increment — 2026-12-04
 
-The actual Web, lifecycle and closure hosts now construct the checked-in optional
-[`integrations/identity`](../../integrations/identity/README.md) source package.
-Its installed bytes are verified before strict checks and runtime execution;
-the native default dependency graph remains separate. This source distribution
-requires the owning Next/worker compilation and the exact private contract
-candidate. It does not establish publication or production activation.
+The actual Web, lifecycle and closure hosts now use the adapters owned by
+`packages/features/auth/src/infrastructure/identity`. The aggregate
+`@reviewrouter/features-auth/identity` barrel remains available for compatibility
+and transport tests; production Web/worker construction uses focused
+`@reviewrouter/features-auth/identity/*` subpaths. The R0 fixture verifies that
+these focused exports resolve to the exact reviewed source owner and compiles
+the same adapter code used by the production Web/worker factories. The duplicate
+private `@reviewrouter/identity-integration` package has been removed. The
+native deployment selections remain unchanged. The R0 actual-host job verifies
+the source-built candidate archive SHA-512, downloads the exact public npm
+`@agent-teams/identity-contracts@0.1.0` archive, and requires byte-for-byte
+identity with the reviewed source build. It also requires the frozen PNPM
+workspace install to resolve the published registry package and verifies its
+version and Protobuf dependency before compiling Web/worker consumers. No local
+candidate fallback is accepted. This controlled qualification does not
+activate production authentication or establish Identity service runtime
+production readiness.
+
+The same actual-host job builds the worker dependency graph after the auth
+feature's compiled adapters are ready, locates the compiled
+`worker-identity-production.js`, and imports it under Node's `production`
+export condition. The worker test-construction module dynamically loads that
+compiled factory and supplies only controlled Identity/NATS peers. The worker
+host process runs with Node's `production` export condition, exercising the
+compiled authority, closure and delivery adapters through the existing
+lifecycle, closure-reconciliation, acknowledgement and owned-shutdown cases.
+Only the construction module is replaced for the fixture; the worker loop,
+Prisma stores and lifecycle scheduling remain their existing owners. The Web
+host is built by the existing Next production build; neither compiled artifact
+selects central authentication in the checked-in native deployment.
 
 Three additional observations require the existing native owner proof, adoption
 without moving local assets, and a returning central login to that same owner.
 All 30 actual-host observations, six social broker cases and the existing joint
 SSO runs remain required. This increment uses producer
-`94b7fa3db21c7ab87001ecfbc793f70d536747b1` and joint consumer GetTok
-`fc6e7776331dfb071958668456aaf3aa6aebf3ff` (Git tree
-`7f29dded283f989307e2d9420a3b62dc039c081c`); historical receipts below retain their
+`6727046d621e409317a2a488fbe29d32684840a3` and joint consumer GetTok
+`3cf5b613627c5e5ee793dd2871d2bd559d656252` (Git tree
+`33da63ee83bb8194315d8ba2f0ead73bc28f0bff`); historical receipts below retain their
 original revisions. Complete native/browser execution is recorded only by the
 corresponding inspected run artifact.
 
@@ -109,6 +133,11 @@ fixture profiles, using the same built applications after the ordinary run.
 Each broker run requires one authorization, token exchange and profile read
 for both real applications, local logout isolation and lifecycle denial.
 Both applications must send the selected broker hint on their shortcut.
+
+This section records historical controlled TEST-provider coverage only. It is
+not a production GitLab enablement. The current ReviewRouter increment preserves
+native GitLab behavior and provider ports but excludes production GitLab broker
+registration, GitLab SCM integration, and GitLab-only account adoption.
 
 The GitHub and Google joint profiles import one already email-verified Keycloak
 account with an explicit federated binding to the controlled provider's stable
@@ -596,7 +625,7 @@ sequence from the repository root is:
 "$RR_R0_IDENTITY_PNPM" --dir "$RR_R0_IDENTITY_ROOT" install --frozen-lockfile --ignore-scripts
 node scripts/identity-r0-e2e/prepare-contracts.ts
 pnpm --dir scripts/local-checks/native install --ignore-workspace --frozen-lockfile --ignore-scripts
-pnpm --filter review-router --filter @reviewrouter/features-auth... --filter @reviewrouter/platform-db... --filter @reviewrouter/features-github-installations... install --frozen-lockfile --ignore-scripts
+pnpm --filter review-router --filter @reviewrouter/web... --filter @reviewrouter/worker... install --frozen-lockfile --ignore-scripts
 pnpm rebuild @prisma/engines prisma esbuild
 pnpm db:generate:offline
 node scripts/local-checks/compiler-cli.ts --native -p packages/shared/tsconfig.build.json
@@ -605,7 +634,7 @@ node scripts/local-checks/compiler-cli.ts --native -p packages/features/auth/tsc
 node scripts/rewrite-dist-esm-imports.mjs
 pnpm --filter @reviewrouter/features-auth typecheck
 node scripts/check-architecture-boundaries.mjs
-AUTH_TEST_POSTGRES_ADMIN_URL=postgres://postgres:postgres@127.0.0.1:5433/postgres pnpm exec vitest run packages/features/auth/src/tests/prisma-central-session-store.postgres.test.ts packages/features/auth/src/tests/prisma-user-repository.postgres.test.ts packages/features/auth/src/tests/prisma-workspace-membership-repository.test.ts
+AUTH_TEST_POSTGRES_ADMIN_URL=postgres://postgres:postgres@127.0.0.1:5433/postgres pnpm exec vitest run packages/features/auth/src/tests/prisma-central-session-store.postgres.test.ts packages/features/auth/src/tests/prisma-user-repository.postgres.test.ts packages/features/auth/src/tests/prisma-workspace-membership-repository.test.ts packages/features/auth/src/tests/central-adoption.postgres.test.ts
 pnpm --dir scripts/identity-r0-e2e install --ignore-workspace --frozen-lockfile --ignore-scripts
 pnpm --dir scripts/identity-r0-e2e run check
 pnpm --dir scripts/identity-r0-e2e run e2e

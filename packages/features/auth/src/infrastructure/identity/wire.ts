@@ -11,11 +11,11 @@ import {
   copyCentralLifecycleEvent,
   copyCentralLifecycleStatus,
   type CentralClosureReference,
-} from "@reviewrouter/features-auth/central-session";
+} from "../../central-session";
 import {
   IdentityIntegrationFailure,
   type IdentityScope,
-} from "./configuration.ts";
+} from "./configuration";
 
 export const accountIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;

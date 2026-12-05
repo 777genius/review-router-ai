@@ -4,7 +4,7 @@ import {
   type CentralAccountReference,
   type CentralLifecycleAuthorityPort,
   type CentralLifecycleObservation,
-} from "@reviewrouter/features-auth/central-session";
+} from "../../central-session";
 import {
   copyCredential,
   IdentityIntegrationFailure,
@@ -12,9 +12,9 @@ import {
   type IdentityConnectionConfiguration,
   type IdentityCredential,
   type IdentityTimingPolicy,
-} from "./configuration.ts";
-import { IdentityHttp } from "./http.ts";
-import { accountIdPattern, decodeStatus } from "./wire.ts";
+} from "./configuration";
+import { IdentityHttp } from "./http";
+import { accountIdPattern, decodeStatus } from "./wire";
 
 export interface IdentityLifecycleConfiguration
   extends IdentityConnectionConfiguration, IdentityTimingPolicy {

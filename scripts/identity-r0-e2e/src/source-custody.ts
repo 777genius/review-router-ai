@@ -21,6 +21,35 @@ export async function verifyReviewedSource(root: string): Promise<string> {
       "files" in manifest &&
       Array.isArray(manifest.files),
   );
+  const fixturePrefixes = [
+    "scripts/identity-r0-e2e/",
+    "integrations/identity/",
+  ];
+  const productionSources = new Set([
+    "pnpm-lock.yaml",
+    "packages/features/auth/package.json",
+    "packages/features/auth/tsconfig.json",
+    "packages/features/auth/tsconfig.build.json",
+    "packages/features/auth/src/central-session.ts",
+    "packages/features/auth/src/tests/central-adoption.postgres.test.ts",
+    "packages/features/auth/src/infrastructure/identity/closure.ts",
+    "packages/features/auth/src/infrastructure/identity/configuration.ts",
+    "packages/features/auth/src/infrastructure/identity/delivery.ts",
+    "packages/features/auth/src/infrastructure/identity/http.ts",
+    "packages/features/auth/src/infrastructure/identity/index.ts",
+    "packages/features/auth/src/infrastructure/identity/lifecycle.ts",
+    "packages/features/auth/src/infrastructure/identity/session.ts",
+    "packages/features/auth/src/infrastructure/identity/wire.ts",
+    "apps/web/next.config.ts",
+    "apps/web/src/auth/central-production-composition.ts",
+    "apps/web/src/auth/central-production-composition.test.ts",
+    "apps/web/src/auth/central-adoption-browser.test.ts",
+    "apps/web/src/auth/central-auth-deployment.ts",
+    "apps/worker/src/worker-identity-production.ts",
+    "apps/worker/src/worker-identity-production.test.ts",
+    "apps/worker/src/worker-identity-deployment.ts",
+    "apps/worker/src/worker-identity-central-deployment.ts",
+  ]);
   const paths = new Set<string>();
   const entries: readonly unknown[] = manifest.files;
   for (const entry of entries) {
@@ -35,8 +64,8 @@ export async function verifyReviewedSource(root: string): Promise<string> {
     );
     assert.match(entry.sha256, /^[0-9a-f]{64}$/u);
     assert.ok(
-      (entry.path.startsWith("scripts/identity-r0-e2e/") ||
-        entry.path.startsWith("integrations/identity/")) &&
+      (fixturePrefixes.some((prefix) => entry.path.startsWith(prefix)) ||
+        productionSources.has(entry.path)) &&
         !entry.path.split("/").includes(".."),
     );
     assert.equal(paths.has(entry.path), false);
@@ -87,9 +116,17 @@ export async function verifyReviewedSource(root: string): Promise<string> {
   };
   await visit(join(root, "scripts/identity-r0-e2e"));
   await visit(join(root, "integrations/identity"));
+  const fixturePaths = [...paths].filter((path) =>
+    fixturePrefixes.some((prefix) => path.startsWith(prefix)),
+  );
+  assert.deepEqual(
+    [...paths].filter((path) => !fixturePaths.includes(path)).sort(),
+    [...productionSources].sort(),
+    "Production source custody must match the reviewed exact path set",
+  );
   assert.deepEqual(
     actual.sort(),
-    [...paths].sort(),
+    fixturePaths.sort(),
     "Unreviewed source file in fixture",
   );
   return expected;
