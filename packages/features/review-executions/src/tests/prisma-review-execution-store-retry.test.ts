@@ -571,7 +571,9 @@ describe("Prisma review execution transaction retries", () => {
   it("accepts only proven Prisma transaction rollback conflicts", () => {
     expect(
       isTransactionConflictError(
-        new Prisma.PrismaClientKnownRequestError("transaction outcome unknown", {
+        new Prisma.PrismaClientKnownRequestError(
+          "transaction outcome unknown",
+          {
           code: "P2028",
           clientVersion: "test",
         }),
@@ -611,9 +613,13 @@ describe("Prisma review execution transaction retries", () => {
   });
 
   it("authorizes retries only from structured SQL rollback evidence", () => {
-    expect(isRetryableTransactionConflictError(serializationConflict())).toBe(true);
     expect(
-      isRetryableTransactionConflictError(finalizationSqlFailure({ code: "40001" })),
+      isRetryableTransactionConflictError(serializationConflict()),
+    ).toBe(true);
+    expect(
+      isRetryableTransactionConflictError(
+        finalizationSqlFailure({ code: "40001" }),
+      ),
     ).toBe(true);
     expect(
       isRetryableTransactionConflictError(
@@ -624,7 +630,9 @@ describe("Prisma review execution transaction retries", () => {
       ),
     ).toBe(true);
     expect(
-      isRetryableTransactionConflictError(finalizationSqlFailure({ code: "N/A" })),
+      isRetryableTransactionConflictError(
+        finalizationSqlFailure({ code: "N/A" }),
+      ),
     ).toBe(false);
     expect(
       isRetryableTransactionConflictError(
@@ -660,13 +668,17 @@ describe("Prisma review execution transaction retries", () => {
     ).toBe(false);
     expect(
       isRetryableTransactionConflictError(
-        new Prisma.PrismaClientKnownRequestError("transaction outcome unknown", {
+        new Prisma.PrismaClientKnownRequestError(
+          "transaction outcome unknown",
+          {
           code: "P2028",
           clientVersion: "test",
         }),
       ),
     ).toBe(false);
-    expect(isRetryableTransactionConflictError(driverAdapterWriteConflict())).toBe(true);
+    expect(
+      isRetryableTransactionConflictError(driverAdapterWriteConflict()),
+    ).toBe(true);
     expect(
       isRetryableTransactionConflictError(
         Object.assign(driverAdapterWriteConflict(), {
