@@ -1134,7 +1134,7 @@ export class PrismaReviewExecutionStore
           { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
         );
       } catch (error) {
-        const retryableConflict = isRetryableFinalizationConflict(error);
+        const retryableConflict = isRetryableTransactionConflictError(error);
         if (retryableConflict && attempt < transactionRetryLimit) {
           await pauseBeforeTransactionRetry(command.scope, attempt);
           continue;
@@ -2508,49 +2508,6 @@ function isUnknownFinalizationOutcome(error: unknown): boolean {
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === "P2028"
   );
-}
-
-function isRetryableFinalizationConflict(error: unknown): boolean {
-  if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    if (error.code === "P2034") return true;
-    if (error.code !== "P2010" && error.code !== "P2039") return false;
-    const meta = error.meta;
-    const adapterError = meta?.driverAdapterError;
-    const cause =
-      typeof adapterError === "object" &&
-      adapterError !== null &&
-      "cause" in adapterError
-        ? adapterError.cause
-        : undefined;
-    const originalCode =
-      typeof cause === "object" && cause !== null && "originalCode" in cause
-        ? cause.originalCode
-        : undefined;
-    const code = meta?.code === "N/A" ? undefined : meta?.code;
-    if (
-      code !== undefined &&
-      originalCode !== undefined &&
-      code !== originalCode
-    )
-      return false;
-    // Prisma wraps ORM deadlocks as P2039; require the driver SQLSTATE.
-    if (error.code === "P2039") return originalCode === "40P01";
-    const sqlState = originalCode ?? code;
-    return sqlState === "40001" || sqlState === "40P01";
-  }
-  if (!(error instanceof Error) || error.name !== "DriverAdapterError")
-    return false;
-  const cause = (error as Error & { readonly cause?: unknown }).cause;
-  if (
-    typeof cause !== "object" ||
-    cause === null ||
-    !("kind" in cause) ||
-    cause.kind !== "TransactionWriteConflict"
-  )
-    return false;
-  if (!("originalCode" in cause) || cause.originalCode === undefined)
-    return true;
-  return cause.originalCode === "40001" || cause.originalCode === "40P01";
 }
 
 function isRetryableSerializationError(error: unknown): boolean {
