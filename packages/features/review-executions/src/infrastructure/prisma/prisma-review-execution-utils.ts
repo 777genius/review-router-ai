@@ -65,7 +65,9 @@ export function isUniqueConstraintError(
   );
 }
 
-/** Only structured rollback evidence may authorize an automatic transaction retry. */
+/**
+ * Only structured rollback evidence may authorize an automatic transaction retry.
+ */
 export function isRetryableTransactionConflictError(error: unknown): boolean {
   if (isProvenDriverAdapterTransactionWriteConflict(error)) return true;
   if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
@@ -96,7 +98,9 @@ export function isRetryableTransactionConflictError(error: unknown): boolean {
   return sqlState === "40001" || sqlState === "40P01";
 }
 
-function isProvenDriverAdapterTransactionWriteConflict(error: unknown): boolean {
+function isProvenDriverAdapterTransactionWriteConflict(
+  error: unknown,
+): boolean {
   if (!(error instanceof Error) || error.name !== "DriverAdapterError")
     return false;
   const cause = (error as Error & { readonly cause?: unknown }).cause;
@@ -109,8 +113,13 @@ function isProvenDriverAdapterTransactionWriteConflict(error: unknown): boolean 
     return false;
   if (!Object.prototype.hasOwnProperty.call(cause, "originalCode"))
     return true;
-  const originalCode = (cause as { readonly originalCode?: unknown }).originalCode;
-  return originalCode === undefined || originalCode === "40001" || originalCode === "40P01";
+  const originalCode = (cause as { readonly originalCode?: unknown })
+    .originalCode;
+  return (
+    originalCode === undefined ||
+    originalCode === "40001" ||
+    originalCode === "40P01"
+  );
 }
 
 export function isTransactionConflictError(error: unknown): boolean {
