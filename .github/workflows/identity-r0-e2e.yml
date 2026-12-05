@@ -461,7 +461,7 @@ jobs:
               if result.returncode != 0 and name == "auth-workspace-install":
                   with raw.open("r", errors="replace") as output:
                       for line in output:
-                          if any(marker in line.lower() for marker in ["err_pnpm", "error", "undefined", "referencesToJudge", "lockfile", "cannot read", "failed"]):
+                          if any(marker in line.lower() for marker in ["err_pnpm", "error", "undefined", "referencestojudge", "lockfile", "cannot read", "failed"]):
                               print("R0_AUTH_INSTALL_DIAGNOSTIC " + line[:2_000].rstrip())
               results["phases"].append(item)
               save()
