@@ -717,9 +717,10 @@ describe("Prisma review execution transaction retries", () => {
         new Prisma.PrismaClientKnownRequestError(
           "transaction outcome unknown",
           {
-          code: "P2028",
-          clientVersion: "test",
-        }),
+            code: "P2028",
+            clientVersion: "test",
+          },
+        ),
       ),
     ).toBe(false);
     expect(
