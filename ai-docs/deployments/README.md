@@ -79,7 +79,7 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
-[Identity GitHub/GitLab.com/Google sign-in](2026-12-01-identity-social-sign-in.md) — optional central broker capabilities and actual-host qualification; joint SSO uses an existing verified authority fixture while first-broker cases stay fresh. Native production selection and existing activation gates remain unchanged. Staging and production are pending.
+[Identity GitHub/GitLab.com/Google sign-in](2026-12-01-identity-social-sign-in.md) — shared Identity contracts `0.1.0` are now published with verified registry integrity, signatures and attestations; ReviewRouter R6 production composition remains under exact-head native/actual-host qualification. Joint SSO uses the pinned GetTok consumer. Native production selection and existing activation gates remain unchanged. Staging and production are pending.
 
 [Coordinated Action 1.0.246 release](2026-12-01-paired-action-246.md) — production runtime `d524c09d` / image `8fc0b00b`, Gateway `0cd89a48` and Native `8f47de2c` installed; legacy16 drain and 12 migrations/ACL verified. Action 246 is registered and `workflow-v1` is promoted; ordinary-case exact 246 App publication/native closure are verified (1/1, one Major,7/7 ACK). The intentionally buggy fixture correctly blocked merge; legacy quality issues remain tracked. Staging is unverified.
 
