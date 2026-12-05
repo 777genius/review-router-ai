@@ -87,11 +87,7 @@ export function isRetryableTransactionConflictError(error: unknown): boolean {
       ? cause.originalCode
       : undefined;
   const code = meta?.code === "N/A" ? undefined : meta?.code;
-  if (
-    code !== undefined &&
-    originalCode !== undefined &&
-    code !== originalCode
-  )
+  if (code !== undefined && originalCode !== undefined && code !== originalCode)
     return false;
   // Prisma wraps ORM deadlocks as P2039; require the driver's deadlock SQLSTATE.
   if (error.code === "P2039") return originalCode === "40P01";
@@ -112,8 +108,7 @@ function isProvenDriverAdapterTransactionWriteConflict(
     (cause as { readonly kind?: unknown }).kind !== "TransactionWriteConflict"
   )
     return false;
-  if (!Object.prototype.hasOwnProperty.call(cause, "originalCode"))
-    return true;
+  if (!Object.prototype.hasOwnProperty.call(cause, "originalCode")) return true;
   const originalCode = (cause as { readonly originalCode?: unknown })
     .originalCode;
   return (

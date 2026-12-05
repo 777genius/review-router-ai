@@ -2,7 +2,11 @@ import { generateKeyPairSync } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createReviewRunGatewayTerminalRunReader } from "../../apps/api/src/review-run-gateway-terminal-run";
 import { FakeGitHubTransport } from "../review-action-v2-production-e2e/support/fake-github";
-import { createGitHubFixture, recordHttpFailure, type Scope } from "./github-fixture";
+import {
+  createGitHubFixture,
+  recordHttpFailure,
+  type Scope,
+} from "./github-fixture";
 
 afterEach(() => {
   vi.unstubAllGlobals();

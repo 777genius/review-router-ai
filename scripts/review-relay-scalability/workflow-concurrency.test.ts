@@ -31,7 +31,10 @@ describe("review relay workflow concurrency boundaries", () => {
 
   it("keeps the hosted-runner label event scoped to smoke routing", async () => {
     const source = await readFile(workflowPath, "utf8");
-    const smoke = source.slice(source.indexOf("  smoke:"), source.indexOf("  capacity:"));
+    const smoke = source.slice(
+      source.indexOf("  smoke:"),
+      source.indexOf("  capacity:"),
+    );
 
     expect(smoke).toContain("github.event.label.name == 'ci:github-hosted'");
     expect(smoke).toContain("github.event.label.name == 'ci:relay-capacity'");

@@ -509,10 +509,8 @@ export class StartReviewExecution {
       intent.authorizationId === input.authorizationId &&
       intent.executionId === input.executionId &&
       intent.admission.state === ReviewRequestAdmissionState.Admitted;
-    return (
-      (awaitingAuthorization || exactDispatchedReplay) &&
+    return (awaitingAuthorization || exactDispatchedReplay) &&
       reviewRevisionsEqual(intent.revision, authorization.revision)
-    )
       ? {
           status: RequestedIntentResolutionStatus.Resolved,
           requestId: intent.requestId,

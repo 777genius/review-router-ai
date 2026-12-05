@@ -25,7 +25,9 @@ joined Gateway/Native custody executions passed. All 30 Identity actual-host
 cases, 95 phases, strict cleanup and all eight evidence exporters passed. All nine
 owning workflows on c756 attempt 1 are terminal SUCCESS. Stage A closes with explicit passed/unpassed criteria;
 both B's causal trigger and its lack of necessity remain unestablished. Historical
-reports and negative evidence are preserved. App-first queue/fairness, maximum
+reports and negative evidence are preserved. Later runtime changes require fresh
+qualification for the final PR source; c756 does not qualify the current head.
+App-first queue/fairness, maximum
 sustainable rate and production provider capacity are unqualified. API/worker
 staging and production rollout remain pending.
 

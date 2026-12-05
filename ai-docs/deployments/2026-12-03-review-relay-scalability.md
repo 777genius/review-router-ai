@@ -64,14 +64,18 @@ remain 16 sessions / 6 requests. Compiled Action stays at
 Counters are observations: refusal attempts, physical close custody, publication
 and model-effect knowledge remain distinct.
 
-## Current c756 qualification and limits
+## Completed c756 qualification and limits
 
-The current runtime source is `c756eb40eba3516a5b25db93b50c1c8c3488900b`,
+The runtime source for this completed checkpoint is `c756eb40eba3516a5b25db93b50c1c8c3488900b`,
 tree `a28cd081645550b74db0cbb1fc279485a0fa7c33`. The full
 [Relay workflow 47360733852](https://github.com/777genius/review-router-ai/actions/runs/47360733852)
 and its capacity/smoke jobs finished successfully on attempt 1. Capacity raw
 timestamps span **15:24:49.152–17:16:57.365 UTC on 4 December 2026**. The capacity
 runner uses `node-direct`; the separate 50 ms functional smoke uses Vitest.
+
+Later runtime changes in PR #1056 require their own source-bound qualification.
+The c756 results below remain historical evidence and do not qualify the current
+PR head. Current-head CI, merge and actual-main verification are tracked in the PR.
 
 All 26 raw capacity JSON files were checked against the original artifact ZIP
 (777,698 bytes, SHA256 `b69053fa1f33dca340a1e0e6f968fcbd117671500ab680077287c984b18c7b12`).

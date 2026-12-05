@@ -3011,87 +3011,111 @@ if (databaseUrl) {
       ).resolves.toBe(1);
     });
 
-    it("restores an exact committed admission link after losing the P2028 acknowledgement", async () => {
-      const harness = await createHarness();
-      const intentStore =
-        harness.requestedIntents as PrismaReviewRequestedIntentStore;
-      const running = await prepareAndAdmit(harness, "intent-link-lost-ack");
-      const requestId = `request-link-lost-ack-${randomUUID()}`;
-      const dispatched = await dispatchQueuedRequest(
-        intentStore,
-        harness.scope,
-        requestId,
-        60_000,
-      );
-      const now = new Date();
-      await intentStore.recordAdmissionDecision({
-        requestId,
-        expectedVersion: dispatched.version,
-        changedLines: 100,
-        maxChangedLines: 250_000,
-        policySnapshotId: "hosted-review-size-v1:test",
-        decisionHash: "7".repeat(64),
-        verdict: ReviewRequestAdmissionState.Admitted,
-        now,
-      });
-      const command = {
-        requestId,
-        sourceRunId: dispatched.sourceRunId!,
-        sourceRunAttempt: dispatched.sourceRunAttempt!,
-        authorizationId: harness.authorizationId,
-        executionId: running.snapshot.execution.executionId,
-        revision: dispatched.revision,
-        now,
-      };
-      const lostAck = new Prisma.PrismaClientKnownRequestError(
-        "transaction outcome unknown",
-        { code: "P2028", clientVersion: "test" },
-      );
-      let transactionCalls = 0;
-      const faultedPrisma = new Proxy(prisma, {
-        get(target, property) {
-          if (property === "$transaction") {
-            return async (...args: unknown[]) => {
-              transactionCalls += 1;
-              const transaction = target.$transaction.bind(target) as unknown as (
-                ...input: unknown[]
-              ) => Promise<unknown>;
-              if (transactionCalls === 2)
-                throw new Prisma.PrismaClientKnownRequestError(
-                  "transient readback timeout",
-                  { code: "P2028", clientVersion: "test" },
-                );
-              const result = await transaction(...args);
-              if (transactionCalls === 1) throw lostAck;
-              return result;
-            };
-          }
-          return Reflect.get(target, property, target);
-        },
-      }) as PrismaClient;
-      const faultedStore = new PrismaReviewRequestedIntentStore(faultedPrisma);
+    it.each([
+      { deadline: "open", expireBeforeReadback: false },
+      { deadline: "expired", expireBeforeReadback: true },
+    ])(
+      "restores an exact committed admission link after P2028 with an $deadline resolution deadline",
+      async ({ expireBeforeReadback }) => {
+        const harness = await createHarness();
+        const intentStore =
+          harness.requestedIntents as PrismaReviewRequestedIntentStore;
+        const running = await prepareAndAdmit(harness, "intent-link-lost-ack");
+        const requestId = `request-link-lost-ack-${randomUUID()}`;
+        const dispatched = await dispatchQueuedRequest(
+          intentStore,
+          harness.scope,
+          requestId,
+          60_000,
+        );
+        const now = new Date();
+        await intentStore.recordAdmissionDecision({
+          requestId,
+          expectedVersion: dispatched.version,
+          changedLines: 100,
+          maxChangedLines: 250_000,
+          policySnapshotId: "hosted-review-size-v1:test",
+          decisionHash: "7".repeat(64),
+          verdict: ReviewRequestAdmissionState.Admitted,
+          now,
+        });
+        const command = {
+          requestId,
+          sourceRunId: dispatched.sourceRunId!,
+          sourceRunAttempt: dispatched.sourceRunAttempt!,
+          authorizationId: harness.authorizationId,
+          executionId: running.snapshot.execution.executionId,
+          revision: dispatched.revision,
+          now,
+        };
+        const lostAck = new Prisma.PrismaClientKnownRequestError(
+          "transaction outcome unknown",
+          { code: "P2028", clientVersion: "test" },
+        );
+        let transactionCalls = 0;
+        const faultedPrisma = new Proxy(prisma, {
+          get(target, property) {
+            if (property === "$transaction") {
+              return async (...args: unknown[]) => {
+                transactionCalls += 1;
+                const transaction = target.$transaction.bind(
+                  target,
+                ) as unknown as (...input: unknown[]) => Promise<unknown>;
+                if (transactionCalls === 2)
+                  throw new Prisma.PrismaClientKnownRequestError(
+                    "transient readback timeout",
+                    { code: "P2028", clientVersion: "test" },
+                  );
+                const result = await transaction(...args);
+                if (transactionCalls === 1) {
+                  if (expireBeforeReadback) {
+                    // A committed link is an idempotent readback, not a new
+                    // admission. Its resolution deadline must not erase it.
+                    await target.reviewRequestedIntent.update({
+                      where: { requestId },
+                      data: {
+                        resolutionDeadlineAt: new Date(now.getTime() - 1_000),
+                      },
+                    });
+                  }
+                  throw lostAck;
+                }
+                return result;
+              };
+            }
+            return Reflect.get(target, property, target);
+          },
+        }) as PrismaClient;
+        const faultedStore = new PrismaReviewRequestedIntentStore(
+          faultedPrisma,
+        );
 
-      await expect(faultedStore.linkAdmission(command)).resolves.toMatchObject({
-        status: ReviewRequestedTransitionStatus.Restored,
-        intent: {
+        await expect(
+          faultedStore.linkAdmission(command),
+        ).resolves.toMatchObject({
+          status: ReviewRequestedTransitionStatus.Restored,
+          intent: {
+            state: ReviewRequestedIntentState.Dispatched,
+            authorizationId: command.authorizationId,
+            executionId: command.executionId,
+            sourceRunId: command.sourceRunId,
+            sourceRunAttempt: command.sourceRunAttempt,
+          },
+        });
+        // The write was attempted once; only the locked read is retried
+        // after its first transient P2028 failure.
+        expect(transactionCalls).toBe(3);
+        await expect(
+          intentStore.findByRequestId(requestId),
+        ).resolves.toMatchObject({
           state: ReviewRequestedIntentState.Dispatched,
           authorizationId: command.authorizationId,
           executionId: command.executionId,
-          sourceRunId: command.sourceRunId,
-          sourceRunAttempt: command.sourceRunAttempt,
-        },
-      });
-      // The write was attempted once; only the locked read is retried
-      // after its first transient P2028 failure.
-      expect(transactionCalls).toBe(3);
-      await expect(intentStore.findByRequestId(requestId)).resolves.toMatchObject({
-        state: ReviewRequestedIntentState.Dispatched,
-        authorizationId: command.authorizationId,
-        executionId: command.executionId,
-      });
-    });
+        });
+      },
+    );
 
-    it("does not restore an admission link after its deadline expires during ambiguous recovery", async () => {
+    it("does not replay a rolled-back admission link after its resolution deadline expires", async () => {
       const harness = await createHarness();
       const intentStore =
         harness.requestedIntents as PrismaReviewRequestedIntentStore;
@@ -3125,7 +3149,7 @@ if (databaseUrl) {
         authorizationId: harness.authorizationId,
         executionId: running.snapshot.execution.executionId,
         revision: dispatched.revision,
-        // Recovery must not trust this caller-supplied earlier timestamp.
+        // Even a caller timestamp before expiry cannot establish a commit.
         now: new Date(expiredDeadline.getTime() - 1),
       };
       const lostAck = new Prisma.PrismaClientKnownRequestError(
@@ -3139,8 +3163,12 @@ if (databaseUrl) {
           if (property === "$transaction") {
             return async (...args: unknown[]) => {
               transactionCalls += 1;
-              const transaction = target.$transaction.bind(target) as unknown as (
-                operation: (client: Prisma.TransactionClient) => Promise<unknown>,
+              const transaction = target.$transaction.bind(
+                target,
+              ) as unknown as (
+                operation: (
+                  client: Prisma.TransactionClient,
+                ) => Promise<unknown>,
                 options?: unknown,
               ) => Promise<unknown>;
               if (transactionCalls === 1) {
@@ -3179,7 +3207,9 @@ if (databaseUrl) {
         code: "P2028",
       });
       expect(transactionCalls).toBe(2);
-      await expect(intentStore.findByRequestId(requestId)).resolves.toMatchObject({
+      await expect(
+        intentStore.findByRequestId(requestId),
+      ).resolves.toMatchObject({
         state: ReviewRequestedIntentState.AwaitingAuthorization,
         authorizationId: null,
         executionId: null,
@@ -3248,21 +3278,24 @@ if (databaseUrl) {
             if (property === "$transaction") {
               return async (...args: unknown[]) => {
                 transactionCalls += 1;
-                const transaction = target.$transaction.bind(target) as unknown as (
-                  ...input: unknown[]
-                ) => Promise<unknown>;
+                const transaction = target.$transaction.bind(
+                  target,
+                ) as unknown as (...input: unknown[]) => Promise<unknown>;
                 if (transactionCalls === 1) {
                   const callback = args[0] as (
                     transaction: Prisma.TransactionClient,
                   ) => Promise<unknown>;
-                  originalTransaction = transaction(async (tx) => {
-                    const result = await callback(tx);
-                    // Hold the real row lock after the write, before COMMIT.
-                    enterOriginal();
-                    await originalHold;
-                    if (!shouldCommit) throw rollbackError;
-                    return result;
-                  }, args[1]);
+                  originalTransaction = transaction(
+                    async (tx: Prisma.TransactionClient) => {
+                      const result = await callback(tx);
+                      // Hold the real row lock after the write, before COMMIT.
+                      enterOriginal();
+                      await originalHold;
+                      if (!shouldCommit) throw rollbackError;
+                      return result;
+                    },
+                    args[1],
+                  );
                   void originalTransaction.catch(() => undefined);
                   await originalEntered;
                   // The caller sees an ambiguous outcome while PostgreSQL still
@@ -3276,7 +3309,9 @@ if (databaseUrl) {
             return Reflect.get(target, property, target);
           },
         }) as PrismaClient;
-        const faultedStore = new PrismaReviewRequestedIntentStore(faultedPrisma);
+        const faultedStore = new PrismaReviewRequestedIntentStore(
+          faultedPrisma,
+        );
         const linking = faultedStore.linkAdmission(command).then(
           (value) => ({ ok: true as const, value }),
           (error: unknown) => ({ ok: false as const, error }),
@@ -3335,21 +3370,27 @@ if (databaseUrl) {
               },
             },
           });
-          await expect(intentStore.findByRequestId(requestId)).resolves.toMatchObject({
+          await expect(
+            intentStore.findByRequestId(requestId),
+          ).resolves.toMatchObject({
             state: ReviewRequestedIntentState.Dispatched,
             authorizationId: command.authorizationId,
             executionId: command.executionId,
           });
         } else {
           expect(outcome).toEqual({ ok: false, error: lostAck });
-          await expect(intentStore.findByRequestId(requestId)).resolves.toMatchObject({
+          await expect(
+            intentStore.findByRequestId(requestId),
+          ).resolves.toMatchObject({
             state: ReviewRequestedIntentState.AwaitingAuthorization,
             authorizationId: null,
             executionId: null,
           });
         }
         expect(transactionCalls).toBe(2);
-    }, 15_000);
+      },
+      15_000,
+    );
 
     it("propagates P2028 when no exact committed admission link can be read back", async () => {
       const harness = await createHarness();
@@ -3394,9 +3435,9 @@ if (databaseUrl) {
             return async (...args: unknown[]) => {
               transactionCalls += 1;
               if (transactionCalls === 1) throw lostAck;
-              const transaction = target.$transaction.bind(target) as unknown as (
-                ...input: unknown[]
-              ) => Promise<unknown>;
+              const transaction = target.$transaction.bind(
+                target,
+              ) as unknown as (...input: unknown[]) => Promise<unknown>;
               return transaction(...args);
             };
           }
@@ -3407,7 +3448,9 @@ if (databaseUrl) {
 
       await expect(faultedStore.linkAdmission(command)).rejects.toBe(lostAck);
       expect(transactionCalls).toBe(2);
-      await expect(intentStore.findByRequestId(requestId)).resolves.toMatchObject({
+      await expect(
+        intentStore.findByRequestId(requestId),
+      ).resolves.toMatchObject({
         state: ReviewRequestedIntentState.AwaitingAuthorization,
         authorizationId: null,
         executionId: null,
@@ -3486,7 +3529,9 @@ if (databaseUrl) {
         adapterConnectionFailure,
       );
       expect(transactionCalls).toBe(2);
-      await expect(intentStore.findByRequestId(requestId)).resolves.toMatchObject({
+      await expect(
+        intentStore.findByRequestId(requestId),
+      ).resolves.toMatchObject({
         state: ReviewRequestedIntentState.AwaitingAuthorization,
         authorizationId: null,
         executionId: null,

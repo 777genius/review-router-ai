@@ -3,9 +3,7 @@ import {
   reviewRequestedDispatchCleanupEventType,
   bindReviewRequestedDispatchCleanupTarget,
 } from "../../domain/review-requested-dispatch-cleanup";
-import {
-  reviewRequestedStartNoticeEvent,
-} from "../../domain/review-requested-start-notice";
+import { reviewRequestedStartNoticeEvent } from "../../domain/review-requested-start-notice";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import {
   acquireReviewSchedulingGuard,
@@ -951,7 +949,9 @@ export class PrismaReviewRequestedIntentStore
                   now,
                 };
               },
-              { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+              {
+                isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+              },
             );
             record = reconciliation.record;
             recoveryNow = reconciliation.now;
@@ -971,7 +971,7 @@ export class PrismaReviewRequestedIntentStore
             }
           }
         }
-        if (record !== null) {
+        if (record !== null && record !== undefined) {
           const intent = intentToDomain(record);
           const recovered = decideReviewRequestedAdmissionLink({
             intent,
@@ -983,8 +983,10 @@ export class PrismaReviewRequestedIntentStore
             now: recoveryNow,
           });
           if (
-            recovered.status === ReviewRequestedTransitionDecisionStatus.Restored &&
-            recovered.intent.admission.state === ReviewRequestAdmissionState.Admitted
+            recovered.status ===
+              ReviewRequestedTransitionDecisionStatus.Restored &&
+            recovered.intent.admission.state ===
+              ReviewRequestAdmissionState.Admitted
           ) {
             return {
               status: ReviewRequestedTransitionStatus.Restored,
@@ -1587,8 +1589,7 @@ function isConcurrencyError(error: unknown): boolean {
 
 function isRetryableIntentTransactionConflict(error: unknown): boolean {
   return (
-    isUniqueConstraintError(error) ||
-    isRetryableTransactionConflictError(error)
+    isUniqueConstraintError(error) || isRetryableTransactionConflictError(error)
   );
 }
 

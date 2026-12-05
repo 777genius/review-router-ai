@@ -1473,12 +1473,17 @@ describe("start and admission saga", () => {
     ).resolves.toMatchObject({
       status: StartReviewExecutionStatus.RequestIntentConflict,
     });
-    expect(await executions.findStream(scope)).toMatchObject({
+    expect(await executions.findExecution("execution-1")).toMatchObject({
       execution: {
         executionId: "execution-1",
         state: ReviewExecutionState.Running,
       },
     });
+    expect(await executions.findStream(scope)).toMatchObject({
+      activeExecutionId: "execution-1",
+      preparedExecutionId: null,
+    });
+    expect(await executions.findExecution("execution-2")).toBeNull();
     expect(await intents.findByRequestId("request-start")).toMatchObject({
       state: ReviewRequestedIntentState.Dispatched,
       authorizationId: "authorization-1",
