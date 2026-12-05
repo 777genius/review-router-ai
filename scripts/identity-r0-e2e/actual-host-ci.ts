@@ -69,7 +69,6 @@ let failure: { stage: string; errorClass: string } | null = null;
 let reviewed: ReviewedSource | undefined;
 let authority: ReviewedSource | undefined;
 let nativeResult: Record<string, unknown> | undefined;
-let identityContractsLink: string | undefined;
 let identityContractsResolution:
   | { readonly source: string; readonly version: string; readonly integrity: string }
   | undefined;
@@ -499,30 +498,44 @@ try {
     );
     assert.equal(candidateManifest.name, "@agent-teams/identity-contracts");
     assert.equal(candidateManifest.version, "0.1.0");
-    // Install the exact verified candidate archive into an isolated package
-    // root first. Node resolves dependencies from the package's real path, not
-    // from the workspace symlink that points at it.
-    const candidateInstall = join(temporary, "identity-contracts-install");
-    await mkdir(candidateInstall, { recursive: true });
+
+    // The compiled consumer must resolve the published registry package, not
+    // the source-built candidate. Compare the public registry archive byte for
+    // byte with the reviewed source build, then use the frozen PNPM install.
+    const registryDirectory = join(temporary, "identity-contracts-registry");
+    await mkdir(registryDirectory, { recursive: true });
     await phase(
-      "identity-contracts-candidate-install",
+      "identity-contracts-registry-pack",
       "npm",
       [
-        "install",
-        "--prefix",
-        candidateInstall,
-        "--ignore-scripts",
-        "--no-audit",
-        "--no-fund",
-        tarball,
+        "pack",
+        "@agent-teams/identity-contracts@0.1.0",
+        "--pack-destination",
+        registryDirectory,
       ],
       root,
       180_000,
     );
-    const installedPackage = join(
-      candidateInstall,
-      "node_modules/@agent-teams/identity-contracts",
+    const registryTarball = join(
+      registryDirectory,
+      "agent-teams-identity-contracts-0.1.0.tgz",
     );
+    const registryBytes = await readFile(registryTarball);
+    assert.equal(sha256(registryBytes), identityContractsArchiveSha256);
+    assert.equal(
+      "sha512-" + createHash("sha512").update(registryBytes).digest("base64"),
+      identityContractsIntegrity,
+    );
+    assert.ok(registryBytes.equals(tarballBytes));
+
+    // PNPM installed this exact optional dependency from the registry using
+    // the root lockfile's SHA-512 integrity. Refuse a local fallback.
+    const installedPackage = join(
+      root,
+      "packages/features/auth/node_modules/@agent-teams/identity-contracts",
+    );
+    const installedRealPath = await realpath(installedPackage);
+    assert.ok(!installedRealPath.startsWith(candidatePackage));
     const installedManifest = record(
       JSON.parse(
         await readFile(join(installedPackage, "package.json"), "utf8"),
@@ -535,7 +548,7 @@ try {
     const installedProtobuf = record(
       JSON.parse(
         await readFile(
-          join(candidateInstall, "node_modules/@bufbuild/protobuf/package.json"),
+          join(installedPackage, "node_modules/@bufbuild/protobuf/package.json"),
           "utf8",
         ),
       ),
@@ -544,34 +557,10 @@ try {
     const protobufIntegrity =
       "sha512-hcPkSz6D7MiTU/5VBBhK+kxaYDoOdQ6yJRFJ3kS8Nydp+VZXfg1vrpABKPNod8bXMufsVCmiUJVIKFzCzta4uw==";
     assert.ok(consumerLock.includes("integrity: " + protobufIntegrity));
-    const candidateLock = record(
-      JSON.parse(
-        await readFile(join(candidateInstall, "package-lock.json"), "utf8"),
-      ),
-    );
-    const candidateLockPackages = record(candidateLock.packages);
-    const installedProtobufLock = record(
-      candidateLockPackages["node_modules/@bufbuild/protobuf"],
-    );
-    assert.equal(installedProtobufLock.version, "2.17.0");
-    assert.equal(installedProtobufLock.integrity, protobufIntegrity);
-    const target = join(
-      root,
-      "packages/features/auth/node_modules/@agent-teams/identity-contracts",
-    );
-    // Always bind the workspace build to the exact source-built candidate
-    // tarball and its installed dependency graph. A same-version registry
-    // install is not accepted as byte identity.
-    await rm(target, { recursive: true, force: true });
-    await mkdir(dirname(target), { recursive: true });
-    await symlink(installedPackage, target, "dir");
-    assert.equal(await realpath(target), await realpath(installedPackage));
-    identityContractsLink = target;
     identityContractsResolution = {
-      source: "local-test-candidate-tarball",
+      source: "npm-registry-published-archive",
       version: "0.1.0",
-      integrity:
-        identityContractsIntegrity,
+      integrity: identityContractsIntegrity,
     };
   }
   await phase(
@@ -1012,13 +1001,6 @@ try {
     databasePassed = true;
   } catch {
     failure ??= { stage: "database-disposal", errorClass: "Error" };
-  }
-  if (identityContractsLink !== undefined) {
-    try {
-      await rm(identityContractsLink, { force: true });
-    } catch {
-      failure ??= { stage: "identity-contracts-link-cleanup", errorClass: "Error" };
-    }
   }
 }
 await json(join(artifact, "database-census.json"), {
