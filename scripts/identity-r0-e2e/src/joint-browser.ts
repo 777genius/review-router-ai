@@ -579,12 +579,11 @@ async function run(): Promise<void> {
     const workerLogPath = join(logs, "joint-worker.log");
     workerLog = workerLogPath;
     worker = await start(
-      "pnpm",
-      ["exec", "tsx", "apps/worker/src/worker.ts"],
+      join(root, "node_modules/.bin/tsx"),
+      ["apps/worker/src/worker.ts"],
       root,
       workerLogPath,
       process.env,
-      "worker",
     );
     const alive = (): void => {
       assert.ok(worker !== undefined);
