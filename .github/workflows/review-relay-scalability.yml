@@ -130,6 +130,7 @@ jobs:
             scripts/review-relay-scalability/load-schedule.test.ts \
             scripts/review-relay-scalability/case-settlement.test.ts \
             scripts/review-relay-scalability/run-safety.test.ts \
+            scripts/review-relay-scalability/workflow-concurrency.test.ts \
             scripts/review-relay-scalability/github-fixture.test.ts \
             scripts/review-relay-scalability/native-accounting.test.ts \
             scripts/review-relay-scalability/worker-diagnostics.test.ts \
