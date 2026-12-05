@@ -16,7 +16,21 @@ export type Scope = {
     effect: string | null;
     at: number;
   }>;
+  httpFailuresOmittedCount?: number;
 };
+
+/** Keep bounded diagnostics, but never let truncation prove a no-effect outcome. */
+export function recordHttpFailure(
+  scope: Pick<Scope, "httpFailures" | "httpFailuresOmittedCount">,
+  failure: Omit<Scope["httpFailures"][number], "at">,
+  at: number,
+): void {
+  if (scope.httpFailures.length < 16) {
+    scope.httpFailures.push({ ...failure, at });
+    return;
+  }
+  scope.httpFailuresOmittedCount = (scope.httpFailuresOmittedCount ?? 0) + 1;
+}
 
 /** External SCM only. All API and worker callers share this registry. */
 export function createGitHubFixture(

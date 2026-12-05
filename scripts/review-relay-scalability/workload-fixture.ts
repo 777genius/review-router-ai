@@ -23,7 +23,7 @@ import {
 } from "../review-action-v2-production-e2e/support/review-action-v2-e2e-harness";
 import { createActionFixture } from "./action-fixture";
 import { requireRelayDatabaseUrl } from "./database-safety.ts";
-import { createGitHubFixture } from "./github-fixture";
+import { createGitHubFixture, recordHttpFailure } from "./github-fixture";
 import { attachPhaseObservation } from "./phase-observation";
 import { createScopes, models, profileId } from "./scope-fixture";
 import {
@@ -280,13 +280,15 @@ export async function createWorkloadFixture(options: WorkloadOptions) {
       const index = request.headers["x-review-load-index"];
       const scope =
         typeof index === "string" ? scopes[Number(index)] : undefined;
-      if (reply.statusCode < 400 || !scope || scope.httpFailures.length >= 16)
-        return payload;
-      scope.httpFailures.push({
-        httpStatus: reply.statusCode,
-        ...readSafeHttpFailure(payload),
-        at: performance.now(),
-      });
+      if (reply.statusCode < 400 || !scope) return payload;
+      recordHttpFailure(
+        scope,
+        {
+          httpStatus: reply.statusCode,
+          ...readSafeHttpFailure(payload),
+        },
+        performance.now(),
+      );
       return payload;
     });
     registerReviewActionV2ProtocolInfoRoute(app);

@@ -2,7 +2,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createReviewRunGatewayTerminalRunReader } from "../../apps/api/src/review-run-gateway-terminal-run";
 import { FakeGitHubTransport } from "../review-action-v2-production-e2e/support/fake-github";
-import { createGitHubFixture, type Scope } from "./github-fixture";
+import { createGitHubFixture, recordHttpFailure, type Scope } from "./github-fixture";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -49,6 +49,22 @@ function fixture() {
 }
 
 describe("shared GitHub workload scope boundary", () => {
+  it("counts HTTP failures omitted after the bounded diagnostic sample", () => {
+    const scope = {
+      httpFailures: [] as Scope["httpFailures"],
+      httpFailuresOmittedCount: 0,
+    };
+    for (let index = 0; index < 17; index += 1) {
+      recordHttpFailure(
+        scope,
+        { httpStatus: 503, code: "relay_saturated", effect: "not_dispatched" },
+        index,
+      );
+    }
+    expect(scope.httpFailures).toHaveLength(16);
+    expect(scope.httpFailuresOmittedCount).toBe(1);
+  });
+
   it("lets the production terminal reader observe each active source run", async () => {
     const { scopes, fetch } = fixture();
     vi.stubGlobal("fetch", fetch);

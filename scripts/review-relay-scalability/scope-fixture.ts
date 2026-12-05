@@ -66,6 +66,7 @@ export async function createScopes(
       repositoryConnectionId,
       github,
       httpFailures: [],
+      httpFailuresOmittedCount: 0,
     });
     if (index >= 4) continue;
     const bindings: string[] = [];
