@@ -919,8 +919,8 @@ export class PrismaReviewRequestedIntentStore
             }),
         );
       } catch (error) {
-        // P2028 does not prove rollback. Reconcile only by reading the durable
-        // intent; never repeat this write after an ambiguous transaction outcome.
+        // P2028 does not prove rollback. Reconcile under the intent row lock;
+        // never repeat this write after an ambiguous transaction outcome.
         if (
           !(
             error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -930,9 +930,18 @@ export class PrismaReviewRequestedIntentStore
           throw error;
         let record;
         try {
-          record = await this.prisma.reviewRequestedIntent.findUnique({
-            where: { requestId: command.requestId },
-          });
+          record = await this.prisma.$transaction(
+            async (transaction) => {
+              // Wait for any still-running writer on this intent to commit or
+              // roll back before trusting the readback. A plain MVCC read could
+              // observe the old row while the P2028 transaction is unresolved.
+              await lockIntent(transaction, command.requestId);
+              return transaction.reviewRequestedIntent.findUnique({
+                where: { requestId: command.requestId },
+              });
+            },
+            { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+          );
         } catch {
           throw error;
         }

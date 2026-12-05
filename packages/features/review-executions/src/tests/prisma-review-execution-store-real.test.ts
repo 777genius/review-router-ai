@@ -3056,8 +3056,9 @@ if (databaseUrl) {
               const transaction = target.$transaction.bind(target) as unknown as (
                 ...input: unknown[]
               ) => Promise<unknown>;
-              await transaction(...args);
-              throw lostAck;
+              const result = await transaction(...args);
+              if (transactionCalls === 1) throw lostAck;
+              return result;
             };
           }
           return Reflect.get(target, property, target);
@@ -3075,7 +3076,7 @@ if (databaseUrl) {
           sourceRunAttempt: command.sourceRunAttempt,
         },
       });
-      expect(transactionCalls).toBe(1);
+      expect(transactionCalls).toBe(2);
       await expect(intentStore.findByRequestId(requestId)).resolves.toMatchObject({
         state: ReviewRequestedIntentState.Dispatched,
         authorizationId: command.authorizationId,
@@ -3123,9 +3124,13 @@ if (databaseUrl) {
       const faultedPrisma = new Proxy(prisma, {
         get(target, property) {
           if (property === "$transaction") {
-            return async () => {
+            return async (...args: unknown[]) => {
               transactionCalls += 1;
-              throw lostAck;
+              if (transactionCalls === 1) throw lostAck;
+              const transaction = target.$transaction.bind(target) as unknown as (
+                ...input: unknown[]
+              ) => Promise<unknown>;
+              return transaction(...args);
             };
           }
           return Reflect.get(target, property, target);
@@ -3134,7 +3139,7 @@ if (databaseUrl) {
       const faultedStore = new PrismaReviewRequestedIntentStore(faultedPrisma);
 
       await expect(faultedStore.linkAdmission(command)).rejects.toBe(lostAck);
-      expect(transactionCalls).toBe(1);
+      expect(transactionCalls).toBe(2);
       await expect(intentStore.findByRequestId(requestId)).resolves.toMatchObject({
         state: ReviewRequestedIntentState.AwaitingAuthorization,
         authorizationId: null,
