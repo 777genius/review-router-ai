@@ -1,0 +1,69 @@
+name: PR 1055 isolated format qualification
+on:
+  push:
+    branches: [qualification/pr1055-format-476d077a]
+    paths: [.github/workflows/pr1055-format-qualification.yml]
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 476d077a30e5d4fb3014d90f50695b885e780e42
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26.11.1"
+      - run: npm install --global --ignore-scripts --no-audit --no-fund pnpm@11.28.7
+      - run: node scripts/install-private-dependencies.mjs --frozen-lockfile
+      - name: Generate exact candidate formatting patch
+        shell: bash
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/local-checks/lint-format-native-load-guard.ts
+          REVIEWROUTER_NATIVE_FORMAT_AUDIT: ${{ runner.temp }}/native-format-audit.jsonl
+        run: |
+          test "$(git rev-parse HEAD)" = 476d077a30e5d4fb3014d90f50695b885e780e42
+          test -z "$(git status --porcelain --untracked-files=no)"
+          paths=(
+            'ai-docs/plans/2026-12-03-web-feature-slices-handoff.md'
+            'ai-docs/plans/2026-12-03-web-feature-slices-refactor.md'
+            'apps/web/architecture/feature-map.json'
+            'apps/web/src/composition/dashboard-workspace/workspace-diagnostics.tsx'
+            'apps/web/src/composition/dashboard-workspace/workspace-policy-section.tsx'
+            'apps/web/src/features/account-gateway/adapters/server/account-gateway-accounts-bindings.ts'
+            'apps/web/src/features/account-gateway/adapters/server/account-gateway-accounts-operations.ts'
+            'apps/web/src/features/account-gateway/features/lifecycle/interface/components/account-lifecycle-controls.tsx'
+            'apps/web/src/features/account-gateway/features/lifecycle/interface/components/account-lifecycle-delete-warning.tsx'
+            'apps/web/src/features/account-gateway/interface/components/account-gateway-account-controls.tsx'
+            'apps/web/src/features/account-gateway/interface/components/account-gateway-own-inventory.tsx'
+            'apps/web/src/features/account-gateway/interface/components/account-gateway-row-actions.tsx'
+            'apps/web/src/features/account-gateway/interface/components/personal-account-access-view.tsx'
+            'apps/web/src/features/account-gateway/interface/hooks/use-account-gateway-inventory.ts'
+            'apps/web/src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions.ts'
+            'apps/web/src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-merge-verification.ts'
+            'apps/web/src/features/provider-setup/interface/components/gateway-reviewer-roster-rows.tsx'
+            'apps/web/src/features/provider-setup/interface/components/provider-credential-choice.tsx'
+            'apps/web/src/features/provider-usage/interface/components/provider-usage-overview.tsx'
+            'apps/web/src/features/review-skills/interface/components/repository-skill-assignment-table.tsx'
+            'apps/web/src/features/review-skills/interface/components/skill-catalog-listing.tsx'
+          )
+          pnpm exec prettier --write "${paths[@]}"
+          printf "%s\n" "${paths[@]}" | LC_ALL=C sort > "$RUNNER_TEMP/expected-paths.txt"
+          git diff --name-only | LC_ALL=C sort > "$RUNNER_TEMP/actual-paths.txt"
+          diff -u "$RUNNER_TEMP/expected-paths.txt" "$RUNNER_TEMP/actual-paths.txt"
+          git diff --check
+          pnpm format:check
+          mkdir -p "$RUNNER_TEMP/pr1055-format"
+          git diff --binary > "$RUNNER_TEMP/pr1055-format/format.patch"
+          git rev-parse HEAD > "$RUNNER_TEMP/pr1055-format/head.txt"
+          sha256sum "$RUNNER_TEMP/pr1055-format/format.patch"
+          git diff --stat
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pr1055-format-476d077a
+          path: ${{ runner.temp }}/pr1055-format
+          if-no-files-found: error
+          retention-days: 3
