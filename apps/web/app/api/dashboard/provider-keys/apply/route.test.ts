@@ -13,26 +13,36 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("../../../../../src/server/dashboard-mutations", () => ({
-  assertDashboardWorkspaceAdminMutationAllowed:
-    mocks.assertDashboardWorkspaceAdminMutationAllowed,
-}));
+vi.mock(
+  "../../../../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    assertDashboardWorkspaceAdminMutationAllowed:
+      mocks.assertDashboardWorkspaceAdminMutationAllowed,
+  }),
+);
 
-vi.mock("@reviewrouter/features-entitlements", () => ({
+vi.mock("@reviewrouter/features-entitlements", async (importOriginal) => ({
+  // dashboard-mutations/server.ts loads the rate-limit policy, which reads these at load time.
+  freeBetaLimits: (
+    await importOriginal<typeof import("@reviewrouter/features-entitlements")>()
+  ).freeBetaLimits,
   assertWorkspaceFeatureEntitlement: mocks.assertWorkspaceFeatureEntitlement,
   PrismaEntitlementRepository: class PrismaEntitlementRepository {},
 }));
 
-vi.mock("../../../../../src/server/prisma", () => ({
+vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({}),
 }));
 
-vi.mock("../../../../../src/server/provider-api-keys", () => ({
-  assertProviderApiKeyWorkspaceGranted:
-    mocks.assertProviderApiKeyWorkspaceGranted,
-  createProviderApiKeyServiceDependencies:
-    mocks.createProviderApiKeyServiceDependencies,
-}));
+vi.mock(
+  "../../../../../src/features/provider-setup/adapters/server/provider-api-keys",
+  () => ({
+    assertProviderApiKeyWorkspaceGranted:
+      mocks.assertProviderApiKeyWorkspaceGranted,
+    createProviderApiKeyServiceDependencies:
+      mocks.createProviderApiKeyServiceDependencies,
+  }),
+);
 
 vi.mock("@reviewrouter/platform-config", () => ({
   requireGitHubAppPrivateKey: () => "fake-private-key",

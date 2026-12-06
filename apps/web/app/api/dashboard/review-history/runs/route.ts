@@ -1,6 +1,8 @@
 import type { NextRequest } from "next/server";
-import { loadHistoryRuns } from "../../../../../src/server/review-history";
-import { historyResponse } from "../../../../../src/server/review-history-response";
+import {
+  loadHistoryRuns,
+  historyResponse,
+} from "../../../../../src/features/review-history/server";
 export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;

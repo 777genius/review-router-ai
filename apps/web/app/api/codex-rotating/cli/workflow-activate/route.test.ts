@@ -15,33 +15,45 @@ vi.mock("@reviewrouter/features-entitlements", () => ({
   PrismaEntitlementRepository: class {},
 }));
 
-vi.mock("../../../../../src/server/codex-rotating-workflow-activation", () => ({
-  activateConfirmedCodexNamespaceAfterWorkflowMerge: mocks.activate,
-}));
 vi.mock(
-  "../../../../../src/server/codex-rotating-writer-schema-policy-env",
+  "../../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-workflow-activation",
+  () => ({
+    activateConfirmedCodexNamespaceAfterWorkflowMerge: mocks.activate,
+  }),
+);
+vi.mock(
+  "../../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-writer-schema-policy-env",
   () => ({
     createCodexRotatingWriterSchemaPolicy: () => mocks.writerSchemaPolicy,
   }),
 );
-vi.mock("../../../../../src/server/dashboard-mutations", () => ({
-  createGitHubAppInstallationOctokit: mocks.createOctokit,
-}));
-vi.mock("../../../../../src/server/dashboard-rate-limits", () => ({
-  createDashboardRateLimitPolicy: () => ({
-    assertWorkflowActivationAllowed: mocks.assertRateLimit,
-  }),
-}));
 vi.mock(
-  "../../../../../src/server/github-cli-repository-authorization",
+  "../../../../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    createGitHubAppInstallationOctokit: mocks.createOctokit,
+  }),
+);
+vi.mock(
+  "../../../../../src/features/dashboard-mutations/adapters/server/dashboard-rate-limits",
+  () => ({
+    createDashboardRateLimitPolicy: () => ({
+      assertWorkflowActivationAllowed: mocks.assertRateLimit,
+    }),
+  }),
+);
+vi.mock(
+  "../../../../../src/features/workspace-access/adapters/server/github-cli-repository-authorization",
   () => ({ authorizeGitHubCliRepository: mocks.authorize }),
 );
-vi.mock("../../../../../src/server/prisma", () => ({
+vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({ repositoryConnection: { findFirst: mocks.findFirst } }),
 }));
-vi.mock("../../../../../src/server/workflow-public-api-url", () => ({
-  resolveWorkflowPublicApiUrl: () => "https://api.reviewrouter.test",
-}));
+vi.mock(
+  "../../../../../src/features/workflow-provisioning/adapters/server/workflow-public-api-url",
+  () => ({
+    resolveWorkflowPublicApiUrl: () => "https://api.reviewrouter.test",
+  }),
+);
 
 import { POST } from "./route";
 

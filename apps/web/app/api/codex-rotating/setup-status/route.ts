@@ -1,26 +1,3 @@
-import { readBoundedRequestJson } from "../../../../src/server/bounded-request-body";
-import { NextResponse } from "next/server";
-import {
-  codexRotatingSetupLedger,
-  codexRotatingSetupLedgerHttpError,
-} from "../../../../src/server/codex-rotating-setup-ledger";
+import { handleSetupStatusPost } from "../../../../src/features/codex-oauth-rotating/server";
 
-export async function POST(request: Request): Promise<NextResponse> {
-  try {
-    return NextResponse.json(
-      await codexRotatingSetupLedger.status(
-        await readBoundedRequestJson(request, 32_768),
-      ),
-      { headers: { "Cache-Control": "no-store" } },
-    );
-  } catch (error) {
-    const mapped = codexRotatingSetupLedgerHttpError(error);
-    return NextResponse.json(
-      { error: mapped.error },
-      {
-        status: mapped.status,
-        headers: { "Cache-Control": "no-store" },
-      },
-    );
-  }
-}
+export const POST = handleSetupStatusPost;

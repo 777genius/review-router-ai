@@ -73,18 +73,26 @@ vi.mock("@octokit/app", () => ({
     }
   },
 }));
-vi.mock("../../../../../src/auth/auth-env", () => ({
+vi.mock("../../../../../src/features/auth/application/auth-env", () => ({
   getAuthEnvironmentStatus: () => ({ configured: true, missing: [] }),
 }));
-vi.mock("../../../../../src/auth/auth-options", () => ({ authOptions: {} }));
-vi.mock("../../../../../src/server/github-user-repository-access", () => ({
-  updateRepositoryPermissionCacheFromLiveCheck: mocks.updatePermissionCache,
+vi.mock("../../../../../src/features/auth/application/auth-options", () => ({
+  authOptions: {},
 }));
-vi.mock("../../../../../src/server/github-user-authorization", () => ({
-  getValidGitHubUserAccessToken: vi.fn(),
-  readGitHubUserAuthorizationAuthority: () =>
-    Promise.resolve({ appSlug: "reviewrouter-test", revision: 0 }),
-}));
+vi.mock(
+  "../../../../../src/features/workspace-access/adapters/server/github-user-repository-access",
+  () => ({
+    updateRepositoryPermissionCacheFromLiveCheck: mocks.updatePermissionCache,
+  }),
+);
+vi.mock(
+  "../../../../../src/features/workspace-access/adapters/server/github-user-authorization",
+  () => ({
+    getValidGitHubUserAccessToken: vi.fn(),
+    readGitHubUserAuthorizationAuthority: () =>
+      Promise.resolve({ appSlug: "reviewrouter-test", revision: 0 }),
+  }),
+);
 
 const prisma = {
   centralAccountBinding: { findFirst: async () => null },
@@ -111,12 +119,15 @@ const prisma = {
   },
 };
 
-vi.mock("../../../../../src/server/prisma", () => ({
+vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => prisma,
 }));
-vi.mock("../../../../../src/server/codex-rotating-setup-recovery", () => ({
-  recoverAndIssueCodexRotatingSetup: mocks.recoverAndIssue,
-}));
+vi.mock(
+  "../../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-setup-recovery",
+  () => ({
+    recoverAndIssueCodexRotatingSetup: mocks.recoverAndIssue,
+  }),
+);
 vi.mock("@reviewrouter/features-provider-setup/composition", () => ({
   PrismaCodexRotatingSetupRecovery: class {
     inspectStatus = mocks.inspectStatus;

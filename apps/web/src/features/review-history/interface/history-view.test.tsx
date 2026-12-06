@@ -21,12 +21,12 @@ import {
   fetchHistoryRepositories,
   HistoryRequestError,
   historyScopeKey,
-} from "../adapters/history-api";
+} from "../adapters/outbound-http/history-api";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock("../adapters/history-api", async () => ({
-  ...(await vi.importActual<typeof import("../adapters/history-api")>(
-    "../adapters/history-api",
-  )),
+vi.mock("../adapters/outbound-http/history-api", async () => ({
+  ...(await vi.importActual<
+    typeof import("../adapters/outbound-http/history-api")
+  >("../adapters/outbound-http/history-api")),
   fetchHistoryList: vi.fn(),
   fetchHistoryRuns: vi.fn(),
   fetchHistoryRepositories: vi.fn(),

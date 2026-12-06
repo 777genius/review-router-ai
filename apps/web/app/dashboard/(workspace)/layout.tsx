@@ -1,1 +1,1 @@
-export { DashboardWorkspaceLayout as default } from "../dashboard-workspace-page";
+export { DashboardWorkspaceLayout as default } from "../../../src/composition/dashboard-workspace/dashboard-workspace-layout";

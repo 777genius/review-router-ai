@@ -3,7 +3,7 @@
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { hasH1Text } from "./lib/server-rendered-heading.ts";
-import { isGitHubAuthConfigured } from "../apps/web/src/auth/auth-env.ts";
+import { isGitHubAuthConfigured } from "../apps/web/src/features/auth/application/auth-env.ts";
 
 const repoCodexCommandFragment =
   "Copy and run the complete command generated there";

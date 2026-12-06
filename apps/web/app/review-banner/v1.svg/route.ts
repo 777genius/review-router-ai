@@ -1,4 +1,4 @@
-import { reviewBannerResponse } from "./banner";
+import { reviewBannerResponse } from "../../../src/features/repository/server";
 
 export const runtime = "nodejs";
 

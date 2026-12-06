@@ -5,14 +5,20 @@ const mocks = vi.hoisted(() => ({
   buildGitLabCodexSeedCommand: vi.fn(),
 }));
 
-vi.mock("../../../../../src/server/dashboard-mutations", () => ({
-  assertDashboardWorkspaceAdminAllowed:
-    mocks.assertDashboardWorkspaceAdminAllowed,
-}));
+vi.mock(
+  "../../../../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    assertDashboardWorkspaceAdminAllowed:
+      mocks.assertDashboardWorkspaceAdminAllowed,
+  }),
+);
 
-vi.mock("../../../../../src/server/gitlab-codex-seed-command", () => ({
-  buildGitLabCodexSeedCommand: mocks.buildGitLabCodexSeedCommand,
-}));
+vi.mock(
+  "../../../../../src/features/codex-oauth-rotating/adapters/server/gitlab-codex-seed-command",
+  () => ({
+    buildGitLabCodexSeedCommand: mocks.buildGitLabCodexSeedCommand,
+  }),
+);
 
 import { POST } from "./route";
 

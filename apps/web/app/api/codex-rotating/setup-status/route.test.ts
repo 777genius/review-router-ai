@@ -5,10 +5,13 @@ const mocks = vi.hoisted(() => ({
   mapError: vi.fn(() => ({ status: 400, error: "invalid_request" })),
 }));
 
-vi.mock("../../../../src/server/codex-rotating-setup-ledger", () => ({
-  codexRotatingSetupLedger: { status: mocks.status },
-  codexRotatingSetupLedgerHttpError: mocks.mapError,
-}));
+vi.mock(
+  "../../../../src/features/codex-oauth-rotating/adapters/server/codex-rotating-setup-ledger",
+  () => ({
+    codexRotatingSetupLedger: { status: mocks.status },
+    codexRotatingSetupLedgerHttpError: mocks.mapError,
+  }),
+);
 
 import * as route from "./route";
 

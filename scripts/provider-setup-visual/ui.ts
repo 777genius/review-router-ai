@@ -4,7 +4,7 @@
  * labels, so a copy change that breaks one fails loudly in both.
  */
 import type { Locator, Page } from "playwright-core";
-import { dashboardPath } from "../../apps/web/app/dashboard/dashboard-section.js";
+import { dashboardPath } from "../../apps/web/src/features/dashboard-navigation/application/dashboard-section.js";
 import {
   VISUAL_REPOSITORIES,
   VISUAL_WORKSPACES,

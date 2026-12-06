@@ -1,5 +1,8 @@
 import type { MetadataRoute } from "next";
-import { defaultSeoDescription, siteName } from "./seo";
+import {
+  defaultSeoDescription,
+  siteName,
+} from "../src/features/site-identity/public";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {

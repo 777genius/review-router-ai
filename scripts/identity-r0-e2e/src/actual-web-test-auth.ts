@@ -9,8 +9,8 @@ import {
   PrismaGitHubConnectionStore,
 } from "@reviewrouter/features-auth/github-connection";
 import { Issuer } from "openid-client";
-import { createCentralWebAuth } from "../../../apps/web/src/auth/central-composition.ts";
-import { getPrisma } from "../../../apps/web/src/server/prisma.ts";
+import { createCentralWebAuth } from "../../../apps/web/src/features/auth/application/central-composition.ts";
+import { getPrisma } from "../../../apps/web/src/platform/database/prisma.ts";
 import { createIdentitySessionAuthority } from "@reviewrouter/identity-integration/session";
 import { lifecycleWorkloadClientId } from "./lifecycle-wire.ts";
 import {

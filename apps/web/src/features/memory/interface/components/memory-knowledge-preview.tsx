@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryDashboardApi,
   type MemoryDashboardApi,
-} from "../../adapters/memory-dashboard-api";
+} from "../../adapters/outbound-http/memory-dashboard-api";
 import { memoryKnowledgePreviewData } from "./memory-knowledge-preview-data";
 export { memoryKnowledgePreviewData } from "./memory-knowledge-preview-data";
 import type { MemoryUnconfirmedChange } from "../../application/memory-knowledge-view";

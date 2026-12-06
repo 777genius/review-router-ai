@@ -16,7 +16,7 @@ import {
   historyHadDenialKey,
   historySeedKey,
   isHistoryAccessFailure,
-} from "../adapters/history-api";
+} from "../adapters/outbound-http/history-api";
 
 type Scope = {
   actorId: string;

@@ -11,7 +11,7 @@ import {
   isStatisticsScopeMismatch,
   statisticsIssuesKey,
   type IssueFilters,
-} from "../adapters/statistics-api";
+} from "../adapters/outbound-http/statistics-api";
 import {
   fullDayLabel,
   severityColors,

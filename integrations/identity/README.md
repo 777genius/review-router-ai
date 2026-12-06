@@ -54,7 +54,7 @@ age can shorten admission; the public SDK always enforces the original human pro
 The concrete Web composition is
 [`createActualWebTestAuth`](../../scripts/identity-r0-e2e/src/actual-web-test-auth.ts).
 It supplies this factory and the existing `PrismaCentralSessionStore` to
-[`createCentralWebAuth`](../../apps/web/src/auth/central-composition.ts), including
+[`createCentralWebAuth`](../../apps/web/src/features/auth/application/central-composition.ts), including
 the explicit optional adoption store, `dual-session-control` policy and direct
 GitHub OAuth adapter. Copy the composition shape, then supply HTTPS provider
 configuration and an approved deployment selection. Its loopback peers, `RR_R0_*`

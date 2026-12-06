@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { StatisticsDayCoverage } from "@reviewrouter/features-review-statistics";
-import { statisticsFixture } from "../statistics.test-fixtures";
+import { statisticsFixture } from "./statistics.test-fixtures";
 import {
   changeLabel,
   chartRows,
