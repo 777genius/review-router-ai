@@ -746,6 +746,44 @@ test.describe("Skills real Next UX resilience", () => {
       await first.dialog
         .getByRole("button", { name: "Back to assigned skills", exact: true })
         .click();
+      // Back can show cached rows while its Assigned read is still queued.
+      // Settle an uncached search before the other tab removes the binding,
+      // so this test preserves the old editor instead of reading its absence.
+      const [assignedRead] = await Promise.all([
+        page.waitForResponse(
+          (response) => {
+            const request = response.request();
+            const input = request.postData() ?? "";
+            return (
+              request.method() === "POST" &&
+              request.headers()["next-action"] !== undefined &&
+              input.includes('"method":"listAssignmentChoices"') &&
+              input.includes('"assignedOnly":true') &&
+              input.includes('"search":"skill 057"') &&
+              input.includes(repositoryId("122"))
+            );
+          },
+          { timeout: 30_000 },
+        ),
+        first.dialog
+          .getByRole("searchbox", { name: "Search skills", exact: true })
+          .fill("skill 057"),
+      ]);
+      expect(assignedRead.ok()).toBe(true);
+      // Next can apply the action result before its Flight stream closes.
+      // Prove the uncached query settled through its current rendered rows.
+      await expect(
+        first.dialog.getByRole("searchbox", {
+          name: "Search skills",
+          exact: true,
+        }),
+      ).toHaveValue("skill 057");
+      await expect(
+        first.dialog.getByRole("status").filter({
+          hasText: /^Loading assigned skills…$/u,
+        }),
+      ).toBeHidden();
+      await expect(first.row).toBeVisible();
       await first.row.getByText("File scope", { exact: true }).click();
       await expect(
         first.row.getByRole("textbox", { name: "Include paths", exact: true }),

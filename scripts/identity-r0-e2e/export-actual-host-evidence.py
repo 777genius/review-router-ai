@@ -68,11 +68,13 @@ MAX_CARRIER_BYTES_PER_SHARD = 1900000
 ARCHIVE_LIMIT = 75497472
 SOURCE_FILE_LIMIT = 8192
 EXPORTER_PATH = "scripts/identity-r0-e2e/export-actual-host-evidence.py"
-PRODUCER_REVISION = "94b7fa3db21c7ab87001ecfbc793f70d536747b1"
-PRODUCER_TREE = "cdbc0f4fb71b60709d4b7dbc4db1786b4fe16db8"
-PRODUCER_COUNT = 218
-GETTOK_REVISION = "fc6e7776331dfb071958668456aaf3aa6aebf3ff"
-GETTOK_TREE = "7f29dded283f989307e2d9420a3b62dc039c081c"
+PRODUCER_REVISION = "6727046d621e409317a2a488fbe29d32684840a3"
+PRODUCER_TREE = "4710175c01aaac278f88660d367fbb7e71d3ce89"
+PRODUCER_COUNT = 224
+IDENTITY_CONTRACTS_VERSION = "0.1.0"
+IDENTITY_CONTRACTS_INTEGRITY = "sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA=="
+GETTOK_REVISION = "3cf5b613627c5e5ee793dd2871d2bd559d656252"
+GETTOK_TREE = "33da63ee83bb8194315d8ba2f0ead73bc28f0bff"
 GETTOK_FILE_LIMIT = 12000
 DEADLINE = time.monotonic() + 180
 PHASE = "initialization"
@@ -504,6 +506,20 @@ def validate_diagnostics(files, manifest):
          and result.get("identityCommit") in {None, PRODUCER_REVISION}, "result-source-binding")
     need(type(result.get("fullSourceCustody")) is bool
          and type(result.get("databaseDisposal")) is bool, "result-custody-booleans")
+    if REPOSITORY == "777genius/review-router-ai" and OWNER_OUTCOME == "success":
+        registry_package = result.get("identityContractsResolution")
+        need(registry_package == {
+            "source": "npm-registry-published-archive",
+            "version": IDENTITY_CONTRACTS_VERSION,
+            "integrity": IDENTITY_CONTRACTS_INTEGRITY,
+        }, "identity-registry-integrity-binding")
+        worker = result.get("workerComposition")
+        need(isinstance(worker, dict)
+             and worker.get("path") == "apps/worker/dist/worker-identity-production.js"
+             and type(worker.get("bytes")) is int and worker["bytes"] > 0
+             and isinstance(worker.get("sha256"), str)
+             and re.fullmatch(r"[a-f0-9]{64}", worker["sha256"]) is not None,
+             "compiled-worker-composition-evidence")
     scope = os.environ.get("RR_EXPORT_ACTUAL_HOST_SCOPE", "identity")
     need(scope == "identity"
          and result.get("actualHostScope") == scope, "actual-host-scope-binding")
