@@ -803,12 +803,20 @@ verified completion is recorded and does not prove that the target build is
 absent or present. If the target build is already installed, verify it and do
 not redeploy. If it is not installed, deploy the reviewed server build coherently
 to API/worker owners of authorization, execution finalization and publication,
-and to Web for Skills-readiness diagnostics. Follow the canonical
-[Hetzner release steps](../../deploy/hetzner/README.md#steps-in-order): its normal
+and to Web for Skills-readiness diagnostics. For production on Hetzner, follow
+[the production release steps](../../deploy/hetzner/README.md#steps-in-order): its normal
 cohort is Web, API, worker and Skills scan, and its verification checks all four
 roles at the requested revision. API/worker-only is not a selector supported by
 that release CLI. Use the existing procedure rather than a task-specific deploy
 command.
+
+Before a staging rollout, record its authorized host, database/configuration,
+readiness URL and applicable release procedure under the existing
+[environment separation](../operations/07-environments-and-release-management.md#environments).
+The linked Hetzner helper defaults `RR_HOST` and `RR_API_READY` to production
+and uses production-specific paths/database settings; changing only `RR_HOST`
+does not establish a staging procedure. Use the procedure for the recorded
+staging target, and retain `pending` until its prerequisites and checks pass.
 
 No migration is introduced by this task. Reconcile all other applicable task
 records and migration prerequisites between the actual installed baseline and
@@ -827,9 +835,10 @@ from physical Native custody. Complete the existing
 and record the actual revision/image, environment, timestamp and durable results
 before changing either environment status.
 
-If regressions appear, use the canonical
-[Hetzner rollback](../../deploy/hetzner/README.md#rollback) to the previous compatible
-cohort with existing drain/recovery and configuration custody. Apply the existing
+If regressions appear on Hetzner production, use the canonical
+[production rollback](../../deploy/hetzner/README.md#rollback) to the previous
+compatible cohort with existing drain/recovery and configuration custody.
+For staging, use the rollback procedure for its explicitly recorded target. Apply the existing
 [API rollback protocol preflight](../operations/07-environments-and-release-management.md#api-rollback-protocol-preflight)
 before replacing API. This task has no schema rollback; the normal release path
 does not undo database migrations. Retain durable work, unresolved capabilities

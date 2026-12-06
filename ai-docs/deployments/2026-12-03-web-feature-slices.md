@@ -2,7 +2,7 @@
 
 - Task ID: `2026-12-03-web-feature-slices`.
 - Goal: deliver the reorganized Web application while preserving routes, authorization, server actions, visible behavior and existing data.
-- Affected target: Web; the ordinary Hetzner release still uses its coordinated Web/API/worker/Skills-scan cohort.
+- Affected target: Web; the ordinary Hetzner production release still uses its coordinated Web/API/worker/Skills-scan cohort.
 - Implementation: [PR #1055](https://github.com/777genius/review-router-ai/pull/1055) is open and unmerged at this checkpoint. It is not part of inspected main `2361e8cc5eb5a3906c972b3eb64f127d5f44022e`.
 - Inspected candidate: `476d077a30e5d4fb3014d90f50695b885e780e42`. This identifies the source inspected for this handoff, not a qualified or selected release.
 - Dependencies: completion of the owning refactor's qualification and review, its required owner merge approval, and the ordinary release prerequisites for the eventual merged source.
@@ -45,9 +45,15 @@ and the selected release retain their own migrations and prerequisites.
    configuration under the [release process](../operations/07-environments-and-release-management.md).
    Carry forward the relevant Identity and relay/recovery behavior when selecting
    the combined build; a frontend source move does not remove those requirements.
-2. Use the existing [Hetzner release steps](../../deploy/hetzner/README.md#steps-in-order),
+2. For production on Hetzner, use the [production release steps](../../deploy/hetzner/README.md#steps-in-order),
    including the ordinary backup and applicable migrations before the coordinated
-   swap. Install the built Web artifact with its matching dependency graph; do
+   swap. Before staging, record its authorized host, database/configuration,
+   readiness URL and applicable procedure under the existing
+   [environment separation](../operations/07-environments-and-release-management.md#environments).
+   The linked helper defaults `RR_HOST` and `RR_API_READY` to production and uses
+   production-specific paths/database settings; changing only `RR_HOST` does not
+   establish a staging procedure. Keep staging pending until those prerequisites
+   and its checks pass. Install the built Web artifact with its matching dependency graph; do
    not mix source files or assets from old and new layouts. The normal release
    command verifies all four roles at the requested revision.
 3. Complete the existing [post-release verification](../operations/07-environments-and-release-management.md#post-release-verification)
@@ -63,8 +69,9 @@ and the selected release retain their own migrations and prerequisites.
 
 Inspect the installed revision, migration state and any partial rollout before
 resuming; do not repeat a completed rollout solely to fill an evidence gap.
-Use the canonical [Hetzner rollback](../../deploy/hetzner/README.md#rollback) and
-its saved configuration/container custody to restore a compatible cohort. Any
+On Hetzner production, use the [production rollback](../../deploy/hetzner/README.md#rollback)
+and its saved configuration/container custody to restore a compatible cohort.
+For staging, use the rollback procedure for its explicitly recorded target. Any
 API replacement still follows the existing
 [rollback protocol preflight](../operations/07-environments-and-release-management.md#api-rollback-protocol-preflight).
 This refactor introduces no schema rollback. Preserve all durable application
