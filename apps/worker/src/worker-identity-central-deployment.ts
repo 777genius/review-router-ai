@@ -1,12 +1,11 @@
-import type { WorkerIdentityConstruction } from "./worker-identity-deployment";
-import { createProductionWorkerIdentityLifecycle } from "./worker-identity-deployment";
+import { createProductionWorkerIdentityLifecycle } from "./worker-identity-production";
 
 /**
  * Select only in an operator-approved deployment revision after R6
  * qualification.
  */
 export function createWorkerIdentityLifecycle(
-  input: WorkerIdentityConstruction,
+  input: Parameters<typeof createProductionWorkerIdentityLifecycle>[0],
 ) {
   return createProductionWorkerIdentityLifecycle(input);
 }
