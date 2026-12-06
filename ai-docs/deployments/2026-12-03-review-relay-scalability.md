@@ -2,34 +2,71 @@
 
 - Task ID: `2026-12-03-review-relay-scalability`.
 - Goal: expose shared-relay pressure and preserve review completion through proven transaction rollbacks while keeping original identities and effect boundaries.
-- Affected deployment targets: API and worker; the disposable laboratory tools are not production activation steps.
+- Affected deployment targets: API and worker for relay/recovery changes, plus Web for bounded Skills-readiness diagnostics; the disposable laboratory tools are not production activation steps.
 - Historical tooling reference: `31e1d27409d006db76ff0bbf78514bb807a739b1`; the later publication correction has a separate source boundary in [PR #1056](https://github.com/777genius/review-router-ai/pull/1056).
 - Dependencies: ordinary coordinated server release through the existing release process; no new migration or Action activation.
-- Qualification snapshot: `2026-12-04`; this is evidence time, not a release or deployment receipt.
+- Implementation: PR #1056 merged as `83a5f96f2b81b4f0e5d6c217a8711ff6d0ef1b50`; the E2E-only follow-up #1061 merged as `bc60ce4a51bc80ecf8a9aef694b935ccb4b9a529`.
+- Last updated / qualification snapshot: `2026-12-06`; this is evidence time, not a release or deployment receipt.
 
 ## Environment status
 
-| Environment | Status    | Actual deployed version / image | Last verified | Next step                                                                              |
-| ----------- | --------- | ------------------------------- | ------------- | -------------------------------------------------------------------------------------- |
-| Staging     | `pending` | Not verified for this task      | Not verified  | Select an authorized release, retaining the laboratory qualification limits below.     |
-| Production  | `pending` | Not verified for this task      | Not verified  | Reconcile the actual fleet and complete the authorized coordinated API/worker rollout. |
+| Environment | Status    | Actual deployed version / image | Last verified | Next step                                                                                  |
+| ----------- | --------- | ------------------------------- | ------------- | ------------------------------------------------------------------------------------------ |
+| Staging     | `pending` | Not verified for this task      | Not verified  | Select an authorized release, retaining the laboratory qualification limits below.         |
+| Production  | `pending` | Not verified for this task      | Not verified  | Reconcile the actual fleet and complete the authorized coordinated API/worker/Web rollout. |
 
 No deployment was performed in this task. `pending` does not assert that an environment is absent or describe its unrelated currently installed version.
 
-Stage A is implemented in [PR #1056](https://github.com/777genius/review-router-ai/pull/1056).
-The completed workload on `c756eb40eba3516a5b25db93b50c1c8c3488900b` passes
-all 19 selected matrix assertions, the strict 64/64 baseline, a 463/463 real hour
-and 170/170 overload/recovery. It combines main `ee68af14`, direct owned-worker
-launch and an isolated, preflighted SQL observer. Nine diagnostic burst cohorts
-remain incomplete: 225 originals are unknown and one has a known partial outcome.
-Those outcomes remain outside complete-cohort throughput/resource-cost qualification.
+Stage A and its bounded E2E follow-up are merged and accepted with recorded limits.
+The final workload on `f545b2560604d60322c40ac29e2b417b7734a65e` passes all 19
+selected matrix assertions, strict64/64, a 466/466 real hour and 170/170
+overload/recovery. Nine diagnostic burst cohorts remain incomplete; across all
+15 bursts, 357 originals comprise 139 completed, 216 unknown and two
+`failed_known` outcomes. These are not complete-cohort capacity passes.
 The plan's step 5 closes A with explicit passed and unpassed criteria; both the
 causal trigger for B and evidence that B is unnecessary remain unestablished.
-The latest results qualify a finite laboratory workload, not production capacity,
-App-first queue/fairness or a measured maximum sustainable rate. Historical
-negative results retain their exact bytes and original source identities.
-Staging and production remain pending; PR #1056 records subsequent final-head
-checks, merge and checks on the actual merged main commit.
+Production capacity, App-first queue/fairness and maximum sustainable rate remain
+unqualified. The completed c756 series below is a historical checkpoint, with
+its original results preserved separately from final-source evidence.
+
+## Final implementation and qualification (2026-12-06)
+
+The verified main snapshot is
+[`2361e8cc5eb5a3906c972b3eb64f127d5f44022e`](https://github.com/777genius/review-router-ai/commit/2361e8cc5eb5a3906c972b3eb64f127d5f44022e).
+This records source readiness, not a selected release or an installed image.
+
+| Change                                                                                                   | Verified delivery                                                                                                | Deployment consequence                                                                                         |
+| -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| [#1056: relay diagnostics and bounded recovery](https://github.com/777genius/review-router-ai/pull/1056) | Merged as `83a5f96f2b81b4f0e5d6c217a8711ff6d0ef1b50`; final PR source `f545b2560604d60322c40ac29e2b417b7734a65e` | Ordinary coordinated API/worker/Web code rollout; no task-specific migration or Action activation.             |
+| [#1061: Identity joint-worker launch](https://github.com/777genius/review-router-ai/pull/1061)           | Merged as `bc60ce4a51bc80ecf8a9aef694b935ccb4b9a529`                                                             | E2E fixture and its README only. Production worker entrypoints are unchanged; no separate environment rollout. |
+| [#1060: progress-comment investigation](https://github.com/777genius/review-router-ai/pull/1060)         | Merged as `2361e8cc5eb5a3906c972b3eb64f127d5f44022e`                                                             | Investigation document only; no runtime rollout or claim that the investigated product behavior is fixed.      |
+
+| Evidence                                                                                                      | Physical source and accepted result                                                                                                                                         | Boundary                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Final capacity workflow 47544663416](https://github.com/777genius/review-router-ai/actions/runs/47544663416) | `f545b256`; 19/19 assertions, strict64/64, 466/466 measured originals plus eight warm-up originals over a real hour, 170/170 overload/recovery plus eight warm-up originals | Finite laboratory qualification; nine large-burst cohorts incomplete, 216 unknown and two known failures retained.                                                            |
+| [Post-fix CI 47591310818](https://github.com/777genius/review-router-ai/actions/runs/47591310818)             | `bc60ce4a`; SUCCESS, 15/15 latest jobs, attempt 2                                                                                                                           | Thirteen physical jobs from attempt 1 and two from attempt 2. The original bootstrap failure and dependent failed gate remain historical failures.                            |
+| [Identity 47591310807](https://github.com/777genius/review-router-ai/actions/runs/47591310807)                | `bc60ce4a`; SUCCESS, 10/10 jobs and all eight exporters; 30 actual-host cases / 95 phases and six joint cases for each of native, GitHub and Google                         | Strict worker cleanup passes after #1061. The earlier exit-143 failure remains recorded; no live-provider acceptance or unexported successful numeric exit/signal is claimed. |
+| [Main CI 47628966154](https://github.com/777genius/review-router-ai/actions/runs/47628966154)                 | `2361e8cc`; SUCCESS, all 15 jobs in physical attempt 1, including both installer platforms                                                                                  | Terminal workflow metadata updated on 2026-12-06 at 13:56:10 UTC. This is fresh CI on that main snapshot, not fresh Identity/capacity execution or deployment evidence.       |
+
+The final capacity artifact is
+[`15947293101`](https://github.com/777genius/review-router-ai/actions/runs/47544663416/artifacts/15947293101):
+780,308 bytes, SHA256
+`628ad6446ef1e6702279f0b8031a6605b2a784264ec010719d30d229fafbb2e0`.
+Strict64 calibrates μ = 9.694764216 reviews/min; it does not establish a maximum.
+The real-hour first-model-to-publication p95 is 15.425879 s. Overload completes
+97 + 73 measured originals; backlog 5 drains in 14.644759 s. Physical drain does
+not convert unknown effects or partial outcomes into successful reviews.
+
+The final scoped acceptance is `PASS_WITH_RECORDED_LIMITS`. Seven other owner
+workflows retain their successful executions on `83a5f96f`; the unchanged-input
+comparison covers 82 files and 27 owned subtrees through the E2E-only fix.
+The only subsequent change from `bc60ce4a` to `2361e8cc` is the investigation
+document. The source comparisons and complete workflow/evidence links are in
+the final-state block of PR #1056; original executions keep their original SHAs.
+Neither this documentation refresh nor the successful CI qualifies a different
+runtime source, production provider capacity, native conversation release or
+physical Memory forget. Reconcile the actual release candidate and existing
+release gates before rollout.
 
 ## Implemented scope
 
@@ -56,7 +93,13 @@ reconciles the same durable operation/attempt and absolute deadlines, including 
 lost response after a committed begin; it does not infer that the prior SQL rolled
 back or authorize a duplicate SCM mutation.
 
-Deployment affects API and worker owners of those paths. It adds no schema, durable
+Deployment affects API and worker owners of those paths. The same PR also changes
+[`apps/web/src/server/repository-skills-readiness.ts`](https://github.com/777genius/review-router-ai/blob/83a5f96f2b81b4f0e5d6c217a8711ff6d0ef1b50/apps/web/src/server/repository-skills-readiness.ts):
+Web emits bounded `repository_skills_readiness_unavailable` diagnostics with
+stage/error classification. Its advisory `unknown` fallback is preserved, and a
+logging failure does not change the response. Include Web to deliver that change.
+
+This task adds no schema, durable
 scheduler/state, admission queue, public HTTP endpoint or Action ABI. Relay limits
 remain 16 sessions / 6 requests. Compiled Action stays at
 `a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3`, bundle SHA256
@@ -73,9 +116,9 @@ and its capacity/smoke jobs finished successfully on attempt 1. Capacity raw
 timestamps span **15:24:49.152–17:16:57.365 UTC on 4 December 2026**. The capacity
 runner uses `node-direct`; the separate 50 ms functional smoke uses Vitest.
 
-Later runtime changes in PR #1056 require their own source-bound qualification.
-The c756 results below remain historical evidence and do not qualify the current
-PR head. Current-head CI, merge and actual-main verification are tracked in the PR.
+The c756 results below remain historical evidence and do not qualify the later
+final PR source. Final-source qualification, merge and actual-main verification
+are recorded separately in [the 2026-12-06 snapshot](#final-implementation-and-qualification-2026-12-06).
 
 All 26 raw capacity JSON files were checked against the original artifact ZIP
 (777,698 bytes, SHA256 `b69053fa1f33dca340a1e0e6f968fcbd117671500ab680077287c984b18c7b12`).
@@ -759,20 +802,38 @@ environment's actual installed build and rollout state; `pending` means no
 verified completion is recorded and does not prove that the target build is
 absent or present. If the target build is already installed, verify it and do
 not redeploy. If it is not installed, deploy the reviewed server build coherently
-to API and worker owners that perform authorization and execution finalization.
-Preserve existing schema, admission settings, relay limits, Action pin and transport
-contracts. Disposable database repair and load fixtures are laboratory tooling,
-not production migrations/configuration. This handoff does not itself authorize deployment.
+to API/worker owners of authorization, execution finalization and publication,
+and to Web for Skills-readiness diagnostics. Follow the canonical
+[Hetzner release steps](../../deploy/hetzner/README.md#steps-in-order): its normal
+cohort is Web, API, worker and Skills scan, and its verification checks all four
+roles at the requested revision. API/worker-only is not a selector supported by
+that release CLI. Use the existing procedure rather than a task-specific deploy
+command.
+
+No migration is introduced by this task. Reconcile all other applicable task
+records and migration prerequisites between the actual installed baseline and
+the selected release; that ordinary release check is still required. Preserve
+admission settings, relay limits, Action pin and transport contracts. Disposable
+database repair and load fixtures are laboratory tooling, not production
+migrations/configuration. This handoff does not itself authorize deployment.
 
 Use the existing controlled App-first canary and normal publication/cleanup checks.
 Observe bounded retry/fence outcomes, worker progress and relay occupancy/refusal/
-cleanup snapshots. Confirm that rolled-back retries preserve one original
+cleanup snapshots, and verify the Web Skills response retains its normal/fallback
+behavior. Confirm that rolled-back retries preserve one original
 identity and unknown model effects remain unknown. HTTP close ACK is distinct
-from physical Native custody.
+from physical Native custody. Complete the existing
+[post-release verification](../operations/07-environments-and-release-management.md#post-release-verification)
+and record the actual revision/image, environment, timestamp and durable results
+before changing either environment status.
 
-If regressions appear, use the normal release rollback to the previous compatible
-API/worker build with existing drain/recovery. There is no schema rollback in this
-change. Retain durable work, unresolved capabilities and unknown effects; rollback
+If regressions appear, use the canonical
+[Hetzner rollback](../../deploy/hetzner/README.md#rollback) to the previous compatible
+cohort with existing drain/recovery and configuration custody. Apply the existing
+[API rollback protocol preflight](../operations/07-environments-and-release-management.md#api-rollback-protocol-preflight)
+before replacing API. This task has no schema rollback; the normal release path
+does not undo database migrations. Retain durable work, unresolved capabilities
+and unknown effects; rollback
 must not discard retained sessions or replay paid work to make a check pass.
 
 ## Related records

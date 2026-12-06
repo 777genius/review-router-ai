@@ -12,24 +12,23 @@ Task files add feature-specific instructions and actual environment evidence.
 They do not grant deployment permission or replace existing operational runbooks.
 
 [Shared review relay capacity qualification](2026-12-03-review-relay-scalability.md)
-tracks [PR #1056](https://github.com/777genius/review-router-ai/pull/1056): bounded
-relay diagnostics, narrow SQL-abort transaction retries, publication begin recovery,
-and a shared compiled-Action / PostgreSQL workload. Completed source c756eb4
-integrates main ee68af14, direct owned-worker launch and a separate preflighted
-SQL observer connection. Its **19/19 matrix assertions PASS**, including strict64/64,
-the 463/463 real hour and 170/170 overload/recovery. The old burst64 worker failures
-did not recur in this series. Nine diagnostic burst cohorts remain incomplete:
-225 originals are unknown and one ordinary32 original has a known partial outcome.
-Main CI, both required gates, 447 hosted regressions plus two smoke cases and four
-joined Gateway/Native custody executions passed. All 30 Identity actual-host
-cases, 95 phases, strict cleanup and all eight evidence exporters passed. All nine
-owning workflows on c756 attempt 1 are terminal SUCCESS. Stage A closes with explicit passed/unpassed criteria;
-both B's causal trigger and its lack of necessity remain unestablished. Historical
-reports and negative evidence are preserved. Later runtime changes require fresh
-qualification for the final PR source; c756 does not qualify the current head.
-App-first queue/fairness, maximum
-sustainable rate and production provider capacity are unqualified. API/worker
-staging and production rollout remain pending.
+tracks merged [PR #1056](https://github.com/777genius/review-router-ai/pull/1056)
+(`83a5f96f`) and the merged E2E-only worker-launch correction
+[#1061](https://github.com/777genius/review-router-ai/pull/1061) (`bc60ce4a`).
+The [2026-12-06 final snapshot](2026-12-03-review-relay-scalability.md#final-implementation-and-qualification-2026-12-06)
+records final-source `f545b256` capacity: **19/19 matrix assertions**, strict64/64,
+466/466 real hour and 170/170 overload/recovery. Nine large-burst cohorts remain
+incomplete; across all 15 bursts, 216 originals are unknown and two are
+`failed_known`. CI on `bc60ce4a` passed 15/15 latest jobs; Identity passed all
+10 jobs, including eight exporters and strict joint-worker cleanup. Fresh CI on
+the subsequent documentation-only main `2361e8cc` passed all 15 jobs in attempt 1.
+Original executions keep their own source identities; c756 and earlier evidence
+remain historical. Stage A closes with recorded limits; Stage B's causal trigger
+and lack of necessity, App-first queue/fairness, maximum sustainable rate and
+production provider capacity remain unestablished. Ordinary **API/worker/Web**
+rollout remains pending in staging and production. #1061 and the investigation-only
+[#1060](https://github.com/777genius/review-router-ai/pull/1060) need no separate
+production deployment.
 
 Shared Identity: [explicit adoption of an existing ReviewRouter owner](2026-12-04-shared-identity-adoption.md)
 tracks PR #1057, additive migration `000174`, optional adapter source, compatible
