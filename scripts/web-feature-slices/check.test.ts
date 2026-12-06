@@ -427,6 +427,33 @@ describe("web feature-slice checker", () => {
     ]);
   });
 
+  it("rejects a missing declared target in strict mode even when the source exists", () => {
+    const path = "src/features/alpha/application/format-alpha.ts";
+    const root = fixture({
+      extraEntries: {
+        [path]: {
+          feature: "alpha",
+          sub: null,
+          kind: "module",
+          target: "src/features/alpha/application/missing.ts",
+        },
+      },
+    });
+
+    expect(run(root, "transition").ok).toBe(true);
+    expect(run(root, "ratchet", { writeBaseline: true }).ok).toBe(true);
+
+    const strict = run(root, "strict");
+    expect(strict.ok).toBe(false);
+    expect(rulesOf(strict)).toEqual(["feature-map-stale"]);
+    expect(strict.invariants).toEqual([
+      expect.objectContaining({
+        rule: "feature-map-stale",
+        path: `${web}/${path}`,
+      }),
+    ]);
+  });
+
   it("rejects a declared edge against the feature-map order", () => {
     const report = run(
       fixture({

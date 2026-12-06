@@ -83,7 +83,7 @@ export function runWebFeatureSlicesCheck(
   const invariants = sortDiagnostics([
     ...kernelConformance(),
     ...validateProfile(profile, map),
-    ...checkFeatureMap(graph, profile, map, layout),
+    ...checkFeatureMap(graph, profile, map, layout, mode),
     ...checkUseServer(
       graph,
       repoRoot,

@@ -4,7 +4,7 @@ import type { WebDiagnostic } from "./diagnostics.ts";
 import { placeOf, scopeOf } from "./layout.ts";
 import type { LayoutContext } from "./layout.ts";
 import { readJson } from "./profile.ts";
-import type { FeatureMap, WebProfile } from "./profile.ts";
+import type { EnforcementMode, FeatureMap, WebProfile } from "./profile.ts";
 import type { SourceGraph } from "./source-graph.ts";
 
 const invariant = (
@@ -27,12 +27,14 @@ const invariant = (
  * (not moved yet) or the target of one (moved); a moved file whose source
  * still exists, an entry pointing at nothing, an owner that disagrees with
  * the target path, and two entries with one target all fail.
+ * Strict mode additionally requires every declared non-null target to exist.
  */
 export function checkFeatureMap(
   graph: SourceGraph,
   profile: WebProfile,
   map: FeatureMap,
   context: LayoutContext,
+  mode: EnforcementMode,
 ): WebDiagnostic[] {
   const moduleRoot = profile.module.root;
   const local = (path: string): string => path.slice(moduleRoot.length + 1);
@@ -83,6 +85,14 @@ export function checkFeatureMap(
         invariant(
           "feature-map-stale",
           `entry ${key} -> ${String(target)} names no existing file; update or remove it`,
+        ),
+      );
+    else if (mode === "strict" && target !== null && !targetExists)
+      diagnostics.push(
+        invariant(
+          "feature-map-stale",
+          `entry ${key} -> ${target} has no existing target in strict mode; update or complete the move`,
+          full(key),
         ),
       );
     if (target !== null && target !== key && keyExists && targetExists)
