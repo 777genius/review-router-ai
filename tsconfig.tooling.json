@@ -22,6 +22,7 @@
     "scripts/check-unified-ocr-results.ts",
     "scripts/check-unified-ocr-results.test.ts",
     "scripts/review-action-v2-production-e2e/**/*.ts",
+    "scripts/review-relay-scalability/**/*.ts",
     "scripts/review-history-tooling/**/*.ts",
     "scripts/activate-review-history.ts",
     "scripts/context-tools-e2e/**/*.ts",

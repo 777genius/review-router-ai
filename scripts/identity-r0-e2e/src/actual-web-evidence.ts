@@ -10,6 +10,10 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
+import {
+  ownedProcessStopFacts,
+  type OwnedProcessStopFacts,
+} from "./process.ts";
 
 const ownedFiles = [
   "actual-web-native.ts",
@@ -191,6 +195,7 @@ export function assertServerNetworkQuiet(path: string): void {
 interface FailureDetail {
   readonly errorClass: string;
   readonly code?: string;
+  readonly processStop?: OwnedProcessStopFacts;
   readonly frames?: readonly { file: string; line: number; column: number }[];
   readonly causes?: readonly FailureDetail[];
   readonly causesTruncated?: true;
@@ -256,7 +261,7 @@ function failureFrames(error: Error) {
   return frames;
 }
 
-/** Fixed codes and owned source locations only; never messages, pipes or URLs. */
+/** Fixed codes, owned locations and stop facts; never messages, pipes or URLs. */
 export function actualWebFailure(stage: string, error: unknown) {
   assert.match(stage, /^[a-zA-Z0-9-]{1,80}$/u);
   const seen = new Set<Error>();
@@ -276,6 +281,7 @@ export function actualWebFailure(stage: string, error: unknown) {
       ? value.name
       : "Error";
     const code = failureCodes.get(value.message);
+    const processStop = ownedProcessStopFacts(value);
     const frames = failureFrames(value);
     const candidates: unknown[] = [];
     if (value.cause !== undefined) candidates.push(value.cause);
@@ -292,6 +298,7 @@ export function actualWebFailure(stage: string, error: unknown) {
     return {
       errorClass,
       ...(code === undefined ? {} : { code }),
+      ...(processStop === undefined ? {} : { processStop }),
       ...(frames.length ? { frames } : {}),
       ...(causes.length ? { causes } : {}),
       ...(truncated ? { causesTruncated: true as const } : {}),

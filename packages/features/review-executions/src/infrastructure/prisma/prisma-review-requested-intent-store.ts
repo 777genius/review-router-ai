@@ -61,7 +61,9 @@ import {
 import type { ReviewExecutionScope } from "../../domain/review-execution";
 import {
   databaseRelativeDate,
+  isRetryableTransactionConflictError,
   isTransactionConflictError,
+  isUniqueConstraintError,
 } from "./prisma-review-execution-utils";
 import {
   admissionStateToPrisma,
@@ -435,7 +437,7 @@ export class PrismaReviewRequestedIntentStore
       } catch (error) {
         if (
           !(error instanceof ConcurrentIntentMutationError) &&
-          !isConcurrencyError(error)
+          !isRetryableIntentTransactionConflict(error)
         ) {
           throw error;
         }
@@ -532,7 +534,7 @@ export class PrismaReviewRequestedIntentStore
           { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
         );
       } catch (error) {
-        if (!isConcurrencyError(error)) {
+        if (!isRetryableIntentTransactionConflict(error)) {
           throw error;
         }
         lastConcurrencyError = error;
@@ -889,26 +891,111 @@ export class PrismaReviewRequestedIntentStore
   }
 
   async linkAdmission(command: LinkReviewRequestedAdmissionCommand) {
-    // A capture gate may invalidate this Serializable snapshot. Retrying the local
-    // transaction is safe: the losing source update and outbox writes roll back.
+    // Retry only a failed local CAS or a transaction with proven rollback.
+    // Ambiguous P2028 outcomes are reconciled below and never replay this write.
     for (
       let attempt = 0;
       attempt < registrationTransactionMaxAttempts;
       attempt += 1
     ) {
-      const result = await this.transitionIntent(
-        command.requestId,
-        async (transaction, intent) =>
-          decideReviewRequestedAdmissionLink({
+      let result: {
+        readonly status: ReviewRequestedTransitionStatus;
+        readonly intent?: ReviewRequestedIntent | undefined;
+      };
+      try {
+        result = await this.transitionIntent(
+          command.requestId,
+          async (transaction, intent) =>
+            decideReviewRequestedAdmissionLink({
+              intent,
+              sourceRunId: command.sourceRunId,
+              sourceRunAttempt: command.sourceRunAttempt,
+              authorizationId: command.authorizationId,
+              executionId: command.executionId,
+              revision: command.revision,
+              now: await databaseNow(transaction),
+            }),
+          { strictRollbackConflictMapping: true },
+        );
+      } catch (error) {
+        // P2028 does not prove rollback. Reconcile under the intent row lock;
+        // never repeat this write after an ambiguous transaction outcome.
+        if (
+          !(
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === "P2028"
+          )
+        )
+          throw error;
+        let record;
+        let recoveryNow = command.now;
+        for (
+          let readAttempt = 0;
+          readAttempt < registrationTransactionMaxAttempts;
+          readAttempt += 1
+        ) {
+          try {
+            const reconciliation = await this.prisma.$transaction(
+              async (transaction) => {
+                // Wait for any still-running writer on this intent to commit or
+                // roll back before trusting the readback. A plain MVCC read could
+                // observe the old row while the P2028 transaction is unresolved.
+                await lockIntent(transaction, command.requestId);
+                const now = await databaseNow(transaction);
+                return {
+                  record: await transaction.reviewRequestedIntent.findUnique({
+                    where: { requestId: command.requestId },
+                  }),
+                  now,
+                };
+              },
+              {
+                isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+              },
+            );
+            record = reconciliation.record;
+            recoveryNow = reconciliation.now;
+            break;
+          } catch (readError) {
+            // Retry only a transient readback P2028. Never replay the admission
+            // link write, and preserve its original ambiguous outcome if the
+            // locked read cannot establish the committed state.
+            if (
+              !(
+                readError instanceof Prisma.PrismaClientKnownRequestError &&
+                readError.code === "P2028"
+              ) ||
+              readAttempt + 1 === registrationTransactionMaxAttempts
+            ) {
+              throw error;
+            }
+          }
+        }
+        if (record !== null && record !== undefined) {
+          const intent = intentToDomain(record);
+          const recovered = decideReviewRequestedAdmissionLink({
             intent,
             sourceRunId: command.sourceRunId,
             sourceRunAttempt: command.sourceRunAttempt,
             authorizationId: command.authorizationId,
             executionId: command.executionId,
             revision: command.revision,
-            now: await databaseNow(transaction),
-          }),
-      );
+            now: recoveryNow,
+          });
+          if (
+            recovered.status ===
+              ReviewRequestedTransitionDecisionStatus.Restored &&
+            recovered.intent.admission.state ===
+              ReviewRequestAdmissionState.Admitted
+          ) {
+            return {
+              status: ReviewRequestedTransitionStatus.Restored,
+              intent: recovered.intent,
+            };
+          }
+        }
+        throw error;
+      }
       if (result.status !== ReviewRequestedTransitionStatus.StaleClaim)
         return result;
     }
@@ -1232,7 +1319,10 @@ export class PrismaReviewRequestedIntentStore
       transaction: Transaction,
       intent: ReviewRequestedIntent,
     ) => Promise<ReturnType<typeof decideReviewRequestedDispatch>>,
-    options?: { readonly retryRolledBackDispatchTransaction: boolean },
+    options?: {
+      readonly retryRolledBackDispatchTransaction?: boolean;
+      readonly strictRollbackConflictMapping?: boolean;
+    },
   ) {
     for (let attempt = 1; attempt <= 3; attempt += 1) {
       try {
@@ -1281,6 +1371,15 @@ export class PrismaReviewRequestedIntentStore
           if (isRetryableRecordDispatchConflict(error) && attempt < 3) {
             await pauseBeforeDispatchTransactionRetry();
             continue;
+          }
+          throw error;
+        }
+        if (options?.strictRollbackConflictMapping) {
+          if (
+            error instanceof ConcurrentIntentMutationError ||
+            isRetryableIntentTransactionConflict(error)
+          ) {
+            return { status: ReviewRequestedTransitionStatus.StaleClaim };
           }
           throw error;
         }
@@ -1488,45 +1587,14 @@ function isConcurrencyError(error: unknown): boolean {
   );
 }
 
+function isRetryableIntentTransactionConflict(error: unknown): boolean {
+  return (
+    isUniqueConstraintError(error) || isRetryableTransactionConflictError(error)
+  );
+}
+
 function isRetryableRecordDispatchConflict(error: unknown): boolean {
-  if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    if (error.code === "P2034") return true;
-    if (error.code !== "P2010") return false;
-    const meta = error.meta;
-    const adapterError = meta?.driverAdapterError;
-    const cause =
-      typeof adapterError === "object" &&
-      adapterError !== null &&
-      "cause" in adapterError
-        ? adapterError.cause
-        : undefined;
-    const originalCode =
-      typeof cause === "object" && cause !== null && "originalCode" in cause
-        ? cause.originalCode
-        : undefined;
-    const code = meta?.code === "N/A" ? undefined : meta?.code;
-    if (
-      code !== undefined &&
-      originalCode !== undefined &&
-      code !== originalCode
-    )
-      return false;
-    const sqlState = originalCode ?? code;
-    return sqlState === "40001" || sqlState === "40P01";
-  }
-  if (!(error instanceof Error) || error.name !== "DriverAdapterError")
-    return false;
-  const cause = (error as Error & { readonly cause?: unknown }).cause;
-  if (
-    typeof cause !== "object" ||
-    cause === null ||
-    !("kind" in cause) ||
-    cause.kind !== "TransactionWriteConflict"
-  )
-    return false;
-  if (!("originalCode" in cause) || cause.originalCode === undefined)
-    return true;
-  return cause.originalCode === "40001" || cause.originalCode === "40P01";
+  return isRetryableTransactionConflictError(error);
 }
 
 function pauseBeforeDispatchTransactionRetry(): Promise<void> {

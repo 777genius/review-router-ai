@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 import { actualWebFailure } from "./src/actual-web-evidence.ts";
-import { ownedProcessStopFacts, start } from "./src/process.ts";
+import { start } from "./src/process.ts";
 
 async function stopFixture(
   script: string,
@@ -66,7 +66,7 @@ describe.skipIf(process.platform !== "linux")(
       expect(actualWebFailure("cleanup", reason).code).toBe(
         "process-shutdown-failed",
       );
-      expect(ownedProcessStopFacts(reason)).toEqual({
+      expect(actualWebFailure("cleanup", reason).processStop).toEqual({
         exitCode: 143,
         signalCode: null,
         wasRunning: true,
@@ -81,8 +81,9 @@ describe.skipIf(process.platform !== "linux")(
       expect(actualWebFailure("cleanup", reason).code).toBe(
         "process-shutdown-failed",
       );
-      expect(ownedProcessStopFacts(reason)).toMatchObject({
+      expect(actualWebFailure("cleanup", reason).processStop).toEqual({
         exitCode: 143,
+        signalCode: null,
         wasRunning: false,
         sentTermination: false,
         groupDrained: true,
@@ -98,7 +99,7 @@ describe.skipIf(process.platform !== "linux")(
       expect(actualWebFailure("cleanup", reason).code).toBe(
         "process-forced-termination",
       );
-      expect(ownedProcessStopFacts(reason)).toEqual({
+      expect(actualWebFailure("cleanup", reason).processStop).toEqual({
         exitCode: null,
         signalCode: "SIGKILL",
         wasRunning: true,
@@ -107,5 +108,16 @@ describe.skipIf(process.platform !== "linux")(
         forcedKill: true,
       });
     }, 20_000);
+
+    it("does not serialize process facts from an unowned error", () => {
+      const error = Object.assign(
+        new Error("R0 child reported unsuccessful shutdown"),
+        { facts: { exitCode: 143, privateData: "must-not-be-published" } },
+      );
+      const report = actualWebFailure("cleanup", error);
+      expect(report.code).toBe("process-shutdown-failed");
+      expect(report.processStop).toBeUndefined();
+      expect(JSON.stringify(report)).not.toContain("must-not-be-published");
+    });
   },
 );
