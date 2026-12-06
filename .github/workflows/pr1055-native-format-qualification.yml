@@ -1,0 +1,49 @@
+name: PR 1055 native formatter evidence
+
+on:
+  push:
+    branches:
+      - qualification/pr1055-native-format
+
+permissions:
+  contents: read
+
+jobs:
+  format-evidence:
+    name: Pinned formatter patch (read-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 476d077a30e5d4fb3014d90f50695b885e780e42
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "26.11.1"
+      - name: Install pinned pnpm
+        run: npm install --global --ignore-scripts --no-audit --no-fund pnpm@11.28.7
+      - name: Install frozen dependencies
+        run: node scripts/install-private-dependencies.mjs --frozen-lockfile
+      - name: Generate native formatter patch
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/local-checks/lint-format-native-load-guard.ts
+          REVIEWROUTER_NATIVE_FORMAT_AUDIT: ${{ runner.temp }}/native-format-audit.jsonl
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "476d077a30e5d4fb3014d90f50695b885e780e42"
+          git diff --exit-code
+          pnpm exec prettier --version
+          pnpm exec prettier --write .
+          git diff --check
+          echo "FORMAT_PATCH_BEGIN"
+          git --no-pager diff --no-ext-diff --no-color --binary
+          echo "FORMAT_PATCH_END"
+          pnpm format:check
+      - name: Regression test for the feature-map checker
+        run: pnpm exec vitest run scripts/web-feature-slices/check.test.ts --maxWorkers=1 --no-file-parallelism
+      - name: Strict web architecture
+        run: pnpm architecture:web
