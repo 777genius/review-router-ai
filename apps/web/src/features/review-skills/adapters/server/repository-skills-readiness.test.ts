@@ -1,8 +1,9 @@
-import type {
-  PrismaClient,
-  ProducerRelease as PersistedRelease,
+import {
+  Prisma,
+  type PrismaClient,
+  type ProducerRelease as PersistedRelease,
 } from "@prisma/client";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   parseReviewConfigurationStrict,
   type EffectiveReviewConfiguration,
@@ -192,8 +193,21 @@ function fixture(
       ),
   };
 }
+
+function readFailure(code = "P2028") {
+  return new Prisma.PrismaClientKnownRequestError("private message sentinel", {
+    code,
+    clientVersion: "test",
+    meta: {
+      sql: "private SQL sentinel",
+      credential: "private credential sentinel",
+    },
+  });
+}
+
 describe("repository Skills support advisory", () => {
   beforeEach(() => vi.clearAllMocks());
+  afterEach(() => vi.restoreAllMocks());
   it("accepts valid materializable missing DB releases and returns only safe fields", async () => {
     const f = fixture();
     expect(await f.run()).toEqual([
@@ -477,6 +491,7 @@ describe("repository Skills support advisory", () => {
     ]);
   });
   it("contains read errors and preserves scoped unknown results", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const f = fixture();
     f.prisma.producerRelease.findMany.mockRejectedValue(
       new Error("private sentinel"),
@@ -491,5 +506,144 @@ describe("repository Skills support advisory", () => {
     ]);
     h.policies.mockRejectedValue(new Error("secret policy sentinel"));
     expect(JSON.stringify(await f.run())).not.toContain("sentinel");
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("sentinel");
+  });
+
+  it.each([
+    "repository_names",
+    "policy_heads",
+    "workflow_provisioning",
+  ] as const)(
+    "reports only safe diagnostic fields for a failed %s read",
+    async (stage) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const f = fixture();
+      const read = {
+        repository_names: f.prisma.repositoryConnection.findMany,
+        policy_heads: h.policies,
+        workflow_provisioning: f.prisma.workflowProvisioning.findMany,
+      }[stage];
+      read.mockRejectedValue(readFailure());
+
+      expect(await f.run()).toEqual([
+        {
+          repositoryId: "repo-1",
+          name: stage === "repository_names" ? "repo-1" : "acme/private",
+          status: "unknown",
+          reason: "runtime_unconfirmed",
+        },
+      ]);
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls).toEqual([
+        [
+          "repository_skills_readiness_unavailable",
+          { stage, classification: "P2028" },
+        ],
+      ]);
+      const diagnostic = JSON.stringify(warn.mock.calls);
+      for (const privateValue of [
+        "sentinel",
+        "workspace",
+        "repo-1",
+        "acme/private",
+      ])
+        expect(diagnostic).not.toContain(privateValue);
+    },
+  );
+
+  it.each([
+    [
+      Object.assign(new Error("private message sentinel"), { code: "P2028" }),
+      "other",
+    ],
+    [readFailure("private-code-sentinel"), "prisma_known_request"],
+    [new TypeError("private type sentinel"), "type_error"],
+    [
+      new Prisma.PrismaClientKnownRequestError(
+        "Transaction API error: Unable to start a transaction in the given time.",
+        { code: "P2028", clientVersion: "test" },
+      ),
+      "database_acquisition_timeout",
+    ],
+  ] as const)(
+    "keeps read error classification bounded (%#)",
+    async (error, classification) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const f = fixture();
+      h.policies.mockRejectedValue(error);
+      expect(await f.run()).toMatchObject([
+        { status: "unknown", reason: "runtime_unconfirmed" },
+      ]);
+      expect(warn.mock.calls).toEqual([
+        [
+          "repository_skills_readiness_unavailable",
+          { stage: "policy_heads", classification },
+        ],
+      ]);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain("sentinel");
+    },
+  );
+
+  it.each(["policy_heads", "workflow_provisioning"] as const)(
+    "preserves concurrent reads and reports only the first failure from %s",
+    async (stage) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const f = fixture();
+      let rejectPolicy!: (error: unknown) => void;
+      let rejectProvisioning!: (error: unknown) => void;
+      let markProvisioningStarted!: () => void;
+      const policy = new Promise<never>((_resolve, reject) => {
+        rejectPolicy = reject;
+      });
+      const provisioning = new Promise<never>((_resolve, reject) => {
+        rejectProvisioning = reject;
+      });
+      const provisioningStarted = new Promise<void>((resolve) => {
+        markProvisioningStarted = resolve;
+      });
+      h.policies.mockImplementationOnce(() => policy);
+      f.prisma.workflowProvisioning.findMany.mockImplementationOnce(() => {
+        markProvisioningStarted();
+        return provisioning;
+      });
+      const result = f.run();
+      await provisioningStarted;
+      expect(h.policies).toHaveBeenCalledTimes(1);
+      expect(f.prisma.workflowProvisioning.findMany).toHaveBeenCalledTimes(1);
+      const [first, later] =
+        stage === "policy_heads"
+          ? [rejectPolicy, rejectProvisioning]
+          : [rejectProvisioning, rejectPolicy];
+      first(readFailure());
+      await expect(result).resolves.toMatchObject([
+        { status: "unknown", reason: "runtime_unconfirmed" },
+      ]);
+      later(readFailure("P2010"));
+      await Promise.allSettled([policy, provisioning]);
+      expect(warn.mock.calls).toEqual([
+        [
+          "repository_skills_readiness_unavailable",
+          { stage, classification: "P2028" },
+        ],
+      ]);
+    },
+  );
+
+  it("contains diagnostic sink failures without changing unknown results", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {
+      throw new Error("diagnostic sink unavailable");
+    });
+    const f = fixture();
+    h.policies.mockRejectedValue(readFailure());
+    await expect(f.run()).resolves.toEqual([
+      {
+        repositoryId: "repo-1",
+        name: "acme/private",
+        status: "unknown",
+        reason: "runtime_unconfirmed",
+      },
+    ]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(h.policies).toHaveBeenCalledTimes(1);
   });
 });

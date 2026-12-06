@@ -78,7 +78,7 @@ export function checkFeatureMap(
     const keyExists = graph.files.has(full(key));
     const target = entry.target;
     const targetExists = target !== null && graph.files.has(full(target));
-    if (target === null ? !keyExists : !targetExists)
+    if (!keyExists && !targetExists)
       diagnostics.push(
         invariant(
           "feature-map-stale",

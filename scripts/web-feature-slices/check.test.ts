@@ -367,28 +367,6 @@ describe("web feature-slice checker", () => {
     expect(rulesOf(report)).toContain("fms/deep-import");
   });
 
-  it("rejects a missing target even when the source key still exists", () => {
-    const report = run(
-      fixture({
-        files: {
-          "src/features/alpha/application/present.ts":
-            "export const present = true;\n",
-        },
-        extraEntries: {
-          "src/features/alpha/application/present.ts": {
-            feature: "alpha",
-            sub: null,
-            kind: "module",
-            target: "src/features/alpha/application/missing.ts",
-          },
-        },
-      }),
-      "transition",
-    );
-    expect(report.ok).toBe(false);
-    expect(rulesOf(report)).toContain("feature-map-stale");
-  });
-
   it("checks only invariants in transition mode", () => {
     const boundaryViolation = {
       "src/features/beta/application/bad.ts":

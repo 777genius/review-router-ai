@@ -4,6 +4,9 @@ import {
   RequestReviewPublicationStatus,
   ReviewPublicationCapability,
   ReviewPublicationAdjudicationEvidenceStatus,
+  ReviewPublicationGateRejectedError,
+  ReviewPublicationGateRejectionReason,
+  CurrentReviewPublicationFact,
   ReviewPublicationEffectStrategy,
   ReviewPublicationExternalEffectKind,
   ReviewPublicationKind,
@@ -1209,6 +1212,192 @@ describe("protocol v2 publication executor", () => {
     );
     expect(fixture.credentials.purposes).toEqual([]);
     expect(fixture.gateway.applyCalls).toBe(0);
+  });
+
+  it("terminalizes a typed begin gate rejection before any possible effect", async () => {
+    const fixture = await createFixture();
+    const begin = vi
+      .spyOn(fixture.application, "beginOperation")
+      .mockRejectedValueOnce(
+        new ReviewPublicationGateRejectedError(
+          ReviewPublicationGateRejectionReason.RevisionNotCurrent,
+        ),
+      );
+
+    await expect(fixture.executor.execute(executionCommand())).resolves.toEqual(
+      {
+        status: ReviewV2PublicationExecutionStatus.Terminalized,
+        safeReason: "publication_begin_gate_rejected",
+        terminalOutcome: ReviewPublicationTerminalOutcome.SupersededNoEffect,
+      },
+    );
+    expect(begin).toHaveBeenCalledOnce();
+    expect(fixture.credentials.purposes).toEqual([]);
+    expect(fixture.gateway.applyCalls).toBe(0);
+    expect(await fixture.repository.findById("publication-1")).toMatchObject({
+      attempt: {
+        state: "terminal",
+        terminalOutcome: ReviewPublicationTerminalOutcome.SupersededNoEffect,
+      },
+      operationAttempts: [],
+      effects: [],
+      tombstones: [
+        {
+          finalOutcome: ReviewPublicationTerminalOutcome.SupersededNoEffect,
+          finalReason: "publication_begin_gate_rejected",
+        },
+      ],
+    });
+  });
+
+  it.each([
+    { label: "storage failure", error: new Error("database unavailable") },
+    {
+      label: "unavailable publication facts",
+      error: new ReviewPublicationGateRejectedError(
+        ReviewPublicationGateRejectionReason.PublicationFactsUnavailable,
+        [CurrentReviewPublicationFact.Lifecycle],
+      ),
+    },
+    {
+      label: "untyped gate-shaped failure",
+      error: Object.assign(new Error("revision_not_current"), {
+        name: "ReviewPublicationGateRejectedError",
+        reason: ReviewPublicationGateRejectionReason.RevisionNotCurrent,
+      }),
+    },
+  ])(
+    "keeps a before-begin $label retryable and completes the same operation once",
+    async ({ error }) => {
+      const fixture = await createFixture();
+      const begin = vi
+        .spyOn(fixture.application, "beginOperation")
+        .mockRejectedValueOnce(error);
+      const terminalize = vi.spyOn(fixture.application, "terminalizeUnknown");
+
+      await expect(
+        fixture.executor.execute(executionCommand()),
+      ).resolves.toEqual({
+        status: ReviewV2PublicationExecutionStatus.Retryable,
+        safeReason: "publication_begin_unavailable",
+      });
+      expect(begin).toHaveBeenCalledOnce();
+      expect(terminalize).not.toHaveBeenCalled();
+      expect(fixture.credentials.purposes).toEqual([]);
+      expect(fixture.gateway.applyCalls).toBe(0);
+      expect(await fixture.repository.findById("publication-1")).toMatchObject({
+        attempt: {
+          state: "publishing",
+          terminalOutcome: null,
+          operations: [
+            { publicationOperationId: "operation-1", state: "planned" },
+          ],
+        },
+        operationAttempts: [],
+        effects: [],
+        tombstones: [],
+      });
+
+      fixture.clock.set(new Date(initialTime.getTime() + 100));
+      await expect(
+        fixture.executor.execute(executionCommand()),
+      ).resolves.toMatchObject({
+        status: ReviewV2PublicationExecutionStatus.Completed,
+        safeReason: "publication_operation_completed",
+      });
+      expect(begin).toHaveBeenCalledTimes(2);
+      expect(begin.mock.calls[1]?.[0]).toEqual(begin.mock.calls[0]?.[0]);
+      expect(fixture.gateway.applyCalls).toBe(1);
+      expect(terminalize).not.toHaveBeenCalled();
+      const completed = await fixture.repository.findById("publication-1");
+      expect(completed?.operationAttempts).toHaveLength(1);
+      expect(completed?.receipts).toHaveLength(1);
+      expect(completed?.attempt.terminalOutcome).toBe(
+        ReviewPublicationTerminalOutcome.Succeeded,
+      );
+    },
+  );
+
+  it("reconciles a committed begin with a lost ACK using the same attempt and deadlines", async () => {
+    const fixture = await createFixture();
+    const originalBegin = fixture.application.beginOperation.bind(
+      fixture.application,
+    );
+    const begin = vi
+      .spyOn(fixture.application, "beginOperation")
+      .mockImplementationOnce(async (command) => {
+        await originalBegin(command);
+        throw new Error("begin_commit_ack_lost");
+      });
+    const terminalize = vi.spyOn(fixture.application, "terminalizeUnknown");
+    const inventory = vi.spyOn(fixture.gateway, "findAllByMarker");
+    const mutate = vi.spyOn(fixture.gateway, "applyOperation");
+
+    await expect(fixture.executor.execute(executionCommand())).resolves.toEqual(
+      {
+        status: ReviewV2PublicationExecutionStatus.Retryable,
+        safeReason: "publication_begin_unavailable",
+      },
+    );
+    const committed = await fixture.repository.findById("publication-1");
+    const originalAttempt = committed?.operationAttempts[0];
+    if (!originalAttempt) throw new Error("fixture_begin_did_not_commit");
+    expect(committed?.operationAttempts).toHaveLength(1);
+    expect(committed?.attempt.terminalOutcome).toBeNull();
+    expect(committed?.attempt.operations[0]?.state).toBe("in_flight");
+    expect(originalAttempt.state).toBe("active");
+    expect(fixture.credentials.purposes).toEqual([]);
+    expect(inventory).not.toHaveBeenCalled();
+    expect(mutate).not.toHaveBeenCalled();
+    expect(terminalize).not.toHaveBeenCalled();
+
+    fixture.clock.set(new Date(initialTime.getTime() + 100));
+    await expect(fixture.executor.execute(executionCommand())).resolves.toEqual(
+      {
+        status: ReviewV2PublicationExecutionStatus.Completed,
+        safeReason: "publication_operation_completed",
+        receiptStatus: ReviewPublicationReceiptStatus.Succeeded,
+      },
+    );
+    expect(begin).toHaveBeenCalledOnce();
+    expect(fixture.credentials.purposes).toEqual([
+      ReviewV2ScmCredentialPurpose.ReconcileOnly,
+      ReviewV2ScmCredentialPurpose.Mutate,
+    ]);
+    expect(inventory.mock.invocationCallOrder[0]).toBeLessThan(
+      mutate.mock.invocationCallOrder[0]!,
+    );
+    expect(mutate).toHaveBeenCalledOnce();
+    expect(terminalize).not.toHaveBeenCalled();
+    const completed = await fixture.repository.findById("publication-1");
+    expect(completed?.operationAttempts).toHaveLength(1);
+    expect(completed?.operationAttempts[0]).toMatchObject({
+      operationAttemptId: originalAttempt.operationAttemptId,
+      publicationOperationId: originalAttempt.publicationOperationId,
+      claimId: originalAttempt.claimId,
+      operationCapabilityId: originalAttempt.operationCapabilityId,
+      effectReportId: originalAttempt.effectReportId,
+      claimFencingToken: originalAttempt.claimFencingToken,
+      startedAt: originalAttempt.startedAt,
+      effectReportUntil: originalAttempt.effectReportUntil,
+      retainUntil: originalAttempt.retainUntil,
+      state: "completed",
+    });
+    expect(completed?.attempt.retainUntil).toEqual(
+      committed?.attempt.retainUntil,
+    );
+    expect(completed?.attempt.operations[0]?.reconcileUntil).toEqual(
+      committed?.attempt.operations[0]?.reconcileUntil,
+    );
+    expect(completed?.receipts).toHaveLength(1);
+
+    await expect(
+      fixture.executor.execute(executionCommand()),
+    ).resolves.toMatchObject({
+      status: ReviewV2PublicationExecutionStatus.AlreadyCompleted,
+    });
+    expect(begin).toHaveBeenCalledOnce();
+    expect(mutate).toHaveBeenCalledOnce();
   });
 
   it("persists no-effect proof when the initial effect gate is disabled and restores terminal retries", async () => {
