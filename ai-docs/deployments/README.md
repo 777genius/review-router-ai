@@ -32,10 +32,12 @@ sustainable rate and production provider capacity are unqualified. API/worker
 staging and production rollout remain pending.
 
 Shared Identity: [explicit adoption of an existing ReviewRouter owner](2026-12-04-shared-identity-adoption.md)
-tracks PR #1057, additive migration `000174`, optional adapter source, compatible
-native rollback and derived conflict-runtime source sync. Published dependency
-qualification, live client acceptance,
-staging and production remain pending; the selected profile is native.
+tracks adoption foundation PR #1057 and R6 production-composition PR #1059,
+additive migration `000174`, auth-owned Identity adapters, the supported contracts
+package publication gate, compatible native rollback and derived conflict-runtime
+source sync. PR #1059 retains the exact-head consumer qualification results.
+Live client acceptance, staging and production remain pending; the selected
+profile is native.
 
 [Workspace and repository review pause](2026-12-03-review-scheduling-pause.md)
 tracks additive migration `000173`, new-admission guards and dashboard controls.
@@ -98,7 +100,7 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
-[Identity GitHub/GitLab.com/Google sign-in](2026-12-01-identity-social-sign-in.md) — optional central broker capabilities and actual-host qualification; joint SSO uses an existing verified authority fixture while first-broker cases stay fresh. Native production selection and existing activation gates remain unchanged. Staging and production are pending.
+[Identity GitHub/GitLab.com/Google sign-in](2026-12-01-identity-social-sign-in.md) — shared Identity contracts `0.1.0` are now published with verified registry integrity, signatures and attestations; ReviewRouter R6 production composition remains under exact-head native/actual-host qualification. Joint SSO uses the pinned GetTok consumer. Native production selection and existing activation gates remain unchanged. Staging and production are pending.
 
 [Coordinated Action 1.0.246 release](2026-12-01-paired-action-246.md) — production runtime `d524c09d` / image `8fc0b00b`, Gateway `0cd89a48` and Native `8f47de2c` installed; legacy16 drain and 12 migrations/ACL verified. Action 246 is registered and `workflow-v1` is promoted; ordinary-case exact 246 App publication/native closure are verified (1/1, one Major,7/7 ACK). The intentionally buggy fixture correctly blocked merge; legacy quality issues remain tracked. Staging is unverified.
 

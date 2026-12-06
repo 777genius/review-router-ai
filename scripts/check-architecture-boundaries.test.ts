@@ -24,9 +24,10 @@ afterEach(() => {
 describe("architecture checker syntax and path regressions", () => {
   it("checks optional Identity adapters and keeps their transport out of local auth application", () => {
     const root = createFixture("export type Local = string;");
-    const adapter = "integrations/identity/src/session.ts";
+    const adapter =
+      "packages/features/auth/src/infrastructure/identity/session.ts";
     const publicImports =
-      'import { IdentityService } from "@agent-teams/identity-contracts";\nimport type { CentralSessionAuthorityPort } from "@reviewrouter/features-auth/central-session";';
+      'import { IdentityService } from "@agent-teams/identity-contracts";\nimport type { CentralSessionAuthorityPort } from "../../central-session";';
     writeFile(root, adapter, publicImports);
     expect(runChecker(root)).toContain("Architecture boundary check passed");
     writeFile(
@@ -35,7 +36,7 @@ describe("architecture checker syntax and path regressions", () => {
       'import { privateValue } from "@agent-teams/identity-contracts/src/private";',
     );
     expect(() => runChecker(root)).toThrow(
-      /shared Identity integration may import only/,
+      /shared Identity transport may import only/,
     );
     writeFile(root, adapter, publicImports);
     writeFile(
@@ -44,7 +45,23 @@ describe("architecture checker syntax and path regressions", () => {
       'import { IdentityService } from "@agent-teams/identity-contracts";',
     );
     expect(() => runChecker(root)).toThrow(
-      /shared Identity transport belongs behind local auth ports/,
+      /shared Identity transport belongs only in the auth infrastructure adapter/,
+    );
+  });
+
+  it.each([
+    ["domain", "identity"],
+    ["application", "identity/session"],
+    ["application", "identity/configuration"],
+  ])("rejects auth-owned Identity %s imports through %s", (layer, subpath) => {
+    const root = createFixture("export type Local = string;");
+    writeFile(
+      root,
+      `packages/features/consumer/src/${layer}/identity.ts`,
+      `import * as identity from "@reviewrouter/features-auth/${subpath}";`,
+    );
+    expect(() => runChecker(root)).toThrow(
+      /shared Identity adapters belong only in infrastructure and composition/,
     );
   });
 

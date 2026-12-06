@@ -3,10 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node verify-integration.ts && node ../local-checks/compiler-cli.ts --native --noEmit -p tsconfig.json && node ../local-checks/compiler-cli.ts --native --noEmit -p ../../integrations/identity/tsconfig.json",
+    "check": "node verify-integration.ts && node ../local-checks/compiler-cli.ts --native --noEmit -p tsconfig.json && node ../local-checks/compiler-cli.ts --native --noEmit -p ../../packages/features/auth/tsconfig.json",
     "e2e": "node --import tsx src/native.ts",
     "e2e:actual-web": "node --import tsx src/actual-web-native.ts",
-    "check:integration": "node ../local-checks/compiler-cli.ts --native --noEmit -p ../../integrations/identity/tsconfig.json",
+    "check:integration": "node ../local-checks/compiler-cli.ts --native --noEmit -p ../../packages/features/auth/tsconfig.json",
     "test:integration": "node --import tsx --test integration-transport.test.ts"
   },
   "dependencies": {
@@ -26,7 +26,6 @@
     "typescript": "7.0.2",
     "@nats-io/transport-node": "3.5.0",
     "@nats-io/jetstream": "3.5.0",
-    "@reviewrouter/identity-integration": "file:../../integrations/identity",
     "openid-client": "5.7.1"
   },
   "devDependencies": {

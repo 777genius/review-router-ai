@@ -1,113 +1,98 @@
-# Shared Identity integration source
+# Shared Identity integration
 
-This optional deployment bundle implements ReviewRouter's existing auth ports.
-It has no dependency on fixture source. The normal native workspace does not
-install or select it. The existing Identity actual-host qualification installs
-this package from its checked-in source and supplies the exact public contract
-candidate. The package is private: successful candidate qualification is not a
-published Identity SDK or production activation. The TS exports require the owning
-Next/worker build; this is not a compiled npm SDK that plain Node can import from
-`node_modules`. Compiled deployment packaging and published contracts remain R6 work.
+This document records the construction and ownership boundary for the optional
+ReviewRouter shared Identity integration. It is not a separately installed
+runtime package. The implementation is owned by the existing auth feature:
+
+- Adapters: `packages/features/auth/src/infrastructure/identity`
+- Focused feature exports: `@reviewrouter/features-auth/identity/session` for Web, and `/lifecycle`, `/closure`, `/delivery` for worker construction; shared types/configuration use `/identity/configuration`
+- Web composition: `apps/web/src/auth/central-production-composition.ts`
+- Explicit Web deployment selection: `apps/web/src/auth/central-auth-deployment.ts`
+  (exports `closeCentralWebAuth()` and requests it on SIGTERM/SIGINT)
+- Worker composition: `apps/worker/src/worker-identity-production.ts`
+- Explicit worker deployment selection:
+  `apps/worker/src/worker-identity-central-deployment.ts`
+
+The checked-in `auth-deployment.ts` and `worker-identity-deployment.ts`
+remain native. The production factories are not selected by a feature flag and
+must be selected only in an operator-approved deployment revision after the
+supported contract package and R6 qualification are accepted.
 
 ## Construction
 
-The operator provides one exact `endpoint`, `issuer`, `authorityId`,
-`authorityIncarnation`, and `consumerId`. The human BFF remains the existing
-`createCentralWebAuth` client; the integration receives its short-lived access
-token only after that verified callback. Set `policyId` to the exact Identity
-registry value for this consumer. The `statusCredential` is a separate workload
-client with only `identity.status:read`. The closure adapter accepts a different
-`terminalCredential` with only `identity.closure:participate`.
+The Web factory reuses `createCentralWebAuth`, `PrismaCentralSessionStore`,
+`OpenIdGitHubConnectionOAuth` and the existing SCM consent cancellation port.
+It does not install or configure the GitHub App. The direct GitHub OAuth callback
+is used only to prove control of the historical ReviewRouter GitHub owner during
+explicit adoption; it does not persist a provider token or create an SCM grant.
 
-```ts
-import type { IdentitySessionConfiguration } from "@reviewrouter/identity-integration/configuration";
-import { createIdentitySessionAuthority } from "@reviewrouter/identity-integration/session";
+The human BFF uses the dedicated Identity web client with code flow, PKCE S256
+and the exact `/api/auth/callback/identity` callback. Its scope is
+`openid profile identity.resolve:self`. A separate Web status workload client
+has only `identity.status:read`. The existing native GitHub callback remains
+exactly `/api/auth/callback/github`.
 
-const configuration: IdentitySessionConfiguration = {
-  endpoint: "https://identity.example.com",
-  issuer: "https://login.example.com/realms/shared",
-  authorityId: "shared-identity",
-  authorityIncarnation: "registered-authority-incarnation",
-  consumerId: "reviewrouter",
-  policyId: "reviewrouter-web",
-  requestTimeoutMs: 5_000,
-  maximumStatusAgeMs: 60_000,
-  clockUncertaintyMs: 1_000,
-  localSessionMaxAgeMs: 300_000,
-  maximumLiveSessions: 10_000,
-  statusCredential: {
-    clientId: "reviewrouter-status",
-    clientSecret: protectedSecrets.identityStatusClientSecret,
-  },
-};
-const authority = createIdentitySessionAuthority(configuration);
-// Supply this owner through createCentralWebAuth.createAuthority.
-// The existing auth request calls await authority.prepare(digest) before SQL;
-// authority.use(digest, persistedFacts) performs only synchronous local checks.
-```
-
-The example's addresses, registry identifiers, timing and capacity are illustrative;
-use the values approved for the existing shared Identity deployment. `protectedSecrets`
-is the owning host's secret source. It is not a new environment selector. The local
-age can shorten admission; the public SDK always enforces the original human proof.
-
-The concrete Web composition is
-[`createActualWebTestAuth`](../../scripts/identity-r0-e2e/src/actual-web-test-auth.ts).
-It supplies this factory and the existing `PrismaCentralSessionStore` to
-[`createCentralWebAuth`](../../apps/web/src/auth/central-composition.ts), including
-the explicit optional adoption store, `dual-session-control` policy and direct
-GitHub OAuth adapter. Copy the composition shape, then supply HTTPS provider
-configuration and an approved deployment selection. Its loopback peers, `RR_R0_*`
-inputs and source materialization belong only to the disposable qualification.
-
-`createIdentityLifecycleAuthority` supplies the worker's existing status port;
-`IdentityLifecycleDelivery.create` supplies its recipient-scoped, preprovisioned
-NATS durable. Compose these with `PrismaCentralLifecycleStore` and the existing
-`createCentralLifecycleWorker`; the adapter creates no broker resources.
-`createIdentityClosureAuthority` supplies the existing terminal sweep. ReviewRouter
-still reports `repair-required`: this integration does not claim product erasure.
+The worker reuses `createCentralLifecycleWorker`,
+`PrismaCentralLifecycleStore` and `PrismaCentralSessionStore`. It composes
+`IdentityLifecycleAuthority` with the worker-only status credential and
+`IdentityClosureAuthority` with a distinct terminal credential limited to
+`identity.closure:participate`. `IdentityLifecycleDelivery` consumes the
+pre-provisioned recipient-scoped NATS stream/durable and never creates or
+mutates broker resources. The worker owns and closes the adapters it creates.
 
 ## Lifetime and ownership
 
-Each logical human resolution uses one idempotency key and original monotonic
-clock origin. Automatic resolver retries, refresh-token custody and distributed
-proof caches are deliberately absent. Status refresh uses the public consumer
-guard and never extends the original human proof or local session ceiling. A
-process restart, expired proof, invalid status, credential refusal or uncertain
-refresh requires sign-in. Concurrent refreshes for one local session share one
-bounded request. Forgotten proofs cannot be restored by an in-flight response.
+The session adapter preserves the original human proof deadline. Status refresh
+may renew status freshness only; it cannot extend human proof. The proof origin
+is process-owned and is never reconstructed from durable rows after restart.
+A lost or expired proof requires a fresh sign-in and, for an unfinished adoption,
+a new attempt.
 
-The process owns bounded session entries, HTTP agents and calls. The host must
-call `close()` on replaced/stopped adapter owners. The worker already joins its
-owned adapters. The Web composition retains its one process authority. Keep its
-configuration identity stable for a selected construction; changing that identity
-requires a new process/authority and therefore reauthentication.
+The lifecycle worker owns the delivery and status adapters, joins pending work
+on shutdown, and closes both. Closure processing uses the existing durable
+closure fences and reports only the existing repair-required outcome; it does
+not claim product erasure. A process restart begins closure reconciliation from
+the first page, relying on the existing idempotent fences and receipts.
 
-The qualified central Web topology for this increment uses one owning Web process.
-Native adoption start/callback, central sign-in/callback and authenticated session
-reads must reach that process. Split-request multi-instance routing and proof
-transfer are not qualified. Durable intent/session rows cannot reconstruct proof
-authority. Verify this topology before activation; process loss requires fresh
-sign-in and restarting an unfinished adoption.
+The qualified Web topology is one owning process for adoption start/callback,
+central sign-in/callback and authenticated session reads. Multi-instance proof
+transfer is not qualified. No new distributed proof cache or fallback authority
+is introduced.
 
-HTTPS/TLS is the default. Only disposable fixture constructors select
-`transportSecurity: "loopback-test"`, which permits numeric loopback addresses.
-No environment variable switches deployment selection or disables verification.
-All outbound operations are bounded and errors omit provider bodies and credentials.
-The NATS client reconnects while its owner is alive, using its normal backoff and
-bounded connection attempts. Each delivery read has its own wall-clock deadline;
-`close()` stops reconnecting and joins pending work. This does not renew human proof.
+## Configuration and release
 
-## Qualification and release
+Use the exact operator inputs and validations in the
+[deployment registry](../../ai-docs/deployments/2026-12-04-shared-identity-adoption.md#production-operator-configuration-contract-r6).
+All production endpoints require HTTPS/TLS. Loopback transport is accepted only
+by the existing isolated test constructors and never by the production
+composition. Human, Web status, worker status, terminal closure and NATS
+credentials remain separate.
 
-The existing `scripts/identity-r0-e2e` dependency graph installs this source as a
-local package. `check:integration` checks the original checked-in source, while
-`check` checks the actual fixture import graph. Package custody verifies installed
-source bytes against this directory before execution. `test:integration` covers
-the actual HTTP constructor and session ownership; existing native actual-host,
-lifecycle and closure runs exercise the same adapters against real services.
+The auth feature package declares Identity contracts and transport packages as
+regular exact-versioned dependencies because production adapter modules import
+them statically. The integration remains optional at deployment selection time;
+the native Web/worker selectors remain the default until R6 acceptance. The supported package is published
+through npm Trusted Publishing from Identity source
+`32fdc1b768f8245f8e38a3e8544671868d205027`; release run `47446146373` retained
+registry archive, SHA-512 integrity, verified npm signatures/attestations and
+SBOM. The registry integrity is
+`sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==`.
+The updated R0 harness downloads that exact registry archive, compares it
+byte-for-byte with the source-built candidate, and requires the frozen PNPM
+install to resolve the published package for Web/worker compilation. The
+private source candidate remains qualification evidence only and is never a
+production dependency. Exact-head R0 and actual-host results remain pending.
 
-R6 still requires an immutable published qualified Identity contract artifact,
-matching package/lock pins, supported provider and live-client acceptance, the
-explicit migration policy, and the separately operated source selection. Do not
-ship the private candidate tarball as an unannounced normal runtime dependency.
+## Qualification
+
+The existing R0 actual-host and transport suites remain the owning qualification
+harness. They now exercise the adapters from the auth feature package rather
+than a parallel private integration package. Controlled OAuth/Identity peers
+qualify source behavior; the real GitHub production E2E remains an operator
+acceptance step. No new qualification framework or provider matrix is added.
+
+Production GitLab sign-in and new GitLab SCM integration are excluded from this
+increment. Existing GitLab native behavior and provider ports remain intact.
+A future increment must separately qualify broker registration, real provider
+E2E, instance namespace and safe adoption of GitLab-only users without guessing
+their historical instance.

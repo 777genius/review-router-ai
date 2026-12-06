@@ -12,11 +12,76 @@ import { connectionTestEnvironment } from "./github-connection-oauth-fixture";
 export async function createConnectionTestDatabase(adminUrl: string) {
   const database = await createCentralSessionTestDatabase(adminUrl);
   try {
-    // Only the unrelated installation/repository surfaces are reduced; auth
-    // and consent run their unchanged owning migrations on real PostgreSQL.
+    // Scalar columns match the current Prisma models for SCM asset preservation.
+    // Unrelated relations remain outside this fixture; auth and consent still
+    // run their unchanged owning migrations on real PostgreSQL.
     await database.sql.query(`
-      CREATE TABLE "GitHubInstallation" (id TEXT PRIMARY KEY, "workspaceId" TEXT NOT NULL, "githubInstallationId" BIGINT UNIQUE NOT NULL);
-      CREATE TABLE "RepositoryConnection" (id TEXT PRIMARY KEY, "installationId" TEXT NOT NULL, selected BOOLEAN NOT NULL)`);
+      CREATE TYPE "GitHubInstallationStatus" AS ENUM ('pending', 'active', 'suspended', 'removed', 'permission_error', 'sync_error');
+      CREATE TYPE "RepositoryVisibility" AS ENUM ('public', 'private', 'internal');
+      CREATE TYPE "RepositorySetupStatus" AS ENUM ('not_configured', 'setup_pr_open', 'configured', 'needs_attention');
+      CREATE TABLE "GitHubInstallation" (
+        "id" TEXT NOT NULL PRIMARY KEY,
+        "workspaceId" TEXT NOT NULL REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+        "githubInstallationId" BIGINT NOT NULL UNIQUE,
+        "accountLogin" TEXT NOT NULL,
+        "accountType" TEXT NOT NULL,
+        "accountAvatarUrl" TEXT,
+        "repositorySelection" TEXT NOT NULL,
+        "inventoryGeneration" BIGINT NOT NULL DEFAULT 0,
+        "status" "GitHubInstallationStatus" NOT NULL DEFAULT 'active',
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "updatedAt" TIMESTAMP(3) NOT NULL
+      );
+      CREATE INDEX "GitHubInstallation_fixture_0_idx" ON "GitHubInstallation" ("workspaceId", "status");
+      CREATE TABLE "RepositoryConnection" (
+        "id" TEXT NOT NULL PRIMARY KEY,
+        "workspaceId" TEXT NOT NULL REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+        "provider" "ScmProvider" NOT NULL DEFAULT 'github',
+        "sourceBaseUrl" TEXT NOT NULL DEFAULT 'https://github.com',
+        "externalRepositoryId" TEXT NOT NULL,
+        "scmRepositoryIdentityId" TEXT,
+        "installationId" TEXT REFERENCES "GitHubInstallation"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+        "githubRepositoryId" BIGINT UNIQUE,
+        "gitlabInstallationId" TEXT,
+        "owner" TEXT NOT NULL,
+        "name" TEXT NOT NULL,
+        "fullName" TEXT NOT NULL,
+        "defaultBranch" TEXT NOT NULL,
+        "visibility" "RepositoryVisibility" NOT NULL,
+        "selected" BOOLEAN NOT NULL DEFAULT true,
+        "archived" BOOLEAN NOT NULL DEFAULT false,
+        "stargazersCount" INTEGER NOT NULL DEFAULT 0,
+        "setupStatus" "RepositorySetupStatus" NOT NULL DEFAULT 'not_configured',
+        "inventoryGeneration" BIGINT NOT NULL DEFAULT 0,
+        "lifecycleResolutionMode" TEXT NOT NULL DEFAULT 'legacy_open',
+        "lifecycleResolutionActivatedAt" TIMESTAMP(3),
+        "lifecycleResolutionActivationVersion" INTEGER NOT NULL DEFAULT 0,
+        "lifecycleResolutionWriterDigest" TEXT,
+        "lifecycleResolutionBootstrapJson" JSONB,
+        "lastSyncedAt" TIMESTAMP(3),
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "updatedAt" TIMESTAMP(3) NOT NULL,
+        UNIQUE ("provider", "externalRepositoryId", "sourceBaseUrl"),
+        UNIQUE ("workspaceId", "provider", "fullName", "sourceBaseUrl"),
+        UNIQUE ("id", "workspaceId"),
+        UNIQUE ("id", "workspaceId", "scmRepositoryIdentityId")
+      );
+      CREATE INDEX "RepositoryConnection_fixture_0_idx" ON "RepositoryConnection" ("installationId");
+      CREATE INDEX "RepositoryConnection_fixture_1_idx" ON "RepositoryConnection" ("gitlabInstallationId");
+      CREATE INDEX "RepositoryConnection_fixture_2_idx" ON "RepositoryConnection" ("workspaceId", "setupStatus");
+      CREATE INDEX "RepositoryConnection_fixture_3_idx" ON "RepositoryConnection" ("workspaceId", "provider", "sourceBaseUrl", "selected", "fullName");
+      CREATE TABLE "WorkspaceEntitlement" (
+        "id" TEXT NOT NULL PRIMARY KEY,
+        "workspaceId" TEXT NOT NULL UNIQUE REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+        "plan" TEXT NOT NULL DEFAULT 'free_beta',
+        "status" TEXT NOT NULL DEFAULT 'active',
+        "limits" JSONB NOT NULL,
+        "flags" JSONB NOT NULL,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX "WorkspaceEntitlement_fixture_0_idx" ON "WorkspaceEntitlement" ("plan", "status");
+    `);
     for (const migration of [
       "000012_github_user_repository_access",
       "000161_github_authorization_revision",
@@ -47,7 +112,7 @@ export async function createConnectionTestDatabase(adminUrl: string) {
       await database.sql
         .query(`TRUNCATE "CentralLifecycleInbox", "CentralLifecycleFloor", "RepositoryPermissionCache", "GitHubUserAuthorization",
         "GitHubConnectionIntent", "GitHubConsentSessionFence", "RepositoryConnection", "GitHubInstallation", "AuthSession",
-        "CentralAccountBinding", "CentralClosedAccountFence", "WorkspaceMember", "Workspace",
+        "CentralAccountBinding", "CentralClosedAccountFence", "WorkspaceEntitlement", "WorkspaceMember", "Workspace",
         "UserExternalIdentity", "User" CASCADE`);
     },
     async owner(): Promise<GitHubConnectionActor> {
@@ -73,14 +138,34 @@ export async function createConnectionTestDatabase(adminUrl: string) {
       const workspace = await database.prisma.workspace.findFirstOrThrow({
         where: { personalOwnerUserId: userId },
       });
-      await database.sql.query(
-        'INSERT INTO "GitHubInstallation" VALUES ($1,$2,(SELECT count(*)+1 FROM "GitHubInstallation"))',
-        ["install_" + userId, workspace.id],
+      const githubId = BigInt(
+        (await database.prisma.gitHubInstallation.count()) + 1,
       );
-      await database.sql.query(
-        'INSERT INTO "RepositoryConnection" VALUES ($1,$2,true)',
-        ["repo_" + userId, "install_" + userId],
-      );
+      const installation = await database.prisma.gitHubInstallation.create({
+        data: {
+          id: "install_" + userId,
+          workspaceId: workspace.id,
+          githubInstallationId: githubId,
+          accountLogin: "TEST_owner",
+          accountType: "User",
+          repositorySelection: "selected",
+        },
+      });
+      await database.prisma.repositoryConnection.create({
+        data: {
+          id: "repo_" + userId,
+          workspaceId: workspace.id,
+          installationId: installation.id,
+          githubRepositoryId: githubId,
+          externalRepositoryId: githubId.toString(),
+          owner: "TEST_owner",
+          name: "test-repository",
+          fullName: "TEST_owner/test-repository",
+          defaultBranch: "main",
+          visibility: "private",
+          selected: true,
+        },
+      });
       return { userId, sessionId, centralAuthorityValid: () => true };
     },
     async identitySnapshot(): Promise<string> {

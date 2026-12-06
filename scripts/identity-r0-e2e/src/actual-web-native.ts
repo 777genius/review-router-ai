@@ -302,7 +302,12 @@ async function run(): Promise<void> {
       stage = "actual-worker-start";
       worker = await start(
         process.execPath,
-        ["--import", "tsx", "apps/worker/src/worker.ts"],
+        [
+          "--conditions=production",
+          "--import",
+          "tsx",
+          "apps/worker/src/worker.ts",
+        ],
         root,
         workerLog,
         { ...environment.environment, ...lifecycle.workerEnvironment },
