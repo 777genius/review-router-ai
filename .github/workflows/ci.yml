@@ -1,10 +1,10 @@
 # Diagnostic branch only. Never merge this workflow into the PR or main.
-name: PR 1055 supplemental qualification
-run-name: PR 1055 supplemental qualification (not required PR CI)
+name: PR 1055 DRY/dead-code diagnostics
+run-name: PR 1055 DRY/dead-code diagnostics (not required PR CI)
 on:
   push:
     branches:
-      - qualification/pr1055-format-476d077a
+      - qualification/pr1055-dry-ed4d71e2
     paths:
       - .github/workflows/ci.yml
   workflow_dispatch:
@@ -68,122 +68,13 @@ env:
   REVIEW_ROUTER_PG_DUMP: /usr/lib/postgresql/17/bin/pg_dump
   REVIEW_ROUTER_PG_RESTORE: /usr/lib/postgresql/17/bin/pg_restore
 
+
 jobs:
-  opt-in-postgres:
-    name: Explicit disposable PostgreSQL (18 required cases)
-    if: github.ref == 'refs/heads/qualification/pr1055-format-476d077a'
+  dry-audit:
+    name: DRY and unused-code inventory (${{ matrix.label }})
+    if: github.ref == 'refs/heads/qualification/pr1055-dry-ed4d71e2'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    services:
-      postgres:
-        image: postgres:17.10@sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317
-        env:
-          POSTGRES_USER: fixture_owner
-          POSTGRES_DB: rr_gateway_test_c2c_pr1055
-          POSTGRES_HOST_AUTH_METHOD: trust
-        ports:
-          - 127.0.0.1:5432:5432
-        options: >-
-          --health-cmd "pg_isready -U fixture_owner -d rr_gateway_test_c2c_pr1055"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      DATABASE_URL: postgresql://fixture_owner@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
-      TEST_DATABASE_URL: postgresql://fixture_owner@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
-      REVIEW_ROUTER_TEST_DATABASE_URL: postgresql://fixture_owner@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
-      RR_C2C_PG_TEST_URL: postgresql://fixture_owner@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          ref: ed4d71e2ad0a2e1abbe8ee131e9d216569da1316
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: "26.11.1"
-      - run: npm install --global --ignore-scripts --no-audit --no-fund pnpm@11.28.7
-      - run: node scripts/install-private-dependencies.mjs --frozen-lockfile
-      - name: Generate actual Prisma client
-        env:
-          REVIEW_ROUTER_REQUIRE_OFFLINE_PRISMA: "1"
-        run: node scripts/generate-prisma-offline.mjs
-      - name: Migrate only the disposable fixture
-        run: |
-          test "$(git rev-parse HEAD)" = ed4d71e2ad0a2e1abbe8ee131e9d216569da1316
-          pnpm --filter @reviewrouter/platform-db db:migrate:deploy
-          pnpm --filter @reviewrouter/platform-db db:migrate:status
-      - name: Execute five account suites and the separate H authority case
-        env:
-          RR_C2C_MIGRATED_DISPOSABLE_DATABASE: "1"
-          RR_H_PERSONAL_SHARING_QUERIES_PG_TEST: "1"
-          RR_H_MODEL_ACCOUNT_OPTIONS_PG_TEST: "1"
-          RR_H_CONFIG_WRITE_AUTHORITY_PG_TEST: "1"
-          RR_REVIEW_CONFIG_GATEWAY_PG_TEST: "0"
-        shell: bash
-        run: |
-          mkdir -p "$RUNNER_TEMP/pr1055-postgres"
-          pnpm exec vitest run \
-            'apps/web/src/features/account-gateway/adapters/server/accounts-overview.lifecycle.postgres.test.ts' \
-            'apps/web/src/features/account-gateway/adapters/server/personal-account-sharing-queries.postgres.test.ts' \
-            'apps/web/src/features/account-gateway/features/limits/adapters/server/account-limits.postgres.test.ts' \
-            'apps/web/src/features/account-metadata/adapters/server/account-metadata.postgres.test.ts' \
-            'apps/web/src/features/account-gateway/adapters/server/gateway-model-account-options.postgres.test.ts' \
-            --maxWorkers=1 --no-file-parallelism --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/pr1055-postgres/account.json"
-          pnpm exec vitest run 'packages/features/review-config/src/tests/gateway-configuration.postgres.test.ts' \
-            -t 'denies support-only actors for H, preserves org writes, and holds the live admin through commit' \
-            --maxWorkers=1 --no-file-parallelism --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/pr1055-postgres/authority.json"
-          git rev-parse HEAD > "$RUNNER_TEMP/pr1055-postgres/head.txt"
-          node --input-type=module - "$RUNNER_TEMP/pr1055-postgres" <<'JS'
-          import assert from "node:assert/strict";
-          import { readFileSync } from "node:fs";
-          const root = process.argv[2];
-          const load = (name) => JSON.parse(readFileSync(`${root}/${name}.json`, "utf8"));
-          const account = load("account");
-          const required = [["apps/web/src/features/account-gateway/adapters/server/accounts-overview.lifecycle.postgres.test.ts",2],["apps/web/src/features/account-gateway/adapters/server/personal-account-sharing-queries.postgres.test.ts",1],["apps/web/src/features/account-gateway/features/limits/adapters/server/account-limits.postgres.test.ts",1],["apps/web/src/features/account-metadata/adapters/server/account-metadata.postgres.test.ts",12],["apps/web/src/features/account-gateway/adapters/server/gateway-model-account-options.postgres.test.ts",1]];
-          const matchPath = (name, path) => name === path || name.replaceAll("\\", "/").endsWith(`/${path}`);
-          assert.equal(account.success, true);
-          assert.equal(account.numTotalTests, 17);
-          assert.equal(account.numPassedTests, 17);
-          assert.equal(account.numFailedTests, 0);
-          assert.equal(account.numPendingTests, 0);
-          assert.equal(account.numTodoTests, 0);
-          assert.equal(account.testResults.length, required.length);
-          for (const [path, count] of required) {
-            const suites = account.testResults.filter((s) => matchPath(s.name, path));
-            assert.equal(suites.length, 1, path);
-            assert.equal(suites[0].status, "passed", path);
-            assert.equal(suites[0].assertionResults.length, count, path);
-            assert(suites[0].assertionResults.every((t) => t.status === "passed"), path);
-          }
-          const authority = load("authority");
-          assert.equal(authority.success, true);
-          assert.equal(authority.numPassedTests, 1);
-          assert.equal(authority.numFailedTests, 0);
-          assert.equal(authority.numTodoTests, 0);
-          assert.equal(authority.testResults.length, 1);
-          assert(matchPath(authority.testResults[0].name, "packages/features/review-config/src/tests/gateway-configuration.postgres.test.ts"));
-          const executed = authority.testResults[0].assertionResults.filter((t) => t.status === "passed");
-          assert.equal(executed.length, 1);
-          assert.equal(executed[0].title, "denies support-only actors for H, preserves org writes, and holds the live admin through commit");
-          const unselected = authority.testResults[0].assertionResults.filter((t) => t.status !== "passed");
-          assert.equal(unselected.length, 1);
-          assert(["pending", "skipped"].includes(unselected[0].status));
-          assert.equal(unselected[0].title, "backfills legacy rows and enforces safe scoped versioned selections");
-          console.log(JSON.stringify({accountExecuted: 17, authorityExecuted: 1, passed: 18, failed: 0, unselectedSeparateC2b: 1}));
-          JS
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: pr1055-disposable-pg-ed4d71e2
-          path: ${{ runner.temp }}/pr1055-postgres
-          if-no-files-found: warn
-          retention-days: 3
-
-  bundle:
-    name: Production client bundle (${{ matrix.label }})
-    if: github.ref == 'refs/heads/qualification/pr1055-format-476d077a'
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -206,30 +97,49 @@ jobs:
         env:
           REVIEW_ROUTER_REQUIRE_OFFLINE_PRISMA: "1"
         run: node scripts/generate-prisma-offline.mjs
-      - name: Build with the existing production configuration
-        env:
-          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/local-checks/lint-format-native-load-guard.ts
-          REVIEWROUTER_NATIVE_FORMAT_AUDIT: ${{ runner.temp }}/native-build-audit.jsonl
-          TURBO_ENV_MODE: loose
-          TURBO_CONCURRENCY: "2"
+      - name: Install isolated, version-pinned diagnostic tools
         shell: bash
         run: |
           test "$(git rev-parse HEAD)" = "${{ matrix.revision }}"
-          mkdir -p "$RUNNER_TEMP/pr1055-bundle"
-          pnpm build | tee "$RUNNER_TEMP/pr1055-bundle/build.log"
-          python3 - "$RUNNER_TEMP/pr1055-bundle" <<'PY'
-          import hashlib, json, pathlib, subprocess, sys
-          root = pathlib.Path("apps/web/.next/static/chunks")
-          files = sorted(p for p in root.rglob("*.js") if p.is_file())
-          assert files, "missing actual client JS build outputs"
-          rows = [{"path": str(p.relative_to(root)), "bytes": p.stat().st_size, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()} for p in files]
-          data = {"revision": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(), "files": rows, "totalBytes": sum(r["bytes"] for r in rows)}
-          pathlib.Path(sys.argv[1], "chunks.json").write_text(json.dumps(data, indent=2) + "\n")
-          print(json.dumps({"revision": data["revision"], "chunkCount": len(rows), "totalBytes": data["totalBytes"]}))
-          PY
+          mkdir -p "$RUNNER_TEMP/pr1055-tools" "$RUNNER_TEMP/pr1055-dry"
+          cd "$RUNNER_TEMP/pr1055-tools"
+          printf '{"private":true}\n' > package.json
+          npm install --ignore-scripts --no-audit --no-fund --save-exact jscpd@5.4.2 knip@6.38.0
+          cp package-lock.json "$RUNNER_TEMP/pr1055-dry/tool-lock.json"
+          ./node_modules/.bin/jscpd --version | tee "$RUNNER_TEMP/pr1055-dry/jscpd-version.txt"
+          ./node_modules/.bin/knip --version | tee "$RUNNER_TEMP/pr1055-dry/knip-version.txt"
+      - name: Inventory frontend clones of at least 15 lines
+        shell: bash
+        run: |
+          "$RUNNER_TEMP/pr1055-tools/node_modules/.bin/jscpd" apps/web \
+            --min-lines 15 --min-tokens 50 --format javascript,jsx,typescript,tsx \
+            --ignore '**/vendor/**,**/node_modules/**,**/.next/**,**/dist/**,**/coverage/**' \
+            --reporters json,console --output "$RUNNER_TEMP/pr1055-dry/jscpd"
+          test -s "$RUNNER_TEMP/pr1055-dry/jscpd/jscpd-report.json"
+      - name: Inventory unused files and exports across the workspace
+        shell: bash
+        run: |
+          set +e
+          "$RUNNER_TEMP/pr1055-tools/node_modules/.bin/knip" --no-progress \
+            --include files,exports,types --reporter json \
+            > "$RUNNER_TEMP/pr1055-dry/knip.json" 2> "$RUNNER_TEMP/pr1055-dry/knip.stderr"
+          code=$?
+          set -e
+          printf '%s\n' "$code" > "$RUNNER_TEMP/pr1055-dry/knip-exit.txt"
+          cat "$RUNNER_TEMP/pr1055-dry/knip.stderr"
+          test "$code" -le 1
+          node -e 'const r=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); if (!r || typeof r !== "object" || Array.isArray(r)) throw Error("invalid Knip report"); console.log("Knip inventory generated; findings require review, not automatic deletion")' "$RUNNER_TEMP/pr1055-dry/knip.json"
+      - name: Record exact source custody
+        shell: bash
+        run: |
+          git rev-parse HEAD > "$RUNNER_TEMP/pr1055-dry/head.txt"
+          git ls-files apps/web > "$RUNNER_TEMP/pr1055-dry/web-tracked-files.txt"
+          git diff --exit-code
+          git diff --cached --exit-code
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
-          name: pr1055-client-bundle-${{ matrix.label }}
-          path: ${{ runner.temp }}/pr1055-bundle
+          name: pr1055-dry-${{ matrix.label }}
+          path: ${{ runner.temp }}/pr1055-dry
           if-no-files-found: error
           retention-days: 3
