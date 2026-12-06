@@ -176,6 +176,7 @@ export async function prepareActualWebEnvironment(input: {
       RR_R0_CLIENT_SECRET: clientSecret,
       RR_R5_STATUS_CLIENT_SECRET:
         input.lifecycle.workerEnvironment.RR_R5_STATUS_CLIENT_SECRET,
+      RR_R5_TERMINAL_CLIENT_SECRET: terminalSecret,
       RR_R0_AUTH_SECRET: authSecret,
       AUTH_SECRET: authSecret,
       NEXTAUTH_SECRET: authSecret,

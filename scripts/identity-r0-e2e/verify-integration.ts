@@ -6,22 +6,39 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const fixture = dirname(fileURLToPath(import.meta.url));
-const source = join(fixture, "../../integrations/identity");
-const require = createRequire(import.meta.url);
-const installed = dirname(
-  dirname(require.resolve("@reviewrouter/identity-integration/session")),
+const source = join(
+  fixture,
+  "../../packages/features/auth/src/infrastructure/identity",
 );
-assert.notEqual(
-  await realpath(source),
-  await realpath(installed),
-  "The installed local package must be independently checked",
+const require = createRequire(import.meta.url);
+const publicAdapterExports = [
+  "@reviewrouter/features-auth/identity/configuration",
+  "@reviewrouter/features-auth/identity/session",
+  "@reviewrouter/features-auth/identity/lifecycle",
+  "@reviewrouter/features-auth/identity/closure",
+  "@reviewrouter/features-auth/identity/delivery",
+] as const;
+let installed: string | undefined;
+for (const specifier of publicAdapterExports) {
+  const resolved = dirname(require.resolve(specifier));
+  assert.equal(
+    await realpath(source),
+    await realpath(resolved),
+    `The focused auth feature export must resolve to its reviewed adapter owner: ${specifier}`,
+  );
+  if (installed === undefined) installed = resolved;
+  else assert.equal(await realpath(resolved), await realpath(installed));
+}
+assert.ok(
+  installed !== undefined,
+  "At least one focused adapter export is required",
 );
 
-async function files(root: string, prefix = "src"): Promise<string[]> {
+async function files(root: string, prefix = ""): Promise<string[]> {
   const names = await readdir(join(root, prefix));
   const result: string[] = [];
   for (const name of names.sort()) {
-    const path = join(prefix, name);
+    const path = prefix === "" ? name : join(prefix, name);
     const entry = await lstat(join(root, path));
     assert.equal(entry.isSymbolicLink(), false);
     if (entry.isDirectory()) result.push(...(await files(root, path)));
@@ -33,15 +50,15 @@ async function files(root: string, prefix = "src"): Promise<string[]> {
   return result;
 }
 
-const declared = ["README.md", "package.json", ...(await files(source))];
-assert.deepEqual(await files(installed), await files(source));
+const declared = await files(source);
+assert.ok(declared.includes("index.ts"));
 const digests = [];
 for (const path of declared) {
   const original = await readFile(join(source, path));
   assert.deepEqual(
     await readFile(join(installed, path)),
     original,
-    `Installed integration differs: ${path}`,
+    `Resolved auth adapter differs from its source owner: ${path}`,
   );
   digests.push({
     path,
@@ -49,5 +66,6 @@ for (const path of declared) {
   });
 }
 process.stdout.write(
-  JSON.stringify({ integrationSource: "verified", files: digests }) + "\n",
+  JSON.stringify({ identityAdapterOwner: "features-auth", files: digests }) +
+    "\n",
 );

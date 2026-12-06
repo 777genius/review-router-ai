@@ -1,4 +1,4 @@
-import { createIdentityLifecycleAuthority } from "@reviewrouter/identity-integration/lifecycle";
+import { createIdentityLifecycleAuthority } from "@reviewrouter/features-auth/identity/lifecycle";
 import type {
   CentralAccountReference,
   CentralLifecycleAuthorityPort,

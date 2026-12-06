@@ -2,12 +2,22 @@
 
 - Task ID: `2026-12-04-shared-identity-adoption`.
 - Goal: explicitly connect an existing GitHub ReviewRouter owner to shared Identity while preserving local users, workspaces, memberships, roles and SCM grants.
-- Affected targets: Web auth, existing lifecycle worker, PostgreSQL, optional Identity integration packaging and the derived conflict-runtime artifact.
-- Implementation: [PR #1057](https://github.com/777genius/review-router-ai/pull/1057); select its final reviewed head with successful required checks.
-- Initial implementation reference: `2f9285aa8cf04988dcb1bcff936c065067d89391`; later review corrections remain part of the final PR head to qualify.
-- Source review: ReviewRouter `e44b4c6293b66024ad805fc7681c5c59553b954b`, Identity `94b7fa3db21c7ab87001ecfbc793f70d536747b1`. These are inspected inputs, not an installed release.
+- Affected targets: Web auth, existing lifecycle worker, PostgreSQL, auth-owned Identity transport adapters, required exact-version contracts/transport dependencies and the existing derived conflict-runtime artifact.
+- Implementation: [PR #1057](https://github.com/777genius/review-router-ai/pull/1057)
+  merged on 2026-12-04 UTC as
+  [ee68af14db1f22dc418a77925242e379001fe278](https://github.com/777genius/review-router-ai/commit/ee68af14db1f22dc418a77925242e379001fe278),
+  from final reviewed head
+  [2109353c38b3b502142fccada43a955f1f8269e8](https://github.com/777genius/review-router-ai/commit/2109353c38b3b502142fccada43a955f1f8269e8).
+- Source qualification: merge-main [CI](https://github.com/777genius/review-router-ai/actions/runs/47334854232)
+  passed all 15 jobs; [Identity qualification](https://github.com/777genius/review-router-ai/actions/runs/47334854332)
+  passed native, actual-host and all eight evidence exporters. Both runs used
+  `ee68af14db1f22dc418a77925242e379001fe278`, attempt 1.
+- Implementation foundation: [ReviewRouter #1057](https://github.com/777genius/review-router-ai/pull/1057) contains adoption and ownership safeguards. [ReviewRouter #1058](https://github.com/777genius/review-router-ai/pull/1058) is merged at `ca7833e0e2ca3797d81c6ec14403f66d3691219c`, pinning the exact GetTok consumer source. [ReviewRouter #1059](https://github.com/777genius/review-router-ai/pull/1059) records the R6 consumer composition, exact reviewed head, merge state and qualification results. No staging or production activation is recorded.
+- Initial implementation reference: `2f9285aa8cf04988dcb1bcff936c065067d89391`; later review corrections remain part of #1057's final head.
+- Source review: historical ReviewRouter foundation `e44b4c6293b66024ad805fc7681c5c59553b954b`; qualified Identity TEST producer `6727046d621e409317a2a488fbe29d32684840a3`; supported contracts release source `32fdc1b768f8245f8e38a3e8544671868d205027`; GetTok consumer commit `3cf5b613627c5e5ee793dd2871d2bd559d656252` / tree `33da63ee83bb8194315d8ba2f0ead73bc28f0bff`. Identity contracts `0.1.0` is published and verified through npm Trusted Publishing; see release run `47446146373` and retained artifact `15900376033`.
+- Historical initial Identity source review: `94b7fa3db21c7ab87001ecfbc793f70d536747b1` (not a deployed release).
 - Dependencies: existing [Identity plan](../plans/2026-11-26-unified-identity-and-scm-connections.md), [R2 persistence](2026-11-28-identity-r2-persistence.md) and [actual Web composition](2026-11-29-identity-actual-web-composition.md).
-- Last updated: `2026-12-04`.
+- Last updated: `2026-12-06`.
 
 ## Environment status
 
@@ -16,16 +26,38 @@
 | staging     | `pending` | Not verified           | Not verified        | Qualify published dependencies, reconcile actual state and select the reviewed release. |
 | production  | `pending` | Not verified           | Not verified        | Separate operator rollout after staging and the existing R6 gates.                      |
 
-No live client, registry entry, credential, user adoption or environment change
-was performed by this task. Checked-in Web and worker deployment selections
-remain native. Controlled qualification establishes source behavior only.
+No live client, production credential, user adoption or environment
+configuration was performed by this task. The supported
+`@agent-teams/identity-contracts@0.1.0` package is now published through npm
+Trusted Publishing from Identity source `32fdc1b768f8245f8e38a3e8544671868d205027`.
+Release run `47446146373` retained artifact `15900376033`; its source archive and
+downloaded registry archive both verify to SHA-512
+`sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==`,
+`latest=0.1.0`, signature/attestation verification passed and the SBOM was
+retained. This establishes package publication, not R6 consumer qualification
+or Identity service production readiness. Checked-in Web and worker deployment
+selections remain native. Staging and production remain pending.
 
 ## Applicability and prerequisites
 
 Additive migration `000174_central_owner_adoption` stores hashed intent/browser
 identifiers, original proof timestamps and the atomic binding/session outcome.
-It stores no OAuth code, access token or PKCE verifier and migrates no users
-automatically. Apply it after the existing central session/lifecycle migrations.
+Its checked-in SQL SHA-256 is
+`dea326091377235c7289ceb7aa58cff8e2f437f3555b1cf771994f2f0112154a`, matching
+the ordinary application migration catalog. It stores no OAuth code, access
+token or PKCE verifier and migrates no users automatically. Apply it after the existing central session/lifecycle migrations.
+
+### Small-cohort data movement
+
+The current user base is small, so do not build a bulk backfill, import service,
+migration orchestrator or generic reconciliation framework. Keep existing
+ReviewRouter rows and identifiers in place; normal adoption binds the existing
+owner to the central account. If an exceptional account genuinely requires data
+movement, move only that account manually through an operator-reviewed,
+repeatable checklist using the existing database/migration process. Verify the
+owner directly and compare that account's User, workspace, membership, role,
+entitlement and SCM records before and after. Never merge by email. This is an
+exceptional manual operation, not a new automated product workflow.
 
 The existing release catalog admits `000174` as an ordinary application migration
 only with its checked-in SQL checksum. Frozen managed92 and historical96
@@ -33,17 +65,34 @@ execution catalogs and the historical rehearsal exclude this addition.
 
 The derived `action-dist/conflict-runtime.cjs` is regenerated with
 `node scripts/build-conflict-runtime.ts` and verified with its `--check` mode.
-After protected merge and successful main CI, verify the existing public Action
-source-sync workflow and the matching artifact on public `main`; record those
-source publication results in the PR. Stable `v1`/`workflow-v1` promotion follows
-the separate release process and does not activate central Web authentication.
+Public Action source publication completed for merge source
+`ee68af14db1f22dc418a77925242e379001fe278`:
+[Sync Public Action Runtime](https://github.com/777genius/review-router-ai/actions/runs/47347831652)
+succeeded, publishing
+[63e25143a7df0531e48fa35f0c586f4e975c1106](https://github.com/777genius/review-router/commit/63e25143a7df0531e48fa35f0c586f4e975c1106);
+its [public push CI](https://github.com/777genius/review-router/actions/runs/47348261106)
+also succeeded. Both runs completed on attempt 1. Published Identity contract
+and deployment packaging qualification remain required below. Stable
+`v1`/`workflow-v1` promotion follows the separate release process and does not
+activate central Web authentication.
 
-The optional [integration source](../../integrations/identity/README.md) uses the
-public Identity contracts. Its qualification graph uses an exact, genuinely built
-private candidate. Its source exports require the owning Web/worker build.
-Before activation, qualify an immutable published contract, pin the deployment
-dependency graph and verify the compiled artifacts. This candidate is not a
-published SDK or production packaging result.
+The shared transport adapters are now owned by
+`packages/features/auth/src/infrastructure/identity` and exported through
+focused `@reviewrouter/features-auth/identity/*` subpaths. Web imports only the
+session adapter; worker imports lifecycle, closure and delivery adapters
+separately, so Web does not load worker-only NATS transports.
+`integrations/identity/README.md` documents the ownership boundary but is not an
+installable runtime package. The auth feature declares the supported Identity contracts and transport packages as regular exact-version dependencies because the production adapters statically import them; the deployment selection remains optional. Identity PR #23 is merged. The supported `0.1.0` registry
+release is verified by Identity release run `47446146373` and artifact
+`15900376033`: registry integrity matches the source-built archive, `latest`
+points to `0.1.0`, and npm signature/attestation verification passed. The
+consumer lockfile records that exact registry integrity. The updated R0
+harness downloads the public registry archive, compares it byte-for-byte with
+the source-built candidate, and requires the frozen Web/worker workspace install
+to resolve the published package without a local fallback. Exact-head native
+and actual-host results must pass on the reviewed head before this is accepted
+as consumer shipping evidence; #1059 retains those results. The separate Identity service implementation
+remains a TEST candidate pending its own production-readiness acceptance.
 
 The operator supplies the canonical HTTPS origin, exact issuer, consumer,
 authority/incarnation and accepted policy. Keep these clients separate:
@@ -75,27 +124,37 @@ unfinished adoption; this requirement is not a claim about a deployed topology.
 1. Follow the [release process](../operations/07-environments-and-release-management.md).
    Reconcile source/image, schema and earlier Identity tasks. Before any adoption,
    deploy the compatible ever-bound-owner guard on every native authority path.
-   Capture an approved, redacted census of local users, workspaces, memberships,
-   roles and SCM-owner identifiers.
-2. Apply migration `000174` through the existing ordered procedure. Deploy
-   compatible Web/worker artifacts; retain native selection until R6 prerequisites
-   pass. Record actual versions and migration completion per environment.
+   Select only the small set of existing owners who actually need central sign-in;
+   no full user-data census or bulk backfill is required.
+2. Apply and verify the minimal `000174` schema after its existing central
+   session/lifecycle prerequisites through the existing ordered procedure.
+   Record successful migration completion before deploying any central Web or
+   worker selection. Compatible Web/worker artifacts retain native selection
+   until R6 prerequisites pass. Record actual versions per environment; existing
+   user data stays in place.
 3. Verify exact live client/policy readback, qualified dependency pins, TLS,
    recipient-scoped lifecycle delivery and separate workload credentials.
-   Select central Web/worker construction through the existing reviewed source
-   composition. There is no new activation environment flag.
-4. Use an approved existing GitHub owner: explicit connection action, native proof,
-   then central sign-in. Compare the asset census and verify repeat central login
-   resolves the same local owner before widening rollout. Email matching or a
-   newly created user cannot substitute for adoption.
+   After the migration receipt and R6 prerequisites are verified, select central
+   Web/worker construction through the existing reviewed source composition.
+   There is no new activation environment flag.
+4. For each selected existing GitHub owner, use the explicit connection action,
+   direct native proof, then central sign-in. Verify that the same local User and
+   workspace/SCM records remain attached on repeat login. If one exceptional
+   account needs manual data movement, do it separately and verify the before/after
+   record checklist. Email matching or a newly created user cannot substitute for
+   adoption.
 
 ## Verification and completion
 
-Require unchanged local user/workspace/member/SCM-owner identifiers and grants,
-including a deliberately removed membership remaining removed. Verify lifecycle
-denial, closure fencing, logout, restart, expired proof and pending SCM consent
-in the selected environment. Wrong browser, owner conflict, stale proof and
-consumed intents must cause no partial ownership or grant writes.
+The R0 PostgreSQL adoption regression snapshots local users, external identities,
+workspaces, memberships/roles, workspace entitlements, GitHub App installations,
+repository connections and GitHub authorizations. It retains an admin membership
+and existing installation/repository link while a separately deleted membership
+must remain absent after adoption and returning central login. Require unchanged
+local identifiers and assets in the selected environment. Verify lifecycle
+denial, closure fencing, logout, restart, expired proof and pending SCM consent.
+Wrong browser, owner conflict, stale proof and consumed intents must cause no
+partial ownership or grant writes.
 
 Status IO happens before SQL and never renews the original human proof. Lost
 process-owned proof requires sign-in. An in-progress adoption must restart after
@@ -112,7 +171,8 @@ complete environment acceptance.
 Inspect existing binding and intent outcomes before retrying. Preserve historical
 ownership, lifecycle floors, closure fences and local assets. Never delete binding
 history or reset proof deadlines as a repair. Bounded cleanup removes expired
-unconsumed intents; consumed outcomes remain durable.
+unconsumed intents; consumed outcomes remain durable. Keep retry/cleanup limited
+to the existing intent rows; do not add a generalized migration-recovery subsystem.
 
 Retain migration `000174` and the ever-bound-owner guard on rollback. After any
 adoption, an older native artifact without this guard is incompatible. Compatible
@@ -123,6 +183,218 @@ procedure and record the impact.
 
 ## Execution log
 
-| Time (UTC)   | Environment          | Operator   | Actual version / image | Observed result                                          | Next action                                                                        |
-| ------------ | -------------------- | ---------- | ---------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Not executed | staging / production | Unassigned | Not verified           | Source implementation and controlled qualification only. | Complete publication, policy/client acceptance and existing rollout prerequisites. |
+| Time (UTC)   | Environment          | Operator   | Actual version / image | Observed result                                                                                 | Next action                                                                                                                       |
+| ------------ | -------------------- | ---------- | ---------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Not executed | staging / production | Unassigned | Not verified           | Source implementation, controlled qualification and public Action source publication completed. | Qualify published Identity dependencies and packaging; complete live policy/client acceptance and existing rollout prerequisites. |
+
+R6 consumer frozen-install, actual-host and live client acceptance remain
+separate from the published Identity contracts and completed Action source sync.
+No staging or production Identity activation has been performed.
+
+## Production operator configuration contract (R6)
+
+The following names are the production composition inputs. They are deliberately
+separate from every `RR_R0_*` / `RR_R5_*` fixture input. The checked-in
+deployment remains native until publication and R6 qualification are accepted;
+this table does not authorize a live selection.
+
+### Web process
+
+| Input                                                                   | Purpose / validation                                                                                                                     |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXTAUTH_URL`                                                          | Canonical public HTTPS ReviewRouter origin; no path, credentials, query or fragment                                                      |
+| `AUTH_SECRET`                                                           | Existing NextAuth secret, at least 32 characters; never log                                                                              |
+| `IDENTITY_ENDPOINT`                                                     | Canonical HTTPS Identity API endpoint; no URL credentials, query or fragment                                                             |
+| `IDENTITY_ISSUER`                                                       | Exact HTTPS OIDC issuer; path identifies the realm, no trailing slash                                                                    |
+| `IDENTITY_AUTHORITY_ID`                                                 | Exact registered authority identifier                                                                                                    |
+| `IDENTITY_AUTHORITY_INCARNATION`                                        | Exact registered authority incarnation; never infer from endpoint                                                                        |
+| `IDENTITY_CONSUMER_ID`                                                  | Must be `reviewrouter`                                                                                                                   |
+| `IDENTITY_ACCEPTED_POLICY_ID`                                           | Exact accepted consumer policy from the Identity registry                                                                                |
+| `IDENTITY_WEB_CLIENT_ID` / `IDENTITY_WEB_CLIENT_SECRET`                 | Human BFF client; code flow, PKCE S256, scope `openid profile identity.resolve:self`                                                     |
+| `IDENTITY_WEB_STATUS_CLIENT_ID` / `IDENTITY_WEB_STATUS_CLIENT_SECRET`   | Separate Web workload client, only `identity.status:read`; distinct from the human BFF client                                            |
+| `IDENTITY_GITHUB_BROKER_HINT`                                           | Exact registered Identity broker hint; required to expose the GitHub sign-in choice                                                      |
+| `IDENTITY_GOOGLE_BROKER_HINT`                                           | Optional exact registered Google broker hint; no GitLab broker is selected in this increment                                             |
+| `IDENTITY_SESSION_COOKIE`                                               | Secure host-only cookie name; use the approved `__Host-` name                                                                            |
+| `IDENTITY_SESSION_MAX_AGE_SECONDS`                                      | Cookie lifetime in seconds; its millisecond value must not exceed `IDENTITY_LOCAL_SESSION_MAX_AGE_MS` (see coupled limits below)         |
+| `IDENTITY_REQUEST_TIMEOUT_MS`                                           | Bounded Identity HTTP timeout, 1–10,000 ms                                                                                               |
+| `IDENTITY_MAXIMUM_STATUS_AGE_MS`                                        | Status freshness ceiling, 1–60,000 ms                                                                                                    |
+| `IDENTITY_CLOCK_UNCERTAINTY_MS`                                         | Non-negative clock uncertainty, strictly below maximum status age                                                                        |
+| `IDENTITY_LOCAL_SESSION_MAX_AGE_MS`                                     | Local session ceiling in milliseconds; must be at least `IDENTITY_SESSION_MAX_AGE_SECONDS * 1000` (see coupled limits below)             |
+| `IDENTITY_MAXIMUM_LIVE_SESSIONS`                                        | Bounded process-owned proof capacity, at most 10,000                                                                                     |
+| `IDENTITY_ADOPTION_INTENT_MAX_AGE_SECONDS`                              | Operator-approved browser intent lifetime, 1–300 seconds                                                                                 |
+| `IDENTITY_ADOPTION_NATIVE_PROOF_MAX_AGE_SECONDS`                        | Operator-approved native GitHub proof lifetime, 1–120 seconds and no greater than intent lifetime                                        |
+| `GITHUB_APP_CLIENT_ID` / `GITHUB_APP_CLIENT_SECRET` / `GITHUB_APP_SLUG` | Existing GitHub App OAuth credentials and exact registered slug for direct adoption proof only; no App installation or permission change |
+
+Both session limits must be positive integers:
+`IDENTITY_SESSION_MAX_AGE_SECONDS` is at most 86,400 seconds, and
+`IDENTITY_LOCAL_SESSION_MAX_AGE_MS` is at most 86,400,000 milliseconds. The
+[production Web composition](../../apps/web/src/auth/central-production-composition.ts)
+also requires
+`IDENTITY_SESSION_MAX_AGE_SECONDS * 1000 <= IDENTITY_LOCAL_SESSION_MAX_AGE_MS`;
+startup rejects an inconsistent pair with `central_identity_adoption_policy_invalid`.
+These ceilings may shorten the original
+Identity proof lifetime; they cannot extend it through status refresh.
+
+The central human callback is exactly
+`/api/auth/callback/identity`. The existing native GitHub adoption callback is
+exactly `/api/auth/callback/github`. The latter proves control of the historical
+ReviewRouter GitHub owner; it does not persist a provider token or create an SCM
+connection. The human callback uses the Identity broker and never substitutes
+email matching for owner adoption.
+
+### Worker process
+
+| Input                                                                                                                     | Purpose / validation                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `IDENTITY_ENDPOINT`, `IDENTITY_ISSUER`, `IDENTITY_AUTHORITY_ID`, `IDENTITY_AUTHORITY_INCARNATION`, `IDENTITY_CONSUMER_ID` | Same exact registered authority scope as Web                                                                          |
+| `IDENTITY_REQUEST_TIMEOUT_MS`, `IDENTITY_MAXIMUM_STATUS_AGE_MS`, `IDENTITY_CLOCK_UNCERTAINTY_MS`                          | Same bounded transport and evidence policy                                                                            |
+| `IDENTITY_WORKER_STATUS_CLIENT_ID` / `IDENTITY_WORKER_STATUS_CLIENT_SECRET`                                               | Worker-only workload credential, only `identity.status:read`; distinct from Web status and human clients              |
+| `IDENTITY_TERMINAL_CLIENT_ID` / `IDENTITY_TERMINAL_CLIENT_SECRET`                                                         | Separate terminal workload credential, only `identity.closure:participate`; distinct client ID and secret from status |
+| `IDENTITY_LIFECYCLE_NATS_URL`                                                                                             | TLS NATS endpoint (`tls://`); certificate verification is mandatory                                                   |
+| `IDENTITY_LIFECYCLE_NATS_USER` / `IDENTITY_LIFECYCLE_NATS_PASSWORD`                                                       | Dedicated recipient-scoped delivery credentials                                                                       |
+| `IDENTITY_LIFECYCLE_NATS_STREAM` / `IDENTITY_LIFECYCLE_NATS_DURABLE`                                                      | Pre-provisioned stream and durable; ReviewRouter does not create or mutate broker resources                           |
+
+Before selecting the central worker, provision and read back the following NATS
+policy with the Identity/NATS operator. The
+[lifecycle delivery adapter](../../packages/features/auth/src/infrastructure/identity/delivery.ts)
+rejects a stream or durable that does not satisfy these checks with
+`delivery-incomplete`; ReviewRouter
+does not create or mutate broker resources. JetStream duration values below are
+in nanoseconds.
+
+| Resource / field                                     | Required readback                                                                                                                              |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stream `subjects`                                    | Exactly `["identity.lifecycle.v1.reviewrouter"]`; no additional subject or wildcard                                                            |
+| Stream storage / retention / discard                 | `storage=file`, `retention=limits`, `discard=new`                                                                                              |
+| Stream `max_age`                                     | Exactly `0` (no time-based expiry)                                                                                                             |
+| Stream `max_msgs`, `max_bytes`                       | Both strictly positive                                                                                                                         |
+| Stream `max_msg_size`                                | Strictly positive and at most 8,192 bytes                                                                                                      |
+| Durable identity / filter                            | `durable_name` equals `IDENTITY_LIFECYCLE_NATS_DURABLE`; `filter_subject=identity.lifecycle.v1.reviewrouter`; `filter_subjects` absent or `[]` |
+| Durable delivery / acknowledgement / replay          | `deliver_policy=all`, `ack_policy=explicit`, `replay_policy=instant`                                                                           |
+| Durable `ack_wait`, `max_deliver`, `max_ack_pending` | All present and strictly positive                                                                                                              |
+| Durable pull limits                                  | `max_batch=1`, `max_bytes=16384`, `max_expires=2000000000` (2 seconds)                                                                         |
+| Durable `inactive_threshold`                         | Absent or exactly `0`                                                                                                                          |
+
+Web status, worker status, terminal closure and NATS credentials are separate
+from the human BFF credentials. Keep all secrets in the existing environment
+secret manager; never place values in source, CI artifacts or PRs.
+
+### Selection and validation order
+
+1. Confirm the already-published supported Identity contracts release and its
+   registry integrity/provenance against the exact consumer lockfile.
+2. Build Web and worker from the exact R6 dependency lock; verify that the
+   compiled output contains no fixture materialization or `RR_R0_*` references.
+3. Reconcile the exact authority/incarnation, consumer, accepted policy, broker
+   hint, callbacks, scopes, TLS and credentials with the Identity operator.
+4. Verify the one-owning-Web-process topology before selecting the reviewed
+   central composition. Split-request multi-instance proof continuity remains
+   unqualified.
+5. While native selection remains active, apply and verify staging migration
+   `000174_central_owner_adoption` after the existing central session/lifecycle
+   prerequisites through the ordered migration process. Record the successful
+   migration receipt before deploying or starting the central Web/worker selection.
+6. The reviewed source selection is deliberately explicit and has no runtime flag:
+   `apps/web/src/auth/auth-deployment.ts` re-exports
+   `webAuth` from `./central-auth-deployment` instead of constructing
+   `createNativeWebAuth(authOptions)`; `apps/worker/src/worker.ts` imports
+   `createWorkerIdentityLifecycle` from
+   `./worker-identity-central-deployment` instead of
+   `./worker-identity-deployment`. Keep the native modules unchanged for
+   never-bound/rollback compatibility and deploy only the reviewed central
+   selection after the migration receipt and all gates pass. After deployment,
+   perform the staging acceptance checklist.
+7. Production remains a separate operator decision after staging evidence.
+   This code task does not create clients, secrets, npm tokens or registry
+   entries and does not select production authentication.
+
+## Future GitLab increment (explicitly excluded)
+
+Preserve existing GitLab provider ports and broker-hint support, but do not enable
+production GitLab sign-in or add GitLab SCM behavior in this increment. A later
+increment must separately qualify GitLab broker registration, real provider
+E2E, provider-instance namespace and safe adoption of existing GitLab-only users.
+Historical GitLab identities must never be assigned to an inferred instance.
+
+## Supported Identity contracts release status
+
+The public package source is prepared on protected Identity main:
+
+- Identity PR [#21](https://github.com/agent-teams-ai/identity/pull/21) prepared the public package.
+- Identity PR [#23](https://github.com/agent-teams-ai/identity/pull/23) merged the supported `0.1.0` source at `6727046d621e409317a2a488fbe29d32684840a3`.
+- Identity PR [#24](https://github.com/agent-teams-ai/identity/pull/24) corrected exact-main CI evidence selection for bootstrap/release and made the PostgreSQL recovery workflow run on protected-main pushes.
+- Identity PR [#28](https://github.com/agent-teams-ai/identity/pull/28) merged at `be4bcf9ae126a3a853c2e1de293ec9f8e559f065`; it installs the pinned Go 1.27.4, `protoc-gen-go` 1.36.12 and `protoc-gen-connect-go` 1.21.1 required by both publication workflows. Its exact-head Identity CI, GetTok conformance and repository-admission checks passed.
+
+The earlier bootstrap run `47425311350` failed before packing because the workflow lacked `protoc-gen-go`; Identity PR #28 corrected the pinned Go/Protobuf setup. For run `47432000095` on exact protected-main commit `be4bcf9ae126a3a853c2e1de293ec9f8e559f065`, attempt 1 completed build/pack and registry reconciliation but failed the subsequent registry deprecation readback with HTTP 404; attempt 2 was cancelled before any job step while the protected `npm-package-bootstrap` environment approval was pending.
+
+The later run `47445272960` verified that the exact unsupported `0.0.0` archive already exists on npm with matching SHA-512 integrity `sha512-1pk2Xsqctd3XSJGFtzv6CR1FOjZ+e6lrLPGGuiejeYZEubDs0GKEqzbyrV7ADGeyvmgy7UXVtpuy7JNaNZMAzw==`, successfully applied the bootstrap deprecation and retained artifact `15899521678`; it then received HTTP 403 removing the `latest` dist-tag with the temporary bypass-2FA token. Repeat run `47447016552` received HTTP 422 because it retried the already-applied deprecation mutation. Identity PR [#31](https://github.com/agent-teams-ai/identity/pull/31) merged at `9c41c5d3ec606b70f3b0b4ae21e039841dd36768`; it makes deprecation reconciliation idempotent and moves the guarded `latest` removal into a separate npm OIDC operation requiring the Trusted Publisher's `manageDistTags` permission. On that exact main commit, Identity CI run `47449497988`, PostgreSQL Recovery Drill `47449497916`, Repository Admission `47449498417` and GetTok conformance `47449497892` all passed. The tag-repair requirement at that checkpoint is historical: the supported publication below now establishes `latest=0.1.0`, so the old bootstrap tag repair is not a remaining consumer prerequisite. Bootstrap credential retirement remains an operator reconciliation item; this task does not claim that the temporary token or `NPM_PACKAGE_BOOTSTRAP_TOKEN` secret has been revoked or deleted.
+
+The supported `@agent-teams/identity-contracts@0.1.0` package is published through npm Trusted Publishing from Identity source `32fdc1b768f8245f8e38a3e8544671868d205027`. Release run `47446146373` retained artifact `15900376033`; the source-built and downloaded registry archives match SHA-256 `8b0e129f6e72940930949031ddd85f00d8cc1284980b67031b748c597fcb421b` and SHA-512 `sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==`. The registry `latest` dist-tag is `0.1.0`; npm signature/attestation verification passed and the SBOM was retained.
+
+The supported package publication gate is complete. The remaining consumer gate is exact-head R6 qualification: frozen registry install, compiled Web/worker artifacts, PostgreSQL adoption, browser proof and actual-host lifecycle/closure/shutdown. The checked-in consumer lockfile records the registry integrity; no private tarball or workspace link is a production dependency.
+
+The public package release and the Identity service's production qualification
+are separate gates. The Identity contracts README and
+`docs/contracts/identity-v1-test-candidate.md` explicitly describe the current
+v1 service implementation as a TEST candidate and do not claim the complete
+account lifecycle or stronger authentication profile is production-qualified.
+Publishing `0.1.0`, verifying its registry integrity and provenance, or passing
+ReviewRouter's controlled peers does not change that status. Before central
+production selection, the Identity operator must separately qualify the real
+provider Authorization Code + S256 PKCE/state/nonce and JWT-verification path,
+code replay/wrong-verifier denial, workload-purpose separation, disabled
+alternative grants, provider-session liveness/expiry and the accepted closure
+semantics. ReviewRouter R6 only consumes the bounded
+`PROVIDER_SESSION_CONTROL_V1` profile; it does not enable
+`INDEPENDENT_CONTINUITY_V1` or extend human proof through status refresh.
+The short proof lease remains an explicit accepted policy/rollout input.
+
+## Completion gates (do not conflate)
+
+| Gate                       | Status           | Evidence required                                                                                                                                                                       |
+| -------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ReviewRouter R6 code ready | Tracked in #1059 | Reviewed exact head, executed ordinary CI, exact package pin/integrity, compiled Web/worker artifacts and native/actual-host gates                                                      |
+| Identity package published | Complete         | npm registry version `0.1.0`, downloaded archive integrity, signatures and provenance; release run `47446146373`, artifact `15900376033`                                                |
+| Staging verified           | Pending operator | Exact image/source, migration receipt, live clients/policies, GitHub browser E2E and selected-owner preservation checks; manual per-account checklist for any exceptional data transfer |
+| Production enabled         | Not enabled      | Separate production approval, exact rollout record and post-deploy verification                                                                                                         |
+
+Merging the source PR does not mark the package published. Publishing the package
+does not enable ReviewRouter. Passing controlled actual-host peers does not
+replace the operator's real GitHub OAuth and staging/production acceptance.
+
+## R6 consumer implementation status
+
+- ReviewRouter source and qualification: [#1059](https://github.com/777genius/review-router-ai/pull/1059); see the PR for the exact reviewed head, merge result and resulting-main checks.
+- Production composition source is explicit for Web and worker, while the checked-in native deployment selections remain unchanged.
+- ReviewRouter #1058 is merged at `ca7833e0e2ca3797d81c6ec14403f66d3691219c`. R6 advances the joint consumer to GetTok `3cf5b613627c5e5ee793dd2871d2bd559d656252` and tree `33da63ee83bb8194315d8ba2f0ead73bc28f0bff` in the R0 workflow and evidence exporter. The existing native/GitHub/Google joint modes and complete source-custody checks remain required on this pair.
+- The #1058 post-merge main verification is complete: main CI run `47435001511` passed all 15 jobs, including static checks, quality, migrations, hosted runtime, installer locks and self-hosted E2E. Main Identity R0 run `47435001505` passed native, actual-host and all eight public evidence shards.
+- The R0 harness downloads the exact published Identity contracts `0.1.0` registry archive, verifies its SHA-256/SHA-512 against the retained release receipt and source-built candidate, and requires the frozen Web/worker dependency graph to resolve the published package. No local candidate fallback is accepted.
+- The actual-host R0 stage also builds the worker dependency graph, records the compiled `apps/worker/dist/worker-identity-production.js` byte count/SHA-256, imports it under Node's `production` export condition, and uses that compiled factory in the actual worker lifecycle/closure/acknowledgement/shutdown exercise. Only controlled Identity/NATS peers are injected by the TEST construction module; the worker host and lifecycle scheduling remain the existing owners. This is still controlled-peer evidence, not a live production Identity service qualification.
+- Ordinary CI and R0 native/actual-host results must match the reviewed head, followed by resulting-main verification. Draft PRs intentionally skip the ordinary heavy CI lanes; a successful Draft aggregator is not execution evidence. The existing `ready_for_review` event runs those lanes. Queued, cancelled and skipped jobs are not passes.
+- The frozen consumer graph keeps runtime dependency snapshots in `snapshots`, separate from workspace `importers`. The exact supported `@agent-teams/identity-contracts@0.1.0` release is included in the existing first-party minimum-release-age exclusions; its registry integrity and byte-for-byte source archive check remain mandatory. No global age policy or frozen-lock check is disabled.
+- Supported npm package publication is complete and verified. No live client/secret creation, production migration, user adoption, staging activation or production activation is claimed.
+- No production GitLab sign-in or new GitLab SCM behavior is included.
+
+Web shutdown ownership is explicit: the selected
+`central-auth-deployment.ts` retains the concrete `IdentitySessionAuthority`,
+exports an idempotent `closeCentralWebAuth()`, and requests close on SIGTERM
+and SIGINT. The worker selection owns its lifecycle, closure and NATS adapters
+and joins them from the existing worker shutdown path before Prisma disconnect.
+
+The central production selector intentionally exposes only the registered GitHub
+Identity broker (and an optional explicitly registered Google broker). It does
+not route GitLab sign-in through Identity. The existing native GitLab provider
+and native deployment composition remain unchanged in source and are not
+deleted or migrated by this increment. Do not select the central profile for a
+population that must retain immediate GitLab-only login until the separate
+GitLab broker/adoption increment or an explicitly approved population rollout
+is complete. Already-bound owners still must not fall back to native authority.
+
+Recommended initial bounded values (operator may choose lower values consistent
+with the registered Identity policy and the session-limit relationship above):
+request timeout 5,000 ms; maximum
+status age 60,000 ms; clock uncertainty 1,000 ms; local session ceiling
+300,000 ms; NextAuth session cookie ceiling 300 seconds; adoption intent
+300 seconds; native GitHub proof 120 seconds; and maximum live sessions
+10,000. The implementation requires every value explicitly and rejects
+out-of-range or inconsistent values; these recommendations are not defaults.

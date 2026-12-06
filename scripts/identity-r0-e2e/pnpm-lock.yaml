@@ -29,9 +29,6 @@ importers:
       '@reviewrouter/features-auth':
         specifier: link:../../packages/features/auth
         version: link:../../packages/features/auth
-      '@reviewrouter/identity-integration':
-        specifier: file:../../integrations/identity
-        version: file:../../integrations/identity(@agent-teams/identity-contracts@file:../../tmp/identity-r0/identity-contracts.tgz)(@bufbuild/protobuf@2.17.0)(@connectrpc/connect-node@2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0)))(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))(@nats-io/jetstream@3.5.0)(@nats-io/transport-node@3.5.0)(@reviewrouter/features-auth@..+packages+features+auth)
       '@reviewrouter/platform-db':
         specifier: link:../../packages/platform/db
         version: link:../../packages/platform/db
@@ -76,8 +73,8 @@ importers:
 packages:
 
   '@agent-teams/identity-contracts@file:../../tmp/identity-r0/identity-contracts.tgz':
-    resolution: {integrity: sha512-IhkOrlwqonCu7aM0XPcoTY+PeBXvMOc628GFi7Oy4gKAs9s8HPPaIxN8Rfk0EMqUz0/pLpOznR7GN3R8Uv/00g==, tarball: file:../../tmp/identity-r0/identity-contracts.tgz}
-    version: 0.0.0
+    resolution: {integrity: sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==, tarball: file:../../tmp/identity-r0/identity-contracts.tgz}
+    version: 0.1.0
 
   '@babel/runtime@7.29.16':
     resolution: {integrity: sha512-LKBjGopxrQE0aFucNL69OyyyF143MOWUULEOftU3oCgyD35Sy84UUpVnt/sNvTb7ZmCyALSt7om+fojlW35zYQ==}
@@ -496,17 +493,6 @@ packages:
 
   '@panva/hkdf@1.2.1':
     resolution: {integrity: sha512-6oclG6Y3PiDFcoyk8srjLfVKyMfVCKJ27JwNPViuXziFpmdz+MZnZN/aKY0JGXgYuO/VghU0jcOAZgWXZ1Dmrw==}
-
-  '@reviewrouter/identity-integration@file:../../integrations/identity':
-    resolution: {directory: ../../integrations/identity, type: directory}
-    peerDependencies:
-      '@agent-teams/identity-contracts': 0.0.0
-      '@bufbuild/protobuf': 2.17.0
-      '@connectrpc/connect': 2.3.0
-      '@connectrpc/connect-node': 2.3.0
-      '@nats-io/jetstream': 3.5.0
-      '@nats-io/transport-node': 3.5.0
-      '@reviewrouter/features-auth': 0.0.0
 
   '@swc/helpers@0.5.23':
     resolution: {integrity: sha512-5lSsMOTXURePglDfvuAQUqkGek9Hg2kksOYay2m0+XR++b2NWYL/4sWyuvVBIs8oKnJaxkdi9whaL/sqN13afw==}
@@ -1145,16 +1131,6 @@ snapshots:
     optional: true
 
   '@panva/hkdf@1.2.1': {}
-
-  '@reviewrouter/identity-integration@file:../../integrations/identity(@agent-teams/identity-contracts@file:../../tmp/identity-r0/identity-contracts.tgz)(@bufbuild/protobuf@2.17.0)(@connectrpc/connect-node@2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0)))(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))(@nats-io/jetstream@3.5.0)(@nats-io/transport-node@3.5.0)(@reviewrouter/features-auth@..+packages+features+auth)':
-    dependencies:
-      '@agent-teams/identity-contracts': file:../../tmp/identity-r0/identity-contracts.tgz
-      '@bufbuild/protobuf': 2.17.0
-      '@connectrpc/connect': 2.3.0(@bufbuild/protobuf@2.17.0)
-      '@connectrpc/connect-node': 2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))
-      '@nats-io/jetstream': 3.5.0
-      '@nats-io/transport-node': 3.5.0
-      '@reviewrouter/features-auth': link:../../packages/features/auth
 
   '@swc/helpers@0.5.23':
     dependencies:

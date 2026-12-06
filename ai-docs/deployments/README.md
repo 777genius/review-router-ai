@@ -11,35 +11,89 @@ remains authoritative for release gates, migration order, approvals, and tags.
 Task files add feature-specific instructions and actual environment evidence.
 They do not grant deployment permission or replace existing operational runbooks.
 
+## Implementation reconciliation (2026-12-06)
+
+This bounded reconciliation covers the 23 PRs merged from 2026-11-29 through
+2026-12-06 into inspected main
+`2361e8cc5eb5a3906c972b3eb64f127d5f44022e`, plus the two related open candidates
+below. All 13 pre-existing deployment records dated in that window are indexed.
+[CI on that main snapshot](https://github.com/777genius/review-router-ai/actions/runs/47628966154)
+completed SUCCESS, 15/15 jobs in physical attempt 1. Retained Identity and
+capacity executions keep their separate source bindings in the
+[final qualification snapshot](2026-12-03-review-relay-scalability.md#final-implementation-and-qualification-2026-12-06).
+
+Use this checkpoint for merged-source status. Historical failed runs and
+source-specific acceptance gaps below remain evidence with their original
+boundaries; current aggregate CI does not complete every task-specific canary,
+Identity activation prerequisite or capacity criterion. Actual environment
+versions, installation and feature acceptance remain owned by each task record.
+
+| Delivered scope                              | Merged PRs and merge commits                                                                                                                                                                                                                                                                                                                                                                               | Deployment record / remaining distinction                                                                                                                                                                                                                                                                                                |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Repository tooling follow-up                 | [#1002](https://github.com/777genius/review-router-ai/pull/1002) `56a8b27c`                                                                                                                                                                                                                                                                                                                                | [Scoped modular refactor](2026-11-25-scoped-modular-refactor.md); the former Draft is merged. Repository tooling does not add a separate service rollout.                                                                                                                                                                                |
+| Scale, webhook and review recovery           | [#1021](https://github.com/777genius/review-router-ai/pull/1021) `ef1d8be5`; [#1028](https://github.com/777genius/review-router-ai/pull/1028) `156e7551`                                                                                                                                                                                                                                                   | [Scale/recovery](2026-11-27-scale-and-recovery.md) and [review failure fixes](2026-11-27-production-review-failure-fixes.md). Reconcile the recorded migrations, actual installed source and remaining feature acceptance. #1028 adds no first-parent tree delta beyond the already integrated changes.                                  |
+| Identity runtime increments                  | [#1039](https://github.com/777genius/review-router-ai/pull/1039) `2e6850ac`; [#1047](https://github.com/777genius/review-router-ai/pull/1047) `c908e781`; [#1057](https://github.com/777genius/review-router-ai/pull/1057) `ee68af14`                                                                                                                                                                      | Existing [R2](2026-11-28-identity-r2-persistence.md), [actual Web](2026-11-29-identity-actual-web-composition.md), [social sign-in](2026-12-01-identity-social-sign-in.md) and [adoption](2026-12-04-shared-identity-adoption.md) records retain migration, packaging, live client and activation gates.                                 |
+| Identity qualification tooling               | [#1038](https://github.com/777genius/review-router-ai/pull/1038) `cce1d07f`; [#1058](https://github.com/777genius/review-router-ai/pull/1058) `ca7833e0`; [#1061](https://github.com/777genius/review-router-ai/pull/1061) `bc60ce4a`                                                                                                                                                                      | Test/harness delivery; no separate production activation. [R0](2026-11-28-identity-r0-compatibility.md) and [actual Web](2026-11-29-identity-actual-web-composition.md) preserve their qualification boundaries.                                                                                                                         |
+| GitHub authorization-webhook correction      | [#1044](https://github.com/777genius/review-router-ai/pull/1044) `c137c713`                                                                                                                                                                                                                                                                                                                                | [R4 API follow-up](2026-11-29-identity-r4-github-consent.md#merged-api-follow-up-non-expiring-authorization-grants): ordinary API code rollout; no new migration or central Identity activation.                                                                                                                                         |
+| Runtime permissions and incident diagnostics | [#1040](https://github.com/777genius/review-router-ai/pull/1040) `fa3df7eb`; [#1041](https://github.com/777genius/review-router-ai/pull/1041) `68854b7f`; [#1042](https://github.com/777genius/review-router-ai/pull/1042) `7ac412b8`                                                                                                                                                                      | [ACL repair](2026-11-29-review-runtime-acl-repair.md), [incident diagnostics](2026-11-29-production-incident-diagnostics.md), [retained sessions](2026-11-29-relay-retained-session-saturation.md) and the later [paired 246 evidence](2026-12-01-paired-action-246.md) retain actual installation and unresolved acceptance separately. |
+| Paired Action qualification/handoff          | [#1045](https://github.com/777genius/review-router-ai/pull/1045) `01405fdb`; [#1048](https://github.com/777genius/review-router-ai/pull/1048) `af817f36`                                                                                                                                                                                                                                                   | [Paired Action 246](2026-12-01-paired-action-246.md); these SaaS increments change the CI producer pin/handoff, not SaaS runtime code or schema. Existing public Action and production evidence keeps its original dates.                                                                                                                |
+| Review pause                                 | [#1054](https://github.com/777genius/review-router-ai/pull/1054) `e44b4c62`                                                                                                                                                                                                                                                                                                                                | [Pause record](2026-12-03-review-scheduling-pause.md): reconcile migration `000173`, coordinated API/worker/Web delivery and the environment canary.                                                                                                                                                                                     |
+| Relay/recovery Stage A                       | [#1056](https://github.com/777genius/review-router-ai/pull/1056) `83a5f96f`                                                                                                                                                                                                                                                                                                                                | [Relay record](2026-12-03-review-relay-scalability.md): API/worker/Web, finite laboratory acceptance with retained incomplete bursts; staging/production unverified.                                                                                                                                                                     |
+| Documentation and investigation              | [#1037](https://github.com/777genius/review-router-ai/pull/1037), [#1043](https://github.com/777genius/review-router-ai/pull/1043), [#1049](https://github.com/777genius/review-router-ai/pull/1049), [#1050](https://github.com/777genius/review-router-ai/pull/1050), [#1053](https://github.com/777genius/review-router-ai/pull/1053), [#1060](https://github.com/777genius/review-router-ai/pull/1060) | No separate runtime deployment. Historical rollout receipts and investigation proposals do not implement an additional runtime fix.                                                                                                                                                                                                      |
+
+Open candidates are not included in that main snapshot:
+
+- [Web feature slices #1055](https://github.com/777genius/review-router-ai/pull/1055)
+  now has its [deployment handoff](2026-12-03-web-feature-slices.md). Source
+  qualification and the owning merge approval remain required; main2361 evidence
+  does not qualify the open refactor.
+- [Identity production composition #1059](https://github.com/777genius/review-router-ai/pull/1059)
+  updates the existing [adoption record](2026-12-04-shared-identity-adoption.md)
+  on its branch. It remains unmerged here; do not treat its proposed composition
+  as the currently selected production profile.
+
+## Task records and retained checkpoints
+
 [Shared review relay capacity qualification](2026-12-03-review-relay-scalability.md)
-tracks [PR #1056](https://github.com/777genius/review-router-ai/pull/1056): bounded
-relay diagnostics, narrow SQL-abort transaction retries, publication begin recovery,
-and a shared compiled-Action / PostgreSQL workload. Completed source c756eb4
-integrates main ee68af14, direct owned-worker launch and a separate preflighted
-SQL observer connection. Its **19/19 matrix assertions PASS**, including strict64/64,
-the 463/463 real hour and 170/170 overload/recovery. The old burst64 worker failures
-did not recur in this series. Nine diagnostic burst cohorts remain incomplete:
-225 originals are unknown and one ordinary32 original has a known partial outcome.
-Main CI, both required gates, 447 hosted regressions plus two smoke cases and four
-joined Gateway/Native custody executions passed. All 30 Identity actual-host
-cases, 95 phases, strict cleanup and all eight evidence exporters passed. All nine
-owning workflows on c756 attempt 1 are terminal SUCCESS. Stage A closes with explicit passed/unpassed criteria;
-both B's causal trigger and its lack of necessity remain unestablished. Historical
-reports and negative evidence are preserved. Later runtime changes require fresh
-qualification for the final PR source; c756 does not qualify the current head.
-App-first queue/fairness, maximum
-sustainable rate and production provider capacity are unqualified. API/worker
-staging and production rollout remain pending.
+tracks merged [PR #1056](https://github.com/777genius/review-router-ai/pull/1056)
+(`83a5f96f`) and the merged E2E-only worker-launch correction
+[#1061](https://github.com/777genius/review-router-ai/pull/1061) (`bc60ce4a`).
+The [2026-12-06 final snapshot](2026-12-03-review-relay-scalability.md#final-implementation-and-qualification-2026-12-06)
+records final-source `f545b256` capacity: **19/19 matrix assertions**, strict64/64,
+466/466 real hour and 170/170 overload/recovery. Nine large-burst cohorts remain
+incomplete; across all 15 bursts, 216 originals are unknown and two are
+`failed_known`. CI on `bc60ce4a` passed 15/15 latest jobs; Identity passed all
+10 jobs, including eight exporters and strict joint-worker cleanup. Fresh CI on
+the subsequent documentation-only main `2361e8cc` passed all 15 jobs in attempt 1.
+Original executions keep their own source identities; c756 and earlier evidence
+remain historical. Stage A closes with recorded limits; Stage B's causal trigger
+and lack of necessity, App-first queue/fairness, maximum sustainable rate and
+production provider capacity remain unestablished. Ordinary **API/worker/Web**
+rollout remains pending in staging and production. #1061 and the investigation-only
+[#1060](https://github.com/777genius/review-router-ai/pull/1060) need no separate
+production deployment.
 
 Shared Identity: [explicit adoption of an existing ReviewRouter owner](2026-12-04-shared-identity-adoption.md)
-tracks PR #1057, additive migration `000174`, optional adapter source, compatible
-native rollback and derived conflict-runtime source sync. Published dependency
-qualification, live client acceptance,
-staging and production remain pending; the selected profile is native.
+tracks merged [PR #1057](https://github.com/777genius/review-router-ai/pull/1057)
+(`ee68af14`), with accepted merge-main CI and Identity qualification.
+Additive migration `000174`, compatible native rollback, and the existing
+local User/workspace/SCM ownership safeguards remain in place.
+The supported `@agent-teams/identity-contracts@0.1.0` is published.
+PR #1059 tracks the R6 production-composition candidate and auth-owned
+Identity transport adapters; its exact-head consumer E2E remains separate.
+Derived conflict-runtime source sync from private `ee68af14` published
+public Action commit `63e25143`, whose push CI passed.
+Live client acceptance, staging and production remain pending; the selected
+deployment profile is native. Public source sync does not activate
+central authentication or promote stable tags.
 
 [Workspace and repository review pause](2026-12-03-review-scheduling-pause.md)
-tracks additive migration `000173`, new-admission guards and dashboard controls.
-Implementation is under qualification; staging and production are pending.
+tracks merged [PR #1054](https://github.com/777genius/review-router-ai/pull/1054)
+(`e44b4c62`), additive migration `000173`, new-admission guards and dashboard
+controls. Final PR-head CI/Identity and merge-main CI passed; the record preserves
+the separate failed Identity run on that original merge source. Staging and
+production remain pending: reconcile migration state, deploy compatible
+API/worker/Web together and verify pause/resume behavior in the actual environment.
 
 Relay retained-session saturation: [incident diagnostics and root recovery](2026-11-29-relay-retained-session-saturation.md)
 track the confirmed 16/16 session limit and six historical failed close attempts.
@@ -98,7 +152,7 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
-[Identity GitHub/GitLab.com/Google sign-in](2026-12-01-identity-social-sign-in.md) — optional central broker capabilities and actual-host qualification; joint SSO uses an existing verified authority fixture while first-broker cases stay fresh. Native production selection and existing activation gates remain unchanged. Staging and production are pending.
+[Identity GitHub/GitLab.com/Google sign-in](2026-12-01-identity-social-sign-in.md) — shared Identity contracts `0.1.0` are now published with verified registry integrity, signatures and attestations; ReviewRouter R6 production composition remains under exact-head native/actual-host qualification. Joint SSO uses the pinned GetTok consumer. Native production selection and existing activation gates remain unchanged. Staging and production are pending.
 
 [Coordinated Action 1.0.246 release](2026-12-01-paired-action-246.md) — production runtime `d524c09d` / image `8fc0b00b`, Gateway `0cd89a48` and Native `8f47de2c` installed; legacy16 drain and 12 migrations/ACL verified. Action 246 is registered and `workflow-v1` is promoted; ordinary-case exact 246 App publication/native closure are verified (1/1, one Major,7/7 ACK). The intentionally buggy fixture correctly blocked merge; legacy quality issues remain tracked. Staging is unverified.
 
@@ -292,7 +346,7 @@ are not established by this terminal-participant receipt.
 
 [Landing walkthrough update](2026-11-28-landing-video-update.md) — new Mux asset, Web rollout and production playback verification pending.
 
-[Scale and recovery](2026-11-27-scale-and-recovery.md), [PR #1021](https://github.com/777genius/review-router-ai/pull/1021) — worker/database and Accounts checkpoints published; the integration keeps the fenced webhook default from PR #1027 and ports the distinct failure cases. Combined-source qualification is in progress. Additive indexes 165/166, ordinary API/Web/worker rollout pending; no environment deployment claimed.
+[Scale and recovery](2026-11-27-scale-and-recovery.md), [PR #1021](https://github.com/777genius/review-router-ai/pull/1021) — merged as `ef1d8be5`; the integration keeps the fenced webhook default from PR #1027 and ports the distinct failure cases. Source qualification checkpoints keep their original bindings. Reconcile additive indexes 165/166 and ordinary API/Web/worker installation against the actual environment; task-specific rollout acceptance remains unverified.
 
 The [bounded dependency follow-up](2026-11-27-scale-and-recovery.md#bounded-dependency-security-follow-up-2026-11-29)
 selects source-map-js 1.2.2, Vitest/mocker 4.1.12 and Vite 8.1.7 with its patched
@@ -353,7 +407,7 @@ Production relay update 2026-11-26: RR `f20a75ed` and compatible Gateway/native 
 
 Multi-tenant reliability: [authorization, bounded recovery/maintenance, inventory and ruleset concurrency, usage pagination, workspace selection and Action streaming](2026-11-25-multi-tenant-reliability.md), [PR #1007](https://github.com/777genius/review-router-ai/pull/1007) — Web/API/worker, four additive migrations and the ordinary public Action runtime release; staging `pending`, production fleet and migrations `installed` on RR `5ab12e2d`. Live task-specific verification and the public Action runtime release remain pending; external-effect evidence is retained.
 
-Scoped dashboard/worker modular refactor: [combined delivery and qualification](2026-11-25-scoped-modular-refactor.md), [PR #998](https://github.com/777genius/review-router-ai/pull/998) — combines #999, #1000, #1001, #1004 and the agent-workflow/suppression portion of #1002; the global Markdown candidate remains in Draft #1002. Implementation checkpoint `ff30c381` passed production PostgreSQL E2E 17/17 and targeted native/static checks; full browser and CI qualification remain pending. Ordinary Web/worker rollout only, no migration or activation change; production code `installed` on `6271ebe1`, task-specific verification and staging remain pending.
+Scoped dashboard/worker modular refactor: [combined delivery and qualification](2026-11-25-scoped-modular-refactor.md), [PR #998](https://github.com/777genius/review-router-ai/pull/998) — combines #999, #1000, #1001, #1004 and the agent-workflow/suppression portion of #1002; the separate global Markdown/repository-tooling follow-up [#1002](https://github.com/777genius/review-router-ai/pull/1002) merged as `56a8b27c`. Historical checkpoint `ff30c381` passed production PostgreSQL E2E 17/17 and targeted native/static checks; its separate browser acceptance is not completed by the later tooling merge. Ordinary Web/worker rollout only, no migration or activation change; the recorded production code is `installed` on `6271ebe1`, while task-specific verification and staging remain pending.
 
 Review dispatch past busy pull requests: [filter already occupied scopes before limiting due work](2026-11-23-review-requested-busy-scopes.md), [PR #994](https://github.com/777genius/review-router-ai/pull/994) - API/worker ordinary rollout; production code `installed` on `6271ebe1`, task-specific verification and staging remain pending. No migration; transactional claim and fencing remain authoritative.
 

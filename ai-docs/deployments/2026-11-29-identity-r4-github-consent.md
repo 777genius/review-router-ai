@@ -3,8 +3,9 @@
 - Task ID: `2026-11-29-identity-r4-github-consent`.
 - Goal: users choose GitHub repository access separately from signing in, with
   explicit reconnect/disconnect and recoverable consent failures.
-- Affected services: Web and the application PostgreSQL database; configured
-  GitHub App callback registration is an environment-owned prerequisite.
+- Affected services: Web and the application PostgreSQL database; API for the
+  later #1044 authorization-webhook correction. Configured GitHub App callback
+  registration is an environment-owned prerequisite.
 - Implementation: continuation of [PR #1039](https://github.com/777genius/review-router-ai/pull/1039)
   under the [accepted Identity/SCM plan](../plans/2026-11-26-unified-identity-and-scm-connections.md#r4--separate-product-connection-consent-and-credential-custody).
 - Source reference: the historical R4 implementation was published at
@@ -37,7 +38,7 @@
 - Dependencies: existing GitHub grant custody/revision fencing, the ordinary
   application schema including migration `000169`, and the configured public
   Web origin. No central-auth cutover or new feature flag is included.
-- Last updated: `2026-11-29`.
+- Last updated: `2026-12-06`.
 
 ## Environment status
 
@@ -940,6 +941,30 @@ central login in production Web. Ordinary checks on the final integration
 commit are separately recorded in live PR #1039; this document does not
 predeclare them green. Staging, production and provider registration remain
 environment-owned pending prerequisites.
+
+## Merged API follow-up: non-expiring authorization grants
+
+[PR #1044](https://github.com/777genius/review-router-ai/pull/1044)
+merged on 2026-12-02 at 17:54:45 UTC as
+`c137c71376c5c289cece79dc290e1aae409a7c9d`. Its auth SQL helper now
+treats a NULL access-token expiry as a non-expiring grant both when capturing
+the provider-check snapshot and when rechecking that same grant after the
+transaction's row lock. Existing owner, revision, token, revocation, refresh
+and expiring-token guards remain in force. This is a later correction to
+authorization-webhook reconciliation, separate from the historical OAuth
+adapter qualification above.
+
+The runtime consumer is the API GitHub App authorization webhook handler.
+Adopt the corrected auth package through the ordinary authorized API rollout
+under the [release process](../operations/07-environments-and-release-management.md).
+This increment introduces no migration, configuration change or central
+Identity activation, and does not require a separate Web/worker rollout.
+At rollout verification, retain the existing distinction: provider HTTP 200
+with the same GitHub user preserves the current grant and permission cache,
+while HTTP 401 revokes that exact grant and clears its cache. The commit contains PostgreSQL,
+handler and signed-HTTP regression cases; this 2026-12-06 status checkpoint
+records source integration, not a new test execution or staging/production
+deployment. Record actual rollout and verification evidence separately.
 
 ## Prerequisites and ordered rollout
 
