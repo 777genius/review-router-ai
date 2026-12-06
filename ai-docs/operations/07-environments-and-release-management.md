@@ -184,13 +184,23 @@ For a new public/stable runtime release:
 ```text
 1. Release 777genius/review-router at v1.0.x
 2. Pin REVIEW_ROUTER_PAIRED_ACTION_REF in control plane CI to that exact Action commit
-3. Merge the pin and wait for control plane CI on the resulting exact commit
+3. Merge the pin PR as soon as its applicable branch-protection requirements are met; then wait for control plane CI on the resulting exact main commit
 4. Release 777genius/review-router-ai at the same v1.0.x
 5. Verify both v1 tags resolve to the new exact release commits
 6. Activate the paired private runtime and verify the exact public producer is registered; align REVIEW_ROUTER_ACCOUNT_GATEWAY_ACTION_REF and REVIEW_ROUTER_CODEX_ROTATING_ACTION_REF with the approved target producer before promotion
 7. Explicitly promote workflow-v1 to the existing public exact release tag after its ABI check and previous-channel SHA comparison
 8. Verify generated/setup PRs use their intended channel or exact pin
 ```
+
+Do not hold a paired Action pin PR open for the trusted PostgreSQL release
+gates. The `release-authority-pg17-contract` job also runs on non-draft,
+full-tier PRs, but PR jobs do not write release evidence. Evidence is emitted
+by non-PR runs; the release verifier accepts only successful `push` or
+`workflow_dispatch` runs on `main`, with both PostgreSQL gates and their
+artifacts bound to the exact commit. Merge the reviewed pin as soon as GitHub
+permits it, without bypassing required checks or review. The merge itself does
+not authorize release or deployment; verify both exact-main gates and their
+evidence before proceeding.
 
 ### Compatible Action-only hotfix on the installed private image
 
