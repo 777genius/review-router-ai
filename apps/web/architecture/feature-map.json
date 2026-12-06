@@ -6653,6 +6653,25 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/account-gateway/interface/hooks/use-account-gateway-operations.ts"
+    },
+    "src/auth/central-auth-deployment.ts": {
+      "feature": "auth",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/auth/application/central-auth-deployment.ts"
+    },
+    "src/auth/central-production-composition.ts": {
+      "feature": "auth",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/auth/application/central-production-composition.ts"
+    },
+    "src/auth/central-production-composition.test.ts": {
+      "feature": "auth",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/auth/application/central-production-composition.test.ts",
+      "testHow": "stem"
     }
   }
 }

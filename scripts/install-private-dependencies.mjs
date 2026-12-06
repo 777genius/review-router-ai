@@ -32,6 +32,7 @@ const forbiddenPnpmConfigBasename =
 const reviewedMinimumReleaseAgeExclusions = new Set([
   "@agent-teams/document-authoring@0.3.9",
   "@agent-teams/engineering-foundation@4.1.0",
+  "@agent-teams/identity-contracts@0.1.0",
   "@agent-teams/repository-mutation@0.5.2",
   "@get-modular/assembly@0.8.0",
   "@get-modular/conformance@0.5.2",

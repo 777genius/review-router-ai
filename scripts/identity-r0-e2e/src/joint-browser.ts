@@ -580,7 +580,12 @@ async function run(): Promise<void> {
     workerLog = workerLogPath;
     worker = await start(
       process.execPath,
-      ["--import", "tsx", "apps/worker/src/worker.ts"],
+      [
+        "--conditions=production",
+        "--import",
+        "tsx",
+        "apps/worker/src/worker.ts",
+      ],
       root,
       workerLogPath,
       process.env,

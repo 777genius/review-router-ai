@@ -1,11 +1,8 @@
 # Shared Identity: bounded ReviewRouter integration
 
-Status: source implemented in [PR #1057](https://github.com/777genius/review-router-ai/pull/1057);
-exact-head checks and host qualification are recorded there. Production
-activation is not authorized.
+Status: adoption foundation implemented in [PR #1057](https://github.com/777genius/review-router-ai/pull/1057); GetTok consumer pin [ReviewRouter #1058](https://github.com/777genius/review-router-ai/pull/1058) is merged at `ca7833e0e2ca3797d81c6ec14403f66d3691219c`; R6 production composition is tracked in [PR #1059](https://github.com/777genius/review-router-ai/pull/1059). The PR is the source of truth for its exact reviewed head, executed ordinary CI, R0 native/actual-host qualification, merge and resulting-main checks. A successful Draft aggregator with skipped heavy CI is not qualification. Production activation is not authorized.
 
-Source review: ReviewRouter `e44b4c6293b66024ad805fc7681c5c59553b954b`,
-Identity `94b7fa3db21c7ab87001ecfbc793f70d536747b1`.
+Source review: historical ReviewRouter foundation `e44b4c6293b66024ad805fc7681c5c59553b954b`; supported Identity contracts merge `6727046d621e409317a2a488fbe29d32684840a3`; current R6 consumer work is tracked in PR #1059.
 This delta plan refines the [owner's gist](https://gist.github.com/777genius/2a9b9f1208ddcbfd77913d0a42dc1c82)
 and the [existing integration plan](2026-11-26-unified-identity-and-scm-connections.md).
 It does not replace the accepted identity, lifecycle or product ownership rules.
@@ -25,13 +22,17 @@ ReviewRouter owns its User IDs, workspaces, memberships, roles, entitlements,
 SCM grants and product authorization. Central provider linking does not adopt
 a ReviewRouter owner. Email, display names and broker hints never prove ownership.
 
+## Migration approach: small cohort, no bulk migration
+
+The current user base is small. Do not build a bulk migration framework, background backfill, multi-stage import orchestrator, generic reconciliation engine or elaborate rollback automation for this increment. Keep existing ReviewRouter records in place and connect an existing owner to the central account with the smallest supported explicit adoption flow. If an exceptional account needs data moved, handle that account manually with an operator-reviewed checklist and verify ownership plus the resulting User/workspace/membership/SCM records. Do not match or merge by email. Migration `000174_central_owner_adoption` is only the minimal durable proof/intent/binding schema for safe adoption; it does not copy or bulk-migrate user data. Prefer the existing migration runner and existing constraints over new infrastructure.
+
 ## Three planning passes
 
 1. **Current-source reuse:** existing central Web/NextAuth composition, Prisma
    sessions, lifecycle floors, closure fences and actual-host/joint-consumer
    harness already implement the foundation. Migration 000169 already retains
    historical uniqueness and immutable owner bindings. Preserve these; do not
-   create another identity history, lifecycle worker or test framework.
+   create another identity history, lifecycle worker, bulk data mover or test framework.
 2. **Ownership and denial:** adoption needs fresh direct GitHub control and a
    fresh central proof in one browser-bound operation. Reuse the central account
    lock and existing durable fences. SCM consent currently has its own fence;
@@ -82,8 +83,8 @@ a ReviewRouter owner. Email, display names and broker hints never prove ownershi
   login/adoption and authenticated session lifetime. Verify that topology before
   activation; split-request multi-instance routing is outside this increment.
 - Qualify the actual adapter constructor using the existing controlled host.
-  Keep unreleased contract-candidate dependencies explicit and out of the normal
-  native production dependency path. Published compatibility remains an R6 gate.
+  Consume the published exact-version contracts package in ordinary auth builds;
+  keep native Web/worker deployment selectors unchanged until R6 acceptance.
 
 ### 3. Native rollback and SCM consent
 
@@ -102,7 +103,9 @@ Document one concrete configuration example and the three client purposes.
 Keep operational identifiers and secrets outside source. Record exact candidate
 revisions, actual checks, compatible rollback and remaining publication/client
 acceptance in the deployment registry. No new release gate or approval ritual
-is introduced by this plan.
+is introduced by this plan. For the small current cohort, handle any exceptional
+data transfer manually and per account rather than building a bulk migration
+pipeline.
 
 ## Bounded verification
 
@@ -235,3 +238,87 @@ harness was added.
 Required CI on the final PR head and the compiled actual-host acceptance run
 are recorded separately in the PR. Local source qualification does not establish
 either of those results or authorize production activation.
+
+## R6 implementation outcome
+
+The R6 consumer continuation moves the transport adapters behind the existing
+auth feature boundary at
+`packages/features/auth/src/infrastructure/identity`; the former private
+`integrations/identity` runtime package is not retained. Production Web and
+worker construction use the existing central session, lifecycle, closure and
+SCM-consent ports. Native deployment selection remains unchanged until the
+operator completes package publication, exact shipping-artifact qualification
+and staging acceptance.
+
+Identity contracts PR #23 is merged at
+`6727046d621e409317a2a488fbe29d32684840a3` with source package version
+`0.1.0`. The supported `@agent-teams/identity-contracts@0.1.0` package was
+published through npm Trusted Publishing from source
+`32fdc1b768f8245f8e38a3e8544671868d205027`; release run `47446146373` and artifact
+`15900376033` verify registry integrity
+`sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==`,
+`latest=0.1.0`, signatures and attestations. ReviewRouter PR #1059 pins this
+registry integrity. Its updated R0 harness compares the source-built candidate
+with the downloaded registry archive and requires the frozen Web/worker install
+to resolve the published package. Exact-head R0 and actual-host results remain
+pending; this does not replace real GitHub production E2E.
+
+Production GitLab sign-in, new GitLab SCM integration, live clients/secrets,
+production migration, authentication switch and user adoption remain excluded.
+
+## R6: published contracts and production composition
+
+This is a delivery increment after the already-merged adoption implementation.
+It must not duplicate adoption, ownership history, lifecycle fences, SCM
+consent, or the actual-host qualification framework.
+
+### Dependency order
+
+1. Identity PR [#23](https://github.com/agent-teams-ai/identity/pull/23) already prepared and merged the supported source version `0.1.0` at `6727046d621e409317a2a488fbe29d32684840a3`. No further version-bump PR is required for this first release.
+2. Identity PR [#28](https://github.com/agent-teams-ai/identity/pull/28) merged the pinned Go/Protobuf generator setup at `be4bcf9ae126a3a853c2e1de293ec9f8e559f065`. On that exact protected-main commit, Identity CI, Repository Admission, PostgreSQL Recovery Drill and GetTok conformance all passed.
+3. The unsupported `0.0.0` bootstrap remains historical only; its original deprecation/tag-repair issues are not a substitute for the supported package release.
+4. npm Trusted Publishing is configured and the supported OIDC release completed on the exact supported Identity source. Release run `47446146373` verifies the registry archive, SHA-512 integrity, npm signatures/attestations and retained SBOM; `latest` is `0.1.0`.
+5. ReviewRouter declares `@agent-teams/identity-contracts@0.1.0` as a required exact-version dependency because production adapters statically import its contracts and transports. The consumer lockfile pins the verified registry integrity. R0 downloads the public registry archive, compares it byte-for-byte with the source-built archive and requires the frozen workspace install to resolve the published package. Exact-head native and actual-host results remain pending.
+6. ReviewRouter PR [#1058](https://github.com/777genius/review-router-ai/pull/1058) is merged at `ca7833e0e2ca3797d81c6ec14403f66d3691219c`, pinning GetTok commit `fc6e7776331dfb071958668456aaf3aa6aebf3ff` and tree `7f29dded283f989307e2d9420a3b62dc039c081c`. R6's workflow, evidence exporter and README advance the joint consumer to current GetTok commit `3cf5b613627c5e5ee793dd2871d2bd559d656252` and tree `33da63ee83bb8194315d8ba2f0ead73bc28f0bff`; historical #1058 evidence retains its original pair.
+7. Keep adapters under `packages/features/auth/src/infrastructure/identity`, exported through focused `@reviewrouter/features-auth/identity/*` subpaths so Web does not load worker-only NATS transports. Do not maintain a second private integration package.
+8. Build the explicit Web and worker production compositions from those adapters. The checked-in default selectors remain native until an operator-approved deployment revision selects the central modules.
+9. Reuse the existing R0 actual-host harness for compiled Web/worker, adoption, lifecycle, closure, denial, expiry, restart, SCM fencing and shutdown. It now verifies the source-built candidate against the public registry archive and consumes the published package from the frozen PNPM workspace install; it does not fall back to a local candidate. Do not add another qualification framework or provider matrix.
+
+### Changed implementation boundaries
+
+- `packages/features/auth/package.json` and the root lockfile: required
+  exact-version Identity contracts and transport dependencies, exact registry resolution.
+- `apps/web/src/features/auth/application/central-production-composition.ts`:
+  required HTTPS configuration, code/PKCE Identity client, separate status
+  credential, explicit existing GitHub adoption callback, authority close.
+- `apps/web/src/features/auth/application/central-auth-deployment.ts`:
+  explicit production selector and process shutdown ownership; not selected
+  by the default native deployment.
+- `apps/worker/src/worker-identity-production.ts`:
+  separate status and terminal credentials, TLS NATS delivery, closure
+  reconciliation, bounded shutdown and owned-adapter cleanup.
+- `apps/worker/src/worker-identity-central-deployment.ts`:
+  explicit production selector; not selected by the default native worker.
+- `scripts/identity-r0-e2e` and its existing workflow:
+  exercise the auth-owned adapter sources and bind production source custody.
+- `ai-docs/deployments/2026-12-04-shared-identity-adoption.md`:
+  operator configuration, package receipt, selector instructions, rollout
+  and rollback status.
+
+### Acceptance and non-goals
+
+Acceptance requires exact registry bytes and lock integrity, compiled Web and
+worker artifacts, actual-host execution of the existing scenarios, explicit
+credential separation, exact callback paths, TLS, adapter shutdown, and
+post-merge main verification. The public `0.1.0` contract package release does
+not itself qualify the Identity service runtime: the Identity v1 documentation
+still identifies the service implementation as a TEST candidate. Before any
+production selector change, the Identity operator must separately qualify the
+real provider Authorization Code + S256 PKCE/state/nonce and JWT path, replay
+and wrong-verifier denial, workload-purpose separation, disabled alternative
+grants, provider-session liveness/expiry and closure semantics. R6 consumes only
+`PROVIDER_SESSION_CONTROL_V1`; it does not enable independent continuity or
+renew human proof through status refresh. Native selectors remain unchanged in
+this code increment. No live clients, secrets, package publication, production
+migration, authentication switch, user adoption, GitLab production broker or
+SCM integration, or multi-process proof transfer is included.

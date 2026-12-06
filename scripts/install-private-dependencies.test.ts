@@ -308,6 +308,8 @@ describe("private dependency installer", () => {
     'minimumReleaseAgeExclude:\n  - "stack-toolchain@0.3.0"\n',
     'minimumReleaseAgeExclude:\n  - "stack-toolchain@0.3.2"\n',
     'minimumReleaseAgeExclude:\n  - "stack-toolchain@*"\n',
+    'minimumReleaseAgeExclude:\n  - "@agent-teams/identity-contracts@0.1.1"\n',
+    'minimumReleaseAgeExclude:\n  - "@agent-teams/identity-contracts@*"\n',
     'minimumReleaseAgeExclude:\n  - "@get-modular/assembly@0.7.1"\n',
     'minimumReleaseAgeExclude:\n  - "@get-modular/conformance@0.5.1"\n',
     'minimumReleaseAgeExclude:\n  - "@get-modular/core@0.7.1"\n',

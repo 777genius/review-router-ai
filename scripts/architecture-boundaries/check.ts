@@ -52,9 +52,14 @@ const forbiddenImports = [
     reason: "Auth.js belongs behind auth ports",
   },
   {
-    pattern:
-      /^(?:@agent-teams\/identity-contracts|@reviewrouter\/identity-integration)(?:\/.*)?$/,
-    reason: "shared Identity transport belongs behind local auth ports",
+    pattern: /^@agent-teams\/identity-contracts(?:\/.*)?$/,
+    reason:
+      "shared Identity transport belongs only in the auth infrastructure adapter",
+  },
+  {
+    pattern: /^@reviewrouter\/features-auth\/identity(?:\/.*)?$/,
+    reason:
+      "shared Identity adapters belong only in infrastructure and composition",
   },
   {
     pattern: /^@reviewrouter\/protocol-review-action-v2(?:\/.*)?$/,
@@ -133,7 +138,15 @@ async function checkIdentityIntegrationBoundaries(
   root: string,
   violations: ArchitectureViolation[],
 ): Promise<void> {
-  const sourceRoot = join(root, "integrations", "identity", "src");
+  const sourceRoot = join(
+    root,
+    "packages",
+    "features",
+    "auth",
+    "src",
+    "infrastructure",
+    "identity",
+  );
   if (!existsSync(sourceRoot)) return;
   const allowedImports = new Set([
     "@agent-teams/identity-contracts",
@@ -143,7 +156,7 @@ async function checkIdentityIntegrationBoundaries(
     "@connectrpc/connect-node",
     "@nats-io/jetstream",
     "@nats-io/transport-node",
-    "@reviewrouter/features-auth/central-session",
+    "../../central-session",
     "node:crypto",
     "node:http",
     "node:https",
@@ -163,7 +176,7 @@ async function checkIdentityIntegrationBoundaries(
         file,
         imported,
         reason:
-          "shared Identity integration may import only its own source, public contracts, transport libraries and the public local auth port",
+          "shared Identity transport may import only its auth-owned adapter source, public contracts, transport libraries and the local auth port",
       });
     }
   }

@@ -873,11 +873,8 @@
       "file": "scripts/identity-r0-e2e/src/actual-web-test-auth.ts",
       "class": "a",
       "handling": "import specifier into apps/web; codemod rewrites (relative style preserved)",
-      "references": [
-        "apps/web/src/auth/central-composition.ts",
-        "apps/web/src/server/prisma.ts"
-      ],
-      "count": 2
+      "references": ["apps/web/src/auth/central-production-composition.ts"],
+      "count": 1
     },
     {
       "file": "scripts/local-checks/compiler-cli.pilot.ts",
@@ -1073,6 +1070,72 @@
       "handling": "frozen qualification/provenance receipt; never rewritten",
       "references": [],
       "count": 65
+    },
+    {
+      "file": ".github/workflows/identity-r0-e2e.yml",
+      "class": "b",
+      "handling": "upstream Identity R6 exact source path; relocated to the existing auth feature owner",
+      "references": [
+        "apps/web/src/auth/central-adoption-browser.test.ts",
+        "apps/web/src/auth/central-auth-deployment.ts",
+        "apps/web/src/auth/central-production-composition.test.ts",
+        "apps/web/src/auth/central-production-composition.ts"
+      ],
+      "count": 16
+    },
+    {
+      "file": "scripts/identity-r0-e2e/actual-host-ci.ts",
+      "class": "b",
+      "handling": "upstream Identity R6 exact source path; relocated to the existing auth feature owner",
+      "references": [
+        "apps/web/src/auth/central-adoption-browser.test.ts",
+        "apps/web/src/auth/central-auth-deployment.ts",
+        "apps/web/src/auth/central-production-composition.test.ts",
+        "apps/web/src/auth/central-production-composition.ts"
+      ],
+      "count": 4
+    },
+    {
+      "file": "scripts/identity-r0-e2e/src/source-custody.ts",
+      "class": "b",
+      "handling": "upstream Identity R6 exact source path; relocated to the existing auth feature owner",
+      "references": [
+        "apps/web/src/auth/central-adoption-browser.test.ts",
+        "apps/web/src/auth/central-auth-deployment.ts",
+        "apps/web/src/auth/central-production-composition.test.ts",
+        "apps/web/src/auth/central-production-composition.ts"
+      ],
+      "count": 4
+    },
+    {
+      "file": "integrations/identity/README.md",
+      "class": "b",
+      "handling": "upstream Identity R6 exact source path; relocated to the existing auth feature owner",
+      "references": [
+        "apps/web/src/auth/central-auth-deployment.ts",
+        "apps/web/src/auth/central-production-composition.ts"
+      ],
+      "count": 2
+    },
+    {
+      "file": "ai-docs/deployments/2026-12-04-shared-identity-adoption.md",
+      "class": "b",
+      "handling": "upstream Identity R6 exact source path; relocated to the existing auth feature owner",
+      "references": [
+        "apps/web/src/auth/auth-deployment.ts",
+        "apps/web/src/auth/central-production-composition.ts"
+      ],
+      "count": 2
+    },
+    {
+      "file": "ai-docs/plans/2026-12-04-shared-identity-adoption.md",
+      "class": "b",
+      "handling": "upstream Identity R6 exact source path; relocated to the existing auth feature owner",
+      "references": [
+        "apps/web/src/auth/central-auth-deployment.ts",
+        "apps/web/src/auth/central-production-composition.ts"
+      ],
+      "count": 2
     }
   ]
 }

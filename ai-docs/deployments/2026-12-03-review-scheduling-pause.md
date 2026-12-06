@@ -1,6 +1,9 @@
 # Workspace and repository review pause
 
-Status: source implemented; staging and production rollout pending.
+Status: source implemented and merged; final PR CI and Identity qualification
+passed. Staging and production rollout pending.
+
+Last updated: `2026-12-06`.
 
 ## Scope
 
@@ -58,13 +61,26 @@ policy rows in place; do not delete queue rows or revoke existing authorizations
 
 ## Environment evidence
 
-- Implementation: [PR #1054](https://github.com/777genius/review-router-ai/pull/1054).
+- Implementation: [PR #1054](https://github.com/777genius/review-router-ai/pull/1054)
+  merged on 2026-12-03 UTC as
+  [e44b4c6293b66024ad805fc7681c5c59553b954b](https://github.com/777genius/review-router-ai/commit/e44b4c6293b66024ad805fc7681c5c59553b954b),
+  from final reviewed head
+  [7edfb0b2642cebf00f70b3c1a6a6ac48f1e157eb](https://github.com/777genius/review-router-ai/commit/7edfb0b2642cebf00f70b3c1a6a6ac48f1e157eb).
+- Final PR-head [CI](https://github.com/777genius/review-router-ai/actions/runs/47115517126)
+  and [Identity qualification](https://github.com/777genius/review-router-ai/actions/runs/47115517159)
+  passed on that head, both on attempt 1.
+- Merge-main [CI](https://github.com/777genius/review-router-ai/actions/runs/47169668356)
+  passed on `e44b4c6293b66024ad805fc7681c5c59553b954b`, attempt 1.
+  The separate [merge-main Identity run](https://github.com/777genius/review-router-ai/actions/runs/47169668295)
+  failed its actual-host qualification step; that original negative result is
+  retained and is not replaced by the successful PR-head results.
 - Original qualification base: [8926b10fe43e44c733fc1a6a0dc976ae1bbc5642](https://github.com/777genius/review-router-ai/commit/8926b10fe43e44c733fc1a6a0dc976ae1bbc5642).
   The original 219 behavior checks / 13 PostgreSQL cases below refer to that base,
   with runtime archive SHA256 `3946997b6217a5329dd10e11227b8c052e6476cb610ef13491b956b75b83a51e`.
-- Final post-review qualification will be recorded against the final PR head in its
-  checks and qualification comment; this document does not self-reference its
-  own final commit.
+- The later [owner qualification](https://github.com/777genius/review-router-ai/pull/1054#issuecomment-7364124218)
+  records 228 affected behavior cases, including 15 real PostgreSQL cases, for
+  `8a4152e07c6bf2b63e194e609b277a95cfbe0527`. Those historical counts keep that
+  source attribution; they are separate from the final PR-head CI above.
 
 - Staging: pending.
 - Production: pending; this task does not initiate a deployment.

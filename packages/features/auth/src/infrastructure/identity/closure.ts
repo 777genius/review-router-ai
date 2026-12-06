@@ -8,15 +8,15 @@ import {
   type CentralClosureAuthorityPort,
   type CentralClosurePage,
   type CentralClosureReference,
-} from "@reviewrouter/features-auth/central-session";
+} from "../../central-session";
 import {
   copyCredential,
   IdentityIntegrationFailure,
   type IdentityConnectionConfiguration,
   type IdentityCredential,
-} from "./configuration.ts";
-import { IdentityHttp } from "./http.ts";
-import { accountIdPattern, decodeClosure, encodeClosure } from "./wire.ts";
+} from "./configuration";
+import { IdentityHttp } from "./http";
+import { accountIdPattern, decodeClosure, encodeClosure } from "./wire";
 
 export interface IdentityClosureConfiguration extends IdentityConnectionConfiguration {
   readonly terminalCredential: IdentityCredential;
@@ -77,12 +77,28 @@ export class IdentityClosureAuthority implements CentralClosureAuthorityPort {
     )
       throw new CentralClosureFailure("invalid-evidence");
     try {
-      return {
-        participants: value.participants.map((item) =>
-          decodeClosure(item, this.config),
-        ),
-        nextAfterAccountId: value.nextAfterAccountId,
-      };
+      if (value.participants.length > centralClosurePageLimit)
+        throw new CentralClosureFailure("invalid-evidence");
+      const participants = value.participants.map((item) =>
+        decodeClosure(item, this.config),
+      );
+      for (let index = 1; index < participants.length; index += 1) {
+        const previous = participants[index - 1];
+        const current = participants[index];
+        if (
+          previous === undefined ||
+          current === undefined ||
+          previous.accountId >= current.accountId
+        )
+          throw new CentralClosureFailure("invalid-evidence");
+      }
+      const expectedCursor =
+        participants.length === centralClosurePageLimit
+          ? (participants.at(-1)?.accountId ?? "")
+          : "";
+      if (value.nextAfterAccountId !== expectedCursor)
+        throw new CentralClosureFailure("invalid-evidence");
+      return { participants, nextAfterAccountId: expectedCursor };
     } catch {
       throw new CentralClosureFailure("invalid-evidence");
     }
