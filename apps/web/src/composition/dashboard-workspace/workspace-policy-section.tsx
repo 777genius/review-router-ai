@@ -40,9 +40,9 @@ export function WorkspacePolicySection({
       {hasWorkspaceWideAccess ? (
         <>
           <p className="max-w-3xl text-sm leading-6 text-slate-400">
-            Repositories without a provider of their own review with the
-            default provider and these settings. A repository can override
-            both from its row in Repositories.
+            Repositories without a provider of their own review with the default
+            provider and these settings. A repository can override both from its
+            row in Repositories.
           </p>
           <p
             className="text-sm text-slate-300"
@@ -63,9 +63,7 @@ export function WorkspacePolicySection({
             Manage providers and workspace default
           </a>
           <WorkspaceReviewSettingsForm
-            saveWorkspaceReviewConfig={
-              saveWorkspaceReviewConfigClientAction
-            }
+            saveWorkspaceReviewConfig={saveWorkspaceReviewConfigClientAction}
             workspaceId={workspace.id}
             expectedVersion={data.reviewConfigExpectedVersion}
             settings={workspaceSettings}
@@ -90,9 +88,9 @@ export function WorkspacePolicySection({
         </>
       ) : (
         <p className="max-w-3xl text-sm leading-6 text-slate-400">
-          Workspace owners and admins manage the default provider and
-          workspace settings. You can change the provider and settings of
-          repositories you maintain from their rows in Repositories.
+          Workspace owners and admins manage the default provider and workspace
+          settings. You can change the provider and settings of repositories you
+          maintain from their rows in Repositories.
         </p>
       )}
     </section>

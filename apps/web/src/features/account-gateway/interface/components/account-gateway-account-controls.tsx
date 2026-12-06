@@ -34,7 +34,10 @@ import {
   type ManagementScope,
 } from "./account-gateway-connection-context";
 import { statusText } from "./account-gateway-control-presentation";
-import { operationKey, pageKey } from "../state/account-gateway-operation-state";
+import {
+  operationKey,
+  pageKey,
+} from "../state/account-gateway-operation-state";
 import {
   ConnectAccountDialog,
   ConnectionForm,

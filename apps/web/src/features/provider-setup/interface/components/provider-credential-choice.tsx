@@ -175,13 +175,10 @@ export function ProviderCredentialChoice({
           };
         })}
         disabled={pending || connectLocked}
-        onValueChange={(value) =>
-          chooseSetupProvider(value, "reviewrouter")
-        }
+        onValueChange={(value) => chooseSetupProvider(value, "reviewrouter")}
       />
       {setupProvider === "claude-code" &&
-      (!nativeProvider(setupProvider) ||
-        keyStorage === "github_secrets") ? (
+      (!nativeProvider(setupProvider) || keyStorage === "github_secrets") ? (
         <RadioCardGroup
           label="Claude authentication"
           value={claudeMethod}
@@ -238,8 +235,7 @@ export function ProviderCredentialChoice({
       {setupProvider &&
       ((keyStorage === "github_secrets" &&
         (getSetupProvider(setupProvider).credentialKind === "api_key" ||
-          (setupProvider === "claude-code" &&
-            claudeMethod === "api_key"))) ||
+          (setupProvider === "claude-code" && claudeMethod === "api_key"))) ||
         (keyStorage === "reviewrouter" &&
           source?.credentialKind === "managed_api_key")) ? (
         <div className="grid gap-3">
@@ -268,22 +264,15 @@ export function ProviderCredentialChoice({
                 title="Install for me"
                 description="ReviewRouter keeps an encrypted copy and installs the key in the selected repositories."
                 disabled={
-                  !automaticDeliveryAvailable(
-                    managedSourceFor(setupProvider),
-                  )
+                  !automaticDeliveryAvailable(managedSourceFor(setupProvider))
                 }
                 disabledReason={
-                  automaticDeliveryAvailable(
-                    managedSourceFor(setupProvider),
-                  )
+                  automaticDeliveryAvailable(managedSourceFor(setupProvider))
                     ? undefined
                     : target.kind === "workspace" &&
-                        !managedSourceFor(setupProvider)?.managedKey
-                          ?.uploaded
+                        !managedSourceFor(setupProvider)?.managedKey?.uploaded
                       ? "Choose repositories for the first installation."
-                      : deniedText(
-                          managedSourceFor(setupProvider)?.decision,
-                        )
+                      : deniedText(managedSourceFor(setupProvider)?.decision)
                 }
               />
               <RadioCard
@@ -302,14 +291,14 @@ export function ProviderCredentialChoice({
           ) : source?.credentialKind === "managed_api_key" ? (
             <p className="text-sm leading-6 text-slate-300">
               ReviewRouter encrypts this API key and installs it as a GitHub
-              Actions secret in each selected repository. Claude Code runs
-              in the repository's CI, not on ReviewRouter servers.
+              Actions secret in each selected repository. Claude Code runs in
+              the repository's CI, not on ReviewRouter servers.
             </p>
           ) : (
             <p className="text-sm leading-6 text-slate-300">
               Add the API key directly in each repository's GitHub Actions
-              secrets. Repository setup shows the exact secret name and
-              checks its availability.
+              secrets. Repository setup shows the exact secret name and checks
+              its availability.
             </p>
           )}
           {target.kind === "workspace" ? (
@@ -325,9 +314,7 @@ export function ProviderCredentialChoice({
                       : "github_secrets",
                   workspaceId,
                   repositoryIds: [],
-                  ...(setupProvider === "claude-code"
-                    ? { claudeMethod }
-                    : {}),
+                  ...(setupProvider === "claude-code" ? { claudeMethod } : {}),
                 })}
               >
                 Choose repositories for key installation
@@ -374,8 +361,7 @@ export function ProviderCredentialChoice({
           </a>
         </div>
       ) : null}
-      {source?.key === "gateway_binding" &&
-      gatewayAccountList.length > 0 ? (
+      {source?.key === "gateway_binding" && gatewayAccountList.length > 0 ? (
         <SelectField
           label="Account"
           value={gatewayAccount?.binding?.id ?? ""}
@@ -450,9 +436,7 @@ export function ProviderCredentialChoice({
       ) : null}
       {source?.key === "gateway_binding" ? (
         <>
-          {gatewayOptions.loading &&
-          !gatewayAccount &&
-          !finishingConnection ? (
+          {gatewayOptions.loading && !gatewayAccount && !finishingConnection ? (
             <p role="status" className="text-sm text-slate-400">
               Loading available accounts…
             </p>
@@ -461,11 +445,9 @@ export function ProviderCredentialChoice({
               accounts={gatewayOptions}
               busy={pending}
             />
-          ) : gatewayAccountList.length === 0 &&
-            gatewayInventoryIncomplete ? (
+          ) : gatewayAccountList.length === 0 && gatewayInventoryIncomplete ? (
             <p role="status" className="text-sm text-slate-400">
-              No matching accounts on this page. Load more accounts to
-              continue.
+              No matching accounts on this page. Load more accounts to continue.
             </p>
           ) : gatewayInventoryEmpty && !setupProvider ? (
             <div className="grid gap-2 text-sm text-slate-400">

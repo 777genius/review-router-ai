@@ -10,7 +10,10 @@ import {
   type CredentialImportMethod,
 } from "../../../provider-catalog/public";
 import * as c from "@agent-teams/account-gateway/contracts";
-import { GatewayError, secretSubmission } from "@agent-teams/account-gateway/http";
+import {
+  GatewayError,
+  secretSubmission,
+} from "@agent-teams/account-gateway/http";
 import type { ProviderAccountConnection } from "@reviewrouter/features-provider-accounts";
 import {
   canonicalMimoBaseURL,

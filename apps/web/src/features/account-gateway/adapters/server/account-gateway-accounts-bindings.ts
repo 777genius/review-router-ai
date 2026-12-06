@@ -15,10 +15,7 @@ import type {
   AccountsResult,
   AccountView,
 } from "../../application/account-views";
-import {
-  existing,
-  mirrorRevision,
-} from "./account-gateway-operation-schema";
+import { existing, mirrorRevision } from "./account-gateway-operation-schema";
 import { accountGatewayWorkspaceOwnerRef } from "./account-gateway-operation-identity";
 import { Denied, safeFailure } from "./account-gateway-operation-failure";
 import type {

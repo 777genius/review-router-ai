@@ -22,7 +22,11 @@ import {
   actionText,
   resultText,
 } from "../../application/account-lifecycle-outcome";
-import { type Journal, uuid, restore } from "../state/account-lifecycle-journal";
+import {
+  type Journal,
+  uuid,
+  restore,
+} from "../state/account-lifecycle-journal";
 import { refreshScopes } from "../state/account-lifecycle-query-refresh";
 
 export function AccountLifecycleControls({

@@ -170,8 +170,7 @@ export async function verifyInstalledSetupWorkflow(scope: ConfirmedSetupScope) {
       const current = readGitHubRepositoryIdentity(data);
       if (
         current.id !== githubRepository.githubRepositoryId.toString() ||
-        current.fullName.toLowerCase() !==
-          repository.fullName.toLowerCase() ||
+        current.fullName.toLowerCase() !== repository.fullName.toLowerCase() ||
         current.defaultBranch !== repository.defaultBranch
       )
         throw new Error("workflow_provisioning_match_not_found");
@@ -256,16 +255,14 @@ export async function verifyInstalledSetupWorkflow(scope: ConfirmedSetupScope) {
             ? { ...parameters, ref: commitSha }
             : parameters;
         const response = await octokit.request(route, pinned);
-        if (route === repositoryRoute)
-          assertRepositoryIdentity(response.data);
+        if (route === repositoryRoute) assertRepositoryIdentity(response.data);
         if (route === refRoute && readCommit(response.data) !== commitSha)
           throw new Error("workflow_provisioning_match_not_found");
         if (route === contentRoute) {
           if (
             typeof pinned?.ref !== "string" ||
             !/^[a-f0-9]{40}$/iu.test(pinned.ref) ||
-            (response.data as { path?: unknown } | null)?.path !==
-              pinned?.path
+            (response.data as { path?: unknown } | null)?.path !== pinned?.path
           )
             throw new Error("workflow_provisioning_match_not_found");
           const observed = readGitHubWorkflowBlob(response.data);
@@ -302,8 +299,7 @@ export async function verifyInstalledSetupWorkflow(scope: ConfirmedSetupScope) {
   const hostedWorkflowRequired = codexWorkflow?.hosted === true;
   if (
     (hostedWorkflowRequired && !hostedBinding) ||
-    (hostedBinding?.status === "pending_activation" &&
-      !hostedWorkflowRequired)
+    (hostedBinding?.status === "pending_activation" && !hostedWorkflowRequired)
   )
     throw new Error("hosted_pool_binding_activation_conflict");
   const workflowProviderKind = managedReview

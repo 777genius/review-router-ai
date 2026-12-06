@@ -135,7 +135,9 @@ export function PersonalAccountAccessView({
     fetchNextPage(): Promise<unknown>;
   };
   readonly sourceRows: readonly PersonalSource[];
-  readonly sourceFailure: PersonalAccountsResult<PersonalSourcePage> | undefined;
+  readonly sourceFailure:
+    | PersonalAccountsResult<PersonalSourcePage>
+    | undefined;
   readonly summaryBySource: ReadonlyMap<string, PersonalAccessSummary>;
   readonly share: (
     targets: readonly Pick<

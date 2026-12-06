@@ -40,23 +40,18 @@ export function SkillCatalogListing({
         </p>
       ) : null}
       <p className="text-xs text-slate-400">
-        Catalog from Universal Agent Plugins. Check a skill before adding
-        it.
+        Catalog from Universal Agent Plugins. Check a skill before adding it.
       </p>
       {listing.isPending ? <p role="status">Loading skills…</p> : null}
       {listing.data?.pages[0]?.stale ? (
         <p className="text-sm text-amber-100">
-          The catalog could not be refreshed. These results may be out of
-          date.
+          The catalog could not be refreshed. These results may be out of date.
         </p>
       ) : null}
       {!listing.isPending && !listing.isError && rows.length === 0 ? (
         <p role="status">No matching skills. Try another search.</p>
       ) : null}
-      <ul
-        className="divide-y divide-cyan-200/15"
-        aria-label="Catalog skills"
-      >
+      <ul className="divide-y divide-cyan-200/15" aria-label="Catalog skills">
         {rows.map((item) => (
           <li
             key={item.id}
