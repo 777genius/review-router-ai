@@ -30,4 +30,16 @@
 
 ## Required persistence stack
 
-Follow the organization [MikroORM-first rule](https://github.com/agent-teams-ai/.github/blob/main/docs/backend-stack.md#orm-first-persistence-and-direct-driver-exceptions) and its [current stable family and qualification evidence](https://github.com/agent-teams-ai/.github/blob/main/docs/backend-stack-versions.md#mikroorm--selected-stable-orm). **All new TypeScript/PostgreSQL application persistence uses MikroORM**, not Drizzle, Prisma, TypeORM, a standalone query builder or direct pg CRUD. Qualify and pin the newest compatible stable package family; do not add an unqualified version. Keep ORM types and explicit entity metadata inside the owning persistence adapter, with operation-scoped EntityManager and Host-owned connections. Existing native/legacy adapters are retained for essential maintenance only until their qualified replacement; do not expand them or broaden source-policy permissions to make a new feature pass. Direct driver operations require a narrow owner-approved exception with evidence and an exit condition. Follow [the repository adoption task #1063](https://github.com/777genius/review-router-ai/issues/1063); preserve existing migrations, ports, behavior and required tests. A new ORM choice does not authorize unrelated implementation or toolchain upgrades.
+Follow the organization [MikroORM-first rule](https://github.com/agent-teams-ai/.github/blob/main/docs/backend-stack.md#orm-first-persistence-and-direct-driver-exceptions)
+and its [stable family and qualification evidence](https://github.com/agent-teams-ai/.github/blob/main/docs/backend-stack-versions.md#mikroorm--selected-stable-orm).
+**All new TypeScript/PostgreSQL application persistence uses MikroORM**, not
+Drizzle, Prisma, TypeORM, a standalone query builder or direct pg CRUD.
+Qualify and pin the newest compatible stable package family. Keep ORM types
+and explicit metadata inside the owning persistence adapter, with an
+operation-scoped EntityManager and Host-owned connections. Existing legacy
+adapters remain for essential maintenance only until their qualified
+replacement; do not expand them or broaden source-policy permissions for new
+features. Direct driver operations require a narrow owner-approved exception
+with evidence and an exit condition. Follow [adoption issue #1063](https://github.com/777genius/review-router-ai/issues/1063).
+Preserve migrations, ports, behavior and required tests. No unrelated implementation
+or toolchain upgrades are authorized by this instruction.
