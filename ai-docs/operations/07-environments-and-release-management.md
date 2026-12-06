@@ -193,10 +193,12 @@ For a new public/stable runtime release:
 ```
 
 Do not hold a paired Action pin PR open for the trusted PostgreSQL release
-gates: those jobs run on the resulting push to `main`, not on the PR. Merge the
-reviewed pin as soon as GitHub permits it, without bypassing required checks or
-review. The merge itself does not authorize release or deployment: wait for
-both exact-main PostgreSQL gates and their evidence before proceeding.
+gates. Their release evidence is written only by the push to `main`. The
+`release-authority-pg17-contract` job also runs on non-draft, full-tier PRs, but
+it writes no release evidence there. Merge the reviewed pin as soon as GitHub
+permits it, without bypassing required checks or review. The merge itself does
+not authorize release or deployment: wait for both exact-main PostgreSQL gates
+and their evidence before proceeding.
 
 ### Compatible Action-only hotfix on the installed private image
 
