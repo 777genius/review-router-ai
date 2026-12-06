@@ -445,6 +445,8 @@ try {
       "@reviewrouter/web...",
       "--filter",
       "@reviewrouter/worker...",
+      "--filter",
+      "@reviewrouter/api...",
       "--frozen-lockfile",
       "--ignore-scripts",
     ],
