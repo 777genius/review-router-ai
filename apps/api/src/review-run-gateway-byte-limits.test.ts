@@ -3,6 +3,7 @@ import { createServer, type Server, type ServerResponse } from "node:http";
 import { createHash } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { setImmediate } from "node:timers/promises";
+import { format } from "node:util";
 import Fastify from "fastify";
 import { afterEach, expect, it, vi } from "vitest";
 import type * as c from "@agent-teams/account-gateway/contracts";
@@ -4458,6 +4459,11 @@ it("shares one close under concurrent capacity pressure and admits at most one n
     // while its native acknowledgement is deliberately held at the boundary.
     await setImmediate();
     expect(f.nativeCloses).toHaveLength(1);
+    const held = f.relay.capacity.snapshot();
+    expect(held.resources.sessions.current).toBe(1);
+    expect(held.resources.pendingCleanup.current).toBe(1);
+    expect(held.resources.cleanup.current).toBe(1);
+    expect(held.resources.sessions.slotMs).toBeGreaterThan(0);
     gate.release();
     const outcomes = await pendingOutcomes;
     expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(1);
@@ -4632,6 +4638,19 @@ it("throwing reclaim logger preserves HTTP refusal and unknown native custody", 
     expect([...f.nativeExecutions.values()]).toEqual(["active"]);
     expect(f.intents).toHaveLength(1);
     expect(f.admissions).toHaveLength(1);
+    const capacity = f.relay.capacity.snapshot();
+    expect(capacity.resources.sessions.current).toBe(1);
+    expect(capacity.resources.pendingCleanup.current).toBe(1);
+    expect(capacity.refusals.sessions).toBe(1);
+    const saturation = log.mock.calls.find(
+      ([event]) => event === "review_run_gateway_relay_saturated",
+    );
+    expect(saturation).toBeDefined();
+    expect(format(...saturation!)).not.toContain("[Object]");
+    expect(format(...saturation!)).toContain('"current":1');
+    expect(
+      JSON.parse(String(saturation![1])).capacity.resources.sessions,
+    ).toMatchObject({ current: 1, peak: 1, slotMs: expect.any(Number) });
   } finally {
     log.mockRestore();
     await app.close();
@@ -7947,12 +7966,38 @@ it("drains more retained sessions than cleanup slots during shutdown", async () 
         expect(f.authorization(id).state).toBe(
           ReviewRunAuthorizationState.Revoked,
         );
+      expect(
+        f.relay.capacity.snapshot().resources.cleanupWaiting.current,
+      ).toBeGreaterThan(0);
     });
     gate.release();
     await Promise.all([first, shutdown]);
     expect(f.nativeCloses).toHaveLength(ids.length);
     expect(new Set(f.nativeCloses)).toEqual(new Set(f.nativeExecutions.keys()));
     expect([...f.nativeExecutions.values()]).toEqual(ids.map(() => "closed"));
+    const capacity = f.relay.capacity.snapshot();
+    expect(capacity.resources.sessions.peak).toBe(ids.length);
+    expect(capacity.resources.cleanup.peak).toBeLessThanOrEqual(
+      f.relay.policy.maxInFlight,
+    );
+    expect(capacity.resources.closeAuthority.peak).toBeLessThanOrEqual(
+      f.relay.policy.maxInFlight,
+    );
+    expect(capacity.resources.unrestoredClose.peak).toBeLessThanOrEqual(
+      f.relay.policy.maxInFlight,
+    );
+    expect(capacity.resources.pendingCleanup.peak).toBeLessThanOrEqual(
+      f.relay.policy.maxSessions,
+    );
+    expect(capacity.resources.closing.peak).toBeLessThanOrEqual(
+      f.relay.policy.maxSessions + f.relay.policy.maxInFlight,
+    );
+    expect(capacity.resources.cleanupWaiting.peak).toBeGreaterThan(0);
+    expect(capacity.resources.cleanupWaiting.peak).toBeLessThanOrEqual(
+      f.relay.policy.maxSessions,
+    );
+    for (const resource of Object.values(capacity.resources))
+      expect(resource.current).toBe(0);
   } finally {
     gate?.release();
     await Promise.allSettled([first, shutdown]);

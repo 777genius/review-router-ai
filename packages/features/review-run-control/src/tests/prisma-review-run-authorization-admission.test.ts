@@ -212,136 +212,156 @@ async function freshnessFixture(
   const release = original.fence.producerRelease;
   let now = 29_999;
   let rollbacks = 0;
+  let authorityVersion = input.fence.mutationAuthorityVersion;
   type AuthorizationData = Prisma.ReviewRunAuthorizationUncheckedCreateInput;
   type OutboxData = Prisma.OutboxEventUncheckedCreateInput;
   let committedAuthorizations: AuthorizationData[] = [];
   let committedOutbox: OutboxData[] = [];
+  const authorizationWrites: AuthorizationData[] = [];
+  const outboxWrites: OutboxData[] = [];
+  const failures: { error: unknown; afterRollback?: () => void }[] = [];
+  let lostCommitAcknowledgment: Error | undefined;
   const writes: string[] = [];
   const runtimeFence = vi.fn(async () => true);
   const fresh = vi.fn(() => now < 30_000);
-  const transact = async <T>(
-    callback: (transaction: unknown) => Promise<T>,
-  ) => {
-    const authorizations = [...committedAuthorizations];
-    const outbox = [...committedOutbox];
-    const transaction = {
-      $queryRaw: schedulingRows,
-      $executeRaw: vi.fn(async () => 0),
-      repositoryConnection: {
-        findFirst: async ({ where }: { where: { id: string } }) => ({
-          id: where.id,
-        }),
-      },
-      reviewRunAuthorization: {
-        findUnique: async ({
-          where,
-        }: {
-          where: { oidcReplayKeyHash?: string; authorizationId?: string };
-        }) =>
-          authorizations.find((row) =>
-            where.authorizationId
-              ? row.authorizationId === where.authorizationId
-              : row.oidcReplayKeyHash === where.oidcReplayKeyHash,
-          ) ?? null,
-        findFirst: async () => authorizations[0] ?? null,
-        create: async ({ data }: { data: AuthorizationData }) => {
-          writes.push("authorization");
-          authorizations.push(data);
-          if (expireAt === "authorization") now = 30_000;
-          return data;
+  const transact = vi.fn(
+    async <T>(callback: (transaction: unknown) => Promise<T>) => {
+      const failure = failures.shift();
+      const authorizations = [...committedAuthorizations];
+      const outbox = [...committedOutbox];
+      const transaction = {
+        $queryRaw: schedulingRows,
+        $executeRaw: vi.fn(async () => 0),
+        repositoryConnection: {
+          findFirst: async ({ where }: { where: { id: string } }) => ({
+            id: where.id,
+          }),
         },
-      },
-      outboxEvent: {
-        findUnique: async () => outbox[0] ?? null,
-        create: async ({ data }: { data: OutboxData }) => {
-          writes.push("outbox");
-          outbox.push(data);
-          if (expireAt === "outbox") now = 30_000;
-          return data;
+        reviewRunAuthorization: {
+          findUnique: async ({
+            where,
+          }: {
+            where: { oidcReplayKeyHash?: string; authorizationId?: string };
+          }) =>
+            authorizations.find((row) =>
+              where.authorizationId
+                ? row.authorizationId === where.authorizationId
+                : row.oidcReplayKeyHash === where.oidcReplayKeyHash,
+            ) ?? null,
+          findFirst: async () => authorizations[0] ?? null,
+          create: async ({ data }: { data: AuthorizationData }) => {
+            writes.push("authorization");
+            authorizationWrites.push(data);
+            authorizations.push(data);
+            if (expireAt === "authorization") now = 30_000;
+            return data;
+          },
         },
-      },
-      scmRepositoryIdentity: {
-        findUnique: async () => ({
-          version: input.fence.repositoryIdentityVersion,
-          currentWorkspaceId: input.candidate.workspaceId,
-          currentRepositoryConnectionId: input.candidate.repositoryConnectionId,
-        }),
-      },
-      reviewMutationAuthority: {
-        findUnique: async () => {
-          if (expireAt === "authority") now = 30_000;
-          return {
-            version: input.fence.mutationAuthorityVersion,
-            mode: ReviewMutationMode.V2Active,
-            epoch: input.candidate.mutationEpoch,
-          };
+        outboxEvent: {
+          findUnique: async () => outbox[0] ?? null,
+          create: async ({ data }: { data: OutboxData }) => {
+            writes.push("outbox");
+            outboxWrites.push(data);
+            outbox.push(data);
+            if (expireAt === "outbox") now = 30_000;
+            return data;
+          },
         },
-      },
-      producerRelease: {
-        findUnique: async () => ({
-          ...release,
-          agentProfilesJson: release.agentProfiles
-            ? JSON.stringify(release.agentProfiles)
-            : null,
-          reviewInvestigationCapability: null,
-          reviewInvestigationCoverageProfileHash: null,
-          reviewInvestigationPolicyHash: null,
-        }),
-      },
-      reviewProtocolLimitsV2: {
-        findUnique: async () => ({
-          limitsDigest: input.fence.protocolLimitsDigest,
-        }),
-      },
-      reviewOperationalSloProfileV2: {
-        findUnique: async () => ({
-          sloDigest: input.fence.operationalSloDigest,
-        }),
-      },
-      reviewSafetyPolicy: {
-        findMany: async () => {
-          const versions = input.fence.safetySnapshot.capabilityDecisions.find(
-            (decision) => decision.capability === "run_authorization_v2",
-          )!.contributingPolicyVersions;
-          return versions.map((entry) => {
-            const [policyId, version, rolloutMode] = entry.split(":");
+        scmRepositoryIdentity: {
+          findUnique: async () => ({
+            version: input.fence.repositoryIdentityVersion,
+            currentWorkspaceId: input.candidate.workspaceId,
+            currentRepositoryConnectionId:
+              input.candidate.repositoryConnectionId,
+          }),
+        },
+        reviewMutationAuthority: {
+          findUnique: async () => {
+            if (expireAt === "authority") now = 30_000;
             return {
-              policyId,
-              version: Number(version),
-              rolloutMode,
-              policyScope: "global",
+              version: authorityVersion,
+              mode: ReviewMutationMode.V2Active,
+              epoch: input.candidate.mutationEpoch,
             };
-          });
+          },
         },
-      },
-      reviewSafetyEmergencyControl: {
-        findMany: async () => {
-          const [emergencyControlId, version, state] =
-            input.fence.safetySnapshot.emergencyVersionVector[0]!.split(":");
-          return [
-            {
-              emergencyControlId,
-              version: Number(version),
-              stopped: state === "stopped",
-              policyScope: "global",
-              workspaceId: null,
-              repositoryConnectionId: null,
-              scmRepositoryIdentityId: null,
-            },
-          ];
+        producerRelease: {
+          findUnique: async () => ({
+            ...release,
+            agentProfilesJson: release.agentProfiles
+              ? JSON.stringify(release.agentProfiles)
+              : null,
+            reviewInvestigationCapability: null,
+            reviewInvestigationCoverageProfileHash: null,
+            reviewInvestigationPolicyHash: null,
+          }),
         },
-      },
-    };
-    try {
-      const result = await callback(transaction);
+        reviewProtocolLimitsV2: {
+          findUnique: async () => ({
+            limitsDigest: input.fence.protocolLimitsDigest,
+          }),
+        },
+        reviewOperationalSloProfileV2: {
+          findUnique: async () => ({
+            sloDigest: input.fence.operationalSloDigest,
+          }),
+        },
+        reviewSafetyPolicy: {
+          findMany: async () => {
+            const versions =
+              input.fence.safetySnapshot.capabilityDecisions.find(
+                (decision) => decision.capability === "run_authorization_v2",
+              )!.contributingPolicyVersions;
+            return versions.map((entry) => {
+              const [policyId, version, rolloutMode] = entry.split(":");
+              return {
+                policyId,
+                version: Number(version),
+                rolloutMode,
+                policyScope: "global",
+              };
+            });
+          },
+        },
+        reviewSafetyEmergencyControl: {
+          findMany: async () => {
+            const [emergencyControlId, version, state] =
+              input.fence.safetySnapshot.emergencyVersionVector[0]!.split(":");
+            return [
+              {
+                emergencyControlId,
+                version: Number(version),
+                stopped: state === "stopped",
+                policyScope: "global",
+                workspaceId: null,
+                repositoryConnectionId: null,
+                scmRepositoryIdentityId: null,
+              },
+            ];
+          },
+        },
+      };
+      let result: T;
+      try {
+        result = await callback(transaction);
+        if (failure) throw failure.error;
+      } catch (error) {
+        rollbacks++;
+        failure?.afterRollback?.();
+        throw error;
+      }
       committedAuthorizations = authorizations;
       committedOutbox = outbox;
+      // A transport failure after commit does not prove rollback and must not
+      // cause the repository to execute another transaction automatically.
+      if (lostCommitAcknowledgment) {
+        const error = lostCommitAcknowledgment;
+        lostCommitAcknowledgment = undefined;
+        throw error;
+      }
       return result;
-    } catch (error) {
-      rollbacks++;
-      throw error;
-    }
-  };
+    },
+  );
   const repository = new PrismaReviewRunAuthorizationRepository(
     { $transaction: transact } as unknown as PrismaClient,
     runtimeFence,
@@ -352,7 +372,22 @@ async function freshnessFixture(
     input,
     fresh,
     runtimeFence,
+    transact,
     writes,
+    authorizationWrites,
+    outboxWrites,
+    failNextTransaction(error: unknown, afterRollback?: () => void) {
+      failures.push({
+        error,
+        ...(afterRollback === undefined ? {} : { afterRollback }),
+      });
+    },
+    loseNextCommitAcknowledgment(error: Error) {
+      lostCommitAcknowledgment = error;
+    },
+    changeAuthority() {
+      authorityVersion++;
+    },
     expire() {
       now = 30_000;
     },
@@ -365,6 +400,356 @@ async function freshnessFixture(
     },
   };
 }
+
+function prismaTransactionFailure(
+  code: string,
+  meta?: Record<string, unknown>,
+): Prisma.PrismaClientKnownRequestError {
+  return new Prisma.PrismaClientKnownRequestError("transaction failed", {
+    code,
+    clientVersion: "7.9.0",
+    ...(meta === undefined ? {} : { meta }),
+  });
+}
+
+function driverAdapterFailure(cause: Record<string, unknown>): Error {
+  return Object.assign(new Error("adapter transaction failed"), {
+    name: "DriverAdapterError",
+    cause,
+  });
+}
+
+describe("atomic authorization transaction retries", () => {
+  it.each([
+    { label: "P2034", error: prismaTransactionFailure("P2034") },
+    {
+      label: "raw serialization",
+      error: prismaTransactionFailure("P2010", { code: "40001" }),
+    },
+    {
+      label: "raw deadlock",
+      error: prismaTransactionFailure("P2010", { code: "40P01" }),
+    },
+    {
+      label: "nested adapter serialization",
+      error: prismaTransactionFailure("P2010", {
+        driverAdapterError: { cause: { originalCode: "40001" } },
+      }),
+    },
+    {
+      label: "nested adapter with N/A outer code",
+      error: prismaTransactionFailure("P2010", {
+        code: "N/A",
+        driverAdapterError: { cause: { originalCode: "40001" } },
+      }),
+    },
+    {
+      label: "nested adapter deadlock",
+      error: prismaTransactionFailure("P2010", {
+        driverAdapterError: { cause: { originalCode: "40P01" } },
+      }),
+    },
+    {
+      label: "ORM deadlock",
+      error: prismaTransactionFailure("P2039", {
+        driverAdapterError: {
+          cause: { kind: "postgres", originalCode: "40P01" },
+        },
+      }),
+    },
+    {
+      label: "direct adapter serialization",
+      error: driverAdapterFailure({
+        kind: "TransactionWriteConflict",
+        originalCode: "40001",
+      }),
+    },
+    {
+      label: "direct adapter deadlock",
+      error: driverAdapterFailure({
+        kind: "TransactionWriteConflict",
+        originalCode: "40P01",
+      }),
+    },
+    {
+      label: "direct adapter write conflict without SQLSTATE",
+      error: driverAdapterFailure({ kind: "TransactionWriteConflict" }),
+    },
+  ])(
+    "retries the rolled-back transaction for $label with one durable authorization and event",
+    async ({ error }) => {
+      const f = await freshnessFixture();
+      const originalInput = structuredClone(f.input);
+      f.failNextTransaction(error);
+      await expect(
+        f.repository.createOrRestoreReviewRunAuthorizationAtomically(f.input),
+      ).resolves.toMatchObject({
+        status: ReviewRunAuthorizationCreateStatus.Created,
+        authorization: {
+          authorizationId: f.input.candidate.authorizationId,
+          createdAt: f.input.candidate.createdAt,
+          expiresAt: f.input.candidate.expiresAt,
+          maxExpiresAt: f.input.candidate.maxExpiresAt,
+        },
+      });
+      expect(f.transact).toHaveBeenCalledTimes(2);
+      expect(f.transact).toHaveBeenCalledWith(expect.any(Function), {
+        isolationLevel: "Serializable",
+      });
+      expect(f.runtimeFence).toHaveBeenCalledTimes(2);
+      expect(f.fresh).toHaveBeenCalledTimes(2);
+      expect(f.authorizationWrites).toHaveLength(2);
+      expect(f.authorizationWrites[0]).toEqual(f.authorizationWrites[1]);
+      expect(f.outboxWrites).toHaveLength(2);
+      expect(f.outboxWrites[0]).toEqual(f.outboxWrites[1]);
+      expect(f.input).toEqual(originalInput);
+      expect(f.committed()).toEqual({
+        authorizations: 1,
+        outbox: 1,
+        rollbacks: 1,
+      });
+    },
+  );
+
+  it.each([
+    { label: "transaction timeout", error: prismaTransactionFailure("P2028") },
+    { label: "unique violation", error: prismaTransactionFailure("P2002") },
+    {
+      label: "ORM connection failure with deadlock diagnostic text",
+      error: prismaTransactionFailure("P2039", {
+        driverAdapterError: { cause: { originalCode: "08006" } },
+        message: "deadlock detected 40P01",
+      }),
+    },
+    {
+      label: "ORM wrapper without driver SQLSTATE",
+      error: prismaTransactionFailure("P2039", { code: "40P01" }),
+    },
+    {
+      label: "ORM wrapper with contradictory SQLSTATE",
+      error: prismaTransactionFailure("P2039", {
+        code: "40001",
+        driverAdapterError: { cause: { originalCode: "40P01" } },
+      }),
+    },
+    {
+      label: "ORM wrapper without a deadlock",
+      error: prismaTransactionFailure("P2039", {
+        driverAdapterError: { cause: { originalCode: "40001" } },
+      }),
+    },
+    {
+      label: "untyped ORM error",
+      error: Object.assign(new Error("40P01"), {
+        code: "P2039",
+        meta: { driverAdapterError: { cause: { originalCode: "40P01" } } },
+      }),
+    },
+    {
+      label: "permission failure",
+      error: prismaTransactionFailure("P2010", { code: "42501" }),
+    },
+    {
+      label: "false SQLSTATE in diagnostic text",
+      error: prismaTransactionFailure("P2010", {
+        code: "23505",
+        message: "duplicate key 40001",
+      }),
+      eligibilityChanged: true,
+    },
+    {
+      label: "contradictory SQLSTATE metadata",
+      error: prismaTransactionFailure("P2010", {
+        code: "23505",
+        driverAdapterError: { cause: { originalCode: "40001" } },
+      }),
+      eligibilityChanged: true,
+    },
+    {
+      label: "adapter write conflict with connection failure SQLSTATE",
+      error: driverAdapterFailure({
+        kind: "TransactionWriteConflict",
+        originalCode: "08006",
+      }),
+    },
+    {
+      label: "adapter without a write conflict kind",
+      error: driverAdapterFailure({ originalCode: "40001" }),
+    },
+    {
+      label: "untyped error code",
+      error: Object.assign(new Error("P2034"), { code: "P2034" }),
+    },
+    {
+      label: "network failure",
+      error: Object.assign(new Error("socket closed"), { code: "ECONNRESET" }),
+    },
+    {
+      label: "domain failure",
+      error: new Error("authorization_fence_changed"),
+    },
+  ])("does not retry $label", async ({ error, eligibilityChanged }) => {
+    const f = await freshnessFixture();
+    f.failNextTransaction(error);
+    const result = f.repository.createOrRestoreReviewRunAuthorizationAtomically(
+      f.input,
+    );
+    // Preserve the prior public mapping without using its broad diagnostic
+    // match as proof that repeating the SQL transaction is safe.
+    if (eligibilityChanged)
+      await expect(result).resolves.toEqual({
+        status: ReviewRunAuthorizationCreateStatus.EligibilityChanged,
+      });
+    else await expect(result).rejects.toBe(error);
+    expect(f.transact).toHaveBeenCalledOnce();
+    expect(f.committed()).toEqual({
+      authorizations: 0,
+      outbox: 0,
+      rollbacks: 1,
+    });
+  });
+
+  it("does not repeat an unknown commit; an explicit replay restores the durable winner", async () => {
+    const f = await freshnessFixture();
+    const error = Object.assign(new Error("commit acknowledgment lost"), {
+      code: "ECONNRESET",
+    });
+    f.loseNextCommitAcknowledgment(error);
+    await expect(
+      f.repository.createOrRestoreReviewRunAuthorizationAtomically(f.input),
+    ).rejects.toBe(error);
+    expect(f.transact).toHaveBeenCalledOnce();
+    expect(f.committed()).toEqual({
+      authorizations: 1,
+      outbox: 1,
+      rollbacks: 0,
+    });
+    f.expire();
+    await expect(
+      f.repository.createOrRestoreReviewRunAuthorizationAtomically(f.input),
+    ).resolves.toMatchObject({
+      status: ReviewRunAuthorizationCreateStatus.Restored,
+      authorization: { authorizationId: f.input.candidate.authorizationId },
+    });
+    expect(f.runtimeFence).toHaveBeenCalledOnce();
+    expect(f.fresh).toHaveBeenCalledOnce();
+    expect(f.writes).toEqual(["authorization", "outbox"]);
+    expect(f.committed()).toEqual({
+      authorizations: 1,
+      outbox: 1,
+      rollbacks: 0,
+    });
+  });
+
+  it("rereads the admission fence after rollback and stops when authority changes", async () => {
+    const f = await freshnessFixture();
+    f.failNextTransaction(prismaTransactionFailure("P2034"), f.changeAuthority);
+    await expect(
+      f.repository.createOrRestoreReviewRunAuthorizationAtomically(f.input),
+    ).resolves.toEqual({
+      status: ReviewRunAuthorizationCreateStatus.EligibilityChanged,
+    });
+    expect(f.transact).toHaveBeenCalledTimes(2);
+    expect(f.runtimeFence).toHaveBeenCalledTimes(2);
+    expect(f.fresh).toHaveBeenCalledOnce();
+    expect(f.writes).toEqual(["authorization", "outbox"]);
+    expect(f.committed()).toEqual({
+      authorizations: 0,
+      outbox: 0,
+      rollbacks: 1,
+    });
+  });
+
+  it("does not retry a runtime fence refusal returned by the next transaction", async () => {
+    const f = await freshnessFixture();
+    f.runtimeFence.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    f.failNextTransaction(prismaTransactionFailure("P2034"));
+    await expect(
+      f.repository.createOrRestoreReviewRunAuthorizationAtomically(f.input),
+    ).resolves.toEqual({
+      status: ReviewRunAuthorizationCreateStatus.EligibilityChanged,
+    });
+    expect(f.transact).toHaveBeenCalledTimes(2);
+    expect(f.runtimeFence).toHaveBeenCalledTimes(2);
+    expect(f.writes).toEqual(["authorization", "outbox"]);
+    expect(f.committed()).toEqual({
+      authorizations: 0,
+      outbox: 0,
+      rollbacks: 1,
+    });
+  });
+
+  it("rolls back the retry when native freshness expires without extending deadlines", async () => {
+    const f = await freshnessFixture();
+    const originalInput = structuredClone(f.input);
+    f.failNextTransaction(prismaTransactionFailure("P2034"), f.expire);
+    await expect(
+      f.repository.createOrRestoreReviewRunAuthorizationAtomically(f.input),
+    ).resolves.toEqual({
+      status: ReviewRunAuthorizationCreateStatus.EligibilityChanged,
+    });
+    expect(f.transact).toHaveBeenCalledTimes(2);
+    expect(f.runtimeFence).toHaveBeenCalledTimes(2);
+    expect(f.fresh).toHaveBeenCalledTimes(2);
+    expect(f.authorizationWrites[0]).toEqual(f.authorizationWrites[1]);
+    expect(f.input).toEqual(originalInput);
+    expect(f.committed()).toEqual({
+      authorizations: 0,
+      outbox: 0,
+      rollbacks: 2,
+    });
+  });
+
+  it("preserves exact persisted replay across a conflict after native freshness expires", async () => {
+    const f = await freshnessFixture();
+    await f.repository.createOrRestoreReviewRunAuthorizationAtomically(f.input);
+    f.expire();
+    f.failNextTransaction(prismaTransactionFailure("P2034"));
+    await expect(
+      f.repository.createOrRestoreReviewRunAuthorizationAtomically(f.input),
+    ).resolves.toMatchObject({
+      status: ReviewRunAuthorizationCreateStatus.Restored,
+      authorization: { authorizationId: f.input.candidate.authorizationId },
+    });
+    expect(f.transact).toHaveBeenCalledTimes(3);
+    expect(f.runtimeFence).toHaveBeenCalledOnce();
+    expect(f.fresh).toHaveBeenCalledOnce();
+    expect(f.writes).toEqual(["authorization", "outbox"]);
+    expect(f.committed()).toEqual({
+      authorizations: 1,
+      outbox: 1,
+      rollbacks: 1,
+    });
+  });
+
+  it.each([
+    ["serialization", prismaTransactionFailure("P2034")],
+    [
+      "ORM deadlock",
+      prismaTransactionFailure("P2039", {
+        driverAdapterError: {
+          cause: { kind: "postgres", originalCode: "40P01" },
+        },
+      }),
+    ],
+  ])("stops after five proven %s rollbacks", async (_label, failure) => {
+    const f = await freshnessFixture();
+    for (let attempt = 0; attempt < 5; attempt++)
+      f.failNextTransaction(failure);
+    await expect(
+      f.repository.createOrRestoreReviewRunAuthorizationAtomically(f.input),
+    ).resolves.toEqual({
+      status: ReviewRunAuthorizationCreateStatus.EligibilityChanged,
+    });
+    expect(f.transact).toHaveBeenCalledTimes(5);
+    expect(f.runtimeFence).toHaveBeenCalledTimes(5);
+    expect(f.committed()).toEqual({
+      authorizations: 0,
+      outbox: 0,
+      rollbacks: 5,
+    });
+  });
+});
 
 it.each(["authority", "authorization", "outbox"] as const)(
   "rolls back the actual admission callback when qualification expires during later %s SQL",

@@ -43,6 +43,7 @@ import {
   type RelayCloseFailurePhase,
 } from "./review-run-gateway-close-diagnostic";
 import { createCloseAuthorityGate } from "./review-run-gateway-close-authority-gate";
+import { createReviewRunGatewayCapacity } from "./review-run-gateway-capacity";
 import {
   parseReviewReviewerId,
   reviewerPlanContract,
@@ -336,6 +337,7 @@ export function createReviewRunGatewayRelay(input: {
   }
   Object.freeze(policy.profiles);
   const sessions = new Map<string, Session>();
+  const capacity = createReviewRunGatewayCapacity();
   let inFlight = 0;
   let cleanupInFlight = 0;
   const cleanupWaiters: Array<() => void> = [];
@@ -361,17 +363,22 @@ export function createReviewRunGatewayRelay(input: {
   let capacityCleanup: Promise<void> | undefined;
   let cleanupCursor = sessions.entries();
   function saturated(reason: "in_flight" | "sessions" | "close_authority") {
+    capacity.refuse(reason);
     try {
-      console.warn("review_run_gateway_relay_saturated", {
-        reason,
-        retainedSessions: sessions.size,
-        inFlight,
-        cleanupInFlight,
-        closeAuthorityInFlight,
-        maxSessions: policy.maxSessions,
-        maxInFlight: policy.maxInFlight,
-        stopping,
-      });
+      console.warn(
+        "review_run_gateway_relay_saturated",
+        JSON.stringify({
+          reason,
+          retainedSessions: sessions.size,
+          inFlight,
+          cleanupInFlight,
+          closeAuthorityInFlight,
+          maxSessions: policy.maxSessions,
+          maxInFlight: policy.maxInFlight,
+          stopping,
+          capacity: capacity.snapshot(),
+        }),
+      );
     } catch {
       // Observation cannot change admission or release retained custody.
     }
@@ -381,11 +388,13 @@ export function createReviewRunGatewayRelay(input: {
     if (stopping || inFlight >= policy.maxInFlight)
       throw saturated("in_flight");
     inFlight++;
+    capacity.set("inFlight", inFlight);
     let finished = false;
     return () => {
       if (!finished) {
         finished = true;
         inFlight--;
+        capacity.set("inFlight", inFlight);
       }
     };
   }
@@ -831,7 +840,14 @@ export function createReviewRunGatewayRelay(input: {
       }),
     };
     sessions.set(key, session);
+    capacity.set("sessions", sessions.size);
+    if (session.closed) capacity.increment("pendingCleanup", 1);
     return session;
+  }
+  function releaseSession(session: Session) {
+    if (!sessions.delete(session.key)) return;
+    capacity.set("sessions", sessions.size);
+    if (session.closed) capacity.increment("pendingCleanup", -1);
   }
   function clearCloseRetry(authorizationId: string) {
     const retry = closeRetries.get(authorizationId);
@@ -912,6 +928,7 @@ export function createReviewRunGatewayRelay(input: {
     // Local cancellation cannot wait for a slow or failed authority write.
     // Retain denied sessions until their exact native cleanup is confirmed.
     for (const session of owned) {
+      if (!session.closed) capacity.increment("pendingCleanup", 1);
       session.closed = true;
       session.closeReason ??= reason;
       if (parentReason !== undefined)
@@ -938,7 +955,10 @@ export function createReviewRunGatewayRelay(input: {
       (stopping || unrestoredCloseInFlight >= policy.maxInFlight)
     )
       return Promise.resolve({ state: "unknown" });
-    if (unrestored) unrestoredCloseInFlight++;
+    if (unrestored) {
+      unrestoredCloseInFlight++;
+      capacity.set("unrestoredClose", unrestoredCloseInFlight);
+    }
     let owner = owned[0];
     const matchesOwner = (auth: ReviewRunAuthorization | null) =>
       owner === undefined ||
@@ -1083,11 +1103,16 @@ export function createReviewRunGatewayRelay(input: {
         if (termination) await termination;
       } finally {
         closing.delete(authorizationId);
-        if (unrestored) unrestoredCloseInFlight--;
+        capacity.set("closing", closing.size);
+        if (unrestored) {
+          unrestoredCloseInFlight--;
+          capacity.set("unrestoredClose", unrestoredCloseInFlight);
+        }
         scheduleCloseRetry(authorizationId);
       }
     });
     closing.set(authorizationId, { operation: work, terminate });
+    capacity.set("closing", closing.size);
     return work;
   }
   async function cleanup(
@@ -1110,9 +1135,13 @@ export function createReviewRunGatewayRelay(input: {
         );
         throw error;
       }
-      await new Promise<void>((resolve) => cleanupWaiters.push(resolve));
+      await new Promise<void>((resolve) => {
+        cleanupWaiters.push(resolve);
+        capacity.set("cleanupWaiting", cleanupWaiters.length);
+      });
     }
     cleanupInFlight++;
+    capacity.set("cleanup", cleanupInFlight);
     let phase: RelayCloseFailurePhase = "cleanup_deadline";
     try {
       const remaining =
@@ -1148,7 +1177,7 @@ export function createReviewRunGatewayRelay(input: {
         const pendingTermination = parentTermination();
         if (pendingTermination) await pendingTermination;
         clearTimeout(session.timer);
-        sessions.delete(session.key);
+        releaseSession(session);
       } else if (
         session.aborts.size === 0 &&
         session.preparation.canDetachUnknownWithoutCapability()
@@ -1172,7 +1201,7 @@ export function createReviewRunGatewayRelay(input: {
           session.preparation.canDetachUnknownWithoutCapability()
         ) {
           clearTimeout(session.timer);
-          sessions.delete(session.key);
+          releaseSession(session);
         }
       }
       return operation;
@@ -1186,7 +1215,10 @@ export function createReviewRunGatewayRelay(input: {
       throw error;
     } finally {
       cleanupInFlight--;
-      cleanupWaiters.shift()?.();
+      capacity.set("cleanup", cleanupInFlight);
+      const next = cleanupWaiters.shift();
+      capacity.set("cleanupWaiting", cleanupWaiters.length);
+      next?.();
     }
   }
   async function scopedResponse(
@@ -2220,6 +2252,7 @@ export function createReviewRunGatewayRelay(input: {
       );
     },
     policy,
+    capacity,
     responses,
     closeRun,
     companionDispatch: (
@@ -2322,6 +2355,7 @@ export function createReviewRunGatewayRelay(input: {
       if (closeAuthorityInFlight >= policy.maxInFlight)
         throw saturated("close_authority");
       closeAuthorityInFlight++;
+      capacity.set("closeAuthority", closeAuthorityInFlight);
       try {
         const auth = await resolve(
           token,
@@ -2342,6 +2376,7 @@ export function createReviewRunGatewayRelay(input: {
         return await closeRun(auth.authorizationId, reason);
       } finally {
         closeAuthorityInFlight--;
+        capacity.set("closeAuthority", closeAuthorityInFlight);
       }
     },
     shutdown: async () => {
@@ -2544,13 +2579,18 @@ export async function registerReviewRunGatewayRelayRoutes(
           // Hold the reservation through handler cleanup as well. These are
           // configured ingestion bounds, not measured process-memory caps.
           if (stopping || activeIngress.size >= relay.policy.maxInFlight) {
+            relay.capacity.refuse("ingress");
             try {
-              console.warn("review_run_gateway_relay_saturated", {
-                reason: "ingress",
-                activeIngress: activeIngress.size,
-                maxInFlight: relay.policy.maxInFlight,
-                stopping,
-              });
+              console.warn(
+                "review_run_gateway_relay_saturated",
+                JSON.stringify({
+                  reason: "ingress",
+                  activeIngress: activeIngress.size,
+                  maxInFlight: relay.policy.maxInFlight,
+                  stopping,
+                  capacity: relay.capacity.snapshot(),
+                }),
+              );
             } catch {
               // Diagnostics must preserve refusal and ingress ownership.
             }
@@ -2591,10 +2631,12 @@ export async function registerReviewRunGatewayRelayRoutes(
               request.raw.removeListener("aborted", cancel);
               reply.raw.removeListener("close", cancel);
               activeIngress.delete(stop);
+              relay.capacity.set("ingress", activeIngress.size);
             },
           };
           reservations.set(request, reservation);
           activeIngress.add(stop);
+          relay.capacity.set("ingress", activeIngress.size);
           request.raw.once("aborted", cancel);
           reply.raw.once("close", cancel);
           if (request.raw.aborted || reply.raw.destroyed) cancel();
