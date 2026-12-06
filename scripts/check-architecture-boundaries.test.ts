@@ -50,6 +50,22 @@ describe("architecture checker syntax and path regressions", () => {
   });
 
   it.each([
+    ["domain", "identity"],
+    ["application", "identity/session"],
+    ["application", "identity/configuration"],
+  ])("rejects auth-owned Identity %s imports through %s", (layer, subpath) => {
+    const root = createFixture("export type Local = string;");
+    writeFile(
+      root,
+      `packages/features/consumer/src/${layer}/identity.ts`,
+      `import * as identity from "@reviewrouter/features-auth/${subpath}";`,
+    );
+    expect(() => runChecker(root)).toThrow(
+      /shared Identity adapters belong only in infrastructure and composition/,
+    );
+  });
+
+  it.each([
     [
       "commented static import",
       'import/* reviewed */ { PrismaClient } from "@prisma/client";',

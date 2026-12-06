@@ -57,6 +57,11 @@ const forbiddenImports = [
       "shared Identity transport belongs only in the auth infrastructure adapter",
   },
   {
+    pattern: /^@reviewrouter\/features-auth\/identity(?:\/.*)?$/,
+    reason:
+      "shared Identity adapters belong only in infrastructure and composition",
+  },
+  {
     pattern: /^@reviewrouter\/protocol-review-action-v2(?:\/.*)?$/,
     reason:
       "generated transport DTOs are allowed only in action-control-plane v2 interface adapters",

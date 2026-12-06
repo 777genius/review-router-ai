@@ -62,16 +62,17 @@ export async function verifyReviewedSource(root: string): Promise<string> {
     assert.ok(
       typeof entry.path === "string" && typeof entry.sha256 === "string",
     );
+    const path = entry.path;
     assert.match(entry.sha256, /^[0-9a-f]{64}$/u);
     assert.ok(
-      (fixturePrefixes.some((prefix) => entry.path.startsWith(prefix)) ||
-        productionSources.has(entry.path)) &&
-        !entry.path.split("/").includes(".."),
+      (fixturePrefixes.some((prefix) => path.startsWith(prefix)) ||
+        productionSources.has(path)) &&
+        !path.split("/").includes(".."),
     );
-    assert.equal(paths.has(entry.path), false);
-    paths.add(entry.path);
+    assert.equal(paths.has(path), false);
+    paths.add(path);
     assert.equal(
-      hash(await readFile(resolve(root, entry.path))),
+      hash(await readFile(resolve(root, path))),
       entry.sha256,
       "Reviewed source bytes changed",
     );

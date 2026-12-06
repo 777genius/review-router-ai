@@ -118,22 +118,25 @@ async function fixture(closurePage?: {
             "Bearer fixture-terminal-token",
           );
           assert.equal(request.limit, 16);
-          return (
-            closurePage ?? {
-              participants: [
-                {
-                  account: {
-                    accountId,
-                    authorityIncarnation: scope.authorityIncarnation,
+          return closurePage !== undefined
+            ? {
+                participants: [...closurePage.participants],
+                nextAfterAccountId: closurePage.nextAfterAccountId,
+              }
+            : {
+                participants: [
+                  {
+                    account: {
+                      accountId,
+                      authorityIncarnation: scope.authorityIncarnation,
+                    },
+                    closureRevision: 4n,
+                    participantGeneration: 1n,
+                    manifestVersion: 1,
                   },
-                  closureRevision: 4n,
-                  participantGeneration: 1n,
-                  manifestVersion: 1,
-                },
-              ],
-              nextAfterAccountId: "",
-            }
-          );
+                ],
+                nextAfterAccountId: "",
+              };
         },
         reportClosure(request, context) {
           assert.equal(
