@@ -41,16 +41,19 @@ versions, installation and feature acceptance remain owned by each task record.
 | Relay/recovery Stage A                       | [#1056](https://github.com/777genius/review-router-ai/pull/1056) `83a5f96f`                                                                                                                                                                                                                                                                                                                                | [Relay record](2026-12-03-review-relay-scalability.md): API/worker/Web, finite laboratory acceptance with retained incomplete bursts; staging/production unverified.                                                                                                                                                                     |
 | Documentation and investigation              | [#1037](https://github.com/777genius/review-router-ai/pull/1037), [#1043](https://github.com/777genius/review-router-ai/pull/1043), [#1049](https://github.com/777genius/review-router-ai/pull/1049), [#1050](https://github.com/777genius/review-router-ai/pull/1050), [#1053](https://github.com/777genius/review-router-ai/pull/1053), [#1060](https://github.com/777genius/review-router-ai/pull/1060) | No separate runtime deployment. Historical rollout receipts and investigation proposals do not implement an additional runtime fix.                                                                                                                                                                                                      |
 
-Open candidates are not included in that main snapshot:
+Candidates that were open in the inspected main snapshot:
 
 - [Web feature slices #1055](https://github.com/777genius/review-router-ai/pull/1055)
   now has its [deployment handoff](2026-12-03-web-feature-slices.md). Source
   qualification and the owning merge approval remain required; main2361 evidence
   does not qualify the open refactor.
 - [Identity production composition #1059](https://github.com/777genius/review-router-ai/pull/1059)
-  updates the existing [adoption record](2026-12-04-shared-identity-adoption.md)
-  on its branch. It remains unmerged here; do not treat its proposed composition
-  as the currently selected production profile.
+  was open in that snapshot and subsequently merged on 2026-12-06 at
+  21:09:21 UTC as `2624f566c2881612c6bbc5c58d9134c256611bf9`.
+  Its [adoption record](2026-12-04-shared-identity-adoption.md) tracks
+  the R6 composition and its separate source qualification and rollout gates.
+  Checked-in Web/worker deployment selections remain native; staging and
+  production activation remain pending.
 
 ## Task records and retained checkpoints
 
