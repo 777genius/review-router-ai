@@ -3,11 +3,20 @@
 - Task ID: `2026-12-04-shared-identity-adoption`.
 - Goal: explicitly connect an existing GitHub ReviewRouter owner to shared Identity while preserving local users, workspaces, memberships, roles and SCM grants.
 - Affected targets: Web auth, existing lifecycle worker, PostgreSQL, optional Identity integration packaging and the derived conflict-runtime artifact.
-- Implementation: [PR #1057](https://github.com/777genius/review-router-ai/pull/1057); select its final reviewed head with successful required checks.
-- Initial implementation reference: `2f9285aa8cf04988dcb1bcff936c065067d89391`; later review corrections remain part of the final PR head to qualify.
+- Implementation: [PR #1057](https://github.com/777genius/review-router-ai/pull/1057)
+  merged on 2026-12-04 UTC as
+  [ee68af14db1f22dc418a77925242e379001fe278](https://github.com/777genius/review-router-ai/commit/ee68af14db1f22dc418a77925242e379001fe278),
+  from final reviewed head
+  [2109353c38b3b502142fccada43a955f1f8269e8](https://github.com/777genius/review-router-ai/commit/2109353c38b3b502142fccada43a955f1f8269e8).
+- Source qualification: merge-main [CI](https://github.com/777genius/review-router-ai/actions/runs/47334854232)
+  passed all 15 jobs; [Identity qualification](https://github.com/777genius/review-router-ai/actions/runs/47334854332)
+  passed native, actual-host and all eight evidence exporters. Both runs used
+  `ee68af14db1f22dc418a77925242e379001fe278`, attempt 1.
+- Initial implementation reference: `2f9285aa8cf04988dcb1bcff936c065067d89391`;
+  the final reviewed head above includes the later review corrections.
 - Source review: ReviewRouter `e44b4c6293b66024ad805fc7681c5c59553b954b`, Identity `94b7fa3db21c7ab87001ecfbc793f70d536747b1`. These are inspected inputs, not an installed release.
 - Dependencies: existing [Identity plan](../plans/2026-11-26-unified-identity-and-scm-connections.md), [R2 persistence](2026-11-28-identity-r2-persistence.md) and [actual Web composition](2026-11-29-identity-actual-web-composition.md).
-- Last updated: `2026-12-04`.
+- Last updated: `2026-12-06`.
 
 ## Environment status
 
@@ -33,10 +42,16 @@ execution catalogs and the historical rehearsal exclude this addition.
 
 The derived `action-dist/conflict-runtime.cjs` is regenerated with
 `node scripts/build-conflict-runtime.ts` and verified with its `--check` mode.
-After protected merge and successful main CI, verify the existing public Action
-source-sync workflow and the matching artifact on public `main`; record those
-source publication results in the PR. Stable `v1`/`workflow-v1` promotion follows
-the separate release process and does not activate central Web authentication.
+Public Action source publication completed for merge source
+`ee68af14db1f22dc418a77925242e379001fe278`:
+[Sync Public Action Runtime](https://github.com/777genius/review-router-ai/actions/runs/47347831652)
+succeeded, publishing
+[63e25143a7df0531e48fa35f0c586f4e975c1106](https://github.com/777genius/review-router/commit/63e25143a7df0531e48fa35f0c586f4e975c1106);
+its [public push CI](https://github.com/777genius/review-router/actions/runs/47348261106)
+also succeeded. Both runs completed on attempt 1. Published Identity contract
+and deployment packaging qualification remain required below. Stable
+`v1`/`workflow-v1` promotion follows the separate release process and does not
+activate central Web authentication.
 
 The optional [integration source](../../integrations/identity/README.md) uses the
 public Identity contracts. Its qualification graph uses an exact, genuinely built
@@ -123,6 +138,6 @@ procedure and record the impact.
 
 ## Execution log
 
-| Time (UTC)   | Environment          | Operator   | Actual version / image | Observed result                                          | Next action                                                                        |
-| ------------ | -------------------- | ---------- | ---------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Not executed | staging / production | Unassigned | Not verified           | Source implementation and controlled qualification only. | Complete publication, policy/client acceptance and existing rollout prerequisites. |
+| Time (UTC)   | Environment          | Operator   | Actual version / image | Observed result                                                                                 | Next action                                                                                                                       |
+| ------------ | -------------------- | ---------- | ---------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Not executed | staging / production | Unassigned | Not verified           | Source implementation, controlled qualification and public Action source publication completed. | Qualify published Identity dependencies and packaging; complete live policy/client acceptance and existing rollout prerequisites. |

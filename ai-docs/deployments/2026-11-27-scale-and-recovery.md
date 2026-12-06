@@ -13,14 +13,16 @@
   `474b599b611b32edf79f099dcce00b7fd7a8787b`, tree
   `d7639a12a99dd61367a4bc05a4ca28ed0fc0b846`; the generated artifact correction
   below is qualified separately. Earlier checkpoint and patch-source results
-  retain their original bindings. This Draft has not been merged into main,
-  released or installed.
+  retain their original bindings. PR #1021 merged on 2026-11-29 at 17:49:42 UTC
+  as `ef1d8be52b7a52ba9aef342e390a55620b8ab7df`, from head
+  `6ee63e251039a4ff950679b13a80606686639d2b`. This records source integration,
+  not task-specific acceptance or a new deployment.
 - Final main dependency: preserve the merged stale-close capability correction
   `ef062a4828ab96aa8199ca2710328c9644da96af` and its
   [separate deployment record](2026-11-27-relay-stale-close-capability.md).
   Preserve the follow-up binding guard `6271ebe1f5e98bb376b4c7269394f806cb73041f`
   from main `d84feba7ae08cf477f5b0584e526971f38458c04`. The peer reports its own
-  production installation; this Draft remains uninstalled. The combined relay189
+  production installation; that receipt does not establish this task's acceptance. The combined relay189
   and snapshot91 locally passed on `f1ccb8cb`, including catalog-outage/401 recovery.
 - Historical overlap review (before the current integration below): adapt only acknowledgement semantics from open
   [#1026](https://github.com/777genius/review-router-ai/pull/1026) at
@@ -36,11 +38,11 @@
 - Dependencies: preserve the already merged
   [multi-tenant reliability work](2026-11-25-multi-tenant-reliability.md);
   complete exact-head qualification before release selection.
-- Last updated: `2026-11-29`.
+- Last updated: `2026-12-06`.
 
 ## Current integration status
 
-The batch is ready for review and includes owner integration
+The merged batch includes owner integration
 `1572026b30d4403e9161f308712404b09ed34b85` of PRs #1026, #1027, #1028 and #1030. The current default webhook implementation is the durable fenced
 processor from PR #1027. It supersedes this PR's unreleased generic webhook
 transaction-port prototype and its old default-composition test harness.
@@ -704,7 +706,7 @@ private/public Node 24/26 joined executions. Staging and production remain pendi
 ## Related links
 
 - [Implementation plan](../plans/2026-11-27-scale-and-recovery.md).
-- [Draft PR #1021](https://github.com/777genius/review-router-ai/pull/1021).
+- [Merged PR #1021](https://github.com/777genius/review-router-ai/pull/1021).
 - [Release process](../operations/07-environments-and-release-management.md).
 - [Quality gates](../operations/03-quality-gates.md).
 
