@@ -22,6 +22,32 @@ afterEach(() => {
 });
 
 describe("architecture checker syntax and path regressions", () => {
+  it("checks optional Identity adapters and keeps their transport out of local auth application", () => {
+    const root = createFixture("export type Local = string;");
+    const adapter = "integrations/identity/src/session.ts";
+    const publicImports =
+      'import { IdentityService } from "@agent-teams/identity-contracts";\nimport type { CentralSessionAuthorityPort } from "@reviewrouter/features-auth/central-session";';
+    writeFile(root, adapter, publicImports);
+    expect(runChecker(root)).toContain("Architecture boundary check passed");
+    writeFile(
+      root,
+      adapter,
+      'import { privateValue } from "@agent-teams/identity-contracts/src/private";',
+    );
+    expect(() => runChecker(root)).toThrow(
+      /shared Identity integration may import only/,
+    );
+    writeFile(root, adapter, publicImports);
+    writeFile(
+      root,
+      "packages/features/auth/src/application/identity.ts",
+      'import { IdentityService } from "@agent-teams/identity-contracts";',
+    );
+    expect(() => runChecker(root)).toThrow(
+      /shared Identity transport belongs behind local auth ports/,
+    );
+  });
+
   it.each([
     [
       "commented static import",

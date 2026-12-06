@@ -83,6 +83,7 @@ const runtimeAuthorityMigrationNames = [
 const repositoryWebhookAuthorityMigrationName =
   "000171_repository_webhook_mutation_authority";
 const centralLifecycleInboxName = "000172_central_identity_lifecycle_inbox";
+const centralOwnerAdoptionName = "000174_central_owner_adoption";
 const identityCheckoutMigrationNames = [
   "000169_central_identity_sessions",
   "000170_github_connection_consent",
@@ -105,7 +106,9 @@ const withdrawnGitLabMigrations = [
 ];
 const readJoinedCheckout182Inventory = () =>
   readRenderManagedCheckoutInventory().filter(
-    (row) => row.migrationName !== "000173_review_scheduling_pause",
+    (row) =>
+      row.migrationName !== "000173_review_scheduling_pause" &&
+      row.migrationName !== centralOwnerAdoptionName,
   );
 // Preserve the qualified Identity178 and main179 predecessors by their exact names.
 const readIdentityCheckout178Inventory = () =>
@@ -318,6 +321,7 @@ const canonicalPrismaMigrationNames =
       name !== repositoryWebhookAuthorityMigrationName &&
       name !== centralLifecycleInboxName &&
       name !== "000173_review_scheduling_pause" &&
+      name !== centralOwnerAdoptionName &&
       !runtimeAuthorityMigrationNames.includes(name) &&
       name !== usageMemberReportIndexName &&
       name !== verifiedReplyMigrationName &&
@@ -3711,6 +3715,7 @@ describe("complete filesystem checkout inventory", () => {
         repositoryWebhookAuthorityMigrationName,
         centralLifecycleInboxName,
         "000173_review_scheduling_pause",
+        centralOwnerAdoptionName,
       ])
         rmSync(join(migrations, name), { recursive: true });
     if (count !== undefined) {
@@ -3829,10 +3834,10 @@ describe("complete filesystem checkout inventory", () => {
     };
   }
 
-  it("reads the exact current183 SQL checkout with its canonical inventory", async () => {
+  it("reads the exact current184 SQL checkout with its canonical inventory", async () => {
     const fixture = await checkout(undefined, true);
     const inventory = readdirSync(fixture.migrations).sort();
-    expect(inventory).toHaveLength(183);
+    expect(inventory).toHaveLength(184);
     expect(inventory).toEqual(fixture.canonical.canonicalPrismaMigrationNames);
     expect(fixture.read()).toEqual(catalog);
     expect(
@@ -3842,11 +3847,12 @@ describe("complete filesystem checkout inventory", () => {
     ).toEqual([]);
   });
 
-  it("preserves main179 and Identity178 from the complete current183 SQL checkout", async () => {
+  it("preserves main179 and Identity178 from the complete current184 SQL checkout", async () => {
     const incoming = await checkout(undefined, true);
     for (const name of [
       ...centralIdentityMigrationNames,
       "000173_review_scheduling_pause",
+      centralOwnerAdoptionName,
     ])
       rmSync(join(incoming.migrations, name), { recursive: true });
     expect(readdirSync(incoming.migrations)).toHaveLength(179);
@@ -3867,9 +3873,13 @@ describe("complete filesystem checkout inventory", () => {
     expect(identity.read()).toEqual(catalog);
   });
 
-  it("checks every current183 SQL tail before any historical projection", async () => {
+  it("checks every current184 SQL tail before any historical projection", async () => {
     const fixture = await checkout(undefined, true);
-    for (const name of joinedCheckoutMigrationNames) {
+    for (const name of [
+      ...joinedCheckoutMigrationNames,
+      "000173_review_scheduling_pause",
+      centralOwnerAdoptionName,
+    ]) {
       const sql = join(fixture.migrations, name, "migration.sql");
       const original = readFileSync(sql);
       writeFileSync(

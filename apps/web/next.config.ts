@@ -15,6 +15,7 @@ const nextConfig: NextConfig = {
     "@reviewrouter/features-auth/native/central-session-runtime",
   ],
   transpilePackages: [
+    "@reviewrouter/identity-integration",
     "@reviewrouter/ui",
     "@reviewrouter/features-review-statistics",
     "@reviewrouter/features-review-history",

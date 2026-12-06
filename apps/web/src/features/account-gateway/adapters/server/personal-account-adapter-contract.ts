@@ -16,7 +16,7 @@ import type { getPrisma } from "../../../../platform/database/prisma";
 
 export type AccountAuthorizationDatabase = Pick<
   ReturnType<typeof getPrisma>,
-  "user" | "userExternalIdentity" | "workspace"
+  "user" | "userExternalIdentity" | "workspace" | "centralAccountBinding"
 >;
 
 export const personalCanonicalNonce = z

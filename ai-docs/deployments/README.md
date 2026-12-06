@@ -11,6 +11,32 @@ remains authoritative for release gates, migration order, approvals, and tags.
 Task files add feature-specific instructions and actual environment evidence.
 They do not grant deployment permission or replace existing operational runbooks.
 
+[Shared review relay capacity qualification](2026-12-03-review-relay-scalability.md)
+tracks [PR #1056](https://github.com/777genius/review-router-ai/pull/1056): bounded
+relay diagnostics, narrow SQL-abort transaction retries, publication begin recovery,
+and a shared compiled-Action / PostgreSQL workload. Completed source c756eb4
+integrates main ee68af14, direct owned-worker launch and a separate preflighted
+SQL observer connection. Its **19/19 matrix assertions PASS**, including strict64/64,
+the 463/463 real hour and 170/170 overload/recovery. The old burst64 worker failures
+did not recur in this series. Nine diagnostic burst cohorts remain incomplete:
+225 originals are unknown and one ordinary32 original has a known partial outcome.
+Main CI, both required gates, 447 hosted regressions plus two smoke cases and four
+joined Gateway/Native custody executions passed. All 30 Identity actual-host
+cases, 95 phases, strict cleanup and all eight evidence exporters passed. All nine
+owning workflows on c756 attempt 1 are terminal SUCCESS. Stage A closes with explicit passed/unpassed criteria;
+both B's causal trigger and its lack of necessity remain unestablished. Historical
+reports and negative evidence are preserved. Later runtime changes require fresh
+qualification for the final PR source; c756 does not qualify the current head.
+App-first queue/fairness, maximum
+sustainable rate and production provider capacity are unqualified. API/worker
+staging and production rollout remain pending.
+
+Shared Identity: [explicit adoption of an existing ReviewRouter owner](2026-12-04-shared-identity-adoption.md)
+tracks PR #1057, additive migration `000174`, optional adapter source, compatible
+native rollback and derived conflict-runtime source sync. Published dependency
+qualification, live client acceptance,
+staging and production remain pending; the selected profile is native.
+
 [Workspace and repository review pause](2026-12-03-review-scheduling-pause.md)
 tracks additive migration `000173`, new-admission guards and dashboard controls.
 Implementation is under qualification; staging and production are pending.

@@ -1,6 +1,8 @@
 import {
   BeginReviewPublicationOperationStatus,
   ClaimReviewPublicationStatus,
+  ReviewPublicationGateRejectedError,
+  ReviewPublicationGateRejectionReason,
   type ReviewPublicationAttemptView,
   type ReviewPublicationGatewayObject,
 } from "../ports/review-publication-ports";
@@ -307,7 +309,7 @@ export class ExecuteReviewV2PublicationOperation {
       try {
         beginResult =
           await this.dependencies.application.beginOperation(beginCommand);
-      } catch {
+      } catch (error) {
         if (potentialEffect) {
           return this.settlement.terminalizeKnownAmbiguity({
             command,
@@ -316,6 +318,15 @@ export class ExecuteReviewV2PublicationOperation {
             finalReason: "publication_begin_failed_after_possible_effect",
             lastErrorCode: "publication_begin_gate_rejected",
           });
+        }
+        if (
+          !(error instanceof ReviewPublicationGateRejectedError) ||
+          error.reason ===
+            ReviewPublicationGateRejectionReason.PublicationFactsUnavailable
+        ) {
+          // The begin may already have committed. Keep its durable identity
+          // available for reconciliation without inferring a no-effect outcome.
+          return retryable("publication_begin_unavailable");
         }
         return this.settlement.terminalizeKnownOutcome({
           command,
