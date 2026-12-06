@@ -61,5 +61,8 @@
     "release-witness:start": "node --conditions=production dist/release-witness-server.js",
     "build": "node ../../scripts/local-checks/compiler-cli.ts --native -p tsconfig.build.json",
     "typecheck": "node ../../scripts/local-checks/compiler-cli.ts --native --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "vitest": "4.1.12"
   }
 }

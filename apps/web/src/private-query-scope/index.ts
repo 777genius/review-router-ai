@@ -1,10 +1,16 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 type Identity = {
-  namespace: "review-statistics" | "provider-usage";
+  namespace: "review-statistics" | "provider-usage" | "pr-monitor";
   actorId: string;
   workspaceId: string;
   seedId: string;
@@ -40,6 +46,49 @@ const recoveryKey = (
     scope.workspaceId,
   ] as const;
 
+const activeSeedLeases = new WeakMap<QueryClient, Map<string, number>>();
+
+function seedLeaseId(scope: Identity): string {
+  return JSON.stringify(privateSeedKey(scope));
+}
+
+function isSeedActive(client: QueryClient, scope: Identity): boolean {
+  return (activeSeedLeases.get(client)?.get(seedLeaseId(scope)) ?? 0) > 0;
+}
+
+function retainSeed(client: QueryClient, scope: Identity): void {
+  let leases = activeSeedLeases.get(client);
+  if (!leases) {
+    leases = new Map();
+    activeSeedLeases.set(client, leases);
+  }
+  const key = seedLeaseId(scope);
+  leases.set(key, (leases.get(key) ?? 0) + 1);
+}
+
+function releaseSeed(client: QueryClient, scope: Identity): number {
+  const leases = activeSeedLeases.get(client);
+  if (!leases) return 0;
+  const key = seedLeaseId(scope);
+  const remaining = (leases.get(key) ?? 0) - 1;
+  if (remaining > 0) leases.set(key, remaining);
+  else leases.delete(key);
+  if (leases.size === 0) activeSeedLeases.delete(client);
+  return Math.max(0, remaining);
+}
+
+function configureMarkerDefaults(client: QueryClient): void {
+  // Cached router seeds can outlive an unmount or any fixed TTL. Keep their
+  // boolean trust markers for the QueryClient lifetime, not the private data.
+  // Prefix defaults avoid one QueryClient defaults entry per server-render UUID.
+  client.setQueryDefaults(["private-query-consumed-seed"], {
+    gcTime: Infinity,
+  });
+  client.setQueryDefaults(["private-query-denied-seed"], { gcTime: Infinity });
+  client.setQueryDefaults(["private-query-had-denial"], { gcTime: Infinity });
+  client.setQueryDefaults(["private-query-recovery"], { gcTime: Infinity });
+}
+
 /** Only trust markers and request lifetime; feature adapters own HTTP and query policy. */
 export function usePrivateQueryScope(
   identity: Identity,
@@ -54,7 +103,8 @@ export function usePrivateQueryScope(
   const [seedTrusted, setSeedTrusted] = useState(
     () =>
       client.getQueryData(hadDenialKey(identity)) !== true &&
-      client.getQueryData(consumedKey(identity)) !== true,
+      client.getQueryData(consumedKey(identity)) !== true &&
+      !isSeedActive(client, identity),
   );
   const active = useRef(true);
   const rejected = useRef(denied);
@@ -62,32 +112,51 @@ export function usePrivateQueryScope(
   useLayoutEffect(() => {
     active.current = true;
     const scope = { namespace, actorId, workspaceId, seedId, effectiveAccess };
-    // SSR authorizes the first committed lifetime. Revisiting this seed must
-    // validate again, even when the intervening scope change never failed.
-    // Commit before deferred cleanup; Strict Mode replay keeps local trust.
-    const key = consumedKey(scope);
-    client.setQueryDefaults(key, { gcTime: Infinity });
-    client.setQueryData(key, true);
+    configureMarkerDefaults(client);
+    // Each mounted view owns a lease. Strict Mode replay and a same-tick remount
+    // acquire the next lease before the previous cleanup retires private data.
+    retainSeed(client, scope);
+    client.setQueryData(consumedKey(scope), true);
     return () => {
       active.current = false;
       queueMicrotask(() => {
-        if (active.current) return; // React Strict Mode effect replay.
+        if (releaseSeed(client, scope) > 0) return;
         const queryKey = privateSeedKey(scope);
-        // A same-tick remount may already observe this exact seed again.
         void client.cancelQueries({ queryKey, type: "inactive" });
         client.removeQueries({ queryKey, type: "inactive" });
       });
     };
   }, [namespace, actorId, workspaceId, seedId, effectiveAccess, client]);
+  useEffect(() => {
+    if (!denied) return;
+    // Observers may rebuild empty entries while denial unmounts their children.
+    // The synchronous rejection already cancelled reads and removed private data.
+    client.removeQueries({
+      queryKey: privateSeedKey({
+        namespace,
+        actorId,
+        workspaceId,
+        seedId,
+        effectiveAccess,
+      }),
+      type: "inactive",
+    });
+  }, [
+    denied,
+    namespace,
+    actorId,
+    workspaceId,
+    seedId,
+    effectiveAccess,
+    client,
+  ]);
   const rejectAccess = useCallback(() => {
     if (!active.current || rejected.current) return false;
     rejected.current = true;
     setDenied(true);
     const scope = { namespace, actorId, workspaceId, seedId, effectiveAccess };
-    for (const key of [deniedKey(scope), hadDenialKey(scope)]) {
-      client.setQueryDefaults(key, { gcTime: Infinity });
+    for (const key of [deniedKey(scope), hadDenialKey(scope)])
       client.setQueryData(key, true);
-    }
     const queryKey = privateScopeKey(scope);
     void client.cancelQueries({ queryKey });
     client.removeQueries({ queryKey });
@@ -117,7 +186,6 @@ export function usePrivateQueryScope(
         ) {
           const key = recoveryKey({ namespace, actorId, workspaceId });
           if (client.getQueryData(key) !== true) {
-            client.setQueryDefaults(key, { gcTime: Infinity });
             client.setQueryData(key, true);
             onRejected(error);
           }

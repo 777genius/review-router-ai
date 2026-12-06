@@ -12,11 +12,13 @@ export type DashboardSection =
   | "usage"
   | "statistics"
   | "reviews"
+  | "pull-requests"
   | "other";
 
 export const DASHBOARD_SECTIONS = [
   "repositories",
   "reviews",
+  "pull-requests",
   "statistics",
   "usage",
   "setup",
@@ -98,6 +100,13 @@ export const dashboardSectionMeta: Record<
     title: "Reviews",
     description: "Review history for your workspace's pull requests.",
     navDescription: "Pull requests and review history",
+  },
+  "pull-requests": {
+    eyebrow: "GitHub activity",
+    title: "Pull requests",
+    description:
+      "Live checks, workflow attempts and reviews for your repositories.",
+    navDescription: "Checks, workflows and reviews",
   },
   statistics: {
     eyebrow: "Review activity",

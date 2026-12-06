@@ -257,7 +257,7 @@ if (scenario === "followthrough")
     "apps/web/src/features/review-statistics/interface/statistics.module.css",
     "apps/web/src/features/review-statistics/application/statistics-url.ts",
     "apps/web/src/features/review-statistics/application/statistics-model.ts",
-    "apps/web/src/private-query-scope.ts",
+    "apps/web/src/private-query-scope/index.ts",
     "apps/web/app/query-provider.tsx",
     "apps/web/app/layout.tsx",
     "apps/web/app/primary-nav.tsx",
