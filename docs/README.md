@@ -30,3 +30,9 @@
 - [Private PostgreSQL release rollout](./operations/private-pg17-release-rollout.md)
 - [Private PostgreSQL authority decision](./adr/ADR-private-pg17-release-authority.md)
 - [Engineering plans and contributor context](../ai-docs/README.md)
+
+## Paradev implementation reference (2026-12-02; advisory)
+
+[Central source-pinned research dossier](https://github.com/agent-teams-ai/engineering-research/blob/bac02d07ee3bce3a0b4b2efd318ce0510c9597e7/docs/competitors/competitor-watchlist.md#paradev-targeted-source-audit-2026-12-02) (PD-08/12/18). Study structured agent completion, review feedback and evidence handoff in the integrated product. Preserve source-backed verification and current Review Router/Task Verification ownership; no provider, classifier, memory or review-policy changes are admitted.
+
+Reference only: inspected source and documented claims, no executed competitor benchmark or adoption. Reconcile current owner evidence, existing contracts and counterexamples before considering a change; no new implementation is authorized by this link.
