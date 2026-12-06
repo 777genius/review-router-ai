@@ -20,11 +20,3 @@ export function createWorkerIdentityLifecycle(
   void _input;
   return createNativeCentralLifecycleWorker();
 }
-
-/** Lazy explicit production construction; native startup does not load optional Identity adapters. */
-export async function createProductionWorkerIdentityLifecycle(
-  input: WorkerIdentityConstruction,
-): Promise<CentralLifecycleWorker> {
-  const composition = await import("./worker-identity-production");
-  return composition.createProductionWorkerIdentityLifecycle(input);
-}
