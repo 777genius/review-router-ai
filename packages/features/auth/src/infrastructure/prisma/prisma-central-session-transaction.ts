@@ -219,11 +219,13 @@ export class PrismaCentralLoginTransaction
         await this.transaction.centralAccountBinding.findUniqueOrThrow({
           where: accountWhere(this.admission),
         });
-      await ensurePersonalWorkspaceOwner(this.transaction, {
-        userId,
-        githubLogin: null,
-      });
-      // The User lock above can wait. Expiry is checked only after it returns.
+      if (this.choice === "explicit-new") {
+        await ensurePersonalWorkspaceOwner(this.transaction, {
+          userId,
+          githubLogin: null,
+        });
+      }
+      // Observe time after any ownership lock; never renew admitted deadlines.
       const now = await databaseTime(this.transaction);
       const expiresAt = new Date(
         Math.min(

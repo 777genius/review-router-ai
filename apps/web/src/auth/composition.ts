@@ -23,9 +23,11 @@ export type WebAuthPublicConfiguration =
   | {
       readonly kind: "central";
       readonly provider: "identity";
+      readonly adoption?: boolean;
       readonly brokerHints: Readonly<{
         github?: string;
         gitlab?: string;
+        google?: string;
       }>;
     };
 

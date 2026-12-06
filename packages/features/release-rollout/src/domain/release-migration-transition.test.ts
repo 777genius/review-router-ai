@@ -122,7 +122,9 @@ describe("canonical release migration transition", () => {
         name !== "000170_github_connection_consent" &&
         name !== "000170_installation_runtime_authority" &&
         name !== "000171_repository_webhook_mutation_authority" &&
-        name !== "000172_central_identity_lifecycle_inbox",
+        name !== "000172_central_identity_lifecycle_inbox" &&
+        name !== "000173_review_scheduling_pause" &&
+        name !== "000174_central_owner_adoption",
     );
     const checkout161 = names.map((migrationName) => ({
       migrationName,
@@ -483,6 +485,8 @@ describe("canonical release migration transition", () => {
           row.migrationName !==
             "000171_repository_webhook_mutation_authority" &&
           row.migrationName !== "000172_central_identity_lifecycle_inbox" &&
+          row.migrationName !== "000173_review_scheduling_pause" &&
+          row.migrationName !== "000174_central_owner_adoption" &&
           row.migrationName !== "000156_verified_thread_reply",
       ),
     );

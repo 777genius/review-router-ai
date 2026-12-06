@@ -13,14 +13,14 @@
   checks pass; a local checkpoint alone is not release authorization.
 - Dependencies: existing release/migration authority and configuration; no new
   service, queue, dependency or activation flag.
-- Last updated: `2026-11-28`.
+- Last updated: `2026-12-02`.
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker                                                              |
-| -------------------- | --------- | ------------------------------- | ------------------- | ------------------------------------------------------------------------------------------- |
-| staging              | `pending` | Not verified                    | Not verified        | Final-source checks, migration/grant review and controlled fleet cutover remain.            |
-| production           | `pending` | Not verified                    | Not verified        | No production migration, replay, deployment or activation was performed by this workstream. |
+| Environment / target | Status                                                | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker                                                            |
+| -------------------- | ----------------------------------------------------- | ------------------------------- | ------------------- | ----------------------------------------------------------------------------------------- |
+| staging              | `pending`                                             | Not verified                    | Not verified        | Final-source checks, migration/grant review and controlled fleet cutover remain.          |
+| production           | source/schema installed; feature verification pending | `d524c09d` / image `8fc0b00b`   | 2026-12-02          | Paired rollout adopted this source and schema; remaining feature checks are listed below. |
 
 `pending` means no verified completion is recorded; it is not evidence that code
 is absent. A merge or passing CI does not change deployment status.
@@ -87,6 +87,28 @@ These changes add one real PostgreSQL renewal regression and twelve parser cases
 Their exact-source native formatting, strict types, unit/HTTP/PostgreSQL suites
 and ordinary PR gates remain required. Existing migration SQL, grants, rollout
 procedure and environment status are unchanged.
+
+## Production reconciliation — 2026-12-02
+
+Production source/schema adoption at `d524c09d` / image `8fc0b00b` is recorded
+in the [paired Action 246 rollout](2026-12-01-paired-action-246.md). That record
+owns full identities, migration/ACL receipts and the maintenance window.
+Staging is unverified; feature-specific acceptance below retains its own scope.
+
+The production migration batch adopted `000165_webhook_effect_fence`,
+`000167_webhook_recovery_intent` and `000168_webhook_receipt_order_indexes`,
+together with compatible fenced API readers and canonical grants. A legacy
+`GitHubWebhookFence` ownership guard initially refused ACL continuation; the
+narrow handoff to the existing `reviewrouter` owner was reconciled before ACL
+verification and caller resumption. The parent record retains the protected
+`migration_and_acl_verified` evidence and actual deployed identities.
+
+This records production source/schema adoption, not completion of all six signed
+event-family/outbox acceptance checks or a new receipt-order catalog/role proof.
+Those environment-specific checks, controlled widening evidence and any
+individually authorized known-delivery recovery remain pending. No historical
+receipt was reset or replayed by this reconciliation; the recovery procedure and
+its authority requirements below remain unchanged.
 
 ## Applicability and prerequisites
 
@@ -294,6 +316,6 @@ unguarded effects. If the drain cannot be proved, keep admission closed.
 
 ## Execution log
 
-| Time (UTC)   | Environment          | Operator   | Actual version / image | Step and observed result                                            | Evidence                                  | Next action                                                                |
-| ------------ | -------------------- | ---------- | ---------------------- | ------------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------- |
-| Not executed | staging / production | Unassigned | Not verified           | Source/test implementation only; no operational rollout or recovery | PR #1027 source and pending qualification | Finish final-source gates, then a separately authorized controlled rollout |
+| Time (UTC) | Environment | Operator            | Actual version / image        | Step and observed result                                                                                      | Evidence                                          | Next action                                                                             |
+| ---------- | ----------- | ------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| 2026-12-02 | production  | Coordinated release | `d524c09d` / image `8fc0b00b` | Fenced readers, migrations and ACL installed during controlled maintenance; no known-delivery replay claimed. | [Paired rollout](2026-12-01-paired-action-246.md) | Retain signed-event/outbox, role/index and controlled-widening acceptance requirements. |

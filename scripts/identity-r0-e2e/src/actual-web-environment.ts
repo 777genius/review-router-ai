@@ -24,6 +24,14 @@ import {
 } from "./actual-web-prerequisites.ts";
 import type { ReviewedWebSource } from "./actual-web-source.ts";
 import type { OrdinaryLifecycleFixture } from "./lifecycle-fixture.ts";
+import {
+  prepareActualWebBrokers,
+  type SocialProfile,
+} from "./actual-web-social-fixture.ts";
+import {
+  createConnectionOAuthFixture,
+  connectionTestEnvironment,
+} from "../../../packages/features/auth/src/tests/github-connection-oauth-fixture.ts";
 
 export async function prepareActualWebEnvironment(input: {
   readonly reviewed: ReviewedWebSource;
@@ -33,9 +41,14 @@ export async function prepareActualWebEnvironment(input: {
   readonly logs: string;
   readonly signal: AbortSignal;
   readonly authorityPostgresVersion: string;
+  readonly socialProfile?: SocialProfile;
+  readonly adoption?: boolean;
   readonly lifecycle: Pick<
     OrdinaryLifecycleFixture,
-    "realmClient" | "identityClient" | "identityEnvironment"
+    | "realmClient"
+    | "identityClient"
+    | "identityEnvironment"
+    | "workerEnvironment"
   >;
   readonly jointGetTok?: {
     readonly realmClients: readonly Record<string, unknown>[];
@@ -70,6 +83,10 @@ export async function prepareActualWebEnvironment(input: {
   const children: { name: "identity" | "keycloak"; owner: OwnedProcess }[] = [];
   const shutdown: { service: string; passed: boolean }[] = [];
   let realmPath: string | undefined;
+  let social: Awaited<ReturnType<typeof prepareActualWebBrokers>> | undefined;
+  let adoption:
+    | Awaited<ReturnType<typeof createConnectionOAuthFixture>>
+    | undefined;
   let closed = false;
   const close = async (): Promise<void> => {
     if (closed) return;
@@ -84,6 +101,16 @@ export async function prepareActualWebEnvironment(input: {
         passed: outcome.status === "fulfilled",
       });
       if (outcome.status === "rejected") failures.push(outcome.reason);
+    }
+    if (social !== undefined) {
+      const results = await Promise.allSettled([social.close()]);
+      for (const result of results)
+        if (result.status === "rejected") failures.push(result.reason);
+    }
+    if (adoption !== undefined) {
+      const results = await Promise.allSettled([adoption.close()]);
+      for (const result of results)
+        if (result.status === "rejected") failures.push(result.reason);
     }
     for (const pool of pools) {
       const result = await Promise.allSettled([
@@ -147,6 +174,8 @@ export async function prepareActualWebEnvironment(input: {
       DATABASE_URL: rrUrl,
       RR_R0_DATABASE_URL: rrUrl,
       RR_R0_CLIENT_SECRET: clientSecret,
+      RR_R5_STATUS_CLIENT_SECRET:
+        input.lifecycle.workerEnvironment.RR_R5_STATUS_CLIENT_SECRET,
       RR_R0_AUTH_SECRET: authSecret,
       AUTH_SECRET: authSecret,
       NEXTAUTH_SECRET: authSecret,
@@ -243,6 +272,40 @@ export async function prepareActualWebEnvironment(input: {
       );
       realm.clients.push(...input.jointGetTok.realmClients);
     }
+    social = await prepareActualWebBrokers(
+      input.producer,
+      input.socialProfile ?? "none",
+      realm,
+      input.jointGetTok !== undefined &&
+        (input.socialProfile === "github" || input.socialProfile === "google")
+        ? input.socialProfile
+        : undefined,
+    );
+    environment.RR_R0_SOCIAL_PROFILE = social.profile;
+    environment.RR_R0_GITHUB_FIXTURE_ORIGIN = social.browserOrigins.github;
+    environment.RR_R0_GOOGLE_FIXTURE_ORIGIN = social.browserOrigins.google;
+    if (input.adoption === true) {
+      assert.equal(input.jointGetTok, undefined);
+      assert.ok("users" in realm && Array.isArray(realm.users));
+      realm.users.push({
+        username: "fixture-adoption",
+        enabled: true,
+        email: "fixture-adoption@example.invalid",
+        emailVerified: true,
+        firstName: "Fixture",
+        lastName: "Adoption",
+        requiredActions: [],
+        credentials: [{ type: "password", value: password, temporary: false }],
+      });
+      adoption = await createConnectionOAuthFixture({
+        callbackUrl: origin + "/api/auth/callback/github",
+      });
+      adoption.setAccount(51021, "native-adoption-owner");
+      environment.RR_R0_ADOPTION_ORIGIN = adoption.origin;
+      environment.RR_R0_ADOPTION_CLIENT_ID = adoption.configuration.clientId;
+      environment.RR_R0_ADOPTION_CLIENT_SECRET =
+        connectionTestEnvironment.GITHUB_APP_CLIENT_SECRET;
+    }
     await writeFile(realmPath, JSON.stringify(realm, null, 2) + "\n", {
       mode: 0o600,
     });
@@ -262,6 +325,7 @@ export async function prepareActualWebEnvironment(input: {
       KC_HTTP_PORT: "18080",
       KC_HOSTNAME: new URL(issuer).origin,
       KC_CACHE: "local",
+      ...social.keycloakEnvironment,
     };
     stage = "keycloak-build";
     await command(
@@ -332,6 +396,8 @@ export async function prepareActualWebEnvironment(input: {
       networkLog,
       catalogFixtureLog,
       password,
+      social,
+      adoption,
       shutdown,
       close,
       assertRunning() {

@@ -23,6 +23,11 @@ import { runNativeWebBaseline, sourceAfterNext } from "./actual-web-custody.ts";
 import { prepareActualWebEnvironment } from "./actual-web-environment.ts";
 import { actualWebCases, exerciseActualWeb } from "./actual-web-browser.ts";
 import {
+  actualWebAdoptionCases,
+  exerciseActualWebAdoption,
+} from "./actual-web-adoption-browser.ts";
+import { exerciseSocialBrokers } from "./actual-web-social-browser.ts";
+import {
   openActualWebContext,
   type ActualWebContext,
 } from "./actual-web-context.ts";
@@ -65,7 +70,11 @@ async function run(): Promise<void> {
   process.once("SIGTERM", interrupt);
   const signal = signalOwner.signal;
   const cleanups: { name: string; close(): Promise<void> }[] = [];
-  const cleanup: { service: string; passed: boolean }[] = [];
+  const cleanup: {
+    service: string;
+    passed: boolean;
+    failure?: ReturnType<typeof actualWebFailure>;
+  }[] = [];
   const completed: string[] = [];
   let stage = "source-review";
   let failure: unknown;
@@ -83,6 +92,9 @@ async function run(): Promise<void> {
     | Awaited<ReturnType<typeof exerciseActualWeb>>
     | undefined;
   let workerEvidence: OrdinaryLifecycleExerciseResult | undefined;
+  let socialEvidence:
+    | Awaited<ReturnType<typeof exerciseSocialBrokers>>
+    | undefined;
   let workerBrowser: ReturnType<ActualWebContext["observations"]> | undefined;
   let runtimeLeaf: { bytes: number; sha256: string } | undefined;
   let serverNetwork: ReturnType<typeof readServerNetworkEvidence> | undefined;
@@ -177,6 +189,8 @@ async function run(): Promise<void> {
       signal,
       lifecycle,
       authorityPostgresVersion: versions.authorityPostgresVersion,
+      socialProfile: "github-gitlab-google",
+      adoption: true,
     });
     const authorityOwner = environment;
     cleanups.push({
@@ -287,8 +301,8 @@ async function run(): Promise<void> {
       checkNetwork("server-network-worker-admission");
       stage = "actual-worker-start";
       worker = await start(
-        "pnpm",
-        ["exec", "tsx", "apps/worker/src/worker.ts"],
+        process.execPath,
+        ["--import", "tsx", "apps/worker/src/worker.ts"],
         root,
         workerLog,
         { ...environment.environment, ...lifecycle.workerEnvironment },
@@ -340,11 +354,32 @@ async function run(): Promise<void> {
       assert.equal(owner.child.exitCode, null);
       assert.equal(owner.child.signalCode, null);
     }
+    stage = "actual-Web-adoption-cases";
+    assert.ok(environment.adoption !== undefined);
+    webObservations.push(
+      ...(await exerciseActualWebAdoption({
+        browser,
+        database: environment.database,
+        screens,
+        signal,
+        native: environment.adoption,
+        complete,
+      })),
+    );
+    stage = "actual-social-broker-cases";
+    socialEvidence = await exerciseSocialBrokers({
+      browser,
+      database: environment.database,
+      screens,
+      signal,
+      social: environment.social,
+    });
     checkNetwork("server-network-final");
     assert.deepEqual(completed, [
       "native-Web-original-JWT-and-SCM-baseline",
       ...actualWebCases,
       ...ordinaryLifecycleCases,
+      ...actualWebAdoptionCases,
     ]);
   } catch (error) {
     failure = actualWebFailure(stage, error);
@@ -356,6 +391,9 @@ async function run(): Promise<void> {
       cleanup.push({
         service: owner.name,
         passed: outcome.status === "fulfilled",
+        ...(outcome.status === "rejected"
+          ? { failure: actualWebFailure("cleanup", outcome.reason) }
+          : {}),
       });
       if (outcome.status === "rejected" && failure === undefined)
         failure = actualWebFailure("cleanup", outcome.reason);
@@ -419,6 +457,7 @@ async function run(): Promise<void> {
     source !== undefined &&
     finalFiles !== undefined &&
     workerEvidence !== undefined &&
+    socialEvidence !== undefined &&
     serverNetwork?.attempts === 0;
   await sealActualWebArtifact(output, {
     schemaVersion: 1,
@@ -448,9 +487,11 @@ async function run(): Promise<void> {
       "native-Web-original-JWT-and-SCM-baseline",
       ...actualWebCases,
       ...ordinaryLifecycleCases,
+      ...actualWebAdoptionCases,
     ],
     completedCases: completed,
     browserObservations: webObservations ?? null,
+    socialBrokers: socialEvidence ?? null,
     worker: workerEvidence ?? null,
     gitlab: null,
     gitlabFixture: null,

@@ -11,7 +11,7 @@ afterEach(cleanup);
 
 describe("Other workspace review settings", () => {
   it("shows enabled drafts and carries the selected workspace in the form", () => {
-    const { container } = render(
+    render(
       <WorkspaceOtherSettings
         workspaceId="workspace-selected"
         reviewDraftPullRequests
@@ -24,7 +24,7 @@ describe("Other workspace review settings", () => {
     }) as HTMLInputElement;
     expect(checkbox.checked).toBe(true);
     expect(checkbox.disabled).toBe(false);
-    const form = container.querySelector("form")!;
+    const form = checkbox.closest("form")!;
     expect(new FormData(form).get("workspaceId")).toBe("workspace-selected");
     checkbox.click();
     expect(new FormData(form).get("reviewDraftPullRequests")).toBeNull();

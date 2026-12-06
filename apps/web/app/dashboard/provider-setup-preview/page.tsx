@@ -12,6 +12,7 @@ import {
   type ProviderSetupPreviewState,
 } from "../provider-setup/provider-setup-preview-client";
 import { WorkspaceOtherSettings } from "../workspace-other-settings";
+import { ReviewPauseControl } from "../review-pause-control";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +66,15 @@ export default async function ProviderSetupPreviewPage({
             <WorkspaceOtherSettings
               workspaceId="preview-workspace"
               reviewDraftPullRequests
+              reviewsPaused={param("paused") === "on"}
               providerManagementAdminOnly={adminOnly}
+              canEdit={viewer === "owner"}
+            />
+            <ReviewPauseControl
+              workspaceId="preview-workspace"
+              repositoryId="preview-repository"
+              paused={param("repositoryPaused") === "on"}
+              workspacePaused={param("paused") === "on"}
               canEdit={viewer === "owner"}
             />
           </div>

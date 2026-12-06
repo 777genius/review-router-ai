@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { Prisma } from "@prisma/client";
+import { readFile } from "node:fs/promises";
+import { Prisma } from "@prisma/client";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   createPrismaClient,
@@ -133,6 +134,34 @@ if (databaseUrl) {
     // production binary against an unmigrated schema or activate history.
     await prisma.$executeRaw`ALTER TABLE "ReviewRequestedIntent" ADD COLUMN IF NOT EXISTS "historyRootRequestId" TEXT`;
     await prisma.$executeRaw`ALTER TABLE "ReviewExecutionV2" ADD COLUMN IF NOT EXISTS "historyRootRequestId" TEXT, ADD COLUMN IF NOT EXISTS "historyDispatchAttempt" INTEGER`;
+    // This explicit through-000079 fixture keeps its authority/activation
+    // catalog unchanged. The current intent adapter additionally needs the
+    // isolated passive scheduling projection, just as it needs lineage above.
+    // This test-only overlay does not qualify an unmigrated production binary.
+    const [scheduling] = await prisma.$queryRaw<Array<{ present: boolean }>>`
+      SELECT to_regclass('public."ReviewSchedulingPause"') IS NOT NULL AS present
+    `;
+    if (!scheduling?.present) {
+      await prisma.$executeRawUnsafe(
+        `CREATE UNIQUE INDEX IF NOT EXISTS "RepositoryConnection_id_workspaceId_key" ON "RepositoryConnection"("id", "workspaceId")`,
+      );
+      const { Client } = await import("pg");
+      const sql = new Client({ connectionString: databaseUrl });
+      await sql.connect();
+      try {
+        await sql.query(
+          await readFile(
+            new URL(
+              "../../../../platform/db/prisma/migrations/000173_review_scheduling_pause/migration.sql",
+              import.meta.url,
+            ),
+            "utf8",
+          ),
+        );
+      } finally {
+        await sql.end();
+      }
+    }
     await seedSharedProfiles();
   });
 
@@ -505,6 +534,163 @@ if (databaseUrl) {
           where: { artifactId },
         }),
       ).resolves.toBe(2);
+    });
+
+    it("retries finalization after PostgreSQL rolls back written execution state and emits one artifact and outbox event", async () => {
+      const harness = await createHarness();
+      const running = await prepareAndAdmit(harness, "finalize-sql-abort");
+      const now = await databaseClock();
+      const command = finalizationCommand(harness, running.snapshot, {
+        now,
+        publicationNotAfter: new Date(now.getTime() + 60_000),
+      });
+      let captures = 0;
+      const executions = new PrismaReviewExecutionStore(prisma, {
+        async progressCapture(transaction, execution) {
+          captures += 1;
+          // This seam runs after persistExecutionUpdate. Both attempts must
+          // write the same next version, proving the first write rolled back.
+          expect(
+            await transaction.reviewExecutionV2.findUniqueOrThrow({
+              where: { executionId: command.executionId },
+              select: { version: true, state: true },
+            }),
+          ).toEqual({
+            version: command.expectedExecutionVersion + 1n,
+            state: execution.state,
+          });
+          if (captures === 1) {
+            await transaction.$executeRaw`
+              DO $$ BEGIN
+                RAISE EXCEPTION 'fixture finalization rollback'
+                  USING ERRCODE = '40001';
+              END $$
+            `;
+          }
+        },
+      });
+
+      const finalized = await executions.finalizeExecution(command);
+      expect(finalized.status).toBe(ReviewExecutionFinalizeStatus.Finalized);
+      expect(captures).toBe(2);
+      expect(finalized.snapshot?.execution.version).toBe(
+        command.expectedExecutionVersion + 1n,
+      );
+      expect(finalized.snapshot?.stream.version).toBe(
+        command.expectedStreamVersion + 1n,
+      );
+      expect(finalized.artifact?.artifactId).toBe(command.artifactId);
+      expect(finalized.artifact?.publicationPermit.publicationNotAfter).toEqual(
+        command.publicationNotAfter,
+      );
+      await expect(
+        executions.finalizeExecution({
+          ...command,
+          now: new Date(now.getTime() + 120_000),
+          publicationNotAfter: new Date(now.getTime() + 180_000),
+        }),
+      ).resolves.toMatchObject({
+        status: ReviewExecutionFinalizeStatus.Restored,
+        artifact: finalized.artifact,
+      });
+      expect(captures).toBe(2);
+      expect(
+        await prisma.finalizedReviewProjectionArtifactV2.count({
+          where: { executionId: command.executionId },
+        }),
+      ).toBe(1);
+      expect(
+        await prisma.outboxEvent.count({
+          where: {
+            type: "review.execution.finalized",
+            aggregateId: command.executionId,
+          },
+        }),
+      ).toBe(1);
+    });
+
+    it("rechecks the original publication bound after a finalization SQL rollback", async () => {
+      const harness = await createHarness();
+      const running = await prepareAndAdmit(harness, "finalize-abort-expiry");
+      const now = await databaseClock();
+      const command = finalizationCommand(harness, running.snapshot, {
+        now,
+        publicationNotAfter: new Date(now.getTime() + 2_000),
+      });
+      let captures = 0;
+      let attempts = 0;
+      const observedDatabaseTimes: Date[] = [];
+      // Control only the time read by finalization. Locks, writes and the SQL
+      // rollback remain real; slow connection acquisition cannot skip attempt 1.
+      const clockedPrisma = {
+        $transaction: <T>(
+          callback: (transaction: Prisma.TransactionClient) => Promise<T>,
+          options?: { isolationLevel?: Prisma.TransactionIsolationLevel },
+        ) =>
+          prisma.$transaction((transaction) => {
+            const observedAt =
+              attempts++ === 0 ? now : command.publicationNotAfter;
+            const queryRaw = transaction.$queryRaw.bind(transaction);
+            return callback(
+              new Proxy(transaction, {
+                get(target, key, receiver) {
+                  if (key !== "$queryRaw")
+                    return Reflect.get(target, key, receiver);
+                  return (
+                    query: Prisma.Sql | TemplateStringsArray,
+                    ...values: unknown[]
+                  ) => {
+                    if (
+                      "sql" in query &&
+                      query.sql ===
+                        'SELECT floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint AS "epochMs"'
+                    ) {
+                      observedDatabaseTimes.push(observedAt);
+                      return Promise.resolve([
+                        { epochMs: BigInt(observedAt.getTime()) },
+                      ]);
+                    }
+                    return queryRaw(query, ...values);
+                  };
+                },
+              }),
+            );
+          }, options),
+      } as unknown as PrismaClient;
+      const executions = new PrismaReviewExecutionStore(clockedPrisma, {
+        async progressCapture(transaction) {
+          captures += 1;
+          await transaction.$executeRaw`
+            DO $$ BEGIN
+              RAISE EXCEPTION 'fixture finalization rollback at expiry'
+                USING ERRCODE = '40001';
+            END $$
+          `;
+        },
+      });
+
+      await expect(executions.finalizeExecution(command)).resolves.toEqual({
+        status: ReviewExecutionFinalizeStatus.PublicationWindowExpired,
+      });
+      expect(captures).toBe(1);
+      expect(attempts).toBe(2);
+      expect(observedDatabaseTimes).toEqual([now, command.publicationNotAfter]);
+      expect(await executions.findExecution(command.executionId)).toEqual(
+        running.snapshot,
+      );
+      expect(
+        await prisma.finalizedReviewProjectionArtifactV2.count({
+          where: { executionId: command.executionId },
+        }),
+      ).toBe(0);
+      expect(
+        await prisma.outboxEvent.count({
+          where: {
+            type: "review.execution.finalized",
+            aggregateId: command.executionId,
+          },
+        }),
+      ).toBe(0);
     });
 
     it("preserves the absolute publication deadline when finalization uses a lagging caller clock", async () => {
@@ -2823,6 +3009,546 @@ if (databaseUrl) {
           },
         }),
       ).resolves.toBe(1);
+    });
+
+    it.each([
+      { deadline: "open", expireBeforeReadback: false },
+      { deadline: "expired", expireBeforeReadback: true },
+    ])(
+      "restores an exact committed admission link after P2028 with an $deadline resolution deadline",
+      async ({ expireBeforeReadback }) => {
+        const harness = await createHarness();
+        const intentStore =
+          harness.requestedIntents as PrismaReviewRequestedIntentStore;
+        const running = await prepareAndAdmit(harness, "intent-link-lost-ack");
+        const requestId = `request-link-lost-ack-${randomUUID()}`;
+        const dispatched = await dispatchQueuedRequest(
+          intentStore,
+          harness.scope,
+          requestId,
+          60_000,
+        );
+        const now = new Date();
+        await intentStore.recordAdmissionDecision({
+          requestId,
+          expectedVersion: dispatched.version,
+          changedLines: 100,
+          maxChangedLines: 250_000,
+          policySnapshotId: "hosted-review-size-v1:test",
+          decisionHash: "7".repeat(64),
+          verdict: ReviewRequestAdmissionState.Admitted,
+          now,
+        });
+        const command = {
+          requestId,
+          sourceRunId: dispatched.sourceRunId!,
+          sourceRunAttempt: dispatched.sourceRunAttempt!,
+          authorizationId: harness.authorizationId,
+          executionId: running.snapshot.execution.executionId,
+          revision: dispatched.revision,
+          now,
+        };
+        const lostAck = new Prisma.PrismaClientKnownRequestError(
+          "transaction outcome unknown",
+          { code: "P2028", clientVersion: "test" },
+        );
+        let transactionCalls = 0;
+        const faultedPrisma = new Proxy(prisma, {
+          get(target, property) {
+            if (property === "$transaction") {
+              return async (...args: unknown[]) => {
+                transactionCalls += 1;
+                const transaction = target.$transaction.bind(
+                  target,
+                ) as unknown as (...input: unknown[]) => Promise<unknown>;
+                if (transactionCalls === 2)
+                  throw new Prisma.PrismaClientKnownRequestError(
+                    "transient readback timeout",
+                    { code: "P2028", clientVersion: "test" },
+                  );
+                const result = await transaction(...args);
+                if (transactionCalls === 1) {
+                  if (expireBeforeReadback) {
+                    // A committed link is an idempotent readback, not a new
+                    // admission. Its resolution deadline must not erase it.
+                    const expiredDeadline = new Date(
+                      (await databaseClock()).getTime() - 1_000,
+                    );
+                    await target.reviewRequestedIntent.update({
+                      where: { requestId },
+                      data: {
+                        nextResolutionAt: null,
+                        resolutionDeadlineAt: expiredDeadline,
+                      },
+                    });
+                  }
+                  throw lostAck;
+                }
+                return result;
+              };
+            }
+            return Reflect.get(target, property, target);
+          },
+        }) as PrismaClient;
+        const faultedStore = new PrismaReviewRequestedIntentStore(
+          faultedPrisma,
+        );
+
+        await expect(
+          faultedStore.linkAdmission(command),
+        ).resolves.toMatchObject({
+          status: ReviewRequestedTransitionStatus.Restored,
+          intent: {
+            state: ReviewRequestedIntentState.Dispatched,
+            authorizationId: command.authorizationId,
+            executionId: command.executionId,
+            sourceRunId: command.sourceRunId,
+            sourceRunAttempt: command.sourceRunAttempt,
+          },
+        });
+        // The write was attempted once; only the locked read is retried
+        // after its first transient P2028 failure.
+        expect(transactionCalls).toBe(3);
+        await expect(
+          intentStore.findByRequestId(requestId),
+        ).resolves.toMatchObject({
+          state: ReviewRequestedIntentState.Dispatched,
+          authorizationId: command.authorizationId,
+          executionId: command.executionId,
+          nextResolutionAt: null,
+        });
+      },
+    );
+
+    it("does not replay a rolled-back admission link after its resolution deadline expires", async () => {
+      const harness = await createHarness();
+      const intentStore =
+        harness.requestedIntents as PrismaReviewRequestedIntentStore;
+      const running = await prepareAndAdmit(harness, "intent-link-expired");
+      const requestId = `request-link-expired-${randomUUID()}`;
+      const dispatched = await dispatchQueuedRequest(
+        intentStore,
+        harness.scope,
+        requestId,
+        60_000,
+      );
+      const now = new Date();
+      await intentStore.recordAdmissionDecision({
+        requestId,
+        expectedVersion: dispatched.version,
+        changedLines: 100,
+        maxChangedLines: 250_000,
+        policySnapshotId: "hosted-review-size-v1:test",
+        decisionHash: "7".repeat(64),
+        verdict: ReviewRequestAdmissionState.Admitted,
+        now,
+      });
+
+      // The first transaction evaluates and writes the admission link using
+      // database time, then rolls back. The deadline expires before readback.
+      const expiredDeadline = new Date(
+        (await databaseClock()).getTime() - 1_000,
+      );
+      const command = {
+        requestId,
+        sourceRunId: dispatched.sourceRunId!,
+        sourceRunAttempt: dispatched.sourceRunAttempt!,
+        authorizationId: harness.authorizationId,
+        executionId: running.snapshot.execution.executionId,
+        revision: dispatched.revision,
+        // Even a caller timestamp before expiry cannot establish a commit.
+        now: new Date(expiredDeadline.getTime() - 1),
+      };
+      const lostAck = new Prisma.PrismaClientKnownRequestError(
+        "transaction outcome unknown",
+        { code: "P2028", clientVersion: "test" },
+      );
+      const rollback = new Error("fixture ambiguous admission rollback");
+      let transactionCalls = 0;
+      const faultedPrisma = new Proxy(prisma, {
+        get(target, property) {
+          if (property === "$transaction") {
+            return async (...args: unknown[]) => {
+              transactionCalls += 1;
+              const transaction = target.$transaction.bind(
+                target,
+              ) as unknown as (
+                operation: (
+                  client: Prisma.TransactionClient,
+                ) => Promise<unknown>,
+                options?: unknown,
+              ) => Promise<unknown>;
+              if (transactionCalls === 1) {
+                try {
+                  await transaction(async (client) => {
+                    const applied = await (
+                      args[0] as (
+                        client: Prisma.TransactionClient,
+                      ) => Promise<unknown>
+                    )(client);
+                    expect(applied).toMatchObject({
+                      status: ReviewRequestedTransitionStatus.Applied,
+                      intent: { state: ReviewRequestedIntentState.Dispatched },
+                    });
+                    throw rollback;
+                  }, args[1]);
+                } catch (error) {
+                  if (error !== rollback) throw error;
+                }
+                await target.reviewRequestedIntent.update({
+                  where: { requestId },
+                  data: {
+                    nextResolutionAt: expiredDeadline,
+                    resolutionDeadlineAt: expiredDeadline,
+                  },
+                });
+                throw lostAck;
+              }
+              return transaction(
+                args[0] as (
+                  client: Prisma.TransactionClient,
+                ) => Promise<unknown>,
+                args[1],
+              );
+            };
+          }
+          return Reflect.get(target, property, target);
+        },
+      }) as PrismaClient;
+      const faultedStore = new PrismaReviewRequestedIntentStore(faultedPrisma);
+
+      await expect(faultedStore.linkAdmission(command)).rejects.toBe(lostAck);
+      expect(transactionCalls).toBe(2);
+      await expect(
+        intentStore.findByRequestId(requestId),
+      ).resolves.toMatchObject({
+        state: ReviewRequestedIntentState.AwaitingAuthorization,
+        authorizationId: null,
+        executionId: null,
+        nextResolutionAt: expiredDeadline,
+        resolutionDeadlineAt: expiredDeadline,
+      });
+    });
+
+    it.each([
+      { label: "commit", shouldCommit: true },
+      { label: "rollback", shouldCommit: false },
+    ])(
+      "waits for an in-flight admission-link transaction before reconciling P2028 ($label)",
+      async ({ shouldCommit }) => {
+        const harness = await createHarness();
+        const intentStore =
+          harness.requestedIntents as PrismaReviewRequestedIntentStore;
+        const running = await prepareAndAdmit(harness, "intent-link-in-flight");
+        const requestId = `request-link-in-flight-${randomUUID()}`;
+        const dispatched = await dispatchQueuedRequest(
+          intentStore,
+          harness.scope,
+          requestId,
+          60_000,
+        );
+        const now = new Date();
+        await intentStore.recordAdmissionDecision({
+          requestId,
+          expectedVersion: dispatched.version,
+          changedLines: 100,
+          maxChangedLines: 250_000,
+          policySnapshotId: "hosted-review-size-v1:test",
+          decisionHash: "7".repeat(64),
+          verdict: ReviewRequestAdmissionState.Admitted,
+          now,
+        });
+        const command = {
+          requestId,
+          sourceRunId: dispatched.sourceRunId!,
+          sourceRunAttempt: dispatched.sourceRunAttempt!,
+          authorizationId: harness.authorizationId,
+          executionId: running.snapshot.execution.executionId,
+          revision: dispatched.revision,
+          now,
+        };
+        const lostAck = new Prisma.PrismaClientKnownRequestError(
+          "transaction outcome unknown",
+          { code: "P2028", clientVersion: "test" },
+        );
+        const rollbackError = new Error("fixture admission-link rollback");
+        let transactionCalls = 0;
+        let originalTransaction: Promise<unknown> | undefined;
+        let enterOriginal!: () => void;
+        const originalEntered = new Promise<void>((resolve) => {
+          enterOriginal = resolve;
+        });
+        let releaseOriginal!: () => void;
+        const originalHold = new Promise<void>((resolve) => {
+          releaseOriginal = resolve;
+        });
+        let notifyReadback!: () => void;
+        const readbackStarted = new Promise<void>((resolve) => {
+          notifyReadback = resolve;
+        });
+        const faultedPrisma = new Proxy(prisma, {
+          get(target, property) {
+            if (property === "$transaction") {
+              return async (...args: unknown[]) => {
+                transactionCalls += 1;
+                const transaction = target.$transaction.bind(
+                  target,
+                ) as unknown as (...input: unknown[]) => Promise<unknown>;
+                if (transactionCalls === 1) {
+                  const callback = args[0] as (
+                    transaction: Prisma.TransactionClient,
+                  ) => Promise<unknown>;
+                  originalTransaction = transaction(
+                    async (tx: Prisma.TransactionClient) => {
+                      const result = await callback(tx);
+                      // Hold the real row lock after the write, before COMMIT.
+                      enterOriginal();
+                      await originalHold;
+                      if (!shouldCommit) throw rollbackError;
+                      return result;
+                    },
+                    args[1],
+                  );
+                  void originalTransaction.catch(() => undefined);
+                  await originalEntered;
+                  // The caller sees an ambiguous outcome while PostgreSQL still
+                  // owns the original transaction and its row lock.
+                  throw lostAck;
+                }
+                if (transactionCalls === 2) notifyReadback();
+                return transaction(...args);
+              };
+            }
+            return Reflect.get(target, property, target);
+          },
+        }) as PrismaClient;
+        const faultedStore = new PrismaReviewRequestedIntentStore(
+          faultedPrisma,
+        );
+        const linking = faultedStore.linkAdmission(command).then(
+          (value) => ({ ok: true as const, value }),
+          (error: unknown) => ({ ok: false as const, error }),
+        );
+
+        try {
+          let readbackTimeout: ReturnType<typeof setTimeout> | undefined;
+          await Promise.race([
+            readbackStarted,
+            new Promise<never>((_resolve, reject) => {
+              readbackTimeout = setTimeout(
+                () => reject(new Error("intent_link_readback_did_not_start")),
+                4_000,
+              );
+            }),
+          ]).finally(() => clearTimeout(readbackTimeout));
+          let waitingForIntentLock = false;
+          for (let attempt = 0; attempt < 100; attempt += 1) {
+            const [row] = await prisma.$queryRaw<Array<{ count: bigint }>>`
+              SELECT count(*)::bigint AS count
+              FROM pg_stat_activity
+              WHERE datname = current_database()
+                AND wait_event_type = 'Lock'
+                AND query ILIKE '%ReviewRequestedIntent%'
+                AND query ILIKE '%FOR UPDATE%'
+            `;
+            if ((row?.count ?? 0n) > 0n) {
+              waitingForIntentLock = true;
+              break;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
+          expect(waitingForIntentLock).toBe(true);
+        } finally {
+          // Always let the original real transaction commit before fixture cleanup.
+          releaseOriginal();
+        }
+
+        if (originalTransaction === undefined)
+          throw new Error("intent_link_original_transaction_missing");
+        if (shouldCommit)
+          await expect(originalTransaction).resolves.toBeDefined();
+        else await expect(originalTransaction).rejects.toBe(rollbackError);
+        const outcome = await linking;
+        if (shouldCommit) {
+          expect(outcome).toMatchObject({
+            ok: true,
+            value: {
+              status: ReviewRequestedTransitionStatus.Restored,
+              intent: {
+                state: ReviewRequestedIntentState.Dispatched,
+                authorizationId: command.authorizationId,
+                executionId: command.executionId,
+                sourceRunId: command.sourceRunId,
+                sourceRunAttempt: command.sourceRunAttempt,
+              },
+            },
+          });
+          await expect(
+            intentStore.findByRequestId(requestId),
+          ).resolves.toMatchObject({
+            state: ReviewRequestedIntentState.Dispatched,
+            authorizationId: command.authorizationId,
+            executionId: command.executionId,
+          });
+        } else {
+          expect(outcome).toEqual({ ok: false, error: lostAck });
+          await expect(
+            intentStore.findByRequestId(requestId),
+          ).resolves.toMatchObject({
+            state: ReviewRequestedIntentState.AwaitingAuthorization,
+            authorizationId: null,
+            executionId: null,
+          });
+        }
+        expect(transactionCalls).toBe(2);
+      },
+      15_000,
+    );
+
+    it("propagates P2028 when no exact committed admission link can be read back", async () => {
+      const harness = await createHarness();
+      const intentStore =
+        harness.requestedIntents as PrismaReviewRequestedIntentStore;
+      const running = await prepareAndAdmit(harness, "intent-link-no-commit");
+      const requestId = `request-link-no-commit-${randomUUID()}`;
+      const dispatched = await dispatchQueuedRequest(
+        intentStore,
+        harness.scope,
+        requestId,
+        60_000,
+      );
+      const now = new Date();
+      await intentStore.recordAdmissionDecision({
+        requestId,
+        expectedVersion: dispatched.version,
+        changedLines: 100,
+        maxChangedLines: 250_000,
+        policySnapshotId: "hosted-review-size-v1:test",
+        decisionHash: "7".repeat(64),
+        verdict: ReviewRequestAdmissionState.Admitted,
+        now,
+      });
+      const command = {
+        requestId,
+        sourceRunId: dispatched.sourceRunId!,
+        sourceRunAttempt: dispatched.sourceRunAttempt!,
+        authorizationId: harness.authorizationId,
+        executionId: running.snapshot.execution.executionId,
+        revision: dispatched.revision,
+        now,
+      };
+      const lostAck = new Prisma.PrismaClientKnownRequestError(
+        "transaction outcome unknown",
+        { code: "P2028", clientVersion: "test" },
+      );
+      let transactionCalls = 0;
+      const faultedPrisma = new Proxy(prisma, {
+        get(target, property) {
+          if (property === "$transaction") {
+            return async (...args: unknown[]) => {
+              transactionCalls += 1;
+              if (transactionCalls === 1) throw lostAck;
+              const transaction = target.$transaction.bind(
+                target,
+              ) as unknown as (...input: unknown[]) => Promise<unknown>;
+              return transaction(...args);
+            };
+          }
+          return Reflect.get(target, property, target);
+        },
+      }) as PrismaClient;
+      const faultedStore = new PrismaReviewRequestedIntentStore(faultedPrisma);
+
+      await expect(faultedStore.linkAdmission(command)).rejects.toBe(lostAck);
+      expect(transactionCalls).toBe(2);
+      await expect(
+        intentStore.findByRequestId(requestId),
+      ).resolves.toMatchObject({
+        state: ReviewRequestedIntentState.AwaitingAuthorization,
+        authorizationId: null,
+        executionId: null,
+      });
+    });
+
+    it("does not retry admission-link transactions on diagnostic-only or non-rollback errors", async () => {
+      const harness = await createHarness();
+      const intentStore =
+        harness.requestedIntents as PrismaReviewRequestedIntentStore;
+      const running = await prepareAndAdmit(harness, "intent-link-retry-proof");
+      const requestId = `request-link-retry-proof-${randomUUID()}`;
+      const dispatched = await dispatchQueuedRequest(
+        intentStore,
+        harness.scope,
+        requestId,
+        60_000,
+      );
+      const now = new Date();
+      await intentStore.recordAdmissionDecision({
+        requestId,
+        expectedVersion: dispatched.version,
+        changedLines: 100,
+        maxChangedLines: 250_000,
+        policySnapshotId: "hosted-review-size-v1:test",
+        decisionHash: "7".repeat(64),
+        verdict: ReviewRequestAdmissionState.Admitted,
+        now,
+      });
+      const command = {
+        requestId,
+        sourceRunId: dispatched.sourceRunId!,
+        sourceRunAttempt: dispatched.sourceRunAttempt!,
+        authorizationId: harness.authorizationId,
+        executionId: running.snapshot.execution.executionId,
+        revision: dispatched.revision,
+        now,
+      };
+      const diagnosticOnly = new Prisma.PrismaClientKnownRequestError(
+        "serialization diagnostic 40001",
+        {
+          code: "P2010",
+          clientVersion: "test",
+          meta: { code: "23505" },
+        },
+      );
+      const adapterConnectionFailure = Object.assign(
+        new Error("adapter transaction connection lost"),
+        {
+          name: "DriverAdapterError",
+          cause: {
+            kind: "TransactionWriteConflict",
+            originalCode: "08006",
+          },
+        },
+      );
+      const failures = [diagnosticOnly, adapterConnectionFailure];
+      let transactionCalls = 0;
+      const faultedPrisma = new Proxy(prisma, {
+        get(target, property) {
+          if (property === "$transaction") {
+            return async () => {
+              transactionCalls += 1;
+              throw failures.shift();
+            };
+          }
+          return Reflect.get(target, property, target);
+        },
+      }) as PrismaClient;
+      const faultedStore = new PrismaReviewRequestedIntentStore(faultedPrisma);
+
+      await expect(faultedStore.linkAdmission(command)).rejects.toBe(
+        diagnosticOnly,
+      );
+      await expect(faultedStore.linkAdmission(command)).rejects.toBe(
+        adapterConnectionFailure,
+      );
+      expect(transactionCalls).toBe(2);
+      await expect(
+        intentStore.findByRequestId(requestId),
+      ).resolves.toMatchObject({
+        state: ReviewRequestedIntentState.AwaitingAuthorization,
+        authorizationId: null,
+        executionId: null,
+      });
     });
 
     it("prunes terminal requested intents only after retention expires", async () => {

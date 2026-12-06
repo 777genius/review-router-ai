@@ -6,7 +6,7 @@ Its current R2 extension consumes auth-owned Prisma persistence through public
 package exports. Production providers, cookies, principal and login defaults
 remain unchanged. It uses the public NextAuth 4.24.15 API,
 the existing Next 16.4.6 runtime, real Keycloak, real PostgreSQL and reviewed
-Identity candidate `5b51856e8936d2f345ff1219cfde548162c8208d`.
+Identity candidate `94b7fa3db21c7ab87001ecfbc793f70d536747b1`.
 The owning native build/pack, full auth and fixture strict checks, targeted lint
 for thirteen TypeScript files and matching fixture-lock generation passed on
 consumer `25d62051` in
@@ -77,6 +77,82 @@ The closed 14/all 13 artifact, source census, retained 92 cases, migrations
 and cleanup were verified. Two PNGs and zero completed contexts do not
 complete the matrix. Earlier R0/R2/R5 and R3 predecessor results retain their
 original source scope.
+
+## Shared adapter and legacy adoption increment — 2026-12-04
+
+The actual Web, lifecycle and closure hosts now construct the checked-in optional
+[`integrations/identity`](../../integrations/identity/README.md) source package.
+Its installed bytes are verified before strict checks and runtime execution;
+the native default dependency graph remains separate. This source distribution
+requires the owning Next/worker compilation and the exact private contract
+candidate. It does not establish publication or production activation.
+
+Three additional observations require the existing native owner proof, adoption
+without moving local assets, and a returning central login to that same owner.
+All 30 actual-host observations, six social broker cases and the existing joint
+SSO runs remain required. This increment uses producer
+`94b7fa3db21c7ab87001ecfbc793f70d536747b1` and joint consumer GetTok
+`fc6e7776331dfb071958668456aaf3aa6aebf3ff` (Git tree
+`7f29dded283f989307e2d9420a3b62dc039c081c`); historical receipts below retain their
+original revisions. Complete native/browser execution is recorded only by the
+corresponding inspected run artifact.
+
+## Social broker increment — 2026-12-01
+
+The current source adds GitHub, GitLab.com and Google through the existing central
+Identity/Keycloak flow. All 27 actual-host observations and six ordinary joint
+SSO cases remain required. Six additional `socialBrokers` cases exercise the
+real application choices, built-in Keycloak broker exchanges, explicit-new
+ownership and subsequent admission to the same local owner without an SCM grant.
+The existing joint owner also runs its six cases in fresh GitHub and Google
+fixture profiles, using the same built applications after the ordinary run.
+Each broker run requires one authorization, token exchange and profile read
+for both real applications, local logout isolation and lifecycle denial.
+Both applications must send the selected broker hint on their shortcut.
+
+The GitHub and Google joint profiles import one already email-verified Keycloak
+account with an explicit federated binding to the controlled provider's stable
+subject before startup. The imported email and subject come from the same
+fixture identity used by the provider peer. Both product databases must contain
+zero users, central bindings and sessions before the first browser login; the
+real callbacks then create their separate local owners. GetTok still requires
+verified email, and every broker keeps `trustEmail=false`. The separate native
+and actual-host first-broker cases remain fresh. Joint SSO qualifies login with
+an existing verified authority account, not mailbox verification or first-ever
+upstream account enrollment.
+
+The exact producer is `4ddfb9e96fb8bfd0ff88a71eb217372f7ad99bc3`; the paired
+GetTok source is `126caec24d9fbb6eb9b90d1c9e8f70ac5697c70f`. Earlier receipts
+retain their original revisions. New native execution and visual review remain
+pending until this increment's run artifacts are inspected.
+
+The reviewed Identity checkout owns all three provider peers. GitHub uses its
+native adapter's local base/API URLs. GitLab and Google use temporary,
+hostname-verified TLS peers with fixed upstream host mappings. The producer
+combines their certificate and proxy settings so neither peer overwrites the
+other. The browser routes only each provider's exact authorization GET to its
+local peer. No external request is forwarded. Provider witnesses, source custody,
+zero unexpected browser requests
+and joined cleanup are mandatory. This qualifies controlled fixtures; live
+provider acceptance and production activation need separate environment evidence.
+Google additionally requires native signature validation and retrieval of the
+fixture's public signing keys. The producer owns provider cancellation,
+email-conflict and bad-signature qualification. Existing GitHub/GitLab witnesses
+retain their four public counters; Google also records signing-key retrieval.
+
+`RR_R0_SOCIAL_PROFILE` is a closed input of the disposable TEST construction:
+`none`, `github`, `google`, or `github-gitlab-google`. Native production auth
+does not read it. Ordinary joint SSO uses `none`; the GitHub and Google runs use
+the same GetTok test with `GETTOK_NATIVE_JOINT_PROVIDER` equal to the selected
+alias. The existing two-record, nine-field protocol reports
+`brokerAuthentications: 1`; ordinary login retains
+`credentialEntries: 1`. The auto-consenting fixture does not claim password entry.
+
+The closed exporter retains the existing 34 image paths, including four
+desktop/mobile sign-in images showing all three configured providers, and adds
+four Google joint images for 38 screenshots total. Existing observations and
+screenshots retain their names. OAuth values, cookies, client secrets and
+temporary certificates stay out of public evidence.
 
 ## Qualification after current-main integration
 
@@ -476,10 +552,11 @@ and are not selected. The fixture's two local package links must resolve to the
 exact checked-in auth and platform-db paths. Current-source execution remains
 required; historical receipts retain their original counts and source bounds.
 
-The focused source qualification selects 18 unit files and 607 cases: 547 catalog
+The focused source qualification selects 18 unit files and 611 cases: 547 catalog
 cases, 18 worker cases, three user-repository cases, 21 existing GitLab cases,
 nine actual-host diagnostic/configuration cases, one central-session freshness
-case, one configured-broker forwarding case, one Next loopback-origin regression and six
+case, three configured-broker forwarding cases, two optional-capability/immutable
+configuration cases, one Next loopback-origin regression and six
 GitHub consent dependency cases. It additionally requires all 15 real PostgreSQL
 GitHub consent cases, including the persisted central session generation and
 logout fence, alongside the 28 baseline auth cases (43 total). Native JWT
@@ -588,6 +665,13 @@ remain separate from the isolated R3 compatibility result above.
 The actual-host setup builds the owning Web workspace dependency graph through
 Turbo before Webpack selects its production exports. The Web host itself is
 built only after the reviewed TEST composition is selected.
+
+Both the actual Web and joint browser fixtures launch the worker directly with
+the pinned ReviewRouter Node executable and `--import tsx`. The worker runtime,
+not the `tsx` CLI signal relay, is the owned process leader. Both fixtures
+require a reaped leader and an empty process group within the existing deadline.
+The joint fixture also requires the worker stop marker. An unexpected numeric
+143, an earlier failure or forced termination remains a failed qualification.
 
 Only after all 27 Identity observations pass and their processes stop does
 `actual-host-ci.ts` invoke `src/joint-native.ts`. That stage reuses the exact

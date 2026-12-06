@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import type { Browser, BrowserContext, Request, Route } from "playwright-core";
 import { issuer, origin } from "./config.ts";
+import type { SocialBrowserOrigins } from "./actual-web-social-fixture.ts";
 
 const poster =
   "https://image.mux.com/tOiEMS00iLuVtkCfCSgmtjYw00NCQYXh3QmdHJdnVuV3w/thumbnail.webp?time=2.5&width=1280&fit_mode=preserve";
@@ -18,11 +19,18 @@ export interface ActualWebContext {
   close(): Promise<void>;
 }
 
-/** Exact TEST poster response; every other off-origin request is refused. */
+/** Exact TEST poster and broker responses; other off-origin requests are refused. */
 export async function openActualWebContext(
   browser: Browser,
   jointGetTok = false,
+  social: SocialBrowserOrigins = {},
 ): Promise<ActualWebContext> {
+  for (const value of Object.values(social)) {
+    const address = new URL(value);
+    assert.equal(address.protocol, "http:");
+    assert.equal(address.hostname, "127.0.0.1");
+    assert.equal(address.origin, value);
+  }
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
     colorScheme: "light",
@@ -45,6 +53,7 @@ export async function openActualWebContext(
         origin,
         new URL(issuer).origin,
         ...(jointGetTok ? ["http://127.0.0.1:18182"] : []),
+        ...Object.values(social),
       ].includes(url.origin)
     );
   };
@@ -70,9 +79,62 @@ export async function openActualWebContext(
       return false;
     }
   };
+  const brokerAuthorization = (
+    request: Request,
+  ): { origin: string; alias: "gitlab" | "google" } | undefined => {
+    const url = new URL(request.url());
+    if (
+      request.method() !== "GET" ||
+      request.postData() !== null ||
+      !request.isNavigationRequest()
+    )
+      return undefined;
+    if (
+      social.gitlab !== undefined &&
+      url.origin === "https://gitlab.com" &&
+      url.pathname === "/oauth/authorize"
+    )
+      return { origin: social.gitlab, alias: "gitlab" };
+    if (
+      social.google !== undefined &&
+      url.origin === "https://accounts.google.com" &&
+      url.pathname === "/o/oauth2/v2/auth"
+    )
+      return { origin: social.google, alias: "google" };
+    return undefined;
+  };
+  const brokerNavigation = (
+    request: Request,
+  ): { origin: string; alias: "gitlab" | "google" } | undefined => {
+    if (
+      request.method() !== "GET" ||
+      request.postData() !== null ||
+      !request.isNavigationRequest() ||
+      request.redirectedFrom() !== null ||
+      request.frame() !== request.frame().page().mainFrame()
+    )
+      return undefined;
+    const url = new URL(request.url());
+    const path = url.origin + url.pathname;
+    for (const alias of ["gitlab", "google"] as const) {
+      const peer = social[alias];
+      if (
+        peer !== undefined &&
+        (path === issuer + "/broker/" + alias + "/login" ||
+          (path === issuer + "/protocol/openid-connect/auth" &&
+            url.searchParams.get("kc_idp_hint") === alias))
+      ) {
+        if (path === issuer + "/protocol/openid-connect/auth")
+          assert.equal(url.searchParams.getAll("kc_idp_hint").length, 1);
+        return { origin: peer, alias };
+      }
+    }
+    return undefined;
+  };
   context.on("request", (request) => {
     if (controlled(request)) controlledPosterRequests += 1;
-    else if (!local(request)) unexpectedExternalRequests += 1;
+    else if (!local(request) && brokerAuthorization(request) === undefined)
+      unexpectedExternalRequests += 1;
   });
   context.on("page", (page) =>
     page.on("pageerror", () => {
@@ -82,6 +144,8 @@ export async function openActualWebContext(
   const handler = (route: Route): void => {
     const work = (async () => {
       const request = route.request();
+      const broker = brokerAuthorization(request);
+      const navigation = brokerNavigation(request);
       if (controlled(request)) {
         await route.fulfill({
           status: 200,
@@ -89,6 +153,90 @@ export async function openActualWebContext(
           body: image,
         });
         fulfilledPosterRequests += 1;
+      } else if (navigation !== undefined) {
+        // Chromium does not route a redirected request again. Inspect only the
+        // native pre-provider issuer hop, before the browser leaves Keycloak.
+        let response = await route.fetch({ maxRedirects: 0, timeout: 5_000 });
+        try {
+          const location = (): URL => {
+            const value = response.headers().location;
+            assert.ok(value !== undefined);
+            const target = new URL(value, response.url());
+            assert.equal(target.username, "");
+            assert.equal(target.password, "");
+            assert.equal(target.hash, "");
+            return target;
+          };
+          let target = location();
+          if (
+            target.origin + target.pathname ===
+            issuer + "/broker/" + navigation.alias + "/login"
+          ) {
+            assert.equal(response.status(), 303);
+            const previous = response;
+            response = await route.fetch({
+              url: target.href,
+              headers: Object.fromEntries(
+                Object.entries(await request.allHeaders()).filter(
+                  ([name]) => name.toLowerCase() !== "cookie",
+                ),
+              ),
+              maxRedirects: 0,
+              timeout: 5_000,
+            });
+            await previous.dispose();
+            target = location();
+          }
+          const authorization =
+            navigation.alias === "gitlab"
+              ? "https://gitlab.com/oauth/authorize"
+              : "https://accounts.google.com/o/oauth2/v2/auth";
+          if (target.origin + target.pathname === authorization) {
+            assert.equal(response.status(), 303);
+            // Preserve the broker's query and response cookies. The browser,
+            // controlled peer and real Keycloak callback still own OAuth.
+            await route.fulfill({
+              response,
+              headers: {
+                ...response.headers(),
+                location: navigation.origin + target.pathname + target.search,
+              },
+            });
+          } else {
+            assert.equal(response.status(), 302);
+            // An existing authority session may skip the provider entirely.
+            // Its product callback is consumed once by the browser, never here.
+            assert.ok(
+              [
+                origin + "/api/auth/callback/identity",
+                ...(jointGetTok
+                  ? ["http://127.0.0.1:18182/api/v1/auth/central/callback"]
+                  : []),
+              ].includes(target.origin + target.pathname),
+            );
+            await route.fulfill({ response });
+          }
+        } finally {
+          await response.dispose();
+        }
+      } else if (broker !== undefined) {
+        const source = new URL(request.url());
+        const response = await route.fetch({
+          url: broker.origin + source.pathname + source.search,
+          maxRedirects: 0,
+          timeout: 5_000,
+        });
+        try {
+          assert.equal(response.status(), 302);
+          const target = new URL(response.headers().location ?? "");
+          assert.equal(
+            target.origin + target.pathname,
+            issuer + "/broker/" + broker.alias + "/endpoint",
+          );
+          await route.fulfill({ response });
+        } finally {
+          await response.dispose();
+        }
       } else if (local(request)) await route.continue();
       else await route.abort("blockedbyclient");
     })();

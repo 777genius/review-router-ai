@@ -4,11 +4,15 @@ import {
   PrismaCentralSessionStore,
   type CentralSessionAuthorityPort,
 } from "@reviewrouter/features-auth/central-session";
-import { PrismaGitHubConnectionStore } from "@reviewrouter/features-auth/github-connection";
+import {
+  OpenIdGitHubConnectionOAuth,
+  PrismaGitHubConnectionStore,
+} from "@reviewrouter/features-auth/github-connection";
+import { Issuer } from "openid-client";
 import { createCentralWebAuth } from "../../../apps/web/src/auth/central-composition.ts";
 import { getPrisma } from "../../../apps/web/src/server/prisma.ts";
-import { resolveAdmission } from "./admission.ts";
-import { LiveProofs } from "./live-proof.ts";
+import { createIdentitySessionAuthority } from "@reviewrouter/identity-integration/session";
+import { lifecycleWorkloadClientId } from "./lifecycle-wire.ts";
 import {
   authorityId,
   clientId,
@@ -27,32 +31,24 @@ import {
 } from "./config.ts";
 
 function createTestAuthority(): CentralSessionAuthorityPort {
-  const proofs = new LiveProofs();
-  return {
-    async resolve(accessToken) {
-      const admission = await resolveAdmission(accessToken, proofs);
-      const facts = Object.freeze({
-        authorityId,
-        authorityIncarnation: admission.incarnation,
-        accountId: admission.accountId,
-        accountRevision: admission.revision,
-        securityEpoch: admission.epoch,
-        attachmentGeneration: admission.generation,
-        authoritySessionId: admission.authoritySessionId,
-        authenticatedAt: admission.authenticatedAt,
-        admissionExpiresAt: admission.admissionExpiresAt,
-        sessionDeadline: admission.expiresAt,
-      });
-      return {
-        facts,
-        valid: () => proofs.live(admission.liveProof),
-        reserve: (digest, issued) =>
-          proofs.reserve(digest, issued, admission.liveProof),
-      };
+  return createIdentitySessionAuthority({
+    endpoint: identityOrigin,
+    issuer,
+    transportSecurity: "loopback-test",
+    authorityId,
+    authorityIncarnation: incarnation,
+    consumerId,
+    policyId,
+    requestTimeoutMs: 5_000,
+    maximumStatusAgeMs: 60_000,
+    clockUncertaintyMs: clockUncertaintyMilliseconds,
+    localSessionMaxAgeMs: localSessionMilliseconds,
+    maximumLiveSessions: 32,
+    statusCredential: {
+      clientId: lifecycleWorkloadClientId,
+      clientSecret: required("RR_R5_STATUS_CLIENT_SECRET"),
     },
-    use: (digest, facts) => proofs.use(digest, facts),
-    forget: (digest) => proofs.forget(digest),
-  };
+  });
 }
 
 /**
@@ -68,6 +64,20 @@ export function createActualWebTestAuth() {
   assert.equal(process.env.NEXTAUTH_URL, origin);
   const secret = required("RR_R0_AUTH_SECRET");
   const clientSecret = required("RR_R0_CLIENT_SECRET");
+  const adoptionOrigin = process.env.RR_R0_ADOPTION_ORIGIN;
+  if (adoptionOrigin !== undefined) {
+    const address = new URL(adoptionOrigin);
+    assert.equal(address.protocol, "http:");
+    assert.equal(address.hostname, "127.0.0.1");
+    assert.equal(address.origin, adoptionOrigin);
+  }
+  const socialProfile = process.env.RR_R0_SOCIAL_PROFILE ?? "none";
+  assert.ok(
+    socialProfile === "none" ||
+      socialProfile === "github" ||
+      socialProfile === "google" ||
+      socialProfile === "github-gitlab-google",
+  );
   assert.equal(process.env.AUTH_SECRET, secret);
   const authorityConfigurationIdentity = createHash("sha256")
     .update(
@@ -87,11 +97,21 @@ export function createActualWebTestAuth() {
         issuer,
         clientId,
         clientSecret,
+        statusClientSecret: required("RR_R5_STATUS_CLIENT_SECRET"),
+        adoption:
+          adoptionOrigin === undefined
+            ? null
+            : {
+                origin: adoptionOrigin,
+                clientId: required("RR_R0_ADOPTION_CLIENT_ID"),
+                clientSecret: required("RR_R0_ADOPTION_CLIENT_SECRET"),
+              },
         secret,
       }),
     )
     .digest("hex");
   const databaseOwner = getPrisma();
+  const store = new PrismaCentralSessionStore(databaseOwner, { consumerId });
   return createCentralWebAuth({
     configuration: {
       origin,
@@ -103,11 +123,47 @@ export function createActualWebTestAuth() {
       sessionMaxAgeSeconds: localSessionMilliseconds / 1_000,
       intentMaxAgeSeconds: 300,
       maximumIntents: 32,
-      brokerHints: {},
+      brokerHints:
+        socialProfile === "none"
+          ? {}
+          : socialProfile === "google"
+            ? { google: "google" }
+            : {
+                github: "github",
+                ...(socialProfile === "github-gitlab-google"
+                  ? { gitlab: "gitlab", google: "google" }
+                  : {}),
+              },
     },
     authorityConfigurationIdentity,
     createAuthority: createTestAuthority,
-    store: new PrismaCentralSessionStore(databaseOwner, { consumerId }),
+    store,
+    ...(adoptionOrigin === undefined
+      ? {}
+      : {
+          adoption: {
+            configuration: {
+              policy: "dual-session-control" as const,
+              intentMaxAgeSeconds: 300,
+              nativeProofMaxAgeSeconds: 120,
+            },
+            store,
+            oauth: new OpenIdGitHubConnectionOAuth(
+              {
+                appSlug: "reviewrouter-adoption-test",
+                clientId: required("RR_R0_ADOPTION_CLIENT_ID"),
+                callbackUrl: origin + "/api/auth/callback/github",
+              },
+              required("RR_R0_ADOPTION_CLIENT_SECRET"),
+              new Issuer({
+                issuer: adoptionOrigin,
+                authorization_endpoint: adoptionOrigin + "/authorize",
+                token_endpoint: adoptionOrigin + "/token",
+              }),
+              adoptionOrigin + "/user",
+            ),
+          },
+        }),
     cancelConsent: (sessionId) =>
       new PrismaGitHubConnectionStore(databaseOwner).cancelSession(sessionId),
   });

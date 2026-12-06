@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { GitHubConnectionActor } from "../domain/github-connection";
 import { PrismaGitHubConnectionStore } from "../infrastructure/prisma/prisma-github-connection-store";
@@ -45,7 +45,7 @@ export async function createConnectionTestDatabase(adminUrl: string) {
     store,
     async reset(): Promise<void> {
       await database.sql
-        .query(`TRUNCATE "RepositoryPermissionCache", "GitHubUserAuthorization",
+        .query(`TRUNCATE "CentralLifecycleInbox", "CentralLifecycleFloor", "RepositoryPermissionCache", "GitHubUserAuthorization",
         "GitHubConnectionIntent", "GitHubConsentSessionFence", "RepositoryConnection", "GitHubInstallation", "AuthSession",
         "CentralAccountBinding", "CentralClosedAccountFence", "WorkspaceMember", "Workspace",
         "UserExternalIdentity", "User" CASCADE`);
@@ -53,21 +53,23 @@ export async function createConnectionTestDatabase(adminUrl: string) {
     async owner(): Promise<GitHubConnectionActor> {
       const admission = await centralAdmission(database.sql);
       let userId: string | undefined;
+      let sessionId: string | undefined;
       const committed = await database.store.withLogin(
         admission,
         "explicit-new",
         async (transaction) => {
           const user = await transaction.createNewUser();
           userId = user.userId;
-          await transaction.issueSession({
+          const session = await transaction.issueSession({
             userId: user.userId,
             tokenDigest: randomBytes(32).toString("hex"),
             requestedExpiresAt: admission.sessionDeadline,
           });
+          sessionId = session.sessionId;
           return true;
         },
       );
-      assert.ok(committed && userId);
+      assert.ok(committed && userId && sessionId);
       const workspace = await database.prisma.workspace.findFirstOrThrow({
         where: { personalOwnerUserId: userId },
       });
@@ -79,7 +81,7 @@ export async function createConnectionTestDatabase(adminUrl: string) {
         'INSERT INTO "RepositoryConnection" VALUES ($1,$2,true)',
         ["repo_" + userId, "install_" + userId],
       );
-      return { userId, sessionId: randomUUID() };
+      return { userId, sessionId, centralAuthorityValid: () => true };
     },
     async identitySnapshot(): Promise<string> {
       const result = await database.sql.query<{

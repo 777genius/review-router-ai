@@ -20,6 +20,7 @@ vi.mock("react", async () => {
 const mocks = vi.hoisted(() => ({
   assertWorkspaceMutationAllowed: vi.fn(),
   getPrisma: vi.fn(),
+  findCentralBinding: vi.fn(),
   getServerSession: vi.fn<() => Promise<Pick<Session, "user"> | null>>(),
   nativeExpirySeconds: 0,
   getValidGitHubUserAccessToken: vi.fn(),
@@ -136,6 +137,7 @@ describe("dashboard repository mutations", () => {
     vi.stubEnv("GITHUB_APP_ID", "12345");
     vi.stubEnv("REVIEW_ROUTER_ENABLE_DASHBOARD_MUTATIONS", "1");
     mocks.nativeExpirySeconds = Math.floor(Date.now() / 1_000) + 60;
+    mocks.findCentralBinding.mockReset().mockResolvedValue(null);
     mocks.getServerSession.mockResolvedValue({
       user: {
         sourceProvider: "github",
@@ -146,6 +148,7 @@ describe("dashboard repository mutations", () => {
       },
     });
     mocks.getPrisma.mockReturnValue({
+      centralAccountBinding: { findFirst: mocks.findCentralBinding },
       userExternalIdentity: {
         findUnique: vi.fn().mockResolvedValue({
           user: { id: "user_1", githubUserId: 123n, githubLogin: "maintainer" },
@@ -723,6 +726,25 @@ describe("dashboard repository mutations", () => {
     });
   });
 
+  it.each([null, new Date("2026-12-01T00:00:00.000Z")])(
+    "refuses native product authority for an ever-bound owner, including closedAt=%s",
+    async (closedAt) => {
+      mocks.findCentralBinding.mockResolvedValue({
+        id: "retained-central-binding",
+        closedAt,
+      });
+      await expect(getDashboardSignedInActor()).resolves.toBeNull();
+      await expect(
+        assertDashboardMutationAllowed("workspace_1"),
+      ).rejects.toThrow("dashboard_mutation_requires_sign_in");
+      expect(mocks.findCentralBinding).toHaveBeenCalledWith({
+        where: { userId: "user_1" },
+        select: { id: true },
+      });
+      expect(mocks.assertWorkspaceMutationAllowed).not.toHaveBeenCalled();
+    },
+  );
+
   it("rereads a supplied transaction identity under an active React server cache", async () => {
     const internals = (
       React as unknown as {
@@ -759,13 +781,18 @@ describe("dashboard repository mutations", () => {
         new Error("native_cache_fixture_must_use_external_identity"),
       );
     mocks.getPrisma.mockReturnValue({
+      centralAccountBinding: { findFirst: mocks.findCentralBinding },
       user: { findUnique: localUserRead },
       userExternalIdentity: { findUnique: defaultRead },
     });
     const transaction = {
+      centralAccountBinding: { findFirst: mocks.findCentralBinding },
       user: { findUnique: localUserRead },
       userExternalIdentity: { findUnique: transactionRead },
-    } as unknown as Pick<PrismaClient, "user" | "userExternalIdentity">;
+    } as unknown as Pick<
+      PrismaClient,
+      "user" | "userExternalIdentity" | "centralAccountBinding"
+    >;
     try {
       const cachedActor = await getDashboardSignedInActor();
       expect(cachedActor?.userId).toBe("default-user");
@@ -784,6 +811,9 @@ describe("dashboard repository mutations", () => {
       expect(transactionRead).toHaveBeenCalledTimes(2);
       expect(defaultRead).toHaveBeenCalledOnce();
       expect(localUserRead).not.toHaveBeenCalled();
+      mocks.findCentralBinding.mockResolvedValue({ id: "new-adoption" });
+      await expect(getDashboardSignedInActor()).resolves.toBeNull();
+      expect(defaultRead).toHaveBeenCalledOnce();
     } finally {
       internals.A = previous;
     }
@@ -820,6 +850,7 @@ describe("dashboard repository mutations", () => {
 
   it("denies repository access without a linked GitHub identity", async () => {
     mocks.getPrisma.mockReturnValue({
+      centralAccountBinding: { findFirst: mocks.findCentralBinding },
       userExternalIdentity: {
         findUnique: vi.fn().mockResolvedValue({
           user: { id: "user_1", githubUserId: null, githubLogin: null },
@@ -870,6 +901,7 @@ describe("dashboard repository mutations", () => {
 
   it("rejects a GitHub session contradicting the bound user's immutable native identity", async () => {
     mocks.getPrisma.mockReturnValue({
+      centralAccountBinding: { findFirst: mocks.findCentralBinding },
       userExternalIdentity: {
         findUnique: vi.fn().mockResolvedValue({
           user: { id: "user_1", githubUserId: 999n, githubLogin: "other" },
@@ -899,6 +931,7 @@ describe("dashboard repository mutations", () => {
 
   it("does not copy GitLab external ids into GitHub actor fields", async () => {
     mocks.getPrisma.mockReturnValue({
+      centralAccountBinding: { findFirst: mocks.findCentralBinding },
       userExternalIdentity: {
         findUnique: vi.fn().mockResolvedValue({
           user: { id: "user_1", githubUserId: null, githubLogin: null },

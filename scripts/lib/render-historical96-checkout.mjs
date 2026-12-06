@@ -95,6 +95,8 @@ const checkoutOnlyMigrations = Object.freeze([
   "000170_installation_runtime_authority",
   "000171_repository_webhook_mutation_authority",
   "000172_central_identity_lifecycle_inbox",
+  "000173_review_scheduling_pause",
+  "000174_central_owner_adoption",
 ]);
 
 /** @returns {ReadonlyArray<Readonly<{migrationName: string, checksum: string}>>} */
@@ -120,6 +122,14 @@ export function readRenderHistorical96CheckoutInventory() {
         (row) =>
           row.migrationName !== "000110_provider_api_key_workspace_management",
       ).length,
+    ) &&
+    !(
+      checkout.length === 183 &&
+      checkout.at(-1)?.migrationName === "000173_review_scheduling_pause"
+    ) &&
+    !(
+      checkout.length === 184 &&
+      checkout.at(-1)?.migrationName === "000174_central_owner_adoption"
     )
   )
     throw new Error("render_historical96_checkout_rejected:count");

@@ -89,7 +89,21 @@ function fixture(visibility: string, observed: Record<string, unknown> = {}) {
       },
     ],
   };
+  const schedulingRows = [
+    { scopeKey: "workspace", paused: false },
+    { scopeKey: "repo:repository", paused: false },
+  ];
   const prisma = {
+    $transaction: vi.fn(
+      async (callback: (tx: unknown) => Promise<unknown>): Promise<unknown> =>
+        callback(prisma),
+    ),
+    $queryRaw: vi.fn(async (query: TemplateStringsArray) => {
+      const sql = query.join("");
+      if (sql.includes("pg_advisory_xact_lock_shared")) return [{ locked: 1 }];
+      if (sql.includes('FROM "ReviewSchedulingPause"')) return schedulingRows;
+      throw new Error("unexpected_public_admission_fixture_query");
+    }),
     repositoryConnection: { findFirst: vi.fn(async () => repository) },
     hostedCodexRuntimeGate: {
       findUnique: vi.fn(async () => ({ status: "active", authzEpoch: 1n })),
@@ -152,6 +166,7 @@ function fixture(visibility: string, observed: Record<string, unknown> = {}) {
     reader,
     repository,
     prisma,
+    schedulingRows,
     resolver: new PrismaHostedCodexGrantAdmission(
       prisma as unknown as PrismaClient,
       reader,
@@ -271,6 +286,19 @@ describe("main integration: authoritative public admission", () => {
       }),
     );
   });
+  it.each(["workspace", "repo:repository"])(
+    "refuses fresh admission while %s is paused",
+    async (scopeKey) => {
+      const f = fixture("public");
+      f.prisma.reviewRequestedIntent.findFirst.mockResolvedValue(null);
+      f.schedulingRows.find((row) => row.scopeKey === scopeKey)!.paused = true;
+      await expect(f.resolver.resolve(request)).rejects.toThrow(
+        "reviews_paused",
+      );
+      expect(f.prisma.$transaction).toHaveBeenCalledOnce();
+      expect(f.prisma.reviewRequestedIntent.create).not.toHaveBeenCalled();
+    },
+  );
   it("binds an admitted webhook intent to the hosted Action run", async () => {
     const f = fixture("public");
     const bindable = {

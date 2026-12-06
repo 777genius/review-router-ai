@@ -1,5 +1,9 @@
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+export {
+  acquireReviewSchedulingGuard,
+  readReviewSchedulingState,
+} from "./review-scheduling-state.js";
 
 export { resolveCodexOAuthDatabaseEffectAuthorityUrl } from "./codex-oauth-database-effect-authority.js";
 export { resolveCommentTokenCustodyDatabaseAuthorityUrl } from "./comment-token-custody-database-authority.js";

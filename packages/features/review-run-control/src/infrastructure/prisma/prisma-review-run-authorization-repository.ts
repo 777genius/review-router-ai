@@ -1,4 +1,8 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
+import {
+  acquireReviewSchedulingGuard,
+  readReviewSchedulingState,
+} from "@reviewrouter/platform-db";
 import { producerReleaseImmutableKey } from "../../domain/producer-release";
 import { reviewRunAuthorizedEvent } from "../../application/integration-events/review-run-authorized-event";
 import {
@@ -46,6 +50,9 @@ import {
 
 /** Throw through Prisma so a late freshness refusal rolls back both writes. */
 class RuntimeSnapshotAdmissionExpired extends Error {}
+
+const authorizationTransactionRetryLimit = 5;
+const authorizationTransactionRetryBaseDelayMs = 16;
 
 export class PrismaReviewRunAuthorizationRepository
   implements
@@ -97,69 +104,104 @@ export class PrismaReviewRunAuthorizationRepository
     readonly candidate: ReviewRunAuthorizationCandidate;
     readonly fence: ReviewRunAuthorizationAdmissionFence;
   }) {
-    try {
-      return await this.prisma.$transaction(
-        async (transaction) => {
-          await lockAuthorizationIdentity(transaction, input.candidate);
-          const replay = await findReplayResult(transaction, input.candidate);
-          if (replay) {
-            if ("authorization" in replay) {
-              await assertReviewRunAuthorizedOutbox(
-                transaction,
-                replay.authorization,
-              );
+    // A rejected serialization/deadlock transaction has no durable writes. Keep
+    // the same candidate and absolute deadlines while rereading every fence.
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await this.prisma.$transaction(
+          async (transaction) => {
+            await acquireReviewSchedulingGuard(
+              transaction,
+              input.candidate.workspaceId,
+              "read",
+            );
+            await lockAuthorizationIdentity(transaction, input.candidate);
+            const replay = await findReplayResult(transaction, input.candidate);
+            if (replay) {
+              if ("authorization" in replay) {
+                await assertReviewRunAuthorizedOutbox(
+                  transaction,
+                  replay.authorization,
+                );
+              }
+              return replay;
             }
-            return replay;
-          }
-          if (
-            input.candidate.runtimeSnapshotCanonicalJson &&
-            (!this.runtimeSnapshotFence ||
-              !(await this.runtimeSnapshotFence(transaction, input.candidate)))
-          ) {
-            return {
-              status: ReviewRunAuthorizationCreateStatus.EligibilityChanged,
-            };
-          }
-          if (
-            !(await admissionFenceMatches(
+            if (
+              !(await schedulingAllowsAdmission(transaction, input.candidate))
+            ) {
+              return {
+                status: ReviewRunAuthorizationCreateStatus.EligibilityChanged,
+              };
+            }
+            if (
+              input.candidate.runtimeSnapshotCanonicalJson &&
+              (!this.runtimeSnapshotFence ||
+                !(await this.runtimeSnapshotFence(
+                  transaction,
+                  input.candidate,
+                )))
+            ) {
+              return {
+                status: ReviewRunAuthorizationCreateStatus.EligibilityChanged,
+              };
+            }
+            if (
+              !(await admissionFenceMatches(
+                transaction,
+                input.candidate,
+                input.fence,
+              ))
+            ) {
+              return {
+                status: ReviewRunAuthorizationCreateStatus.EligibilityChanged,
+              };
+            }
+            const result = await createOrRestoreWithinTransaction(
               transaction,
               input.candidate,
-              input.fence,
-            ))
-          ) {
-            return {
-              status: ReviewRunAuthorizationCreateStatus.EligibilityChanged,
-            };
-          }
-          const result = await createOrRestoreWithinTransaction(
-            transaction,
-            input.candidate,
-            true,
-            true,
+              true,
+              true,
+            );
+            // Every SQL await, including the authorization and outbox writes, is
+            // complete. This local predicate performs no IO or requalification.
+            if (
+              result.status === ReviewRunAuthorizationCreateStatus.Created &&
+              input.candidate.runtimeSnapshotCanonicalJson &&
+              this.runtimeSnapshotIsFresh &&
+              !this.runtimeSnapshotIsFresh(input.candidate)
+            )
+              throw new RuntimeSnapshotAdmissionExpired();
+            return result;
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+        );
+      } catch (error) {
+        const retryableConflict =
+          isRetryableAuthorizationTransactionConflict(error);
+        if (attempt < authorizationTransactionRetryLimit && retryableConflict) {
+          // Spread concurrent first inserts across the same bounded backoff
+          // window as execution mutations: less than 480 ms in total.
+          const windowMs =
+            authorizationTransactionRetryBaseDelayMs * 2 ** (attempt - 1);
+          await new Promise((resolve) =>
+            setTimeout(
+              resolve,
+              windowMs + Math.floor(Math.random() * windowMs),
+            ),
           );
-          // Every SQL await, including the authorization and outbox writes, is
-          // complete. This local predicate performs no IO or requalification.
-          if (
-            result.status === ReviewRunAuthorizationCreateStatus.Created &&
-            input.candidate.runtimeSnapshotCanonicalJson &&
-            this.runtimeSnapshotIsFresh &&
-            !this.runtimeSnapshotIsFresh(input.candidate)
-          )
-            throw new RuntimeSnapshotAdmissionExpired();
-          return result;
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-      );
-    } catch (error) {
-      if (
-        error instanceof RuntimeSnapshotAdmissionExpired ||
-        isPrismaTransactionConflictError(error)
-      ) {
-        return {
-          status: ReviewRunAuthorizationCreateStatus.EligibilityChanged,
-        };
+          continue;
+        }
+        if (
+          error instanceof RuntimeSnapshotAdmissionExpired ||
+          retryableConflict ||
+          isPrismaTransactionConflictError(error)
+        ) {
+          return {
+            status: ReviewRunAuthorizationCreateStatus.EligibilityChanged,
+          };
+        }
+        throw error;
       }
-      throw error;
     }
   }
 
@@ -423,6 +465,50 @@ export class PrismaReviewRunAuthorizationRepository
   }
 }
 
+/** Retry only errors proving the entire SQL transaction was rolled back. */
+function isRetryableAuthorizationTransactionConflict(error: unknown): boolean {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === "P2034") return true;
+    if (error.code !== "P2010" && error.code !== "P2039") return false;
+    const meta = error.meta;
+    const adapterError = meta?.driverAdapterError;
+    const cause =
+      typeof adapterError === "object" &&
+      adapterError !== null &&
+      "cause" in adapterError
+        ? adapterError.cause
+        : undefined;
+    const originalCode =
+      typeof cause === "object" && cause !== null && "originalCode" in cause
+        ? cause.originalCode
+        : undefined;
+    const code = meta?.code === "N/A" ? undefined : meta?.code;
+    if (
+      code !== undefined &&
+      originalCode !== undefined &&
+      code !== originalCode
+    )
+      return false;
+    // Prisma wraps ORM deadlocks as P2039; require the driver SQLSTATE.
+    if (error.code === "P2039") return originalCode === "40P01";
+    const sqlState = originalCode ?? code;
+    return sqlState === "40001" || sqlState === "40P01";
+  }
+  if (!(error instanceof Error) || error.name !== "DriverAdapterError")
+    return false;
+  const cause = (error as Error & { readonly cause?: unknown }).cause;
+  if (
+    typeof cause !== "object" ||
+    cause === null ||
+    !("kind" in cause) ||
+    cause.kind !== "TransactionWriteConflict"
+  )
+    return false;
+  if (!("originalCode" in cause) || cause.originalCode === undefined)
+    return true;
+  return cause.originalCode === "40001" || cause.originalCode === "40P01";
+}
+
 async function createOrRestoreWithinTransaction(
   transaction: ReviewRunControlTransaction,
   candidate: ReviewRunAuthorizationCandidate,
@@ -430,10 +516,21 @@ async function createOrRestoreWithinTransaction(
   alreadyLocked = false,
 ) {
   if (!alreadyLocked) {
+    await acquireReviewSchedulingGuard(
+      transaction,
+      candidate.workspaceId,
+      "read",
+    );
     await lockAuthorizationIdentity(transaction, candidate);
   }
   const replay = await findReplayResult(transaction, candidate);
   if (replay) return replay;
+  if (
+    !alreadyLocked &&
+    !(await schedulingAllowsAdmission(transaction, candidate))
+  ) {
+    return { status: ReviewRunAuthorizationCreateStatus.EligibilityChanged };
+  }
   const runOwner = await transaction.reviewRunAuthorization.findFirst({
     where: {
       workspaceId: candidate.workspaceId,
@@ -469,6 +566,18 @@ async function createOrRestoreWithinTransaction(
     status: ReviewRunAuthorizationCreateStatus.Created,
     authorization: created,
   };
+}
+
+async function schedulingAllowsAdmission(
+  transaction: ReviewRunControlTransaction,
+  candidate: ReviewRunAuthorizationCandidate,
+): Promise<boolean> {
+  const state = await readReviewSchedulingState(
+    transaction,
+    candidate.workspaceId,
+    candidate.repositoryConnectionId,
+  );
+  return state !== null && !state.workspacePaused && !state.repositoryPaused;
 }
 
 async function lockAuthorizationIdentity(

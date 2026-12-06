@@ -1,0 +1,237 @@
+# Shared Identity: bounded ReviewRouter integration
+
+Status: source implemented in [PR #1057](https://github.com/777genius/review-router-ai/pull/1057);
+exact-head checks and host qualification are recorded there. Production
+activation is not authorized.
+
+Source review: ReviewRouter `e44b4c6293b66024ad805fc7681c5c59553b954b`,
+Identity `94b7fa3db21c7ab87001ecfbc793f70d536747b1`.
+This delta plan refines the [owner's gist](https://gist.github.com/777genius/2a9b9f1208ddcbfd77913d0a42dc1c82)
+and the [existing integration plan](2026-11-26-unified-identity-and-scm-connections.md).
+It does not replace the accepted identity, lifecycle or product ownership rules.
+
+## Outcome and scope
+
+Prepare the source implementation, controlled integration evidence and one PR
+per changed repository. An existing GitHub ReviewRouter owner can explicitly
+connect to shared Identity without receiving a new local user or workspace.
+Ordinary central sign-in, status and lifecycle handling use the existing auth
+ports. Keep the checked-in production selection native until the separately
+operated R6 activation. Do not register live clients, create secrets, change
+production configuration, migrate real users or deploy.
+
+Identity owns stable accounts, identity proof and account/attachment lifecycle.
+ReviewRouter owns its User IDs, workspaces, memberships, roles, entitlements,
+SCM grants and product authorization. Central provider linking does not adopt
+a ReviewRouter owner. Email, display names and broker hints never prove ownership.
+
+## Three planning passes
+
+1. **Current-source reuse:** existing central Web/NextAuth composition, Prisma
+   sessions, lifecycle floors, closure fences and actual-host/joint-consumer
+   harness already implement the foundation. Migration 000169 already retains
+   historical uniqueness and immutable owner bindings. Preserve these; do not
+   create another identity history, lifecycle worker or test framework.
+2. **Ownership and denial:** adoption needs fresh direct GitHub control and a
+   fresh central proof in one browser-bound operation. Reuse the central account
+   lock and existing durable fences. SCM consent currently has its own fence;
+   qualify and repair its transaction boundary against central denial. Native
+   rollback must never restore authority to an ever-bound owner.
+3. **Delivery and maintenance:** implement only ordinary dual session control,
+   behind explicit construction policy. Live A/B/C acceptance and age values
+   remain operator inputs. Do not expand GitLab attribution, recovery, factor
+   enrollment, refresh-token custody or multi-instance continuity. Reuse the
+   existing public contract package and Connect library rather than creating
+   a generic SDK framework. A packed candidate is implementation evidence,
+   not a published dependency or production acceptance.
+
+## Implementation deltas
+
+### 1. Explicit existing-owner adoption
+
+- The product offers a clear action to connect an existing ReviewRouter account.
+  Fresh direct GitHub authorization identifies an already existing local owner;
+  it does not create a user, workspace, SCM connection or stored provider token.
+- One bounded intent binds the browser, native proof and later central login.
+  The server owns its random identifiers, original deadlines and local User ID.
+  Reject browser changes, stale/repeated intents and conflicting owners.
+- Perform both external proof exchanges before the binding transaction. Record
+  intent consumption/outcome and the binding/session atomically, retaining the
+  original proof lifetime. Reuse existing immutable ownership constraints.
+- Adoption preserves existing local asset IDs and roles. It cannot grant or
+  repair personal-workspace membership as a side effect. Subsequent central
+  login resolves the same User ID through the existing-bound path.
+- GitLab-only/ambiguous historical ownership remains unbound with an actionable
+  unsupported/repair result. Do not guess an instance or merge accounts.
+
+### 2. Production adapter source and construction
+
+- Reuse Identity's generated public contracts and `pinConsumerSession` /
+  `observeConsumerStatus` interpretation. Keep SDK and HTTP details outside the
+  auth domain/application and use thin product-specific mappings.
+- Keep human resolver, ordinary status and terminal closure credentials separate.
+  Exact consumer, authority/incarnation and policy expectations are construction
+  inputs; another product's successful registration is not compatibility proof.
+- HTTPS, bounded cancellation/deadlines, original monotonic proof timing and
+  finite cache/resource ownership belong in the concrete adapter. Status refresh
+  must happen before the short local transaction; synchronous `use()` performs
+  no network IO. A status read never renews the original human proof.
+- Process restart or lost proof origin requests sign-in. No new refresh-token
+  subsystem, distributed proof cache or automatic fallback is introduced.
+- The qualified central Web profile uses one owning process for the entire
+  login/adoption and authenticated session lifetime. Verify that topology before
+  activation; split-request multi-instance routing is outside this increment.
+- Qualify the actual adapter constructor using the existing controlled host.
+  Keep unreleased contract-candidate dependencies explicit and out of the normal
+  native production dependency path. Published compatibility remains an R6 gate.
+
+### 3. Native rollback and SCM consent
+
+- Never-bound native users retain existing behavior. A local user with any
+  historical central binding cannot obtain ordinary native product authority.
+  This is the minimal safe rollback profile: adopted owners need the central
+  path restored; native rollback does not promise availability for them.
+- In the SCM grant transaction, serialize central actors using the existing
+  account lock before consent/user locks; validate their exact persisted session,
+  binding, lifecycle floor, closure fence and original expiry through commit.
+  Do not add another fence table or reimplement lifecycle policy.
+
+### 4. Setup and release handoff
+
+Document one concrete configuration example and the three client purposes.
+Keep operational identifiers and secrets outside source. Record exact candidate
+revisions, actual checks, compatible rollback and remaining publication/client
+acceptance in the deployment registry. No new release gate or approval ritual
+is introduced by this plan.
+
+## Bounded verification
+
+Extend existing suites, retaining independent expected outcomes:
+
+| Changed boundary     | Necessary new evidence                                                                                               |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Adoption persistence | Same local user/assets; wrong owner, stale/browser-mismatched/replayed intent rejected without partial rows          |
+| Adoption concurrency | Competing owner/adoption and central closure serialize against existing history/fences                               |
+| Native guard         | Never-bound native access remains; all historical central bindings refuse native authority                           |
+| SCM grant            | Pending central denial or closure cannot commit a fresh grant                                                        |
+| Adapter              | Real constructor, scoped credentials, cancellation/unavailability, original proof deadline and status-before-SQL     |
+| Browser              | Fresh native proof → explicit central connection → same workspace/SCM owner → repeat login and denial/logout/restart |
+
+Reuse existing Identity second-consumer/proof tests and ReviewRouter actual-host
+and joint-consumer tests. Do not multiply provider matrices, duplicate pure SDK
+tests, snapshot internal DTOs or add tests for documentation. Run the existing
+required quality and PR gates; queued/skipped checks are not passes.
+
+## Estimate and acceptance
+
+Initial delta estimate: 1,200–1,900 production/integration LOC, 500–900 new test
+and fixture LOC, and 200–350 documentation/configuration LOC. These are planning
+ranges, not a quota or completion percentage; the measured checkpoint is below.
+Adapter distribution before the first public contract release remains an explicit
+delivery dependency.
+
+Implementation acceptance requires working source, relevant actual checks and
+multiple independent review/fix rounds. Publication, live policy/client acceptance
+and production rollout remain separately identified operator work. Do not label
+controlled OAuth peers or test data as production acceptance.
+
+## Implementation and review record
+
+Checkpoint `2f9285aa` against inspected ReviewRouter baseline `e44b4c62`:
+
+| Area                | Physical lines added | Physical lines removed |
+| ------------------- | -------------------- | ---------------------- |
+| Product/integration | 2,594                | 89                     |
+| Tests/fixtures      | 1,828                | 754                    |
+| Docs/configuration  | 501                  | 11                     |
+
+These are physical diff counts, not logical LOC, a quota or a completion score.
+The initial estimate understated actual transport lifetime handling and the
+asset-preservation census; later review corrections are outside this checkpoint.
+
+Completed review fixes preserve historical ownership and removed memberships,
+reject contradictory native mappings, bound transport/proof lifetimes, refresh
+status before SQL, and fence central SCM consent through its transaction.
+Adoption now rechecks synchronous original-proof validity after final SQL;
+fixture corrections preserve initial provider revision and lifecycle case order.
+
+Current focused PostgreSQL 17.12 evidence is **20/20** after the precommit fix
+(7 adoption, 13 central-session cases). Earlier evidence remains separately
+**63/63 PostgreSQL**, **4 controlled HTTP cases** and **53 shared-library builds**.
+The final native SCM grant fix checks history under the existing User lock.
+Its consent/race suites passed **30/30** with zero skips, including one regression
+that verifies native success before adoption and denial when adoption wins the lock.
+
+### PR review follow-up
+
+The fifteen inline review findings were checked against current source. The
+bounded corrections preserve callback destinations, share a duplicate native
+exchange without refreshing proof, and discard only the owning process entry.
+A late response leaves the finite encrypted cookie alone because another tab
+may have replaced it; the cookie has no authority without its live entry.
+
+Transport corrections require verified NATS TLS, use the client's existing
+reconnect lifecycle, bound each read independently of reconnection, preserve
+invalid-evidence diagnostics, reject cancellation after cleanup, and retain a
+valid human proof while only its status needs refresh. Token URLs are built from
+validated paths, including rejection of bare query/fragment delimiters.
+
+Two suggestions remain explicit scope/contract decisions: multi-instance proof
+continuity is not introduced (the one-process activation prerequisite is now
+documented), and workload token scope stays exact. The pinned
+[Keycloak response builder](https://github.com/keycloak/keycloak/blob/e514445f9dcdabc5bdcf67cab56c1e49655de067/services/src/main/java/org/keycloak/protocol/oidc/TokenManager.java)
+sets the granted scope; generic OAuth optionality does not change this approved
+issuer contract or authorize broader purpose grants.
+
+The existing native source inventory now checks its actual 71 files, and the
+closed artifact allowlist requires both adoption screenshots on success. Existing
+PostgreSQL race tests now join all started transactions and prove they reached
+session issuance before the intended expiry. No scenario matrix or new harness
+was added; the corrected adoption suite passed **7/7**, with zero skips.
+The browser/request/auth-options suite passed **13/13**, and the controlled
+HTTP/TCP suite passed **5/5**. An independent review also found an immediate-abort
+NATS iterator cleanup hang. The existing broker preflight now checks that read
+rejection and owner close join; it passed against pinned NATS 2.15.3 with zero
+messages, pending acknowledgements or deliveries. Fixture and original adapter
+strict checks, installed-source custody and scoped lint passed on these changes.
+
+A later pass binds the ready-page continuation to its exact intent digest before
+registering an Identity sign-in state. A stale tab receives an explicit restart
+page; the local selector is removed before forwarding to the issuer. The existing
+browser qualification follows the actual callback's ready URL and verifies stale
+continuation refusal before continuing the valid attempt. The duplicate-callback
+test now observes parsing after cookie decoding before releasing the first
+exchange. PostgreSQL test cleanup disposes its blocker session before joining
+work that may still be waiting for that session's advisory lock.
+
+Hosted CI then exposed a stale migration census in the existing gateway
+PostgreSQL test. The correction also registers the exact `000174` SQL checksum
+with the existing release catalog, updates current-checkout expectations to 184
+and excludes the addition from frozen predecessor fixtures. The existing
+managed92 and historical96 SQL manifests remain unchanged. The selected gateway
+PostgreSQL case passed locally; its separately opted-in H case was not selected.
+
+The native R0 run also found an early source-provenance mismatch: its reviewed
+manifest already included 61 fixture and 10 integration files, while the runtime
+verifier still admitted only the fixture root. The verifier now checks both exact
+roots with the same byte hashes and complete path-set equality, before services
+or browser cases start.
+
+Source certification also required regenerating `action-dist/conflict-runtime.cjs`
+through its existing owning builder and byte-parity check. Artifact review found
+only consistent renaming of minified local identifiers. The normal public Action
+source sync follows successful main CI; stable tag promotion remains part of its
+existing release process.
+
+Compiled actual-host qualification then reached 28 of 30 cases on `684a65c`,
+including native proof and stale-tab refusal. The remaining continuation exposed
+a cookie-name collision: NextAuth treats every cookie beginning with its session
+name as a session chunk, so an ordinary session read deleted the adoption proof.
+The proof cookie now uses a separate name while retaining its browser security
+prefix. The existing browser test calls the public NextAuth session reader
+before checking that the same proof still admits continuation; no test case or
+harness was added.
+
+Required CI on the final PR head and the compiled actual-host acceptance run
+are recorded separately in the PR. Local source qualification does not establish
+either of those results or authorize production activation.

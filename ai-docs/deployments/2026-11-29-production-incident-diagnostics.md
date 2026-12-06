@@ -24,7 +24,7 @@
   contract. The new closed ACL gate is covered by its owner's separate PG17 gate;
   the sixteen P2 assertions here are not evidence for that new lifecycle.
 - Main integration is recorded below; none of these identities asserts installation.
-- Last updated: `2026-11-29`.
+- Last updated: `2026-12-02`.
 
 ## Source delivery stages
 
@@ -47,9 +47,34 @@ No protection rule or required check was changed or reported as passed premature
 
 ## Environment status
 
-Staging: `pending`. Production: `pending`. No installation or feature-specific
-verification was performed by this task. No actual deployed image is asserted.
-Pending means unverified, not an observation that code is absent.
+Staging: `pending` / unverified. Production: source/schema installed through
+the paired rollout; feature-specific environment verification remains `pending`.
+Actual installed identities and the remaining acceptance boundary are recorded
+below. This is not a blanket completion claim.
+
+## Production reconciliation — 2026-12-02
+
+Production source/schema adoption at `d524c09d` / image `8fc0b00b` is recorded
+in the [paired Action 246 rollout](2026-12-01-paired-action-246.md). That record
+owns full identities, migration/ACL receipts and the maintenance window.
+Staging is unverified; feature-specific acceptance below retains its own scope.
+
+Gateway reader `0cd89a4888229e87226cde680416a9b5bb9c83dc` (including the
+`d685b131` diagnostic reader) and Native emitter
+`8f47de2ca2b7d1ab7e596188869c8521526dd241` are installed in reader-before-emitter
+order. Native binary SHA256 is
+`1463b5ebde8c027f612d491779faeff99d3e5d7c5d7b92ea8f527da9261218ca`.
+ReviewRouter diagnostics/verifier consumers and migration
+`000171_repository_webhook_mutation_authority` are adopted with the runtime and
+canonical ACL. The paired record retains the successful original legacy16 drain
+before API replacement; it does not identify the six historical close exceptions.
+
+Still pending for this record: installed-fleet feature-specific correlation and
+actual-role verifier receipts, controlled signed repository-webhook transactional
+verification, and the overlapping-request diagnostic/privacy acceptance described
+below. Source presence and one ordinary review do not prove that entire matrix.
+Historical dead letters, unknown effects and legacy dossier integrity remain
+separate reconciliation work; no replay or destructive repair is implied.
 
 ## Applicability and prerequisites
 

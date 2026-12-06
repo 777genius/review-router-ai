@@ -31,7 +31,11 @@ export function createAccountMetadataService(input: {
   authorize(
     prisma: Pick<
       PrismaClient,
-      "user" | "workspace" | "workspaceMember" | "userExternalIdentity"
+      | "user"
+      | "workspace"
+      | "workspaceMember"
+      | "userExternalIdentity"
+      | "centralAccountBinding"
     >,
   ): Promise<Scope>;
   ownerRef(

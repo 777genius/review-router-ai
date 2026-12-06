@@ -26,6 +26,7 @@ export type DispatchDueReviewRequestedIntentsResult = Readonly<{
   dispatched: number;
   busy: number;
   failed: number;
+  schedulingUnavailable: number;
   preparationSaturated: boolean;
   preparationsInFlight: number;
   submissionSaturated: boolean;
@@ -80,6 +81,7 @@ export class DispatchDueReviewRequestedIntents {
     let dispatched = 0;
     let busy = 0;
     let failed = 0;
+    let schedulingUnavailable = 0;
     let preparationSaturated =
       this.inFlightPreparations.size >= maximumPreparationsInFlight;
     if (preparationSaturated) failed += 1;
@@ -119,6 +121,12 @@ export class DispatchDueReviewRequestedIntents {
           });
           if (expired.status === ReviewRequestedClaimStatus.PreparationExpired)
             failed += 1;
+          if (
+            expired.status === ReviewRequestedClaimStatus.SchedulingUnavailable
+          ) {
+            failed += 1;
+            schedulingUnavailable += 1;
+          }
         }
         continue;
       }
@@ -152,9 +160,14 @@ export class DispatchDueReviewRequestedIntents {
         this.inFlightPreparations.delete(candidate.requestId);
         throw error;
       }
-      if (claim.status === ReviewRequestedClaimStatus.PreparationExpired) {
+      if (
+        claim.status === ReviewRequestedClaimStatus.PreparationExpired ||
+        claim.status === ReviewRequestedClaimStatus.SchedulingUnavailable
+      ) {
         this.inFlightPreparations.delete(candidate.requestId);
         failed += 1;
+        if (claim.status === ReviewRequestedClaimStatus.SchedulingUnavailable)
+          schedulingUnavailable += 1;
         continue;
       }
       if (
@@ -252,6 +265,7 @@ export class DispatchDueReviewRequestedIntents {
       dispatched,
       busy,
       failed,
+      schedulingUnavailable,
       preparationSaturated,
       preparationsInFlight: this.inFlightPreparations.size,
       submissionSaturated,

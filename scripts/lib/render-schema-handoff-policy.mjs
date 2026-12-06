@@ -407,6 +407,37 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
+  // Owner adoption is an ordinary application migration. Bind its exact bytes
+  // before reusing the unchanged pause and historical catalog validators.
+  const centralOwnerAdoption = catalog.find(
+    (row) => row.migrationName === "000174_central_owner_adoption",
+  );
+  if (centralOwnerAdoption) {
+    if (
+      catalog.length !== 184 ||
+      catalog.at(-1) !== centralOwnerAdoption ||
+      centralOwnerAdoption.checksum !==
+        "dea326091377235c7289ceb7aa58cff8e2f437f3555b1cf771994f2f0112154a"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
+  // Ordinary product policy: exact additive pause table/seed trigger only.
+  // Project this reviewed tail before preserving the unchanged 182 predecessor,
+  // managed92 SQL, historical96 SQL and runtime activation authority.
+  const schedulingPause = catalog.find(
+    (row) => row.migrationName === "000173_review_scheduling_pause",
+  );
+  if (schedulingPause) {
+    if (
+      catalog.length !== 183 ||
+      catalog.at(-1) !== schedulingPause ||
+      schedulingPause.checksum !==
+        "c14da3cdd2789809875fde781b89e338825772b9b0728e74ba74cdee8b6d4af5"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
   // The current checkout adds only central sessions, GitHub consent and lifecycle
   // receipts to the exact main179 catalog. Bind all interleaved tail rows before
   // projecting only those three additions; managed92 and historical gates stay fixed.

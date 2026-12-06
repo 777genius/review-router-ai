@@ -128,6 +128,7 @@ function assertProviderSuiteBinding(suiteSource: string): void {
     throw new Error("provider suite must have valid TypeScript syntax");
   }
   const clientCalls: CallExpression[] = [];
+  const rawClientCalls: Node[] = [];
   const databaseUrlIdentifiers = new Set<string>();
   let environmentAccesses = 0;
   let validBindingCount = 0;
@@ -165,12 +166,15 @@ function assertProviderSuiteBinding(suiteSource: string): void {
         clientCalls.push(node);
       }
     },
+    NewExpression(node) {
+      if (isIdentifier(node.callee, "Client")) rawClientCalls.push(node);
+    },
   }).visit(parsed.program);
 
   if (
     environmentAccesses !== 1 ||
     validBindingCount !== 1 ||
-    databaseUrlIdentifiers.size !== 3
+    databaseUrlIdentifiers.size !== 4
   ) {
     throw new Error(
       "provider suite must have one direct dedicated URL binding",
@@ -178,6 +182,30 @@ function assertProviderSuiteBinding(suiteSource: string): void {
   }
   if (clientCalls.length !== 1) {
     throw new Error("provider suite must create exactly one Prisma client");
+  }
+  // The current-source schema bridge uses one pg client for the atomic SQL
+  // script. It must target the same isolated database as the Prisma client.
+  const rawClient = rawClientCalls[0];
+  const rawOptions =
+    rawClient?.type === "NewExpression" ? rawClient.arguments[0] : undefined;
+  const rawProperty =
+    rawOptions?.type === "ObjectExpression"
+      ? rawOptions.properties[0]
+      : undefined;
+  if (
+    rawClientCalls.length !== 1 ||
+    rawOptions?.type !== "ObjectExpression" ||
+    rawOptions.properties.length !== 1 ||
+    rawProperty?.type !== "Property" ||
+    rawProperty.computed ||
+    rawProperty.method ||
+    rawProperty.kind !== "init" ||
+    !isIdentifier(rawProperty.key, "connectionString") ||
+    !isIdentifier(rawProperty.value, "databaseUrl")
+  ) {
+    throw new Error(
+      "provider schema bridge must use only the dedicated URL binding",
+    );
   }
   const [argument] = clientCalls[0]?.arguments ?? [];
   if (argument?.type !== "ObjectExpression") {
@@ -747,6 +775,19 @@ describe("provider scope concurrency rollout control", () => {
     expect(() =>
       assertProviderFixtureContract(qualityGatesWorkflow, mutatedSuite),
     ).toThrow("provider client must use only the dedicated URL binding");
+  });
+
+  it.each([
+    'connectionString: "postgresql://forbidden.invalid/other"',
+    'connectionString: databaseUrl, "connectionString": "postgresql://forbidden.invalid/other"',
+  ])("rejects a schema bridge database override: %s", (property) => {
+    expectRejectedMutation(
+      realProviderScopeSuite,
+      "new Client({ connectionString: databaseUrl })",
+      `new Client({ ${property} })`,
+      (mutatedSuite) =>
+        assertProviderFixtureContract(qualityGatesWorkflow, mutatedSuite),
+    );
   });
 
   it.each([

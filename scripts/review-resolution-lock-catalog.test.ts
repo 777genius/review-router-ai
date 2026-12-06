@@ -8,7 +8,11 @@ import {
 
 describe("review resolution lock migration catalog", () => {
   it("accepts the exact extension and its predecessor but rejects altered bytes", () => {
-    const checkout = readRenderManagedCheckoutInventory();
+    const checkout = readRenderManagedCheckoutInventory().filter(
+      (row) =>
+        row.migrationName !== "000173_review_scheduling_pause" &&
+        row.migrationName !== "000174_central_owner_adoption",
+    );
     expect(checkout).toHaveLength(182);
     expect(() => partitionRenderSchemaHandoffCheckout(checkout)).not.toThrow();
     // Preserve the installation-authority predecessor proof within the joined checkout.

@@ -132,6 +132,12 @@ function dashboardActionToast(
   }
 
   switch (params.notice) {
+    case "review_pause_saved":
+      return {
+        tone: "success",
+        title: "Review pause saved",
+        body: "Review pause settings were updated.",
+      };
     case "workspace_memory_settings_saved":
       return {
         tone: "success",

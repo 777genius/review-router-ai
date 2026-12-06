@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Locator } from "@playwright/test";
 import { FIXTURES } from "../contracts.ts";
 import { expectNoHorizontalOverflow } from "./provider-setup-support.ts";
 import {
@@ -14,6 +14,13 @@ test.skip(
 
 const repository = (page: Page, key: string) =>
   page.locator(`[data-repository-row-id="rr-e2e-runtime-${key}"]`);
+
+// Rows also expose product-pause status; locate the runtime readiness message.
+const runtimeReadinessStatus = (row: Locator) =>
+  row.getByRole("status").filter({
+    hasText:
+      /installed review workflow needs an update|has not verified this repository/,
+  });
 
 test.describe("review runtime readiness", () => {
   for (const viewport of [
@@ -63,10 +70,10 @@ test.describe("review runtime readiness", () => {
 
       const update = repository(page, "update");
       await update.locator("label.setup-toggle").click();
-      await expect(update.getByRole("status")).toContainText(
+      await expect(runtimeReadinessStatus(update)).toContainText(
         "installed review workflow needs an update",
       );
-      await expect(update.getByRole("status")).toContainText(
+      await expect(runtimeReadinessStatus(update)).toContainText(
         "merge it on GitHub",
       );
       await expect(
@@ -78,7 +85,7 @@ test.describe("review runtime readiness", () => {
 
       const unknown = repository(page, "unknown");
       await unknown.locator("label.setup-toggle").click();
-      await expect(unknown.getByRole("status")).toContainText(
+      await expect(runtimeReadinessStatus(unknown)).toContainText(
         "has not verified this repository",
       );
       await expect(
@@ -128,9 +135,9 @@ test.describe("review runtime readiness", () => {
       await expectNoHorizontalOverflow(page);
       const expandRuntimeDetails = async () => {
         for (const row of [update, unknown]) {
-          if (!(await row.getByRole("status").isVisible()))
+          if (!(await runtimeReadinessStatus(row).isVisible()))
             await row.locator("label.setup-toggle").click();
-          await expect(row.getByRole("status")).toBeVisible();
+          await expect(runtimeReadinessStatus(row)).toBeVisible();
         }
       };
       await expandRuntimeDetails();

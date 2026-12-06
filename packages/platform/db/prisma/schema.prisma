@@ -49,6 +49,7 @@ model Workspace {
   slug                        String                       @unique
   name                        String
   reviewDraftPullRequests     Boolean                      @default(true)
+  reviewSchedulingPauses      ReviewSchedulingPause[]
   // Access rights: only owners and admins manage provider profiles and selections.
   providerManagementAdminOnly Boolean                      @default(false)
   deletionState               WorkspaceDeletionState       @default(active)
@@ -107,6 +108,7 @@ model User {
   memberships                     WorkspaceMember[]
   externalIdentities              UserExternalIdentity[]
   centralAccountBindings          CentralAccountBinding[]
+  centralAdoptionIntents          CentralAdoptionIntent[]
   githubAuthorizations            GitHubUserAuthorization[]
   githubConnectionIntents         GitHubConnectionIntent[]
   gitLabInstallations             GitLabInstallation[]
@@ -367,6 +369,25 @@ model CentralClosedAccountFence {
   @@id([authorityId, authorityIncarnation, accountId])
 }
 
+// One explicit native-owner operation; no OAuth token or browser secret is retained.
+model CentralAdoptionIntent {
+  intentDigest         String    @id @db.Char(64)
+  browserDigest        String    @db.Char(64)
+  createdAt            DateTime  @db.Timestamptz(3)
+  expiresAt            DateTime  @db.Timestamptz(3)
+  userId               String?
+  githubUserId         BigInt?
+  nativeProofStartedAt DateTime? @db.Timestamptz(3)
+  nativeProofExpiresAt DateTime? @db.Timestamptz(3)
+  consumedAt           DateTime? @db.Timestamptz(3)
+  bindingId            String?
+  sessionId            String?
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([expiresAt])
+}
+
 model UserExternalIdentity {
   id             String      @id @default(cuid())
   userId         String
@@ -519,6 +540,7 @@ model RepositoryConnection {
   defaultBranch                        String
   visibility                           RepositoryVisibility
   selected                             Boolean                         @default(true)
+  reviewSchedulingPause                ReviewSchedulingPause?
   archived                             Boolean                         @default(false)
   stargazersCount                      Int                             @default(0)
   setupStatus                          RepositorySetupStatus           @default(not_configured)
@@ -565,6 +587,21 @@ model RepositoryConnection {
   @@index([gitlabInstallationId])
   @@index([workspaceId, setupStatus])
   @@index([workspaceId, provider, sourceBaseUrl, selected, fullName])
+}
+
+// Product pause owns its rows: admission never locks or writes repository
+// identity/configuration rows merely to read the scheduling policy.
+model ReviewSchedulingPause {
+  workspaceId            String
+  scopeKey               String
+  repositoryConnectionId String?
+  paused                 Boolean               @default(false)
+  revision               BigInt                @default(0)
+  workspace              Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  repository             RepositoryConnection? @relation(fields: [repositoryConnectionId, workspaceId], references: [id, workspaceId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([workspaceId, scopeKey])
+  @@unique([repositoryConnectionId, workspaceId])
 }
 
 model ProviderApiKeyConnection {

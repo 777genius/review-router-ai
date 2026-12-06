@@ -78,6 +78,32 @@ export class OpenIdGitHubConnectionOAuth implements GitHubConnectionOAuthPort {
       config.callbackUrl !== this.configuration.callbackUrl
     )
       throw new GitHubConnectionFailure("intent-unavailable");
+    return this.exchangeIdentity({
+      state: input.state,
+      code: input.code,
+      ...(input.issuer === undefined ? {} : { issuer: input.issuer }),
+      verifier: input.claim.verifier,
+    });
+  }
+
+  /** Fresh provider control only. Adoption never persists an SCM credential. */
+  async proveIdentity(input: {
+    readonly state: string;
+    readonly code: string;
+    readonly issuer?: string;
+    readonly verifier: string;
+  }): Promise<{ readonly githubUserId: string }> {
+    const grant = await this.exchangeIdentity(input);
+    return { githubUserId: grant.githubUserId };
+  }
+
+  private async exchangeIdentity(input: {
+    readonly state: string;
+    readonly code: string;
+    readonly issuer?: string;
+    readonly verifier: string;
+  }): Promise<GitHubConnectionGrant> {
+    const config = this.configuration;
     const startedAt = Date.now();
     try {
       const tokens = await this.client.oauthCallback(
@@ -89,7 +115,7 @@ export class OpenIdGitHubConnectionOAuth implements GitHubConnectionOAuthPort {
         },
         {
           state: input.state,
-          code_verifier: input.claim.verifier,
+          code_verifier: input.verifier,
           response_type: "code",
         },
       );

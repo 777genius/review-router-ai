@@ -238,6 +238,7 @@ export class PrismaRepositoryConnectionRepository implements RepositoryConnectio
   ): Promise<readonly RepositoryConnectionSummary[]> {
     const repositories = await this.prisma.repositoryConnection.findMany({
       where: { workspaceId },
+      include: { reviewSchedulingPause: { select: { paused: true } } },
       orderBy: [{ selected: "desc" }, { fullName: "asc" }],
     });
 
@@ -258,6 +259,7 @@ export class PrismaRepositoryConnectionRepository implements RepositoryConnectio
       archived: repository.archived,
       stargazersCount: repository.stargazersCount,
       selected: repository.selected,
+      reviewsPaused: repository.reviewSchedulingPause?.paused === true,
       setupStatus: repository.setupStatus,
       lastSyncedAt: repository.lastSyncedAt,
     }));

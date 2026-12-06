@@ -68,7 +68,7 @@ import { z } from "zod";
 
 type AccountAuthorizationDatabase = Pick<
   ReturnType<typeof getPrisma>,
-  "user" | "userExternalIdentity" | "workspace"
+  "user" | "userExternalIdentity" | "workspace" | "centralAccountBinding"
 >;
 
 // A dedicated server-only consumer-control credential is required. Management
