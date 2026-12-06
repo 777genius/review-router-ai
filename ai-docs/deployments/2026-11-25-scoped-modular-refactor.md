@@ -3,10 +3,10 @@
 - Task ID: `2026-11-25-scoped-modular-refactor`
 - Goal: retain dashboard setup and review-worker behavior while moving the changed responsibilities into focused modules and enforcing the accepted new-feature composition policy.
 - Affected services/targets: Web and worker; provider catalog composition and repository verification tooling.
-- Implementation PR: [#998](https://github.com/777genius/review-router-ai/pull/998), consolidating #999, #1000, #1001, #1004, and the agent-workflow/suppression portion of #1002. The new global Markdown capability remains a separate candidate in existing Draft [#1002](https://github.com/777genius/review-router-ai/pull/1002).
+- Implementation PR: [#998](https://github.com/777genius/review-router-ai/pull/998), consolidating #999, #1000, #1001, #1004, and the agent-workflow/suppression portion of #1002. The separate global Markdown/repository-tooling follow-up [#1002](https://github.com/777genius/review-router-ai/pull/1002) merged on 2026-11-29 at 20:36:03 UTC as `56a8b27c7f2abc1e9ffbf7b9956131a773bad664`, from head `dc30527897c4c9146d84998c842e5101f2124fd9`.
 - Implementation reference: consolidation `284c4a8b9ba76020d1e507ec49f4f29713e7fd3b`; locally qualified implementation checkpoint `ff30c3813a6cd4fb4fe6242c5b385fa2aef81e5c`. These references do not establish merge, browser acceptance, or installation.
 - Dependencies: the normal authorized application release and its required checks. Parallel provider work #959 and observation recovery #1003 are outside this implementation batch.
-- Last updated: `2026-11-25`.
+- Last updated: `2026-12-06`.
 
 ## Environment status
 
@@ -18,15 +18,23 @@
 This record does not authorize deployment. A pending status records an absence
 of verified completion, not an observation that the code is absent.
 
+The production row records the earlier #998 consolidation. The #1002 merge
+checkpoint does not inherit its task-specific browser or production acceptance;
+repository tooling does not itself require a separate production service rollout.
+
 ## Applicability and prerequisites
 
 - Preserve the existing server-action authorization, provider-secret statuses,
   organization ruleset form behavior, worker configuration errors, and startup order.
-- Keep Get Modular Core/Assembly 0.8.0 and Engineering Foundation 3.1.0 at their
-  accepted pins. The 43-package historical composition baseline and six documented
-  legacy suppression gaps are not claims of complete legacy conformance.
-- Keep the global Markdown activation pending in #1002 until its native policy
-  can preserve the frozen release-evidence bytes and the full intended roots.
+- The #998 checkpoint used Get Modular Core/Assembly 0.8.0 and Engineering
+  Foundation 3.1.0. The merged #1002 follow-up selects Foundation 4.1.0 in its
+  [source manifest](https://github.com/777genius/review-router-ai/blob/56a8b27c7f2abc1e9ffbf7b9956131a773bad664/package.json),
+  including the Markdown capability. Use the manifests and lockfile of the
+  selected reviewed source, not the older checkpoint's dependency pins. The
+  43-package historical composition baseline and six documented legacy
+  suppression gaps are not claims of complete legacy conformance.
+- Preserve the frozen release-evidence bytes and the full intended roots under
+  the merged #1002 repository-tooling policy; merge alone is not runtime acceptance.
 - Require exact-head quality CI, strict native TypeScript 7.0.2, the existing
   production database E2E, and authenticated Next/browser qualification before merge.
 - Select a reviewed release containing this implementation under the
