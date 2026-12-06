@@ -579,8 +579,8 @@ async function run(): Promise<void> {
     const workerLogPath = join(logs, "joint-worker.log");
     workerLog = workerLogPath;
     worker = await start(
-      join(root, "node_modules/.bin/tsx"),
-      ["apps/worker/src/worker.ts"],
+      process.execPath,
+      ["--import", "tsx", "apps/worker/src/worker.ts"],
       root,
       workerLogPath,
       process.env,

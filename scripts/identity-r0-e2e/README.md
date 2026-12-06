@@ -666,6 +666,13 @@ The actual-host setup builds the owning Web workspace dependency graph through
 Turbo before Webpack selects its production exports. The Web host itself is
 built only after the reviewed TEST composition is selected.
 
+Both the actual Web and joint browser fixtures launch the worker directly with
+the pinned ReviewRouter Node executable and `--import tsx`. The worker runtime,
+not the `tsx` CLI signal relay, is the owned process leader. Both fixtures
+require a reaped leader and an empty process group within the existing deadline.
+The joint fixture also requires the worker stop marker. An unexpected numeric
+143, an earlier failure or forced termination remains a failed qualification.
+
 Only after all 27 Identity observations pass and their processes stop does
 `actual-host-ci.ts` invoke `src/joint-native.ts`. That stage reuses the exact
 two selected construction modules and already-built Web app. It starts a fresh
