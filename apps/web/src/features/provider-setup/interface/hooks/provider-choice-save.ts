@@ -183,6 +183,8 @@ export async function saveProviderChoice({
         return;
       }
       if (created.created === false) {
+        // A concurrent add may have changed the list since this dialog opened.
+        await credentialCompletion.complete({ refreshDashboard: false });
         setNotice("This provider is already in the list.");
         return;
       }
