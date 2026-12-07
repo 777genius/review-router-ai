@@ -105,7 +105,33 @@ try {
           await page.locator("main h1").innerText(),
           /^Open-source\s+AI code review\s+Full control and security$/,
         );
-        assert.equal(await page.locator(".rr-home-providers li").count(), 19);
+        assert.deepEqual(
+          (await page.locator(".rr-home-providers li").allInnerTexts())
+            .map((label) => label.trim())
+            .sort(),
+          [
+            "Codex",
+            "Claude Code",
+            "Claude on Bedrock",
+            "Claude on Vertex AI",
+            "Gemini",
+            "Gemini on Vertex AI",
+            "OpenAI API",
+            "MiMo",
+            "OpenRouter",
+            "Kimi Code",
+            "Grok",
+            "Antigravity",
+            "GLM",
+            "MiniMax",
+            "NVIDIA Build",
+            "DeepSeek",
+            "OpenCode Go / Zen",
+            "Command Code",
+            "Cline",
+          ].sort(),
+          "Landing shows the documented providers and cloud connection variants",
+        );
         assert.equal(await page.locator(".rr-home-carousel__slide").count(), 5);
         const activeScreenshot = page.locator(
           '.rr-home-carousel__slide[data-active="true"] .rr-home-carousel__frame',

@@ -4,6 +4,7 @@
 name: Identity R0 compatibility E2E
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - .github/workflows/identity-r0-e2e.yml
@@ -197,6 +198,9 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$SOURCE_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            [[ "$GITHUB_REPOSITORY" == "777genius/review-router-ai" && "$GITHUB_REF" == "refs/heads/main" ]]
+          fi
       - name: Check out the exact consumer source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
