@@ -59,7 +59,7 @@ env:
   REVIEW_ROUTER_DATABASE_RECOVERY_WITNESS: ci_database_recovery_witness_not_for_production_000000000000
   REVIEW_ROUTER_DEFAULT_MODEL: gpt-5.5
   REVIEW_ROUTER_DEFAULT_EFFORT: xhigh
-  REVIEW_ROUTER_PAIRED_ACTION_REF: a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3
+  REVIEW_ROUTER_PAIRED_ACTION_REF: 18486cd6788f1127dc2c5f9d0bf426c84049bd3f
   REVIEW_ROUTER_HOSTED_POOL_ACTION_TAG: v1.0.171
   REVIEW_ROUTER_HOSTED_POOL_ACTION_SHA: 66ac53a5953c2da498f7d2c3b644dd6ef5ccf3ff
   REVIEW_ROUTER_HOSTED_POOL_ACTION_DIST_SHA256: 2a65907ac8474f805dcb23358618c9c673e6a903bf1c3c26fcdf4cfe02debe2a
@@ -69,167 +69,7 @@ env:
   REVIEW_ROUTER_PG_RESTORE: /usr/lib/postgresql/17/bin/pg_restore
 
 jobs:
-  opt-in-postgres:
-    name: Explicit disposable PostgreSQL (18 required cases)
-    if: github.ref == 'refs/heads/qualification/pr1055-format-476d077a'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    services:
-      postgres:
-        image: postgres:17.10@sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317
-        env:
-          POSTGRES_USER: fixture_owner
-          POSTGRES_DB: rr_gateway_test_c2c_pr1055
-          POSTGRES_HOST_AUTH_METHOD: trust
-        ports:
-          - 127.0.0.1:5432:5432
-        options: >-
-          --health-cmd "pg_isready -U fixture_owner -d rr_gateway_test_c2c_pr1055"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      DATABASE_URL: postgresql://fixture_owner@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
-      TEST_DATABASE_URL: postgresql://fixture_owner@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
-      REVIEW_ROUTER_TEST_DATABASE_URL: postgresql://fixture_owner@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
-      RR_C2C_PG_TEST_URL: postgresql://fixture_owner@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          ref: b0eda642efa8ab19cd713fe7c1408475b36b8471
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: "26.11.1"
-      - run: npm install --global --ignore-scripts --no-audit --no-fund pnpm@11.28.7
-      - run: node scripts/install-private-dependencies.mjs --frozen-lockfile
-      - name: Generate actual Prisma client
-        env:
-          REVIEW_ROUTER_REQUIRE_OFFLINE_PRISMA: "1"
-        run: node scripts/generate-prisma-offline.mjs
-      - name: Migrate only the disposable fixture
-        run: |
-          test "$(git rev-parse HEAD)" = b0eda642efa8ab19cd713fe7c1408475b36b8471
-          pnpm --filter @reviewrouter/platform-db db:migrate:deploy
-          pnpm --filter @reviewrouter/platform-db db:migrate:status
-      - name: Execute five account suites on the migrated account fixture
-        env:
-          RR_C2C_MIGRATED_DISPOSABLE_DATABASE: "1"
-          RR_H_PERSONAL_SHARING_QUERIES_PG_TEST: "1"
-          RR_H_MODEL_ACCOUNT_OPTIONS_PG_TEST: "1"
-          RR_H_CONFIG_WRITE_AUTHORITY_PG_TEST: "0"
-          RR_REVIEW_CONFIG_GATEWAY_PG_TEST: "0"
-        shell: bash
-        run: |
-          mkdir -p "$RUNNER_TEMP/pr1055-postgres"
-          git rev-parse HEAD > "$RUNNER_TEMP/pr1055-postgres/head.txt"
-          pnpm exec vitest run \
-            'apps/web/src/features/account-gateway/adapters/server/accounts-overview.lifecycle.postgres.test.ts' \
-            'apps/web/src/features/account-gateway/adapters/server/personal-account-sharing-queries.postgres.test.ts' \
-            'apps/web/src/features/account-gateway/features/limits/adapters/server/account-limits.postgres.test.ts' \
-            'apps/web/src/features/account-metadata/adapters/server/account-metadata.postgres.test.ts' \
-            'apps/web/src/features/account-gateway/adapters/server/gateway-model-account-options.postgres.test.ts' \
-            --maxWorkers=1 --no-file-parallelism --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/pr1055-postgres/account.json"
-      - name: Create and migrate an isolated H PostgreSQL cluster
-        env:
-          AUTHORITY_DATABASE_URL: postgresql://fixture_owner@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = b0eda642efa8ab19cd713fe7c1408475b36b8471
-          container="rr-pr1055-authority-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          cleanup() {
-            docker rm --force "$container" >/dev/null 2>&1 || true
-          }
-          trap cleanup EXIT
-          docker run --detach --rm --name "$container" \
-            --publish 127.0.0.1:5433:5432 \
-            --env POSTGRES_USER=fixture_owner \
-            --env POSTGRES_DB=rr_gateway_test_c2c_pr1055_authority \
-            --env POSTGRES_HOST_AUTH_METHOD=trust \
-            postgres:17.10@sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317
-          ready=false
-          for ((attempt=0; attempt<60; attempt++)); do
-            if docker exec "$container" pg_isready -U fixture_owner -d rr_gateway_test_c2c_pr1055_authority >/dev/null 2>&1; then
-              ready=true
-              break
-            fi
-            sleep 1
-          done
-          test "$ready" = true
-          DATABASE_URL="$AUTHORITY_DATABASE_URL" \
-            TEST_DATABASE_URL="$AUTHORITY_DATABASE_URL" \
-            REVIEW_ROUTER_TEST_DATABASE_URL="$AUTHORITY_DATABASE_URL" \
-            RR_C2C_PG_TEST_URL="$AUTHORITY_DATABASE_URL" \
-            pnpm --filter @reviewrouter/platform-db db:migrate:deploy
-          DATABASE_URL="$AUTHORITY_DATABASE_URL" \
-            TEST_DATABASE_URL="$AUTHORITY_DATABASE_URL" \
-            REVIEW_ROUTER_TEST_DATABASE_URL="$AUTHORITY_DATABASE_URL" \
-            RR_C2C_PG_TEST_URL="$AUTHORITY_DATABASE_URL" \
-            pnpm --filter @reviewrouter/platform-db db:migrate:status
-      - name: Execute only the H authority case on its own migrated database
-        env:
-          DATABASE_URL: postgresql://fixture_owner@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
-          TEST_DATABASE_URL: postgresql://fixture_owner@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
-          REVIEW_ROUTER_TEST_DATABASE_URL: postgresql://fixture_owner@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
-          RR_C2C_PG_TEST_URL: postgresql://fixture_owner@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
-          RR_C2C_MIGRATED_DISPOSABLE_DATABASE: "1"
-          RR_H_CONFIG_WRITE_AUTHORITY_PG_TEST: "1"
-          RR_REVIEW_CONFIG_GATEWAY_PG_TEST: "0"
-        shell: bash
-        run: |
-          pnpm exec vitest run 'packages/features/review-config/src/tests/gateway-configuration.postgres.test.ts' \
-            -t 'denies support-only actors for H, preserves org writes, and holds the live admin through commit' \
-            --maxWorkers=1 --no-file-parallelism --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/pr1055-postgres/authority.json"
-      - name: Verify the combined 18-case JSON receipts
-        shell: bash
-        run: |
-          node --input-type=module - "$RUNNER_TEMP/pr1055-postgres" <<'JS'
-          import assert from "node:assert/strict";
-          import { readFileSync } from "node:fs";
-          const root = process.argv[2];
-          const load = (name) => JSON.parse(readFileSync(`${root}/${name}.json`, "utf8"));
-          const account = load("account");
-          const required = [["apps/web/src/features/account-gateway/adapters/server/accounts-overview.lifecycle.postgres.test.ts",2],["apps/web/src/features/account-gateway/adapters/server/personal-account-sharing-queries.postgres.test.ts",1],["apps/web/src/features/account-gateway/features/limits/adapters/server/account-limits.postgres.test.ts",1],["apps/web/src/features/account-metadata/adapters/server/account-metadata.postgres.test.ts",12],["apps/web/src/features/account-gateway/adapters/server/gateway-model-account-options.postgres.test.ts",1]];
-          const matchPath = (name, path) => name === path || name.replaceAll("\\", "/").endsWith(`/${path}`);
-          assert.equal(account.success, true);
-          assert.equal(account.numTotalTests, 17);
-          assert.equal(account.numPassedTests, 17);
-          assert.equal(account.numFailedTests, 0);
-          assert.equal(account.numPendingTests, 0);
-          assert.equal(account.numTodoTests, 0);
-          assert.equal(account.testResults.length, required.length);
-          for (const [path, count] of required) {
-            const suites = account.testResults.filter((s) => matchPath(s.name, path));
-            assert.equal(suites.length, 1, path);
-            assert.equal(suites[0].status, "passed", path);
-            assert.equal(suites[0].assertionResults.length, count, path);
-            assert(suites[0].assertionResults.every((t) => t.status === "passed"), path);
-          }
-          const authority = load("authority");
-          assert.equal(authority.success, true);
-          assert.equal(authority.numPassedTests, 1);
-          assert.equal(authority.numFailedTests, 0);
-          assert.equal(authority.numTodoTests, 0);
-          assert.equal(authority.testResults.length, 1);
-          assert(matchPath(authority.testResults[0].name, "packages/features/review-config/src/tests/gateway-configuration.postgres.test.ts"));
-          const executed = authority.testResults[0].assertionResults.filter((t) => t.status === "passed");
-          assert.equal(executed.length, 1);
-          assert.equal(executed[0].title, "denies support-only actors for H, preserves org writes, and holds the live admin through commit");
-          const unselected = authority.testResults[0].assertionResults.filter((t) => t.status !== "passed");
-          assert.equal(unselected.length, 1);
-          assert(["pending", "skipped"].includes(unselected[0].status));
-          assert.equal(unselected[0].title, "backfills legacy rows and enforces safe scoped versioned selections");
-          console.log(JSON.stringify({accountExecuted: 17, authorityExecuted: 1, passed: 18, failed: 0, unselectedSeparateC2b: 1}));
-          JS
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: pr1055-disposable-pg-b0eda642
-          path: ${{ runner.temp }}/pr1055-postgres
-          if-no-files-found: warn
-          retention-days: 3
-
+  # The PR's required Quality Gates now include the isolated 18-case PostgreSQL job.
   bundle:
     name: Production client bundle (${{ matrix.label }})
     if: github.ref == 'refs/heads/qualification/pr1055-format-476d077a'
@@ -240,9 +80,9 @@ jobs:
       matrix:
         include:
           - label: candidate
-            revision: b0eda642efa8ab19cd713fe7c1408475b36b8471
+            revision: 107dc53cb94ea2d2d3dfbaa704cfbcade460cbb3
           - label: main
-            revision: 2624f566c2881612c6bbc5c58d9134c256611bf9
+            revision: 13f97075a69b2ee392d0cb00eb5183d82f027023
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -286,14 +126,22 @@ jobs:
           retention-days: 3
 
   dry-dead-code:
-    name: DRY and dead-code diagnostic (review findings)
+    name: DRY and dead-code diagnostic (${{ matrix.label }})
     if: github.ref == 'refs/heads/qualification/pr1055-format-476d077a'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: candidate
+            revision: 107dc53cb94ea2d2d3dfbaa704cfbcade460cbb3
+          - label: main
+            revision: 13f97075a69b2ee392d0cb00eb5183d82f027023
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: b0eda642efa8ab19cd713fe7c1408475b36b8471
+          ref: ${{ matrix.revision }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -303,7 +151,7 @@ jobs:
       - name: Capture duplicate and unused-symbol candidates without editing source
         shell: bash
         run: |
-          test "$(git rev-parse HEAD)" = b0eda642efa8ab19cd713fe7c1408475b36b8471
+          test "$(git rev-parse HEAD)" = "${{ matrix.revision }}"
           mkdir -p "$RUNNER_TEMP/pr1055-dry"
           git rev-parse HEAD > "$RUNNER_TEMP/pr1055-dry/head.txt"
           pnpm dlx jscpd@5.4.3 apps/web/app apps/web/src --min-lines 15 --min-tokens 50 --reporters json --output "$RUNNER_TEMP/pr1055-dry"
@@ -328,7 +176,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: pr1055-dry-dead-code-b0eda642
+          name: pr1055-dry-dead-code-${{ matrix.label }}
           path: ${{ runner.temp }}/pr1055-dry
           if-no-files-found: warn
           retention-days: 3
