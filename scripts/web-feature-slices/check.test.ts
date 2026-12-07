@@ -29,6 +29,8 @@ const validTree: Readonly<Record<string, string>> = {
     'import type { ReactNode } from "react";\nimport { AlphaBadge } from "@/features/alpha/ui";\nexport default function Layout({ children }: { children: ReactNode }) {\n  return <body><AlphaBadge />{children}</body>;\n}\n',
   "app/page.tsx":
     'import { HomeScreen } from "@/composition/home/home-screen";\nexport default function Page() {\n  return <HomeScreen />;\n}\n',
+  "app/api/rename/route.ts":
+    'import { renameAlpha } from "@/features/alpha/adapters/actions/alpha-actions";\nexport async function POST(): Promise<Response> {\n  return Response.json(await renameAlpha());\n}\n',
   "app/page.test.tsx":
     'import Page from "./page";\nimport { formatAlpha } from "@/features/alpha/application/format-alpha";\nexport const subjects = [Page, formatAlpha];\n',
   "app/globals.css": "",
@@ -298,6 +300,24 @@ describe("web feature-slice checker", () => {
       ["app-non-next-file"],
     ],
     [
+      "app route -> feature implementation",
+      {
+        "app/api/bad/route.ts":
+          'import { formatAlpha } from "@/features/alpha/application/format-alpha";\nexport async function GET() { return Response.json(formatAlpha("a")); }\n',
+      },
+      ["app-import-boundary"],
+    ],
+    [
+      "app route -> action helper without a server-action directive",
+      {
+        "src/features/alpha/adapters/actions/alpha-helper.ts":
+          'export async function alphaHelper() { return "a"; }\n',
+        "app/api/bad/route.ts":
+          'import { alphaHelper } from "@/features/alpha/adapters/actions/alpha-helper";\nexport async function GET() { return Response.json(await alphaHelper()); }\n',
+      },
+      ["app-import-boundary"],
+    ],
+    [
       "legacy root and feature imports of app code",
       {
         "src/server/legacy.ts": "export const legacy = 1;\n",
@@ -342,6 +362,27 @@ describe("web feature-slice checker", () => {
     const report = run(fixture({ files }), "strict");
     expect(report.ok).toBe(false);
     expect(rulesOf(report)).toEqual(expected);
+  });
+
+  it("keeps server-action modules in adapters/actions even in transition mode", () => {
+    const report = run(
+      fixture({
+        files: {
+          "src/features/alpha/adapters/actions/alpha-actions.ts": null,
+          "src/features/alpha/application/alpha-actions.ts":
+            '"use server";\nexport async function renameAlpha(): Promise<string> { return "a"; }\n',
+          "src/features/alpha/interface/components/alpha-badge.tsx":
+            '"use client";\nimport { formatAlpha } from "../../application/format-alpha";\nimport { renameAlpha } from "../../application/alpha-actions";\nexport function AlphaBadge() { return <button onClick={() => void renameAlpha()}>{formatAlpha("a")}</button>; }\n',
+          "app/api/rename/route.ts":
+            'import { renameAlpha } from "@/features/alpha/application/alpha-actions";\nexport async function POST(): Promise<Response> { return Response.json(await renameAlpha()); }\n',
+        },
+      }),
+      "transition",
+    );
+    expect(report.ok).toBe(false);
+    expect(report.invariants.map((item) => item.rule)).toContain(
+      "use-server-location",
+    );
   });
 
   it("keeps ordinary action helpers private to their feature", () => {
