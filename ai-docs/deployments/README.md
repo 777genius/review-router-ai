@@ -54,6 +54,9 @@ Open candidates are not included in that main snapshot:
 
 ## Task records and retained checkpoints
 
+[Paired Action 247 rollout](2026-12-07-paired-action-247.md) tracks the next
+coordinated release; staging and production are pending.
+
 [Landing provider inventory](2026-12-06-landing-provider-inventory.md) tracks the
 landing-page provider list update. Staging and production are pending.
 
