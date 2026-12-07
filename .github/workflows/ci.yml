@@ -123,7 +123,7 @@ jobs:
         env:
           POSTGRES_USER: fixture_owner
           POSTGRES_DB: rr_gateway_test_c2c_pr1055
-          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_PASSWORD: synthetic-fixture-password
         ports:
           - 127.0.0.1:5432:5432
         options: >-
@@ -136,7 +136,7 @@ jobs:
         env:
           POSTGRES_USER: fixture_owner
           POSTGRES_DB: rr_gateway_test_c2c_pr1055_authority
-          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_PASSWORD: synthetic-fixture-password
         ports:
           - 127.0.0.1:5433:5432
         options: >-
@@ -145,10 +145,10 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://fixture_owner@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
-      TEST_DATABASE_URL: postgresql://fixture_owner@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
-      REVIEW_ROUTER_TEST_DATABASE_URL: postgresql://fixture_owner@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
-      RR_C2C_PG_TEST_URL: postgresql://fixture_owner@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
+      DATABASE_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
+      TEST_DATABASE_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
+      REVIEW_ROUTER_TEST_DATABASE_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
+      RR_C2C_PG_TEST_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -168,7 +168,7 @@ jobs:
           pnpm --filter @reviewrouter/platform-db db:migrate:status
       - name: Migrate independent H authority fixture
         env:
-          DATABASE_URL: postgresql://fixture_owner@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
+          DATABASE_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
         run: |
           pnpm --filter @reviewrouter/platform-db db:migrate:deploy
           pnpm --filter @reviewrouter/platform-db db:migrate:status
@@ -192,10 +192,10 @@ jobs:
             --maxWorkers=1 --no-file-parallelism --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/web-postgres-contracts/account.json"
       - name: Execute H authority case on isolated cluster
         env:
-          DATABASE_URL: postgresql://fixture_owner@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
-          TEST_DATABASE_URL: postgresql://fixture_owner@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
-          REVIEW_ROUTER_TEST_DATABASE_URL: postgresql://fixture_owner@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
-          RR_C2C_PG_TEST_URL: postgresql://fixture_owner@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
+          DATABASE_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
+          TEST_DATABASE_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
+          REVIEW_ROUTER_TEST_DATABASE_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
+          RR_C2C_PG_TEST_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
           RR_C2C_MIGRATED_DISPOSABLE_DATABASE: "1"
           RR_H_CONFIG_WRITE_AUTHORITY_PG_TEST: "1"
           RR_REVIEW_CONFIG_GATEWAY_PG_TEST: "0"
@@ -246,7 +246,7 @@ jobs:
           assert.equal(unselected[0].title, "backfills legacy rows and enforces safe scoped versioned selections");
           console.log(JSON.stringify({accountExecuted: 17, authorityExecuted: 1, passed: 18, failed: 0, unselectedSeparateC2b: 1}));
           JS
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: web-postgres-contracts-${{ github.run_id }}-${{ github.run_attempt }}
@@ -1611,7 +1611,7 @@ jobs:
 
       - name: Upload hosted certification evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: hosted-security-certification-${{ github.sha }}
           path: ${{ runner.temp }}/hosted-certification/hosted-certification-evidence.json
