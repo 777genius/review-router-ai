@@ -384,7 +384,13 @@ describe("ProviderSetupDialog", () => {
     });
     const client = new QueryClient();
     const invalidate = vi.spyOn(client, "invalidateQueries");
-    renderDialog({ kind: "workspace" }, { mode: "add" }, undefined, undefined, client);
+    renderDialog(
+      { kind: "workspace" },
+      { mode: "add" },
+      undefined,
+      undefined,
+      client,
+    );
     await chooseSelect("Provider", "OpenRouter");
     fireEvent.click(screen.getByRole("radio", { name: "GitHub Secrets" }));
     fireEvent.click(screen.getByRole("button", { name: "Add provider" }));
