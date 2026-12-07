@@ -443,6 +443,22 @@ function edgeRules(context: Context): WebDiagnostic[] {
             `a surface re-exports its own feature or the same surface of a direct sub-feature, not ${edge.to}`,
           );
       }
+    } else if (from.scope === "app") {
+      const featureSurface =
+        to.scope === "feature" &&
+        (to.area === "surface" ||
+          (to.area === "adapters" &&
+            to.adapterKind === "actions" &&
+            target?.directive === "use server"));
+      const composition = to.scope === "composition";
+      const publicAsset =
+        to.scope === "excluded" &&
+        isWithin(edge.to, context.profile.module.root + "/public");
+      if (!featureSurface && !composition && !publicAsset)
+        report(
+          "app-import-boundary",
+          "a Next.js route may import only feature surfaces, server actions, composition or public assets: " + edge.to,
+        );
     } else if (from.scope === "platform") {
       if (moduleLevel || to.scope === "feature")
         report(
