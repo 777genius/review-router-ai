@@ -305,7 +305,7 @@ def initialize():
     ORIGIN_BRANCH = os.environ.get("RR_EXPORT_RUN_BRANCH", "")
     need(bool(ORIGIN_BRANCH) and len(ORIGIN_BRANCH) <= 256, "origin-branch")
     ORIGIN_EVENT = os.environ.get("GITHUB_EVENT_NAME", "")
-    need(ORIGIN_EVENT in {"pull_request", "push", "workflow_call"}, "origin-event")
+    need(ORIGIN_EVENT in {"pull_request", "push", "workflow_call", "workflow_dispatch"}, "origin-event")
     OWNER_OUTCOME = os.environ.get("RR_EXPORT_OWNER_OUTCOME", "")
     need(OWNER_OUTCOME in {"success", "failure"}, "owner-outcome")
     JOB_OUTCOME = os.environ.get("RR_EXPORT_JOB_OUTCOME", "")
@@ -314,6 +314,10 @@ def initialize():
     ARCHIVE_SHA256 = os.environ.get("RR_EXPORT_ARTIFACT_DIGEST", "").removeprefix("sha256:")
     need(re.fullmatch(r"[0-9a-f]{64}", ARCHIVE_SHA256), "artifact-output-digest")
     SOURCE_REVISION = exact_sha("RR_EXPORT_SOURCE_REVISION", 40)
+    if ORIGIN_EVENT == "workflow_dispatch":
+        need(REPOSITORY == "777genius/review-router-ai"
+             and ORIGIN_BRANCH == "main" and os.environ.get("GITHUB_REF") == "refs/heads/main"
+             and SOURCE_REVISION == ORIGIN_HEAD == ORIGIN_COMMIT, "manual-main-source-binding")
     ARTIFACT_NAME = "rr-identity-actual-host-" + SOURCE_REVISION + "-" + str(ORIGIN_ATTEMPT)
     ORIGIN_JOB = 0
     ARCHIVE_BYTES = 0
