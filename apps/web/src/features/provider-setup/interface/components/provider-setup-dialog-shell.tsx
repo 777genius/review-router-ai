@@ -481,7 +481,10 @@ function ProviderSetupDialogBody({
                   onConnectingChange={handleConnecting}
                   initialIntent={initialIntent}
                   onSaved={async (outcome) => {
-                    await completion.complete();
+                    await completion.complete({
+                      refreshDashboard:
+                        outcome.kind !== "workspace" || outcome.madeDefault,
+                    });
                     onSaved?.();
                     if (outcome.kind === "workspace") {
                       setSavedWorkspaceDefault(outcome.madeDefault);
