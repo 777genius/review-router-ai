@@ -80,7 +80,7 @@ jobs:
       matrix:
         include:
           - label: candidate
-            revision: 107dc53cb94ea2d2d3dfbaa704cfbcade460cbb3
+            revision: 1c6defcab6496c280b817dba3f7b4a8b2070e26f
           - label: main
             revision: 13f97075a69b2ee392d0cb00eb5183d82f027023
     steps:
@@ -135,7 +135,7 @@ jobs:
       matrix:
         include:
           - label: candidate
-            revision: 107dc53cb94ea2d2d3dfbaa704cfbcade460cbb3
+            revision: 1c6defcab6496c280b817dba3f7b4a8b2070e26f
           - label: main
             revision: 13f97075a69b2ee392d0cb00eb5183d82f027023
     steps:
