@@ -4,6 +4,7 @@
 name: Identity R0 compatibility E2E
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - .github/workflows/identity-r0-e2e.yml
