@@ -6,7 +6,10 @@
 - Affected service: API; development architecture/fixture checks.
 - Implementation PR: [#1003](https://github.com/777genius/review-router-ai/pull/1003),
   follow-up to [#977](https://github.com/777genius/review-router-ai/pull/977).
-- Implementation reference: core checkpoint
+- Merged on 2026-11-26 at 01:45:33 UTC as
+  `521b8956b8d415bc66c292a5216c658289ff14b9`, from final reviewed head
+  `e537d8a69edb0f27b80add56945511c727d0586a`.
+- Historical implementation references: core checkpoint
   `ce0d75ff32e6f7a7f28ccb7ab23d48eade791081`, based on
   `919a5add21a40d9adee064bf23b2e4217bd7e040`; current-base integration
   `bfbece593a64232d934115755a5fc42de72ab56b` incorporates
@@ -14,7 +17,7 @@
   later documentation-only integration `61ec1cb6` incorporates main `1912bb61`.
   The final correction and its source hashes are tracked by the PR/evidence.
 - Dependencies: none beyond the normal qualified application release.
-- Last updated: `2026-11-25`.
+- Last updated: `2026-12-07`.
 
 This bounded follow-up to #977 repairs exact observation retry handling and
 deadline checks during adoption/finalization, including exact error mapping and
@@ -91,18 +94,36 @@ qualification, historical E2E/process failures, the later two consecutive
 18-case E2E passes, and a separately bound qualification of the additional
 clock/error-mapping corrections. The expanded API/domain suite passes 158/158.
 The real PostgreSQL suite passes 56/56 again, and the bounded worker-drain helper
-passes seven focused tests. Current full E2E and native compiler interruptions
-are preserved as failed attempts; their exact-head CI gates remain required.
+passes seven focused tests. At that earlier checkpoint, full E2E and native
+compiler interruptions remained failed attempts requiring their own exact-head
+CI; those failures are preserved.
 Subsequent full CI and related workflows passed at `97be9156`, including the
 complete native compiler, real PostgreSQL execution 56/56 and source E2E 18/18.
 A single ordinary Quality retry passed after the preserved exit-137 interruption.
 The documentation-only `61ec1cb6` integration retained all those source inputs.
 A later exact-head review required the precise database-expiry result and stronger
-deadline assertions. That correction has new source bindings; previous passes do
-not qualify it. Its original-scope CI is required before merge.
-The exact-head required CI, merge readback and main checks are tracked on
-[PR #1003](https://github.com/777genius/review-router-ai/pull/1003). These are source
-qualification records, not staging or production deployment evidence.
+deadline assertions. That correction introduced new source bindings, so previous
+passes did not qualify it. Its original-scope CI was a separate pre-merge gate;
+the completed final-source qualification is retained on
+[PR #1003](https://github.com/777genius/review-router-ai/pull/1003).
+
+### Completed original-source checkpoint
+
+The resulting-main [CI 45737906278](https://github.com/777genius/review-router-ai/actions/runs/45737906278)
+completed successfully on 2026-11-26 at 04:18:23 UTC, attempt 1, on exact
+`521b8956b8d415bc66c292a5216c658289ff14b9`: all 15 jobs succeeded.
+The PR retains the reviewed-head, main and automatic artifact-chain evidence
+with its original source identities and limits. The selected shipping revision
+still requires its own applicable release checks.
+
+The later [production installation record](https://github.com/777genius/review-router-ai/blob/28708e2871a3e04a9dcfdcf0f3a12ace87df3b8d/ai-docs/deployments/2026-11-22-relay-completed-close-recovery.md#production-installation--2026-11-26)
+documents the coordinated `f20a75edbc7eff11be4f2423fb2e723f6e484223`
+installation. Reconcile that historical cohort and the current fleet before
+another authorized API rollout. This task's environment table retains the
+absence of recorded task-specific verification; it does not assert that the
+implementation is absent from production or that another rollout is always
+needed. Source qualification and artifact publication remain distinct from
+environment acceptance.
 
 ## Related links
 
