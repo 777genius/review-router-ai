@@ -305,7 +305,7 @@ describe("web feature-slice checker", () => {
         "app/api/bad/route.ts":
           'import { formatAlpha } from "@/features/alpha/application/format-alpha";\nexport async function GET() { return Response.json(formatAlpha("a")); }\n',
       },
-      ["app-import-boundary"],
+      ["app-import-boundary", "fms/deep-import"],
     ],
     [
       "app route -> action helper without a server-action directive",
@@ -315,7 +315,7 @@ describe("web feature-slice checker", () => {
         "app/api/bad/route.ts":
           'import { alphaHelper } from "@/features/alpha/adapters/actions/alpha-helper";\nexport async function GET() { return Response.json(await alphaHelper()); }\n',
       },
-      ["app-import-boundary"],
+      ["app-import-boundary", "fms/deep-import"],
     ],
     [
       "legacy root and feature imports of app code",

@@ -59,10 +59,7 @@ async function workspaceProviderCount(page: Page) {
   return 0;
 }
 
-async function expectWorkspaceProviderCount(
-  page: Page,
-  expected: number,
-) {
+async function expectWorkspaceProviderCount(page: Page, expected: number) {
   const label = expected === 1 ? "1 provider" : `${expected} providers`;
   await expect(
     page
