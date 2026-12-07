@@ -57,8 +57,8 @@ Candidates that were open in the inspected main snapshot:
 
 ## Task records and retained checkpoints
 
-The open-candidate statuses below were checked on 2026-12-07 at 18:07 UTC
-against main `3044693a5d2b7cae7a886e806db69afc95e976cc`.
+The implementation statuses below were checked on 2026-12-07 at 19:56 UTC
+against main `4ce28a6103680507b1ff99993a4de136ad809f38`.
 
 [Progress budget clock precision candidate #1072](https://github.com/777genius/review-router-ai/pull/1072)
 remains open at `f48d5574d3cfec6da37854967d4ba88aa6378710`. Its
@@ -69,16 +69,28 @@ the current candidate is not fully qualified. Staging and production remain
 pending.
 
 [Usage SQL qualification #1076](https://github.com/777genius/review-router-ai/pull/1076)
-and [#1077](https://github.com/777genius/review-router-ai/pull/1077) remain open
-with overlapping changes to the qualification helper. They are test-only
-follow-ups, with separate source qualification; neither is recorded as merged
-here. [CI on main `3044693a`](https://github.com/777genius/review-router-ai/actions/runs/47856571555)
+merged on 2026-12-07 at 19:37:11 UTC as
+[`4ce28a61`](https://github.com/777genius/review-router-ai/commit/4ce28a6103680507b1ff99993a4de136ad809f38).
+It aligns scoped EXPLAIN replay with the report's existing 15,000 ms transaction
+budget. Its resulting-main [CI](https://github.com/777genius/review-router-ai/actions/runs/47901937743)
+and [P115 qualification](https://github.com/777genius/review-router-ai/actions/runs/47901937820)
+were pending at this checkpoint.
+
+[Usage policy-capture follow-up #1077](https://github.com/777genius/review-router-ai/pull/1077)
+remains open at `b6c40ae09652ae93e64bf6433ef948be8cf036e2`. It retains the actual
+reader transaction options and six regression cases. The overlap with merged
+#1076 is reconciled in that source; its
+[ordinary CI](https://github.com/777genius/review-router-ai/actions/runs/47905032097)
+remains pending. Both Usage changes affect test qualification only and require
+no separate application deployment.
+
+The earlier [CI on main `3044693a`](https://github.com/777genius/review-router-ai/actions/runs/47856571555)
 failed in attempt 1 during Usage SQL qualification. An externally started
 [attempt 2](https://github.com/777genius/review-router-ai/actions/runs/47856571555/attempts/2)
 completed SUCCESS on 2026-12-07 at 17:48:25 UTC on the same source:
 13 successful physical attempt-1 jobs were retained, with fresh Quality and
 Quality Gates jobs in attempt 2. The original failed attempt remains evidence;
-the retry does not merge or qualify either proposed helper correction.
+the retry does not qualify either later helper correction.
 
 [Paired Action 247 rollout](2026-12-07-paired-action-247.md) records the merged
 CI pairing and published public Action. Exact-source paired qualification and
@@ -91,7 +103,7 @@ screenshots and the remaining dark-theme logo follow-up. Staging and production
 are pending.
 
 [PR Monitor candidate #1036](https://github.com/777genius/review-router-ai/pull/1036)
-remains open. Its [deployment record](https://github.com/777genius/review-router-ai/blob/7ded24cd9c833b31fa1485bbc696f9a9fe8711c2/ai-docs/deployments/2026-11-28-pr-monitor-realtime.md)
+remains open. Its [deployment record](https://github.com/777genius/review-router-ai/blob/73d6c826d591e39de47b1f188882a735bf62acfa/ai-docs/deployments/2026-11-28-pr-monitor-realtime.md)
 is available in the PR and is not yet present on `main`. It records the upstream
 prerequisites, migration `000172`, verification and rollback. API/Web rollout
 remains pending.
