@@ -1937,6 +1937,12 @@
       "kind": "module",
       "target": "src/features/codex-oauth-rotating/adapters/inbound-http/cli-setup-command-route.ts"
     },
+    "src/features/codex-oauth-rotating/adapters/inbound-http/cli-route-auth.ts": {
+      "feature": "codex-oauth-rotating",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/codex-oauth-rotating/adapters/inbound-http/cli-route-auth.ts"
+    },
     "src/features/codex-oauth-rotating/adapters/inbound-http/cli-setup-recovery-route.ts": {
       "feature": "codex-oauth-rotating",
       "sub": null,

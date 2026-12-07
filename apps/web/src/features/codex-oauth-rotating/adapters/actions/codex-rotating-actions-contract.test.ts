@@ -229,7 +229,7 @@ describe("dashboard rotating namespace activation contract", () => {
         name: "CLI activation",
         source: cli,
         start: "export async function handleCliWorkflowActivatePost",
-        end: "function readBearerToken",
+        end: "\n}",
         markers: [
           "writerSchemaPolicy: createCodexRotatingWriterSchemaPolicy()",
           "activateConfirmedCodexNamespaceAfterWorkflowMerge",

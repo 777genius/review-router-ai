@@ -14,6 +14,7 @@ import {
 import { createDashboardRateLimitPolicy } from "../../../dashboard-mutations/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { resolveWorkflowPublicApiUrl } from "../../../workflow-provisioning/server";
+import { readGitHubCliBearerToken } from "./cli-route-auth";
 
 const requestSchema = z
   .object({
@@ -28,7 +29,7 @@ export async function handleCliWorkflowActivatePost(
   request: Request,
 ): Promise<NextResponse> {
   try {
-    const accessToken = readBearerToken(request);
+    const accessToken = readGitHubCliBearerToken(request);
     const body = requestSchema.parse(
       await readBoundedRequestJson(request, 32_768),
     );
@@ -116,16 +117,6 @@ export async function handleCliWorkflowActivatePost(
       },
     );
   }
-}
-
-function readBearerToken(request: Request): string {
-  const authorization = request.headers.get("authorization") ?? "";
-  const match = authorization.match(/^Bearer\s+(\S+)$/i);
-  const token = match?.[1];
-  if (!token || token.length < 16 || token.length > 4096) {
-    throw new Error("github_cli_token_required");
-  }
-  return token;
 }
 
 function safeErrorCode(error: unknown): string {

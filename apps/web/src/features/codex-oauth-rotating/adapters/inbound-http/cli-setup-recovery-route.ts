@@ -11,6 +11,7 @@ import {
 import { authorizeGitHubCliRepository } from "../../../workspace-access/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { recoverAndIssueCodexRotatingSetup } from "../server/codex-rotating-setup-recovery";
+import { readGitHubCliBearerToken } from "./cli-route-auth";
 
 const requestSchema = z
   .object({
@@ -28,7 +29,7 @@ export async function handleCliSetupRecoveryPost(
   request: Request,
 ): Promise<NextResponse> {
   try {
-    const accessToken = readBearerToken(request);
+    const accessToken = readGitHubCliBearerToken(request);
     const rawBody: unknown = await readBoundedRequestJson(request, 32_768);
     const parsed = requestSchema.safeParse(rawBody);
     if (!parsed.success) {
@@ -112,13 +113,3 @@ export async function handleCliSetupRecoveryPost(
   }
 }
 
-function readBearerToken(request: Request): string {
-  const match = (request.headers.get("authorization") ?? "").match(
-    /^Bearer\s+(\S+)$/i,
-  );
-  const token = match?.[1];
-  if (!token || token.length < 16 || token.length > 4096) {
-    throw new Error("github_cli_token_required");
-  }
-  return token;
-}
