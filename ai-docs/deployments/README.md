@@ -41,24 +41,30 @@ versions, installation and feature acceptance remain owned by each task record.
 | Relay/recovery Stage A                       | [#1056](https://github.com/777genius/review-router-ai/pull/1056) `83a5f96f`                                                                                                                                                                                                                                                                                                                                | [Relay record](2026-12-03-review-relay-scalability.md): API/worker/Web, finite laboratory acceptance with retained incomplete bursts; staging/production unverified.                                                                                                                                                                     |
 | Documentation and investigation              | [#1037](https://github.com/777genius/review-router-ai/pull/1037), [#1043](https://github.com/777genius/review-router-ai/pull/1043), [#1049](https://github.com/777genius/review-router-ai/pull/1049), [#1050](https://github.com/777genius/review-router-ai/pull/1050), [#1053](https://github.com/777genius/review-router-ai/pull/1053), [#1060](https://github.com/777genius/review-router-ai/pull/1060) | No separate runtime deployment. Historical rollout receipts and investigation proposals do not implement an additional runtime fix.                                                                                                                                                                                                      |
 
-Open candidates are not included in that main snapshot:
+Candidates that were open in the inspected main snapshot:
 
 - [Web feature slices #1055](https://github.com/777genius/review-router-ai/pull/1055)
   now has its [deployment handoff](2026-12-03-web-feature-slices.md). Source
   qualification and the owning merge approval remain required; main2361 evidence
   does not qualify the open refactor.
 - [Identity production composition #1059](https://github.com/777genius/review-router-ai/pull/1059)
-  updates the existing [adoption record](2026-12-04-shared-identity-adoption.md)
-  on its branch. It remains unmerged here; do not treat its proposed composition
-  as the currently selected production profile.
+  was open in that snapshot and subsequently merged on 2026-12-06 at
+  21:09:21 UTC as `2624f566c2881612c6bbc5c58d9134c256611bf9`.
+  Its [adoption record](2026-12-04-shared-identity-adoption.md) tracks
+  the R6 composition and its separate source qualification and rollout gates.
+  Checked-in Web/worker deployment selections remain native; staging and
+  production activation remain pending.
 
 ## Task records and retained checkpoints
 
-[Paired Action 247 rollout](2026-12-07-paired-action-247.md) tracks the next
-coordinated release; staging and production are pending.
+[Paired Action 247 rollout](2026-12-07-paired-action-247.md) records the merged
+CI pairing and published public Action. Exact-source paired qualification and
+staging/production rollout remain separate; both environments are pending.
 
 [Landing provider inventory](2026-12-06-landing-provider-inventory.md) tracks the
-landing-page provider list update. Staging and production are pending.
+merged provider list and its browser-test correction. The record includes the
+isolated Next checks, six reviewed screenshots and the remaining dark-theme logo
+follow-up. Staging and production are pending.
 
 [Shared review relay capacity qualification](2026-12-03-review-relay-scalability.md)
 tracks merged [PR #1056](https://github.com/777genius/review-router-ai/pull/1056)
@@ -85,8 +91,10 @@ tracks merged [PR #1057](https://github.com/777genius/review-router-ai/pull/1057
 Additive migration `000174`, compatible native rollback, and the existing
 local User/workspace/SCM ownership safeguards remain in place.
 The supported `@agent-teams/identity-contracts@0.1.0` is published.
-PR #1059 tracks the R6 production-composition candidate and auth-owned
-Identity transport adapters; its exact-head consumer E2E remains separate.
+PR #1059 merged the R6 production composition and auth-owned Identity transport
+adapters as `2624f566c2881612c6bbc5c58d9134c256611bf9`. The selected shipping
+revision retains its own consumer qualification. The adoption record also keeps
+the light-theme secondary-label/link observation in staging UI verification.
 Derived conflict-runtime source sync from private `ee68af14` published
 public Action commit `63e25143`, whose push CI passed.
 Live client acceptance, staging and production remain pending; the selected
@@ -109,23 +117,30 @@ confirmed expired-capability close refusal, Gateway fix and safe drain of all
 exception causes remain unattributed; final review publication E2E is pending.
 
 PR #977 follow-up: [observation retry, absolute deadlines and replay permit issuance](2026-11-25-pr977-observation-recovery.md)
-are in [PR #1003](https://github.com/777genius/review-router-ai/pull/1003) under
-qualification, including precise database-time publication expiry; ordinary API
-rollout pending, with no migration or configuration change.
+merged through [PR #1003](https://github.com/777genius/review-router-ai/pull/1003)
+as `521b8956b8d415bc66c292a5216c658289ff14b9`. Its original resulting-main CI
+passed all 15 jobs. The owning record retains the later f20 installation
+reference and separate task-specific environment verification; reconcile the
+current fleet before another authorized API rollout. No migration or
+configuration change is required for this task.
 
 Identity R1: [existing SCM authority independent of the last sign-in provider](2026-11-28-identity-scm-separation.md)
 tracks PR #1033 ordinary Web rollout; staging and production remain pending.
 
 PR #1028: [review failure fixes, accepted-source recovery and attested request retry](2026-11-27-production-review-failure-fixes.md)
-are under qualification. The current cold recovery correction preserves
+merged through #1028 as `156e75515dafca67278e239de5a80c06f9f77fb4`.
+The following cold-recovery checklist retains its 2026-11-28 checkpoint;
+the selected shipping revision requires its own evidence.
+The recorded cold recovery correction preserves
 completed-plus-exhausted progress separately for required and optional work
 during accepted observation adoption. Native progress/API types, all 34
 domain regressions and all 19 production PostgreSQL cases passed on the
 recorded candidate; the formatter's exact canonical output is applied.
 The cold fixture now distinguishes two public-process catalog-read pairs
 while preserving identical selection custody and every no-replay assertion.
-Its corrected cold run, current-head CI and all four joined Node/mode
-executions remain required. Staging and production remain `pending`.
+At that checkpoint, the corrected cold run, exact-head CI and all four joined
+Node/mode executions remained required. The owning record preserves their
+source-specific outcomes and the separate feature acceptance boundary.
 The bounded retry consumer requires additive migration `000165`, compatible
 readers and the new immutable producer policy in the recorded order; legacy
 and capacity128 producer identities retain their meanings. Production readers/schema and public producer 246 are installed; native-retry, cold/joined and final canary acceptance retain their own evidence. See [current production evidence](2026-12-01-paired-action-246.md). Staging is unverified.
@@ -135,8 +150,9 @@ tracks additive migration `000169` and the public auth transaction port. Native
 qualification on consumer `2365b0d6` passed 25 real PostgreSQL cases, three
 workspace unit cases, eight closure unit cases and 15 browser cases in ordinary
 run `46297744909`, with strict and source custody. The original 27-auth/nine-browser
-receipt remains historical. Protected merge, natural main checks, staging and
-production remain separately required. Production persistence schema/package were adopted at `d524c09d`; login/session/closure and independent central-login activation remain unverified. See [current production evidence](2026-12-01-paired-action-246.md). Staging is unverified.
+receipt remains historical. Owning PR #1039 merged as
+`2e6850ac8d4255374cb6c4ba30be675aaae9f442`; selected shipping-source checks
+and environment verification remain separate. Production persistence schema/package were adopted at `d524c09d`; login/session/closure and independent central-login activation remain unverified. See [current production evidence](2026-12-01-paired-action-246.md). Staging is unverified.
 
 <a id="current-coordinated-rollout-reconciliation-2026-11-14"></a>
 
