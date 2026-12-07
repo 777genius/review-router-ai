@@ -376,6 +376,28 @@ describe("ProviderSetupDialog", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("refreshes provider reads without reloading the dashboard when the profile already exists", async () => {
+    view = { ...view, target: "workspace", sources: apiSources() };
+    vi.mocked(createProviderProfileAction).mockResolvedValue({
+      status: "saved",
+      created: false,
+    });
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    renderDialog({ kind: "workspace" }, { mode: "add" }, undefined, undefined, client);
+    await chooseSelect("Provider", "OpenRouter");
+    fireEvent.click(screen.getByRole("radio", { name: "GitHub Secrets" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add provider" }));
+
+    expect(
+      await screen.findByText("This provider is already in the list."),
+    ).toBeTruthy();
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: providerSetupQueryKeys.workspace("workspace_1"),
+    });
+    expect(routerMocks.refresh).not.toHaveBeenCalled();
+  });
+
   it.each([
     {
       id: "codex" as const,
