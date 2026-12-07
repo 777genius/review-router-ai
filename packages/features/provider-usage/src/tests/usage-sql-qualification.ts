@@ -304,14 +304,11 @@ export async function replayUsageSqlStatement(
     Number.isSafeInteger(options.timeout) && (options.timeout ?? 0) > 0,
     "Scoped JIT replay requires a captured finite transaction timeout",
   );
-  return prisma.$transaction(
-    async (tx) => {
-      // Preserve the actual reader's policy instead of the client's default.
-      await tx.$queryRaw`SELECT set_config('jit','off',true) AS jit`;
-      return execute(tx);
-    },
-    options,
-  );
+  return prisma.$transaction(async (tx) => {
+    // Preserve the actual reader's policy instead of the client's default.
+    await tx.$queryRaw`SELECT set_config('jit','off',true) AS jit`;
+    return execute(tx);
+  }, options);
 }
 async function explainStatement(
   prisma: PrismaClient,

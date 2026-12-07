@@ -177,9 +177,9 @@ describe("Usage SQL qualification transaction policy", () => {
       text: 'SELECT projection FROM "UsageCall" WHERE "workspaceId"=$1',
       values: ["synthetic-workspace"],
     };
-    await expect(
-      replayUsageSqlStatement(db.prisma, statement),
-    ).resolves.toBe(db.plan);
+    await expect(replayUsageSqlStatement(db.prisma, statement)).resolves.toBe(
+      db.plan,
+    );
     expect(db.transaction).not.toHaveBeenCalled();
     expect(db.queryRaw).not.toHaveBeenCalled();
     expect(db.queryRawUnsafe).not.toHaveBeenCalled();
