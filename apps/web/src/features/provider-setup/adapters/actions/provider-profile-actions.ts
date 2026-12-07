@@ -99,7 +99,9 @@ export async function createProviderProfileAction(
       },
       { profiles: dashboardProviderProfiles(prisma) },
     );
-    revalidateDashboard();
+    // Adding a non-default profile only changes the Providers list. The
+    // dialog refetches that query after saving; revalidating /dashboard here
+    // would unmount it before the in-place confirmation can be shown.
     return { status: "saved", created };
   } catch (error) {
     return profileActionError(error, workspaceId);
