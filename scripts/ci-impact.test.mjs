@@ -163,7 +163,6 @@ test("CI impact selector uses its dedicated runner with hosted fallbacks", () =>
   assert.match(workflow, /^ {2}quality-gates:$/m);
 });
 
-
 test("Web PostgreSQL contracts are required by the tier-specific quality gate", () => {
   const workflow = readFileSync(
     new URL("../.github/workflows/ci.yml", import.meta.url),
