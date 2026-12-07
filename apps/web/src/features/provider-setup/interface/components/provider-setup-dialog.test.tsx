@@ -2507,6 +2507,7 @@ describe("ProviderSetupDialog", () => {
     const heading = await screen.findByRole("heading", {
       name: "Workspace default saved",
     });
+    expect(routerMocks.refresh).toHaveBeenCalledOnce();
 
     await act(async () => {
       const pending = [...frames.values()];
