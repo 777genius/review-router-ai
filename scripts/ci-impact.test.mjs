@@ -171,7 +171,7 @@ test("Web PostgreSQL contracts are required by the tier-specific quality gate", 
   const job = (name) =>
     workflow
       .split("\n  " + name + ":\n")[1]
-      ?.split(/\n  [a-z][\w-]+:\n/)[0];
+      ?.split(/\n\x20{2}[a-z][\w-]+:\n/)[0];
   const postgres = job("web-postgres-contracts");
   const gate = job("quality-gates");
   assert.ok(postgres);
