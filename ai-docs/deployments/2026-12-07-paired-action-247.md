@@ -26,8 +26,12 @@ public [PR #416](https://github.com/777genius/review-router/pull/416)
 corrects the embedded versions. Preserve that failed attempt separately.
 
 The [natural CI for the pairing merge](https://github.com/777genius/review-router-ai/actions/runs/47750704330)
-was queued at that readback. Follow its actual outcome and the required checks
-for the chosen shipping revision. Earlier runs using Action
+subsequently exposed deployment-record formatting and stale landing-provider
+assertion failures. The existing repairs merged through
+[#1073](https://github.com/777genius/review-router-ai/pull/1073) and
+[#1074](https://github.com/777genius/review-router-ai/pull/1074). Retain that
+execution's actual result and qualify the chosen shipping revision separately.
+Earlier runs using Action
 `a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3` do not qualify the new producer pin.
 Successful publication alone does not qualify the paired runtime cohort.
 

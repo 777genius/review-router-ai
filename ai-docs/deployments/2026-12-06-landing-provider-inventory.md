@@ -10,9 +10,13 @@
 [Provider inventory #1069](https://github.com/777genius/review-router-ai/pull/1069)
 merged on 2026-12-06 as
 `fe4e9c9dbac4cc854eb0feecc55cf6583753ced6`.
-[Browser-test correction #1070](https://github.com/777genius/review-router-ai/pull/1070)
-tracks the stale nine-item assertion and its replacement with an explicit
-19-label multiset. Follow that PR for its current merge and required-CI results.
+The count-only [browser-test correction #1074](https://github.com/777genius/review-router-ai/pull/1074)
+merged on 2026-12-07 as
+`336d9ede98e7d89e6b50439c1c7b6d64eb9b501f`, changing the expected count
+from nine to nineteen.
+[Complete inventory assertion #1070](https://github.com/777genius/review-router-ai/pull/1070)
+retains the stronger explicit 19-label multiset check. Follow that PR for its
+current merge and required-CI results.
 
 The [isolated Next visual run](https://github.com/777genius/review-router-ai/actions/runs/47713236422)
 completed successfully on 2026-12-07 at 01:00:21 UTC, attempt 1, at test source

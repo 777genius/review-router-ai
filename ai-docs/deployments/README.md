@@ -91,8 +91,10 @@ tracks merged [PR #1057](https://github.com/777genius/review-router-ai/pull/1057
 Additive migration `000174`, compatible native rollback, and the existing
 local User/workspace/SCM ownership safeguards remain in place.
 The supported `@agent-teams/identity-contracts@0.1.0` is published.
-PR #1059 tracks the R6 production-composition candidate and auth-owned
-Identity transport adapters; its exact-head consumer E2E remains separate.
+PR #1059 merged the R6 production composition and auth-owned Identity transport
+adapters as `2624f566c2881612c6bbc5c58d9134c256611bf9`. The selected shipping
+revision retains its own consumer qualification. The adoption record also keeps
+the light-theme secondary-label/link observation in staging UI verification.
 Derived conflict-runtime source sync from private `ee68af14` published
 public Action commit `63e25143`, whose push CI passed.
 Live client acceptance, staging and production remain pending; the selected
