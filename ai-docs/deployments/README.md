@@ -58,7 +58,9 @@ Candidates that were open in the inspected main snapshot:
 ## Task records and retained checkpoints
 
 [Landing provider inventory](2026-12-06-landing-provider-inventory.md) tracks the
-landing-page provider list update. Staging and production are pending.
+merged provider list and its browser-test correction. The record includes the
+isolated Next checks, six reviewed screenshots and the remaining dark-theme logo
+follow-up. Staging and production are pending.
 
 [Shared review relay capacity qualification](2026-12-03-review-relay-scalability.md)
 tracks merged [PR #1056](https://github.com/777genius/review-router-ai/pull/1056)

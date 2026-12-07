@@ -1,13 +1,77 @@
 # Landing provider inventory
 
 - Task ID: `2026-12-06-landing-provider-inventory`.
-- Scope: display the providers and cloud connection variants documented in the README on the landing page.
+- Scope: display the 19 providers and cloud connection variants documented in the README on the landing page.
 - Affected target: Web, delivered with the coordinated release cohort.
-- Dependencies: ordinary release qualification and the existing deployment registry; no migration or configuration change.
+- Dependencies: ordinary release qualification and the [deployment registry](README.md); no task-specific migration, configuration or activation change.
 
-| Environment | Status | Actual version | Next step |
-| --- | --- | --- | --- |
-| Staging | `pending` | Not verified | Deploy the qualified Web build and check wrapping and logos on desktop and mobile. |
-| Production | `pending` | Not verified | Roll out the qualified build and verify the public landing page. |
+## Implementation and qualification
 
-Availability remains dependent on deployment configuration. The existing provider-details link describes connection methods. Roll back to the prior compatible Web image if the display is incorrect.
+[Provider inventory #1069](https://github.com/777genius/review-router-ai/pull/1069)
+merged on 2026-12-06 as
+`fe4e9c9dbac4cc854eb0feecc55cf6583753ced6`.
+[Browser-test correction #1070](https://github.com/777genius/review-router-ai/pull/1070)
+tracks the stale nine-item assertion and its replacement with an explicit
+19-label multiset. Follow that PR for its current merge and required-CI results.
+
+The [isolated Next visual run](https://github.com/777genius/review-router-ai/actions/runs/47713236422)
+completed successfully on 2026-12-07 at 01:00:21 UTC, attempt 1, at test source
+`3963916f18dbc32bfdbfec25943f406e73ff6110`:
+
+- Web typecheck and six focused interaction tests in two files passed.
+- Both themes at 1440, 768 and 390 pixels passed the browser assertions,
+  with no browser errors or horizontal overflow. The animated benchmark and
+  carousel checks also passed.
+- All six original screenshots were inspected. All 19 labels were visible,
+  wrapping into two, four and seven rows respectively, without clipping or
+  overlap. The mobile provider-details link wrapped cleanly.
+- Artifact `16020040194` contains those six screenshots and a passing manifest;
+  its 10,677,036-byte ZIP has SHA-256
+  `9ef67ef55075d3e23b075fa59fd578fbb7c35eefe69aa0cefd5744bdf16a1fdf`,
+  verified against the owning upload and official artifact metadata.
+
+This run used the isolated actual Next development page and a disposable
+PostgreSQL database. It does not complete the production Next build, the
+ordinary required CI, or verification of a deployed environment. Those outcomes
+remain separate and must be checked for the chosen shipping revision.
+
+## Remaining visual follow-up
+
+The original dark-theme screenshots show low-contrast black marks for
+**OpenAI API, OpenCode Go / Zen, Command Code and Cline** at all three widths.
+Their labels remain readable and the same marks are clearly visible in the
+light-theme screenshots. This is a visual observation; no numerical contrast
+ratio or accessibility-standard failure was measured.
+
+Keep this finding in the existing logo-verification step. A narrow theme-aware
+presentation correction and its visual recheck remain to be completed before
+reporting that the dark-theme logo issue is resolved. The test-only change in
+#1070 does not alter the rendered component or assets.
+
+## Environment status
+
+| Environment | Status    | Actual version | Next step                                                                                                                                                               |
+| ----------- | --------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Staging     | `pending` | Not verified   | Deploy the qualified Web build; verify all 19 labels, wrapping and logos in both themes on desktop and mobile, retaining the dark-theme follow-up above until resolved. |
+| Production  | `pending` | Not verified   | After the applicable qualification and staging checks, roll out the qualified build and verify the public landing page.                                                 |
+
+## Rollout, verification and rollback
+
+Use the [release order](../operations/07-environments-and-release-management.md#release-order)
+and the existing deployment procedure for the selected environment and
+coordinated cohort. Select a qualified revision containing the provider
+inventory and the browser-test correction. This task introduces no additional
+migration, configuration value or activation command.
+
+Keep staging's application, credentials and database separate as described in
+[Environments](../operations/07-environments-and-release-management.md#environments).
+After rollout, inspect the public landing in both themes at 1440, 768 and
+390 pixels, verify the full provider list and provider-details link, and record
+the actual commit/image and environment-specific evidence in the table above.
+Availability still depends on deployment configuration; displaying a provider
+does not establish that its connection has been enabled or exercised.
+
+If the display is incorrect, follow the existing
+[rollback procedure](../operations/07-environments-and-release-management.md#rollback)
+with the previous compatible Web image and cohort. This task needs no reverse
+database migration. Record the actual rollback version and verification outcome.
