@@ -47,14 +47,15 @@ async function gatewayProfiles() {
 }
 
 async function workspaceProviderCount(page: Page) {
-  const providers = page.getByRole("region", { name: "Workspace providers" });
+  // The dialog makes the background inert; read its still-mounted list via DOM.
+  const providers = page.locator('section[aria-label="Workspace providers"]');
   const count = providers.getByText(/^\d+ providers?$/);
   if (await count.count()) {
     return Number.parseInt(await count.innerText(), 10);
   }
   await expect(
     providers.getByText("No providers yet", { exact: true }),
-  ).toBeVisible();
+  ).toHaveCount(1);
   return 0;
 }
 
@@ -65,7 +66,7 @@ async function expectWorkspaceProviderCount(
   const label = expected === 1 ? "1 provider" : `${expected} providers`;
   await expect(
     page
-      .getByRole("region", { name: "Workspace providers" })
+      .locator('section[aria-label="Workspace providers"]')
       .getByText(label, { exact: true }),
   ).toBeVisible();
 }
