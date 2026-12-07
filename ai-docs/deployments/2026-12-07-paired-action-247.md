@@ -10,4 +10,4 @@
 | Staging | `pending` | Not verified | Confirm the public release and paired source qualification; reconcile migrations and test the coordinated image. |
 | Production | `pending` | Not verified for this task | Deploy the qualified coordinated cohort, reconcile producer registration and channel only as applicable, and verify App-authored review and close. |
 
-The public release has been dispatched; dispatch is not publication or deployment. Preserve the previous approved producer and follow the release runbook for migration, rollback and channel compatibility. Do not infer Identity activation from code deployment.
+Public [release run 47727622822](https://github.com/777genius/review-router/actions/runs/47727622822) succeeded on the expected commit, and the immutable `v1.0.247` and moving `v1` refs were read back at that commit. This does not establish staging or production deployment. Preserve the previous approved producer and follow the release runbook for migration, rollback and channel compatibility. Do not infer Identity activation from code deployment.
