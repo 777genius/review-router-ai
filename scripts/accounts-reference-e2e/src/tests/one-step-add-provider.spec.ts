@@ -1,4 +1,4 @@
-import { expect as baseExpect, test } from "@playwright/test";
+import { expect as baseExpect, test, type Page } from "@playwright/test";
 import { FIXTURES } from "../contracts.ts";
 import { withDatabase } from "../database.ts";
 import {
@@ -46,7 +46,7 @@ async function gatewayProfiles() {
   );
 }
 
-async function workspaceProviderCount(page: import("@playwright/test").Page) {
+async function workspaceProviderCount(page: Page) {
   const providers = page.getByRole("region", { name: "Workspace providers" });
   const count = providers.getByText(/^\d+ providers?$/);
   if (await count.count()) {
@@ -57,7 +57,7 @@ async function workspaceProviderCount(page: import("@playwright/test").Page) {
 }
 
 async function expectWorkspaceProviderCount(
-  page: import("@playwright/test").Page,
+  page: Page,
   expected: number,
 ) {
   const label = expected === 1 ? "1 provider" : `${expected} providers`;
@@ -199,6 +199,7 @@ test("Add provider signs in to Grok in place and selects the new account", async
   );
 
   const dialog = await openNewProvider(page, workspace);
+  const providerCountBefore = await workspaceProviderCount(page);
   const startUrl = page.url();
   await choose(page, "Provider", "Grok");
   const form = dialog.getByRole("region", { name: "Connect Grok" });
@@ -255,6 +256,9 @@ test("Add provider signs in to Grok in place and selects the new account", async
       name: /^(Workspace default|Provider) saved$/,
     }),
   ).toBeVisible();
+  expect(page.url()).toBe(startUrl);
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  await expectWorkspaceProviderCount(page, providerCountBefore + 1);
   const added = (await gatewayProfiles()).filter(
     (row) =>
       !before.some(
