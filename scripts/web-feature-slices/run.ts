@@ -89,6 +89,7 @@ export function runWebFeatureSlicesCheck(
       repoRoot,
       profile.enforcement.useServerSnapshot,
       options.updateUseServerSnapshot === true,
+      layout,
     ),
   ]);
   const failures = invariants.filter(isError).map(formatDiagnostic);
