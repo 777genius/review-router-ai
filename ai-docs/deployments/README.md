@@ -57,14 +57,44 @@ Candidates that were open in the inspected main snapshot:
 
 ## Task records and retained checkpoints
 
+The open-candidate statuses below were checked on 2026-12-07 at 18:07 UTC
+against main `3044693a5d2b7cae7a886e806db69afc95e976cc`.
+
+[Progress budget clock precision candidate #1072](https://github.com/777genius/review-router-ai/pull/1072)
+remains open at `f48d5574d3cfec6da37854967d4ba88aa6378710`. Its
+[deployment record](https://github.com/777genius/review-router-ai/blob/f48d5574d3cfec6da37854967d4ba88aa6378710/ai-docs/deployments/2026-12-07-progress-budget-clock-precision.md)
+is available in the PR and is not yet present on `main`. The account-model
+browser checks failed in that source's [Skills/Catalog run](https://github.com/777genius/review-router-ai/actions/runs/47859635479);
+the current candidate is not fully qualified. Staging and production remain
+pending.
+
+[Usage SQL qualification #1076](https://github.com/777genius/review-router-ai/pull/1076)
+and [#1077](https://github.com/777genius/review-router-ai/pull/1077) remain open
+with overlapping changes to the qualification helper. They are test-only
+follow-ups, with separate source qualification; neither is recorded as merged
+here. [CI on main `3044693a`](https://github.com/777genius/review-router-ai/actions/runs/47856571555)
+failed in attempt 1 during Usage SQL qualification. An externally started
+[attempt 2](https://github.com/777genius/review-router-ai/actions/runs/47856571555/attempts/2)
+completed SUCCESS on 2026-12-07 at 17:48:25 UTC on the same source:
+13 successful physical attempt-1 jobs were retained, with fresh Quality and
+Quality Gates jobs in attempt 2. The original failed attempt remains evidence;
+the retry does not merge or qualify either proposed helper correction.
+
 [Paired Action 247 rollout](2026-12-07-paired-action-247.md) records the merged
 CI pairing and published public Action. Exact-source paired qualification and
 staging/production rollout remain separate; both environments are pending.
 
 [Landing provider inventory](2026-12-06-landing-provider-inventory.md) tracks the
-merged provider list and its browser-test correction. The record includes the
-isolated Next checks, six reviewed screenshots and the remaining dark-theme logo
-follow-up. Staging and production are pending.
+merged provider list and merged [test/CI follow-up #1070](https://github.com/777genius/review-router-ai/pull/1070)
+(`c4bfa39e`). The record retains the dated isolated Next checks, six reviewed
+screenshots and the remaining dark-theme logo follow-up. Staging and production
+are pending.
+
+[PR Monitor candidate #1036](https://github.com/777genius/review-router-ai/pull/1036)
+remains open. Its [deployment record](https://github.com/777genius/review-router-ai/blob/7ded24cd9c833b31fa1485bbc696f9a9fe8711c2/ai-docs/deployments/2026-11-28-pr-monitor-realtime.md)
+is available in the PR and is not yet present on `main`. It records the upstream
+prerequisites, migration `000172`, verification and rollback. API/Web rollout
+remains pending.
 
 [Shared review relay capacity qualification](2026-12-03-review-relay-scalability.md)
 tracks merged [PR #1056](https://github.com/777genius/review-router-ai/pull/1056)
