@@ -54,6 +54,10 @@ Open candidates are not included in that main snapshot:
 
 ## Task records and retained checkpoints
 
+[Progress budget clock precision](2026-12-07-progress-budget-clock-precision.md)
+tracks the initial installation-budget timing correction. Staging and production
+are pending.
+
 [Landing provider inventory](2026-12-06-landing-provider-inventory.md) tracks the
 landing-page provider list update. Staging and production are pending.
 

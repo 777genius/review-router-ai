@@ -151,14 +151,14 @@ async function lockInstallationBudget(
   transaction: Prisma.TransactionClient,
   installationId: bigint,
 ) {
-  // A new budget starts on the database clock, as every later check does; a
-  // worker clock ahead of it would read as a cooldown that nothing set.
+  // Floor the database clock to milliseconds so TIMESTAMP(3) cannot round
+  // a fresh budget ahead of the Date read after its lock.
   await transaction.$executeRaw(Prisma.sql`
   INSERT INTO "ReviewProgressInstallationBudgetV1"
     ("githubInstallationId", "nextMutationAt", "updatedAt")
   VALUES (
     ${installationId},
-    clock_timestamp() AT TIME ZONE 'UTC',
+    date_trunc('milliseconds', clock_timestamp() AT TIME ZONE 'UTC'),
     clock_timestamp() AT TIME ZONE 'UTC'
   )
   ON CONFLICT DO NOTHING

@@ -1881,7 +1881,7 @@ describe("PrismaReviewProgressPublicationStore recovery", () => {
       }),
     ).resolves.toEqual({ allowed: true });
     expect(statements[0]).toMatch(
-      /VALUES \(\s*\?,\s*clock_timestamp\(\) AT TIME ZONE 'UTC',\s*clock_timestamp\(\) AT TIME ZONE 'UTC'\s*\)/u,
+      /VALUES \(\s*\?,\s*date_trunc\('milliseconds', clock_timestamp\(\) AT TIME ZONE 'UTC'\),\s*clock_timestamp\(\) AT TIME ZONE 'UTC'\s*\)/u,
     );
   });
 
