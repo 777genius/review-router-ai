@@ -57,6 +57,9 @@ Candidates that were open in the inspected main snapshot:
 
 ## Task records and retained checkpoints
 
+[Paired Action 247 rollout](2026-12-07-paired-action-247.md) tracks the next
+coordinated release; staging and production are pending.
+
 [Landing provider inventory](2026-12-06-landing-provider-inventory.md) tracks the
 merged provider list and its browser-test correction. The record includes the
 isolated Next checks, six reviewed screenshots and the remaining dark-theme logo
