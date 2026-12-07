@@ -3,7 +3,9 @@
 - Task ID: `2026-12-07-progress-budget-clock-precision`.
 - Scope: the worker's initial progress-comment and start-notice mutation budget.
 - Affected target: Worker, delivered with the coordinated release cohort.
+- Implementation: [PR #1072](https://github.com/777genius/review-router-ai/pull/1072), initially implemented in [commit `003ce309`](https://github.com/777genius/review-router-ai/commit/003ce309ef8c1fc657d962603138e87e231228ce).
 - Dependencies: exact-source qualification and the [deployment registry](README.md).
+- Implementation references identify the correction; the selected release and actual deployed version must be recorded separately.
 - No task-specific migration, configuration, activation command or new feature flag.
 
 ## Behavior and evidence
@@ -19,6 +21,9 @@ cooldowns, mutation intervals, row locking and publication fencing retain their
 existing behavior. The shared initialization serves both progress publication
 and the start notice; it does not change the public workflow or Action contract.
 
+The separate [single-part progress investigation #1064](https://github.com/777genius/review-router-ai/issues/1064)
+remains open with its own activity-reporting and live-comment acceptance.
+
 The [historical self-hosted CI failure](https://github.com/777genius/review-router-ai/actions/runs/47701674234/job/146311703172)
 on `8b97e778d8b1e76c5eed073d46e5f4c172d9f8f8` is retained:
 the reset scenario reported two claims, one publication and one deferral,
@@ -26,6 +31,13 @@ instead of one claim, one publication and no deferral. The preceding reset
 assertions passed. That run did not preserve the microsecond timestamps or
 per-claim reservation trace, so the precision boundary is not asserted to be
 the proven cause of that particular execution.
+
+The initial [self-hosted qualification run](https://github.com/777genius/review-router-ai/actions/runs/47745705493/job/146417584735)
+on `003ce309ef8c1fc657d962603138e87e231228ce` passed on 2026-12-07 at
+06:09:17 UTC, attempt 1: all 21 owning scenarios and both same-release checks.
+The original log explicitly includes the lower-half and upper-half precision
+cases and the unchanged strict reset scenario. This is qualification of that
+execution; the full CI for the selected shipping revision remains required.
 
 Qualification must include the deterministic PostgreSQL/Prisma precision
 regression, existing budget and fencing tests, the unchanged strict reset E2E

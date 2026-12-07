@@ -58,6 +58,9 @@ Open candidates are not included in that main snapshot:
 tracks the initial installation-budget timing correction. Staging and production
 are pending.
 
+[Paired Action 247 rollout](2026-12-07-paired-action-247.md) tracks the next
+coordinated release; staging and production are pending.
+
 [Landing provider inventory](2026-12-06-landing-provider-inventory.md) tracks the
 landing-page provider list update. Staging and production are pending.
 
