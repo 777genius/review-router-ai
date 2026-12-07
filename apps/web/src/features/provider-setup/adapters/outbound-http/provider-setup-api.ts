@@ -18,7 +18,8 @@ import { checkProviderRepositorySecretClientAction } from "../actions/provider-s
 /**
  * Client adapter of the provider dialog: typed query keys, read functions and
  * the mutations it calls. Reads go through React Query; writes are server
- * actions, so they keep origin protection and revalidate the dashboard.
+ * actions with origin protection, and completion refreshes server state only
+ * when a mutation changes the server-rendered dashboard.
  */
 export const providerSetupQueryKeys = {
   workspace: (workspaceId: string) => ["provider-setup", workspaceId] as const,
