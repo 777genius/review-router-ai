@@ -194,6 +194,39 @@ it.each([401, 403])(
   },
 );
 
+it.each([401, 403])(
+  "revokes access during terminal SSE reconnect backoff on fresh session denial %i",
+  async (status) => {
+    const view = setup();
+    view.invalidate.mockReturnValue(false);
+    const probe = vi.fn(async () => new Response(null, { status }));
+    vi.stubGlobal("fetch", probe);
+    act(() => {
+      const first = FixtureEvents.instances[0]!;
+      first.readyState = FixtureEvents.CLOSED;
+      first.emit("error");
+      vi.advanceTimersByTime(1_000);
+      const second = FixtureEvents.instances[1]!;
+      second.readyState = FixtureEvents.CLOSED;
+      second.emit("error");
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(999);
+    });
+    expect(probe).not.toHaveBeenCalled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(probe).toHaveBeenCalledOnce();
+    expect(view.denied).toHaveBeenCalledOnce();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(FixtureEvents.instances).toHaveLength(2);
+    expect(probe).toHaveBeenCalledOnce();
+  },
+);
+
 it("ignores a late denial from a replaced stream and aborts its probe", async () => {
   const view = setup();
   let complete!: (response: Response) => void;

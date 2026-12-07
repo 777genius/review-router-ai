@@ -52,9 +52,51 @@ export function usePrMonitorEvents(
         );
       }, 120);
     };
-    const connect = () => {
+    const url = prMonitorEventsUrl({ actorId, workspaceId, repositoryId });
+    const deny = () => {
+      if (stopped) return;
+      stopped = true;
+      clearTimeout(pending);
       clearTimeout(reconnect);
       stopProbe();
+      stream?.close();
+      stream = null;
+      onDenied();
+    };
+    // Probe current local authority with fresh cookies independently of SSE
+    // reconnect backoff and GitHub Retry-After. Transport failures retry;
+    // they do not prove that the signed-in actor lost access.
+    const scheduleProbe = () => {
+      probeTimer = setTimeout(async () => {
+        if (stopped || document.hidden) return;
+        const controller = new AbortController();
+        probeController = controller;
+        const timeout = setTimeout(() => controller.abort(), 5_000);
+        try {
+          const response = await fetch(url, {
+            method: "HEAD",
+            credentials: "same-origin",
+            cache: "no-store",
+            signal: controller.signal,
+          });
+          if (
+            !controller.signal.aborted &&
+            (response.status === 401 || response.status === 403)
+          )
+            deny();
+        } catch {
+          // Transient transport failures do not establish access loss.
+        } finally {
+          clearTimeout(timeout);
+          if (probeController === controller) {
+            probeController = undefined;
+            if (!stopped && !document.hidden) scheduleProbe();
+          }
+        }
+      }, 2_000);
+    };
+    const connect = () => {
+      clearTimeout(reconnect);
       stream?.close();
       stream = null;
       if (document.hidden) {
@@ -66,54 +108,9 @@ export function usePrMonitorEvents(
         return;
       }
       setState("connecting");
-      const url = prMonitorEventsUrl({ actorId, workspaceId, repositoryId });
       const source = new EventSource(url);
       stream = source;
       const current = () => !stopped && stream === source;
-      const deny = () => {
-        if (!current()) return;
-        stopped = true;
-        clearTimeout(pending);
-        clearTimeout(reconnect);
-        stopProbe();
-        source.close();
-        stream = null;
-        onDenied();
-      };
-      // A live SSE request retains its original cookies. Probe current local
-      // authority with a fresh request every two seconds, independently of the
-      // GitHub Retry-After deadline. Transport failures retry; they do not prove
-      // that the signed-in actor lost access.
-      const scheduleProbe = () => {
-        probeTimer = setTimeout(async () => {
-          if (!current()) return;
-          const controller = new AbortController();
-          probeController = controller;
-          const timeout = setTimeout(() => controller.abort(), 5_000);
-          try {
-            const response = await fetch(url, {
-              method: "HEAD",
-              credentials: "same-origin",
-              cache: "no-store",
-              signal: controller.signal,
-            });
-            if (
-              !controller.signal.aborted &&
-              (response.status === 401 || response.status === 403)
-            )
-              deny();
-          } catch {
-            // Transient transport failures do not establish access loss.
-          } finally {
-            clearTimeout(timeout);
-            if (probeController === controller) {
-              probeController = undefined;
-              if (current()) scheduleProbe();
-            }
-          }
-        }, 2_000);
-      };
-      scheduleProbe();
       source.addEventListener("open", () => {
         if (!current()) return;
         failures = 0;
@@ -142,7 +139,9 @@ export function usePrMonitorEvents(
           /* Ignore malformed hints; periodic reads still reconcile. */
         }
       });
-      source.addEventListener("denied", deny);
+      source.addEventListener("denied", () => {
+        if (current()) deny();
+      });
       source.addEventListener("unavailable", () => {
         if (current()) setState("reconnecting");
       });
@@ -154,7 +153,6 @@ export function usePrMonitorEvents(
         // 503 leave CLOSED streams that need a bounded replacement.
         if (source.readyState === EventSource.CLOSED) {
           stream = null;
-          stopProbe();
           source.close();
           reconnect = setTimeout(
             () => {
@@ -167,9 +165,12 @@ export function usePrMonitorEvents(
     };
     const visibility = () => {
       clearTimeout(pending);
-      if (!stopped) connect();
+      stopProbe();
+      if (stopped) return;
+      connect();
+      if (!document.hidden) scheduleProbe();
     };
-    connect();
+    visibility();
     document.addEventListener("visibilitychange", visibility);
     return () => {
       stopped = true;
