@@ -26,7 +26,7 @@ const repositoryProfile = JSON.parse(
 /** A target-layout module that passes strict mode: three features, one parent with two sub-features. */
 const validTree: Readonly<Record<string, string>> = {
   "app/layout.tsx":
-    'import type { ReactNode } from "react";\nimport { AlphaBadge } from "@/features/alpha/ui";\nexport default function Layout({ children }: { children: ReactNode }) {\n  return <body><AlphaBadge />{children}</body>;\n}\n',
+    'import type { ReactNode } from "react";\nimport { AlphaBadge } from "@/features/alpha/ui";\nimport "./globals.css";\nexport default function Layout({ children }: { children: ReactNode }) {\n  return <body><AlphaBadge />{children}</body>;\n}\n',
   "app/page.tsx":
     'import { HomeScreen } from "@/composition/home/home-screen";\nexport default function Page() {\n  return <HomeScreen />;\n}\n',
   "app/api/rename/route.ts":
