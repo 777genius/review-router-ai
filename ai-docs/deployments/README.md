@@ -57,8 +57,8 @@ Candidates that were open in the inspected main snapshot:
 
 ## Task records and retained checkpoints
 
-The implementation statuses below were checked on 2026-12-07 at 19:56 UTC
-against main `4ce28a6103680507b1ff99993a4de136ad809f38`.
+The implementation statuses below were checked on 2026-12-07 at 22:40 UTC
+against main `ccefc78f3553dbc3f375e992c84c1ab31e23ce26`.
 
 [Progress budget clock precision candidate #1072](https://github.com/777genius/review-router-ai/pull/1072)
 remains open at `f48d5574d3cfec6da37854967d4ba88aa6378710`. Its
@@ -72,17 +72,28 @@ pending.
 merged on 2026-12-07 at 19:37:11 UTC as
 [`4ce28a61`](https://github.com/777genius/review-router-ai/commit/4ce28a6103680507b1ff99993a4de136ad809f38).
 It aligns scoped EXPLAIN replay with the report's existing 15,000 ms transaction
-budget. Its resulting-main [CI](https://github.com/777genius/review-router-ai/actions/runs/47901937743)
-and [P115 qualification](https://github.com/777genius/review-router-ai/actions/runs/47901937820)
-were pending at this checkpoint.
+budget. Its resulting-main [core CI](https://github.com/777genius/review-router-ai/actions/runs/47901937743)
+completed SUCCESS at 22:36:22 UTC: all 15 jobs in physical attempt 1.
+The separate [P115 qualification](https://github.com/777genius/review-router-ai/actions/runs/47901937820)
+also completed SUCCESS. These results belong to main `4ce28a61`.
 
 [Usage policy-capture follow-up #1077](https://github.com/777genius/review-router-ai/pull/1077)
-remains open at `b6c40ae09652ae93e64bf6433ef948be8cf036e2`. It retains the actual
-reader transaction options and six regression cases. The overlap with merged
-#1076 is reconciled in that source; its
-[ordinary CI](https://github.com/777genius/review-router-ai/actions/runs/47905032097)
-remains pending. Both Usage changes affect test qualification only and require
-no separate application deployment.
+merged on 2026-12-07 at 21:46:42 UTC as
+[`ccefc78f`](https://github.com/777genius/review-router-ai/commit/ccefc78f3553dbc3f375e992c84c1ab31e23ce26).
+It retains the actual reader transaction options and six regression cases,
+reconciling the earlier #1076 change. On PR source
+`b6c40ae09652ae93e64bf6433ef948be8cf036e2`, [core CI](https://github.com/777genius/review-router-ai/actions/runs/47905032097)
+completed SUCCESS at 21:36:58 UTC: 14 successful jobs and one actual main-only
+skip. Quality confirmed all six new helper regressions and all 20 Usage
+PostgreSQL cases. The separately selected [Relay](https://github.com/777genius/review-router-ai/actions/runs/47905032292),
+[P115](https://github.com/777genius/review-router-ai/actions/runs/47905032044) and
+[Statistics](https://github.com/777genius/review-router-ai/actions/runs/47905032084)
+workflows also completed SUCCESS; the optional Relay capacity job was skipped.
+On resulting main `ccefc78f`, [P115 qualification](https://github.com/777genius/review-router-ai/actions/runs/47926717410)
+completed SUCCESS at 22:26:54 UTC. The separate [core CI](https://github.com/777genius/review-router-ai/actions/runs/47926720462)
+and final resulting-main verification remain pending at this checkpoint.
+Both Usage changes affect test qualification only and require no separate
+application deployment.
 
 The earlier [CI on main `3044693a`](https://github.com/777genius/review-router-ai/actions/runs/47856571555)
 failed in attempt 1 during Usage SQL qualification. An externally started
