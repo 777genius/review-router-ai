@@ -39,8 +39,9 @@ import type {
   AccountsResult,
 } from "../../../account-gateway/public";
 
+const routerMocks = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn() }),
+  useRouter: () => ({ refresh: routerMocks.refresh }),
 }));
 vi.mock("../../adapters/actions/provider-secret-check-actions", () => ({
   checkProviderRepositorySecretClientAction: vi.fn(async () => ({
@@ -84,6 +85,7 @@ const claudeProfile = (id: string, label: string, isDefault = false) => ({
 let view: ProviderSetupView;
 
 beforeEach(() => {
+  routerMocks.refresh.mockClear();
   view = {
     workspaceId: "workspace_1",
     target: "repositories",
@@ -357,6 +359,7 @@ describe("ProviderSetupDialog", () => {
       name: "Provider saved",
     });
     await waitFor(() => expect(document.activeElement).toBe(heading));
+    expect(routerMocks.refresh).not.toHaveBeenCalled();
     expect(createProviderProfileAction).toHaveBeenCalledOnce();
     expect(saveProviderRosterAction).not.toHaveBeenCalled();
     expect(
