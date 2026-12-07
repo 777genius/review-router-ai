@@ -117,23 +117,30 @@ confirmed expired-capability close refusal, Gateway fix and safe drain of all
 exception causes remain unattributed; final review publication E2E is pending.
 
 PR #977 follow-up: [observation retry, absolute deadlines and replay permit issuance](2026-11-25-pr977-observation-recovery.md)
-are in [PR #1003](https://github.com/777genius/review-router-ai/pull/1003) under
-qualification, including precise database-time publication expiry; ordinary API
-rollout pending, with no migration or configuration change.
+merged through [PR #1003](https://github.com/777genius/review-router-ai/pull/1003)
+as `521b8956b8d415bc66c292a5216c658289ff14b9`. Its original resulting-main CI
+passed all 15 jobs. The owning record retains the later f20 installation
+reference and separate task-specific environment verification; reconcile the
+current fleet before another authorized API rollout. No migration or
+configuration change is required for this task.
 
 Identity R1: [existing SCM authority independent of the last sign-in provider](2026-11-28-identity-scm-separation.md)
 tracks PR #1033 ordinary Web rollout; staging and production remain pending.
 
 PR #1028: [review failure fixes, accepted-source recovery and attested request retry](2026-11-27-production-review-failure-fixes.md)
-are under qualification. The current cold recovery correction preserves
+merged through #1028 as `156e75515dafca67278e239de5a80c06f9f77fb4`.
+The following cold-recovery checklist retains its 2026-11-28 checkpoint;
+the selected shipping revision requires its own evidence.
+The recorded cold recovery correction preserves
 completed-plus-exhausted progress separately for required and optional work
 during accepted observation adoption. Native progress/API types, all 34
 domain regressions and all 19 production PostgreSQL cases passed on the
 recorded candidate; the formatter's exact canonical output is applied.
 The cold fixture now distinguishes two public-process catalog-read pairs
 while preserving identical selection custody and every no-replay assertion.
-Its corrected cold run, current-head CI and all four joined Node/mode
-executions remain required. Staging and production remain `pending`.
+At that checkpoint, the corrected cold run, exact-head CI and all four joined
+Node/mode executions remained required. The owning record preserves their
+source-specific outcomes and the separate feature acceptance boundary.
 The bounded retry consumer requires additive migration `000165`, compatible
 readers and the new immutable producer policy in the recorded order; legacy
 and capacity128 producer identities retain their meanings. Production readers/schema and public producer 246 are installed; native-retry, cold/joined and final canary acceptance retain their own evidence. See [current production evidence](2026-12-01-paired-action-246.md). Staging is unverified.
@@ -143,8 +150,9 @@ tracks additive migration `000169` and the public auth transaction port. Native
 qualification on consumer `2365b0d6` passed 25 real PostgreSQL cases, three
 workspace unit cases, eight closure unit cases and 15 browser cases in ordinary
 run `46297744909`, with strict and source custody. The original 27-auth/nine-browser
-receipt remains historical. Protected merge, natural main checks, staging and
-production remain separately required. Production persistence schema/package were adopted at `d524c09d`; login/session/closure and independent central-login activation remain unverified. See [current production evidence](2026-12-01-paired-action-246.md). Staging is unverified.
+receipt remains historical. Owning PR #1039 merged as
+`2e6850ac8d4255374cb6c4ba30be675aaae9f442`; selected shipping-source checks
+and environment verification remain separate. Production persistence schema/package were adopted at `d524c09d`; login/session/closure and independent central-login activation remain unverified. See [current production evidence](2026-12-01-paired-action-246.md). Staging is unverified.
 
 <a id="current-coordinated-rollout-reconciliation-2026-11-14"></a>
 

@@ -8,24 +8,25 @@
 - Implementation scope: the independent persistence increment in R2 of the
   [Identity and SCM plan](../plans/2026-11-26-unified-identity-and-scm-connections.md).
   It does not switch the Web authentication default or adopt legacy ownership.
-- Implementation reference: continued in the existing
-  [PR #1039](https://github.com/777genius/review-router-ai/pull/1039), with latest
-  executed source `2365b0d69b8e58afc6213ba306fe0eb76121397d`. The original
+- Implementation: [PR #1039](https://github.com/777genius/review-router-ai/pull/1039)
+  merged on 2026-12-01 at 05:38:29 UTC as
+  `2e6850ac8d4255374cb6c4ba30be675aaae9f442`. The retained TEST checkpoint
+  below uses consumer `2365b0d69b8e58afc6213ba306fe0eb76121397d`. The original
   stacked R0 preparation used branch `test/identity-r0-native-20261128`, parent
   `c76351b71cfa011f8a0720974b99e8ee8d3d715d`; its receipt remains historical.
-  Ordinary protected merge and resulting-main checks are separate from the
-  source qualification below and from application rollout.
+  The completed merge does not relabel that checkpoint as resulting-main or
+  selected shipping-source qualification; application acceptance remains separate.
 - Dependencies: the existing migration/release path, accepted R0 fixture,
   Prisma 7.9.0 generation, and ordinary required repository checks.
-- Last updated: `2026-12-02`.
+- Last updated: `2026-12-07`.
 
 ## Environment status
 
-| Environment / target | Status                                                | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                                                                                                             |
-| -------------------- | ----------------------------------------------------- | ------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Repository CI        | `pending`                                             | No resulting-main claim         | 2026-11-29 19:27Z   | Consumer `2365b0d6` ordinary R3 passed 25 PG + 3 workspace unit + 8 closure unit + 15 browser cases; protected merge/main gates remain required. |
-| staging              | `pending`                                             | Not verified                    | Not verified        | Reconcile the installed schema/fleet and select this additive migration through the release process.                                             |
-| production           | source/schema installed; feature verification pending | `d524c09d` / image `8fc0b00b`   | 2026-12-02          | Paired rollout adopted this source and schema; remaining feature checks are listed below.                                                        |
+| Environment / target | Status                                                | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                                                                                |
+| -------------------- | ----------------------------------------------------- | ------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Repository CI        | merged; shipping checks separate                      | `2e6850ac` (merge source)       | 2026-12-07          | Retain the source-bound 2365 TEST receipt; follow #1039 for its results and qualify the selected shipping revision. |
+| staging              | `pending`                                             | Not verified                    | Not verified        | Reconcile the installed schema/fleet and select this additive migration through the release process.                |
+| production           | source/schema installed; feature verification pending | `d524c09d` / image `8fc0b00b`   | 2026-12-02          | Paired rollout adopted this source and schema; remaining feature checks are listed below.                           |
 
 `pending` follows the [status contract](README.md#status-contract). A passing
 repository test is implementation evidence, not an application deployment.
@@ -34,6 +35,10 @@ task: its original fixture introduced no application migration. This record
 owns the newly added migration and auth persistence behavior.
 
 ## Latest executed source
+
+This section retains the `2365` TEST qualification checkpoint. The later #1039
+merge above and each selected shipping revision keep their own source-bound
+checks; the earlier receipt is not retagged to those revisions.
 
 The [current R3 receipt](2026-11-29-identity-r3-live-proof.md#latest-executed-source-consumer-2365)
 qualifies consumer `2365b0d69b8e58afc6213ba306fe0eb76121397d` and the unchanged
