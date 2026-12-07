@@ -444,20 +444,18 @@ function edgeRules(context: Context): WebDiagnostic[] {
           );
       }
     } else if (from.scope === "app") {
-      const featureSurface =
-        to.scope === "feature" &&
-        (to.area === "surface" ||
-          (to.area === "adapters" &&
-            to.adapterKind === "actions" &&
-            target?.directive === "use server"));
+      const featureSurface = targetSurfaceOf(to, target) !== null;
       const composition = to.scope === "composition";
+      const appAsset =
+        to.scope === "app" &&
+        nextStaticFile.test(edge.to.split("/").at(-1) ?? "");
       const publicAsset =
         to.scope === "excluded" &&
-        isWithin(edge.to, context.profile.module.root + "/public");
-      if (!featureSurface && !composition && !publicAsset)
+        isWithin(edge.to, `${context.profile.module.root}/public`);
+      if (!featureSurface && !composition && !appAsset && !publicAsset)
         report(
           "app-import-boundary",
-          "a Next.js route may import only feature surfaces, server actions, composition or public assets: " + edge.to,
+          `a Next.js route may import only feature surfaces, server actions, composition or static assets (${edge.to})`,
         );
     } else if (from.scope === "platform") {
       if (moduleLevel || to.scope === "feature")
