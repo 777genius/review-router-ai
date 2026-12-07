@@ -291,7 +291,11 @@ async function explainStatement(
           await tx.$queryRaw`SELECT set_config('jit','off',true) AS jit`;
           return execute(tx);
         },
-        { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+        {
+          isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+          // Match the real report's bounded transaction budget for EXPLAIN replay.
+          timeout: 15_000,
+        },
       )
     : await execute(prisma);
   const plan = explained[0]!["QUERY PLAN"][0]!;
