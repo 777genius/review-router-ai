@@ -52,7 +52,9 @@ async function workspaceProviderCount(page: Page) {
   if (await count.count()) {
     return Number.parseInt(await count.innerText(), 10);
   }
-  await expect(providers.getByText("No providers yet", { exact: true })).toBeVisible();
+  await expect(
+    providers.getByText("No providers yet", { exact: true }),
+  ).toBeVisible();
   return 0;
 }
 
@@ -153,6 +155,7 @@ test("Add provider connects an API-key account in place and saves it with its mo
   // Add-only must stay in the same page and publish the new row before Done.
   expect(page.url()).toBe(startUrl);
   await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(dialog).toBeHidden();
   await expectWorkspaceProviderCount(page, providerCountBefore + 1);
   const added = (await gatewayProfiles()).filter(
     (row) =>
@@ -258,6 +261,7 @@ test("Add provider signs in to Grok in place and selects the new account", async
   ).toBeVisible();
   expect(page.url()).toBe(startUrl);
   await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(dialog).toBeHidden();
   await expectWorkspaceProviderCount(page, providerCountBefore + 1);
   const added = (await gatewayProfiles()).filter(
     (row) =>
