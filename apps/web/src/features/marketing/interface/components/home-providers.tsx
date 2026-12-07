@@ -4,8 +4,16 @@ import type { ProviderIdentity } from "../../../provider-catalog/public";
 
 /** Providers shown on the landing: the ones the product can actually connect. */
 type HomeProvider =
-  | { readonly id: ProviderIdentity; readonly label: string; readonly logo?: never }
-  | { readonly logo: string; readonly label: string; readonly id?: never };
+  | {
+      readonly id: ProviderIdentity;
+      readonly label: string;
+      readonly logo?: never;
+    }
+  | {
+      readonly logo: string;
+      readonly label: string;
+      readonly id?: never;
+    };
 
 const providers: readonly HomeProvider[] = [
   { id: "openai", label: "Codex" },
