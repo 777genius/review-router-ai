@@ -166,6 +166,25 @@ marking an environment `deployed`. Source checks and review outcomes belong to
 the [delta plan](../plans/2026-12-04-shared-identity-adoption.md) and PR; they do not
 complete environment acceptance.
 
+### Retained sign-in visual follow-up
+
+The controlled [Identity run 47745705488](https://github.com/777genius/review-router-ai/actions/runs/47745705488)
+on consumer `003ce309ef8c1fc657d962603138e87e231228ce` completed all ten
+jobs successfully on 2026-12-07, attempt 1. The actual-host reports and selected
+screenshots in artifact `16036119562` were inspected. This is source-specific
+Identity evidence; ordinary CI and acceptance of the selected shipping build
+remain separate.
+
+On the light sign-in page at 390 and 1440 pixels, the secondary
+adoption/new-account action labels and footer links appeared pale. The four
+primary actions remained readable without clipping. Contrast was not measured;
+this observation does not establish a disabled state or a production defect.
+
+Include these labels and links in the existing staging UI verification at both
+widths. Record the selected source/image and the result before closing the
+observation. The retained home screenshot witnesses the Identity/account flow;
+full landing-page qualification retains its own checks.
+
 ## Retry, partial completion, and rollback
 
 Inspect existing binding and intent outcomes before retrying. Preserve historical
@@ -364,7 +383,11 @@ replace the operator's real GitHub OAuth and staging/production acceptance.
 
 ## R6 consumer implementation status
 
-- ReviewRouter source and qualification: [#1059](https://github.com/777genius/review-router-ai/pull/1059); see the PR for the exact reviewed head, merge result and resulting-main checks.
+- ReviewRouter R6 composition [#1059](https://github.com/777genius/review-router-ai/pull/1059)
+  merged on 2026-12-06 at 21:09:21 UTC as
+  `2624f566c2881612c6bbc5c58d9134c256611bf9`. Its exact reviewed-head and
+  resulting-main qualification remain linked from that PR; selected shipping
+  source and environment acceptance retain their separate gates.
 - Production composition source is explicit for Web and worker, while the checked-in native deployment selections remain unchanged.
 - ReviewRouter #1058 is merged at `ca7833e0e2ca3797d81c6ec14403f66d3691219c`. R6 advances the joint consumer to GetTok `3cf5b613627c5e5ee793dd2871d2bd559d656252` and tree `33da63ee83bb8194315d8ba2f0ead73bc28f0bff` in the R0 workflow and evidence exporter. The existing native/GitHub/Google joint modes and complete source-custody checks remain required on this pair.
 - The #1058 post-merge main verification is complete: main CI run `47435001511` passed all 15 jobs, including static checks, quality, migrations, hosted runtime, installer locks and self-hosted E2E. Main Identity R0 run `47435001505` passed native, actual-host and all eight public evidence shards.

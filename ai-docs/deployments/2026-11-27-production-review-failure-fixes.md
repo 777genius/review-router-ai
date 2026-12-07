@@ -10,6 +10,11 @@
 - Affected services/targets: ReviewRouter API, workers and evidence readers,
   consumers of its GitHub revision-read adapter, and the public Action.
 - Implementation PR: [#1028](https://github.com/777genius/review-router-ai/pull/1028).
+- Merged on 2026-11-29 at 20:36:05 UTC as
+  `156e75515dafca67278e239de5a80c06f9f77fb4`, from final head
+  `8a8bee328e7125e725c972b8853167842e014ccd`. Dated qualification checkpoints
+  below retain their original inputs; this merge does not close the separate
+  feature and environment acceptance gates.
 - Initial implementation reference: `dd17dc481b7d2dadbc62be734d2858de5c51da71`.
   The candidate also includes the later leap-second correction and custody
   regressions. Use the final PR head recorded in its description for exact-source
@@ -29,7 +34,7 @@
   and separate ordinary producer activation remain required. Both producer PRs
   were merged by their owner with source-equivalent trees and passing post-merge
   checks. A merge does not establish deployment or active fleet configuration.
-- Last updated: `2026-12-02`.
+- Last updated: `2026-12-07`.
 
 ## Environment status
 
