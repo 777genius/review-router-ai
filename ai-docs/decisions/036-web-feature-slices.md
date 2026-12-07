@@ -103,7 +103,9 @@ all boundary rules against `web-boundaries.baseline.json`, keyed by rule,
 source and target feature, which only shrinks. The production profile now
 uses `strict`: every boundary error fails without reading a baseline file.
 The baseline path remains in the profile for `ratchet` mode, which requires an
-existing baseline.
+existing baseline. The baseline file is intentionally absent while production mode is
+`strict`; before switching to `ratchet`, generate and review a baseline from the
+current tree rather than adding an empty placeholder.
 
 ## Follow-ups and candidates
 
