@@ -19,7 +19,13 @@ const json = (value: unknown) =>
   JSON.stringify(value, (_, item: unknown) =>
     typeof item === "bigint" ? item.toString() : item,
   );
-interface Statement {
+type TransactionOptions = Readonly<{
+  isolationLevel?: Prisma.TransactionIsolationLevel;
+  maxWait?: number;
+  timeout?: number;
+}>;
+export interface Statement {
+  readonly transactionOptions: TransactionOptions;
   text: string;
   values: unknown[];
   rows: number;
@@ -34,19 +40,19 @@ const usesScopedJitOff = (statements: readonly Statement[]) =>
       "/* usage-report:settings */ SELECT set_config('jit','off',true) AS jit",
     ),
   );
-function capture(prisma: PrismaClient, statements: Statement[]): PrismaClient {
+export function capture(
+  prisma: PrismaClient,
+  statements: Statement[],
+): PrismaClient {
   return new Proxy(prisma, {
     get(target, property) {
       if (property !== "$transaction") return Reflect.get(target, property);
       return (
         operation: (tx: Prisma.TransactionClient) => Promise<unknown>,
-        options: {
-          isolationLevel?: Prisma.TransactionIsolationLevel;
-          maxWait?: number;
-          timeout?: number;
-        },
+        options: TransactionOptions,
       ) => {
         equal(options.isolationLevel, "RepeatableRead");
+        const transactionOptions = Object.freeze({ ...options });
         return target.$transaction(
           (tx) =>
             operation(
@@ -69,6 +75,7 @@ function capture(prisma: PrismaClient, statements: Statement[]): PrismaClient {
                         }
                       : (sql as Prisma.Sql);
                     const measured: Statement = {
+                      transactionOptions,
                       text: statement.text,
                       values: statement.values,
                       rows: 0,
@@ -264,10 +271,12 @@ function planSummary(node: PlanNode) {
     tempWritten: node["Temp Written Blocks"] ?? 0,
   };
 }
-async function explainStatement(
+type ReplayStatement = Pick<Statement, "text" | "values"> & {
+  readonly transactionOptions?: TransactionOptions;
+};
+export async function replayUsageSqlStatement(
   prisma: PrismaClient,
-  statement: { text: string; values: unknown[]; label: string },
-  caseName: string,
+  statement: ReplayStatement,
   reportJitOff = false,
 ) {
   const execute = (client: PrismaClient | Prisma.TransactionClient) =>
@@ -284,16 +293,34 @@ async function explainStatement(
       `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${statement.text}`,
       ...statement.values,
     );
-  const explained = reportJitOff
-    ? await prisma.$transaction(
-        async (tx) => {
-          // Match the actual captured production setup, scoped to this replay.
-          await tx.$queryRaw`SELECT set_config('jit','off',true) AS jit`;
-          return execute(tx);
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
-      )
-    : await execute(prisma);
+  if (!reportJitOff) return execute(prisma);
+  const options = statement.transactionOptions;
+  ok(options, "Scoped JIT replay requires captured transaction options");
+  equal(
+    options.isolationLevel,
+    Prisma.TransactionIsolationLevel.RepeatableRead,
+  );
+  ok(
+    Number.isSafeInteger(options.timeout) && (options.timeout ?? 0) > 0,
+    "Scoped JIT replay requires a captured finite transaction timeout",
+  );
+  return prisma.$transaction(async (tx) => {
+    // Preserve the actual reader's policy instead of the client's default.
+    await tx.$queryRaw`SELECT set_config('jit','off',true) AS jit`;
+    return execute(tx);
+  }, options);
+}
+async function explainStatement(
+  prisma: PrismaClient,
+  statement: ReplayStatement & { label: string },
+  caseName: string,
+  reportJitOff = false,
+) {
+  const explained = await replayUsageSqlStatement(
+    prisma,
+    statement,
+    reportJitOff,
+  );
   const plan = explained[0]!["QUERY PLAN"][0]!;
   writeFileSync(`${output}/${caseName}-${statement.label}.json`, json(plan));
   return {
