@@ -162,11 +162,27 @@ export function checkUseServer(
   repoRoot: string,
   snapshotPath: string,
   update: boolean,
+  context: LayoutContext,
 ): WebDiagnostic[] {
   const diagnostics: WebDiagnostic[] = [];
   const names: string[] = [];
   for (const facts of graph.files.values()) {
     if (facts.test) continue;
+    if (facts.directive === "use server") {
+      const placement = placeOf(facts.path, context);
+      if (
+        placement.scope !== "feature" ||
+        placement.area !== "adapters" ||
+        placement.adapterKind !== "actions"
+      )
+        diagnostics.push(
+          invariant(
+            "use-server-location",
+            'a "use server" module must live under a feature adapters/actions directory',
+            facts.path,
+          ),
+        );
+    }
     for (const line of facts.inlineServerActions)
       diagnostics.push(
         invariant(
