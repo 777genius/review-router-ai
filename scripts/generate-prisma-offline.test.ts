@@ -394,6 +394,7 @@ describe("offline Prisma generate", () => {
       "quality-db-contracts",
       "quality-source-certification",
       "static-checks",
+      "web-postgres-contracts",
     ]) {
       const generationSteps = (workflow.jobs[jobId]?.steps ?? []).filter(
         (step) => step.run?.trim() === helper,
@@ -449,6 +450,7 @@ describe("offline Prisma generate", () => {
       "quality-source-certification",
       "static-checks",
       "managed-migration-pg17",
+      "web-postgres-contracts",
     ];
     const gate = workflow.jobs["quality-gates"];
     expect(workflow.jobs.impact).toBeDefined();
@@ -489,9 +491,9 @@ describe("offline Prisma generate", () => {
         encoding: "utf8",
       });
     const expectations = {
-      full: ["success", "success", "success", "success", "success"],
-      docs: ["skipped", "skipped", "skipped", "success", "skipped"],
-      ui: ["success", "skipped", "skipped", "success", "skipped"],
+      full: ["success", "success", "success", "success", "success", "success"],
+      docs: ["skipped", "skipped", "skipped", "success", "skipped", "skipped"],
+      ui: ["success", "skipped", "skipped", "success", "skipped", "skipped"],
     } as const;
     for (const [tier, expected] of Object.entries(expectations)) {
       const success = Object.fromEntries(
