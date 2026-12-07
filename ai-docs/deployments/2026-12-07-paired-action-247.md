@@ -2,8 +2,8 @@
 
 - Task ID: `2026-12-07-paired-action-247`.
 - Scope: pair public Action `v1.0.247` with the current ReviewRouter control plane and complete the coordinated runtime rollout.
-- Expected public Action commit: `d6f83b2b5e0bc6f2ed2ca74e52b66b1098ddcd06`.
-- Dependencies: public release run [47719490358](https://github.com/777genius/review-router/actions/runs/47719490358), exact resulting-main qualification, the release process and all applicable existing deployment records.
+- Expected public Action commit: `18486cd6788f1127dc2c5f9d0bf426c84049bd3f`.
+- Dependencies: public release after corrected bundles, exact resulting-main qualification, the release process and all applicable existing deployment records. The earlier [release run 47719490358](https://github.com/777genius/review-router/actions/runs/47719490358) failed its artifact check and published no tag; public [PR 416](https://github.com/777genius/review-router/pull/416) corrects the embedded versions.
 
 | Environment | Status | Actual version | Next step |
 | --- | --- | --- | --- |
