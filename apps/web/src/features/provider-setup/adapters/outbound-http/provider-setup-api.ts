@@ -340,20 +340,25 @@ export function useManagedProviderKeyState(input: {
 }
 
 /**
- * After a provider write: refetch the workspace's provider reads, the
- * Providers list included, before the caller closes its dialog, then the
- * server-rendered dashboard, which owns the stepper and provider lines.
+ * After a provider write, refetch the workspace's provider reads, including
+ * the Providers list. Refresh the server-rendered dashboard only when the
+ * write changes server-owned setup state; adding a non-default profile does not.
  */
 export function useProviderSetupCompletion(workspaceId: string) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const [refreshing, startTransition] = useTransition();
-  const complete = useCallback(async () => {
-    await queryClient.invalidateQueries({
-      queryKey: providerSetupQueryKeys.workspace(workspaceId),
-    });
-    startTransition(() => router.refresh());
-  }, [queryClient, router, workspaceId]);
+  const complete = useCallback(
+    async (options: { readonly refreshDashboard?: boolean } = {}) => {
+      await queryClient.invalidateQueries({
+        queryKey: providerSetupQueryKeys.workspace(workspaceId),
+      });
+      if (options.refreshDashboard !== false) {
+        startTransition(() => router.refresh());
+      }
+    },
+    [queryClient, router, workspaceId],
+  );
   return { complete, refreshing };
 }
 
