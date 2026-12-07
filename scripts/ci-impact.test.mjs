@@ -163,6 +163,45 @@ test("CI impact selector uses its dedicated runner with hosted fallbacks", () =>
   assert.match(workflow, /^ {2}quality-gates:$/m);
 });
 
+
+test("Web PostgreSQL contracts are required by the tier-specific quality gate", () => {
+  const workflow = readFileSync(
+    new URL("../.github/workflows/ci.yml", import.meta.url),
+    "utf8",
+  );
+  const job = (name) =>
+    workflow
+      .split("\n  " + name + ":\n")[1]
+      ?.split(/\n  [a-z][\w-]+:\n/)[0];
+  const postgres = job("web-postgres-contracts");
+  const gate = job("quality-gates");
+  assert.ok(postgres);
+  assert.ok(gate);
+  assert.equal(
+    postgres.match(/^ {4}if: (.+)$/m)?.[1],
+    job("quality-db-contracts").match(/^ {4}if: (.+)$/m)?.[1],
+  );
+  assert.match(gate, /^ {8}web-postgres-contracts,$/m);
+  assert.match(
+    gate,
+    /WEB_POSTGRES_CONTRACTS_RESULT: \$\{\{ needs\.web-postgres-contracts\.result \}\}/,
+  );
+  assert.match(gate, /results=\([^\n]*"\$WEB_POSTGRES_CONTRACTS_RESULT"\)/);
+  assert.match(gate, /labels=\([^\n]*web-postgres-contracts\)/);
+  assert.match(
+    gate,
+    /docs\) expected=\(skipped skipped skipped success skipped skipped\)/,
+  );
+  assert.match(
+    gate,
+    /ui\) expected=\(success skipped skipped success skipped skipped\)/,
+  );
+  assert.match(
+    gate,
+    /full\) expected=\(success success success success success success\)/,
+  );
+});
+
 /**
  * GitHub evaluates paths filters in order: matching later ! patterns negate
  * an earlier include. Test the exact trigger declarations, not an independent

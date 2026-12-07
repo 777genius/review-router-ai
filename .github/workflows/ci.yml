@@ -114,7 +114,7 @@ jobs:
   web-postgres-contracts:
     name: Web account PostgreSQL contracts (18 cases)
     needs: impact
-    if: ${{ (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) && (github.event_name != 'pull_request' || needs.impact.outputs.tier == 'full') }}
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name != 'pull_request' || needs.impact.outputs.tier == 'full') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -617,6 +617,7 @@ jobs:
         quality-source-certification,
         static-checks,
         managed-migration-pg17,
+        web-postgres-contracts,
       ]
     if: ${{ always() && !cancelled() }}
     # This checkout-free gate keeps its light default and honors the explicit hosted fallback.
@@ -633,6 +634,7 @@ jobs:
           QUALITY_SOURCE_CERTIFICATION_RESULT: ${{ needs.quality-source-certification.result }}
           STATIC_CHECKS_RESULT: ${{ needs.static-checks.result }}
           MANAGED_PG17_RESULT: ${{ needs.managed-migration-pg17.result }}
+          WEB_POSTGRES_CONTRACTS_RESULT: ${{ needs.web-postgres-contracts.result }}
           # Draft pull requests intentionally skip the heavy lanes; marking
           # the pull request ready runs them (ready_for_review). Push, manual
           # and ready pull request runs still require every lane to succeed.
@@ -647,8 +649,8 @@ jobs:
             docs|ui|full) ;;
             *) echo "Unknown CI impact tier: $IMPACT_TIER" >&2; exit 1 ;;
           esac
-          results=("$QUALITY_RESULT" "$QUALITY_DB_CONTRACTS_RESULT" "$QUALITY_SOURCE_CERTIFICATION_RESULT" "$STATIC_CHECKS_RESULT" "$MANAGED_PG17_RESULT")
-          labels=(quality quality-db-contracts quality-source-certification static-checks managed-migration-pg17)
+          results=("$QUALITY_RESULT" "$QUALITY_DB_CONTRACTS_RESULT" "$QUALITY_SOURCE_CERTIFICATION_RESULT" "$STATIC_CHECKS_RESULT" "$MANAGED_PG17_RESULT" "$WEB_POSTGRES_CONTRACTS_RESULT")
+          labels=(quality quality-db-contracts quality-source-certification static-checks managed-migration-pg17 web-postgres-contracts)
           if [[ "$DRAFT_PR" == "true" ]]; then
             for result in "${results[@]}"; do
               case "$result" in
@@ -659,9 +661,9 @@ jobs:
             exit 0
           fi
           case "$IMPACT_TIER" in
-            docs) expected=(skipped skipped skipped success skipped) ;;
-            ui) expected=(success skipped skipped success skipped) ;;
-            full) expected=(success success success success success) ;;
+            docs) expected=(skipped skipped skipped success skipped skipped) ;;
+            ui) expected=(success skipped skipped success skipped skipped) ;;
+            full) expected=(success success success success success success) ;;
           esac
           for i in "${!results[@]}"; do
             if [[ "${results[$i]}" != "${expected[$i]}" ]]; then
