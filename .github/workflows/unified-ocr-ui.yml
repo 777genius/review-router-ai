@@ -30,11 +30,12 @@ on:
       - "apps/web/src/features/provider-usage/interface/components/operator-provider-usage-page.tsx"
       # The usage view model moved from adapters/server; it still runs here.
       - "apps/web/src/features/provider-usage/application/provider-usage-view-model.ts"
-      # All Statistics feature paths are qualified by statistics-followthrough-browser.
-      - "!apps/web/src/features/review-statistics/**"
+      - "!apps/web/src/features/review-statistics/interface/components/**"
       - "!apps/web/app/api/dashboard/provider-usage/**"
       - "!apps/web/src/features/provider-usage/adapters/inbound-http/dashboard-provider-usage-route.ts"
       - "!apps/web/app/api/dashboard/review-statistics/**"
+      - "!apps/web/src/features/review-statistics/adapters/inbound-http/**"
+      - "!apps/web/src/features/review-statistics/application/history-access.test.ts"
       - apps/worker/**
       - packages/features/action-control-plane/**
       - packages/features/provider-setup/**
