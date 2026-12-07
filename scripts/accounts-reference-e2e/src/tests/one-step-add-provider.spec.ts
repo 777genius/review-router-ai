@@ -46,6 +46,28 @@ async function gatewayProfiles() {
   );
 }
 
+async function workspaceProviderCount(page: import("@playwright/test").Page) {
+  const providers = page.getByRole("region", { name: "Workspace providers" });
+  const count = providers.getByText(/^\d+ providers?$/);
+  if (await count.count()) {
+    return Number.parseInt(await count.innerText(), 10);
+  }
+  await expect(providers.getByText("No providers yet", { exact: true })).toBeVisible();
+  return 0;
+}
+
+async function expectWorkspaceProviderCount(
+  page: import("@playwright/test").Page,
+  expected: number,
+) {
+  const label = expected === 1 ? "1 provider" : `${expected} providers`;
+  await expect(
+    page
+      .getByRole("region", { name: "Workspace providers" })
+      .getByText(label, { exact: true }),
+  ).toBeVisible();
+}
+
 // Plan 79, stage 1: a provider with an API key is connected, given its model
 // and added without leaving the Add provider dialog.
 test("Add provider connects an API-key account in place and saves it with its model", async ({
@@ -65,6 +87,7 @@ test("Add provider connects an API-key account in place and saves it with its mo
   const before = await gatewayProfiles();
 
   const dialog = await openNewProvider(page, workspace);
+  const providerCountBefore = await workspaceProviderCount(page);
   const startUrl = page.url();
   await choose(page, "Provider", "OpenRouter");
   await expect(
@@ -127,6 +150,10 @@ test("Add provider connects an API-key account in place and saves it with its mo
       name: /^(Workspace default|Provider) saved$/,
     }),
   ).toBeVisible();
+  // Add-only must stay in the same page and publish the new row before Done.
+  expect(page.url()).toBe(startUrl);
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  await expectWorkspaceProviderCount(page, providerCountBefore + 1);
   const added = (await gatewayProfiles()).filter(
     (row) =>
       !before.some(
