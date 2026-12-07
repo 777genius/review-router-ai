@@ -145,10 +145,13 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
+      # The guarded C2C URL must contain no password; node-postgres reads this
+      # disposable fixture password from its standard environment variable.
+      PGPASSWORD: synthetic-fixture-password
       DATABASE_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
       TEST_DATABASE_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
       REVIEW_ROUTER_TEST_DATABASE_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
-      RR_C2C_PG_TEST_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
+      RR_C2C_PG_TEST_URL: postgresql://fixture_owner@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -195,7 +198,7 @@ jobs:
           DATABASE_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
           TEST_DATABASE_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
           REVIEW_ROUTER_TEST_DATABASE_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
-          RR_C2C_PG_TEST_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
+          RR_C2C_PG_TEST_URL: postgresql://fixture_owner@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
           RR_C2C_MIGRATED_DISPOSABLE_DATABASE: "1"
           RR_H_CONFIG_WRITE_AUTHORITY_PG_TEST: "1"
           RR_REVIEW_CONFIG_GATEWAY_PG_TEST: "0"
