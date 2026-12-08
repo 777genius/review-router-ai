@@ -2,7 +2,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { LOOPBACK_HOSTNAMES } from "./contracts.ts";
 
 const ROUTE_WARMUP_TIMEOUT_MS = 120_000;
-const SERVER_RECOVERY_TIMEOUT_MS = 30_000;
+export const SERVER_RECOVERY_TIMEOUT_MS = 30_000;
 const ROUTE_WARMUP_ATTEMPTS = 3;
 
 /** Compile fixture routes without reading accounts or changing their state. */
