@@ -135,7 +135,7 @@ Current open implementation and qualification checkpoints:
   a menu-close/dialog-open/focus-return regression test. Its exact-head CI and
   browser workflows are queued; no result is counted as PASS.
 - **#1080 browser E2E restart recovery** is open at
-  `afac7bb1697db48d711ec7f5a12c421b6608adf2`, based on the earlier main
+  `c2979a74d97fcc5bcf14e29ca3b9989ef10ccc2c`, based on the earlier main
   `196d5684`. The two inline review threads are resolved: generic cause-free
   `fetch failed` messages no longer trigger retries, and repository dialog
   refresh state is reset between tests with stale-microtask generation
