@@ -45,9 +45,14 @@ export async function navigateWithNextRestartRecovery(
 
 function isTransientNavigationDisconnect(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
-  return /net::ERR_(?:CONNECTION_REFUSED|CONNECTION_RESET|CONNECTION_CLOSED|EMPTY_RESPONSE)|ECONNRESET|ECONNREFUSED/i.test(
-    message,
-  );
+  return [
+    "net::ERR_CONNECTION_REFUSED",
+    "net::ERR_CONNECTION_RESET",
+    "net::ERR_CONNECTION_CLOSED",
+    "net::ERR_EMPTY_RESPONSE",
+    "ECONNRESET",
+    "ECONNREFUSED",
+  ].some((code) => message.includes(code));
 }
 
 async function waitForNextHealth(appUrl: string): Promise<void> {
