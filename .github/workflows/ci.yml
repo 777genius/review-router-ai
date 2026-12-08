@@ -109,14 +109,51 @@ jobs:
           mkdir -p "$RUNNER_TEMP/pr1055-bundle"
           pnpm build | tee "$RUNNER_TEMP/pr1055-bundle/build.log"
           python3 - "$RUNNER_TEMP/pr1055-bundle" <<'PY'
-          import hashlib, json, pathlib, subprocess, sys
+          import hashlib, json, pathlib, re, shutil, subprocess, sys
           root = pathlib.Path("apps/web/.next/static")
           files = sorted(p for p in root.rglob("*.js") if p.is_file())
           assert files, "missing actual client JS build outputs"
           rows = [{"path": str(p.relative_to(root)), "bytes": p.stat().st_size, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()} for p in files]
           data = {"revision": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(), "files": rows, "totalBytes": sum(r["bytes"] for r in rows)}
           pathlib.Path(sys.argv[1], "chunks.json").write_text(json.dumps(data, indent=2) + "\n")
-          print(json.dumps({"revision": data["revision"], "chunkCount": len(rows), "totalBytes": data["totalBytes"]}))
+          artifact = pathlib.Path(sys.argv[1])
+          route_rows = []
+          for line in (artifact / "build.log").read_text().splitlines():
+              match = re.match(r"^\s*[┌├└]\s+([ƒ○●])\s+(.+?)\s*$", line)
+              if match:
+                  route_rows.append({"route": match.group(2), "rendering": match.group(1)})
+          assert route_rows, "missing Next route/rendering inventory"
+          (artifact / "routes.json").write_text(json.dumps(route_rows, indent=2) + "\n")
+
+          server_root = pathlib.Path("apps/web/.next/server")
+          manifests = sorted(p for p in server_root.rglob("*client-reference-manifest*") if p.is_file())
+          assert manifests, "missing Next client-reference-manifest files"
+          manifest_root = artifact / "client-reference-manifests"
+          manifest_index = []
+          for source in manifests:
+              relative = source.relative_to(server_root)
+              target = manifest_root / relative
+              target.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(source, target)
+              payload = source.read_bytes()
+              manifest_index.append({
+                  "path": relative.as_posix(),
+                  "bytes": len(payload),
+                  "sha256": hashlib.sha256(payload).hexdigest(),
+              })
+          (artifact / "client-reference-manifest-index.json").write_text(
+              json.dumps(manifest_index, indent=2) + "\n"
+          )
+
+          for name in ("app-paths-manifest.json", "app-path-routes-manifest.json", "server-reference-manifest.json"):
+              source = server_root / name
+              if source.is_file():
+                  shutil.copy2(source, artifact / name)
+
+          feature_map = pathlib.Path("apps/web/architecture/feature-map.json")
+          if feature_map.is_file():
+              shutil.copy2(feature_map, artifact / "feature-map.json")
+          print(json.dumps({"revision": data["revision"], "chunkCount": len(rows), "totalBytes": data["totalBytes"], "routes": len(route_rows), "clientReferenceManifests": len(manifest_index)}))
           PY
       - uses: actions/upload-artifact@v7
         with:

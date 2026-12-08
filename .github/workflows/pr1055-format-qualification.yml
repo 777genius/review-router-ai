@@ -1,7 +1,7 @@
 name: PR 1055 isolated format qualification
 on:
   push:
-    branches: [qualification/pr1055-format-476d077a]
+    branches: [qualification/pr1055-format-2af36a0]
     paths: [.github/workflows/pr1055-format-qualification.yml]
 permissions:
   contents: read
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: 476d077a30e5d4fb3014d90f50695b885e780e42
+          ref: 2af36a0fef2bb5acc14a67976d710fd86c2b2cc6
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -25,30 +25,11 @@ jobs:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/local-checks/lint-format-native-load-guard.ts
           REVIEWROUTER_NATIVE_FORMAT_AUDIT: ${{ runner.temp }}/native-format-audit.jsonl
         run: |
-          test "$(git rev-parse HEAD)" = 476d077a30e5d4fb3014d90f50695b885e780e42
+          test "$(git rev-parse HEAD)" = 2af36a0fef2bb5acc14a67976d710fd86c2b2cc6
           test -z "$(git status --porcelain --untracked-files=no)"
           paths=(
-            'ai-docs/plans/2026-12-03-web-feature-slices-handoff.md'
-            'ai-docs/plans/2026-12-03-web-feature-slices-refactor.md'
-            'apps/web/architecture/feature-map.json'
-            'apps/web/src/composition/dashboard-workspace/workspace-diagnostics.tsx'
-            'apps/web/src/composition/dashboard-workspace/workspace-policy-section.tsx'
-            'apps/web/src/features/account-gateway/adapters/server/account-gateway-accounts-bindings.ts'
-            'apps/web/src/features/account-gateway/adapters/server/account-gateway-accounts-operations.ts'
-            'apps/web/src/features/account-gateway/features/lifecycle/interface/components/account-lifecycle-controls.tsx'
-            'apps/web/src/features/account-gateway/features/lifecycle/interface/components/account-lifecycle-delete-warning.tsx'
-            'apps/web/src/features/account-gateway/interface/components/account-gateway-account-controls.tsx'
-            'apps/web/src/features/account-gateway/interface/components/account-gateway-own-inventory.tsx'
-            'apps/web/src/features/account-gateway/interface/components/account-gateway-row-actions.tsx'
-            'apps/web/src/features/account-gateway/interface/components/personal-account-access-view.tsx'
-            'apps/web/src/features/account-gateway/interface/hooks/use-account-gateway-inventory.ts'
-            'apps/web/src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-merge-actions.ts'
-            'apps/web/src/features/codex-oauth-rotating/adapters/actions/setup-pull-request-merge-verification.ts'
-            'apps/web/src/features/provider-setup/interface/components/gateway-reviewer-roster-rows.tsx'
-            'apps/web/src/features/provider-setup/interface/components/provider-credential-choice.tsx'
-            'apps/web/src/features/provider-usage/interface/components/provider-usage-overview.tsx'
-            'apps/web/src/features/review-skills/interface/components/repository-skill-assignment-table.tsx'
-            'apps/web/src/features/review-skills/interface/components/skill-catalog-listing.tsx'
+            'apps/web/src/features/codex-oauth-rotating/adapters/inbound-http/cli-route-auth.test.ts'
+            'apps/web/src/features/codex-oauth-rotating/adapters/inbound-http/cli-setup-recovery-route.ts'
           )
           pnpm exec prettier --write "${paths[@]}"
           printf "%s\n" "${paths[@]}" | LC_ALL=C sort > "$RUNNER_TEMP/expected-paths.txt"
@@ -63,7 +44,7 @@ jobs:
           git diff --stat
       - uses: actions/upload-artifact@v7
         with:
-          name: pr1055-format-476d077a
+          name: pr1055-format-2af36a0
           path: ${{ runner.temp }}/pr1055-format
           if-no-files-found: error
           retention-days: 3
