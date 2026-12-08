@@ -481,9 +481,19 @@ function ProviderSetupDialogBody({
                   onConnectingChange={handleConnecting}
                   initialIntent={initialIntent}
                   onSaved={async (outcome) => {
+                    const credentialStep =
+                      outcome.kind === "repository" && outcome.provider
+                        ? credentialStepOf(outcome.provider)
+                        : null;
+                    // Refreshing the server-rendered parent while this dialog
+                    // advances can remount its ProviderLine and discard the
+                    // credential step. Credential completion/back navigation
+                    // refreshes the repository after this dialog has served it.
                     await completion.complete({
                       refreshDashboard:
-                        outcome.kind !== "workspace" || outcome.madeDefault,
+                        outcome.kind === "workspace"
+                          ? outcome.madeDefault
+                          : credentialStep === null,
                     });
                     onSaved?.();
                     if (outcome.kind === "workspace") {
@@ -499,7 +509,7 @@ function ProviderSetupDialogBody({
                     }
                     if (outcome.kind === "repository" && outcome.provider) {
                       setSaved(outcome.provider);
-                      if (credentialStepOf(outcome.provider)) {
+                      if (credentialStep) {
                         setStep("credentials");
                         return;
                       }
