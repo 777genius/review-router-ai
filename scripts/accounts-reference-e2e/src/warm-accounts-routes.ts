@@ -32,6 +32,7 @@ async function warmRoute(
   route: "access" | "limits",
 ): Promise<void> {
   const url = new URL(`/api/dashboard/accounts/${route}`, origin);
+  let lastError: unknown;
   for (let attempt = 0; attempt < ROUTE_WARMUP_ATTEMPTS; attempt += 1) {
     try {
       const response = await fetch(url, {
@@ -46,15 +47,16 @@ async function warmRoute(
         throw new Error(`accounts_reference_e2e_${route}_route_warmup_failed`);
       return;
     } catch (error) {
-      if (
-        !isTransientLoopbackDisconnect(error) ||
-        attempt + 1 === ROUTE_WARMUP_ATTEMPTS
-      )
-        throw error;
-      await waitForNextHealth(origin);
+      if (!isTransientLoopbackDisconnect(error)) throw error;
+      lastError = error;
+      if (attempt + 1 < ROUTE_WARMUP_ATTEMPTS)
+        await waitForNextHealth(origin);
     }
   }
-  throw new Error(`accounts_reference_e2e_${route}_route_warmup_retries_exhausted`);
+  throw new Error(
+    `accounts_reference_e2e_${route}_route_warmup_retries_exhausted`,
+    { cause: lastError },
+  );
 }
 
 async function waitForNextHealth(origin: URL): Promise<void> {
@@ -75,20 +77,27 @@ async function waitForNextHealth(origin: URL): Promise<void> {
 
 function isTransientLoopbackDisconnect(error: unknown): boolean {
   let current: unknown = error;
-  for (
-    let depth = 0;
-    depth < 5 && current && typeof current === "object";
-    depth += 1
-  ) {
+  for (let depth = 0; depth < 5 && current != null; depth += 1) {
+    if (typeof current !== "object") return false;
     const candidate = current as {
       readonly cause?: unknown;
       readonly code?: unknown;
+      readonly message?: unknown;
     };
+    const message =
+      typeof candidate.message === "string"
+        ? candidate.message
+        : String(current);
     if (
       candidate.code === "ECONNRESET" ||
       candidate.code === "ECONNREFUSED" ||
       candidate.code === "EPIPE" ||
-      candidate.code === "UND_ERR_SOCKET"
+      candidate.code === "UND_ERR_SOCKET" ||
+      message.includes("ECONNRESET") ||
+      message.includes("ECONNREFUSED") ||
+      message.includes("EPIPE") ||
+      message.includes("UND_ERR_SOCKET") ||
+      (current instanceof TypeError && message === "fetch failed")
     )
       return true;
     current = candidate.cause;
