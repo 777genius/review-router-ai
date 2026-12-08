@@ -57,16 +57,33 @@ Candidates that were open in the inspected main snapshot:
 
 ## Task records and retained checkpoints
 
-The implementation statuses below were checked on 2026-12-07 at 22:40 UTC
-against main `ccefc78f3553dbc3f375e992c84c1ab31e23ce26`.
+Historical task records retain their original source and verification timestamps.
+The current qualification checkpoint is recorded first below; older results are
+not transferred to later source revisions.
 
-[Progress budget clock precision candidate #1072](https://github.com/777genius/review-router-ai/pull/1072)
-remains open at `f48d5574d3cfec6da37854967d4ba88aa6378710`. Its
-[deployment record](https://github.com/777genius/review-router-ai/blob/f48d5574d3cfec6da37854967d4ba88aa6378710/ai-docs/deployments/2026-12-07-progress-budget-clock-precision.md)
-is available in the PR and is not yet present on `main`. The account-model
-browser checks failed in that source's [Skills/Catalog run](https://github.com/777genius/review-router-ai/actions/runs/47859635479);
-the current candidate is not fully qualified. Staging and production remain
-pending.
+[Progress budget clock precision #1072](https://github.com/777genius/review-router-ai/pull/1072)
+is open at integrated head `f1b9a896bce1b50b1819e4ec7a31fbe8c2df86b4`,
+based on main `196d56846c9c3c0de176b070f9c55bdfe226a4ea`. The two-parent
+integration retains the original precision-fix source as its second parent;
+the PR's five-file diff is limited to the worker budget implementation, its
+store and production-E2E tests, and the deployment record/registry. The record
+links implementation PR #1072 and commit `003ce309` separately from any
+release or deployed version.
+
+The historical [Skills/Catalog run on the prior source](https://github.com/777genius/review-router-ai/actions/runs/47859635479)
+failed two account-model browser assertions. Trace follow-up established that
+the Grok provider row had persisted despite the missing saved-dialog heading;
+for deletion, the Gateway disable request arrived 112 ms after the last
+fixture-stat poll. Neither historical observation is treated as a current
+source result. Fresh exact-head runs for [core CI](https://github.com/777genius/review-router-ai/actions/runs/48084703442),
+[Skills/Catalog](https://github.com/777genius/review-router-ai/actions/runs/48084703345),
+[Identity R0](https://github.com/777genius/review-router-ai/actions/runs/48084703524),
+[OCR](https://github.com/777genius/review-router-ai/actions/runs/48084703470),
+[Memory](https://github.com/777genius/review-router-ai/actions/runs/48084703492),
+[P115](https://github.com/777genius/review-router-ai/actions/runs/48084703520)
+and [relay](https://github.com/777genius/review-router-ai/actions/runs/48084703377)
+are still queued; no PASS is inferred from a queued run. Staging and production
+remain pending.
 
 [Usage SQL qualification #1076](https://github.com/777genius/review-router-ai/pull/1076)
 merged on 2026-12-07 at 19:37:11 UTC as
@@ -97,21 +114,27 @@ not establish staging or production deployment or environment acceptance.
 Both Usage changes affect test qualification only and require no separate
 application deployment. Staging and production remain pending.
 
-### Subsequent main advancement — 2026-12-08
+### Resulting-main qualification after #1055 — 2026-12-08
 
 [Web feature slices #1055](https://github.com/777genius/review-router-ai/pull/1055)
-merged on 2026-12-08 at 14:03:46 UTC as
+merged on 2026-12-08 at 14:03:47 UTC as
 [`196d5684`](https://github.com/777genius/review-router-ai/commit/196d56846c9c3c0de176b070f9c55bdfe226a4ea).
-Its implementation is now in main. The resulting-main qualification set is
-still queued: [core CI](https://github.com/777genius/review-router-ai/actions/runs/48077048864),
+The following resulting-main checks have since completed SUCCESS:
 [Provider accounts C1](https://github.com/777genius/review-router-ai/actions/runs/48077048376),
-[Identity R0](https://github.com/777genius/review-router-ai/actions/runs/48077048616),
-[Memory](https://github.com/777genius/review-router-ai/actions/runs/48077048425),
+[Memory authority/delivery and rendered UI](https://github.com/777genius/review-router-ai/actions/runs/48077048425),
 [Account Gateway operator grants](https://github.com/777genius/review-router-ai/actions/runs/48077048876),
-[P115](https://github.com/777genius/review-router-ai/actions/runs/48077048509) and
-[Skills scanner](https://github.com/777genius/review-router-ai/actions/runs/48077048563).
-Queued runs are not pass evidence. The merge is not a staging or production
-deployment; those environment gates remain pending.
+[P115](https://github.com/777genius/review-router-ai/actions/runs/48077048509)
+and [Skills scanner](https://github.com/777genius/review-router-ai/actions/runs/48077048563).
+Memory's PostgreSQL contract and browser job both passed; the UI run passed
+six checkpoints and retained 20 screenshots. Provider C1 passed its Prisma,
+source-boundary and PostgreSQL 17 migration qualification.
+
+[Identity R0](https://github.com/777genius/review-router-ai/actions/runs/48077048616)
+has a successful native compatibility job, but its actual-host job remains
+queued. Resulting-main [core CI](https://github.com/777genius/review-router-ai/actions/runs/48077048864)
+also remains queued. The merged source is therefore not fully qualified yet.
+These checks do not establish staging or production deployment; both
+environment gates remain pending.
 
 The earlier [CI on main `3044693a`](https://github.com/777genius/review-router-ai/actions/runs/47856571555)
 failed in attempt 1 during Usage SQL qualification. An externally started
