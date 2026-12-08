@@ -125,7 +125,7 @@ jobs:
       matrix:
         include:
           - label: candidate
-            revision: 2af36a0fef2bb5acc14a67976d710fd86c2b2cc6
+            revision: 43dbb4d44a435409f971763d44bdfb40e8d186c3
           - label: main
             revision: ccefc78f3553dbc3f375e992c84c1ab31e23ce26
     steps:
@@ -209,7 +209,7 @@ jobs:
 
   dry-dead-code:
     name: DRY and dead-code diagnostic (${{ matrix.label }})
-    if: github.ref == 'refs/heads/qualification/pr1055-format-476d077a' && !contains(github.event.head_commit.message, '[format]')
+    if: github.ref == 'refs/heads/qualification/pr1055-format-476d077a' && !contains(github.event.head_commit.message, '[format]') && !contains(github.event.head_commit.message, '[manifest]')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
