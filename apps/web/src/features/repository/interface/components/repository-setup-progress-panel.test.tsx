@@ -809,7 +809,13 @@ describe("RepositorySetupProgressPanel", () => {
     expect(
       screen.getByRole("button", { name: "Close provider setup" }),
     ).toBeTruthy();
+    // Keep the optimistic progress update, but do not refresh the dashboard
+    // underneath the credential dialog before the user closes it.
+    expect(router.refresh).not.toHaveBeenCalled();
     expect(checkProviderRepositorySecretClientAction).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "Close provider setup" }));
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
   });
 
   it("keeps the provider dialog mounted when provider confirmation advances progress", async () => {
