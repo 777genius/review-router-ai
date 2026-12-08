@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { Button, Dialog, SelectField } from "@reviewrouter/ui";
 import { AccountsAddDialog } from "./accounts-add-dialog";
@@ -54,16 +55,21 @@ test("clears credential import errors when a retained dialog is closed and reope
 });
 
 function Connect() {
+  const [open, setOpen] = useState(false);
   return (
     <AccountActionsMenu
       label="Connect account"
       triggerContent="Connect account"
     >
-      <Dialog.Root>
+      <Dialog.Root open={open} onOpenChange={setOpen}>
         <AccountMenuItem>
-          <Dialog.Trigger render={<Button />}>
+          <Button
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            onClick={() => setOpen(true)}
+          >
             Connect with API key
-          </Dialog.Trigger>
+          </Button>
         </AccountMenuItem>
         <Dialog.Portal>
           <Dialog.Backdrop />
@@ -122,6 +128,19 @@ test("uses one Add dialog and preserves provider fields when closed and reopened
       name: "Provider",
     }).textContent,
   ).toContain("MiMo");
+});
+
+test("opens an account action dialog from a menu item and closes the menu", async () => {
+  render(<Connect />);
+  fireEvent.click(screen.getByRole("button", { name: "Connect account" }));
+  const menu = await screen.findByRole("menu");
+  fireEvent.click(
+    within(menu).getByRole("menuitem", { name: "Connect with API key" }),
+  );
+  expect(
+    await screen.findByRole("dialog", { name: "Connect with API key" }),
+  ).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
 });
 
 test("keeps standalone account actions portaled outside their trigger container", async () => {
