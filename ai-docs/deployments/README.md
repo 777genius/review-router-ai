@@ -108,6 +108,65 @@ Fresh exact-head qualification for #1072 is mixed and remains open:
 No PASS is inferred from a queued or pending job. Staging and production remain
 pending.
 
+### Latest exact-head and deployment handoff checkpoint — 2026-12-08
+
+The inspected main has since advanced from `196d56846c9c3c0de176b070f9c55bdfe226a4ea`
+to `ad0e9f51017839ff9f2896d0b97915aa75b42247` through #1082. The #1082
+adoption record now explicitly requires reuse of the already-hosted shared
+Identity service, operator readiness readback, and supervised individual
+adoption of the small existing cohort. This is a pending production cutover,
+not a second Identity deployment; see the [operator checklist](2026-12-04-shared-identity-adoption.md#required-production-cutover-owner-direction-2026-12-08).
+
+The current open implementation candidates retain separate exact-source gates:
+
+- **#1072 progress-budget precision** remains at
+  `bc4790450e9caf118542f3b91c32361a3a0eb0e7` on the earlier main
+  `196d5684`. Its PostgreSQL production E2E passed **21/21**, including
+  lower/upper millisecond-boundary controls and the unchanged reset case.
+  Unified OCR passed **25/25, zero skipped**; Identity R0, Skills, Memory,
+  P115, Relay, DB/migration, installer, hosted OCI and Quality checks passed.
+  Core CI's only source failure was the inherited Prettier issue in
+  `cli-setup-recovery-route.ts`; Source/Certification's first proof steps
+  passed but GitHub artifact finalization returned malformed HTML. The
+  job-only retry is still running. Do not transfer this qualification to a
+  later source or claim staging/production deployment.
+- **#1080 browser E2E restart recovery** is at
+  `8b011d0187c9044d6255d2d122923182a5bd61d2`, based on `196d5684`.
+  It contains the same exact CLI route formatting correction as #1081
+  (blob `dd8e5be59028b6103e87a6659e7fc4ac9c2f9b48`) plus bounded read-only
+  Next-restart recovery and direct transient/non-transient navigation tests.
+  Its six exact-head CI/browser/Identity workflows are pending or queued.
+- **#1081 CLI route formatting** is a formatting-only correction based on
+  current main `ad0e9f51`. Its OCR passed 25/25; Skills real Next/PostgreSQL,
+  Memory UI/PostgreSQL and Identity native compatibility passed. Catalog
+  passed 12/12, but the account-model browser lane passed 9/10: the existing
+  Codex Reconnect menu action left the menu open without opening its dialog.
+  Screenshot, accessibility snapshot and trace confirmed a real UI defect.
+  The focused fix is [#1084](https://github.com/777genius/review-router-ai/pull/1084),
+  which uses an explicit controlled dialog-open action and adds a regression
+  test. #1080 already contains #1081's formatting blob, so #1081 is expected
+  to become redundant after #1080 merges.
+- **#1078 deployment handoff documentation** is at
+  `cf1969adf74d504c19242fe71118e754953e5db8`; its exact CI is queued. Its
+  earlier failure was the same inherited Prettier issue, not a failure in
+  either Markdown file. It must retain the #1072 current status and #1082
+  shared-Identity production cutover instruction when integrated with main.
+- **#1079 node-or-bun guidance** is at
+  `b1b746708a32f16a07e61b0b413dabd18541b27b`, already based on main
+  `ad0e9f51`; its exact CI is queued. Its previous Static Checks failure
+  was likewise only the inherited CLI route formatting. The new rule links
+  the central #582 process-execution standard and explicitly avoids
+  mass-migrating existing launch paths.
+
+#1084 is the required functional fix before the affected browser qualification
+can pass. Its exact-head CI, Native Accounts, Skills/Catalog, OCR, Memory and
+Identity R0 checks are queued/pending. Merge order is #1084, then refresh and
+fully qualify #1080 on the resulting main, then merge #1080; close #1081 as
+duplicate only after verifying the formatting blob is on main. Refresh #1072
+and #1078 against the resulting main and rerun their exact-head gates; #1079
+also needs exact-head CI after the formatting correction reaches main. No
+queued or pending check is a PASS. Staging and production remain pending.
+
 [Usage SQL qualification #1076](https://github.com/777genius/review-router-ai/pull/1076)
 merged on 2026-12-07 at 19:37:11 UTC as
 [`4ce28a61`](https://github.com/777genius/review-router-ai/commit/4ce28a6103680507b1ff99993a4de136ad809f38).
