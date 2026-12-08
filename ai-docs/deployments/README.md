@@ -82,94 +82,81 @@ for deletion, the Gateway disable request arrived 112 ms after the last
 fixture-stat poll. Neither historical observation is treated as a current
 source result.
 
-Fresh exact-head qualification for #1072 is mixed and remains open:
+Earlier #1072 qualification checkpoint — 2026-12-08 (superseded)
 
-- [Skills/Catalog](https://github.com/777genius/review-router-ai/actions/runs/48094920566),
-  [Memory](https://github.com/777genius/review-router-ai/actions/runs/48094920585),
-  [P115](https://github.com/777genius/review-router-ai/actions/runs/48094920635)
-  and [relay](https://github.com/777genius/review-router-ai/actions/runs/48094920649)
-  completed SUCCESS.
-- [Core CI](https://github.com/777genius/review-router-ai/actions/runs/48094920684):
-  Self-hosted E2E, PostgreSQL account contracts, DB/migration checks, hosted OCI,
-  installer-lock checks, managed PG17 recovery and Quality Checks completed
-  SUCCESS. Static Checks failed only on the inherited Prettier issue in
-  `cli-setup-recovery-route.ts`, isolated in [#1081](https://github.com/777genius/review-router-ai/pull/1081).
-  Source and Certification Checks passed their compiler, native, paired Action,
-  hosted certification, request-retry and memory-proof steps, but final GitHub
-  artifact finalization failed; a job-only retry is pending.
-- [Identity R0](https://github.com/777genius/review-router-ai/actions/runs/48094920575)
-  remains queued/pending.
-- [Unified OCR](https://github.com/777genius/review-router-ai/actions/runs/48094920576)
-  had 15/16 cases pass in its first attempt. The remaining
-  `Claude account limits follow the personal owner across workspace sharing`
-  case rendered account details as temporarily unavailable; the failed-job
-  retry is queued. The run is not counted as PASS.
-
-No PASS is inferred from a queued or pending job. Staging and production remain
-pending.
+The first exact-head run on `bc4790450e9caf118542f3b91c32361a3a0eb0e7`
+had a mixed initial result: Skills/Catalog, Memory, P115 and Relay passed;
+Unified OCR's first attempt passed 15/16; Identity R0 and several core jobs were
+still queued. The subsequent job-only OCR retry passed 25/25, Identity R0
+completed SUCCESS, and Core CI attempt 2 completed its Source and Certification
+retry successfully. The final Core CI result remains FAILURE solely because
+Static Checks failed on inherited Prettier formatting. The current exact
+qualification and dependencies are recorded in the checkpoint immediately
+below. This historical paragraph is not a current status summary.
 
 ### Latest exact-head and deployment handoff checkpoint — 2026-12-08
 
-The inspected main has since advanced from `196d56846c9c3c0de176b070f9c55bdfe226a4ea`
-to `ad0e9f51017839ff9f2896d0b97915aa75b42247` through #1082. The #1082
-adoption record now explicitly requires reuse of the already-hosted shared
-Identity service, operator readiness readback, and supervised individual
-adoption of the small existing cohort. This is a pending production cutover,
-not a second Identity deployment; see the [operator checklist](2026-12-04-shared-identity-adoption.md#required-production-cutover-owner-direction-2026-12-08).
+The inspected main is `ad0e9f51017839ff9f2896d0b97915aa75b42247` after #1082.
+The #1082 adoption record requires reuse of the already-hosted shared Identity
+service, operator readiness readback and supervised individual adoption of the
+small existing user cohort. This remains a pending production cutover, not a
+second Identity deployment; see the [operator checklist](2026-12-04-shared-identity-adoption.md#required-production-cutover-owner-direction-2026-12-08).
 
-The current open implementation candidates retain separate exact-source gates:
+Current open implementation and qualification checkpoints:
 
-- **#1072 progress-budget precision** remains at
-  `bc4790450e9caf118542f3b91c32361a3a0eb0e7` on the earlier main
-  `196d5684`. Its PostgreSQL production E2E passed **21/21**, including
-  lower/upper millisecond-boundary controls and the unchanged reset case.
-  Unified OCR passed **25/25, zero skipped**; Identity R0, Skills, Memory,
-  P115, Relay, DB/migration, installer, hosted OCI and Quality checks passed.
-  Core CI attempt 2 now has all substantive jobs complete: Source and
-  Certification's job-only retry `147746636171` passed all 70 steps, including
-  native compiler, hosted certification, paired Action cold/joined request-retry,
-  Skills/Memory proof, evidence upload and cleanup. Static Checks is the only
-  failed job because of the inherited Prettier issue in
-  `cli-setup-recovery-route.ts`; Quality Gates also completed FAILURE because
-  Static Checks failed. The same formatting correction is already present in
-  #1080 and #1081. Do not transfer this qualification to a later source or
-  claim staging/production deployment.
-- **#1080 browser E2E restart recovery** is at
-  `8b011d0187c9044d6255d2d122923182a5bd61d2`, based on `196d5684`.
-  It contains the same exact CLI route formatting correction as #1081
-  (blob `dd8e5be59028b6103e87a6659e7fc4ac9c2f9b48`) plus bounded read-only
-  Next-restart recovery and direct transient/non-transient navigation tests.
-  Its six exact-head CI/browser/Identity workflows are pending or queued.
-- **#1081 CLI route formatting** is a formatting-only correction based on
-  current main `ad0e9f51`. Its OCR passed 25/25; Skills real Next/PostgreSQL,
-  Memory UI/PostgreSQL and Identity native compatibility passed. Catalog
-  passed 12/12, but the account-model browser lane passed 9/10: the existing
-  Codex Reconnect menu action left the menu open without opening its dialog.
-  Screenshot, accessibility snapshot and trace confirmed a real UI defect.
-  The focused fix is [#1084](https://github.com/777genius/review-router-ai/pull/1084),
-  which uses an explicit controlled dialog-open action and adds a regression
-  test. #1080 already contains #1081's formatting blob, so #1081 is expected
-  to become redundant after #1080 merges.
-- **#1078 deployment handoff documentation** is at
-  `cf1969adf74d504c19242fe71118e754953e5db8`; its exact CI is queued. Its
-  earlier failure was the same inherited Prettier issue, not a failure in
-  either Markdown file. It must retain the #1072 current status and #1082
-  shared-Identity production cutover instruction when integrated with main.
-- **#1079 node-or-bun guidance** is at
-  `b1b746708a32f16a07e61b0b413dabd18541b27b`, already based on main
-  `ad0e9f51`; its exact CI is queued. Its previous Static Checks failure
-  was likewise only the inherited CLI route formatting. The new rule links
-  the central #582 process-execution standard and explicitly avoids
-  mass-migrating existing launch paths.
+- **#1072 progress-budget precision** is at `bc4790450e9caf118542f3b91c32361a3a0eb0e7`,
+  based on the earlier main `196d5684`. Its production PostgreSQL Self-hosted
+  E2E passed **21/21**, including lower/upper millisecond-boundary controls
+  and the unchanged reset case. Unified OCR passed **25/25, zero skipped**;
+  Identity R0, P115, Memory, Relay, Skills/Catalog, DB/migration, installer,
+  hosted OCI and Quality checks passed. Core CI attempt 2 has one failed job:
+  Static Checks, because Prettier rejects the CLI recovery-route imports and
+  the shared-Identity operator checklist Markdown. Source and Certification's
+  job-only retry `147746636171` passed all 70 steps, including compiler,
+  native, hosted certification, paired Action/request-retry, memory proof,
+  evidence upload and cleanup. Quality Gates failed because Static Checks
+  failed. Rebase #1072 after #1081/#1083 merge and rerun exact-head CI.
+- **#1081 formatting prerequisite** is open at
+  `4ffc7df194cfc395a8febc639fe3505f0ce811c1`, based on current main
+  `ad0e9f51`. It formats the two CLI import declarations and the newly added
+  shared-Identity operator checklist in
+  `2026-12-04-shared-identity-adoption.md`. Exact-head CI, OCR, Skills,
+  Memory and Identity workflows are queued/pending. The earlier `2ef14739`
+  browser run passed Skills and OCR, Memory UI/PostgreSQL and Identity native
+  compatibility, but Catalog's 12/12 scenarios were followed by one failed
+  account-model reconnect scenario; that failure is tracked below.
+- **#1083 Account Gateway dialog correction** is open at
+  `0532ea5368108c4c9057c8259651f0bfbffde8bb`, also based on `ad0e9f51`.
+  It replaces nested Radix-menu/Base-UI dialog triggers with explicit
+  controlled-dialog actions, preserves reset/return-focus behavior, and adds
+  a menu-close/dialog-open/focus-return regression test. Its exact-head CI and
+  browser workflows are queued; no result is counted as PASS.
+- **#1080 browser E2E restart recovery** is open at
+  `afac7bb1697db48d711ec7f5a12c421b6608adf2`, based on the earlier main
+  `196d5684`. The two inline review threads are resolved: generic cause-free
+  `fetch failed` messages no longer trigger retries, and repository dialog
+  refresh state is reset between tests with stale-microtask generation
+  fencing. Its exact-head CI, OCR, Skills, Memory, Native Accounts and
+  Identity workflows are queued/pending. Refresh this branch onto the
+  resulting main after #1081/#1083 merge and requalify.
+- **#1079 Node/Bun execution guidance** is open at
+  `b1b746708a32f16a07e61b0b413dabd18541b27b`, already based on current main
+  `ad0e9f51`. Its exact-head CI is queued. Its earlier Static Checks failure
+  was the inherited CLI recovery-route formatting; recheck after #1081
+  reaches main.
+- **#1078 deployment handoff documentation** is open at
+  `793b435b6113a9b544e6eb1208d4ad9df915ca1d`, still based on `196d5684`.
+  Its exact-head CI is queued. Its README overlaps #1072's deployment-index
+  update, so rebase after #1072 and reconcile the current qualification
+  checkpoint before running exact-head CI.
 
-#1084 is the required functional fix before the affected browser qualification
-can pass. Its exact-head CI, Native Accounts, Skills/Catalog, OCR, Memory and
-Identity R0 checks are queued/pending. Merge order is #1084, then refresh and
-fully qualify #1080 on the resulting main, then merge #1080; close #1081 as
-duplicate only after verifying the formatting blob is on main. Refresh #1072
-and #1078 against the resulting main and rerun their exact-head gates; #1079
-also needs exact-head CI after the formatting correction reaches main. No
-queued or pending check is a PASS. Staging and production remain pending.
+Merge and verification order: complete exact-head checks for #1081 and #1083,
+merge both, then refresh and fully qualify #1080 and #1072 on resulting main.
+Merge #1072 after its exact-head CI passes; then rebase #1078, reconcile the
+README checkpoint and run its exact-head CI. #1079 can merge after its current
+CI passes and must be rechecked if main advances before merge. No queued or
+pending check is a PASS. Staging and production remain pending.
+
 
 [Usage SQL qualification #1076](https://github.com/777genius/review-router-ai/pull/1076)
 merged on 2026-12-07 at 19:37:11 UTC as
