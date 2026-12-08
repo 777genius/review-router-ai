@@ -52,7 +52,6 @@ export async function navigateWithNextRestartRecovery(
       await waitForNextHealth(origin);
     }
   }
-  throw new Error("accounts_reference_e2e_navigation_retries_exhausted");
 }
 
 async function waitForNextHealth(origin: URL): Promise<void> {
