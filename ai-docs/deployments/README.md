@@ -146,9 +146,13 @@ Current open implementation and qualification checkpoints:
   resulting main after #1083 merge and requalify.
 - **#1079 Node/Bun execution guidance** is open at
   `b1b746708a32f16a07e61b0b413dabd18541b27b`, already based on current main
-  `ad0e9f51`. Its exact-head CI is queued. Its earlier Static Checks failure
-  was the inherited CLI recovery-route formatting; recheck after #1083
-  (which includes #1081's formatting fixes) reaches main.
+  `ad0e9f51`. Exact-head Core CI run
+  [48141428121](https://github.com/777genius/review-router-ai/actions/runs/48141428121)
+  has Static Checks as its only failed completed substantive job: Prettier
+  reports the CLI recovery-route imports and shared-Identity checklist Markdown.
+  The other completed substantive jobs passed; the macOS installer-lock job
+  remains queued and Quality Gates failed because Static Checks failed. Rebase
+  after combined #1083 (which includes #1081's formatting fixes) reaches main.
 - **#1078 deployment handoff documentation** is open at
   `793b435b6113a9b544e6eb1208d4ad9df915ca1d`, still based on `196d5684`.
   Its exact-head CI is queued. Its README overlaps #1072's deployment-index
