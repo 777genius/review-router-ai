@@ -9,6 +9,7 @@ import { expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { dirname, join } from "node:path";
+import { LOOPBACK_HOSTNAMES } from "../contracts.ts";
 import { warmAccountsRoutes } from "../warm-accounts-routes.ts";
 
 const observedRequests = new WeakMap<
@@ -31,13 +32,21 @@ export async function navigateWithNextRestartRecovery(
     await navigate();
     return;
   }
+  const origin = new URL(appUrl);
+  if (
+    origin.protocol !== "http:" ||
+    !LOOPBACK_HOSTNAMES.has(origin.hostname) ||
+    origin.username ||
+    origin.password
+  )
+    throw new Error("accounts_reference_e2e_navigation_recovery_requires_loopback");
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       await navigate();
       return;
     } catch (error) {
       if (!isTransientNavigationDisconnect(error) || attempt === 2) throw error;
-      await waitForNextHealth(appUrl);
+      await waitForNextHealth(origin);
     }
   }
   throw new Error("accounts_reference_e2e_navigation_retries_exhausted");
@@ -55,8 +64,8 @@ function isTransientNavigationDisconnect(error: unknown): boolean {
   ].some((code) => message.includes(code));
 }
 
-async function waitForNextHealth(appUrl: string): Promise<void> {
-  const healthUrl = new URL("/api/health", appUrl);
+async function waitForNextHealth(origin: URL): Promise<void> {
+  const healthUrl = new URL("/api/health", origin);
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
     const healthy = await fetch(healthUrl, {
