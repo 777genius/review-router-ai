@@ -70,7 +70,7 @@ env:
 
 jobs:
   format:
-    name: Native formatter patch for exact PR candidate
+    name: Native formatter patch for exact PR candidate (format-only)
     if: github.ref == 'refs/heads/qualification/pr1055-format-476d077a' && contains(github.event.head_commit.message, '[format]')
     runs-on: ubuntu-latest
     timeout-minutes: 20
