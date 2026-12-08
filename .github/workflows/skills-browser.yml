@@ -246,7 +246,7 @@ jobs:
       DATABASE_URL: postgresql://fixture_owner@127.0.0.1:5432/review_router_accounts_reference_e2e_test?schema=public
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/tmp/accounts-reference-e2e/browser-cache
       REVIEW_ROUTER_SKILL_SCANNER_TEST_PYTHON: ${{ github.workspace }}/tmp/skill-scanner/venv/bin/python
-      NODE_OPTIONS: --max-old-space-size=3072
+      NODE_OPTIONS: --max-old-space-size=6144
       NEXT_TELEMETRY_DISABLED: "1"
       TZ: UTC
     steps:
