@@ -91,9 +91,11 @@ PostgreSQL cases. The separately selected [Relay](https://github.com/777genius/r
 workflows also completed SUCCESS; the optional Relay capacity job was skipped.
 On resulting main `ccefc78f`, [P115 qualification](https://github.com/777genius/review-router-ai/actions/runs/47926717410)
 completed SUCCESS at 22:26:54 UTC. The separate [core CI](https://github.com/777genius/review-router-ai/actions/runs/47926720462)
-and final resulting-main verification remain pending at this checkpoint.
+completed SUCCESS at 23:38:44 UTC in physical attempt 1, with all 15 jobs
+successful. This completes the recorded main-source CI qualification; it does
+not establish staging or production deployment or environment acceptance.
 Both Usage changes affect test qualification only and require no separate
-application deployment.
+application deployment. Staging and production remain pending.
 
 The earlier [CI on main `3044693a`](https://github.com/777genius/review-router-ai/actions/runs/47856571555)
 failed in attempt 1 during Usage SQL qualification. An externally started
