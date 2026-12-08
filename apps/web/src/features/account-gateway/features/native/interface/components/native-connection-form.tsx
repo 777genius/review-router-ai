@@ -260,6 +260,7 @@ export function NativeConnectionForm({
     >
       <AccountMenuItem>
         <Button
+          type="button"
           variant="ghost"
           size="sm"
           className={accountMenuItemClass}
