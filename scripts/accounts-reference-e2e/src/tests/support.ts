@@ -59,14 +59,17 @@ async function waitForNextHealth(origin: URL): Promise<void> {
   const healthUrl = new URL("/api/health", origin);
   const deadline = Date.now() + SERVER_RECOVERY_TIMEOUT_MS;
   while (Date.now() < deadline) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) break;
     const healthy = await fetch(healthUrl, {
-      signal: AbortSignal.timeout(1_500),
+      signal: AbortSignal.timeout(Math.min(1_500, remainingMs)),
     }).then(
       (response) => response.ok,
       () => false,
     );
-    if (healthy) return;
-    await delay(250);
+    if (healthy && Date.now() < deadline) return;
+    if (Date.now() >= deadline) break;
+    await delay(Math.min(250, deadline - Date.now()));
   }
   throw new Error("accounts_reference_e2e_next_restart_recovery_timeout");
 }

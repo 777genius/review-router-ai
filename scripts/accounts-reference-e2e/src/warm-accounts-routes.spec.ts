@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   isTransientLoopbackDisconnect,
+  SERVER_RECOVERY_TIMEOUT_MS,
   warmAccountsRoutes,
 } from "./warm-accounts-routes.ts";
 import { navigateWithNextRestartRecovery } from "./tests/support.ts";
@@ -204,6 +205,43 @@ test(
       assert.equal(healthChecks, 1);
     } finally {
       globalThis.fetch = originalFetch;
+      if (originalBaseUrl === undefined)
+        delete process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL;
+      else process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL = originalBaseUrl;
+    }
+  },
+);
+
+test(
+  "does not accept browser health after the per-restart recovery deadline",
+  async () => {
+    const originalBaseUrl = process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL;
+    const originalFetch = globalThis.fetch;
+    const originalNow = Date.now;
+    let now = 1_000;
+    let navigationAttempts = 0;
+    let healthChecks = 0;
+    process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL = "http://127.0.0.1:43127";
+    Date.now = () => now;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      assert.equal(requestUrl(input).pathname, "/api/health");
+      healthChecks += 1;
+      now += SERVER_RECOVERY_TIMEOUT_MS + 1;
+      return jsonResponse({ status: "ok" });
+    }) as typeof fetch;
+    try {
+      await assert.rejects(
+        navigateWithNextRestartRecovery(async () => {
+          navigationAttempts += 1;
+          throw new Error("net::ERR_CONNECTION_RESET");
+        }),
+        /accounts_reference_e2e_next_restart_recovery_timeout/,
+      );
+      assert.equal(navigationAttempts, 1);
+      assert.equal(healthChecks, 1);
+    } finally {
+      globalThis.fetch = originalFetch;
+      Date.now = originalNow;
       if (originalBaseUrl === undefined)
         delete process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL;
       else process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL = originalBaseUrl;
