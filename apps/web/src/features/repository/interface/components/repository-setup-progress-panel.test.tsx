@@ -814,7 +814,9 @@ describe("RepositorySetupProgressPanel", () => {
     expect(router.refresh).not.toHaveBeenCalled();
     expect(checkProviderRepositorySecretClientAction).toHaveBeenCalledTimes(2);
 
-    fireEvent.click(screen.getByRole("button", { name: "Close provider setup" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Close provider setup" }),
+    );
     await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
   });
 
