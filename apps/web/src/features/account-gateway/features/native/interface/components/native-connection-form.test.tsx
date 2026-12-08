@@ -62,39 +62,39 @@ const profile: AccountProfileView = {
 test(
   "opens the native reconnect dialog from an account actions menu",
   async () => {
-  const begin = vi.fn().mockResolvedValue(undefined);
-  render(
-    <AccountActionsMenu label="Browser Codex refresh_token">
-      <NativeConnectionForm
-        profile={profile}
-        account={{
-          connectionId: "connection-1",
-          gatewayRevision: 1,
-          mirrorRevision: 1,
-          label: "Browser Codex refresh_token",
-        }}
-        disabled={false}
-        begin={begin}
-      />
-    </AccountActionsMenu>,
-  );
+    const begin = vi.fn().mockResolvedValue(undefined);
+    render(
+      <AccountActionsMenu label="Browser Codex refresh_token">
+        <NativeConnectionForm
+          profile={profile}
+          account={{
+            connectionId: "connection-1",
+            gatewayRevision: 1,
+            mirrorRevision: 1,
+            label: "Browser Codex refresh_token",
+          }}
+          disabled={false}
+          begin={begin}
+        />
+      </AccountActionsMenu>,
+    );
 
-  fireEvent.click(
-    screen.getByRole("button", {
-      name: "Actions for Browser Codex refresh_token",
-    }),
-  );
-  const reconnectAction = await screen.findByRole("menuitem", {
-    name: "Reconnect",
-    exact: true,
-  });
-  expect(reconnectAction.getAttribute("aria-haspopup")).toBe("dialog");
-  fireEvent.click(reconnectAction);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Actions for Browser Codex refresh_token",
+      }),
+    );
+    const reconnectAction = await screen.findByRole("menuitem", {
+      name: "Reconnect",
+      exact: true,
+    });
+    expect(reconnectAction.getAttribute("aria-haspopup")).toBe("dialog");
+    fireEvent.click(reconnectAction);
 
-  const dialog = await screen.findByRole("dialog", {
-    name: "Reconnect Codex",
-  });
-  expect(dialog.textContent).toContain("Browser Codex refresh_token");
+    const dialog = await screen.findByRole("dialog", {
+      name: "Reconnect Codex",
+    });
+    expect(dialog.textContent).toContain("Browser Codex refresh_token");
     expect(
       dialog.querySelector('input[name="refresh_token"]'),
     ).not.toBeNull();
