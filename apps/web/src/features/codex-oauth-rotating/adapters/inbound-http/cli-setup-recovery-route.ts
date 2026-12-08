@@ -1,6 +1,4 @@
-import {
-  readBoundedRequestJson,
-} from "../../../../platform/http-guards/bounded-request-body";
+import { readBoundedRequestJson } from "../../../../platform/http-guards/bounded-request-body";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -12,9 +10,7 @@ import {
 } from "@reviewrouter/features-provider-setup";
 import { authorizeGitHubCliRepository } from "../../../workspace-access/server";
 import { getPrisma } from "../../../../platform/database/prisma";
-import {
-  recoverAndIssueCodexRotatingSetup,
-} from "../server/codex-rotating-setup-recovery";
+import { recoverAndIssueCodexRotatingSetup } from "../server/codex-rotating-setup-recovery";
 import { readGitHubCliBearerToken } from "./cli-route-auth";
 
 const requestSchema = z
