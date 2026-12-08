@@ -123,17 +123,19 @@ Current open implementation and qualification checkpoints:
   `4ffc7df194cfc395a8febc639fe3505f0ce811c1`, based on current main
   `ad0e9f51`. It formats the two CLI import declarations and the newly added
   shared-Identity operator checklist in
-  `2026-12-04-shared-identity-adoption.md`. Exact-head CI, OCR, Skills,
-  Memory and Identity workflows are queued/pending. The earlier `2ef14739`
+  `2026-12-04-shared-identity-adoption.md`. Both formatting changes have been
+  ported byte-for-byte into the combined #1083 integration branch; this PR is
+  superseded and should be closed only after #1083 merges. The earlier `2ef14739`
   browser run passed Skills and OCR, Memory UI/PostgreSQL and Identity native
   compatibility, but Catalog's 12/12 scenarios were followed by one failed
   account-model reconnect scenario; that failure is tracked below.
-- **#1083 Account Gateway dialog correction** is open at
-  `0532ea5368108c4c9057c8259651f0bfbffde8bb`, also based on `ad0e9f51`.
-  It replaces nested Radix-menu/Base-UI dialog triggers with explicit
-  controlled-dialog actions, preserves reset/return-focus behavior, and adds
-  a menu-close/dialog-open/focus-return regression test. Its exact-head CI and
-  browser workflows are queued; no result is counted as PASS.
+- **#1083 combined formatting and Account Gateway dialog correction** is open at
+  `b3aac2b3caecb4f3a535896738f41b40b6c5bad7`, based on `ad0e9f51`. It includes
+  both #1081 formatting fixes plus explicit controlled-dialog menu actions,
+  reset/return-focus behavior and a menu-close/dialog-open/focus-return
+  regression test. Its exact-head CI and browser workflows are queued; no
+  result is counted as PASS. #1081 is superseded by this combined source and
+  should be closed only after #1083 merges and resulting-main checks pass.
 - **#1080 browser E2E restart recovery** is open at
   `c2979a74d97fcc5bcf14e29ca3b9989ef10ccc2c`, based on the earlier main
   `196d5684`. The two inline review threads are resolved: generic cause-free
@@ -141,24 +143,25 @@ Current open implementation and qualification checkpoints:
   refresh state is reset between tests with stale-microtask generation
   fencing. Its exact-head CI, OCR, Skills, Memory, Native Accounts and
   Identity workflows are queued/pending. Refresh this branch onto the
-  resulting main after #1081/#1083 merge and requalify.
+  resulting main after #1083 merge and requalify.
 - **#1079 Node/Bun execution guidance** is open at
   `b1b746708a32f16a07e61b0b413dabd18541b27b`, already based on current main
   `ad0e9f51`. Its exact-head CI is queued. Its earlier Static Checks failure
-  was the inherited CLI recovery-route formatting; recheck after #1081
-  reaches main.
+  was the inherited CLI recovery-route formatting; recheck after #1083
+  (which includes #1081's formatting fixes) reaches main.
 - **#1078 deployment handoff documentation** is open at
   `793b435b6113a9b544e6eb1208d4ad9df915ca1d`, still based on `196d5684`.
   Its exact-head CI is queued. Its README overlaps #1072's deployment-index
   update, so rebase after #1072 and reconcile the current qualification
   checkpoint before running exact-head CI.
 
-Merge and verification order: complete exact-head checks for #1081 and #1083,
-merge both, then refresh and fully qualify #1080 and #1072 on resulting main.
-Merge #1072 after its exact-head CI passes; then rebase #1078, reconcile the
-README checkpoint and run its exact-head CI. #1079 can merge after its current
-CI passes and must be rechecked if main advances before merge. No queued or
-pending check is a PASS. Staging and production remain pending.
+Merge and verification order: complete exact-head checks for combined #1083
+and merge it; then close #1081 as superseded after resulting-main verification.
+Refresh and fully qualify #1080 and #1072 on resulting main. Merge #1072 after
+its exact-head CI passes; then rebase #1078, reconcile the README checkpoint
+and run its exact-head CI. #1079 can merge after its current CI passes and must
+be rechecked if main advances before merge. No queued or pending check is a
+PASS. Staging and production remain pending.
 
 
 [Usage SQL qualification #1076](https://github.com/777genius/review-router-ai/pull/1076)
