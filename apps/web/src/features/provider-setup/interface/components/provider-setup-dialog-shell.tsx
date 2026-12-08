@@ -110,18 +110,15 @@ export function ProviderSetupDialog(
   useEffect(() => {
     if (!open) return;
     providerSetupDialogOpened();
-    props.onOpenChange?.(true);
-    return () => {
-      providerSetupDialogClosed();
-      props.onOpenChange?.(false);
-    };
-  }, [open, props.onOpenChange]);
+    return () => providerSetupDialogClosed();
+  }, [open]);
   const [locked, setLocked] = useState(false);
   // The target the dialog opened with: a selection the page clears after a
   // save must not retarget the dialog or the results it still shows.
   const [openedTarget, setOpenedTarget] = useState(props.target);
   const saved = useRef(false);
   const close = () => {
+    props.onOpenChange?.(false);
     setOpen(false);
     if (saved.current) {
       saved.current = false;
@@ -135,6 +132,7 @@ export function ProviderSetupDialog(
         if (next) {
           setOpenedTarget(props.target);
           saved.current = false;
+          props.onOpenChange?.(true);
           setOpen(true);
           return;
         }
