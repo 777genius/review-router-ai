@@ -194,7 +194,7 @@ jobs:
         run: >-
           pnpm provider-setup:visual --no-personal-sharing --flows
           --only 'native-account-info|native-import|^flow-native-connections$|^org-ruleset-settings$|^flow-step3-create-attach$|^flow-claude-api-key-github-secrets$'
-          --next-heap-mb 4096 --out tmp/native-accounts-browser
+          --next-heap-mb 8192 --out tmp/native-accounts-browser
       - name: Assert all 40 screenshots, native connection and both secret flows and exact source receipt
         run: |
           node --input-type=module <<'NODE'
@@ -270,7 +270,7 @@ jobs:
         run: >-
           pnpm provider-setup:visual --flows-only
           --only '^flow-native-visibility$'
-          --next-heap-mb 4096 --out tmp/native-accounts-visibility
+          --next-heap-mb 8192 --out tmp/native-accounts-visibility
       - name: Assert all four native visibility roles and source read boundaries
         run: |
           node --input-type=module <<'NODE'
