@@ -431,25 +431,24 @@ export function OAuthCompletionForm({
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <AccountMenuItem>
-        <Dialog.Trigger
-          render={
-            <Button
-              variant="ghost"
-              size="sm"
-              className={accountMenuItemClass}
-              disabled={busy || spent}
-              title={
-                busy
-                  ? "Submitting the authorization result — please wait."
-                  : spent
-                    ? "Authorization is already complete."
-                    : undefined
-              }
-            />
+        <Button
+          variant="ghost"
+          size="sm"
+          className={accountMenuItemClass}
+          disabled={busy || spent}
+          title={
+            busy
+              ? "Submitting the authorization result — please wait."
+              : spent
+                ? "Authorization is already complete."
+                : undefined
           }
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => setOpen(true)}
         >
           Resume authorization
-        </Dialog.Trigger>
+        </Button>
       </AccountMenuItem>
       <Dialog.Portal>
         <Dialog.Backdrop />
