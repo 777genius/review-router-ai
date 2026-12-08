@@ -132,10 +132,12 @@ export function isTransientLoopbackDisconnect(error: unknown): boolean {
     // Use the cause chain first; only the cause-free fetch TypeError needs the
     // message fallback, and this helper is called only for validated loopback
     // GET/navigation recovery paths.
+    const normalizedMessage = message.toLowerCase();
     if (
       current instanceof TypeError &&
       candidate.cause === undefined &&
-      message.toLowerCase().includes("fetch")
+      normalizedMessage.includes("fetch") &&
+      normalizedMessage.includes("failed")
     )
       plainFetchTypeError = true;
     current = candidate.cause;
