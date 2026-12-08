@@ -4,6 +4,7 @@ import {
   isTransientLoopbackDisconnect,
   warmAccountsRoutes,
 } from "./warm-accounts-routes.ts";
+import { navigateWithNextRestartRecovery } from "./tests/support.ts";
 
 function requestUrl(input: RequestInfo | URL): URL {
   if (input instanceof URL) return input;
@@ -156,6 +157,67 @@ test(
       isTransientLoopbackDisconnect(new TypeError("fetch response is not JSON")),
       false,
     );
+  },
+);
+
+test(
+  "recovers a read-only browser navigation after the loopback server restarts",
+  async () => {
+    const originalBaseUrl = process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL;
+    const originalFetch = globalThis.fetch;
+    process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL = "http://127.0.0.1:43127";
+    let navigationAttempts = 0;
+    let healthChecks = 0;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      assert.equal(requestUrl(input).pathname, "/api/health");
+      healthChecks += 1;
+      return jsonResponse({ status: "ok" });
+    }) as typeof fetch;
+    try {
+      await navigateWithNextRestartRecovery(async () => {
+        navigationAttempts += 1;
+        if (navigationAttempts === 1)
+          throw new Error("net::ERR_CONNECTION_RESET");
+      });
+      assert.equal(navigationAttempts, 2);
+      assert.equal(healthChecks, 1);
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (originalBaseUrl === undefined)
+        delete process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL;
+      else process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL = originalBaseUrl;
+    }
+  },
+);
+
+test(
+  "does not retry a non-transient browser navigation failure",
+  async () => {
+    const originalBaseUrl = process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL;
+    const originalFetch = globalThis.fetch;
+    process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL = "http://127.0.0.1:43127";
+    let navigationAttempts = 0;
+    let healthChecks = 0;
+    globalThis.fetch = (async () => {
+      healthChecks += 1;
+      return jsonResponse({ status: "ok" });
+    }) as typeof fetch;
+    try {
+      await assert.rejects(
+        navigateWithNextRestartRecovery(async () => {
+          navigationAttempts += 1;
+          throw new Error("application route returned an invalid response");
+        }),
+        /application route returned an invalid response/,
+      );
+      assert.equal(navigationAttempts, 1);
+      assert.equal(healthChecks, 0);
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (originalBaseUrl === undefined)
+        delete process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL;
+      else process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL = originalBaseUrl;
+    }
   },
 );
 
