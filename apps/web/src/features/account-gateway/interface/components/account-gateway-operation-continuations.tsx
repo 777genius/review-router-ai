@@ -14,6 +14,7 @@ import type {
 import {
   AccountMenuItem,
   accountMenuItemClass,
+  useAccountMenuReturnFocus,
 } from "../../features/lifecycle/ui";
 import {
   CredentialImportFields,
@@ -206,6 +207,7 @@ export function KeyUpdateContinuation({
   method?: CredentialImportMethod | undefined;
 }) {
   const [open, setOpen] = useState(false);
+  const menuReturnFocus = useAccountMenuReturnFocus();
   const entered = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const [loading, setLoading] = useState(false);
@@ -237,7 +239,7 @@ export function KeyUpdateContinuation({
       </AccountMenuItem>
       <Dialog.Portal>
         <Dialog.Backdrop />
-        <Dialog.Popup>
+        <Dialog.Popup finalFocus={menuReturnFocus}>
           <Dialog.Title>
             {method ? "Continue account import" : "Continue key update"}
           </Dialog.Title>
@@ -340,6 +342,7 @@ export function OAuthCompletionForm({
   managementScope: ManagementScope;
 }) {
   const [open, setOpen] = useState(false);
+  const menuReturnFocus = useAccountMenuReturnFocus();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const submitting = useRef(false);
@@ -452,7 +455,7 @@ export function OAuthCompletionForm({
       </AccountMenuItem>
       <Dialog.Portal>
         <Dialog.Backdrop />
-        <Dialog.Popup>
+        <Dialog.Popup finalFocus={menuReturnFocus}>
           <Dialog.Title>Complete authorization</Dialog.Title>
           <Dialog.Description>
             {!provider
