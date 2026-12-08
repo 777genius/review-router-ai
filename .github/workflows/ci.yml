@@ -80,9 +80,9 @@ jobs:
       matrix:
         include:
           - label: candidate
-            revision: 1c6defcab6496c280b817dba3f7b4a8b2070e26f
+            revision: 2af36a0fef2bb5acc14a67976d710fd86c2b2cc6
           - label: main
-            revision: 13f97075a69b2ee392d0cb00eb5183d82f027023
+            revision: ccefc78f3553dbc3f375e992c84c1ab31e23ce26
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -135,9 +135,9 @@ jobs:
       matrix:
         include:
           - label: candidate
-            revision: 1c6defcab6496c280b817dba3f7b4a8b2070e26f
+            revision: 2af36a0fef2bb5acc14a67976d710fd86c2b2cc6
           - label: main
-            revision: 13f97075a69b2ee392d0cb00eb5183d82f027023
+            revision: ccefc78f3553dbc3f375e992c84c1ab31e23ce26
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
