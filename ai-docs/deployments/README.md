@@ -110,12 +110,15 @@ Current open implementation and qualification checkpoints:
   and the unchanged reset case. Unified OCR passed **25/25, zero skipped**;
   Identity R0, P115, Memory, Relay, Skills/Catalog, DB/migration, installer,
   hosted OCI and Quality checks passed. Core CI attempt 2 has one failed job:
-  Static Checks, because Prettier rejects the CLI recovery-route imports and
-  the shared-Identity operator checklist Markdown. Source and Certification's
-  job-only retry `147746636171` passed all 70 steps, including compiler,
-  native, hosted certification, paired Action/request-retry, memory proof,
-  evidence upload and cleanup. Quality Gates failed because Static Checks
-  failed. Rebase #1072 after #1081/#1083 merge and rerun exact-head CI.
+  Static Checks, because Prettier rejects the inherited CLI recovery-route
+  import layout on this exact #1072 source. Source and Certification's job-only
+  retry `147746636171` passed all 70 steps, including compiler, native, hosted
+  certification, paired Action/request-retry, memory proof, evidence upload and
+  cleanup. Quality Gates failed because Static Checks failed. After main
+  advanced through #1082, the later #1081 source check additionally found the
+  new shared-Identity operator checklist Markdown formatting issue; #1081 now
+  carries both formatting corrections. Rebase #1072 after #1081/#1083 merge
+  and rerun exact-head CI.
 - **#1081 formatting prerequisite** is open at
   `4ffc7df194cfc395a8febc639fe3505f0ce811c1`, based on current main
   `ad0e9f51`. It formats the two CLI import declarations and the newly added
