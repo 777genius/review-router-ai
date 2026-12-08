@@ -128,11 +128,12 @@ The current open implementation candidates retain separate exact-source gates:
   Core CI attempt 2 now has all substantive jobs complete: Source and
   Certification's job-only retry `147746636171` passed all 70 steps, including
   native compiler, hosted certification, paired Action cold/joined request-retry,
-  Skills/Memory proof, evidence upload and cleanup. Static Checks remains the
-  only failed job because of the inherited Prettier issue in
-  `cli-setup-recovery-route.ts`; Quality Gates is queued behind that prerequisite.
-  The same formatting correction is already present in #1080 and #1081. Do not
-  transfer this qualification to a later source or claim staging/production deployment.
+  Skills/Memory proof, evidence upload and cleanup. Static Checks is the only
+  failed job because of the inherited Prettier issue in
+  `cli-setup-recovery-route.ts`; Quality Gates also completed FAILURE because
+  Static Checks failed. The same formatting correction is already present in
+  #1080 and #1081. Do not transfer this qualification to a later source or
+  claim staging/production deployment.
 - **#1080 browser E2E restart recovery** is at
   `8b011d0187c9044d6255d2d122923182a5bd61d2`, based on `196d5684`.
   It contains the same exact CLI route formatting correction as #1081
