@@ -77,14 +77,22 @@ async function waitForNextHealth(origin: URL, deadline: number): Promise<void> {
   );
   while (Date.now() < recoveryDeadline) {
     const remainingMs = deadline - Date.now();
-    if (remainingMs <= 0) break;
+    const recoveryRemainingMs = recoveryDeadline - Date.now();
+    if (remainingMs <= 0 || recoveryRemainingMs <= 0) break;
     const healthy = await fetch(healthUrl, {
-      signal: AbortSignal.timeout(Math.min(1_500, remainingMs)),
+      signal: AbortSignal.timeout(
+        Math.min(1_500, remainingMs, recoveryRemainingMs),
+      ),
     }).then(
       (response) => response.ok,
       () => false,
     );
-    if (healthy && Date.now() < deadline) return;
+    if (
+      healthy &&
+      Date.now() < recoveryDeadline &&
+      Date.now() < deadline
+    )
+      return;
     if (Date.now() >= deadline) break;
     await delay(Math.min(250, deadline - Date.now()));
   }

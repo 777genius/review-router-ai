@@ -256,16 +256,18 @@ test(
       const path = requestUrl(input).pathname;
       if (path === "/api/health") {
         healthAttempts += 1;
-        now += 50_000;
+        now += 25_000;
         return jsonResponse({ status: "ok" });
       }
       if (path.endsWith("/access")) {
         accessAttempts += 1;
-        if (accessAttempts === 1)
+        now += 5_000;
+        if (accessAttempts < 3)
           throw new TypeError("fetch failed: ECONNRESET");
         return jsonResponse({ status: "invalid" });
       }
       limitsAttempts += 1;
+      now += 5_000;
       throw new TypeError("fetch failed: ECONNRESET");
     }) as typeof fetch;
     try {
@@ -273,9 +275,38 @@ test(
         warmAccountsRoutes("http://127.0.0.1:43127"),
         /accounts_reference_e2e_route_warmup_deadline_exceeded/,
       );
-      assert.equal(accessAttempts, 2);
+      assert.equal(accessAttempts, 3);
       assert.equal(limitsAttempts, 2);
-      assert.equal(healthAttempts, 3);
+      assert.equal(healthAttempts, 4);
+    } finally {
+      globalThis.fetch = originalFetch;
+      Date.now = originalNow;
+    }
+  },
+);
+
+test(
+  "does not accept a health response after the per-restart recovery deadline",
+  async () => {
+    const originalFetch = globalThis.fetch;
+    const originalNow = Date.now;
+    let now = 1_000;
+    let healthAttempts = 0;
+    Date.now = () => now;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      if (requestUrl(input).pathname === "/api/health") {
+        healthAttempts += 1;
+        now += 31_000;
+        return jsonResponse({ status: "ok" });
+      }
+      throw new TypeError("fetch failed: ECONNRESET");
+    }) as typeof fetch;
+    try {
+      await assert.rejects(
+        warmAccountsRoutes("http://127.0.0.1:43127"),
+        /accounts_reference_e2e_next_restart_recovery_timeout/,
+      );
+      assert.equal(healthAttempts, 1);
     } finally {
       globalThis.fetch = originalFetch;
       Date.now = originalNow;
