@@ -139,7 +139,7 @@ Current open implementation and qualification checkpoints:
   counted as PASS. #1081 is superseded by this combined source and
   should be closed only after #1083 merges and resulting-main checks pass.
 - **#1080 browser E2E restart recovery** is open at
-  `2bd744fdc5d0808ea977bba66d15060efff1eb75`, based on the earlier main
+  `38f4019796f5d8fc80c888ef01ef4abdb73007d3`, based on the earlier main
   `196d5684`. The two inline review threads are resolved: generic cause-free
   `fetch failed` messages no longer trigger retries, and repository dialog
   refresh state is reset between tests with stale-microtask generation
