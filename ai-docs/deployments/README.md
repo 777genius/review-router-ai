@@ -117,8 +117,8 @@ Current open implementation and qualification checkpoints:
   cleanup. Quality Gates failed because Static Checks failed. After main
   advanced through #1082, the later #1081 source check additionally found the
   new shared-Identity operator checklist Markdown formatting issue; #1081 now
-  carries both formatting corrections. Rebase #1072 after #1081/#1083 merge
-  and rerun exact-head CI.
+  carries both formatting corrections. Rebase #1072 after combined #1083
+  merges and rerun exact-head CI.
 - **#1081 formatting prerequisite** is open at
   `4ffc7df194cfc395a8febc639fe3505f0ce811c1`, based on current main
   `ad0e9f51`. It formats the two CLI import declarations and the newly added
@@ -154,7 +154,7 @@ Current open implementation and qualification checkpoints:
   remains queued and Quality Gates failed because Static Checks failed. Rebase
   after combined #1083 (which includes #1081's formatting fixes) reaches main.
 - **#1078 deployment handoff documentation** is open at
-  `793b435b6113a9b544e6eb1208d4ad9df915ca1d`, still based on `196d5684`.
+  `94fed17d64ced38e29a4ec15fc91c2ae679707a5`, still based on `196d5684`.
   Its exact-head CI is queued. Its README overlaps #1072's deployment-index
   update, so rebase after #1072 and reconcile the current qualification
   checkpoint before running exact-head CI.
@@ -163,9 +163,9 @@ Merge and verification order: complete exact-head checks for combined #1083
 and merge it; then close #1081 as superseded after resulting-main verification.
 Refresh and fully qualify #1080 and #1072 on resulting main. Merge #1072 after
 its exact-head CI passes; then rebase #1078, reconcile the README checkpoint
-and run its exact-head CI. #1079 can merge after its current CI passes and must
-be rechecked if main advances before merge. No queued or pending check is a
-PASS. Staging and production remain pending.
+and run its exact-head CI. Rebase #1079 onto resulting main and rerun its
+exact-head CI after #1083; merge only after that new run passes. No queued or
+pending check is a PASS. Staging and production remain pending.
 
 
 [Usage SQL qualification #1076](https://github.com/777genius/review-router-ai/pull/1076)
