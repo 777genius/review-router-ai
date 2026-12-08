@@ -130,11 +130,13 @@ Current open implementation and qualification checkpoints:
   compatibility, but Catalog's 12/12 scenarios were followed by one failed
   account-model reconnect scenario; that failure is tracked below.
 - **#1083 combined formatting and Account Gateway dialog correction** is open at
-  `b3aac2b3caecb4f3a535896738f41b40b6c5bad7`, based on `ad0e9f51`. It includes
+  `562684150ab746051945d5e6c285f9574e164ec6`, based on `ad0e9f51`. It includes
   both #1081 formatting fixes plus explicit controlled-dialog menu actions,
   reset/return-focus behavior and a menu-close/dialog-open/focus-return
-  regression test. Its exact-head CI and browser workflows are queued; no
-  result is counted as PASS. #1081 is superseded by this combined source and
+  regression tests, including a focused NativeConnectionForm test that opens
+  the Codex reconnect dialog and checks the refresh-token field without
+  submitting. Its exact-head CI and browser workflows are queued; no result is
+  counted as PASS. #1081 is superseded by this combined source and
   should be closed only after #1083 merges and resulting-main checks pass.
 - **#1080 browser E2E restart recovery** is open at
   `c2979a74d97fcc5bcf14e29ca3b9989ef10ccc2c`, based on the earlier main
