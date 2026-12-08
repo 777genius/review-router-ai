@@ -203,11 +203,15 @@ six checkpoints and retained 20 screenshots. Provider C1 passed its Prisma,
 source-boundary and PostgreSQL 17 migration qualification.
 
 [Identity R0](https://github.com/777genius/review-router-ai/actions/runs/48077048616)
-has a successful native compatibility job, but its actual-host job remains
-queued. Resulting-main [core CI](https://github.com/777genius/review-router-ai/actions/runs/48077048864)
-also remains queued. The merged source is therefore not fully qualified yet.
-These checks do not establish staging or production deployment; both
-environment gates remain pending.
+completed SUCCESS on the merged source: native, actual-host and all eight
+public evidence shards passed. Resulting-main [core CI](https://github.com/777genius/review-router-ai/actions/runs/48077048864)
+completed with Static Checks as its only failed substantive job; hosted OCI,
+DB/migration, Quality, Self-hosted E2E, Source/Certification, managed PG17
+lanes, installer locks and Web PostgreSQL contracts passed. Static Checks
+failed at Prettier on the inherited CLI recovery-route import layout; Quality
+Gates failed because Static Checks failed. The isolated correction is #1081.
+This source checkpoint does not establish staging or production deployment;
+both environment gates remain pending.
 
 The earlier [CI on main `3044693a`](https://github.com/777genius/review-router-ai/actions/runs/47856571555)
 failed in attempt 1 during Usage SQL qualification. An externally started
