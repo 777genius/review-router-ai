@@ -343,7 +343,9 @@ function ProviderSetupDialogBody({
               credentialStep={credentialStep}
               authMode={effective!.authMode}
               view={view.data}
-              onInstalled={() => void completion.complete()}
+              onInstalled={() =>
+                void completion.complete({ refreshDashboard: false })
+              }
               onBusyChange={handleCredentialBusy}
             />
             <div className="border-t border-cyan-200/10 pt-4">
@@ -487,8 +489,8 @@ function ProviderSetupDialogBody({
                         : null;
                     // Refreshing the server-rendered parent while this dialog
                     // advances can remount its ProviderLine and discard the
-                    // credential step. Credential completion/back navigation
-                    // refreshes the repository after this dialog has served it.
+                    // credential step. Credential completion invalidates the
+                    // dialog's reads; explicit back navigation refreshes the repository.
                     await completion.complete({
                       refreshDashboard:
                         outcome.kind === "workspace"
