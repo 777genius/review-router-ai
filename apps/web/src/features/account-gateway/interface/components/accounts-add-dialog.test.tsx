@@ -55,41 +55,47 @@ test("clears credential import errors when a retained dialog is closed and reope
   ).toBe("");
 });
 
-function Connect() {
+function ConnectDialog() {
   const [open, setOpen] = useState(false);
   const menuReturnFocus = useAccountMenuReturnFocus();
+  return (
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <AccountMenuItem>
+        <Button
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => setOpen(true)}
+        >
+          Connect with API key
+        </Button>
+      </AccountMenuItem>
+      <Dialog.Portal>
+        <Dialog.Backdrop />
+        <Dialog.Popup finalFocus={menuReturnFocus}>
+          <Dialog.Title>Connect with API key</Dialog.Title>
+          <SelectField
+            name="profile"
+            label="Provider profile"
+            defaultValue="mimo"
+            options={[
+              { value: "mimo", label: "MiMo" },
+              { value: "openrouter", label: "OpenRouter" },
+            ]}
+          />
+          <Dialog.Close render={<Button />}>Cancel</Dialog.Close>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+function Connect() {
   return (
     <AccountActionsMenu
       label="Connect account"
       triggerContent="Connect account"
     >
-      <Dialog.Root open={open} onOpenChange={setOpen}>
-        <AccountMenuItem>
-          <Button
-            aria-haspopup="dialog"
-            aria-expanded={open}
-            onClick={() => setOpen(true)}
-          >
-            Connect with API key
-          </Button>
-        </AccountMenuItem>
-        <Dialog.Portal>
-          <Dialog.Backdrop />
-          <Dialog.Popup finalFocus={menuReturnFocus}>
-            <Dialog.Title>Connect with API key</Dialog.Title>
-            <SelectField
-              name="profile"
-              label="Provider profile"
-              defaultValue="mimo"
-              options={[
-                { value: "mimo", label: "MiMo" },
-                { value: "openrouter", label: "OpenRouter" },
-              ]}
-            />
-            <Dialog.Close render={<Button />}>Cancel</Dialog.Close>
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <ConnectDialog />
     </AccountActionsMenu>
   );
 }
