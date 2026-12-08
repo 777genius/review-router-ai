@@ -33,7 +33,16 @@ export function setupPullRequestMergedEvent(
 
 let openProviderSetupDialogCount = 0;
 let refreshed = false;
+let refreshGeneration = 0;
 let pendingRefreshRouter: { refresh(): void } | null = null;
+
+/** Isolate deferred dialog-refresh state between component tests. */
+export function resetProviderSetupDialogStateForTests(): void {
+  openProviderSetupDialogCount = 0;
+  refreshed = false;
+  refreshGeneration += 1;
+  pendingRefreshRouter = null;
+}
 
 /** Keep server refreshes from unmounting a provider dialog mid-setup. */
 export function providerSetupDialogOpened(): void {
@@ -74,7 +83,9 @@ export function refreshAfterSetupEvent(router: { refresh(): void }): void {
 function refreshSetupOnce(router: { refresh(): void }): void {
   if (refreshed) return;
   refreshed = true;
+  const generation = ++refreshGeneration;
   queueMicrotask(() => {
+    if (generation !== refreshGeneration) return;
     refreshed = false;
     if (openProviderSetupDialogCount === 0 && pendingRefreshRouter !== null) {
       const pending = pendingRefreshRouter;
