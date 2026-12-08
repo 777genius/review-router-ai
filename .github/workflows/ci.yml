@@ -69,10 +69,55 @@ env:
   REVIEW_ROUTER_PG_RESTORE: /usr/lib/postgresql/17/bin/pg_restore
 
 jobs:
+  format:
+    name: Native formatter patch for exact PR candidate
+    if: github.ref == 'refs/heads/qualification/pr1055-format-476d077a' && contains(github.event.head_commit.message, '[format]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 2af36a0fef2bb5acc14a67976d710fd86c2b2cc6
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "26.11.1"
+      - run: npm install --global --ignore-scripts --no-audit --no-fund pnpm@11.28.7
+      - run: node scripts/install-private-dependencies.mjs --frozen-lockfile
+      - name: Generate exact candidate formatting patch
+        shell: bash
+        env:
+          NODE_OPTIONS: --import=\${{ github.workspace }}/scripts/local-checks/lint-format-native-load-guard.ts
+          REVIEWROUTER_NATIVE_FORMAT_AUDIT: \${{ runner.temp }}/native-format-audit.jsonl
+        run: |
+          test "$(git rev-parse HEAD)" = 2af36a0fef2bb5acc14a67976d710fd86c2b2cc6
+          test -z "$(git status --porcelain --untracked-files=no)"
+          paths=(
+            'apps/web/src/features/codex-oauth-rotating/adapters/inbound-http/cli-route-auth.test.ts'
+            'apps/web/src/features/codex-oauth-rotating/adapters/inbound-http/cli-setup-recovery-route.ts'
+          )
+          pnpm exec prettier --write "\${paths[@]}"
+          printf "%s\n" "\${paths[@]}" | LC_ALL=C sort > "$RUNNER_TEMP/expected-paths.txt"
+          git diff --name-only | LC_ALL=C sort > "$RUNNER_TEMP/actual-paths.txt"
+          diff -u "$RUNNER_TEMP/expected-paths.txt" "$RUNNER_TEMP/actual-paths.txt"
+          git diff --check
+          pnpm format:check
+          mkdir -p "$RUNNER_TEMP/pr1055-format"
+          git diff --binary > "$RUNNER_TEMP/pr1055-format/format.patch"
+          git rev-parse HEAD > "$RUNNER_TEMP/pr1055-format/head.txt"
+          sha256sum "$RUNNER_TEMP/pr1055-format/format.patch"
+          git diff --stat
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pr1055-format-2af36a0
+          path: \${{ runner.temp }}/pr1055-format
+          if-no-files-found: error
+          retention-days: 3
+
   # The PR's required Quality Gates now include the isolated 18-case PostgreSQL job.
   bundle:
     name: Production client bundle (${{ matrix.label }})
-    if: github.ref == 'refs/heads/qualification/pr1055-format-476d077a'
+    if: github.ref == 'refs/heads/qualification/pr1055-format-476d077a' && !contains(github.event.head_commit.message, '[format]')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -164,7 +209,7 @@ jobs:
 
   dry-dead-code:
     name: DRY and dead-code diagnostic (${{ matrix.label }})
-    if: github.ref == 'refs/heads/qualification/pr1055-format-476d077a'
+    if: github.ref == 'refs/heads/qualification/pr1055-format-476d077a' && !contains(github.event.head_commit.message, '[format]')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
