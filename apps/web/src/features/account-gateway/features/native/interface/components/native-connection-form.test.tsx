@@ -86,7 +86,6 @@ test(
     );
     const reconnectAction = await screen.findByRole("menuitem", {
       name: "Reconnect",
-      exact: true,
     });
     expect(reconnectAction.getAttribute("aria-haspopup")).toBe("dialog");
     fireEvent.click(reconnectAction);
