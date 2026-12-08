@@ -1,3 +1,4 @@
+import { useCallback, useState } from "react";
 "use client";
 
 import type { ProviderIdentity } from "../../../provider-catalog/public";
@@ -57,18 +58,25 @@ export function ProviderLine({
     compact?: boolean;
   }>): React.ReactElement | null {
   const copy = providerLineCopy(summary, dialog.target.kind);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const handleDialogOpenChange = useCallback(
+    (open: boolean) => setDialogOpen(open),
+    [],
+  );
   // A repository that follows a working workspace default has nothing to
   // report in its row; the provider is shown only when it differs or is broken.
   if (
     compact &&
     dialog.target.kind === "repository" &&
     summary.source === "workspace" &&
-    !copy.attention
+    !copy.attention &&
+    !dialogOpen
   )
     return null;
   const trigger = (
     <ProviderSetupDialog
       {...dialog}
+      onOpenChange={handleDialogOpenChange}
       triggerLabel={copy.action}
       triggerVariant={compact ? "ghost" : copy.attention ? "solid" : "outline"}
       triggerSize="sm"
