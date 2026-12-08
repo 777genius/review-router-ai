@@ -808,9 +808,7 @@ describeWithDatabase.sequential(
             ).resolves.toEqual({
               nextMutationAt,
               cooldownUntil: null,
-              // updatedAt keeps the raw insert clock expression, but its
-              // TIMESTAMP(3) column still applies PostgreSQL's normal rounding.
-              updatedAt: precision.roundedSeed,
+              updatedAt: expectedLockedAt,
             });
             await expect(
               reserveInstallationBudgetMutation(timed, input),
