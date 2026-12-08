@@ -121,73 +121,79 @@ test(
   },
 );
 
-test("shares transient loopback classification across fetch and browser navigation", () => {
-  assert.equal(
-    isTransientLoopbackDisconnect(new Error("net::ERR_CONNECTION_CLOSED")),
-    true,
-  );
-  assert.equal(
-    isTransientLoopbackDisconnect(
-      Object.assign(new Error("socket closed"), { code: "ECONNRESET" }),
-    ),
-    true,
-  );
-  assert.equal(
-    isTransientLoopbackDisconnect(new TypeError("Failed to fetch")),
-    true,
-  );
-  assert.equal(
-    isTransientLoopbackDisconnect(
-      new TypeError("fetch failed", {
-        cause: Object.assign(new Error("certificate validation failed"), {
-          code: "ERR_TLS_CERT_ALTNAME_INVALID",
-        }),
-      }),
-    ),
-    false,
-  );
-  assert.equal(
-    isTransientLoopbackDisconnect(new TypeError("invalid response shape")),
-    false,
-  );
-});
-
-test("bounds both route warmups, retries and health polling by one deadline", async () => {
-  const originalFetch = globalThis.fetch;
-  const originalNow = Date.now;
-  let now = 1_000;
-  let accessAttempts = 0;
-  let limitsAttempts = 0;
-  let healthAttempts = 0;
-  Date.now = () => now;
-  globalThis.fetch = (async (input: RequestInfo | URL) => {
-    const path = requestUrl(input).pathname;
-    if (path === "/api/health") {
-      healthAttempts += 1;
-      now += 50_000;
-      return jsonResponse({ status: "ok" });
-    }
-    if (path.endsWith("/access")) {
-      accessAttempts += 1;
-      if (accessAttempts === 1) throw new TypeError("Failed to fetch");
-      return jsonResponse({ status: "invalid" });
-    }
-    limitsAttempts += 1;
-    throw new TypeError("Failed to fetch");
-  }) as typeof fetch;
-  try {
-    await assert.rejects(
-      warmAccountsRoutes("http://127.0.0.1:43127"),
-      /accounts_reference_e2e_route_warmup_deadline_exceeded/,
+test(
+  "shares transient loopback classification across fetch and browser navigation",
+  () => {
+    assert.equal(
+      isTransientLoopbackDisconnect(new Error("net::ERR_CONNECTION_CLOSED")),
+      true,
     );
-    assert.equal(accessAttempts, 2);
-    assert.equal(limitsAttempts, 2);
-    assert.equal(healthAttempts, 3);
-  } finally {
-    globalThis.fetch = originalFetch;
-    Date.now = originalNow;
-  }
-});
+    assert.equal(
+      isTransientLoopbackDisconnect(
+        Object.assign(new Error("socket closed"), { code: "ECONNRESET" }),
+      ),
+      true,
+    );
+    assert.equal(
+      isTransientLoopbackDisconnect(new TypeError("Failed to fetch")),
+      true,
+    );
+    assert.equal(
+      isTransientLoopbackDisconnect(
+        new TypeError("fetch failed", {
+          cause: Object.assign(new Error("certificate validation failed"), {
+            code: "ERR_TLS_CERT_ALTNAME_INVALID",
+          }),
+        }),
+      ),
+      false,
+    );
+    assert.equal(
+      isTransientLoopbackDisconnect(new TypeError("invalid response shape")),
+      false,
+    );
+  },
+);
+
+test(
+  "bounds both route warmups, retries and health polling by one deadline",
+  async () => {
+    const originalFetch = globalThis.fetch;
+    const originalNow = Date.now;
+    let now = 1_000;
+    let accessAttempts = 0;
+    let limitsAttempts = 0;
+    let healthAttempts = 0;
+    Date.now = () => now;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const path = requestUrl(input).pathname;
+      if (path === "/api/health") {
+        healthAttempts += 1;
+        now += 50_000;
+        return jsonResponse({ status: "ok" });
+      }
+      if (path.endsWith("/access")) {
+        accessAttempts += 1;
+        if (accessAttempts === 1) throw new TypeError("Failed to fetch");
+        return jsonResponse({ status: "invalid" });
+      }
+      limitsAttempts += 1;
+      throw new TypeError("Failed to fetch");
+    }) as typeof fetch;
+    try {
+      await assert.rejects(
+        warmAccountsRoutes("http://127.0.0.1:43127"),
+        /accounts_reference_e2e_route_warmup_deadline_exceeded/,
+      );
+      assert.equal(accessAttempts, 2);
+      assert.equal(limitsAttempts, 2);
+      assert.equal(healthAttempts, 3);
+    } finally {
+      globalThis.fetch = originalFetch;
+      Date.now = originalNow;
+    }
+  },
+);
 
 test("does not retry non-transient route failures", async () => {
   const originalFetch = globalThis.fetch;
