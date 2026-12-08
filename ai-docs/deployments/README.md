@@ -95,6 +95,12 @@ PR #1059 merged the R6 production composition and auth-owned Identity transport
 adapters as `2624f566c2881612c6bbc5c58d9134c256611bf9`. The selected shipping
 revision retains its own consumer qualification. The adoption record also keeps
 the light-theme secondary-label/link observation in staging UI verification.
+**Required pending production cutover:** reuse the already-hosted shared Identity
+service (owner-reported; live readiness must be verified), activate the central
+Web/worker selections and adopt the small existing user cohort individually.
+Do not deploy a second Identity or build a bulk migration system. Follow the
+[operator checklist](2026-12-04-shared-identity-adoption.md#required-production-cutover-owner-direction-2026-12-08);
+production remains pending until live acceptance is recorded.
 Derived conflict-runtime source sync from private `ee68af14` published
 public Action commit `63e25143`, whose push CI passed.
 Live client acceptance, staging and production remain pending; the selected

@@ -17,7 +17,7 @@
 - Source review: historical ReviewRouter foundation `e44b4c6293b66024ad805fc7681c5c59553b954b`; qualified Identity TEST producer `6727046d621e409317a2a488fbe29d32684840a3`; supported contracts release source `32fdc1b768f8245f8e38a3e8544671868d205027`; GetTok consumer commit `3cf5b613627c5e5ee793dd2871d2bd559d656252` / tree `33da63ee83bb8194315d8ba2f0ead73bc28f0bff`. Identity contracts `0.1.0` is published and verified through npm Trusted Publishing; see release run `47446146373` and retained artifact `15900376033`.
 - Historical initial Identity source review: `94b7fa3db21c7ab87001ecfbc793f70d536747b1` (not a deployed release).
 - Dependencies: existing [Identity plan](../plans/2026-11-26-unified-identity-and-scm-connections.md), [R2 persistence](2026-11-28-identity-r2-persistence.md) and [actual Web composition](2026-11-29-identity-actual-web-composition.md).
-- Last updated: `2026-12-06`.
+- Last updated: `2026-12-08`.
 
 ## Environment status
 
@@ -118,6 +118,60 @@ Verify this topology before activation: split-request multi-instance routing and
 proof transfer are not qualified. Durable database rows do not reconstruct
 process-owned proof. A lost process requires fresh sign-in and a new attempt for
 unfinished adoption; this requirement is not a claim about a deployed topology.
+
+## Required production cutover (owner direction, 2026-12-08)
+
+The owner reports that the shared Identity service is already hosted in
+production. Reuse that deployment as the single identity authority for
+ReviewRouter and other products; do not deploy another Identity service,
+Keycloak realm, account directory or parallel SSO system. Hosting availability
+is owner-reported, not a verified live readiness receipt. The existing service's
+exact endpoint, issuer, authority/incarnation, version, provider configuration
+and production qualification still require operator readback against R6.
+
+This is an explicit pending deployment task, not optional documentation or a
+completed activation. Include it in the next authorized Identity rollout;
+do not close it merely because the ordinary application release or CI passed.
+
+### Minimal operator checklist
+
+- [ ] Reconcile the already-hosted Identity service and existing consumer
+  registry. Reuse its infrastructure and supported contracts; provision only
+  missing ReviewRouter-specific clients, policy and recipient-scoped delivery
+  using the existing R6 contract below. Record no secret values.
+- [ ] Confirm live Identity production readiness, exact shipping CI/R0 evidence,
+  staging real-provider sign-in and the single owning Web process topology.
+- [ ] Inspect the small existing account population, including any GitLab-only
+  users and owners with existing central accounts. Confirm a supported sign-in
+  path for each affected account before cutover; do not strand GitLab-only
+  users or infer their provider instance.
+- [ ] Take the existing operational database backup and record the current
+  deployment versions. Apply only missing additive migrations in order,
+  including `000174`, and verify the ever-bound-owner guard.
+- [ ] Deploy the reviewed central Web and worker selections against the existing
+  production Identity service after staging acceptance and production approval.
+  Use the existing deployment and secret management process.
+- [ ] Adopt one existing owner first using the supported explicit connection
+  flow with fresh native GitHub proof and central sign-in. Verify the same local
+  User ID, workspace, memberships, entitlements and SCM grants on repeat login.
+- [ ] Adopt the remaining small cohort individually using the same flow; existing
+  central accounts are linked only after proof of control of both accounts.
+  Keep a short operator checklist of completed, pending and exceptional accounts.
+  Do not copy password hashes, merge by email, recreate users or reinstall GitHub
+  Apps. Use the existing exceptional manual procedure only if genuinely needed.
+- [ ] Verify new-user sign-in, returning-user SSO, logout, lifecycle/closure
+  handling and continued SCM access. Reconcile every selected account and
+  record any deferred account with its supported access path.
+- [ ] Record actual deployment source/image, authority readback, migration
+  receipt, account outcomes and live checks here and in the deployment index.
+  Mark production deployed only after the acceptance gates pass.
+
+Prefer a short, supervised rollout using the existing adoption flow over a
+bulk migration job, new service or generalized migration framework. Keep
+ReviewRouter product data local and reuse Identity for authentication and
+account identity. If a pilot fails, stop further adoption and follow the
+compatible rollback procedure below; never restore native authority for an
+ever-bound owner. No production action is performed by this documentation change.
 
 ## Ordered rollout
 
