@@ -44,7 +44,11 @@ export function providerSetupDialogOpened(): void {
 export function providerSetupDialogClosed(): void {
   if (openProviderSetupDialogCount === 0) return;
   openProviderSetupDialogCount -= 1;
-  if (openProviderSetupDialogCount !== 0 || pendingRefreshRouter === null)
+  if (
+    openProviderSetupDialogCount !== 0 ||
+    pendingRefreshRouter === null ||
+    refreshed
+  )
     return;
   const router = pendingRefreshRouter;
   pendingRefreshRouter = null;
@@ -72,6 +76,11 @@ function refreshSetupOnce(router: { refresh(): void }): void {
   refreshed = true;
   queueMicrotask(() => {
     refreshed = false;
+    if (openProviderSetupDialogCount === 0 && pendingRefreshRouter !== null) {
+      const pending = pendingRefreshRouter;
+      pendingRefreshRouter = null;
+      refreshSetupOnce(pending);
+    }
   });
   router.refresh();
 }
