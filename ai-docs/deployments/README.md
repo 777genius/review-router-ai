@@ -62,7 +62,7 @@ The current qualification checkpoint is recorded first below; older results are
 not transferred to later source revisions.
 
 [Progress budget clock precision #1072](https://github.com/777genius/review-router-ai/pull/1072)
-is open at current head `a2a00ee34ae9e7a4a4ca282d603423ec0107840a`,
+is open at current head `bc4790450e9caf118542f3b91c32361a3a0eb0e7`,
 based on main `196d56846c9c3c0de176b070f9c55bdfe226a4ea`. The two-parent
 integration retains the original precision-fix source as its second parent;
 the PR's five-file diff is limited to the worker budget implementation, its
@@ -71,23 +71,24 @@ store and production-E2E tests, and the deployment record/registry. The
 is pinned to the commit that contains the record. It links implementation PR
 #1072 and commit `003ce309` separately from any release or deployed version.
 Its rollout section now specifies measurable database, retry-deadline,
-rate-limit and GitHub-write outcomes. The latest test-only correction aligns
-the upper-half `updatedAt` expectation with PostgreSQL's ordinary
-`TIMESTAMP(3)` rounding; it does not broaden the production change.
+rate-limit and GitHub-write outcomes. The latest test-only follow-up retains
+the post-lock `updatedAt` assertion; the independent upper-half SQL control
+continues to demonstrate the raw `TIMESTAMP(3)` rounding boundary.
 
 The historical [Skills/Catalog run on the prior source](https://github.com/777genius/review-router-ai/actions/runs/47859635479)
 failed two account-model browser assertions. Trace follow-up established that
 the Grok provider row had persisted despite the missing saved-dialog heading;
 for deletion, the Gateway disable request arrived 112 ms after the last
 fixture-stat poll. Neither historical observation is treated as a current
-source result. Fresh exact-head runs for [core CI](https://github.com/777genius/review-router-ai/actions/runs/48094173596),
-[Skills/Catalog](https://github.com/777genius/review-router-ai/actions/runs/48094173507),
-[Identity R0](https://github.com/777genius/review-router-ai/actions/runs/48094173894),
-[OCR](https://github.com/777genius/review-router-ai/actions/runs/48094173873),
-[Memory](https://github.com/777genius/review-router-ai/actions/runs/48094173567)
-and [P115](https://github.com/777genius/review-router-ai/actions/runs/48094173886)
-are queued; no PASS is inferred from a queued run. Staging and production
-remain pending.
+source result. Fresh exact-head runs for [core CI](https://github.com/777genius/review-router-ai/actions/runs/48094920684),
+[Skills/Catalog](https://github.com/777genius/review-router-ai/actions/runs/48094920566),
+[Identity R0](https://github.com/777genius/review-router-ai/actions/runs/48094920575),
+[OCR](https://github.com/777genius/review-router-ai/actions/runs/48094920576),
+[Memory](https://github.com/777genius/review-router-ai/actions/runs/48094920585),
+[P115](https://github.com/777genius/review-router-ai/actions/runs/48094920635)
+and [relay](https://github.com/777genius/review-router-ai/actions/runs/48094920649)
+are queued or pending; no PASS is inferred from a queued run. Staging and
+production remain pending.
 
 [Usage SQL qualification #1076](https://github.com/777genius/review-router-ai/pull/1076)
 merged on 2026-12-07 at 19:37:11 UTC as
