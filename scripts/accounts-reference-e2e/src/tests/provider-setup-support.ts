@@ -1,11 +1,14 @@
 import { expect, type Page } from "@playwright/test";
+import { navigateWithNextRestartRecovery } from "./support.ts";
 
 /** Open the current Providers dialog through its real, hydrated navigation. */
 export async function openNewProvider(page: Page, workspaceId: string) {
-  await page.goto(`/dashboard?section=providers&workspace=${workspaceId}`, {
-    waitUntil: "domcontentloaded",
-    timeout: 90_000,
-  });
+  await navigateWithNextRestartRecovery(() =>
+    page.goto(`/dashboard?section=providers&workspace=${workspaceId}`, {
+      waitUntil: "domcontentloaded",
+      timeout: 90_000,
+    }),
+  );
   await expect(page.locator("html")).toHaveAttribute(
     "data-dashboard-layout-ready",
     "true",
