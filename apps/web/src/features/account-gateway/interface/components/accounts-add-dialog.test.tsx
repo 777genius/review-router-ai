@@ -14,6 +14,7 @@ import { AccountsAddDialog } from "./accounts-add-dialog";
 import {
   AccountActionsMenu,
   AccountMenuItem,
+  useAccountMenuReturnFocus,
 } from "../../features/lifecycle/ui";
 import { CredentialImportFields } from "../../features/native/ui";
 
@@ -56,6 +57,7 @@ test("clears credential import errors when a retained dialog is closed and reope
 
 function Connect() {
   const [open, setOpen] = useState(false);
+  const menuReturnFocus = useAccountMenuReturnFocus();
   return (
     <AccountActionsMenu
       label="Connect account"
@@ -73,7 +75,7 @@ function Connect() {
         </AccountMenuItem>
         <Dialog.Portal>
           <Dialog.Backdrop />
-          <Dialog.Popup>
+          <Dialog.Popup finalFocus={menuReturnFocus}>
             <Dialog.Title>Connect with API key</Dialog.Title>
             <SelectField
               name="profile"
@@ -143,6 +145,13 @@ test(
       await screen.findByRole("dialog", { name: "Connect with API key" }),
     ).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Connect account" }),
+      ),
+    );
   },
 );
 
