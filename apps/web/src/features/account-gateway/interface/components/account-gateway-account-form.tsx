@@ -376,10 +376,7 @@ export function AccountForm({
   );
   if (inline) return fields;
   return (
-    <Dialog.Root
-      open={open}
-      onOpenChange={handleOpenChange}
-    >
+    <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <AccountMenuItem>
         <Button
           variant="ghost"
