@@ -62,7 +62,7 @@ test("rejects non-loopback origins before issuing a request", async () => {
 });
 
 test(
-  "recovers from a plain Node fetch TypeError and retries only the read",
+  "recovers from a Node fetch TypeError with an explicit socket cause and retries only the read",
   async () => {
     const originalFetch = globalThis.fetch;
     const requested: string[] = [];
@@ -71,7 +71,10 @@ test(
       const path = requestUrl(input).pathname;
       requested.push(path);
       if (path === "/api/dashboard/accounts/access" && accessAttempts++ === 0)
-        throw new TypeError("fetch failed");
+        throw new TypeError(
+          "fetch failed",
+          { cause: Object.assign(new Error("socket closed"), { code: "ECONNRESET" }) },
+        );
       return jsonResponse(
         path === "/api/health" ? { status: "ok" } : { status: "invalid" },
       );
@@ -137,6 +140,24 @@ test(
     );
     assert.equal(
       isTransientLoopbackDisconnect(new TypeError("Failed to fetch")),
+      false,
+    );
+    assert.equal(
+      isTransientLoopbackDisconnect(
+        new TypeError("fetch failed: invalid credentials"),
+      ),
+      false,
+    );
+    assert.equal(
+      isTransientLoopbackDisconnect(
+        new TypeError("fetch failed: server returned 500"),
+      ),
+      false,
+    );
+    assert.equal(
+      isTransientLoopbackDisconnect(
+        new TypeError("fetch failed: ECONNRESET"),
+      ),
       true,
     );
     assert.equal(
