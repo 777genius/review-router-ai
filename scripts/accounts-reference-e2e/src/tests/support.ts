@@ -10,7 +10,10 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { LOOPBACK_HOSTNAMES } from "../contracts.ts";
-import { warmAccountsRoutes } from "../warm-accounts-routes.ts";
+import {
+  isTransientLoopbackDisconnect,
+  warmAccountsRoutes,
+} from "../warm-accounts-routes.ts";
 
 const observedRequests = new WeakMap<
   Page,
@@ -45,23 +48,11 @@ export async function navigateWithNextRestartRecovery(
       await navigate();
       return;
     } catch (error) {
-      if (!isTransientNavigationDisconnect(error) || attempt === 2) throw error;
+      if (!isTransientLoopbackDisconnect(error) || attempt === 2) throw error;
       await waitForNextHealth(origin);
     }
   }
   throw new Error("accounts_reference_e2e_navigation_retries_exhausted");
-}
-
-function isTransientNavigationDisconnect(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
-  return [
-    "net::ERR_CONNECTION_REFUSED",
-    "net::ERR_CONNECTION_RESET",
-    "net::ERR_CONNECTION_CLOSED",
-    "net::ERR_EMPTY_RESPONSE",
-    "ECONNRESET",
-    "ECONNREFUSED",
-  ].some((code) => message.includes(code));
 }
 
 async function waitForNextHealth(origin: URL): Promise<void> {

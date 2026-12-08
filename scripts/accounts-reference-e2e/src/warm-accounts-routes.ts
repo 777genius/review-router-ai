@@ -19,10 +19,14 @@ export async function warmAccountsRoutes(
     origin.password
   )
     throw new Error("accounts_reference_e2e_route_warmup_requires_loopback");
+
+  // Preserve the original single 120s budget across both routes, retries and
+  // health polling; retries must not multiply the overall E2E wait.
+  const deadline = Date.now() + ROUTE_WARMUP_TIMEOUT_MS;
   const checks: string[] = [];
   for (const route of ["access", "limits"] as const) {
-    await warmRoute(origin, route);
-    checks.push(`accounts-${route}-route-warmed`);
+    await warmRoute(origin, route, deadline);
+    checks.push("accounts-" + route + "-route-warmed");
   }
   return checks;
 }
@@ -30,55 +34,75 @@ export async function warmAccountsRoutes(
 async function warmRoute(
   origin: URL,
   route: "access" | "limits",
+  deadline: number,
 ): Promise<void> {
-  const url = new URL(`/api/dashboard/accounts/${route}`, origin);
+  const url = new URL("/api/dashboard/accounts/" + route, origin);
   let lastError: unknown;
   for (let attempt = 0; attempt < ROUTE_WARMUP_ATTEMPTS; attempt += 1) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0)
+      throw new Error("accounts_reference_e2e_route_warmup_deadline_exceeded");
     try {
       const response = await fetch(url, {
         redirect: "error",
-        signal: AbortSignal.timeout(ROUTE_WARMUP_TIMEOUT_MS),
+        signal: AbortSignal.timeout(remainingMs),
       });
       const result: unknown = await response.json();
       if (
         response.status !== 200 ||
         JSON.stringify(result) !== '{"status":"invalid"}'
       )
-        throw new Error(`accounts_reference_e2e_${route}_route_warmup_failed`);
+        throw new Error(
+          "accounts_reference_e2e_" + route + "_route_warmup_failed",
+        );
       return;
     } catch (error) {
       if (!isTransientLoopbackDisconnect(error)) throw error;
       lastError = error;
       if (attempt + 1 < ROUTE_WARMUP_ATTEMPTS)
-        await waitForNextHealth(origin);
+        await waitForNextHealth(origin, deadline);
     }
   }
   throw new Error(
-    `accounts_reference_e2e_${route}_route_warmup_retries_exhausted`,
+    "accounts_reference_e2e_" + route + "_route_warmup_retries_exhausted",
     { cause: lastError },
   );
 }
 
-async function waitForNextHealth(origin: URL): Promise<void> {
+async function waitForNextHealth(origin: URL, deadline: number): Promise<void> {
   const healthUrl = new URL("/api/health", origin);
-  const deadline = Date.now() + SERVER_RECOVERY_TIMEOUT_MS;
-  while (Date.now() < deadline) {
+  const recoveryDeadline = Math.min(
+    deadline,
+    Date.now() + SERVER_RECOVERY_TIMEOUT_MS,
+  );
+  while (Date.now() < recoveryDeadline) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) break;
     const healthy = await fetch(healthUrl, {
-      signal: AbortSignal.timeout(1_500),
+      signal: AbortSignal.timeout(Math.min(1_500, remainingMs)),
     }).then(
       (response) => response.ok,
       () => false,
     );
-    if (healthy) return;
-    await delay(250);
+    if (healthy && Date.now() < deadline) return;
+    if (Date.now() >= deadline) break;
+    await delay(Math.min(250, deadline - Date.now()));
   }
+  if (Date.now() >= deadline)
+    throw new Error("accounts_reference_e2e_route_warmup_deadline_exceeded");
   throw new Error("accounts_reference_e2e_next_restart_recovery_timeout");
 }
 
-function isTransientLoopbackDisconnect(error: unknown): boolean {
+/** Shared by read-only Node fetch warmup and Playwright navigation recovery. */
+export function isTransientLoopbackDisconnect(error: unknown): boolean {
   let current: unknown = error;
-  for (let depth = 0; depth < 5 && current != null; depth += 1) {
-    if (typeof current !== "object") return false;
+  let plainFetchTypeError = false;
+  for (
+    let depth = 0;
+    depth < 5 && current !== null && current !== undefined;
+    depth += 1
+  ) {
+    if (typeof current !== "object") break;
     const candidate = current as {
       readonly cause?: unknown;
       readonly code?: unknown;
@@ -97,10 +121,24 @@ function isTransientLoopbackDisconnect(error: unknown): boolean {
       message.includes("ECONNREFUSED") ||
       message.includes("EPIPE") ||
       message.includes("UND_ERR_SOCKET") ||
-      (current instanceof TypeError && message === "fetch failed")
+      message.includes("net::ERR_CONNECTION_REFUSED") ||
+      message.includes("net::ERR_CONNECTION_RESET") ||
+      message.includes("net::ERR_CONNECTION_CLOSED") ||
+      message.includes("net::ERR_EMPTY_RESPONSE")
     )
       return true;
+
+    // Node versions may wrap a loopback fetch disconnect in a plain TypeError.
+    // Use the cause chain first; only the cause-free fetch TypeError needs the
+    // message fallback, and this helper is called only for validated loopback
+    // GET/navigation recovery paths.
+    if (
+      current instanceof TypeError &&
+      candidate.cause === undefined &&
+      message.toLowerCase().includes("fetch")
+    )
+      plainFetchTypeError = true;
     current = candidate.cause;
   }
-  return false;
+  return plainFetchTypeError;
 }
