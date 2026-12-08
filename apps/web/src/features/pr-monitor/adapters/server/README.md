@@ -7,7 +7,7 @@ App transport, Get Modular composition and delivery invalidation.
 
 ## Boundaries
 
-`adapters/server/pr-monitor-reader.root.ts` statically composes the SDK's published
+`pr-monitor-reader.root.ts` statically composes the SDK's published
 `githubGroup` with a borrowed `GitHubHost` input. Each read uses one selected
 repository and the host's installation Octokit. No browser-provided URL, token,
 installation ID or method reaches the transport. Source reads are bounded to
@@ -106,7 +106,7 @@ validates App JWTs and installation tokens. This qualifies the host boundary
 without a production App, deployment, external repository or user credentials.
 
 Production rollout first satisfies the existing
-[webhook fence deployment prerequisites](../../../../../ai-docs/deployments/2026-11-27-webhook-effect-fence.md),
+[webhook fence deployment prerequisites](../../../../../../../ai-docs/deployments/2026-11-27-webhook-effect-fence.md),
 including schema, grants and the controlled writer drain. The additive migration
 `000172_pr_monitor_revision_index` indexes installation/status/revision on the
 existing delivery table and does not authorize replay of retained receipts.
@@ -114,11 +114,11 @@ existing delivery table and does not authorize replay of retained receipts.
 The existing Foundation source-dependency gate governs the complete new API
 feature, Web server feature, Web client feature, and the reused private query
 scope helper. This includes authorization, provider transport, HTTP parsing and
-SSE policy in `composition/http-handlers.ts`; runtime and test dependencies are
+SSE policy in `http-handlers.ts`; runtime and test dependencies are
 distinct. Get Modular stays in the outer feature composition.
 
 The bounded v1 Foundation profile resolves only governed JS/TS sources. Following
-the existing account-metadata adoption, `../pr-monitor-host.ts` only wires the
+the existing account-metadata adoption, `pr-monitor-host.ts` only wires the
 existing session, Prisma, repository and Octokit callbacks into typed feature
 ports. Thin Next route exports and the dashboard wrapper perform this framework
 wiring outside the source-dependency profile; canonical Web native TypeScript 7,

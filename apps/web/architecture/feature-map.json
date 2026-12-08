@@ -6707,6 +6707,12 @@
       "kind": "composition",
       "target": "src/composition/dashboard-workspace/dashboard-activity-section.tsx"
     },
+    "src/features/pr-monitor/README.md": {
+      "feature": "pr-monitor",
+      "sub": null,
+      "kind": "asset",
+      "target": "src/features/pr-monitor/adapters/server/README.md"
+    },
     "src/features/pr-monitor/adapters/outbound-http/pr-monitor-api.ts": {
       "feature": "pr-monitor",
       "sub": null,

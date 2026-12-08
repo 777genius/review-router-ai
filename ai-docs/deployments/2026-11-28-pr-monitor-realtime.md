@@ -188,7 +188,7 @@ effects to repair the dashboard.
 
 - [Library implementation PR](https://github.com/777genius/pr-monitor/pull/1).
 - [ReviewRouter integration PR](https://github.com/777genius/review-router-ai/pull/1036).
-- [Server integration](../../apps/web/src/features/pr-monitor/README.md).
+- [Server integration](../../apps/web/src/features/pr-monitor/adapters/server/README.md).
 - [Release process](../operations/07-environments-and-release-management.md).
 - [Quality gates](../operations/03-quality-gates.md).
 
