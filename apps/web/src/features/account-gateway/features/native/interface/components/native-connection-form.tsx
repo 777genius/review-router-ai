@@ -266,6 +266,8 @@ export function NativeConnectionForm({
           className={accountMenuItemClass}
           disabled={disabled}
           title={disabledReason}
+          aria-haspopup="dialog"
+          aria-expanded={open}
           onClick={() => {
             setError("");
             setOpen(true);
