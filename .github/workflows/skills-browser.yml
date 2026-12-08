@@ -246,7 +246,7 @@ jobs:
       DATABASE_URL: postgresql://fixture_owner@127.0.0.1:5432/review_router_accounts_reference_e2e_test?schema=public
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/tmp/accounts-reference-e2e/browser-cache
       REVIEW_ROUTER_SKILL_SCANNER_TEST_PYTHON: ${{ github.workspace }}/tmp/skill-scanner/venv/bin/python
-      NODE_OPTIONS: --max-old-space-size=3072
+      NODE_OPTIONS: --max-old-space-size=6144
       NEXT_TELEMETRY_DISABLED: "1"
       TZ: UTC
     steps:
@@ -298,6 +298,9 @@ jobs:
         run: |
           pnpm --dir scripts/local-checks/native install --ignore-workspace --ignore-scripts --frozen-lockfile
           node scripts/local-checks/compiler-cli.ts --native --noEmit -p scripts/accounts-reference-e2e/tsconfig.json
+
+      - name: Verify Next dev restart recovery contract
+        run: node --test scripts/accounts-reference-e2e/src/warm-accounts-routes.spec.ts
 
       - name: Verify HTTP response inspection across navigation
         run: node --test scripts/accounts-reference-e2e/src/secret-leak-capture.spec.ts

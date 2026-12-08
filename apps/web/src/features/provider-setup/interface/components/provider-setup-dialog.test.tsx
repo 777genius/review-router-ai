@@ -31,6 +31,10 @@ import {
 } from "../../../account-gateway/ui";
 import { BulkProviderSetupAction } from "./repository-selection";
 import {
+  ProviderLine,
+  type ProviderLineSummary,
+} from "./provider-line";
+import {
   RepositorySelectionCheckbox,
   RepositorySelectionProvider,
 } from "../../../repository/ui";
@@ -2462,6 +2466,9 @@ describe("ProviderSetupDialog", () => {
       expect(secretStep.getAttribute("aria-current")).toBe("step"),
     );
     await waitFor(() => expect(document.activeElement).toBe(secretStep));
+    // The credential dialog must remain mounted; refreshing its server
+    // parent here would discard the unsaved in-dialog setup step.
+    expect(routerMocks.refresh).not.toHaveBeenCalled();
     const returnLink = screen.getByRole("link", {
       name: "Back to repository setup",
     });
@@ -2473,6 +2480,90 @@ describe("ProviderSetupDialog", () => {
     expect(url.searchParams.get("repository")).toBe("acme/widget");
     expect(url.searchParams.get("section")).toBe("repositories");
   });
+
+  it(
+    "keeps a compact provider dialog mounted when the repository inherits the workspace default",
+    async () => {
+      view = {
+        ...view,
+        sources: apiSources(),
+        repositories: [
+          {
+            ...view.repositories[0]!,
+            source: "repository",
+            selection: selection("profile_other"),
+          },
+        ],
+      };
+      const client = new QueryClient();
+      const dialogProps = {
+        workspaceId: "workspace_1",
+        target: repositoryTarget,
+        mutationsEnabled: true,
+        modelOptions: [],
+        gatewayAccounts: {
+          status: "ok" as const,
+          value: { accounts: [], profiles: [], nextCursor: null },
+        },
+        agentProfileOptions: [],
+      };
+      const ownSummary: ProviderLineSummary = {
+        source: "repository",
+        profile: {
+          label: "Second Claude",
+          model: "opus",
+          authMode: "claude_code_oauth",
+          credentialKind: "user_ci_secret",
+        },
+      };
+      const inheritedSummary: ProviderLineSummary = {
+        source: "workspace",
+        profile: {
+          label: "Team Claude",
+          model: "opus",
+          authMode: "claude_code_oauth",
+          credentialKind: "user_ci_secret",
+        },
+      };
+      const renderLine = (summary: ProviderLineSummary) => (
+        <QueryClientProvider client={client}>
+          <ProviderLine {...dialogProps} compact summary={summary} />
+        </QueryClientProvider>
+      );
+      const rendered = render(renderLine(ownSummary));
+
+      fireEvent.click(screen.getByRole("button", { name: "Change" }));
+      fireEvent.click(
+        await screen.findByRole("radio", {
+          name: /Workspace default: Team Claude/,
+        }),
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Use the workspace default" }),
+      );
+
+      const credentialStep = await screen.findByRole("button", {
+        name: "2. Add secret",
+      });
+      await waitFor(() =>
+        expect(credentialStep.getAttribute("aria-current")).toBe("step"),
+      );
+
+      // The server action revalidates the dashboard and the compact row now
+      // follows the workspace default. Its still-open credential dialog must
+      // remain mounted until the user finishes or closes that step.
+      rendered.rerender(renderLine(inheritedSummary));
+      expect(screen.getByRole("dialog")).toBeTruthy();
+      expect(
+        screen.getByRole("button", { name: "2. Add secret" }).getAttribute(
+          "aria-current",
+        ),
+      ).toBe("step");
+      expect(
+        screen.getByText("Provider for acme/widget"),
+      ).toBeTruthy();
+    },
+  );
 
   it("keeps focus on the credential step when opening autofocus is still queued", async () => {
     const frames = new Map<number, FrameRequestCallback>();

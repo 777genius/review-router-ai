@@ -26,6 +26,10 @@ import {
 } from "./repository-setup-action-button";
 import {
   providerSetupConfirmedEvent,
+  providerSetupDialogClosed,
+  providerSetupDialogOpened,
+  refreshAfterSetupEvent,
+  resetProviderSetupDialogStateForTests,
   setupPullRequestMergedEvent,
 } from "../../application/repository-setup-optimistic-events";
 
@@ -69,9 +73,25 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllGlobals();
   cleanup();
+  resetProviderSetupDialogStateForTests();
 });
 
 describe("RepositorySetupProgressPanel", () => {
+  it("resets deferred refresh state without flushing work from a previous test", async () => {
+    providerSetupDialogOpened();
+    providerSetupDialogClosed();
+    refreshAfterSetupEvent(router);
+    resetProviderSetupDialogStateForTests();
+
+    providerSetupDialogOpened();
+    refreshAfterSetupEvent(router);
+    await act(async () => {});
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+
+    providerSetupDialogClosed();
+    expect(router.refresh).toHaveBeenCalledTimes(2);
+  });
+
   it("verifies a merged Gateway setup on the merge step with one button", () => {
     render(
       <RepositorySetupProgressPanel
@@ -809,7 +829,15 @@ describe("RepositorySetupProgressPanel", () => {
     expect(
       screen.getByRole("button", { name: "Close provider setup" }),
     ).toBeTruthy();
+    // Keep the optimistic progress update, but do not refresh the dashboard
+    // underneath the credential dialog before the user closes it.
+    expect(router.refresh).not.toHaveBeenCalled();
     expect(checkProviderRepositorySecretClientAction).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Close provider setup" }),
+    );
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
   });
 
   it("keeps the provider dialog mounted when provider confirmation advances progress", async () => {

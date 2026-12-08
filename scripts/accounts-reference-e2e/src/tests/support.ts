@@ -8,7 +8,13 @@ import type {
 import { expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { warmAccountsRoutes } from "../warm-accounts-routes.ts";
+import { setTimeout as delay } from "node:timers/promises";
+import { LOOPBACK_HOSTNAMES } from "../contracts.ts";
+import {
+  isTransientLoopbackDisconnect,
+  SERVER_RECOVERY_TIMEOUT_MS,
+  warmAccountsRoutes,
+} from "../warm-accounts-routes.ts";
 
 const observedRequests = new WeakMap<
   Page,
@@ -16,6 +22,57 @@ const observedRequests = new WeakMap<
 >();
 export const browserRequestsFor = (page: Page) =>
   observedRequests.get(page) ?? [];
+
+/**
+ * Next dev may restart its server worker under memory pressure. Retry only
+ * read-only browser navigations after the loopback health endpoint recovers;
+ * never retry a form submission, server action or other mutation.
+ */
+export async function navigateWithNextRestartRecovery(
+  navigate: () => Promise<unknown>,
+): Promise<void> {
+  const appUrl = process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL;
+  if (!appUrl) {
+    await navigate();
+    return;
+  }
+  const origin = new URL(appUrl);
+  if (
+    origin.protocol !== "http:" ||
+    !LOOPBACK_HOSTNAMES.has(origin.hostname) ||
+    origin.username ||
+    origin.password
+  )
+    throw new Error("accounts_reference_e2e_navigation_recovery_requires_loopback");
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await navigate();
+      return;
+    } catch (error) {
+      if (!isTransientLoopbackDisconnect(error) || attempt === 2) throw error;
+      await waitForNextHealth(origin);
+    }
+  }
+}
+
+async function waitForNextHealth(origin: URL): Promise<void> {
+  const healthUrl = new URL("/api/health", origin);
+  const deadline = Date.now() + SERVER_RECOVERY_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) break;
+    const healthy = await fetch(healthUrl, {
+      signal: AbortSignal.timeout(Math.min(1_500, remainingMs)),
+    }).then(
+      (response) => response.ok,
+      () => false,
+    );
+    if (healthy && Date.now() < deadline) return;
+    if (Date.now() >= deadline) break;
+    await delay(Math.min(250, deadline - Date.now()));
+  }
+  throw new Error("accounts_reference_e2e_next_restart_recovery_timeout");
+}
 
 export const VIEWER_COOKIE =
   process.env.ACCOUNTS_REFERENCE_E2E_VIEWER_COOKIE ?? "";
@@ -140,7 +197,7 @@ async function navigateAccounts(
   };
   if (!personalHydrated) page.on("response", observeInventory);
   try {
-    await navigate();
+    await navigateWithNextRestartRecovery(navigate);
     // The Connections section region is the page's top anchor and marks the
     // current account-management content as rendered.
     await expect(
