@@ -7,8 +7,8 @@ import type {
 } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { setTimeout as delay } from "node:timers/promises";
 import { dirname, join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { LOOPBACK_HOSTNAMES } from "../contracts.ts";
 import { warmAccountsRoutes } from "../warm-accounts-routes.ts";
 
