@@ -1,5 +1,6 @@
-import { useCallback, useState } from "react";
 "use client";
+
+import { useCallback, useState } from "react";
 
 import type { ProviderIdentity } from "../../../provider-catalog/public";
 
