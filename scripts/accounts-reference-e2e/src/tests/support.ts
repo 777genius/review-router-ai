@@ -7,6 +7,7 @@ import type {
 } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
 import { dirname, join } from "node:path";
 import { warmAccountsRoutes } from "../warm-accounts-routes.ts";
 
@@ -16,6 +17,54 @@ const observedRequests = new WeakMap<
 >();
 export const browserRequestsFor = (page: Page) =>
   observedRequests.get(page) ?? [];
+
+/**
+ * Next dev may restart its server worker under memory pressure. Retry only
+ * read-only browser navigations after the loopback health endpoint recovers;
+ * never retry a form submission, server action or other mutation.
+ */
+export async function navigateWithNextRestartRecovery(
+  navigate: () => Promise<unknown>,
+): Promise<void> {
+  const appUrl = process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL;
+  if (!appUrl) {
+    await navigate();
+    return;
+  }
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await navigate();
+      return;
+    } catch (error) {
+      if (!isTransientNavigationDisconnect(error) || attempt === 2) throw error;
+      await waitForNextHealth(appUrl);
+    }
+  }
+  throw new Error("accounts_reference_e2e_navigation_retries_exhausted");
+}
+
+function isTransientNavigationDisconnect(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /net::ERR_(?:CONNECTION_REFUSED|CONNECTION_RESET|CONNECTION_CLOSED|EMPTY_RESPONSE)|ECONNRESET|ECONNREFUSED/i.test(
+    message,
+  );
+}
+
+async function waitForNextHealth(appUrl: string): Promise<void> {
+  const healthUrl = new URL("/api/health", appUrl);
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    const healthy = await fetch(healthUrl, {
+      signal: AbortSignal.timeout(1_500),
+    }).then(
+      (response) => response.ok,
+      () => false,
+    );
+    if (healthy) return;
+    await delay(250);
+  }
+  throw new Error("accounts_reference_e2e_next_restart_recovery_timeout");
+}
 
 export const VIEWER_COOKIE =
   process.env.ACCOUNTS_REFERENCE_E2E_VIEWER_COOKIE ?? "";
@@ -140,7 +189,7 @@ async function navigateAccounts(
   };
   if (!personalHydrated) page.on("response", observeInventory);
   try {
-    await navigate();
+    await navigateWithNextRestartRecovery(navigate);
     // The Connections section region is the page's top anchor and marks the
     // current account-management content as rendered.
     await expect(
