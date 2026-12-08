@@ -41,6 +41,10 @@ import type {
   GatewayAgentProfileOption,
 } from "../../../account-gateway/public";
 import { dashboardPath } from "../../../dashboard-navigation/public";
+import {
+  providerSetupDialogClosed,
+  providerSetupDialogOpened,
+} from "../../../repository/public";
 import type { ProviderSetupAssignmentResult } from "../../application/provider-setup-action-results";
 import {
   useProviderSetupCompletion,
@@ -84,6 +88,8 @@ export type ProviderSetupDialogProps = Readonly<{
   agentProfileOptions: readonly GatewayAgentProfileOption[];
   /** Called once the dialog closes after it saved something. */
   onSaved?: () => void;
+  /** Reports the mounted dialog lifecycle to its compact provider row. */
+  onOpenChange?: (open: boolean) => void;
   /** Validated navigation hints; never an authorization source. */
   initialIntent?: ApiKeySetupIntent | undefined;
   initiallyOpen?: boolean;
@@ -101,6 +107,15 @@ export function ProviderSetupDialog(
   useEffect(() => {
     if (props.initiallyOpen) consumeApiKeySetupIntent();
   }, [props.initiallyOpen]);
+  useEffect(() => {
+    if (!open) return;
+    providerSetupDialogOpened();
+    props.onOpenChange?.(true);
+    return () => {
+      providerSetupDialogClosed();
+      props.onOpenChange?.(false);
+    };
+  }, [open, props.onOpenChange]);
   const [locked, setLocked] = useState(false);
   // The target the dialog opened with: a selection the page clears after a
   // save must not retarget the dialog or the results it still shows.
