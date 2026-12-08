@@ -4,11 +4,11 @@ import { unstable_rethrow } from "next/navigation";
 import { PrMonitorRetry } from "./pr-monitor-retry";
 import { PrMonitorView } from "./pr-monitor-view";
 import { parsePrMonitorPullRequestNumber } from "../../domain/limits";
-import { prMonitorHost } from "../../adapters/server/pr-monitor-host";
 import {
   loadPrMonitorBootstrap,
   prMonitorErrorStatus,
-} from "../../adapters/server/root";
+  prMonitorHost,
+} from "../../server";
 import {
   dashboardPathFromSearchParams,
   readDashboardSearchParam,
