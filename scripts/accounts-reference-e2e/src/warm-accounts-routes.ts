@@ -96,8 +96,14 @@ async function waitForNextHealth(origin: URL, deadline: number): Promise<void> {
       Date.now() < deadline
     )
       return;
-    if (Date.now() >= deadline) break;
-    await delay(Math.min(250, deadline - Date.now()));
+    if (Date.now() >= deadline || Date.now() >= recoveryDeadline) break;
+    await delay(
+      Math.min(
+        250,
+        deadline - Date.now(),
+        recoveryDeadline - Date.now(),
+      ),
+    );
   }
   if (Date.now() >= deadline)
     throw new Error("accounts_reference_e2e_route_warmup_deadline_exceeded");
