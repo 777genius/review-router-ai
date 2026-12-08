@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import { createPrismaClient } from "../../packages/platform/db/src/index.js";
 import { PrismaProviderAccountRepository } from "../../packages/features/provider-accounts/src/index.js";
 import {
@@ -28,6 +29,7 @@ import { createReviewStatisticsSettledHandler } from "../../apps/worker/src/revi
 import { formatGithubProgressComment } from "../../packages/features/review-progress/src/index.js";
 import { parseSnapshot } from "../../apps/worker/src/review-progress-snapshot-policy.js";
 import { PrismaReviewProgressPublicationStore } from "../../apps/worker/src/review-progress-store.js";
+import { reserveInstallationBudgetMutation } from "../../apps/worker/src/review-progress-installation-budget.js";
 import {
   reviewExecutionFinalizedEventType,
   reviewExecutionFinalizedEventVersion,
@@ -706,6 +708,118 @@ describeWithDatabase.sequential(
       });
       expect(progressComments(current)).toHaveLength(1);
     }, 60_000);
+
+    it.each([
+      {
+        half: "lower",
+        insertedFraction: "100",
+        lockedFraction: "400",
+        seedAdvanceMs: 0,
+      },
+      {
+        half: "upper",
+        insertedFraction: "600",
+        lockedFraction: "900",
+        seedAdvanceMs: 1,
+      },
+    ])(
+      "reserves a fresh installation budget in the $half half of a millisecond",
+      async ({ insertedFraction, lockedFraction, seedAdvanceMs }) => {
+        const fixture = requiredHarness(harness);
+        const flow = await fixture.createCommittedFlow({
+          slotCount: 3,
+          attachSlotCount: 0,
+        });
+        await fixture.setProgressFixture({
+          executionId: flow.executionId,
+          completed: 1,
+        });
+        await fixture.makeProgressDue();
+        const expectedLockedAt = new Date(
+          Math.floor(Date.now() / 1_000) * 1_000 + 1_123,
+        );
+        const millisecond = expectedLockedAt.toISOString().slice(0, -1);
+        const clock = {
+          insertedAt: `${millisecond}${insertedFraction}Z`,
+          lockedAt: `${millisecond}${lockedFraction}Z`,
+        };
+        const store = new PrismaReviewProgressPublicationStore(fixture.prisma);
+        const publication = await store.claimNext({
+          ownerIdHash: hash("review-v2-budget-precision"),
+          now: expectedLockedAt,
+          claimDurationMs: 25_000,
+        });
+        if (!publication || "deferred" in publication)
+          throw new Error("review_v2_e2e_precision_claim_missing");
+        expect(publication.executionId).toBe(flow.executionId);
+        const githubInstallationId =
+          publication.repository.githubInstallationId;
+        const nextMutationAt = new Date(expectedLockedAt.getTime() + 1_000);
+
+        await fixture.prisma.$transaction(
+          async (transaction) => {
+            // This case owns a fresh budget, independent of earlier setup work.
+            await transaction.reviewProgressInstallationBudgetV1.deleteMany({
+              where: { githubInstallationId },
+            });
+            await expect(
+              transaction.reviewProgressInstallationBudgetV1.findUnique({
+                where: { githubInstallationId },
+              }),
+            ).resolves.toBeNull();
+            // PostgreSQL and Prisma, not a Date mock, establish this boundary.
+            const [precision] = await transaction.$queryRaw<
+              Array<{ roundedSeed: Date; decodedLock: Date }>
+            >`
+              SELECT
+                (${clock.insertedAt}::timestamptz AT TIME ZONE 'UTC')::timestamp(3) AS "roundedSeed",
+                ${clock.lockedAt}::timestamptz AS "decodedLock"
+            `;
+            if (!precision)
+              throw new Error("review_v2_e2e_precision_control_missing");
+            expect(precision.decodedLock).toEqual(expectedLockedAt);
+            expect(precision.roundedSeed).toEqual(
+              new Date(expectedLockedAt.getTime() + seedAdvanceMs),
+            );
+            expect(precision.roundedSeed > precision.decodedLock).toBe(
+              seedAdvanceMs === 1,
+            );
+
+            const observed = { insertions: 0, lockedReads: 0 };
+            const timed = withBudgetDatabaseClock(transaction, clock, observed);
+            const input = {
+              publication,
+              now: expectedLockedAt,
+              minimumIntervalMs: 1_000,
+            };
+            await expect(
+              reserveInstallationBudgetMutation(timed, input),
+            ).resolves.toEqual({ allowed: true });
+            expect(observed).toEqual({ insertions: 1, lockedReads: 1 });
+            await expect(
+              transaction.reviewProgressInstallationBudgetV1.findUniqueOrThrow({
+                where: { githubInstallationId },
+                select: {
+                  nextMutationAt: true,
+                  cooldownUntil: true,
+                  updatedAt: true,
+                },
+              }),
+            ).resolves.toEqual({
+              nextMutationAt,
+              cooldownUntil: null,
+              updatedAt: expectedLockedAt,
+            });
+            await expect(
+              reserveInstallationBudgetMutation(timed, input),
+            ).resolves.toEqual({ allowed: false, retryAt: nextMutationAt });
+            expect(observed).toEqual({ insertions: 2, lockedReads: 2 });
+          },
+          { isolationLevel: "Serializable" },
+        );
+      },
+      60_000,
+    );
 
     it("repairs an older PATCH after a newer progress publication settles", async () => {
       const fixture = requiredHarness(harness);
@@ -1809,6 +1923,70 @@ async function expectAdoptedExactlyOnce(
     observationId: flow.observationId,
     attachmentKind: "observation_adoption",
     sourceLeaseId: flow.leaseId,
+  });
+}
+
+/** Keep real PostgreSQL/Prisma behavior; replace only the budget's SQL clocks. */
+function withBudgetDatabaseClock(
+  transaction: Prisma.TransactionClient,
+  clock: Readonly<{ insertedAt: string; lockedAt: string }>,
+  observed: { insertions: number; lockedReads: number },
+): Prisma.TransactionClient {
+  return new Proxy(transaction, {
+    get(target, property, receiver) {
+      if (property === "$executeRaw")
+        return (
+          query: TemplateStringsArray | Prisma.Sql,
+          ...values: unknown[]
+        ) => {
+          if (
+            "text" in query &&
+            query.text.includes(
+              'INSERT INTO "ReviewProgressInstallationBudgetV1"',
+            )
+          ) {
+            if (
+              values.length !== 0 ||
+              query.text.split("clock_timestamp()").length !== 3
+            )
+              throw new Error("review_v2_e2e_budget_insert_clock_changed");
+            observed.insertions += 1;
+            return target.$executeRawUnsafe(
+              query.text.replaceAll(
+                "clock_timestamp()",
+                "$" + (query.values.length + 1) + "::timestamptz",
+              ),
+              ...query.values,
+              clock.insertedAt,
+            );
+          }
+          return target.$executeRaw(query, ...values);
+        };
+      if (property === "$queryRaw")
+        return <Result = unknown>(
+          query: TemplateStringsArray | Prisma.Sql,
+          ...values: unknown[]
+        ) => {
+          if (
+            "text" in query &&
+            query.text.trim() === 'SELECT clock_timestamp() AS "lockedAt"'
+          ) {
+            if (values.length !== 0)
+              throw new Error("review_v2_e2e_budget_lock_clock_changed");
+            observed.lockedReads += 1;
+            return target.$queryRawUnsafe<Result>(
+              query.text.replace(
+                "clock_timestamp()",
+                "$" + (query.values.length + 1) + "::timestamptz",
+              ),
+              ...query.values,
+              clock.lockedAt,
+            );
+          }
+          return target.$queryRaw<Result>(query, ...values);
+        };
+      return Reflect.get(target, property, receiver);
+    },
   });
 }
 

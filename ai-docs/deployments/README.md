@@ -57,6 +57,10 @@ Candidates that were open in the inspected main snapshot:
 
 ## Task records and retained checkpoints
 
+[Progress budget clock precision](2026-12-07-progress-budget-clock-precision.md)
+tracks the initial installation-budget timing correction. Staging and production
+are pending.
+
 [Paired Action 247 rollout](2026-12-07-paired-action-247.md) records the merged
 CI pairing and published public Action. Exact-source paired qualification and
 staging/production rollout remain separate; both environments are pending.
