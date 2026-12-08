@@ -152,6 +152,10 @@ test(
       isTransientLoopbackDisconnect(new TypeError("invalid response shape")),
       false,
     );
+    assert.equal(
+      isTransientLoopbackDisconnect(new TypeError("fetch response is not JSON")),
+      false,
+    );
   },
 );
 
