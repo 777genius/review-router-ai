@@ -490,7 +490,8 @@ function ProviderSetupDialogBody({
                     // Refreshing the server-rendered parent while this dialog
                     // advances can remount its ProviderLine and discard the
                     // credential step. Credential completion invalidates the
-                    // dialog's reads; explicit back navigation refreshes the repository.
+                    // dialog's reads; explicit back navigation refreshes
+                    // the server-rendered repository.
                     await completion.complete({
                       refreshDashboard:
                         outcome.kind === "workspace"
