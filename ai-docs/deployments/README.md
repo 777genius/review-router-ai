@@ -80,15 +80,33 @@ failed two account-model browser assertions. Trace follow-up established that
 the Grok provider row had persisted despite the missing saved-dialog heading;
 for deletion, the Gateway disable request arrived 112 ms after the last
 fixture-stat poll. Neither historical observation is treated as a current
-source result. Fresh exact-head runs for [core CI](https://github.com/777genius/review-router-ai/actions/runs/48094920684),
-[Skills/Catalog](https://github.com/777genius/review-router-ai/actions/runs/48094920566),
-[Identity R0](https://github.com/777genius/review-router-ai/actions/runs/48094920575),
-[OCR](https://github.com/777genius/review-router-ai/actions/runs/48094920576),
-[Memory](https://github.com/777genius/review-router-ai/actions/runs/48094920585),
-[P115](https://github.com/777genius/review-router-ai/actions/runs/48094920635)
-and [relay](https://github.com/777genius/review-router-ai/actions/runs/48094920649)
-are queued or pending; no PASS is inferred from a queued run. Staging and
-production remain pending.
+source result.
+
+Fresh exact-head qualification for #1072 is mixed and remains open:
+
+- [Skills/Catalog](https://github.com/777genius/review-router-ai/actions/runs/48094920566),
+  [Memory](https://github.com/777genius/review-router-ai/actions/runs/48094920585),
+  [P115](https://github.com/777genius/review-router-ai/actions/runs/48094920635)
+  and [relay](https://github.com/777genius/review-router-ai/actions/runs/48094920649)
+  completed SUCCESS.
+- [Core CI](https://github.com/777genius/review-router-ai/actions/runs/48094920684):
+  Self-hosted E2E, PostgreSQL account contracts, DB/migration checks, hosted OCI,
+  installer-lock checks, managed PG17 recovery and Quality Checks completed
+  SUCCESS. Static Checks failed only on the inherited Prettier issue in
+  `cli-setup-recovery-route.ts`, isolated in [#1081](https://github.com/777genius/review-router-ai/pull/1081).
+  Source and Certification Checks passed their compiler, native, paired Action,
+  hosted certification, request-retry and memory-proof steps, but final GitHub
+  artifact finalization failed; a job-only retry is pending.
+- [Identity R0](https://github.com/777genius/review-router-ai/actions/runs/48094920575)
+  remains queued/pending.
+- [Unified OCR](https://github.com/777genius/review-router-ai/actions/runs/48094920576)
+  had 15/16 cases pass in its first attempt. The remaining
+  `Claude account limits follow the personal owner across workspace sharing`
+  case rendered account details as temporarily unavailable; the failed-job
+  retry is queued. The run is not counted as PASS.
+
+No PASS is inferred from a queued or pending job. Staging and production remain
+pending.
 
 [Usage SQL qualification #1076](https://github.com/777genius/review-router-ai/pull/1076)
 merged on 2026-12-07 at 19:37:11 UTC as
