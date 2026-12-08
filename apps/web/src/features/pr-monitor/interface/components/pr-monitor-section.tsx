@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
-import { PrMonitorRetry, PrMonitorView } from "../../ui";
+import { PrMonitorRetry } from "./pr-monitor-retry";
+import { PrMonitorView } from "./pr-monitor-view";
 import { parsePrMonitorPullRequestNumber } from "../../domain/limits";
+import { prMonitorHost } from "../../adapters/server/pr-monitor-host";
 import {
-  prMonitorHost,
   loadPrMonitorBootstrap,
   prMonitorErrorStatus,
-} from "../../server";
+} from "../../adapters/server/root";
 import {
   dashboardPathFromSearchParams,
   readDashboardSearchParam,
