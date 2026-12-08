@@ -261,11 +261,12 @@ test(
       }
       if (path.endsWith("/access")) {
         accessAttempts += 1;
-        if (accessAttempts === 1) throw new TypeError("Failed to fetch");
+        if (accessAttempts === 1)
+          throw new TypeError("fetch failed: ECONNRESET");
         return jsonResponse({ status: "invalid" });
       }
       limitsAttempts += 1;
-      throw new TypeError("Failed to fetch");
+      throw new TypeError("fetch failed: ECONNRESET");
     }) as typeof fetch;
     try {
       await assert.rejects(
