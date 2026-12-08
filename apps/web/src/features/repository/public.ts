@@ -7,6 +7,8 @@ export {
 export {
   providerSetupConfirmedEvent,
   providerSetupConfirmedEventName,
+  providerSetupDialogClosed,
+  providerSetupDialogOpened,
 } from "./application/repository-setup-optimistic-events";
 export {
   compareRepositorySetupRows,
