@@ -5,9 +5,8 @@ workspace:
 governedRoots:
   - apps/api/src/features/pr-monitor
   - apps/web/src/features/pr-monitor
-  - apps/web/src/features/workspace-access/interface/hooks/private-query-scope.ts
-  - apps/web/src/features/workspace-access/interface/hooks/private-query-scope.test.tsx
-  - apps/web/src/features/workspace-access/ui.ts
+  # Foundation v1 discovers source directories; the unchanged ui.ts facade is covered by the strict Web feature-slice gate.
+  - apps/web/src/features/workspace-access/interface/hooks
   - packages/features/provider-accounts/src/account-metadata
   - apps/web/src/features/account-metadata/adapters/server/account-metadata
   - packages/features/review-history/src
@@ -1047,10 +1046,8 @@ boundaries:
   - id: private-query-scope.public
     roots:
       - "apps/web/src/features/workspace-access/interface/hooks/private-query-scope.ts"
-      - "apps/web/src/features/workspace-access/ui.ts"
     entrypoints:
       - "apps/web/src/features/workspace-access/interface/hooks/private-query-scope.ts"
-      - "apps/web/src/features/workspace-access/ui.ts"
     allow:
       boundaries: []
       packages:

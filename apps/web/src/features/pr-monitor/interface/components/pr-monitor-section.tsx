@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
-import { PrMonitorRetry } from "./pr-monitor-retry";
-import { PrMonitorView } from "./pr-monitor-view";
+import { PrMonitorRetry, PrMonitorView } from "../../ui";
 import { parsePrMonitorPullRequestNumber } from "../../domain/limits";
 import {
   loadPrMonitorBootstrap,
