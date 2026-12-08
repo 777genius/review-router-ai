@@ -128,16 +128,21 @@ export function isTransientLoopbackDisconnect(error: unknown): boolean {
     )
       return true;
 
-    // Node versions may wrap a loopback fetch disconnect in a plain TypeError.
-    // Use the cause chain first; only the cause-free fetch TypeError needs the
-    // message fallback, and this helper is called only for validated loopback
-    // GET/navigation recovery paths.
+    // A cause-free TypeError only qualifies when it still names a known
+    // socket disconnect. Generic "fetch failed" can also mean DNS, TLS or
+    // application/network policy failures and must not trigger a retry.
     const normalizedMessage = message.toLowerCase();
     if (
       current instanceof TypeError &&
       candidate.cause === undefined &&
-      normalizedMessage.includes("fetch") &&
-      normalizedMessage.includes("failed")
+      (normalizedMessage.includes("econnreset") ||
+        normalizedMessage.includes("econnrefused") ||
+        normalizedMessage.includes("epipe") ||
+        normalizedMessage.includes("und_err_socket") ||
+        normalizedMessage.includes("net::err_connection_refused") ||
+        normalizedMessage.includes("net::err_connection_reset") ||
+        normalizedMessage.includes("net::err_connection_closed") ||
+        normalizedMessage.includes("net::err_empty_response"))
     )
       plainFetchTypeError = true;
     current = candidate.cause;
