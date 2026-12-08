@@ -31,17 +31,43 @@ export function setupPullRequestMergedEvent(
   return new CustomEvent(setupPullRequestMergedEventName, { detail });
 }
 
+let openProviderSetupDialogCount = 0;
 let refreshed = false;
+let pendingRefreshRouter: { refresh(): void } | null = null;
+
+/** Keep server refreshes from unmounting a provider dialog mid-setup. */
+export function providerSetupDialogOpened(): void {
+  openProviderSetupDialogCount += 1;
+}
+
+/** Flush one deferred setup refresh after the last provider dialog closes. */
+export function providerSetupDialogClosed(): void {
+  if (openProviderSetupDialogCount === 0) return;
+  openProviderSetupDialogCount -= 1;
+  if (openProviderSetupDialogCount !== 0 || pendingRefreshRouter === null)
+    return;
+  const router = pendingRefreshRouter;
+  pendingRefreshRouter = null;
+  refreshSetupOnce(router);
+}
 
 /**
  * One server refresh for the setup events sent together (in one synchronous
  * run, until the next microtask). Every repository row listens to them, and a
  * second `router.refresh()` in that run after the repository search rewrote
  * the URL makes the Next router reload the whole document, which closes open
- * rows and dialogs. Each event is sent after its change was saved, so the one
- * refresh already sees all of them.
+ * rows and dialogs. While any provider dialog is open, retain the optimistic
+ * UI and defer the refresh until that dialog closes.
  */
 export function refreshAfterSetupEvent(router: { refresh(): void }): void {
+  if (openProviderSetupDialogCount > 0) {
+    pendingRefreshRouter ??= router;
+    return;
+  }
+  refreshSetupOnce(router);
+}
+
+function refreshSetupOnce(router: { refresh(): void }): void {
   if (refreshed) return;
   refreshed = true;
   queueMicrotask(() => {
