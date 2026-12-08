@@ -21,7 +21,9 @@ describe("GitHub CLI bearer token parsing", () => {
     const request = new Request("https://example.test", {
       ...(authorization === undefined
         ? {}
-        : { headers: { authorization } }),
+        : {
+            headers: { authorization },
+          }),
     });
 
     expect(() => readGitHubCliBearerToken(request)).toThrow(
