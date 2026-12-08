@@ -48,6 +48,8 @@ async function warmRoute(
         signal: AbortSignal.timeout(remainingMs),
       });
       const result: unknown = await response.json();
+      if (Date.now() >= deadline)
+        throw new Error("accounts_reference_e2e_route_warmup_deadline_exceeded");
       if (
         response.status !== 200 ||
         JSON.stringify(result) !== '{"status":"invalid"}'

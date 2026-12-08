@@ -369,6 +369,42 @@ test(
   },
 );
 
+test(
+  "does not accept a successful route response after the shared warmup deadline",
+  async () => {
+    const originalFetch = globalThis.fetch;
+    const originalNow = Date.now;
+    let now = 1_000;
+    let accessAttempts = 0;
+    let limitsAttempts = 0;
+    Date.now = () => now;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const path = requestUrl(input).pathname;
+      if (path.endsWith("/access")) {
+        accessAttempts += 1;
+        return jsonResponse({ status: "invalid" });
+      }
+      if (path.endsWith("/limits")) {
+        limitsAttempts += 1;
+        now += 120_001;
+        return jsonResponse({ status: "invalid" });
+      }
+      throw new Error("unexpected_health_request");
+    }) as typeof fetch;
+    try {
+      await assert.rejects(
+        warmAccountsRoutes("http://127.0.0.1:43127"),
+        /accounts_reference_e2e_route_warmup_deadline_exceeded/,
+      );
+      assert.equal(accessAttempts, 1);
+      assert.equal(limitsAttempts, 1);
+    } finally {
+      globalThis.fetch = originalFetch;
+      Date.now = originalNow;
+    }
+  },
+);
+
 test("does not retry non-transient route failures", async () => {
   const originalFetch = globalThis.fetch;
   const failure = new TypeError("fetch failed", {
