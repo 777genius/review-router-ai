@@ -2462,6 +2462,9 @@ describe("ProviderSetupDialog", () => {
       expect(secretStep.getAttribute("aria-current")).toBe("step"),
     );
     await waitFor(() => expect(document.activeElement).toBe(secretStep));
+    // The credential dialog must remain mounted; refreshing its server
+    // parent here would discard the unsaved in-dialog setup step.
+    expect(routerMocks.refresh).not.toHaveBeenCalled();
     const returnLink = screen.getByRole("link", {
       name: "Back to repository setup",
     });
