@@ -26,6 +26,10 @@ import {
 } from "./repository-setup-action-button";
 import {
   providerSetupConfirmedEvent,
+  providerSetupDialogClosed,
+  providerSetupDialogOpened,
+  refreshAfterSetupEvent,
+  resetProviderSetupDialogStateForTests,
   setupPullRequestMergedEvent,
 } from "../../application/repository-setup-optimistic-events";
 
@@ -69,9 +73,25 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllGlobals();
   cleanup();
+  resetProviderSetupDialogStateForTests();
 });
 
 describe("RepositorySetupProgressPanel", () => {
+  it("resets deferred refresh state without flushing work from a previous test", async () => {
+    providerSetupDialogOpened();
+    providerSetupDialogClosed();
+    refreshAfterSetupEvent(router);
+    resetProviderSetupDialogStateForTests();
+
+    providerSetupDialogOpened();
+    refreshAfterSetupEvent(router);
+    await act(async () => {});
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+
+    providerSetupDialogClosed();
+    expect(router.refresh).toHaveBeenCalledTimes(2);
+  });
+
   it("verifies a merged Gateway setup on the merge step with one button", () => {
     render(
       <RepositorySetupProgressPanel
