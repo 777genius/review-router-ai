@@ -15,7 +15,9 @@ function jsonResponse(value: unknown, status = 200): Response {
   });
 }
 
-test("warms both account routes with the exact unauthenticated fixture response", async () => {
+test(
+  "warms both account routes with the exact unauthenticated fixture response",
+  async () => {
   const originalFetch = globalThis.fetch;
   const requested: string[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL) => {
@@ -54,7 +56,9 @@ test("rejects non-loopback origins before issuing a request", async () => {
   }
 });
 
-test("recovers from a plain Node fetch TypeError and retries only the read", async () => {
+test(
+  "recovers from a plain Node fetch TypeError and retries only the read",
+  async () => {
   const originalFetch = globalThis.fetch;
   const requested: string[] = [];
   let accessAttempts = 0;
@@ -83,7 +87,9 @@ test("recovers from a plain Node fetch TypeError and retries only the read", asy
   }
 });
 
-test("reports the final transient error as the cause after the bounded retries", async () => {
+test(
+  "reports the final transient error as the cause after the bounded retries",
+  async () => {
   const originalFetch = globalThis.fetch;
   let attempts = 0;
   let lastError: TypeError | undefined;
