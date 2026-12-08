@@ -51,8 +51,10 @@ export function walkSourceAst(
   walk(root, null);
 }
 
+export const computedModuleImport = "computed module import";
+
 function moduleString(node: unknown): string {
-  if (!isSyntaxNode(node)) return "computed module import";
+  if (!isSyntaxNode(node)) return computedModuleImport;
   if (
     (node.type === "Literal" || node.type === "StringLiteral") &&
     typeof node.value === "string"
@@ -75,34 +77,130 @@ function moduleString(node: unknown): string {
       if (typeof cooked === "string") return cooked;
     }
   }
-  return "computed module import";
+  return computedModuleImport;
 }
 
-/** Includes type-only, dynamic, and computed references. Unknown targets deny. */
-export function collectModuleImportSpecifiers(
+export type ModuleImportRecord = Readonly<{
+  specifier: string;
+  /** Erased before execution: `import type`, all-`type` specifiers, `import("x").T`. */
+  typeOnly: boolean;
+  /** `export ... from` forms. */
+  reexport: boolean;
+  /** `import()` and `require()`. */
+  dynamic: boolean;
+  line: number;
+}>;
+
+// Callers walk one source node by node; reuse the index of the last source.
+let indexedSource: string | undefined;
+let indexedStarts: readonly number[] = [0];
+
+function lineStarts(source: string): readonly number[] {
+  if (source === indexedSource) return indexedStarts;
+  const starts = [0];
+  for (let index = 0; index < source.length; index += 1)
+    if (source.charCodeAt(index) === 10) starts.push(index + 1);
+  indexedSource = source;
+  indexedStarts = starts;
+  return starts;
+}
+
+function lineAt(starts: readonly number[], offset: unknown): number {
+  if (typeof offset !== "number") return 0;
+  let low = 0;
+  let high = starts.length - 1;
+  while (low < high) {
+    const middle = (low + high + 1) >> 1;
+    if ((starts[middle] ?? 0) <= offset) low = middle;
+    else high = middle - 1;
+  }
+  return low + 1;
+}
+
+function everySpecifier(node: SyntaxNode, kindKey: string): boolean {
+  const specifiers = Array.isArray(node.specifiers) ? node.specifiers : [];
+  return (
+    specifiers.length > 0 &&
+    specifiers.every(
+      (specifier) => isSyntaxNode(specifier) && specifier[kindKey] === "type",
+    )
+  );
+}
+
+/**
+ * Every module reference with its load-time meaning. Type-only references are
+ * kept (dependency graphs count them) but marked, so load-time and client
+ * bundle closures can skip them. Unknown targets and malformed sources yield
+ * the computed marker so that allowlist policies keep denying them.
+ */
+export function collectModuleImportRecords(
   parsed: ParsedSource,
-): ReadonlySet<string> {
-  const specifiers = new Set<string>();
-  if (parsed.errors.length) specifiers.add("computed module import");
+): readonly ModuleImportRecord[] {
+  const records: ModuleImportRecord[] = [];
+  const starts = lineStarts(parsed.source);
+  const add = (
+    node: SyntaxNode,
+    source: unknown,
+    kind: Omit<ModuleImportRecord, "specifier" | "line">,
+  ): void => {
+    records.push({
+      specifier: moduleString(source),
+      line: lineAt(starts, node.start),
+      ...kind,
+    });
+  };
+  if (parsed.errors.length)
+    records.push({
+      specifier: computedModuleImport,
+      typeOnly: false,
+      reexport: false,
+      dynamic: false,
+      line: 0,
+    });
   walkSourceAst(parsed.root, (node) => {
     switch (node.type) {
       case "ImportDeclaration":
+        add(node, node.source, {
+          typeOnly:
+            node.importKind === "type" || everySpecifier(node, "importKind"),
+          reexport: false,
+          dynamic: false,
+        });
+        break;
       case "ExportNamedDeclaration":
       case "ExportAllDeclaration":
-        if (node.source) specifiers.add(moduleString(node.source));
+        if (node.source)
+          add(node, node.source, {
+            typeOnly:
+              node.exportKind === "type" || everySpecifier(node, "exportKind"),
+            reexport: true,
+            dynamic: false,
+          });
         break;
       case "TSImportType":
-        specifiers.add(moduleString(node.source));
+        add(node, node.source, {
+          typeOnly: true,
+          reexport: false,
+          dynamic: false,
+        });
         break;
       case "TSImportEqualsDeclaration":
         if (
           isSyntaxNode(node.moduleReference) &&
           node.moduleReference.type === "TSExternalModuleReference"
         )
-          specifiers.add(moduleString(node.moduleReference.expression));
+          add(node, node.moduleReference.expression, {
+            typeOnly: node.importKind === "type",
+            reexport: false,
+            dynamic: false,
+          });
         break;
       case "ImportExpression":
-        specifiers.add(moduleString(node.source));
+        add(node, node.source, {
+          typeOnly: false,
+          reexport: false,
+          dynamic: true,
+        });
         break;
       case "CallExpression": {
         const callee = node.callee;
@@ -112,11 +210,24 @@ export function collectModuleImportSpecifiers(
             (callee.type === "Identifier" && callee.name === "require"))
         ) {
           const args = Array.isArray(node.arguments) ? node.arguments : [];
-          specifiers.add(moduleString(args[0]));
+          add(node, args[0], {
+            typeOnly: false,
+            reexport: false,
+            dynamic: true,
+          });
         }
         break;
       }
     }
   });
-  return specifiers;
+  return records;
+}
+
+/** Includes type-only, dynamic, and computed references. Unknown targets deny. */
+export function collectModuleImportSpecifiers(
+  parsed: ParsedSource,
+): ReadonlySet<string> {
+  return new Set(
+    collectModuleImportRecords(parsed).map((record) => record.specifier),
+  );
 }

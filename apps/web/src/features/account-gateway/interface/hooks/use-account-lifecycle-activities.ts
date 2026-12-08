@@ -2,7 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import { notifyManager, type QueryClient } from "@tanstack/react-query";
-import type { AccountLifecycleRequest } from "../../../../server/account-lifecycle";
+import type { AccountLifecycleRequest } from "../../features/lifecycle/public";
 
 type Action = AccountLifecycleRequest["action"];
 

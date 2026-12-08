@@ -1,0 +1,1141 @@
+{
+  "schema": "reviewrouter.web-path-references.v1",
+  "base": "fc6240ab7",
+  "scope": "every reference to apps/web/{app,src,vendor} paths from files outside apps/web (plan 2026-12-03 section 7)",
+  "classes": {
+    "a": "import: module specifier or single-file program input into apps/web; rewritten by the phase 1 codemod",
+    "b": "string path: literal/token/markdown link naming a web file; rewritten by the phase 1 codemod",
+    "c": "hash pin or data invariant bound to a web file; recomputed/adjusted in the commit that moves the file",
+    "d": "historical evidence; text never rewritten (markdown links are class b)",
+    "e": "glob, directory or relative specifier; rewritten by hand in the move commit and checked by an equivalence script"
+  },
+  "discovery": [
+    "rg -l 'apps/web/(app|src)' --glob '!apps/web/**' --glob '!node_modules' --glob '!tmp/**'",
+    "oxc scan of string literals, template quasis and comments outside apps/web (relative, @/ alias and apps/web/ tokens)",
+    "markdown links under docs/, ai-docs/, architecture/"
+  ],
+  "historicalRoots": [
+    "ai-docs/plans/",
+    "ai-docs/deployments/",
+    "ai-docs/architecture/",
+    "ai-docs/design/",
+    "ai-docs/security/",
+    "vendor/account-gateway/",
+    "scripts/provider-setup-visual/identity-connections-README.md"
+  ],
+  "references": [
+    {
+      "file": ".github/workflows/ci.yml",
+      "class": "b",
+      "handling": "workflow command argument (test file path); codemod rewrites the token",
+      "references": [
+        "apps/web/src/server/codex-runtime-migration.postgres.test.ts"
+      ],
+      "count": 1
+    },
+    {
+      "file": ".github/workflows/landing-isolated-visual-qa.yml",
+      "class": "b",
+      "handling": "workflow command argument (test file path); codemod rewrites the token",
+      "references": [
+        "apps/web/app/home-landing.test.tsx",
+        "apps/web/app/home-visual-preview.test.tsx"
+      ],
+      "count": 2
+    },
+    {
+      "file": ".github/workflows/landing-isolated-visual-qa.yml",
+      "class": "e",
+      "handling": "workflow path filter glob; equivalence-checked (tmp/codemod/filter-equivalence.mjs)",
+      "references": [
+        "apps/web/app/home-*",
+        "apps/web/app/layout.tsx",
+        "apps/web/app/page.tsx",
+        "apps/web/app/primary-nav.tsx"
+      ],
+      "count": 4
+    },
+    {
+      "file": ".github/workflows/memory-projections.yml",
+      "class": "e",
+      "handling": "workflow path filter glob; equivalence-checked (tmp/codemod/filter-equivalence.mjs)",
+      "references": [
+        "apps/web/app/api/dashboard/provider-usage/**",
+        "apps/web/app/api/dashboard/review-statistics/**",
+        "apps/web/app/dashboard/provider-usage-*",
+        "apps/web/app/dashboard/review-statistics-*",
+        "apps/web/app/favicon.ico",
+        "apps/web/app/home-*",
+        "apps/web/app/opengraph-image.tsx",
+        "apps/web/app/page.tsx",
+        "apps/web/app/pricing/**",
+        "apps/web/app/privacy/**",
+        "apps/web/app/refund-policy/**",
+        "apps/web/app/robots.ts",
+        "apps/web/app/security/**",
+        "apps/web/app/sitemap.ts",
+        "apps/web/app/terms/**"
+      ],
+      "count": 30
+    },
+    {
+      "file": ".github/workflows/native-accounts-browser.yml",
+      "class": "b",
+      "handling": "workflow command argument (test file path); codemod rewrites the token",
+      "references": ["apps/web/src/server/native-visual-fixture.test.ts"],
+      "count": 1
+    },
+    {
+      "file": ".github/workflows/native-accounts-browser.yml",
+      "class": "e",
+      "handling": "workflow path filter glob; equivalence-checked (tmp/codemod/filter-equivalence.mjs)",
+      "references": [
+        "apps/web/app/dashboard/*account*",
+        "apps/web/app/dashboard/actions.ts",
+        "apps/web/app/dashboard/dashboard-github-verification*",
+        "apps/web/app/dashboard/dashboard-org-ruleset-card*",
+        "apps/web/app/dashboard/dashboard-workspace-page.tsx",
+        "apps/web/app/dashboard/native-*",
+        "apps/web/src/features/account-gateway/**",
+        "apps/web/src/features/provider-setup/**",
+        "apps/web/src/server/account-*",
+        "apps/web/src/server/accounts-*",
+        "apps/web/src/server/dashboard-gateway-accounts.ts",
+        "apps/web/src/server/gateway-model-account-options.ts",
+        "apps/web/src/server/native-*",
+        "apps/web/src/server/personal-*"
+      ],
+      "count": 14
+    },
+    {
+      "file": ".github/workflows/skills-browser.yml",
+      "class": "b",
+      "handling": "workflow command argument (test file path); codemod rewrites the token",
+      "references": [
+        "apps/web/src/features/review-skills/portable-skill.test.ts"
+      ],
+      "count": 1
+    },
+    {
+      "file": ".github/workflows/skills-browser.yml",
+      "class": "e",
+      "handling": "workflow path filter glob; equivalence-checked (tmp/codemod/filter-equivalence.mjs)",
+      "references": [
+        "apps/web/app/api/dashboard/provider-usage/**",
+        "apps/web/app/api/dashboard/review-statistics/**",
+        "apps/web/app/dashboard/provider-usage-*",
+        "apps/web/app/dashboard/review-statistics-*",
+        "apps/web/app/favicon.ico",
+        "apps/web/app/home-*",
+        "apps/web/app/opengraph-image.tsx",
+        "apps/web/app/page.tsx",
+        "apps/web/app/pricing/**",
+        "apps/web/app/privacy/**",
+        "apps/web/app/refund-policy/**",
+        "apps/web/app/robots.ts",
+        "apps/web/app/security/**",
+        "apps/web/app/sitemap.ts",
+        "apps/web/app/terms/**"
+      ],
+      "count": 15
+    },
+    {
+      "file": ".github/workflows/statistics-followthrough-browser.yml",
+      "class": "e",
+      "handling": "workflow path filter glob; equivalence-checked (tmp/codemod/filter-equivalence.mjs)",
+      "references": [
+        "apps/web/app/api/dashboard/provider-usage/**",
+        "apps/web/app/api/dashboard/review-statistics/**",
+        "apps/web/app/dashboard/dashboard-workspace-page.tsx",
+        "apps/web/app/dashboard/provider-usage-*",
+        "apps/web/app/dashboard/review-statistics-*",
+        "apps/web/app/layout.tsx",
+        "apps/web/app/primary-nav.tsx",
+        "apps/web/app/query-provider.tsx",
+        "apps/web/app/setup/gitlab/**",
+        "apps/web/src/features/review-history/**",
+        "apps/web/src/features/review-statistics/**",
+        "apps/web/src/private-query-scope.ts",
+        "apps/web/src/server/dashboard-shell-data.ts",
+        "apps/web/src/server/dashboard-workspace-summaries.ts",
+        "apps/web/src/server/provider-usage-report.ts",
+        "apps/web/src/server/provider-usage-view-model.ts",
+        "apps/web/src/server/review-statistics.ts"
+      ],
+      "count": 17
+    },
+    {
+      "file": ".github/workflows/unified-ocr-ui.yml",
+      "class": "e",
+      "handling": "workflow path filter glob; equivalence-checked (tmp/codemod/filter-equivalence.mjs)",
+      "references": [
+        "apps/web/app/api/dashboard/provider-usage/**",
+        "apps/web/app/api/dashboard/review-statistics/**",
+        "apps/web/app/dashboard/provider-usage-*",
+        "apps/web/app/dashboard/review-statistics-*",
+        "apps/web/app/favicon.ico",
+        "apps/web/app/home-*",
+        "apps/web/app/opengraph-image.tsx",
+        "apps/web/app/page.tsx",
+        "apps/web/app/pricing/**",
+        "apps/web/app/privacy/**",
+        "apps/web/app/refund-policy/**",
+        "apps/web/app/robots.ts",
+        "apps/web/app/security/**",
+        "apps/web/app/sitemap.ts",
+        "apps/web/app/terms/**"
+      ],
+      "count": 15
+    },
+    {
+      "file": "ai-docs/AGENT_START_HERE.md",
+      "class": "e",
+      "handling": "generic feature-root pattern; no file reference",
+      "references": ["apps/web/src/features"],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/architecture/30-auth-provider-boundary.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 3
+    },
+    {
+      "file": "ai-docs/architecture/35-dashboard-frontend-architecture.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/architecture/36-ui-component-wrapper-conventions.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 4
+    },
+    {
+      "file": "ai-docs/architecture/37-frontend-clean-architecture.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/architecture/38-balanced-memory-architecture-plan.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 11
+    },
+    {
+      "file": "ai-docs/architecture/38-provider-catalog-and-claude-code-oauth.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 57
+    },
+    {
+      "file": "ai-docs/architecture/41-memory-change-requests-plan.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 3
+    },
+    {
+      "file": "ai-docs/architecture/42-codex-oauth-github-hosted-refresh-plan.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 3
+    },
+    {
+      "file": "ai-docs/architecture/43-codex-oauth-github-hosted-beta-plan.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 3
+    },
+    {
+      "file": "ai-docs/architecture/44-subscription-runtime-extraction-plan.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/architecture/55-account-ui-reuse-and-personal-sharing-review.md",
+      "class": "b",
+      "handling": "codemod: markdown link rewritten (checked by foundation:check documentation.local-references)",
+      "references": [
+        "apps/web/app/dashboard/account-gateway-account-controls.tsx",
+        "apps/web/app/dashboard/repository-policy-editor.tsx",
+        "apps/web/src/server/account-gateway-accounts.ts"
+      ],
+      "count": 3
+    },
+    {
+      "file": "ai-docs/architecture/55-account-ui-reuse-and-personal-sharing-review.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 16
+    },
+    {
+      "file": "ai-docs/architecture/56-personal-account-organization-sharing-plan.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 4
+    },
+    {
+      "file": "ai-docs/architecture/58-public-provider-model-catalog-plan.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 5
+    },
+    {
+      "file": "ai-docs/architecture/60-account-native-limits-implementation-plan.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/architecture/61-provider-usage-overview-implementation-plan.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 5
+    },
+    {
+      "file": "ai-docs/architecture/63-coding-plans-and-grok-implementation-plan.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/architecture/72-usage-statistics-audit.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/architecture/73-repository-scan-progress.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 2
+    },
+    {
+      "file": "ai-docs/architecture/80-simple-repo-roster.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/architecture/81-repository-setup-flow.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/architecture/83-file-size-governance.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 2
+    },
+    {
+      "file": "ai-docs/architecture/84-skills-flow-audit.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/deployments/2026-10-30-architecture-reliability.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/deployments/2026-11-02-public-agent-discovery.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/deployments/2026-11-17-coordinated-rollout-974295ea.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/deployments/2026-11-17-second-rollout-afa74c8f.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/deployments/2026-11-19-rollout-7c176ef7.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/deployments/2026-11-21-bundle6-plan.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/deployments/2026-11-21-landing-centered-providers.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 2
+    },
+    {
+      "file": "ai-docs/deployments/2026-11-29-identity-actual-web-composition.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 2
+    },
+    {
+      "file": "ai-docs/deployments/2026-11-29-identity-r4-github-consent.md",
+      "class": "b",
+      "handling": "codemod: markdown link rewritten (checked by foundation:check documentation.local-references)",
+      "references": ["apps/web/app/connections/page.tsx"],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/deployments/2026-11-29-identity-r4-github-consent.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 2
+    },
+    {
+      "file": "ai-docs/deployments/2026-12-01-identity-social-sign-in.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/deployments/evidence/2026-11-23-architecture-phase2-native-compiler.json",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/deployments/evidence/2026-11-23-native-only-compiler-pilot.json",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/deployments/evidence/2026-11-23-native-prettier.json",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 32
+    },
+    {
+      "file": "ai-docs/deployments/evidence/2026-11-23-next-native-typecheck.json",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 11
+    },
+    {
+      "file": "ai-docs/design/landing-reactbits-motion-plan.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 2
+    },
+    {
+      "file": "ai-docs/design/landing-template-critical-audit-2026-11-14.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 2
+    },
+    {
+      "file": "ai-docs/operations/09-mcp-catalog-presets.md",
+      "class": "b",
+      "handling": "string path in config/docs; codemod rewrites the token",
+      "references": [
+        "apps/web/src/server/mcp-catalog-data/uap-reviewed.json",
+        "apps/web/src/server/mcp-catalog.test.ts"
+      ],
+      "count": 2
+    },
+    {
+      "file": "ai-docs/plans/2026-10-21-review-skills-implementation.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 2
+    },
+    {
+      "file": "ai-docs/plans/2026-10-23-hindsight-memory-replacement.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 5
+    },
+    {
+      "file": "ai-docs/plans/2026-10-23-provider-registry-and-unified-setup.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 3
+    },
+    {
+      "file": "ai-docs/plans/2026-10-26-provider-settings-ux.md",
+      "class": "b",
+      "handling": "codemod: markdown link rewritten (checked by foundation:check documentation.local-references)",
+      "references": [
+        "apps/web/app/dashboard/account-gateway-account-controls.oauth.test.tsx"
+      ],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/plans/2026-10-26-provider-settings-ux.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 14
+    },
+    {
+      "file": "ai-docs/plans/2026-10-26-repository-provider-onboarding.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 9
+    },
+    {
+      "file": "ai-docs/plans/2026-10-28-review-history-implementation.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/plans/2026-10-29-statistics-history-followthrough.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 9
+    },
+    {
+      "file": "ai-docs/plans/2026-10-31-gitlab-installation-inventory.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/plans/2026-11-05-action-runtime-ownership-refactor.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/plans/2026-11-05-reviewrouter-foundation-hardening.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 10
+    },
+    {
+      "file": "ai-docs/plans/2026-11-06-post-818-legacy-boundaries.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/plans/2026-11-10-nvidia-build-gateway-proposal.md",
+      "class": "b",
+      "handling": "codemod: markdown link rewritten (checked by foundation:check documentation.local-references)",
+      "references": ["apps/web/src/features/provider-setup/setup-provider.ts"],
+      "count": 2
+    },
+    {
+      "file": "ai-docs/plans/2026-11-10-nvidia-build-gateway-proposal.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 2
+    },
+    {
+      "file": "ai-docs/plans/2026-11-11-ai-discussion-default-onboarding.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/plans/2026-11-11-claude-dual-auth-e2e.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 2
+    },
+    {
+      "file": "ai-docs/plans/2026-11-23-reviewrouter-architecture-phase2.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 5
+    },
+    {
+      "file": "ai-docs/plans/2026-11-26-unified-identity-and-scm-connections.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 14
+    },
+    {
+      "file": "ai-docs/plans/2026-11-27-scale-and-recovery.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "ai-docs/plans/2026-12-03-web-feature-slices-refactor.md",
+      "class": "d",
+      "handling": "historical plan/deployment record; text frozen, only markdown links follow moves",
+      "references": [],
+      "count": 3
+    },
+    {
+      "file": "ai-docs/security/balanced-memory-beta-security-matrix.md",
+      "class": "d",
+      "handling": "dated design record; text frozen in phase 1 (living architecture docs 35/36/37/83 are rewritten in phase 6), only markdown links follow moves",
+      "references": [],
+      "count": 2
+    },
+    {
+      "file": "architecture/account-metadata/consumer-module-profile.json",
+      "class": "e",
+      "handling": "governed path list of a foundation/consumer-module profile; follows the map in the move commit",
+      "references": [
+        "apps/web/src/server/account-metadata-sdk-reader.ts",
+        "apps/web/src/server/account-metadata-service.ts",
+        "apps/web/src/server/account-metadata/authorization.ts"
+      ],
+      "count": 3
+    },
+    {
+      "file": "architecture/foundation/provider-seams.yaml",
+      "class": "e",
+      "handling": "governed path list of a foundation/consumer-module profile; follows the map in the move commit",
+      "references": [
+        "apps/web/src/server/account-metadata",
+        "apps/web/src/server/account-metadata/authorization.ts"
+      ],
+      "count": 3
+    },
+    {
+      "file": "architecture/foundation/suppression-governance.yaml",
+      "class": "e",
+      "handling": "governed path list of a foundation/consumer-module profile; follows the map in the move commit",
+      "references": ["apps/web/app/dashboard", "apps/web/app/setup"],
+      "count": 2
+    },
+    {
+      "file": "architecture/review-history/consumer-module-profile.json",
+      "class": "e",
+      "handling": "governed path list of a foundation/consumer-module profile; follows the map in the move commit",
+      "references": [
+        "apps/web/app/dashboard/review-history-section.tsx",
+        "apps/web/src/server/review-history.ts"
+      ],
+      "count": 2
+    },
+    {
+      "file": "docs/capabilities.md",
+      "class": "b",
+      "handling": "string path in config/docs; codemod rewrites the token",
+      "references": ["apps/web/app/setup/gitlab/gitlab-connect-wizard.tsx"],
+      "count": 2
+    },
+    {
+      "file": "eslint.config.mjs",
+      "class": "b",
+      "handling": "webMaxLinesCeilings keys follow the file; ceilings never raised",
+      "references": [
+        "apps/web/app/dashboard/account-gateway-account-controls.tsx",
+        "apps/web/app/dashboard/account-lifecycle-controls.tsx",
+        "apps/web/app/dashboard/actions.ts",
+        "apps/web/app/dashboard/dashboard-copy.ts",
+        "apps/web/app/dashboard/dashboard-workspace-page.tsx",
+        "apps/web/app/dashboard/personal-account-controls.tsx",
+        "apps/web/app/dashboard/provider-setup-actions.ts",
+        "apps/web/app/dashboard/provider-setup/gateway-reviewer-roster.tsx",
+        "apps/web/app/dashboard/provider-setup/provider-credential-delivery.tsx",
+        "apps/web/app/dashboard/provider-setup/provider-list.tsx",
+        "apps/web/app/dashboard/provider-setup/provider-setup-dialog.tsx",
+        "apps/web/app/dashboard/provider-usage-tables.tsx",
+        "apps/web/app/dashboard/provider-usage-view.tsx",
+        "apps/web/app/dashboard/repository-live-search.tsx",
+        "apps/web/app/dashboard/repository-policy-editor.tsx",
+        "apps/web/app/dashboard/repository-setup-progress-panel.tsx",
+        "apps/web/app/dashboard/repository-skills-dialog.tsx",
+        "apps/web/app/dashboard/review-skills-library.tsx",
+        "apps/web/app/dashboard/skill-catalog-dialog.tsx",
+        "apps/web/app/dashboard/workspace-personal-accounts.tsx",
+        "apps/web/app/setup/page.tsx",
+        "apps/web/src/features/memory/interface/components/memory-knowledge-screen.tsx",
+        "apps/web/src/features/provider-setup/provider-setup-model.ts",
+        "apps/web/src/server/account-gateway-accounts.ts",
+        "apps/web/src/server/dashboard-mutations.ts",
+        "apps/web/src/server/personal-account-composition.ts",
+        "apps/web/src/server/personal-canonical-accounts.ts"
+      ],
+      "count": 27
+    },
+    {
+      "file": "eslint.config.mjs",
+      "class": "e",
+      "handling": "excluded vendor root glob",
+      "references": ["apps/web/app/vendor/**"],
+      "count": 1
+    },
+    {
+      "file": "NOTICE",
+      "class": "b",
+      "handling": "string path in config/docs; codemod rewrites the token",
+      "references": [
+        "apps/web/app/fonts/OFL.txt",
+        "apps/web/app/vendor/react-bits",
+        "apps/web/app/vendor/react-bits/LICENSE.md"
+      ],
+      "count": 3
+    },
+    {
+      "file": "package.json",
+      "class": "b",
+      "handling": "string path in config/docs; codemod rewrites the token",
+      "references": [
+        "apps/web/src/server/codex-rotating-one-shot-curl.real.test.ts",
+        "apps/web/src/server/codex-rotating-seed-script.test.ts"
+      ],
+      "count": 2
+    },
+    {
+      "file": "packages/features/workflow-provisioning/src/tests/setup-status-authority.test.ts",
+      "class": "c",
+      "handling": "data invariant reader of hub files (actions.ts, dashboard-workspace-page.tsx); hubs stay in phase 1, glob over adapters/actions/** after phase 1b (plan 4.5)",
+      "references": [
+        "apps/web/app/dashboard/actions.ts",
+        "apps/web/app/dashboard/dashboard-workspace-page.tsx"
+      ],
+      "count": 2
+    },
+    {
+      "file": "scripts/account-limits-e2e/accept-native-snapshot.mts",
+      "class": "a",
+      "handling": "import specifier into apps/web; codemod rewrites (relative style preserved)",
+      "references": ["apps/web/src/server/account-limits-composition.ts"],
+      "count": 1
+    },
+    {
+      "file": "scripts/architecture-boundaries/feature-seams.ts",
+      "class": "e",
+      "handling": "account-metadata host seam: directory + relative-specifier allowlist; fail-closed when the seam file is missing; relative specifier allowlist './account-metadata/authorization' (relative to account-metadata-service.ts); service and authorization move together so the specifier is unchanged",
+      "references": ["./account-metadata/authorization", "apps/web/src/server"],
+      "count": 2
+    },
+    {
+      "file": "scripts/check-architecture-boundaries.test.ts",
+      "class": "b",
+      "handling": "fixture paths mirror feature-seams.ts; moved together with the seam directory",
+      "references": [
+        "apps/web/src/server/account-metadata-",
+        "apps/web/src/server/account-metadata-sdk-reader.ts",
+        "apps/web/src/server/account-metadata-service.ts"
+      ],
+      "count": 3
+    },
+    {
+      "file": "scripts/check-codex-secret-write-boundary.mjs",
+      "class": "b",
+      "handling": "string path to a web file; codemod rewrites the literal/token",
+      "references": [
+        "apps/web/src/server/codex-rotating-setup-ledger.ts",
+        "apps/web/src/server/provider-api-key-github-gateway.ts"
+      ],
+      "count": 2
+    },
+    {
+      "file": "scripts/check-codex-secret-write-boundary.test.ts",
+      "class": "b",
+      "handling": "string path to a web file; codemod rewrites the literal/token",
+      "references": [
+        "apps/web/src/server/codex-rotating-setup-ledger.ts",
+        "apps/web/src/server/provider-api-key-github-gateway-copy.ts",
+        "apps/web/src/server/provider-api-key-github-gateway.ts"
+      ],
+      "count": 7
+    },
+    {
+      "file": "scripts/check-provider-setup-postgres-results.test.ts",
+      "class": "b",
+      "handling": "string path to a web file; codemod rewrites the literal/token",
+      "references": [
+        "apps/web/src/server/codex-runtime-migration.postgres.test.ts"
+      ],
+      "count": 1
+    },
+    {
+      "file": "scripts/check-provider-setup-postgres-results.ts",
+      "class": "b",
+      "handling": "string path to a web file; codemod rewrites the literal/token",
+      "references": [
+        "apps/web/src/server/codex-runtime-migration.postgres.test.ts"
+      ],
+      "count": 1
+    },
+    {
+      "file": "scripts/check-web-pages.mjs",
+      "class": "a",
+      "handling": "import specifier into apps/web; codemod rewrites (relative style preserved)",
+      "references": ["apps/web/src/auth/auth-env.ts"],
+      "count": 1
+    },
+    {
+      "file": "scripts/ci-impact.test.mjs",
+      "class": "b",
+      "handling": "workflow path-filter fixtures: real files follow the map; synthetic paths (missing files) are moved by analogy with the filter they exercise",
+      "references": [
+        "apps/web/app/api/dashboard/provider-usage/route.ts",
+        "apps/web/app/api/dashboard/review-statistics/route.ts",
+        "apps/web/app/api/dashboard/skills/route.ts",
+        "apps/web/app/api/session/route.tsx",
+        "apps/web/app/auth/page.tsx",
+        "apps/web/app/dashboard/account-limits-line.tsx",
+        "apps/web/app/dashboard/dashboard-workspace-page.tsx",
+        "apps/web/app/dashboard/limits.tsx",
+        "apps/web/app/dashboard/provider-usage-card.tsx",
+        "apps/web/app/dashboard/review-skills-section.tsx",
+        "apps/web/app/dashboard/review-statistics-summary.tsx",
+        "apps/web/app/globals.css",
+        "apps/web/app/home-hero.tsx",
+        "apps/web/app/home-landing.module.css",
+        "apps/web/app/layout.tsx",
+        "apps/web/app/page.tsx",
+        "apps/web/app/pricing/page.tsx",
+        "apps/web/app/primary-nav.tsx",
+        "apps/web/app/privacy/page.tsx",
+        "apps/web/app/robots.ts",
+        "apps/web/app/security/page.tsx",
+        "apps/web/app/sitemap.ts",
+        "apps/web/app/terms/page.tsx",
+        "apps/web/app/theme.css",
+        "apps/web/src/server",
+        "apps/web/src/server/index.tsx",
+        "apps/web/src/server/review-skills-reader.ts",
+        "apps/web/src/server/route.tsx"
+      ],
+      "count": 34
+    },
+    {
+      "file": "scripts/identity-r0-e2e/src/actual-web-source.ts",
+      "class": "c",
+      "handling": "hash pin: selectedPath, originalSha256 and depth-relative selectedSource are recomputed in every commit that moves or edits src/auth/auth-deployment.ts",
+      "references": ["apps/web/src/auth/auth-deployment.ts"],
+      "count": 1
+    },
+    {
+      "file": "scripts/identity-r0-e2e/src/actual-web-test-auth.ts",
+      "class": "a",
+      "handling": "import specifier into apps/web; codemod rewrites (relative style preserved)",
+      "references": ["apps/web/src/auth/central-production-composition.ts"],
+      "count": 1
+    },
+    {
+      "file": "scripts/local-checks/compiler-cli.pilot.ts",
+      "class": "b",
+      "handling": "string path to a web file; codemod rewrites the literal/token",
+      "references": [
+        "apps/web/app/dashboard/actions-hosted-workflow-recovery.test.ts"
+      ],
+      "count": 1
+    },
+    {
+      "file": "scripts/memory-ui-e2e/browser-qualify.ts",
+      "class": "a",
+      "handling": "import specifier into apps/web; codemod rewrites (relative style preserved)",
+      "references": [
+        "apps/web/src/features/memory/application/memory-knowledge-view.ts",
+        "apps/web/src/features/memory/interface/components/memory-knowledge-preview-data.ts"
+      ],
+      "count": 2
+    },
+    {
+      "file": "scripts/provider-setup-visual/identity-connections-README.md",
+      "class": "d",
+      "handling": "provenance pinned to a commit and blob; frozen",
+      "references": [],
+      "count": 1
+    },
+    {
+      "file": "scripts/provider-setup-visual/ui.ts",
+      "class": "a",
+      "handling": "import specifier into apps/web; codemod rewrites (relative style preserved)",
+      "references": ["apps/web/app/dashboard/dashboard-section.ts"],
+      "count": 1
+    },
+    {
+      "file": "scripts/review-investigation-paired-e2e/support/provider-subscriptions-extension-setup.ts",
+      "class": "a",
+      "handling": "import specifier into apps/web; codemod rewrites (relative style preserved)",
+      "references": [
+        "apps/web/app/dashboard/native-connection-form.tsx",
+        "apps/web/src/server/native-connection-view.ts"
+      ],
+      "count": 2
+    },
+    {
+      "file": "scripts/review-investigation-paired-e2e/support/provider-subscriptions-extension-usage.ts",
+      "class": "a",
+      "handling": "import specifier into apps/web; codemod rewrites (relative style preserved)",
+      "references": [
+        "apps/web/src/server/native-connection-client.ts",
+        "apps/web/src/server/provider-usage-view-model.ts"
+      ],
+      "count": 2
+    },
+    {
+      "file": "scripts/review-investigation-paired-e2e/support/provider-subscriptions-extension.ts",
+      "class": "a",
+      "handling": "import specifier into apps/web; codemod rewrites (relative style preserved)",
+      "references": [
+        "apps/web/src/server/account-limits-composition.ts",
+        "apps/web/src/server/native-account-models.ts",
+        "apps/web/src/server/native-connection-client.ts",
+        "apps/web/src/server/native-connection-view.ts"
+      ],
+      "count": 4
+    },
+    {
+      "file": "scripts/statistics-e2e/browser-qualify.ts",
+      "class": "b",
+      "handling": "string path to a web file; codemod rewrites the literal/token",
+      "references": [
+        "apps/web/app/api/dashboard/provider-usage/route.ts",
+        "apps/web/app/api/dashboard/review-statistics/issues/route.ts",
+        "apps/web/app/api/dashboard/review-statistics/route.ts",
+        "apps/web/app/dashboard/dashboard-section.ts",
+        "apps/web/app/dashboard/dashboard-workspace-page.tsx",
+        "apps/web/app/dashboard/provider-usage-api.ts",
+        "apps/web/app/dashboard/provider-usage-model.ts",
+        "apps/web/app/dashboard/provider-usage-view.tsx",
+        "apps/web/app/dashboard/review-history-section.tsx",
+        "apps/web/app/dashboard/review-statistics-section.tsx",
+        "apps/web/app/layout.tsx",
+        "apps/web/app/primary-nav.tsx",
+        "apps/web/app/query-provider.tsx",
+        "apps/web/app/setup/gitlab/gitlab-connect-wizard.tsx",
+        "apps/web/src/features/review-history/adapters/history-api.ts",
+        "apps/web/src/features/review-history/interface/history-repository-filter.tsx",
+        "apps/web/src/features/review-history/interface/history-row.tsx",
+        "apps/web/src/features/review-history/interface/history-runs.tsx",
+        "apps/web/src/features/review-history/interface/history-scope.tsx",
+        "apps/web/src/features/review-history/interface/history-view.tsx",
+        "apps/web/src/features/review-history/interface/history.module.css",
+        "apps/web/src/features/review-statistics/adapters/statistics-api.ts",
+        "apps/web/src/features/review-statistics/application/statistics-model.ts",
+        "apps/web/src/features/review-statistics/application/statistics-url.ts",
+        "apps/web/src/features/review-statistics/interface/statistics-charts.tsx",
+        "apps/web/src/features/review-statistics/interface/statistics-filter-controls.tsx",
+        "apps/web/src/features/review-statistics/interface/statistics-issues.tsx",
+        "apps/web/src/features/review-statistics/interface/statistics-view.tsx",
+        "apps/web/src/features/review-statistics/interface/statistics.module.css",
+        "apps/web/src/private-query-scope.ts",
+        "apps/web/src/server/dashboard-shell-data.ts",
+        "apps/web/src/server/dashboard-workspace-summaries.ts",
+        "apps/web/src/server/provider-usage-report.ts",
+        "apps/web/src/server/review-history.ts",
+        "apps/web/src/server/review-statistics.ts"
+      ],
+      "count": 35
+    },
+    {
+      "file": "scripts/tsconfig/tsconfig.account-metadata.json",
+      "class": "a",
+      "handling": "tsconfig include of a single source file (type program input)",
+      "references": [
+        "apps/web/app/dashboard/account-identity.tsx",
+        "apps/web/src/server/account-metadata-sdk-reader.ts",
+        "apps/web/src/server/account-metadata-service.ts"
+      ],
+      "count": 3
+    },
+    {
+      "file": "scripts/tsconfig/tsconfig.account-metadata.json",
+      "class": "e",
+      "handling": "tsconfig include/paths glob; rewritten to the mapped directory",
+      "references": [
+        "apps/web/app/dashboard/account-metadata-line*.tsx",
+        "apps/web/src/server/account-metadata*.test.ts",
+        "apps/web/src/server/account-metadata/**/*.ts"
+      ],
+      "count": 3
+    },
+    {
+      "file": "scripts/tsconfig/tsconfig.provider-subscriptions-extension.json",
+      "class": "a",
+      "handling": "tsconfig include of a single source file (type program input)",
+      "references": ["apps/web/src/auth/next-auth.d.ts"],
+      "count": 1
+    },
+    {
+      "file": "scripts/tsconfig/tsconfig.provider-subscriptions-extension.json",
+      "class": "e",
+      "handling": "tsconfig include/paths glob; rewritten to the mapped directory; alias '@/*' -> apps/web/src/*; unchanged (src root stays)",
+      "references": ["../../apps/web/src/*", "apps/web/src/*"],
+      "count": 2
+    },
+    {
+      "file": "scripts/update-mcp-catalog.ts",
+      "class": "b",
+      "handling": "string path to a web file; codemod rewrites the literal/token",
+      "references": ["apps/web/src/server/mcp-catalog-data/uap-reviewed.json"],
+      "count": 1
+    },
+    {
+      "file": "scripts/verify-codex-rotating-rollout.test.ts",
+      "class": "b",
+      "handling": "string path to a web file; codemod rewrites the literal/token",
+      "references": [
+        "apps/web/src/server/codex-rotating-one-shot-curl.real.test.ts"
+      ],
+      "count": 3
+    },
+    {
+      "file": "services/skill-scanner/README.md",
+      "class": "b",
+      "handling": "string path in config/docs; codemod rewrites the token",
+      "references": ["apps/web/src/server/skill-catalog-rate-limits.ts"],
+      "count": 1
+    },
+    {
+      "file": "spikes/github-oidc/src/codex-rotating-live-e2e.ts",
+      "class": "a",
+      "handling": "import specifier into apps/web; codemod rewrites (relative style preserved)",
+      "references": ["apps/web/src/server/codex-rotating-setup-command.ts"],
+      "count": 1
+    },
+    {
+      "file": "vendor/account-gateway/account-limits-provenance.json",
+      "class": "d",
+      "handling": "frozen qualification/provenance receipt; never rewritten",
+      "references": [],
+      "count": 7
+    },
+    {
+      "file": "vendor/account-gateway/codex-models-6eb715faf907-rr-qualification.json",
+      "class": "d",
+      "handling": "frozen qualification/provenance receipt; never rewritten",
+      "references": [],
+      "count": 17
+    },
+    {
+      "file": "vendor/account-gateway/dynamic-models-d3c310431c0c-rr-qualification.json",
+      "class": "d",
+      "handling": "frozen qualification/provenance receipt; never rewritten",
+      "references": [],
+      "count": 65
+    },
+    {
+      "file": ".github/workflows/identity-r0-e2e.yml",
+      "class": "b",
+      "handling": "upstream Identity R6 exact source path; relocated to the existing auth feature owner",
+      "references": [
+        "apps/web/src/auth/central-adoption-browser.test.ts",
+        "apps/web/src/auth/central-auth-deployment.ts",
+        "apps/web/src/auth/central-production-composition.test.ts",
+        "apps/web/src/auth/central-production-composition.ts"
+      ],
+      "count": 16
+    },
+    {
+      "file": "scripts/identity-r0-e2e/actual-host-ci.ts",
+      "class": "b",
+      "handling": "upstream Identity R6 exact source path; relocated to the existing auth feature owner",
+      "references": [
+        "apps/web/src/auth/central-adoption-browser.test.ts",
+        "apps/web/src/auth/central-auth-deployment.ts",
+        "apps/web/src/auth/central-production-composition.test.ts",
+        "apps/web/src/auth/central-production-composition.ts"
+      ],
+      "count": 4
+    },
+    {
+      "file": "scripts/identity-r0-e2e/src/source-custody.ts",
+      "class": "b",
+      "handling": "upstream Identity R6 exact source path; relocated to the existing auth feature owner",
+      "references": [
+        "apps/web/src/auth/central-adoption-browser.test.ts",
+        "apps/web/src/auth/central-auth-deployment.ts",
+        "apps/web/src/auth/central-production-composition.test.ts",
+        "apps/web/src/auth/central-production-composition.ts"
+      ],
+      "count": 4
+    },
+    {
+      "file": "integrations/identity/README.md",
+      "class": "b",
+      "handling": "upstream Identity R6 exact source path; relocated to the existing auth feature owner",
+      "references": [
+        "apps/web/src/auth/central-auth-deployment.ts",
+        "apps/web/src/auth/central-production-composition.ts"
+      ],
+      "count": 2
+    },
+    {
+      "file": "ai-docs/deployments/2026-12-04-shared-identity-adoption.md",
+      "class": "b",
+      "handling": "upstream Identity R6 exact source path; relocated to the existing auth feature owner",
+      "references": [
+        "apps/web/src/auth/auth-deployment.ts",
+        "apps/web/src/auth/central-production-composition.ts"
+      ],
+      "count": 2
+    },
+    {
+      "file": "ai-docs/plans/2026-12-04-shared-identity-adoption.md",
+      "class": "b",
+      "handling": "upstream Identity R6 exact source path; relocated to the existing auth feature owner",
+      "references": [
+        "apps/web/src/auth/central-auth-deployment.ts",
+        "apps/web/src/auth/central-production-composition.ts"
+      ],
+      "count": 2
+    }
+  ]
+}

@@ -4,11 +4,12 @@ workspace:
   manifest: pnpm-workspace.yaml
 governedRoots:
   - apps/api/src/features/pr-monitor
-  - apps/web/src/server/pr-monitor
   - apps/web/src/features/pr-monitor
-  - apps/web/src/private-query-scope
+  - apps/web/src/features/workspace-access/interface/hooks/private-query-scope.ts
+  - apps/web/src/features/workspace-access/interface/hooks/private-query-scope.test.tsx
+  - apps/web/src/features/workspace-access/ui.ts
   - packages/features/provider-accounts/src/account-metadata
-  - apps/web/src/server/account-metadata
+  - apps/web/src/features/account-metadata/adapters/server/account-metadata
   - packages/features/review-history/src
   - packages/features/review-statistics/src
   - packages/features/review-providers/src
@@ -57,9 +58,9 @@ boundaries:
       runtimeReferences: []
   - id: account-metadata.authorization
     roots:
-      - apps/web/src/server/account-metadata/authorization.ts
+      - apps/web/src/features/account-metadata/adapters/server/account-metadata/authorization.ts
     entrypoints:
-      - apps/web/src/server/account-metadata/authorization.ts
+      - apps/web/src/features/account-metadata/adapters/server/account-metadata/authorization.ts
     allow:
       boundaries: []
       packages:
@@ -941,15 +942,21 @@ boundaries:
     dependencyMode: development
   - id: pr-monitor.server-adapters
     roots:
-      - apps/web/src/server/pr-monitor/adapters
+      - "apps/web/src/features/pr-monitor/adapters/server/host.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/access.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/errors.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/event-cursor.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/event-stream.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/http.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/installation-transport.ts"
     entrypoints:
-      - apps/web/src/server/pr-monitor/adapters/host.ts
-      - apps/web/src/server/pr-monitor/adapters/access.ts
-      - apps/web/src/server/pr-monitor/adapters/errors.ts
-      - apps/web/src/server/pr-monitor/adapters/event-cursor.ts
-      - apps/web/src/server/pr-monitor/adapters/event-stream.ts
-      - apps/web/src/server/pr-monitor/adapters/http.ts
-      - apps/web/src/server/pr-monitor/adapters/installation-transport.ts
+      - "apps/web/src/features/pr-monitor/adapters/server/host.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/access.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/errors.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/event-cursor.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/event-stream.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/http.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/installation-transport.ts"
     allow:
       boundaries:
         - "pr-monitor.shared-domain"
@@ -963,12 +970,16 @@ boundaries:
       runtimeReferences: []
   - id: pr-monitor.server-composition
     roots:
-      - apps/web/src/server/pr-monitor/composition
+      - "apps/web/src/features/pr-monitor/adapters/server/root.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/http-handlers.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/pr-monitor-reader.root.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/pr-monitor-host.inputs.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/pr-monitor-host.declaration.ts"
     entrypoints:
-      - apps/web/src/server/pr-monitor/composition/root.ts
-      - apps/web/src/server/pr-monitor/composition/http-handlers.ts
-      - apps/web/src/server/pr-monitor/composition/pr-monitor-reader.root.ts
-      - apps/web/src/server/pr-monitor/composition/pr-monitor-host.inputs.ts
+      - "apps/web/src/features/pr-monitor/adapters/server/root.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/http-handlers.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/pr-monitor-reader.root.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/pr-monitor-host.inputs.ts"
     allow:
       boundaries:
         - "pr-monitor.server-adapters"
@@ -979,14 +990,42 @@ boundaries:
         - "next"
       builtins: []
       runtimeReferences: []
+  - id: pr-monitor.server-host
+    roots:
+      - "apps/web/src/features/pr-monitor/adapters/server/pr-monitor-host.ts"
+      - "apps/web/src/features/pr-monitor/server.ts"
+      - "apps/web/src/features/pr-monitor/interface/components/pr-monitor-section.tsx"
+    entrypoints:
+      - "apps/web/src/features/pr-monitor/adapters/server/pr-monitor-host.ts"
+      - "apps/web/src/features/pr-monitor/server.ts"
+      - "apps/web/src/features/pr-monitor/interface/components/pr-monitor-section.tsx"
+    allow:
+      boundaries:
+        - "pr-monitor.server-adapters"
+        - "pr-monitor.server-composition"
+        - "pr-monitor.shared-domain"
+        - "pr-monitor.client-public"
+      packages:
+        - "next"
+      builtins:
+        - "node:crypto"
+      runtimeReferences: []
   - id: pr-monitor.server-tests
     roots:
-      - apps/web/src/server/pr-monitor/tests
+      - "apps/web/src/features/pr-monitor/adapters/server/composition.test.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/event-stream.test.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/events-route.test.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/installation-transport.test.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/pr-monitor-host.integration.test.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/pr-monitor-test-database.test.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/pr-monitor.test-database.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/github-app-installation-octokit.test.ts"
     entrypoints: []
     allow:
       boundaries:
         - "pr-monitor.server-adapters"
         - "pr-monitor.server-composition"
+        - "pr-monitor.server-host"
       packages:
         - "vitest"
         - "@get-modular/assembly"
@@ -1002,13 +1041,16 @@ boundaries:
         - "node:crypto"
         - "node:fs/promises"
         - "node:path"
+        - "node:timers/promises"
       runtimeReferences: []
     dependencyMode: development
   - id: private-query-scope.public
     roots:
-      - apps/web/src/private-query-scope/index.ts
+      - "apps/web/src/features/workspace-access/interface/hooks/private-query-scope.ts"
+      - "apps/web/src/features/workspace-access/ui.ts"
     entrypoints:
-      - apps/web/src/private-query-scope/index.ts
+      - "apps/web/src/features/workspace-access/interface/hooks/private-query-scope.ts"
+      - "apps/web/src/features/workspace-access/ui.ts"
     allow:
       boundaries: []
       packages:
@@ -1018,7 +1060,7 @@ boundaries:
       runtimeReferences: []
   - id: private-query-scope.tests
     roots:
-      - apps/web/src/private-query-scope/index.test.tsx
+      - "apps/web/src/features/workspace-access/interface/hooks/private-query-scope.test.tsx"
     entrypoints: []
     allow:
       boundaries:
@@ -1043,11 +1085,13 @@ boundaries:
       runtimeReferences: []
   - id: pr-monitor.client-adapters
     roots:
-      - apps/web/src/features/pr-monitor/adapters
+      - "apps/web/src/features/pr-monitor/adapters/outbound-http/pr-monitor-api.ts"
+      - "apps/web/src/features/pr-monitor/interface/hooks/use-pr-monitor-events.ts"
+      - "apps/web/src/features/pr-monitor/interface/hooks/use-pr-monitor-queries.ts"
     entrypoints:
-      - apps/web/src/features/pr-monitor/adapters/pr-monitor-api.ts
-      - apps/web/src/features/pr-monitor/adapters/use-pr-monitor-events.ts
-      - apps/web/src/features/pr-monitor/adapters/use-pr-monitor-queries.ts
+      - "apps/web/src/features/pr-monitor/adapters/outbound-http/pr-monitor-api.ts"
+      - "apps/web/src/features/pr-monitor/interface/hooks/use-pr-monitor-events.ts"
+      - "apps/web/src/features/pr-monitor/interface/hooks/use-pr-monitor-queries.ts"
     allow:
       boundaries:
         - "private-query-scope.public"
@@ -1059,10 +1103,11 @@ boundaries:
       runtimeReferences: []
   - id: pr-monitor.client-interface
     roots:
-      - apps/web/src/features/pr-monitor/interface
+      - "apps/web/src/features/pr-monitor/interface/components/pr-monitor-view.tsx"
+      - "apps/web/src/features/pr-monitor/interface/components/pr-monitor-retry.tsx"
     entrypoints:
-      - apps/web/src/features/pr-monitor/interface/pr-monitor-view.tsx
-      - apps/web/src/features/pr-monitor/interface/pr-monitor-retry.tsx
+      - "apps/web/src/features/pr-monitor/interface/components/pr-monitor-view.tsx"
+      - "apps/web/src/features/pr-monitor/interface/components/pr-monitor-retry.tsx"
     allow:
       boundaries:
         - "pr-monitor.client-adapters"
@@ -1078,9 +1123,9 @@ boundaries:
       runtimeReferences: []
   - id: pr-monitor.client-public
     roots:
-      - apps/web/src/features/pr-monitor/index.ts
+      - "apps/web/src/features/pr-monitor/ui.ts"
     entrypoints:
-      - apps/web/src/features/pr-monitor/index.ts
+      - "apps/web/src/features/pr-monitor/ui.ts"
     allow:
       boundaries:
         - "pr-monitor.client-interface"
@@ -1090,14 +1135,17 @@ boundaries:
       runtimeReferences: []
   - id: pr-monitor.client-tests
     roots:
-      - apps/web/src/features/pr-monitor/adapters/pr-monitor-api.test.ts
-      - apps/web/src/features/pr-monitor/adapters/use-pr-monitor-events.test.tsx
-      - apps/web/src/features/pr-monitor/interface/pr-monitor-view.test.tsx
+      - "apps/web/src/features/pr-monitor/adapters/outbound-http/pr-monitor-api.test.ts"
+      - "apps/web/src/features/pr-monitor/interface/hooks/use-pr-monitor-events.test.tsx"
+      - "apps/web/src/features/pr-monitor/interface/components/pr-monitor-view.test.tsx"
+      - "apps/web/src/features/pr-monitor/interface/components/pr-monitor-section.test.tsx"
     entrypoints: []
     allow:
       boundaries:
         - "pr-monitor.client-adapters"
         - "pr-monitor.client-interface"
+        - "pr-monitor.server-host"
+        - "pr-monitor.server-composition"
       packages:
         - "vitest"
         - "@testing-library/react"

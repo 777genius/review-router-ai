@@ -1,5 +1,7 @@
-import { productionPersonalAccounts } from "../../../../../src/server/personal-account-composition";
-import { createConnectionProbeHandler } from "../../../../../src/server/gateway-connection-probe-http";
+import {
+  productionPersonalAccounts,
+  createConnectionProbeHandler,
+} from "../../../../../src/features/account-gateway/server";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

@@ -17,23 +17,29 @@ const fixture = vi.hoisted(() => ({
   },
   service: vi.fn(),
 }));
-vi.mock("../../../../../src/server/personal-account-composition", () => ({
-  productionPersonalAccounts: fixture.service,
-}));
-vi.mock("../../../../../src/server/account-lifecycle-composition", () => ({
-  productionAccountLifecycle: async () => ({
-    read: async () => ({
-      operationId: "original",
-      phase: "unknown",
-      closureComplete: false,
-    }),
-    readByNonce: async () => ({
-      operationId: "original",
-      phase: "unknown",
-      closureComplete: false,
+vi.mock(
+  "../../../../../src/features/account-gateway/adapters/server/personal-account-composition",
+  () => ({
+    productionPersonalAccounts: fixture.service,
+  }),
+);
+vi.mock(
+  "../../../../../src/features/account-gateway/adapters/server/account-lifecycle-composition",
+  () => ({
+    productionAccountLifecycle: async () => ({
+      read: async () => ({
+        operationId: "original",
+        phase: "unknown",
+        closureComplete: false,
+      }),
+      readByNonce: async () => ({
+        operationId: "original",
+        phase: "unknown",
+        closureComplete: false,
+      }),
     }),
   }),
-}));
+);
 import { GET } from "./route";
 function request(view: string, input: unknown, context = "scope") {
   return new Request(

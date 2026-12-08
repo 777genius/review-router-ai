@@ -1,10 +1,10 @@
 /** Test-only composition of unchanged production RR readers and projections. */
 import assert from "node:assert/strict";
 import type { ConnectionProfileV3 } from "@agent-teams/account-gateway/contracts";
-import { createNativeConnectionManagementClient } from "../../../apps/web/src/server/native-connection-client";
-import { nativeConnectionProfileView } from "../../../apps/web/src/server/native-connection-view";
-import { readScopedAccountModels } from "../../../apps/web/src/server/native-account-models";
-import { accountLimitsReader } from "../../../apps/web/src/server/account-limits-composition";
+import { createNativeConnectionManagementClient } from "../../../apps/web/src/features/account-gateway/features/native/adapters/server/native-connection-client";
+import { nativeConnectionProfileView } from "../../../apps/web/src/features/account-gateway/features/native/adapters/server/native-connection-view";
+import { readScopedAccountModels } from "../../../apps/web/src/features/account-gateway/features/native/adapters/server/native-account-models";
+import { accountLimitsReader } from "../../../apps/web/src/features/account-gateway/adapters/server/account-limits-composition";
 import { projectAccountLimits } from "../../../packages/features/provider-accounts/src/account-limits/domain/account-limits";
 import { createExtensionUsageObserver } from "./provider-subscriptions-extension-usage";
 export { submitSetup } from "./provider-subscriptions-extension-setup";

@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   memoryPageKey,
   type MemoryDashboardApi,
-} from "../../adapters/memory-dashboard-api";
+} from "../../adapters/outbound-http/memory-dashboard-api";
 import type { MemoryUnconfirmedChange } from "../../application/memory-knowledge-view";
 import { memoryKnowledgePreviewData } from "./memory-knowledge-preview";
 import { MemoryKnowledgeScreen } from "./memory-knowledge-screen";

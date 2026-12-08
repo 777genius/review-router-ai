@@ -11,7 +11,7 @@ function passingReport() {
     numTodoTests: 0,
     testResults: [
       {
-        name: "/checkout/apps/web/src/server/codex-runtime-migration.postgres.test.ts",
+        name: "/checkout/apps/web/src/features/codex-oauth-rotating/adapters/server/codex-runtime-migration.postgres.test.ts",
         status: "passed",
         assertionResults: Array.from({ length: 3 }, () => ({
           status: "passed",

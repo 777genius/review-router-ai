@@ -4,6 +4,8 @@ Decision records capture important product and architecture choices.
 
 ## Index
 
+- [ADR-036: Web feature slices, curated surfaces and their enforcement](./036-web-feature-slices.md)
+
 - [ADR-035: Native account information and scoped composition](./035-native-account-metadata.md)
 
 - [ADR-034: Selected-account memory inference and reproducible startup](./034-selected-account-memory-inference.md)

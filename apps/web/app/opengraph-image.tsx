@@ -1,7 +1,10 @@
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { defaultSeoDescription, siteName } from "./seo";
+import {
+  defaultSeoDescription,
+  siteName,
+} from "../src/features/site-identity/public";
 
 export const alt = "ReviewRouter privacy-first AI code review in CI";
 

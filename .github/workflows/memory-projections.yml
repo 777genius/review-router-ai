@@ -7,7 +7,7 @@ on:
     paths:
       - apps/web/**
       # Public marketing-only paths do not execute dashboard, memory or OCR.
-      - "!apps/web/app/home-*"
+      - "!apps/web/src/features/marketing/interface/components/home-*"
       - "!apps/web/app/page.tsx"
       - "!apps/web/app/opengraph-image.tsx"
       - "!apps/web/app/robots.ts"
@@ -18,11 +18,21 @@ on:
       - "!apps/web/app/terms/**"
       - "!apps/web/app/refund-policy/**"
       - "!apps/web/app/security/**"
+      - "!apps/web/src/features/marketing/interface/components/security-page.tsx"
       # Statistics-only UI routes are qualified by statistics-followthrough-browser.
-      - "!apps/web/app/dashboard/provider-usage-*"
-      - "!apps/web/app/dashboard/review-statistics-*"
+      - "!apps/web/src/features/provider-usage/adapters/outbound-http/**"
+      - "!apps/web/src/features/provider-usage/application/**"
+      - "!apps/web/src/features/provider-usage/interface/**"
+      # The operator usage page is not a Statistics route; it runs here like its route file.
+      - "apps/web/src/features/provider-usage/interface/components/operator-provider-usage-page.tsx"
+      # The usage view model moved from adapters/server; it still runs here.
+      - "apps/web/src/features/provider-usage/application/provider-usage-view-model.ts"
+      - "!apps/web/src/features/review-statistics/interface/components/**"
       - "!apps/web/app/api/dashboard/provider-usage/**"
+      - "!apps/web/src/features/provider-usage/adapters/inbound-http/dashboard-provider-usage-route.ts"
       - "!apps/web/app/api/dashboard/review-statistics/**"
+      - "!apps/web/src/features/review-statistics/adapters/inbound-http/**"
+      - "!apps/web/src/features/review-statistics/application/history-access.test.ts"
       - packages/ui/**
       - scripts/memory-ui-e2e/**
       - apps/api/**
@@ -53,7 +63,7 @@ on:
     paths:
       - apps/web/**
       # Public marketing-only paths do not execute dashboard, memory or OCR.
-      - "!apps/web/app/home-*"
+      - "!apps/web/src/features/marketing/interface/components/home-*"
       - "!apps/web/app/page.tsx"
       - "!apps/web/app/opengraph-image.tsx"
       - "!apps/web/app/robots.ts"
@@ -64,11 +74,21 @@ on:
       - "!apps/web/app/terms/**"
       - "!apps/web/app/refund-policy/**"
       - "!apps/web/app/security/**"
+      - "!apps/web/src/features/marketing/interface/components/security-page.tsx"
       # Statistics-only UI routes are qualified by statistics-followthrough-browser.
-      - "!apps/web/app/dashboard/provider-usage-*"
-      - "!apps/web/app/dashboard/review-statistics-*"
+      - "!apps/web/src/features/provider-usage/adapters/outbound-http/**"
+      - "!apps/web/src/features/provider-usage/application/**"
+      - "!apps/web/src/features/provider-usage/interface/**"
+      # The operator usage page is not a Statistics route; it runs here like its route file.
+      - "apps/web/src/features/provider-usage/interface/components/operator-provider-usage-page.tsx"
+      # The usage view model moved from adapters/server; it still runs here.
+      - "apps/web/src/features/provider-usage/application/provider-usage-view-model.ts"
+      - "!apps/web/src/features/review-statistics/interface/components/**"
       - "!apps/web/app/api/dashboard/provider-usage/**"
+      - "!apps/web/src/features/provider-usage/adapters/inbound-http/dashboard-provider-usage-route.ts"
       - "!apps/web/app/api/dashboard/review-statistics/**"
+      - "!apps/web/src/features/review-statistics/adapters/inbound-http/**"
+      - "!apps/web/src/features/review-statistics/application/history-access.test.ts"
       - packages/ui/**
       - scripts/memory-ui-e2e/**
       - apps/api/**

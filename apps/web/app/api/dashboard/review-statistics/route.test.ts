@@ -6,12 +6,15 @@ const mocks = vi.hoisted(() => ({
   filter: vi.fn(),
   status: vi.fn(),
 }));
-vi.mock("../../../../src/server/review-statistics", () => ({
-  loadStatisticsReport: mocks.report,
-  loadStatisticsIssues: mocks.issues,
-  readStatisticsFilter: mocks.filter,
-  statisticsErrorStatus: mocks.status,
-}));
+vi.mock(
+  "../../../../src/features/review-statistics/adapters/server/review-statistics",
+  () => ({
+    loadStatisticsReport: mocks.report,
+    loadStatisticsIssues: mocks.issues,
+    readStatisticsFilter: mocks.filter,
+    statisticsErrorStatus: mocks.status,
+  }),
+);
 import { GET } from "./route";
 import { GET as GETIssues } from "./issues/route";
 beforeEach(() => {

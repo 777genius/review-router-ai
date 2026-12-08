@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   PrMonitorView,
   type PrMonitorViewProps,
-} from "../../apps/web/src/features/pr-monitor";
+} from "../../apps/web/src/features/pr-monitor/ui";
 
 const element = document.getElementById("root");
 const seed = document.getElementById("seed");

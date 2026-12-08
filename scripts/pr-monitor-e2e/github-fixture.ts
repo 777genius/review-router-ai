@@ -1,5 +1,5 @@
 /** GitHub is the only provider fixture; responses pass through the shipped SDK. */
-import type { createPrMonitorReader } from "../../apps/web/src/server/pr-monitor/composition/pr-monitor-reader.root.ts";
+import type { createPrMonitorReader } from "../../apps/web/src/features/pr-monitor/adapters/server/pr-monitor-reader.root.ts";
 
 type FixturePhase = "queued" | "passed" | "pushed";
 

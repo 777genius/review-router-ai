@@ -1,5 +1,4 @@
-import { prMonitorHost } from "../../../../src/server/pr-monitor-host";
-import { createPrMonitorHandlers } from "../../../../src/server/pr-monitor/composition/http-handlers";
+import { createPrMonitorHandlers, prMonitorHost } from "../../../../src/features/pr-monitor/server";
 
 export const dynamic = "force-dynamic";
 export const GET = createPrMonitorHandlers(prMonitorHost).list;

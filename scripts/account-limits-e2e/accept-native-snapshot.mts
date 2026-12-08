@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { accountLimitsReader } from "../../apps/web/src/server/account-limits-composition";
+import { accountLimitsReader } from "../../apps/web/src/features/account-gateway/adapters/server/account-limits-composition";
 import { readAccountLimits } from "../../packages/features/provider-accounts/src/account-limits/application/use-cases/read-account-limits";
 import type { AccountLimitsTarget } from "../../packages/features/provider-accounts/src/account-limits/application/ports/account-limits-reader";
 

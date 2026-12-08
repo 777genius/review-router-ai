@@ -5,10 +5,14 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - ".github/workflows/landing-isolated-visual-qa.yml"
-      - "apps/web/app/home-*"
+      - "apps/web/src/features/marketing/interface/components/home-*"
       - "apps/web/app/page.tsx"
       - "apps/web/app/layout.tsx"
-      - "apps/web/app/primary-nav.tsx"
+      - "apps/web/src/features/site-chrome/adapters/server/header-profile.ts"
+      - "apps/web/src/features/site-chrome/application/theme-init-script.ts"
+      - "apps/web/src/features/site-chrome/interface/components/site-footer.tsx"
+      - "apps/web/src/features/site-chrome/interface/components/site-header.tsx"
+      - "apps/web/src/features/site-chrome/interface/components/primary-nav.tsx"
       - "scripts/landing-browser-e2e.mjs"
   workflow_dispatch:
 
@@ -66,7 +70,7 @@ jobs:
       - name: Web TypeScript and focused interaction tests
         run: |
           pnpm --filter @reviewrouter/web typecheck
-          pnpm exec vitest run apps/web/app/home-landing.test.tsx apps/web/app/home-visual-preview.test.tsx --maxWorkers=1 --no-file-parallelism
+          pnpm exec vitest run apps/web/src/features/marketing/interface/components/home-landing.test.tsx apps/web/src/features/marketing/interface/components/home-visual-preview.test.tsx --maxWorkers=1 --no-file-parallelism
       - name: Install locked Chromium
         run: pnpm exec playwright-core install --with-deps chromium
       - name: Migrate isolated database

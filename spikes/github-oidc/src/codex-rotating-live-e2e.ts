@@ -42,7 +42,7 @@ import {
   PrismaWorkflowProvisioningTarget,
 } from "../../../packages/features/workflow-provisioning/src/composition/index.ts";
 import { inspectCodexRotatingWorkflowNamespace } from "../../../packages/features/provider-setup/src/index.ts";
-import { issueCodexRotatingSetupForRepository } from "../../../apps/web/src/server/codex-rotating-setup-command.ts";
+import { issueCodexRotatingSetupForRepository } from "../../../apps/web/src/features/codex-oauth-rotating/adapters/server/codex-rotating-setup-command.ts";
 import { PrismaCodexRotatingSetupPayloadClaim } from "../../../packages/features/provider-setup/src/composition/index.ts";
 import { PrismaCodexRotatingWorkflowNamespace } from "../../../packages/features/provider-setup/src/composition/index.ts";
 import { createGitHubApp, findInstallationForRepo } from "./github-app.js";

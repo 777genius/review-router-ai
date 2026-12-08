@@ -123,10 +123,10 @@ jobs:
         packages/features/auth/src/infrastructure/identity/session.ts
         packages/features/auth/src/infrastructure/identity/wire.ts
         apps/web/next.config.ts
-        apps/web/src/auth/central-production-composition.ts
-        apps/web/src/auth/central-production-composition.test.ts
-        apps/web/src/auth/central-adoption-browser.test.ts
-        apps/web/src/auth/central-auth-deployment.ts
+        apps/web/src/features/auth/application/central-production-composition.ts
+        apps/web/src/features/auth/application/central-production-composition.test.ts
+        apps/web/src/features/auth/application/central-adoption-browser.test.ts
+        apps/web/src/features/auth/application/central-auth-deployment.ts
         apps/worker/src/worker-identity-production.ts
         apps/worker/src/worker-identity-production.test.ts
         apps/worker/src/worker-identity-deployment.ts
@@ -276,10 +276,10 @@ jobs:
               "packages/features/auth/src/infrastructure/identity/session.ts",
               "packages/features/auth/src/infrastructure/identity/wire.ts",
               "apps/web/next.config.ts",
-              "apps/web/src/auth/central-production-composition.ts",
-              "apps/web/src/auth/central-production-composition.test.ts",
-              "apps/web/src/auth/central-adoption-browser.test.ts",
-              "apps/web/src/auth/central-auth-deployment.ts",
+              "apps/web/src/features/auth/application/central-production-composition.ts",
+              "apps/web/src/features/auth/application/central-production-composition.test.ts",
+              "apps/web/src/features/auth/application/central-adoption-browser.test.ts",
+              "apps/web/src/features/auth/application/central-auth-deployment.ts",
               "apps/worker/src/worker-identity-production.ts",
               "apps/worker/src/worker-identity-production.test.ts",
               "apps/worker/src/worker-identity-deployment.ts",
@@ -595,24 +595,24 @@ jobs:
               assert all(case["status"] == "passed" for case in closure_cases)
               results["authClosureUnit"] = {"passedTests": len(closure_cases), "pendingTests": 0}
               adoption_browser_report = temporary / "rr-r0-adoption-browser.json"
-              phase("web-adoption-browser", [consumer_pnpm, "exec", "vitest", "run", "apps/web/src/auth/central-adoption-browser.test.ts", "--reporter=json", "--outputFile=" + str(adoption_browser_report)], root, 120, environment=consumer_environment)
+              phase("web-adoption-browser", [consumer_pnpm, "exec", "vitest", "run", "apps/web/src/features/auth/application/central-adoption-browser.test.ts", "--reporter=json", "--outputFile=" + str(adoption_browser_report)], root, 120, environment=consumer_environment)
               assert 0 < adoption_browser_report.stat().st_size <= 1_048_576
               adoption_browser = json.loads(adoption_browser_report.read_bytes())
               adoption_browser_cases = [case for suite in adoption_browser["testResults"] for case in suite["assertionResults"]]
               assert adoption_browser["success"] is True and adoption_browser["numPassedTests"] == adoption_browser["numTotalTests"] == len(adoption_browser_cases) == 6
               assert adoption_browser["numPendingTests"] == adoption_browser["numTodoTests"] == 0
-              assert len(adoption_browser["testResults"]) == 1 and Path(adoption_browser["testResults"][0]["name"]).relative_to(root).as_posix() == "apps/web/src/auth/central-adoption-browser.test.ts"
+              assert len(adoption_browser["testResults"]) == 1 and Path(adoption_browser["testResults"][0]["name"]).relative_to(root).as_posix() == "apps/web/src/features/auth/application/central-adoption-browser.test.ts"
               assert all(case["status"] == "passed" for case in adoption_browser_cases)
               (artifact / "adoption-browser.json").write_bytes(adoption_browser_report.read_bytes())
               results["adoptionBrowser"] = {"passedTests": len(adoption_browser_cases), "pendingTests": 0}
               web_composition_report = temporary / "rr-r0-web-production-composition.json"
-              phase("web-production-composition", [consumer_pnpm, "exec", "vitest", "run", "apps/web/src/auth/central-production-composition.test.ts", "--reporter=json", "--outputFile=" + str(web_composition_report)], root, 120, environment=consumer_environment)
+              phase("web-production-composition", [consumer_pnpm, "exec", "vitest", "run", "apps/web/src/features/auth/application/central-production-composition.test.ts", "--reporter=json", "--outputFile=" + str(web_composition_report)], root, 120, environment=consumer_environment)
               assert 0 < web_composition_report.stat().st_size <= 1_048_576
               web_composition = json.loads(web_composition_report.read_bytes())
               web_composition_cases = [case for suite in web_composition["testResults"] for case in suite["assertionResults"]]
               assert web_composition["success"] is True and web_composition["numPassedTests"] == web_composition["numTotalTests"] == len(web_composition_cases) == 6
               assert web_composition["numPendingTests"] == web_composition["numTodoTests"] == 0
-              assert len(web_composition["testResults"]) == 1 and Path(web_composition["testResults"][0]["name"]).relative_to(root).as_posix() == "apps/web/src/auth/central-production-composition.test.ts"
+              assert len(web_composition["testResults"]) == 1 and Path(web_composition["testResults"][0]["name"]).relative_to(root).as_posix() == "apps/web/src/features/auth/application/central-production-composition.test.ts"
               assert all(case["status"] == "passed" for case in web_composition_cases)
               (artifact / "web-production-composition.json").write_bytes(web_composition_report.read_bytes())
               results["webProductionComposition"] = {"passedTests": len(web_composition_cases), "pendingTests": 0}
@@ -822,10 +822,10 @@ jobs:
         packages/features/auth/src/infrastructure/identity/session.ts
         packages/features/auth/src/infrastructure/identity/wire.ts
         apps/web/next.config.ts
-        apps/web/src/auth/central-production-composition.ts
-        apps/web/src/auth/central-production-composition.test.ts
-        apps/web/src/auth/central-adoption-browser.test.ts
-        apps/web/src/auth/central-auth-deployment.ts
+        apps/web/src/features/auth/application/central-production-composition.ts
+        apps/web/src/features/auth/application/central-production-composition.test.ts
+        apps/web/src/features/auth/application/central-adoption-browser.test.ts
+        apps/web/src/features/auth/application/central-auth-deployment.ts
         apps/worker/src/worker-identity-production.ts
         apps/worker/src/worker-identity-production.test.ts
         apps/worker/src/worker-identity-deployment.ts
