@@ -12,6 +12,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { LOOPBACK_HOSTNAMES } from "../contracts.ts";
 import {
   isTransientLoopbackDisconnect,
+  SERVER_RECOVERY_TIMEOUT_MS,
   warmAccountsRoutes,
 } from "../warm-accounts-routes.ts";
 
@@ -56,7 +57,7 @@ export async function navigateWithNextRestartRecovery(
 
 async function waitForNextHealth(origin: URL): Promise<void> {
   const healthUrl = new URL("/api/health", origin);
-  const deadline = Date.now() + 30_000;
+  const deadline = Date.now() + SERVER_RECOVERY_TIMEOUT_MS;
   while (Date.now() < deadline) {
     const healthy = await fetch(healthUrl, {
       signal: AbortSignal.timeout(1_500),
