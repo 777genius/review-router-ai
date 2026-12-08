@@ -232,8 +232,12 @@ test(
     let healthChecks = 0;
     process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL = "http://127.0.0.1:43127";
     Date.now = () => now;
-    globalThis.fetch = (async (input: RequestInfo | URL) => {
+    globalThis.fetch = (async (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
       assert.equal(requestUrl(input).pathname, "/api/health");
+      assert.equal(init?.redirect, "error");
       healthChecks += 1;
       now += SERVER_RECOVERY_TIMEOUT_MS + 1;
       return jsonResponse({ status: "ok" });
@@ -340,8 +344,12 @@ test(
     let now = 1_000;
     let healthAttempts = 0;
     Date.now = () => now;
-    globalThis.fetch = (async (input: RequestInfo | URL) => {
+    globalThis.fetch = (async (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
       if (requestUrl(input).pathname === "/api/health") {
+        assert.equal(init?.redirect, "error");
         healthAttempts += 1;
         now += 31_000;
         return jsonResponse({ status: "ok" });
