@@ -60,11 +60,26 @@ deployment tasks before rollout; this correction requires only the ordinary
 code rollout. Keep staging's application, database and credentials separate as
 described in [Environments](../operations/07-environments-and-release-management.md#environments).
 
-Verify that a new installation can publish its first progress/start notice,
-that a second mutation respects the existing interval, and that a rate-limit
-cooldown still prevents early writes. Do not clear or rewrite existing budgets
-to make verification pass. Record the actual deployed commit/image,
-environment-specific evidence and remaining work in the table above.
+Verify the rollout with observable outcomes and retain the exact
+installation ID, database readback, GitHub request IDs and deployed revision:
+
+1. **First mutation:** use an installation with no existing budget row. The
+   first progress/start-notice mutation must be admitted and produce exactly
+   one GitHub comment write. After commit, read back the budget row and verify
+   `cooldownUntil IS NULL` and
+   `nextMutationAt = lockedAt + max(1,000 ms, configured mutation interval)`.
+2. **Immediate repeat:** attempt another mutation before that deadline. It
+   must be denied with `retryAt = nextMutationAt`; the GitHub write count must
+   remain unchanged. At or after the deadline, one new mutation may be admitted.
+3. **Rate-limit cooldown:** after a real rate-limit response, verify the stored
+   `cooldownUntil` is at least the provider's Retry-After deadline. An attempt
+   before `max(nextMutationAt, cooldownUntil)` must be denied and must not
+   issue a GitHub write; retain the returned retry deadline and the post-commit
+   row readback.
+
+Do not clear or rewrite existing budgets to make verification pass. Record
+actual timestamps and request IDs, the deployed commit/image, environment-
+specific evidence and remaining work in the table above.
 
 If rollback is required, use the previous compatible image and coordinated
 cohort through the existing
