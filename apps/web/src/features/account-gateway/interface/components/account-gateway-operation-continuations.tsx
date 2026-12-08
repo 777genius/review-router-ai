@@ -224,17 +224,16 @@ export function KeyUpdateContinuation({
       }}
     >
       <AccountMenuItem>
-        <Dialog.Trigger
-          render={
-            <Button
-              variant="ghost"
-              size="sm"
-              className={accountMenuItemClass}
-            />
-          }
+        <Button
+          variant="ghost"
+          size="sm"
+          className={accountMenuItemClass}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => setOpen(true)}
         >
           {method ? "Continue account import" : "Continue key update"}
-        </Dialog.Trigger>
+        </Button>
       </AccountMenuItem>
       <Dialog.Portal>
         <Dialog.Backdrop />
