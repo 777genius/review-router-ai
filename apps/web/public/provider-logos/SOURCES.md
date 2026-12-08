@@ -33,4 +33,4 @@ into HTML), with no external content or active scripts.
 
 The existing `glm.svg`, `minimax.svg` and `nvidia.svg` were previously
 sourced directly from the providers and documented in
-[`provider-logo-provenance.md`](../../app/dashboard/provider-logo-provenance.md).
+[`provider-logo-provenance.md`](../../src/features/provider-catalog/interface/components/provider-logo-provenance.md).

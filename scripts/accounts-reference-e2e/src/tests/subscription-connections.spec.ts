@@ -171,6 +171,9 @@ test("subscription connections use real server actions for all four providers an
   await completion
     .getByRole("button", { name: "Complete authorization" })
     .click();
+  // Completion may queue behind account reads on a loaded CI runner. Wait for
+  // the actual dialog to close before checking its temporarily inert backdrop.
+  await expect(completion).toBeHidden({ timeout: 30_000 });
   await expect(sourceRow(page, "Browser Grok subscription")).toBeVisible();
   await noSecrets(page, [...secrets, authorizationCode]);
   const grokRow = sourceRow(page, "Browser Grok subscription");
@@ -201,6 +204,7 @@ test("subscription connections use real server actions for all four providers an
   await reconnectCompletion
     .getByRole("button", { name: "Complete authorization" })
     .click();
+  await expect(reconnectCompletion).toBeHidden({ timeout: 30_000 });
   await expect(grokRow).toBeVisible();
   await expect.poll(async () => (await since()).completes).toBe(2);
   await noSecrets(page, [...secrets, reconnectCode]);

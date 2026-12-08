@@ -111,6 +111,152 @@ jobs:
             echo "tier=full" >> "$GITHUB_OUTPUT"
           fi
 
+  web-postgres-contracts:
+    name: Web account PostgreSQL contracts (18 cases)
+    needs: impact
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name != 'pull_request' || needs.impact.outputs.tier == 'full') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      account-postgres:
+        image: postgres:17.10@sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317
+        env:
+          POSTGRES_USER: fixture_owner
+          POSTGRES_DB: rr_gateway_test_c2c_pr1055
+          POSTGRES_PASSWORD: synthetic-fixture-password
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture_owner -d rr_gateway_test_c2c_pr1055"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      authority-postgres:
+        image: postgres:17.10@sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317
+        env:
+          POSTGRES_USER: fixture_owner
+          POSTGRES_DB: rr_gateway_test_c2c_pr1055_authority
+          POSTGRES_PASSWORD: synthetic-fixture-password
+        ports:
+          - 127.0.0.1:5433:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture_owner -d rr_gateway_test_c2c_pr1055_authority"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # The guarded C2C URL must contain no password; node-postgres reads this
+      # disposable fixture password from its standard environment variable.
+      PGPASSWORD: synthetic-fixture-password
+      DATABASE_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
+      TEST_DATABASE_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
+      REVIEW_ROUTER_TEST_DATABASE_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
+      RR_C2C_PG_TEST_URL: postgresql://fixture_owner@127.0.0.1:5432/rr_gateway_test_c2c_pr1055
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "26.11.1"
+      - run: npm install --global --ignore-scripts --no-audit --no-fund pnpm@11.28.7
+      - run: node scripts/install-private-dependencies.mjs --frozen-lockfile
+      - name: Generate actual Prisma client
+        env:
+          REVIEW_ROUTER_REQUIRE_OFFLINE_PRISMA: "1"
+        run: node scripts/generate-prisma-offline.mjs
+      - name: Migrate account fixture
+        run: |
+          pnpm --filter @reviewrouter/platform-db db:migrate:deploy
+          pnpm --filter @reviewrouter/platform-db db:migrate:status
+      - name: Migrate independent H authority fixture
+        env:
+          DATABASE_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
+        run: |
+          pnpm --filter @reviewrouter/platform-db db:migrate:deploy
+          pnpm --filter @reviewrouter/platform-db db:migrate:status
+      - name: Execute five account suites (17 cases)
+        env:
+          RR_C2C_MIGRATED_DISPOSABLE_DATABASE: "1"
+          RR_H_PERSONAL_SHARING_QUERIES_PG_TEST: "1"
+          RR_H_MODEL_ACCOUNT_OPTIONS_PG_TEST: "1"
+          RR_H_CONFIG_WRITE_AUTHORITY_PG_TEST: "0"
+          RR_REVIEW_CONFIG_GATEWAY_PG_TEST: "0"
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/web-postgres-contracts"
+          git rev-parse HEAD > "$RUNNER_TEMP/web-postgres-contracts/head.txt"
+          pnpm exec vitest run \
+            'apps/web/src/features/account-gateway/adapters/server/accounts-overview.lifecycle.postgres.test.ts' \
+            'apps/web/src/features/account-gateway/adapters/server/personal-account-sharing-queries.postgres.test.ts' \
+            'apps/web/src/features/account-gateway/features/limits/adapters/server/account-limits.postgres.test.ts' \
+            'apps/web/src/features/account-metadata/adapters/server/account-metadata.postgres.test.ts' \
+            'apps/web/src/features/account-gateway/adapters/server/gateway-model-account-options.postgres.test.ts' \
+            --maxWorkers=1 --no-file-parallelism --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/web-postgres-contracts/account.json"
+      - name: Execute H authority case on isolated cluster
+        env:
+          DATABASE_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
+          TEST_DATABASE_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
+          REVIEW_ROUTER_TEST_DATABASE_URL: postgresql://fixture_owner:synthetic-fixture-password@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
+          RR_C2C_PG_TEST_URL: postgresql://fixture_owner@127.0.0.1:5433/rr_gateway_test_c2c_pr1055_authority
+          RR_C2C_MIGRATED_DISPOSABLE_DATABASE: "1"
+          RR_H_CONFIG_WRITE_AUTHORITY_PG_TEST: "1"
+          RR_REVIEW_CONFIG_GATEWAY_PG_TEST: "0"
+        shell: bash
+        run: |
+          pnpm exec vitest run 'packages/features/review-config/src/tests/gateway-configuration.postgres.test.ts' \
+            -t 'denies support-only actors for H, preserves org writes, and holds the live admin through commit' \
+            --maxWorkers=1 --no-file-parallelism --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/web-postgres-contracts/authority.json"
+      - name: Verify the combined 18-case JSON receipts
+        shell: bash
+        run: |
+          node --input-type=module - "$RUNNER_TEMP/web-postgres-contracts" <<'JS'
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          const root = process.argv[2];
+          const load = (name) => JSON.parse(readFileSync(`${root}/${name}.json`, "utf8"));
+          const account = load("account");
+          const required = [["apps/web/src/features/account-gateway/adapters/server/accounts-overview.lifecycle.postgres.test.ts",2],["apps/web/src/features/account-gateway/adapters/server/personal-account-sharing-queries.postgres.test.ts",1],["apps/web/src/features/account-gateway/features/limits/adapters/server/account-limits.postgres.test.ts",1],["apps/web/src/features/account-metadata/adapters/server/account-metadata.postgres.test.ts",12],["apps/web/src/features/account-gateway/adapters/server/gateway-model-account-options.postgres.test.ts",1]];
+          const matchPath = (name, path) => name === path || name.replaceAll("\\", "/").endsWith(`/${path}`);
+          assert.equal(account.success, true);
+          assert.equal(account.numTotalTests, 17);
+          assert.equal(account.numPassedTests, 17);
+          assert.equal(account.numFailedTests, 0);
+          assert.equal(account.numPendingTests, 0);
+          assert.equal(account.numTodoTests, 0);
+          assert.equal(account.testResults.length, required.length);
+          for (const [path, count] of required) {
+            const suites = account.testResults.filter((s) => matchPath(s.name, path));
+            assert.equal(suites.length, 1, path);
+            assert.equal(suites[0].status, "passed", path);
+            assert.equal(suites[0].assertionResults.length, count, path);
+            assert(suites[0].assertionResults.every((t) => t.status === "passed"), path);
+          }
+          const authority = load("authority");
+          assert.equal(authority.success, true);
+          assert.equal(authority.numPassedTests, 1);
+          assert.equal(authority.numFailedTests, 0);
+          assert.equal(authority.numTodoTests, 0);
+          assert.equal(authority.testResults.length, 1);
+          assert.equal(authority.testResults[0].assertionResults.length, 2);
+          assert(matchPath(authority.testResults[0].name, "packages/features/review-config/src/tests/gateway-configuration.postgres.test.ts"));
+          const executed = authority.testResults[0].assertionResults.filter((t) => t.status === "passed");
+          assert.equal(executed.length, 1);
+          assert.equal(executed[0].title, "denies support-only actors for H, preserves org writes, and holds the live admin through commit");
+          const unselected = authority.testResults[0].assertionResults.filter((t) => t.status !== "passed");
+          assert.equal(unselected.length, 1);
+          assert(["pending", "skipped"].includes(unselected[0].status));
+          assert.equal(unselected[0].title, "backfills legacy rows and enforces safe scoped versioned selections");
+          console.log(JSON.stringify({accountExecuted: 17, authorityExecuted: 1, passed: 18, failed: 0, unselectedSeparateC2b: 1}));
+          JS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: web-postgres-contracts-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/web-postgres-contracts
+          if-no-files-found: warn
+          retention-days: 3
+
   release-authority-pg17-contract:
     name: Dedicated Release Authority PG17 contract
     needs: impact
@@ -474,6 +620,7 @@ jobs:
         quality-source-certification,
         static-checks,
         managed-migration-pg17,
+        web-postgres-contracts,
       ]
     if: ${{ always() && !cancelled() }}
     # This checkout-free gate keeps its light default and honors the explicit hosted fallback.
@@ -490,6 +637,7 @@ jobs:
           QUALITY_SOURCE_CERTIFICATION_RESULT: ${{ needs.quality-source-certification.result }}
           STATIC_CHECKS_RESULT: ${{ needs.static-checks.result }}
           MANAGED_PG17_RESULT: ${{ needs.managed-migration-pg17.result }}
+          WEB_POSTGRES_CONTRACTS_RESULT: ${{ needs.web-postgres-contracts.result }}
           # Draft pull requests intentionally skip the heavy lanes; marking
           # the pull request ready runs them (ready_for_review). Push, manual
           # and ready pull request runs still require every lane to succeed.
@@ -504,8 +652,8 @@ jobs:
             docs|ui|full) ;;
             *) echo "Unknown CI impact tier: $IMPACT_TIER" >&2; exit 1 ;;
           esac
-          results=("$QUALITY_RESULT" "$QUALITY_DB_CONTRACTS_RESULT" "$QUALITY_SOURCE_CERTIFICATION_RESULT" "$STATIC_CHECKS_RESULT" "$MANAGED_PG17_RESULT")
-          labels=(quality quality-db-contracts quality-source-certification static-checks managed-migration-pg17)
+          results=("$QUALITY_RESULT" "$QUALITY_DB_CONTRACTS_RESULT" "$QUALITY_SOURCE_CERTIFICATION_RESULT" "$STATIC_CHECKS_RESULT" "$MANAGED_PG17_RESULT" "$WEB_POSTGRES_CONTRACTS_RESULT")
+          labels=(quality quality-db-contracts quality-source-certification static-checks managed-migration-pg17 web-postgres-contracts)
           if [[ "$DRAFT_PR" == "true" ]]; then
             for result in "${results[@]}"; do
               case "$result" in
@@ -516,9 +664,9 @@ jobs:
             exit 0
           fi
           case "$IMPACT_TIER" in
-            docs) expected=(skipped skipped skipped success skipped) ;;
-            ui) expected=(success skipped skipped success skipped) ;;
-            full) expected=(success success success success success) ;;
+            docs) expected=(skipped skipped skipped success skipped skipped) ;;
+            ui) expected=(success skipped skipped success skipped skipped) ;;
+            full) expected=(success success success success success success) ;;
           esac
           for i in "${!results[@]}"; do
             if [[ "${results[$i]}" != "${expected[$i]}" ]]; then
@@ -1021,7 +1169,7 @@ jobs:
           GOMAXPROCS=2 node scripts/local-checks/compiler-cli.ts --native --noEmit -p scripts/tsconfig/tsconfig.hosted-pool-operations.json
           results="$RUNNER_TEMP/provider-setup-postgres-results.json"
           pnpm exec vitest run \
-            apps/web/src/server/codex-runtime-migration.postgres.test.ts \
+            apps/web/src/features/codex-oauth-rotating/adapters/server/codex-runtime-migration.postgres.test.ts \
             scripts/locked-provider.pg17.real.test.ts \
             --maxWorkers=1 --reporter=default --reporter=json --outputFile="$results"
           node scripts/check-provider-setup-postgres-results.ts "$results"
@@ -1466,7 +1614,7 @@ jobs:
 
       - name: Upload hosted certification evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: hosted-security-certification-${{ github.sha }}
           path: ${{ runner.temp }}/hosted-certification/hosted-certification-evidence.json

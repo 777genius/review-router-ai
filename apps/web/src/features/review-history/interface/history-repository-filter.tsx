@@ -10,7 +10,7 @@ import {
   fetchHistoryRepositories,
   historyRepositoriesKey,
   isHistoryAccessFailure,
-} from "../adapters/history-api";
+} from "../adapters/outbound-http/history-api";
 import { useHistoryScope } from "./history-scope";
 
 export function HistoryRepositoryFilter({

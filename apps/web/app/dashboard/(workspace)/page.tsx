@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { createNoIndexPageMetadata } from "../../seo";
-import { DashboardWorkspacePage } from "../dashboard-workspace-page";
+import { createNoIndexPageMetadata } from "../../../src/features/site-identity/public";
+import { DashboardWorkspacePage } from "../../../src/composition/dashboard-workspace/dashboard-workspace-entry";
 
 export const dynamic = "force-dynamic";
 

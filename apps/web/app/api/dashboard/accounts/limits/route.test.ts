@@ -5,12 +5,18 @@ const h = vi.hoisted(() => ({
   read: vi.fn(),
   limits: vi.fn(),
 }));
-vi.mock("../../../../../src/server/personal-account-composition", () => ({
-  productionPersonalAccounts: h.production,
-}));
-vi.mock("../../../../../src/server/account-gateway-accounts", () => ({
-  accountsServerAdapter: h.adapter,
-}));
+vi.mock(
+  "../../../../../src/features/account-gateway/adapters/server/personal-account-composition",
+  () => ({
+    productionPersonalAccounts: h.production,
+  }),
+);
+vi.mock(
+  "../../../../../src/features/account-gateway/adapters/server/account-gateway-accounts",
+  () => ({
+    accountsServerAdapter: h.adapter,
+  }),
+);
 import { GET } from "./route";
 const request = (query: Record<string, string> = {}) =>
   new Request(

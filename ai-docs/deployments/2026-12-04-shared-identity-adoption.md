@@ -247,7 +247,7 @@ this table does not authorize a live selection.
 Both session limits must be positive integers:
 `IDENTITY_SESSION_MAX_AGE_SECONDS` is at most 86,400 seconds, and
 `IDENTITY_LOCAL_SESSION_MAX_AGE_MS` is at most 86,400,000 milliseconds. The
-[production Web composition](../../apps/web/src/auth/central-production-composition.ts)
+[production Web composition](../../apps/web/src/features/auth/application/central-production-composition.ts)
 also requires
 `IDENTITY_SESSION_MAX_AGE_SECONDS * 1000 <= IDENTITY_LOCAL_SESSION_MAX_AGE_MS`;
 startup rejects an inconsistent pair with `central_identity_adoption_policy_invalid`.
@@ -314,7 +314,7 @@ secret manager; never place values in source, CI artifacts or PRs.
    prerequisites through the ordered migration process. Record the successful
    migration receipt before deploying or starting the central Web/worker selection.
 6. The reviewed source selection is deliberately explicit and has no runtime flag:
-   `apps/web/src/auth/auth-deployment.ts` re-exports
+   `apps/web/src/features/auth/application/auth-deployment.ts` re-exports
    `webAuth` from `./central-auth-deployment` instead of constructing
    `createNativeWebAuth(authOptions)`; `apps/worker/src/worker.ts` imports
    `createWorkerIdentityLifecycle` from

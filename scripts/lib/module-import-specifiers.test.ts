@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
+  collectModuleImportRecords,
   collectModuleImportSpecifiers,
   parseSourceAst,
 } from "./module-import-specifiers.ts";
@@ -68,3 +69,24 @@ test.each([
     );
   },
 );
+
+test.each([
+  ['import type { Contract } from "target";', true],
+  ['import { type A, type B } from "target";', true],
+  ['import { type A, B } from "target";', false],
+  ['import "target";', false],
+  ['export type { Contract } from "target";', true],
+  ['export { type A, B } from "target";', false],
+  ['export type * from "target";', true],
+  ['export * from "target";', false],
+  ['type Contract = import("target").Contract;', true],
+  ['const load = () => import("target");', false],
+])("import records mark %s as type-only=%s", (source, typeOnly) => {
+  const parsed = parseSourceAst("subject.ts", source);
+  assert.deepEqual(parsed.errors, []);
+  const records = collectModuleImportRecords(parsed);
+  assert.deepEqual(
+    records.map((record) => [record.specifier, record.typeOnly, record.line]),
+    [["target", typeOnly, 1]],
+  );
+});

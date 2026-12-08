@@ -21,10 +21,17 @@ The dashboard must support:
 
 ```text
 apps/web/app
-  route composition only
+  Next.js convention files only (routes, layouts, metadata, globals.css)
 
 apps/web/src/features/<feature>
-  feature-first product UI with domain/application/adapters/interface boundaries
+  feature-first product code with domain/application/adapters/interface boundaries
+  and curated surfaces public.ts, ui.ts, server.ts
+
+apps/web/src/composition
+  module composition: screens assembled from feature surfaces
+
+apps/web/src/platform/<capability>
+  narrow technical primitives (database, http-guards, read-timing)
 
 packages/ui
   reusable design system wrappers
@@ -38,27 +45,36 @@ packages/shared
 
 Routes should stay thin. They compose feature screens and providers.
 
-Clean Architecture details are defined in [`37-frontend-clean-architecture.md`](./37-frontend-clean-architecture.md). UI wrapper conventions are defined in [`36-ui-component-wrapper-conventions.md`](./36-ui-component-wrapper-conventions.md).
+Clean Architecture details are defined in [`37-frontend-clean-architecture.md`](./37-frontend-clean-architecture.md). UI wrapper conventions are defined in [`36-ui-component-wrapper-conventions.md`](./36-ui-component-wrapper-conventions.md). Layout, surfaces, platform primitives and their enforcement are decided in [ADR-036](../decisions/036-web-feature-slices.md).
 
 ## Feature Module Shape
 
 ```text
 features/repository-setup/
+  public.ts            client-safe types and pure functions (named re-exports)
+  ui.ts                client-safe components (named re-exports)
+  server.ts            server loaders and read models (named re-exports)
   domain/
   application/
   adapters/
+    server/            server-side data access and read models
+    actions/           "use server" modules
+    inbound-http/      logic behind route handlers
+    outbound-http/     client-safe HTTP clients (fetch wrappers)
   interface/
     components/
     hooks/
     forms/
     state/
-  tests/
 ```
+
+Only non-empty folders exist. Tests live next to the code they exercise.
 
 Rules:
 
 - `domain/` and `application/` must stay framework-free.
-- `adapters/` owns tRPC/browser/telemetry integration.
+- `adapters/` owns server, server action and HTTP integration.
+- Other features import only `public.ts`, `ui.ts`, `server.ts` and `adapters/actions/*`; a `"use client"` file never reaches `server.ts`, `adapters/server`, `adapters/inbound-http` or `src/platform`.
 - `interface/forms/` owns React Hook Form + Zod integration.
 - `interface/state/` is Zustand UI state only.
 - `interface/components/` should receive view models, not raw transport objects, when the mapping is non-trivial.

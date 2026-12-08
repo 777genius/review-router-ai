@@ -277,7 +277,7 @@ Server Functions выключается через `logging.serverFunctions: fal
 
 React Query cache, mutation state, storage writes, продолжение после lost ACK и
 безопасные ошибки отдельно проверяются существующим
-[`account-gateway-account-controls.oauth.test.tsx`](../../apps/web/app/dashboard/account-gateway-account-controls.oauth.test.tsx)
+[`account-gateway-account-controls.oauth.test.tsx`](../../apps/web/src/features/account-gateway/interface/components/account-gateway-account-controls.oauth.test.tsx)
 через реальные экземпляры QueryClient и canary keys. Эти assertions не заменяются
 проверкой только DOM. Снимки здесь означают сериализованные пользовательские
 read models/SSR и диагностические JSON/HTML-артефакты приложения. Тестовая

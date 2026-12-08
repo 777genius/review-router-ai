@@ -7,15 +7,21 @@ const mocks = vi.hoisted(() => ({
   loadRepositoryScanSnapshot: vi.fn(),
 }));
 
-vi.mock("../../../../../src/server/dashboard-mutations", () => ({
-  getDashboardWorkspaceScope: mocks.getDashboardWorkspaceScope,
-}));
-vi.mock("../../../../../src/server/prisma", () => ({
+vi.mock(
+  "../../../../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    getDashboardWorkspaceScope: mocks.getDashboardWorkspaceScope,
+  }),
+);
+vi.mock("../../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({}),
 }));
-vi.mock("../../../../../src/server/repository-scan", () => ({
-  loadRepositoryScanSnapshot: mocks.loadRepositoryScanSnapshot,
-}));
+vi.mock(
+  "../../../../../src/features/repository/adapters/server/repository-scan",
+  () => ({
+    loadRepositoryScanSnapshot: mocks.loadRepositoryScanSnapshot,
+  }),
+);
 
 const snapshot = {
   installations: [],

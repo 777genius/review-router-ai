@@ -112,6 +112,9 @@ importers:
       '@agent-teams/engineering-foundation':
         specifier: 4.1.0
         version: 4.1.0(@types/node@22.19.17)
+      '@agent-teams/feature-module-standard':
+        specifier: 0.4.8
+        version: 0.4.8(@agent-teams/engineering-foundation@4.1.0(@types/node@22.19.17))
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.3.0(jiti@2.6.1)(supports-color@8.1.1))
@@ -1634,6 +1637,15 @@ packages:
     resolution: {integrity: sha512-4ClOx9/iMUt3s6Y3GwEd75F2SAn34YcjPHneyVA1atu8F1LoW5lG4xWSk9Lxufh+Dh/TyxJtxo68UR/fCcQXuw==}
     engines: {node: ^24.18.0 || ^26.0.0, pnpm: '>=11.17.0 <12'}
     hasBin: true
+
+  '@agent-teams/feature-module-standard@0.4.8':
+    resolution: {integrity: sha512-PsGZ1lrvraKtC7YSr4eTLsWo12gyJQqwpyNPrCr04ahQxFHHX+ivCg5jST53y0EJrEcNfbsws5H44XtT26o8aw==}
+    engines: {node: ^24.18.0 || ^26.0.0, pnpm: '>=11.17.0 <12'}
+    peerDependencies:
+      '@agent-teams/engineering-foundation': ^1.8.0 || ^2.0.0 || ^3.0.0 || ^4.0.0
+    peerDependenciesMeta:
+      '@agent-teams/engineering-foundation':
+        optional: true
 
   '@agent-teams/identity-contracts@0.1.0':
     resolution: {integrity: sha512-JGDFRrHW/DZCPQONogmpLXD3x/sw9vSCTFxRksBRUTIa6OA4kmBx6OK4hvIOoEwjyMlqH1LSd2qYtgomVMg3YA==}
@@ -7690,6 +7702,10 @@ snapshots:
       yaml: 2.9.0
     transitivePeerDependencies:
       - '@types/node'
+
+  '@agent-teams/feature-module-standard@0.4.8(@agent-teams/engineering-foundation@4.1.0(@types/node@22.19.17))':
+    optionalDependencies:
+      '@agent-teams/engineering-foundation': 4.1.0(@types/node@22.19.17)
 
   '@agent-teams/identity-contracts@0.1.0':
     dependencies:

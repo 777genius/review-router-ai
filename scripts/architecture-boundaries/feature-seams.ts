@@ -231,8 +231,21 @@ export function checkAccountMetadataHostBoundaries(
     ]),
   };
   for (const [name, allowed] of Object.entries(files)) {
-    const file = join(root, "apps/web/src/server", name);
-    if (!existsSync(file)) continue;
+    const file = join(
+      root,
+      "apps/web/src/features/account-metadata/adapters/server",
+      name,
+    );
+    if (!existsSync(file)) {
+      // Fail closed: a moved or renamed host seam must move this check with it.
+      violations.push({
+        file,
+        imported: "missing host seam",
+        reason:
+          "account metadata host seam file is missing; update the governed host path",
+      });
+      continue;
+    }
     const source = parseSourceAst(file, readFileSync(file, "utf8"));
     function reject(imported: string): void {
       violations.push({

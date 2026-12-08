@@ -5,14 +5,20 @@ const mocks = vi.hoisted(() => ({
   discoverGitLabConnectProjects: vi.fn(),
 }));
 
-vi.mock("../../../../../src/server/dashboard-mutations", () => ({
-  assertDashboardWorkspaceAdminAllowed:
-    mocks.assertDashboardWorkspaceAdminAllowed,
-}));
+vi.mock(
+  "../../../../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    assertDashboardWorkspaceAdminAllowed:
+      mocks.assertDashboardWorkspaceAdminAllowed,
+  }),
+);
 
-vi.mock("../../../../../src/server/gitlab-connect", () => ({
-  discoverGitLabConnectProjects: mocks.discoverGitLabConnectProjects,
-}));
+vi.mock(
+  "../../../../../src/features/source-connections/adapters/server/gitlab-connect",
+  () => ({
+    discoverGitLabConnectProjects: mocks.discoverGitLabConnectProjects,
+  }),
+);
 
 import { POST } from "./route";
 

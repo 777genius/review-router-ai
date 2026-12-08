@@ -288,10 +288,10 @@ consent, or the actual-host qualification framework.
 
 - `packages/features/auth/package.json` and the root lockfile: required
   exact-version Identity contracts and transport dependencies, exact registry resolution.
-- `apps/web/src/auth/central-production-composition.ts`:
+- `apps/web/src/features/auth/application/central-production-composition.ts`:
   required HTTPS configuration, code/PKCE Identity client, separate status
   credential, explicit existing GitHub adoption callback, authority close.
-- `apps/web/src/auth/central-auth-deployment.ts`:
+- `apps/web/src/features/auth/application/central-auth-deployment.ts`:
   explicit production selector and process shutdown ownership; not selected
   by the default native deployment.
 - `apps/worker/src/worker-identity-production.ts`:

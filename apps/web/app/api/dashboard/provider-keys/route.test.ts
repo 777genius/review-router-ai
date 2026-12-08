@@ -12,17 +12,24 @@ vi.mock("@reviewrouter/features-audit-log/composition", () => ({
   PrismaAuditLogRepository: class PrismaAuditLogRepository {},
 }));
 
-vi.mock("@reviewrouter/features-entitlements", () => ({
+vi.mock("@reviewrouter/features-entitlements", async (importOriginal) => ({
+  // dashboard-mutations/server.ts loads the rate-limit policy, which reads these at load time.
+  freeBetaLimits: (
+    await importOriginal<typeof import("@reviewrouter/features-entitlements")>()
+  ).freeBetaLimits,
   assertWorkspaceFeatureEntitlement: mocks.assertWorkspaceFeatureEntitlement,
   PrismaEntitlementRepository: class PrismaEntitlementRepository {},
 }));
 
-vi.mock("../../../../src/server/dashboard-mutations", () => ({
-  assertDashboardWorkspaceAdminAllowed:
-    mocks.assertDashboardWorkspaceAdminAllowed,
-}));
+vi.mock(
+  "../../../../src/features/workspace-access/adapters/server/dashboard-mutations",
+  () => ({
+    assertDashboardWorkspaceAdminAllowed:
+      mocks.assertDashboardWorkspaceAdminAllowed,
+  }),
+);
 
-vi.mock("../../../../src/server/prisma", () => ({
+vi.mock("../../../../src/platform/database/prisma", () => ({
   getPrisma: () => ({
     providerApiKeyConnection: {
       findUnique: mocks.providerApiKeyConnectionFindUnique,
@@ -30,13 +37,16 @@ vi.mock("../../../../src/server/prisma", () => ({
   }),
 }));
 
-vi.mock("../../../../src/server/provider-api-keys", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("../../../../src/server/provider-api-keys")
-  >()),
-  assertProviderApiKeyWorkspaceGranted:
-    mocks.assertProviderApiKeyWorkspaceGranted,
-}));
+vi.mock(
+  "../../../../src/features/provider-setup/adapters/server/provider-api-keys",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("../../../../src/features/provider-setup/adapters/server/provider-api-keys")
+    >()),
+    assertProviderApiKeyWorkspaceGranted:
+      mocks.assertProviderApiKeyWorkspaceGranted,
+  }),
+);
 
 describe("GET /api/dashboard/provider-keys", () => {
   beforeEach(() => {

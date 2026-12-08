@@ -4,7 +4,7 @@ workspace:
   manifest: pnpm-workspace.yaml
 governedRoots:
   - packages/features/provider-accounts/src/account-metadata
-  - apps/web/src/server/account-metadata
+  - apps/web/src/features/account-metadata/adapters/server/account-metadata
   - packages/features/review-history/src
   - packages/features/review-statistics/src
   - packages/features/review-providers/src
@@ -53,9 +53,9 @@ boundaries:
       runtimeReferences: []
   - id: account-metadata.authorization
     roots:
-      - apps/web/src/server/account-metadata/authorization.ts
+      - apps/web/src/features/account-metadata/adapters/server/account-metadata/authorization.ts
     entrypoints:
-      - apps/web/src/server/account-metadata/authorization.ts
+      - apps/web/src/features/account-metadata/adapters/server/account-metadata/authorization.ts
     allow:
       boundaries: []
       packages:

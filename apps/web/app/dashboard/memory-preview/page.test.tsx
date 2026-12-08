@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import MemoryPreviewPage from "./page";
+import { MemoryPreviewPage } from "../../../src/features/memory/ui";
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),

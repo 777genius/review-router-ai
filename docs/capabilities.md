@@ -80,7 +80,7 @@ The runtime publishes MR discussions and keeps provider secrets in GitLab CI/CD
 variables. GitHub-specific OIDC, App publication and workflow instructions do
 not apply unchanged to GitLab.
 
-See the [setup implementation](../apps/web/app/setup/gitlab/gitlab-connect-wizard.tsx)
+See the [setup implementation](../apps/web/src/features/source-connections/interface/components/setup/gitlab/gitlab-connect-wizard.tsx)
 and [GitLab runtime reference](../deploy/gitlab/README.md).
 
 ## Deployment-specific and legacy capabilities

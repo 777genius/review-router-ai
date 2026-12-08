@@ -1,0 +1,585 @@
+import { App } from "@octokit/app";
+import { githubAppTestTransport } from "./github-app-test-transport";
+import {
+  assertWorkspaceMutationAllowed,
+  PrismaWorkspaceAccessRepository,
+} from "@reviewrouter/features-auth";
+import { requireGitHubAppPrivateKey } from "@reviewrouter/platform-config";
+import {
+  repositoryPermissionAllowsCapability,
+  repositoryPermissionAllowsRepoManagement,
+  type DashboardRepositoryCapability,
+  asDashboardGitHubActor,
+  assertDashboardActorCurrent,
+  assertDashboardWorkspaceAdminAllowed,
+  dashboardLocalAdminGithubLogins,
+  dashboardMutationsEnabled,
+  readDashboardMutationActor,
+  type DashboardMutationActor,
+  type DashboardMutationAccessSource,
+  type DashboardWorkspaceAdminActor,
+} from "../../../auth/server";
+import {
+  getValidGitHubUserAccessToken,
+  readGitHubUserAuthorizationAuthority,
+} from "./github-user-authorization";
+import { readDashboardRepositoryPermissionFacts } from "./dashboard-repository-permission-facts";
+import { updateRepositoryPermissionCacheFromLiveCheck } from "./github-user-repository-access";
+import { getPrisma } from "../../../../platform/database/prisma";
+import { DashboardMutationRefusedError } from "../../../dashboard-mutations/server";
+import {
+  type GitHubRequester,
+  GitHubUserTokenRequester,
+  githubUserTokenStatusToDashboardError,
+} from "./github-user-token-requester";
+export { repositoryAccessRefreshErrorCode } from "../../../dashboard-mutations/server";
+export {
+  asDashboardGitHubActor,
+  assertDashboardWorkspaceAdminAllowed,
+  getDashboardMutationStatus,
+  getDashboardSignedInActor,
+  getDashboardWorkspaceScope,
+} from "../../../auth/server";
+export type {
+  DashboardMutationActor,
+  DashboardMutationAccessSource,
+  DashboardMutationStatus,
+  DashboardWorkspaceAdminActor,
+  DashboardGitHubMutationActor,
+  DashboardWorkspaceScope,
+} from "../../../auth/server";
+
+export async function assertDashboardMutationAllowed(
+  workspaceId: string,
+): Promise<DashboardMutationActor> {
+  const actor = await readDashboardMutationActor();
+
+  await assertWorkspaceMutationAllowedForActor(workspaceId, actor);
+
+  return withWorkspaceAdminAccess(actor);
+}
+
+/**
+ * The signed-in user of a dashboard write whose authority is decided later,
+ * under the write's own locks (provider profile edits and removals, where a
+ * member who added a provider may change it). Refuses like every other
+ * dashboard write when changes are off or nobody is signed in.
+ */
+export async function assertDashboardSignedInMutationActor(): Promise<DashboardMutationActor> {
+  return readDashboardMutationActor();
+}
+
+export async function assertDashboardRepositoryMutationAllowed(
+  workspaceId: string,
+  repository: {
+    readonly id?: string;
+    readonly owner: string;
+    readonly name: string;
+    readonly githubRepositoryId: bigint | string | number;
+    readonly installation: {
+      readonly githubInstallationId: bigint | string | number;
+    };
+  },
+): Promise<DashboardMutationActor> {
+  const actor = await readDashboardMutationActor();
+
+  try {
+    await assertWorkspaceMutationAllowedForActor(workspaceId, actor);
+    return withWorkspaceAdminAccess(actor);
+  } catch (error) {
+    if (!isWorkspaceMutationForbidden(error)) {
+      throw error;
+    }
+  }
+
+  const repositoryAccess = await assertRepositoryPermissionForActor({
+    actor,
+    repository,
+    capability: "repo_manager",
+  });
+
+  return withRepositoryAccess(actor, repositoryAccess);
+}
+
+/** Skills requires an actual SCM manager proof; local override is not enough. */
+export async function assertDashboardSkillsRepositoryManagementAllowed(
+  _workspaceId: string,
+  repository: Parameters<typeof assertDashboardRepositoryMutationAllowed>[1],
+): Promise<DashboardMutationActor> {
+  const actor = await readDashboardMutationActor();
+  const access = await assertRepositoryPermissionForActor({
+    actor,
+    repository,
+    capability: "repo_manager",
+  });
+  return withRepositoryAccess(actor, access);
+}
+
+/**
+ * Authorizes the recovery transport without changing the durable repository
+ * permission cache. Recovery must admit the database recovery witness before
+ * any durable mutation, so this boundary deliberately uses only the live
+ * GitHub permission result.
+ */
+export async function assertDashboardRepositoryRecoveryAllowed(
+  _workspaceId: string,
+  repository: {
+    readonly id?: string;
+    readonly owner: string;
+    readonly name: string;
+    readonly githubRepositoryId: bigint | string | number;
+    readonly installation: {
+      readonly githubInstallationId: bigint | string | number;
+    };
+  },
+): Promise<DashboardMutationActor> {
+  const actor = await readDashboardMutationActor();
+
+  const repositoryAccess = await assertRepositoryPermissionForActor({
+    actor,
+    repository,
+    capability: "repo_manager",
+    permissionCacheMode: "read_only",
+  });
+
+  return withRepositoryAccess(actor, repositoryAccess);
+}
+
+export async function assertDashboardRepositoryConfigMutationAllowed(
+  workspaceId: string,
+  repository: {
+    readonly id?: string;
+    readonly owner: string;
+    readonly name: string;
+    readonly githubRepositoryId: bigint | string | number;
+    readonly installation: {
+      readonly githubInstallationId: bigint | string | number;
+    };
+  },
+): Promise<DashboardMutationActor> {
+  const actor = await readDashboardMutationActor();
+
+  try {
+    await assertWorkspaceMutationAllowedForActor(workspaceId, actor);
+    return withWorkspaceAdminAccess(actor);
+  } catch (error) {
+    if (!isWorkspaceMutationForbidden(error)) {
+      throw error;
+    }
+  }
+
+  const repositoryAccess = await assertRepositoryPermissionForActor({
+    actor,
+    repository,
+    capability: "direct_config",
+  });
+
+  return withRepositoryAccess(actor, repositoryAccess);
+}
+
+export async function canDashboardActorMutateRepository(input: {
+  readonly actor: DashboardMutationActor;
+  readonly repository: {
+    readonly id?: string;
+    readonly owner: string;
+    readonly name: string;
+    readonly githubRepositoryId: bigint | string | number;
+    readonly installation: {
+      readonly githubInstallationId: bigint | string | number;
+    };
+  };
+}): Promise<boolean> {
+  try {
+    await assertRepositoryWritePermissionForActor(input);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Read-only form of the workspace admin gate enforced by
+ * assertDashboardMutationAllowed, so the UI and the action cannot disagree.
+ */
+export async function canDashboardActorAdminWorkspace(input: {
+  readonly actor: DashboardMutationActor | null;
+  readonly workspaceId: string;
+}): Promise<boolean> {
+  if (!input.actor) return false;
+  try {
+    await assertWorkspaceMutationAllowedForActor(
+      input.workspaceId,
+      input.actor,
+    );
+    return true;
+  } catch (error) {
+    if (isWorkspaceMutationForbidden(error)) return false;
+    throw error;
+  }
+}
+
+export function dashboardMutationAccessAuditMetadata(
+  actor: DashboardMutationActor,
+): Record<string, unknown> {
+  const source = actor.accessSource;
+  if (!source) return {};
+  if (source.source === "workspace_admin") {
+    return { accessSource: source.source };
+  }
+
+  return {
+    accessSource: source.source,
+    accessCapability: source.capability,
+    ...(source.permission ? { githubPermission: source.permission } : {}),
+    ...(source.roleName ? { githubRoleName: source.roleName } : {}),
+  };
+}
+
+export async function canDashboardActorConfigureRepository(input: {
+  readonly actor: DashboardMutationActor;
+  readonly repository: {
+    readonly id?: string;
+    readonly owner: string;
+    readonly name: string;
+    readonly githubRepositoryId: bigint | string | number;
+    readonly installation: {
+      readonly githubInstallationId: bigint | string | number;
+    };
+  };
+}): Promise<boolean> {
+  try {
+    await assertRepositoryPermissionForActor({
+      ...input,
+      capability: "direct_config",
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function assertWorkspaceMutationAllowedForActor(
+  workspaceId: string,
+  actor: DashboardMutationActor,
+): Promise<void> {
+  await assertWorkspaceMutationAllowed(
+    {
+      workspaceId,
+      userId: actor.userId,
+      githubUserId: actor.githubUserId ?? "",
+      githubLogin: actor.githubLogin ?? "",
+      localAdminGithubLogins: dashboardLocalAdminGithubLogins(actor),
+    },
+    {
+      workspaceAccess: new PrismaWorkspaceAccessRepository(getPrisma()),
+    },
+  );
+  await assertDashboardActorCurrent(actor);
+}
+
+async function assertRepositoryWritePermissionForActor(input: {
+  readonly actor: DashboardMutationActor;
+  readonly repository: {
+    readonly id?: string;
+    readonly owner: string;
+    readonly name: string;
+    readonly githubRepositoryId: bigint | string | number;
+    readonly installation: {
+      readonly githubInstallationId: bigint | string | number;
+    };
+  };
+}): Promise<void> {
+  await assertRepositoryPermissionForActor({
+    ...input,
+    capability: "repo_manager",
+  });
+}
+
+async function assertRepositoryPermissionForActor(input: {
+  readonly actor: DashboardMutationActor;
+  readonly capability: DashboardRepositoryCapability;
+  readonly permissionCacheMode?: "write_through" | "read_only";
+  readonly repository: {
+    readonly id?: string;
+    readonly owner: string;
+    readonly name: string;
+    readonly githubRepositoryId: bigint | string | number;
+    readonly installation: {
+      readonly githubInstallationId: bigint | string | number;
+    };
+  };
+}): Promise<
+  Extract<DashboardMutationAccessSource, { source: "repo_manager" }>
+> {
+  const githubActor = asDashboardGitHubActor(input.actor);
+  if (!githubActor) {
+    throw new Error("repository_mutation_forbidden");
+  }
+
+  const authority = await readGitHubUserAuthorizationAuthority({
+    prisma: getPrisma(),
+    userId: githubActor.userId,
+  });
+  if (!authority) throw new Error("repository_mutation_forbidden");
+  const octokit = await createGitHubAppInstallationOctokit(
+    input.repository.installation.githubInstallationId.toString(),
+  );
+
+  let response: { data: unknown };
+  try {
+    response = await octokit.request(
+      "GET /repos/{owner}/{repo}/collaborators/{username}/permission",
+      {
+        owner: input.repository.owner,
+        repo: input.repository.name,
+        username: githubActor.githubLogin,
+      },
+    );
+  } catch (error) {
+    const status = githubApiStatus(error);
+    if (status === 401 || status === 403 || status === 404) {
+      await assertDashboardActorCurrent(input.actor);
+      if (input.repository.id && input.permissionCacheMode !== "read_only") {
+        await updateRepositoryPermissionCacheFromLiveCheck({
+          prisma: getPrisma(),
+          actor: githubActor,
+          authority,
+          repositoryId: input.repository.id,
+          githubInstallationId:
+            input.repository.installation.githubInstallationId,
+          permission: "",
+          roleName: "",
+          canManage: false,
+        });
+      }
+      // Keep the legacy message, but transport status never proves a refusal.
+      throw new Error("repository_mutation_forbidden", { cause: error });
+    }
+    throw error;
+  }
+
+  // HTTP success alone does not prove this principal's permission.
+  const data = readDashboardRepositoryPermissionFacts(
+    response.data,
+    githubActor,
+  );
+
+  const currentAuthority = await readGitHubUserAuthorizationAuthority({
+    prisma: getPrisma(),
+    userId: githubActor.userId,
+  });
+  if (
+    !currentAuthority ||
+    currentAuthority.appSlug !== authority.appSlug ||
+    currentAuthority.revision !== authority.revision
+  ) {
+    throw new Error("repository_mutation_forbidden");
+  }
+
+  const permission = data.permission;
+  const roleName = data.role_name ?? "";
+  const canManage = repositoryPermissionAllowsRepoManagement({
+    permission,
+    roleName,
+  });
+  const allowsCapability = repositoryPermissionAllowsCapability(
+    { permission, roleName },
+    input.capability,
+  );
+  // Both policies can grant access from the role independently of permission.
+  // Missing role facts cannot prove a negative decision, but do not invalidate
+  // access already established by the explicit permission.
+  if ((!canManage || !allowsCapability) && data.role_name === undefined) {
+    throw new Error(
+      canManage
+        ? "repository_config_mutation_forbidden"
+        : "repository_mutation_forbidden",
+    );
+  }
+  await assertDashboardActorCurrent(input.actor);
+  if (input.repository.id && input.permissionCacheMode !== "read_only") {
+    const published = await updateRepositoryPermissionCacheFromLiveCheck({
+      prisma: getPrisma(),
+      actor: githubActor,
+      authority,
+      repositoryId: input.repository.id,
+      githubInstallationId: input.repository.installation.githubInstallationId,
+      permission,
+      roleName,
+      canManage,
+    });
+    if (!published) throw new Error("repository_mutation_forbidden");
+  }
+  if (!canManage)
+    throw new DashboardMutationRefusedError("repository_mutation_forbidden");
+  if (!allowsCapability)
+    throw new DashboardMutationRefusedError(
+      "repository_config_mutation_forbidden",
+    );
+
+  await assertDashboardActorCurrent(input.actor);
+  return {
+    source: "repo_manager",
+    capability: input.capability,
+    permission,
+    roleName: roleName || null,
+  };
+}
+
+function withWorkspaceAdminAccess(
+  actor: DashboardMutationActor,
+): DashboardMutationActor {
+  return { ...actor, accessSource: { source: "workspace_admin" } };
+}
+
+function withRepositoryAccess(
+  actor: DashboardMutationActor,
+  accessSource: Extract<
+    DashboardMutationAccessSource,
+    { source: "repo_manager" }
+  >,
+): DashboardMutationActor {
+  return { ...actor, accessSource };
+}
+
+function isWorkspaceMutationForbidden(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    error.message.startsWith("workspace_mutation_forbidden:")
+  );
+}
+
+function githubApiStatus(error: unknown): number | null {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    typeof error.status === "number"
+  ) {
+    return error.status;
+  }
+
+  return null;
+}
+
+/**
+ * The owner/admin gate of a write that does not go through the dashboard's
+ * other mutation gates (managed key uploads): refused like every dashboard
+ * write while changes are off for the deployment.
+ */
+export async function assertDashboardWorkspaceAdminMutationAllowed(
+  workspaceId: string,
+): Promise<DashboardWorkspaceAdminActor> {
+  if (!dashboardMutationsEnabled())
+    throw new DashboardMutationRefusedError("dashboard_mutations_disabled");
+  return assertDashboardWorkspaceAdminAllowed(workspaceId);
+}
+
+export async function createGitHubAppInstallationOctokit(
+  githubInstallationId: string,
+) {
+  const appId = requiredEnv("GITHUB_APP_ID");
+  const app = new App({
+    appId,
+    privateKey: requireGitHubAppPrivateKey(),
+    ...githubAppTestTransport(),
+  });
+
+  return app.getInstallationOctokit(Number(githubInstallationId));
+}
+
+type GitHubAppInstallationAuthentication = Readonly<{
+  token?: unknown;
+  permissions?: Readonly<Record<string, unknown>>;
+  repositoryIds?: readonly unknown[];
+}>;
+
+/**
+ * Mints uncached authority for the setup secret write. This is intentionally
+ * separate from the broad dashboard installation Octokit factory above: a
+ * setup PUT must never inherit all repositories or all installation grants.
+ */
+export async function mintFreshGitHubAppRepositorySecretWriteToken(input: {
+  readonly githubInstallationId: string;
+  readonly githubRepositoryId: string;
+}): Promise<string> {
+  const installationId = parsePositiveSafeGitHubId(
+    input.githubInstallationId,
+    "github_installation_id_invalid",
+  );
+  const repositoryId = parsePositiveSafeGitHubId(
+    input.githubRepositoryId,
+    "github_repository_id_invalid",
+  );
+  const app = new App({
+    appId: requiredEnv("GITHUB_APP_ID"),
+    privateKey: requireGitHubAppPrivateKey(),
+  });
+  const authentication = (await app.octokit.auth({
+    type: "installation",
+    installationId,
+    repositoryIds: [repositoryId],
+    permissions: { secrets: "write" },
+    refresh: true,
+  })) as GitHubAppInstallationAuthentication;
+
+  if (typeof authentication.token !== "string" || !authentication.token) {
+    throw new Error("setup_secret_token_invalid_response");
+  }
+  if (
+    authentication.repositoryIds?.length !== 1 ||
+    authentication.repositoryIds[0] !== repositoryId
+  ) {
+    throw new Error("setup_secret_token_repository_scope_mismatch");
+  }
+  const permissions = authentication.permissions;
+  if (
+    !permissions ||
+    permissions.secrets !== "write" ||
+    Object.entries(permissions).some(
+      ([name, access]) =>
+        name !== "secrets" && !(name === "metadata" && access === "read"),
+    )
+  ) {
+    throw new Error("setup_secret_token_permissions_mismatch");
+  }
+
+  return authentication.token;
+}
+
+export async function createGitHubUserOctokit(
+  actor: DashboardMutationActor,
+): Promise<GitHubRequester> {
+  const githubActor = asDashboardGitHubActor(actor);
+  if (!githubActor) {
+    throw new Error("github_user_identity_required");
+  }
+
+  const token = await getValidGitHubUserAccessToken({
+    prisma: getPrisma(),
+    userId: githubActor.userId,
+  });
+  if (token.status !== "ready") {
+    throw new Error(
+      githubUserTokenStatusToDashboardError(token.status, token.errorCode),
+    );
+  }
+
+  await assertDashboardActorCurrent(actor);
+  return new GitHubUserTokenRequester(token.accessToken);
+}
+
+function requiredEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`missing_env:${name}`);
+  }
+  return value;
+}
+
+function parsePositiveSafeGitHubId(value: string, error: string): number {
+  if (!/^[1-9][0-9]*$/u.test(value)) throw new Error(error);
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed)) throw new Error(error);
+  return parsed;
+}

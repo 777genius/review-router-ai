@@ -18,7 +18,7 @@ const runtimeSecretGateway =
 const runtimeOneShotTransport =
   "apps/api/src/github/one-shot-github-secret-put.ts";
 const webProviderApiKeyOneShotTransport =
-  "apps/web/src/server/provider-api-key-github-gateway.ts";
+  "apps/web/src/features/provider-setup/adapters/server/provider-api-key-github-gateway.ts";
 const auditedOneShotTransports = new Set([
   runtimeOneShotTransport,
   webProviderApiKeyOneShotTransport,
@@ -31,7 +31,8 @@ const runtimeDispatcher =
 const runtimeLedger =
   "packages/features/action-control-plane/src/infrastructure/prisma/prisma-codex-rotating-oauth-repository.ts";
 const runtimeComposition = "apps/api/src/app.ts";
-const setupDispatcher = "apps/web/src/server/codex-rotating-setup-ledger.ts";
+const setupDispatcher =
+  "apps/web/src/features/codex-oauth-rotating/adapters/server/codex-rotating-setup-ledger.ts";
 const setupLedger =
   "packages/features/provider-setup/src/infrastructure/prisma/prisma-codex-rotating-setup-payload-claim.ts";
 

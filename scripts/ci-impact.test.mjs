@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
@@ -76,7 +77,9 @@ const cases = [
   ["auth implementation must be full", ["apps/web/app/auth/page.tsx"], "full"],
   [
     "client component in account pages is full",
-    ["apps/web/app/dashboard/account-limits-line.tsx"],
+    [
+      "apps/web/src/features/account-gateway/features/limits/interface/components/account-limits-line.tsx",
+    ],
     "full",
   ],
   ["backend code must be full", ["apps/api/src/index.ts"], "full"],
@@ -160,6 +163,44 @@ test("CI impact selector uses its dedicated runner with hosted fallbacks", () =>
   assert.match(workflow, /^ {2}quality-gates:$/m);
 });
 
+test("Web PostgreSQL contracts are required by the tier-specific quality gate", () => {
+  const workflow = readFileSync(
+    new URL("../.github/workflows/ci.yml", import.meta.url),
+    "utf8",
+  );
+  const job = (name) =>
+    workflow
+      .split("\n  " + name + ":\n")[1]
+      ?.split(/\n\x20{2}[a-z][\w-]+:\n/)[0];
+  const postgres = job("web-postgres-contracts");
+  const gate = job("quality-gates");
+  assert.ok(postgres);
+  assert.ok(gate);
+  assert.equal(
+    postgres.match(/^ {4}if: (.+)$/m)?.[1],
+    job("quality-db-contracts").match(/^ {4}if: (.+)$/m)?.[1],
+  );
+  assert.match(gate, /^ {8}web-postgres-contracts,$/m);
+  assert.match(
+    gate,
+    /WEB_POSTGRES_CONTRACTS_RESULT: \$\{\{ needs\.web-postgres-contracts\.result \}\}/,
+  );
+  assert.match(gate, /results=\([^\n]*"\$WEB_POSTGRES_CONTRACTS_RESULT"\)/);
+  assert.match(gate, /labels=\([^\n]*web-postgres-contracts\)/);
+  assert.match(
+    gate,
+    /docs\) expected=\(skipped skipped skipped success skipped skipped\)/,
+  );
+  assert.match(
+    gate,
+    /ui\) expected=\(success skipped skipped success skipped skipped\)/,
+  );
+  assert.match(
+    gate,
+    /full\) expected=\(success success success success success success\)/,
+  );
+});
+
 /**
  * GitHub evaluates paths filters in order: matching later ! patterns negate
  * an earlier include. Test the exact trigger declarations, not an independent
@@ -196,6 +237,15 @@ function matchingPath(patterns, path) {
   return selected;
 }
 
+function assertWebRoutingFixtures(paths) {
+  for (const path of paths) {
+    assert.ok(
+      existsSync(new URL("../" + path, import.meta.url)),
+      "Web routing fixture is missing: " + path,
+    );
+  }
+}
+
 test("marketing-only E2E filters keep real dashboard and shared contracts", () => {
   const workflows = [
     [
@@ -215,24 +265,25 @@ test("marketing-only E2E filters keep real dashboard and shared contracts", () =
     ],
   ];
   const marketing = [
-    "apps/web/app/home-hero.tsx",
-    "apps/web/app/home-landing.module.css",
+    "apps/web/src/features/marketing/interface/components/home-hero.tsx",
+    "apps/web/src/features/marketing/interface/components/home-landing.css",
     "apps/web/app/page.tsx",
-    "apps/web/app/pricing/page.tsx",
-    "apps/web/app/privacy/page.tsx",
-    "apps/web/app/terms/page.tsx",
+    "apps/web/app/pricing/route.ts",
+    "apps/web/app/privacy/route.ts",
+    "apps/web/app/terms/route.ts",
     "apps/web/app/security/page.tsx",
     "apps/web/app/robots.ts",
     "apps/web/app/sitemap.ts",
   ];
   const shared = [
     "apps/web/app/layout.tsx",
-    "apps/web/app/primary-nav.tsx",
+    "apps/web/src/features/site-chrome/interface/components/primary-nav.tsx",
     "apps/web/app/globals.css",
-    "apps/web/app/dashboard/review-skills-section.tsx",
-    "apps/web/src/server/review-skills-reader.ts",
-    "apps/web/app/api/dashboard/skills/route.ts",
+    "apps/web/src/features/review-skills/interface/components/review-skills-section.tsx",
+    "apps/web/src/features/review-skills/adapters/server/review-skills-dashboard.ts",
+    "apps/web/src/features/review-skills/adapters/actions/review-skills-actions.ts",
   ];
+  assertWebRoutingFixtures([...marketing, ...shared]);
   for (const [workflow, events, ownFeature] of workflows) {
     const source = readFileSync(
       new URL("../.github/workflows/" + workflow, import.meta.url),
@@ -270,9 +321,10 @@ test("marketing-only E2E filters keep real dashboard and shared contracts", () =
         );
       }
       assert.equal(
-        ["apps/web/app/home-hero.tsx", "apps/web/app/layout.tsx"].some((path) =>
-          matchingPath(patterns, path),
-        ),
+        [
+          "apps/web/src/features/marketing/interface/components/home-hero.tsx",
+          "apps/web/app/layout.tsx",
+        ].some((path) => matchingPath(patterns, path)),
         true,
         workflow + ": mixed marketing and shared change must run",
       );
@@ -397,16 +449,19 @@ test("statistics-only routes use dedicated browser E2E, not Skills, Memory or OC
   );
   const statisticsPaths = workflowPaths(statisticsFile, "pull_request");
   const own = [
-    "apps/web/app/dashboard/provider-usage-card.tsx",
-    "apps/web/app/dashboard/review-statistics-summary.tsx",
+    "apps/web/src/features/provider-usage/interface/components/provider-usage-view.tsx",
+    "apps/web/src/features/review-statistics/interface/components/review-statistics-section.tsx",
     "apps/web/app/api/dashboard/provider-usage/route.ts",
+    "apps/web/src/features/provider-usage/adapters/inbound-http/dashboard-provider-usage-route.ts",
     "apps/web/app/api/dashboard/review-statistics/route.ts",
+    "apps/web/src/features/review-statistics/adapters/inbound-http/review-statistics-route.ts",
   ];
   const shared = [
     "apps/web/app/layout.tsx",
-    "apps/web/app/primary-nav.tsx",
-    "apps/web/app/dashboard/dashboard-workspace-page.tsx",
+    "apps/web/src/features/site-chrome/interface/components/primary-nav.tsx",
+    "apps/web/src/composition/dashboard-workspace/dashboard-workspace-page.tsx",
   ];
+  assertWebRoutingFixtures([...own, ...shared]);
   for (const path of own) {
     assert.equal(
       matchingPath(statisticsPaths, path),

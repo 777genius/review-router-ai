@@ -6,35 +6,7 @@ import { configs as syntaxConfigs } from "stack-toolchain/eslint-syntax";
 // file, and raise it only with a reason in the PR description.
 // See ai-docs/architecture/83-file-size-governance.md.
 const webMaxLines = 600;
-const webMaxLinesCeilings = {
-  "apps/web/app/dashboard/account-gateway-account-controls.tsx": 2910,
-  "apps/web/app/dashboard/account-lifecycle-controls.tsx": 777,
-  "apps/web/app/dashboard/actions.ts": 3639,
-  "apps/web/app/dashboard/dashboard-copy.ts": 825,
-  "apps/web/app/dashboard/dashboard-workspace-page.tsx": 3159,
-  "apps/web/app/dashboard/personal-account-controls.tsx": 1868,
-  "apps/web/app/dashboard/provider-setup-actions.ts": 1020,
-  "apps/web/app/dashboard/provider-setup/gateway-reviewer-roster.tsx": 898,
-  "apps/web/app/dashboard/provider-setup/provider-credential-delivery.tsx": 1374,
-  "apps/web/app/dashboard/provider-setup/provider-list.tsx": 841,
-  "apps/web/app/dashboard/provider-setup/provider-setup-dialog.tsx": 2608,
-  "apps/web/app/dashboard/provider-usage-tables.tsx": 629,
-  "apps/web/app/dashboard/provider-usage-view.tsx": 741,
-  "apps/web/app/dashboard/repository-live-search.tsx": 671,
-  "apps/web/app/dashboard/repository-policy-editor.tsx": 1145,
-  "apps/web/app/dashboard/repository-setup-progress-panel.tsx": 944,
-  "apps/web/app/dashboard/repository-skills-dialog.tsx": 742,
-  "apps/web/app/dashboard/review-skills-library.tsx": 816,
-  "apps/web/app/dashboard/skill-catalog-dialog.tsx": 779,
-  "apps/web/app/dashboard/workspace-personal-accounts.tsx": 641,
-  "apps/web/app/setup/page.tsx": 688,
-  "apps/web/src/features/memory/interface/components/memory-knowledge-screen.tsx": 859,
-  "apps/web/src/features/provider-setup/provider-setup-model.ts": 628,
-  "apps/web/src/server/account-gateway-accounts.ts": 2530,
-  "apps/web/src/server/dashboard-mutations.ts": 717,
-  "apps/web/src/server/personal-account-composition.ts": 791,
-  "apps/web/src/server/personal-canonical-accounts.ts": 1079,
-};
+const webMaxLinesCeilings = {};
 
 export default [
   {
@@ -96,7 +68,7 @@ export default [
       "**/tests/**",
       "**/test-support/**",
       // Third-party components copied as-is.
-      "apps/web/app/vendor/**",
+      "apps/web/vendor/**",
     ],
     rules: { "max-lines": ["error", { max: webMaxLines }] },
   },

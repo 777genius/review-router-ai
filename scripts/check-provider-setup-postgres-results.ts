@@ -7,7 +7,7 @@ import { z } from "zod";
 // A successful Vitest process with skipped or missing cases is not this proof.
 const requiredSuites = [
   {
-    path: "apps/web/src/server/codex-runtime-migration.postgres.test.ts",
+    path: "apps/web/src/features/codex-oauth-rotating/adapters/server/codex-runtime-migration.postgres.test.ts",
     tests: 3,
   },
   { path: "scripts/locked-provider.pg17.real.test.ts", tests: 5 },

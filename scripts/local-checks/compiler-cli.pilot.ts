@@ -566,7 +566,7 @@ describe("pinned native compiler boundary", () => {
       "scripts/architecture-boundaries/check.ts",
       "scripts/architecture-boundaries/transaction-serialization.ts",
       "scripts/manage-review-provider-scope-concurrency.test.ts",
-      "apps/web/app/dashboard/actions-hosted-workflow-recovery.test.ts",
+      "apps/web/src/features/codex-oauth-rotating/adapters/actions/hosted-workflow-recovery.test.ts",
     ]) {
       const consumer = join(root, path);
       const source = readFileSync(consumer, "utf8");

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { confirmProviderSecretSetupClientAction } from "../../../../dashboard/actions";
+import { confirmProviderSecretSetupClientAction } from "../../../../../src/features/codex-oauth-rotating/adapters/actions/provider-secret-setup-actions";
 
 export async function POST(
   request: Request,

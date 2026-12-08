@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { Issuer } from "openid-client";
 import { OpenIdGitHubConnectionOAuth } from "@reviewrouter/features-auth/github-connection";
 import type { IdentitySessionConfiguration } from "@reviewrouter/features-auth/identity/configuration";
-import { createProductionCentralWebAuth } from "../../../apps/web/src/auth/central-production-composition.ts";
+import { createProductionCentralWebAuth } from "../../../apps/web/src/features/auth/application/central-production-composition.ts";
 import { lifecycleWorkloadClientId } from "./lifecycle-wire.ts";
 import {
   authorityId,
