@@ -80,6 +80,7 @@ async function waitForNextHealth(origin: URL, deadline: number): Promise<void> {
     const recoveryRemainingMs = recoveryDeadline - Date.now();
     if (remainingMs <= 0 || recoveryRemainingMs <= 0) break;
     const healthy = await fetch(healthUrl, {
+      redirect: "error",
       signal: AbortSignal.timeout(
         Math.min(1_500, remainingMs, recoveryRemainingMs),
       ),

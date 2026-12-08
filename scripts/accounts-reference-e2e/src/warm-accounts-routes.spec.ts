@@ -68,9 +68,14 @@ test(
     const originalFetch = globalThis.fetch;
     const requested: string[] = [];
     let accessAttempts = 0;
-    globalThis.fetch = (async (input: RequestInfo | URL) => {
+    globalThis.fetch = (async (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
       const path = requestUrl(input).pathname;
       requested.push(path);
+      if (path === "/api/health")
+        assert.equal(init?.redirect, "error");
       if (path === "/api/dashboard/accounts/access" && accessAttempts++ === 0)
         throw new TypeError(
           "fetch failed",
@@ -190,8 +195,12 @@ test(
     process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL = "http://127.0.0.1:43127";
     let navigationAttempts = 0;
     let healthChecks = 0;
-    globalThis.fetch = (async (input: RequestInfo | URL) => {
+    globalThis.fetch = (async (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
       assert.equal(requestUrl(input).pathname, "/api/health");
+      assert.equal(init?.redirect, "error");
       healthChecks += 1;
       return jsonResponse({ status: "ok" });
     }) as typeof fetch;
