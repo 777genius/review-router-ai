@@ -66,10 +66,12 @@ is open at current head `2f25b469d747dbdc9d5c74b85421f8bc9677ef6d`,
 based on main `196d56846c9c3c0de176b070f9c55bdfe226a4ea`. The two-parent
 integration retains the original precision-fix source as its second parent;
 the PR's five-file diff is limited to the worker budget implementation, its
-store and production-E2E tests, and the deployment record/registry. The record
-links implementation PR #1072 and commit `003ce309` separately from any
-release or deployed version. Its rollout section now specifies measurable
-database, retry-deadline, rate-limit and GitHub-write outcomes.
+store and production-E2E tests, and the deployment record/registry. The
+[progress budget deployment record](https://github.com/777genius/review-router-ai/blob/2f25b469d747dbdc9d5c74b85421f8bc9677ef6d/ai-docs/deployments/2026-12-07-progress-budget-clock-precision.md)
+is pinned to the commit that contains the record. It links implementation PR
+#1072 and commit `003ce309` separately from any release or deployed version.
+Its rollout section now specifies measurable database, retry-deadline,
+rate-limit and GitHub-write outcomes.
 
 The historical [Skills/Catalog run on the prior source](https://github.com/777genius/review-router-ai/actions/runs/47859635479)
 failed two account-model browser assertions. Trace follow-up established that
