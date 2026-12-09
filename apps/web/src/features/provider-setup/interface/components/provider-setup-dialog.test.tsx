@@ -2565,15 +2565,15 @@ describe("ProviderSetupDialog", () => {
     expect(stepAfterRefresh.getAttribute("aria-current")).toBe("step");
     expect(screen.getByText("Provider for acme/widget")).toBeTruthy();
 
-    const returnFocus = screen.getByRole("checkbox", {
-      name: "Repository setup",
-    });
     const close = screen.getByRole("button", { name: "Close provider setup" });
     close.focus();
     fireEvent.click(close);
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
       expect(screen.queryByText("Default: Team Claude")).toBeNull();
+      const returnFocus = screen.getByRole("checkbox", {
+        name: "Repository setup",
+      });
       expect(document.activeElement).toBe(returnFocus);
     });
   });
