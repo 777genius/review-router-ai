@@ -15,13 +15,21 @@ const identity = vi.hoisted(() => ({
   prisma: vi.fn(),
   octokit: vi.fn(),
 }));
-vi.mock("../../../workspace-access/server", () => ({
-  getDashboardSignedInActor: identity.actor,
-  createGitHubAppInstallationOctokit: identity.octokit,
-}));
-vi.mock("../../../../platform/database/prisma", () => ({
-  getPrisma: identity.prisma,
-}));
+vi.mock(
+  import("../../../workspace-access/server"),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    getDashboardSignedInActor: identity.actor,
+    createGitHubAppInstallationOctokit: identity.octokit,
+  }),
+);
+vi.mock(
+  import("../../../../platform/database/prisma"),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    getPrisma: identity.prisma,
+  }),
+);
 import {
   authorizePrMonitorRepository,
   authorizePrMonitorWorkspace,
@@ -29,10 +37,7 @@ import {
 } from "./monitor/access";
 import { prMonitorHost } from "./pr-monitor-host";
 import { readPrMonitorRevision } from "./monitor/event-cursor";
-import {
-  loadPrMonitorBootstrap,
-  loadPrMonitorSnapshot,
-} from "./monitor/root";
+import { loadPrMonitorBootstrap, loadPrMonitorSnapshot } from "./monitor/root";
 
 const actor = {
   userId: "actor_a",

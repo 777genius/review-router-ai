@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { prMonitorEventsUrl, type PrMonitorScope } from "../../adapters/outbound-http/pr-monitor-api";
+import {
+  prMonitorEventsUrl,
+  type PrMonitorScope,
+} from "../../adapters/outbound-http/pr-monitor-api";
 
 export type PrMonitorLiveState =
   | "connecting"
