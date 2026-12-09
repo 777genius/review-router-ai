@@ -12,7 +12,6 @@ import type {
   PullRequestSnapshot,
   ReaderResult,
 } from "@pr-monitor/core";
-import type { usePrivateQueryScope } from "../../../workspace-access/ui";
 import {
   fetchPrMonitorList,
   fetchPrMonitorSnapshot,
@@ -57,12 +56,21 @@ function rememberCooldown(client: QueryClient, key: string, error: unknown) {
   entries.set(key, new PrMonitorRequestError(502, safePrMonitorError(error)));
 }
 
+/** Host-owned private-cache lifetime; the monitor consumes only these operations. */
+export interface PrMonitorQueryAccess {
+  readonly denied: boolean;
+  readonly seedTrusted: boolean;
+  isActive(): boolean;
+  rejectAccess(): boolean;
+  request<T>(operation: () => Promise<T>): Promise<T>;
+}
+
 export function usePrMonitorQueries(options: {
   scope: PrMonitorScope;
   seedId: string;
   selectedNumber: number | null;
   initialPage: ReaderResult<PullRequestPage> | null;
-  access: ReturnType<typeof usePrivateQueryScope>;
+  access: PrMonitorQueryAccess;
 }) {
   const client = useQueryClient();
   const { actorId, workspaceId, repositoryId } = options.scope;

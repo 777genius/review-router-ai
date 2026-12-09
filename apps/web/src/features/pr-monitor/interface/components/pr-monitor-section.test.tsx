@@ -9,7 +9,7 @@ const fixture = vi.hoisted(() => ({
   refresh: vi.fn(),
 }));
 vi.mock("../../adapters/server/pr-monitor-host", () => ({ prMonitorHost: {} }));
-vi.mock("../../adapters/server/root", () => ({
+vi.mock("../../adapters/server/monitor/root", () => ({
   loadPrMonitorBootstrap: fixture.load,
   prMonitorErrorStatus: () => fixture.status,
 }));

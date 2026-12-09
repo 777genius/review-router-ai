@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createPrMonitorDatabase } from "./pr-monitor.test-database";
+import { createPrMonitorDatabase } from "./pr-monitor.test-database.ts";
 
 const resources = vi.hoisted(() => ({
   order: [] as string[],

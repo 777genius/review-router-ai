@@ -6723,61 +6723,61 @@
       "feature": "pr-monitor",
       "sub": null,
       "kind": "module",
-      "target": "src/features/pr-monitor/adapters/server/access.ts"
+      "target": "src/features/pr-monitor/adapters/server/monitor/access.ts"
     },
     "src/features/pr-monitor/adapters/server/errors.ts": {
       "feature": "pr-monitor",
       "sub": null,
       "kind": "module",
-      "target": "src/features/pr-monitor/adapters/server/errors.ts"
+      "target": "src/features/pr-monitor/adapters/server/monitor/errors.ts"
     },
     "src/features/pr-monitor/adapters/server/event-cursor.ts": {
       "feature": "pr-monitor",
       "sub": null,
       "kind": "module",
-      "target": "src/features/pr-monitor/adapters/server/event-cursor.ts"
+      "target": "src/features/pr-monitor/adapters/server/monitor/event-cursor.ts"
     },
     "src/features/pr-monitor/adapters/server/event-stream.ts": {
       "feature": "pr-monitor",
       "sub": null,
       "kind": "module",
-      "target": "src/features/pr-monitor/adapters/server/event-stream.ts"
+      "target": "src/features/pr-monitor/adapters/server/monitor/event-stream.ts"
     },
     "src/features/pr-monitor/adapters/server/host.ts": {
       "feature": "pr-monitor",
       "sub": null,
       "kind": "module",
-      "target": "src/features/pr-monitor/adapters/server/host.ts"
+      "target": "src/features/pr-monitor/adapters/server/monitor/host.ts"
     },
     "src/features/pr-monitor/adapters/server/http-handlers.ts": {
       "feature": "pr-monitor",
       "sub": null,
       "kind": "module",
-      "target": "src/features/pr-monitor/adapters/server/http-handlers.ts"
+      "target": "src/features/pr-monitor/adapters/server/monitor/http-handlers.ts"
     },
     "src/features/pr-monitor/adapters/server/http.ts": {
       "feature": "pr-monitor",
       "sub": null,
       "kind": "module",
-      "target": "src/features/pr-monitor/adapters/server/http.ts"
+      "target": "src/features/pr-monitor/adapters/server/monitor/http.ts"
     },
     "src/features/pr-monitor/adapters/server/installation-transport.ts": {
       "feature": "pr-monitor",
       "sub": null,
       "kind": "module",
-      "target": "src/features/pr-monitor/adapters/server/installation-transport.ts"
+      "target": "src/features/pr-monitor/adapters/server/monitor/installation-transport.ts"
     },
     "src/features/pr-monitor/adapters/server/pr-monitor-host.declaration.ts": {
       "feature": "pr-monitor",
       "sub": null,
       "kind": "module",
-      "target": "src/features/pr-monitor/adapters/server/pr-monitor-host.declaration.ts"
+      "target": "src/features/pr-monitor/adapters/server/monitor/pr-monitor-host.declaration.ts"
     },
     "src/features/pr-monitor/adapters/server/pr-monitor-host.inputs.ts": {
       "feature": "pr-monitor",
       "sub": null,
       "kind": "module",
-      "target": "src/features/pr-monitor/adapters/server/pr-monitor-host.inputs.ts"
+      "target": "src/features/pr-monitor/adapters/server/monitor/pr-monitor-host.inputs.ts"
     },
     "src/features/pr-monitor/adapters/server/pr-monitor-host.ts": {
       "feature": "pr-monitor",
@@ -6789,13 +6789,13 @@
       "feature": "pr-monitor",
       "sub": null,
       "kind": "module",
-      "target": "src/features/pr-monitor/adapters/server/pr-monitor-reader.root.ts"
+      "target": "src/features/pr-monitor/adapters/server/monitor/pr-monitor-reader.root.ts"
     },
     "src/features/pr-monitor/adapters/server/root.ts": {
       "feature": "pr-monitor",
       "sub": null,
       "kind": "module",
-      "target": "src/features/pr-monitor/adapters/server/root.ts"
+      "target": "src/features/pr-monitor/adapters/server/monitor/root.ts"
     },
     "src/features/pr-monitor/domain/limits.ts": {
       "feature": "pr-monitor",
@@ -6807,13 +6807,19 @@
       "feature": "pr-monitor",
       "sub": null,
       "kind": "module",
-      "target": "src/features/pr-monitor/interface/components/pr-monitor-retry.tsx"
+      "target": "src/features/pr-monitor/interface/components/monitor/pr-monitor-retry.tsx"
     },
     "src/features/pr-monitor/interface/components/pr-monitor-section.tsx": {
       "feature": "pr-monitor",
       "sub": null,
       "kind": "module",
       "target": "src/features/pr-monitor/interface/components/pr-monitor-section.tsx"
+    },
+    "src/features/pr-monitor/interface/components/monitor/pr-monitor-instance-view.tsx": {
+      "feature": "pr-monitor",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/pr-monitor/interface/components/monitor/pr-monitor-instance-view.tsx"
     },
     "src/features/pr-monitor/interface/components/pr-monitor-view.tsx": {
       "feature": "pr-monitor",

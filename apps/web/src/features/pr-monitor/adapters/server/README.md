@@ -112,8 +112,8 @@ including schema, grants and the controlled writer drain. The additive migration
 existing delivery table and does not authorize replay of retained receipts.
 
 The existing Foundation source-dependency gate governs the complete new API
-feature, Web server feature, Web client feature, and the reused private query
-scope helper. This includes authorization, provider transport, HTTP parsing and
+feature, the Web server policy in `monitor/`, the Web client policy and the
+reused private query scope helper. This includes authorization, provider transport, HTTP parsing and
 SSE policy in `http-handlers.ts`; runtime and test dependencies are
 distinct. Get Modular stays in the outer feature composition.
 
@@ -123,7 +123,10 @@ existing session, Prisma, repository and Octokit callbacks into typed feature
 ports. Thin Next route exports and the dashboard wrapper perform this framework
 wiring outside the source-dependency profile; canonical Web native TypeScript 7,
 host architecture/lint, host integration tests and real Next browser tests cover
-them. No authorization or provider policy is placed in those wiring files. The
-host database integration test sits next to that wiring and consumes its real
-repository callback. Existing architecture gates and baseline ownership remain
+them. No authorization or provider policy is placed in those wiring files. The Web host adapter, curated surfaces, dashboard section and private-cache
+binding stay in the strict Feature Slices graph rather than pulling the entire
+existing Web application into the bounded Foundation v1 directory scope.
+The host database and real Octokit tests sit next to the host wiring; the view
+regression still exercises the real private-cache binding. The underlying
+monitor policy and disposable database fixture remain under Foundation. Existing architecture gates and baseline ownership remain
 intact; this profile does not claim all-workspace boundary conformance.

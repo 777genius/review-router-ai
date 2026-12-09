@@ -18,9 +18,9 @@ import type {
 } from "../../packages/features/github-installations/src/index.ts";
 import { registerGitHubWebhookRoutes } from "../../packages/features/github-installations/src/interface/http/register-github-webhook-routes.ts";
 import { createPrMonitorVerifiedEvents } from "../../apps/api/src/features/pr-monitor/adapters/verified-events.ts";
-import { createPrMonitorEventStream } from "../../apps/web/src/features/pr-monitor/adapters/server/event-stream.ts";
-import { PrMonitorAccessError } from "../../apps/web/src/features/pr-monitor/adapters/server/errors.ts";
-import { createPrMonitorReader } from "../../apps/web/src/features/pr-monitor/adapters/server/pr-monitor-reader.root.ts";
+import { createPrMonitorEventStream } from "../../apps/web/src/features/pr-monitor/adapters/server/monitor/event-stream.ts";
+import { PrMonitorAccessError } from "../../apps/web/src/features/pr-monitor/adapters/server/monitor/errors.ts";
+import { createPrMonitorReader } from "../../apps/web/src/features/pr-monitor/adapters/server/monitor/pr-monitor-reader.root.ts";
 import type { PrMonitorViewProps } from "../../apps/web/src/features/pr-monitor/ui.ts";
 import { createGitHubFixture } from "./github-fixture.ts";
 import { observeMonitor } from "./browser-observation.ts";

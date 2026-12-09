@@ -1,4 +1,4 @@
-import { prMonitorPullRequestNumberMax } from "../../domain/limits";
+import { prMonitorPullRequestNumberMax } from "../../../domain/limits";
 
 export class PrMonitorAccessError extends Error {
   constructor(readonly status: 400 | 401 | 403) {

@@ -2,8 +2,8 @@ import { generateKeyPairSync } from "node:crypto";
 import { setImmediate } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createGitHubAppInstallationOctokit } from "../../../workspace-access/server";
-import type { PrMonitorScope } from "./access";
-import { createInstallationTransport } from "./installation-transport";
+import type { PrMonitorScope } from "./monitor/access";
+import { createInstallationTransport } from "./monitor/installation-transport";
 
 const privateKey = generateKeyPairSync("rsa", { modulusLength: 2048 })
   .privateKey.export({ type: "pkcs8", format: "pem" })

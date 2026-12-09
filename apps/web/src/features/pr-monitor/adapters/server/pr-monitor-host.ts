@@ -4,8 +4,8 @@ import {
 } from "../../../workspace-access/server";
 import { loadDashboardRepository } from "../../../repository/server";
 import { getPrisma } from "../../../../platform/database/prisma";
-import type { PrMonitorHost } from "./host";
-import { PrMonitorAccessError } from "./errors";
+import type { PrMonitorHost } from "./monitor/host";
+import { PrMonitorAccessError } from "./monitor/errors";
 
 /** Existing framework callbacks only; feature policy remains inside pr-monitor. */
 export const prMonitorHost = {

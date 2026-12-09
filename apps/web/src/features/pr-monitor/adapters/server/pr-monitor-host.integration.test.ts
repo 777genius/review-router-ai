@@ -8,7 +8,7 @@ import {
   vi,
 } from "vitest";
 import { PrismaWebhookDeliveryRepository } from "@reviewrouter/features-github-installations";
-import { createPrMonitorDatabase } from "./pr-monitor.test-database";
+import { createPrMonitorDatabase } from "./monitor/pr-monitor.test-database.ts";
 
 const identity = vi.hoisted(() => ({
   actor: vi.fn(),
@@ -19,18 +19,20 @@ vi.mock("../../../workspace-access/server", () => ({
   getDashboardSignedInActor: identity.actor,
   createGitHubAppInstallationOctokit: identity.octokit,
 }));
-vi.mock("../../../../platform/database/prisma", () => ({ getPrisma: identity.prisma }));
+vi.mock("../../../../platform/database/prisma", () => ({
+  getPrisma: identity.prisma,
+}));
 import {
   authorizePrMonitorRepository,
   authorizePrMonitorWorkspace,
   revalidatePrMonitorScope,
-} from "./access";
+} from "./monitor/access";
 import { prMonitorHost } from "./pr-monitor-host";
-import { readPrMonitorRevision } from "./event-cursor";
+import { readPrMonitorRevision } from "./monitor/event-cursor";
 import {
   loadPrMonitorBootstrap,
   loadPrMonitorSnapshot,
-} from "./root";
+} from "./monitor/root";
 
 const actor = {
   userId: "actor_a",
