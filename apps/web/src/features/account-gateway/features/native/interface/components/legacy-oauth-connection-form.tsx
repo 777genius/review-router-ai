@@ -294,19 +294,18 @@ export function OAuthForm({
       }}
     >
       <AccountMenuItem>
-        <Dialog.Trigger
-          render={
-            <Button
-              variant="ghost"
-              size="sm"
-              className={accountMenuItemClass}
-              disabled={disabled}
-              title={disabled ? disabledReason : undefined}
-            />
-          }
+        <Button
+          variant="ghost"
+          size="sm"
+          className={accountMenuItemClass}
+          disabled={disabled}
+          title={disabled ? disabledReason : undefined}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => setOpen(true)}
         >
           {account ? reconnectText : connectText}
-        </Dialog.Trigger>
+        </Button>
       </AccountMenuItem>
       <Dialog.Portal>
         <Dialog.Backdrop />

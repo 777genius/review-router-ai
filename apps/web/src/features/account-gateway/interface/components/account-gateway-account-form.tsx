@@ -119,6 +119,27 @@ export function AccountForm({
         ? accountsCopy.reconnectKey
         : accountsCopy.connectKey;
   const credentialForm = useRef<HTMLFormElement>(null);
+  const handleOpenChange = (next: boolean) => {
+    if (!next) {
+      const credential =
+        credentialForm.current?.querySelector<HTMLInputElement>(
+          'input[name="credential"]',
+        );
+      if (credential) credential.value = "";
+    }
+    if (next && mode !== "connect") setLabelValue(account?.label ?? "");
+    if (next && mode === "connect") {
+      const profile = profiles[0];
+      setSelectedId(profile?.id ?? "");
+      setKeyStorage("reviewrouter");
+      setBaseURL(profile?.dedicatedBaseURL ?? "");
+      setManualURL(false);
+      setAutomaticLabel(true);
+      setLabelValue(suggestion(profile));
+    }
+    setOpen(next);
+  };
+
   const fields = (
     <form
       ref={credentialForm}
@@ -355,43 +376,20 @@ export function AccountForm({
   );
   if (inline) return fields;
   return (
-    <Dialog.Root
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) {
-          const credential =
-            credentialForm.current?.querySelector<HTMLInputElement>(
-              'input[name="credential"]',
-            );
-          if (credential) credential.value = "";
-        }
-        if (next && mode !== "connect") setLabelValue(account?.label ?? "");
-        if (next && mode === "connect") {
-          const profile = profiles[0];
-          setSelectedId(profile?.id ?? "");
-          setKeyStorage("reviewrouter");
-          setBaseURL(profile?.dedicatedBaseURL ?? "");
-          setManualURL(false);
-          setAutomaticLabel(true);
-          setLabelValue(suggestion(profile));
-        }
-        setOpen(next);
-      }}
-    >
+    <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <AccountMenuItem>
-        <Dialog.Trigger
-          render={
-            <Button
-              variant="ghost"
-              size="sm"
-              className={accountMenuItemClass}
-              disabled={disabled}
-              title={disabled ? disabledReason : undefined}
-            />
-          }
+        <Button
+          variant="ghost"
+          size="sm"
+          className={accountMenuItemClass}
+          disabled={disabled}
+          title={disabled ? disabledReason : undefined}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => handleOpenChange(true)}
         >
           {title}
-        </Dialog.Trigger>
+        </Button>
       </AccountMenuItem>
       <Dialog.Portal>
         <Dialog.Backdrop />

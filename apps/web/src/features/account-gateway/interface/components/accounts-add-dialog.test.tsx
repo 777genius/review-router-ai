@@ -7,12 +7,14 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { Button, Dialog, SelectField } from "@reviewrouter/ui";
 import { AccountsAddDialog } from "./accounts-add-dialog";
 import {
   AccountActionsMenu,
   AccountMenuItem,
+  useAccountMenuReturnFocus,
 } from "../../features/lifecycle/ui";
 import { CredentialImportFields } from "../../features/native/ui";
 
@@ -53,35 +55,47 @@ test("clears credential import errors when a retained dialog is closed and reope
   ).toBe("");
 });
 
+function ConnectDialog() {
+  const [open, setOpen] = useState(false);
+  const menuReturnFocus = useAccountMenuReturnFocus();
+  return (
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <AccountMenuItem>
+        <Button
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => setOpen(true)}
+        >
+          Connect with API key
+        </Button>
+      </AccountMenuItem>
+      <Dialog.Portal>
+        <Dialog.Backdrop />
+        <Dialog.Popup finalFocus={menuReturnFocus}>
+          <Dialog.Title>Connect with API key</Dialog.Title>
+          <SelectField
+            name="profile"
+            label="Provider profile"
+            defaultValue="mimo"
+            options={[
+              { value: "mimo", label: "MiMo" },
+              { value: "openrouter", label: "OpenRouter" },
+            ]}
+          />
+          <Dialog.Close render={<Button />}>Cancel</Dialog.Close>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
 function Connect() {
   return (
     <AccountActionsMenu
       label="Connect account"
       triggerContent="Connect account"
     >
-      <Dialog.Root>
-        <AccountMenuItem>
-          <Dialog.Trigger render={<Button />}>
-            Connect with API key
-          </Dialog.Trigger>
-        </AccountMenuItem>
-        <Dialog.Portal>
-          <Dialog.Backdrop />
-          <Dialog.Popup>
-            <Dialog.Title>Connect with API key</Dialog.Title>
-            <SelectField
-              name="profile"
-              label="Provider profile"
-              defaultValue="mimo"
-              options={[
-                { value: "mimo", label: "MiMo" },
-                { value: "openrouter", label: "OpenRouter" },
-              ]}
-            />
-            <Dialog.Close render={<Button />}>Cancel</Dialog.Close>
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <ConnectDialog />
     </AccountActionsMenu>
   );
 }
@@ -122,6 +136,28 @@ test("uses one Add dialog and preserves provider fields when closed and reopened
       name: "Provider",
     }).textContent,
   ).toContain("MiMo");
+});
+
+test("opens an account action dialog from a menu item and closes the menu", async () => {
+  render(<Connect />);
+  fireEvent.keyDown(screen.getByRole("button", { name: "Connect account" }), {
+    key: "ArrowDown",
+  });
+  const menu = await screen.findByRole("menu");
+  fireEvent.click(
+    within(menu).getByRole("menuitem", { name: "Connect with API key" }),
+  );
+  expect(
+    await screen.findByRole("dialog", { name: "Connect with API key" }),
+  ).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Connect account" }),
+    ),
+  );
 });
 
 test("keeps standalone account actions portaled outside their trigger container", async () => {

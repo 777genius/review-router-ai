@@ -14,6 +14,7 @@ import type {
 import {
   AccountMenuItem,
   accountMenuItemClass,
+  useAccountMenuReturnFocus,
 } from "../../features/lifecycle/ui";
 import {
   CredentialImportFields,
@@ -206,6 +207,7 @@ export function KeyUpdateContinuation({
   method?: CredentialImportMethod | undefined;
 }) {
   const [open, setOpen] = useState(false);
+  const menuReturnFocus = useAccountMenuReturnFocus();
   const entered = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const [loading, setLoading] = useState(false);
@@ -224,21 +226,20 @@ export function KeyUpdateContinuation({
       }}
     >
       <AccountMenuItem>
-        <Dialog.Trigger
-          render={
-            <Button
-              variant="ghost"
-              size="sm"
-              className={accountMenuItemClass}
-            />
-          }
+        <Button
+          variant="ghost"
+          size="sm"
+          className={accountMenuItemClass}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => setOpen(true)}
         >
           {method ? "Continue account import" : "Continue key update"}
-        </Dialog.Trigger>
+        </Button>
       </AccountMenuItem>
       <Dialog.Portal>
         <Dialog.Backdrop />
-        <Dialog.Popup>
+        <Dialog.Popup finalFocus={menuReturnFocus}>
           <Dialog.Title>
             {method ? "Continue account import" : "Continue key update"}
           </Dialog.Title>
@@ -341,6 +342,7 @@ export function OAuthCompletionForm({
   managementScope: ManagementScope;
 }) {
   const [open, setOpen] = useState(false);
+  const menuReturnFocus = useAccountMenuReturnFocus();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const submitting = useRef(false);
@@ -432,29 +434,28 @@ export function OAuthCompletionForm({
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <AccountMenuItem>
-        <Dialog.Trigger
-          render={
-            <Button
-              variant="ghost"
-              size="sm"
-              className={accountMenuItemClass}
-              disabled={busy || spent}
-              title={
-                busy
-                  ? "Submitting the authorization result — please wait."
-                  : spent
-                    ? "Authorization is already complete."
-                    : undefined
-              }
-            />
+        <Button
+          variant="ghost"
+          size="sm"
+          className={accountMenuItemClass}
+          disabled={busy || spent}
+          title={
+            busy
+              ? "Submitting the authorization result — please wait."
+              : spent
+                ? "Authorization is already complete."
+                : undefined
           }
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => setOpen(true)}
         >
           Resume authorization
-        </Dialog.Trigger>
+        </Button>
       </AccountMenuItem>
       <Dialog.Portal>
         <Dialog.Backdrop />
-        <Dialog.Popup>
+        <Dialog.Popup finalFocus={menuReturnFocus}>
           <Dialog.Title>Complete authorization</Dialog.Title>
           <Dialog.Description>
             {!provider
