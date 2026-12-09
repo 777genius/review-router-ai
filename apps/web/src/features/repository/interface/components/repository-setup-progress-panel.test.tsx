@@ -92,6 +92,38 @@ describe("RepositorySetupProgressPanel", () => {
     expect(router.refresh).toHaveBeenCalledTimes(2);
   });
 
+  it("refreshes the latest router once after the final provider dialog closes", async () => {
+    const firstRouter = { refresh: vi.fn() };
+    const latestRouter = { refresh: vi.fn() };
+    providerSetupDialogOpened();
+    providerSetupDialogOpened();
+    refreshAfterSetupEvent(firstRouter);
+    refreshAfterSetupEvent(latestRouter);
+
+    providerSetupDialogClosed();
+    expect(firstRouter.refresh).not.toHaveBeenCalled();
+    expect(latestRouter.refresh).not.toHaveBeenCalled();
+
+    providerSetupDialogClosed();
+    expect(firstRouter.refresh).not.toHaveBeenCalled();
+    expect(latestRouter.refresh).toHaveBeenCalledTimes(1);
+    await act(async () => {});
+    expect(latestRouter.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("flushes a deferred refresh after the current refresh microtask", async () => {
+    const pendingRouter = { refresh: vi.fn() };
+    refreshAfterSetupEvent(router);
+    providerSetupDialogOpened();
+    refreshAfterSetupEvent(pendingRouter);
+    providerSetupDialogClosed();
+
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(pendingRouter.refresh).not.toHaveBeenCalled();
+    await act(async () => {});
+    expect(pendingRouter.refresh).toHaveBeenCalledTimes(1);
+  });
+
   it("verifies a merged Gateway setup on the merge step with one button", () => {
     render(
       <RepositorySetupProgressPanel

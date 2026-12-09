@@ -74,7 +74,7 @@ export function providerSetupDialogClosed(): void {
  */
 export function refreshAfterSetupEvent(router: { refresh(): void }): void {
   if (openProviderSetupDialogCount > 0) {
-    pendingRefreshRouter ??= router;
+    pendingRefreshRouter = router;
     return;
   }
   refreshSetupOnce(router);
