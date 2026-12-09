@@ -41,6 +41,10 @@ import type {
   GatewayAgentProfileOption,
 } from "../../../account-gateway/public";
 import { dashboardPath } from "../../../dashboard-navigation/public";
+import {
+  providerSetupDialogClosed,
+  providerSetupDialogOpened,
+} from "../../../repository/public";
 import type { ProviderSetupAssignmentResult } from "../../application/provider-setup-action-results";
 import {
   useProviderSetupCompletion,
@@ -84,6 +88,9 @@ export type ProviderSetupDialogProps = Readonly<{
   agentProfileOptions: readonly GatewayAgentProfileOption[];
   /** Called once the dialog closes after it saved something. */
   onSaved?: () => void;
+  /** Reports the mounted dialog lifecycle to its compact provider row. */
+  onOpenChange?: (open: boolean) => void;
+  finalFocus?: React.ComponentProps<typeof DialogPopup>["finalFocus"];
   /** Validated navigation hints; never an authorization source. */
   initialIntent?: ApiKeySetupIntent | undefined;
   initiallyOpen?: boolean;
@@ -101,12 +108,18 @@ export function ProviderSetupDialog(
   useEffect(() => {
     if (props.initiallyOpen) consumeApiKeySetupIntent();
   }, [props.initiallyOpen]);
+  useEffect(() => {
+    if (!open) return;
+    providerSetupDialogOpened();
+    return () => providerSetupDialogClosed();
+  }, [open]);
   const [locked, setLocked] = useState(false);
   // The target the dialog opened with: a selection the page clears after a
   // save must not retarget the dialog or the results it still shows.
   const [openedTarget, setOpenedTarget] = useState(props.target);
   const saved = useRef(false);
   const close = () => {
+    props.onOpenChange?.(false);
     setOpen(false);
     if (saved.current) {
       saved.current = false;
@@ -120,6 +133,7 @@ export function ProviderSetupDialog(
         if (next) {
           setOpenedTarget(props.target);
           saved.current = false;
+          props.onOpenChange?.(true);
           setOpen(true);
           return;
         }
@@ -143,7 +157,10 @@ export function ProviderSetupDialog(
       </DialogTrigger>
       <DialogPortal>
         <DialogBackdrop />
-        <DialogPopup className="w-[min(96vw,64rem)] p-0 [overflow-wrap:anywhere] [&_pre]:[overflow-wrap:anywhere]">
+        <DialogPopup
+          className="w-[min(96vw,64rem)] p-0 [overflow-wrap:anywhere] [&_pre]:[overflow-wrap:anywhere]"
+          finalFocus={props.finalFocus}
+        >
           <DialogCloseButton label="Close provider setup" disabled={locked} />
           {open ? (
             <ProviderSetupDialogBody
@@ -343,7 +360,9 @@ function ProviderSetupDialogBody({
               credentialStep={credentialStep}
               authMode={effective!.authMode}
               view={view.data}
-              onInstalled={() => void completion.complete()}
+              onInstalled={() =>
+                void completion.complete({ refreshDashboard: false })
+              }
               onBusyChange={handleCredentialBusy}
             />
             <div className="border-t border-cyan-200/10 pt-4">
@@ -481,9 +500,20 @@ function ProviderSetupDialogBody({
                   onConnectingChange={handleConnecting}
                   initialIntent={initialIntent}
                   onSaved={async (outcome) => {
+                    const credentialStep =
+                      outcome.kind === "repository" && outcome.provider
+                        ? credentialStepOf(outcome.provider)
+                        : null;
+                    // Refreshing the server-rendered parent while this dialog
+                    // advances can remount its ProviderLine and discard the
+                    // credential step. Credential completion invalidates the
+                    // dialog's reads; explicit back navigation refreshes
+                    // the server-rendered repository.
                     await completion.complete({
                       refreshDashboard:
-                        outcome.kind !== "workspace" || outcome.madeDefault,
+                        outcome.kind === "workspace"
+                          ? outcome.madeDefault
+                          : credentialStep === null,
                     });
                     onSaved?.();
                     if (outcome.kind === "workspace") {
@@ -499,7 +529,7 @@ function ProviderSetupDialogBody({
                     }
                     if (outcome.kind === "repository" && outcome.provider) {
                       setSaved(outcome.provider);
-                      if (credentialStepOf(outcome.provider)) {
+                      if (credentialStep) {
                         setStep("credentials");
                         return;
                       }

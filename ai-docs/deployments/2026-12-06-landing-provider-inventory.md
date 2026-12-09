@@ -15,8 +15,25 @@ merged on 2026-12-07 as
 `336d9ede98e7d89e6b50439c1c7b6d64eb9b501f`, changing the expected count
 from nine to nineteen.
 [Complete inventory assertion #1070](https://github.com/777genius/review-router-ai/pull/1070)
-retains the stronger explicit 19-label multiset check. Follow that PR for its
-current merge and required-CI results.
+merged on 2026-12-07 at 13:38:43 UTC as
+[`c4bfa39e6c3729b54b08e68b4d5a07acf3bb3a3f`](https://github.com/777genius/review-router-ai/commit/c4bfa39e6c3729b54b08e68b4d5a07acf3bb3a3f).
+It retains the explicit 19-label multiset check and corrects the disposable
+native-retry CI fixture to wait for final PostgreSQL TCP readiness. These test
+and CI changes add no separate application rollout.
+
+[PR CI](https://github.com/777genius/review-router-ai/actions/runs/47805993556)
+for `868499b6fb340547f56026cc8775bccf6d223727` completed SUCCESS on
+2026-12-07 at 13:27:49 UTC. The merge preserves the qualified tree
+`494dcc39e667fdf1947dece7141926ed9f08c093`; that execution remains attributed
+to the PR source. Resulting-main CI and environment verification remain separate.
+
+[Resulting-main CI](https://github.com/777genius/review-router-ai/actions/runs/47832816559)
+on `c4bfa39e6c3729b54b08e68b4d5a07acf3bb3a3f` completed SUCCESS:
+all 15 jobs passed. The [Quality Gates job](https://github.com/777genius/review-router-ai/actions/runs/47832816559/job/146732283112)
+completed on 2026-12-07 at 15:20:55 UTC; the terminal run state was confirmed
+at 15:23:25 UTC. This is a separate execution on the merged tree
+`494dcc39e667fdf1947dece7141926ed9f08c093`. Staging and production
+verification remain pending.
 
 The [isolated Next visual run](https://github.com/777genius/review-router-ai/actions/runs/47713236422)
 completed successfully on 2026-12-07 at 01:00:21 UTC, attempt 1, at test source

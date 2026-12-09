@@ -259,19 +259,22 @@ export function NativeConnectionForm({
       }}
     >
       <AccountMenuItem>
-        <Dialog.Trigger
-          render={
-            <Button
-              variant="ghost"
-              size="sm"
-              className={accountMenuItemClass}
-              disabled={disabled}
-              title={disabledReason}
-            />
-          }
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className={accountMenuItemClass}
+          disabled={disabled}
+          title={disabledReason}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => {
+            setError("");
+            setOpen(true);
+          }}
         >
           Reconnect
-        </Dialog.Trigger>
+        </Button>
       </AccountMenuItem>
       <Dialog.Portal>
         <Dialog.Backdrop />

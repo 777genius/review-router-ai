@@ -57,14 +57,185 @@ Candidates that were open in the inspected main snapshot:
 
 ## Task records and retained checkpoints
 
+Historical task records retain their original source and verification timestamps.
+The current qualification checkpoint is recorded first below; older results are
+not transferred to later source revisions.
+
+[Progress budget clock precision](2026-12-07-progress-budget-clock-precision.md)
+tracks [#1072](https://github.com/777genius/review-router-ai/pull/1072), whose
+separately qualified source was `bc4790450e9caf118542f3b91c32361a3a0eb0e7`,
+based on main `196d56846c9c3c0de176b070f9c55bdfe226a4ea`. The two-parent
+integration retains the original precision-fix source as its second parent;
+the PR's five-file diff is limited to the worker budget implementation, its
+store and production-E2E tests, and the deployment record/registry. The
+[progress budget deployment record](https://github.com/777genius/review-router-ai/blob/2f25b469d747dbdc9d5c74b85421f8bc9677ef6d/ai-docs/deployments/2026-12-07-progress-budget-clock-precision.md)
+is pinned to the commit that contains the record. It links implementation PR
+#1072 and commit `003ce309` separately from any release or deployed version.
+Its rollout section now specifies measurable database, retry-deadline,
+rate-limit and GitHub-write outcomes. The latest test-only follow-up retains
+the post-lock `updatedAt` assertion; the independent upper-half SQL control
+continues to demonstrate the raw `TIMESTAMP(3)` rounding boundary.
+
+The historical [Skills/Catalog run on the prior source](https://github.com/777genius/review-router-ai/actions/runs/47859635479)
+failed two account-model browser assertions. Trace follow-up established that
+the Grok provider row had persisted despite the missing saved-dialog heading;
+for deletion, the Gateway disable request arrived 112 ms after the last
+fixture-stat poll. Neither historical observation is treated as a current
+source result.
+
+Earlier #1072 qualification checkpoint — 2026-12-08 (superseded)
+
+The first exact-head run on `bc4790450e9caf118542f3b91c32361a3a0eb0e7`
+had a mixed initial result: Skills/Catalog, Memory, P115 and Relay passed;
+Unified OCR's first attempt passed 15/16; Identity R0 and several core jobs were
+still queued. The subsequent job-only OCR retry passed 25/25, Identity R0
+completed SUCCESS, and Core CI attempt 2 completed its Source and Certification
+retry successfully. The final Core CI result remains FAILURE solely because
+Static Checks failed on inherited Prettier formatting. The integration qualification requirements are recorded in the checkpoint
+immediately below. This historical paragraph is not a current status summary.
+
+### Integration and deployment handoff checkpoint — 2026-12-09
+
+The inspected main was `ad0e9f51017839ff9f2896d0b97915aa75b42247` after #1082.
+The #1082 adoption record requires reuse of the already-hosted shared Identity
+service, operator readiness readback and supervised individual adoption of the
+small existing user cohort. This remains a pending production cutover, not a
+second Identity deployment; see the [operator checklist](2026-12-04-shared-identity-adoption.md#required-production-cutover-owner-direction-2026-12-08).
+
+The consolidated [#1083 integration](https://github.com/777genius/review-router-ai/pull/1083)
+contains #1080, #1081 and #1084, and incorporates #1072, #1078 and #1079 in the
+same qualification cohort to avoid repeated full CI runs. The original sources,
+review evidence and separately owned deployment records remain attributable:
+
+- **#1072 progress-budget precision:** source `bc4790450e9caf118542f3b91c32361a3a0eb0e7`.
+  The [Self-hosted PostgreSQL E2E](https://github.com/777genius/review-router-ai/actions/runs/48094920684/job/147746723345)
+  passed 21/21, including lower/upper millisecond-boundary controls and the
+  unchanged reset case. OCR passed 25/25; Skills/Catalog, Identity R0, P115,
+  Memory and Relay passed. The Source and Certification retry passed all 70
+  steps. The original Core CI failed Static Checks on inherited formatting,
+  so the successful subchecks are not full qualification of a new source.
+- **#1081 formatting prerequisite:** source `4ffc7df194cfc395a8febc639fe3505f0ce811c1`.
+  Both the CLI recovery-route imports and shared-Identity checklist formatting
+  were integrated byte-for-byte. #1080, #1081 and #1084 were closed as
+  superseded, not independently merged; their fixes are retained in #1083.
+- **#1080/#1083/#1084 browser and dialog recovery:** on source
+  `979b5144581f2c6805673b9c8586148f200d47f0`, Native Accounts
+  ([48326676175](https://github.com/777genius/review-router-ai/actions/runs/48326676175)),
+  Skills/Catalog
+  ([48326676158](https://github.com/777genius/review-router-ai/actions/runs/48326676158)),
+  Unified OCR
+  ([48326676211](https://github.com/777genius/review-router-ai/actions/runs/48326676211)),
+  Memory
+  ([48326676094](https://github.com/777genius/review-router-ai/actions/runs/48326676094))
+  and Statistics
+  ([48326676306](https://github.com/777genius/review-router-ai/actions/runs/48326676306))
+  passed. Identity native and actual-host jobs passed; the remaining public
+  evidence shards were not yet qualified at the checkpoint. Core CI
+  [48326676149](https://github.com/777genius/review-router-ai/actions/runs/48326676149)
+  had Static Checks fail on the two newly changed test files. The integrated
+  candidate reconciles their formatting while retaining the recovery and
+  focus assertions. The prior reconnect failure and bounded read-only
+  loopback recovery remain covered by the owning browser suites.
+- **#1079 Node/Bun execution guidance:** source
+  `b1b746708a32f16a07e61b0b413dabd18541b27b`. Its one-file AGENTS.md change
+  links to the published central process contract and preserves existing
+  runtime and Host ownership. Its
+  [Core CI](https://github.com/777genius/review-router-ai/actions/runs/48141428121)
+  failed inherited Prettier checks, not an executable change in the PR.
+- **#1078 deployment handoff documentation:** source
+  `834ce6a477053baff06b860a38c18b319399e7ba`. Its
+  [Core CI](https://github.com/777genius/review-router-ai/actions/runs/48177515134)
+  passed the substantive execution jobs other than Static Checks; Prettier
+  rejected the inherited formatting and this index. The integrated index
+  reconciles the progress-budget record and preserves the #1082 cutover
+  instructions.
+
+Qualification must cover the exact consolidated source, including Core CI,
+Native Accounts, Skills/Catalog, Unified OCR, Identity R0, Memory, Statistics
+and the affected worker PostgreSQL/relay qualification. Historical results
+above are not transferred to that new source. After the required checks pass,
+merge the consolidated candidate and verify the resulting main source. Record
+actual staging and production versions and acceptance separately; neither
+environment has been verified by this integration.
+
+[Usage SQL qualification #1076](https://github.com/777genius/review-router-ai/pull/1076)
+merged on 2026-12-07 at 19:37:11 UTC as
+[`4ce28a61`](https://github.com/777genius/review-router-ai/commit/4ce28a6103680507b1ff99993a4de136ad809f38).
+It aligns scoped EXPLAIN replay with the report's existing 15,000 ms transaction
+budget. Its resulting-main [core CI](https://github.com/777genius/review-router-ai/actions/runs/47901937743)
+completed SUCCESS at 22:36:22 UTC: all 15 jobs in physical attempt 1.
+The separate [P115 qualification](https://github.com/777genius/review-router-ai/actions/runs/47901937820)
+also completed SUCCESS. These results belong to main `4ce28a61`.
+
+[Usage policy-capture follow-up #1077](https://github.com/777genius/review-router-ai/pull/1077)
+merged on 2026-12-07 at 21:46:42 UTC as
+[`ccefc78f`](https://github.com/777genius/review-router-ai/commit/ccefc78f3553dbc3f375e992c84c1ab31e23ce26).
+It retains the actual reader transaction options and six regression cases,
+reconciling the earlier #1076 change. On PR source
+`b6c40ae09652ae93e64bf6433ef948be8cf036e2`, [core CI](https://github.com/777genius/review-router-ai/actions/runs/47905032097)
+completed SUCCESS at 21:36:58 UTC: 14 successful jobs and one actual main-only
+skip. Quality confirmed all six new helper regressions and all 20 Usage
+PostgreSQL cases. The separately selected [Relay](https://github.com/777genius/review-router-ai/actions/runs/47905032292),
+[P115](https://github.com/777genius/review-router-ai/actions/runs/47905032044) and
+[Statistics](https://github.com/777genius/review-router-ai/actions/runs/47905032084)
+workflows also completed SUCCESS; the optional Relay capacity job was skipped.
+On resulting main `ccefc78f`, [P115 qualification](https://github.com/777genius/review-router-ai/actions/runs/47926717410)
+completed SUCCESS at 22:26:54 UTC. The separate [core CI](https://github.com/777genius/review-router-ai/actions/runs/47926720462)
+completed SUCCESS at 23:38:44 UTC in physical attempt 1, with all 15 jobs
+successful. This completes the recorded main-source CI qualification; it does
+not establish staging or production deployment or environment acceptance.
+Both Usage changes affect test qualification only and require no separate
+application deployment. Staging and production remain pending.
+
+### Resulting-main qualification after #1055 — 2026-12-08
+
+[Web feature slices #1055](https://github.com/777genius/review-router-ai/pull/1055)
+merged on 2026-12-08 at 14:03:47 UTC as
+[`196d5684`](https://github.com/777genius/review-router-ai/commit/196d56846c9c3c0de176b070f9c55bdfe226a4ea).
+The following resulting-main checks have since completed SUCCESS:
+[Provider accounts C1](https://github.com/777genius/review-router-ai/actions/runs/48077048376),
+[Memory authority/delivery and rendered UI](https://github.com/777genius/review-router-ai/actions/runs/48077048425),
+[Account Gateway operator grants](https://github.com/777genius/review-router-ai/actions/runs/48077048876),
+[P115](https://github.com/777genius/review-router-ai/actions/runs/48077048509)
+and [Skills scanner](https://github.com/777genius/review-router-ai/actions/runs/48077048563).
+Memory's PostgreSQL contract and browser job both passed; the UI run passed
+six checkpoints and retained 20 screenshots. Provider C1 passed its Prisma,
+source-boundary and PostgreSQL 17 migration qualification.
+
+[Identity R0](https://github.com/777genius/review-router-ai/actions/runs/48077048616)
+completed SUCCESS on the merged source: native, actual-host and all eight
+public evidence shards passed. Resulting-main [core CI](https://github.com/777genius/review-router-ai/actions/runs/48077048864)
+completed with Static Checks as its only failed substantive job; hosted OCI,
+DB/migration, Quality, Self-hosted E2E, Source/Certification, managed PG17
+lanes, installer locks and Web PostgreSQL contracts passed. Static Checks
+failed at Prettier on the inherited CLI recovery-route import layout; Quality
+Gates failed because Static Checks failed. The isolated correction is #1081.
+This source checkpoint does not establish staging or production deployment;
+both environment gates remain pending.
+
+The earlier [CI on main `3044693a`](https://github.com/777genius/review-router-ai/actions/runs/47856571555)
+failed in attempt 1 during Usage SQL qualification. An externally started
+[attempt 2](https://github.com/777genius/review-router-ai/actions/runs/47856571555/attempts/2)
+completed SUCCESS on 2026-12-07 at 17:48:25 UTC on the same source:
+13 successful physical attempt-1 jobs were retained, with fresh Quality and
+Quality Gates jobs in attempt 2. The original failed attempt remains evidence;
+the retry does not qualify either later helper correction.
+
 [Paired Action 247 rollout](2026-12-07-paired-action-247.md) records the merged
 CI pairing and published public Action. Exact-source paired qualification and
 staging/production rollout remain separate; both environments are pending.
 
 [Landing provider inventory](2026-12-06-landing-provider-inventory.md) tracks the
-merged provider list and its browser-test correction. The record includes the
-isolated Next checks, six reviewed screenshots and the remaining dark-theme logo
-follow-up. Staging and production are pending.
+merged provider list and merged [test/CI follow-up #1070](https://github.com/777genius/review-router-ai/pull/1070)
+(`c4bfa39e`). The record retains the dated isolated Next checks, six reviewed
+screenshots and the remaining dark-theme logo follow-up. Staging and production
+are pending.
+
+[PR Monitor candidate #1036](https://github.com/777genius/review-router-ai/pull/1036)
+remains open. Its [deployment record](https://github.com/777genius/review-router-ai/blob/73d6c826d591e39de47b1f188882a735bf62acfa/ai-docs/deployments/2026-11-28-pr-monitor-realtime.md)
+is available in the PR and is not yet present on `main`. It records the upstream
+prerequisites, migration `000172`, verification and rollback. API/Web rollout
+remains pending.
 
 [Shared review relay capacity qualification](2026-12-03-review-relay-scalability.md)
 tracks merged [PR #1056](https://github.com/777genius/review-router-ai/pull/1056)

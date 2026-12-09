@@ -396,6 +396,7 @@ export function RepositoryTable({
                               <ProviderLine
                                 {...providerDialog}
                                 compact
+                                compactReturnFocusId={setupDisclosureId}
                                 summary={summary}
                                 target={providerTarget}
                               />
