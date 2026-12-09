@@ -2559,22 +2559,22 @@ describe("ProviderSetupDialog", () => {
     // remain mounted until the user finishes or closes that step.
     rendered.rerender(renderLine(inheritedSummary));
     expect(screen.getByRole("dialog")).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: "2. Add secret" }).getAttribute(
-        "aria-current",
-      ),
-    ).toBe("step");
+    const stepAfterRefresh = screen.getByRole("button", {
+      name: "2. Add secret",
+    });
+    expect(stepAfterRefresh.getAttribute("aria-current")).toBe("step");
     expect(screen.getByText("Provider for acme/widget")).toBeTruthy();
 
+    const returnFocus = screen.getByRole("checkbox", {
+      name: "Repository setup",
+    });
     const close = screen.getByRole("button", { name: "Close provider setup" });
     close.focus();
     fireEvent.click(close);
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
       expect(screen.queryByText("Default: Team Claude")).toBeNull();
-      expect(document.activeElement).toBe(
-        screen.getByRole("checkbox", { name: "Repository setup" }),
-      );
+      expect(document.activeElement).toBe(returnFocus);
     });
   });
 

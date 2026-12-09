@@ -63,10 +63,7 @@ test("retries only a read with a transient socket cause", async () => {
   const originalFetch = globalThis.fetch;
   const requested: string[] = [];
   let accessAttempts = 0;
-  globalThis.fetch = (async (
-    input: RequestInfo | URL,
-    init?: RequestInit,
-  ) => {
+  globalThis.fetch = async (input, init) => {
     const path = requestUrl(input).pathname;
     requested.push(path);
     if (path === "/api/health") assert.equal(init?.redirect, "error");
@@ -79,7 +76,7 @@ test("retries only a read with a transient socket cause", async () => {
     return jsonResponse(
       path === "/api/health" ? { status: "ok" } : { status: "invalid" },
     );
-  }) as typeof fetch;
+  };
   try {
     assert.deepEqual(await warmAccountsRoutes("http://127.0.0.1:43127"), [
       "accounts-access-route-warmed",
@@ -150,9 +147,7 @@ test("shares loopback classification between fetch and navigation", () => {
     false,
   );
   assert.equal(
-    isTransientLoopbackDisconnect(
-      new TypeError("fetch failed: ECONNRESET"),
-    ),
+    isTransientLoopbackDisconnect(new TypeError("fetch failed: ECONNRESET")),
     true,
   );
   assert.equal(
@@ -170,9 +165,7 @@ test("shares loopback classification between fetch and navigation", () => {
     false,
   );
   assert.equal(
-    isTransientLoopbackDisconnect(
-      new TypeError("fetch response is not JSON"),
-    ),
+    isTransientLoopbackDisconnect(new TypeError("fetch response is not JSON")),
     false,
   );
 });
@@ -183,15 +176,12 @@ test("recovers read-only navigation after a server restart", async () => {
   process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL = "http://127.0.0.1:43127";
   let navigationAttempts = 0;
   let healthChecks = 0;
-  globalThis.fetch = (async (
-    input: RequestInfo | URL,
-    init?: RequestInit,
-  ) => {
+  globalThis.fetch = async (input, init) => {
     assert.equal(requestUrl(input).pathname, "/api/health");
     assert.equal(init?.redirect, "error");
     healthChecks += 1;
     return jsonResponse({ status: "ok" });
-  }) as typeof fetch;
+  };
   try {
     await navigateWithNextRestartRecovery(async () => {
       navigationAttempts += 1;
@@ -217,16 +207,13 @@ test("rejects browser health after the recovery deadline", async () => {
   let healthChecks = 0;
   process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL = "http://127.0.0.1:43127";
   Date.now = () => now;
-  globalThis.fetch = (async (
-    input: RequestInfo | URL,
-    init?: RequestInit,
-  ) => {
+  globalThis.fetch = async (input, init) => {
     assert.equal(requestUrl(input).pathname, "/api/health");
     assert.equal(init?.redirect, "error");
     healthChecks += 1;
     now += SERVER_RECOVERY_TIMEOUT_MS + 1;
     return jsonResponse({ status: "ok" });
-  }) as typeof fetch;
+  };
   try {
     await assert.rejects(
       navigateWithNextRestartRecovery(async () => {
@@ -292,8 +279,7 @@ test("bounds both warmups and recovery by one deadline", async () => {
     if (path.endsWith("/access")) {
       accessAttempts += 1;
       now += 5_000;
-      if (accessAttempts < 3)
-        throw new TypeError("fetch failed: ECONNRESET");
+      if (accessAttempts < 3) throw new TypeError("fetch failed: ECONNRESET");
       return jsonResponse({ status: "invalid" });
     }
     limitsAttempts += 1;
@@ -320,10 +306,7 @@ test("rejects late health after the per-restart deadline", async () => {
   let now = 1_000;
   let healthAttempts = 0;
   Date.now = () => now;
-  globalThis.fetch = (async (
-    input: RequestInfo | URL,
-    init?: RequestInit,
-  ) => {
+  globalThis.fetch = async (input, init) => {
     if (requestUrl(input).pathname === "/api/health") {
       assert.equal(init?.redirect, "error");
       healthAttempts += 1;
@@ -331,7 +314,7 @@ test("rejects late health after the per-restart deadline", async () => {
       return jsonResponse({ status: "ok" });
     }
     throw new TypeError("fetch failed: ECONNRESET");
-  }) as typeof fetch;
+  };
   try {
     await assert.rejects(
       warmAccountsRoutes("http://127.0.0.1:43127"),
