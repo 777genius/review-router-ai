@@ -20,8 +20,7 @@ const observedRequests = new WeakMap<
   Page,
   { method: string; origin: string; path: string; allowed: boolean }[]
 >();
-export const browserRequestsFor = (page: Page) =>
-  observedRequests.get(page) ?? [];
+export const browserRequestsFor = (page: Page) => observedRequests.get(page) ?? [];
 
 /**
  * Next dev may restart its server worker under memory pressure. Retry only
@@ -43,7 +42,9 @@ export async function navigateWithNextRestartRecovery(
     origin.username ||
     origin.password
   )
-    throw new Error("accounts_reference_e2e_navigation_recovery_requires_loopback");
+    throw new Error(
+      "accounts_reference_e2e_navigation_recovery_requires_loopback",
+    );
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       await navigate();
@@ -109,9 +110,7 @@ export async function installLoopbackOnlyNetworkGuard(
       method: request.method(),
       origin: url.origin,
       path: url.pathname,
-      allowed: ["127.0.0.1", "localhost", "::1", "[::1]"].includes(
-        url.hostname,
-      ),
+      allowed: ["127.0.0.1", "localhost", "::1", "[::1]"].includes(url.hostname),
     });
     if (!["127.0.0.1", "localhost", "::1", "[::1]"].includes(url.hostname)) {
       violations.push(request.url());

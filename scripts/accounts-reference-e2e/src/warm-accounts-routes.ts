@@ -49,7 +49,9 @@ async function warmRoute(
       });
       const result: unknown = await response.json();
       if (Date.now() >= deadline)
-        throw new Error("accounts_reference_e2e_route_warmup_deadline_exceeded");
+        throw new Error(
+          "accounts_reference_e2e_route_warmup_deadline_exceeded",
+        );
       if (
         response.status !== 200 ||
         JSON.stringify(result) !== '{"status":"invalid"}'
@@ -90,19 +92,11 @@ async function waitForNextHealth(origin: URL, deadline: number): Promise<void> {
       (response) => response.ok,
       () => false,
     );
-    if (
-      healthy &&
-      Date.now() < recoveryDeadline &&
-      Date.now() < deadline
-    )
+    if (healthy && Date.now() < recoveryDeadline && Date.now() < deadline)
       return;
     if (Date.now() >= deadline || Date.now() >= recoveryDeadline) break;
     await delay(
-      Math.min(
-        250,
-        deadline - Date.now(),
-        recoveryDeadline - Date.now(),
-      ),
+      Math.min(250, deadline - Date.now(), recoveryDeadline - Date.now()),
     );
   }
   if (Date.now() >= deadline)
@@ -119,6 +113,8 @@ export function isTransientLoopbackDisconnect(error: unknown): boolean {
     depth < 5 && current !== null && current !== undefined;
     depth += 1
   ) {
+    // A nested socket cause may qualify a fetch TypeError, not an application error.
+    if (depth > 0 && !(error instanceof TypeError)) break;
     if (typeof current !== "object") break;
     const candidate = current as {
       readonly cause?: unknown;
@@ -126,9 +122,7 @@ export function isTransientLoopbackDisconnect(error: unknown): boolean {
       readonly message?: unknown;
     };
     const message =
-      typeof candidate.message === "string"
-        ? candidate.message
-        : String(current);
+      typeof candidate.message === "string" ? candidate.message : String(current);
     if (
       candidate.code === "ECONNRESET" ||
       candidate.code === "ECONNREFUSED" ||

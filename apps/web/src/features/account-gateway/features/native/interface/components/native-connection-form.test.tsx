@@ -93,9 +93,7 @@ test("opens the native reconnect dialog from an account actions menu", async () 
     name: "Reconnect Codex",
   });
   expect(dialog.textContent).toContain("Browser Codex refresh_token");
-  expect(
-    dialog.querySelector('input[name="refresh_token"]'),
-  ).not.toBeNull();
+  expect(dialog.querySelector('input[name="refresh_token"]')).not.toBeNull();
   expect(begin).not.toHaveBeenCalled();
 
   fireEvent.click(
