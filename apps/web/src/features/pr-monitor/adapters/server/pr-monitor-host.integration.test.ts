@@ -15,14 +15,11 @@ const identity = vi.hoisted(() => ({
   prisma: vi.fn(),
   octokit: vi.fn(),
 }));
-vi.mock(
-  import("../../../workspace-access/server"),
-  async (importOriginal) => ({
-    ...(await importOriginal()),
-    getDashboardSignedInActor: identity.actor,
-    createGitHubAppInstallationOctokit: identity.octokit,
-  }),
-);
+vi.mock(import("../../../workspace-access/server"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  getDashboardSignedInActor: identity.actor,
+  createGitHubAppInstallationOctokit: identity.octokit,
+}));
 vi.mock(
   import("../../../../platform/database/prisma"),
   async (importOriginal) => ({
