@@ -59,49 +59,47 @@ const profile: AccountProfileView = {
   },
 };
 
-test(
-  "opens the native reconnect dialog from an account actions menu",
-  async () => {
-    const begin = vi.fn().mockResolvedValue(undefined);
-    render(
-      <AccountActionsMenu label="Browser Codex refresh_token">
-        <NativeConnectionForm
-          profile={profile}
-          account={{
-            connectionId: "connection-1",
-            gatewayRevision: 1,
-            mirrorRevision: 1,
-            label: "Browser Codex refresh_token",
-          }}
-          disabled={false}
-          begin={begin}
-        />
-      </AccountActionsMenu>,
-    );
+test("opens the native reconnect dialog from an account actions menu", async () => {
+  const begin = vi.fn().mockResolvedValue(undefined);
+  render(
+    <AccountActionsMenu label="Browser Codex refresh_token">
+      <NativeConnectionForm
+        profile={profile}
+        account={{
+          connectionId: "connection-1",
+          gatewayRevision: 1,
+          mirrorRevision: 1,
+          label: "Browser Codex refresh_token",
+        }}
+        disabled={false}
+        begin={begin}
+      />
+    </AccountActionsMenu>,
+  );
 
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "Actions for Browser Codex refresh_token",
-      }),
-    );
-    const reconnectAction = await screen.findByRole("menuitem", {
-      name: "Reconnect",
-    });
-    expect(reconnectAction.getAttribute("aria-haspopup")).toBe("dialog");
-    fireEvent.click(reconnectAction);
+  fireEvent.keyDown(
+    screen.getByRole("button", {
+      name: "Actions for Browser Codex refresh_token",
+    }),
+    { key: "ArrowDown" },
+  );
+  const reconnectAction = await screen.findByRole("menuitem", {
+    name: "Reconnect",
+  });
+  expect(reconnectAction.getAttribute("aria-haspopup")).toBe("dialog");
+  fireEvent.click(reconnectAction);
 
-    const dialog = await screen.findByRole("dialog", {
-      name: "Reconnect Codex",
-    });
-    expect(dialog.textContent).toContain("Browser Codex refresh_token");
-    expect(
-      dialog.querySelector('input[name="refresh_token"]'),
-    ).not.toBeNull();
-    expect(begin).not.toHaveBeenCalled();
+  const dialog = await screen.findByRole("dialog", {
+    name: "Reconnect Codex",
+  });
+  expect(dialog.textContent).toContain("Browser Codex refresh_token");
+  expect(
+    dialog.querySelector('input[name="refresh_token"]'),
+  ).not.toBeNull();
+  expect(begin).not.toHaveBeenCalled();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Close connection form" }),
-    );
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  },
-);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Close connection form" }),
+  );
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});

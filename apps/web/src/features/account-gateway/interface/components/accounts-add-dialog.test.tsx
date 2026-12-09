@@ -138,28 +138,27 @@ test("uses one Add dialog and preserves provider fields when closed and reopened
   ).toContain("MiMo");
 });
 
-test(
-  "opens an account action dialog from a menu item and closes the menu",
-  async () => {
-    render(<Connect />);
-    fireEvent.click(screen.getByRole("button", { name: "Connect account" }));
-    const menu = await screen.findByRole("menu");
-    fireEvent.click(
-      within(menu).getByRole("menuitem", { name: "Connect with API key" }),
-    );
-    expect(
-      await screen.findByRole("dialog", { name: "Connect with API key" }),
-    ).toBeTruthy();
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+test("opens an account action dialog from a menu item and closes the menu", async () => {
+  render(<Connect />);
+  fireEvent.keyDown(screen.getByRole("button", { name: "Connect account" }), {
+    key: "ArrowDown",
+  });
+  const menu = await screen.findByRole("menu");
+  fireEvent.click(
+    within(menu).getByRole("menuitem", { name: "Connect with API key" }),
+  );
+  expect(
+    await screen.findByRole("dialog", { name: "Connect with API key" }),
+  ).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
 
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    await waitFor(() =>
-      expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: "Connect account" }),
-      ),
-    );
-  },
-);
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Connect account" }),
+    ),
+  );
+});
 
 test("keeps standalone account actions portaled outside their trigger container", async () => {
   const view = render(<Connect />);
