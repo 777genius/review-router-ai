@@ -122,7 +122,9 @@ export function isTransientLoopbackDisconnect(error: unknown): boolean {
       readonly message?: unknown;
     };
     const message =
-      typeof candidate.message === "string" ? candidate.message : String(current);
+      typeof candidate.message === "string"
+        ? candidate.message
+        : String(current);
     if (
       candidate.code === "ECONNRESET" ||
       candidate.code === "ECONNREFUSED" ||

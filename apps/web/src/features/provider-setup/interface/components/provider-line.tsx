@@ -51,12 +51,15 @@ type LineCopy = Readonly<{
 export function ProviderLine({
   summary,
   compact = false,
+  compactReturnFocusId,
   ...dialog
 }: Omit<ProviderSetupDialogProps, "triggerLabel"> &
   Readonly<{
     summary: ProviderLineSummary;
     /** A short inline variant for a table row header. */
     compact?: boolean;
+    /** Stable repository disclosure when the compact trigger disappears. */
+    compactReturnFocusId?: string;
   }>): React.ReactElement | null {
   const copy = providerLineCopy(summary, dialog.target.kind);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -66,18 +69,21 @@ export function ProviderLine({
   );
   // A repository that follows a working workspace default has nothing to
   // report in its row; the provider is shown only when it differs or is broken.
-  if (
+  const hideCompactLine =
     compact &&
     dialog.target.kind === "repository" &&
     summary.source === "workspace" &&
-    !copy.attention &&
-    !dialogOpen
-  )
-    return null;
+    !copy.attention;
+  if (hideCompactLine && !dialogOpen) return null;
   const trigger = (
     <ProviderSetupDialog
       {...dialog}
       onOpenChange={handleDialogOpenChange}
+      finalFocus={
+        hideCompactLine && compactReturnFocusId
+          ? () => document.getElementById(compactReturnFocusId) ?? true
+          : dialog.finalFocus
+      }
       triggerLabel={copy.action}
       triggerVariant={compact ? "ghost" : copy.attention ? "solid" : "outline"}
       triggerSize="sm"

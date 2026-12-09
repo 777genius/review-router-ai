@@ -2478,7 +2478,7 @@ describe("ProviderSetupDialog", () => {
     expect(url.searchParams.get("section")).toBe("repositories");
   });
 
-  it("keeps a compact provider dialog mounted when the repository inherits the workspace default", async () => {
+  it("preserves the dialog and focus when the compact row hides", async () => {
     view = {
       ...view,
       sources: apiSources(),
@@ -2522,7 +2522,17 @@ describe("ProviderSetupDialog", () => {
     };
     const renderLine = (summary: ProviderLineSummary) => (
       <QueryClientProvider client={client}>
-        <ProviderLine {...dialogProps} compact summary={summary} />
+        <input
+          id="repo-setup-repo_1"
+          type="checkbox"
+          aria-label="Repository setup"
+        />
+        <ProviderLine
+          {...dialogProps}
+          compact
+          compactReturnFocusId="repo-setup-repo_1"
+          summary={summary}
+        />
       </QueryClientProvider>
     );
     const rendered = render(renderLine(ownSummary));
@@ -2555,6 +2565,17 @@ describe("ProviderSetupDialog", () => {
       ),
     ).toBe("step");
     expect(screen.getByText("Provider for acme/widget")).toBeTruthy();
+
+    const close = screen.getByRole("button", { name: "Close provider setup" });
+    close.focus();
+    fireEvent.click(close);
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.queryByText("Default: Team Claude")).toBeNull();
+      expect(document.activeElement).toBe(
+        screen.getByRole("checkbox", { name: "Repository setup" }),
+      );
+    });
   });
 
   it("keeps focus on the credential step when opening autofocus is still queued", async () => {

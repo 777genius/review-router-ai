@@ -90,6 +90,7 @@ export type ProviderSetupDialogProps = Readonly<{
   onSaved?: () => void;
   /** Reports the mounted dialog lifecycle to its compact provider row. */
   onOpenChange?: (open: boolean) => void;
+  finalFocus?: React.ComponentProps<typeof DialogPopup>["finalFocus"];
   /** Validated navigation hints; never an authorization source. */
   initialIntent?: ApiKeySetupIntent | undefined;
   initiallyOpen?: boolean;
@@ -156,7 +157,10 @@ export function ProviderSetupDialog(
       </DialogTrigger>
       <DialogPortal>
         <DialogBackdrop />
-        <DialogPopup className="w-[min(96vw,64rem)] p-0 [overflow-wrap:anywhere] [&_pre]:[overflow-wrap:anywhere]">
+        <DialogPopup
+          className="w-[min(96vw,64rem)] p-0 [overflow-wrap:anywhere] [&_pre]:[overflow-wrap:anywhere]"
+          finalFocus={props.finalFocus}
+        >
           <DialogCloseButton label="Close provider setup" disabled={locked} />
           {open ? (
             <ProviderSetupDialogBody

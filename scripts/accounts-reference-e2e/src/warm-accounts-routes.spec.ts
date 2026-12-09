@@ -20,7 +20,7 @@ function jsonResponse(value: unknown, status = 200): Response {
   });
 }
 
-test("warms both account routes with the exact unauthenticated fixture response", async () => {
+test("warms both routes with the exact unauthenticated response", async () => {
   const originalFetch = globalThis.fetch;
   const requested: string[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL) => {
@@ -59,7 +59,7 @@ test("rejects non-loopback origins before issuing a request", async () => {
   }
 });
 
-test("recovers from a Node fetch TypeError with an explicit socket cause and retries only the read", async () => {
+test("retries only a read with a transient socket cause", async () => {
   const originalFetch = globalThis.fetch;
   const requested: string[] = [];
   let accessAttempts = 0;
@@ -72,7 +72,9 @@ test("recovers from a Node fetch TypeError with an explicit socket cause and ret
     if (path === "/api/health") assert.equal(init?.redirect, "error");
     if (path === "/api/dashboard/accounts/access" && accessAttempts++ === 0)
       throw new TypeError("fetch failed", {
-        cause: Object.assign(new Error("socket closed"), { code: "ECONNRESET" }),
+        cause: Object.assign(new Error("socket closed"), {
+          code: "ECONNRESET",
+        }),
       });
     return jsonResponse(
       path === "/api/health" ? { status: "ok" } : { status: "invalid" },
@@ -94,7 +96,7 @@ test("recovers from a Node fetch TypeError with an explicit socket cause and ret
   }
 });
 
-test("reports the final transient error as the cause after the bounded retries", async () => {
+test("retains the final transient error after bounded retries", async () => {
   const originalFetch = globalThis.fetch;
   let attempts = 0;
   let lastError: TypeError | undefined;
@@ -120,7 +122,7 @@ test("reports the final transient error as the cause after the bounded retries",
   }
 });
 
-test("shares transient loopback classification across fetch and browser navigation", () => {
+test("shares loopback classification between fetch and navigation", () => {
   assert.equal(
     isTransientLoopbackDisconnect(new Error("net::ERR_CONNECTION_CLOSED")),
     true,
@@ -175,7 +177,7 @@ test("shares transient loopback classification across fetch and browser navigati
   );
 });
 
-test("recovers a read-only browser navigation after the loopback server restarts", async () => {
+test("recovers read-only navigation after a server restart", async () => {
   const originalBaseUrl = process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL;
   const originalFetch = globalThis.fetch;
   process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL = "http://127.0.0.1:43127";
@@ -206,7 +208,7 @@ test("recovers a read-only browser navigation after the loopback server restarts
   }
 });
 
-test("does not accept browser health after the per-restart recovery deadline", async () => {
+test("rejects browser health after the recovery deadline", async () => {
   const originalBaseUrl = process.env.ACCOUNTS_REFERENCE_E2E_BASE_URL;
   const originalFetch = globalThis.fetch;
   const originalNow = Date.now;
@@ -272,7 +274,7 @@ test("does not retry a non-transient browser navigation failure", async () => {
   }
 });
 
-test("bounds both route warmups, retries and health polling by one deadline", async () => {
+test("bounds both warmups and recovery by one deadline", async () => {
   const originalFetch = globalThis.fetch;
   const originalNow = Date.now;
   let now = 1_000;
@@ -312,7 +314,7 @@ test("bounds both route warmups, retries and health polling by one deadline", as
   }
 });
 
-test("does not accept a health response after the per-restart recovery deadline", async () => {
+test("rejects late health after the per-restart deadline", async () => {
   const originalFetch = globalThis.fetch;
   const originalNow = Date.now;
   let now = 1_000;
@@ -342,7 +344,7 @@ test("does not accept a health response after the per-restart recovery deadline"
   }
 });
 
-test("does not accept a successful route response after the shared warmup deadline", async () => {
+test("rejects a successful response after the shared deadline", async () => {
   const originalFetch = globalThis.fetch;
   const originalNow = Date.now;
   let now = 1_000;
@@ -398,7 +400,7 @@ test("does not retry non-transient route failures", async () => {
   }
 });
 
-test("does not retry an application error that wraps a socket failure", async () => {
+test("rejects application errors wrapping a socket failure", async () => {
   const originalFetch = globalThis.fetch;
   const socket = Object.assign(new Error("socket closed"), {
     code: "ECONNRESET",
