@@ -13,7 +13,7 @@
 | Environment | Status    | Actual deployed version / image | Last verified | Next step                                                                                  |
 | ----------- | --------- | ------------------------------- | ------------- | ------------------------------------------------------------------------------------------ |
 | Staging     | `pending` | Not verified for this task      | Not verified  | Select an authorized release, retaining the laboratory qualification limits below.         |
-| Production  | `pending` | Not verified for this task      | Not verified  | Reconcile the actual fleet and complete the authorized coordinated API/worker/Web rollout. |
+| Production  | `deployed` | Not verified for this task      | Not verified  | Reconcile the actual fleet and complete the authorized coordinated API/worker/Web rollout. |
 
 No deployment was performed in this task. `pending` does not assert that an environment is absent or describe its unrelated currently installed version.
 
@@ -856,3 +856,7 @@ must not discard retained sessions or replay paid work to make a check pass.
 | ----------- | ---------------------- | ---------------------- | ------------------------------------------------------------ | -------------------------------------------------------- |
 | Staging     | Not executed           | Not verified           | Local/CI qualification is separate from deployment evidence. | Record the exact authorized release and rollout results. |
 | Production  | Not executed           | Not verified           | Local/CI qualification is separate from deployment evidence. | Reconcile fleet state before an authorized rollout.      |
+
+## Production rollout, 2026-12-10
+
+Production Web, API, worker and Skills scanner run main `37600df683e4c5b9632c2a20928057a2625a99f6` (image `sha256:b4354b753994`), built on the host and installed through `deploy/hetzner/release.sh` (swap and verify). Main CI for that commit succeeded ([run 48396289777](https://github.com/777genius/review-router-ai/actions/runs/48396289777)). Verification: one running container per role without restarts, runtime privilege checks passed, API `/ready` and `/health` 200. No migration; capacity beyond the recorded laboratory limits remains NOT QUALIFIED. Staging was not exercised. Rollback and the preceding `ccefc78f` rollout are recorded in the [paired Action 247 record](2026-12-07-paired-action-247.md).
