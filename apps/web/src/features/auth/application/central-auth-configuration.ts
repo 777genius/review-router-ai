@@ -72,8 +72,19 @@ export function centralRequestOriginMatches(
   origin: string,
 ): boolean {
   const expected = new URL(origin);
-  if (!["127.0.0.1", "[::1]", "localhost"].includes(expected.hostname))
-    return request.nextUrl.origin === expected.origin;
+  if (!["127.0.0.1", "[::1]", "localhost"].includes(expected.hostname)) {
+    // The standalone server sees plain HTTP behind the TLS proxy, which sets
+    // the forwarded scheme itself; the public host must match exactly.
+    const forwarded = request.headers
+      .get("x-forwarded-proto")
+      ?.split(",")[0]
+      ?.trim();
+    const protocol = forwarded ?? request.nextUrl.protocol.replace(/:$/u, "");
+    return (
+      request.nextUrl.host === expected.host &&
+      protocol === expected.protocol.replace(/:$/u, "")
+    );
+  }
 
   const host = expected.host;
   expected.hostname = "localhost";

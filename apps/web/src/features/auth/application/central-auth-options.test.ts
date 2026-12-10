@@ -112,5 +112,16 @@ describe("central Identity request origin", () => {
     expect(publicMatch).toBe(true);
     const wrongOrigin = request("https://other.example", publicHost);
     expect(centralRequestOriginMatches(wrongOrigin, publicOrigin)).toBe(false);
+
+    // Behind the TLS proxy the standalone server sees HTTP; the proxy's
+    // forwarded scheme decides, and a plain-HTTP public request is refused.
+    const proxied = new NextRequest("http://reviewrouter.example/api/auth/providers", {
+      headers: { host: publicHost, "x-forwarded-proto": "https" },
+    });
+    expect(centralRequestOriginMatches(proxied, publicOrigin)).toBe(true);
+    const plain = new NextRequest("http://reviewrouter.example/api/auth/providers", {
+      headers: { host: publicHost },
+    });
+    expect(centralRequestOriginMatches(plain, publicOrigin)).toBe(false);
   });
 });
