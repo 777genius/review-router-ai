@@ -1,14 +1,27 @@
 import { createProductionCentralWebAuth } from "./central-production-composition";
 
-/** Select only in an operator-approved deployment revision after R6 qualification. */
-const selected = createProductionCentralWebAuth();
-export const webAuth = selected;
+type CentralWebAuth = ReturnType<typeof createProductionCentralWebAuth>;
+
+/**
+ * The central composition reads the operator's Identity configuration, so it is
+ * constructed on first use at runtime, never while `next build` collects pages.
+ */
+let selected: CentralWebAuth | undefined;
+const current = (): CentralWebAuth => (selected ??= createProductionCentralWebAuth());
+
+export const webAuth: CentralWebAuth = new Proxy({} as CentralWebAuth, {
+  get(_target, property) {
+    const instance = current();
+    const value = Reflect.get(instance, property, instance);
+    return typeof value === "function" ? value.bind(instance) : value;
+  },
+});
 
 let closing: Promise<void> | undefined;
 
 /** Join the process-owned Identity HTTP authority during host shutdown. */
 export function closeCentralWebAuth(): Promise<void> {
-  closing ??= selected.close();
+  closing ??= selected?.close() ?? Promise.resolve();
   return closing;
 }
 
