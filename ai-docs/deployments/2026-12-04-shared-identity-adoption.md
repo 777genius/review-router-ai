@@ -24,7 +24,7 @@
 | Environment | Status    | Actual version / image | Last verified (UTC) | Evidence / next step                                                                    |
 | ----------- | --------- | ---------------------- | ------------------- | --------------------------------------------------------------------------------------- |
 | staging     | `pending` | Not verified           | Not verified        | Qualify published dependencies, reconcile actual state and select the reviewed release. |
-| production  | `deployed` | `4aca4978`, image `f3401a1d86cb`           | `2026-12-10`        | Separate operator rollout after staging and the existing R6 gates.                      |
+| production  | `deployed` | `68d97698`, image `74c432e6f7d3`           | `2026-12-10`        | Separate operator rollout after staging and the existing R6 gates.                      |
 
 No live client, production credential, user adoption or environment
 configuration was performed by this task. The supported
@@ -467,3 +467,7 @@ Done on the production host, all additive to the existing GetTok clients:
 - ReviewRouter: branch `feat/central-identity-selection-20261210` at `4aca4978f3bca5e60e8bfcde5c836770e515c3d0` selects the central Web and worker compositions, builds the Web composition lazily and renders the root layout per request, because the Identity configuration only exists at runtime. Image `sha256:f3401a1d86cb...` was built on the host and installed through the fleet overlay with the Identity environment (web and worker) and an `identity.agentteams.live` extra host. All four roles run the revision without restarts; the sign-in page offers "Continue with GitHub through Identity".
 
 Not done: no existing owner has adopted yet (this needs a real GitHub sign-in in a browser by each owner, then the explicit adoption action); the staging step was skipped by owner decision; the NATS certificate renewal sync; the native authentication modules (`createNativeWebAuth`, the worker native deployment, their R0 custody pins and feature-map entries) are still in the source and must be removed in a follow-up once the first owner has adopted. Rollback of an ever-bound owner to native authority is not allowed.
+
+### Sign-in verification and corrections, 2026-12-10
+
+The first browser check of "Continue with GitHub through Identity" failed with HTTP 400 because the central origin check compared the plain-HTTP request URL seen behind the TLS proxy. Two fixes followed on the same branch: the check now uses the proxy-forwarded `Host` and `X-Forwarded-Proto`, with a test for the proxied case. Production now runs `68d97698240cff430f52ae57f082daeb04cffc62` (image `sha256:74c432e6f7d3`): all four roles run without restarts, `/api/auth/providers` answers 200, and the browser chain ReviewRouter, Keycloak realm `identity` (GitHub broker, client `reviewrouter-prod-bff`) and the GitHub authorization page was observed. No GitHub credentials were entered, so a completed sign-in and an owner adoption are not verified. The review path was re-checked afterwards: [canary run 48635955967](https://github.com/777genius/rr-codex-rotating-e2e/actions/runs/48635955967) succeeded with App-authored comments.
