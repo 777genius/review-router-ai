@@ -148,7 +148,9 @@ export async function exerciseActualWebAdoption(input: {
   assert.deepEqual(input.native.calls, { token: 0, user: 0 });
   const adopted = await inContext(async (context) => {
     const nativePage = await context.newPage();
-    await nativePage.goto(origin + "/auth/signin?callbackUrl=%2Fconnections");
+    await nativePage.goto(
+      origin + "/auth/signin?error=AccountNotLinked&callbackUrl=%2Fconnections",
+    );
     await Promise.all([
       nativePage.waitForURL(
         (url) =>
@@ -158,16 +160,13 @@ export async function exerciseActualWebAdoption(input: {
       ),
       nativePage
         .getByRole("button", {
-          name: "Connect an existing GitHub account",
+          name: "Link my existing ReviewRouter account",
           exact: true,
         })
         .click(),
     ]);
     await nativePage
-      .getByRole("button", {
-        name: "Continue with Identity and connect",
-        exact: true,
-      })
+      .getByRole("button", { name: "Finish linking", exact: true })
       .waitFor();
     const readyUrl = nativePage.url();
     const staleUrl = new URL(readyUrl);
@@ -198,10 +197,7 @@ export async function exerciseActualWebAdoption(input: {
           url.searchParams.get("adoption") === "restart",
       ),
       stalePage
-        .getByRole("button", {
-          name: "Continue with Identity and connect",
-          exact: true,
-        })
+        .getByRole("button", { name: "Finish linking", exact: true })
         .click(),
     ]);
     assert.equal(refused.status(), 401);
@@ -211,11 +207,11 @@ export async function exerciseActualWebAdoption(input: {
     );
     await stalePage
       .getByRole("alert")
-      .filter({ hasText: "Start connecting again" })
+      .filter({ hasText: "linking attempt expired" })
       .waitFor();
     await stalePage
       .getByRole("button", {
-        name: "Connect an existing GitHub account",
+        name: "Link my existing ReviewRouter account",
         exact: true,
       })
       .waitFor();

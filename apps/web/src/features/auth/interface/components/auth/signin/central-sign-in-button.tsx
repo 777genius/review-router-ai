@@ -5,19 +5,21 @@ import { signIn } from "next-auth/react";
 import { Button } from "@reviewrouter/ui";
 import { showActionToast } from "../../../../../dashboard-mutations/ui";
 
+/** Full-width actions: wide labels fit on desktop and wrap evenly on phones. */
+const signInButton =
+  "w-full whitespace-normal text-balance rounded-xl px-4 leading-snug";
+
 export function CentralSignInButton({
   callbackUrl,
   choice,
   adoptionIntent,
-  brokerHint,
-  appearance,
+  variant = "solid",
   children,
 }: {
   readonly callbackUrl: string;
   readonly choice: "existing-bound" | "explicit-new" | "adopt-existing";
   readonly adoptionIntent?: string;
-  readonly brokerHint?: string;
-  readonly appearance?: "google";
+  readonly variant?: "solid" | "outline";
   readonly children: React.ReactNode;
 }): React.ReactElement {
   const [pending, setPending] = useState(false);
@@ -25,21 +27,8 @@ export function CentralSignInButton({
     <Button
       type="button"
       size="lg"
-      variant={
-        choice === "explicit-new" || appearance === "google"
-          ? "outline"
-          : "solid"
-      }
-      className={
-        appearance === "google"
-          ? "w-full gap-[10px] whitespace-normal rounded-2xl border-[#747775] bg-white px-3 text-sm font-medium leading-5 tracking-[0.25px] text-[#1f1f1f] hover:border-[#747775] hover:bg-[#f2f2f2]"
-          : "w-full whitespace-normal rounded-2xl"
-      }
-      style={
-        appearance === "google"
-          ? { fontFamily: "'Roboto', Arial, sans-serif" }
-          : undefined
-      }
+      variant={variant}
+      className={signInButton}
       disabled={pending}
       aria-busy={pending}
       onClick={() => {
@@ -47,7 +36,6 @@ export function CentralSignInButton({
         const authorization = {
           admission: choice,
           ...(adoptionIntent === undefined ? {} : { adoptionIntent }),
-          ...(brokerHint === undefined ? {} : { kc_idp_hint: brokerHint }),
         };
         void signIn("identity", { callbackUrl }, authorization)
           .catch(() => {
@@ -62,5 +50,21 @@ export function CentralSignInButton({
     >
       {pending ? "Opening sign-in..." : children}
     </Button>
+  );
+}
+
+/** Starts the existing GitHub proof that links a ReviewRouter account. */
+export function CentralLinkAccountButton({
+  callbackUrl,
+}: {
+  readonly callbackUrl: string;
+}): React.ReactElement {
+  return (
+    <form action="/api/auth/adoption" method="post">
+      <input type="hidden" name="callbackUrl" value={callbackUrl} />
+      <Button type="submit" size="lg" className={signInButton}>
+        Link my existing ReviewRouter account
+      </Button>
+    </form>
   );
 }

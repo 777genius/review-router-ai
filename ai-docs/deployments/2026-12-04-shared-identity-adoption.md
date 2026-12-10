@@ -21,10 +21,10 @@
 
 ## Environment status
 
-| Environment | Status    | Actual version / image | Last verified (UTC) | Evidence / next step                                                                    |
-| ----------- | --------- | ---------------------- | ------------------- | --------------------------------------------------------------------------------------- |
-| staging     | `pending` | Not verified           | Not verified        | Qualify published dependencies, reconcile actual state and select the reviewed release. |
-| production  | `deployed` | `68d97698`, image `74c432e6f7d3`           | `2026-12-10`        | Separate operator rollout after staging and the existing R6 gates.                      |
+| Environment | Status     | Actual version / image           | Last verified (UTC) | Evidence / next step                                                                    |
+| ----------- | ---------- | -------------------------------- | ------------------- | --------------------------------------------------------------------------------------- |
+| staging     | `pending`  | Not verified                     | Not verified        | Qualify published dependencies, reconcile actual state and select the reviewed release. |
+| production  | `deployed` | `68d97698`, image `74c432e6f7d3` | `2026-12-10`        | Separate operator rollout after staging and the existing R6 gates.                      |
 
 No live client, production credential, user adoption or environment
 configuration was performed by this task. The supported
@@ -471,3 +471,9 @@ Not done: no existing owner has adopted yet (this needs a real GitHub sign-in in
 ### Sign-in verification and corrections, 2026-12-10
 
 The first browser check of "Continue with GitHub through Identity" failed with HTTP 400 because the central origin check compared the plain-HTTP request URL seen behind the TLS proxy. Two fixes followed on the same branch: the check now uses the proxy-forwarded `Host` and `X-Forwarded-Proto`, with a test for the proxied case. Production now runs `68d97698240cff430f52ae57f082daeb04cffc62` (image `sha256:74c432e6f7d3`): all four roles run without restarts, `/api/auth/providers` answers 200, and the browser chain ReviewRouter, Keycloak realm `identity` (GitHub broker, client `reviewrouter-prod-bff`) and the GitHub authorization page was observed. No GitHub credentials were entered, so a completed sign-in and an owner adoption are not verified. The review path was re-checked afterwards: [canary run 48635955967](https://github.com/777genius/rr-codex-rotating-e2e/actions/runs/48635955967) succeeded with App-authored comments.
+
+### Simplified sign-in page, pending (not deployed)
+
+Local commit `feat(auth): simplify the sign-in page` on this branch replaces the central `/auth/signin` page with one "Sign in" action (`admission=existing-bound`, no broker hint; the provider is chosen on Identity). "Link my existing ReviewRouter account" (the existing adoption start, then `adopt-existing`) and "Create a new account" (`explicit-new`) appear only on `/auth/signin?error=AccountNotLinked` and after a failed or expired link (`adoption=unavailable|restart`). Server admission, CSRF and destination checks are unchanged.
+
+**Blocked: do not deploy this page alone.** The central callback currently answers an unbound Identity account (`existing-bound`, `migration-required`) with the JSON `central_auth_unavailable` response instead of returning to the sign-in page, so nothing reaches `error=AccountNotLinked`. Without that server change new users cannot create an account and existing owners cannot start adoption. Ship this page together with a composition change that redirects exactly that failure with HTTP 303 to `/auth/signin?error=AccountNotLinked&callbackUrl=<validated destination>`, without setting a session cookie. The updated R0/actual-host harness selectors (`scripts/identity-r0-e2e`) open that URL directly and have not been executed yet.

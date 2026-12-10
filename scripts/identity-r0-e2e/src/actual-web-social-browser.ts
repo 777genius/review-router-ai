@@ -61,9 +61,12 @@ export async function loginThroughSocialBroker(
   };
   page.on("request", observe);
   try {
+    // A new account is offered only after an unlinked Identity sign-in.
     await page.goto(
       origin +
-        "/auth/signin?callbackUrl=" +
+        "/auth/signin?" +
+        (choice === "explicit-new" ? "error=AccountNotLinked&" : "") +
+        "callbackUrl=" +
         encodeURIComponent(origin + "/connections"),
     );
     const [response] = await Promise.all([
@@ -79,37 +82,23 @@ export async function loginThroughSocialBroker(
         );
       }),
       (async () => {
-        if (choice === "explicit-new") {
-          await Promise.all([
-            page.waitForURL((url) => url.origin === new URL(issuer).origin),
-            page
-              .getByRole("button", {
-                name: "Create a separate ReviewRouter account",
-                exact: true,
-              })
-              .press("Enter"),
-          ]);
-          await page.locator("#social-" + provider).click();
-        } else {
-          await page
+        // The page sends no broker hint; the provider is chosen on Identity.
+        await Promise.all([
+          page.waitForURL((url) => url.origin === new URL(issuer).origin),
+          page
+            .getByRole("main")
             .getByRole("button", {
               name:
-                provider === "github"
-                  ? "Continue with GitHub through Identity"
-                  : provider === "gitlab"
-                    ? "Continue with GitLab.com through Identity"
-                    : "Continue with Google",
+                choice === "explicit-new" ? "Create a new account" : "Sign in",
               exact: true,
             })
-            .press("Enter");
-        }
+            .press("Enter"),
+        ]);
+        await page.locator("#social-" + provider).click();
       })(),
     ]);
     assert.equal(response.status(), 302);
-    assert.equal(
-      authorizationHint,
-      choice === "explicit-new" ? null : provider,
-    );
+    assert.equal(authorizationHint, null);
     await page.waitForURL(origin + "/connections");
     await page
       .getByRole("heading", { name: "Source connections", exact: true })
@@ -169,19 +158,9 @@ export async function exerciseSocialBrokers(input: {
         await page.emulateMedia({ colorScheme: theme });
         await selectTheme(page, theme);
         await page
-          .getByRole("button", {
-            name: "Continue with GitLab.com through Identity",
-            exact: true,
-          })
+          .getByRole("main")
+          .getByRole("button", { name: "Sign in", exact: true })
           .waitFor();
-        await page
-          .getByRole("button", { name: "Continue with Google", exact: true })
-          .locator("img")
-          .evaluate(async (element) => {
-            if (!(element instanceof HTMLImageElement))
-              throw new Error("google_signin_image_missing");
-            await element.decode();
-          });
         assert.equal(
           await page.evaluate(
             () => document.documentElement.scrollWidth > window.innerWidth,

@@ -278,6 +278,9 @@ public Action commit `63e25143`, whose push CI passed.
 Live client acceptance, staging and production remain pending; the selected
 deployment profile is native. Public source sync does not activate
 central authentication or promote stable tags.
+The simplified one-button sign-in page is not deployed and must ship together
+with the unlinked-account redirect described in its
+[record section](2026-12-04-shared-identity-adoption.md#simplified-sign-in-page-pending-not-deployed).
 
 [Workspace and repository review pause](2026-12-03-review-scheduling-pause.md)
 tracks merged [PR #1054](https://github.com/777genius/review-router-ai/pull/1054)

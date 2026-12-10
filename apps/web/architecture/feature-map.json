@@ -425,12 +425,6 @@
       "kind": "module",
       "target": "src/features/auth/interface/components/auth-sign-in-context.tsx"
     },
-    "app/auth/signin/central-adoption.tsx": {
-      "feature": "auth",
-      "sub": null,
-      "kind": "module",
-      "target": "src/features/auth/interface/components/auth/signin/central-adoption.tsx"
-    },
     "app/auth/signin/central-sign-in-button.tsx": {
       "feature": "auth",
       "sub": null,
@@ -1900,6 +1894,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/provider-catalog/application/subscription-profiles.ts"
+    },
+    "src/features/auth/interface/components/auth/signin/central-sign-in-state.ts": {
+      "feature": "auth",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/auth/interface/components/auth/signin/central-sign-in-state.ts"
     },
     "src/features/auth/interface/components/sign-in-page.tsx": {
       "feature": "auth",

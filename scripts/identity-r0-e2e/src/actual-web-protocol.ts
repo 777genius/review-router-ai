@@ -183,15 +183,18 @@ export async function loginThroughUi(
     } else {
       assert.equal(adoptionReadyUrl, undefined);
       signIn.searchParams.set("callbackUrl", origin + "/connections");
+      // The page offers a new account only after an unlinked Identity sign-in.
+      if (choice === "explicit-new")
+        signIn.searchParams.set("error", "AccountNotLinked");
     }
     await page.goto(signIn.href);
-    const button = page.getByRole("button", {
+    const button = page.getByRole("main").getByRole("button", {
       name:
         choice === "adopt-existing"
-          ? "Continue with Identity and connect"
+          ? "Finish linking"
           : choice === "explicit-new"
-            ? "Create a separate ReviewRouter account"
-            : "Continue with Identity",
+            ? "Create a new account"
+            : "Sign in",
       exact: true,
     });
     await Promise.all([

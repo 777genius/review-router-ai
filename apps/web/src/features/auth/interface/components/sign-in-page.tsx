@@ -15,6 +15,7 @@ import { LogoMark } from "../../../site-identity/ui";
 import { SourceProviderLogo } from "../../../provider-catalog/ui";
 import { webAuth } from "../../application/auth-deployment";
 import { CentralSignIn } from "./auth/signin/central-sign-in";
+import { readCentralSignInState } from "./auth/signin/central-sign-in-state";
 
 type SignInPageProps = {
   readonly searchParams?: Promise<
@@ -65,28 +66,22 @@ export async function SignInPage({
   const params = searchParams ? await searchParams : {};
   const callbackUrl = readSafeCallbackUrl(readParam(params.callbackUrl));
   const error = readParam(params.error);
-  const adoptionIntent = readParam(params.adoptionIntent);
-  const adoptionRestart = readParam(params.adoption) === "restart";
   const configuration = webAuth.publicConfiguration();
-  if (configuration.kind === "central")
+  if (configuration.kind === "central") {
+    const adoptionEnabled = configuration.adoption === true;
     return (
       <CentralSignIn
         callbackUrl={callbackUrl}
-        brokerHints={configuration.brokerHints}
-        failed={
-          (error !== null && error !== "") ||
-          readParam(params.adoption) === "unavailable" ||
-          adoptionRestart
-        }
-        adoptionEnabled={configuration.adoption === true}
-        {...(readParam(params.adoption) === "ready" &&
-        adoptionIntent !== null &&
-        /^[0-9a-f]{64}$/u.test(adoptionIntent)
-          ? { adoptionIntent }
-          : {})}
-        adoptionRestart={adoptionRestart}
+        adoptionEnabled={adoptionEnabled}
+        state={readCentralSignInState({
+          error,
+          adoption: readParam(params.adoption),
+          adoptionIntent: readParam(params.adoptionIntent),
+          adoptionEnabled,
+        })}
       />
     );
+  }
   const issue = error
     ? Object.hasOwn(signInIssues, error)
       ? signInIssues[error]

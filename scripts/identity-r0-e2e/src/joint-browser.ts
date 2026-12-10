@@ -171,7 +171,7 @@ async function gettokLogin(
   await page.getByRole("button", { name: "User menu", exact: true }).waitFor();
 }
 
-async function rrSso(page: Page, provider: JointProvider): Promise<void> {
+async function rrSso(page: Page): Promise<void> {
   await page.goto(
     origin +
       "/auth/signin?callbackUrl=" +
@@ -188,16 +188,10 @@ async function rrSso(page: Page, provider: JointProvider): Promise<void> {
   });
   const response = await Promise.all([
     callback,
+    // The shared Identity session completes this sign-in without a provider choice.
     page
-      .getByRole("button", {
-        name:
-          provider === "github"
-            ? "Continue with GitHub through Identity"
-            : provider === "google"
-              ? "Continue with Google"
-              : "Continue with Identity",
-        exact: true,
-      })
+      .getByRole("main")
+      .getByRole("button", { name: "Sign in", exact: true })
       .click(),
   ]).then(([value]) => value);
   assert.equal(response.status(), 302);
@@ -365,11 +359,9 @@ async function run(): Promise<void> {
       authorizationRequests += 1;
       const id = url.searchParams.get("client_id");
       assert.ok(id === clientId || id === "gettok-test-bff");
+      // Only GetTok names the broker; the ReviewRouter page never sends a hint.
       const expectedHint =
-        provider !== "native" &&
-        (id === "gettok-test-bff" || authorizationRequests > 1)
-          ? provider
-          : null;
+        provider !== "native" && id === "gettok-test-bff" ? provider : null;
       assert.equal(url.searchParams.get("kc_idp_hint"), expectedHint);
       assert.equal(
         url.searchParams.getAll("kc_idp_hint").length,
@@ -555,7 +547,7 @@ async function run(): Promise<void> {
     completed.push(jointBrowserCases[3]);
 
     stage = "fresh-final-reviewrouter-sso";
-    await rrSso(rrPage, provider);
+    await rrSso(rrPage);
     const rrCookie = await token(context);
     const rrSession = await session(database, rrCookie);
     assert.equal(rrSession.user_id, firstRr.user_id);
