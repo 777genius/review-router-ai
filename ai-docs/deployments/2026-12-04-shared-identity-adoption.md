@@ -24,7 +24,7 @@
 | Environment | Status    | Actual version / image | Last verified (UTC) | Evidence / next step                                                                    |
 | ----------- | --------- | ---------------------- | ------------------- | --------------------------------------------------------------------------------------- |
 | staging     | `pending` | Not verified           | Not verified        | Qualify published dependencies, reconcile actual state and select the reviewed release. |
-| production  | `pending` | Not verified           | Not verified        | Separate operator rollout after staging and the existing R6 gates.                      |
+| production  | `deployed` | `4aca4978`, image `f3401a1d86cb`           | `2026-12-10`        | Separate operator rollout after staging and the existing R6 gates.                      |
 
 No live client, production credential, user adoption or environment
 configuration was performed by this task. The supported
@@ -454,3 +454,16 @@ status age 60,000 ms; clock uncertainty 1,000 ms; local session ceiling
 300 seconds; native GitHub proof 120 seconds; and maximum live sessions
 10,000. The implementation requires every value explicitly and rejects
 out-of-range or inconsistent values; these recommendations are not defaults.
+
+## Production rollout, 2026-12-10
+
+Owner direction: reuse the already hosted Identity (`https://auth.agentteams.live/realms/identity`, authority `keycloak-primary`, incarnation `identity-prod-20261202-v1`), central-only sign-in with GitHub, and the owner accepted a short sign-in outage because the product has almost no active users.
+
+Done on the production host, all additive to the existing GetTok clients:
+
+- Keycloak realm `identity`: client scope `identity.closure:participate` and four clients `reviewrouter-prod-bff` (human, code + S256), `reviewrouter-prod-web-status`, `reviewrouter-prod-worker-status` (status workloads) and `reviewrouter-prod-terminal`. Created through the existing operator client; secrets are generated into `/etc/platform/projects/review-router/identity-secrets.json` (root, 0600) and never printed.
+- NATS: container `rr-nats` (`nats:2.15.3-alpine`, JetStream file store, TLS with the public `identity.agentteams.live` certificate copied from Caddy, published only on the two docker gateways `172.19.0.1:4222` and `172.24.40.65:4222`). Stream `REVIEWROUTER_LIFECYCLE` (exact subject `identity.lifecycle.v1.reviewrouter`, file, limits, discard new, max age 0) and durable `reviewrouter-worker` (pull, explicit ack, batch 1, 16384 bytes, 2 s expiry). Three users: publisher, consumer and provisioner, with scoped permissions. The certificate is a copy: renewal by Caddy is not yet synchronised to NATS.
+- Identity service: `identity.env` backed up (`identity.env.before-reviewrouter-*`), `IDENTITY_CLIENTS_JSON` extended with the four clients (policy `reviewrouter-ordinary-login`, version 1) and `IDENTITY_LIFECYCLE_RECIPIENTS_JSON` added. The service was recreated with a compose override (`rr-extra-hosts.override.yml`) mapping `identity.agentteams.live` to its gateway. It is healthy and GetTok sign-in and discovery still answer 200.
+- ReviewRouter: branch `feat/central-identity-selection-20261210` at `4aca4978f3bca5e60e8bfcde5c836770e515c3d0` selects the central Web and worker compositions, builds the Web composition lazily and renders the root layout per request, because the Identity configuration only exists at runtime. Image `sha256:f3401a1d86cb...` was built on the host and installed through the fleet overlay with the Identity environment (web and worker) and an `identity.agentteams.live` extra host. All four roles run the revision without restarts; the sign-in page offers "Continue with GitHub through Identity".
+
+Not done: no existing owner has adopted yet (this needs a real GitHub sign-in in a browser by each owner, then the explicit adoption action); the staging step was skipped by owner decision; the NATS certificate renewal sync; the native authentication modules (`createNativeWebAuth`, the worker native deployment, their R0 custody pins and feature-map entries) are still in the source and must be removed in a follow-up once the first owner has adopted. Rollback of an ever-bound owner to native authority is not allowed.
