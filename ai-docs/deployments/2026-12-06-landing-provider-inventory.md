@@ -71,9 +71,9 @@ reporting that the dark-theme logo issue is resolved. The test-only change in
 
 ## Environment status
 
-| Environment | Status    | Actual version | Next step                                                                                                                                                               |
-| ----------- | --------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Staging     | `pending` | Not verified   | Deploy the qualified Web build; verify all 19 labels, wrapping and logos in both themes on desktop and mobile, retaining the dark-theme follow-up above until resolved. |
+| Environment | Status     | Actual version | Next step                                                                                                                                                               |
+| ----------- | ---------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Staging     | `pending`  | Not verified   | Deploy the qualified Web build; verify all 19 labels, wrapping and logos in both themes on desktop and mobile, retaining the dark-theme follow-up above until resolved. |
 | Production  | `deployed` | Not verified   | After the applicable qualification and staging checks, roll out the qualified build and verify the public landing page.                                                 |
 
 ## Rollout, verification and rollback

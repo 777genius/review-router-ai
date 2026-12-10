@@ -10,9 +10,9 @@
 
 ## Environment status
 
-| Environment | Status    | Actual deployed version / image | Last verified | Next step                                                                                  |
-| ----------- | --------- | ------------------------------- | ------------- | ------------------------------------------------------------------------------------------ |
-| Staging     | `pending` | Not verified for this task      | Not verified  | Select an authorized release, retaining the laboratory qualification limits below.         |
+| Environment | Status     | Actual deployed version / image | Last verified | Next step                                                                                  |
+| ----------- | ---------- | ------------------------------- | ------------- | ------------------------------------------------------------------------------------------ |
+| Staging     | `pending`  | Not verified for this task      | Not verified  | Select an authorized release, retaining the laboratory qualification limits below.         |
 | Production  | `deployed` | Not verified for this task      | Not verified  | Reconcile the actual fleet and complete the authorized coordinated API/worker/Web rollout. |
 
 No deployment was performed in this task. `pending` does not assert that an environment is absent or describe its unrelated currently installed version.
