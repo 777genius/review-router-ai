@@ -222,8 +222,9 @@ Quality Gates jobs in attempt 2. The original failed attempt remains evidence;
 the retry does not qualify either later helper correction.
 
 [Paired Action 247 rollout](2026-12-07-paired-action-247.md) records the merged
-CI pairing and published public Action. Exact-source paired qualification and
-staging/production rollout remain separate; both environments are pending.
+CI pairing and published public Action. Production was deployed on 2026-12-10
+(private `ccefc78f`, Action 247 producer registered, `workflow-v1` promoted,
+App-authored E2E passed); staging is pending.
 
 [Landing provider inventory](2026-12-06-landing-provider-inventory.md) tracks the
 merged provider list and merged [test/CI follow-up #1070](https://github.com/777genius/review-router-ai/pull/1070)
