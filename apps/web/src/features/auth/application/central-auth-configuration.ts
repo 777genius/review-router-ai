@@ -81,7 +81,7 @@ export function centralRequestOriginMatches(
       ?.trim();
     const protocol = forwarded ?? request.nextUrl.protocol.replace(/:$/u, "");
     return (
-      request.nextUrl.host === expected.host &&
+      (request.headers.get("host") ?? request.nextUrl.host) === expected.host &&
       protocol === expected.protocol.replace(/:$/u, "")
     );
   }

@@ -110,7 +110,7 @@ describe("central Identity request origin", () => {
     const publicReq = request(publicOrigin, publicHost);
     const publicMatch = centralRequestOriginMatches(publicReq, publicOrigin);
     expect(publicMatch).toBe(true);
-    const wrongOrigin = request("https://other.example", publicHost);
+    const wrongOrigin = request(publicOrigin, "other.example");
     expect(centralRequestOriginMatches(wrongOrigin, publicOrigin)).toBe(false);
 
     // Behind the TLS proxy the standalone server sees HTTP; the proxy's
