@@ -1,7 +1,7 @@
 # Workspace and repository review pause
 
 Status: source implemented and merged; final PR CI and Identity qualification
-passed. Staging and production rollout pending.
+passed. Production deployed 2026-12-10 (see the end of this file); staging pending.
 
 Last updated: `2026-12-06`.
 
@@ -99,3 +99,7 @@ policy rows in place; do not delete queue rows or revoke existing authorizations
   production canary. No provider calls or production mutations were made.
 - Exact-head pull-request CI remains the merge gate; no release or deployment
   is initiated by these qualification results.
+
+## Production rollout, 2026-12-10
+
+Production Web, API, worker and Skills scanner run main `37600df683e4c5b9632c2a20928057a2625a99f6` (image `sha256:b4354b753994`), built on the host and installed through `deploy/hetzner/release.sh` (swap and verify). Main CI for that commit succeeded ([run 48396289777](https://github.com/777genius/review-router-ai/actions/runs/48396289777)). Verification: one running container per role without restarts, runtime privilege checks passed, API `/ready` and `/health` 200. Migration `000173_review_scheduling_pause` was applied in the earlier `ccefc78f` rollout; the pause canary in the environment was not executed. Staging was not exercised. Rollback and the preceding `ccefc78f` rollout are recorded in the [paired Action 247 record](2026-12-07-paired-action-247.md).

@@ -13,7 +13,7 @@
 | Environment | Status    | Actual version / image     | Last verified (UTC) | Evidence / next step                                                         |
 | ----------- | --------- | -------------------------- | ------------------- | ---------------------------------------------------------------------------- |
 | staging     | `pending` | Not verified for this task | Not verified        | Finish source qualification and authorized merge before selecting a release. |
-| production  | `pending` | Not verified for this task | Not verified        | Reconcile the eventual merged source, actual fleet and staging evidence.     |
+| production  | `deployed` | Not verified for this task | Not verified        | Reconcile the eventual merged source, actual fleet and staging evidence.     |
 
 No deployment or runtime qualification was performed by this documentation task.
 `pending` does not prove that code or a migration is absent from an environment.
@@ -82,3 +82,7 @@ state and any schema/configuration prerequisites from the rest of the release.
 | Time (UTC)   | Environment          | Operator   | Actual version / image | Observed result                                            | Next action                                                                                    |
 | ------------ | -------------------- | ---------- | ---------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | Not executed | staging / production | Unassigned | Not verified           | Deployment handoff prepared for an open implementation PR. | Complete the owning source qualification and merge process, then select an authorized release. |
+
+## Production rollout, 2026-12-10
+
+Production Web, API, worker and Skills scanner run main `37600df683e4c5b9632c2a20928057a2625a99f6` (image `sha256:b4354b753994`), built on the host and installed through `deploy/hetzner/release.sh` (swap and verify). Main CI for that commit succeeded ([run 48396289777](https://github.com/777genius/review-router-ai/actions/runs/48396289777)). Verification: one running container per role without restarts, runtime privilege checks passed, API `/ready` and `/health` 200. PR #1055 is merged in this commit; no route, authorization or data regression was observed in the landing/health/review E2E checks, a full UI regression pass was not run. Staging was not exercised. Rollback and the preceding `ccefc78f` rollout are recorded in the [paired Action 247 record](2026-12-07-paired-action-247.md).

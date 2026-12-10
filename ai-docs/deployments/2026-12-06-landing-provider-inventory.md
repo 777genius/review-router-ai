@@ -74,7 +74,7 @@ reporting that the dark-theme logo issue is resolved. The test-only change in
 | Environment | Status    | Actual version | Next step                                                                                                                                                               |
 | ----------- | --------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Staging     | `pending` | Not verified   | Deploy the qualified Web build; verify all 19 labels, wrapping and logos in both themes on desktop and mobile, retaining the dark-theme follow-up above until resolved. |
-| Production  | `pending` | Not verified   | After the applicable qualification and staging checks, roll out the qualified build and verify the public landing page.                                                 |
+| Production  | `deployed` | Not verified   | After the applicable qualification and staging checks, roll out the qualified build and verify the public landing page.                                                 |
 
 ## Rollout, verification and rollback
 
@@ -96,3 +96,7 @@ If the display is incorrect, follow the existing
 [rollback procedure](../operations/07-environments-and-release-management.md#rollback)
 with the previous compatible Web image and cohort. This task needs no reverse
 database migration. Record the actual rollback version and verification outcome.
+
+## Production rollout, 2026-12-10
+
+Production Web, API, worker and Skills scanner run main `37600df683e4c5b9632c2a20928057a2625a99f6` (image `sha256:b4354b753994`), built on the host and installed through `deploy/hetzner/release.sh` (swap and verify). Main CI for that commit succeeded ([run 48396289777](https://github.com/777genius/review-router-ai/actions/runs/48396289777)). Verification: one running container per role without restarts, runtime privilege checks passed, API `/ready` and `/health` 200, public landing page 200 with the provider labels (NVIDIA, GLM, Kimi, MiMo, DeepSeek) rendered. The 19-label and dark-theme visual checks were not repeated here. Staging was not exercised. Rollback and the preceding `ccefc78f` rollout are recorded in the [paired Action 247 record](2026-12-07-paired-action-247.md).
