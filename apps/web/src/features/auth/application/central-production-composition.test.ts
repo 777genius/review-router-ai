@@ -7,8 +7,6 @@ const mocks = vi.hoisted(() => ({
   getPrisma: vi.fn(),
   identityAuthorityClose: vi.fn(),
   sessionStoreArguments: [] as unknown[][],
-  githubOAuthConfiguration: undefined as Record<string, unknown> | undefined,
-  githubOAuthSecret: undefined as string | undefined,
   centralAuthDependencies: undefined as Record<string, unknown> | undefined,
   composition: {
     environment: vi.fn(),
@@ -27,12 +25,6 @@ vi.mock("@reviewrouter/features-auth/central-session", () => ({
 }));
 
 vi.mock("@reviewrouter/features-auth/github-connection", () => ({
-  OpenIdGitHubConnectionOAuth: class {
-    constructor(configuration: Record<string, unknown>, secret: string) {
-      mocks.githubOAuthConfiguration = configuration;
-      mocks.githubOAuthSecret = secret;
-    }
-  },
   PrismaGitHubConnectionStore: class {
     cancelSession = mocks.cancelConsent;
   },
@@ -73,12 +65,7 @@ function stubValidConfiguration(overrides: Record<string, string> = {}): void {
     IDENTITY_WEB_STATUS_CLIENT_SECRET: "status-secret",
     IDENTITY_SESSION_COOKIE: "__Host-reviewrouter-identity",
     IDENTITY_SESSION_MAX_AGE_SECONDS: "300",
-    IDENTITY_ADOPTION_INTENT_MAX_AGE_SECONDS: "300",
-    IDENTITY_ADOPTION_NATIVE_PROOF_MAX_AGE_SECONDS: "120",
-    IDENTITY_GITHUB_BROKER_HINT: "github",
-    GITHUB_APP_SLUG: "reviewrouter",
-    GITHUB_APP_CLIENT_ID: "github-client",
-    GITHUB_APP_CLIENT_SECRET: "github-secret",
+    IDENTITY_GITHUB_BROKER_HINT: "github-app",
     ...overrides,
   };
   for (const [name, value] of Object.entries(values)) vi.stubEnv(name, value);
@@ -149,7 +136,7 @@ describe("production shared Identity Web configuration", () => {
     );
   });
 
-  it("wires production adoption and owned close while restricting TEST peers", async () => {
+  it("wires the GitHub and GitLab brokers and owned close while restricting TEST peers", async () => {
     stubValidConfiguration();
     const testPeers = { brokerHints: { github: "TEST_github" } };
     for (const environment of ["production", "development", undefined]) {
@@ -159,31 +146,24 @@ describe("production shared Identity Web configuration", () => {
       );
     }
     vi.stubEnv("NODE_ENV", "production");
+    createProductionCentralWebAuth();
+    expect(mocks.centralAuthDependencies).toMatchObject({
+      configuration: { brokerHints: { github: "github-app" } },
+    });
+    vi.stubEnv("IDENTITY_GITLAB_BROKER_HINT", "gitlab-com");
     const webAuth = createProductionCentralWebAuth();
 
-    expect(mocks.githubOAuthConfiguration).toEqual({
-      appSlug: "reviewrouter",
-      clientId: "github-client",
-      callbackUrl: "https://reviewrouter.example/api/auth/callback/github",
-    });
-    expect(mocks.githubOAuthSecret).toBe("github-secret");
     expect(mocks.centralAuthDependencies).toMatchObject({
       configuration: {
         origin: "https://reviewrouter.example",
         clientId: "reviewrouter-human",
         sessionCookie: "__Host-reviewrouter-identity",
         sessionMaxAgeSeconds: 300,
-        brokerHints: { github: "github" },
-      },
-      adoption: {
-        configuration: {
-          policy: "dual-session-control",
-          intentMaxAgeSeconds: 300,
-          nativeProofMaxAgeSeconds: 120,
-        },
+        brokerHints: { github: "github-app", gitlab: "gitlab-com" },
       },
     });
-    expect(mocks.sessionStoreArguments).toHaveLength(1);
+    expect(mocks.centralAuthDependencies).not.toHaveProperty("adoption");
+    expect(mocks.sessionStoreArguments).toHaveLength(2);
 
     const dependencies = mocks.centralAuthDependencies as {
       createAuthority: () => unknown;
@@ -199,5 +179,24 @@ describe("production shared Identity Web configuration", () => {
     expect(mocks.centralAuthDependencies).toMatchObject({
       configuration: { brokerHints: testPeers.brokerHints },
     });
+  });
+
+  it("keeps new-account creation closed unless the operator opens it", () => {
+    stubValidConfiguration();
+    createProductionCentralWebAuth();
+    expect(mocks.centralAuthDependencies).toMatchObject({
+      configuration: { accountCreation: "closed" },
+    });
+    vi.stubEnv("IDENTITY_ACCOUNT_CREATION", "automatic");
+    createProductionCentralWebAuth();
+    expect(mocks.centralAuthDependencies).toMatchObject({
+      configuration: { accountCreation: "automatic" },
+    });
+    for (const invalid of ["true", "AUTOMATIC", "open"]) {
+      vi.stubEnv("IDENTITY_ACCOUNT_CREATION", invalid);
+      expect(() => createProductionCentralWebAuth()).toThrow(
+        "central_identity_configuration_invalid",
+      );
+    }
   });
 });

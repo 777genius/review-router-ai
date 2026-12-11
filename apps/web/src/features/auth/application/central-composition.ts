@@ -1,27 +1,29 @@
 import { createHash } from "node:crypto";
 import { getServerSession } from "next-auth";
+import { cookies } from "next/headers";
 import { NextRequest } from "next/server";
 import type {
   CentralLoginChoice,
   CentralSessionAuthorityPort,
+  CentralSessionFailureReason,
   CentralSessionStorePort,
 } from "@reviewrouter/features-auth/central-session";
 import { prepareCentralSessionRuntime } from "@reviewrouter/features-auth/native/central-session-runtime";
-import { readBoundedRequestText } from "../../../platform/http-guards/bounded-request-body";
 import { handleAuthRoute, type AuthRouteContext } from "./auth-route";
 import {
-  centralCallbackUrl,
   centralRequestOriginMatches,
+  centralSignInPage,
   validateCentralWebAuthConfiguration,
+  type CentralSignInError,
   type CentralWebAuthConfiguration,
 } from "./central-auth-configuration";
 import { createCentralAuthOptions } from "./central-auth-options";
 import { CentralSessionRequest } from "./central-session-request";
-import type { CentralSessionAdoption } from "./central-session-request";
 import {
-  CentralAdoptionBrowser,
-  type CentralAdoptionDependencies,
-} from "./central-adoption-browser";
+  centralSilentSignInAllowed,
+  centralSilentSignInCookies,
+  withSetCookies,
+} from "./central-silent-sign-in";
 import { CentralSignInIntents } from "./central-signin-intents";
 import type { WebAuthComposition, WebAuthSession } from "./composition";
 
@@ -35,7 +37,6 @@ export interface CentralWebAuthDependencies {
   readonly createAuthority: () => CentralSessionAuthorityPort;
   readonly store: CentralSessionStorePort;
   readonly cancelConsent: (sessionId: string) => Promise<void>;
-  readonly adoption?: CentralAdoptionDependencies;
 }
 
 function unavailable(status = 503): Response {
@@ -45,31 +46,33 @@ function unavailable(status = 503): Response {
   );
 }
 
-async function restartAdoption(
-  request: NextRequest,
-  origin: string,
-): Promise<Response> {
-  let callbackUrl = origin + "/dashboard";
-  try {
-    const form = new URLSearchParams(
-      await readBoundedRequestText(request, 4_096),
-    );
-    if (form.getAll("callbackUrl").length === 1) {
-      const destination = centralCallbackUrl(
-        form.get("callbackUrl") || "/dashboard",
-        origin,
-      );
-      if (destination.length <= 1_024) callbackUrl = destination;
-    }
-  } catch {
-    // An unreadable destination keeps the ordinary sign-in fallback.
-  }
-  const url = new URL("/auth/signin", origin);
-  url.searchParams.set("adoption", "restart");
-  url.searchParams.set("callbackUrl", callbackUrl);
+function signInError(
+  reason: CentralSessionFailureReason | undefined,
+): CentralSignInError {
+  if (reason === "repair-required") return "AccountUnavailable";
+  // Closed account creation: a valid Identity account without a binding.
+  if (reason === "migration-required") return "AccountNotLinked";
+  if (reason === "expired-admission") return "SignInExpired";
+  return "SignInFailed";
+}
+
+/** The browser arrives at the callback by navigation: answer with a page, never JSON. */
+function callbackFailure(location: string): Response {
+  return new Response(null, {
+    status: 303,
+    headers: {
+      Location: location,
+      "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer",
+    },
+  });
+}
+
+/** NextAuth's client posts sign-in with fetch and then navigates to `url`. */
+function signInFailure(location: string, status: number): Response {
   return Response.json(
-    { url: url.href },
-    { status: 401, headers: { "Cache-Control": "no-store" } },
+    { error: "central_auth_unavailable", url: location },
+    { status, headers: { "Cache-Control": "no-store" } },
   );
 }
 
@@ -104,7 +107,11 @@ async function authorizationUrl(response: Response): Promise<URL | null> {
   }
 }
 
-/** Explicit construction; no environment switch and no central-to-native fallback. */
+/**
+ * Explicit construction for an `identity` deployment; the deployment-wide mode
+ * is selected once in `auth-deployment.ts`. Once selected, a missing or invalid
+ * input fails startup: there is no central-to-native fallback.
+ */
 export function createCentralWebAuth(
   dependencies: CentralWebAuthDependencies,
 ): WebAuthComposition {
@@ -120,7 +127,6 @@ export function createCentralWebAuth(
       JSON.stringify({
         configuration,
         authority: dependencies.authorityConfigurationIdentity,
-        adoption: dependencies.adoption?.configuration,
       }),
     )
     .digest("hex");
@@ -132,21 +138,11 @@ export function createCentralWebAuth(
     configuration.maximumIntents,
     configuration.intentMaxAgeSeconds,
   );
-  const adoption =
-    dependencies.adoption === undefined
-      ? undefined
-      : new CentralAdoptionBrowser(
-          configuration.origin,
-          configuration.secret,
-          configuration.sessionCookie,
-          dependencies.adoption,
-          configuration.maximumIntents,
-        );
-  const ownerFor = (
-    choice: CentralLoginChoice,
-    target: string,
-    adoptionIntent?: CentralSessionAdoption,
-  ) =>
+  const silentCookies = centralSilentSignInCookies(
+    configuration.sessionCookie,
+    configuration.origin,
+  );
+  const ownerFor = (choice: CentralLoginChoice, target: string) =>
     new CentralSessionRequest(
       dependencies.store,
       authority,
@@ -154,7 +150,6 @@ export function createCentralWebAuth(
       target,
       configuration.sessionCookie,
       dependencies.cancelConsent,
-      adoptionIntent,
     );
 
   async function handleRoute(
@@ -164,26 +159,24 @@ export function createCentralWebAuth(
     const { nextauth } = await context.params;
     const callback = nextauth[0] === "callback";
     const signin = nextauth[0] === "signin" && nextauth[1] === "identity";
+    const fail = (
+      status: number,
+      error: CentralSignInError = "SignInFailed",
+      callbackUrl?: string,
+    ): Response => {
+      if (!callback && !signin) return unavailable(status);
+      const page = centralSignInPage(configuration.origin, error, callbackUrl);
+      return callback ? callbackFailure(page) : signInFailure(page, status);
+    };
     if (!centralRequestOriginMatches(request, configuration.origin))
-      return unavailable(400);
-    if (nextauth.length === 1 && nextauth[0] === "adoption")
-      return adoption === undefined
-        ? unavailable(404)
-        : adoption.begin(request);
-    if (
-      nextauth.length === 2 &&
-      nextauth[0] === "callback" &&
-      nextauth[1] === "github" &&
-      adoption !== undefined
-    )
-      return adoption.callback(request);
+      return fail(400);
     if (
       (callback || (nextauth[0] === "signin" && nextauth[1] !== undefined)) &&
-      nextauth[1] !== "identity"
+      (nextauth.length !== 2 || nextauth[1] !== "identity")
     )
-      return unavailable(400);
-    if (callback && request.method !== "GET") return unavailable(400);
-    if (signin && request.method !== "POST") return unavailable(400);
+      return fail(400);
+    if (callback && request.method !== "GET") return fail(400);
+    if (signin && request.method !== "POST") return fail(400);
     const allowed = callback
       ? [
           "code",
@@ -194,70 +187,48 @@ export function createCentralWebAuth(
           "error_description",
           "error_uri",
         ]
-      : ["admission", "adoptionIntent", "kc_idp_hint", "callbackUrl"];
+      : ["kc_idp_hint", "callbackUrl", "prompt"];
     if (signin || callback) {
-      if (request.nextUrl.search.length > 8_192) return unavailable(400);
+      if (request.nextUrl.search.length > 8_192) return fail(400);
       for (const key of request.nextUrl.searchParams.keys()) {
         if (
           !allowed.includes(key) ||
           request.nextUrl.searchParams.getAll(key).length !== 1
         )
-          return unavailable(400);
+          return fail(400);
       }
     }
-    const choice =
-      request.nextUrl.searchParams.get("admission") ?? "existing-bound";
-    const expectedAdoption = request.nextUrl.searchParams.get("adoptionIntent");
+    // The page buttons name a configured broker so Identity goes straight to
+    // GitHub or GitLab; any other hint is refused.
+    const hint = signin
+      ? request.nextUrl.searchParams.get("kc_idp_hint")
+      : null;
     if (
-      signin &&
-      choice !== "existing-bound" &&
-      choice !== "explicit-new" &&
-      choice !== "adopt-existing"
-    )
-      return unavailable(400);
-    if (signin && choice !== "adopt-existing" && expectedAdoption !== null)
-      return unavailable(400);
-    const hint = request.nextUrl.searchParams.get("kc_idp_hint");
-    if (
-      signin &&
       hint !== null &&
       !Object.values(configuration.brokerHints).includes(hint)
     )
-      return unavailable(400);
+      return fail(400);
+    // A silent return only asks Identity to reuse its SSO session; it never
+    // names a broker and never shows Identity's own page.
+    const prompt = signin ? request.nextUrl.searchParams.get("prompt") : null;
+    if (prompt !== null && (prompt !== "none" || hint !== null))
+      return fail(400);
 
     let intent;
-    let adoptionIntent: CentralSessionAdoption | undefined;
     try {
       intent = callback
         ? intents.take(request.nextUrl.searchParams.get("state") ?? "")
         : undefined;
-      if (
-        (signin && choice === "adopt-existing") ||
-        intent?.adoption !== undefined
-      ) {
-        if (adoption === undefined) return unavailable(400);
-        adoptionIntent = await adoption.admission(
-          request,
-          (signin ? expectedAdoption : intent?.adoption?.intentDigest) ?? "",
-        );
-        if (
-          callback &&
-          (intent?.adoption?.intentDigest !==
-            adoptionIntent.reference.intentDigest ||
-            intent.adoption.browserDigest !==
-              adoptionIntent.reference.browserDigest)
-        )
-          return unavailable(401);
-      }
     } catch {
-      return signin && choice === "adopt-existing"
-        ? restartAdoption(request, configuration.origin)
-        : unavailable(401);
+      return fail(401, "SignInExpired");
     }
+    // Only the verified callback may create an owner, and only when account
+    // creation is open; otherwise an unbound account is refused unchanged.
     const owner = ownerFor(
-      intent?.choice ?? "existing-bound",
+      callback && configuration.accountCreation === "automatic"
+        ? "automatic"
+        : "existing-bound",
       intent?.callbackUrl ?? configuration.origin,
-      adoptionIntent,
     );
     const target = { value: configuration.origin };
     const options = createCentralAuthOptions(
@@ -265,20 +236,37 @@ export function createCentralWebAuth(
       authority,
       owner,
       target,
-      signin ? (hint ?? undefined) : undefined,
+      hint ?? undefined,
     );
+    const silent = prompt === "none" || intent?.silent === true;
+    const failed = (status: number): Response => {
+      const callbackUrl = intent?.callbackUrl ?? target.value;
+      if (!silent)
+        return fail(
+          status,
+          callback ? signInError(owner.failureReason()) : "SignInFailed",
+          callbackUrl,
+        );
+      // Identity's login_required, interaction_required or any other failure
+      // of a silent return: the plain page, and no further silent attempt.
+      const page = centralSignInPage(
+        configuration.origin,
+        undefined,
+        callbackUrl,
+      );
+      return withSetCookies(
+        callback ? callbackFailure(page) : signInFailure(page, status),
+        [silentCookies.forget],
+      );
+    };
     try {
-      // The selector belongs to this composition. Forward the same real method,
-      // body, cookies and CSRF token to the public handler without that selector.
-      const url = new URL(request.url);
-      url.searchParams.delete("admission");
-      url.searchParams.delete("adoptionIntent");
-      const forwarded = new NextRequest(new Request(url, request));
+      // Forward the same real method, body, cookies and CSRF token.
+      const forwarded = new NextRequest(new Request(request.url, request));
       const response = await handleAuthRoute(forwarded, context, options);
       const accepted = !callback || (await owner.accepts(response));
       if (!(await owner.finish(accepted)) || !owner.canDeliver())
-        return unavailable(callback ? 401 : 503);
-      if (signin && request.method === "POST") {
+        return failed(callback ? 401 : 503);
+      if (signin) {
         const authorization = await authorizationUrl(response);
         const expected = configuration.issuer + "/protocol/openid-connect/auth";
         if (
@@ -290,30 +278,28 @@ export function createCentralWebAuth(
             configuration.origin + "/api/auth/callback/identity" ||
           (hint === null
             ? authorization.searchParams.has("kc_idp_hint")
-            : authorization.searchParams.get("kc_idp_hint") !== hint)
+            : authorization.searchParams.get("kc_idp_hint") !== hint) ||
+          (prompt === null
+            ? authorization.searchParams.has("prompt")
+            : authorization.searchParams.get("prompt") !== prompt)
         )
-          return unavailable(401);
-        const state = authorization.searchParams.get("state") ?? "";
-        if (
-          choice !== "existing-bound" &&
-          choice !== "explicit-new" &&
-          choice !== "adopt-existing"
-        )
-          return unavailable(400);
+          return failed(401);
         intents.register(
-          state,
-          choice,
+          authorization.searchParams.get("state") ?? "",
           target.value,
-          adoptionIntent?.reference,
+          silent,
         );
       }
-      if (!owner.canDeliver()) return unavailable();
-      if (callback && adoptionIntent !== undefined)
-        adoption?.discard(adoptionIntent.reference.intentDigest);
+      if (!owner.canDeliver()) return failed(503);
+      if (callback) return withSetCookies(response, [silentCookies.seen]);
+      if (signin)
+        return withSetCookies(response, silent ? [silentCookies.attempt] : []);
+      if (nextauth[0] === "signout" && request.method === "POST")
+        return withSetCookies(response, [silentCookies.forget]);
       return response;
     } catch {
       await abandonRequest(owner);
-      return unavailable();
+      return failed(callback ? 401 : 503);
     }
   }
 
@@ -350,9 +336,15 @@ export function createCentralWebAuth(
       kind: "central",
       provider: "identity",
       brokerHints: configuration.brokerHints,
-      ...(adoption === undefined ? {} : { adoption: true }),
+      accountCreation: configuration.accountCreation,
     }),
     handleRoute,
     readSession,
+    canSignInSilently: async () =>
+      centralSilentSignInAllowed(
+        await cookies(),
+        configuration.sessionCookie,
+        configuration.origin,
+      ),
   };
 }

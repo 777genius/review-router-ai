@@ -15,7 +15,7 @@ import { LogoMark } from "../../../site-identity/ui";
 import { SourceProviderLogo } from "../../../provider-catalog/ui";
 import { webAuth } from "../../application/auth-deployment";
 import { CentralSignIn } from "./auth/signin/central-sign-in";
-import { readCentralSignInState } from "./auth/signin/central-sign-in-state";
+import { readCentralSignInError } from "./auth/signin/central-sign-in-state";
 
 type SignInPageProps = {
   readonly searchParams?: Promise<
@@ -68,17 +68,17 @@ export async function SignInPage({
   const error = readParam(params.error);
   const configuration = webAuth.publicConfiguration();
   if (configuration.kind === "central") {
-    const adoptionEnabled = configuration.adoption === true;
+    const notice = readCentralSignInError(error);
+    // A browser whose Identity session ended returns without a click, once per
+    // navigation; a page that shows an error never starts a silent attempt.
+    const silent = !error && (await webAuth.canSignInSilently());
     return (
       <CentralSignIn
         callbackUrl={callbackUrl}
-        adoptionEnabled={adoptionEnabled}
-        state={readCentralSignInState({
-          error,
-          adoption: readParam(params.adoption),
-          adoptionIntent: readParam(params.adoptionIntent),
-          adoptionEnabled,
-        })}
+        brokerHints={configuration.brokerHints}
+        accountCreation={configuration.accountCreation}
+        silent={silent}
+        {...(notice === undefined ? {} : { error: notice })}
       />
     );
   }

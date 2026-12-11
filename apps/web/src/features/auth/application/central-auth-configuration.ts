@@ -10,12 +10,30 @@ export interface CentralWebAuthConfiguration {
   readonly sessionMaxAgeSeconds: number;
   readonly intentMaxAgeSeconds: number;
   readonly maximumIntents: number;
+  /** Identity broker aliases behind the "Continue with GitHub/GitLab" buttons. */
   readonly brokerHints: Readonly<{
     github?: string;
     gitlab?: string;
-    google?: string;
   }>;
+  /**
+   * Sign-in mode for an Identity account without a ReviewRouter binding:
+   * `closed` refuses it without writing anything, `automatic` creates a new
+   * owner. Keep `closed` until the operator has bound the existing owners.
+   */
+  readonly accountCreation: CentralAccountCreation;
 }
+
+export type CentralAccountCreation = "closed" | "automatic";
+
+/** Safe `error` values the central sign-in page explains; never raw failure text. */
+export const centralSignInErrors = [
+  "SignInFailed",
+  "SignInExpired",
+  "AccountNotLinked",
+  "AccountUnavailable",
+] as const;
+
+export type CentralSignInError = (typeof centralSignInErrors)[number];
 
 function absoluteOrigin(value: string): URL {
   const url = new URL(value);
@@ -51,7 +69,9 @@ export function validateCentralWebAuthConfiguration(
     input.intentMaxAgeSeconds <= 0 ||
     !Number.isSafeInteger(input.maximumIntents) ||
     input.maximumIntents < 1 ||
-    input.maximumIntents > 128
+    input.maximumIntents > 128 ||
+    (input.accountCreation !== "closed" &&
+      input.accountCreation !== "automatic")
   )
     throw new Error("central_auth_configuration_invalid");
   for (const hint of Object.values(input.brokerHints)) {
@@ -103,4 +123,23 @@ export function centralCallbackUrl(value: string, origin: string): string {
     // Invalid or foreign destinations never escape this application.
   }
   return origin + "/dashboard";
+}
+
+/**
+ * The sign-in page with a safe error, or none after a quiet silent attempt; the
+ * destination is revalidated here.
+ */
+export function centralSignInPage(
+  origin: string,
+  error: CentralSignInError | undefined,
+  callbackUrl?: string,
+): string {
+  const url = new URL("/auth/signin", origin);
+  if (error !== undefined) url.searchParams.set("error", error);
+  if (callbackUrl !== undefined && callbackUrl !== origin) {
+    const destination = centralCallbackUrl(callbackUrl, origin);
+    if (destination.length <= 1_024)
+      url.searchParams.set("callbackUrl", destination);
+  }
+  return url.href;
 }

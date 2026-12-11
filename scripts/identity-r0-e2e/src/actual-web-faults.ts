@@ -6,7 +6,8 @@ import { origin } from "./config.ts";
 import { ownerCounts } from "./actual-web-database.ts";
 import {
   assertNoSessionCookie,
-  loginThroughUi,
+  assertSignInFailure,
+  loginThroughPublicSignIn,
   readActualSession,
 } from "./actual-web-protocol.ts";
 
@@ -25,8 +26,9 @@ export async function exerciseCommitFailure(
         'CREATE CONSTRAINT TRIGGER actual_web_refuse_commit AFTER INSERT ON "AuthSession" ' +
         "DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION actual_web_refuse_commit()",
     );
-    const result = await loginThroughUi(context, "explicit-new");
-    assert.equal(result.callbackStatus, 503);
+    const result = await loginThroughPublicSignIn(context);
+    assert.equal(result.callbackStatus, 303);
+    assertSignInFailure(result.page.url(), "SignInFailed");
     await assertNoSessionCookie(context);
     assert.deepEqual(await readActualSession(context), {});
     assert.deepEqual(await ownerCounts(database), before);

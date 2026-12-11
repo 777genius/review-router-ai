@@ -26,7 +26,6 @@ const ownedFiles = [
   "actual-web-consent.ts",
   "actual-web-faults.ts",
   "actual-web-browser.ts",
-  "actual-web-adoption-browser.ts",
   "actual-web-prerequisites.ts",
   "actual-web-environment.ts",
   "actual-web-custody.ts",
@@ -323,8 +322,6 @@ const centralNames = [
   "social-signin-390-dark.png",
   "social-signin-1440-light.png",
   "social-signin-1440-dark.png",
-  "adoption-native-proof.png",
-  "adoption-connected.png",
 ].map((name) => "screens/" + name);
 const nativeJson = [
   "manifest.json",

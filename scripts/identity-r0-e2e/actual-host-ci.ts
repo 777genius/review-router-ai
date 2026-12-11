@@ -224,9 +224,8 @@ const webCases = [
   "nonce-rejected",
   "state-rejected",
   "pkce-downgrade-rejected",
-  "ordinary-unbound-refused",
   "callback-commit-failure-rolls-back",
-  "explicit-new-local-owner",
+  "automatic-new-local-owner",
   "actual-route-rsc-and-dashboard",
   "existing-bound-owner-retained",
   "callback-state-one-use",
@@ -239,12 +238,10 @@ const webCases = [
   "fresh-admission-after-restart",
 ];
 const socialBrokerCases = [
-  "github-explicit-new-owner-through-built-in-broker",
+  "github-automatic-new-owner-through-built-in-broker",
   "github-existing-bound-owner-retained-no-scm-grant",
-  "gitlab-explicit-new-owner-through-built-in-broker",
+  "gitlab-automatic-new-owner-through-built-in-broker",
   "gitlab-existing-bound-owner-retained-no-scm-grant",
-  "google-explicit-new-owner-through-built-in-broker",
-  "google-existing-bound-owner-retained-no-scm-grant",
 ];
 const lifecycleCases = [
   "actual-worker-attached-status-ack",
@@ -259,9 +256,6 @@ const expectedCases = [
   "native-Web-original-JWT-and-SCM-baseline",
   ...webCases,
   ...lifecycleCases,
-  "legacy-native-owner-proof",
-  "legacy-owner-adopted-with-assets",
-  "adopted-owner-returning-central-login",
 ];
 assert.equal(expectedCases.length, priorActualHostCaseCount(scope));
 assert.equal(new Set(expectedCases).size, priorActualHostCaseCount(scope));
@@ -807,20 +801,13 @@ try {
   assert.equal(social.nativeKeycloakBrokers, true);
   assert.equal(social.externalProviderAcceptance, false);
   const witnesses = record(social.providerWitnesses);
-  for (const alias of ["github", "gitlab", "google"]) {
+  assert.deepEqual(Object.keys(witnesses).sort(), ["github", "gitlab"]);
+  for (const alias of ["github", "gitlab"]) {
     const witness = record(witnesses[alias]);
     assert.equal(witness.authorizations, 2);
     assert.equal(witness.tokens, 2);
     assert.equal(witness.profiles, 2);
     if (alias === "github") assert.equal(witness.emails, 2);
-    if (alias === "google") {
-      assert.equal(witness.emails, 0);
-      assert.ok(
-        typeof witness.jwks === "number" &&
-          Number.isSafeInteger(witness.jwks) &&
-          witness.jwks >= 1,
-      );
-    }
   }
   const worker = record(nativeResult.worker);
   assert.deepEqual(worker.cases, lifecycleCases);
@@ -1254,8 +1241,6 @@ async function copyRuntimeArtifact(): Promise<void> {
       "central-dashboard",
       "central-home",
       "restart-denied",
-      "adoption-native-proof",
-      "adoption-connected",
       "social-signin-390-light",
       "social-signin-390-dark",
       "social-signin-1440-light",

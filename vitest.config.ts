@@ -1,6 +1,21 @@
+import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      // The Next server loads this leaf as emitted JavaScript (dist only, see
+      // apps/web/next.config.ts). Unit tests run without building packages, so
+      // resolve the same checked-in source; tests mock it where they need to.
+      "@reviewrouter/features-auth/native/central-session-runtime":
+        fileURLToPath(
+          new URL(
+            "./packages/features/auth/src/native/central-session-runtime.ts",
+            import.meta.url,
+          ),
+        ),
+    },
+  },
   test: {
     include: [
       "apps/**/*.test.ts",

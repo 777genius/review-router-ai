@@ -7,6 +7,7 @@ import {
   type CentralResolvedAdmission,
   type CentralSessionAuthorityPort,
   type CentralSessionFacts,
+  type CentralSessionFailureReason,
   type CentralSessionRead,
   type CentralSessionReservation,
   type CentralSessionStorePort,
@@ -37,6 +38,7 @@ export class CentralSessionRequest {
   private finished = false;
   private committed = false;
   private failed = false;
+  private failure: CentralSessionFailureReason | undefined;
   private proof: CentralResolvedAdmission | undefined;
   private issued: AdapterSession | undefined;
   private reservation: CentralSessionReservation | undefined;
@@ -105,35 +107,48 @@ export class CentralSessionRequest {
       return result;
     } catch (error) {
       this.failed = true;
+      this.record(error);
       throw error;
     }
   }
 
   async admit(proof: CentralResolvedAdmission): Promise<void> {
-    this.require(this.connection === undefined && this.proof === undefined);
-    this.require(proof.valid());
-    this.proof = proof;
-    const choice =
-      this.adoption !== undefined || (await this.store.hasBinding(proof.facts))
-        ? "existing-bound"
-        : this.choice;
-    this.require(this.authorityLive());
-    this.connection = this.open((work) => {
-      const adopt = async (context: CentralLoginTransactionPort) => {
-        this.loginContext = context;
-        return work(context);
-      };
-      return this.adoption === undefined
-        ? this.store.withLogin(proof.facts, choice, adopt)
-        : this.adoption.store.withAdoption(
-            proof.facts,
-            this.adoption.reference,
-            adopt,
-            () => this.authorityLive(),
-          );
-    });
-    await this.connection;
-    this.require(this.authorityLive());
+    try {
+      this.require(this.connection === undefined && this.proof === undefined);
+      this.require(proof.valid());
+      this.proof = proof;
+      this.require(this.authorityLive());
+      // The store resolves `automatic` under its account lock; no pre-read here.
+      this.connection = this.open((work) => {
+        const adopt = async (context: CentralLoginTransactionPort) => {
+          this.loginContext = context;
+          return work(context);
+        };
+        return this.adoption === undefined
+          ? this.store.withLogin(proof.facts, this.choice, adopt)
+          : this.adoption.store.withAdoption(
+              proof.facts,
+              this.adoption.reference,
+              adopt,
+              () => this.authorityLive(),
+            );
+      });
+      await this.connection;
+      this.require(this.authorityLive());
+    } catch (error) {
+      this.record(error);
+      throw error;
+    }
+  }
+
+  /** The first closed failure class, for a safe sign-in page message only. */
+  failureReason(): CentralSessionFailureReason | undefined {
+    return this.failure;
+  }
+
+  private record(error: unknown): void {
+    if (this.failure === undefined && error instanceof CentralSessionFailure)
+      this.failure = error.reason;
   }
 
   admission(): CentralResolvedAdmission {

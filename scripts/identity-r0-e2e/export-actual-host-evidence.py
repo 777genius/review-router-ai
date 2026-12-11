@@ -30,10 +30,6 @@ SOCIAL_PNG_NAMES = [
     "runtime/screens/social-signin-" + str(width) + "-" + theme + ".png"
     for width in (390, 1440) for theme in ("light", "dark")
 ]
-ADOPTION_PNG_NAMES = [
-    "runtime/screens/adoption-native-proof.png",
-    "runtime/screens/adoption-connected.png",
-]
 BROKER_JOINT_JSON_NAMES = [
     "joint-" + provider + "/" + name
     for provider in ("github", "google")
@@ -44,16 +40,14 @@ BROKER_JOINT_PNG_NAMES = [
     for provider in ("github", "google")
     for name in ("reviewrouter-admitted", "gettok-admitted", "reviewrouter-denied", "gettok-denied")
 ]
-ALLOWED_MEMBERS.update(SOCIAL_PNG_NAMES + ADOPTION_PNG_NAMES + BROKER_JOINT_JSON_NAMES + BROKER_JOINT_PNG_NAMES)
+ALLOWED_MEMBERS.update(SOCIAL_PNG_NAMES + BROKER_JOINT_JSON_NAMES + BROKER_JOINT_PNG_NAMES)
 JSON_NAMES += BROKER_JOINT_JSON_NAMES
-PNG_NAMES += SOCIAL_PNG_NAMES + ADOPTION_PNG_NAMES + BROKER_JOINT_PNG_NAMES
+PNG_NAMES += SOCIAL_PNG_NAMES + BROKER_JOINT_PNG_NAMES
 SOCIAL_CASES = [
-    "github-explicit-new-owner-through-built-in-broker",
+    "github-automatic-new-owner-through-built-in-broker",
     "github-existing-bound-owner-retained-no-scm-grant",
-    "gitlab-explicit-new-owner-through-built-in-broker",
+    "gitlab-automatic-new-owner-through-built-in-broker",
     "gitlab-existing-bound-owner-retained-no-scm-grant",
-    "google-explicit-new-owner-through-built-in-broker",
-    "google-existing-bound-owner-retained-no-scm-grant",
 ]
 CARRIED_NAMES = JSON_NAMES + PNG_NAMES
 OPTIONAL_SUCCESS_MEMBERS = {
@@ -537,7 +531,7 @@ def validate_diagnostics(files, manifest):
              and result.get("identityCommit") == PRODUCER_REVISION,
              "successful-owner-state")
         actual = result.get("actualHost")
-        case_count = 30
+        case_count = 26
         need(isinstance(actual, dict) and actual.get("actualHost") == "passed"
              and actual.get("actualHostScope") == scope
              and isinstance(actual.get("requiredCases"), list)
@@ -552,15 +546,12 @@ def validate_diagnostics(files, manifest):
              and social.get("externalProviderAcceptance") is False,
              "successful-native-social-brokers")
         witnesses = social.get("providerWitnesses")
-        need(isinstance(witnesses, dict) and set(witnesses) == {"github", "gitlab", "google"}, "social-witnesses")
-        for alias in ("github", "gitlab", "google"):
+        need(isinstance(witnesses, dict) and set(witnesses) == {"github", "gitlab"}, "social-witnesses")
+        for alias in ("github", "gitlab"):
             witness = witnesses[alias]
             need(isinstance(witness, dict)
                  and witness.get("authorizations") == witness.get("tokens") == witness.get("profiles") == 2
                  and (alias != "github" or witness.get("emails") == 2), "social-native-provider-counts")
-            if alias == "google":
-                need(witness.get("emails") == 0 and type(witness.get("jwks")) is int
-                     and witness["jwks"] >= 1, "social-google-jwks-count")
     else:
         need(failure is None or (isinstance(failure, dict) and set(failure) == {"stage", "errorClass"}
              and isinstance(failure["stage"], str) and re.fullmatch(r"[a-z0-9-]{1,80}", failure["stage"])

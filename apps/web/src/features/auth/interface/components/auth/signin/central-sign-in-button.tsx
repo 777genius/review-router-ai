@@ -3,41 +3,41 @@
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { Button } from "@reviewrouter/ui";
+import {
+  SourceProviderLogo,
+  sourceProviderName,
+  type SourceProvider,
+} from "../../../../../provider-catalog/ui";
 import { showActionToast } from "../../../../../dashboard-mutations/ui";
 
-/** Full-width actions: wide labels fit on desktop and wrap evenly on phones. */
-const signInButton =
-  "w-full whitespace-normal text-balance rounded-xl px-4 leading-snug";
-
+/**
+ * Signs in or creates the account in one step. The broker hint sends Identity
+ * straight to the provider; the server decides whether the account is new.
+ */
 export function CentralSignInButton({
+  provider,
+  brokerHint,
   callbackUrl,
-  choice,
-  adoptionIntent,
-  variant = "solid",
-  children,
+  variant,
 }: {
+  readonly provider: SourceProvider;
+  readonly brokerHint: string;
   readonly callbackUrl: string;
-  readonly choice: "existing-bound" | "explicit-new" | "adopt-existing";
-  readonly adoptionIntent?: string;
-  readonly variant?: "solid" | "outline";
-  readonly children: React.ReactNode;
+  readonly variant: "solid" | "outline";
 }): React.ReactElement {
   const [pending, setPending] = useState(false);
+  const name = sourceProviderName(provider);
   return (
     <Button
       type="button"
       size="lg"
       variant={variant}
-      className={signInButton}
+      className="w-full rounded-xl px-4"
       disabled={pending}
       aria-busy={pending}
       onClick={() => {
         setPending(true);
-        const authorization = {
-          admission: choice,
-          ...(adoptionIntent === undefined ? {} : { adoptionIntent }),
-        };
-        void signIn("identity", { callbackUrl }, authorization)
+        void signIn("identity", { callbackUrl }, { kc_idp_hint: brokerHint })
           .catch(() => {
             showActionToast({
               tone: "danger",
@@ -48,23 +48,10 @@ export function CentralSignInButton({
           .finally(() => setPending(false));
       }}
     >
-      {pending ? "Opening sign-in..." : children}
+      <span className="grid size-6 shrink-0 place-items-center rounded-md bg-white">
+        <SourceProviderLogo provider={provider} className="size-4" />
+      </span>
+      {pending ? `Opening ${name}...` : `Continue with ${name}`}
     </Button>
-  );
-}
-
-/** Starts the existing GitHub proof that links a ReviewRouter account. */
-export function CentralLinkAccountButton({
-  callbackUrl,
-}: {
-  readonly callbackUrl: string;
-}): React.ReactElement {
-  return (
-    <form action="/api/auth/adoption" method="post">
-      <input type="hidden" name="callbackUrl" value={callbackUrl} />
-      <Button type="submit" size="lg" className={signInButton}>
-        Link my existing ReviewRouter account
-      </Button>
-    </form>
   );
 }

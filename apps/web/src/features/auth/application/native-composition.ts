@@ -67,5 +67,6 @@ export function createNativeWebAuth(
     handleRoute: (request, context) =>
       handleAuthRoute(request, context, options),
     readSession,
+    canSignInSilently: async () => false,
   };
 }

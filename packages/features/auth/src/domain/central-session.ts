@@ -16,7 +16,14 @@ export interface CentralAdmissionFacts extends CentralAccountReference {
   readonly sessionDeadline: Date;
 }
 
+/**
+ * `automatic` is the ordinary sign-in: under the central account lock an
+ * existing binding signs in as `existing-bound`, and an unbound, unfenced
+ * account becomes `explicit-new`. It never looks up a local owner by email,
+ * login or provider identity.
+ */
 export type CentralLoginChoice =
+  | "automatic"
   | "existing-bound"
   | "explicit-new"
   | "adopt-existing";

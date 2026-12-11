@@ -28,7 +28,8 @@ import {
   type ActualWebContext,
 } from "./actual-web-context.ts";
 import {
-  loginThroughUi,
+  beginActualLogin,
+  loginThroughPublicSignIn,
   readActualSession,
   readJson,
   assertNoSessionCookie,
@@ -171,7 +172,7 @@ async function gettokLogin(
   await page.getByRole("button", { name: "User menu", exact: true }).waitFor();
 }
 
-async function rrSso(page: Page): Promise<void> {
+async function rrSso(page: Page, provider: JointProvider): Promise<void> {
   await page.goto(
     origin +
       "/auth/signin?callbackUrl=" +
@@ -186,13 +187,16 @@ async function rrSso(page: Page): Promise<void> {
       response.request().isNavigationRequest()
     );
   });
+  // The shared Identity session completes this sign-in before any broker. The
+  // page offers only GitHub/GitLab; other profiles start the public endpoint.
   const response = await Promise.all([
     callback,
-    // The shared Identity session completes this sign-in without a provider choice.
-    page
-      .getByRole("main")
-      .getByRole("button", { name: "Sign in", exact: true })
-      .click(),
+    provider === "github"
+      ? page
+          .getByRole("main")
+          .getByRole("button", { name: "Continue with GitHub", exact: true })
+          .click()
+      : beginActualLogin(page.context()).then((url) => page.goto(url.href)),
   ]).then(([value]) => value);
   assert.equal(response.status(), 302);
   await page.waitForURL(origin + "/connections");
@@ -359,9 +363,16 @@ async function run(): Promise<void> {
       authorizationRequests += 1;
       const id = url.searchParams.get("client_id");
       assert.ok(id === clientId || id === "gettok-test-bff");
-      // Only GetTok names the broker; the ReviewRouter page never sends a hint.
+      // GetTok names its broker. The ReviewRouter page names only GitHub; the
+      // native and Google profiles reach ReviewRouter without a hint.
       const expectedHint =
-        provider !== "native" && id === "gettok-test-bff" ? provider : null;
+        id === "gettok-test-bff"
+          ? provider === "native"
+            ? null
+            : provider
+          : provider === "github"
+            ? provider
+            : null;
       assert.equal(url.searchParams.get("kc_idp_hint"), expectedHint);
       assert.equal(
         url.searchParams.getAll("kc_idp_hint").length,
@@ -424,8 +435,8 @@ async function run(): Promise<void> {
       assert.deepEqual(result.rows, [{ users: 0, bindings: 0, sessions: 0 }]);
     const admitted =
       provider === "native"
-        ? await loginThroughUi(context, "explicit-new")
-        : await loginThroughSocialBroker(context, provider, "explicit-new");
+        ? await loginThroughPublicSignIn(context)
+        : await loginThroughSocialBroker(context, provider);
     assert.equal(admitted.callbackStatus, 302);
     const rrPage = admitted.page;
     const firstRrCookie = await token(context);
@@ -547,7 +558,7 @@ async function run(): Promise<void> {
     completed.push(jointBrowserCases[3]);
 
     stage = "fresh-final-reviewrouter-sso";
-    await rrSso(rrPage);
+    await rrSso(rrPage, provider);
     const rrCookie = await token(context);
     const rrSession = await session(database, rrCookie);
     assert.equal(rrSession.user_id, firstRr.user_id);
