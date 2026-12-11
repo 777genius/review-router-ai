@@ -21,10 +21,10 @@
 
 ## Environment status
 
-| Environment | Status     | Actual version / image                     | Last verified (UTC) | Evidence / next step                                                                                                                                            |
-| ----------- | ---------- | ------------------------------------------ | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| staging     | `pending`  | Not verified                               | Not verified        | Qualify published dependencies, reconcile actual state and select the reviewed release.                                                                         |
-| production  | `deployed` | `d2538349` (revision), rebuilt per release | `2026-12-11`        | Hosted sign-in via Identity (GitHub and GitLab) live, `IDENTITY_ACCOUNT_CREATION=automatic`, all 12 existing owners bound; see "Production rollout 2026-12-11". |
+| Environment | Status     | Actual version / image          | Last verified (UTC) | Evidence / next step                                                                                                                                            |
+| ----------- | ---------- | ------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| staging     | `pending`  | Not verified                    | Not verified        | Qualify published dependencies, reconcile actual state and select the reviewed release.                                                                         |
+| production  | `deployed` | `5fc2a884`, rebuilt per release | `2026-12-11`        | Hosted sign-in via Identity (GitHub and GitLab) live, `IDENTITY_ACCOUNT_CREATION=automatic`, all 12 existing owners bound; see "Production rollout 2026-12-11". |
 
 No live client, production credential, user adoption or environment
 configuration was performed by this task. The supported
@@ -459,11 +459,11 @@ Owner direction: reuse the already hosted Identity (`https://auth.agentteams.liv
 Done on the production host, all additive to the existing GetTok clients:
 
 - Keycloak realm `identity`: client scope `identity.closure:participate` and four clients `reviewrouter-prod-bff` (human, code + S256), `reviewrouter-prod-web-status`, `reviewrouter-prod-worker-status` (status workloads) and `reviewrouter-prod-terminal`. Created through the existing operator client; secrets are generated into `/etc/platform/projects/review-router/identity-secrets.json` (root, 0600) and never printed.
-- NATS: container `rr-nats` (`nats:2.15.3-alpine`, JetStream file store, TLS with the public `identity.agentteams.live` certificate copied from Caddy, published only on the two docker gateways `172.19.0.1:4222` and `172.24.40.65:4222`). Stream `REVIEWROUTER_LIFECYCLE` (exact subject `identity.lifecycle.v1.reviewrouter`, file, limits, discard new, max age 0) and durable `reviewrouter-worker` (pull, explicit ack, batch 1, 16384 bytes, 2 s expiry). Three users: publisher, consumer and provisioner, with scoped permissions. The certificate is a copy: renewal by Caddy is not yet synchronised to NATS.
+- NATS: container `rr-nats` (`nats:2.15.3-alpine`, JetStream file store, TLS with the public `identity.agentteams.live` certificate copied from Caddy, published only on the two docker gateways `172.19.0.1:4222` and `172.24.40.65:4222`). Stream `REVIEWROUTER_LIFECYCLE` (exact subject `identity.lifecycle.v1.reviewrouter`, file, limits, discard new, max age 0) and durable `reviewrouter-worker` (pull, explicit ack, batch 1, 16384 bytes, 2 s expiry). Three users: publisher, consumer and provisioner, with scoped permissions. The certificate is a copy; since 2026-12-12 the systemd timer `rr-nats-cert-sync.timer` (daily, `/usr/local/sbin/rr-nats-cert-sync.sh`) installs Caddy's renewed certificate and key when they change (key must match, at least ten days of validity left) and signals `rr-nats` to reload; the current copy is valid until 2027-03-03.
 - Identity service: `identity.env` backed up (`identity.env.before-reviewrouter-*`), `IDENTITY_CLIENTS_JSON` extended with the four clients (policy `reviewrouter-ordinary-login`, version 1) and `IDENTITY_LIFECYCLE_RECIPIENTS_JSON` added. The service was recreated with a compose override (`rr-extra-hosts.override.yml`) mapping `identity.agentteams.live` to its gateway. It is healthy and GetTok sign-in and discovery still answer 200.
 - ReviewRouter: branch `feat/central-identity-selection-20261210` at `4aca4978f3bca5e60e8bfcde5c836770e515c3d0` selects the central Web and worker compositions, builds the Web composition lazily and renders the root layout per request, because the Identity configuration only exists at runtime. Image `sha256:f3401a1d86cb...` was built on the host and installed through the fleet overlay with the Identity environment (web and worker) and an `identity.agentteams.live` extra host. All four roles run the revision without restarts; the sign-in page offers "Continue with GitHub through Identity".
 
-Not done: no existing owner has adopted yet (this needs a real GitHub sign-in in a browser by each owner, then the explicit adoption action); the staging step was skipped by owner decision; the NATS certificate renewal sync; the native authentication modules stay in the source as the self-hosted sign-in mode (superseded removal plan; see [deployment sign-in mode](#deployment-sign-in-mode-owner-decision-2026-12-11)). Rollback of an ever-bound owner to native authority is not allowed.
+Superseded on 2026-12-11: in-app adoption was replaced by the operator migration, all 12 existing owners are bound (see the production rollout section); the staging step was skipped by owner decision; the native authentication modules stay in the source as the self-hosted sign-in mode (superseded removal plan; see [deployment sign-in mode](#deployment-sign-in-mode-owner-decision-2026-12-11)). Rollback of an ever-bound owner to native authority is not allowed.
 
 ### Sign-in verification and corrections, 2026-12-10
 
@@ -554,14 +554,20 @@ operator migration, whose correctness rests on the operator's own verification.
 ### One-off operator migration (outside the application)
 
 For each existing owner, in one transaction on the production database after the
-backup: verify that no `CentralClosedAccountFence` and no `CentralAccountBinding`
-exists for the central account and none for the User; insert one
-`CentralAccountBinding` with the exact authority, incarnation and opaque
-account ID, the User ID, observed revision, security epoch and attachment
+backup: first take the same account lock the application uses
+(`SELECT pg_advisory_xact_lock(hashtextextended(key, 0))` with `key` the exact
+`JSON.stringify(["auth-central-account-v1", authorityId, authorityIncarnation,
+accountId])`, no spaces; see `lockAccount`), so a closure cannot commit between
+the checks and the insert. Then verify that no `CentralClosedAccountFence` and no
+`CentralAccountBinding` exists for the central account and none for the User;
+insert one `CentralAccountBinding` with the exact authority, incarnation and
+opaque account ID, the User ID, observed revision, security epoch and attachment
 generation equal to (never above) Identity's current values, and `createdAt` /
 `factsRecordedAt` set to now. The owner's next sign-in is then `existing-bound`
 and records the lifecycle floor. Record completed, pending and exceptional
-owners here, without secrets.
+owners here, without secrets. (The 2026-12-11 run of the 12 owners did not take
+this lock; no closure existed for any of those accounts, which were created in the
+same minutes, and nothing was fenced.)
 
 ### Rollout
 
@@ -684,12 +690,21 @@ without a further redirect.
   `6cbc3784`, then `576a0beb` (fix: the live Identity authority is shared
   across Next server bundles; `/dashboard` redirected to `/` with a valid
   session), then `da0fe8b5` (silent re-login with `prompt=none`, GitHub login and
-  avatar in the header). Final state: web, api, worker and scan on
-  `da0fe8b5a75f408366ffc503b3e2c2ff6427800d`, `/ready` 200.
+  avatar in the header), then `d2538349` (the review pause control moved into
+  the repository setup details; `IDENTITY_ACCOUNT_CREATION=automatic` and
+  `IDENTITY_GITLAB_BROKER_HINT=gitlab-com` on the web role through the overlay).
+  After #1087 was merged (`e7e72e0e`) the review follow-ups of
+  [#1091](https://github.com/777genius/review-router-ai/pull/1091) were shipped
+  as `5fc2a88462105dbe1274b021e4ba757b9bc8e1bb` (expired silent callback stays
+  quiet, silent sign-in failure clears its status, `Paused` badge on collapsed
+  repository rows, complete lazy `webAuth` proxy). Final state: web, api, worker
+  and scan on that revision, `/ready` 200, sign-in and dashboard checked in a
+  browser, `IDENTITY_ACCOUNT_CREATION`, both broker hints unchanged.
 - Source CI for these heads was queued behind other repositories' runs on the
   account when they were deployed; PR #1088 was merged without a finished CI run
-  on its final head, on the owner's instruction. The required checks for #1087
-  into `main` still have to pass.
+  on its final head, on the owner's instruction, and the owner merged #1087 into
+  `main` (`e7e72e0e`) while its required checks were still queued behind other
+  repositories' runs; failures on `main` are fixed forward.
 - Operator migration: the owner signed in once while creation was `closed`
   (Identity account `01a239f0-07e4-741c-97ac-2317eb4257e7`, attached to the
   `reviewrouter` consumer), then one `CentralAccountBinding` was inserted for the
