@@ -17,7 +17,7 @@
 - Source review: historical ReviewRouter foundation `e44b4c6293b66024ad805fc7681c5c59553b954b`; qualified Identity TEST producer `6727046d621e409317a2a488fbe29d32684840a3`; supported contracts release source `32fdc1b768f8245f8e38a3e8544671868d205027`; GetTok consumer commit `3cf5b613627c5e5ee793dd2871d2bd559d656252` / tree `33da63ee83bb8194315d8ba2f0ead73bc28f0bff`. Identity contracts `0.1.0` is published and verified through npm Trusted Publishing; see release run `47446146373` and retained artifact `15900376033`.
 - Historical initial Identity source review: `94b7fa3db21c7ab87001ecfbc793f70d536747b1` (not a deployed release).
 - Dependencies: existing [Identity plan](../plans/2026-11-26-unified-identity-and-scm-connections.md), [R2 persistence](2026-11-28-identity-r2-persistence.md) and [actual Web composition](2026-11-29-identity-actual-web-composition.md).
-- Last updated: `2026-12-11` (automatic sign-in replaces in-app adoption; see the section at the end).
+- Last updated: `2026-12-11` (automatic sign-in replaces in-app adoption; the sign-in mode follows the deployment configuration; see the sections at the end).
 
 ## Environment status
 
@@ -348,16 +348,12 @@ secret manager; never place values in source, CI artifacts or PRs.
    `000174_central_owner_adoption` after the existing central session/lifecycle
    prerequisites through the ordered migration process. Record the successful
    migration receipt before deploying or starting the central Web/worker selection.
-6. The reviewed source selection is deliberately explicit and has no runtime flag:
-   `apps/web/src/features/auth/application/auth-deployment.ts` re-exports
-   `webAuth` from `./central-auth-deployment` instead of constructing
-   `createNativeWebAuth(authOptions)`; `apps/worker/src/worker.ts` imports
-   `createWorkerIdentityLifecycle` from
-   `./worker-identity-central-deployment` instead of
-   `./worker-identity-deployment`. Keep the native modules unchanged for
-   never-bound/rollback compatibility and deploy only the reviewed central
-   selection after the migration receipt and all gates pass. After deployment,
-   perform the staging acceptance checklist.
+6. The sign-in mode follows the deployment's configuration (see
+   [deployment sign-in mode](#deployment-sign-in-mode-owner-decision-2026-12-11)):
+   setting the Identity inputs above selects the central Web and worker
+   compositions, which then require the complete set. Provide them only after
+   the migration receipt and all gates pass. After deployment, perform the
+   staging acceptance checklist.
 7. Production remains a separate operator decision after staging evidence.
    This code task does not create clients, secrets, npm tokens or registry
    entries and does not select production authentication.
@@ -467,7 +463,7 @@ Done on the production host, all additive to the existing GetTok clients:
 - Identity service: `identity.env` backed up (`identity.env.before-reviewrouter-*`), `IDENTITY_CLIENTS_JSON` extended with the four clients (policy `reviewrouter-ordinary-login`, version 1) and `IDENTITY_LIFECYCLE_RECIPIENTS_JSON` added. The service was recreated with a compose override (`rr-extra-hosts.override.yml`) mapping `identity.agentteams.live` to its gateway. It is healthy and GetTok sign-in and discovery still answer 200.
 - ReviewRouter: branch `feat/central-identity-selection-20261210` at `4aca4978f3bca5e60e8bfcde5c836770e515c3d0` selects the central Web and worker compositions, builds the Web composition lazily and renders the root layout per request, because the Identity configuration only exists at runtime. Image `sha256:f3401a1d86cb...` was built on the host and installed through the fleet overlay with the Identity environment (web and worker) and an `identity.agentteams.live` extra host. All four roles run the revision without restarts; the sign-in page offers "Continue with GitHub through Identity".
 
-Not done: no existing owner has adopted yet (this needs a real GitHub sign-in in a browser by each owner, then the explicit adoption action); the staging step was skipped by owner decision; the NATS certificate renewal sync; the native authentication modules (`createNativeWebAuth`, the worker native deployment, their R0 custody pins and feature-map entries) are still in the source and must be removed in a follow-up once the first owner has adopted. Rollback of an ever-bound owner to native authority is not allowed.
+Not done: no existing owner has adopted yet (this needs a real GitHub sign-in in a browser by each owner, then the explicit adoption action); the staging step was skipped by owner decision; the NATS certificate renewal sync; the native authentication modules stay in the source as the self-hosted sign-in mode (superseded removal plan; see [deployment sign-in mode](#deployment-sign-in-mode-owner-decision-2026-12-11)). Rollback of an ever-bound owner to native authority is not allowed.
 
 ### Sign-in verification and corrections, 2026-12-10
 
@@ -476,7 +472,7 @@ The first browser check of "Continue with GitHub through Identity" failed with H
 ## Automatic sign-in and operator migration (owner decision, 2026-12-11)
 
 Status: implemented on branch `feat/central-identity-auto-admission-20261211`
-(local commits, not pushed, not deployed). It supersedes the unreleased
+([PR #1088](https://github.com/777genius/review-router-ai/pull/1088), not deployed). It supersedes the unreleased
 one-button page from `feat(auth): simplify the sign-in page`, whose blocker
 (no path from an unbound Identity account to a usable account) it resolves.
 
@@ -598,6 +594,40 @@ owners here, without secrets.
   themes). Not run: the R0/actual-host and joint Identity harness (updated for
   the new buttons and flow, typechecked only) and any real Identity, GitHub or
   GitLab sign-in.
+
+## Deployment sign-in mode (owner decision, 2026-12-11)
+
+Hard-selecting the central compositions in source (PR #1087) left no sign-in
+for a deployment without Identity: the worker stopped with
+`central_identity_configuration_missing`, every Web page failed in the root
+layout, and the self-hosted stack, the browser acceptance harnesses and the R0
+native baseline went red. The owner decided that each deployment runs exactly
+one mode, chosen from its configuration:
+
+- `identity` (primary, hosted SaaS): any Identity operator input from the Web
+  or worker tables above is set. Both processes load the central compositions
+  on demand and require their complete validated set; a partial set fails
+  startup. There is no fallback to native.
+- `native` (self-hosted, maintenance-only): no Identity input is set. Web and
+  worker keep the native compositions and never load Identity modules. Only
+  bug and security fixes; new sign-in capabilities go to Identity; native
+  GitLab sign-in stays as it is.
+
+Two modes per deployment, never two sign-in paths for one user. The single
+decision is `authModeFor` in `@reviewrouter/features-auth/auth-mode`; only the
+Web (`auth-deployment.ts`) and worker (`worker-identity-deployment.ts`)
+composition roots act on it, and `worker.ts` imports the worker root again.
+ESLint keeps the central and native Web adapters from importing each other. No
+new variable or flag was added. Production already sets the Identity inputs, so
+its mode is unchanged; the native modules are kept for self-hosted instead of
+being removed. The R0 construction pins for both roots were recomputed for the
+new content.
+
+Residual risk: if a hosted deployment lost every Identity input at once, it
+would start in native mode. Bound owners would still be refused by the
+ever-bound-owner guard, but new native accounts could be created. Keep the
+Identity inputs in the managed environment file and verify the sign-in page
+after each rollout.
 
 ### Unused adoption code to remove in a follow-up
 

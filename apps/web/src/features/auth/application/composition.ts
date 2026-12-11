@@ -4,8 +4,13 @@ import type {
   CentralSessionRead,
   CentralSessionUse,
 } from "@reviewrouter/features-auth/central-session";
-import type { AuthEnvironmentStatus } from "./auth-env";
 import type { AuthRouteContext } from "./auth-route";
+
+/** Whether the selected sign-in mode has the configuration it needs. */
+export type AuthEnvironmentStatus = {
+  readonly configured: boolean;
+  readonly missing: readonly string[];
+};
 
 export type WebAuthSession = {
   readonly session: Session | null;

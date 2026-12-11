@@ -10,7 +10,7 @@ const execute = promisify(execFile);
 const selectedPath =
   "apps/web/src/features/auth/application/auth-deployment.ts";
 const originalSha256 =
-  "843e5a8519ab61367427dde5944ff9c2b18431a05f49486c8c2537b6514b587a";
+  "6b310b9653a276fb34eccd8ae0095d0d555e5eb3c63110604cd9b0a850f48d1d";
 const selectedSource =
   'import { createActualWebTestAuth } from "../../../../../../scripts/identity-r0-e2e/src/actual-web-test-auth";\n' +
   "\nexport const webAuth = createActualWebTestAuth();\n";
@@ -20,7 +20,7 @@ export const actualHostConstructions = [
   {
     path: "apps/worker/src/worker-identity-deployment.ts",
     originalSha256:
-      "070dd3f06a571afed09902c020850189cbd21fa261528a5e2432a9369575132e",
+      "96ac9707c64efd6dfab4d39aaebd7eab075d27792a3cb5a26198b963344212ba",
     source:
       "// Closed TEST construction input; source custody pins this exact replacement.\n" +
       'export { createTestWorkerIdentityLifecycle as createWorkerIdentityLifecycle } from "../../../scripts/identity-r0-e2e/src/lifecycle-worker-construction.ts";\n',

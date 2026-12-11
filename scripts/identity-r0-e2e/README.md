@@ -104,6 +104,14 @@ default is covered by Web unit tests only. The harness follows that flow:
 These changes were typechecked locally; the native, actual-host and joint runs
 have not been executed for this increment.
 
+The Web and worker composition roots (`auth-deployment.ts`,
+`worker-identity-deployment.ts`) now select the mode from the deployment's
+Identity inputs through `authModeFor`; `worker.ts` imports the worker root
+again. The native baseline runs the unchanged Web without Identity inputs, so
+it stays native, and the actual-host stage still replaces exactly these two
+roots with the TEST constructions. Their `originalSha256` pins in
+`src/actual-web-source.ts` were recomputed for the new content.
+
 ## Shared adapter and legacy adoption increment — 2026-12-04
 
 The actual Web, lifecycle and closure hosts now use the adapters owned by

@@ -12,6 +12,8 @@ const current = (): CentralWebAuth =>
 
 export const webAuth: CentralWebAuth = new Proxy({} as CentralWebAuth, {
   get(_target, property) {
+    // Not a thenable: resolving a promise with this proxy must not construct it.
+    if (property === "then") return undefined;
     const instance = current();
     const value = Reflect.get(instance, property, instance);
     return typeof value === "function" ? value.bind(instance) : value;

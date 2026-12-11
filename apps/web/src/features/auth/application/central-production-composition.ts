@@ -47,8 +47,8 @@ function nonNegativeInteger(name: string, maximum: number): number {
 }
 
 /**
- * Explicit production construction. The native deployment remains selected until
- * an operator-approved deployment revision selects this factory after R6.
+ * Explicit production construction, selected by `auth-deployment.ts` only for an
+ * `identity` deployment; every required input must be set.
  */
 export function createProductionCentralWebAuth(
   overrides: {

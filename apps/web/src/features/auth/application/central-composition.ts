@@ -101,7 +101,11 @@ async function authorizationUrl(response: Response): Promise<URL | null> {
   }
 }
 
-/** Explicit construction; no environment switch and no central-to-native fallback. */
+/**
+ * Explicit construction for an `identity` deployment; the deployment-wide mode
+ * is selected once in `auth-deployment.ts`. Once selected, a missing or invalid
+ * input fails startup: there is no central-to-native fallback.
+ */
 export function createCentralWebAuth(
   dependencies: CentralWebAuthDependencies,
 ): WebAuthComposition {

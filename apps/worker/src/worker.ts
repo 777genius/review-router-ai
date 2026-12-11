@@ -2,7 +2,7 @@ import {
   emptyOutboxBatchResult,
   readPositiveIntegerEnv,
 } from "./worker-options";
-import { createWorkerIdentityLifecycle } from "./worker-identity-central-deployment";
+import { createWorkerIdentityLifecycle } from "./worker-identity-deployment";
 import type { CentralLifecycleWorker } from "./central-lifecycle-worker-runtime";
 import { createOutboxFailureDiagnostics } from "./outbox-failure-diagnostics";
 import { createReviewHistoryFeature } from "@reviewrouter/features-review-history/composition";
