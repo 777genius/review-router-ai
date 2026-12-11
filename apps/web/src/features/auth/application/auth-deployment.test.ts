@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { identityDeploymentInputs } from "@reviewrouter/features-auth/auth-mode";
 
-// The emitted runtime leaf is not built for unit tests.
-vi.mock("@reviewrouter/features-auth/native/central-session-runtime", () => ({
-  prepareCentralSessionRuntime: (_identity: string, create: () => unknown) =>
-    create(),
+// Configuration is validated before the central composition (and its emitted
+// runtime leaf, not built for unit tests) is constructed.
+vi.mock("./central-composition", () => ({
+  createCentralWebAuth: () => {
+    throw new Error("central_composition_constructed");
+  },
 }));
 
 async function selectedWebAuth() {
