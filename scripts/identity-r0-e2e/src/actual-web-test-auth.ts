@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { Issuer } from "openid-client";
-import { OpenIdGitHubConnectionOAuth } from "@reviewrouter/features-auth/github-connection";
 import type { IdentitySessionConfiguration } from "@reviewrouter/features-auth/identity/configuration";
 import { createProductionCentralWebAuth } from "../../../apps/web/src/features/auth/application/central-production-composition.ts";
 import { lifecycleWorkloadClientId } from "./lifecycle-wire.ts";
@@ -28,8 +26,8 @@ function setEnvironment(name: string, value: string | undefined): void {
 
 /**
  * Actual-host only: map the isolated R0 fixture into the production Web
- * composition contract, injecting the same controlled loopback Identity and
- * GitHub OAuth peers through its explicit construction seam.
+ * composition contract, injecting the same controlled loopback Identity peer
+ * through its explicit construction seam.
  */
 export function createActualWebTestAuth() {
   const database = databaseUrl(
@@ -40,19 +38,12 @@ export function createActualWebTestAuth() {
   assert.equal(process.env.NEXTAUTH_URL, origin);
   const secret = required("RR_R0_AUTH_SECRET");
   const humanClientSecret = required("RR_R0_CLIENT_SECRET");
-  const adoptionOrigin = process.env.RR_R0_ADOPTION_ORIGIN;
-  if (adoptionOrigin !== undefined) {
-    const address = new URL(adoptionOrigin);
-    assert.equal(address.protocol, "http:");
-    assert.equal(address.hostname, "127.0.0.1");
-    assert.equal(address.origin, adoptionOrigin);
-  }
   const socialProfile = process.env.RR_R0_SOCIAL_PROFILE ?? "none";
   assert.ok(
     socialProfile === "none" ||
       socialProfile === "github" ||
       socialProfile === "google" ||
-      socialProfile === "github-gitlab-google",
+      socialProfile === "github-gitlab",
   );
 
   const statusClientSecret = required("RR_R5_STATUS_CLIENT_SECRET");
@@ -75,43 +66,14 @@ export function createActualWebTestAuth() {
     },
   };
 
-  const adoptionClientId =
-    adoptionOrigin === undefined
-      ? "unused-r0-adoption-client"
-      : required("RR_R0_ADOPTION_CLIENT_ID");
-  const adoptionClientSecret =
-    adoptionOrigin === undefined
-      ? "unused-r0-adoption-secret"
-      : required("RR_R0_ADOPTION_CLIENT_SECRET");
-  const githubOAuth =
-    adoptionOrigin === undefined
-      ? undefined
-      : new OpenIdGitHubConnectionOAuth(
-          {
-            appSlug: "reviewrouter-adoption-test",
-            clientId: adoptionClientId,
-            callbackUrl: origin + "/api/auth/callback/github",
-          },
-          adoptionClientSecret,
-          new Issuer({
-            issuer: adoptionOrigin,
-            authorization_endpoint: adoptionOrigin + "/authorize",
-            token_endpoint: adoptionOrigin + "/token",
-          }),
-          adoptionOrigin + "/user",
-        );
-
+  // The page offers only GitHub and GitLab. The joint Google profile signs in to
+  // ReviewRouter through the public endpoint and Identity's own chooser.
   const brokerHints =
-    socialProfile === "none"
-      ? {}
-      : socialProfile === "google"
-        ? { google: "google" }
-        : {
-            github: "github",
-            ...(socialProfile === "github-gitlab-google"
-              ? { gitlab: "gitlab", google: "google" }
-              : {}),
-          };
+    socialProfile === "github"
+      ? { github: "github" }
+      : socialProfile === "github-gitlab"
+        ? { github: "github", gitlab: "gitlab" }
+        : {};
 
   setEnvironment("NEXTAUTH_URL", origin);
   setEnvironment("AUTH_SECRET", secret);
@@ -124,15 +86,12 @@ export function createActualWebTestAuth() {
     "IDENTITY_SESSION_MAX_AGE_SECONDS",
     String(localSessionMilliseconds / 1_000),
   );
-  setEnvironment("IDENTITY_ADOPTION_INTENT_MAX_AGE_SECONDS", "300");
-  setEnvironment("IDENTITY_ADOPTION_NATIVE_PROOF_MAX_AGE_SECONDS", "120");
+  // The fixture's first sign-ins must create their owners; production keeps
+  // account creation closed until the existing owners are bound.
+  setEnvironment("IDENTITY_ACCOUNT_CREATION", "automatic");
 
   // Bind the exact TEST construction to the reviewed producer revision without
   // letting the production module read fixture-only environment variables.
   assert.match(identitySource, /^[a-f0-9]{40}$/u);
-  return createProductionCentralWebAuth({
-    identity,
-    brokerHints,
-    ...(githubOAuth === undefined ? {} : { githubOAuth }),
-  });
+  return createProductionCentralWebAuth({ identity, brokerHints });
 }

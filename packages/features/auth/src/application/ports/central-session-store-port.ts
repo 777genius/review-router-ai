@@ -22,7 +22,7 @@ export interface CentralSessionTransactionPort {
 export interface CentralLoginTransactionPort extends CentralSessionTransactionPort {
   findBoundUser(): Promise<CentralUserFacts | null>;
   findBoundUserById(userId: string): Promise<CentralUserFacts | null>;
-  /** Available only for a server-admitted explicit-new flow; no supplied UserId. */
+  /** Available only when the admission resolved to a new owner; no supplied UserId. */
   createNewUser(): Promise<CentralUserFacts>;
   /** Linking confirms the already bound owner; it never changes ownership. */
   assertBoundUser(userId: string): Promise<void>;
@@ -46,6 +46,8 @@ export interface CentralSessionStorePort {
    * adapter work and return true only after positive session adoption. The
    * caller must withhold its response until this promise confirms the commit.
    * False, a thrown/caught adapter failure, or post-lock expiry rolls back.
+   * `automatic` decides between signing in the bound owner and creating a new
+   * one inside this same locked transaction.
    */
   withLogin(
     admission: CentralAdmissionFacts,

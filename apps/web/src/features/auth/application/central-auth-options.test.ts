@@ -19,7 +19,8 @@ const configuration: CentralWebAuthConfiguration = {
   sessionMaxAgeSeconds: 300,
   intentMaxAgeSeconds: 300,
   maximumIntents: 16,
-  brokerHints: { github: "github", gitlab: "gitlab", google: "google" },
+  brokerHints: { github: "github", gitlab: "gitlab" },
+  accountCreation: "closed",
 };
 
 function authorizationParams(brokerHint?: string): Record<string, unknown> {
@@ -37,7 +38,7 @@ function authorizationParams(brokerHint?: string): Record<string, unknown> {
 }
 
 describe("central Identity broker selection", () => {
-  it.each(["github", "gitlab", "google"])(
+  it.each(["github", "gitlab"])(
     "forwards the selected %s broker hint",
     (hint) => {
       expect(authorizationParams(hint).kc_idp_hint).toBe(hint);
@@ -55,21 +56,15 @@ describe("central Identity broker selection", () => {
   });
 
   it("preserves deployment-owned aliases in immutable configuration", () => {
-    const hints = {
-      github: "github-app",
-      gitlab: "gitlab-com",
-      google: "google-shared",
-    };
+    const hints = { github: "github-app", gitlab: "gitlab-com" };
     const selected = validateCentralWebAuthConfiguration({
       ...configuration,
       brokerHints: hints,
     });
     hints.gitlab = "changed-after-construction";
-    hints.google = "changed-after-construction";
     expect(selected.brokerHints).toEqual({
       github: "github-app",
       gitlab: "gitlab-com",
-      google: "google-shared",
     });
     expect(Object.isFrozen(selected.brokerHints)).toBe(true);
   });
@@ -115,13 +110,19 @@ describe("central Identity request origin", () => {
 
     // Behind the TLS proxy the standalone server sees HTTP; the proxy's
     // forwarded scheme decides, and a plain-HTTP public request is refused.
-    const proxied = new NextRequest("http://reviewrouter.example/api/auth/providers", {
-      headers: { host: publicHost, "x-forwarded-proto": "https" },
-    });
+    const proxied = new NextRequest(
+      "http://reviewrouter.example/api/auth/providers",
+      {
+        headers: { host: publicHost, "x-forwarded-proto": "https" },
+      },
+    );
     expect(centralRequestOriginMatches(proxied, publicOrigin)).toBe(true);
-    const plain = new NextRequest("http://reviewrouter.example/api/auth/providers", {
-      headers: { host: publicHost },
-    });
+    const plain = new NextRequest(
+      "http://reviewrouter.example/api/auth/providers",
+      {
+        headers: { host: publicHost },
+      },
+    );
     expect(centralRequestOriginMatches(plain, publicOrigin)).toBe(false);
   });
 });

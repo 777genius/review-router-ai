@@ -1,14 +1,12 @@
 import { createHash } from "node:crypto";
-import {
-  OpenIdGitHubConnectionOAuth,
-  PrismaGitHubConnectionStore,
-} from "@reviewrouter/features-auth/github-connection";
+import { PrismaGitHubConnectionStore } from "@reviewrouter/features-auth/github-connection";
 import { PrismaCentralSessionStore } from "@reviewrouter/features-auth/central-session";
 import { createIdentitySessionAuthority } from "@reviewrouter/features-auth/identity/session";
 import type { IdentitySessionConfiguration } from "@reviewrouter/features-auth/identity/configuration";
 import { getPrisma } from "../../../platform/database/prisma";
 import { createCentralWebAuth } from "./central-composition";
 import type { CentralWebAuthDependencies } from "./central-composition";
+import type { CentralAccountCreation } from "./central-auth-configuration";
 
 function required(name: string): string {
   const value = process.env[name]?.trim();
@@ -19,6 +17,24 @@ function required(name: string): string {
 function positiveInteger(name: string, maximum: number): number {
   const value = Number(required(name));
   if (!Number.isSafeInteger(value) || value <= 0 || value > maximum)
+    throw new Error("central_identity_configuration_invalid");
+  return value;
+}
+
+/** Time between a sign-in button press and its Identity callback. */
+const signInIntentMaxAgeSeconds = 300;
+
+function optional(name: string): string | undefined {
+  return process.env[name]?.trim() || undefined;
+}
+
+/**
+ * New accounts stay closed unless the operator explicitly opens them, after the
+ * existing owners are bound. Any other value fails startup.
+ */
+function accountCreation(): CentralAccountCreation {
+  const value = optional("IDENTITY_ACCOUNT_CREATION") ?? "closed";
+  if (value !== "closed" && value !== "automatic")
     throw new Error("central_identity_configuration_invalid");
   return value;
 }
@@ -38,19 +54,13 @@ export function createProductionCentralWebAuth(
   overrides: {
     /** Controlled loopback peers and broker aliases are TEST-only construction inputs. */
     readonly identity?: IdentitySessionConfiguration;
-    readonly githubOAuth?: Pick<
-      OpenIdGitHubConnectionOAuth,
-      "begin" | "proveIdentity"
-    >;
     readonly brokerHints?: CentralWebAuthDependencies["configuration"]["brokerHints"];
   } = {},
 ) {
   // Next replaces direct NODE_ENV reads at build time; this guard owns the
   // running server's environment, including an isolated TEST production build.
   if (
-    (overrides.identity !== undefined ||
-      overrides.githubOAuth !== undefined ||
-      overrides.brokerHints !== undefined) &&
+    (overrides.identity !== undefined || overrides.brokerHints !== undefined) &&
     Reflect.get(process.env, "NODE_ENV") !== "test"
   )
     throw new Error("central_identity_test_overrides_forbidden");
@@ -127,27 +137,16 @@ export function createProductionCentralWebAuth(
     "IDENTITY_SESSION_MAX_AGE_SECONDS",
     86_400,
   );
-  const intentMaxAgeSeconds = positiveInteger(
-    "IDENTITY_ADOPTION_INTENT_MAX_AGE_SECONDS",
-    300,
-  );
-  const nativeProofMaxAgeSeconds = positiveInteger(
-    "IDENTITY_ADOPTION_NATIVE_PROOF_MAX_AGE_SECONDS",
-    120,
-  );
-  if (
-    nativeProofMaxAgeSeconds > intentMaxAgeSeconds ||
-    sessionMaxAgeSeconds * 1_000 > identity.localSessionMaxAgeMs
-  )
-    throw new Error("central_identity_adoption_policy_invalid");
+  if (sessionMaxAgeSeconds * 1_000 > identity.localSessionMaxAgeMs)
+    throw new Error("central_identity_session_policy_invalid");
 
-  const githubClientId = required("GITHUB_APP_CLIENT_ID");
-  const githubClientSecret = required("GITHUB_APP_CLIENT_SECRET");
-  const githubAppSlug = required("GITHUB_APP_SLUG");
-  const githubBrokerHint = process.env.IDENTITY_GITHUB_BROKER_HINT?.trim();
-  if (!overrides.brokerHints && !githubBrokerHint)
-    throw new Error("central_identity_configuration_missing");
-  const googleBrokerHint = process.env.IDENTITY_GOOGLE_BROKER_HINT?.trim();
+  // The page offers GitHub (required) and GitLab (when its broker is registered).
+  const gitlabBrokerHint = optional("IDENTITY_GITLAB_BROKER_HINT");
+  const brokerHints = overrides.brokerHints ?? {
+    github: required("IDENTITY_GITHUB_BROKER_HINT"),
+    ...(gitlabBrokerHint === undefined ? {} : { gitlab: gitlabBrokerHint }),
+  };
+  const newAccounts = accountCreation();
   const prisma = getPrisma();
   const store = new PrismaCentralSessionStore(prisma, {
     consumerId: identity.consumerId,
@@ -159,14 +158,11 @@ export function createProductionCentralWebAuth(
         humanClientId,
         humanClientSecret,
         authSecret,
-        githubClientId,
-        githubClientSecret,
-        githubAppSlug,
-        githubBrokerHint,
+        brokerHints,
+        newAccounts,
         sessionCookie,
         sessionMaxAgeSeconds,
-        intentMaxAgeSeconds,
-        nativeProofMaxAgeSeconds,
+        signInIntentMaxAgeSeconds,
       }),
     )
     .digest("hex");
@@ -183,12 +179,10 @@ export function createProductionCentralWebAuth(
       secret: authSecret,
       sessionCookie,
       sessionMaxAgeSeconds,
-      intentMaxAgeSeconds,
+      intentMaxAgeSeconds: signInIntentMaxAgeSeconds,
       maximumIntents: 32,
-      brokerHints: overrides.brokerHints ?? {
-        github: githubBrokerHint!,
-        ...(googleBrokerHint ? { google: googleBrokerHint } : {}),
-      },
+      brokerHints,
+      accountCreation: newAccounts,
     },
     authorityConfigurationIdentity,
     createAuthority: () => {
@@ -196,24 +190,6 @@ export function createProductionCentralWebAuth(
       return ownedAuthority;
     },
     store,
-    adoption: {
-      configuration: {
-        policy: "dual-session-control",
-        intentMaxAgeSeconds,
-        nativeProofMaxAgeSeconds,
-      },
-      store,
-      oauth:
-        overrides.githubOAuth ??
-        new OpenIdGitHubConnectionOAuth(
-          {
-            appSlug: githubAppSlug,
-            clientId: githubClientId,
-            callbackUrl: new URL("/api/auth/callback/github", origin).href,
-          },
-          githubClientSecret,
-        ),
-    },
     cancelConsent: (sessionId) =>
       new PrismaGitHubConnectionStore(prisma).cancelSession(sessionId),
   };

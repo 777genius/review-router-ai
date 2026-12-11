@@ -144,7 +144,6 @@ jobs:
         scripts/identity-r0-e2e/prepare-contracts.ts
         scripts/identity-r0-e2e/process-shutdown.test.ts
         scripts/identity-r0-e2e/src/actual-host-ci-process.ts
-        scripts/identity-r0-e2e/src/actual-web-adoption-browser.ts
         scripts/identity-r0-e2e/src/actual-web-browser.ts
         scripts/identity-r0-e2e/src/actual-web-consent.ts
         scripts/identity-r0-e2e/src/actual-web-context.ts
@@ -843,7 +842,6 @@ jobs:
         scripts/identity-r0-e2e/prepare-contracts.ts
         scripts/identity-r0-e2e/process-shutdown.test.ts
         scripts/identity-r0-e2e/src/actual-host-ci-process.ts
-        scripts/identity-r0-e2e/src/actual-web-adoption-browser.ts
         scripts/identity-r0-e2e/src/actual-web-browser.ts
         scripts/identity-r0-e2e/src/actual-web-consent.ts
         scripts/identity-r0-e2e/src/actual-web-context.ts
