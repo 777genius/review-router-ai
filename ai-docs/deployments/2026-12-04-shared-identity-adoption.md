@@ -24,7 +24,7 @@
 | Environment | Status     | Actual version / image           | Last verified (UTC) | Evidence / next step                                                                    |
 | ----------- | ---------- | -------------------------------- | ------------------- | --------------------------------------------------------------------------------------- |
 | staging     | `pending`  | Not verified                     | Not verified        | Qualify published dependencies, reconcile actual state and select the reviewed release. |
-| production  | `deployed` | `68d97698`, image `74c432e6f7d3` | `2026-12-10`        | Separate operator rollout after staging and the existing R6 gates.                      |
+| production  | `deployed` | `da0fe8b5`, image `0db1bc6f…` rebuilt per release | `2026-12-11`        | Hosted sign-in via Identity (GitHub) live with `IDENTITY_ACCOUNT_CREATION` unset (`closed`); 1 of 12 owners bound; see "Production rollout 2026-12-11". |
 
 No live client, production credential, user adoption or environment
 configuration was performed by this task. The supported
@@ -677,3 +677,34 @@ of `__Host-rr-return`. After deploy, sign in, wait past the 5-minute session and
 open `/dashboard`: it must return without a click. After sign-out, and after the
 Identity SSO session ends, the plain sign-in page must show without an error and
 without a further redirect.
+
+## Production rollout 2026-12-11 (actual)
+
+- Releases (built on the host by `deploy/hetzner/release.sh`, no migration):
+  `6cbc3784`, then `576a0beb` (fix: the live Identity authority is shared
+  across Next server bundles; `/dashboard` redirected to `/` with a valid
+  session), then `da0fe8b5` (silent re-login with `prompt=none`, GitHub login and
+  avatar in the header). Final state: web, api, worker and scan on
+  `da0fe8b5a75f408366ffc503b3e2c2ff6427800d`, `/ready` 200.
+- Source CI for these heads was queued behind other repositories' runs on the
+  account when they were deployed; PR #1088 was merged without a finished CI run
+  on its final head, on the owner's instruction. The required checks for #1087
+  into `main` still have to pass.
+- Operator migration: the owner signed in once while creation was `closed`
+  (Identity account `01a239f0-07e4-741c-97ac-2317eb4257e7`, attached to the
+  `reviewrouter` consumer), then one `CentralAccountBinding` was inserted for the
+  local owner whose `githubUserId` equals the Keycloak GitHub federation id
+  (`13103045`). Bindings: 1 of 12. The other 11 owners are bound after their
+  first sign-in, one insert each; `IDENTITY_ACCOUNT_CREATION=automatic` stays
+  off until they are bound or explicitly deferred.
+- Verified with a real browser: GitHub sign-in through Identity, dashboard with
+  the four existing workspaces and repositories, header shows the GitHub login,
+  and a silent return after the 5-minute session expired.
+- GitLab: OAuth application created on gitlab.com (callback
+  `https://auth.agentteams.live/realms/identity/broker/gitlab-com/endpoint`);
+  its credentials are stored root-only on the host. The `gitlab-com` Keycloak
+  broker is not created: the approved broker tool refuses GitLab and the master
+  operator was retired. `IDENTITY_GITLAB_BROKER_HINT` stays unset.
+- Identity limits a sign-in admission to about 300 seconds, so the session cannot
+  be extended by configuration; silent re-login covers it while the Keycloak SSO
+  session lives (idle 1800 s, maximum 28800 s in the production realm).
