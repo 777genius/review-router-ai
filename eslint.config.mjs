@@ -73,8 +73,8 @@ export default [
     rules: { "max-lines": ["error", { max: webMaxLines }] },
   },
   // Two sign-in modes per deployment behind one composition port. The Identity
-  // adapter and the maintenance-only native adapter never import each other;
-  // only auth-deployment.ts selects between them.
+  // adapter and the self-hosted native adapter never import each other; only
+  // auth-deployment.ts selects between them.
   {
     files: ["apps/web/src/features/auth/application/central-*.ts"],
     rules: {

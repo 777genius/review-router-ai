@@ -608,10 +608,10 @@ one mode, chosen from its configuration:
   or worker tables above is set. Both processes load the central compositions
   on demand and require their complete validated set; a partial set fails
   startup. There is no fallback to native.
-- `native` (self-hosted, maintenance-only): no Identity input is set. Web and
-  worker keep the native compositions and never load Identity modules. Only
-  bug and security fixes; new sign-in capabilities go to Identity; native
-  GitLab sign-in stays as it is.
+- `native` (self-hosted, supported): no Identity input is set. Web and worker
+  keep the native compositions and never load Identity modules. It gets bug
+  and security fixes and is developed further when the change is small;
+  larger sign-in capabilities go to Identity first.
 
 Two modes per deployment, never two sign-in paths for one user. The single
 decision is `authModeFor` in `@reviewrouter/features-auth/auth-mode`; only the

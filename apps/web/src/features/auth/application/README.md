@@ -18,8 +18,8 @@ Shared domain behavior (users, personal workspaces, memberships) lives in
 `@reviewrouter/features-auth`. The adapters never import each other; ESLint
 enforces this in `eslint.config.mjs`.
 
-## Native adapter: maintenance-only
+## Native adapter: supported for self-hosted
 
-The native adapter accepts only bug and security fixes. New sign-in
-capabilities go to the Identity mode. Native GitLab sign-in stays as it is,
-with no new work.
+The native adapter is a supported mode for self-hosted deployments. It gets
+bug and security fixes, and it is developed further when the change is small.
+Larger sign-in capabilities go to the Identity mode first.

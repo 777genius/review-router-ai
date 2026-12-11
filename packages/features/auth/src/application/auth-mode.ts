@@ -1,8 +1,8 @@
 /**
  * Sign-in mode of one deployment, shared by the Web and worker composition
  * roots. Hosted SaaS configures shared Identity (`identity`, the primary mode);
- * self-hosted configures none of its inputs and keeps the maintenance-only
- * `native` sign-in. Two modes per deployment, never two sign-in paths for one
+ * self-hosted configures none of its inputs and keeps the supported `native`
+ * sign-in. Two modes per deployment, never two sign-in paths for one
  * user and never a fallback from one mode to the other: once `identity` is
  * selected, each process requires its complete validated input set and a
  * partial set fails startup.
