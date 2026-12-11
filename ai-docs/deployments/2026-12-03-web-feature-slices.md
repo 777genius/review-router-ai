@@ -10,9 +10,9 @@
 
 ## Environment status
 
-| Environment | Status    | Actual version / image     | Last verified (UTC) | Evidence / next step                                                         |
-| ----------- | --------- | -------------------------- | ------------------- | ---------------------------------------------------------------------------- |
-| staging     | `pending` | Not verified for this task | Not verified        | Finish source qualification and authorized merge before selecting a release. |
+| Environment | Status     | Actual version / image     | Last verified (UTC) | Evidence / next step                                                         |
+| ----------- | ---------- | -------------------------- | ------------------- | ---------------------------------------------------------------------------- |
+| staging     | `pending`  | Not verified for this task | Not verified        | Finish source qualification and authorized merge before selecting a release. |
 | production  | `deployed` | Not verified for this task | Not verified        | Reconcile the eventual merged source, actual fleet and staging evidence.     |
 
 No deployment or runtime qualification was performed by this documentation task.

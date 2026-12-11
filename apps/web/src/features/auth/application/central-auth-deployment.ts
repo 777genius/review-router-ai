@@ -7,7 +7,8 @@ type CentralWebAuth = ReturnType<typeof createProductionCentralWebAuth>;
  * constructed on first use at runtime, never while `next build` collects pages.
  */
 let selected: CentralWebAuth | undefined;
-const current = (): CentralWebAuth => (selected ??= createProductionCentralWebAuth());
+const current = (): CentralWebAuth =>
+  (selected ??= createProductionCentralWebAuth());
 
 export const webAuth: CentralWebAuth = new Proxy({} as CentralWebAuth, {
   get(_target, property) {

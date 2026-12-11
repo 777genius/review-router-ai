@@ -37,9 +37,9 @@ Successful publication alone does not qualify the paired runtime cohort.
 
 ## Environment status
 
-| Environment | Status    | Actual version             | Next step                                                                                                      |
-| ----------- | --------- | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Staging     | `pending`  | Not verified               | Not exercised; the owner rolled production directly. |
+| Environment | Status     | Actual version                                                                                                                      | Next step                                                                                         |
+| ----------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Staging     | `pending`  | Not verified                                                                                                                        | Not exercised; the owner rolled production directly.                                              |
 | Production  | `deployed` | Private `ccefc78f3553dbc3f375e992c84c1ab31e23ce26` (image `03143e2a4cb9`); public Action `18486cd6788f1127dc2c5f9d0bf426c84049bd3f` | Runtime, producer registration, channel promotion and App-authored review verified on 2026-12-10. |
 
 The [paired Action 246 record](2026-12-01-paired-action-246.md) retains the
