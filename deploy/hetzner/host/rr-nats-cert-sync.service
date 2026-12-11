@@ -1,0 +1,6 @@
+[Unit]
+Description=Sync the Caddy certificate into the NATS lifecycle certificate copy
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rr-nats-cert-sync.sh
