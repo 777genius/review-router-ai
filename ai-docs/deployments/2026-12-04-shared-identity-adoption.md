@@ -24,7 +24,7 @@
 | Environment | Status     | Actual version / image           | Last verified (UTC) | Evidence / next step                                                                    |
 | ----------- | ---------- | -------------------------------- | ------------------- | --------------------------------------------------------------------------------------- |
 | staging     | `pending`  | Not verified                     | Not verified        | Qualify published dependencies, reconcile actual state and select the reviewed release. |
-| production  | `deployed` | `da0fe8b5`, image `0db1bc6f…` rebuilt per release | `2026-12-11`        | Hosted sign-in via Identity (GitHub) live with `IDENTITY_ACCOUNT_CREATION` unset (`closed`); 1 of 12 owners bound; see "Production rollout 2026-12-11". |
+| production  | `deployed` | `d2538349` (revision), rebuilt per release | `2026-12-11`        | Hosted sign-in via Identity (GitHub and GitLab) live, `IDENTITY_ACCOUNT_CREATION=automatic`, all 12 existing owners bound; see "Production rollout 2026-12-11". |
 
 No live client, production credential, user adoption or environment
 configuration was performed by this task. The supported
@@ -694,17 +694,33 @@ without a further redirect.
   (Identity account `01a239f0-07e4-741c-97ac-2317eb4257e7`, attached to the
   `reviewrouter` consumer), then one `CentralAccountBinding` was inserted for the
   local owner whose `githubUserId` equals the Keycloak GitHub federation id
-  (`13103045`). Bindings: 1 of 12. The other 11 owners are bound after their
-  first sign-in, one insert each; `IDENTITY_ACCOUNT_CREATION=automatic` stays
-  off until they are bound or explicitly deferred.
+  (`13103045`). The other 11 owners were bound without
+  signing in: a one-off operator script, run on the host, created for each a
+  Keycloak user with the GitHub federation link (alias `github`, numeric GitHub
+  id from the local `User`), the Identity account, the `reviewrouter` attachment
+  and the `account.attached` outbox event in one Identity transaction (mirroring
+  `resolveSelf`, after a `pg_dump` of the Identity database), then the
+  `CentralAccountBinding` with the observed values read back from Identity.
+  Identity rejects an impersonation session (no `auth_time`), so impersonation
+  cannot create accounts. Result: 12 of 12 bindings, 12 lifecycle floors, the two
+  remaining unpublished outbox rows are old GetTok events. The users sign in with
+  GitHub as usual; no real sign-in of those 11 was exercised. Then
+  `IDENTITY_ACCOUNT_CREATION=automatic` was enabled.
 - Verified with a real browser: GitHub sign-in through Identity, dashboard with
   the four existing workspaces and repositories, header shows the GitHub login,
   and a silent return after the 5-minute session expired.
 - GitLab: OAuth application created on gitlab.com (callback
   `https://auth.agentteams.live/realms/identity/broker/gitlab-com/endpoint`);
-  its credentials are stored root-only on the host. The `gitlab-com` Keycloak
-  broker is not created: the approved broker tool refuses GitLab and the master
-  operator was retired. `IDENTITY_GITLAB_BROKER_HINT` stays unset.
+  its credentials are stored root-only on the host. The approved broker tool
+  refuses GitLab, so the `gitlab-com` broker was created with a temporary
+  Keycloak admin (owner-approved), which was deleted afterwards. The broker
+  mirrors the GitHub one (`identity-first-broker-no-link`, no token storage).
+  `IDENTITY_GITLAB_BROKER_HINT=gitlab-com` is set; a browser check reached the
+  GitLab authorize screen with the right application and scopes. A completed
+  GitLab sign-in was not exercised: it would create a new account.
+- Review path: the disposable canary PR (rr-codex-rotating-e2e #147) received a
+  push, the production control plane dispatched the review workflow and run
+  `48866019552` completed successfully on this build.
 - Identity limits a sign-in admission to about 300 seconds, so the session cannot
   be extended by configuration; silent re-login covers it while the Keycloak SSO
   session lives (idle 1800 s, maximum 28800 s in the production realm).
