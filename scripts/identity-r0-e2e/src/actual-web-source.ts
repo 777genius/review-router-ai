@@ -20,7 +20,7 @@ export const actualHostConstructions = [
   {
     path: "apps/worker/src/worker-identity-deployment.ts",
     originalSha256:
-      "96ac9707c64efd6dfab4d39aaebd7eab075d27792a3cb5a26198b963344212ba",
+      "d2974df4e81e500c802e1339f4d0ce1f3c75f0c3c79fa46d2877740fef4cf95c",
     source:
       "// Closed TEST construction input; source custody pins this exact replacement.\n" +
       'export { createTestWorkerIdentityLifecycle as createWorkerIdentityLifecycle } from "../../../scripts/identity-r0-e2e/src/lifecycle-worker-construction.ts";\n',

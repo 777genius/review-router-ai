@@ -10,6 +10,21 @@ export interface WorkerIdentityConstruction {
   readonly signal: AbortSignal;
 }
 
+/** Port of the Identity worker module that this selector loads on demand. */
+export interface IdentityWorkerModule {
+  createWorkerIdentityLifecycle(
+    input: WorkerIdentityConstruction,
+  ): Promise<CentralLifecycleWorker>;
+}
+
+/**
+ * Computed on purpose: TypeScript does not follow a non-literal specifier, so
+ * programs that compile `worker.ts` (the modular qualification also checks
+ * library declarations) do not pull in the Identity broker client. The module
+ * is type-checked on its own, and its unit test pins it to the port above.
+ */
+const identityWorkerModule = "./worker-identity-central-deployment.js";
+
 /**
  * The one selected worker construction input. The deployment's mode decides
  * the adapter behind the lifecycle port: `identity` loads the central lifecycle
@@ -22,6 +37,6 @@ export async function createWorkerIdentityLifecycle(
 ): Promise<CentralLifecycleWorker> {
   if (authModeFor(process.env) === "native")
     return createNativeCentralLifecycleWorker();
-  const central = await import("./worker-identity-central-deployment");
+  const central = (await import(identityWorkerModule)) as IdentityWorkerModule;
   return central.createWorkerIdentityLifecycle(input);
 }

@@ -1,5 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  expectTypeOf,
+  it,
+  vi,
+} from "vitest";
 import { identityDeploymentInputs } from "@reviewrouter/features-auth/auth-mode";
+import type * as identityWorker from "./worker-identity-central-deployment";
+import type { IdentityWorkerModule } from "./worker-identity-deployment";
 
 const input = {
   prisma: {} as never,
@@ -20,6 +30,10 @@ describe("worker deployment Identity mode", () => {
   afterEach(() => {
     vi.doUnmock("./worker-identity-central-deployment");
     vi.unstubAllEnvs();
+  });
+
+  it("loads an Identity worker module that implements the selector's port", () => {
+    expectTypeOf<typeof identityWorker>().toExtend<IdentityWorkerModule>();
   });
 
   it("keeps the native lifecycle and never loads central modules without Identity inputs", async () => {
