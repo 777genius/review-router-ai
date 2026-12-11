@@ -21,9 +21,9 @@
 
 ## Environment status
 
-| Environment | Status     | Actual version / image           | Last verified (UTC) | Evidence / next step                                                                    |
-| ----------- | ---------- | -------------------------------- | ------------------- | --------------------------------------------------------------------------------------- |
-| staging     | `pending`  | Not verified                     | Not verified        | Qualify published dependencies, reconcile actual state and select the reviewed release. |
+| Environment | Status     | Actual version / image                     | Last verified (UTC) | Evidence / next step                                                                                                                                            |
+| ----------- | ---------- | ------------------------------------------ | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| staging     | `pending`  | Not verified                               | Not verified        | Qualify published dependencies, reconcile actual state and select the reviewed release.                                                                         |
 | production  | `deployed` | `d2538349` (revision), rebuilt per release | `2026-12-11`        | Hosted sign-in via Identity (GitHub and GitLab) live, `IDENTITY_ACCOUNT_CREATION=automatic`, all 12 existing owners bound; see "Production rollout 2026-12-11". |
 
 No live client, production credential, user adoption or environment
