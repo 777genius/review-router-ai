@@ -257,7 +257,7 @@ jobs:
           consumer = snapshot(root, os.environ["SOURCE_REVISION"])
           authority = snapshot(producer, os.environ["PRODUCER_REVISION"])
           paths = os.environ["FIXTURE_PATHS"].splitlines()
-          assert len(paths) == len(set(paths)) == 85
+          assert len(paths) == len(set(paths)) == 84
           fixture_prefixes = ("scripts/identity-r0-e2e/", "integrations/identity/")
           production_sources = {
               "pnpm-lock.yaml",
