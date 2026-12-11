@@ -10,6 +10,10 @@ import {
 import type { CentralAccountCreation } from "./central-auth-configuration";
 import { createCentralWebAuth } from "./central-composition";
 import {
+  CentralSignInIntentExpired,
+  CentralSignInIntents,
+} from "./central-signin-intents";
+import {
   centralSilentSignInAllowed,
   centralSilentSignInCookies,
 } from "./central-silent-sign-in";
@@ -302,6 +306,90 @@ describe("silent return after an ended Identity session", () => {
     expect(() => centralSilentSignInCookies("__Host-rr", origin)).toThrow(
       "central_silent_cookie_conflict",
     );
+  });
+
+  it("keeps an expired silent return quiet, with its destination", async () => {
+    const now = vi.spyOn(performance, "now");
+    try {
+      now.mockReturnValue(1_000);
+      const auth = compose("closed");
+      // The attempt is resumed after the intent's 300 seconds.
+      const interactive = await route(
+        auth,
+        "signin/identity?kc_idp_hint=github-app",
+        "POST",
+      );
+      now.mockReturnValue(1_000 + 301_000);
+      const expired = await route(
+        auth,
+        "callback/identity?error=login_required&state=" + state,
+      );
+      // An interactive attempt keeps its expiry notice and the marker.
+      expect(
+        new URL(expired.headers.get("location") ?? "").searchParams.get(
+          "error",
+        ),
+      ).toBe("SignInExpired");
+      expect(expired.headers.getSetCookie()).toEqual([]);
+      expect(interactive.status).toBe(200);
+
+      now.mockReturnValue(2_000_000);
+      await route(auth, "signin/identity?prompt=none", "POST");
+      now.mockReturnValue(2_000_000 + 301_000);
+      const callback = await route(
+        auth,
+        "callback/identity?error=login_required&state=" + state,
+      );
+      expect(callback.status).toBe(303);
+      expect(callback.headers.get("location")).toBe(
+        origin +
+          "/auth/signin?callbackUrl=" +
+          encodeURIComponent(origin + "/connections"),
+      );
+      expect(apply(new Set([seen]), callback).has(seen)).toBe(false);
+      // The expired state stays one-use and refused.
+      const replay = await route(
+        auth,
+        "callback/identity?error=login_required&state=" + state,
+      );
+      expect(
+        new URL(replay.headers.get("location") ?? "").searchParams.get("error"),
+      ).toBe("SignInExpired");
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("remembers an expired intent after a later sign-in sweeps it, within the bound", () => {
+    const now = vi.spyOn(performance, "now");
+    try {
+      const intents = new CentralSignInIntents(2, 300);
+      now.mockReturnValue(0);
+      intents.register("a".repeat(43), origin + "/dashboard", true);
+      intents.register("b".repeat(43), origin + "/connections");
+      now.mockReturnValue(301_000);
+      intents.register("c".repeat(43), origin);
+      intents.register("d".repeat(43), origin);
+      now.mockReturnValue(602_000);
+      // Sweeping c and d forgets a and b, the oldest expired intents.
+      intents.register("e".repeat(43), origin);
+      const caught = (state: string): unknown => {
+        try {
+          intents.take(state);
+        } catch (error) {
+          return error;
+        }
+      };
+      const forgotten = caught("a".repeat(43));
+      expect(forgotten).toBeInstanceOf(Error);
+      expect(forgotten).not.toBeInstanceOf(CentralSignInIntentExpired);
+      const expired = caught("c".repeat(43));
+      expect(expired).toBeInstanceOf(CentralSignInIntentExpired);
+      expect(expired).toMatchObject({ callbackUrl: origin, silent: false });
+      expect(intents.take("e".repeat(43)).callbackUrl).toBe(origin);
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it("forgets the marker on sign-out", async () => {

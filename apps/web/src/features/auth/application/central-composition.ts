@@ -24,7 +24,10 @@ import {
   centralSilentSignInCookies,
   withSetCookies,
 } from "./central-silent-sign-in";
-import { CentralSignInIntents } from "./central-signin-intents";
+import {
+  CentralSignInIntentExpired,
+  CentralSignInIntents,
+} from "./central-signin-intents";
 import type { WebAuthComposition, WebAuthSession } from "./composition";
 
 export interface CentralWebAuthDependencies {
@@ -168,6 +171,19 @@ export function createCentralWebAuth(
       const page = centralSignInPage(configuration.origin, error, callbackUrl);
       return callback ? callbackFailure(page) : signInFailure(page, status);
     };
+    // Identity's login_required, interaction_required or any other failure of
+    // a silent return: the plain page, and no further silent attempt.
+    const quiet = (status: number, callbackUrl: string): Response => {
+      const page = centralSignInPage(
+        configuration.origin,
+        undefined,
+        callbackUrl,
+      );
+      return withSetCookies(
+        callback ? callbackFailure(page) : signInFailure(page, status),
+        [silentCookies.forget],
+      );
+    };
     if (!centralRequestOriginMatches(request, configuration.origin))
       return fail(400);
     if (
@@ -219,7 +235,10 @@ export function createCentralWebAuth(
       intent = callback
         ? intents.take(request.nextUrl.searchParams.get("state") ?? "")
         : undefined;
-    } catch {
+    } catch (error) {
+      // The expired state stays refused; a silent attempt still fails quietly.
+      if (error instanceof CentralSignInIntentExpired && error.silent)
+        return quiet(401, error.callbackUrl);
       return fail(401, "SignInExpired");
     }
     // Only the verified callback may create an owner, and only when account
@@ -241,22 +260,11 @@ export function createCentralWebAuth(
     const silent = prompt === "none" || intent?.silent === true;
     const failed = (status: number): Response => {
       const callbackUrl = intent?.callbackUrl ?? target.value;
-      if (!silent)
-        return fail(
-          status,
-          callback ? signInError(owner.failureReason()) : "SignInFailed",
-          callbackUrl,
-        );
-      // Identity's login_required, interaction_required or any other failure
-      // of a silent return: the plain page, and no further silent attempt.
-      const page = centralSignInPage(
-        configuration.origin,
-        undefined,
+      if (silent) return quiet(status, callbackUrl);
+      return fail(
+        status,
+        callback ? signInError(owner.failureReason()) : "SignInFailed",
         callbackUrl,
-      );
-      return withSetCookies(
-        callback ? callbackFailure(page) : signInFailure(page, status),
-        [silentCookies.forget],
       );
     };
     try {
