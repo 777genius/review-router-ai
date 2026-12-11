@@ -25,6 +25,7 @@ import {
   getProviderModelCatalogs,
 } from "../../features/provider-catalog/server";
 import { NavigationContentReady } from "../../features/site-chrome/ui";
+import { webAuth } from "../../features/auth/server";
 import { DashboardInstallRequestToast } from "../../features/source-connections/ui";
 import {
   dashboardClientNavigationHref,
@@ -89,7 +90,20 @@ export async function DashboardWorkspacePage({
   const pendingOrganizationInstallRequest =
     buildPendingOrganizationInstallRequest(params);
   if (workspaces.length === 0) {
-    if (!mutationStatus.signedIn) redirect("/");
+    if (!mutationStatus.signedIn)
+      // An ended Identity session returns here through the sign-in page
+      // without a click; otherwise the signed-out visitor goes home.
+      redirect(
+        (await webAuth.canSignInSilently())
+          ? "/auth/signin?" +
+              new URLSearchParams({
+                callbackUrl: dashboardPathFromSearchParams(
+                  params,
+                  forcedSection,
+                ),
+              }).toString()
+          : "/",
+      );
     if (readParam(params.workspace) || readParam(params.installation_id))
       notFound();
     return (

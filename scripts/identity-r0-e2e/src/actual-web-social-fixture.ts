@@ -3,11 +3,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { issuer } from "./config.ts";
 
-export type SocialProfile =
-  | "none"
-  | "github"
-  | "google"
-  | "github-gitlab-google";
+export type SocialProfile = "none" | "github" | "google" | "github-gitlab";
 export interface SocialBrowserOrigins {
   readonly github?: string;
   readonly gitlab?: string;
@@ -108,7 +104,7 @@ export async function prepareActualWebBrokers(
       const selected =
         profile === "github" || profile === "google"
           ? [profile]
-          : ["github", "gitlab", "google"];
+          : ["github", "gitlab"];
       for (const value of selected) {
         assert.ok(
           value === "github" || value === "gitlab" || value === "google",

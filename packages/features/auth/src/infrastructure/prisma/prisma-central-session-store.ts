@@ -90,16 +90,24 @@ export class PrismaCentralSessionStore
     work: (transaction: CentralLoginTransactionPort) => Promise<boolean>,
   ): Promise<boolean> {
     const admission = copyCentralAdmission(input);
-    if (choice !== "existing-bound" && choice !== "explicit-new") {
+    if (
+      choice !== "automatic" &&
+      choice !== "existing-bound" &&
+      choice !== "explicit-new"
+    ) {
       throw new CentralSessionFailure("invalid-input");
     }
     return this.run<PrismaCentralLoginTransaction>(
       async (transaction) => {
-        await this.prepareLogin(transaction, admission, choice);
-        return new PrismaCentralLoginTransaction(
+        const admitted = await this.prepareLogin(
           transaction,
           admission,
           choice,
+        );
+        return new PrismaCentralLoginTransaction(
+          transaction,
+          admission,
+          admitted,
           this.consumerId,
         );
       },
@@ -207,11 +215,16 @@ export class PrismaCentralSessionStore
     }
   }
 
+  /**
+   * Resolves the admitted choice under the account lock, after the closure
+   * fence, lifecycle floor and deadline checks. Concurrent `automatic` first
+   * logins serialize here: one creates the owner, the rest see its binding.
+   */
   private async prepareLogin(
     transaction: PrismaCentralSessionTransaction,
     admission: CentralAdmissionFacts,
     choice: CentralLoginChoice,
-  ): Promise<void> {
+  ): Promise<"existing-bound" | "explicit-new"> {
     await lockAccount(transaction, admission);
     const floor = await transaction.centralLifecycleFloor.findUnique({
       where: accountWhere(admission),
@@ -235,7 +248,7 @@ export class PrismaCentralSessionStore
         throw new CentralSessionFailure("migration-required");
       }
       await recordAdmissionFloor(transaction, this.consumerId, admission, now);
-      return;
+      return "explicit-new";
     }
     if (choice === "explicit-new") {
       throw new CentralSessionFailure("owner-conflict");
@@ -252,7 +265,8 @@ export class PrismaCentralSessionStore
       throw new CentralSessionFailure("stale-admission");
     }
     await recordAdmissionFloor(transaction, this.consumerId, admission, now);
-    if (admission.accountRevision === binding.observedAccountRevision) return;
+    if (admission.accountRevision === binding.observedAccountRevision)
+      return "existing-bound";
     await transaction.centralAccountBinding.update({
       where: { id: binding.id },
       data: {
@@ -271,6 +285,7 @@ export class PrismaCentralSessionStore
         data: { revokedAt: now },
       });
     }
+    return "existing-bound";
   }
 
   async recordClosureFence(

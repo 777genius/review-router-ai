@@ -1,7 +1,4 @@
-export type AuthEnvironmentStatus = {
-  readonly configured: boolean;
-  readonly missing: readonly string[];
-};
+import type { AuthEnvironmentStatus } from "./composition";
 
 type AuthEnvironment = {
   readonly [key: string]: string | undefined;

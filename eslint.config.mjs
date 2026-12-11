@@ -72,6 +72,47 @@ export default [
     ],
     rules: { "max-lines": ["error", { max: webMaxLines }] },
   },
+  // Two sign-in modes per deployment behind one composition port. The Identity
+  // adapter and the self-hosted native adapter never import each other; only
+  // auth-deployment.ts selects between them.
+  {
+    files: ["apps/web/src/features/auth/application/central-*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["./native-*", "./auth-options", "./auth-env"],
+              message:
+                "The Identity adapter must not depend on the native adapter; share code through composition.ts or the auth package.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      "apps/web/src/features/auth/application/native-*.ts",
+      "apps/web/src/features/auth/application/auth-options.ts",
+      "apps/web/src/features/auth/application/auth-env.ts",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["./central-*"],
+              message:
+                "The native adapter must not depend on the Identity adapter; share code through composition.ts or the auth package.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   ...Object.entries(webMaxLinesCeilings).map(([file, max]) => ({
     files: [file],
     rules: { "max-lines": ["error", { max }] },

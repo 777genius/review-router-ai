@@ -133,12 +133,14 @@ async function providerLogin(context: BrowserContext, destination: URL) {
   return page;
 }
 
-/** Real product button, public NextAuth CSRF and real isolated OIDC provider. */
-export async function loginThroughUi(
+/**
+ * Public NextAuth CSRF sign-in without a broker hint and the real isolated OIDC
+ * provider's local fixture user. The product page offers only the GitHub and
+ * GitLab broker buttons; the social broker cases exercise those buttons.
+ */
+export async function loginThroughPublicSignIn(
   context: BrowserContext,
-  choice: "existing-bound" | "explicit-new" | "adopt-existing",
   username = "fixture-r0",
-  adoptionReadyUrl?: string,
 ) {
   const page = await context.newPage();
   let callback: string | undefined;
@@ -170,35 +172,8 @@ export async function loginThroughUi(
   page.on("request", observe);
   page.on("response", observeResponse);
   try {
-    const signIn = new URL(adoptionReadyUrl ?? origin + "/auth/signin");
-    assert.equal(signIn.origin, origin);
-    assert.equal(signIn.pathname, "/auth/signin");
-    if (choice === "adopt-existing") {
-      assert.ok(adoptionReadyUrl !== undefined);
-      assert.equal(signIn.searchParams.get("adoption"), "ready");
-      assert.match(
-        signIn.searchParams.get("adoptionIntent") ?? "",
-        /^[0-9a-f]{64}$/u,
-      );
-    } else {
-      assert.equal(adoptionReadyUrl, undefined);
-      signIn.searchParams.set("callbackUrl", origin + "/connections");
-    }
-    await page.goto(signIn.href);
-    const button = page.getByRole("button", {
-      name:
-        choice === "adopt-existing"
-          ? "Continue with Identity and connect"
-          : choice === "explicit-new"
-            ? "Create a separate ReviewRouter account"
-            : "Continue with Identity",
-      exact: true,
-    });
-    await Promise.all([
-      page.waitForURL((url) => url.origin === new URL(issuer).origin),
-      button.click(),
-    ]);
-    authorization({ url: page.url() });
+    await page.goto((await beginActualLogin(context)).href);
+    assert.equal(new URL(page.url()).origin, new URL(issuer).origin);
     await page.locator("input[name=username]").fill(username);
     await page
       .locator("input[name=password]")
@@ -213,6 +188,17 @@ export async function loginThroughUi(
     page.off("request", observe);
     page.off("response", observeResponse);
   }
+}
+
+/** A failed callback returns the browser to the sign-in page with a safe error. */
+export function assertSignInFailure(
+  location: string | undefined,
+  error: "SignInFailed" | "SignInExpired" | "AccountUnavailable",
+): void {
+  assert.ok(location !== undefined);
+  const url = new URL(location, origin);
+  assert.equal(url.origin + url.pathname, origin + "/auth/signin");
+  assert.equal(url.searchParams.get("error"), error);
 }
 
 export async function alteredLogin(
@@ -239,7 +225,7 @@ export async function rejectQueryControls(
     "redirect_uri=https%3A%2F%2Funtrusted.invalid%2F",
     "code_challenge=untrusted",
     "code_challenge_method=plain",
-    "admission=existing-bound&admission=explicit-new",
+    "admission=automatic",
     "kc_idp_hint=unknown",
     "kc_idp_hint=unknown&kc_idp_hint=unknown",
     "nonce=untrusted",
@@ -271,7 +257,8 @@ export async function rejectQueryControls(
     },
   );
   try {
-    assert.equal(duplicate.status(), 400);
+    assert.equal(duplicate.status(), 303);
+    assertSignInFailure(duplicate.headers().location, "SignInFailed");
     assert.equal(duplicate.headers()["set-cookie"], undefined);
   } finally {
     await duplicate.dispose();
@@ -312,11 +299,12 @@ export async function immutableBodyControls(
     state: "untrusted",
     nonce: "untrusted",
     kc_idp_hint: "untrusted",
-    admission: "explicit-new",
+    admission: "automatic",
   });
   for (const key of ["state", "nonce", "code_challenge"])
     assert.notEqual(url.searchParams.get(key), "untrusted");
-  await providerLogin(context, url);
+  // Every sign-in is automatic, so completing this one would create the owner
+  // that the later first-sign-in case must create; the URL proves the point.
   await assertNoSessionCookie(context);
   assert.deepEqual(await readActualSession(context), {});
 }

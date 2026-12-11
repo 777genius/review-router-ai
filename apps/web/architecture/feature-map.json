@@ -429,12 +429,6 @@
       "kind": "module",
       "target": "src/features/auth/interface/components/auth-sign-in-context.tsx"
     },
-    "app/auth/signin/central-adoption.tsx": {
-      "feature": "auth",
-      "sub": null,
-      "kind": "module",
-      "target": "src/features/auth/interface/components/auth/signin/central-adoption.tsx"
-    },
     "app/auth/signin/central-sign-in-button.tsx": {
       "feature": "auth",
       "sub": null,
@@ -1904,6 +1898,30 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/provider-catalog/application/subscription-profiles.ts"
+    },
+    "src/features/auth/application/README.md": {
+      "feature": "auth",
+      "sub": null,
+      "kind": "asset",
+      "target": "src/features/auth/application/README.md"
+    },
+    "src/features/auth/application/central-silent-sign-in.ts": {
+      "feature": "auth",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/auth/application/central-silent-sign-in.ts"
+    },
+    "src/features/auth/interface/components/auth/signin/central-silent-sign-in.tsx": {
+      "feature": "auth",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/auth/interface/components/auth/signin/central-silent-sign-in.tsx"
+    },
+    "src/features/auth/interface/components/auth/signin/central-sign-in-state.ts": {
+      "feature": "auth",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/auth/interface/components/auth/signin/central-sign-in-state.ts"
     },
     "src/features/auth/interface/components/sign-in-page.tsx": {
       "feature": "auth",

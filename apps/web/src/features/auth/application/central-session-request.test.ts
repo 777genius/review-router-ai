@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import type {
-  CentralSessionAuthorityPort,
-  CentralSessionRead,
-  CentralSessionStorePort,
-  CentralSessionTransactionPort,
+import {
+  CentralSessionFailure,
+  type CentralAdmissionFacts,
+  type CentralSessionAuthorityPort,
+  type CentralSessionRead,
+  type CentralSessionStorePort,
+  type CentralSessionTransactionPort,
 } from "@reviewrouter/features-auth/central-session";
 import { CentralSessionRequest } from "./central-session-request";
 
@@ -77,6 +79,46 @@ describe("central session request read freshness", () => {
     expect(authority.prepare).toHaveBeenCalledExactlyOnceWith(tokenDigest);
     expect(owner.authenticatedRead()).toBeNull();
     expect(() => owner.presentedSessionExpiry()).toThrow("stale-admission");
+  });
+
+  it("lets the locked store decide automatic admission and keeps its closed failure class", async () => {
+    const hasBinding = vi.fn(async () => false);
+    const withLogin = vi.fn(async () => {
+      throw new CentralSessionFailure("repair-required");
+    });
+    const store: CentralSessionStorePort = {
+      hasBinding,
+      withLogin,
+      withSession: vi.fn(),
+      recordClosureFence: vi.fn(),
+    };
+    const authority = {
+      resolve: vi.fn(),
+      use: vi.fn(),
+      forget: vi.fn(),
+    } as unknown as CentralSessionAuthorityPort;
+    const owner = new CentralSessionRequest(
+      store,
+      authority,
+      "automatic",
+      "https://reviewrouter.example/dashboard",
+      "rr-session",
+      async () => undefined,
+    );
+    const facts = { accountId: "account-1" } as CentralAdmissionFacts;
+    await expect(
+      owner.admit({ facts, valid: () => true, reserve: vi.fn() }),
+    ).rejects.toMatchObject({ reason: "repair-required" });
+    expect(owner.failureReason()).toBe("repair-required");
+    expect(withLogin).toHaveBeenCalledExactlyOnceWith(
+      facts,
+      "automatic",
+      expect.any(Function),
+    );
+    expect(hasBinding).not.toHaveBeenCalled();
+    await expect(owner.finish(false)).rejects.toMatchObject({
+      reason: "repair-required",
+    });
   });
 
   it("does not open SQL when remote status preflight fails", async () => {

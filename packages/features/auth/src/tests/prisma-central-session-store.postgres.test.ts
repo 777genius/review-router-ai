@@ -198,6 +198,111 @@ describe.skipIf(!adminUrl)("central auth persistence on PostgreSQL", () => {
     ).toMatchObject({ userId: legacy.id });
   });
 
+  it("automatic sign-in creates one new owner for concurrent first logins and never merges an existing owner", async () => {
+    const legacy = await database.prisma.user.create({
+      data: {
+        githubUserId: 123n,
+        githubLogin: "legacy",
+        primaryEmail: "same@example.test",
+      },
+    });
+    await database.prisma.userExternalIdentity.create({
+      data: {
+        userId: legacy.id,
+        provider: "github",
+        externalUserId: "123",
+        login: "legacy",
+        primaryEmail: "same@example.test",
+      },
+    });
+    const legacyBefore = await database.prisma.user.findUniqueOrThrow({
+      where: { id: legacy.id },
+      include: { externalIdentities: true },
+    });
+    const admission = await centralAdmission(database.sql);
+    const sessions = await Promise.all(
+      Array.from({ length: 8 }, () => login(admission, "automatic")),
+    );
+    const owners = new Set(sessions.map((session) => session.userId));
+    expect(owners.size).toBe(1);
+    expect(owners.has(legacy.id)).toBe(false);
+    expect(await counts()).toEqual({
+      users: 2,
+      bindings: 1,
+      sessions: 8,
+      workspaces: 1,
+      members: 1,
+    });
+    const created = sessions[0];
+    if (created === undefined) throw new Error("session_required");
+
+    const returning = await login(admission, "automatic");
+    expect(returning.userId).toBe(created.userId);
+    expect(returning.bindingId).toBe(created.bindingId);
+    const another = await login(
+      await centralAdmission(database.sql),
+      "automatic",
+    );
+    expect([created.userId, legacy.id]).not.toContain(another.userId);
+    expect(await counts()).toEqual({
+      users: 3,
+      bindings: 2,
+      sessions: 10,
+      workspaces: 2,
+      members: 2,
+    });
+    expect(
+      await database.prisma.centralAccountBinding.count({
+        where: { userId: legacy.id },
+      }),
+    ).toBe(0);
+    expect(
+      await database.prisma.user.findUniqueOrThrow({
+        where: { id: legacy.id },
+        include: { externalIdentities: true },
+      }),
+    ).toEqual(legacyBefore);
+  });
+
+  it("automatic sign-in neither provisions nor rebinds a closed account", async () => {
+    const closure = {
+      closureRevision: 2n,
+      participantGeneration: 1n,
+      manifestVersion: 1,
+    };
+    const unprovisioned = await centralAdmission(database.sql);
+    await database.store.recordClosureFence({ ...unprovisioned, ...closure });
+    await expect(login(unprovisioned, "automatic")).rejects.toMatchObject({
+      reason: "repair-required",
+    });
+    expect(await counts()).toEqual({
+      users: 0,
+      bindings: 0,
+      sessions: 0,
+      workspaces: 0,
+      members: 0,
+    });
+
+    const admission = await centralAdmission(database.sql);
+    const first = await login(admission, "automatic");
+    await database.store.recordClosureFence({ ...admission, ...closure });
+    await expect(login(admission, "automatic")).rejects.toMatchObject({
+      reason: "repair-required",
+    });
+    expect(await counts()).toEqual({
+      users: 1,
+      bindings: 1,
+      sessions: 1,
+      workspaces: 1,
+      members: 1,
+    });
+    expect(
+      await database.prisma.centralAccountBinding.findUniqueOrThrow({
+        where: { id: first.bindingId },
+      }),
+    ).toMatchObject({ userId: first.userId, closedAt: expect.any(Date) });
+  });
+
   it("rolls back User binding workspace and session when an adapter error is swallowed", async () => {
     const admission = await centralAdmission(database.sql);
     await database.sql.query(`

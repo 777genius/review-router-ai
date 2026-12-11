@@ -412,6 +412,10 @@ export function RepositoryTable({
                           <RepositoryVisibilityBadge
                             visibility={repository.visibility}
                           />
+                          {/* Visible while the panel with the control is closed. */}
+                          {repository.reviewsPaused === true ? (
+                            <Badge tone="warning">Paused</Badge>
+                          ) : null}
                           {repository.archived ? (
                             <Badge tone="warning">Archived</Badge>
                           ) : null}
@@ -480,19 +484,19 @@ export function RepositoryTable({
                               repository.id,
                             )}
                           />
+                          {repository.provider === "github" ? (
+                            <ReviewPauseControl
+                              workspaceId={workspace.id}
+                              repositoryId={repository.id}
+                              paused={repository.reviewsPaused === true}
+                              workspacePaused={workspacePaused}
+                              canEdit={
+                                mutationsEnabled && canEditRepositorySettings
+                              }
+                            />
+                          ) : null}
                         </div>
                       </div>
-                      {repository.provider === "github" ? (
-                        <ReviewPauseControl
-                          workspaceId={workspace.id}
-                          repositoryId={repository.id}
-                          paused={repository.reviewsPaused === true}
-                          workspacePaused={workspacePaused}
-                          canEdit={
-                            mutationsEnabled && canEditRepositorySettings
-                          }
-                        />
-                      ) : null}
                       <RepositorySetupReadyGate
                         repositoryId={repository.id}
                         currentStep={setupProgressStep}

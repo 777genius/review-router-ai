@@ -78,6 +78,40 @@ and cleanup were verified. Two PNGs and zero completed contexts do not
 complete the matrix. Earlier R0/R2/R5 and R3 predecessor results retain their
 original source scope.
 
+## Automatic sign-in increment — 2026-12-11
+
+The product sign-in page offers only "Continue with GitHub" and "Continue with
+GitLab"; each sends its configured broker hint. With
+`IDENTITY_ACCOUNT_CREATION=automatic` the first sign-in of an unbound Identity
+account creates its owner; the default `closed` refuses it with
+`error=AccountNotLinked`. The actual-host fixture sets `automatic`; the closed
+default is covered by Web unit tests only. The harness follows that flow:
+
+- The social cases press the real GitHub/GitLab buttons and expect the broker
+  hint; the actual-host social profile is `github-gitlab` (Google is no longer
+  a ReviewRouter choice). The four cases are
+  `{github,gitlab}-automatic-new-owner-through-built-in-broker` and
+  `{github,gitlab}-existing-bound-owner-retained-no-scm-grant`.
+- The local fixture user has no product button, so the ordinary cases start the
+  public NextAuth sign-in without a hint (`loginThroughPublicSignIn`). The joint
+  Google profile reaches ReviewRouter the same way through Identity's chooser.
+- `ordinary-unbound-refused` and the three in-app adoption cases are removed;
+  `explicit-new-local-owner` is now `automatic-new-local-owner`. The actual host
+  requires 26 observations.
+- Failed callbacks (replayed state, duplicate parameters, commit failure) expect
+  HTTP 303 to `/auth/signin?error=...` instead of JSON.
+
+These changes were typechecked locally; the native, actual-host and joint runs
+have not been executed for this increment.
+
+The Web and worker composition roots (`auth-deployment.ts`,
+`worker-identity-deployment.ts`) now select the mode from the deployment's
+Identity inputs through `authModeFor`; `worker.ts` imports the worker root
+again. The native baseline runs the unchanged Web without Identity inputs, so
+it stays native, and the actual-host stage still replaces exactly these two
+roots with the TEST constructions. Their `originalSha256` pins in
+`src/actual-web-source.ts` were recomputed for the new content.
+
 ## Shared adapter and legacy adoption increment — 2026-12-04
 
 The actual Web, lifecycle and closure hosts now use the adapters owned by

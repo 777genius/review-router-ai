@@ -1,125 +1,95 @@
 import Link from "next/link";
-import Image from "next/image";
-import { Badge } from "@reviewrouter/ui";
+import { CircleAlert } from "lucide-react";
+import { LogoMark } from "../../../../../site-identity/ui";
+import type { CentralSignInError } from "../../../../application/central-auth-configuration";
 import { CentralSignInButton } from "./central-sign-in-button";
-import { CentralAdoption } from "./central-adoption";
+import { CentralSilentSignIn } from "./central-silent-sign-in";
 
+const notices: Record<CentralSignInError, string> = {
+  SignInFailed: "Sign-in didn't finish. Please try again.",
+  SignInExpired: "Sign-in took too long. Please try again.",
+  AccountNotLinked:
+    "Your ReviewRouter account is still being set up. Please contact support.",
+  AccountUnavailable:
+    "This account can't sign in to ReviewRouter. Contact support if this is unexpected.",
+};
+
+const textLink =
+  "rounded-md underline-offset-4 transition hover:text-cyan-50 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300";
+
+/** One action signs in, or creates the account when creation is open. */
 export function CentralSignIn({
   callbackUrl,
   brokerHints,
-  failed,
-  adoptionEnabled = false,
-  adoptionIntent,
-  adoptionRestart = false,
+  accountCreation,
+  error,
+  silent = false,
 }: {
   readonly callbackUrl: string;
-  readonly brokerHints: Readonly<{
-    github?: string;
-    gitlab?: string;
-    google?: string;
-  }>;
-  readonly failed: boolean;
-  readonly adoptionEnabled?: boolean;
-  readonly adoptionIntent?: string;
-  readonly adoptionRestart?: boolean;
+  readonly brokerHints: Readonly<{ github?: string; gitlab?: string }>;
+  readonly accountCreation: "closed" | "automatic";
+  readonly error?: CentralSignInError;
+  /** Return this browser to its ended session without a click. */
+  readonly silent?: boolean;
 }): React.ReactElement {
+  const available =
+    brokerHints.github !== undefined || brokerHints.gitlab !== undefined;
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 py-10 sm:px-6">
-      <section className="rounded-3xl border border-cyan-200/15 bg-[var(--rr-surface-panel)] p-6 sm:p-8">
-        <Badge tone="accent">ReviewRouter account</Badge>
-        <h1 className="mt-4 text-3xl font-semibold text-cyan-50">
-          Sign in to ReviewRouter
-        </h1>
-        <p className="mt-3 text-sm leading-6 text-slate-300">
-          Sign in with your Agent Teams AI Identity account. Repository
-          connections and their permissions are managed separately.
-        </p>
-        {failed ? (
-          <div
-            role="alert"
-            className="mt-5 rounded-xl border border-amber-300/30 p-4 text-sm text-slate-100"
-          >
-            {adoptionRestart
-              ? "This connection attempt changed or expired. Start connecting again with the GitHub account you want to keep."
-              : "Sign-in did not complete. Try again. An existing ReviewRouter account is not linked automatically by email or provider login."}
-          </div>
-        ) : null}
-        {adoptionEnabled && adoptionIntent !== undefined ? (
-          <CentralAdoption intent={adoptionIntent} callbackUrl={callbackUrl} />
-        ) : (
-          <>
-            <div className="mt-6 grid gap-3">
-              <CentralSignInButton
-                callbackUrl={callbackUrl}
-                choice="existing-bound"
-              >
-                Continue with Identity
-              </CentralSignInButton>
-              {brokerHints.github ? (
-                <CentralSignInButton
-                  callbackUrl={callbackUrl}
-                  choice="existing-bound"
-                  brokerHint={brokerHints.github}
-                >
-                  Continue with GitHub through Identity
-                </CentralSignInButton>
-              ) : null}
-              {brokerHints.gitlab ? (
-                <CentralSignInButton
-                  callbackUrl={callbackUrl}
-                  choice="existing-bound"
-                  brokerHint={brokerHints.gitlab}
-                >
-                  Continue with GitLab.com through Identity
-                </CentralSignInButton>
-              ) : null}
-              {brokerHints.google ? (
-                <CentralSignInButton
-                  callbackUrl={callbackUrl}
-                  choice="existing-bound"
-                  brokerHint={brokerHints.google}
-                  appearance="google"
-                >
-                  <Image
-                    src="/auth/google-g.png"
-                    alt=""
-                    width={200}
-                    height={204}
-                    className="h-5 w-auto shrink-0"
-                    unoptimized
-                  />
-                  Continue with Google
-                </CentralSignInButton>
-              ) : null}
-            </div>
-            {adoptionEnabled ? (
-              <CentralAdoption callbackUrl={callbackUrl} />
-            ) : null}
-            <div className="mt-8 border-t border-cyan-200/15 pt-6">
-              <h2 className="text-lg font-semibold text-cyan-50">
-                New to ReviewRouter?
-              </h2>
-              <p className="mb-4 mt-2 text-sm leading-6 text-slate-300">
-                Create a separate local account only if you have no existing
-                ReviewRouter account. This does not transfer repositories,
-                workspaces, credentials or an older account.
-              </p>
-              <CentralSignInButton
-                callbackUrl={callbackUrl}
-                choice="explicit-new"
-              >
-                Create a separate ReviewRouter account
-              </CentralSignInButton>
-            </div>
-          </>
-        )}
-        <Link
-          href="/support"
-          className="mt-6 inline-block text-sm text-cyan-200 underline underline-offset-4"
+    <main
+      aria-labelledby="central-signin-title"
+      className="mx-auto flex min-h-[min(40rem,calc(100svh-5rem))] w-full max-w-[27rem] flex-col items-center justify-center px-4 py-14 text-center sm:px-5"
+    >
+      <LogoMark size="sm" />
+      <h1
+        id="central-signin-title"
+        className="mt-6 text-2xl font-semibold tracking-tight text-cyan-50 text-balance sm:text-[1.75rem]"
+      >
+        Sign in to ReviewRouter
+      </h1>
+      <p className="mt-2.5 text-sm leading-6 text-slate-400 text-pretty sm:text-[0.95rem]">
+        {!available
+          ? "Sign-in isn't available right now. Please try again later."
+          : accountCreation === "automatic"
+            ? "Use your GitHub or GitLab account. New here? Your account is created on first sign-in."
+            : "Use your GitHub or GitLab account."}
+      </p>
+      {error === undefined ? null : (
+        <p
+          role="alert"
+          className="mt-6 flex w-full items-start gap-2.5 rounded-xl border border-amber-300/25 bg-amber-300/[0.06] px-3.5 py-2.5 text-left text-sm leading-5 text-amber-100"
         >
-          Get help with an existing account
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          {notices[error]}
+        </p>
+      )}
+      {available && silent ? (
+        <CentralSilentSignIn callbackUrl={callbackUrl} />
+      ) : null}
+      {available ? (
+        <div className="mt-8 grid w-full gap-3">
+          {brokerHints.github === undefined ? null : (
+            <CentralSignInButton
+              provider="github"
+              brokerHint={brokerHints.github}
+              callbackUrl={callbackUrl}
+              variant="solid"
+            />
+          )}
+          {brokerHints.gitlab === undefined ? null : (
+            <CentralSignInButton
+              provider="gitlab"
+              brokerHint={brokerHints.gitlab}
+              callbackUrl={callbackUrl}
+              variant={brokerHints.github === undefined ? "solid" : "outline"}
+            />
+          )}
+        </div>
+      ) : null}
+      <p className="mt-8 text-sm text-slate-400">
+        <Link href="/support" className={textLink}>
+          Need help?
         </Link>
-      </section>
+      </p>
     </main>
   );
 }

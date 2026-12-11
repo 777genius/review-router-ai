@@ -4,7 +4,7 @@ import type { Browser, BrowserContext, Page, Request } from "playwright-core";
 import type { Pool } from "pg";
 import { issuer, origin } from "./config.ts";
 import { session, token, missingEmail } from "./browser.ts";
-import { readActualSession } from "./actual-web-protocol.ts";
+import { beginActualLogin, readActualSession } from "./actual-web-protocol.ts";
 import { ownerAssets, ownerCounts } from "./actual-web-database.ts";
 import { openActualWebContext } from "./actual-web-context.ts";
 import type {
@@ -13,12 +13,10 @@ import type {
 } from "./actual-web-social-fixture.ts";
 
 export const socialBrokerCases = [
-  "github-explicit-new-owner-through-built-in-broker",
+  "github-automatic-new-owner-through-built-in-broker",
   "github-existing-bound-owner-retained-no-scm-grant",
-  "gitlab-explicit-new-owner-through-built-in-broker",
+  "gitlab-automatic-new-owner-through-built-in-broker",
   "gitlab-existing-bound-owner-retained-no-scm-grant",
-  "google-explicit-new-owner-through-built-in-broker",
-  "google-existing-bound-owner-retained-no-scm-grant",
 ] as const;
 
 async function selectTheme(page: Page, theme: "dark" | "light") {
@@ -42,11 +40,15 @@ async function selectTheme(page: Page, theme: "dark" | "light") {
   assert.equal(await selected(), true);
 }
 
-/** Real product choices and Keycloak broker link; no callback is fabricated. */
+/**
+ * Real product button and Keycloak broker link; no callback is fabricated. The
+ * same action signs in or creates the owner. GitHub and GitLab use the page's
+ * hinted buttons; Google has no ReviewRouter button and is only reached in the
+ * joint GetTok profile through the public endpoint and Identity's chooser.
+ */
 export async function loginThroughSocialBroker(
   context: BrowserContext,
   provider: "github" | "gitlab" | "google",
-  choice: "existing-bound" | "explicit-new",
 ) {
   const page = await context.newPage();
   let authorizationHint: string | null | undefined;
@@ -61,11 +63,12 @@ export async function loginThroughSocialBroker(
   };
   page.on("request", observe);
   try {
-    await page.goto(
-      origin +
-        "/auth/signin?callbackUrl=" +
-        encodeURIComponent(origin + "/connections"),
-    );
+    if (provider !== "google")
+      await page.goto(
+        origin +
+          "/auth/signin?callbackUrl=" +
+          encodeURIComponent(origin + "/connections"),
+      );
     const [response] = await Promise.all([
       page.waitForResponse((value) => {
         const request = value.request();
@@ -79,37 +82,26 @@ export async function loginThroughSocialBroker(
         );
       }),
       (async () => {
-        if (choice === "explicit-new") {
-          await Promise.all([
-            page.waitForURL((url) => url.origin === new URL(issuer).origin),
-            page
-              .getByRole("button", {
-                name: "Create a separate ReviewRouter account",
-                exact: true,
-              })
-              .press("Enter"),
-          ]);
-          await page.locator("#social-" + provider).click();
-        } else {
-          await page
-            .getByRole("button", {
-              name:
-                provider === "github"
-                  ? "Continue with GitHub through Identity"
-                  : provider === "gitlab"
-                    ? "Continue with GitLab.com through Identity"
-                    : "Continue with Google",
-              exact: true,
-            })
-            .press("Enter");
+        if (provider === "google") {
+          await page.goto((await beginActualLogin(context)).href);
+          await page.locator("#social-google").click();
+          return;
         }
+        // The hint sends Identity straight to the provider's broker.
+        await page
+          .getByRole("main")
+          .getByRole("button", {
+            name:
+              provider === "github"
+                ? "Continue with GitHub"
+                : "Continue with GitLab",
+            exact: true,
+          })
+          .press("Enter");
       })(),
     ]);
     assert.equal(response.status(), 302);
-    assert.equal(
-      authorizationHint,
-      choice === "explicit-new" ? null : provider,
-    );
+    assert.equal(authorizationHint, provider === "google" ? null : provider);
     await page.waitForURL(origin + "/connections");
     await page
       .getByRole("heading", { name: "Source connections", exact: true })
@@ -168,20 +160,11 @@ export async function exerciseSocialBrokers(input: {
       for (const theme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: theme });
         await selectTheme(page, theme);
-        await page
-          .getByRole("button", {
-            name: "Continue with GitLab.com through Identity",
-            exact: true,
-          })
-          .waitFor();
-        await page
-          .getByRole("button", { name: "Continue with Google", exact: true })
-          .locator("img")
-          .evaluate(async (element) => {
-            if (!(element instanceof HTMLImageElement))
-              throw new Error("google_signin_image_missing");
-            await element.decode();
-          });
+        for (const name of ["Continue with GitHub", "Continue with GitLab"])
+          await page
+            .getByRole("main")
+            .getByRole("button", { name, exact: true })
+            .waitFor();
         assert.equal(
           await page.evaluate(
             () => document.documentElement.scrollWidth > window.innerWidth,
@@ -198,13 +181,11 @@ export async function exerciseSocialBrokers(input: {
       }
     }
   });
-  for (const [index, provider] of ["github", "gitlab", "google"].entries()) {
-    assert.ok(
-      provider === "github" || provider === "gitlab" || provider === "google",
-    );
+  for (const [index, provider] of ["github", "gitlab"].entries()) {
+    assert.ok(provider === "github" || provider === "gitlab");
     const initial = await ownerCounts(input.database);
     const original = await inContext(async (context) => {
-      await loginThroughSocialBroker(context, provider, "explicit-new");
+      await loginThroughSocialBroker(context, provider);
       const current = await session(input.database, await token(context));
       missingEmail(await readActualSession(context), current.expires_at);
       assert.deepEqual(await ownerCounts(input.database), {
@@ -224,7 +205,7 @@ export async function exerciseSocialBrokers(input: {
     assert.ok(createdCase !== undefined);
     completed.push(createdCase);
     await inContext(async (context) => {
-      await loginThroughSocialBroker(context, provider, "existing-bound");
+      await loginThroughSocialBroker(context, provider);
       const current = await session(input.database, await token(context));
       assert.equal(current.user_id, original.current.user_id);
       assert.equal(current.binding_id, original.current.binding_id);
@@ -248,14 +229,6 @@ export async function exerciseSocialBrokers(input: {
     assert.equal(counts.tokens, 2);
     assert.equal(counts.profiles, 2);
     if (provider === "github") assert.equal(counts.emails, 2);
-    if (provider === "google") {
-      assert.equal(counts.emails, 0);
-      assert.ok(
-        typeof counts.jwks === "number" &&
-          Number.isSafeInteger(counts.jwks) &&
-          counts.jwks >= 1,
-      );
-    }
     const retainedCase = socialBrokerCases[index * 2 + 1];
     assert.ok(retainedCase !== undefined);
     completed.push(retainedCase);

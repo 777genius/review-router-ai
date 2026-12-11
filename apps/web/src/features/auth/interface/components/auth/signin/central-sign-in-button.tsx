@@ -3,53 +3,41 @@
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { Button } from "@reviewrouter/ui";
+import {
+  SourceProviderLogo,
+  sourceProviderName,
+  type SourceProvider,
+} from "../../../../../provider-catalog/ui";
 import { showActionToast } from "../../../../../dashboard-mutations/ui";
 
+/**
+ * Signs in or creates the account in one step. The broker hint sends Identity
+ * straight to the provider; the server decides whether the account is new.
+ */
 export function CentralSignInButton({
-  callbackUrl,
-  choice,
-  adoptionIntent,
+  provider,
   brokerHint,
-  appearance,
-  children,
+  callbackUrl,
+  variant,
 }: {
+  readonly provider: SourceProvider;
+  readonly brokerHint: string;
   readonly callbackUrl: string;
-  readonly choice: "existing-bound" | "explicit-new" | "adopt-existing";
-  readonly adoptionIntent?: string;
-  readonly brokerHint?: string;
-  readonly appearance?: "google";
-  readonly children: React.ReactNode;
+  readonly variant: "solid" | "outline";
 }): React.ReactElement {
   const [pending, setPending] = useState(false);
+  const name = sourceProviderName(provider);
   return (
     <Button
       type="button"
       size="lg"
-      variant={
-        choice === "explicit-new" || appearance === "google"
-          ? "outline"
-          : "solid"
-      }
-      className={
-        appearance === "google"
-          ? "w-full gap-[10px] whitespace-normal rounded-2xl border-[#747775] bg-white px-3 text-sm font-medium leading-5 tracking-[0.25px] text-[#1f1f1f] hover:border-[#747775] hover:bg-[#f2f2f2]"
-          : "w-full whitespace-normal rounded-2xl"
-      }
-      style={
-        appearance === "google"
-          ? { fontFamily: "'Roboto', Arial, sans-serif" }
-          : undefined
-      }
+      variant={variant}
+      className="w-full rounded-xl px-4"
       disabled={pending}
       aria-busy={pending}
       onClick={() => {
         setPending(true);
-        const authorization = {
-          admission: choice,
-          ...(adoptionIntent === undefined ? {} : { adoptionIntent }),
-          ...(brokerHint === undefined ? {} : { kc_idp_hint: brokerHint }),
-        };
-        void signIn("identity", { callbackUrl }, authorization)
+        void signIn("identity", { callbackUrl }, { kc_idp_hint: brokerHint })
           .catch(() => {
             showActionToast({
               tone: "danger",
@@ -60,7 +48,10 @@ export function CentralSignInButton({
           .finally(() => setPending(false));
       }}
     >
-      {pending ? "Opening sign-in..." : children}
+      <span className="grid size-6 shrink-0 place-items-center rounded-md bg-white">
+        <SourceProviderLogo provider={provider} className="size-4" />
+      </span>
+      {pending ? `Opening ${name}...` : `Continue with ${name}`}
     </Button>
   );
 }

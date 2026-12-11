@@ -266,6 +266,17 @@ export async function assertDashboardActorCurrent(
     throw new Error("dashboard_session_changed");
 }
 
+/**
+ * Display name of a signed-in principal: its sign-in source login, else the
+ * local owner's GitHub login (an Identity session carries none), else a
+ * neutral label, which an Identity owner without GitHub keeps.
+ */
+function displayLogin(principal: AuthenticatedPrincipal): string {
+  return (
+    principal.nativeIdentity?.login ?? principal.githubLogin ?? "Your account"
+  );
+}
+
 export async function getDashboardMutationStatus(): Promise<DashboardMutationStatus> {
   const configured = webAuth.environment().configured;
   const { principal } = configured
@@ -278,7 +289,7 @@ export async function getDashboardMutationStatus(): Promise<DashboardMutationSta
     signedIn: principal !== null,
     sourceProvider: source?.provider ?? null,
     externalUserId: source?.externalUserId ?? null,
-    sourceLogin: source?.login ?? (principal ? "Your account" : null),
+    sourceLogin: principal === null ? null : displayLogin(principal),
     sourceAvatarUrl: principal?.avatarUrl ?? null,
     githubUserId: principal?.githubUserId ?? null,
     githubLogin: principal?.githubLogin ?? null,

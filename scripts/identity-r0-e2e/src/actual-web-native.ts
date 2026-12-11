@@ -22,16 +22,15 @@ import {
 import { runNativeWebBaseline, sourceAfterNext } from "./actual-web-custody.ts";
 import { prepareActualWebEnvironment } from "./actual-web-environment.ts";
 import { actualWebCases, exerciseActualWeb } from "./actual-web-browser.ts";
-import {
-  actualWebAdoptionCases,
-  exerciseActualWebAdoption,
-} from "./actual-web-adoption-browser.ts";
 import { exerciseSocialBrokers } from "./actual-web-social-browser.ts";
 import {
   openActualWebContext,
   type ActualWebContext,
 } from "./actual-web-context.ts";
-import { loginThroughUi, readActualSession } from "./actual-web-protocol.ts";
+import {
+  loginThroughPublicSignIn,
+  readActualSession,
+} from "./actual-web-protocol.ts";
 import {
   ordinaryLifecycleCases,
   prepareOrdinaryLifecycleFixture,
@@ -189,8 +188,7 @@ async function run(): Promise<void> {
       signal,
       lifecycle,
       authorityPostgresVersion: versions.authorityPostgresVersion,
-      socialProfile: "github-gitlab-google",
-      adoption: true,
+      socialProfile: "github-gitlab",
     });
     const authorityOwner = environment;
     cleanups.push({
@@ -285,9 +283,8 @@ async function run(): Promise<void> {
     const contextOwner = await openActualWebContext(browser);
     let workerFailure: { error: unknown } | undefined;
     try {
-      const { page, callbackStatus } = await loginThroughUi(
+      const { page, callbackStatus } = await loginThroughPublicSignIn(
         contextOwner.context,
-        "existing-bound",
       );
       assert.equal(callbackStatus, 302);
       const cookie = await token(contextOwner.context);
@@ -359,18 +356,6 @@ async function run(): Promise<void> {
       assert.equal(owner.child.exitCode, null);
       assert.equal(owner.child.signalCode, null);
     }
-    stage = "actual-Web-adoption-cases";
-    assert.ok(environment.adoption !== undefined);
-    webObservations.push(
-      ...(await exerciseActualWebAdoption({
-        browser,
-        database: environment.database,
-        screens,
-        signal,
-        native: environment.adoption,
-        complete,
-      })),
-    );
     stage = "actual-social-broker-cases";
     socialEvidence = await exerciseSocialBrokers({
       browser,
@@ -384,7 +369,6 @@ async function run(): Promise<void> {
       "native-Web-original-JWT-and-SCM-baseline",
       ...actualWebCases,
       ...ordinaryLifecycleCases,
-      ...actualWebAdoptionCases,
     ]);
   } catch (error) {
     failure = actualWebFailure(stage, error);
@@ -492,7 +476,6 @@ async function run(): Promise<void> {
       "native-Web-original-JWT-and-SCM-baseline",
       ...actualWebCases,
       ...ordinaryLifecycleCases,
-      ...actualWebAdoptionCases,
     ],
     completedCases: completed,
     browserObservations: webObservations ?? null,
