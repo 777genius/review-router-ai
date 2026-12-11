@@ -19,9 +19,9 @@ import {
 } from "./actual-web-database.ts";
 import {
   alteredLogin,
-  assertNoSessionCookie,
+  assertSignInFailure,
   immutableBodyControls,
-  loginThroughUi,
+  loginThroughPublicSignIn,
   readActualSession,
   rejectCsrf,
   rejectQueryControls,
@@ -42,9 +42,8 @@ export const actualWebCases = [
   "nonce-rejected",
   "state-rejected",
   "pkce-downgrade-rejected",
-  "ordinary-unbound-refused",
   "callback-commit-failure-rolls-back",
-  "explicit-new-local-owner",
+  "automatic-new-local-owner",
   "actual-route-rsc-and-dashboard",
   "existing-bound-owner-retained",
   "callback-state-one-use",
@@ -110,26 +109,13 @@ export async function exerciseActualWeb(input: ActualWebExerciseInput) {
           : "pkce-downgrade-rejected",
     );
   }
-  await inContext(async (context) => {
-    const { page } = await loginThroughUi(context, "existing-bound");
-    await assertNoSessionCookie(context);
-    assert.deepEqual(await readActualSession(context), {});
-    await page.goto(origin + "/connections");
-    await page
-      .getByText("Sign in to manage your source connections.", { exact: true })
-      .waitFor();
-  });
-  assert.deepEqual(await ownerCounts(input.database), initial);
-  input.complete("ordinary-unbound-refused");
   await inContext((context) => exerciseCommitFailure(context, input.database));
   assert.deepEqual(await ownerCounts(input.database), initial);
   input.complete("callback-commit-failure-rolls-back");
 
+  // The first sign-in of an unbound account creates its owner automatically.
   const createdOwner = await inContext(async (context) => {
-    const { page, callbackStatus } = await loginThroughUi(
-      context,
-      "explicit-new",
-    );
+    const { page, callbackStatus } = await loginThroughPublicSignIn(context);
     assert.equal(callbackStatus, 302);
     const cookie = await token(context);
     const created = await session(input.database, cookie);
@@ -144,7 +130,7 @@ export async function exerciseActualWeb(input: ActualWebExerciseInput) {
       members: initial.members + 1,
     });
     const assets = await ownerAssets(input.database, created.user_id);
-    input.complete("explicit-new-local-owner");
+    input.complete("automatic-new-local-owner");
     await assertRealConsumers(page, input.database, created, input.screens);
     assert.deepEqual(await session(input.database, cookie), created);
     input.complete("actual-route-rsc-and-dashboard");
@@ -154,7 +140,7 @@ export async function exerciseActualWeb(input: ActualWebExerciseInput) {
   const originalAssets = createdOwner.assets;
 
   await inContext(async (context) => {
-    const { callback } = await loginThroughUi(context, "existing-bound");
+    const { callback } = await loginThroughPublicSignIn(context);
     const cookie = await token(context);
     const current = await session(input.database, cookie);
     assert.equal(current.user_id, localOwner.user_id);
@@ -170,7 +156,8 @@ export async function exerciseActualWeb(input: ActualWebExerciseInput) {
       timeout: 5_000,
     });
     try {
-      assert.equal(replay.status(), 401);
+      assert.equal(replay.status(), 303);
+      assertSignInFailure(replay.headers().location, "SignInExpired");
       assert.equal(replay.headers()["set-cookie"], undefined);
     } finally {
       await replay.dispose();
@@ -187,25 +174,25 @@ export async function exerciseActualWeb(input: ActualWebExerciseInput) {
     input.complete("local-denial-after-membership-wait");
   });
   await inContext(async (context) => {
-    await loginThroughUi(context, "existing-bound");
+    await loginThroughPublicSignIn(context);
     const current = await session(input.database, await token(context));
     await exerciseSessionReadFailure(context, input.database, current);
     input.complete("adapter-session-read-failure-withholds-cookie");
   });
   await inContext(async (context) => {
-    await loginThroughUi(context, "existing-bound");
+    await loginThroughPublicSignIn(context);
     const current = await session(input.database, await token(context));
     await exerciseDeleteFailure(context, input.database, current);
     input.complete("adapter-delete-failure-withholds-cookie");
   });
   await inContext(async (context) => {
-    const { page } = await loginThroughUi(context, "existing-bound");
+    const { page } = await loginThroughPublicSignIn(context);
     const current = await session(input.database, await token(context));
     await exerciseConsentAndLogout(context, page, input.database, current);
     input.complete("central-consent-and-real-logout");
   });
   await inContext(async (context) => {
-    await loginThroughUi(context, "existing-bound");
+    await loginThroughPublicSignIn(context);
     const cookie = await token(context);
     const current = await session(input.database, cookie);
     let reads = 0;
@@ -234,7 +221,7 @@ export async function exerciseActualWeb(input: ActualWebExerciseInput) {
   });
   await inContext(async (context) => {
     const before = performance.now();
-    const { page } = await loginThroughUi(context, "existing-bound");
+    const { page } = await loginThroughPublicSignIn(context);
     const cookie = await token(context);
     const original = await session(input.database, cookie);
     const receipt = await originalReceipt(input.authorityDatabase, original);
@@ -259,10 +246,7 @@ export async function exerciseActualWeb(input: ActualWebExerciseInput) {
     assert.ok(performance.now() < before + localSessionMilliseconds);
     input.complete("process-restart-loses-live-proof");
     await inContext(async (recovered) => {
-      const { page: recoveredPage } = await loginThroughUi(
-        recovered,
-        "existing-bound",
-      );
+      const { page: recoveredPage } = await loginThroughPublicSignIn(recovered);
       const replacement = await session(input.database, await token(recovered));
       assert.notEqual(replacement.id, original.id);
       assert.equal(replacement.user_id, original.user_id);

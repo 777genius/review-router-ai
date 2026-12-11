@@ -178,6 +178,11 @@ namespaces pinned to A until a fenced drain and fresh namespace activation.
 
 ## 2. Create GitHub App
 
+A self-hosted instance signs users in with its own GitHub App OAuth (and
+optional GitLab OAuth). Do not set any `IDENTITY_*` variable: those select the
+hosted shared Identity sign-in, and the web and worker then refuse to start
+without its complete configuration.
+
 Create a GitHub App for the self-hosted instance and configure:
 
 ```text

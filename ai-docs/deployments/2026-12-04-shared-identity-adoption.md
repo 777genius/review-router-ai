@@ -17,14 +17,14 @@
 - Source review: historical ReviewRouter foundation `e44b4c6293b66024ad805fc7681c5c59553b954b`; qualified Identity TEST producer `6727046d621e409317a2a488fbe29d32684840a3`; supported contracts release source `32fdc1b768f8245f8e38a3e8544671868d205027`; GetTok consumer commit `3cf5b613627c5e5ee793dd2871d2bd559d656252` / tree `33da63ee83bb8194315d8ba2f0ead73bc28f0bff`. Identity contracts `0.1.0` is published and verified through npm Trusted Publishing; see release run `47446146373` and retained artifact `15900376033`.
 - Historical initial Identity source review: `94b7fa3db21c7ab87001ecfbc793f70d536747b1` (not a deployed release).
 - Dependencies: existing [Identity plan](../plans/2026-11-26-unified-identity-and-scm-connections.md), [R2 persistence](2026-11-28-identity-r2-persistence.md) and [actual Web composition](2026-11-29-identity-actual-web-composition.md).
-- Last updated: `2026-12-08`.
+- Last updated: `2026-12-11` (automatic sign-in replaces in-app adoption; the sign-in mode follows the deployment configuration; see the sections at the end).
 
 ## Environment status
 
-| Environment | Status    | Actual version / image | Last verified (UTC) | Evidence / next step                                                                    |
-| ----------- | --------- | ---------------------- | ------------------- | --------------------------------------------------------------------------------------- |
-| staging     | `pending` | Not verified           | Not verified        | Qualify published dependencies, reconcile actual state and select the reviewed release. |
-| production  | `pending` | Not verified           | Not verified        | Separate operator rollout after staging and the existing R6 gates.                      |
+| Environment | Status     | Actual version / image                     | Last verified (UTC) | Evidence / next step                                                                                                                                            |
+| ----------- | ---------- | ------------------------------------------ | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| staging     | `pending`  | Not verified                               | Not verified        | Qualify published dependencies, reconcile actual state and select the reviewed release.                                                                         |
+| production  | `deployed` | `d2538349` (revision), rebuilt per release | `2026-12-11`        | Hosted sign-in via Identity (GitHub and GitLab) live, `IDENTITY_ACCOUNT_CREATION=automatic`, all 12 existing owners bound; see "Production rollout 2026-12-11". |
 
 No live client, production credential, user adoption or environment
 configuration was performed by this task. The supported
@@ -140,8 +140,7 @@ do not close it merely because the ordinary application release or CI passed.
 - [ ] Inspect the small existing account population, including any GitLab-only users and owners with existing central accounts. Confirm a supported sign-in path for each affected account before cutover; do not strand GitLab-only users or infer their provider instance.
 - [ ] Take the existing operational database backup and record the current deployment versions. Apply only missing additive migrations in order, including `000174`, and verify the ever-bound-owner guard.
 - [ ] Deploy the reviewed central Web and worker selections against the existing production Identity service after staging acceptance and production approval. Use the existing deployment and secret management process.
-- [ ] Adopt one existing owner first using the supported explicit connection flow with fresh native GitHub proof and central sign-in. Verify the same local User ID, workspace, memberships, entitlements and SCM grants on repeat login.
-- [ ] Adopt the remaining small cohort individually using the same flow; existing central accounts are linked only after proof of control of both accounts. Keep a short operator checklist of completed, pending and exceptional accounts. Do not copy password hashes, merge by email, recreate users or reinstall GitHub Apps. Use the existing exceptional manual procedure only if genuinely needed.
+- [ ] Superseded on 2026-12-11: the existing owners are bound once by the operator outside the application while account creation stays `closed`; open it only afterwards (see [automatic sign-in](#automatic-sign-in-and-operator-migration-owner-decision-2026-12-11)). Verify the same local User ID, workspace, memberships, entitlements and SCM grants on each owner's first sign-in. Do not copy password hashes, merge by email, recreate users or reinstall GitHub Apps.
 - [ ] Verify new-user sign-in, returning-user SSO, logout, lifecycle/closure handling and continued SCM access. Reconcile every selected account and record any deferred account with its supported access path.
 - [ ] Record actual deployment source/image, authority readback, migration receipt, account outcomes and live checks here and in the deployment index. Mark production deployed only after the acceptance gates pass.
 
@@ -170,12 +169,10 @@ ever-bound owner. No production action is performed by this documentation change
    After the migration receipt and R6 prerequisites are verified, select central
    Web/worker construction through the existing reviewed source composition.
    There is no new activation environment flag.
-4. For each selected existing GitHub owner, use the explicit connection action,
-   direct native proof, then central sign-in. Verify that the same local User and
-   workspace/SCM records remain attached on repeat login. If one exceptional
-   account needs manual data movement, do it separately and verify the before/after
-   record checklist. Email matching or a newly created user cannot substitute for
-   adoption.
+4. Superseded on 2026-12-11: bind each existing owner through the one-off
+   operator migration before they can sign in, then verify that the same local
+   User and workspace/SCM records are used on first sign-in. Email matching or a
+   newly created user cannot substitute for that binding.
 
 ## Verification and completion
 
@@ -252,30 +249,36 @@ this table does not authorize a live selection.
 
 ### Web process
 
-| Input                                                                   | Purpose / validation                                                                                                                     |
-| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `NEXTAUTH_URL`                                                          | Canonical public HTTPS ReviewRouter origin; no path, credentials, query or fragment                                                      |
-| `AUTH_SECRET`                                                           | Existing NextAuth secret, at least 32 characters; never log                                                                              |
-| `IDENTITY_ENDPOINT`                                                     | Canonical HTTPS Identity API endpoint; no URL credentials, query or fragment                                                             |
-| `IDENTITY_ISSUER`                                                       | Exact HTTPS OIDC issuer; path identifies the realm, no trailing slash                                                                    |
-| `IDENTITY_AUTHORITY_ID`                                                 | Exact registered authority identifier                                                                                                    |
-| `IDENTITY_AUTHORITY_INCARNATION`                                        | Exact registered authority incarnation; never infer from endpoint                                                                        |
-| `IDENTITY_CONSUMER_ID`                                                  | Must be `reviewrouter`                                                                                                                   |
-| `IDENTITY_ACCEPTED_POLICY_ID`                                           | Exact accepted consumer policy from the Identity registry                                                                                |
-| `IDENTITY_WEB_CLIENT_ID` / `IDENTITY_WEB_CLIENT_SECRET`                 | Human BFF client; code flow, PKCE S256, scope `openid profile identity.resolve:self`                                                     |
-| `IDENTITY_WEB_STATUS_CLIENT_ID` / `IDENTITY_WEB_STATUS_CLIENT_SECRET`   | Separate Web workload client, only `identity.status:read`; distinct from the human BFF client                                            |
-| `IDENTITY_GITHUB_BROKER_HINT`                                           | Exact registered Identity broker hint; required to expose the GitHub sign-in choice                                                      |
-| `IDENTITY_GOOGLE_BROKER_HINT`                                           | Optional exact registered Google broker hint; no GitLab broker is selected in this increment                                             |
-| `IDENTITY_SESSION_COOKIE`                                               | Secure host-only cookie name; use the approved `__Host-` name                                                                            |
-| `IDENTITY_SESSION_MAX_AGE_SECONDS`                                      | Cookie lifetime in seconds; its millisecond value must not exceed `IDENTITY_LOCAL_SESSION_MAX_AGE_MS` (see coupled limits below)         |
-| `IDENTITY_REQUEST_TIMEOUT_MS`                                           | Bounded Identity HTTP timeout, 1–10,000 ms                                                                                               |
-| `IDENTITY_MAXIMUM_STATUS_AGE_MS`                                        | Status freshness ceiling, 1–60,000 ms                                                                                                    |
-| `IDENTITY_CLOCK_UNCERTAINTY_MS`                                         | Non-negative clock uncertainty, strictly below maximum status age                                                                        |
-| `IDENTITY_LOCAL_SESSION_MAX_AGE_MS`                                     | Local session ceiling in milliseconds; must be at least `IDENTITY_SESSION_MAX_AGE_SECONDS * 1000` (see coupled limits below)             |
-| `IDENTITY_MAXIMUM_LIVE_SESSIONS`                                        | Bounded process-owned proof capacity, at most 10,000                                                                                     |
-| `IDENTITY_ADOPTION_INTENT_MAX_AGE_SECONDS`                              | Operator-approved browser intent lifetime, 1–300 seconds                                                                                 |
-| `IDENTITY_ADOPTION_NATIVE_PROOF_MAX_AGE_SECONDS`                        | Operator-approved native GitHub proof lifetime, 1–120 seconds and no greater than intent lifetime                                        |
-| `GITHUB_APP_CLIENT_ID` / `GITHUB_APP_CLIENT_SECRET` / `GITHUB_APP_SLUG` | Existing GitHub App OAuth credentials and exact registered slug for direct adoption proof only; no App installation or permission change |
+| Input                                                                 | Purpose / validation                                                                                                                    |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXTAUTH_URL`                                                        | Canonical public HTTPS ReviewRouter origin; no path, credentials, query or fragment                                                     |
+| `AUTH_SECRET`                                                         | Existing NextAuth secret, at least 32 characters; never log                                                                             |
+| `IDENTITY_ENDPOINT`                                                   | Canonical HTTPS Identity API endpoint; no URL credentials, query or fragment                                                            |
+| `IDENTITY_ISSUER`                                                     | Exact HTTPS OIDC issuer; path identifies the realm, no trailing slash                                                                   |
+| `IDENTITY_AUTHORITY_ID`                                               | Exact registered authority identifier                                                                                                   |
+| `IDENTITY_AUTHORITY_INCARNATION`                                      | Exact registered authority incarnation; never infer from endpoint                                                                       |
+| `IDENTITY_CONSUMER_ID`                                                | Must be `reviewrouter`                                                                                                                  |
+| `IDENTITY_ACCEPTED_POLICY_ID`                                         | Exact accepted consumer policy from the Identity registry                                                                               |
+| `IDENTITY_WEB_CLIENT_ID` / `IDENTITY_WEB_CLIENT_SECRET`               | Human BFF client; code flow, PKCE S256, scope `openid profile identity.resolve:self`                                                    |
+| `IDENTITY_WEB_STATUS_CLIENT_ID` / `IDENTITY_WEB_STATUS_CLIENT_SECRET` | Separate Web workload client, only `identity.status:read`; distinct from the human BFF client                                           |
+| `IDENTITY_GITHUB_BROKER_HINT`                                         | Exact registered Identity broker hint behind "Continue with GitHub"; required (production `github-app`)                                 |
+| `IDENTITY_GITLAB_BROKER_HINT`                                         | Optional exact registered Identity broker hint behind "Continue with GitLab" (production `gitlab-com`); the button is hidden when unset |
+| `IDENTITY_ACCOUNT_CREATION`                                           | `closed` (default when unset) refuses unbound Identity accounts; `automatic` creates the owner on first sign-in; other values fail      |
+| `IDENTITY_SESSION_COOKIE`                                             | Secure host-only cookie name; use the approved `__Host-` name                                                                           |
+| `IDENTITY_SESSION_MAX_AGE_SECONDS`                                    | Cookie lifetime in seconds; its millisecond value must not exceed `IDENTITY_LOCAL_SESSION_MAX_AGE_MS` (see coupled limits below)        |
+| `IDENTITY_REQUEST_TIMEOUT_MS`                                         | Bounded Identity HTTP timeout, 1–10,000 ms                                                                                              |
+| `IDENTITY_MAXIMUM_STATUS_AGE_MS`                                      | Status freshness ceiling, 1–60,000 ms                                                                                                   |
+| `IDENTITY_CLOCK_UNCERTAINTY_MS`                                       | Non-negative clock uncertainty, strictly below maximum status age                                                                       |
+| `IDENTITY_LOCAL_SESSION_MAX_AGE_MS`                                   | Local session ceiling in milliseconds; must be at least `IDENTITY_SESSION_MAX_AGE_SECONDS * 1000` (see coupled limits below)            |
+| `IDENTITY_MAXIMUM_LIVE_SESSIONS`                                      | Bounded process-owned proof capacity, at most 10,000                                                                                    |
+
+Since the automatic sign-in change (see the 2026-12-11 section below) the central
+Web composition no longer reads `IDENTITY_GOOGLE_BROKER_HINT`,
+`IDENTITY_ADOPTION_INTENT_MAX_AGE_SECONDS`,
+`IDENTITY_ADOPTION_NATIVE_PROOF_MAX_AGE_SECONDS` or the `GITHUB_APP_*` OAuth
+credentials (other Web features still use `GITHUB_APP_*`). The sign-in intent
+lifetime is a fixed 300 seconds. Values left in the environment are ignored and
+can be removed during a later configuration cleanup.
 
 Both session limits must be positive integers:
 `IDENTITY_SESSION_MAX_AGE_SECONDS` is at most 86,400 seconds, and
@@ -283,16 +286,15 @@ Both session limits must be positive integers:
 [production Web composition](../../apps/web/src/features/auth/application/central-production-composition.ts)
 also requires
 `IDENTITY_SESSION_MAX_AGE_SECONDS * 1000 <= IDENTITY_LOCAL_SESSION_MAX_AGE_MS`;
-startup rejects an inconsistent pair with `central_identity_adoption_policy_invalid`.
+startup rejects an inconsistent pair with `central_identity_session_policy_invalid`.
 These ceilings may shorten the original
 Identity proof lifetime; they cannot extend it through status refresh.
 
 The central human callback is exactly
-`/api/auth/callback/identity`. The existing native GitHub adoption callback is
-exactly `/api/auth/callback/github`. The latter proves control of the historical
-ReviewRouter GitHub owner; it does not persist a provider token or create an SCM
-connection. The human callback uses the Identity broker and never substitutes
-email matching for owner adoption.
+`/api/auth/callback/identity`. It uses the Identity broker and never substitutes
+email matching for ownership. The former native GitHub adoption callback
+`/api/auth/callback/github` and `/api/auth/adoption` are no longer routed by the
+central composition.
 
 ### Worker process
 
@@ -346,26 +348,24 @@ secret manager; never place values in source, CI artifacts or PRs.
    `000174_central_owner_adoption` after the existing central session/lifecycle
    prerequisites through the ordered migration process. Record the successful
    migration receipt before deploying or starting the central Web/worker selection.
-6. The reviewed source selection is deliberately explicit and has no runtime flag:
-   `apps/web/src/features/auth/application/auth-deployment.ts` re-exports
-   `webAuth` from `./central-auth-deployment` instead of constructing
-   `createNativeWebAuth(authOptions)`; `apps/worker/src/worker.ts` imports
-   `createWorkerIdentityLifecycle` from
-   `./worker-identity-central-deployment` instead of
-   `./worker-identity-deployment`. Keep the native modules unchanged for
-   never-bound/rollback compatibility and deploy only the reviewed central
-   selection after the migration receipt and all gates pass. After deployment,
-   perform the staging acceptance checklist.
+6. The sign-in mode follows the deployment's configuration (see
+   [deployment sign-in mode](#deployment-sign-in-mode-owner-decision-2026-12-11)):
+   setting the Identity inputs above selects the central Web and worker
+   compositions, which then require the complete set. Provide them only after
+   the migration receipt and all gates pass. After deployment, perform the
+   staging acceptance checklist.
 7. Production remains a separate operator decision after staging evidence.
    This code task does not create clients, secrets, npm tokens or registry
    entries and does not select production authentication.
 
 ## Future GitLab increment (explicitly excluded)
 
-Preserve existing GitLab provider ports and broker-hint support, but do not enable
-production GitLab sign-in or add GitLab SCM behavior in this increment. A later
-increment must separately qualify GitLab broker registration, real provider
-E2E, provider-instance namespace and safe adoption of existing GitLab-only users.
+Since 2026-12-11 the sign-in page offers "Continue with GitLab" through the
+registered Identity GitLab broker when `IDENTITY_GITLAB_BROKER_HINT` is set. It
+only signs in or creates a central-bound owner; it adds no GitLab SCM behavior.
+Real GitLab broker E2E against the hosted Identity, the provider-instance
+namespace and GitLab SCM connections remain later work. Existing GitLab-only
+owners are bound by the operator migration, never inferred in the application.
 Historical GitLab identities must never be assigned to an inferred instance.
 
 ## Supported Identity contracts release status
@@ -437,14 +437,11 @@ exports an idempotent `closeCentralWebAuth()`, and requests close on SIGTERM
 and SIGINT. The worker selection owns its lifecycle, closure and NATS adapters
 and joins them from the existing worker shutdown path before Prisma disconnect.
 
-The central production selector intentionally exposes only the registered GitHub
-Identity broker (and an optional explicitly registered Google broker). It does
-not route GitLab sign-in through Identity. The existing native GitLab provider
-and native deployment composition remain unchanged in source and are not
-deleted or migrated by this increment. Do not select the central profile for a
-population that must retain immediate GitLab-only login until the separate
-GitLab broker/adoption increment or an explicitly approved population rollout
-is complete. Already-bound owners still must not fall back to native authority.
+Since 2026-12-11 the central production selector exposes the registered GitHub
+Identity broker (required) and the GitLab broker (optional, when its hint is
+set); Google is no longer offered. The existing native GitLab provider and
+native deployment composition remain unchanged in source. Already-bound owners
+still must not fall back to native authority.
 
 Recommended initial bounded values (operator may choose lower values consistent
 with the registered Identity policy and the session-limit relationship above):
@@ -454,3 +451,276 @@ status age 60,000 ms; clock uncertainty 1,000 ms; local session ceiling
 300 seconds; native GitHub proof 120 seconds; and maximum live sessions
 10,000. The implementation requires every value explicitly and rejects
 out-of-range or inconsistent values; these recommendations are not defaults.
+
+## Production rollout, 2026-12-10
+
+Owner direction: reuse the already hosted Identity (`https://auth.agentteams.live/realms/identity`, authority `keycloak-primary`, incarnation `identity-prod-20261202-v1`), central-only sign-in with GitHub, and the owner accepted a short sign-in outage because the product has almost no active users.
+
+Done on the production host, all additive to the existing GetTok clients:
+
+- Keycloak realm `identity`: client scope `identity.closure:participate` and four clients `reviewrouter-prod-bff` (human, code + S256), `reviewrouter-prod-web-status`, `reviewrouter-prod-worker-status` (status workloads) and `reviewrouter-prod-terminal`. Created through the existing operator client; secrets are generated into `/etc/platform/projects/review-router/identity-secrets.json` (root, 0600) and never printed.
+- NATS: container `rr-nats` (`nats:2.15.3-alpine`, JetStream file store, TLS with the public `identity.agentteams.live` certificate copied from Caddy, published only on the two docker gateways `172.19.0.1:4222` and `172.24.40.65:4222`). Stream `REVIEWROUTER_LIFECYCLE` (exact subject `identity.lifecycle.v1.reviewrouter`, file, limits, discard new, max age 0) and durable `reviewrouter-worker` (pull, explicit ack, batch 1, 16384 bytes, 2 s expiry). Three users: publisher, consumer and provisioner, with scoped permissions. The certificate is a copy: renewal by Caddy is not yet synchronised to NATS.
+- Identity service: `identity.env` backed up (`identity.env.before-reviewrouter-*`), `IDENTITY_CLIENTS_JSON` extended with the four clients (policy `reviewrouter-ordinary-login`, version 1) and `IDENTITY_LIFECYCLE_RECIPIENTS_JSON` added. The service was recreated with a compose override (`rr-extra-hosts.override.yml`) mapping `identity.agentteams.live` to its gateway. It is healthy and GetTok sign-in and discovery still answer 200.
+- ReviewRouter: branch `feat/central-identity-selection-20261210` at `4aca4978f3bca5e60e8bfcde5c836770e515c3d0` selects the central Web and worker compositions, builds the Web composition lazily and renders the root layout per request, because the Identity configuration only exists at runtime. Image `sha256:f3401a1d86cb...` was built on the host and installed through the fleet overlay with the Identity environment (web and worker) and an `identity.agentteams.live` extra host. All four roles run the revision without restarts; the sign-in page offers "Continue with GitHub through Identity".
+
+Not done: no existing owner has adopted yet (this needs a real GitHub sign-in in a browser by each owner, then the explicit adoption action); the staging step was skipped by owner decision; the NATS certificate renewal sync; the native authentication modules stay in the source as the self-hosted sign-in mode (superseded removal plan; see [deployment sign-in mode](#deployment-sign-in-mode-owner-decision-2026-12-11)). Rollback of an ever-bound owner to native authority is not allowed.
+
+### Sign-in verification and corrections, 2026-12-10
+
+The first browser check of "Continue with GitHub through Identity" failed with HTTP 400 because the central origin check compared the plain-HTTP request URL seen behind the TLS proxy. Two fixes followed on the same branch: the check now uses the proxy-forwarded `Host` and `X-Forwarded-Proto`, with a test for the proxied case. Production now runs `68d97698240cff430f52ae57f082daeb04cffc62` (image `sha256:74c432e6f7d3`): all four roles run without restarts, `/api/auth/providers` answers 200, and the browser chain ReviewRouter, Keycloak realm `identity` (GitHub broker, client `reviewrouter-prod-bff`) and the GitHub authorization page was observed. No GitHub credentials were entered, so a completed sign-in and an owner adoption are not verified. The review path was re-checked afterwards: [canary run 48635955967](https://github.com/777genius/rr-codex-rotating-e2e/actions/runs/48635955967) succeeded with App-authored comments.
+
+## Automatic sign-in and operator migration (owner decision, 2026-12-11)
+
+Status: implemented on branch `feat/central-identity-auto-admission-20261211`
+([PR #1088](https://github.com/777genius/review-router-ai/pull/1088), not deployed). It supersedes the unreleased
+one-button page from `feat(auth): simplify the sign-in page`, whose blocker
+(no path from an unbound Identity account to a usable account) it resolves.
+
+### Owner decision
+
+The owner decided: signing in and signing up are one action; ReviewRouter signs
+in through Identity only with GitHub or GitLab (no email or password on the
+ReviewRouter page); the first sign-in creates the account; users confirm nothing.
+The owner migrates the existing owners (12 users) once, outside the application,
+and does not want in-app migration code. The product has almost no active
+users, breaking changes are accepted and no legacy path is kept. Because an
+early automatic account cannot be re-pointed later, account creation is an
+explicit environment setting that stays closed until that migration is done.
+
+This consciously replaces the plan's legacy-migration
+[Option A](../plans/2026-11-26-unified-identity-and-scm-connections.md#proof-classes-and-the-legacy-migration-choice)
+for ReviewRouter. The in-app dual-proof adoption (fresh native GitHub proof
+plus central proof in one browser intent, explicit confirmation and the
+adoption intent receipt) and the separate "Create a new account" step are no
+longer part of sign-in. There is no in-app linking of existing owners at all:
+the residual risk Option A accepted (a stolen live provider session could
+confirm a link) no longer applies to the application. It moves to the one-off
+operator migration, whose correctness rests on the operator's own verification.
+
+### Behaviour
+
+- `/auth/signin` shows "Continue with GitHub" and, when its broker hint is set,
+  "Continue with GitLab". Each posts the public NextAuth sign-in with
+  `kc_idp_hint` set to the configured broker, so Identity goes straight to the
+  provider without its own login form.
+- `IDENTITY_ACCOUNT_CREATION` selects what happens to an Identity account
+  without a ReviewRouter binding. It is sign-in mode configuration, read at
+  startup; any value other than `closed` or `automatic` fails startup.
+  - `closed` (default when unset): a binding signs in its owner; an unbound
+    account is refused before any write and returns to
+    `/auth/signin?error=AccountNotLinked` ("Your ReviewRouter account is still
+    being set up. Please contact support.").
+  - `automatic`: after the verified Identity callback the store decides under
+    the existing central-account lock, in the same transaction: a binding signs
+    in its owner (`existing-bound`); an unbound, unfenced account gets a new
+    local User, binding, personal workspace and session (`explicit-new`).
+    Concurrent first callbacks converge on one owner. The page then says that
+    the first sign-in creates the account.
+- No lookup by email, login or provider ID, and no automatic binding of an
+  existing ReviewRouter owner in either mode.
+- Closure fences, closed bindings and a closed lifecycle floor refuse sign-in
+  without provisioning. Lifecycle floors, stale-admission checks, the
+  ever-bound-owner guard, CSRF, PKCE/state/nonce, one-use sign-in intents and
+  destination validation are unchanged.
+- A failed callback returns HTTP 303 to
+  `/auth/signin?error=SignInFailed|SignInExpired|AccountNotLinked|AccountUnavailable`
+  (with the validated destination) and sets no session cookie. A failed sign-in start
+  returns JSON with the same page URL, which the NextAuth client opens.
+
+### Risks the owner accepted
+
+1. **Opening account creation too early.** With `automatic`, an owner who signs
+   in before being bound gets a new, empty bound owner. Bindings are immutable
+   by database trigger (`protect_central_account_binding`), so this cannot be
+   repaired by an ordinary update; the old owner stays unbound and their later
+   "Connect GitHub" hits the existing native-identity ownership conflict. That
+   is why creation is `closed` by default: set `automatic` only after all 12
+   owners are bound (or explicitly deferred) and verified.
+2. **Operator verification replaces in-app proof.** Bind an owner only after
+   confirming in Identity that the central account's GitHub/GitLab link has the
+   same immutable provider user ID as the local owner (`User.githubUserId` /
+   `UserExternalIdentity`). Never by email or login. An owner without an
+   Identity account cannot be bound in advance; keep them out until they have
+   one, or create it with that federated link first.
+3. **Open sign-up (with `automatic`).** Any GitHub or GitLab account that
+   Identity admits gets a User and personal workspace. Rate limits and abuse
+   control belong to Identity.
+4. **"GitHub or GitLab only" is a page property.** A crafted sign-in request
+   without a hint reaches Identity's own chooser. Enforcing it for this client
+   is Identity realm configuration.
+5. Existing sign-in limit (unchanged): one Web process keeps at most 32 pending
+   sign-in intents for 300 seconds.
+
+### One-off operator migration (outside the application)
+
+For each existing owner, in one transaction on the production database after the
+backup: verify that no `CentralClosedAccountFence` and no `CentralAccountBinding`
+exists for the central account and none for the User; insert one
+`CentralAccountBinding` with the exact authority, incarnation and opaque
+account ID, the User ID, observed revision, security epoch and attachment
+generation equal to (never above) Identity's current values, and `createdAt` /
+`factsRecordedAt` set to now. The owner's next sign-in is then `existing-bound`
+and records the lifecycle floor. Record completed, pending and exceptional
+owners here, without secrets.
+
+### Rollout
+
+1. Deploy this branch's build through the existing release process with
+   `IDENTITY_ACCOUNT_CREATION` unset (`closed`). No database migration; worker
+   code is unchanged. Verify that an unbound Identity account returns to the
+   sign-in page with the "still being set up" message and writes nothing.
+2. Bind the existing owners as above and verify each one signs in to the same
+   User, workspaces, memberships and SCM grants.
+3. Only then set `IDENTITY_ACCOUNT_CREATION=automatic` and restart Web; verify
+   that a new GitHub account (and a new GitLab account, once its hint is set)
+   gets exactly one new owner.
+4. Set `IDENTITY_GITLAB_BROKER_HINT=gitlab-com` only after confirming the
+   `gitlab-com` broker on the hosted Identity realm; the GitHub hint stays
+   `github-app`. Cancelling at the provider must return to the sign-in page with
+   a message.
+
+### Verification on this branch
+
+- PostgreSQL store tests (local PostgreSQL 15): concurrent automatic first
+  sign-ins create one owner and never bind an existing owner with the same
+  email and GitHub ID; a closed account is neither provisioned nor rebound.
+- Web unit tests: with creation `closed` the verified callback asks the store
+  only for an existing binding and an unbound account returns
+  `error=AccountNotLinked`, while `automatic` asks for automatic admission;
+  the mode defaults to `closed` and rejects other values; failed callbacks
+  redirect with HTTP 303 and no cookie; removed admissions and unknown brokers
+  are refused before sign-in starts.
+- Local offline preview screenshots of the page (desktop, tablet, mobile, both
+  themes). Not run: the R0/actual-host and joint Identity harness (updated for
+  the new buttons and flow, typechecked only) and any real Identity, GitHub or
+  GitLab sign-in.
+
+## Deployment sign-in mode (owner decision, 2026-12-11)
+
+Hard-selecting the central compositions in source (PR #1087) left no sign-in
+for a deployment without Identity: the worker stopped with
+`central_identity_configuration_missing`, every Web page failed in the root
+layout, and the self-hosted stack, the browser acceptance harnesses and the R0
+native baseline went red. The owner decided that each deployment runs exactly
+one mode, chosen from its configuration:
+
+- `identity` (primary, hosted SaaS): any Identity operator input from the Web
+  or worker tables above is set. Both processes load the central compositions
+  on demand and require their complete validated set; a partial set fails
+  startup. There is no fallback to native.
+- `native` (self-hosted, supported): no Identity input is set. Web and worker
+  keep the native compositions and never load Identity modules. It gets bug
+  and security fixes and is developed further when the change is small;
+  larger sign-in capabilities go to Identity first.
+
+Two modes per deployment, never two sign-in paths for one user. The single
+decision is `authModeFor` in `@reviewrouter/features-auth/auth-mode`; only the
+Web (`auth-deployment.ts`) and worker (`worker-identity-deployment.ts`)
+composition roots act on it, and `worker.ts` imports the worker root again.
+ESLint keeps the central and native Web adapters from importing each other. No
+new variable or flag was added. Production already sets the Identity inputs, so
+its mode is unchanged; the native modules are kept for self-hosted instead of
+being removed. The R0 construction pins for both roots were recomputed for the
+new content.
+
+Residual risk: if a hosted deployment lost every Identity input at once, it
+would start in native mode. Bound owners would still be refused by the
+ever-bound-owner guard, but new native accounts could be created. Keep the
+Identity inputs in the managed environment file and verify the sign-in page
+after each rollout.
+
+### Unused adoption code to remove in a follow-up
+
+Kept unchanged but no longer reachable from sign-in:
+`apps/web/src/features/auth/application/central-adoption-browser.ts` (+ test),
+`github-connection-callback.ts`, the `adoption` parameter of
+`CentralSessionRequest`; in `packages/features/auth`:
+`central-adoption-records.ts`, `prisma-central-adoption-transaction.ts`,
+`central-adoption-store-port.ts`, the adoption methods of
+`PrismaCentralSessionStore`, the `adopt-existing` choice,
+`OpenIdGitHubConnectionOAuth.proveIdentity` and
+`central-adoption.postgres.test.ts`; the `CentralAdoptionIntent` table
+(migration `000174`), whose removal needs a new migration and an updated
+release catalog. The R0 harness adoption scenario was removed with this change.
+
+## Silent return after the short Identity session (owner decision, 2026-12-11)
+
+Identity admits a human proof for at most 300 seconds and a consumer may not
+renew it: the status refresh is bounded by the proof deadline. Extending the
+local session while the Identity status stays live would break that contract,
+so it was not done. Instead a browser that signed in before returns through
+Identity with `prompt=none` while its Identity SSO session lives (production
+realm: 30 minutes idle, 8 hours maximum). No flag was added; native sign-in is
+unchanged.
+
+- Every accepted Identity callback sets a non-secret marker cookie
+  (`__Host-rr-return`, 8 hours, `HttpOnly`, `SameSite=Lax`; without the
+  `__Host-` prefix on a loopback HTTP origin). Sign-out and a failed silent
+  attempt clear it.
+- Only page navigations start a return: the sign-in page (without an error) and
+  the signed-out dashboard redirect, which sends the visitor to the sign-in page
+  with the validated dashboard destination. API and fetch requests never do.
+- The sign-in page posts the same CSRF-protected sign-in with `prompt=none`;
+  PKCE, state, nonce, the one-use intent and the validated destination are
+  unchanged. `prompt` accepts only `none`, never with a broker hint, and the
+  authorization URL must carry exactly the requested value.
+- Loop guard: starting a silent attempt sets `__Host-rr-return-attempt` for 60
+  seconds, during which no further silent attempt starts. `login_required`,
+  `interaction_required` or any other failure of a silent attempt lands on the
+  plain sign-in page without an error message and clears the marker.
+- The marker names must not start with `IDENTITY_SESSION_COOKIE`, because
+  NextAuth reads such cookies as chunks of the session token. The composition
+  refuses that configuration with `central_silent_cookie_conflict`.
+
+Rollout checks: before deploy, confirm `IDENTITY_SESSION_COOKIE` is not a prefix
+of `__Host-rr-return`. After deploy, sign in, wait past the 5-minute session and
+open `/dashboard`: it must return without a click. After sign-out, and after the
+Identity SSO session ends, the plain sign-in page must show without an error and
+without a further redirect.
+
+## Production rollout 2026-12-11 (actual)
+
+- Releases (built on the host by `deploy/hetzner/release.sh`, no migration):
+  `6cbc3784`, then `576a0beb` (fix: the live Identity authority is shared
+  across Next server bundles; `/dashboard` redirected to `/` with a valid
+  session), then `da0fe8b5` (silent re-login with `prompt=none`, GitHub login and
+  avatar in the header). Final state: web, api, worker and scan on
+  `da0fe8b5a75f408366ffc503b3e2c2ff6427800d`, `/ready` 200.
+- Source CI for these heads was queued behind other repositories' runs on the
+  account when they were deployed; PR #1088 was merged without a finished CI run
+  on its final head, on the owner's instruction. The required checks for #1087
+  into `main` still have to pass.
+- Operator migration: the owner signed in once while creation was `closed`
+  (Identity account `01a239f0-07e4-741c-97ac-2317eb4257e7`, attached to the
+  `reviewrouter` consumer), then one `CentralAccountBinding` was inserted for the
+  local owner whose `githubUserId` equals the Keycloak GitHub federation id
+  (`13103045`). The other 11 owners were bound without
+  signing in: a one-off operator script, run on the host, created for each a
+  Keycloak user with the GitHub federation link (alias `github`, numeric GitHub
+  id from the local `User`), the Identity account, the `reviewrouter` attachment
+  and the `account.attached` outbox event in one Identity transaction (mirroring
+  `resolveSelf`, after a `pg_dump` of the Identity database), then the
+  `CentralAccountBinding` with the observed values read back from Identity.
+  Identity rejects an impersonation session (no `auth_time`), so impersonation
+  cannot create accounts. Result: 12 of 12 bindings, 12 lifecycle floors, the two
+  remaining unpublished outbox rows are old GetTok events. The users sign in with
+  GitHub as usual; no real sign-in of those 11 was exercised. Then
+  `IDENTITY_ACCOUNT_CREATION=automatic` was enabled.
+- Verified with a real browser: GitHub sign-in through Identity, dashboard with
+  the four existing workspaces and repositories, header shows the GitHub login,
+  and a silent return after the 5-minute session expired.
+- GitLab: OAuth application created on gitlab.com (callback
+  `https://auth.agentteams.live/realms/identity/broker/gitlab-com/endpoint`);
+  its credentials are stored root-only on the host. The approved broker tool
+  refuses GitLab, so the `gitlab-com` broker was created with a temporary
+  Keycloak admin (owner-approved), which was deleted afterwards. The broker
+  mirrors the GitHub one (`identity-first-broker-no-link`, no token storage).
+  `IDENTITY_GITLAB_BROKER_HINT=gitlab-com` is set; a browser check reached the
+  GitLab authorize screen with the right application and scopes. A completed
+  GitLab sign-in was not exercised: it would create a new account.
+- Review path: the disposable canary PR (rr-codex-rotating-e2e #147) received a
+  push, the production control plane dispatched the review workflow and run
+  `48866019552` completed successfully on this build.
+- Identity limits a sign-in admission to about 300 seconds, so the session cannot
+  be extended by configuration; silent re-login covers it while the Keycloak SSO
+  session lives (idle 1800 s, maximum 28800 s in the production realm).

@@ -9,6 +9,11 @@
       "production": "./dist/index.js",
       "default": "./src/index.ts"
     },
+    "./auth-mode": {
+      "types": "./src/auth-mode.ts",
+      "production": "./dist/auth-mode.js",
+      "default": "./src/auth-mode.ts"
+    },
     "./central-session": {
       "types": "./src/central-session.ts",
       "production": "./dist/central-session.js",

@@ -278,6 +278,18 @@ public Action commit `63e25143`, whose push CI passed.
 Live client acceptance, staging and production remain pending; the selected
 deployment profile is native. Public source sync does not activate
 central authentication or promote stable tags.
+On 2026-12-11 the owner replaced in-app adoption with GitHub/GitLab sign-in, a
+one-off operator migration of the 12 existing owners and automatic account
+creation behind `IDENTITY_ACCOUNT_CREATION` (`closed` by default; open it only
+after the migration). **Deployed to production on 2026-12-11** (`d2538349`, all 12 owners bound, creation `automatic`, GitHub and GitLab brokers; see
+[Production rollout 2026-12-11](2026-12-04-shared-identity-adoption.md#production-rollout-2026-12-11-actual)); see its
+[record section](2026-12-04-shared-identity-adoption.md#automatic-sign-in-and-operator-migration-owner-decision-2026-12-11).
+The sign-in mode follows each deployment's configuration: Identity inputs set
+select Identity (hosted SaaS), none keep native sign-in (self-hosted); see the
+[mode section](2026-12-04-shared-identity-adoption.md#deployment-sign-in-mode-owner-decision-2026-12-11).
+A visitor whose 5-minute Identity session ended returns through Identity with
+`prompt=none` without a click while the Identity SSO session lives; see the
+[silent return section](2026-12-04-shared-identity-adoption.md#silent-return-after-the-short-identity-session-owner-decision-2026-12-11).
 
 [Workspace and repository review pause](2026-12-03-review-scheduling-pause.md)
 tracks merged [PR #1054](https://github.com/777genius/review-router-ai/pull/1054)

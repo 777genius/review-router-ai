@@ -28,10 +28,6 @@ import {
   prepareActualWebBrokers,
   type SocialProfile,
 } from "./actual-web-social-fixture.ts";
-import {
-  createConnectionOAuthFixture,
-  connectionTestEnvironment,
-} from "../../../packages/features/auth/src/tests/github-connection-oauth-fixture.ts";
 
 export async function prepareActualWebEnvironment(input: {
   readonly reviewed: ReviewedWebSource;
@@ -42,7 +38,6 @@ export async function prepareActualWebEnvironment(input: {
   readonly signal: AbortSignal;
   readonly authorityPostgresVersion: string;
   readonly socialProfile?: SocialProfile;
-  readonly adoption?: boolean;
   readonly lifecycle: Pick<
     OrdinaryLifecycleFixture,
     | "realmClient"
@@ -84,9 +79,6 @@ export async function prepareActualWebEnvironment(input: {
   const shutdown: { service: string; passed: boolean }[] = [];
   let realmPath: string | undefined;
   let social: Awaited<ReturnType<typeof prepareActualWebBrokers>> | undefined;
-  let adoption:
-    | Awaited<ReturnType<typeof createConnectionOAuthFixture>>
-    | undefined;
   let closed = false;
   const close = async (): Promise<void> => {
     if (closed) return;
@@ -104,11 +96,6 @@ export async function prepareActualWebEnvironment(input: {
     }
     if (social !== undefined) {
       const results = await Promise.allSettled([social.close()]);
-      for (const result of results)
-        if (result.status === "rejected") failures.push(result.reason);
-    }
-    if (adoption !== undefined) {
-      const results = await Promise.allSettled([adoption.close()]);
       for (const result of results)
         if (result.status === "rejected") failures.push(result.reason);
     }
@@ -285,28 +272,6 @@ export async function prepareActualWebEnvironment(input: {
     environment.RR_R0_SOCIAL_PROFILE = social.profile;
     environment.RR_R0_GITHUB_FIXTURE_ORIGIN = social.browserOrigins.github;
     environment.RR_R0_GOOGLE_FIXTURE_ORIGIN = social.browserOrigins.google;
-    if (input.adoption === true) {
-      assert.equal(input.jointGetTok, undefined);
-      assert.ok("users" in realm && Array.isArray(realm.users));
-      realm.users.push({
-        username: "fixture-adoption",
-        enabled: true,
-        email: "fixture-adoption@example.invalid",
-        emailVerified: true,
-        firstName: "Fixture",
-        lastName: "Adoption",
-        requiredActions: [],
-        credentials: [{ type: "password", value: password, temporary: false }],
-      });
-      adoption = await createConnectionOAuthFixture({
-        callbackUrl: origin + "/api/auth/callback/github",
-      });
-      adoption.setAccount(51021, "native-adoption-owner");
-      environment.RR_R0_ADOPTION_ORIGIN = adoption.origin;
-      environment.RR_R0_ADOPTION_CLIENT_ID = adoption.configuration.clientId;
-      environment.RR_R0_ADOPTION_CLIENT_SECRET =
-        connectionTestEnvironment.GITHUB_APP_CLIENT_SECRET;
-    }
     await writeFile(realmPath, JSON.stringify(realm, null, 2) + "\n", {
       mode: 0o600,
     });
@@ -398,7 +363,6 @@ export async function prepareActualWebEnvironment(input: {
       catalogFixtureLog,
       password,
       social,
-      adoption,
       shutdown,
       close,
       assertRunning() {

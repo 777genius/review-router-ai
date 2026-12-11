@@ -14,7 +14,7 @@ import {
 
 describe("actual host qualification scope", () => {
   it("keeps the exact Identity profile as the default", () => {
-    expect(priorActualHostCaseCount(actualHostScope("identity"))).toBe(30);
+    expect(priorActualHostCaseCount(actualHostScope("identity"))).toBe(26);
     expect(actualHostScope(undefined)).toBe("identity");
   });
 

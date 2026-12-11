@@ -7,16 +7,20 @@ runtime package. The implementation is owned by the existing auth feature:
 - Adapters: `packages/features/auth/src/infrastructure/identity`
 - Focused feature exports: `@reviewrouter/features-auth/identity/session` for Web, and `/lifecycle`, `/closure`, `/delivery` for worker construction; shared types/configuration use `/identity/configuration`
 - Web composition: `apps/web/src/features/auth/application/central-production-composition.ts`
-- Explicit Web deployment selection: `apps/web/src/features/auth/application/central-auth-deployment.ts`
+- Central Web deployment: `apps/web/src/features/auth/application/central-auth-deployment.ts`
   (exports `closeCentralWebAuth()` and requests it on SIGTERM/SIGINT)
 - Worker composition: `apps/worker/src/worker-identity-production.ts`
-- Explicit worker deployment selection:
+- Central worker deployment:
   `apps/worker/src/worker-identity-central-deployment.ts`
 
-The checked-in `auth-deployment.ts` and `worker-identity-deployment.ts`
-remain native. The production factories are not selected by a feature flag and
-must be selected only in an operator-approved deployment revision after the
-supported contract package and R6 qualification are accepted.
+Each deployment runs one sign-in mode, decided by `authModeFor` in
+`@reviewrouter/features-auth/auth-mode`. The Web (`auth-deployment.ts`) and
+worker (`worker-identity-deployment.ts`) composition roots load the central
+modules above on demand when any Identity operator input is set (`identity`,
+hosted SaaS) and then require the complete validated set; a partial set fails
+startup. Without Identity inputs (`native`, self-hosted) they keep the native
+compositions and never load Identity modules. There is no separate flag and no
+fallback from one mode to the other.
 
 ## Construction
 

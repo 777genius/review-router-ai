@@ -1,5 +1,5 @@
 import { unstable_rethrow } from "next/navigation";
-import { webAuth } from "../../../auth/server";
+import { getDashboardMutationStatus, webAuth } from "../../../auth/server";
 
 export async function loadHeaderProfile(): Promise<{
   readonly signedIn: boolean;
@@ -8,16 +8,23 @@ export async function loadHeaderProfile(): Promise<{
   readonly provider: "github" | "gitlab" | null;
 }> {
   try {
+    // An Identity session carries no display facts; the local owner supplies them.
+    if (webAuth.publicConfiguration().kind === "central") {
+      const status = await getDashboardMutationStatus();
+      return {
+        signedIn: status.signedIn,
+        login: status.sourceLogin,
+        avatarUrl: status.sourceAvatarUrl,
+        provider: status.sourceProvider,
+      };
+    }
     const authenticated = await webAuth.readSession();
     if (authenticated.session !== null && !authenticated.authority?.valid())
       throw new Error("header_session_unavailable");
     const session = authenticated.session;
     return {
       signedIn: Boolean(session?.user),
-      login:
-        authenticated.central !== null
-          ? "Your account"
-          : (session?.user?.sourceLogin ?? session?.user?.githubLogin ?? null),
+      login: session?.user?.sourceLogin ?? session?.user?.githubLogin ?? null,
       avatarUrl:
         session?.user?.sourceAvatarUrl ??
         session?.user?.githubAvatarUrl ??

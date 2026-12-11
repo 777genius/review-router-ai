@@ -19,6 +19,7 @@ import {
   seoKeywords,
   siteName,
 } from "../src/features/site-identity/public";
+import { connection } from "next/server";
 import { webAuth } from "../src/features/auth/server";
 
 export const metadata: Metadata = {
@@ -96,6 +97,8 @@ const jetBrainsMono = localFont({
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>): Promise<React.ReactElement> {
+  // Identity configuration is runtime-only, so the shell is rendered per request.
+  await connection();
   const profile = await loadHeaderProfile();
 
   return (

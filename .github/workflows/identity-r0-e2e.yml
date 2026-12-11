@@ -144,7 +144,6 @@ jobs:
         scripts/identity-r0-e2e/prepare-contracts.ts
         scripts/identity-r0-e2e/process-shutdown.test.ts
         scripts/identity-r0-e2e/src/actual-host-ci-process.ts
-        scripts/identity-r0-e2e/src/actual-web-adoption-browser.ts
         scripts/identity-r0-e2e/src/actual-web-browser.ts
         scripts/identity-r0-e2e/src/actual-web-consent.ts
         scripts/identity-r0-e2e/src/actual-web-context.ts
@@ -258,7 +257,7 @@ jobs:
           consumer = snapshot(root, os.environ["SOURCE_REVISION"])
           authority = snapshot(producer, os.environ["PRODUCER_REVISION"])
           paths = os.environ["FIXTURE_PATHS"].splitlines()
-          assert len(paths) == len(set(paths)) == 85
+          assert len(paths) == len(set(paths)) == 84
           fixture_prefixes = ("scripts/identity-r0-e2e/", "integrations/identity/")
           production_sources = {
               "pnpm-lock.yaml",
@@ -390,6 +389,8 @@ jobs:
           expected_postgres_cases = [
               "concurrent explicit first logins commit one stable owner and personal workspace",
               "keeps legacy native ownership separate and never provisions on missing existing binding",
+              "automatic sign-in creates one new owner for concurrent first logins and never merges an existing owner",
+              "automatic sign-in neither provisions nor rebinds a closed account",
               "rolls back User binding workspace and session when an adapter error is swallowed",
               "rolls back overlapping session issuance even when the caller catches the conflict",
               "caps original session facts and rejects older account or attachment observations",
@@ -558,7 +559,7 @@ jobs:
               assert postgres["numPassedTests"] == postgres["numTotalTests"] == len(assertions)
               assert all(case["status"] == "passed" for case in assertions)
               required_files = {
-                  "packages/features/auth/src/tests/prisma-central-session-store.postgres.test.ts": 13,
+                  "packages/features/auth/src/tests/prisma-central-session-store.postgres.test.ts": 15,
                   "packages/features/auth/src/tests/prisma-user-repository.postgres.test.ts": 12,
                   "packages/features/auth/src/tests/prisma-workspace-membership-repository.test.ts": 3,
                   "packages/features/auth/src/tests/central-adoption.postgres.test.ts": 7,
@@ -568,7 +569,7 @@ jobs:
                   path = str(Path(suite["name"]).relative_to(root))
                   assert path in required_files and path not in observed_files and suite["status"] == "passed"
                   observed_files[path] = len(suite["assertionResults"])
-              assert observed_files == required_files and len(assertions) == 35
+              assert observed_files == required_files and len(assertions) == 37
               central = [case["title"] for case in assertions if case["fullName"].startswith("central auth persistence on PostgreSQL ")]
               assert sorted(central) == sorted(expected_postgres_cases)
               expected_adoption_cases = [
@@ -610,7 +611,7 @@ jobs:
               assert 0 < web_composition_report.stat().st_size <= 1_048_576
               web_composition = json.loads(web_composition_report.read_bytes())
               web_composition_cases = [case for suite in web_composition["testResults"] for case in suite["assertionResults"]]
-              assert web_composition["success"] is True and web_composition["numPassedTests"] == web_composition["numTotalTests"] == len(web_composition_cases) == 6
+              assert web_composition["success"] is True and web_composition["numPassedTests"] == web_composition["numTotalTests"] == len(web_composition_cases) == 7
               assert web_composition["numPendingTests"] == web_composition["numTodoTests"] == 0
               assert len(web_composition["testResults"]) == 1 and Path(web_composition["testResults"][0]["name"]).relative_to(root).as_posix() == "apps/web/src/features/auth/application/central-production-composition.test.ts"
               assert all(case["status"] == "passed" for case in web_composition_cases)
@@ -843,7 +844,6 @@ jobs:
         scripts/identity-r0-e2e/prepare-contracts.ts
         scripts/identity-r0-e2e/process-shutdown.test.ts
         scripts/identity-r0-e2e/src/actual-host-ci-process.ts
-        scripts/identity-r0-e2e/src/actual-web-adoption-browser.ts
         scripts/identity-r0-e2e/src/actual-web-browser.ts
         scripts/identity-r0-e2e/src/actual-web-consent.ts
         scripts/identity-r0-e2e/src/actual-web-context.ts
