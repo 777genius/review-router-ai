@@ -9,6 +9,10 @@ import {
 } from "@reviewrouter/features-auth/central-session";
 import type { CentralAccountCreation } from "./central-auth-configuration";
 import { createCentralWebAuth } from "./central-composition";
+import {
+  centralSilentSignInAllowed,
+  centralSilentSignInCookies,
+} from "./central-silent-sign-in";
 
 // The process-wide runtime leaf is emitted JavaScript; each composition here
 // owns its own authority.
@@ -44,10 +48,14 @@ vi.mock("./auth-route", () => ({
         origin + "/api/auth/callback/identity",
       );
       url.searchParams.set("state", state);
-      const hint = request.nextUrl.searchParams.get("kc_idp_hint");
-      if (hint !== null) url.searchParams.set("kc_idp_hint", hint);
+      // NextAuth merges the request query into the authorization parameters.
+      for (const name of ["kc_idp_hint", "prompt"]) {
+        const value = request.nextUrl.searchParams.get(name);
+        if (value !== null) url.searchParams.set(name, value);
+      }
       return Response.json({ url: url.href });
     }
+    if (action === "signout") return Response.json({ url: origin });
     const provider = options.providers[0] as unknown as {
       options: {
         profile: (profile: object, tokens: object) => Promise<unknown>;
@@ -200,5 +208,106 @@ describe("central sign-in admission", () => {
       });
       expect(response.headers.getSetCookie()).toEqual([]);
     }
+  });
+});
+
+describe("silent return after an ended Identity session", () => {
+  const seen = "__Host-rr-return";
+  const attempt = "__Host-rr-return-attempt";
+
+  /** The browser's cookie jar after applying a response's Set-Cookie headers. */
+  function apply(jar: Set<string>, response: Response): Set<string> {
+    const next = new Set(jar);
+    for (const header of response.headers.getSetCookie()) {
+      const [pair = ""] = header.split(";");
+      const [name = "", value = ""] = pair.split("=");
+      if (/Max-Age=0(;|$)/.test(header) || value === "") next.delete(name);
+      else next.add(name);
+    }
+    return next;
+  }
+  const allowed = (jar: Set<string>) =>
+    centralSilentSignInAllowed(jar, "__Host-rr-session", origin);
+
+  it("starts one prompt=none attempt per navigation and never names a broker", async () => {
+    const auth = compose("closed");
+    let jar = new Set([seen]);
+    expect(allowed(jar)).toBe(true);
+
+    const started = await route(auth, "signin/identity?prompt=none", "POST");
+    expect(started.status).toBe(200);
+    const { url } = (await started.json()) as { url: string };
+    expect(new URL(url).searchParams.get("prompt")).toBe("none");
+    expect(new URL(url).searchParams.has("kc_idp_hint")).toBe(false);
+    jar = apply(jar, started);
+    // The attempt guard stops a second silent attempt, so a return that still
+    // lands signed out cannot loop through Identity.
+    expect(jar).toEqual(new Set([seen, attempt]));
+    expect(allowed(jar)).toBe(false);
+
+    for (const query of [
+      "prompt=login",
+      "prompt=none&kc_idp_hint=github-app",
+      "prompt=none&prompt=none",
+    ]) {
+      const refused = await route(auth, "signin/identity?" + query, "POST");
+      expect(refused.status).toBe(400);
+      expect(refused.headers.getSetCookie()).toEqual([]);
+    }
+  });
+
+  it("lands login_required on the plain sign-in page and stops silent returns", async () => {
+    const auth = compose("closed");
+    let jar = apply(
+      new Set([seen]),
+      await route(auth, "signin/identity?prompt=none", "POST"),
+    );
+
+    const callback = await route(
+      auth,
+      "callback/identity?error=login_required&state=" + state,
+    );
+    expect(callback.status).toBe(303);
+    // No error message: the visitor simply sees the sign-in page.
+    expect(callback.headers.get("location")).toBe(
+      origin +
+        "/auth/signin?callbackUrl=" +
+        encodeURIComponent(origin + "/connections"),
+    );
+    jar = apply(jar, callback);
+    expect(jar.has(seen)).toBe(false);
+    expect(allowed(jar)).toBe(false);
+    // An interactive attempt keeps its error message and the marker.
+    await route(auth, "signin/identity?kc_idp_hint=github-app", "POST");
+    const interactive = await route(
+      auth,
+      "callback/identity?error=access_denied&state=" + state,
+    );
+    expect(
+      new URL(interactive.headers.get("location") ?? "").searchParams.get(
+        "error",
+      ),
+    ).not.toBeNull();
+    expect(interactive.headers.getSetCookie()).toEqual([]);
+  });
+
+  it("never names a cookie that NextAuth would read as part of the session token", () => {
+    // NextAuth joins every cookie whose name starts with the session cookie's
+    // name into the session token; a marker named that way would sign the
+    // visitor out.
+    for (const header of Object.values(
+      centralSilentSignInCookies("__Host-rr-identity", origin),
+    ))
+      expect(header.startsWith("__Host-rr-identity")).toBe(false);
+    expect(() => centralSilentSignInCookies("__Host-rr", origin)).toThrow(
+      "central_silent_cookie_conflict",
+    );
+  });
+
+  it("forgets the marker on sign-out", async () => {
+    const auth = compose("closed");
+    const signedOut = await route(auth, "signout", "POST");
+    expect(signedOut.status).toBe(200);
+    expect(apply(new Set([seen]), signedOut).has(seen)).toBe(false);
   });
 });

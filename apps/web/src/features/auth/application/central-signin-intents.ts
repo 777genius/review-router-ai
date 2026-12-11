@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 
 export interface CentralSignInIntent {
   readonly callbackUrl: string;
+  /** Started without a click (`prompt=none`); its failure stays quiet. */
+  readonly silent: boolean;
   readonly deadline: number;
 }
 
@@ -20,7 +22,7 @@ export class CentralSignInIntents {
     return createHash("sha256").update(state).digest("hex");
   }
 
-  register(state: string, callbackUrl: string): void {
+  register(state: string, callbackUrl: string, silent = false): void {
     const now = performance.now();
     for (const [key, intent] of this.pending) {
       if (intent.deadline <= now) this.pending.delete(key);
@@ -30,6 +32,7 @@ export class CentralSignInIntents {
       throw new Error("central_signin_capacity_unavailable");
     this.pending.set(key, {
       callbackUrl,
+      silent,
       deadline: now + this.maximumAgeSeconds * 1_000,
     });
   }

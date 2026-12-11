@@ -125,14 +125,17 @@ export function centralCallbackUrl(value: string, origin: string): string {
   return origin + "/dashboard";
 }
 
-/** The sign-in page with a safe error; the destination is revalidated here. */
+/**
+ * The sign-in page with a safe error, or none after a quiet silent attempt; the
+ * destination is revalidated here.
+ */
 export function centralSignInPage(
   origin: string,
-  error: CentralSignInError,
+  error: CentralSignInError | undefined,
   callbackUrl?: string,
 ): string {
   const url = new URL("/auth/signin", origin);
-  url.searchParams.set("error", error);
+  if (error !== undefined) url.searchParams.set("error", error);
   if (callbackUrl !== undefined && callbackUrl !== origin) {
     const destination = centralCallbackUrl(callbackUrl, origin);
     if (destination.length <= 1_024)

@@ -69,11 +69,15 @@ export async function SignInPage({
   const configuration = webAuth.publicConfiguration();
   if (configuration.kind === "central") {
     const notice = readCentralSignInError(error);
+    // A browser whose Identity session ended returns without a click, once per
+    // navigation; a page that shows an error never starts a silent attempt.
+    const silent = !error && (await webAuth.canSignInSilently());
     return (
       <CentralSignIn
         callbackUrl={callbackUrl}
         brokerHints={configuration.brokerHints}
         accountCreation={configuration.accountCreation}
+        silent={silent}
         {...(notice === undefined ? {} : { error: notice })}
       />
     );

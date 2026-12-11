@@ -3,6 +3,7 @@ import { CircleAlert } from "lucide-react";
 import { LogoMark } from "../../../../../site-identity/ui";
 import type { CentralSignInError } from "../../../../application/central-auth-configuration";
 import { CentralSignInButton } from "./central-sign-in-button";
+import { CentralSilentSignIn } from "./central-silent-sign-in";
 
 const notices: Record<CentralSignInError, string> = {
   SignInFailed: "Sign-in didn't finish. Please try again.",
@@ -22,11 +23,14 @@ export function CentralSignIn({
   brokerHints,
   accountCreation,
   error,
+  silent = false,
 }: {
   readonly callbackUrl: string;
   readonly brokerHints: Readonly<{ github?: string; gitlab?: string }>;
   readonly accountCreation: "closed" | "automatic";
   readonly error?: CentralSignInError;
+  /** Return this browser to its ended session without a click. */
+  readonly silent?: boolean;
 }): React.ReactElement {
   const available =
     brokerHints.github !== undefined || brokerHints.gitlab !== undefined;
@@ -58,6 +62,9 @@ export function CentralSignIn({
           {notices[error]}
         </p>
       )}
+      {available && silent ? (
+        <CentralSilentSignIn callbackUrl={callbackUrl} />
+      ) : null}
       {available ? (
         <div className="mt-8 grid w-full gap-3">
           {brokerHints.github === undefined ? null : (

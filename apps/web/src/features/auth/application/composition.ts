@@ -44,4 +44,9 @@ export interface WebAuthComposition {
     context: AuthRouteContext,
   ): Promise<Response>;
   readSession(): Promise<WebAuthSession>;
+  /**
+   * Whether the sign-in page may return a signed-out browser to its session
+   * without a click. Only page navigations ask; native sign-in never does.
+   */
+  canSignInSilently(): Promise<boolean>;
 }

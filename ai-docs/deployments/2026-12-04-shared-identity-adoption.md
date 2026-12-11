@@ -642,3 +642,38 @@ Kept unchanged but no longer reachable from sign-in:
 `central-adoption.postgres.test.ts`; the `CentralAdoptionIntent` table
 (migration `000174`), whose removal needs a new migration and an updated
 release catalog. The R0 harness adoption scenario was removed with this change.
+
+## Silent return after the short Identity session (owner decision, 2026-12-11)
+
+Identity admits a human proof for at most 300 seconds and a consumer may not
+renew it: the status refresh is bounded by the proof deadline. Extending the
+local session while the Identity status stays live would break that contract,
+so it was not done. Instead a browser that signed in before returns through
+Identity with `prompt=none` while its Identity SSO session lives (production
+realm: 30 minutes idle, 8 hours maximum). No flag was added; native sign-in is
+unchanged.
+
+- Every accepted Identity callback sets a non-secret marker cookie
+  (`__Host-rr-return`, 8 hours, `HttpOnly`, `SameSite=Lax`; without the
+  `__Host-` prefix on a loopback HTTP origin). Sign-out and a failed silent
+  attempt clear it.
+- Only page navigations start a return: the sign-in page (without an error) and
+  the signed-out dashboard redirect, which sends the visitor to the sign-in page
+  with the validated dashboard destination. API and fetch requests never do.
+- The sign-in page posts the same CSRF-protected sign-in with `prompt=none`;
+  PKCE, state, nonce, the one-use intent and the validated destination are
+  unchanged. `prompt` accepts only `none`, never with a broker hint, and the
+  authorization URL must carry exactly the requested value.
+- Loop guard: starting a silent attempt sets `__Host-rr-return-attempt` for 60
+  seconds, during which no further silent attempt starts. `login_required`,
+  `interaction_required` or any other failure of a silent attempt lands on the
+  plain sign-in page without an error message and clears the marker.
+- The marker names must not start with `IDENTITY_SESSION_COOKIE`, because
+  NextAuth reads such cookies as chunks of the session token. The composition
+  refuses that configuration with `central_silent_cookie_conflict`.
+
+Rollout checks: before deploy, confirm `IDENTITY_SESSION_COOKIE` is not a prefix
+of `__Host-rr-return`. After deploy, sign in, wait past the 5-minute session and
+open `/dashboard`: it must return without a click. After sign-out, and after the
+Identity SSO session ends, the plain sign-in page must show without an error and
+without a further redirect.

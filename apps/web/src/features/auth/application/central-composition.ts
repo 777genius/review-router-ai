@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { getServerSession } from "next-auth";
+import { cookies } from "next/headers";
 import { NextRequest } from "next/server";
 import type {
   CentralLoginChoice,
@@ -18,6 +19,11 @@ import {
 } from "./central-auth-configuration";
 import { createCentralAuthOptions } from "./central-auth-options";
 import { CentralSessionRequest } from "./central-session-request";
+import {
+  centralSilentSignInAllowed,
+  centralSilentSignInCookies,
+  withSetCookies,
+} from "./central-silent-sign-in";
 import { CentralSignInIntents } from "./central-signin-intents";
 import type { WebAuthComposition, WebAuthSession } from "./composition";
 
@@ -132,6 +138,10 @@ export function createCentralWebAuth(
     configuration.maximumIntents,
     configuration.intentMaxAgeSeconds,
   );
+  const silentCookies = centralSilentSignInCookies(
+    configuration.sessionCookie,
+    configuration.origin,
+  );
   const ownerFor = (choice: CentralLoginChoice, target: string) =>
     new CentralSessionRequest(
       dependencies.store,
@@ -177,7 +187,7 @@ export function createCentralWebAuth(
           "error_description",
           "error_uri",
         ]
-      : ["kc_idp_hint", "callbackUrl"];
+      : ["kc_idp_hint", "callbackUrl", "prompt"];
     if (signin || callback) {
       if (request.nextUrl.search.length > 8_192) return fail(400);
       for (const key of request.nextUrl.searchParams.keys()) {
@@ -197,6 +207,11 @@ export function createCentralWebAuth(
       hint !== null &&
       !Object.values(configuration.brokerHints).includes(hint)
     )
+      return fail(400);
+    // A silent return only asks Identity to reuse its SSO session; it never
+    // names a broker and never shows Identity's own page.
+    const prompt = signin ? request.nextUrl.searchParams.get("prompt") : null;
+    if (prompt !== null && (prompt !== "none" || hint !== null))
       return fail(400);
 
     let intent;
@@ -223,12 +238,27 @@ export function createCentralWebAuth(
       target,
       hint ?? undefined,
     );
-    const failed = (status: number) =>
-      fail(
-        status,
-        callback ? signInError(owner.failureReason()) : "SignInFailed",
-        intent?.callbackUrl ?? target.value,
+    const silent = prompt === "none" || intent?.silent === true;
+    const failed = (status: number): Response => {
+      const callbackUrl = intent?.callbackUrl ?? target.value;
+      if (!silent)
+        return fail(
+          status,
+          callback ? signInError(owner.failureReason()) : "SignInFailed",
+          callbackUrl,
+        );
+      // Identity's login_required, interaction_required or any other failure
+      // of a silent return: the plain page, and no further silent attempt.
+      const page = centralSignInPage(
+        configuration.origin,
+        undefined,
+        callbackUrl,
       );
+      return withSetCookies(
+        callback ? callbackFailure(page) : signInFailure(page, status),
+        [silentCookies.forget],
+      );
+    };
     try {
       // Forward the same real method, body, cookies and CSRF token.
       const forwarded = new NextRequest(new Request(request.url, request));
@@ -248,15 +278,24 @@ export function createCentralWebAuth(
             configuration.origin + "/api/auth/callback/identity" ||
           (hint === null
             ? authorization.searchParams.has("kc_idp_hint")
-            : authorization.searchParams.get("kc_idp_hint") !== hint)
+            : authorization.searchParams.get("kc_idp_hint") !== hint) ||
+          (prompt === null
+            ? authorization.searchParams.has("prompt")
+            : authorization.searchParams.get("prompt") !== prompt)
         )
           return failed(401);
         intents.register(
           authorization.searchParams.get("state") ?? "",
           target.value,
+          silent,
         );
       }
       if (!owner.canDeliver()) return failed(503);
+      if (callback) return withSetCookies(response, [silentCookies.seen]);
+      if (signin)
+        return withSetCookies(response, silent ? [silentCookies.attempt] : []);
+      if (nextauth[0] === "signout" && request.method === "POST")
+        return withSetCookies(response, [silentCookies.forget]);
       return response;
     } catch {
       await abandonRequest(owner);
@@ -301,5 +340,11 @@ export function createCentralWebAuth(
     }),
     handleRoute,
     readSession,
+    canSignInSilently: async () =>
+      centralSilentSignInAllowed(
+        await cookies(),
+        configuration.sessionCookie,
+        configuration.origin,
+      ),
   };
 }
