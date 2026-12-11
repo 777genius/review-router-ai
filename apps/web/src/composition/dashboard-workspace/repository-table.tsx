@@ -412,6 +412,10 @@ export function RepositoryTable({
                           <RepositoryVisibilityBadge
                             visibility={repository.visibility}
                           />
+                          {/* Visible while the panel with the control is closed. */}
+                          {repository.reviewsPaused === true ? (
+                            <Badge tone="warning">Paused</Badge>
+                          ) : null}
                           {repository.archived ? (
                             <Badge tone="warning">Archived</Badge>
                           ) : null}
