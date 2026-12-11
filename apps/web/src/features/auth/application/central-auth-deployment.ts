@@ -10,6 +10,7 @@ let selected: CentralWebAuth | undefined;
 const current = (): CentralWebAuth =>
   (selected ??= createProductionCentralWebAuth());
 
+// Reflection answers for the real composition, not the empty proxy target.
 export const webAuth: CentralWebAuth = new Proxy({} as CentralWebAuth, {
   get(_target, property) {
     // Not a thenable: resolving a promise with this proxy must not construct it.
@@ -17,6 +18,19 @@ export const webAuth: CentralWebAuth = new Proxy({} as CentralWebAuth, {
     const instance = current();
     const value = Reflect.get(instance, property, instance);
     return typeof value === "function" ? value.bind(instance) : value;
+  },
+  has(_target, property) {
+    return Reflect.has(current(), property);
+  },
+  ownKeys() {
+    return Reflect.ownKeys(current());
+  },
+  getOwnPropertyDescriptor(_target, property) {
+    const descriptor = Reflect.getOwnPropertyDescriptor(current(), property);
+    // A proxy may not report a property missing from its target as fixed.
+    return descriptor === undefined
+      ? undefined
+      : { ...descriptor, configurable: true };
   },
 });
 
