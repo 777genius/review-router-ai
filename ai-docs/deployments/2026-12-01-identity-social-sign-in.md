@@ -11,14 +11,14 @@
   This is source provenance, not merge, deployment or activation evidence.
 - Dependencies: [central Web composition](2026-11-29-identity-actual-web-composition.md)
   and the existing Identity SDK, session, ownership and central-activation gates.
-- Last updated: `2026-12-02`.
+- Last updated: `2026-12-12`.
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker                                                   |
-| -------------------- | --------- | ------------------------------- | ------------------- | -------------------------------------------------------------------------------- |
-| staging              | `pending` | Not verified                    | Not verified        | Qualify the broker increment and retain existing central-activation gates.       |
-| production           | `pending` | Not verified                    | Not verified        | No central activation or social-provider configuration is recorded by this task. |
+| Environment / target | Status      | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------------- | ----------- | ------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| staging              | `pending`   | Not verified                    | Not verified        | Qualify the broker increment and retain existing central-activation gates.                                                                                                                                                                                                                                                                                                                                                                                                 |
+| production           | `installed` | RR `5fc2a884`                   | 2026-12-11          | Source is included in the running fleet (revision 5fc2a884, 2026-12-11) with the central selection and the GitHub and GitLab brokers; Google is not offered. Actual evidence: [adoption rollout](2026-12-04-shared-identity-adoption.md#production-rollout-2026-12-11-actual) (owner's real GitHub sign-in, silent re-login, GitLab authorize screen reached). Task-specific live verification: no completed GitLab sign-in and no real sign-in of the 11 migrated owners. |
 
 `pending` means no verified completion is recorded; it does not assert that a
 particular deployment or provider configuration is absent.

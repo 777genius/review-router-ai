@@ -6,14 +6,14 @@
 - Implementation: [PR #753](https://github.com/777genius/review-router-ai/pull/753); [plan](../plans/2026-10-31-gitlab-installation-inventory.md).
 - Implementation reference: `dcd906400ecf4ed26c97a44f82621826a4eb952a` (reviewed baseline before remediation; the PR head is authoritative for later fixes, not proof of deployment).
 - No schema migration, feature flag, manual activation or production secret changes are introduced.
-- Last updated: `2026-11-03`.
+- Last updated: `2026-12-12`.
 
 ## Environment status
 
-| Environment | Status    | Installed release / image                           | Actual verification                                |
-| ----------- | --------- | --------------------------------------------------- | -------------------------------------------------- |
-| staging     | `pending` | Not verified                                        | Not executed                                       |
-| production  | `pending` | `6e6a0f078` / official `v1.0.226`, image `0114caaa` | See current R1 evidence and remaining scope below. |
+| Environment | Status      | Installed release / image | Actual verification                                                                                                                                                                                                        |
+| ----------- | ----------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| staging     | `pending`   | Not verified              | Not executed                                                                                                                                                                                                               |
+| production  | `installed` | RR `5fc2a884`             | Source is included in the running fleet (revision 5fc2a884, 2026-12-11); task-specific live verification: GitLab external setup, ownership and live inventory acceptance remain unverified (see Production R1 /226 below). |
 
 `pending` means no verified deployment evidence is recorded, not observed absence.
 This task does not authorize deployment.

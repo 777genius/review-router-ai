@@ -14,15 +14,15 @@
   shared-build prerequisite. The [shared compiler task](https://github.com/777genius/review-router-ai/blob/799ab5edf653f435cedaaa179e20966a07fa7b8a/ai-docs/deployments/2026-11-22-shared-native-compiler.md)
   is independently tracked by [PR #967](https://github.com/777genius/review-router-ai/pull/967).
   This patch does not require that PR to be merged first.
-- Last updated: `2026-11-23`.
+- Last updated: `2026-12-12`.
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step                           |
-| -------------------- | --------- | ------------------------------- | ------------------- | ---------------------------------------------- |
-| CI                   | `pending` | Required checks not verified    | Not verified        | Run required exact-commit checks before merge. |
-| staging              | `pending` | Not verified                    | Not verified        | Include in a later authorized coherent build.  |
-| production           | `pending` | Not verified                    | Not verified        | Include in a later authorized coherent build.  |
+| Environment / target | Status      | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                                                                                                                                                             |
+| -------------------- | ----------- | ------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| CI                   | `pending`   | Required checks not verified    | Not verified        | Run required exact-commit checks before merge.                                                                                                                                                   |
+| staging              | `pending`   | Not verified                    | Not verified        | Include in a later authorized coherent build.                                                                                                                                                    |
+| production           | `installed` | RR `5fc2a884`                   | 2026-12-11          | Source is included in the running fleet (revision 5fc2a884, 2026-12-11) through PR #969 (`7f2a331b`); task-specific live verification: none recorded (build/CI-only change, no activation step). |
 
 ## Applicability and prerequisites
 

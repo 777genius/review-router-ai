@@ -11,15 +11,15 @@
   bootstrap. Shared [#967](https://github.com/777genius/review-router-ai/pull/967)
   and logger/root [#969](https://github.com/777genius/review-router-ai/pull/969) are
   independently tracked; this patch does not modify their branches or queues.
-- Last updated: `2026-11-22`.
+- Last updated: `2026-12-12`.
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                      |
-| -------------------- | --------- | ------------------------------- | ------------------- | --------------------------------------------------------- |
-| CI                   | `pending` | Required checks not verified    | Not verified        | Complete independent review and required exact-commit CI. |
-| staging              | `pending` | Not verified                    | Not verified        | Include in a later authorized coherent build.             |
-| production           | `pending` | Not verified                    | Not verified        | Include in a later authorized coherent build.             |
+| Environment / target | Status      | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                                                                                                                                                             |
+| -------------------- | ----------- | ------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| CI                   | `pending`   | Required checks not verified    | Not verified        | Complete independent review and required exact-commit CI.                                                                                                                                        |
+| staging              | `pending`   | Not verified                    | Not verified        | Include in a later authorized coherent build.                                                                                                                                                    |
+| production           | `installed` | RR `5fc2a884`                   | 2026-12-11          | Source is included in the running fleet (revision 5fc2a884, 2026-12-11) through PR #971 (`8b63574e`); task-specific live verification: none recorded (build/CI-only change, no activation step). |
 
 ## Applicability and prerequisites
 

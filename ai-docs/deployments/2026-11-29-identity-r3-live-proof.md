@@ -24,14 +24,14 @@
   20 phases, 25 real PostgreSQL, three workspace unit, eight closure unit and
   15 browser cases, strict, mandatory cleanup and complete source custody.
   Earlier joined consumer `840212f1` retains its separate historical receipt.
-- Last updated: `2026-11-29`.
+- Last updated: `2026-12-12`.
 
 ## Environment status
 
-| Target     | Status    | Actual deployed version | Evidence or next step                                                                                                       |
-| ---------- | --------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| staging    | `pending` | Not verified            | Excluded from this TEST-only increment; no product authentication rollout or configuration change is selected.              |
-| production | `pending` | Not verified            | Existing authentication remains unchanged. Published SDK adoption, policy and production integration remain separate gates. |
+| Target     | Status      | Actual deployed version | Evidence or next step                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------- | ----------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| staging    | `pending`   | Not verified            | Excluded from this TEST-only increment; no product authentication rollout or configuration change is selected.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| production | `installed` | RR `5fc2a884`           | Source is included in the running fleet (revision 5fc2a884, 2026-12-11), which runs the central Identity composition with the public session pin; actual evidence: [adoption rollout](2026-12-04-shared-identity-adoption.md#production-rollout-2026-12-11-actual) (owner's real GitHub sign-in, 12 owner bindings, silent re-login; no completed GitLab sign-in, no real sign-in of the 11 migrated owners). Task-specific live verification: this increment's restart witnesses (`process-restart-lost-origin`, `fresh-login-after-process-restart`) were not exercised in production. |
 
 The [status contract](README.md#status-contract) applies. Pending records do not
 assert that an environment was inspected or changed. Source review, a packed

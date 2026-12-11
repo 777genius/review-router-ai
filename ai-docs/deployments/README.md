@@ -310,12 +310,14 @@ PR #977 follow-up: [observation retry, absolute deadlines and replay permit issu
 merged through [PR #1003](https://github.com/777genius/review-router-ai/pull/1003)
 as `521b8956b8d415bc66c292a5216c658289ff14b9`. Its original resulting-main CI
 passed all 15 jobs. The owning record retains the later f20 installation
-reference and separate task-specific environment verification; reconcile the
-current fleet before another authorized API rollout. No migration or
-configuration change is required for this task.
+reference and separate task-specific environment verification. Production code
+is `installed` on RR `5fc2a884` (2026-12-11); task-specific verification and
+staging remain pending. No migration or configuration change is required for
+this task.
 
 Identity R1: [existing SCM authority independent of the last sign-in provider](2026-11-28-identity-scm-separation.md)
-tracks PR #1033 ordinary Web rollout; staging and production remain pending.
+tracks PR #1033 ordinary Web rollout; production code is `installed` on RR
+`5fc2a884` (2026-12-11), task-specific verification and staging remain pending.
 
 PR #1028: [review failure fixes, accepted-source recovery and attested request retry](2026-11-27-production-review-failure-fixes.md)
 merged through #1028 as `156e75515dafca67278e239de5a80c06f9f77fb4`.
@@ -364,7 +366,7 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
-[Identity GitHub/GitLab.com/Google sign-in](2026-12-01-identity-social-sign-in.md) — shared Identity contracts `0.1.0` are now published with verified registry integrity, signatures and attestations; ReviewRouter R6 production composition remains under exact-head native/actual-host qualification. Joint SSO uses the pinned GetTok consumer. Native production selection and existing activation gates remain unchanged. Staging and production are pending.
+[Identity GitHub/GitLab.com/Google sign-in](2026-12-01-identity-social-sign-in.md) — shared Identity contracts `0.1.0` are now published with verified registry integrity, signatures and attestations; ReviewRouter R6 production composition remains under exact-head native/actual-host qualification. Joint SSO uses the pinned GetTok consumer. Staging is pending. Production is `installed` on RR `5fc2a884` (2026-12-11) with the central selection and GitHub/GitLab brokers (Google is not offered); the owner's real GitHub sign-in is verified, a completed GitLab sign-in and real sign-ins of the 11 migrated owners are not. See the [adoption rollout](2026-12-04-shared-identity-adoption.md#production-rollout-2026-12-11-actual).
 
 [Coordinated Action 1.0.246 release](2026-12-01-paired-action-246.md) — production runtime `d524c09d` / image `8fc0b00b`, Gateway `0cd89a48` and Native `8f47de2c` installed; legacy16 drain and 12 migrations/ACL verified. Action 246 is registered and `workflow-v1` is promoted; ordinary-case exact 246 App publication/native closure are verified (1/1, one Major,7/7 ACK). The intentionally buggy fixture correctly blocked merge; legacy quality issues remain tracked. Staging is unverified.
 
@@ -399,6 +401,9 @@ predecessor's 22 phases/608 selected units and earlier R3/R4 results remain boun
 to their original source; they do not qualify this successor. Native locks,
 full strict/lint, migration/PG, actual Web/RSC/restart and worker evidence,
 ordinary CI, deployment and production policy admission remain pending.
+Production code is now `installed` on RR `5fc2a884` (2026-12-11) with the
+central lifecycle worker; its actual denial, replay, drain and recovery cases
+remain unverified.
 The separate terminal closure record and all historical entries below are
 preserved.
 
@@ -436,8 +441,9 @@ executed six-file fixture is preserved byte-for-byte; the four later doc
 updates do not change its executed source scope. Separate fresh R3 on the same
 consumer also passed, as recorded below. Final ordinary
 [PR #1039 checks](https://github.com/777genius/review-router-ai/pull/1039/checks)
-remain separately owned. Staging/production and real provider registration
-remain pending; hosted Actions now execute and the billing interruption is historical.
+remain separately owned. Staging and real provider registration remain pending;
+production code is `installed` on RR `5fc2a884` (2026-12-11). Hosted Actions now
+execute and the billing interruption is historical.
 
 The following R4 history retains each original source boundary. The increment
 separates sign-in from repository grants and adds migration `000170`, revision-fenced
@@ -513,7 +519,8 @@ targeted cases, owning formatting, runtime generation/parity and Action smoke.
 The six later TEST fixture corrections passed all 84 existing cases in [native qualification](https://github.com/agent-teams-ai/identity/actions/runs/46291971079) on helper `ccf924b1b7b86d1b6924e677860b7cdc19d89b0a`, with zero failures, skips or todos. Native formatting and source closure were also verified; product auth code remains unchanged.
 
 The ordinary final-head and resulting-main checks retain their own scope.
-Staging and production remain pending.
+Staging remains pending. Production code is `installed` on RR `5fc2a884`
+(2026-12-11); callback registration and the consent journey remain unverified.
 
 [Identity R3 TEST live proof](2026-11-29-identity-r3-live-proof.md)
 retains the earlier qualification on joined consumer `840212f1` and producer
@@ -543,20 +550,24 @@ with changed shared runtime and root lock. The fresh owning R3 result above
 fulfills its original case, strict, cleanup and source-custody requirements.
 The fresh R4/UI run is a separate result and did not run R3. Final ordinary
 PR gates remain distinct. No production authentication activation or
-deployment is included.
+deployment is included in this increment. Production code is now `installed`
+on RR `5fc2a884` (2026-12-11) under the central Identity selection; the
+restart-denial witnesses were not exercised there.
 
 [Identity R5 terminal participation](2026-11-29-identity-r5-terminal-closure.md)
 adds a bounded auth-owned closure use case and TEST loss/reconciliation cases.
 Exact consumer `2365b0d6` passed the ordinary R3 suite above. Protected merge,
 natural main checks and ordinary application rollout remain separate. It reports
 only `repair-required`; ongoing product lifecycle delivery and physical erasure
-are not established by this terminal-participant receipt.
+are not established by this terminal-participant receipt. Production code is
+`installed` on RR `5fc2a884` (2026-12-11) with closure participation configured;
+no terminal closure or erasure was exercised.
 
 [Identity R0 compatibility](2026-11-28-identity-r0-compatibility.md) — the original nine-case qualification remains historical. Ordinary run `46297744909` on consumer `2365b0d6` passed the current 15-browser, 25-PostgreSQL, three-workspace-unit and eight-closure-unit contract, strict before/after Next, owned cleanup and full source custody using checked-in source and the frozen lock. Natural resulting-main verification remains required. This task installs repository CI; it does not select production policy or activate application authentication.
 
 [Landing walkthrough update](2026-11-28-landing-video-update.md) — new Mux asset, Web rollout and production playback verification pending.
 
-[Scale and recovery](2026-11-27-scale-and-recovery.md), [PR #1021](https://github.com/777genius/review-router-ai/pull/1021) — merged as `ef1d8be5`; the integration keeps the fenced webhook default from PR #1027 and ports the distinct failure cases. Source qualification checkpoints keep their original bindings. Reconcile additive indexes 165/166 and ordinary API/Web/worker installation against the actual environment; task-specific rollout acceptance remains unverified.
+[Scale and recovery](2026-11-27-scale-and-recovery.md), [PR #1021](https://github.com/777genius/review-router-ai/pull/1021) — merged as `ef1d8be5`; the integration keeps the fenced webhook default from PR #1027 and ports the distinct failure cases. Source qualification checkpoints keep their original bindings. Additive indexes 165/166 were applied in the paired 246 migration window (2026-12-02); production code is `installed` on RR `5fc2a884` (2026-12-11). Task-specific rollout acceptance and staging remain unverified.
 
 The [bounded dependency follow-up](2026-11-27-scale-and-recovery.md#bounded-dependency-security-follow-up-2026-11-29)
 selects source-map-js 1.2.2, Vitest/mocker 4.1.12 and Vite 8.1.7 with its patched
@@ -637,7 +648,7 @@ ReviewRouter architecture phase II: [narrow Action and workflow feature ownershi
 
 Shared native compiler: [shared build/typecheck explicitly select the isolated TypeScript 7.0.2 helper](2026-11-22-shared-native-compiler.md), [PR #967](https://github.com/777genius/review-router-ai/pull/967) - production `installed` in `f20a75ed` after successful image build; staging remains `pending`. Next/ESLint retain classic APIs.
 
-Native authority contracts: [eight feature packages select native compilation for 23 routes, retaining the original run-control declaration API](2026-11-22-native-authority-contract-compilers.md), [draft PR #972](https://github.com/777genius/review-router-ai/pull/972) - stacked on #971; local qualification and independent review passed; CI/staging/production `pending`. No runtime body, configuration, migration or activation change. Classic Next/ESLint/AST/formatter consumers remain.
+Native authority contracts: [eight feature packages select native compilation for 23 routes, retaining the original run-control declaration API](2026-11-22-native-authority-contract-compilers.md), [PR #972](https://github.com/777genius/review-router-ai/pull/972) - closed unmerged; its compiler selections and annotations reached main through #977 (`319e98fd`). Production `installed` on RR `5fc2a884` (2026-12-11); CI/staging `pending`. No runtime body, configuration, migration or activation change. Classic Next/ESLint/AST/formatter consumers remain.
 
 Web build native checking: [qualify Next's supported TypeScript 7 CLI route](2026-11-23-next-native-typecheck.md) — Draft #983 publishes coherent dependencies and the contract-test loader; frozen setup, canonical Prisma generation, full production Web build, Next's own deliberate-error rejection, 180 contract scenarios and 8 compiled HTTP checks pass locally on inputs matching `cc455f2`. Browser scenarios remain pending after local Chromium socket denial and official installer HTTP 403; the existing CI Chromium lane is the ordinary continuation. Architecture/parser and compiler-cohort integration remains with its owners. No production rollout is authorized by this record.
 
@@ -655,7 +666,7 @@ Native provider parity: [catalog-driven connection forms, pinned recovery, nativ
 
 A review without a GitHub runner keeps its place in the queue: [a review whose GitHub Actions job has no runner is no longer cancelled after 30 minutes; the same run waits up to 90 minutes after dispatch, the progress comment says it is waiting, and if no runner comes it says once that the review did not start and how to retry](2026-11-21-runner-starvation-requeue.md), [PR #955](https://github.com/777genius/review-router-ai/pull/955), analysis in [plan 88](../architecture/88-runner-starvation-requeue.md) - worker-only ordinary rollout, rides in the next bundle; staging and production `pending`. No migration, configuration, Web, API, Gateway, native or public Action change.
 
-Native logger and tooling compiler routes: [logger build/typecheck and four root noEmit projects explicitly select the pinned native helper](2026-11-22-native-logger-tooling-compiler-routes.md), [PR #969](https://github.com/777genius/review-router-ai/pull/969) - local qualification only; CI, staging and production `pending`. Existing strict configs, source coverage and build ordering are preserved; classic API integrations remain. Separate from the shared compiler change in PR #967.
+Native logger and tooling compiler routes: [logger build/typecheck and four root noEmit projects explicitly select the pinned native helper](2026-11-22-native-logger-tooling-compiler-routes.md), [PR #969](https://github.com/777genius/review-router-ai/pull/969) - merged as `7f2a331b`; production `installed` on RR `5fc2a884` (2026-12-11); CI and staging `pending`. Existing strict configs, source coverage and build ordering are preserved; classic API integrations remain. Separate from the shared compiler change in PR #967.
 
 Fifth bundled rollout of 2026-11-21: [ReviewRouter `a02b1607` on all four roles, public Action 245 with FILE 73 and producer 245, and the host runbook clone URL](2026-11-21-bundle5.md) (#950, #952, #953; [review-router#408](https://github.com/777genius/review-router/pull/408) with #407) - production `deployed`: image `sha256:8d9dd8f3…`, no migration (ledger 168; #914 with migration `000160` is not in it); `v1.0.245` = `v1` = `workflow-v1` = `e0e5f8fa`, promoted after the canary (PR 146: App publication on producer 245, one run per revision, one progress comment and one summary edited in place, progress terminal equal to the summary; revision 1 red only by the merge gate on a major finding). The operator machine rebooted after the release dispatch; a read-only reconstruction found nothing applied before the windows. Old containers retained as `*-before-ovl-20261121122821519` and `*-before-file73-retained`. Not observed live: the #407 partial result at the allowance and the #952 incomplete progress line.
 
@@ -663,13 +674,13 @@ A review that reaches its model-request allowance keeps what it finished: [a man
 
 Centered provider row on the landing hero: [the hero strip shows "POWERED BY OpenCodeReview" above the nine providers, both centered, and wrapped rows stay centered on desktop, tablet and phone](2026-11-21-landing-centered-providers.md), [PR #953](https://github.com/777genius/review-router-ai/pull/953) - Web-only ordinary rollout; production `deployed` in `a02b1607` ([bundle 5](2026-11-21-bundle5.md)), checked live at 390 px and 1440 px; staging `pending`. No migration, configuration, API, worker, Gateway, native or public Action change.
 
-Native contract and review-state foundations: [seven packages select the isolated native compiler for 15 build/typecheck/contract-source routes](2026-11-22-native-contract-foundation-compilers.md), [PR #971](https://github.com/777genius/review-router-ai/pull/971) - locally qualified; CI, staging and production `pending`. Protocol/capability/lock/review-state outputs preserve runtime and declaration contracts; scoped source-map differences and retained classic AST/API owners remain explicit. Separate from #967/#969.
+Native contract and review-state foundations: [seven packages select the isolated native compiler for 15 build/typecheck/contract-source routes](2026-11-22-native-contract-foundation-compilers.md), [PR #971](https://github.com/777genius/review-router-ai/pull/971) - merged as `8b63574e`; production `installed` on RR `5fc2a884` (2026-12-11); CI and staging `pending`. Protocol/capability/lock/review-state outputs preserve runtime and declaration contracts; scoped source-map differences and retained classic AST/API owners remain explicit. Separate from #967/#969.
 
-Native service foundations: [ten independent feature packages select native build/typecheck for 20 routes](2026-11-22-native-service-foundation-compilers.md), [draft PR #973](https://github.com/777genius/review-router-ai/pull/973) - stacked on #972; local qualification and independent review passed; CI/staging/production `pending`. No source, config, dependency, export, migration or activation change. Classic API/formatter owners remain.
+Native service foundations: [ten independent feature packages select native build/typecheck for 20 routes](2026-11-22-native-service-foundation-compilers.md), [PR #973](https://github.com/777genius/review-router-ai/pull/973) - closed unmerged; its compiler selections reached main through #977 (`319e98fd`). Production `installed` on RR `5fc2a884` (2026-12-11); CI/staging `pending`. No source, config, dependency, export, migration or activation change. Classic API/formatter owners remain.
 
-Native independent runtimes: [five packages select native build/typecheck for ten routes](2026-11-22-native-runtime-foundation-compilers.md), [draft PR #974](https://github.com/777genius/review-router-ai/pull/974) - stacked on #973; local qualification and independent review passed; CI/staging/production `pending`. Codex tuple declaration maps and the conflict-runtime production closure are explicitly deferred; their scripts remain unchanged. No source, config, dependency, export, migration or activation change.
+Native independent runtimes: [five packages select native build/typecheck for ten routes](2026-11-22-native-runtime-foundation-compilers.md), [PR #974](https://github.com/777genius/review-router-ai/pull/974) - closed unmerged; its compiler selections reached main through #977 (`319e98fd`). Production `installed` on RR `5fc2a884` (2026-12-11); CI/staging `pending`. Codex tuple declaration maps and the conflict-runtime production closure are explicitly deferred; their scripts remain unchanged. No source, config, dependency, export, migration or activation change.
 
-Native UI, installation and Codex compilation: [three packages select native build/typecheck for six routes, with pinned UI alias identity and exact AST-derived Codex map anchors qualified](2026-11-22-native-ui-installation-codex-compilers.md), [draft PR #975](https://github.com/777genius/review-router-ai/pull/975) - stacked on #974; local qualification and independent final review passed; CI/staging/production `pending`. DB prerequisite is compilation only. No source, style, config, dependency, export, migration or activation change.
+Native UI, installation and Codex compilation: [three packages select native build/typecheck for six routes, with pinned UI alias identity and exact AST-derived Codex map anchors qualified](2026-11-22-native-ui-installation-codex-compilers.md), [PR #975](https://github.com/777genius/review-router-ai/pull/975) - closed unmerged; its compiler selections reached main through #977 (`319e98fd`). Production `installed` on RR `5fc2a884` (2026-12-11); CI/staging `pending`. DB prerequisite is compilation only. No source, style, config, dependency, export, migration or activation change.
 
 Repositories page without a reload after setup confirmations: [the repository rows answer a burst of setup events with one server refresh instead of one each, so Next no longer falls back to a full document reload after the search rewrote the URL; the provider dialog keeps its other views disabled while a connect request waits, and an open connect form survives a failed account list reread](2026-11-20-accounts-line-review-followups.md), [PR #950](https://github.com/777genius/review-router-ai/pull/950) - Web-only ordinary rollout; production `installed` in `a02b1607` ([bundle 5](2026-11-21-bundle5.md)), the signed-in dialog check needs the owner; staging `pending`. No migration, configuration, API, worker, Gateway, native or public Action change.
 
@@ -745,7 +756,7 @@ Account limits age: [a quiet "as of 12m ago" instead of the yellow Outdated badg
 
 Repository setup states: [Needs attention, Setting up, Ready and Not set up instead of "Need setup" for every untouched repository, a first-run guide, Create setup PR waits for a provider, and a merged Gateway setup stays on its verify step](2026-11-18-repository-setup-flow.md), [PR #913](https://github.com/777genius/review-router-ai/pull/913), [plan 81](../architecture/81-repository-setup-flow.md) - Web-only ordinary rollout; production `installed` in `7c176ef7` ([rollout 7c176ef7](2026-11-19-rollout-7c176ef7.md)), staging `pending`. No migration, configuration, worker or Gateway change; the unused repository search route is removed.
 
-Native account information and selected imports: [native email, actual plan, dates, Codex imports/reconnect and qualified Anthropic/Gemini API profiles](2026-11-19-native-account-info-imports.md) - merged as `9c52c250` (#914, main CI green); staging and production `pending`, to ship with the [bundle 6 plan](2026-11-21-bundle6-plan.md) (native `14f500eb`, Gateway 116, Caddy SDK routes, migration `000160`). No production deployment is authorized by this task. Native and Gateway producers precede the exact SDK consumer; final hydrated account metadata receives a live authorization fence. Qualification maintenance includes strict Hindsight operation pagination, now backed by a fresh native/API/PG17 receipt on cf900602, and stable existing-installation Skills fixtures with a same-document stale-editor assertion; the corrected browser gate still must execute. Any later authorized Hindsight rollout must bind the exact qualified derivative image and receipt.
+Native account information and selected imports: [native email, actual plan, dates, Codex imports/reconnect and qualified Anthropic/Gemini API profiles](2026-11-19-native-account-info-imports.md) - merged as `9c52c250` (#914, main CI green); staging and production `pending`, to ship with the [bundle 6 plan](2026-11-21-bundle6-plan.md) (native `14f500eb`, Gateway 116, Caddy SDK routes, migration `000160`). No production deployment is authorized by this task; `9c52c250` is in the running revision `5fc2a884`, but production stays `pending` because the task excludes production rollout. Native and Gateway producers precede the exact SDK consumer; final hydrated account metadata receives a live authorization fence. Qualification maintenance includes strict Hindsight operation pagination, now backed by a fresh native/API/PG17 receipt on cf900602, and stable existing-installation Skills fixtures with a same-document stale-editor assertion; the corrected browser gate still must execute. Any later authorized Hindsight rollout must bind the exact qualified derivative image and receipt.
 
 Dead account exports and one shared provider mapping: [four uncalled exports removed, Providers list and setup dialog share one saved-provider mapping](2026-11-18-remove-dead-account-exports.md), [PR #910](https://github.com/777genius/review-router-ai/pull/910) - Web-only refactor with no visible change; production `installed` in `7c176ef7` ([rollout 7c176ef7](2026-11-19-rollout-7c176ef7.md)), staging `pending`. No migration or configuration.
 
@@ -858,8 +869,8 @@ Bounded request capacity: [Named capacity128 rollout](2026-11-03-model-dispatch-
 | [Memory production startup](2026-11-01-memory-production-startup.md)                   | Official 226 / application `6e6a0f078`; Gateway `a717bfe5` / native `f2deab24` preserved                                                                          | `n/a`     | `in_progress` | 226/6e installed; native state and prior signed Forget preserved. Qualification/App/genuine-artifact update remain pending; candidate b361 configured-HTTPS stock PASS.                                                               |
 | [Explicit locked Memory resume](2026-11-02-memory-explicit-resume.md)                  | Compatible operator/writers installed in 226; historical 657/b53 continuation retained                                                                            | `n/a`     | `in_progress` | 226 compatible writers/operator installed. Historical continuation retained; candidate b361 configured-HTTPS continuous stock PASS. Genuine-artifact distribution/update and qualification pending.                                   |
 | [Architecture and reliability](2026-10-30-architecture-reliability.md)                 | [PR #747](https://github.com/777genius/review-router-ai/pull/747)                                                                                                 | `pending` | `installed`   | Code installed in 227; remaining specific checks are verification-only, not another deployment. Historical recovery waived; see current disposition.                                                                                  |
-| [GitLab inventory](2026-10-31-gitlab-installation-inventory.md)                        | [PR #753](https://github.com/777genius/review-router-ai/pull/753)                                                                                                 | `pending` | `pending`     | Shared226 code installed; external GitLab cohort acceptance remains outside this GitHub rollout and unverified.                                                                                                                       |
-| [GitLab OIDC issuer scope](2026-10-31-gitlab-oidc-issuer-scope.md)                     | [PR #754](https://github.com/777genius/review-router-ai/pull/754)                                                                                                 | `pending` | `pending`     | Shared226 code installed; external GitLab cohort acceptance remains outside this GitHub rollout and unverified.                                                                                                                       |
+| [GitLab inventory](2026-10-31-gitlab-installation-inventory.md)                        | [PR #753](https://github.com/777genius/review-router-ai/pull/753)                                                                                                 | `pending` | `installed`   | Code installed on RR `5fc2a884` (2026-12-11); external GitLab setup, ownership and live inventory acceptance remain unverified.                                                                                                       |
+| [GitLab OIDC issuer scope](2026-10-31-gitlab-oidc-issuer-scope.md)                     | [PR #754](https://github.com/777genius/review-router-ai/pull/754)                                                                                                 | `pending` | `installed`   | Code installed on RR `5fc2a884` (2026-12-11); GitLab issuer/sourceBaseUrl/duplicate-origin acceptance and the step 3 data check remain unverified.                                                                                    |
 | [GitHub webhook privacy](2026-10-31-github-webhook-error-privacy.md)                   | [PR #755](https://github.com/777genius/review-router-ai/pull/755)                                                                                                 | `pending` | `installed`   | Code installed in 227; remaining specific checks are verification-only, not another deployment. Historical recovery waived; see current disposition.                                                                                  |
 | [Outbox error privacy](2026-10-31-outbox-error-privacy.md)                             | [PR #756](https://github.com/777genius/review-router-ai/pull/756)                                                                                                 | `pending` | `installed`   | Code installed in 227; remaining specific checks are verification-only, not another deployment. Historical recovery waived; see current disposition.                                                                                  |
 | [Review publication item isolation](2026-10-31-review-publication-item-isolation.md)   | [PR #751](https://github.com/777genius/review-router-ai/pull/751)                                                                                                 | `pending` | `installed`   | Code installed in 227; remaining specific checks are verification-only, not another deployment. Historical recovery waived; see current disposition.                                                                                  |
