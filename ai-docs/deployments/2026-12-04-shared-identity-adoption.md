@@ -21,10 +21,10 @@
 
 ## Environment status
 
-| Environment | Status     | Actual version / image           | Last verified (UTC) | Evidence / next step                                                                                                                                            |
-| ----------- | ---------- | -------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| staging     | `pending`  | Not verified                     | Not verified        | Qualify published dependencies, reconcile actual state and select the reviewed release.                                                                         |
-| production  | `deployed` | `d2538349`, image `a66c9536c577` | `2026-12-11`        | Hosted sign-in via Identity (GitHub and GitLab) live, `IDENTITY_ACCOUNT_CREATION=automatic`, all 12 existing owners bound; see "Production rollout 2026-12-11". |
+| Environment | Status     | Actual version / image          | Last verified (UTC) | Evidence / next step                                                                                                                                            |
+| ----------- | ---------- | ------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| staging     | `pending`  | Not verified                    | Not verified        | Qualify published dependencies, reconcile actual state and select the reviewed release.                                                                         |
+| production  | `deployed` | `5fc2a884`, rebuilt per release | `2026-12-11`        | Hosted sign-in via Identity (GitHub and GitLab) live, `IDENTITY_ACCOUNT_CREATION=automatic`, all 12 existing owners bound; see "Production rollout 2026-12-11". |
 
 No live client, production credential, user adoption or environment
 configuration was performed by this task. The supported
@@ -693,9 +693,13 @@ without a further redirect.
   avatar in the header), then `d2538349` (the review pause control moved into
   the repository setup details; `IDENTITY_ACCOUNT_CREATION=automatic` and
   `IDENTITY_GITLAB_BROKER_HINT=gitlab-com` on the web role through the overlay).
-  Final state: web, api, worker and scan on
-  `d2538349fb36ad05216fe6f2cbb02b73bb5f8279` (the merged #1087 tree plus the
-  pause-control change), `/ready` 200.
+  After #1087 was merged (`e7e72e0e`) the review follow-ups of
+  [#1091](https://github.com/777genius/review-router-ai/pull/1091) were shipped
+  as `5fc2a88462105dbe1274b021e4ba757b9bc8e1bb` (expired silent callback stays
+  quiet, silent sign-in failure clears its status, `Paused` badge on collapsed
+  repository rows, complete lazy `webAuth` proxy). Final state: web, api, worker
+  and scan on that revision, `/ready` 200, sign-in and dashboard checked in a
+  browser, `IDENTITY_ACCOUNT_CREATION`, both broker hints unchanged.
 - Source CI for these heads was queued behind other repositories' runs on the
   account when they were deployed; PR #1088 was merged without a finished CI run
   on its final head, on the owner's instruction, and the owner merged #1087 into
