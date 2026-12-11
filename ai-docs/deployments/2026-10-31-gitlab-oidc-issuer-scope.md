@@ -6,14 +6,14 @@
 - Implementation: [PR #754](https://github.com/777genius/review-router-ai/pull/754); [plan](../plans/2026-10-31-gitlab-oidc-issuer-scope.md).
 - Implementation reference: `504f0bc63b4e2391594e10eaa2dca1839f10dbac` (security-reviewed implementation baseline; current PR head must pass its own CI; no deployment implied).
 - No schema migration, feature flag, manual activation or production secret changes are introduced.
-- Last updated: `2026-11-03`.
+- Last updated: `2026-12-12`.
 
 ## Environment status
 
-| Environment | Status    | Installed release / image                           | Actual verification                                |
-| ----------- | --------- | --------------------------------------------------- | -------------------------------------------------- |
-| staging     | `pending` | Not verified                                        | Not executed                                       |
-| production  | `pending` | `6e6a0f078` / official `v1.0.226`, image `0114caaa` | See current R1 evidence and remaining scope below. |
+| Environment | Status      | Installed release / image | Actual verification                                                                                                                                                                                                                                                                      |
+| ----------- | ----------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| staging     | `pending`   | Not verified              | Not executed                                                                                                                                                                                                                                                                             |
+| production  | `installed` | RR `5fc2a884`             | Source is included in the running fleet (revision 5fc2a884, 2026-12-11); task-specific live verification: GitLab signed issuer, sourceBaseUrl and duplicate-origin acceptance remain unverified, and the read-only GitLab `RepositoryConnection` outlier check (step 3) is not recorded. |
 
 `pending` means no verified deployment evidence is recorded, not observed absence.
 This task does not authorize deployment.

@@ -11,15 +11,15 @@
   `02df99012d854c42abee5e25ef92f15905376c46`; merge prerequisite stack first.
 - Dependencies: existing native preparation and unchanged prior stack outputs.
   Parent #967/#969/#971/#972/#973/#974 and provider #959 branches/queues are untouched.
-- Last updated: `2026-11-22`.
+- Last updated: `2026-12-12`.
 
 ## Environment status
 
-| Target     | Status    | Actual version | Evidence / next step                                                       |
-| ---------- | --------- | -------------- | -------------------------------------------------------------------------- |
-| CI         | `pending` | Not verified   | Independent final review, prerequisite merge and required final-commit CI. |
-| staging    | `pending` | Not verified   | Include in a later authorized coherent build.                              |
-| production | `pending` | Not verified   | Include in a later authorized coherent build.                              |
+| Target     | Status      | Actual version | Evidence / next step                                                                                                                                                                                                                                                     |
+| ---------- | ----------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| CI         | `pending`   | Not verified   | Independent final review, prerequisite merge and required final-commit CI.                                                                                                                                                                                               |
+| staging    | `pending`   | Not verified   | Include in a later authorized coherent build.                                                                                                                                                                                                                            |
+| production | `installed` | RR `5fc2a884`  | Source is included in the running fleet (revision 5fc2a884, 2026-12-11): PR #975 was closed unmerged, but all six compiler selections reached main through #977 (`319e98fd`); task-specific live verification: none recorded (build/CI-only change, no activation step). |
 
 ## Applicability and prerequisites
 

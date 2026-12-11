@@ -17,15 +17,15 @@
   builds and packs that producer and consumes its public package. The original
   R5 receipt below used an earlier producer; no product-private Identity import
   or production dependency adoption is introduced.
-- Last updated: `2026-11-29`.
+- Last updated: `2026-12-12`.
 
 ## Environment status
 
-| Target        | Status    | Actual deployed version | Evidence or next step                                                                                                                                                                      |
-| ------------- | --------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Repository CI | `pending` | Not deployed            | Consumer `2365b0d6` passed strict, 25 real PG + 3 workspace unit + 8 closure unit + 15 browser cases, cleanup and source custody; protected merge and natural main checks remain required. |
-| staging       | `pending` | Not verified            | Ordinary auth package rollout requires the R2 schema and existing release procedure; this slice does not activate a terminal worker.                                                       |
-| production    | `pending` | Not verified            | No deployment, central activation, erasure or retention settlement is claimed.                                                                                                             |
+| Target        | Status      | Actual deployed version | Evidence or next step                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------- | ----------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Repository CI | `pending`   | Not deployed            | Consumer `2365b0d6` passed strict, 25 real PG + 3 workspace unit + 8 closure unit + 15 browser cases, cleanup and source custody; protected merge and natural main checks remain required.                                                                                                                                                                                                                                         |
+| staging       | `pending`   | Not verified            | Ordinary auth package rollout requires the R2 schema and existing release procedure; this slice does not activate a terminal worker.                                                                                                                                                                                                                                                                                               |
+| production    | `installed` | RR `5fc2a884`           | Source is included in the running fleet (revision 5fc2a884, 2026-12-11); the worker runs closure participation (Keycloak client `reviewrouter-prod-terminal`); actual evidence: [adoption rollout](2026-12-04-shared-identity-adoption.md#production-rollout-2026-12-11-actual). Task-specific live verification: no terminal closure, `repair-required` report or erasure was exercised; retention settlement remains unselected. |
 
 The [status contract](README.md#status-contract) applies. Previous R0/R2 native
 results do not qualify this added flow. CI evidence and source review remain
