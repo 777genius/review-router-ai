@@ -75,16 +75,19 @@ export function githubConnectionFailureResponse(error: unknown): Response {
   return githubConnectionRedirect(result);
 }
 
-/** Operators need the failure class; provider bodies, tokens and codes never enter the line. */
+/**
+ * Operators need the failure class. Provider bodies, tokens and codes never enter
+ * the line; a relying-party validation error adds only its first clause.
+ */
 function logGitHubConnectionFailure(error: unknown, code: string): void {
   const cause = error instanceof Error ? error.cause : undefined;
-  const name =
-    cause instanceof Error
-      ? cause.name
-      : error instanceof Error
-        ? error.name
-        : typeof error;
+  const source = cause instanceof Error ? cause : error;
+  const name = source instanceof Error ? source.name : typeof source;
+  const reason =
+    source instanceof Error && name === "RPError"
+      ? (source.message.split(",")[0] ?? "").slice(0, 80)
+      : undefined;
   process.stderr.write(
-    `${JSON.stringify({ githubConnection: "failed", code, cause: name.slice(0, 64) })}\n`,
+    `${JSON.stringify({ githubConnection: "failed", code, cause: name.slice(0, 64), reason })}\n`,
   );
 }
