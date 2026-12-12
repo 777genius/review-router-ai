@@ -1,4 +1,7 @@
-import type { GitLabInstallationPort } from "../../application/ports/gitlab-installation-port";
+import type {
+  GitLabInstallationPort,
+  GitLabSetupMergeRequestValidation,
+} from "../../application/ports/gitlab-installation-port";
 import type {
   GitLabCiLintResult,
   GitLabGroupProjectsPage,
@@ -61,6 +64,9 @@ type GitLabMergeRequestApiResponse = {
   readonly web_url: string;
   readonly source_branch?: string | undefined;
   readonly title?: string | undefined;
+  readonly source_project_id?: number | undefined;
+  readonly target_project_id?: number | undefined;
+  readonly author?: { readonly id?: number | undefined } | undefined;
 };
 
 type GitLabCommitAction = {
@@ -81,6 +87,7 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
   private readonly tokenAuthMode: GitLabTokenAuthMode;
   private readonly apiBaseUrl: string;
   private readonly fetchImpl: typeof fetch;
+  private userId: number | undefined;
 
   constructor(options: GitLabInstallationGatewayOptions) {
     if (options.token.length === 0) {
@@ -169,9 +176,8 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
     );
 
     const defaultBranch = project.default_branch ?? "main";
-    const rootCiConfig = await this.getRepositoryFile({
+    const hasRootCiConfig = await this.hasRootCiConfig({
       projectId: String(project.id),
-      path: ".gitlab-ci.yml",
       ref: defaultBranch,
     });
 
@@ -181,7 +187,7 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
       defaultBranch,
       visibility: project.visibility ?? "private",
       ciConfigPath: project.ci_config_path?.trim() || null,
-      hasRootCiConfig: rootCiConfig !== null,
+      hasRootCiConfig,
       canEditProjectSettings: accessLevel >= maintainerAccessLevel,
       canCreateMergeRequest: accessLevel >= developerAccessLevel,
     };
@@ -257,21 +263,11 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
     // A repeated install must not stack up setup branches and merge requests.
     const open = await this.findOpenSetupMergeRequest(input);
     if (open) return open;
-    const actions = await this.buildCommitActions({
+    const { actions } = await this.buildCommitActions({
       projectId: input.projectId,
       ref: input.targetBranch,
       files: input.files,
     });
-    // The merged file is what the project will run: refuse a setup that GitLab
-    // cannot build (custom stages, broken YAML) before any branch exists.
-    for (const action of actions) {
-      const lint = await this.lintCiConfig({
-        projectId: input.projectId,
-        content: action.content,
-        ref: input.targetBranch,
-      });
-      if (!lint.valid) throw new Error("gitlab_setup_ci_invalid");
-    }
     await this.createBranch({
       projectId: input.projectId,
       sourceBranch: input.sourceBranch,
@@ -303,6 +299,83 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
     };
   }
 
+  async validateSetupMergeRequest(input: {
+    readonly projectId: string;
+    readonly targetBranch: string;
+    readonly files: readonly GitLabSetupMergeRequestFile[];
+  }): Promise<GitLabSetupMergeRequestValidation> {
+    let built;
+    try {
+      built = await this.buildCommitActions({
+        projectId: input.projectId,
+        ref: input.targetBranch,
+        files: input.files,
+      });
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message === "gitlab_ci_include_conflict"
+      ) {
+        return {
+          status: "invalid",
+          reason: "ci_include_conflict",
+          lintErrors: [],
+        };
+      }
+      throw error;
+    }
+    if (!built.changed) return { status: "unchanged" };
+    // The merged file is what the project will run: refuse a setup GitLab
+    // cannot build (custom stages, broken YAML) before anything is created.
+    for (const action of built.actions) {
+      const lint = await this.lintCiConfig({
+        projectId: input.projectId,
+        content: action.content,
+        ref: input.targetBranch,
+      });
+      if (!lint.valid) {
+        return {
+          status: "invalid",
+          reason: "ci_lint_invalid",
+          lintErrors: lint.errors,
+        };
+      }
+    }
+    return { status: "ready" };
+  }
+
+  private async hasRootCiConfig(input: {
+    readonly projectId: string;
+    readonly ref: string;
+  }): Promise<boolean> {
+    try {
+      return (
+        (await this.getRepositoryFile({
+          projectId: input.projectId,
+          path: ".gitlab-ci.yml",
+          ref: input.ref,
+        })) !== null
+      );
+    } catch (error) {
+      // A token that cannot read the repository must not abort the settings
+      // read; assuming a file exists only routes the install through a merge request.
+      if (error instanceof Error && error.message === "gitlab_api_error_403") {
+        return true;
+      }
+      throw error;
+    }
+  }
+
+  private async currentUserId(): Promise<number> {
+    this.userId ??= (
+      await this.requestJson<{ readonly id: number }>({
+        method: "GET",
+        path: "/user",
+      })
+    ).id;
+    return this.userId;
+  }
+
   private async findOpenSetupMergeRequest(input: {
     readonly projectId: string;
     readonly sourceBranch: string;
@@ -319,6 +392,7 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
       target_branch: input.targetBranch,
       per_page: "100",
     });
+    const me = await this.currentUserId();
     const merged = await this.requestJson<
       readonly GitLabMergeRequestApiResponse[]
     >({
@@ -328,7 +402,12 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
     const existing = merged.find(
       (mergeRequest) =>
         mergeRequest.title === input.title &&
-        mergeRequest.source_branch?.startsWith(family) === true,
+        mergeRequest.source_branch?.startsWith(family) === true &&
+        // Only a merge request this token's user opened inside the project:
+        // a fork's or a stranger's look-alike is never offered as ours.
+        mergeRequest.author?.id === me &&
+        String(mergeRequest.source_project_id) === input.projectId &&
+        String(mergeRequest.target_project_id) === input.projectId,
     );
     return existing
       ? { iid: String(existing.iid), webUrl: existing.web_url }
@@ -354,23 +433,29 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
     readonly projectId: string;
     readonly ref: string;
     readonly files: readonly GitLabSetupMergeRequestFile[];
-  }): Promise<readonly GitLabCommitAction[]> {
+  }): Promise<{
+    readonly actions: readonly GitLabCommitAction[];
+    readonly changed: boolean;
+  }> {
     const actions: GitLabCommitAction[] = [];
+    let changed = false;
     for (const file of input.files) {
       const existing = await this.getRepositoryFile({
         projectId: input.projectId,
         path: file.path,
         ref: input.ref,
       });
+      const content = existing
+        ? mergeReviewRouterInclude(existing.content, file.content)
+        : file.content;
+      if (!existing || content !== existing.content) changed = true;
       actions.push({
         action: existing ? "update" : "create",
         file_path: file.path,
-        content: existing
-          ? mergeReviewRouterInclude(existing.content, file.content)
-          : file.content,
+        content,
       });
     }
-    return actions;
+    return { actions, changed };
   }
 
   private async getRepositoryFile(input: {

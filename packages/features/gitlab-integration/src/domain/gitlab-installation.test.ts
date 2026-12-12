@@ -57,3 +57,12 @@ describe("GitLab installation domain helpers", () => {
     ).toThrow("gitlab_control_project_path_invalid");
   });
 });
+
+describe("control CI config", () => {
+  it("declares no stages list, which would replace the default stages of every including project", () => {
+    const config = renderGitLabReviewRouterControlCiConfig();
+    expect(config).not.toMatch(/^stages:/m);
+    expect(config).not.toMatch(/^\s+stage:/m);
+    expect(config).toContain("reviewrouter:review:");
+  });
+});

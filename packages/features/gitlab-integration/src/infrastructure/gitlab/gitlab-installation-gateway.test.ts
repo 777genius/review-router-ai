@@ -237,8 +237,8 @@ describe("GitLabInstallationGateway", () => {
       if (path.endsWith("/repository/commits")) {
         return jsonResponse({ id: "commit" }, 201);
       }
-      if (path.endsWith("/ci/lint")) {
-        return jsonResponse({ valid: true, errors: [] });
+      if (path.endsWith("/user")) {
+        return jsonResponse({ id: 7 });
       }
       if (path.endsWith("/merge_requests") && init?.method === "GET") {
         return jsonResponse([]);
@@ -289,109 +289,139 @@ describe("GitLabInstallationGateway", () => {
     expect(body.actions[0].content).toContain("reviewrouter/control");
   });
 
-  it("refuses a setup whose merged pipeline GitLab cannot build, before any branch exists", async () => {
+  it("validates the merged pipeline before anything is created and refuses a build GitLab cannot make", async () => {
     const requests: RecordedRequest[] = [];
-    const fetchImpl = async (
-      url: string | URL | Request,
-      init?: RequestInit,
-    ) => {
-      requests.push({ url: String(url), init });
-      const path = new URL(String(url)).pathname;
-      if (path.includes("/repository/files/")) {
-        return jsonResponse({
-          file_path: ".gitlab-ci.yml",
-          encoding: "base64",
-          content: Buffer.from(
-            "stages: [build]\nb:\n  stage: build\n",
-          ).toString("base64"),
-        });
-      }
-      if (path.endsWith("/ci/lint")) {
+    const gateway = new GitLabInstallationGateway({
+      token: "token",
+      fetchImpl: async (url: string | URL | Request, init?: RequestInit) => {
+        requests.push({ url: String(url), init });
+        const path = new URL(String(url)).pathname;
+        if (path.includes("/repository/files/")) {
+          return jsonResponse({
+            file_path: ".gitlab-ci.yml",
+            encoding: "base64",
+            content: Buffer.from(
+              "stages: [build]\nb:\n  stage: build\n",
+            ).toString("base64"),
+          });
+        }
         return jsonResponse({
           valid: false,
           errors: ["reviewrouter:review job: chosen stage test does not exist"],
         });
-      }
-      return jsonResponse([]);
-    };
-    const gateway = new GitLabInstallationGateway({
-      token: "token",
-      fetchImpl,
+      },
     });
 
     await expect(
-      gateway.createSetupMergeRequest({
+      gateway.validateSetupMergeRequest({
         projectId: "123",
-        sourceBranch: "reviewrouter/setup-123-20261213101500",
         targetBranch: "main",
-        title: "Install ReviewRouter",
-        description: "setup",
         files: [{ path: ".gitlab-ci.yml", content: "include: []\n" }],
       }),
-    ).rejects.toThrow("gitlab_setup_ci_invalid");
+    ).resolves.toEqual({
+      status: "invalid",
+      reason: "ci_lint_invalid",
+      lintErrors: ["reviewrouter:review job: chosen stage test does not exist"],
+    });
     expect(
-      requests.some((request) => request.url.includes("/repository/branches")),
+      requests.some(
+        (request) =>
+          request.init?.method !== undefined &&
+          request.init.method !== "GET" &&
+          !request.url.endsWith("/ci/lint"),
+      ),
     ).toBe(false);
   });
 
-  it("does not add a second top-level include over the project's own", async () => {
-    const fetchImpl = async (url: string | URL | Request) =>
-      new URL(String(url)).pathname.includes("/repository/files/")
-        ? jsonResponse({
+  it("reports an unchanged file instead of opening an empty merge request, and refuses a second top-level include", async () => {
+    const withFile = (content: string) =>
+      new GitLabInstallationGateway({
+        token: "token",
+        fetchImpl: async () =>
+          jsonResponse({
             file_path: ".gitlab-ci.yml",
             encoding: "base64",
-            content: Buffer.from(
-              "include:\n  - local: other.yml\njob:\n  script: [x]\n",
-            ).toString("base64"),
-          })
-        : jsonResponse([]);
+            content: Buffer.from(content).toString("base64"),
+          }),
+      });
+    const files = [
+      {
+        path: ".gitlab-ci.yml",
+        content: 'include:\n  - project: "reviewrouter/control"\n',
+      },
+    ];
+
+    await expect(
+      withFile(
+        'job:\n  script: [x]\n\n# ReviewRouter\ninclude:\n  - project: "reviewrouter/control"\n',
+      ).validateSetupMergeRequest({
+        projectId: "123",
+        targetBranch: "main",
+        files,
+      }),
+    ).resolves.toEqual({ status: "unchanged" });
+    await expect(
+      withFile(
+        "include:\n  - local: other.yml\njob:\n  script: [x]\n",
+      ).validateSetupMergeRequest({
+        projectId: "123",
+        targetBranch: "main",
+        files,
+      }),
+    ).resolves.toMatchObject({
+      status: "invalid",
+      reason: "ci_include_conflict",
+    });
+  });
+
+  it("assumes a root pipeline file exists when the token cannot read the repository", async () => {
     const gateway = new GitLabInstallationGateway({
       token: "token",
-      fetchImpl,
+      fetchImpl: async (url: string | URL | Request) =>
+        new URL(String(url)).pathname.includes("/repository/files/")
+          ? jsonResponse({ message: "403 Forbidden" }, 403)
+          : jsonResponse({
+              id: 123,
+              path_with_namespace: "group/project",
+              default_branch: "main",
+              ci_config_path: null,
+              permissions: { project_access: { access_level: 30 } },
+            }),
     });
 
     await expect(
-      gateway.createSetupMergeRequest({
-        projectId: "123",
-        sourceBranch: "reviewrouter/setup-123-20261213101500",
-        targetBranch: "main",
-        title: "Install ReviewRouter",
-        description: "setup",
-        files: [
-          {
-            path: ".gitlab-ci.yml",
-            content: 'include:\n  - project: "reviewrouter/control"\n',
-          },
-        ],
-      }),
-    ).rejects.toThrow("gitlab_ci_include_conflict");
+      gateway.getProjectSettings({ projectId: "123" }),
+    ).resolves.toMatchObject({ hasRootCiConfig: true });
   });
 
-  it("reuses the open setup merge request instead of stacking a new branch on every install", async () => {
+  it("reuses only the open setup merge request this token's user opened in the project", async () => {
     const requests: RecordedRequest[] = [];
-    const fetchImpl = async (
-      url: string | URL | Request,
-      init?: RequestInit,
-    ) => {
-      requests.push({ url: String(url), init });
-      return jsonResponse([
-        {
-          iid: 3,
-          title: "Install ReviewRouter",
-          source_branch: "reviewrouter/setup-123-20261212222336",
-          web_url: "https://gitlab.com/group/project/-/merge_requests/3",
-        },
-        {
-          iid: 9,
-          title: "Install ReviewRouter",
-          source_branch: "reviewrouter/setup-456-20261212222336",
-          web_url: "https://gitlab.com/group/other/-/merge_requests/9",
-        },
-      ]);
-    };
+    const mr = (over: Record<string, unknown>) => ({
+      iid: 3,
+      title: "Install ReviewRouter",
+      source_branch: "reviewrouter/setup-123-20261212222336",
+      source_project_id: 123,
+      target_project_id: 123,
+      author: { id: 7 },
+      web_url: "https://gitlab.com/group/project/-/merge_requests/3",
+      ...over,
+    });
     const gateway = new GitLabInstallationGateway({
       token: "token",
-      fetchImpl,
+      fetchImpl: async (url: string | URL | Request, init?: RequestInit) => {
+        requests.push({ url: String(url), init });
+        const path = new URL(String(url)).pathname;
+        if (path.endsWith("/user")) return jsonResponse({ id: 7 });
+        return jsonResponse([
+          mr({ iid: 4, source_project_id: 999 }),
+          mr({ iid: 5, author: { id: 666 } }),
+          mr({
+            iid: 9,
+            source_branch: "reviewrouter/setup-456-20261212222336",
+          }),
+          mr({}),
+        ]);
+      },
     });
 
     await expect(
@@ -407,7 +437,10 @@ describe("GitLabInstallationGateway", () => {
       iid: "3",
       webUrl: "https://gitlab.com/group/project/-/merge_requests/3",
     });
-    expect(requests.map((request) => request.init?.method)).toEqual(["GET"]);
+    expect(requests.map((request) => request.init?.method)).toEqual([
+      "GET",
+      "GET",
+    ]);
   });
 });
 

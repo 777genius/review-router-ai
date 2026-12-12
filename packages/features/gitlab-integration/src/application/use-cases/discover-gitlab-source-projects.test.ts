@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { GitLabInstallationPort } from "../ports/gitlab-installation-port";
+import type {
+  GitLabInstallationPort,
+  GitLabSetupMergeRequestValidation,
+} from "../ports/gitlab-installation-port";
 import type {
   GitLabCiLintResult,
   GitLabGroupProjectsPage,
@@ -75,6 +78,10 @@ class DiscoveryInstallation implements GitLabInstallationPort {
   async updateProjectCiConfigPath(): Promise<void> {}
 
   async upsertCiVariable(): Promise<void> {}
+
+  async validateSetupMergeRequest(): Promise<GitLabSetupMergeRequestValidation> {
+    return { status: "ready" };
+  }
 
   async createSetupMergeRequest() {
     return {

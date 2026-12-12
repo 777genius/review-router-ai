@@ -6,6 +6,7 @@ import {
   buildGitLabReviewRouterVariables,
   buildGitLabSetupBranchName,
   isReviewRouterManagedCiConfigPath,
+  normalizeOptionalCiConfigPath,
   renderGitLabReviewRouterSetupInclude,
   type GitLabCiVariableSpec,
   type GitLabCiVariableTarget,
@@ -47,6 +48,10 @@ export async function provisionGitLabReviewRouterProject(
       readonly lintErrors: readonly string[];
     }
   | {
+      readonly mode: "already_configured";
+      readonly variablesConfigured: number;
+    }
+  | {
       readonly mode: "skipped";
       readonly reason: Extract<
         GitLabInstallPlan,
@@ -76,7 +81,9 @@ export async function provisionGitLabReviewRouterProject(
         reviewToken: input.reviewToken,
       })
     : [];
-  const existingCiConfigPath = project.ciConfigPath?.trim() || null;
+  const existingCiConfigPath = normalizeOptionalCiConfigPath(
+    project.ciConfigPath,
+  );
   const canAttemptCiConfigPath =
     project.canEditProjectSettings &&
     (!existingCiConfigPath ||
@@ -112,10 +119,35 @@ export async function provisionGitLabReviewRouterProject(
     };
   }
 
+  // Prove the setup merge request can be built before any variable is written:
+  // a refused setup must not leave the review token in a project.
+  const validation =
+    plan.mode === "setup_merge_request"
+      ? await dependencies.installation.validateSetupMergeRequest({
+          projectId: plan.projectId,
+          targetBranch: plan.targetBranch,
+          files: plan.files,
+        })
+      : { status: "ready" as const };
+  if (validation.status === "invalid") {
+    return {
+      mode: "skipped",
+      reason: validation.reason,
+      lintErrors: validation.lintErrors,
+    };
+  }
+
   await configureVariables({
     installation: dependencies.installation,
     variables: plan.variables,
   });
+
+  if (validation.status === "unchanged") {
+    return {
+      mode: "already_configured",
+      variablesConfigured: plan.variables.length,
+    };
+  }
 
   if (plan.mode === "ci_config_path") {
     await dependencies.installation.updateProjectCiConfigPath({

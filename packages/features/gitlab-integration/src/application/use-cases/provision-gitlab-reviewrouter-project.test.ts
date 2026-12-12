@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Clock } from "@reviewrouter/shared";
-import type { GitLabInstallationPort } from "../ports/gitlab-installation-port";
+import type {
+  GitLabInstallationPort,
+  GitLabSetupMergeRequestValidation,
+} from "../ports/gitlab-installation-port";
 import {
   type GitLabCiLintResult,
   type GitLabCiVariableSpec,
@@ -129,6 +132,12 @@ class InMemoryInstallation implements GitLabInstallationPort {
     readonly variable: GitLabCiVariableSpec;
   }): Promise<void> {
     this.variables.push(input.variable);
+  }
+
+  public validation: GitLabSetupMergeRequestValidation = { status: "ready" };
+
+  async validateSetupMergeRequest(): Promise<GitLabSetupMergeRequestValidation> {
+    return this.validation;
   }
 
   async createSetupMergeRequest(input: {
@@ -337,6 +346,82 @@ describe("provisionGitLabReviewRouterProject", () => {
     expect(installation.updatedCiConfigPath).toBeNull();
     expect(installation.setupMergeRequest).toBeNull();
     expect(installation.variables).toHaveLength(0);
+  });
+
+  it("refuses a setup merge request the project cannot build before writing any variable", async () => {
+    const installation = new InMemoryInstallation();
+    installation.project = { ...project, hasRootCiConfig: true };
+    installation.validation = {
+      status: "invalid",
+      reason: "ci_lint_invalid",
+      lintErrors: ["chosen stage test does not exist"],
+    };
+
+    await expect(
+      provisionGitLabReviewRouterProject(
+        {
+          projectId: "123",
+          controlProjectPath: "reviewrouter/control",
+          reviewRouterApiBaseUrl: "https://reviewrouter.example.com",
+          idTokenAudience: "reviewrouter",
+          variableTarget: { kind: "project", id: "123" },
+          reviewToken: "review-token",
+        },
+        { installation, clock },
+      ),
+    ).resolves.toMatchObject({
+      mode: "skipped",
+      reason: "ci_lint_invalid",
+      lintErrors: ["chosen stage test does not exist"],
+    });
+    expect(installation.setupMergeRequest).toBeNull();
+    expect(installation.variables).toHaveLength(0);
+  });
+
+  it("reports an already merged include as configured without a new merge request", async () => {
+    const installation = new InMemoryInstallation();
+    installation.project = { ...project, hasRootCiConfig: true };
+    installation.validation = { status: "unchanged" };
+
+    await expect(
+      provisionGitLabReviewRouterProject(
+        {
+          projectId: "123",
+          controlProjectPath: "reviewrouter/control",
+          reviewRouterApiBaseUrl: "https://reviewrouter.example.com",
+          idTokenAudience: "reviewrouter",
+          variableTarget: { kind: "project", id: "123" },
+          reviewToken: "review-token",
+        },
+        { installation, clock },
+      ),
+    ).resolves.toMatchObject({ mode: "already_configured" });
+    expect(installation.setupMergeRequest).toBeNull();
+    expect(installation.variables.length).toBeGreaterThan(0);
+  });
+
+  it("treats an explicit root ci_config_path as no custom path", async () => {
+    const installation = new InMemoryInstallation();
+    installation.project = {
+      ...project,
+      ciConfigPath: ".gitlab-ci.yml",
+      hasRootCiConfig: true,
+    };
+
+    await expect(
+      provisionGitLabReviewRouterProject(
+        {
+          projectId: "123",
+          controlProjectPath: "reviewrouter/control",
+          reviewRouterApiBaseUrl: "https://reviewrouter.example.com",
+          idTokenAudience: "reviewrouter",
+        },
+        { installation, clock },
+      ),
+    ).resolves.toMatchObject({
+      mode: "setup_merge_request",
+      reason: "project_has_own_ci_config",
+    });
   });
 
   it("includes ReviewRouter through a merge request when the project already runs its own root pipeline", async () => {

@@ -27,6 +27,7 @@ describe("GitLabConnectWizard", () => {
         succeeded: 1,
         failed: 0,
         setupMergeRequests: [],
+        results: [],
       },
     });
 
@@ -123,6 +124,13 @@ describe("GitLabConnectWizard", () => {
             projectId: "101",
             mergeRequestUrl:
               "https://gitlab.com/acme/platform/api/-/merge_requests/8",
+          },
+        ],
+        results: [
+          {
+            projectId: "101",
+            status: "fulfilled",
+            result: { mode: "setup_merge_request" },
           },
         ],
       },
@@ -226,6 +234,11 @@ function mockGitLabWizardFetch(input: {
     readonly setupMergeRequests: readonly {
       readonly projectId: string;
       readonly mergeRequestUrl: string;
+    }[];
+    readonly results: readonly {
+      readonly projectId: string;
+      readonly status: "fulfilled" | "rejected";
+      readonly result?: { readonly mode: string; readonly reason?: string };
     }[];
   };
   readonly installError?: {

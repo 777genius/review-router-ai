@@ -11,6 +11,16 @@ export type GitLabSetupMergeRequestResult = {
   readonly webUrl: string;
 };
 
+export type GitLabSetupMergeRequestValidation =
+  | { readonly status: "ready" }
+  /** The default branch already contains the include: there is nothing to merge. */
+  | { readonly status: "unchanged" }
+  | {
+      readonly status: "invalid";
+      readonly reason: "ci_lint_invalid" | "ci_include_conflict";
+      readonly lintErrors: readonly string[];
+    };
+
 export interface GitLabInstallationPort {
   listGroupProjects(input: {
     readonly groupIdOrPath: string;
@@ -44,6 +54,13 @@ export interface GitLabInstallationPort {
   upsertCiVariable(input: {
     readonly variable: GitLabCiVariableSpec;
   }): Promise<void>;
+
+  /** Builds the merged files and lints them; creates nothing in the project. */
+  validateSetupMergeRequest(input: {
+    readonly projectId: string;
+    readonly targetBranch: string;
+    readonly files: readonly GitLabSetupMergeRequestFile[];
+  }): Promise<GitLabSetupMergeRequestValidation>;
 
   createSetupMergeRequest(input: {
     readonly projectId: string;

@@ -97,6 +97,7 @@ export type GitLabInstallPlan =
         | "project_settings_permission_missing"
         | "setup_merge_request_permission_missing"
         | "existing_ci_config_path_not_owned"
+        | "ci_include_conflict"
         | "ci_lint_invalid";
       readonly projectId: string;
       readonly lintErrors: readonly string[];
@@ -366,9 +367,14 @@ function setupMergeRequestPlan(input: {
   };
 }
 
-function normalizeOptionalCiConfigPath(value: string | null): string | null {
+/** The default root file is "no custom path": the project still runs `.gitlab-ci.yml`. */
+export function normalizeOptionalCiConfigPath(
+  value: string | null,
+): string | null {
   const normalized = value?.trim();
-  return normalized ? normalized : null;
+  return normalized && normalized !== defaultReviewRouterSetupFilePath
+    ? normalized
+    : null;
 }
 
 function normalizeRelativePath(value: string, errorCode: string): string {

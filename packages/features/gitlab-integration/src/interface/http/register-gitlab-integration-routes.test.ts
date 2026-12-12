@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import type { Clock } from "@reviewrouter/shared";
 import type { GitLabActionSessionTokenServicePort } from "../../application/ports/gitlab-action-session-token-service-port";
 import type { GitLabCiIdTokenVerifierPort } from "../../application/ports/gitlab-ci-id-token-verifier-port";
-import type { GitLabInstallationPort } from "../../application/ports/gitlab-installation-port";
+import type {
+  GitLabInstallationPort,
+  GitLabSetupMergeRequestValidation,
+} from "../../application/ports/gitlab-installation-port";
 import type {
   GitLabMergeRequestPort,
   GitLabRepositoryPort,
@@ -196,6 +199,10 @@ class StaticInstallation implements GitLabInstallationPort {
     readonly variable: GitLabCiVariableSpec;
   }): Promise<void> {
     this.variables.push(input.variable);
+  }
+
+  async validateSetupMergeRequest(): Promise<GitLabSetupMergeRequestValidation> {
+    return { status: "ready" };
   }
 
   async createSetupMergeRequest() {
