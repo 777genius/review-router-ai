@@ -29,7 +29,8 @@ export class OpenIdGitHubConnectionOAuth implements GitHubConnectionOAuthPort {
     clientSecret: string,
     // Tests supply an actual loopback OAuth server through the public Issuer API.
     issuer = new Issuer({
-      issuer: "https://github.com",
+      // RFC 9207: GitHub answers authorization with `iss` set to this value.
+      issuer: "https://github.com/login/oauth",
       authorization_endpoint: "https://github.com/login/oauth/authorize",
       token_endpoint: "https://github.com/login/oauth/access_token",
     }),
