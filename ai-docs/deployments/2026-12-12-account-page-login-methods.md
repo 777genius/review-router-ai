@@ -7,9 +7,8 @@
   last synced.
 - Affected services/targets: Web only. No migration, no new configuration, no
   change to Identity or Keycloak.
-- Implementation PR: pending (Draft). Branch `feat/account-settings-linking-20261212`.
-- Implementation reference: commit `f2c6584d8` on that branch; not merged, not
-  selected for release, not installed.
+- Implementation PR: [ReviewRouter #1098](https://github.com/777genius/review-router-ai/pull/1098), merged.
+- Implementation reference: merge commit `5385caf2323fbac89f4f9dbdc692c101cc924e1e`.
 - Dependencies: [shared Identity adoption](2026-12-04-shared-identity-adoption.md).
   Production already runs Identity with GitHub and GitLab brokers and the
   Keycloak account console configured with the self-linking profile
@@ -18,10 +17,10 @@
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image     | Last verified (UTC) | Evidence / next step / blocker                                                                                                          |
-| -------------------- | --------- | ----------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| staging              | `pending` | Not verified                        | Not verified        | No staging stand is used for this task.                                                                                                 |
-| production           | `pending` | Not deployed (prod runs `6e4f9872`) | 2026-12-12          | Keycloak side verified live (below). The Web page is not deployed; after release verify the checks under "Verification and completion". |
+| Environment / target | Status     | Actual deployed version / image             | Last verified (UTC) | Evidence / next step / blocker                                                                                      |
+| -------------------- | ---------- | ------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| staging              | `pending`  | Not verified                                | Not verified        | No staging stand is used for this task.                                                                             |
+| production           | `deployed` | RR `5385caf2` (image `sha256:567256931b51`) | 2026-12-12          | Released with `release.sh all --apply`; all four roles run without restarts, `ready=200`. Live checks below passed. |
 
 `pending` means no verified completion is recorded. A merge or green CI alone is
 not `deployed`.
@@ -41,8 +40,9 @@ not `deployed`.
 ## Ordered rollout
 
 1. Release the merged commit with `deploy/hetzner/release.sh all <sha> --apply`
-   (ordinary code deployment; no migration, no configuration).
-2. Verify the checks below on production.
+   (ordinary code deployment; no migration, no configuration). Done for
+   `5385caf2`.
+2. Verify the checks below on production. Done.
 
 ## Verification and completion
 
@@ -56,15 +56,26 @@ Already observed on production on 2026-12-12 (Keycloak side, before this code):
   user is refused with "Federated identity returned by GitLab is already linked
   to another user", and nothing changes.
 
-After release, also verify (not yet done):
+Observed on production after release `5385caf2` (2026-12-12, signed in as the
+owner `777genius`):
 
-- The profile menu shows "Account settings" and `/account` renders for a
-  signed-in person; signed out it asks to sign in.
-- "Manage sign-in methods" opens the linked-accounts page.
-- Link a free GitLab identity to a GitHub-created account, then sign in to
-  ReviewRouter with GitLab: it must open the same owner with the same
-  workspaces, not a new empty one. Unlink afterwards if the identity was a test.
-- GitHub and GitLab rows show the real repository count and last sync.
+- The profile menu lists "Account settings" (`/account`); the page renders with
+  "GitHub CONNECTED, 388 repositories, Synced 17 hours ago" and
+  "GitLab NOT CONNECTED, No repositories connected".
+- "Manage sign-in methods" opens the Keycloak linked-accounts page.
+- Linking a GitLab identity (the owner's own `quantjumppro` GitLab account) to
+  the GitHub-created account: Keycloak asked for a fresh re-authentication
+  (confirmed through GitHub), showed "Linking GitLab", then listed GitLab,
+  Google and GitHub as linked.
+- After logging out of Keycloak entirely, ReviewRouter "Continue with GitLab"
+  signed in as the same owner (`777genius`, same workspaces and 388
+  repositories). RR users and bindings stayed at 13 and 13: no new owner.
+- The linked GitLab identity was left linked at the owner's request for this
+  feature; remove it with "Unlink account" on the same page.
+
+Not covered: a GitLab repository connection for this owner (there are no GitLab
+installations), and the non-owner test account that
+[R1 step 3](2026-11-28-identity-scm-separation.md) requires.
 
 ## Retry, partial completion, and rollback
 
