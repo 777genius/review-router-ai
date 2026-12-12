@@ -92,6 +92,7 @@ describe("discoverGitLabSourceProjects", () => {
       fullName: "acme/platform/api",
       defaultBranch: "main",
       ciConfigPath: null,
+      hasRootCiConfig: false,
       canEditProjectSettings: true,
       canCreateMergeRequest: true,
     });

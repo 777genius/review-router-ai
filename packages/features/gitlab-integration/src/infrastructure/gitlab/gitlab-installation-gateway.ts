@@ -59,6 +59,8 @@ type GitLabRepositoryFileApiResponse = {
 type GitLabMergeRequestApiResponse = {
   readonly iid: number;
   readonly web_url: string;
+  readonly source_branch?: string | undefined;
+  readonly title?: string | undefined;
 };
 
 type GitLabCommitAction = {
@@ -166,12 +168,20 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
       project.permissions?.group_access?.access_level ?? 0,
     );
 
+    const defaultBranch = project.default_branch ?? "main";
+    const rootCiConfig = await this.getRepositoryFile({
+      projectId: String(project.id),
+      path: ".gitlab-ci.yml",
+      ref: defaultBranch,
+    });
+
     return {
       projectId: String(project.id),
       fullName: project.path_with_namespace,
-      defaultBranch: project.default_branch ?? "main",
+      defaultBranch,
       visibility: project.visibility ?? "private",
       ciConfigPath: project.ci_config_path?.trim() || null,
+      hasRootCiConfig: rootCiConfig !== null,
       canEditProjectSettings: accessLevel >= maintainerAccessLevel,
       canCreateMergeRequest: accessLevel >= developerAccessLevel,
     };
@@ -244,15 +254,28 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
     readonly description: string;
     readonly files: readonly GitLabSetupMergeRequestFile[];
   }): Promise<{ readonly iid: string; readonly webUrl: string }> {
+    // A repeated install must not stack up setup branches and merge requests.
+    const open = await this.findOpenSetupMergeRequest(input);
+    if (open) return open;
+    const actions = await this.buildCommitActions({
+      projectId: input.projectId,
+      ref: input.targetBranch,
+      files: input.files,
+    });
+    // The merged file is what the project will run: refuse a setup that GitLab
+    // cannot build (custom stages, broken YAML) before any branch exists.
+    for (const action of actions) {
+      const lint = await this.lintCiConfig({
+        projectId: input.projectId,
+        content: action.content,
+        ref: input.targetBranch,
+      });
+      if (!lint.valid) throw new Error("gitlab_setup_ci_invalid");
+    }
     await this.createBranch({
       projectId: input.projectId,
       sourceBranch: input.sourceBranch,
       targetBranch: input.targetBranch,
-    });
-    const actions = await this.buildCommitActions({
-      projectId: input.projectId,
-      ref: input.sourceBranch,
-      files: input.files,
     });
     await this.requestJson({
       method: "POST",
@@ -278,6 +301,38 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
       iid: String(mergeRequest.iid),
       webUrl: mergeRequest.web_url,
     };
+  }
+
+  private async findOpenSetupMergeRequest(input: {
+    readonly projectId: string;
+    readonly sourceBranch: string;
+    readonly targetBranch: string;
+    readonly title: string;
+  }): Promise<{ readonly iid: string; readonly webUrl: string } | null> {
+    // Setup branches are `<prefix>-<project id>-<timestamp>`: match the family.
+    const family = input.sourceBranch.slice(
+      0,
+      input.sourceBranch.lastIndexOf("-") + 1,
+    );
+    const params = new URLSearchParams({
+      state: "opened",
+      target_branch: input.targetBranch,
+      per_page: "100",
+    });
+    const merged = await this.requestJson<
+      readonly GitLabMergeRequestApiResponse[]
+    >({
+      method: "GET",
+      path: `/projects/${encodeURIComponent(input.projectId)}/merge_requests?${params.toString()}`,
+    });
+    const existing = merged.find(
+      (mergeRequest) =>
+        mergeRequest.title === input.title &&
+        mergeRequest.source_branch?.startsWith(family) === true,
+    );
+    return existing
+      ? { iid: String(existing.iid), webUrl: existing.web_url }
+      : null;
   }
 
   private async createBranch(input: {
@@ -411,6 +466,10 @@ function mergeReviewRouterInclude(
 ): string {
   if (existingContent.includes(includeContent.trim())) {
     return existingContent;
+  }
+  // A second top-level `include:` key would silently replace the project's own.
+  if (/^include\s*:/m.test(existingContent)) {
+    throw new Error("gitlab_ci_include_conflict");
   }
   const trimmedExisting = existingContent.endsWith("\n")
     ? existingContent

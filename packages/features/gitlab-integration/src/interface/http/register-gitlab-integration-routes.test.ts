@@ -174,6 +174,7 @@ class StaticInstallation implements GitLabInstallationPort {
       fullName: `group/project-${projectId}`,
       defaultBranch: "main",
       ciConfigPath: null,
+      hasRootCiConfig: false,
       canEditProjectSettings: true,
       canCreateMergeRequest: true,
     };

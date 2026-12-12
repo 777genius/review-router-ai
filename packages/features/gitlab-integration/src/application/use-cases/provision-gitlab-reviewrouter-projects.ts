@@ -96,8 +96,10 @@ export async function provisionGitLabReviewRouterProjects(
     }
   }
 
+  // A skipped project was not installed: it must not be reported as ready.
   const failed = results.filter(
-    (result) => result.status === "rejected",
+    (result) =>
+      result.status === "rejected" || result.result.mode === "skipped",
   ).length;
   return {
     protocolVersion: 1,
