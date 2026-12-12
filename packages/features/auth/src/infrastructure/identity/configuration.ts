@@ -127,7 +127,10 @@ export function copyCredential(value: IdentityCredential): IdentityCredential {
 }
 
 /** Keycloak account-console pages a consumer may send a signed-in person to. */
-export type IdentityAccountSection = "linked-accounts" | "signing-in";
+export type IdentityAccountSection =
+  | "linked-accounts"
+  | "signing-in"
+  | "device-activity";
 
 /**
  * The hosted Identity page where a signed-in person links or unlinks their own

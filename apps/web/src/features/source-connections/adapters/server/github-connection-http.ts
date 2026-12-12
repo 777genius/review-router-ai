@@ -44,7 +44,7 @@ export function githubConnectionRedirect(
     | "unavailable",
 ): Response {
   const destination = new URL(
-    "/connections",
+    "/account/repositories",
     resolveReviewRouterPublicWebUrl(),
   );
   destination.searchParams.set("result", result);

@@ -85,7 +85,7 @@ describe("GitHub connection HTTP intent boundaries", () => {
       new Error("PRIVATE_PROVIDER_DETAIL"),
     );
     expect(response.headers.get("location")).toBe(
-      origin + "/connections?result=unavailable",
+      origin + "/account/repositories?result=unavailable",
     );
     expect(response.headers.get("referrer-policy")).toBe("no-referrer");
     expect(
