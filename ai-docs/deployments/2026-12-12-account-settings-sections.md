@@ -6,8 +6,8 @@
   used to be the separate `/account` and `/connections` pages.
 - Affected services/targets: Web only. No migration, no new configuration, no
   change to Identity or Keycloak.
-- Implementation PR: pending (Draft).
-- Implementation reference: pending.
+- Implementation PR: [ReviewRouter #1102](https://github.com/777genius/review-router-ai/pull/1102), merged as `2466846c`.
+- Implementation reference: shipped as part of `6566d34c108058687aadc20eab0a66277bb61f7c` (contains `2466846c`).
 - Dependencies: [Account page and login-method management](2026-12-12-account-page-login-methods.md)
   (deployed). The Identity links `signing-in` and `device-activity` are pages of
   the stock Keycloak account console, next to the already used `linked-accounts`.
@@ -15,10 +15,10 @@
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker                 |
-| -------------------- | --------- | ------------------------------- | ------------------- | ---------------------------------------------- |
-| staging              | `pending` | Not verified                    | Not verified        | No staging stand is used for this task.        |
-| production           | `pending` | Not verified                    | Not verified        | Merge, release with `release.sh`, then verify. |
+| Environment / target | Status     | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------------------- | ---------- | ------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| staging              | `pending`  | Not verified                    | Not verified        | No staging stand is used for this task.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| production           | `deployed` | RR `6566d34c`                   | 2026-12-12          | Released with `release.sh all 6566d34c --apply` (2026-12-12); web, api, worker and scan run on `6566d34c` without restarts, `ready=200`. Signed in as the owner: `/account`, `/account/security` and `/account/repositories` render with the section menu (GitHub CONNECTED, 388 repositories, synced 20 hours ago; GitLab NOT CONNECTED); the three Identity buttons open the linked-accounts, signing-in (password and authenticator setup) and device-activity pages; `/connections` answers 404. |
 
 `pending` means no verified completion is recorded. A merge or green CI alone is
 not `deployed`.

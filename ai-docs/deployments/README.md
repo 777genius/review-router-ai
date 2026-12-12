@@ -61,12 +61,16 @@ Historical task records retain their original source and verification timestamps
 The current qualification checkpoint is recorded first below; older results are
 not transferred to later source revisions.
 
+[QASPA landing by IP](2026-12-12-qaspa-landing-by-ip.md) serves the QASPA static
+landing from the production host at its IP until a domain is attached;
+`deployed` (`28851407e`).
+
 [Home FAQ code backdrop](2026-12-12-home-faq-code-backdrop.md) makes the home
-FAQ full width with the code animation behind it; Web-only, `pending`.
+FAQ full width with the code animation behind it; Web-only, `deployed` to production as RR `6566d34c`.
 
 [Account settings sections](2026-12-12-account-settings-sections.md) turns the
 account area into a dashboard-style section menu and merges `/connections` into
-it; Web-only, `pending`.
+it; Web-only, `deployed` to production as RR `6566d34c`.
 
 [Account page and login-method management](2026-12-12-account-page-login-methods.md)
 adds `/account` with login-method links to the Identity console and per-provider
