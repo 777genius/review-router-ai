@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   ArrowUpRight,
   KeyRound,
@@ -69,6 +70,11 @@ export async function SignInPage({
   const configuration = webAuth.publicConfiguration();
   if (configuration.kind === "central") {
     const notice = readCentralSignInError(error);
+    // Two sign-in flows can overlap (the automatic return and a click, or a
+    // double click): one finishes the session, the other lands here with an
+    // error. A browser that is already signed in goes on instead of seeing it.
+    if (error && (await webAuth.readSession().catch(() => null))?.session)
+      redirect(callbackUrl);
     // A browser whose Identity session ended returns without a click, once per
     // navigation; a page that shows an error never starts a silent attempt.
     const silent = !error && (await webAuth.canSignInSilently());
