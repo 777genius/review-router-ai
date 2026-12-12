@@ -159,8 +159,11 @@ export class OpenIdGitHubConnectionOAuth implements GitHubConnectionOAuthPort {
       };
     } catch (error) {
       if (error instanceof GitHubConnectionFailure) throw error;
-      // Provider error bodies and tokens never become a public error or a log.
-      throw new GitHubConnectionFailure("provider-unavailable");
+      // Provider error bodies and tokens never become a public error or a log;
+      // the original error stays attached so the route can log only its class.
+      throw new GitHubConnectionFailure("provider-unavailable", {
+        cause: error,
+      });
     }
   }
 }

@@ -63,6 +63,7 @@ export function githubConnectionFailureResponse(error: unknown): Response {
     error instanceof GitHubConnectionFailure
       ? error.code
       : "connection-unavailable";
+  logGitHubConnectionFailure(error, code);
   const result =
     code === "sign-in-required"
       ? "sign-in"
@@ -72,4 +73,18 @@ export function githubConnectionFailureResponse(error: unknown): Response {
           ? "expired"
           : "unavailable";
   return githubConnectionRedirect(result);
+}
+
+/** Operators need the failure class; provider bodies, tokens and codes never enter the line. */
+function logGitHubConnectionFailure(error: unknown, code: string): void {
+  const cause = error instanceof Error ? error.cause : undefined;
+  const name =
+    cause instanceof Error
+      ? cause.name
+      : error instanceof Error
+        ? error.name
+        : typeof error;
+  process.stderr.write(
+    `${JSON.stringify({ githubConnection: "failed", code, cause: name.slice(0, 64) })}\n`,
+  );
 }
