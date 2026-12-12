@@ -347,6 +347,41 @@ describe.skipIf(!adminUrl)(
       ).rejects.toMatchObject({ reason: "repair-required" });
     });
 
+    it("applies the ordinary CLOSED status after the terminal fence already closed the binding", async () => {
+      const admission = await centralAdmission(database.sql);
+      await issueLifecycleTestSession(database, admission);
+      const event = lifecycleEvent(admission, {
+        accountRevision: 2n,
+        securityEpoch: 2n,
+      });
+      await lifecycle.receive(event);
+      await database.store.recordClosureFence({
+        authorityId: event.authorityId,
+        authorityIncarnation: event.authorityIncarnation,
+        accountId: event.accountId,
+        closureRevision: 2n,
+        participantGeneration: 1n,
+        manifestVersion: 1,
+      });
+      await expect(
+        lifecycle.apply(
+          event,
+          await lifecycleObservation(database.sql, event, {
+            eligibility: "closed",
+          }),
+        ),
+      ).resolves.toBeUndefined();
+      const floor =
+        await database.prisma.centralLifecycleFloor.findUniqueOrThrow({
+          where: lifecycleAccountWhere(event),
+        });
+      expect(floor).toMatchObject({
+        eligibility: "closed",
+        appliedAccountRevision: 2n,
+        securityEpoch: 2n,
+      });
+    });
+
     it("checks the original guard after an actual account lock wait despite mutated caller fields", async () => {
       const admission = await centralAdmission(database.sql);
       const event = lifecycleEvent(admission);
