@@ -65,8 +65,11 @@ export type GitHubConnectionFailureCode =
   | "connection-unavailable";
 
 export class GitHubConnectionFailure extends Error {
-  constructor(readonly code: GitHubConnectionFailureCode) {
-    super(code);
+  constructor(
+    readonly code: GitHubConnectionFailureCode,
+    options?: ErrorOptions,
+  ) {
+    super(code, options);
     this.name = "GitHubConnectionFailure";
   }
 }

@@ -17,7 +17,7 @@
   later documentation-only integration `61ec1cb6` incorporates main `1912bb61`.
   The final correction and its source hashes are tracked by the PR/evidence.
 - Dependencies: none beyond the normal qualified application release.
-- Last updated: `2026-12-07`.
+- Last updated: `2026-12-12`.
 
 This bounded follow-up to #977 repairs exact observation retry handling and
 deadline checks during adoption/finalization, including exact error mapping and
@@ -27,10 +27,10 @@ baseline is `1912bb61b54de8af113e0dccd5d4a144382e19e2`; see the
 
 ## Environment status
 
-| Environment | Status    | Actual deployed version / image | Last verified (UTC) | Next step                                                            |
-| ----------- | --------- | ------------------------------- | ------------------- | -------------------------------------------------------------------- |
-| staging     | `pending` | Not verified                    | Not verified        | Include the merged implementation in a later authorized API release. |
-| production  | `pending` | Not verified                    | Not verified        | Include the merged implementation in a later authorized API release. |
+| Environment | Status      | Actual deployed version / image | Last verified (UTC) | Next step                                                                                                                                                                                                                                                       |
+| ----------- | ----------- | ------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| staging     | `pending`   | Not verified                    | Not verified        | Include the merged implementation in a later authorized API release.                                                                                                                                                                                            |
+| production  | `installed` | RR `5fc2a884`                   | 2026-12-11          | Source is included in the running fleet (revision 5fc2a884, 2026-12-11); task-specific live verification: exact retry recovery, concurrent identical adoption, expired adoption/finalization (HTTP 412/410) and permit-issuance clock checks remain unverified. |
 
 `pending` records no verified rollout completion; it is not evidence about the
 currently installed fleet. This review does not authorize an application deploy.

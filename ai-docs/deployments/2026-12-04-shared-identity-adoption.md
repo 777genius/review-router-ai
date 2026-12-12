@@ -731,8 +731,15 @@ without a further redirect.
   Keycloak admin (owner-approved), which was deleted afterwards. The broker
   mirrors the GitHub one (`identity-first-broker-no-link`, no token storage).
   `IDENTITY_GITLAB_BROKER_HINT=gitlab-com` is set; a browser check reached the
-  GitLab authorize screen with the right application and scopes. A completed
-  GitLab sign-in was not exercised: it would create a new account.
+  GitLab authorize screen with the right application and scopes. On
+  2026-12-12 the owner's GitLab account was authorized there; Keycloak then
+  stopped in `first-broker-login` with "User with email ... already exists",
+  because the GitLab primary email equals the email of an existing migrated
+  user and `identity-first-broker-no-link` deliberately never links by email.
+  The policy is unchanged; the visitor sees a Keycloak error page. A GitLab
+  sign-in with a new email has not been exercised, and linking a second
+  provider to an existing account belongs to the planned account-linking
+  feature.
 - Review path: the disposable canary PR (rr-codex-rotating-e2e #147) received a
   push, the production control plane dispatched the review workflow and run
   `48866019552` completed successfully on this build.

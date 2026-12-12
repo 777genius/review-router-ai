@@ -16,7 +16,7 @@
   `docs/reference/native-account-integration-plan.md`.
 - Production rollout plan: [bundle 6 plan](2026-11-21-bundle6-plan.md)
   (native `14f500eb`, Gateway 116, Caddy SDK routes, migration 000160, image).
-- Last updated: `2026-11-21`.
+- Last updated: `2026-12-12`.
 
 ## Environment status
 
@@ -24,6 +24,11 @@
 | -------------------- | --------- | ----------------------- | ------------- | ------------------------------------------------------------------------- |
 | staging              | `pending` | Not verified            | Not verified  | This task authorizes local/isolated qualification, not a staging rollout. |
 | production           | `pending` | Not verified            | Not verified  | Production deployment is explicitly outside this implementation task.     |
+
+Reconciliation 2026-12-12: merged `9c52c250` is an ancestor of the running
+production revision `5fc2a884` (2026-12-11), but production stays `pending`
+because this task excludes production rollout; the native, Gateway and Caddy
+steps of the [bundle 6 plan](2026-11-21-bundle6-plan.md) are not reconciled here.
 
 ## Scope and prerequisites
 

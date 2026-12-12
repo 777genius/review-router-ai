@@ -4,14 +4,14 @@
 - Goal: a GitLab-authenticated person can use the GitHub connection already owned by the same local user, subject to the existing token and repository permission checks.
 - Affected service: Web dashboard authorization.
 - Implementation: [PR #1033](https://github.com/777genius/review-router-ai/pull/1033), source checkpoint `9e885a6da19e2c85ae07f9709df73128c86820aa`; the eventual release must contain the final reviewed PR tree.
-- Last updated: `2026-11-28`.
+- Last updated: `2026-12-12`.
 
 ## Environment status
 
-| Environment | Status    | Actual version / image | Evidence / next step                                                                         |
-| ----------- | --------- | ---------------------- | -------------------------------------------------------------------------------------------- |
-| staging     | `pending` | Not verified           | Select an authorized release containing the final PR and verify its dashboard authorization. |
-| production  | `pending` | Not verified           | Reconcile the installed version, then follow the existing coherent release procedure.        |
+| Environment | Status      | Actual version / image | Evidence / next step                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ----------- | ----------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| staging     | `pending`   | Not verified           | Select an authorized release containing the final PR and verify its dashboard authorization.                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| production  | `installed` | RR `5fc2a884`          | Source is included in the running fleet (revision 5fc2a884, 2026-12-11); actual evidence: [adoption rollout](2026-12-04-shared-identity-adoption.md#production-rollout-2026-12-11-actual) (owner's real GitHub sign-in through Identity; no completed GitLab sign-in, no real sign-in of the 11 migrated owners). Task-specific live verification: steps 3-5 (GitLab sign-in using an existing GitHub grant, GitLab-only refusal, no GitHub-login admin override for GitLab, rejection of contradictory GitHub subjects) remain unverified. |
 
 Source review and PR CI are implementation evidence. Neither establishes an
 installed or qualified environment.

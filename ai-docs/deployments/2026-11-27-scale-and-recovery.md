@@ -38,7 +38,7 @@
 - Dependencies: preserve the already merged
   [multi-tenant reliability work](2026-11-25-multi-tenant-reliability.md);
   complete exact-head qualification before release selection.
-- Last updated: `2026-12-06`.
+- Last updated: `2026-12-12`.
 
 ## Current integration status
 
@@ -399,10 +399,10 @@ from the full corrected-source CI and migration qualification.
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                                     |
-| -------------------- | --------- | ------------------------------- | ------------------- | ------------------------------------------------------------------------ |
-| staging              | `pending` | Not verified                    | Not verified        | Complete qualification, then separately authorize release.               |
-| production           | `pending` | Not verified                    | Not verified        | No rollout attempted; use the release process and exact selected source. |
+| Environment / target | Status      | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------------------- | ----------- | ------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| staging              | `pending`   | Not verified                    | Not verified        | Complete qualification, then separately authorize release.                                                                                                                                                                                                                                                                                                                                                                                                        |
+| production           | `installed` | RR `5fc2a884`                   | 2026-12-11          | Source is included in the running fleet (revision 5fc2a884, 2026-12-11); indexes `000165`/`000166` were applied in the [paired 246](2026-12-01-paired-action-246.md#migrations-acl-and-remaining-activation) migration window on 2026-12-02. Task-specific live verification: independent worker progress during a failed dependency, stop/drain, SQL pool recovery, latest-row query plans, catalog outage/restoration and webhook redelivery remain unverified. |
 
 Pending means no verified completion is recorded, not an observation that an
 installation is absent. Use the [status contract](README.md#status-contract).

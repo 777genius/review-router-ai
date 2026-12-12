@@ -29,7 +29,8 @@ export class OpenIdGitHubConnectionOAuth implements GitHubConnectionOAuthPort {
     clientSecret: string,
     // Tests supply an actual loopback OAuth server through the public Issuer API.
     issuer = new Issuer({
-      issuer: "https://github.com",
+      // RFC 9207: GitHub answers authorization with `iss` set to this value.
+      issuer: "https://github.com/login/oauth",
       authorization_endpoint: "https://github.com/login/oauth/authorize",
       token_endpoint: "https://github.com/login/oauth/access_token",
     }),
@@ -159,8 +160,11 @@ export class OpenIdGitHubConnectionOAuth implements GitHubConnectionOAuthPort {
       };
     } catch (error) {
       if (error instanceof GitHubConnectionFailure) throw error;
-      // Provider error bodies and tokens never become a public error or a log.
-      throw new GitHubConnectionFailure("provider-unavailable");
+      // Provider error bodies and tokens never become a public error or a log;
+      // the original error stays attached so the route can log only its class.
+      throw new GitHubConnectionFailure("provider-unavailable", {
+        cause: error,
+      });
     }
   }
 }
