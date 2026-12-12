@@ -177,6 +177,45 @@ Fallback credential:
   with `Contents: write` on `777genius/review-router` and permission to push
   `main`.
 
+### Fast path: verify locally, do not wait for CI
+
+A full PR CI run takes tens of minutes. Waiting for it before every step makes
+a session slow, and most of it adds nothing a local check has not already shown.
+When the owner has authorized a deploy for the task (a standing "deploy and merge
+when verified" counts, a registry entry alone does not), do this instead of
+idling:
+
+1. **Verify the exact commit locally, in parallel.** Web change: `pnpm typecheck`
+   in `apps/web`, `npx vitest run <changed feature dirs>`, `npx eslint <changed
+paths>`, `node scripts/web-feature-slices/check.ts` (only the known untracked
+   `apps/web/AGENTS.md` may fail). Package change: its `typecheck` and tests.
+   `pnpm check:changed` covers the rest. Fix what they report before shipping.
+2. **Ship from the verified commit.** `deploy/hetzner/release.sh all <full-sha>
+--apply` builds the image on the host from `git archive <sha>`; it needs no CI,
+   no registry and no merge. Push the branch first so the shipped commit is
+   reachable, and record that exact SHA (and the later squash-merge SHA) in the
+   registry entry. Do not ship a commit with unrelated work or a dirty tree.
+3. **Let CI run in the background and merge when the required checks pass.**
+   `main` requires only `Quality Gates` and `Dedicated Release Authority PG17
+contract`. Watch them with a background loop (`until gh pr checks <n> ...`),
+   not by sleeping in the foreground, and do other work meanwhile. Never bypass
+   a required check.
+4. **Verify on production** (pages, endpoints, `ready=200`, no restarts) as soon
+   as the swap finishes, then update the registry entry: status, version,
+   evidence. A merge or green CI alone is not `deployed`.
+
+Use the normal order (CI first) instead when the change touches migrations, the
+account-gateway engine, Action runtime or workflow ABI, secrets, or anything the
+rollback section marks as irreversible: those need the independent gates.
+
+Known CI noise (check, do not assume): the `actual-host` job of
+`Identity R0 compatibility E2E` is not a required check. It pins the exact list
+of cases of `prisma-central-lifecycle-store.postgres.test.ts` in
+`scripts/identity-r0-e2e/actual-host-ci.ts`; adding or renaming a test in that
+file without updating the list fails the job with a bare `AssertionError` and a
+file listing as the only output. Download the `rr-identity-actual-host-*`
+artifact (`native-results.json`, `native-phases.json`) for the real cause.
+
 ## Release Order
 
 For a new public/stable runtime release:
