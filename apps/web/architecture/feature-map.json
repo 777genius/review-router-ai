@@ -461,6 +461,12 @@
       "kind": "route",
       "target": "app/connections/page.tsx"
     },
+    "app/account/page.tsx": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "route",
+      "target": "app/account/page.tsx"
+    },
     "app/dashboard-aware-footer.tsx": {
       "feature": "site-chrome",
       "sub": null,
@@ -2680,6 +2686,31 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/source-connections/interface/components/connections-page.tsx"
+    },
+    "src/features/source-connections/interface/components/account-page.tsx": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/interface/components/account-page.tsx"
+    },
+    "src/features/source-connections/application/account-source-summary.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/application/account-source-summary.ts"
+    },
+    "src/features/source-connections/application/account-source-summary.test.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/source-connections/application/account-source-summary.test.ts",
+      "testHow": "stem"
+    },
+    "src/features/source-connections/adapters/server/account-source-facts.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/account-source-facts.ts"
     },
     "src/features/source-connections/interface/components/disconnect-page.tsx": {
       "feature": "source-connections",

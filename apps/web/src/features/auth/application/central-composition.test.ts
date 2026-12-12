@@ -155,6 +155,13 @@ beforeEach(() => {
 });
 
 describe("central sign-in admission", () => {
+  it("publishes the hosted Identity page for managing login methods", () => {
+    expect(compose("closed").publicConfiguration()).toMatchObject({
+      kind: "central",
+      loginMethodsUrl: issuer + "/account/account-security/linked-accounts",
+    });
+  });
+
   it("refuses an unbound account while creation is closed and opens it only when configured", async () => {
     for (const [mode, expected] of [
       ["closed", "existing-bound"],
