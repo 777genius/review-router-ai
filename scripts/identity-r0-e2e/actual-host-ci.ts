@@ -272,6 +272,7 @@ const lifecyclePostgresCases = [
   "ordinary central lifecycle persistence on PostgreSQL clears pending denial with compatible ACTIVE facts without renewing original session deadlines",
   "ordinary central lifecycle persistence on PostgreSQL never restores an old issued epoch or attachment after suspension and reactivation",
   "ordinary central lifecycle persistence on PostgreSQL ordinary CLOSED denies without fabricating or blocking the original terminal receipt",
+  "ordinary central lifecycle persistence on PostgreSQL applies the ordinary CLOSED status after the terminal fence already closed the binding",
   "ordinary central lifecycle persistence on PostgreSQL checks the original guard after an actual account lock wait despite mutated caller fields",
   "ordinary central lifecycle persistence on PostgreSQL expires the original status budget during a real PostgreSQL account lock wait",
   "ordinary central lifecycle persistence on PostgreSQL copies status scalars and cutoff dates before awaiting the account lock",
