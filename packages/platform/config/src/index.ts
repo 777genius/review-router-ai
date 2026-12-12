@@ -478,7 +478,7 @@ export function isWorkflowProvisioningEnabled(
 }
 
 export function isConflictReviewFallbackEnabled(
-  input: NodeJS.ProcessEnv = process.env,
+  input: Readonly<Record<string, string | undefined>> = process.env,
 ): boolean {
   const value = input.REVIEW_ROUTER_ENABLE_CONFLICT_REVIEW_FALLBACK?.trim();
   return value === undefined || value === "" || value === "1";
@@ -486,7 +486,7 @@ export function isConflictReviewFallbackEnabled(
 
 export function isConflictReviewFallbackAllowedForRepository(
   repositoryFullName: string,
-  input: NodeJS.ProcessEnv = process.env,
+  input: Readonly<Record<string, string | undefined>> = process.env,
 ): boolean {
   if (!isConflictReviewFallbackEnabled(input)) {
     return false;

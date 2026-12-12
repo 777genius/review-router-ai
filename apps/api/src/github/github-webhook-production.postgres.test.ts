@@ -13,6 +13,11 @@ import {
   claimVerifiedFencedWebhookDelivery,
   createGitHubAppWebhookVerifier,
   failWebhookFencedDelivery,
+  githubAppIdentityHash,
+  githubObservationWebhookEvents,
+  githubObservationWebhookRecordType,
+  githubObservationWebhookRecordVersion,
+  isWebhookReplayEligible,
   registerGitHubWebhookRoutes,
   renewWebhookFence,
 } from "@reviewrouter/features-github-installations";
@@ -2615,4 +2620,232 @@ END $webhook_fixture_owner$;`);
     expect(await receipt(deliveryId)).toMatchObject({ status: "processed" });
     expect(await outbox(conflictKey(deliveryId))).toBeNull();
   });
+
+  function observationPayload(value: Fixture) {
+    return {
+      installation: { id: value.githubInstallationId },
+      repository: repositoryPayload(value),
+      action: "completed",
+      check_run: {
+        id: 701,
+        name: "Build",
+        status: "completed",
+        conclusion: "success",
+        head_sha: headSha,
+        output: { text: "PRIVATE_OBSERVATION_PAYLOAD" },
+      },
+    };
+  }
+
+  it("records observations only after production signature verification and retains exact fenced identity", async () => {
+    const value = await fixture();
+    const payload = observationPayload(value);
+    const rejected = randomUUID();
+    expect(
+      (
+        await post("check_run", rejected, payload, {
+          signature: "sha256=" + "0".repeat(64),
+        })
+      ).status,
+    ).toBe(401);
+    expect(await receipt(rejected)).toBeNull();
+    expect(
+      await prisma.gitHubWebhookFence.findUnique({
+        where: { deliveryId: rejected },
+      }),
+    ).toBeNull();
+    const deliveryId = randomUUID();
+    expect(await post("check_run", deliveryId, payload)).toEqual({
+      status: 200,
+      body: { processed: true },
+    });
+    const recorded = await receipt(deliveryId);
+    expect(recorded).toMatchObject({
+      status: "processed",
+      eventName: "check_run",
+      payloadHash: createHash("sha256")
+        .update(JSON.stringify(payload))
+        .digest("hex"),
+      normalizedEvent: {
+        type: githubObservationWebhookRecordType,
+        version: githubObservationWebhookRecordVersion,
+        installationId: String(value.githubInstallationId),
+        repositoryId: String(value.githubRepositoryId),
+      },
+    });
+    expect(JSON.stringify(recorded?.normalizedEvent)).not.toContain(
+      "PRIVATE_OBSERVATION_PAYLOAD",
+    );
+    const fence = await prisma.gitHubWebhookFence.findUniqueOrThrow({
+      where: { deliveryId },
+    });
+    expect(fence.appIdentityHash).toBe(
+      githubAppIdentityHash({
+        appId: baseEnvironment.GITHUB_APP_ID,
+        apiBaseUrl: baseEnvironment.GITHUB_API_BASE_URL,
+      }),
+    );
+    expect(fence.generation).toBe(1n);
+    expect(fence.effectTransactionId).not.toBeNull();
+    expect(fence.signatureHash).toMatch(/^[0-9a-f]{64}$/u);
+    expect(await post("check_run", deliveryId, payload)).toEqual({
+      status: 200,
+      body: { processed: false },
+    });
+    expect(
+      await post("check_run", deliveryId, payload, {
+        address: otherAppAddress,
+      }),
+    ).toEqual({
+      status: 500,
+      body: { error: "github_webhook_processing_failed" },
+    });
+    expect(
+      (
+        await post("check_run", deliveryId, {
+          ...payload,
+          check_run: { ...payload.check_run, head_sha: "c".repeat(40) },
+        })
+      ).status,
+    ).toBe(500);
+    expect(await receipt(deliveryId)).toEqual(recorded);
+    expect(
+      await prisma.gitHubWebhookFence.findUnique({ where: { deliveryId } }),
+    ).toEqual(fence);
+  });
+
+  it("retries an observation through a new fenced generation after terminal-write rollback", async () => {
+    const value = await fixture();
+    const payload = observationPayload(value);
+    const deliveryId = randomUUID();
+    const rejection = await rejectTerminal(deliveryId);
+    expect((await post("check_run", deliveryId, payload)).status).toBe(500);
+    expect(await receipt(deliveryId)).toMatchObject({
+      status: "failed",
+      processedAt: null,
+      errorSummary: "pr_monitor_delivery_failed",
+    });
+    expect(await isWebhookReplayEligible(prisma, deliveryId)).toBe(true);
+    await rejection.restore();
+    expect(await post("check_run", deliveryId, payload)).toEqual({
+      status: 200,
+      body: { processed: true },
+    });
+    expect(await receipt(deliveryId)).toMatchObject({
+      status: "processed",
+      errorSummary: null,
+    });
+    expect(
+      await prisma.gitHubWebhookFence.findUniqueOrThrow({
+        where: { deliveryId },
+      }),
+    ).toMatchObject({ generation: 2n });
+  });
+
+  it("does not convert an unfenced legacy observation receipt during a valid redelivery", async () => {
+    const value = await fixture();
+    const payload = observationPayload(value);
+    const deliveryId = randomUUID();
+    await prisma.gitHubWebhookDelivery.create({
+      data: {
+        deliveryId,
+        eventName: "check_run",
+        action: payload.action,
+        status: "failed",
+        installationId: BigInt(value.githubInstallationId),
+        payloadHash: createHash("sha256")
+          .update(JSON.stringify(payload))
+          .digest("hex"),
+      },
+    });
+    expect((await post("check_run", deliveryId, payload)).status).toBe(500);
+    expect(await receipt(deliveryId)).toMatchObject({ status: "failed" });
+    expect(
+      await prisma.gitHubWebhookFence.findUnique({ where: { deliveryId } }),
+    ).toBeNull();
+  });
+
+  it.each(githubObservationWebhookEvents)(
+    "rejects a signed lifecycle body relabeled as %s before taking custody",
+    async (eventName) => {
+      const value = await fixture();
+      const deliveryId = randomUUID();
+      const payload = {
+        ...installationPayload(value, "deleted"),
+        repository: repositoryPayload(value),
+      };
+      expect((await post(eventName, deliveryId, payload)).status).toBe(400);
+      expect(await receipt(deliveryId)).toBeNull();
+      expect(
+        await prisma.gitHubWebhookFence.findUnique({ where: { deliveryId } }),
+      ).toBeNull();
+    },
+  );
+
+  it.each([
+    { type: "github.pr_monitor.invalidated" },
+    { version: 2 },
+    { version: "1" },
+    { repositoryId: "0" },
+    { repositoryId: 19 },
+    { installationId: "99" },
+  ])(
+    "does not replay an observation with unsupported normalized custody %j",
+    async (override) => {
+      const value = await fixture();
+      const payload = observationPayload(value);
+      const rawPayload = Buffer.from(JSON.stringify(payload));
+      const verification = createGitHubAppWebhookVerifier({
+        appId: baseEnvironment.GITHUB_APP_ID,
+        apiBaseUrl: baseEnvironment.GITHUB_API_BASE_URL,
+        webhookSecret,
+      })({ rawPayload, signatureHeader: signature(rawPayload.toString()) });
+      if (!verification) throw new Error("synthetic_signature_invalid");
+      const deliveryId = randomUUID();
+      const record = {
+        deliveryId,
+        eventName: "check_run",
+        action: payload.action,
+        installationId: String(value.githubInstallationId),
+        payloadHash: verification.payloadHash,
+        normalizedEvent: {
+          type: githubObservationWebhookRecordType,
+          version: githubObservationWebhookRecordVersion,
+          repositoryId: String(value.githubRepositoryId),
+          installationId: String(value.githubInstallationId),
+          ...override,
+        },
+      };
+      const acquisition = await claimVerifiedFencedWebhookDelivery(
+        prisma,
+        verification,
+        record,
+        randomBytes(32).toString("hex"),
+        30_000,
+      );
+      if (acquisition.kind !== "claimed")
+        throw new Error("synthetic_claim_expected");
+      await failWebhookFencedDelivery(
+        prisma,
+        acquisition.claim,
+        "synthetic_failure",
+      );
+      expect(await isWebhookReplayEligible(prisma, deliveryId)).toBe(false);
+      await expect(
+        claimVerifiedFencedWebhookDelivery(
+          prisma,
+          verification,
+          record,
+          randomBytes(32).toString("hex"),
+          30_000,
+        ),
+      ).rejects.toThrow("webhook_fence_reconciliation_required");
+      expect(await receipt(deliveryId)).toMatchObject({ status: "failed" });
+      expect(
+        await prisma.gitHubWebhookFence.findUniqueOrThrow({
+          where: { deliveryId },
+        }),
+      ).toMatchObject({ generation: 1n });
+    },
+  );
 });

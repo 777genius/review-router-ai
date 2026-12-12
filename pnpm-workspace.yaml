@@ -27,6 +27,9 @@ allowBuilds:
   "@vioxen/subscription-runtime@https://codeload.github.com/777genius/ar/tar.gz/c7543bc716411a5f899a790a735d09ed2530f779": true
 
 overrides:
+  "@pr-monitor/core": "file:vendor/pr-monitor/pr-monitor-core-0.1.0.tgz"
+  "@pr-monitor/github": "file:vendor/pr-monitor/pr-monitor-github-0.1.0.tgz"
+  "@pr-monitor/react": "file:vendor/pr-monitor/pr-monitor-react-0.1.0.tgz"
   "@hono/node-server": "2.1.6"
   "@modelcontextprotocol/sdk@>=1.0.0 <1.32.0": "1.32.2"
   "body-parser@>=2.0.0 <2.4.0": "2.4.0"

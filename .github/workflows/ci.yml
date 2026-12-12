@@ -806,6 +806,21 @@ jobs:
           --health-timeout 5s
           --health-retries 5
 
+      # The actual Next/App browser fixture owns a fresh cluster because the
+      # maintained migrations create roles that cannot be replayed safely in
+      # another feature's already migrated cluster.
+      postgres-pr-monitor-test:
+        image: postgres:17.5-bookworm@sha256:fbcea1bd13b6a882cd6caa6b58db3ae5c102efe50ec625b3e2a5cbc50db5bfe4
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 127.0.0.1:5436:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -1026,6 +1041,30 @@ jobs:
 
       - name: Real landing browser E2E (desktop, tablet, mobile, both themes)
         run: node scripts/landing-browser-e2e.mjs
+
+      - name: PR Monitor verified webhook to browser timeline
+        run: pnpm pr-monitor:e2e
+
+      - name: Create fresh PR Monitor host test database
+        env:
+          PGPASSWORD: postgres
+        run: psql -X -h 127.0.0.1 -p 5436 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE review_router_accounts_reference_e2e_test'
+
+      - name: PR Monitor actual Next session, App and PostgreSQL browser boundary
+        env:
+          PR_MONITOR_E2E_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5436/review_router_accounts_reference_e2e_test?schema=public
+        run: pnpm pr-monitor:host-e2e
+
+      - name: Preserve PR Monitor browser evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pr-monitor-browser-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            tmp/pr-monitor-e2e/
+            tmp/pr-monitor-host-e2e/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload landing browser QA screenshots
         if: always()

@@ -39,12 +39,16 @@ const runtimeAuthorityMigrationNames = [
   "000169_review_resolution_repository_lock",
   "000170_installation_runtime_authority",
 ];
+const prMonitorRevisionIndexName = "000172_pr_monitor_revision_index";
 const adoptionFull = readRenderManagedCheckoutInventory();
 const pauseFull = adoptionFull.filter(
   (row) => row.migrationName !== centralOwnerAdoptionName,
 );
-const joinedFull = pauseFull.filter(
+const currentCheckout = pauseFull.filter(
   (row) => row.migrationName !== "000173_review_scheduling_pause",
+);
+const joinedFull = currentCheckout.filter(
+  (row) => row.migrationName !== prMonitorRevisionIndexName,
 );
 // Existing cases keep the exact qualified178 predecessor, including its negatives.
 const currentFull = joinedFull.filter(
@@ -226,9 +230,28 @@ describe("trusted historical96 checkout reader", () => {
     }
   });
 
-  it("validates actual184 adoption and frozen183 pause bytes before returning historical96", () => {
-    expect(adoptionFull).toHaveLength(184);
-    expect(pauseFull).toHaveLength(183);
+  it("admits the exact checkout183 PR Monitor index before frozen historical96", () => {
+    expect(currentCheckout).toHaveLength(183);
+    expect(currentCheckout.at(-1)?.migrationName).toBe(
+      prMonitorRevisionIndexName,
+    );
+    reader.mockReturnValueOnce(currentCheckout);
+    expect(readRenderHistorical96CheckoutInventory()).toEqual(historical);
+    reader.mockReturnValueOnce(
+      currentCheckout.map((row) =>
+        row.migrationName === prMonitorRevisionIndexName
+          ? { ...row, checksum: "0".repeat(64) }
+          : row,
+      ),
+    );
+    expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
+      "render_schema_handoff_rejected:checkout_extension",
+    );
+  });
+
+  it("validates actual185 adoption and frozen184 pause bytes before returning historical96", () => {
+    expect(adoptionFull).toHaveLength(185);
+    expect(pauseFull).toHaveLength(184);
     for (const [current, migrationName] of [
       [adoptionFull, centralOwnerAdoptionName],
       [pauseFull, "000173_review_scheduling_pause"],
@@ -299,8 +322,12 @@ describe("trusted historical96 checkout reader", () => {
     (extension) => {
       for (const predecessor of [
         {
-          rows: joinedFull,
+          rows: currentCheckout,
           reason: "render_historical96_checkout_rejected:count",
+        },
+        {
+          rows: joinedFull,
+          reason: "render_schema_handoff_rejected:checkout_extension",
         },
         {
           rows: currentFull,
@@ -371,7 +398,7 @@ describe("trusted historical96 checkout reader", () => {
       { migrationName: "000173_unknown", checksum: "0".repeat(64) },
     ]);
     expect(() => readRenderHistorical96CheckoutInventory()).toThrow(
-      "render_historical96_checkout_rejected:count",
+      "render_schema_handoff_rejected:checkout_extension",
     );
   });
 

@@ -3435,6 +3435,7 @@ model GitHubWebhookDelivery {
 
   @@index([eventName, createdAt])
   @@index([installationId])
+  @@index([installationId, status, updatedAt(sort: Desc), id(sort: Desc)], map: "GitHubWebhookDelivery_installation_revision_idx")
   @@index([status, receivedAt])
 }
 

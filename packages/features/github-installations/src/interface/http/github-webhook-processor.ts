@@ -10,6 +10,7 @@ import {
   type GitHubPushWebhookEnvelope,
   type GitHubRepositoryWebhookEnvelope,
   type GitHubWebhookEnvelope,
+  type VerifiedGitHubWebhookEventHandlerPort,
 } from "../../domain/github-webhook";
 import type { VerifiedGitHubAppWebhook } from "../../infrastructure/crypto/github-app-webhook-verifier";
 
@@ -35,6 +36,12 @@ export interface GitHubWebhookProcessor {
     envelope: ParsedGitHubWebhook,
     verification: VerifiedGitHubAppWebhook,
   ): Promise<Record<string, unknown>>;
+  processAdditional?(
+    event: Parameters<
+      VerifiedGitHubWebhookEventHandlerPort["handleVerifiedEvent"]
+    >[0],
+    verification: VerifiedGitHubAppWebhook,
+  ): ReturnType<VerifiedGitHubWebhookEventHandlerPort["handleVerifiedEvent"]>;
 }
 
 export function parseGitHubWebhook(

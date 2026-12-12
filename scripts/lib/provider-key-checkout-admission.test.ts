@@ -57,6 +57,7 @@ const originalHistory = readRenderManagedCheckoutInventory()
       row.migrationName !== "000170_installation_runtime_authority" &&
       row.migrationName !== "000171_repository_webhook_mutation_authority" &&
       row.migrationName !== "000172_central_identity_lifecycle_inbox" &&
+      row.migrationName !== "000172_pr_monitor_revision_index" &&
       row.migrationName !== "000173_review_scheduling_pause" &&
       row.migrationName !== "000174_central_owner_adoption" &&
       row.migrationName !== "000152_review_run_gateway_allocations" &&

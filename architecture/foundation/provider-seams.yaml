@@ -3,6 +3,15 @@ workspace:
   kind: pnpm
   manifest: pnpm-workspace.yaml
 governedRoots:
+  - apps/api/src/features/pr-monitor
+  # v1 requires a closed directory scope. Web host bindings and curated
+  # surfaces use the separate strict Feature Slices gate (ADR-036).
+  - apps/web/src/features/pr-monitor/adapters/server/monitor
+  - apps/web/src/features/pr-monitor/adapters/outbound-http
+  - apps/web/src/features/pr-monitor/domain
+  - apps/web/src/features/pr-monitor/interface/hooks
+  - apps/web/src/features/pr-monitor/interface/components/monitor
+  - apps/web/src/features/workspace-access/interface/hooks
   - packages/features/provider-accounts/src/account-metadata
   - apps/web/src/features/account-metadata/adapters/server/account-metadata
   - packages/features/review-history/src
@@ -903,5 +912,206 @@ boundaries:
         - "node:path"
         - "node:url"
         - "node:perf_hooks"
+      runtimeReferences: []
+    dependencyMode: development
+  - id: pr-monitor.api-invalidation
+    roots:
+      - apps/api/src/features/pr-monitor/adapters
+    entrypoints:
+      - apps/api/src/features/pr-monitor/adapters/verified-events.ts
+      - apps/api/src/features/pr-monitor/adapters/record-fenced-event.ts
+    allow:
+      boundaries: []
+      packages:
+        - "zod"
+        - "@reviewrouter/features-github-installations"
+        - "@reviewrouter/platform-db"
+      builtins:
+        - "node:crypto"
+      runtimeReferences: []
+  - id: pr-monitor.api-tests
+    roots:
+      - apps/api/src/features/pr-monitor/tests
+    entrypoints: []
+    allow:
+      boundaries:
+        - "pr-monitor.api-invalidation"
+      packages:
+        - "vitest"
+        - "fastify"
+        - "@reviewrouter/features-github-installations"
+      builtins:
+        - "node:crypto"
+      runtimeReferences: []
+    dependencyMode: development
+  - id: pr-monitor.server-adapters
+    roots:
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/host.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/access.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/errors.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/event-cursor.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/event-stream.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/http.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/installation-transport.ts"
+    entrypoints:
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/host.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/access.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/errors.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/event-cursor.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/event-stream.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/http.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/installation-transport.ts"
+    allow:
+      boundaries:
+        - "pr-monitor.shared-domain"
+      packages:
+        - "@pr-monitor/github"
+        - "@prisma/client"
+        - "@octokit/app"
+        - "next"
+      builtins:
+        - "node:timers/promises"
+      runtimeReferences: []
+  - id: pr-monitor.server-composition
+    roots:
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/root.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/http-handlers.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/pr-monitor-reader.root.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/pr-monitor-host.inputs.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/pr-monitor-host.declaration.ts"
+    entrypoints:
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/root.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/http-handlers.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/pr-monitor-reader.root.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/pr-monitor-host.inputs.ts"
+    allow:
+      boundaries:
+        - "pr-monitor.server-adapters"
+      packages:
+        - "@pr-monitor/core"
+        - "@pr-monitor/github"
+        - "@get-modular/assembly"
+        - "next"
+      builtins: []
+      runtimeReferences: []
+  - id: pr-monitor.server-tests
+    roots:
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/composition.test.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/event-stream.test.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/events-route.test.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/installation-transport.test.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/pr-monitor-test-database.test.ts"
+      - "apps/web/src/features/pr-monitor/adapters/server/monitor/pr-monitor.test-database.ts"
+    entrypoints: []
+    allow:
+      boundaries:
+        - "pr-monitor.server-adapters"
+        - "pr-monitor.server-composition"
+      packages:
+        - "vitest"
+        - "@get-modular/assembly"
+        - "@get-modular/conformance"
+        - "@pr-monitor/core"
+        - "@pr-monitor/github"
+        - "@reviewrouter/platform-db"
+        - "@reviewrouter/features-github-installations"
+        - "@electric-sql/pglite"
+        - "@electric-sql/pglite-socket"
+        - "next"
+      builtins:
+        - "node:crypto"
+        - "node:fs/promises"
+        - "node:path"
+        - "node:timers/promises"
+      runtimeReferences: []
+    dependencyMode: development
+  - id: private-query-scope.public
+    roots:
+      - "apps/web/src/features/workspace-access/interface/hooks/private-query-scope.ts"
+    entrypoints:
+      - "apps/web/src/features/workspace-access/interface/hooks/private-query-scope.ts"
+    allow:
+      boundaries: []
+      packages:
+        - "react"
+        - "@tanstack/react-query"
+      builtins: []
+      runtimeReferences: []
+  - id: private-query-scope.tests
+    roots:
+      - "apps/web/src/features/workspace-access/interface/hooks/private-query-scope.test.tsx"
+    entrypoints: []
+    allow:
+      boundaries:
+        - "private-query-scope.public"
+      packages:
+        - "vitest"
+        - "@testing-library/react"
+        - "@tanstack/react-query"
+        - "react"
+      builtins: []
+      runtimeReferences: []
+    dependencyMode: development
+  - id: pr-monitor.shared-domain
+    roots:
+      - apps/web/src/features/pr-monitor/domain
+    entrypoints:
+      - apps/web/src/features/pr-monitor/domain/limits.ts
+    allow:
+      boundaries: []
+      packages: []
+      builtins: []
+      runtimeReferences: []
+  - id: pr-monitor.client-adapters
+    roots:
+      - "apps/web/src/features/pr-monitor/adapters/outbound-http/pr-monitor-api.ts"
+      - "apps/web/src/features/pr-monitor/interface/hooks/use-pr-monitor-events.ts"
+      - "apps/web/src/features/pr-monitor/interface/hooks/use-pr-monitor-queries.ts"
+    entrypoints:
+      - "apps/web/src/features/pr-monitor/adapters/outbound-http/pr-monitor-api.ts"
+      - "apps/web/src/features/pr-monitor/interface/hooks/use-pr-monitor-events.ts"
+      - "apps/web/src/features/pr-monitor/interface/hooks/use-pr-monitor-queries.ts"
+    allow:
+      boundaries: []
+      packages:
+        - "@pr-monitor/core"
+        - "react"
+        - "@tanstack/react-query"
+      builtins: []
+      runtimeReferences: []
+  - id: pr-monitor.client-interface
+    roots:
+      - "apps/web/src/features/pr-monitor/interface/components/monitor/pr-monitor-instance-view.tsx"
+      - "apps/web/src/features/pr-monitor/interface/components/monitor/pr-monitor-retry.tsx"
+    entrypoints:
+      - "apps/web/src/features/pr-monitor/interface/components/monitor/pr-monitor-instance-view.tsx"
+      - "apps/web/src/features/pr-monitor/interface/components/monitor/pr-monitor-retry.tsx"
+    allow:
+      boundaries:
+        - "pr-monitor.client-adapters"
+        - "pr-monitor.shared-domain"
+      packages:
+        - "@pr-monitor/core"
+        - "@pr-monitor/react"
+        - "@reviewrouter/ui"
+        - "react"
+        - "next"
+      builtins: []
+      runtimeReferences: []
+  - id: pr-monitor.client-tests
+    roots:
+      - "apps/web/src/features/pr-monitor/adapters/outbound-http/pr-monitor-api.test.ts"
+      - "apps/web/src/features/pr-monitor/interface/hooks/use-pr-monitor-events.test.tsx"
+    entrypoints: []
+    allow:
+      boundaries:
+        - "pr-monitor.client-adapters"
+        - "pr-monitor.client-interface"
+      packages:
+        - "vitest"
+        - "@testing-library/react"
+        - "@tanstack/react-query"
+        - "@pr-monitor/core"
+      builtins: []
       runtimeReferences: []
     dependencyMode: development

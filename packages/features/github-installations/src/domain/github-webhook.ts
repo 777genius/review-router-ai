@@ -257,6 +257,41 @@ export const supportedGitHubInstallationWebhookEvents = [
   "repository",
 ] as const;
 
+/** Repository observations are invalidation evidence, never lifecycle authority. */
+export const githubObservationWebhookEvents = [
+  "check_run",
+  "check_suite",
+  "status",
+  "workflow_run",
+  "workflow_job",
+  "pull_request_review",
+] as const;
+export const githubObservationWebhookRecordType =
+  "github.repository_observation";
+export const githubObservationWebhookRecordVersion = 1;
+
+export function isGitHubObservationWebhookEvent(
+  eventName: string,
+): eventName is (typeof githubObservationWebhookEvents)[number] {
+  return githubObservationWebhookEvents.includes(
+    eventName as (typeof githubObservationWebhookEvents)[number],
+  );
+}
+
+/** Additional consumers receive this envelope only after raw-body signature verification. */
+export interface VerifiedGitHubWebhookEventHandlerPort {
+  readonly handleVerifiedEvent: (event: {
+    readonly deliveryId: string;
+    readonly eventName: string;
+    readonly payloadHash: string;
+    readonly payload: unknown;
+  }) => Promise<
+    | { readonly status: "ignored" }
+    | { readonly status: "invalid" }
+    | { readonly status: "processed"; readonly processed: boolean }
+  >;
+}
+
 export function isSupportedGitHubInstallationWebhookEvent(
   eventName: string,
 ): eventName is (typeof supportedGitHubInstallationWebhookEvents)[number] {

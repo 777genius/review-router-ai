@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-11-28T22:02Z",
+  "application": {
+    "name": "ReviewRouterAI",
+    "id": 3599233
+  },
+  "source": {
+    "kind": "authenticated-browser-settings-readback",
+    "artifactTitle": "Включил события ревью и проверок",
+    "shareableArtifactUrl": null
+  },
+  "webhookEventSubscriptions": {
+    "check_suite": {
+      "enabled": true,
+      "successNotificationObserved": true,
+      "savedCheckboxReadbackObserved": true
+    },
+    "pull_request_review": {
+      "enabled": true,
+      "successNotificationObserved": true,
+      "savedCheckboxReadbackObserved": true
+    }
+  },
+  "preservedConfiguration": {
+    "webhookEndpoint": true,
+    "webhookSecret": true,
+    "sslVerification": true,
+    "repositoryPermissions": {
+      "configured": 8,
+      "mandatory": 1
+    },
+    "organizationPermissions": {
+      "configured": 3
+    }
+  },
+  "limitations": "The original browser-complete artifact URL or screenshot was not retained. This secret-free record preserves the values reported from the authenticated saved-checkbox readback; it is a secondary audit summary, not the original browser capture or an independent API response. Recheck current settings before a production release if drift is possible."
+}

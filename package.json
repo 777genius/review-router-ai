@@ -168,7 +168,10 @@
     "history:test:postgres": "vitest run packages/features/review-history/src/tests/history.postgres.test.ts packages/features/review-history/src/tests/history-reader.postgres.test.ts",
     "history:activate": "node scripts/run-with-env.mjs node --import tsx scripts/activate-review-history.ts",
     "metadata:architecture": "node --import tsx scripts/account-metadata-tooling/check.ts",
-    "metadata:typecheck": "node scripts/local-checks/compiler-cli.ts --native --noEmit -p scripts/tsconfig/tsconfig.account-metadata.json"
+    "metadata:typecheck": "node scripts/local-checks/compiler-cli.ts --native --noEmit -p scripts/tsconfig/tsconfig.account-metadata.json",
+    "pr-monitor:test": "vitest run apps/api/src/features/pr-monitor apps/web/src/features/pr-monitor apps/web/src/features/workspace-access/interface/hooks/private-query-scope.test.tsx packages/features/github-installations/src/tests scripts/pr-monitor-vendor.test.ts scripts/install-private-dependencies.test.ts scripts/pr-monitor-e2e/runtime.test.ts --maxWorkers=1 --no-file-parallelism",
+    "pr-monitor:e2e": "node --import tsx scripts/pr-monitor-e2e/browser.ts",
+    "pr-monitor:host-e2e": "node --import tsx scripts/pr-monitor-e2e/host-browser.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",

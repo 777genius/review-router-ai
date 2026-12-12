@@ -72,7 +72,8 @@
     "dashboard-workspace",
     "provider-usage",
     "review-statistics",
-    "review-history"
+    "review-history",
+    "pr-monitor"
   ],
   "subFeatures": {
     "account-gateway": ["limits", "lifecycle", "native"]
@@ -321,6 +322,18 @@
     },
     {
       "from": "memory",
+      "to": "workspace-access"
+    },
+    {
+      "from": "pr-monitor",
+      "to": "dashboard-navigation"
+    },
+    {
+      "from": "pr-monitor",
+      "to": "repository"
+    },
+    {
+      "from": "pr-monitor",
       "to": "workspace-access"
     },
     {

@@ -17,6 +17,7 @@ import {
   type GitHubPullRequestWebhookHandlerPort,
   type GitHubPushWebhookHandlerPort,
   type GitHubRepositoryWebhookHandlerPort,
+  type VerifiedGitHubWebhookEventHandlerPort,
 } from "../../domain/github-webhook";
 import { hashGitHubWebhookPayload } from "../../domain/github-webhook-normalization";
 import { handleGitHubInstallationWebhook } from "../../application/use-cases/handle-github-installation-webhook";
@@ -43,6 +44,7 @@ type LegacyWebhookDependencies = {
   readonly pullRequests?: GitHubPullRequestWebhookHandlerPort;
   readonly pushes?: GitHubPushWebhookHandlerPort;
   readonly repositories?: GitHubRepositoryWebhookHandlerPort;
+  readonly additionalEvents?: VerifiedGitHubWebhookEventHandlerPort;
   readonly clock: Clock;
   readonly processor?: undefined;
 };
@@ -155,6 +157,38 @@ export async function registerGitHubWebhookRoutes(
         return reply.code(401).send({ error: "invalid_signature" });
       }
       if (!isSupportedGitHubInstallationWebhookEvent(eventName)) {
+        let additional:
+          | Awaited<
+              ReturnType<
+                VerifiedGitHubWebhookEventHandlerPort["handleVerifiedEvent"]
+              >
+            >
+          | undefined;
+        if (dependencies.processor) {
+          if (!verification) throw new Error("github_app_webhook_unverified");
+          additional = await dependencies.processor.processAdditional?.(
+            {
+              deliveryId,
+              eventName,
+              payloadHash: verification.payloadHash,
+              payload: request.body,
+            },
+            verification,
+          );
+        } else {
+          additional = await dependencies.additionalEvents?.handleVerifiedEvent(
+            {
+              deliveryId,
+              eventName,
+              payloadHash: hashGitHubWebhookPayload(rawPayload),
+              payload: request.body,
+            },
+          );
+        }
+        if (additional?.status === "invalid")
+          return reply.code(400).send({ error: "invalid_webhook_payload" });
+        if (additional?.status === "processed")
+          return reply.send({ processed: additional.processed });
         return reply
           .code(202)
           .send({ processed: false, ignored: true, eventName });
