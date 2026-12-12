@@ -1081,6 +1081,44 @@ html[data-theme="light"] .rr-home-hero__signal {
   }
 }
 
+/* FAQ code-rain backdrop: edge to edge and full section height, muted, lazy-mounted. */
+.rr-home-faq-wrap {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  align-content: center;
+  min-height: clamp(34rem, 82svh, 52rem);
+}
+.rr-home-faq-wrap > section {
+  position: relative;
+  z-index: 1;
+}
+.rr-home-faq-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.rr-home-faq-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      to bottom,
+      var(--rr-home-bg),
+      transparent 16%,
+      transparent 84%,
+      var(--rr-home-bg)
+    ),
+    radial-gradient(
+      ellipse 62% 70% at 50% 50%,
+      color-mix(in srgb, var(--rr-home-bg) 70%, transparent),
+      transparent 100%
+    );
+}
+
 /* Existing FAQ styles remain usable when the user chooses the light theme. */
 html[data-theme="light"] .rr-home-faq-wrap h2,
 html[data-theme="light"] .rr-home-faq-wrap button,
