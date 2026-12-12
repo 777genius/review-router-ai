@@ -24,7 +24,7 @@
 | Environment | Status     | Actual version / image          | Last verified (UTC) | Evidence / next step                                                                                                                                            |
 | ----------- | ---------- | ------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | staging     | `pending`  | Not verified                    | Not verified        | Qualify published dependencies, reconcile actual state and select the reviewed release.                                                                         |
-| production  | `deployed` | `5fc2a884`, rebuilt per release | `2026-12-11`        | Hosted sign-in via Identity (GitHub and GitLab) live, `IDENTITY_ACCOUNT_CREATION=automatic`, all 12 existing owners bound; see "Production rollout 2026-12-11". |
+| production  | `deployed` | `6e4f9872`, rebuilt per release | `2026-12-12`        | Hosted sign-in via Identity (GitHub and GitLab) live, `IDENTITY_ACCOUNT_CREATION=automatic`, all 12 existing owners bound; see "Production rollout 2026-12-11". |
 
 No live client, production credential, user adoption or environment
 configuration was performed by this task. The supported
@@ -740,6 +740,27 @@ without a further redirect.
   sign-in with a new email has not been exercised, and linking a second
   provider to an existing account belongs to the planned account-linking
   feature.
+- GitLab with a new email and the account lifecycle, run on 2026-12-12 with a
+  disposable GitLab account (own e-mail alias, signed up for the check; its
+  primary e-mail is not in Keycloak). GitLab sign-in created the Keycloak user
+  (`gitlab-com` link), the Identity account with a `keycloak-primary` binding
+  and `reviewrouter` attachment, and the RR user, binding and personal
+  workspace; the session saw 0 repositories and no GitHub authority. An
+  Identity-side `suspend` reached the RR lifecycle floor in about 3 seconds and
+  refused sign-in; `enable` restored it only after a fresh authentication (the
+  existing SSO session predates the authentication cutoff). `close` (run on the
+  host through the Identity core `transitionAccount` use case on this account
+  only, guarded by account and subject) produced the RR terminal fence, revoked
+  sessions, reported `repair-required` and refused sign-in. It exposed one
+  defect: the ordinary CLOSED status failed with `counter-conflict` after the
+  fence and was retried forever. Fixed in
+  [#1095](https://github.com/777genius/review-router-ai/pull/1095), shipped as
+  `6e4f98721f225b9762b48e9aa832c578f9c182ee` (floor `closed`, 0 pending events,
+  no failures in the worker log). Erasure has no implementation (the closure
+  participant never reports `erased`), so it was not exercised. Not covered:
+  live sign-in of the 11 migrated owners (no sessions to use; bindings were
+  checked for consistency across Keycloak, Identity and RR) and R1 step 3,
+  which needs one account linked to both providers.
 - Review path: the disposable canary PR (rr-codex-rotating-e2e #147) received a
   push, the production control plane dispatched the review workflow and run
   `48866019552` completed successfully on this build.
