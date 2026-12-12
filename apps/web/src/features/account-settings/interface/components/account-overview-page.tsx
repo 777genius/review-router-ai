@@ -59,7 +59,7 @@ export async function AccountOverviewPage(): Promise<React.ReactElement | null> 
           {identityManaged ? (
             <AccountRow
               title="Sign-in & security"
-              description="Add GitHub or GitLab as another way in, review your credentials and see signed-in devices."
+              description="Add GitHub or GitLab as another way in and see signed-in devices."
               action={
                 <LinkButton
                   href="/account/security"
