@@ -72,7 +72,8 @@
     "dashboard-workspace",
     "provider-usage",
     "review-statistics",
-    "review-history"
+    "review-history",
+    "account-settings"
   ],
   "subFeatures": {
     "account-gateway": ["limits", "lifecycle", "native"]
@@ -461,6 +462,34 @@
     },
     {
       "from": "workspace-access",
+      "to": "dashboard-mutations"
+    },
+    {
+      "from": "account-settings",
+      "to": "auth"
+    },
+    {
+      "from": "account-settings",
+      "to": "workspace-access"
+    },
+    {
+      "from": "account-settings",
+      "to": "source-connections"
+    },
+    {
+      "from": "account-settings",
+      "to": "site-chrome"
+    },
+    {
+      "from": "account-settings",
+      "to": "dashboard-navigation"
+    },
+    {
+      "from": "account-settings",
+      "to": "dashboard-shell"
+    },
+    {
+      "from": "account-settings",
       "to": "dashboard-mutations"
     }
   ],

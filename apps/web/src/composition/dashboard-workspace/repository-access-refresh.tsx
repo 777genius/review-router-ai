@@ -57,7 +57,7 @@ export function DashboardEmptyAccessState({
           ) : null}
           {copy.reconnect ? (
             <LinkButton
-              href="/connections"
+              href="/account/repositories"
               variant="solid"
               size="lg"
               className="rounded-2xl"
@@ -167,7 +167,7 @@ export function RepositoryAccessRefreshNotice({
         ) : null}
         {copy.reconnect ? (
           <LinkButton
-            href="/connections"
+            href="/account/repositories"
             variant="solid"
             size="sm"
             className="w-full rounded-xl sm:w-auto"

@@ -33,8 +33,12 @@ export type WebAuthPublicConfiguration =
         gitlab?: string;
       }>;
       readonly accountCreation: "closed" | "automatic";
-      /** Hosted page where the signed-in person links or unlinks login providers. */
-      readonly loginMethodsUrl: string;
+      /** Hosted Identity pages where the signed-in person manages their account. */
+      readonly accountManagement: Readonly<{
+        linkedAccounts: string;
+        signingIn: string;
+        deviceActivity: string;
+      }>;
     };
 
 /** Actual Next route and server-session consumers share this selected root. */
