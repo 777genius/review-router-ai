@@ -61,6 +61,10 @@ Historical task records retain their original source and verification timestamps
 The current qualification checkpoint is recorded first below; older results are
 not transferred to later source revisions.
 
+[Account settings sections](2026-12-12-account-settings-sections.md) turns the
+account area into a dashboard-style section menu and merges `/connections` into
+it; Web-only, `pending`.
+
 [Account page and login-method management](2026-12-12-account-page-login-methods.md)
 adds `/account` with login-method links to the Identity console and per-provider
 repository sync status; Web-only, `deployed` to production as RR `5385caf2`.

@@ -16,3 +16,8 @@ export type {
   DashboardWorkspace,
   DashboardWorkspaceSummary,
 } from "./application/dashboard-workspace-model";
+export { describeSourceFacts } from "./application/account-source-summary";
+export type {
+  AccountSourceFacts,
+  AccountSourceProvider,
+} from "./application/account-source-summary";

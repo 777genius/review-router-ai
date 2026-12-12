@@ -155,10 +155,14 @@ beforeEach(() => {
 });
 
 describe("central sign-in admission", () => {
-  it("publishes the hosted Identity page for managing login methods", () => {
+  it("publishes the hosted Identity pages for managing the account", () => {
     expect(compose("closed").publicConfiguration()).toMatchObject({
       kind: "central",
-      loginMethodsUrl: issuer + "/account/account-security/linked-accounts",
+      accountManagement: {
+        linkedAccounts: issuer + "/account/account-security/linked-accounts",
+        signingIn: issuer + "/account/account-security/signing-in",
+        deviceActivity: issuer + "/account/account-security/device-activity",
+      },
     });
   });
 

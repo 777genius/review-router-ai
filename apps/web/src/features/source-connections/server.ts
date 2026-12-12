@@ -8,6 +8,4 @@ export { countConnectedGitHubInstallations } from "./adapters/server/connected-i
 export { loadOrganizationSecretPolicy } from "./adapters/server/dashboard-organization-secret-policy-github";
 export { getGitHubAppInstallUrl } from "./adapters/server/github-app-install-url";
 export { buildGitHubAppSetupNotice } from "./adapters/server/github-app-setup-notice";
-export { AccountPage } from "./interface/components/account-page";
-export { ConnectionsPage } from "./interface/components/connections-page";
 export { GitLabSetupPage } from "./interface/components/setup/gitlab/gitlab-setup-page";

@@ -13,6 +13,8 @@ import {
   Layers,
   Plug,
   Settings2,
+  ShieldCheck,
+  UserRound,
   type LucideIcon,
 } from "lucide-react";
 import { useNavigationFeedback } from "../../../site-chrome/ui";
@@ -28,6 +30,8 @@ const dashboardSectionIcons: Record<string, LucideIcon> = {
   providers: Layers,
   policy: Cpu,
   diagnostics: Activity,
+  account: UserRound,
+  security: ShieldCheck,
 };
 
 export type DashboardSectionTabItem = {
@@ -105,15 +109,17 @@ export function DashboardSectionIcon({
 export function DashboardSectionCompactNav({
   items,
   selectedSection,
+  label = "Dashboard sections",
 }: {
   readonly items: readonly DashboardSectionTabItem[];
   readonly selectedSection: string;
+  readonly label?: string;
 }): React.ReactElement {
   const { startNavigation } = useNavigationFeedback();
   return (
     <nav
       id="dashboard-compact-nav"
-      aria-label="Dashboard sections"
+      aria-label={label}
       className="z-20 flex gap-1 overflow-x-auto overflow-y-hidden bg-[var(--rr-header-bg)] py-1 backdrop-blur-xl lg:hidden"
     >
       {items.map((item) => {
@@ -150,15 +156,17 @@ export function DashboardSectionCompactNav({
 export function DashboardSectionTabs({
   items,
   selectedSection,
+  label = "Dashboard sections",
 }: {
   readonly items: readonly DashboardSectionTabItem[];
   readonly selectedSection: string;
+  readonly label?: string;
 }): React.ReactElement {
   const { startNavigation } = useNavigationFeedback();
   return (
     <Tabs.Root value={selectedSection} orientation="vertical">
       <Tabs.List
-        aria-label="Dashboard sections"
+        aria-label={label}
         activateOnFocus
         className="grid gap-1 border-l border-cyan-200/15 pl-3"
       >

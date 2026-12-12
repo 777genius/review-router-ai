@@ -346,10 +346,20 @@ export function createCentralWebAuth(
       provider: "identity",
       brokerHints: configuration.brokerHints,
       accountCreation: configuration.accountCreation,
-      loginMethodsUrl: identityAccountManagementUrl(
-        configuration.issuer,
-        "linked-accounts",
-      ),
+      accountManagement: {
+        linkedAccounts: identityAccountManagementUrl(
+          configuration.issuer,
+          "linked-accounts",
+        ),
+        signingIn: identityAccountManagementUrl(
+          configuration.issuer,
+          "signing-in",
+        ),
+        deviceActivity: identityAccountManagementUrl(
+          configuration.issuer,
+          "device-activity",
+        ),
+      },
     }),
     handleRoute,
     readSession,
