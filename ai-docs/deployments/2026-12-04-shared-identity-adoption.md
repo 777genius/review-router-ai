@@ -761,12 +761,10 @@ without a further redirect.
   sign-in of the 11 migrated owners is not required by owner decision
   (2026-12-12: they are migrated by the operator without signing in); their 12
   of 12 bindings were checked for consistency across Keycloak, Identity and RR.
-  Erasure is not implemented and not exercised (separate future work). R1 step 3
-  needs a non-owner account linked to both providers; linking now exists (the
-  Keycloak account console, see
-  [account page](2026-12-12-account-page-login-methods.md)) and an owner account
-  was linked to GitLab and signed in with either provider to the same owner,
-  but the non-owner permission-gate check was not run.
+  Erasure is not implemented and not exercised (separate future work). R1
+  step 3 was verified on RR `5385caf2` with the owner account linked to GitHub
+  and GitLab and its `get-tok` role temporarily lowered to `member` (restored);
+  see the [separation record](2026-11-28-identity-scm-separation.md).
 - Review path: the disposable canary PR (rr-codex-rotating-e2e #147) received a
   push, the production control plane dispatched the review workflow and run
   `48866019552` completed successfully on this build.
