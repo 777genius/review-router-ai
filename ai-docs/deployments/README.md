@@ -63,7 +63,7 @@ not transferred to later source revisions.
 
 [Account page and login-method management](2026-12-12-account-page-login-methods.md)
 adds `/account` with login-method links to the Identity console and per-provider
-repository sync status; Web-only, `pending` until released and verified.
+repository sync status; Web-only, `deployed` to production as RR `5385caf2`.
 
 [Progress budget clock precision](2026-12-07-progress-budget-clock-precision.md)
 tracks [#1072](https://github.com/777genius/review-router-ai/pull/1072), whose
