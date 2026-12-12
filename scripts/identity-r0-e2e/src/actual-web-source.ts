@@ -23,7 +23,13 @@ export const actualHostConstructions = [
       "d2974df4e81e500c802e1339f4d0ce1f3c75f0c3c79fa46d2877740fef4cf95c",
     source:
       "// Closed TEST construction input; source custody pins this exact replacement.\n" +
-      'export { createTestWorkerIdentityLifecycle as createWorkerIdentityLifecycle } from "../../../scripts/identity-r0-e2e/src/lifecycle-worker-construction.ts";\n',
+      'import { createTestWorkerIdentityLifecycle } from "../../../scripts/identity-r0-e2e/src/lifecycle-worker-construction.ts";\n' +
+      "\nexport { createTestWorkerIdentityLifecycle as createWorkerIdentityLifecycle };\n" +
+      "// Preserve the selector's type-only port for the post-materialization strict check.\n" +
+      "export type WorkerIdentityConstruction = Parameters<typeof createTestWorkerIdentityLifecycle>[0];\n" +
+      "export interface IdentityWorkerModule {\n" +
+      "  createWorkerIdentityLifecycle: typeof createTestWorkerIdentityLifecycle;\n" +
+      "}\n",
   },
 ] as const;
 
