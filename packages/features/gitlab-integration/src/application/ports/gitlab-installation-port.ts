@@ -17,7 +17,7 @@ export type GitLabSetupMergeRequestValidation =
   | { readonly status: "unchanged" }
   | {
       readonly status: "invalid";
-      readonly reason: "ci_lint_invalid" | "ci_include_conflict";
+      readonly reason: "ci_lint_invalid";
       readonly lintErrors: readonly string[];
     };
 

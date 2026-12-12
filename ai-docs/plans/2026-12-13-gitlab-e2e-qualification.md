@@ -115,8 +115,8 @@ Defects found by the first real run and fixed in the PR of this plan:
    (`chosen stage test does not exist`). The list is gone; the merged pipeline now
    lints valid with both jobs.
 6. Appending a second top-level `include:` silently dropped the project's own
-   include. Now refused (`gitlab_ci_include_conflict`), and the merged file is
-   linted before any branch exists (`gitlab_setup_ci_invalid`).
+   include. Now the include is appended to the project's own list (YAML-aware),
+   and the merged file is linted before any branch or variable exists.
 7. A skipped project was reported as "ready" in the wizard summary.
 
 Still open (owner decisions, not fixed here): B0 pipeline identity verification,

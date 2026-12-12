@@ -28,6 +28,8 @@ export async function provisionGitLabReviewRouterProject(
     readonly idTokenAudience: string;
     readonly variableTarget?: GitLabCiVariableTarget | undefined;
     readonly reviewToken?: string | undefined;
+    /** Runs once the install is proven safe, right before the first write. */
+    readonly beforeApply?: (() => Promise<void>) | undefined;
   },
   dependencies: ProvisionGitLabReviewRouterProjectDependencies,
 ): Promise<
@@ -84,6 +86,25 @@ export async function provisionGitLabReviewRouterProject(
   const existingCiConfigPath = normalizeOptionalCiConfigPath(
     project.ciConfigPath,
   );
+  const runsManagedConfig =
+    existingCiConfigPath !== null &&
+    isReviewRouterManagedCiConfigPath({
+      existingCiConfigPath,
+      desiredCiConfigPath,
+    });
+  if (runsManagedConfig && !project.canEditProjectSettings) {
+    // The project already runs the control file: a merge request into the root
+    // pipeline file would never be used, so only the variables are refreshed.
+    await input.beforeApply?.();
+    await configureVariables({
+      installation: dependencies.installation,
+      variables,
+    });
+    return {
+      mode: "already_configured",
+      variablesConfigured: variables.length,
+    };
+  }
   const canAttemptCiConfigPath =
     project.canEditProjectSettings &&
     (!existingCiConfigPath ||
@@ -137,6 +158,7 @@ export async function provisionGitLabReviewRouterProject(
     };
   }
 
+  await input.beforeApply?.();
   await configureVariables({
     installation: dependencies.installation,
     variables: plan.variables,

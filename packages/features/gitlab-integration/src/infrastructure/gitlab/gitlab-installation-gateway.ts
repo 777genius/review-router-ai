@@ -1,3 +1,4 @@
+import { mergeReviewRouterInclude } from "./gitlab-ci-include-merge";
 import type {
   GitLabInstallationPort,
   GitLabSetupMergeRequestValidation,
@@ -260,14 +261,27 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
     readonly description: string;
     readonly files: readonly GitLabSetupMergeRequestFile[];
   }): Promise<{ readonly iid: string; readonly webUrl: string }> {
-    // A repeated install must not stack up setup branches and merge requests.
-    const open = await this.findOpenSetupMergeRequest(input);
-    if (open) return open;
     const { actions } = await this.buildCommitActions({
       projectId: input.projectId,
       ref: input.targetBranch,
       files: input.files,
     });
+    // A repeated install must not stack up setup branches and merge requests.
+    const open = await this.findOpenSetupMergeRequest(input);
+    if (open) {
+      if (
+        await this.carriesActions(input.projectId, open.sourceBranch, actions)
+      ) {
+        return { iid: open.iid, webUrl: open.webUrl };
+      }
+      // Our own merge request no longer matches what would be installed now
+      // (the control project or the target file changed): replace it.
+      await this.requestJson({
+        method: "PUT",
+        path: `/projects/${encodeURIComponent(input.projectId)}/merge_requests/${open.iid}`,
+        body: { state_event: "close" },
+      });
+    }
     await this.createBranch({
       projectId: input.projectId,
       sourceBranch: input.sourceBranch,
@@ -314,12 +328,12 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
     } catch (error) {
       if (
         error instanceof Error &&
-        error.message === "gitlab_ci_include_conflict"
+        error.message.startsWith("gitlab_ci_unparseable")
       ) {
         return {
           status: "invalid",
-          reason: "ci_include_conflict",
-          lintErrors: [],
+          reason: "ci_lint_invalid",
+          lintErrors: [error.message.replace("gitlab_ci_unparseable: ", "")],
         };
       }
       throw error;
@@ -376,23 +390,44 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
     return this.userId;
   }
 
+  private async carriesActions(
+    projectId: string,
+    sourceBranch: string,
+    actions: readonly GitLabCommitAction[],
+  ): Promise<boolean> {
+    for (const action of actions) {
+      const file = await this.getRepositoryFile({
+        projectId,
+        path: action.file_path,
+        ref: sourceBranch,
+      });
+      if (file?.content !== action.content) return false;
+    }
+    return true;
+  }
+
   private async findOpenSetupMergeRequest(input: {
     readonly projectId: string;
     readonly sourceBranch: string;
     readonly targetBranch: string;
     readonly title: string;
-  }): Promise<{ readonly iid: string; readonly webUrl: string } | null> {
+  }): Promise<{
+    readonly iid: string;
+    readonly webUrl: string;
+    readonly sourceBranch: string;
+  } | null> {
     // Setup branches are `<prefix>-<project id>-<timestamp>`: match the family.
     const family = input.sourceBranch.slice(
       0,
       input.sourceBranch.lastIndexOf("-") + 1,
     );
+    const me = await this.currentUserId();
     const params = new URLSearchParams({
       state: "opened",
       target_branch: input.targetBranch,
+      author_id: String(me),
       per_page: "100",
     });
-    const me = await this.currentUserId();
     const merged = await this.requestJson<
       readonly GitLabMergeRequestApiResponse[]
     >({
@@ -401,7 +436,7 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
     });
     const existing = merged.find(
       (mergeRequest) =>
-        mergeRequest.title === input.title &&
+        stripDraftPrefix(mergeRequest.title) === input.title &&
         mergeRequest.source_branch?.startsWith(family) === true &&
         // Only a merge request this token's user opened inside the project:
         // a fork's or a stranger's look-alike is never offered as ours.
@@ -409,8 +444,12 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
         String(mergeRequest.source_project_id) === input.projectId &&
         String(mergeRequest.target_project_id) === input.projectId,
     );
-    return existing
-      ? { iid: String(existing.iid), webUrl: existing.web_url }
+    return existing?.source_branch
+      ? {
+          iid: String(existing.iid),
+          webUrl: existing.web_url,
+          sourceBranch: existing.source_branch,
+        }
       : null;
   }
 
@@ -445,10 +484,11 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
         path: file.path,
         ref: input.ref,
       });
-      const content = existing
+      const merged = existing
         ? mergeReviewRouterInclude(existing.content, file.content)
-        : file.content;
-      if (!existing || content !== existing.content) changed = true;
+        : { content: file.content, changed: true };
+      const content = merged.content;
+      if (merged.changed) changed = true;
       actions.push({
         action: existing ? "update" : "create",
         file_path: file.path,
@@ -545,21 +585,8 @@ function variableBody(variable: GitLabCiVariableSpec): Record<string, unknown> {
   };
 }
 
-function mergeReviewRouterInclude(
-  existingContent: string,
-  includeContent: string,
-): string {
-  if (existingContent.includes(includeContent.trim())) {
-    return existingContent;
-  }
-  // A second top-level `include:` key would silently replace the project's own.
-  if (/^include\s*:/m.test(existingContent)) {
-    throw new Error("gitlab_ci_include_conflict");
-  }
-  const trimmedExisting = existingContent.endsWith("\n")
-    ? existingContent
-    : `${existingContent}\n`;
-  return `${trimmedExisting}\n# ReviewRouter\n${includeContent}`;
+function stripDraftPrefix(title: string | undefined): string | undefined {
+  return title?.replace(/^(?:draft:|\[draft\]|\(draft\))\s*/i, "");
 }
 
 async function ensureOk(response: Response): Promise<void> {

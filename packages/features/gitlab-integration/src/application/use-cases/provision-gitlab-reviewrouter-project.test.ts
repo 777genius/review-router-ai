@@ -549,6 +549,56 @@ describe("provisionGitLabReviewRouterProjects", () => {
     });
   });
 
+  it("writes the shared group token only after a project is proven installable", async () => {
+    const run = async (lint: GitLabCiLintResult) => {
+      const installation = new InMemoryInstallation();
+      installation.lint = lint;
+      const result = await provisionGitLabReviewRouterProjects(
+        {
+          projectIds: ["123"],
+          controlProjectPath: "reviewrouter/control",
+          reviewRouterApiBaseUrl: "https://reviewrouter.example.com",
+          idTokenAudience: "reviewrouter",
+          variableTarget: { kind: "group", id: "12" },
+          reviewToken: "review-token",
+        },
+        { installation, clock },
+      );
+      return { installation, result };
+    };
+
+    const refused = await run({ valid: false, errors: ["no control"] });
+    expect(refused.installation.variables).toHaveLength(0);
+    expect(refused.result.sharedVariablesConfigured).toBe(0);
+
+    const installed = await run({ valid: true, errors: [] });
+    expect(installed.installation.variables.length).toBeGreaterThan(0);
+    expect(installed.result.sharedVariablesConfigured).toBeGreaterThan(0);
+  });
+
+  it("only refreshes variables for a project that already runs the control file and cannot be edited", async () => {
+    const installation = new InMemoryInstallation();
+    installation.project = {
+      ...project,
+      ciConfigPath: ".gitlab/reviewrouter.yml@reviewrouter/control",
+      hasRootCiConfig: true,
+      canEditProjectSettings: false,
+    };
+
+    await expect(
+      provisionGitLabReviewRouterProject(
+        {
+          projectId: "123",
+          controlProjectPath: "reviewrouter/control",
+          reviewRouterApiBaseUrl: "https://reviewrouter.example.com",
+          idTokenAudience: "reviewrouter",
+        },
+        { installation, clock },
+      ),
+    ).resolves.toMatchObject({ mode: "already_configured" });
+    expect(installation.setupMergeRequest).toBeNull();
+  });
+
   it("writes variables per project when group variables are not available", async () => {
     const installation = new InMemoryInstallation();
 

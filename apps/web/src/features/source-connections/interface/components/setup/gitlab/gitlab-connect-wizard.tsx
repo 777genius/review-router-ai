@@ -8,6 +8,10 @@ import {
   CodeBlock,
   LinkButton,
 } from "@reviewrouter/ui";
+import {
+  NotInstalledPanel,
+  type ProjectOutcome,
+} from "./gitlab-install-outcomes";
 
 type GitLabProject = {
   readonly projectId: string;
@@ -41,50 +45,6 @@ type InstallResult = {
   }[];
   readonly results: readonly ProjectOutcome[];
 };
-
-type ProjectOutcome = {
-  readonly projectId: string;
-  readonly status: "fulfilled" | "rejected";
-  readonly result?: { readonly mode: string; readonly reason?: string };
-  readonly error?: { readonly code: string };
-};
-
-const notInstalledReasons: Readonly<Record<string, string>> = {
-  ci_lint_invalid:
-    "GitLab could not resolve the ReviewRouter pipeline file. Check that the control project exists and is readable.",
-  ci_include_conflict:
-    "The project's .gitlab-ci.yml already has an include: block. Add the ReviewRouter include to it by hand.",
-  existing_ci_config_path_not_owned:
-    "The project runs another pipeline file, so ReviewRouter was left out.",
-  project_settings_permission_missing:
-    "The access token needs the Maintainer role on this project.",
-  setup_merge_request_permission_missing:
-    "The access token needs at least the Developer role on this project.",
-};
-
-function notInstalled(
-  results: readonly ProjectOutcome[],
-): readonly { readonly projectId: string; readonly reason: string }[] {
-  return results.flatMap((outcome) => {
-    if (outcome.status === "rejected") {
-      return [
-        {
-          projectId: outcome.projectId,
-          reason: `GitLab refused the setup (${outcome.error?.code ?? "unknown_error"}).`,
-        },
-      ];
-    }
-    if (outcome.result?.mode !== "skipped") return [];
-    return [
-      {
-        projectId: outcome.projectId,
-        reason:
-          notInstalledReasons[outcome.result.reason ?? ""] ??
-          "ReviewRouter was not installed in this project.",
-      },
-    ];
-  });
-}
 
 type CodexCommandResult = {
   readonly command: string;
@@ -423,23 +383,7 @@ function GitLabInstallResult({
         </p>
       </div>
 
-      {notInstalled(result.results).length > 0 ? (
-        <div className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-5">
-          <Badge tone="warning">Not installed</Badge>
-          <ul className="mt-3 grid gap-2 text-sm leading-6 text-slate-300">
-            {notInstalled(result.results).map((item) => (
-              <li key={item.projectId}>
-                <span className="font-medium text-cyan-50">
-                  {selectedProjects.find(
-                    (project) => project.projectId === item.projectId,
-                  )?.fullName ?? `Project #${item.projectId}`}
-                </span>
-                : {item.reason}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <NotInstalledPanel results={result.results} projects={selectedProjects} />
 
       {result.setupMergeRequests.length > 0 ? (
         <div className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-5">

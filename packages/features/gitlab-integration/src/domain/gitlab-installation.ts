@@ -97,7 +97,6 @@ export type GitLabInstallPlan =
         | "project_settings_permission_missing"
         | "setup_merge_request_permission_missing"
         | "existing_ci_config_path_not_owned"
-        | "ci_include_conflict"
         | "ci_lint_invalid";
       readonly projectId: string;
       readonly lintErrors: readonly string[];

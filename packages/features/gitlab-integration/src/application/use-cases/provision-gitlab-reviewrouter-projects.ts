@@ -53,10 +53,14 @@ export async function provisionGitLabReviewRouterProjects(
 ): Promise<GitLabBulkProvisionResult> {
   const projectIds = orderedUniqueProjectIds(input.projectIds);
   const sharedVariables = buildSharedVariables(input);
-  await configureVariables({
-    installation: dependencies.installation,
-    variables: sharedVariables,
-  });
+  // Shared (group) variables carry the review token into every project below
+  // the group, so they are written only once a project is proven installable.
+  let sharedVariablesWritten: Promise<void> | undefined;
+  const writeSharedVariables = () =>
+    (sharedVariablesWritten ??= configureVariables({
+      installation: dependencies.installation,
+      variables: sharedVariables,
+    }));
   const results: GitLabBulkProvisionProjectResult[] = [];
 
   for (const projectId of projectIds) {
@@ -73,6 +77,7 @@ export async function provisionGitLabReviewRouterProjects(
             : {}),
           reviewRouterApiBaseUrl: input.reviewRouterApiBaseUrl,
           idTokenAudience: input.idTokenAudience,
+          beforeApply: writeSharedVariables,
           ...(input.variableTarget?.kind === "project"
             ? { variableTarget: { kind: "project" as const, id: projectId } }
             : {}),
@@ -106,7 +111,9 @@ export async function provisionGitLabReviewRouterProjects(
     requested: projectIds.length,
     succeeded: results.length - failed,
     failed,
-    sharedVariablesConfigured: sharedVariables.length,
+    sharedVariablesConfigured: sharedVariablesWritten
+      ? sharedVariables.length
+      : 0,
     results,
   };
 }

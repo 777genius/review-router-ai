@@ -2704,6 +2704,12 @@
       "kind": "module",
       "target": "src/features/source-connections/interface/components/disconnect-page.tsx"
     },
+    "src/features/source-connections/interface/components/setup/gitlab/gitlab-install-outcomes.tsx": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-install-outcomes.tsx"
+    },
     "src/features/source-connections/interface/components/setup/gitlab/gitlab-setup-page.tsx": {
       "feature": "source-connections",
       "sub": null,
