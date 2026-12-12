@@ -18,8 +18,7 @@ export function AccountSecurityPage(): React.ReactElement {
       </>
     );
   }
-  const { linkedAccounts, signingIn, deviceActivity } =
-    configuration.accountManagement;
+  const { linkedAccounts, deviceActivity } = configuration.accountManagement;
   return (
     <>
       <AccountPageHeader
@@ -33,15 +32,6 @@ export function AccountSecurityPage(): React.ReactElement {
           action={
             <LinkButton href={linkedAccounts} variant="outline" size="sm">
               Manage linked accounts
-            </LinkButton>
-          }
-        />
-        <AccountRow
-          title="Password & two-factor"
-          description="Set a password and an authenticator app as a second step, so signing in does not depend only on GitHub or GitLab."
-          action={
-            <LinkButton href={signingIn} variant="outline" size="sm">
-              Open sign-in settings
             </LinkButton>
           }
         />

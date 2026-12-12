@@ -36,7 +36,6 @@ export type WebAuthPublicConfiguration =
       /** Hosted Identity pages where the signed-in person manages their account. */
       readonly accountManagement: Readonly<{
         linkedAccounts: string;
-        signingIn: string;
         deviceActivity: string;
       }>;
     };
