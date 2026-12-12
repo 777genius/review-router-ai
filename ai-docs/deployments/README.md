@@ -68,6 +68,8 @@ landing from the production host at its IP until a domain is attached;
 [Home FAQ code backdrop](2026-12-12-home-faq-code-backdrop.md) makes the home
 FAQ full width with the code animation behind it; Web-only, `deployed` to production as RR `6566d34c`.
 
+[Sign-in false error](2026-12-12-signin-false-error.md) redirects a browser that already has a session instead of showing "Sign-in didn't finish" after a repeated sign-in. Production runs RR `64ce4be4`.
+
 [Account settings sections](2026-12-12-account-settings-sections.md) turns the
 account area into a dashboard-style section menu and merges `/connections` into
 it; Web-only, `deployed` to production as RR `6566d34c`.
