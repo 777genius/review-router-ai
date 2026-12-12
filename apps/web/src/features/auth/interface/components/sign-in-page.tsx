@@ -364,7 +364,8 @@ function readParam(value: string | string[] | undefined): string | null {
 }
 
 function readSafeCallbackUrl(value: string | null): string {
-  if (!value) return "/dashboard";
+  // Browsers read "/\\host" like "//host"; control characters are never a path.
+  if (!value || /[\\\u0000-\u001f\u007f]/.test(value)) return "/dashboard";
 
   if (value.startsWith("/") && !value.startsWith("//")) {
     return value;
