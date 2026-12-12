@@ -62,6 +62,11 @@ describe("HeaderProfileMenu", () => {
     expect(screen.getAllByText("777genius")).toHaveLength(2);
     const dashboardItem = screen.getByRole("menuitem", { name: "Dashboard" });
     expect(dashboardItem.getAttribute("href")).toBe("/dashboard");
+    expect(
+      screen
+        .getByRole("menuitem", { name: "Account settings" })
+        .getAttribute("href"),
+    ).toBe("/account");
     expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeTruthy();
   });
 

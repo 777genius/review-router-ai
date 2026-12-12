@@ -125,3 +125,39 @@ export function copyCredential(value: IdentityCredential): IdentityCredential {
     clientSecret: value.clientSecret,
   });
 }
+
+/** Keycloak account-console pages a consumer may send a signed-in person to. */
+export type IdentityAccountSection = "linked-accounts" | "signing-in";
+
+/**
+ * The hosted Identity page where a signed-in person links or unlinks their own
+ * login providers. It is the stock Keycloak account console that Identity
+ * provisions with the self-linking profile; the consumer neither reads nor
+ * changes login links. The console accepts no safe return address from a
+ * consumer, so this is the plain page address.
+ */
+export function identityAccountManagementUrl(
+  issuer: string,
+  section: IdentityAccountSection,
+): string {
+  let address: URL;
+  try {
+    address = new URL(issuer);
+  } catch {
+    throw new IdentityIntegrationFailure("invalid-configuration");
+  }
+  const loopback = ["127.0.0.1", "[::1]", "localhost"].includes(
+    address.hostname,
+  );
+  requireConfiguration(
+    (address.protocol === "https:" ||
+      (loopback && address.protocol === "http:")) &&
+      address.username === "" &&
+      address.password === "" &&
+      !issuer.includes("?") &&
+      !issuer.includes("#") &&
+      !issuer.endsWith("/") &&
+      address.pathname !== "/",
+  );
+  return `${issuer}/account/account-security/${section}`;
+}
