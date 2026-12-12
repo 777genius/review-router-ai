@@ -1413,6 +1413,12 @@
       "kind": "module",
       "target": "src/features/marketing/interface/components/home-faq.tsx"
     },
+    "src/features/marketing/interface/components/home-faq-backdrop.tsx": {
+      "feature": "marketing",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/marketing/interface/components/home-faq-backdrop.tsx"
+    },
     "app/home-features.tsx": {
       "feature": "marketing",
       "sub": null,
@@ -1724,6 +1730,12 @@
       "sub": null,
       "kind": "vendor",
       "target": "vendor/react-bits/acid-squares.tsx"
+    },
+    "app/vendor/react-bits/letter-glitch.tsx": {
+      "feature": "vendor",
+      "sub": null,
+      "kind": "vendor",
+      "target": "vendor/react-bits/letter-glitch.tsx"
     },
     "instrumentation.ts": {
       "feature": null,
@@ -5544,6 +5556,12 @@
       "sub": null,
       "kind": "asset",
       "target": "vendor/react-bits/acid-squares.css"
+    },
+    "app/vendor/react-bits/letter-glitch.css": {
+      "feature": "vendor",
+      "sub": null,
+      "kind": "vendor",
+      "target": "vendor/react-bits/letter-glitch.css"
     },
     "src/features/review-history/interface/history.module.css": {
       "feature": "review-history",
