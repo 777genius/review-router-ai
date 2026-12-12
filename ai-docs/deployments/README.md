@@ -61,6 +61,10 @@ Historical task records retain their original source and verification timestamps
 The current qualification checkpoint is recorded first below; older results are
 not transferred to later source revisions.
 
+[Account page and login-method management](2026-12-12-account-page-login-methods.md)
+adds `/account` with login-method links to the Identity console and per-provider
+repository sync status; Web-only, `pending` until released and verified.
+
 [Progress budget clock precision](2026-12-07-progress-budget-clock-precision.md)
 tracks [#1072](https://github.com/777genius/review-router-ai/pull/1072), whose
 separately qualified source was `bc4790450e9caf118542f3b91c32361a3a0eb0e7`,
