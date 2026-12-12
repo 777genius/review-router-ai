@@ -757,10 +757,13 @@ without a further redirect.
   [#1095](https://github.com/777genius/review-router-ai/pull/1095), shipped as
   `6e4f98721f225b9762b48e9aa832c578f9c182ee` (floor `closed`, 0 pending events,
   no failures in the worker log). Erasure has no implementation (the closure
-  participant never reports `erased`), so it was not exercised. Not covered:
-  live sign-in of the 11 migrated owners (no sessions to use; bindings were
-  checked for consistency across Keycloak, Identity and RR) and R1 step 3,
-  which needs one account linked to both providers.
+  participant never reports `erased`), so it was not exercised. Live
+  sign-in of the 11 migrated owners is not required by owner decision
+  (2026-12-12: they are migrated by the operator without signing in); their 12
+  of 12 bindings were checked for consistency across Keycloak, Identity and RR.
+  Not implemented, so not exercised: R1 step 3 (one account linked to both
+  providers; no "Connect accounts" feature exists and Identity never links by
+  email) and erasure. Both are separate future work, not part of this rollout.
 - Review path: the disposable canary PR (rr-codex-rotating-e2e #147) received a
   push, the production control plane dispatched the review workflow and run
   `48866019552` completed successfully on this build.
