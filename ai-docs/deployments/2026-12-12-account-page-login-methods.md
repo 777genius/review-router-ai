@@ -74,8 +74,8 @@ owner `777genius`):
   feature; remove it with "Unlink account" on the same page.
 
 Not covered: a GitLab repository connection for this owner (there are no GitLab
-installations), and the non-owner test account that
-[R1 step 3](2026-11-28-identity-scm-separation.md) requires.
+installations). The non-owner gate check of
+[R1 step 3](2026-11-28-identity-scm-separation.md) was run afterwards and passed.
 
 ## Retry, partial completion, and rollback
 
