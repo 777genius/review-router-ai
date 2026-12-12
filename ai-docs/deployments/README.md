@@ -317,7 +317,8 @@ this task.
 
 Identity R1: [existing SCM authority independent of the last sign-in provider](2026-11-28-identity-scm-separation.md)
 tracks PR #1033 ordinary Web rollout; production code is `installed` on RR
-`5fc2a884` (2026-12-11), task-specific verification and staging remain pending.
+`6e4f9872` (2026-12-12); step 4 (GitLab-only account has no GitHub authority) is
+verified live, steps 3 and 5 and staging remain pending.
 
 PR #1028: [review failure fixes, accepted-source recovery and attested request retry](2026-11-27-production-review-failure-fixes.md)
 merged through #1028 as `156e75515dafca67278e239de5a80c06f9f77fb4`.
@@ -560,8 +561,9 @@ Exact consumer `2365b0d6` passed the ordinary R3 suite above. Protected merge,
 natural main checks and ordinary application rollout remain separate. It reports
 only `repair-required`; ongoing product lifecycle delivery and physical erasure
 are not established by this terminal-participant receipt. Production code is
-`installed` on RR `5fc2a884` (2026-12-11) with closure participation configured;
-no terminal closure or erasure was exercised.
+`deployed` on RR `6e4f9872` (2026-12-12): a terminal closure of a disposable test
+account was exercised live (fence, revoked sessions, `repair-required`, refused
+sign-in); erasure does not exist and was not exercised.
 
 [Identity R0 compatibility](2026-11-28-identity-r0-compatibility.md) — the original nine-case qualification remains historical. Ordinary run `46297744909` on consumer `2365b0d6` passed the current 15-browser, 25-PostgreSQL, three-workspace-unit and eight-closure-unit contract, strict before/after Next, owned cleanup and full source custody using checked-in source and the frozen lock. Natural resulting-main verification remains required. This task installs repository CI; it does not select production policy or activate application authentication.
 
