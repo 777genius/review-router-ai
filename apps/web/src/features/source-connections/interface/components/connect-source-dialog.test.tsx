@@ -91,7 +91,7 @@ describe("ConnectSourceDialog", () => {
       within(dialog)
         .getByRole("link", { name: "Connect GitHub" })
         .getAttribute("href"),
-    ).toBe("/connections");
+    ).toBe("/account/repositories");
 
     const gitLabButton = within(dialog).getByRole("button", {
       name: "Continue with GitLab (In development, unavailable)",
@@ -114,7 +114,7 @@ describe("ConnectSourceDialog", () => {
       within(dialog)
         .getByRole("link", { name: "Connect GitHub" })
         .getAttribute("href"),
-    ).toBe("/connections");
+    ).toBe("/account/repositories");
     expect(
       within(dialog).queryByText("GitHub App URL is not configured"),
     ).toBeNull();
