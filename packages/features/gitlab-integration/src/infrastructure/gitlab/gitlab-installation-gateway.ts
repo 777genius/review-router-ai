@@ -560,7 +560,7 @@ export class GitLabInstallationGateway
             name: z.string(),
           }),
         )
-        .max(99)
+        .max(100)
         .parse(await list.json());
       const managed = files.filter(
         (file) =>
