@@ -557,6 +557,8 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
     `${normalizeUrlBase(apiUrl, "gitlab_reviewrouter_api_url_invalid")}/api/gitlab/action/v1/session/exchange`,
     {
       method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
       headers: {
         accept: "application/json",
         "content-type": "application/json",

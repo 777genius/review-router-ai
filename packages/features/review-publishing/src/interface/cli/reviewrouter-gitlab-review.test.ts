@@ -1,4 +1,5 @@
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -9,6 +10,47 @@ const baseSha = "b".repeat(40);
 const startSha = "c".repeat(40);
 
 describe("reviewrouter-gitlab-review CLI", () => {
+  it("does not forward GitLab job credentials through a redirect", async () => {
+    let requests = 0;
+    let redirectedRequests = 0;
+    const server = createServer((request, response) => {
+      requests += 1;
+      if (request.url === "/redirect-target") {
+        redirectedRequests += 1;
+        response.writeHead(200).end();
+        return;
+      }
+      response.writeHead(307, { Location: "/redirect-target" }).end();
+    });
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    try {
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("no_port");
+      await expect(
+        runGitLabReviewCli({
+          argv: ["--model-output", "unused.json"],
+          env: {
+            REVIEWROUTER_API_URL: `http://127.0.0.1:${address.port}`,
+            REVIEWROUTER_ID_TOKEN: "gitlab-id-token",
+            CI_JOB_TOKEN: "gitlab-job-token",
+            CI_MERGE_REQUEST_IID: "5",
+            CI_COMMIT_SHA: headSha,
+          },
+          stdout: { write: () => undefined },
+        }),
+      ).rejects.toThrow();
+      expect(requests).toBe(1);
+      expect(redirectedRequests).toBe(0);
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+  });
+
   it("runs GitLab CI review, writes findings artifact, and publishes safe metadata", async () => {
     const cwd = await mkdtemp(join(tmpdir(), "reviewrouter-gitlab-review-"));
     const artifactPath = join(cwd, "reviewrouter-findings.json");
@@ -63,6 +105,8 @@ describe("reviewrouter-gitlab-review CLI", () => {
         "https://reviewrouter.test/api/gitlab/action/v1/session/exchange"
       ) {
         expect(init?.method).toBe("POST");
+        expect(init?.redirect).toBe("error");
+        expect(init?.signal).toBeInstanceOf(AbortSignal);
         expect(JSON.parse(String(init?.body))).toEqual({
           idToken: "gitlab-id-token",
           jobToken: "ci-job-token",
