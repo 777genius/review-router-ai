@@ -42,6 +42,7 @@ describe("GitLab read-only product OAuth transport", () => {
           if (request.url === "/oauth/token/info") {
             return send({
               resource_owner_id: 42,
+              expires_in: 7200,
               scope: [scenario === "wrong-scope" ? "api" : "read_api"],
               application: { uid: scenario === "wrong-client" ? "other" : "TEST_client" },
             });

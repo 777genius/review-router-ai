@@ -3,6 +3,7 @@ import {
   validateGitLabDiscoveryGrant,
   type GitLabConnectionClaim,
   type GitLabConnectionConfiguration,
+  type GitLabConnectionLease,
 } from "../../domain/gitlab-connection";
 import {
   hasLiveScmConsentAuthority,
@@ -92,6 +93,60 @@ export async function disconnectGitLabConnection(
     expectedRevision,
   });
   await recheckActor(actor, dependencies);
+}
+
+/** The callback receives server-only authority and must not serialize the lease. */
+export async function withGitLabConnection<Value>(
+  dependencies: GitLabConnectionDependencies,
+  work: (
+    lease: GitLabConnectionLease,
+    assertCurrent: () => Promise<void>,
+  ) => Promise<Value>,
+): Promise<Value> {
+  const actor = await readActor(dependencies);
+  const configuration = { ...dependencies.configuration };
+  let selected = await dependencies.store.lease(actor, configuration);
+  if (selected.kind === "refresh") {
+    const claim = selected;
+    try {
+      await recheckActor(actor, dependencies);
+      const grant = await dependencies.oauth.refresh(claim);
+      validateGitLabDiscoveryGrant(grant, configuration, new Date());
+      if (grant.externalUserId !== claim.externalUserId) {
+        throw new Error("gitlab_connection_owner_conflict");
+      }
+      await recheckActor(actor, dependencies);
+      await dependencies.store.commitRefresh(actor, configuration, claim, grant);
+    } catch (error) {
+      await dependencies.store.failRefresh(claim);
+      throw error;
+    }
+    // Never automatically repeat a rotating refresh.
+    selected = await dependencies.store.lease(actor, configuration);
+    if (selected.kind === "refresh") {
+      await dependencies.store.failRefresh(selected);
+      throw new Error("gitlab_connection_reconnect_required");
+    }
+  }
+  const lease = selected;
+  const assertCurrent = async () => {
+    await recheckActor(actor, dependencies);
+    await dependencies.store.assertLease(actor, configuration, lease);
+    await recheckActor(actor, dependencies);
+  };
+  await assertCurrent();
+  let result: Value;
+  try {
+    result = await work(lease, assertCurrent);
+  } catch (error) {
+    if (error instanceof Error && error.message === "gitlab_api_error_401") {
+      await dependencies.store.invalidateLease(lease);
+      throw new Error("gitlab_connection_reconnect_required");
+    }
+    throw error;
+  }
+  await assertCurrent();
+  return result;
 }
 
 async function readActor(

@@ -12,6 +12,7 @@ import type {
   GitLabConsentStart,
   GitLabDiscoveryConsentClaim,
   GitLabDiscoveryGrant,
+  GitLabRefreshClaim,
 } from "../../domain/gitlab-connection";
 import { requestDeadlineAgent } from "../oauth/request-deadline-agent";
 
@@ -25,6 +26,7 @@ const tokenInfoSchema = z.object({
   resource_owner_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   scope: z.tuple([z.literal("read_api")]),
   application: z.object({ uid: z.string() }),
+  expires_in: z.number().int().positive().max(86_400),
 });
 
 /** Read-only transport. The application must consume a durable intent first. */
@@ -115,49 +117,73 @@ export class OpenIdGitLabConnectionOAuth implements GitLabConnectionOAuthPort {
           response_type: "code",
         },
       );
-      const expiresAt = new Date((tokens.expires_at ?? 0) * 1_000);
-      if (
-        !tokens.access_token ||
-        !tokens.refresh_token ||
-        tokens.token_type?.toLowerCase() !== "bearer" ||
-        !Number.isSafeInteger(tokens.expires_at) ||
-        !Number.isFinite(expiresAt.getTime()) ||
-        expiresAt.getTime() <= Date.now()
-      ) {
-        throw new Error("gitlab_connection_provider_invalid");
-      }
-
-      // GitLab token responses may omit scope. Verify effective scope,
-      // application and resource owner through its token-info endpoint.
-      const info = tokenInfoSchema.parse(
-        await this.readJson(this.resourceOrigin + "/oauth/token/info", tokens),
-      );
-      if (info.application.uid !== configuration.clientId) {
-        throw new Error("gitlab_connection_provider_invalid");
-      }
-      const profile = profileSchema.parse(
-        await this.readJson(this.resourceOrigin + "/api/v4/user", tokens),
-      );
-      if (
-        profile.id !== info.resource_owner_id ||
-        expiresAt.getTime() <= Date.now()
-      ) {
-        throw new Error("gitlab_connection_provider_invalid");
-      }
-
-      return {
-        sourceBaseUrl: configuration.sourceBaseUrl,
-        externalUserId: String(profile.id),
-        login: profile.username,
-        accessToken: tokens.access_token,
-        refreshToken: tokens.refresh_token,
-        accessTokenExpiresAt: expiresAt,
-        scope: "read_api",
-      };
+      return await this.observeGrant(tokens);
     } catch {
       // Never return provider response bodies, authorization codes or secrets.
       throw new Error("gitlab_connection_provider_unavailable");
     }
+  }
+
+  async refresh(claim: GitLabRefreshClaim): Promise<GitLabDiscoveryGrant> {
+    try {
+      const tokens = await this.client.refresh(claim.refreshToken, {
+        exchangeBody: { redirect_uri: this.configuration.callbackUrl },
+      });
+      const grant = await this.observeGrant(tokens);
+      if (grant.externalUserId !== claim.externalUserId) {
+        throw new Error("gitlab_connection_provider_invalid");
+      }
+      return grant;
+    } catch {
+      throw new Error("gitlab_connection_provider_unavailable");
+    }
+  }
+
+  private async observeGrant(tokens: TokenSet): Promise<GitLabDiscoveryGrant> {
+    const configuration = this.configuration;
+    const expiry = (tokens.expires_at ?? 0) * 1_000;
+    if (
+      !tokens.access_token ||
+      !tokens.refresh_token ||
+      tokens.access_token.length > 16_384 ||
+      tokens.refresh_token.length > 16_384 ||
+      tokens.token_type?.toLowerCase() !== "bearer" ||
+      !Number.isSafeInteger(expiry) ||
+      expiry <= Date.now()
+    ) {
+      throw new Error("gitlab_connection_provider_invalid");
+    }
+    // GitLab token responses may omit scope. Read effective grant facts from
+    // the token-info endpoint and bound expiry by the earlier provider fact.
+    const infoStartedAt = Date.now();
+    const info = tokenInfoSchema.parse(
+      await this.readJson(this.resourceOrigin + "/oauth/token/info", tokens),
+    );
+    const expiresAt = new Date(
+      Math.min(expiry, infoStartedAt + info.expires_in * 1_000),
+    );
+    if (info.application.uid !== configuration.clientId) {
+      throw new Error("gitlab_connection_provider_invalid");
+    }
+    const profile = profileSchema.parse(
+      await this.readJson(this.resourceOrigin + "/api/v4/user", tokens),
+    );
+    if (
+      profile.id !== info.resource_owner_id ||
+      !Number.isFinite(expiresAt.getTime()) ||
+      expiresAt.getTime() <= Date.now()
+    ) {
+      throw new Error("gitlab_connection_provider_invalid");
+    }
+    return {
+      sourceBaseUrl: configuration.sourceBaseUrl,
+      externalUserId: String(profile.id),
+      login: profile.username,
+      accessToken: tokens.access_token,
+      refreshToken: tokens.refresh_token,
+      accessTokenExpiresAt: expiresAt,
+      scope: "read_api",
+    };
   }
 
   private async readJson(

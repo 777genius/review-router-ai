@@ -1,9 +1,11 @@
 import type {
   GitLabConnectionClaim,
   GitLabConnectionConfiguration,
+  GitLabConnectionLease,
   GitLabConnectionStatus,
   GitLabConsentStart,
   GitLabDiscoveryGrant,
+  GitLabRefreshClaim,
 } from "../../domain/gitlab-connection";
 import type { ScmConsentActor } from "../../domain/scm-consent-actor";
 import type { GitLabConnectionOAuthPort } from "./gitlab-connection-oauth-port";
@@ -43,6 +45,23 @@ export interface GitLabConnectionStorePort {
     readonly configuration: GitLabConnectionConfiguration;
     readonly expectedRevision: number | null;
   }): Promise<void>;
+  lease(
+    actor: ScmConsentActor,
+    configuration: GitLabConnectionConfiguration,
+  ): Promise<GitLabConnectionLease | GitLabRefreshClaim>;
+  commitRefresh(
+    actor: ScmConsentActor,
+    configuration: GitLabConnectionConfiguration,
+    claim: GitLabRefreshClaim,
+    grant: GitLabDiscoveryGrant,
+  ): Promise<void>;
+  failRefresh(claim: GitLabRefreshClaim): Promise<void>;
+  assertLease(
+    actor: ScmConsentActor,
+    configuration: GitLabConnectionConfiguration,
+    lease: GitLabConnectionLease,
+  ): Promise<void>;
+  invalidateLease(lease: GitLabConnectionLease): Promise<void>;
 }
 
 export interface GitLabConnectionDependencies {

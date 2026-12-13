@@ -7,5 +7,6 @@ export {
   beginGitLabConnection,
   completeGitLabConnection,
   disconnectGitLabConnection,
+  withGitLabConnection,
 } from "./application/use-cases/gitlab-connection-consent";
 export { PrismaGitLabConnectionStore } from "./infrastructure/prisma/prisma-gitlab-connection-store";

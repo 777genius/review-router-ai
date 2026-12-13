@@ -2,6 +2,7 @@ import type {
   GitLabConsentStart,
   GitLabDiscoveryConsentClaim,
   GitLabDiscoveryGrant,
+  GitLabRefreshClaim,
 } from "../../domain/gitlab-connection";
 
 export interface GitLabConnectionOAuthPort {
@@ -11,4 +12,5 @@ export interface GitLabConnectionOAuthPort {
     readonly state: string;
     readonly claim: GitLabDiscoveryConsentClaim;
   }): Promise<GitLabDiscoveryGrant>;
+  refresh(claim: GitLabRefreshClaim): Promise<GitLabDiscoveryGrant>;
 }

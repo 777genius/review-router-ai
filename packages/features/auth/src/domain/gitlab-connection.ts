@@ -65,3 +65,22 @@ export function validateGitLabDiscoveryGrant(
     throw new Error("gitlab_connection_provider_invalid");
   }
 }
+
+/** Server-only credential lease. Callers receive only a scoped operation result. */
+export type GitLabConnectionLease = {
+  readonly kind: "ready";
+  readonly authorizationId: string;
+  readonly revision: number;
+  readonly externalUserId: string;
+  readonly accessToken: string;
+  readonly accessTokenExpiresAt: Date;
+};
+
+export type GitLabRefreshClaim = {
+  readonly kind: "refresh";
+  readonly authorizationId: string;
+  readonly revision: number;
+  readonly attemptId: string;
+  readonly externalUserId: string;
+  readonly refreshToken: string;
+};
