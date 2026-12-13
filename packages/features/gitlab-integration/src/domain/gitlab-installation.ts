@@ -154,6 +154,9 @@ export function renderGitLabReviewRouterControlCiConfig(
     "reviewrouter:review:",
     `  image: ${yamlString(runtimeImage)}`,
     "  timeout: 30m",
+    // Serialize jobs for the same MR so concurrent pipelines cannot both
+    // observe a missing note and publish duplicates. Different MRs may run.
+    '  resource_group: "reviewrouter-review-$CI_MERGE_REQUEST_IID"',
     "  rules:",
     "    - if: '$CI_PIPELINE_SOURCE == \"merge_request_event\" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID && $CI_MERGE_REQUEST_IID'",
     "      when: on_success",

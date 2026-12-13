@@ -44,6 +44,9 @@ describe("GitLab installation domain helpers", () => {
       'image: "registry.example.com/reviewrouter/gitlab-runtime:v1"',
     );
     expect(config).toContain("id_tokens:");
+    expect(config).toContain(
+      'resource_group: "reviewrouter-review-$CI_MERGE_REQUEST_IID"',
+    );
     expect(config).toContain("aud: $REVIEWROUTER_ID_TOKEN_AUDIENCE");
     expect(config).toContain("reviewrouter-gitlab-review");
     expect(config).toContain("reviewrouter-findings.json");
