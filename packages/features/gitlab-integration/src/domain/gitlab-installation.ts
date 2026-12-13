@@ -136,6 +136,16 @@ export function renderGitLabReviewRouterSetupInclude(input: {
   if (input.ref) {
     lines.push(`    ref: ${yamlString(normalizeRef(input.ref))}`);
   }
+  // GitLab requires an MR rule in the root configuration; a rule that exists
+  // only inside an included file does not enable merge request pipelines.
+  // This extends the included job without replacing the project's workflow.
+  lines.push(
+    "reviewrouter:review:",
+    "  rules:",
+    '    - if: \'$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID && $CI_MERGE_REQUEST_IID\'',
+    "      when: on_success",
+    "    - when: never",
+  );
   return `${lines.join("\n")}\n`;
 }
 

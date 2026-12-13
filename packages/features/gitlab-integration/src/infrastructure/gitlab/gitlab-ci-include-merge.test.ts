@@ -1,10 +1,40 @@
 import { describe, expect, it } from "vitest";
+import { renderGitLabReviewRouterSetupInclude } from "../../domain/gitlab-installation";
 import { mergeReviewRouterInclude } from "./gitlab-ci-include-merge";
 
 const INCLUDE =
   'include:\n  - project: "reviewrouter/control"\n    file: "/.gitlab/reviewrouter.yml"\n';
 
 describe("mergeReviewRouterInclude", () => {
+  it("adds root MR rules even when the shared include already exists", () => {
+    const desired = renderGitLabReviewRouterSetupInclude({
+      controlProjectPath: "reviewrouter/control",
+    });
+    for (const own of ["job:\n  script: [x]\n", INCLUDE]) {
+      const first = mergeReviewRouterInclude(own, desired);
+      expect(first.changed).toBe(true);
+      expect(first.content).toContain("reviewrouter:review:");
+      expect(first.content).toContain(
+        'CI_PIPELINE_SOURCE == "merge_request_event"',
+      );
+      expect(mergeReviewRouterInclude(first.content, desired).changed).toBe(
+        false,
+      );
+    }
+  });
+
+  it("refuses to overwrite a project's own ReviewRouter job", () => {
+    const desired = renderGitLabReviewRouterSetupInclude({
+      controlProjectPath: "reviewrouter/control",
+    });
+    expect(() =>
+      mergeReviewRouterInclude(
+        'reviewrouter:review:\n  script: echo "mine"\n',
+        desired,
+      ),
+    ).toThrow(/conflicting settings/);
+  });
+
   it("never leaves two top-level include keys, whatever the project wrote", () => {
     for (const existing of [
       "\uFEFFinclude:\n  - local: a.yml\n",
