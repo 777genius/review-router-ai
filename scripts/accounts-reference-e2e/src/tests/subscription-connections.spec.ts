@@ -101,7 +101,10 @@ test("subscription connections use real server actions for all four providers an
     // Exercise actual form keyboard submission, not a synthetic API call.
     await key.press("Enter");
     const row = sourceRow(page, label);
-    await expect(row).toBeVisible();
+    // Enrollment completion and the refreshed inventory are separate async
+    // steps. On a loaded CI runner the account reads can queue behind the
+    // server action; use the same bounded budget as Grok completion below.
+    await expect(row).toBeVisible({ timeout: 30_000 });
     await expect(row).toContainText(profile.label);
     await expect(row).toContainText(profile.plan);
     await expect(row).not.toContainText("Codex");
