@@ -28,6 +28,75 @@ const headers = {
   "Referrer-Policy": "no-referrer",
 };
 
+/** Resolve the selected project name from the current GitLab grant for confirmation. */
+export async function handleGitLabAccountSelectedProjectGet(
+  request: NextRequest,
+): Promise<Response> {
+  try {
+    const params = [...request.nextUrl.searchParams.entries()];
+    if (params.length !== 1 || params[0]?.[0] !== "projectId")
+      return Response.json(
+        { error: { code: "invalid-query" } },
+        { status: 400, headers },
+      );
+    const parsed = z
+      .string()
+      .regex(/^[1-9][0-9]{0,15}$/u)
+      .safeParse(params[0][1]);
+    if (!parsed.success || !Number.isSafeInteger(Number(parsed.data)))
+      return Response.json(
+        { error: { code: "invalid-query" } },
+        { status: 400, headers },
+      );
+    const projectId = parsed.data;
+    const connection = createGitLabAccountConnectionDependencies(request);
+    const project = await withGitLabConnection(
+      connection,
+      async (lease, assertCurrent) => {
+        if (lease.scope !== "api")
+          throw new Error("gitlab_setup_consent_required");
+        const gateway = new GitLabInstallationGateway({
+          token: lease.accessToken,
+          tokenAuthMode: "bearer",
+          assertCurrent,
+        });
+        const selected = await gateway.resolveSelectedAccountProject({
+          projectId,
+          externalUserId: lease.externalUserId,
+        });
+        return { projectId: selected.projectId, fullName: selected.fullName };
+      },
+    );
+    return Response.json(project, { headers });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    const code =
+      message === "gitlab_connection_requires_sign_in"
+        ? "sign-in"
+        : message === "gitlab_connection_reconnect_required"
+          ? "reconnect-required"
+          : message === "gitlab_project_permission_required"
+            ? "permission-required"
+            : message === "gitlab_setup_consent_required"
+              ? "consent-required"
+              : "unavailable";
+    return Response.json(
+      { error: { code } },
+      {
+        status:
+          code === "sign-in"
+            ? 401
+            : code === "permission-required"
+              ? 403
+              : code === "unavailable"
+                ? 503
+                : 409,
+        headers,
+      },
+    );
+  }
+}
+
 export async function handleGitLabAccountInstallPost(
   request: NextRequest,
 ): Promise<Response> {

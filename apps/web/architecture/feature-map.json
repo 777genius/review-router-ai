@@ -6947,6 +6947,13 @@
       "kind": "test",
       "target": "src/features/source-connections/adapters/inbound-http/gitlab-account-install-route.test.ts",
       "testHow": "stem"
+    },
+    "src/features/source-connections/interface/components/setup/gitlab/gitlab-account-setup.test.tsx": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-account-setup.test.tsx",
+      "testHow": "stem"
     }
   }
 }

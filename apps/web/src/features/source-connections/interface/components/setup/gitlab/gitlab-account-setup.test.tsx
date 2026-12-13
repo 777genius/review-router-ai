@@ -1,0 +1,200 @@
+// @vitest-environment jsdom
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { GitLabAccountSetup } from "./gitlab-account-setup";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+const props = {
+  projectId: "42",
+  initialWorkspaceId: "",
+  workspaces: [
+    { id: "w1", name: "One" },
+    { id: "w2", name: "Two" },
+  ],
+};
+function setupFetch(post: Response) {
+  return vi.fn(async (_url: string, init?: RequestInit) =>
+    init?.method === "GET"
+      ? Response.json({ projectId: "42", fullName: "team/project" })
+      : post,
+  );
+}
+async function chooseWorkspace() {
+  await screen.findByText("team/project");
+  fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
+    target: { value: "w2" },
+  });
+}
+describe("selected GitLab project setup", () => {
+  it("requires an explicit workspace and sends only the selected project and workspace", async () => {
+    const fetch = setupFetch(
+      Response.json({
+        installationId: "install",
+        result: { mode: "ci_config_path" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    render(<GitLabAccountSetup {...props} />);
+    expect(
+      screen.getByRole("button", { name: "Set up reviews" }),
+    ).toHaveProperty("disabled", true);
+    await chooseWorkspace();
+    fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
+    expect((await screen.findByRole("status")).textContent).toContain(
+      "The GitLab CI job also needs access to AI model credentials",
+    );
+    expect(fetch).toHaveBeenCalledWith("/api/connections/gitlab/install", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ projectId: "42", workspaceId: "w2" }),
+    });
+  });
+  it("offers a valid GitLab setup merge request without claiming installation is complete", async () => {
+    vi.stubGlobal(
+      "fetch",
+      setupFetch(
+        Response.json({
+          installationId: "install",
+          result: {
+            mode: "setup_merge_request",
+            mergeRequestUrl:
+              "https://gitlab.com/team/project/-/merge_requests/7",
+          },
+        }),
+      ),
+    );
+    render(<GitLabAccountSetup {...props} />);
+    await chooseWorkspace();
+    fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
+    expect(
+      (
+        await screen.findByRole("link", { name: "Open setup merge request" })
+      ).getAttribute("href"),
+    ).toBe("https://gitlab.com/team/project/-/merge_requests/7");
+    expect(screen.getByRole("status").textContent).toContain(
+      "merge the setup merge request",
+    );
+  });
+  it.each([
+    {
+      installationId: "install",
+      result: {
+        mode: "setup_merge_request",
+        mergeRequestUrl: "https://evil.example/-/merge_requests/7",
+      },
+    },
+    {
+      installationId: "install",
+      result: {
+        mode: "setup_merge_request",
+        mergeRequestUrl: "https://gitlab.com/other/project/-/merge_requests/7",
+      },
+    },
+    {
+      installationId: "install",
+      result: {
+        mode: "setup_merge_request",
+        mergeRequestUrl:
+          "https://gitlab.com/team/project/-/merge_requests/7?token=unsafe",
+      },
+    },
+    { installationId: "install", result: { mode: "setup_merge_request" } },
+    { installationId: "install", result: { mode: "unexpected" } },
+    { installationId: null, result: { mode: "ci_config_path" } },
+  ])(
+    "does not claim success for incomplete or untrusted results",
+    async (payload) => {
+      vi.stubGlobal("fetch", setupFetch(Response.json(payload)));
+      render(<GitLabAccountSetup {...props} />);
+      await chooseWorkspace();
+      fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
+      expect((await screen.findByRole("alert")).textContent).toContain(
+        "Check its status before retrying",
+      );
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(
+        screen.queryByRole("link", { name: "Open setup merge request" }),
+      ).toBeNull();
+    },
+  );
+  it("does not show the previous project's result after selection changes", async () => {
+    let resolvePost!: (response: Response) => void;
+    const post = new Promise<Response>((resolve) => {
+      resolvePost = resolve;
+    });
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") return post;
+      const projectId = new URL(
+        url,
+        "https://reviewrouter.example",
+      ).searchParams.get("projectId");
+      return Response.json({
+        projectId,
+        fullName: projectId === "42" ? "team/project" : "team/second",
+      });
+    });
+    vi.stubGlobal("fetch", fetch);
+    const view = render(<GitLabAccountSetup {...props} />);
+    await chooseWorkspace();
+    fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
+    view.rerender(<GitLabAccountSetup {...props} projectId="43" />);
+    expect(await screen.findByText("team/second")).toBeTruthy();
+    await act(async () => {
+      resolvePost(
+        Response.json({
+          installationId: "install",
+          result: { mode: "ci_config_path" },
+        }),
+      );
+    });
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText(/Project CI configuration is ready/)).toBeNull();
+  });
+  it("blocks setup when the selected project cannot be confirmed", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(
+        Response.json({ projectId: "43", fullName: "team/other" }),
+      );
+    vi.stubGlobal("fetch", fetch);
+    render(<GitLabAccountSetup {...props} />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
+      target: { value: "w2" },
+    });
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Could not confirm this GitLab project",
+    );
+    expect(
+      screen.getByRole("button", { name: "Set up reviews" }),
+    ).toHaveProperty("disabled", true);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it("reports skipped setup without displaying untrusted provider details", async () => {
+    vi.stubGlobal(
+      "fetch",
+      setupFetch(
+        Response.json({
+          installationId: null,
+          result: { mode: "skipped", reason: "PRIVATE_PROVIDER_DETAIL" },
+        }),
+      ),
+    );
+    render(<GitLabAccountSetup {...props} />);
+    await chooseWorkspace();
+    fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
+    expect((await screen.findByRole("status")).textContent).toContain(
+      "Setup was not applied",
+    );
+    expect(screen.queryByText(/PRIVATE_PROVIDER_DETAIL/)).toBeNull();
+  });
+});

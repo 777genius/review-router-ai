@@ -3,7 +3,10 @@ export { handleGitHubConnectionCallbackGet } from "./adapters/inbound-http/githu
 export { handleGitHubConnectionDisconnectPost } from "./adapters/inbound-http/github-connection-disconnect-route";
 export { handleGitLabDiscoverPost } from "./adapters/inbound-http/gitlab-discover-route";
 export { handleGitLabInstallPost } from "./adapters/inbound-http/gitlab-install-route";
-export { handleGitLabAccountInstallPost } from "./adapters/inbound-http/gitlab-account-install-route";
+export {
+  handleGitLabAccountInstallPost,
+  handleGitLabAccountSelectedProjectGet,
+} from "./adapters/inbound-http/gitlab-account-install-route";
 export { loadAccountSourceFacts } from "./adapters/server/account-source-facts";
 export { countConnectedGitHubInstallations } from "./adapters/server/connected-installations";
 export { loadOrganizationSecretPolicy } from "./adapters/server/dashboard-organization-secret-policy-github";

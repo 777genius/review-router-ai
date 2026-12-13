@@ -1,16 +1,62 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button, LinkButton } from "@reviewrouter/ui";
 
-type Outcome = {
-  readonly installationId: string | null;
-  readonly result: {
-    readonly mode: string;
-    readonly reason?: string;
-    readonly mergeRequestUrl?: string;
-  };
-};
+type Outcome =
+  | { readonly mode: "skipped" }
+  | { readonly mode: "ci_config_path" | "already_configured" }
+  | { readonly mode: "setup_merge_request"; readonly mergeRequestUrl: string };
+
+function parseOutcome(payload: unknown, fullName: string): Outcome {
+  if (
+    !payload ||
+    typeof payload !== "object" ||
+    !("result" in payload) ||
+    !payload.result ||
+    typeof payload.result !== "object" ||
+    !("mode" in payload.result)
+  )
+    throw new Error("invalid_result");
+  const result = payload.result;
+  if (result.mode === "skipped") {
+    if (!("installationId" in payload) || payload.installationId !== null)
+      throw new Error("invalid_result");
+    return { mode: "skipped" };
+  }
+  if (
+    !("installationId" in payload) ||
+    typeof payload.installationId !== "string" ||
+    !payload.installationId
+  )
+    throw new Error("invalid_result");
+  if (result.mode === "ci_config_path" || result.mode === "already_configured")
+    return { mode: result.mode };
+  if (
+    result.mode !== "setup_merge_request" ||
+    !("mergeRequestUrl" in result) ||
+    typeof result.mergeRequestUrl !== "string"
+  )
+    throw new Error("invalid_result");
+  const url = new URL(result.mergeRequestUrl);
+  if (
+    url.origin !== "https://gitlab.com" ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    !decodeURIComponent(url.pathname).startsWith(
+      `/${fullName}/-/merge_requests/`,
+    ) ||
+    !/^[1-9][0-9]*\/?$/u.test(
+      decodeURIComponent(url.pathname).slice(
+        `/${fullName}/-/merge_requests/`.length,
+      ),
+    )
+  )
+    throw new Error("invalid_result");
+  return { mode: "setup_merge_request", mergeRequestUrl: url.href };
+}
 
 export function GitLabAccountSetup({
   projectId,
@@ -24,13 +70,71 @@ export function GitLabAccountSetup({
   }[];
   readonly initialWorkspaceId: string;
 }): React.ReactElement {
+  const [project, setProject] = useState<
+    | { kind: "loading" }
+    | { kind: "ready"; projectId: string; fullName: string }
+    | { kind: "error" }
+  >({ kind: "loading" });
+  const [projectAttempt, setProjectAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setProject({ kind: "loading" });
+    void (async () => {
+      try {
+        const params = new URLSearchParams({ projectId });
+        const response = await fetch(
+          `/api/connections/gitlab/install?${params}`,
+          {
+            method: "GET",
+            credentials: "same-origin",
+            cache: "no-store",
+            signal: controller.signal,
+          },
+        );
+        if (!response.ok) throw new Error("project_unavailable");
+        const value: unknown = await response.json();
+        if (
+          !value ||
+          typeof value !== "object" ||
+          !("projectId" in value) ||
+          value.projectId !== projectId ||
+          !("fullName" in value) ||
+          typeof value.fullName !== "string" ||
+          value.fullName.length < 3 ||
+          value.fullName.length > 1024 ||
+          /[\u0000-\u001f\u007f]/u.test(value.fullName)
+        )
+          throw new Error("project_unavailable");
+        if (!controller.signal.aborted)
+          setProject({ kind: "ready", projectId, fullName: value.fullName });
+      } catch {
+        if (!controller.signal.aborted) setProject({ kind: "error" });
+      }
+    })();
+    return () => controller.abort();
+  }, [projectId, projectAttempt]);
   const [workspaceId, setWorkspaceId] = useState(initialWorkspaceId);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [error, setError] = useState<{
+    projectId: string;
+    message: string;
+  } | null>(null);
+  const [outcome, setOutcome] = useState<{
+    projectId: string;
+    value: Outcome;
+  } | null>(null);
+  const currentError = error?.projectId === projectId ? error.message : null;
+  const currentOutcome =
+    outcome?.projectId === projectId ? outcome.value : null;
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (pending || !workspaceId) return;
+    if (
+      pending ||
+      !workspaceId ||
+      project.kind !== "ready" ||
+      project.projectId !== projectId
+    )
+      return;
     setPending(true);
     setError(null);
     setOutcome(null);
@@ -70,38 +174,23 @@ export function GitLabAccountSetup({
             "Reconnect GitLab and try again.",
           gitlab_connection_requires_sign_in: "Sign in again and retry.",
         };
-        setError(
-          messages[code] ??
+        setError({
+          projectId,
+          message:
+            (Object.hasOwn(messages, code) ? messages[code] : undefined) ??
             "Could not set up this project. Check your workspace and GitLab permissions.",
-        );
+        });
         return;
       }
-      if (
-        !payload ||
-        typeof payload !== "object" ||
-        !("result" in payload) ||
-        !payload.result ||
-        typeof payload.result !== "object" ||
-        !("mode" in payload.result) ||
-        typeof payload.result.mode !== "string"
-      )
-        throw new Error("invalid_result");
-      setOutcome(payload as Outcome);
+      setOutcome({ projectId, value: parseOutcome(payload, project.fullName) });
     } catch {
-      setError(
-        "Could not set up this project. Check its status before retrying.",
-      );
+      setError({
+        projectId,
+        message:
+          "Could not set up this project. Check its status before retrying.",
+      });
     } finally {
       setPending(false);
-    }
-  }
-  let mergeRequestUrl: string | null = null;
-  if (outcome?.result.mergeRequestUrl) {
-    try {
-      const url = new URL(outcome.result.mergeRequestUrl);
-      if (url.origin === "https://gitlab.com") mergeRequestUrl = url.href;
-    } catch {
-      /* ignore unsafe links */
     }
   }
   return (
@@ -118,15 +207,42 @@ export function GitLabAccountSetup({
           this project.
         </p>
       </div>
+      {project.kind === "loading" ? (
+        <p role="status">Checking the selected GitLab project…</p>
+      ) : null}
+      {project.kind === "ready" && project.projectId === projectId ? (
+        <p className="text-sm text-slate-300 [overflow-wrap:anywhere]">
+          GitLab project:{" "}
+          <strong className="text-cyan-50">{project.fullName}</strong>
+        </p>
+      ) : null}
+      {project.kind === "error" ? (
+        <div className="space-y-2">
+          <p role="alert" className="text-sm text-amber-100">
+            Could not confirm this GitLab project. Check your connection and
+            project permissions.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setProjectAttempt((value) => value + 1)}
+          >
+            Retry project check
+          </Button>
+        </div>
+      ) : null}
       <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-sm text-slate-300">
+        <label className="grid w-full min-w-0 gap-1 text-sm text-slate-300 sm:w-auto sm:flex-1">
           Workspace
           <select
             required
             value={workspaceId}
+            title={
+              workspaces.find((workspace) => workspace.id === workspaceId)?.name
+            }
             onChange={(event) => setWorkspaceId(event.target.value)}
             disabled={pending}
-            className="min-h-10 rounded-xl border border-cyan-200/15 bg-slate-950 px-3 text-cyan-50"
+            className="min-h-10 w-full max-w-full rounded-xl border border-cyan-200/15 bg-slate-950 px-3 text-cyan-50"
           >
             <option value="">Choose workspace</option>
             {workspaces.map((workspace) => (
@@ -136,32 +252,49 @@ export function GitLabAccountSetup({
             ))}
           </select>
         </label>
-        <Button type="submit" disabled={pending || !workspaceId}>
+        <Button
+          type="submit"
+          disabled={
+            pending ||
+            !workspaceId ||
+            project.kind !== "ready" ||
+            project.projectId !== projectId
+          }
+        >
           {pending ? "Setting up…" : "Set up reviews"}
         </Button>
       </form>
-      {error ? (
+      {currentError ? (
         <p role="alert" className="text-sm text-amber-100">
-          {error}
+          {currentError}
         </p>
       ) : null}
-      {outcome?.result.mode === "skipped" ? (
+      {currentOutcome?.mode === "skipped" ? (
         <p role="status">
-          Setup was not applied:{" "}
-          {outcome.result.reason ?? "the project could not be configured"}.
+          Setup was not applied. Check the project configuration before
+          retrying.
         </p>
       ) : null}
-      {outcome && outcome.result.mode !== "skipped" ? (
+      {currentOutcome?.mode === "ci_config_path" ||
+      currentOutcome?.mode === "already_configured" ? (
         <p role="status">
-          {mergeRequestUrl
-            ? "Open and merge the setup merge request to enable the pipeline."
-            : "Project configuration was applied. Open a merge request to run a review."}
+          Project CI configuration is ready. The GitLab CI job also needs access
+          to AI model credentials before running a review.
         </p>
       ) : null}
-      {mergeRequestUrl ? (
-        <LinkButton href={mergeRequestUrl}>Open setup merge request</LinkButton>
+      {currentOutcome?.mode === "setup_merge_request" ? (
+        <>
+          <p role="status">
+            Open and merge the setup merge request to enable the pipeline.
+          </p>
+          <LinkButton href={currentOutcome.mergeRequestUrl}>
+            Open setup merge request
+          </LinkButton>
+        </>
       ) : null}
-      <LinkButton href="/setup/gitlab">Use advanced manual setup</LinkButton>
+      <LinkButton href="/setup/gitlab" variant="outline">
+        Use advanced manual setup
+      </LinkButton>
     </section>
   );
 }

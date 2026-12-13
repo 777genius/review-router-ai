@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   connection: vi.fn(),
   install: vi.fn(),
   deps: vi.fn(),
+  selected: vi.fn(),
 }));
 vi.mock("../../../workspace-access/server", () => ({
   assertDashboardWorkspaceAdminMutationAllowed: mocks.admin,
@@ -18,7 +19,9 @@ vi.mock("@reviewrouter/features-auth/gitlab-connection", () => ({
   withGitLabConnection: mocks.connection,
 }));
 vi.mock("@reviewrouter/features-gitlab-integration", () => ({
-  GitLabInstallationGateway: class {},
+  GitLabInstallationGateway: class {
+    resolveSelectedAccountProject = mocks.selected;
+  },
   GitLabProjectServiceAccounts: class {},
 }));
 vi.mock("../../../../platform/database/prisma", () => ({
@@ -36,7 +39,10 @@ vi.mock("../server/gitlab-installation-inventory", () => ({
 vi.mock("../server/gitlab-project-publisher-journal", () => ({
   PrismaGitLabPublisherJournal: class {},
 }));
-import { handleGitLabAccountInstallPost } from "./gitlab-account-install-route";
+import {
+  handleGitLabAccountInstallPost,
+  handleGitLabAccountSelectedProjectGet,
+} from "./gitlab-account-install-route";
 const request = (body: object, origin = "https://rr.example") =>
   new NextRequest("https://rr.example/api/connections/gitlab/install", {
     method: "POST",
@@ -46,8 +52,21 @@ const request = (body: object, origin = "https://rr.example") =>
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.admin.mockResolvedValue({ userId: "owner" });
+  mocks.selected.mockResolvedValue({
+    projectId: "42",
+    fullName: "team/project",
+    privateField: "PRIVATE_PROVIDER_DETAIL",
+  });
   mocks.connection.mockImplementation(async (_deps, callback) =>
-    callback({ userId: "owner", accessToken: "secret" }, async () => {}),
+    callback(
+      {
+        userId: "owner",
+        accessToken: "secret",
+        scope: "api",
+        externalUserId: "7",
+      },
+      async () => {},
+    ),
   );
   mocks.install.mockResolvedValue({
     installationId: "id",
@@ -55,6 +74,49 @@ beforeEach(() => {
   });
 });
 describe("GitLab installation HTTP boundary", () => {
+  it("resolves only the explicit selected project under the connected account", async () => {
+    for (const query of [
+      "projectId=42&projectId=43",
+      "projectId=42&token=other",
+      "projectId=nope",
+      "projectId=9999999999999999",
+    ]) {
+      const response = await handleGitLabAccountSelectedProjectGet(
+        new NextRequest(
+          `https://rr.example/api/connections/gitlab/install?${query}`,
+        ),
+      );
+      expect(response.status).toBe(400);
+    }
+    expect(mocks.connection).not.toHaveBeenCalled();
+    const response = await handleGitLabAccountSelectedProjectGet(
+      new NextRequest(
+        "https://rr.example/api/connections/gitlab/install?projectId=42",
+      ),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({
+      projectId: "42",
+      fullName: "team/project",
+    });
+    expect(mocks.selected).toHaveBeenCalledWith({
+      projectId: "42",
+      externalUserId: "7",
+    });
+  });
+  it("does not expose provider errors while resolving the selected project", async () => {
+    mocks.selected.mockRejectedValueOnce(new Error("PRIVATE_TOKEN"));
+    const response = await handleGitLabAccountSelectedProjectGet(
+      new NextRequest(
+        "https://rr.example/api/connections/gitlab/install?projectId=42",
+      ),
+    );
+    expect(response.status).toBe(503);
+    expect(JSON.stringify(await response.json())).not.toContain(
+      "PRIVATE_TOKEN",
+    );
+  });
   it("requires same-origin intent with only a project and workspace", async () => {
     for (const invalid of [
       request({ workspaceId: "w", projectId: "42" }, "https://evil.example"),
