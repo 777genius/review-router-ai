@@ -524,6 +524,7 @@ describe("canonical exclusive release migration caller", () => {
     ).toEqual([
       "pg_catalog.to_regprocedure('public.rr_installation_inventory_advance(text,text,bigint)')",
       "pg_catalog.to_regprocedure('public.rr_removed_installation_unselect_repositories(text)')",
+      "pg_catalog.to_regprocedure('public.rr_gitlab_inventory_apply(text,text,text,timestamp without time zone,jsonb,jsonb)')",
       "pg_catalog.to_regprocedure('public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)')",
     ]);
     expect(boundary).toContain("helper.proowner = current_user::regrole");
