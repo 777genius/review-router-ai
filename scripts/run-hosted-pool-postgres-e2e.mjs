@@ -780,6 +780,12 @@ async function applyProductionRuntimeAcl(connectionString, databaseName) {
           text,text,text,bigint,text,text,text,text,text,
           timestamp without time zone,boolean,timestamp without time zone,jsonb)
           OWNER TO reviewrouter_release_schema_owner;
+        -- Migration 175 was replayed as the disposable database administrator.
+        -- Reproduce the canonical owner topology without loosening the production ACL.
+        ALTER TABLE public."RepositoryConnection" OWNER TO reviewrouter_release_schema_owner;
+        ALTER TABLE public."GitLabInstallation" OWNER TO reviewrouter_release_schema_owner;
+        ALTER FUNCTION public.rr_gitlab_inventory_apply(text,text,text,timestamp without time zone,jsonb,jsonb)
+          OWNER TO reviewrouter_release_schema_owner;
         IF temporary_create THEN
           REVOKE CREATE ON SCHEMA public FROM reviewrouter_release_schema_owner;
         END IF;
