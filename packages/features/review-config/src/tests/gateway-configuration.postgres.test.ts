@@ -106,8 +106,8 @@ describe.skipIf(!enabled)(
           .sort();
         // Replay every current migration, including Identity lifecycle,
         // webhook recovery, native retry, and runtime authority migrations.
-        expect(names).toHaveLength(187);
-        expect(names.slice(-48)).toEqual([
+        expect(names).toHaveLength(188);
+        expect(names.slice(-49)).toEqual([
           "000138_pr_description",
           "000139_review_context_tools",
           "000140_personal_oauth_method",
