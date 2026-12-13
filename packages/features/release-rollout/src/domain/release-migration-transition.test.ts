@@ -125,7 +125,8 @@ describe("canonical release migration transition", () => {
         name !== "000172_central_identity_lifecycle_inbox" &&
         name !== "000173_review_scheduling_pause" &&
         name !== "000174_central_owner_adoption" &&
-        name !== "000175_gitlab_inventory_apply",
+        name !== "000175_gitlab_inventory_apply" &&
+        name !== "000176_gitlab_account_connection",
     );
     const checkout161 = names.map((migrationName) => ({
       migrationName,
@@ -489,6 +490,7 @@ describe("canonical release migration transition", () => {
           row.migrationName !== "000173_review_scheduling_pause" &&
           row.migrationName !== "000174_central_owner_adoption" &&
           row.migrationName !== "000175_gitlab_inventory_apply" &&
+          row.migrationName !== "000176_gitlab_account_connection" &&
           row.migrationName !== "000156_verified_thread_reply",
       ),
     );
