@@ -38,6 +38,13 @@ export type GitLabPublisherResumeIdentity = Readonly<{
   authorizationId: string;
   authorizationRevision: number;
 }>;
+export type GitLabPublisherRotationIdentity = GitLabPublisherResumeIdentity &
+  Readonly<{
+    attemptId: string;
+    accountId: string;
+    tokenId: string;
+    installationId: string;
+  }>;
 export interface GitLabPublisherResumeJournal {
   findReusable(
     input: GitLabPublisherResumeIdentity,
@@ -213,6 +220,125 @@ export class PrismaGitLabPublisherJournal
         phase: { notIn: ["completed", "suspended", "repair_required"] },
       },
       data: { phase: "repair_required" },
+    });
+  }
+
+  /** Claim one replacement before any provider mutation; interrupted claims are never replayed. */
+  async beginRotation(input: GitLabPublisherRotationIdentity): Promise<string> {
+    const rotationAttemptId = randomUUID();
+    await this.prisma.$transaction(async (tx) => {
+      await lockCurrentAuthorization(tx, input);
+      await assertSelectedInventory(tx, input, input.installationId);
+      const changed = await tx.gitLabProjectProvisioning.updateMany({
+        where: {
+          id: input.attemptId,
+          projectId: input.projectId,
+          workspaceId: input.workspaceId,
+          userId: input.userId,
+          authorizationId: input.authorizationId,
+          authorizationRevision: input.authorizationRevision,
+          phase: "completed",
+          accountId: input.accountId,
+          tokenId: input.tokenId,
+          rotationAttemptId: null,
+          replacementTokenId: null,
+        },
+        data: { phase: "rotation_create_pending", rotationAttemptId },
+      });
+      if (changed.count !== 1) throw new Error("gitlab_project_setup_changed");
+    });
+    return rotationAttemptId;
+  }
+
+  /** Records only the replacement ID; token bytes remain in the caller's memory. */
+  async recordRotationToken(
+    input: GitLabPublisherRotationIdentity & {
+      rotationAttemptId: string;
+      replacementTokenId: string;
+    },
+  ): Promise<void> {
+    if (
+      !/^[1-9][0-9]{0,15}$/u.test(input.replacementTokenId) ||
+      !Number.isSafeInteger(Number(input.replacementTokenId)) ||
+      input.replacementTokenId === input.tokenId
+    )
+      throw new Error("gitlab_project_setup_transition_invalid");
+    await this.advanceRotation(
+      input,
+      "rotation_create_pending",
+      "rotation_file_pending",
+      {
+        replacementTokenId: input.replacementTokenId,
+      },
+    );
+  }
+
+  async recordRotationFile(
+    input: GitLabPublisherRotationIdentity & {
+      rotationAttemptId: string;
+      replacementTokenId: string;
+    },
+  ): Promise<void> {
+    await this.advanceRotation(
+      input,
+      "rotation_file_pending",
+      "rotation_retire_pending",
+    );
+  }
+
+  /** Called only after the old exact token is confirmed retired. */
+  async completeRotation(
+    input: GitLabPublisherRotationIdentity & {
+      rotationAttemptId: string;
+      replacementTokenId: string;
+    },
+  ): Promise<void> {
+    await this.advanceRotation(input, "rotation_retire_pending", "completed", {
+      tokenId: input.replacementTokenId,
+      rotationAttemptId: null,
+      replacementTokenId: null,
+    });
+  }
+
+  private async advanceRotation(
+    input: GitLabPublisherRotationIdentity & {
+      rotationAttemptId: string;
+      replacementTokenId: string;
+    },
+    from:
+      | "rotation_create_pending"
+      | "rotation_file_pending"
+      | "rotation_retire_pending",
+    to: "rotation_file_pending" | "rotation_retire_pending" | "completed",
+    data: {
+      tokenId?: string;
+      rotationAttemptId?: null;
+      replacementTokenId?: string | null;
+    } = {},
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await lockCurrentAuthorization(tx, input);
+      await assertSelectedInventory(tx, input, input.installationId);
+      const changed = await tx.gitLabProjectProvisioning.updateMany({
+        where: {
+          id: input.attemptId,
+          projectId: input.projectId,
+          workspaceId: input.workspaceId,
+          userId: input.userId,
+          authorizationId: input.authorizationId,
+          authorizationRevision: input.authorizationRevision,
+          phase: from,
+          accountId: input.accountId,
+          tokenId: input.tokenId,
+          rotationAttemptId: input.rotationAttemptId,
+          replacementTokenId:
+            from === "rotation_create_pending"
+              ? null
+              : input.replacementTokenId,
+        },
+        data: { phase: to, ...data },
+      });
+      if (changed.count !== 1) throw new Error("gitlab_project_setup_changed");
     });
   }
 }

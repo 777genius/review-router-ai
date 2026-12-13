@@ -156,6 +156,7 @@ describe.skipIf(!enabled)(
           "000175_gitlab_inventory_apply",
           "000176_gitlab_account_connection",
           "000177_gitlab_setup_consent",
+          "000178_gitlab_publisher_rotation",
         ]);
         let legacyBefore: unknown;
         let legacyBefore146: unknown;

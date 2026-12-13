@@ -176,6 +176,15 @@ describe.skipIf(!adminUrl)(
           "utf8",
         ),
       );
+      await database.sql.query(
+        await readFile(
+          new URL(
+            "../../../../platform/db/prisma/migrations/000178_gitlab_publisher_rotation/migration.sql",
+            import.meta.url,
+          ),
+          "utf8",
+        ),
+      );
     });
     beforeEach(async () => {
       await database.reset();
@@ -333,12 +342,38 @@ describe.skipIf(!adminUrl)(
           accountId: "58",
         },
       });
+      const rotationId = randomUUID();
+      await database.prisma.gitLabProjectProvisioning.create({
+        data: {
+          id: rotationId,
+          username: `reviewrouter_${rotationId.replaceAll("-", "")}`,
+          userId: actor.userId,
+          workspaceId: workspace.id,
+          authorizationId: active.id,
+          authorizationRevision: active.revision,
+          projectId: "125",
+          phase: "rotation_file_pending",
+          accountId: "59",
+          tokenId: "82",
+          rotationAttemptId: randomUUID(),
+          replacementTokenId: "83",
+        },
+      });
       await disconnectGitLabConnection(active.revision, dependencies);
       expect(
         await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
           where: { id: inFlightId },
         }),
       ).toMatchObject({ phase: "repair_required" });
+      expect(
+        await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
+          where: { id: rotationId },
+        }),
+      ).toMatchObject({
+        phase: "repair_required",
+        tokenId: "82",
+        replacementTokenId: "83",
+      });
       expect(await row()).toMatchObject({
         status: "revoked",
         encryptedAccessToken: null,

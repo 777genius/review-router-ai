@@ -36,6 +36,7 @@ describe.skipIf(!adminUrl)(
       for (const name of [
         "000176_gitlab_account_connection",
         "000177_gitlab_setup_consent",
+        "000178_gitlab_publisher_rotation",
       ]) {
         await database.sql.query(
           await readFile(
@@ -194,6 +195,88 @@ describe.skipIf(!adminUrl)(
       });
     });
 
+    it("fences concurrent replacements and commits only the exact completed replacement", async () => {
+      const identity = await suspendedFixture();
+      const receipt = await journal.findReusable(identity);
+      if (!receipt) throw new Error("receipt_missing");
+      await journal.resume({ ...identity, receipt });
+      const rotation = { ...identity, ...receipt };
+      const claims = await Promise.allSettled([
+        journal.beginRotation(rotation),
+        journal.beginRotation(rotation),
+      ]);
+      expect(
+        claims.filter((claim) => claim.status === "fulfilled"),
+      ).toHaveLength(1);
+      expect(
+        claims.filter((claim) => claim.status === "rejected"),
+      ).toHaveLength(1);
+      const claim = claims.find((value) => value.status === "fulfilled");
+      if (!claim || claim.status !== "fulfilled")
+        throw new Error("rotation_missing");
+      const next = {
+        ...rotation,
+        rotationAttemptId: claim.value,
+        replacementTokenId: "82",
+      };
+      await expect(journal.completeRotation(next)).rejects.toThrow(
+        "gitlab_project_setup_changed",
+      );
+      await journal.recordRotationToken(next);
+      await expect(
+        journal.recordRotationFile({ ...next, replacementTokenId: "83" }),
+      ).rejects.toThrow("gitlab_project_setup_changed");
+      await journal.recordRotationFile(next);
+      await journal.completeRotation(next);
+      const row =
+        await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
+          where: { id: receipt.attemptId },
+        });
+      expect(row).toMatchObject({
+        phase: "completed",
+        tokenId: "82",
+        rotationAttemptId: null,
+        replacementTokenId: null,
+      });
+      await expect(journal.completeRotation(next)).rejects.toThrow(
+        "gitlab_project_setup_changed",
+      );
+    });
+
+    it("cannot advance a replacement after the grant is revoked", async () => {
+      const identity = await suspendedFixture();
+      const receipt = await journal.findReusable(identity);
+      if (!receipt) throw new Error("receipt_missing");
+      await journal.resume({ ...identity, receipt });
+      const rotation = { ...identity, ...receipt };
+      const rotationAttemptId = await journal.beginRotation(rotation);
+      await database.prisma.gitLabUserAuthorization.update({
+        where: { id: identity.authorizationId },
+        data: {
+          status: "revoked",
+          encryptedAccessToken: null,
+          encryptedRefreshToken: null,
+          revision: { increment: 1 },
+        },
+      });
+      await expect(
+        journal.recordRotationToken({
+          ...rotation,
+          rotationAttemptId,
+          replacementTokenId: "82",
+        }),
+      ).rejects.toThrow("gitlab_connection_changed");
+      const row =
+        await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
+          where: { id: receipt.attemptId },
+        });
+      expect(row).toMatchObject({
+        phase: "rotation_create_pending",
+        tokenId: "81",
+        replacementTokenId: null,
+      });
+    });
+
     it("does not resume after authorization is revoked or if inventory is deselected", async () => {
       const identity = await suspendedFixture();
       const receipt = await journal.findReusable(identity);
@@ -257,7 +340,10 @@ describe.skipIf(!adminUrl)(
       await expect(
         database.prisma.$transaction(async (tx) => {
           await tx.repositoryConnection.updateMany({
-            where: { provider: "gitlab", externalRepositoryId: identity.projectId },
+            where: {
+              provider: "gitlab",
+              externalRepositoryId: identity.projectId,
+            },
             data: { setupStatus: "configured" },
           });
           await journal.completeInstallation(
@@ -268,7 +354,10 @@ describe.skipIf(!adminUrl)(
       ).rejects.toThrow("gitlab_connection_changed");
       expect(
         await database.prisma.repositoryConnection.findFirstOrThrow({
-          where: { provider: "gitlab", externalRepositoryId: identity.projectId },
+          where: {
+            provider: "gitlab",
+            externalRepositoryId: identity.projectId,
+          },
         }),
       ).toMatchObject({ setupStatus: "not_configured" });
     });

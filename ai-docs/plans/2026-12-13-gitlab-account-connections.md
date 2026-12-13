@@ -439,6 +439,13 @@ qualification. The runtime image's `v1` manifest is anonymously pullable,
 but that does not establish that it contains this PR. Both the control-file
 configuration and the image revision must be validated during rollout.
 
+The published default runtime tag was checked in disposable GitLab job
+[18931221946](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18931221946):
+its bundled CLI contains neither the encrypted-credential variable nor the
+secure-file reader. The current draft installer therefore cannot be rolled
+out with that image; an image containing the qualified PR revision and its
+release gates is required before enabling the integration.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
