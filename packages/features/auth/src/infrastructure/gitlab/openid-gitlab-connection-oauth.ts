@@ -1,0 +1,163 @@
+import { Issuer, custom, generators, type BaseClient } from "openid-client";
+import { z } from "zod";
+import type { GitLabConnectionOAuthPort } from "../../application/ports/gitlab-connection-oauth-port";
+import type {
+  GitLabConnectionConfiguration,
+  GitLabConsentStart,
+  GitLabDiscoveryConsentClaim,
+  GitLabDiscoveryGrant,
+} from "../../domain/gitlab-connection";
+import { requestDeadlineAgent } from "../oauth/request-deadline-agent";
+
+const timeoutMs = 5_000;
+const providerOrigin = "https://gitlab.com";
+const profileSchema = z.object({
+  id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  username: z.string().min(1).max(255),
+});
+const tokenInfoSchema = z.object({
+  resource_owner_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  scope: z.tuple([z.literal("read_api")]),
+  application: z.object({ uid: z.string() }),
+});
+
+/** Read-only transport. The application must consume a durable intent first. */
+export class OpenIdGitLabConnectionOAuth implements GitLabConnectionOAuthPort {
+  private readonly client: BaseClient;
+  private readonly configuration: GitLabConnectionConfiguration;
+
+  constructor(
+    configuration: GitLabConnectionConfiguration,
+    clientSecret: string,
+    // The fixture supplies a real loopback OAuth peer, not production inputs.
+    issuer = new Issuer({
+      issuer: providerOrigin,
+      authorization_endpoint: providerOrigin + "/oauth/authorize",
+      token_endpoint: providerOrigin + "/oauth/token",
+    }),
+    private readonly resourceOrigin = providerOrigin,
+  ) {
+    if (
+      configuration.sourceBaseUrl !== providerOrigin ||
+      !configuration.clientId.trim() ||
+      !clientSecret.trim()
+    ) {
+      throw new Error("gitlab_connection_unavailable");
+    }
+    this.configuration = Object.freeze({ ...configuration });
+    this.client = new issuer.Client({
+      client_id: configuration.clientId,
+      client_secret: clientSecret,
+      redirect_uris: [configuration.callbackUrl],
+      response_types: ["code"],
+      token_endpoint_auth_method: "client_secret_post",
+    });
+    this.client[custom.http_options] = (url) => ({
+      timeout: timeoutMs,
+      agent: requestDeadlineAgent(url, timeoutMs),
+    });
+  }
+
+  begin(): GitLabConsentStart {
+    const state = generators.state();
+    const verifier = generators.codeVerifier();
+    return {
+      state,
+      verifier,
+      authorizationUrl: this.client.authorizationUrl({
+        state,
+        scope: "read_api",
+        code_challenge: generators.codeChallenge(verifier),
+        code_challenge_method: "S256",
+        redirect_uri: this.configuration.callbackUrl,
+      }),
+    };
+  }
+
+  async exchange(input: {
+    readonly code: string;
+    readonly state: string;
+    readonly claim: GitLabDiscoveryConsentClaim;
+  }): Promise<GitLabDiscoveryGrant> {
+    const configuration = this.configuration;
+    if (
+      input.claim.state !== input.state ||
+      input.claim.configuration.sourceBaseUrl !== configuration.sourceBaseUrl ||
+      input.claim.configuration.clientId !== configuration.clientId ||
+      input.claim.configuration.callbackUrl !== configuration.callbackUrl
+    ) {
+      throw new Error("gitlab_connection_intent_unavailable");
+    }
+    try {
+      const tokens = await this.client.oauthCallback(
+        configuration.callbackUrl,
+        { state: input.state, code: input.code },
+        {
+          state: input.claim.state,
+          code_verifier: input.claim.verifier,
+          response_type: "code",
+        },
+      );
+      const expiresAt = new Date((tokens.expires_at ?? 0) * 1_000);
+      if (
+        !tokens.access_token ||
+        !tokens.refresh_token ||
+        tokens.token_type?.toLowerCase() !== "bearer" ||
+        !Number.isSafeInteger(tokens.expires_at) ||
+        !Number.isFinite(expiresAt.getTime()) ||
+        expiresAt.getTime() <= Date.now()
+      ) {
+        throw new Error("gitlab_connection_provider_invalid");
+      }
+
+      // GitLab token responses may omit scope. Verify effective scope,
+      // application and resource owner through its token-info endpoint.
+      const info = tokenInfoSchema.parse(
+        await this.readJson(this.resourceOrigin + "/oauth/token/info", tokens),
+      );
+      if (info.application.uid !== configuration.clientId) {
+        throw new Error("gitlab_connection_provider_invalid");
+      }
+      const profile = profileSchema.parse(
+        await this.readJson(this.resourceOrigin + "/api/v4/user", tokens),
+      );
+      if (
+        profile.id !== info.resource_owner_id ||
+        expiresAt.getTime() <= Date.now()
+      ) {
+        throw new Error("gitlab_connection_provider_invalid");
+      }
+
+      return {
+        sourceBaseUrl: configuration.sourceBaseUrl,
+        externalUserId: String(profile.id),
+        login: profile.username,
+        accessToken: tokens.access_token,
+        refreshToken: tokens.refresh_token,
+        accessTokenExpiresAt: expiresAt,
+        scope: "read_api",
+      };
+    } catch {
+      // Never return provider response bodies, authorization codes or secrets.
+      throw new Error("gitlab_connection_provider_unavailable");
+    }
+  }
+
+  private async readJson(
+    url: string,
+    tokens: Parameters<BaseClient["requestResource"]>[1],
+  ): Promise<unknown> {
+    const response = await this.client.requestResource(url, tokens, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+    });
+    if (
+      response.statusCode !== 200 ||
+      !response.body ||
+      response.body.length > 65_536
+    ) {
+      throw new Error("gitlab_connection_provider_invalid");
+    }
+    return JSON.parse(response.body.toString("utf8")) as unknown;
+  }
+}
