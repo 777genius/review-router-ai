@@ -1,4 +1,10 @@
-import { Issuer, custom, generators, type BaseClient } from "openid-client";
+import {
+  Issuer,
+  custom,
+  generators,
+  type BaseClient,
+  type TokenSet,
+} from "openid-client";
 import { z } from "zod";
 import type { GitLabConnectionOAuthPort } from "../../application/ports/gitlab-connection-oauth-port";
 import type {
@@ -37,10 +43,21 @@ export class OpenIdGitLabConnectionOAuth implements GitLabConnectionOAuthPort {
     }),
     private readonly resourceOrigin = providerOrigin,
   ) {
+    const callback = new URL(configuration.callbackUrl);
+    const loopback =
+      callback.protocol === "http:" &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(callback.hostname);
     if (
       configuration.sourceBaseUrl !== providerOrigin ||
       !configuration.clientId.trim() ||
-      !clientSecret.trim()
+      configuration.clientId !== configuration.clientId.trim() ||
+      !clientSecret.trim() ||
+      callback.username ||
+      callback.password ||
+      callback.search ||
+      callback.hash ||
+      callback.pathname !== "/api/connections/gitlab/callback" ||
+      (callback.protocol !== "https:" && !loopback)
     ) {
       throw new Error("gitlab_connection_unavailable");
     }
@@ -145,7 +162,7 @@ export class OpenIdGitLabConnectionOAuth implements GitLabConnectionOAuthPort {
 
   private async readJson(
     url: string,
-    tokens: Parameters<BaseClient["requestResource"]>[1],
+    tokens: TokenSet,
   ): Promise<unknown> {
     const response = await this.client.requestResource(url, tokens, {
       method: "GET",

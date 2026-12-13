@@ -2,6 +2,15 @@ import type {
   ScmRepositoryCatalogEntry,
   ScmRepositoryCatalogPage,
 } from "@reviewrouter/shared";
+import { z } from "zod";
+
+const projectSchema = z.object({
+  id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  path_with_namespace: z.string().min(3).max(1024),
+  archived: z.boolean(),
+  visibility: z.enum(["public", "internal", "private"]),
+  default_branch: z.string().max(1024).nullable(),
+});
 
 export function mapGitLabAccountProjects(input: {
   readonly payload: unknown;
@@ -10,27 +19,14 @@ export function mapGitLabAccountProjects(input: {
   readonly page: number;
   readonly perPage: number;
 }): ScmRepositoryCatalogPage {
-  if (!Array.isArray(input.payload) || input.payload.length > input.perPage) {
+  const parsed = z.array(projectSchema).max(input.perPage).safeParse(input.payload);
+  if (!parsed.success) {
     throw new Error("gitlab_account_projects_response_invalid");
   }
   const repositories: ScmRepositoryCatalogEntry[] = [];
   const seen = new Set<number>();
-  for (const value of input.payload) {
-    if (
-      !value ||
-      typeof value !== "object" ||
-      typeof value.id !== "number" ||
-      !Number.isSafeInteger(value.id) ||
-      value.id < 1 ||
-      typeof value.path_with_namespace !== "string" ||
-      typeof value.archived !== "boolean" ||
-      !["public", "internal", "private"].includes(value.visibility) ||
-      (value.default_branch !== null &&
-        typeof value.default_branch !== "string")
-    ) {
-      throw new Error("gitlab_account_projects_response_invalid");
-    }
-    const fullName: string = value.path_with_namespace;
+  for (const value of parsed.data) {
+    const fullName = value.path_with_namespace;
     const segments = fullName.split("/");
     if (
       segments.length < 2 ||
@@ -50,7 +46,7 @@ export function mapGitLabAccountProjects(input: {
       externalRepositoryId: String(value.id),
       fullName,
       owner: segments.slice(0, -1).join("/"),
-      name: segments[segments.length - 1]!,
+      name: fullName.slice(fullName.lastIndexOf("/") + 1),
       defaultBranch: value.default_branch,
       visibility: value.visibility,
     });

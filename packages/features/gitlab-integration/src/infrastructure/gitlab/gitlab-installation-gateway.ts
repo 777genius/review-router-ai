@@ -117,6 +117,11 @@ export class GitLabInstallationGateway
     if (this.tokenAuthMode !== "bearer") {
       throw new Error("gitlab_account_oauth_required");
     }
+    // The initial product consent is registered with GitLab.com only.
+    // Never route that account credential to a caller-configured instance.
+    if (this.apiBaseUrl !== defaultGitLabApiBaseUrl) {
+      throw new Error("gitlab_account_oauth_origin_unsupported");
+    }
     const params = new URLSearchParams({
       membership: "true",
       archived: "false",
@@ -130,12 +135,14 @@ export class GitLabInstallationGateway
     const response = await this.request({
       method: "GET",
       path: `/projects?${params.toString()}`,
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
     });
     await ensureOk(response);
     return mapGitLabAccountProjects({
       payload: await response.json(),
       headers: response.headers,
-      sourceBaseUrl: new URL(this.apiBaseUrl).origin,
+      sourceBaseUrl: "https://gitlab.com",
       page: input.page,
       perPage: input.perPage,
     });
@@ -605,6 +612,8 @@ export class GitLabInstallationGateway
     readonly path: string;
     readonly body?: unknown | undefined;
     readonly allowNotFound?: boolean | undefined;
+    readonly redirect?: RequestRedirect | undefined;
+    readonly signal?: AbortSignal | undefined;
   }): Promise<Response> {
     const headers: Record<string, string> = {
       Accept: "application/json",
@@ -613,6 +622,8 @@ export class GitLabInstallationGateway
     const init: RequestInit = {
       method: input.method,
       headers,
+      ...(input.redirect === undefined ? {} : { redirect: input.redirect }),
+      ...(input.signal === undefined ? {} : { signal: input.signal }),
     };
     if (input.body !== undefined) {
       headers["Content-Type"] = "application/json";

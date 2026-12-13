@@ -30,6 +30,9 @@ installer/inventory stack is not merged or production-qualified. Preserve it.
   The project access token creation API documents a PAT requirement; do not
   assume OAuth can create a bot credential. Current documented CI job-token
   MR permissions cover reads, not discussion creation.
+- GitLab 19.6 documents fine-grained OAuth as disabled by default and not
+  production-ready; group-owned applications are restricted to their owning
+  group. Track it as a future capability, not the default SaaS onboarding path.
 
 ## Product contract
 
@@ -81,6 +84,13 @@ bounded page at a time; never follow arbitrary pagination URLs. Map immutable
 IDs, origin, namespace, default branch and visibility, exclude archived
 projects. Discovery is read-only and must never record inventory or install.
 Add provider-transport tests and do not enable a public CTA yet.
+
+Current A candidate: the shared catalogue contract, member-project read adapter
+and read-only GitLab OAuth transport are implemented in this draft. The latter
+uses the existing OpenID client and shared request deadline helper, checks
+the effective grant through token-info and verifies the provider account.
+Neither transport is a browser-facing consent workflow or credential store.
+Full source/type/runtime checks and a real GitLab.com OAuth proof remain pending.
 
 ### B — consent and custody
 

@@ -27,6 +27,8 @@ describe("GitLab account repository catalogue", () => {
         search: "private",
       });
       expect(init?.method).toBe("GET");
+      expect(init?.redirect).toBe("error");
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
       expect(new Headers(init?.headers).get("authorization")).toBe("Bearer fixture");
       expect(new Headers(init?.headers).has("private-token")).toBe(false);
       return Response.json(
@@ -87,6 +89,7 @@ describe("GitLab account repository catalogue", () => {
     { perPage: 101 },
     { page: 501, perPage: 100 },
     { search: "bad\nquery" },
+    { search: "query\n" },
   ])("rejects an invalid query before provider IO: %j", async (query) => {
     const listAccountProjects = vi.fn();
     await expect(
@@ -101,6 +104,16 @@ describe("GitLab account repository catalogue", () => {
     await expect(
       discoverGitLabAccountProjects({}, { accountProjects: manual }),
     ).rejects.toThrow("gitlab_account_oauth_required");
+    expect(fetchImpl).not.toHaveBeenCalled();
+    const wrongOrigin = new GitLabInstallationGateway({
+      token: "fixture",
+      tokenAuthMode: "bearer",
+      apiBaseUrl: "https://example.invalid/api/v4",
+      fetchImpl,
+    });
+    await expect(
+      discoverGitLabAccountProjects({}, { accountProjects: wrongOrigin }),
+    ).rejects.toThrow("gitlab_account_oauth_origin_unsupported");
     expect(fetchImpl).not.toHaveBeenCalled();
     const oauth = new GitLabInstallationGateway({
       token: "fixture",
