@@ -86,6 +86,7 @@ const centralLifecycleInboxName = "000172_central_identity_lifecycle_inbox";
 const centralOwnerAdoptionName = "000174_central_owner_adoption";
 const gitLabInventoryApplyName = "000175_gitlab_inventory_apply";
 const gitLabAccountConnectionName = "000176_gitlab_account_connection";
+const gitLabSetupName = "000177_gitlab_setup_consent";
 const identityCheckoutMigrationNames = [
   "000169_central_identity_sessions",
   "000170_github_connection_consent",
@@ -112,7 +113,8 @@ const readJoinedCheckout182Inventory = () =>
       row.migrationName !== "000173_review_scheduling_pause" &&
       row.migrationName !== centralOwnerAdoptionName &&
       row.migrationName !== gitLabInventoryApplyName &&
-      row.migrationName !== gitLabAccountConnectionName,
+      row.migrationName !== gitLabAccountConnectionName &&
+      row.migrationName !== gitLabSetupName,
   );
 // Preserve the qualified Identity178 and main179 predecessors by their exact names.
 const readIdentityCheckout178Inventory = () =>
@@ -328,6 +330,7 @@ const canonicalPrismaMigrationNames =
       name !== centralOwnerAdoptionName &&
       name !== gitLabInventoryApplyName &&
       name !== gitLabAccountConnectionName &&
+      name !== gitLabSetupName &&
       !runtimeAuthorityMigrationNames.includes(name) &&
       name !== usageMemberReportIndexName &&
       name !== verifiedReplyMigrationName &&
@@ -3724,6 +3727,7 @@ describe("complete filesystem checkout inventory", () => {
         centralOwnerAdoptionName,
         gitLabInventoryApplyName,
         gitLabAccountConnectionName,
+        gitLabSetupName,
       ])
         rmSync(join(migrations, name), { recursive: true });
     if (count !== undefined) {
@@ -3845,7 +3849,7 @@ describe("complete filesystem checkout inventory", () => {
   it("reads the exact current186 SQL checkout with its canonical inventory", async () => {
     const fixture = await checkout(undefined, true);
     const inventory = readdirSync(fixture.migrations).sort();
-    expect(inventory).toHaveLength(186);
+    expect(inventory).toHaveLength(187);
     expect(inventory).toEqual(fixture.canonical.canonicalPrismaMigrationNames);
     expect(fixture.read()).toEqual(catalog);
     expect(
@@ -3863,6 +3867,7 @@ describe("complete filesystem checkout inventory", () => {
       centralOwnerAdoptionName,
       gitLabInventoryApplyName,
       gitLabAccountConnectionName,
+      gitLabSetupName,
     ])
       rmSync(join(incoming.migrations, name), { recursive: true });
     expect(readdirSync(incoming.migrations)).toHaveLength(179);
@@ -3891,6 +3896,7 @@ describe("complete filesystem checkout inventory", () => {
       centralOwnerAdoptionName,
       gitLabInventoryApplyName,
       gitLabAccountConnectionName,
+      gitLabSetupName,
     ]) {
       const sql = join(fixture.migrations, name, "migration.sql");
       const original = readFileSync(sql);

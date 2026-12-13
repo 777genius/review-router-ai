@@ -29,7 +29,10 @@ function redirect(location: string): Response {
 }
 
 function outcome(result: string): Response {
-  const url = new URL("/account/repositories", resolveReviewRouterPublicWebUrl());
+  const url = new URL(
+    "/account/repositories",
+    resolveReviewRouterPublicWebUrl(),
+  );
   url.searchParams.set("gitlabResult", result);
   return redirect(url.href);
 }
@@ -60,35 +63,67 @@ function errorCode(error: unknown): string {
   }
 }
 
-export async function handleGitLabConnectionBeginPost(request: NextRequest): Promise<Response> {
+export async function handleGitLabConnectionBeginPost(
+  request: NextRequest,
+): Promise<Response> {
   try {
     // The existing same-origin, bounded revision parser is provider-neutral.
     const revision = await readGitHubConnectionMutation(request);
-    const url = await beginGitLabConnection(revision, createGitLabAccountConnectionDependencies(request));
+    const url = await beginGitLabConnection(
+      revision,
+      createGitLabAccountConnectionDependencies(request),
+    );
     return redirect(url);
   } catch (error) {
     return outcome(errorCode(error));
   }
 }
 
-export async function handleGitLabConnectionCallbackGet(request: NextRequest): Promise<Response> {
+/** A separate explicit action requests the provider-wide write scope. */
+export async function handleGitLabSetupConsentBeginPost(
+  request: NextRequest,
+): Promise<Response> {
+  try {
+    const revision = await readGitHubConnectionMutation(request);
+    const url = await beginGitLabConnection(
+      revision,
+      createGitLabAccountConnectionDependencies(request),
+      "api",
+    );
+    return redirect(url);
+  } catch (error) {
+    return outcome(errorCode(error));
+  }
+}
+
+export async function handleGitLabConnectionCallbackGet(
+  request: NextRequest,
+): Promise<Response> {
   try {
     const input = readGitHubConnectionCallback(request);
     const issuer = new URL(request.url).searchParams.get("iss");
     if (issuer !== null && issuer !== "https://gitlab.com") {
       throw new Error("gitlab_connection_intent_unavailable");
     }
-    const result = await completeGitLabConnection(input, createGitLabAccountConnectionDependencies(request));
+    const result = await completeGitLabConnection(
+      input,
+      createGitLabAccountConnectionDependencies(request),
+    );
     return outcome(result.outcome);
   } catch (error) {
     return outcome(errorCode(error));
   }
 }
 
-export async function handleGitLabConnectionDisconnectPost(request: NextRequest): Promise<Response> {
+export async function handleGitLabConnectionDisconnectPost(
+  request: NextRequest,
+): Promise<Response> {
   try {
     const revision = await readGitHubConnectionMutation(request);
-    await disconnectGitLabConnection(revision, createGitLabAccountConnectionDependencies(request));
+    await disconnectGitLabConnection(
+      revision,
+      createGitLabAccountConnectionDependencies(request),
+    );
     return outcome("disconnected");
   } catch (error) {
     return outcome(errorCode(error));
@@ -96,14 +131,21 @@ export async function handleGitLabConnectionDisconnectPost(request: NextRequest)
 }
 
 function readCatalogQuery(request: Request) {
-  if (request.url.length > 4_096 ||
-      (request.headers.has("sec-fetch-site") &&
-        !["same-origin", "none"].includes(request.headers.get("sec-fetch-site") ?? ""))) {
+  if (
+    request.url.length > 4_096 ||
+    (request.headers.has("sec-fetch-site") &&
+      !["same-origin", "none"].includes(
+        request.headers.get("sec-fetch-site") ?? "",
+      ))
+  ) {
     throw new Error("gitlab_account_projects_query_invalid");
   }
   const params = new URL(request.url).searchParams;
   for (const key of params.keys()) {
-    if (!["page", "perPage", "search"].includes(key) || params.getAll(key).length !== 1) {
+    if (
+      !["page", "perPage", "search"].includes(key) ||
+      params.getAll(key).length !== 1
+    ) {
       throw new Error("gitlab_account_projects_query_invalid");
     }
   }
@@ -115,11 +157,17 @@ function readCatalogQuery(request: Request) {
     }
     return Number(value);
   };
-  return { page: integer("page"), perPage: integer("perPage"), search: params.get("search") ?? undefined };
+  return {
+    page: integer("page"),
+    perPage: integer("perPage"),
+    search: params.get("search") ?? undefined,
+  };
 }
 
 /** Read-only personal catalogue. No workspace enrollment or CI mutation. */
-export async function handleGitLabAccountProjectsGet(request: NextRequest): Promise<Response> {
+export async function handleGitLabAccountProjectsGet(
+  request: NextRequest,
+): Promise<Response> {
   try {
     const query = readCatalogQuery(request);
     const result = await withGitLabConnection(
@@ -138,9 +186,18 @@ export async function handleGitLabAccountProjectsGet(request: NextRequest): Prom
   } catch (error) {
     const code = errorCode(error);
     const status =
-      code === "sign-in" ? 401 :
-      code === "reconnect-required" || code === "busy" || code === "conflict" ? 409 :
-      code === "invalid-query" ? 400 : 503;
-    return Response.json({ error: { code } }, { status, headers: privateHeaders });
+      code === "sign-in"
+        ? 401
+        : code === "reconnect-required" ||
+            code === "busy" ||
+            code === "conflict"
+          ? 409
+          : code === "invalid-query"
+            ? 400
+            : 503;
+    return Response.json(
+      { error: { code } },
+      { status, headers: privateHeaders },
+    );
   }
 }

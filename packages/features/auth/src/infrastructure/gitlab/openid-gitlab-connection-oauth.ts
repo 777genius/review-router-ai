@@ -13,6 +13,7 @@ import type {
   GitLabDiscoveryConsentClaim,
   GitLabDiscoveryGrant,
   GitLabRefreshClaim,
+  GitLabConnectionScope,
 } from "../../domain/gitlab-connection";
 import { requestDeadlineAgent } from "../oauth/request-deadline-agent";
 
@@ -24,7 +25,7 @@ const profileSchema = z.object({
 });
 const tokenInfoSchema = z.object({
   resource_owner_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-  scope: z.tuple([z.literal("read_api")]),
+  scope: z.tuple([z.enum(["read_api", "api"])]),
   application: z.object({ uid: z.string() }),
   expires_in: z.number().int().positive().max(86_400),
 });
@@ -77,15 +78,18 @@ export class OpenIdGitLabConnectionOAuth implements GitLabConnectionOAuthPort {
     });
   }
 
-  begin(): GitLabConsentStart {
+  begin(scope: GitLabConnectionScope = "read_api"): GitLabConsentStart {
+    if (scope !== "read_api" && scope !== "api")
+      throw new Error("gitlab_connection_unavailable");
     const state = generators.state();
     const verifier = generators.codeVerifier();
     return {
+      scope,
       state,
       verifier,
       authorizationUrl: this.client.authorizationUrl({
         state,
-        scope: "read_api",
+        scope,
         code_challenge: generators.codeChallenge(verifier),
         code_challenge_method: "S256",
         redirect_uri: this.configuration.callbackUrl,
@@ -117,7 +121,7 @@ export class OpenIdGitLabConnectionOAuth implements GitLabConnectionOAuthPort {
           response_type: "code",
         },
       );
-      return await this.observeGrant(tokens);
+      return await this.observeGrant(tokens, input.claim.scope);
     } catch {
       // Never return provider response bodies, authorization codes or secrets.
       throw new Error("gitlab_connection_provider_unavailable");
@@ -129,7 +133,7 @@ export class OpenIdGitLabConnectionOAuth implements GitLabConnectionOAuthPort {
       const tokens = await this.client.refresh(claim.refreshToken, {
         exchangeBody: { redirect_uri: this.configuration.callbackUrl },
       });
-      const grant = await this.observeGrant(tokens);
+      const grant = await this.observeGrant(tokens, claim.scope);
       if (grant.externalUserId !== claim.externalUserId) {
         throw new Error("gitlab_connection_provider_invalid");
       }
@@ -139,7 +143,10 @@ export class OpenIdGitLabConnectionOAuth implements GitLabConnectionOAuthPort {
     }
   }
 
-  private async observeGrant(tokens: TokenSet): Promise<GitLabDiscoveryGrant> {
+  private async observeGrant(
+    tokens: TokenSet,
+    expectedScope: GitLabConnectionScope,
+  ): Promise<GitLabDiscoveryGrant> {
     const configuration = this.configuration;
     const expiry = (tokens.expires_at ?? 0) * 1_000;
     if (
@@ -162,7 +169,10 @@ export class OpenIdGitLabConnectionOAuth implements GitLabConnectionOAuthPort {
     const expiresAt = new Date(
       Math.min(expiry, infoStartedAt + info.expires_in * 1_000),
     );
-    if (info.application.uid !== configuration.clientId) {
+    if (
+      info.application.uid !== configuration.clientId ||
+      info.scope[0] !== expectedScope
+    ) {
       throw new Error("gitlab_connection_provider_invalid");
     }
     const profile = profileSchema.parse(
@@ -182,14 +192,11 @@ export class OpenIdGitLabConnectionOAuth implements GitLabConnectionOAuthPort {
       accessToken: tokens.access_token,
       refreshToken: tokens.refresh_token,
       accessTokenExpiresAt: expiresAt,
-      scope: "read_api",
+      scope: expectedScope,
     };
   }
 
-  private async readJson(
-    url: string,
-    tokens: TokenSet,
-  ): Promise<unknown> {
+  private async readJson(url: string, tokens: TokenSet): Promise<unknown> {
     const response = await this.client.requestResource(url, tokens, {
       method: "GET",
       headers: { Accept: "application/json" },

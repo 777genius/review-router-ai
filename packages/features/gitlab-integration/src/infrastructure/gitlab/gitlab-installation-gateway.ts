@@ -1,4 +1,5 @@
 import type { ScmRepositoryCatalogPage } from "@reviewrouter/shared";
+import { z } from "zod";
 import type { GitLabAccountProjectsPort } from "../../application/ports/gitlab-account-projects-port";
 import { mapGitLabAccountProjects } from "./gitlab-account-projects";
 import { mergeReviewRouterInclude } from "./gitlab-ci-include-merge";
@@ -10,6 +11,7 @@ import type {
 import type {
   GitLabCiLintResult,
   GitLabGroupProjectsPage,
+  GitLabGroupProject,
   GitLabCiVariableSpec,
   GitLabProjectInstallationSettings,
   GitLabSetupMergeRequestFile,
@@ -18,6 +20,24 @@ import type {
 const defaultGitLabApiBaseUrl = "https://gitlab.com/api/v4";
 const maintainerAccessLevel = 40;
 const developerAccessLevel = 30;
+const productReviewVariableKeys = [
+  "REVIEWROUTER_API_URL",
+  "REVIEWROUTER_ID_TOKEN_AUDIENCE",
+  "REVIEWROUTER_GITLAB_TOKEN",
+] as const;
+const selectedProjectSchema = z.object({
+  id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  path_with_namespace: z.string().min(3).max(1024),
+  name: z.string().min(1).max(255),
+  default_branch: z.string().min(1).max(1024),
+  visibility: z.enum(["private", "internal", "public"]),
+  archived: z.literal(false),
+  web_url: z.string().url().max(2048),
+});
+const selectedMemberSchema = z.object({
+  id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  access_level: z.number().int().min(40).max(50),
+});
 
 type GitLabTokenAuthMode = "private-token" | "bearer";
 
@@ -85,6 +105,8 @@ export type GitLabInstallationGatewayOptions = {
   readonly tokenAuthMode?: GitLabTokenAuthMode | undefined;
   readonly apiBaseUrl?: string | undefined;
   readonly fetchImpl?: typeof fetch | undefined;
+  /** Optional session and workspace fence for every provider request. */
+  readonly assertCurrent?: (() => Promise<void>) | undefined;
 };
 
 export class GitLabInstallationGateway
@@ -94,6 +116,7 @@ export class GitLabInstallationGateway
   private readonly tokenAuthMode: GitLabTokenAuthMode;
   private readonly apiBaseUrl: string;
   private readonly fetchImpl: typeof fetch;
+  private readonly assertCurrent: (() => Promise<void>) | undefined;
   private userId: number | undefined;
 
   constructor(options: GitLabInstallationGatewayOptions) {
@@ -107,6 +130,7 @@ export class GitLabInstallationGateway
       "",
     );
     this.fetchImpl = options.fetchImpl ?? fetch;
+    this.assertCurrent = options.assertCurrent;
   }
 
   async listAccountProjects(input: {
@@ -147,6 +171,61 @@ export class GitLabInstallationGateway
       page: input.page,
       perPage: input.perPage,
     });
+  }
+
+  /** Resolve an explicitly selected ID again with current provider authority. */
+  async resolveSelectedAccountProject(input: {
+    readonly projectId: string;
+    readonly externalUserId: string;
+  }): Promise<GitLabGroupProject> {
+    this.assertProductOAuthProject(input.projectId);
+    if (
+      !/^[1-9][0-9]{0,15}$/u.test(input.externalUserId) ||
+      !Number.isSafeInteger(Number(input.externalUserId))
+    ) {
+      throw new Error("gitlab_project_selection_invalid");
+    }
+    const projectResponse = await this.request({
+      method: "GET",
+      path: `/projects/${input.projectId}`,
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
+    await ensureOk(projectResponse);
+    const project = selectedProjectSchema.safeParse(
+      await projectResponse.json(),
+    );
+    if (
+      !project.success ||
+      String(project.data.id) !== input.projectId ||
+      !/^https:\/\/gitlab\.com\//u.test(project.data.web_url) ||
+      /[\u0000-\u001f\u007f]/u.test(project.data.path_with_namespace) ||
+      project.data.path_with_namespace
+        .split("/")
+        .some((part) => !part || part === "." || part === "..")
+    ) {
+      throw new Error("gitlab_project_selection_unavailable");
+    }
+    const memberResponse = await this.request({
+      method: "GET",
+      path: `/projects/${input.projectId}/members/all/${input.externalUserId}`,
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
+    await ensureOk(memberResponse);
+    const member = selectedMemberSchema.safeParse(await memberResponse.json());
+    if (!member.success || String(member.data.id) !== input.externalUserId) {
+      throw new Error("gitlab_project_permission_required");
+    }
+    return {
+      projectId: input.projectId,
+      fullName: project.data.path_with_namespace,
+      name: project.data.name,
+      defaultBranch: project.data.default_branch,
+      webUrl: project.data.web_url,
+      visibility: project.data.visibility,
+      archived: false,
+    };
   }
 
   async listGroupProjects(input: {
@@ -297,6 +376,66 @@ export class GitLabInstallationGateway
       },
     });
     await ensureOk(created);
+  }
+
+  /** Automatic setup must never overwrite pre-existing project variables. */
+  async assertProjectReviewVariablesAbsent(projectId: string): Promise<void> {
+    this.assertProductOAuthProject(projectId);
+    for (const key of productReviewVariableKeys) {
+      const response = await this.request({
+        method: "GET",
+        path: `/projects/${projectId}/variables/${key}`,
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+      });
+      // Do not read or log existing values, even when they belong to us.
+      if (response.ok) throw new Error("gitlab_project_variable_conflict");
+      if (response.status !== 404) await ensureOk(response);
+    }
+  }
+
+  /** POST only: a concurrent or user-owned variable is a conflict, not an update. */
+  async createProjectReviewVariable(
+    variable: GitLabCiVariableSpec,
+  ): Promise<void> {
+    if (variable.target.kind !== "project") {
+      throw new Error("gitlab_project_variable_target_invalid");
+    }
+    this.assertProductOAuthProject(variable.target.id);
+    if (
+      !productReviewVariableKeys.includes(
+        variable.key as (typeof productReviewVariableKeys)[number],
+      )
+    ) {
+      throw new Error("gitlab_project_variable_key_invalid");
+    }
+    let response: Response;
+    try {
+      response = await this.request({
+        method: "POST",
+        path: `/projects/${variable.target.id}/variables`,
+        body: { key: variable.key, ...variableBody(variable) },
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch {
+      throw new Error("gitlab_project_variable_repair_required");
+    }
+    if (response.status >= 500 || response.status === 408) {
+      throw new Error("gitlab_project_variable_repair_required");
+    }
+    await ensureOk(response);
+  }
+
+  private assertProductOAuthProject(projectId: string): void {
+    if (
+      this.tokenAuthMode !== "bearer" ||
+      this.apiBaseUrl !== defaultGitLabApiBaseUrl ||
+      !/^[1-9][0-9]{0,15}$/u.test(projectId) ||
+      !Number.isSafeInteger(Number(projectId))
+    ) {
+      throw new Error("gitlab_project_variable_target_invalid");
+    }
   }
 
   async createSetupMergeRequest(input: {
@@ -636,10 +775,12 @@ export class GitLabInstallationGateway
       headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(input.body);
     }
+    await this.assertCurrent?.();
     const response = await this.fetchImpl(
       `${this.apiBaseUrl}${input.path}`,
       init,
     );
+    await this.assertCurrent?.();
     if (input.allowNotFound && response.status === 404) {
       return response;
     }

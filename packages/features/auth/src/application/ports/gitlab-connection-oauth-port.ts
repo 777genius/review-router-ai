@@ -3,10 +3,11 @@ import type {
   GitLabDiscoveryConsentClaim,
   GitLabDiscoveryGrant,
   GitLabRefreshClaim,
+  GitLabConnectionScope,
 } from "../../domain/gitlab-connection";
 
 export interface GitLabConnectionOAuthPort {
-  begin(): GitLabConsentStart;
+  begin(scope?: GitLabConnectionScope): GitLabConsentStart;
   exchange(input: {
     readonly code: string;
     readonly state: string;

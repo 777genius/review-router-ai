@@ -1310,9 +1310,10 @@ describe("disposable dual-version rehearsal", () => {
         name !== "000173_review_scheduling_pause" &&
         name !== "000174_central_owner_adoption" &&
         name !== "000175_gitlab_inventory_apply" &&
-        name !== "000176_gitlab_account_connection",
+        name !== "000176_gitlab_account_connection" &&
+        name !== "000177_gitlab_setup_consent",
     );
-    expect(migrationNames).toHaveLength(186);
+    expect(migrationNames).toHaveLength(187);
     const legacyMigrationNames = currentMigrationNames.filter(
       (name) =>
         name !== "000155_usage_member_report_index" &&
@@ -1705,6 +1706,7 @@ describe("disposable dual-version rehearsal", () => {
       "000174_central_owner_adoption",
       "000175_gitlab_inventory_apply",
       "000176_gitlab_account_connection",
+      "000177_gitlab_setup_consent",
       "000150_skills_catalog_security",
       "000151_review_history",
       "000152_memory_automatic_source",
@@ -1846,6 +1848,7 @@ describe("disposable dual-version rehearsal", () => {
         "000174_central_owner_adoption",
         "000175_gitlab_inventory_apply",
         "000176_gitlab_account_connection",
+        "000177_gitlab_setup_consent",
       ].flatMap((migrationName) => [
         names.filter((name) => name !== migrationName),
         [...names, migrationName],
@@ -2032,6 +2035,7 @@ describe("disposable dual-version rehearsal", () => {
     "000174_central_owner_adoption",
     "000175_gitlab_inventory_apply",
     "000176_gitlab_account_connection",
+    "000177_gitlab_setup_consent",
   ])(
     "excludes %s only from the historical fixture and preserves current source bytes",
     (migration) => {
@@ -2134,6 +2138,7 @@ describe("disposable dual-version rehearsal", () => {
                 name !== "000174_central_owner_adoption" &&
                 name !== "000175_gitlab_inventory_apply" &&
                 name !== "000176_gitlab_account_connection" &&
+                name !== "000177_gitlab_setup_consent" &&
                 name !== "000155_usage_member_report_index" &&
                 name !== "000156_verified_thread_reply" &&
                 name !== "000154_unified_model_dispatch" &&

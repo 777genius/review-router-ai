@@ -17,27 +17,73 @@ export function GitLabAccountControls({
   readonly connection: GitLabConnectionStatus;
   readonly enabled: boolean;
 }): React.ReactElement {
+  const setupScope = connection.scope === "api";
   return (
     <div className="space-y-4">
       <p className="text-sm leading-6 text-slate-300 [overflow-wrap:anywhere]">
-        {copy[connection.state]}{" "}
-        {connection.login ? `Account: ${connection.login}.` : ""}
-        {" "}This does not install ReviewRouter or enable reviews.
+        {connection.state === "connected" && setupScope
+          ? "Your GitLab account is connected for repository setup."
+          : copy[connection.state]}{" "}
+        {connection.login ? `Account: ${connection.login}.` : ""} Connecting an
+        account does not itself install ReviewRouter.
       </p>
-      <form action="/api/connections/gitlab/begin" method="post">
-        <input type="hidden" name="revision" value={connection.revision ?? "absent"} />
+      <form
+        action={
+          setupScope
+            ? "/api/connections/gitlab/setup-consent"
+            : "/api/connections/gitlab/begin"
+        }
+        method="post"
+      >
+        <input
+          type="hidden"
+          name="revision"
+          value={connection.revision ?? "absent"}
+        />
         <FormSubmitButton
           disabled={!enabled || connection.state === "conflict"}
           pendingLabel="Opening GitLab…"
-          idleLabel={connection.revision === null ? "Connect GitLab account" : "Reconnect GitLab account"}
+          idleLabel={
+            connection.revision === null
+              ? "Connect GitLab account"
+              : "Reconnect GitLab account"
+          }
         />
       </form>
+      {connection.state === "connected" && !setupScope ? (
+        <form
+          action="/api/connections/gitlab/setup-consent"
+          method="post"
+          className="space-y-2"
+        >
+          <input
+            type="hidden"
+            name="revision"
+            value={connection.revision ?? "absent"}
+          />
+          <p className="text-sm leading-6 text-slate-300">
+            GitLab setup requires its broad API permission across your account.
+            ReviewRouter will configure only projects you explicitly select; the
+            permission is not project-limited.
+          </p>
+          <FormSubmitButton
+            disabled={!enabled}
+            pendingLabel="Opening GitLab…"
+            idleLabel="Authorize GitLab setup"
+          />
+        </form>
+      ) : null}
       {connection.revision !== null ? (
-        <form action="/api/connections/gitlab/disconnect" method="post" className="space-y-2">
+        <form
+          action="/api/connections/gitlab/disconnect"
+          method="post"
+          className="space-y-2"
+        >
           <input type="hidden" name="revision" value={connection.revision} />
           <p className="text-sm leading-6 text-slate-300">
-            Disconnect stops account access in ReviewRouter. Existing installed
-            repositories are unchanged. You can also revoke the application in GitLab.
+            Disconnect stops account access and new reviews from managed GitLab
+            projects. Existing GitLab configuration remains. You can also revoke
+            the application in GitLab.
           </p>
           <FormSubmitButton
             variant="outline"
@@ -47,7 +93,9 @@ export function GitLabAccountControls({
           />
         </form>
       ) : null}
-      {connection.state === "connected" && enabled ? <GitLabRepositoryCatalogue /> : null}
+      {connection.state === "connected" && enabled ? (
+        <GitLabRepositoryCatalogue setupAllowed={setupScope} />
+      ) : null}
     </div>
   );
 }

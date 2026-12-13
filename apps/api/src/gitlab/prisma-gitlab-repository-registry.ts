@@ -30,7 +30,19 @@ export class PrismaGitLabRepositoryRegistry implements GitLabRepositoryPort {
         gitlabInstallation: { select: { status: true } },
       },
     });
-    if (!repository) return null;
+    const setup =
+      identity.sourceBaseUrl === "https://gitlab.com"
+        ? await this.prisma.gitLabProjectProvisioning.findUnique({
+            where: { projectId: identity.gitlabProjectId },
+            select: { workspaceId: true, phase: true },
+          })
+        : null;
+    // An unfinished managed setup is an authoritative denial even before an
+    // inventory row exists. Do not allow a static fallback to bypass it.
+    if (!repository) {
+      if (setup) throw new Error("repository_not_selected");
+      return null;
+    }
 
     // Return deselected records too: the application denies them, while the
     // fallback registry must not reinterpret the DB denial as a missing row.
@@ -41,7 +53,11 @@ export class PrismaGitLabRepositoryRegistry implements GitLabRepositoryPort {
       sourceBaseUrl: repository.sourceBaseUrl,
       fullName: repository.fullName,
       owner: repository.owner,
-      selected: repository.selected,
+      selected:
+        repository.selected &&
+        (!setup ||
+          (setup.phase === "completed" &&
+            setup.workspaceId === repository.workspaceId)),
       installationStatus: repository.gitlabInstallation?.status ?? "removed",
     };
   }

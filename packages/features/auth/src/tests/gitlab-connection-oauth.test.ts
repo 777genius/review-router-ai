@@ -7,6 +7,8 @@ import { OpenIdGitLabConnectionOAuth } from "../infrastructure/gitlab/openid-git
 describe("GitLab read-only product OAuth transport", () => {
   it.each([
     "valid",
+    "valid-api",
+    "api-downgrade",
     "wrong-scope",
     "wrong-owner",
     "wrong-client",
@@ -53,7 +55,11 @@ describe("GitLab read-only product OAuth transport", () => {
             return send({
               resource_owner_id: 42,
               expires_in: 7200,
-              scope: [scenario === "wrong-scope" ? "api" : "read_api"],
+              scope: [
+                scenario === "wrong-scope" || scenario === "valid-api"
+                  ? "api"
+                  : "read_api",
+              ],
               application: {
                 uid: scenario === "wrong-client" ? "other" : "TEST_client",
               },
@@ -92,10 +98,14 @@ describe("GitLab read-only product OAuth transport", () => {
           }),
           origin,
         );
-        const start = oauth.begin();
+        const requestedScope =
+          scenario === "valid-api" || scenario === "api-downgrade"
+            ? "api"
+            : "read_api";
+        const start = oauth.begin(requestedScope);
         const url = new URL(start.authorizationUrl);
         challenge = url.searchParams.get("code_challenge") ?? "";
-        expect(url.searchParams.get("scope")).toBe("read_api");
+        expect(url.searchParams.get("scope")).toBe(requestedScope);
         expect(url.searchParams.get("code_challenge_method")).toBe("S256");
         expect(url.searchParams.get("state")).toBe(start.state);
         expect(url.searchParams.has("client_secret")).toBe(false);
@@ -106,14 +116,15 @@ describe("GitLab read-only product OAuth transport", () => {
             configuration,
             state: start.state,
             verifier: start.verifier,
+            scope: requestedScope,
           },
         });
-        if (scenario === "valid") {
+        if (scenario === "valid" || scenario === "valid-api") {
           await expect(grant).resolves.toMatchObject({
             sourceBaseUrl: "https://gitlab.com",
             externalUserId: "42",
             login: "test-user",
-            scope: "read_api",
+            scope: requestedScope,
             accessToken: "TEST_access",
             refreshToken: "TEST_refresh",
           });

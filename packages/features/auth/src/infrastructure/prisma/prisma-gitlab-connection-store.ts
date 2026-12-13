@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type { GitLabConnectionStorePort } from "../../application/ports/gitlab-connection-store-port";
 import {
+  isGitLabConnectionScope,
   validateGitLabDiscoveryGrant,
   type GitLabConnectionClaim,
   type GitLabConnectionConfiguration,
@@ -50,7 +51,9 @@ const clearedCredential = {
 export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
   constructor(
     private readonly prisma: PrismaClient,
-    private readonly env: Readonly<Record<string, string | undefined>> = process.env,
+    private readonly env: Readonly<
+      Record<string, string | undefined>
+    > = process.env,
   ) {}
 
   async read(
@@ -70,12 +73,15 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
         externalUserId: true,
         status: true,
         login: true,
+        scope: true,
         clientId: true,
         refreshDeadline: true,
       },
     });
     if (!row) return { revision: null, state: "missing", login: null };
-    if (!(await this.nativeOwnerMatches(this.prisma, userId, row.externalUserId))) {
+    if (
+      !(await this.nativeOwnerMatches(this.prisma, userId, row.externalUserId))
+    ) {
       return { revision: row.revision, state: "conflict", login: null };
     }
     const state =
@@ -88,7 +94,12 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
               row.refreshDeadline > new Date()
             ? "busy"
             : "reconnect-required";
-    return { revision: row.revision, state, login: row.login };
+    return {
+      revision: row.revision,
+      state,
+      login: row.login,
+      scope: isGitLabConnectionScope(row.scope) ? row.scope : null,
+    };
   }
 
   async prepare(input: {
@@ -100,17 +111,28 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
     const actor = { ...input.actor };
     const configuration = { ...input.configuration };
     const expectedRevision = input.expectedRevision;
-    const { state, verifier } = input.start;
+    const { state, verifier, scope } = input.start;
     validateGitLabConfiguration(configuration);
     validateGitLabState(state);
-    if (!/^[A-Za-z0-9_-]{43,128}$/u.test(verifier)) {
+    if (
+      !/^[A-Za-z0-9_-]{43,128}$/u.test(verifier) ||
+      !isGitLabConnectionScope(scope)
+    ) {
       throw new Error("gitlab_connection_intent_unavailable");
     }
     const encryptedVerifier = encryptServerToken(verifier, this.env);
-    const where = { userId: actor.userId, sourceBaseUrl: configuration.sourceBaseUrl };
+    const where = {
+      userId: actor.userId,
+      sourceBaseUrl: configuration.sourceBaseUrl,
+    };
     await this.prisma.$transaction(async (tx) => {
       const deadline = await lockGitLabActor(tx, actor);
-      await assertGitLabRevision(tx, actor.userId, configuration, expectedRevision);
+      await assertGitLabRevision(
+        tx,
+        actor.userId,
+        configuration,
+        expectedRevision,
+      );
       const now = await checkedGitLabTime(tx, actor, deadline);
       await tx.gitLabConnectionIntent.deleteMany({
         where: { ...where, expiresAt: { lte: now } },
@@ -127,6 +149,7 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
           sessionDigest: consentDigest(actor.sessionId),
           clientId: configuration.clientId,
           callbackUrl: configuration.callbackUrl,
+          requestedScope: scope,
           expectedRevision,
           encryptedVerifier,
           status: "pending",
@@ -151,24 +174,40 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
     const stateDigest = consentDigest(state);
     return this.prisma.$transaction(async (tx) => {
       const deadline = await lockGitLabActor(tx, actor);
-      const intent = await tx.gitLabConnectionIntent.findUnique({ where: { stateDigest } });
+      const intent = await tx.gitLabConnectionIntent.findUnique({
+        where: { stateDigest },
+      });
       const now = await checkedGitLabTime(tx, actor, deadline);
       if (
         !intentMatches(intent, actor, configuration, now) ||
         intent.status !== "pending" ||
-        intent.encryptedVerifier === null
+        intent.encryptedVerifier === null ||
+        !isGitLabConnectionScope(intent.requestedScope)
       ) {
         throw new Error("gitlab_connection_intent_unavailable");
       }
-      await assertGitLabRevision(tx, actor.userId, configuration, intent.expectedRevision);
+      await assertGitLabRevision(
+        tx,
+        actor.userId,
+        configuration,
+        intent.expectedRevision,
+      );
       const verifier = decryptServerToken(intent.encryptedVerifier, this.env);
       await tx.gitLabConnectionIntent.update({
         where: { stateDigest },
         data: { status: "claimed", claimedAt: now, encryptedVerifier: null },
       });
       const finished = await checkedGitLabTime(tx, actor, deadline);
-      if (intent.expiresAt <= finished) throw new Error("gitlab_connection_intent_unavailable");
-      return { actor, configuration, state, verifier, expectedRevision: intent.expectedRevision };
+      if (intent.expiresAt <= finished)
+        throw new Error("gitlab_connection_intent_unavailable");
+      return {
+        actor,
+        configuration,
+        state,
+        verifier,
+        scope: intent.requestedScope,
+        expectedRevision: intent.expectedRevision,
+      };
     });
   }
 
@@ -180,77 +219,115 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
     const configuration = { ...input.configuration };
     const state = input.state;
     const expectedRevision = input.expectedRevision;
-    const grant = { ...value, accessTokenExpiresAt: new Date(value.accessTokenExpiresAt) };
+    const grant = {
+      ...value,
+      accessTokenExpiresAt: new Date(value.accessTokenExpiresAt),
+    };
     validateGitLabConfiguration(configuration);
     validateGitLabState(state);
     validateGitLabDiscoveryGrant(grant, configuration, new Date());
-    const encryptedAccessToken = encryptServerToken(grant.accessToken, this.env);
-    const encryptedRefreshToken = encryptServerToken(grant.refreshToken, this.env);
+    const encryptedAccessToken = encryptServerToken(
+      grant.accessToken,
+      this.env,
+    );
+    const encryptedRefreshToken = encryptServerToken(
+      grant.refreshToken,
+      this.env,
+    );
     const stateDigest = consentDigest(state);
     try {
-      await this.prisma.$transaction(async (tx) => {
-        const deadline = await lockGitLabConsentSession(tx, actor);
-        // The existing native-identity lock prevents an overlapping owner
-        // enrollment from racing the provider account ownership check.
-        await lockExternalIdentityOwner(tx, "gitlab", grant.externalUserId);
-        await lockGitLabConsentUser(tx, actor);
-        const previous = await assertGitLabRevision(tx, actor.userId, configuration, expectedRevision);
-        const intent = await tx.gitLabConnectionIntent.findUnique({ where: { stateDigest } });
-        const now = await checkedGitLabTime(tx, actor, deadline);
-        if (
-          !intentMatches(intent, actor, configuration, now) ||
-          intent.status !== "claimed" ||
-          intent.expectedRevision !== expectedRevision
-        ) {
-          throw new Error("gitlab_connection_intent_unavailable");
-        }
-        if (
-          !(await this.nativeOwnerMatches(tx, actor.userId, grant.externalUserId)) ||
-          (previous !== null && previous.externalUserId !== grant.externalUserId)
-        ) {
-          throw new Error("gitlab_connection_owner_conflict");
-        }
-        validateGitLabDiscoveryGrant(grant, configuration, now);
-        const data = {
-          clientId: configuration.clientId,
-          externalUserId: grant.externalUserId,
-          login: grant.login,
-          scope: grant.scope,
-          status: "active",
-          encryptedAccessToken,
-          encryptedRefreshToken,
-          accessTokenExpiresAt: grant.accessTokenExpiresAt,
-          refreshAttemptId: null,
-          refreshDeadline: null,
-          updatedAt: now,
-        };
-        if (previous === null) {
-          await tx.gitLabUserAuthorization.create({
-            data: {
-              ...data,
-              userId: actor.userId,
-              sourceBaseUrl: configuration.sourceBaseUrl,
-              createdAt: now,
-            },
+      await this.prisma.$transaction(
+        async (tx) => {
+          const deadline = await lockGitLabConsentSession(tx, actor);
+          // The existing native-identity lock prevents an overlapping owner
+          // enrollment from racing the provider account ownership check.
+          await lockExternalIdentityOwner(tx, "gitlab", grant.externalUserId);
+          await lockGitLabConsentUser(tx, actor);
+          const previous = await assertGitLabRevision(
+            tx,
+            actor.userId,
+            configuration,
+            expectedRevision,
+          );
+          const intent = await tx.gitLabConnectionIntent.findUnique({
+            where: { stateDigest },
           });
-        } else {
-          await tx.gitLabUserAuthorization.update({
-            where: { id: previous.id },
-            data: { ...data, revision: { increment: 1 } },
+          const now = await checkedGitLabTime(tx, actor, deadline);
+          if (
+            !intentMatches(intent, actor, configuration, now) ||
+            intent.status !== "claimed" ||
+            intent.expectedRevision !== expectedRevision ||
+            intent.requestedScope !== input.scope ||
+            grant.scope !== input.scope
+          ) {
+            throw new Error("gitlab_connection_intent_unavailable");
+          }
+          if (
+            !(await this.nativeOwnerMatches(
+              tx,
+              actor.userId,
+              grant.externalUserId,
+            )) ||
+            (previous !== null &&
+              previous.externalUserId !== grant.externalUserId)
+          ) {
+            throw new Error("gitlab_connection_owner_conflict");
+          }
+          validateGitLabDiscoveryGrant(grant, configuration, now);
+          const data = {
+            clientId: configuration.clientId,
+            externalUserId: grant.externalUserId,
+            login: grant.login,
+            scope: grant.scope,
+            status: "active",
+            encryptedAccessToken,
+            encryptedRefreshToken,
+            accessTokenExpiresAt: grant.accessTokenExpiresAt,
+            refreshAttemptId: null,
+            refreshDeadline: null,
+            updatedAt: now,
+          };
+          if (previous === null) {
+            await tx.gitLabUserAuthorization.create({
+              data: {
+                ...data,
+                userId: actor.userId,
+                sourceBaseUrl: configuration.sourceBaseUrl,
+                createdAt: now,
+              },
+            });
+          } else {
+            await tx.gitLabUserAuthorization.update({
+              where: { id: previous.id },
+              data: { ...data, revision: { increment: 1 } },
+            });
+            if (grant.scope !== "api") {
+              await tx.gitLabProjectProvisioning.updateMany({
+                where: { authorizationId: previous.id, phase: "completed" },
+                data: { phase: "repair_required" },
+              });
+            }
+          }
+          const completedAt = await checkedGitLabTime(tx, actor, deadline);
+          if (
+            intent.expiresAt <= completedAt ||
+            grant.accessTokenExpiresAt <= completedAt
+          ) {
+            throw new Error("gitlab_connection_intent_unavailable");
+          }
+          await tx.gitLabConnectionIntent.update({
+            where: { stateDigest },
+            data: { status: "completed", completedAt },
           });
-        }
-        const completedAt = await checkedGitLabTime(tx, actor, deadline);
-        if (intent.expiresAt <= completedAt || grant.accessTokenExpiresAt <= completedAt) {
-          throw new Error("gitlab_connection_intent_unavailable");
-        }
-        await tx.gitLabConnectionIntent.update({
-          where: { stateDigest },
-          data: { status: "completed", completedAt },
-        });
-        await checkedGitLabTime(tx, actor, deadline);
-      }, { isolationLevel: "ReadCommitted" });
+          await checkedGitLabTime(tx, actor, deadline);
+        },
+        { isolationLevel: "ReadCommitted" },
+      );
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
         throw new Error("gitlab_connection_owner_conflict");
       }
       throw error;
@@ -264,11 +341,15 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
     await this.prisma.$transaction(async (tx) => {
       await lockConsentSession(tx, sessionDigest);
       await lockConnectionUser(tx, actor.userId);
-      await cancelGitLabIntents(tx, {
-        userId: actor.userId,
-        sessionDigest,
-        stateDigest: consentDigest(state),
-      }, await connectionDatabaseTime(tx));
+      await cancelGitLabIntents(
+        tx,
+        {
+          userId: actor.userId,
+          sessionDigest,
+          stateDigest: consentDigest(state),
+        },
+        await connectionDatabaseTime(tx),
+      );
     });
   }
 
@@ -283,12 +364,21 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
     validateGitLabConfiguration(configuration);
     await this.prisma.$transaction(async (tx) => {
       const deadline = await lockGitLabActor(tx, actor);
-      const row = await assertGitLabRevision(tx, actor.userId, configuration, expectedRevision);
+      const row = await assertGitLabRevision(
+        tx,
+        actor.userId,
+        configuration,
+        expectedRevision,
+      );
       const now = await checkedGitLabTime(tx, actor, deadline);
-      await cancelGitLabIntents(tx, {
-        userId: actor.userId,
-        sourceBaseUrl: configuration.sourceBaseUrl,
-      }, now);
+      await cancelGitLabIntents(
+        tx,
+        {
+          userId: actor.userId,
+          sourceBaseUrl: configuration.sourceBaseUrl,
+        },
+        now,
+      );
       if (row !== null) {
         await tx.gitLabUserAuthorization.update({
           where: { id: row.id },
@@ -301,6 +391,10 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
             refreshDeadline: null,
             updatedAt: now,
           },
+        });
+        await tx.gitLabProjectProvisioning.updateMany({
+          where: { authorizationId: row.id, phase: { not: "repair_required" } },
+          data: { phase: "repair_required" },
         });
       }
       await checkedGitLabTime(tx, actor, deadline);
@@ -319,7 +413,9 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
       const row = await this.readCredential(tx, actor, configuration);
       const now = await checkedGitLabTime(tx, actor, deadline);
       if (!row || row.clientId !== configuration.clientId) return null;
-      if (!(await this.nativeOwnerMatches(tx, actor.userId, row.externalUserId))) {
+      if (
+        !(await this.nativeOwnerMatches(tx, actor.userId, row.externalUserId))
+      ) {
         throw new Error("gitlab_connection_owner_conflict");
       }
       if (row.status === "refreshing") {
@@ -332,17 +428,27 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
           where: { id: row.id },
           data: { ...clearedCredential, updatedAt: now },
         });
+        await tx.gitLabProjectProvisioning.updateMany({
+          where: { authorizationId: row.id, phase: { not: "repair_required" } },
+          data: { phase: "repair_required" },
+        });
         return null;
       }
       if (
         row.status !== "active" ||
-        row.scope !== "read_api" ||
+        !isGitLabConnectionScope(row.scope) ||
         row.encryptedAccessToken === null ||
         row.encryptedRefreshToken === null
-      ) return null;
-      if (row.accessTokenExpiresAt.getTime() > now.getTime() + refreshMarginMilliseconds) {
+      )
+        return null;
+      if (
+        row.accessTokenExpiresAt.getTime() >
+        now.getTime() + refreshMarginMilliseconds
+      ) {
         return {
           kind: "ready" as const,
+          userId: actor.userId,
+          scope: row.scope,
           authorizationId: row.id,
           revision: row.revision,
           externalUserId: row.externalUserId,
@@ -351,7 +457,10 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
         };
       }
       if (row.revision > maximumWritableRevision) return null;
-      const refreshToken = decryptServerToken(row.encryptedRefreshToken, this.env);
+      const refreshToken = decryptServerToken(
+        row.encryptedRefreshToken,
+        this.env,
+      );
       const attemptId = randomUUID();
       await tx.gitLabUserAuthorization.update({
         where: { id: row.id },
@@ -365,6 +474,7 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
       await checkedGitLabTime(tx, actor, deadline);
       return {
         kind: "refresh" as const,
+        scope: row.scope,
         authorizationId: row.id,
         revision: row.revision,
         attemptId,
@@ -372,7 +482,8 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
         refreshToken,
       };
     });
-    if (result === null) throw new Error("gitlab_connection_reconnect_required");
+    if (result === null)
+      throw new Error("gitlab_connection_reconnect_required");
     return result;
   }
 
@@ -385,11 +496,20 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
     const actor = { ...input };
     const configuration = { ...config };
     const claim = { ...value };
-    const grant = { ...result, accessTokenExpiresAt: new Date(result.accessTokenExpiresAt) };
+    const grant = {
+      ...result,
+      accessTokenExpiresAt: new Date(result.accessTokenExpiresAt),
+    };
     validateGitLabConfiguration(configuration);
     validateGitLabDiscoveryGrant(grant, configuration, new Date());
-    const encryptedAccessToken = encryptServerToken(grant.accessToken, this.env);
-    const encryptedRefreshToken = encryptServerToken(grant.refreshToken, this.env);
+    const encryptedAccessToken = encryptServerToken(
+      grant.accessToken,
+      this.env,
+    );
+    const encryptedRefreshToken = encryptServerToken(
+      grant.refreshToken,
+      this.env,
+    );
     await this.prisma.$transaction(async (tx) => {
       const deadline = await lockGitLabActor(tx, actor);
       const row = await this.readCredential(tx, actor, configuration);
@@ -405,11 +525,15 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
         row.refreshDeadline === null ||
         row.refreshDeadline <= now ||
         row.externalUserId !== claim.externalUserId ||
-        row.externalUserId !== grant.externalUserId
+        row.externalUserId !== grant.externalUserId ||
+        row.scope !== claim.scope ||
+        grant.scope !== claim.scope
       ) {
         throw new Error("gitlab_connection_changed");
       }
-      if (!(await this.nativeOwnerMatches(tx, actor.userId, row.externalUserId))) {
+      if (
+        !(await this.nativeOwnerMatches(tx, actor.userId, row.externalUserId))
+      ) {
         throw new Error("gitlab_connection_owner_conflict");
       }
       validateGitLabDiscoveryGrant(grant, configuration, now);
@@ -459,17 +583,21 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
       if (
         row === null ||
         row.id !== lease.authorizationId ||
+        lease.userId !== actor.userId ||
         row.clientId !== configuration.clientId ||
         row.externalUserId !== lease.externalUserId ||
         row.revision !== lease.revision ||
         row.status !== "active" ||
-        row.scope !== "read_api" ||
+        row.scope !== lease.scope ||
         row.accessTokenExpiresAt <= now ||
-        row.accessTokenExpiresAt.getTime() !== lease.accessTokenExpiresAt.getTime()
+        row.accessTokenExpiresAt.getTime() !==
+          lease.accessTokenExpiresAt.getTime()
       ) {
         throw new Error("gitlab_connection_changed");
       }
-      if (!(await this.nativeOwnerMatches(tx, actor.userId, row.externalUserId))) {
+      if (
+        !(await this.nativeOwnerMatches(tx, actor.userId, row.externalUserId))
+      ) {
         throw new Error("gitlab_connection_owner_conflict");
       }
       await checkedGitLabTime(tx, actor, deadline);
@@ -491,7 +619,9 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
     externalUserId: string,
   ): Promise<boolean> {
     const identity = await tx.userExternalIdentity.findUnique({
-      where: { provider_externalUserId: { provider: "gitlab", externalUserId } },
+      where: {
+        provider_externalUserId: { provider: "gitlab", externalUserId },
+      },
       select: { userId: true },
     });
     const ownIdentity = await tx.userExternalIdentity.findFirst({
@@ -532,10 +662,19 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
       // and uses the same User lock plus exact stale-attempt/revision fence.
       await lockConnectionUser(tx, row.userId);
       const now = await connectionDatabaseTime(tx);
-      await tx.gitLabUserAuthorization.updateMany({
+      const changed = await tx.gitLabUserAuthorization.updateMany({
         where,
         data: { ...clearedCredential, updatedAt: now },
       });
+      if (changed.count === 1) {
+        await tx.gitLabProjectProvisioning.updateMany({
+          where: {
+            authorizationId: where.id,
+            phase: { not: "repair_required" },
+          },
+          data: { phase: "repair_required" },
+        });
+      }
     });
   }
 }

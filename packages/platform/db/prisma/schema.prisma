@@ -70,6 +70,7 @@ model Workspace {
   members                      WorkspaceMember[]
   installations                GitHubInstallation[]
   gitLabInstallations          GitLabInstallation[]
+  gitLabProjectProvisioning   GitLabProjectProvisioning[]
   repositories                 RepositoryConnection[]
   provisioning                 WorkflowProvisioning[]
   orgRulesets                  OrgRulesetProvisioning[]
@@ -114,6 +115,7 @@ model User {
   gitLabAuthorizations            GitLabUserAuthorization[]
   gitLabConnectionIntents         GitLabConnectionIntent[]
   gitLabInstallations             GitLabInstallation[]
+  gitLabProjectProvisioning      GitLabProjectProvisioning[]
   repositoryPermissionCaches      RepositoryPermissionCache[]
   memoryItems                     MemoryItem[]
   memorySuggestions               MemorySuggestion[]
@@ -428,9 +430,33 @@ model GitLabUserAuthorization {
   createdAt             DateTime  @db.Timestamptz(3)
   updatedAt             DateTime  @db.Timestamptz(3)
   user                  User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projectProvisioning   GitLabProjectProvisioning[]
 
+  @@unique([id, userId])
   @@unique([userId, sourceBaseUrl])
   @@unique([sourceBaseUrl, externalUserId])
+}
+
+// Non-secret receipt for uncertain provider mutations. A pending phase is
+// never replayed automatically after a crash or lost GitLab response.
+model GitLabProjectProvisioning {
+  id                    String   @id @db.Uuid
+  userId                String
+  workspaceId           String
+  authorizationId       String
+  authorizationRevision Int
+  projectId             String   @unique @db.VarChar(32)
+  username              String   @unique @db.VarChar(64)
+  phase                 String   @db.VarChar(32)
+  accountId             String?  @db.VarChar(32)
+  tokenId               String?  @db.VarChar(32)
+  createdAt             DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime @updatedAt @db.Timestamptz(3)
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  workspace             Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  authorization         GitLabUserAuthorization @relation(fields: [authorizationId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([workspaceId, phase])
 }
 
 model GitLabConnectionIntent {
@@ -440,6 +466,7 @@ model GitLabConnectionIntent {
   sourceBaseUrl     String    @db.VarChar(2048)
   clientId          String    @db.VarChar(256)
   callbackUrl       String    @db.VarChar(2048)
+  requestedScope    String    @default("read_api") @db.VarChar(16)
   expectedRevision  Int?
   encryptedVerifier String?
   status            String    @db.VarChar(16)

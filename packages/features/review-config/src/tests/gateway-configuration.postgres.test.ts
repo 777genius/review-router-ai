@@ -106,8 +106,8 @@ describe.skipIf(!enabled)(
           .sort();
         // Replay every current migration, including Identity lifecycle,
         // webhook recovery, native retry, and runtime authority migrations.
-        expect(names).toHaveLength(186);
-        expect(names.slice(-47)).toEqual([
+        expect(names).toHaveLength(187);
+        expect(names.slice(-48)).toEqual([
           "000138_pr_description",
           "000139_review_context_tools",
           "000140_personal_oauth_method",
@@ -155,6 +155,7 @@ describe.skipIf(!enabled)(
           "000174_central_owner_adoption",
           "000175_gitlab_inventory_apply",
           "000176_gitlab_account_connection",
+          "000177_gitlab_setup_consent",
         ]);
         let legacyBefore: unknown;
         let legacyBefore146: unknown;

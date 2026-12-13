@@ -18,15 +18,24 @@ const gitLabInventoryChecksum =
 const gitLabAccountConnectionName = "000176_gitlab_account_connection";
 const gitLabAccountConnectionChecksum =
   "72f663cd5a0df480bd59a6e47fbe1c8d008c40ade2d47162aa23657665f2062a";
+const gitLabSetupName = "000177_gitlab_setup_consent";
+const gitLabSetupChecksum =
+  "264d75d4f87c283cde8c786051d1f7143aec13d6abdd2ec7dc0110119be76ec1";
 describe("application migration classification including GitLab account consent", () => {
   it("admits exact application-only SQL while retaining predecessor and frozen execution catalogs", () => {
     const current = readRenderManagedCheckoutInventory();
-    expect(current).toHaveLength(186);
+    expect(current).toHaveLength(187);
     expect(current.at(-1)).toEqual({
+      migrationName: gitLabSetupName,
+      checksum: gitLabSetupChecksum,
+    });
+    const account = current.slice(0, -1);
+    expect(account).toHaveLength(186);
+    expect(account.at(-1)).toEqual({
       migrationName: gitLabAccountConnectionName,
       checksum: gitLabAccountConnectionChecksum,
     });
-    const inventory = current.slice(0, -1);
+    const inventory = account.slice(0, -1);
     expect(inventory).toHaveLength(185);
     expect(inventory.at(-1)).toEqual({
       migrationName: gitLabInventoryMigrationName,
@@ -64,6 +73,7 @@ describe("application migration classification including GitLab account consent"
           adoptionMigrationName,
           gitLabInventoryMigrationName,
           gitLabAccountConnectionName,
+          gitLabSetupName,
         ].includes(row.migrationName),
       ),
     ).toBe(false);
@@ -86,6 +96,7 @@ describe("application migration classification including GitLab account consent"
         adoptionMigrationName,
         gitLabInventoryMigrationName,
         gitLabAccountConnectionName,
+        gitLabSetupName,
       ]),
     );
   });
@@ -111,18 +122,24 @@ describe("application migration classification including GitLab account consent"
         ? { ...row, checksum: "0".repeat(64) }
         : row,
     );
+    const alteredGitLabSetup = current.map((row) =>
+      row.migrationName === gitLabSetupName
+        ? { ...row, checksum: "0".repeat(64) }
+        : row,
+    );
     const incomplete = current.filter(
       (row) => row.migrationName !== "000172_central_identity_lifecycle_inbox",
     );
     const unknown = [
       ...current,
-      { migrationName: "000176_unreviewed_change", checksum: "0".repeat(64) },
+      { migrationName: "000178_unreviewed_change", checksum: "0".repeat(64) },
     ];
     for (const candidate of [
       altered,
       alteredAdoption,
       alteredGitLabInventory,
       alteredGitLabAccount,
+      alteredGitLabSetup,
       incomplete,
       unknown,
     ])

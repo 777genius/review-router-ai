@@ -4,6 +4,7 @@ import {
   type GitLabConnectionClaim,
   type GitLabConnectionConfiguration,
   type GitLabConnectionLease,
+  type GitLabConnectionScope,
 } from "../../domain/gitlab-connection";
 import {
   hasLiveScmConsentAuthority,
@@ -19,11 +20,15 @@ type CallbackResult =
 export async function beginGitLabConnection(
   expectedRevision: number | null,
   dependencies: GitLabConnectionDependencies,
+  scope: GitLabConnectionScope = "read_api",
 ): Promise<string> {
   validateRevision(expectedRevision);
   const actor = await readActor(dependencies);
   const configuration = { ...dependencies.configuration };
-  const start = dependencies.oauth.begin();
+  if (scope !== "read_api" && scope !== "api")
+    throw new Error("gitlab_connection_unavailable");
+  const start = dependencies.oauth.begin(scope);
+  if (start.scope !== scope) throw new Error("gitlab_connection_unavailable");
   await dependencies.store.prepare({
     actor,
     configuration,
@@ -68,6 +73,8 @@ export async function completeGitLabConnection(
       code: result.code,
       claim,
     });
+    if (grant.scope !== claim.scope)
+      throw new Error("gitlab_connection_provider_unavailable");
     validateGitLabDiscoveryGrant(grant, configuration, new Date());
     await recheckActor(actor, dependencies);
     await dependencies.store.complete(claim, grant);
@@ -111,12 +118,19 @@ export async function withGitLabConnection<Value>(
     try {
       await recheckActor(actor, dependencies);
       const grant = await dependencies.oauth.refresh(claim);
+      if (grant.scope !== claim.scope)
+        throw new Error("gitlab_connection_provider_unavailable");
       validateGitLabDiscoveryGrant(grant, configuration, new Date());
       if (grant.externalUserId !== claim.externalUserId) {
         throw new Error("gitlab_connection_owner_conflict");
       }
       await recheckActor(actor, dependencies);
-      await dependencies.store.commitRefresh(actor, configuration, claim, grant);
+      await dependencies.store.commitRefresh(
+        actor,
+        configuration,
+        claim,
+        grant,
+      );
     } catch (error) {
       await dependencies.store.failRefresh(claim);
       throw error;

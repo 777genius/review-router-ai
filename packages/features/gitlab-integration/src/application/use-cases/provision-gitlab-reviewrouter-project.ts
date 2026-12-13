@@ -30,6 +30,8 @@ export async function provisionGitLabReviewRouterProject(
     readonly reviewToken?: string | undefined;
     /** Runs once the install is proven safe, right before the first write. */
     readonly beforeApply?: (() => Promise<void>) | undefined;
+    /** Creates one project-scoped publisher only after CI validation succeeds. */
+    readonly prepareReviewToken?: (() => Promise<string>) | undefined;
   },
   dependencies: ProvisionGitLabReviewRouterProjectDependencies,
 ): Promise<
@@ -83,6 +85,31 @@ export async function provisionGitLabReviewRouterProject(
         reviewToken: input.reviewToken,
       })
     : [];
+  const prepareVariables = async (): Promise<
+    readonly GitLabCiVariableSpec[]
+  > => {
+    if (input.prepareReviewToken) {
+      if (
+        input.beforeApply ||
+        input.reviewToken ||
+        input.variableTarget?.kind !== "project" ||
+        input.variableTarget.id !== project.projectId ||
+        !project.canEditProjectSettings
+      ) {
+        throw new Error("gitlab_project_publisher_precondition_failed");
+      }
+      const reviewToken = await input.prepareReviewToken();
+      if (!reviewToken.trim()) throw new Error("gitlab_review_token_missing");
+      return buildGitLabReviewRouterVariables({
+        target: input.variableTarget,
+        apiBaseUrl: input.reviewRouterApiBaseUrl,
+        idTokenAudience: input.idTokenAudience,
+        reviewToken,
+      });
+    }
+    await input.beforeApply?.();
+    return variables;
+  };
   const existingCiConfigPath = normalizeOptionalCiConfigPath(
     project.ciConfigPath,
   );
@@ -107,14 +134,14 @@ export async function provisionGitLabReviewRouterProject(
         lintErrors: lint.errors,
       };
     }
-    await input.beforeApply?.();
+    const preparedVariables = await prepareVariables();
     await configureVariables({
       installation: dependencies.installation,
-      variables,
+      variables: preparedVariables,
     });
     return {
       mode: "already_configured",
-      variablesConfigured: variables.length,
+      variablesConfigured: preparedVariables.length,
     };
   }
   const canAttemptCiConfigPath =
@@ -170,16 +197,16 @@ export async function provisionGitLabReviewRouterProject(
     };
   }
 
-  await input.beforeApply?.();
+  const preparedVariables = await prepareVariables();
   await configureVariables({
     installation: dependencies.installation,
-    variables: plan.variables,
+    variables: preparedVariables,
   });
 
   if (validation?.status === "unchanged") {
     return {
       mode: "already_configured",
-      variablesConfigured: plan.variables.length,
+      variablesConfigured: preparedVariables.length,
     };
   }
 
@@ -191,7 +218,7 @@ export async function provisionGitLabReviewRouterProject(
     return {
       mode: "ci_config_path",
       ciConfigPath: plan.ciConfigPath,
-      variablesConfigured: plan.variables.length,
+      variablesConfigured: preparedVariables.length,
     };
   }
 
@@ -211,7 +238,7 @@ export async function provisionGitLabReviewRouterProject(
     reason: plan.reason,
     mergeRequestIid: mergeRequest.iid,
     mergeRequestUrl: mergeRequest.webUrl,
-    variablesConfigured: plan.variables.length,
+    variablesConfigured: preparedVariables.length,
     lintErrors: plan.lintErrors,
   };
 }

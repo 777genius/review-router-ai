@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import type { ScmRepositoryCatalogPage } from "@reviewrouter/shared";
-import { Badge, Button } from "@reviewrouter/ui";
+import { Badge, Button, LinkButton } from "@reviewrouter/ui";
 
 const errors: Record<string, string> = {
   "sign-in": "Sign in again to browse your GitLab projects.",
@@ -13,7 +13,11 @@ const errors: Record<string, string> = {
   "invalid-query": "Narrow your repository search and try again.",
 };
 
-export function GitLabRepositoryCatalogue(): React.ReactElement {
+export function GitLabRepositoryCatalogue({
+  setupAllowed = false,
+}: {
+  readonly setupAllowed?: boolean;
+}): React.ReactElement {
   const [search, setSearch] = useState("");
   const [result, setResult] = useState<{
     query: string;
@@ -33,18 +37,26 @@ export function GitLabRepositoryCatalogue(): React.ReactElement {
     try {
       const params = new URLSearchParams({ page: String(page), perPage: "50" });
       if (query) params.set("search", query);
-      const response = await fetch(`/api/connections/gitlab/projects?${params}`, {
-        method: "GET",
-        credentials: "same-origin",
-        cache: "no-store",
-      });
+      const response = await fetch(
+        `/api/connections/gitlab/projects?${params}`,
+        {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+        },
+      );
       if (!response.ok) {
         const payload: unknown = await response.json();
-        const code = (
-          payload && typeof payload === "object" && "error" in payload &&
-          payload.error && typeof payload.error === "object" &&
-          "code" in payload.error && typeof payload.error.code === "string"
-        ) ? payload.error.code : "";
+        const code =
+          payload &&
+          typeof payload === "object" &&
+          "error" in payload &&
+          payload.error &&
+          typeof payload.error === "object" &&
+          "code" in payload.error &&
+          typeof payload.error.code === "string"
+            ? payload.error.code
+            : "";
         setError(
           (Object.hasOwn(errors, code) ? errors[code] : undefined) ??
             "Could not load GitLab projects.",
@@ -86,7 +98,10 @@ export function GitLabRepositoryCatalogue(): React.ReactElement {
   }
 
   return (
-    <section aria-label="GitLab repository catalogue" className="space-y-3 border-t border-cyan-200/10 pt-4">
+    <section
+      aria-label="GitLab repository catalogue"
+      className="space-y-3 border-t border-cyan-200/10 pt-4"
+    >
       <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
         <label className="grid min-w-0 flex-1 gap-1 text-sm text-slate-300">
           Search GitLab repositories
@@ -98,38 +113,70 @@ export function GitLabRepositoryCatalogue(): React.ReactElement {
             className="min-h-10 rounded-xl border border-cyan-200/15 bg-slate-950/70 px-3 text-cyan-50"
           />
         </label>
-        <Button type="submit" disabled={pending}>Browse repositories</Button>
+        <Button type="submit" disabled={pending}>
+          Browse repositories
+        </Button>
       </form>
       {pending ? <p role="status">Loading GitLab repositories…</p> : null}
-      {error ? <p role="alert" className="text-sm text-amber-100">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-sm text-amber-100">
+          {error}
+        </p>
+      ) : null}
       {result ? (
         <>
           <p role="status" className="text-sm text-slate-300">
-            {result.page.repositories.length} repositories on page {result.page.page}.
-            {" "}Discovery only — no repositories are installed by this action.
+            {result.page.repositories.length} repositories on page{" "}
+            {result.page.page}. Discovery only — no repositories are installed
+            by this action.
           </p>
           {result.page.repositories.length === 0 ? (
             <p className="text-sm text-slate-300">No matching repositories.</p>
           ) : (
             <ul className="divide-y divide-cyan-200/10">
               {result.page.repositories.map((repository) => (
-                <li key={repository.externalRepositoryId} className="flex flex-wrap items-center gap-2 py-2">
+                <li
+                  key={repository.externalRepositoryId}
+                  className="flex flex-wrap items-center gap-2 py-2"
+                >
                   <span className="min-w-0 flex-1 text-sm text-cyan-50 [overflow-wrap:anywhere]">
                     {repository.fullName}
                   </span>
                   <Badge tone="neutral">{repository.visibility}</Badge>
-                  {repository.defaultBranch === null ? <Badge tone="warning">Empty repository</Badge> : null}
+                  {repository.defaultBranch === null ? (
+                    <Badge tone="warning">Empty repository</Badge>
+                  ) : null}
+                  {setupAllowed && repository.defaultBranch !== null ? (
+                    <LinkButton
+                      href={`/setup/gitlab?projectId=${encodeURIComponent(repository.externalRepositoryId)}`}
+                    >
+                      Set up reviews
+                    </LinkButton>
+                  ) : null}
                 </li>
               ))}
             </ul>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" disabled={result.page.page <= 1}
-              onClick={() => void load(result.page.page - 1, result.query)}>Previous page</Button>
-            <Button type="button" variant="outline" disabled={result.page.nextPage === null}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={result.page.page <= 1}
+              onClick={() => void load(result.page.page - 1, result.query)}
+            >
+              Previous page
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={result.page.nextPage === null}
               onClick={() => {
-                if (result.page.nextPage !== null) void load(result.page.nextPage, result.query);
-              }}>Next page</Button>
+                if (result.page.nextPage !== null)
+                  void load(result.page.nextPage, result.query);
+              }}
+            >
+              Next page
+            </Button>
           </div>
         </>
       ) : null}

@@ -1,0 +1,153 @@
+import {
+  prepareGitLabProjectPublisher,
+  provisionGitLabReviewRouterProject,
+  type GitLabInstallationGateway,
+  type GitLabInstallationPort,
+  type GitLabProjectServiceAccounts,
+  type GitLabPublisherJournal,
+} from "@reviewrouter/features-gitlab-integration";
+import type { GitLabConnectionLease } from "@reviewrouter/features-auth/gitlab-connection";
+import type { PrismaGitLabInstallationInventory } from "./gitlab-installation-inventory";
+
+type Inventory = Pick<
+  PrismaGitLabInstallationInventory,
+  "requestStartedAt" | "assertProjectsNotOwned" | "record"
+>;
+
+/** One selected project, one project-owned publisher and no group variables. */
+export async function installGitLabAccountProject(
+  input: {
+    readonly workspaceId: string;
+    readonly projectId: string;
+    readonly lease: GitLabConnectionLease;
+    readonly controlProjectPath: string;
+    readonly controlProjectConfigPath?: string | undefined;
+    readonly controlProjectRef?: string | undefined;
+    readonly apiBaseUrl: string;
+    readonly audience: string;
+  },
+  dependencies: {
+    readonly gateway: GitLabInstallationGateway;
+    readonly accounts: GitLabProjectServiceAccounts;
+    readonly journal: GitLabPublisherJournal;
+    readonly inventory: Inventory;
+    readonly assertCurrent: () => Promise<void>;
+    readonly now: () => Date;
+  },
+) {
+  const { lease } = input;
+  if (lease.scope !== "api") throw new Error("gitlab_setup_consent_required");
+  await dependencies.assertCurrent();
+  const selected = await dependencies.gateway.resolveSelectedAccountProject({
+    projectId: input.projectId,
+    externalUserId: lease.externalUserId,
+  });
+  await dependencies.assertCurrent();
+  const requestedAt = await dependencies.inventory.requestStartedAt();
+  // Use a project-specific installation key. The existing snapshot routine
+  // therefore cannot deselect projects installed by another selection.
+  const namespacePath = selected.fullName;
+  await dependencies.inventory.assertProjectsNotOwned({
+    workspaceId: input.workspaceId,
+    sourceBaseUrl: "https://gitlab.com",
+    namespacePath,
+    projects: [selected],
+  });
+  let attemptId: string | undefined;
+  const gateway = dependencies.gateway;
+  const installation: GitLabInstallationPort = {
+    listGroupProjects: (value) => gateway.listGroupProjects(value),
+    getProjectSettings: (value) => gateway.getProjectSettings(value),
+    getProjectSettingsByPathOrId: (value) =>
+      gateway.getProjectSettingsByPathOrId(value),
+    lintCiConfig: (value) => gateway.lintCiConfig(value),
+    updateProjectCiConfigPath: (value) =>
+      gateway.updateProjectCiConfigPath(value),
+    // Automatic installs are create-only. Never overwrite an existing token.
+    upsertCiVariable: ({ variable }) =>
+      gateway.createProjectReviewVariable(variable),
+    validateSetupMergeRequest: (value) =>
+      gateway.validateSetupMergeRequest(value),
+    createSetupMergeRequest: (value) => gateway.createSetupMergeRequest(value),
+  };
+  try {
+    const result = await provisionGitLabReviewRouterProject(
+      {
+        projectId: selected.projectId,
+        controlProjectPath: input.controlProjectPath,
+        controlProjectConfigPath: input.controlProjectConfigPath,
+        controlProjectRef: input.controlProjectRef,
+        reviewRouterApiBaseUrl: input.apiBaseUrl,
+        idTokenAudience: input.audience,
+        variableTarget: { kind: "project", id: selected.projectId },
+        prepareReviewToken: async () => {
+          const prepared = await prepareGitLabProjectPublisher(
+            {
+              projectId: selected.projectId,
+              workspaceId: input.workspaceId,
+              userId: lease.userId,
+              authorizationId: lease.authorizationId,
+              authorizationRevision: lease.revision,
+              now: dependencies.now(),
+            },
+            {
+              provider: {
+                assertProjectReviewVariablesAbsent: (projectId) =>
+                  gateway.assertProjectReviewVariablesAbsent(projectId),
+                createAccount: (value) =>
+                  dependencies.accounts.createAccount(value),
+                addDeveloper: (value) =>
+                  dependencies.accounts.addDeveloper(value),
+                createToken: (value) =>
+                  dependencies.accounts.createToken(value),
+              },
+              journal: dependencies.journal,
+              assertCurrent: dependencies.assertCurrent,
+            },
+          );
+          attemptId = prepared.attemptId;
+          return prepared.token;
+        },
+      },
+      { installation, clock: { now: dependencies.now } },
+    );
+    if (result.mode === "skipped") return { result, installationId: null };
+    if (!attemptId) throw new Error("gitlab_project_setup_receipt_missing");
+    await dependencies.assertCurrent();
+    const inventory = await dependencies.inventory.record({
+      workspaceId: input.workspaceId,
+      installedByUserId: lease.userId,
+      sourceBaseUrl: "https://gitlab.com",
+      namespacePath,
+      sourceKind: "project",
+      requestStartedAt: requestedAt,
+      selectedProjects: [selected],
+      provision: {
+        protocolVersion: 1,
+        requested: 1,
+        succeeded: 1,
+        failed: 0,
+        sharedVariablesConfigured: 0,
+        results: [
+          { projectId: selected.projectId, status: "fulfilled", result },
+        ],
+      },
+    });
+    await dependencies.assertCurrent();
+    await dependencies.journal.transition({
+      attemptId,
+      from: "installing",
+      to: "completed",
+    });
+    return { result, installationId: inventory.installationId };
+  } catch (error) {
+    if (attemptId) {
+      try {
+        await dependencies.journal.requireRepair(attemptId);
+      } catch {
+        /* retain pending phase */
+      }
+    }
+    throw error;
+  }
+}

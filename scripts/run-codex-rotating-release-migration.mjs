@@ -2833,6 +2833,8 @@ BEGIN
          OR has_schema_privilege(role_name,'public','CREATE'))
        OR EXISTS (SELECT 1 FROM table_facts WHERE
          can_select IS DISTINCT FROM (CASE
+         WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent') THEN role_kind='web'
+         WHEN relname='GitLabProjectProvisioning' THEN role_kind IN ('api','web')
          WHEN relname='${conversationMetadataTable}' THEN role_kind='api'
          WHEN relname IN (${automaticMemoryMetadataTables.map((name) => `'${name}'`).join(",")}) THEN role_kind IN ('api','web','worker')
          WHEN relname IN ('ReviewSkillImportCandidate','ReviewSkillScan') THEN role_kind IN ('web','worker')
@@ -2848,6 +2850,7 @@ BEGIN
            AND (relname <> '${dashboardOwnedContextConnectionTable}' OR role_kind IN ('api','web'))
            AND (relname <> '${workerOwnedMaintenanceCheckpointTable}' OR role_kind = 'worker') END)
          OR can_insert IS DISTINCT FROM (CASE
+         WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabProjectProvisioning') THEN role_kind='web'
          WHEN relname='${conversationMetadataTable}' THEN role_kind='api'
          WHEN relname IN (${automaticMemoryMetadataTables.map((name) => `'${name}'`).join(",")}) THEN role_kind IN ('api','worker')
          WHEN relname IN ('ReviewSkillImportCandidate','ReviewSkillScan',${reviewSkillsRuntimeTables.map((name) => `'${name}'`).join(",")}) THEN role_kind='web'
@@ -2864,6 +2867,7 @@ BEGIN
            AND (relname <> '${dashboardOwnedContextConnectionTable}' OR role_kind = 'web')
            AND (relname <> '${workerOwnedMaintenanceCheckpointTable}' OR role_kind = 'worker') END)
          OR can_update IS DISTINCT FROM (CASE
+         WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabProjectProvisioning') THEN role_kind='web'
          WHEN relname='${conversationMetadataTable}' THEN role_kind='api'
          WHEN relname IN (${automaticMemoryMetadataTables.map((name) => `'${name}'`).join(",")}) THEN role_kind IN ('api','web','worker')
          WHEN relname IN ('ReviewSkillImportCandidate','ReviewSkillScan',${reviewSkillsRuntimeTables.map((name) => `'${name}'`).join(",")}) THEN false
@@ -2880,6 +2884,7 @@ BEGIN
            AND (relname <> '${dashboardOwnedContextConnectionTable}' OR role_kind = 'web')
            AND (relname <> '${workerOwnedMaintenanceCheckpointTable}' OR role_kind = 'worker') END)
          OR can_delete IS DISTINCT FROM (CASE
+         WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabProjectProvisioning') THEN role_kind='web'
          WHEN relname IN ('${conversationMetadataTable}',${automaticMemoryMetadataTables.map((name) => `'${name}'`).join(",")}) THEN false
          WHEN relname IN ('ReviewSkillImportCandidate','ReviewSkillScan') THEN role_kind='worker'
          WHEN relname IN (${reviewSkillsRuntimeTables.map((name) => `'${name}'`).join(",")}) THEN role_kind='web' AND relname='ReviewSkillBinding'
@@ -5486,10 +5491,11 @@ REVOKE ALL ON TABLE public."_prisma_migrations" FROM ${username};
 DO $gitlab_account_connection_acl$
 DECLARE relation_name text;
 BEGIN
-  FOREACH relation_name IN ARRAY ARRAY['GitLabUserAuthorization', 'GitLabConnectionIntent'] LOOP
+  FOREACH relation_name IN ARRAY ARRAY['GitLabUserAuthorization', 'GitLabConnectionIntent', 'GitLabProjectProvisioning'] LOOP
     IF pg_catalog.to_regclass(pg_catalog.format('public.%I', relation_name)) IS NOT NULL THEN
       EXECUTE pg_catalog.format('REVOKE ALL ON TABLE public.%I FROM %I', relation_name, ${quoted(username)});
       ${role === "web" ? `EXECUTE pg_catalog.format('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.%I TO %I', relation_name, ${quoted(username)});` : ""}
+      ${role === "api" ? `IF relation_name = 'GitLabProjectProvisioning' THEN EXECUTE pg_catalog.format('GRANT SELECT ON TABLE public.%I TO %I', relation_name, ${quoted(username)}); END IF;` : ""}
     END IF;
   END LOOP;
 END

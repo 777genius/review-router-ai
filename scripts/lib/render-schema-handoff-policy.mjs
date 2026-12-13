@@ -407,6 +407,21 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
+  // Setup consent is an application-only extension of the preceding GitLab
+  // account schema. Bind the exact migration before admitting its predecessor.
+  const gitLabSetupConsent = catalog.find(
+    (row) => row.migrationName === "000177_gitlab_setup_consent",
+  );
+  if (gitLabSetupConsent) {
+    if (
+      catalog.length !== 187 ||
+      catalog.at(-1) !== gitLabSetupConsent ||
+      gitLabSetupConsent.checksum !==
+        "264d75d4f87c283cde8c786051d1f7143aec13d6abdd2ec7dc0110119be76ec1"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
   // Account consent is an additive application schema, never part of the
   // historical provider execution catalog. Admit only the exact new SQL.
   const gitLabAccountConnection = catalog.find(

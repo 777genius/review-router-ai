@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Clock } from "@reviewrouter/shared";
 import type {
   GitLabInstallationPort,
@@ -152,7 +152,9 @@ class InMemoryInstallation implements GitLabInstallationPort {
 
   async createSetupMergeRequest(input: {
     readonly sourceBranch: string;
-    readonly prepared: { readonly files: readonly GitLabSetupMergeRequestFile[] };
+    readonly prepared: {
+      readonly files: readonly GitLabSetupMergeRequestFile[];
+    };
   }) {
     this.setupMergeRequest = {
       sourceBranch: input.sourceBranch,
@@ -267,6 +269,64 @@ describe("discoverGitLabGroupProjects", () => {
 });
 
 describe("provisionGitLabReviewRouterProject", () => {
+  it("creates a project publisher only after CI validation and never returns its token", async () => {
+    const installation = new InMemoryInstallation();
+    const prepareReviewToken = vi.fn(async () => {
+      expect(installation.lintCalls).toBe(1);
+      expect(installation.variables).toHaveLength(0);
+      return "test-project-publisher-secret";
+    });
+    const result = await provisionGitLabReviewRouterProject(
+      {
+        projectId: "123",
+        controlProjectPath: "reviewrouter/control",
+        reviewRouterApiBaseUrl: "https://reviewrouter.example.com",
+        idTokenAudience: "reviewrouter",
+        variableTarget: { kind: "project", id: "123" },
+        prepareReviewToken,
+      },
+      { installation, clock },
+    );
+    expect(prepareReviewToken).toHaveBeenCalledOnce();
+    expect(
+      installation.variables.find(
+        (value) => value.key === "REVIEWROUTER_GITLAB_TOKEN",
+      ),
+    ).toMatchObject({
+      value: "test-project-publisher-secret",
+      masked: true,
+      target: { kind: "project", id: "123" },
+    });
+    expect(JSON.stringify(result)).not.toContain(
+      "test-project-publisher-secret",
+    );
+  });
+
+  it("never creates a publisher for a refused pipeline or a different project", async () => {
+    const installation = new InMemoryInstallation();
+    const prepareReviewToken = vi.fn(async () => "unused-secret");
+    const request = {
+      projectId: "123",
+      controlProjectPath: "reviewrouter/control",
+      reviewRouterApiBaseUrl: "https://reviewrouter.example.com",
+      idTokenAudience: "reviewrouter",
+      variableTarget: { kind: "project" as const, id: "123" },
+      prepareReviewToken,
+    };
+    installation.lint = { valid: false, errors: ["invalid"] };
+    await expect(
+      provisionGitLabReviewRouterProject(request, { installation, clock }),
+    ).resolves.toMatchObject({ mode: "skipped" });
+    expect(prepareReviewToken).not.toHaveBeenCalled();
+    installation.lint = { valid: true, errors: [] };
+    await expect(
+      provisionGitLabReviewRouterProject(
+        { ...request, variableTarget: { kind: "project", id: "456" } },
+        { installation, clock },
+      ),
+    ).rejects.toThrow("gitlab_project_publisher_precondition_failed");
+    expect(prepareReviewToken).not.toHaveBeenCalled();
+  });
   it("uses ci_config_path after CI lint dry-run succeeds", async () => {
     const installation = new InMemoryInstallation();
 
@@ -304,35 +364,38 @@ describe("provisionGitLabReviewRouterProject", () => {
     "custom/gitlab-ci.yml@platform/pipelines",
     ".gitlab/ReviewRouter.yml@reviewrouter/control:main",
     ".gitlab/reviewrouter.yml@reviewrouter/control:MAIN",
-  ])("skips an unmanaged pipeline file %s without writing anything", async (ciConfigPath) => {
-    const installation = new InMemoryInstallation();
-    installation.project = {
-      ...project,
-      ciConfigPath,
-    };
+  ])(
+    "skips an unmanaged pipeline file %s without writing anything",
+    async (ciConfigPath) => {
+      const installation = new InMemoryInstallation();
+      installation.project = {
+        ...project,
+        ciConfigPath,
+      };
 
-    const result = await provisionGitLabReviewRouterProject(
-      {
-        projectId: "123",
-        controlProjectPath: "reviewrouter/control",
-        controlProjectRef: "main",
-        reviewRouterApiBaseUrl: "https://reviewrouter.example.com",
-        idTokenAudience: "reviewrouter",
-        variableTarget: { kind: "project", id: "123" },
-        reviewToken: "review-token",
-      },
-      { installation, clock },
-    );
+      const result = await provisionGitLabReviewRouterProject(
+        {
+          projectId: "123",
+          controlProjectPath: "reviewrouter/control",
+          controlProjectRef: "main",
+          reviewRouterApiBaseUrl: "https://reviewrouter.example.com",
+          idTokenAudience: "reviewrouter",
+          variableTarget: { kind: "project", id: "123" },
+          reviewToken: "review-token",
+        },
+        { installation, clock },
+      );
 
-    expect(result).toMatchObject({
-      mode: "skipped",
-      reason: "existing_ci_config_path_not_owned",
-    });
-    expect(installation.lintCalls).toBe(0);
-    expect(installation.updatedCiConfigPath).toBeNull();
-    expect(installation.setupMergeRequest).toBeNull();
-    expect(installation.variables).toHaveLength(0);
-  });
+      expect(result).toMatchObject({
+        mode: "skipped",
+        reason: "existing_ci_config_path_not_owned",
+      });
+      expect(installation.lintCalls).toBe(0);
+      expect(installation.updatedCiConfigPath).toBeNull();
+      expect(installation.setupMergeRequest).toBeNull();
+      expect(installation.variables).toHaveLength(0);
+    },
+  );
 
   it("reports an unresolvable control project instead of installing a broken include", async () => {
     const installation = new InMemoryInstallation();
