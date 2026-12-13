@@ -15,15 +15,24 @@ const adoptionChecksum =
 const gitLabInventoryMigrationName = "000175_gitlab_inventory_apply";
 const gitLabInventoryChecksum =
   "125a9d580ce08bc84b86e4f6145c48afbc84e06df1049c36484bc85234feff2f";
-describe("review scheduling pause, central adoption and GitLab inventory migration classification", () => {
+const gitLabAccountConnectionName = "000176_gitlab_account_connection";
+const gitLabAccountConnectionChecksum =
+  "72f663cd5a0df480bd59a6e47fbe1c8d008c40ade2d47162aa23657665f2062a";
+describe("application migration classification including GitLab account consent", () => {
   it("admits exact application-only SQL while retaining predecessor and frozen execution catalogs", () => {
     const current = readRenderManagedCheckoutInventory();
-    expect(current).toHaveLength(185);
+    expect(current).toHaveLength(186);
     expect(current.at(-1)).toEqual({
+      migrationName: gitLabAccountConnectionName,
+      checksum: gitLabAccountConnectionChecksum,
+    });
+    const inventory = current.slice(0, -1);
+    expect(inventory).toHaveLength(185);
+    expect(inventory.at(-1)).toEqual({
       migrationName: gitLabInventoryMigrationName,
       checksum: gitLabInventoryChecksum,
     });
-    const adoption = current.slice(0, -1);
+    const adoption = inventory.slice(0, -1);
     expect(adoption).toHaveLength(184);
     expect(adoption.at(-1)).toEqual({
       migrationName: adoptionMigrationName,
@@ -34,6 +43,9 @@ describe("review scheduling pause, central adoption and GitLab inventory migrati
     expect(pause.at(-1)).toEqual({ migrationName, checksum });
     const predecessor = pause.slice(0, -1);
     expect(predecessor).toHaveLength(182);
+    expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(
+      partitionRenderSchemaHandoffCheckout(inventory),
+    );
     expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(
       partitionRenderSchemaHandoffCheckout(adoption),
     );
@@ -51,6 +63,7 @@ describe("review scheduling pause, central adoption and GitLab inventory migrati
           migrationName,
           adoptionMigrationName,
           gitLabInventoryMigrationName,
+          gitLabAccountConnectionName,
         ].includes(row.migrationName),
       ),
     ).toBe(false);
@@ -72,6 +85,7 @@ describe("review scheduling pause, central adoption and GitLab inventory migrati
         migrationName,
         adoptionMigrationName,
         gitLabInventoryMigrationName,
+        gitLabAccountConnectionName,
       ]),
     );
   });
@@ -92,6 +106,11 @@ describe("review scheduling pause, central adoption and GitLab inventory migrati
         ? { ...row, checksum: "0".repeat(64) }
         : row,
     );
+    const alteredGitLabAccount = current.map((row) =>
+      row.migrationName === gitLabAccountConnectionName
+        ? { ...row, checksum: "0".repeat(64) }
+        : row,
+    );
     const incomplete = current.filter(
       (row) => row.migrationName !== "000172_central_identity_lifecycle_inbox",
     );
@@ -103,6 +122,7 @@ describe("review scheduling pause, central adoption and GitLab inventory migrati
       altered,
       alteredAdoption,
       alteredGitLabInventory,
+      alteredGitLabAccount,
       incomplete,
       unknown,
     ])

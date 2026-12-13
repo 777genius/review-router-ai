@@ -40,7 +40,11 @@ const runtimeAuthorityMigrationNames = [
   "000169_review_resolution_repository_lock",
   "000170_installation_runtime_authority",
 ];
-const gitLabInventoryFull = readRenderManagedCheckoutInventory();
+const gitLabAccountConnectionName = "000176_gitlab_account_connection";
+const gitLabAccountFull = readRenderManagedCheckoutInventory();
+const gitLabInventoryFull = gitLabAccountFull.filter(
+  (row) => row.migrationName !== gitLabAccountConnectionName,
+);
 const adoptionFull = gitLabInventoryFull.filter(
   (row) => row.migrationName !== gitLabInventoryApplyName,
 );
@@ -230,11 +234,13 @@ describe("trusted historical96 checkout reader", () => {
     }
   });
 
-  it("validates actual185 GitLab inventory, frozen184 adoption and frozen183 pause bytes before returning historical96", () => {
+  it("validates current186 account consent and immutable predecessor bytes before returning historical96", () => {
+    expect(gitLabAccountFull).toHaveLength(186);
     expect(gitLabInventoryFull).toHaveLength(185);
     expect(adoptionFull).toHaveLength(184);
     expect(pauseFull).toHaveLength(183);
     for (const [current, migrationName] of [
+      [gitLabAccountFull, gitLabAccountConnectionName],
       [gitLabInventoryFull, gitLabInventoryApplyName],
       [adoptionFull, centralOwnerAdoptionName],
       [pauseFull, "000173_review_scheduling_pause"],
