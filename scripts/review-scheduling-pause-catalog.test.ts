@@ -21,15 +21,23 @@ const gitLabAccountConnectionChecksum =
 const gitLabSetupName = "000177_gitlab_setup_consent";
 const gitLabSetupChecksum =
   "37f414272d48f237b3a184c1ea6ec03573a77a3c165320f5e9f50d63367a5f75";
+const gitLabRotationName = "000178_gitlab_publisher_rotation";
+const gitLabRotationChecksum =
+  "b0c1af39836fa7c4123662c9fa2ceb73682459b2707c7e761c4a52d3b3a6a962";
 describe("application migration classification including GitLab account consent", () => {
   it("admits exact application-only SQL while retaining predecessor and frozen execution catalogs", () => {
     const current = readRenderManagedCheckoutInventory();
-    expect(current).toHaveLength(187);
+    expect(current).toHaveLength(188);
     expect(current.at(-1)).toEqual({
+      migrationName: gitLabRotationName,
+      checksum: gitLabRotationChecksum,
+    });
+    const setup = current.slice(0, -1);
+    expect(setup.at(-1)).toEqual({
       migrationName: gitLabSetupName,
       checksum: gitLabSetupChecksum,
     });
-    const account = current.slice(0, -1);
+    const account = setup.slice(0, -1);
     expect(account).toHaveLength(186);
     expect(account.at(-1)).toEqual({
       migrationName: gitLabAccountConnectionName,
@@ -74,6 +82,7 @@ describe("application migration classification including GitLab account consent"
           gitLabInventoryMigrationName,
           gitLabAccountConnectionName,
           gitLabSetupName,
+          gitLabRotationName,
         ].includes(row.migrationName),
       ),
     ).toBe(false);
@@ -97,6 +106,7 @@ describe("application migration classification including GitLab account consent"
         gitLabInventoryMigrationName,
         gitLabAccountConnectionName,
         gitLabSetupName,
+        gitLabRotationName,
       ]),
     );
   });
@@ -127,6 +137,11 @@ describe("application migration classification including GitLab account consent"
         ? { ...row, checksum: "0".repeat(64) }
         : row,
     );
+    const alteredGitLabRotation = current.map((row) =>
+      row.migrationName === gitLabRotationName
+        ? { ...row, checksum: "0".repeat(64) }
+        : row,
+    );
     const incomplete = current.filter(
       (row) => row.migrationName !== "000172_central_identity_lifecycle_inbox",
     );
@@ -140,6 +155,7 @@ describe("application migration classification including GitLab account consent"
       alteredGitLabInventory,
       alteredGitLabAccount,
       alteredGitLabSetup,
+      alteredGitLabRotation,
       incomplete,
       unknown,
     ])

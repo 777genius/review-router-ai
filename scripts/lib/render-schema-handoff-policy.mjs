@@ -407,6 +407,20 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
+  // Publisher rotation is an application-only extension; bind its exact SQL.
+  const gitLabPublisherRotation = catalog.find(
+    (row) => row.migrationName === "000178_gitlab_publisher_rotation",
+  );
+  if (gitLabPublisherRotation) {
+    if (
+      catalog.length !== 188 ||
+      catalog.at(-1) !== gitLabPublisherRotation ||
+      gitLabPublisherRotation.checksum !==
+        "b0c1af39836fa7c4123662c9fa2ceb73682459b2707c7e761c4a52d3b3a6a962"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
   // Setup consent is an application-only extension of the preceding GitLab
   // account schema. Bind the exact migration before admitting its predecessor.
   const gitLabSetupConsent = catalog.find(

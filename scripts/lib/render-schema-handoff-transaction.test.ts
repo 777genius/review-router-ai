@@ -258,6 +258,7 @@ describe("bounded managed89-to92 transaction construction", () => {
         "000175_gitlab_inventory_apply",
         "000176_gitlab_account_connection",
         "000177_gitlab_setup_consent",
+        "000178_gitlab_publisher_rotation",
       ].map((migrationName) => ({
         migrationName,
         checksum: createHash("sha256")
