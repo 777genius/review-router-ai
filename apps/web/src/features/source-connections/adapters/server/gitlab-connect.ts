@@ -78,6 +78,7 @@ export async function installGitLabConnectProjects(input: {
       ? (discovery.source.parentGroupPath ?? discovery.source.inputPath)
       : discovery.source.inputPath;
   await inventory.assertProjectsNotOwned({
+    namespacePath,
     workspaceId: input.workspaceId,
     sourceBaseUrl: discovery.source.baseUrl,
     projectIds: selectedProjects.map((project) => project.projectId),

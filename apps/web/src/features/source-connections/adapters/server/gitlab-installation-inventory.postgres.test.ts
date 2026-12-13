@@ -163,6 +163,7 @@ describe.skipIf(!adminUrl)(
         inventory.assertProjectsNotOwned({
           workspaceId: "workspace_1",
           sourceBaseUrl: "https://gitlab.com",
+          namespacePath: "team",
           projectIds: ["101"],
         }),
       ).rejects.toThrow("gitlab_repository_already_owned");
@@ -272,6 +273,23 @@ describe.skipIf(!adminUrl)(
 
     it("refuses to move a project between installations of one workspace", async () => {
       const first = await inventory.record(snapshot("workspace_1", ["101"]));
+      const selection = {
+        workspaceId: "workspace_1",
+        sourceBaseUrl: "https://gitlab.com",
+        projectIds: ["101"],
+      };
+      await expect(
+        inventory.assertProjectsNotOwned({
+          ...selection,
+          namespacePath: "team",
+        }),
+      ).resolves.toBeUndefined();
+      await expect(
+        inventory.assertProjectsNotOwned({
+          ...selection,
+          namespacePath: "team/sub",
+        }),
+      ).rejects.toThrow("gitlab_repository_installation_conflict");
       await expect(
         inventory.record(
           snapshot(

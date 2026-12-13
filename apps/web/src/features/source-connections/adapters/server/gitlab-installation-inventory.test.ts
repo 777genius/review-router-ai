@@ -113,26 +113,39 @@ function input() {
 describe("PrismaGitLabInstallationInventory", () => {
   it("checks foreign ownership on the exact issuer and project list", async () => {
     const f = fakePrisma();
-    const findFirst = vi.fn().mockResolvedValue({ id: "foreign-repo" });
+    const findMany = vi
+      .fn()
+      .mockResolvedValue([
+        { workspaceId: "other", gitlabInstallation: { namespacePath: "team" } },
+      ]);
     const inventory = new PrismaGitLabInstallationInventory({
       ...f.prisma,
-      repositoryConnection: { findFirst },
+      repositoryConnection: { findMany },
     } as never);
     await expect(
       inventory.assertProjectsNotOwned({
         workspaceId: "workspace_1",
         sourceBaseUrl: "https://gitlab.example",
+        namespacePath: "team",
         projectIds: ["101", "101", "102"],
       }),
     ).rejects.toThrow("gitlab_repository_already_owned");
-    expect(findFirst).toHaveBeenCalledExactlyOnceWith({
+    expect(findMany).toHaveBeenCalledExactlyOnceWith({
       where: {
         provider: "gitlab",
         sourceBaseUrl: "https://gitlab.example",
         externalRepositoryId: { in: ["101", "102"] },
-        workspaceId: { not: "workspace_1" },
       },
-      select: { id: true },
+      select: {
+        workspaceId: true,
+        gitlabInstallation: {
+          select: {
+            workspaceId: true,
+            sourceBaseUrl: true,
+            namespacePath: true,
+          },
+        },
+      },
     });
   });
 

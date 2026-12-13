@@ -175,6 +175,7 @@ describe("installGitLabConnectProjects", () => {
       JSON.stringify(mocks.provisionGitLabReviewRouterProjects.mock.calls),
     ).not.toContain("server-review-token");
     expect(mocks.assertProjectsNotOwned).toHaveBeenCalledExactlyOnceWith({
+      namespacePath: "acme/platform",
       workspaceId: "workspace_1",
       sourceBaseUrl: "https://gitlab.com",
       projectIds: ["101"],
@@ -212,10 +213,11 @@ describe("installGitLabConnectProjects", () => {
     expect(mocks.recordInventory).not.toHaveBeenCalled();
   });
 
-  it("denies foreign repository ownership before provisioning any GitLab changes", async () => {
-    mocks.assertProjectsNotOwned.mockRejectedValueOnce(
-      new Error("gitlab_repository_already_owned"),
-    );
+  it.each([
+    "gitlab_repository_already_owned",
+    "gitlab_repository_installation_conflict",
+  ])("denies %s before provisioning any GitLab changes", async (conflict) => {
+    mocks.assertProjectsNotOwned.mockRejectedValueOnce(new Error(conflict));
     await expect(
       installGitLabConnectProjects({
         sourceUrl: "https://gitlab.com/acme/platform",
@@ -225,7 +227,7 @@ describe("installGitLabConnectProjects", () => {
         selectedProjectIds: ["101"],
         installedByUserId: "user_1",
       }),
-    ).rejects.toThrow("gitlab_repository_already_owned");
+    ).rejects.toThrow(conflict);
     expect(mocks.provisionGitLabReviewRouterProjects).not.toHaveBeenCalled();
     expect(mocks.recordInventory).not.toHaveBeenCalled();
   });

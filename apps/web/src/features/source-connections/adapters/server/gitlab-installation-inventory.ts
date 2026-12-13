@@ -27,18 +27,39 @@ export class PrismaGitLabInstallationInventory {
   async assertProjectsNotOwned(input: {
     readonly workspaceId: string;
     readonly sourceBaseUrl: string;
+    readonly namespacePath: string;
     readonly projectIds: readonly string[];
   }): Promise<void> {
-    const existing = await this.prisma.repositoryConnection.findFirst({
+    const existing = await this.prisma.repositoryConnection.findMany({
       where: {
         provider: "gitlab",
         sourceBaseUrl: input.sourceBaseUrl,
         externalRepositoryId: { in: [...new Set(input.projectIds)] },
-        workspaceId: { not: input.workspaceId },
       },
-      select: { id: true },
+      select: {
+        workspaceId: true,
+        gitlabInstallation: {
+          select: {
+            workspaceId: true,
+            sourceBaseUrl: true,
+            namespacePath: true,
+          },
+        },
+      },
     });
-    if (existing) throw new Error("gitlab_repository_already_owned");
+    if (existing.some((row) => row.workspaceId !== input.workspaceId)) {
+      throw new Error("gitlab_repository_already_owned");
+    }
+    if (
+      existing.some(
+        ({ gitlabInstallation }) =>
+          gitlabInstallation?.workspaceId !== input.workspaceId ||
+          gitlabInstallation.sourceBaseUrl !== input.sourceBaseUrl ||
+          gitlabInstallation.namespacePath !== input.namespacePath,
+      )
+    ) {
+      throw new Error("gitlab_repository_installation_conflict");
+    }
   }
 
   async record(input: {
