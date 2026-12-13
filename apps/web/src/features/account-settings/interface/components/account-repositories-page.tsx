@@ -121,7 +121,9 @@ export async function AccountRepositoriesPage({
                   {providerLabels[entry.provider]}
                 </h3>
                 <Badge size="xs" tone={state.tone}>
-                  {state.label}
+                  {!github && gitlabConnection && !connected
+                    ? "No installed repositories"
+                    : state.label}
                 </Badge>
               </div>
               <p className="text-sm leading-6 text-slate-300">

@@ -45,10 +45,32 @@ export function GitLabRepositoryCatalogue(): React.ReactElement {
           payload.error && typeof payload.error === "object" &&
           "code" in payload.error && typeof payload.error.code === "string"
         ) ? payload.error.code : "";
-        setError(Object.hasOwn(errors, code) ? errors[code]! : "Could not load GitLab projects.");
+        setError(
+          (Object.hasOwn(errors, code) ? errors[code] : undefined) ??
+            "Could not load GitLab projects.",
+        );
         return;
       }
       const data = (await response.json()) as ScmRepositoryCatalogPage;
+      if (
+        !data ||
+        data.page !== page ||
+        data.perPage !== 50 ||
+        !Array.isArray(data.repositories) ||
+        data.repositories.length > 50 ||
+        (data.nextPage !== null && data.nextPage !== page + 1) ||
+        data.repositories.some(
+          (repository) =>
+            !repository ||
+            repository.provider !== "gitlab" ||
+            repository.sourceBaseUrl !== "https://gitlab.com" ||
+            typeof repository.externalRepositoryId !== "string" ||
+            typeof repository.fullName !== "string" ||
+            !["public", "internal", "private"].includes(repository.visibility),
+        )
+      ) {
+        throw new Error("gitlab_catalogue_response_invalid");
+      }
       setResult({ query, page: data });
     } catch {
       setError("Could not load GitLab projects. Try again.");
