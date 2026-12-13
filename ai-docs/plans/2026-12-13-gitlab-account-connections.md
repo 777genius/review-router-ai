@@ -1,167 +1,207 @@
 # GitLab account connections and provider-neutral onboarding
 
-Status: implementation candidate, 2026-12-13. Owner requests a GitLab-account
-sign-in and repository selection experience without pasting tokens. This is
-separate from the narrowly scoped live GitLab qualification in #1107/#1109.
+Status: revised implementation plan, 2026-12-13. Owner requires login with a
+GitLab account, repository selection and normal review without manually
+copying credentials. Deliver in the existing draft #1110, stacked on #1109
+(which depends on #1107). Do not amend the earlier installer qualification
+into this larger feature. The previous candidate 4979f54 passed its main CI;
+that is not proof of a browser consent or review workflow.
 
-## Verified source baseline
+## 1. Exit contract and scope
 
-Stack base: 6212350d75238af1d46c57aa2dc0104b7801041e (#1109). The previous
-installer/inventory stack is not merged or production-qualified. Preserve it.
+The supported first release is GitLab.com, ordinary same-project merge
+requests, and explicitly selected personal/group/subgroup projects. A user
+already signed in through either Shared Identity broker (GitHub or GitLab)
+or native auth can connect their GitLab account. They authorize on GitLab,
+browse their own accessible projects, select projects and a workspace, install,
+see setup status, and obtain a real review on an MR without pasting either a
+setup or review token. Reconnect and disconnect work. GitHub behavior remains
+unchanged. Do not call a successful discovery flow an installed or reviewed
+repository. Treat this as one product goal with independently qualified slices.
 
-- [ADR-027](../decisions/027-provider-neutral-scm-gitlab.md) owns SCM seams.
-- [Existing identity and SCM plan](./2026-11-26-unified-identity-and-scm-connections.md)
-  separates product consent from sign-in and explicitly deferred new GitLab
-  OAuth work. This increment resumes that scope, not a replacement Identity.
-- [Auth boundary](../architecture/30-auth-provider-boundary.md) and the
-  existing GitHub R4 consent store own local principal, callback fencing,
-  credential encryption and generation rules. Do not treat GitHub's
-  provider-specific grant table as GitLab's store or alias GitLab IDs into it.
-- GitLab currently has a provider adapter, group/path discovery, install plans,
-  inventory, MR publication and CI ID-token exchange. The web wizard requires
-  separate setup and review tokens and an explicit project/group URL. The normal
-  connect CTA is disabled. Native sign-in requests read_user, not repository
-  authority. The live qualification plan records separate production/runner
-  prerequisites.
-- GitLab.com account discovery: Projects API supports membership, search and
-  pagination. OAuth API uses Bearer credentials; read_api is for reads, api is
-  broad read/write authority. OAuth access normally expires after two hours.
-- GitLab.com Free does not provide ordinary project/group access tokens.
-  The project access token creation API documents a PAT requirement; do not
-  assume OAuth can create a bot credential. Current documented CI job-token
-  MR permissions cover reads, not discussion creation.
-- GitLab 19.6 documents fine-grained OAuth as disabled by default and not
-  production-ready; group-owned applications are restricted to their owning
-  group. Track it as a future capability, not the default SaaS onboarding path.
+### In / out
 
-## Product contract
-
-Login uses Shared Identity or the existing native self-hosted adapter; the
-stable local User and workspace roles are independent of the latest login
-provider. From account connections, select GitLab, authorize with the trusted
-GitLab instance and select repositories from the account catalogue. No manual
-PAT, review token, or group path is required in the normal supported flow.
-Cancel keeps the original session and connections. Reconnect, disconnect,
-permission loss, pending setup and provider errors have explicit states.
-Repository selection is not authorization to connect arbitrary projects.
-
-## Ownership and scope
-
-| Owner | Responsibility |
+| In #1110 | Out of #1110 |
 | --- | --- |
-| Identity / existing auth | Human sign-in, local session and stable principal |
-| Auth feature | Product OAuth intent, provider account binding, encrypted user grant, revision/refresh/revocation lifecycle |
-| SCM adapter | Provider-native API, typed discovery and setup, capability/permission mapping |
-| Source connections | Workspace selection, installation orchestration, inventory and status |
-| Review runtime / publishing | Independent job authority, MR and revision validation, publication |
-| Web host | Composition and UI only |
+| One trusted GitLab.com registration, explicit consent, private member-project catalogue | Multiple GitLab instances, dynamic issuers, automatic identity linking |
+| One active connection per local user and registration; bounded expiry/rotation, re-consent and revoke | New Identity service, generic vault, provider framework or plugin registry |
+| Explicit selected projects, workspace admin checks, actual provider permissions | Org-wide implicit install, automatic onboarding of new projects |
+| Reuse existing safe installer/inventory and per-project outcome | Rewrite GitHub installation, Prisma or the review runtime |
+| First same-project MR review and repeat without duplicates | Forks, GitLab-specific new review features, enterprise SSO/SCIM |
+| On-demand refresh and accurate permission/installation status | New always-on sync worker, webhooks, event bus, polling fleet |
+| Existing browser and DB harnesses, one disposable real GitLab.com project/group | Unrelated E2E projects, paid-model calls not needed for proof, flags to bypass readiness |
 
-Provider-neutral catalogue identifiers include provider + trusted source origin +
-immutable repository ID; full name is display/routing metadata. Do not replace
-existing persisted IDs or rename every GitHub-specific module. Add shared
-contracts only for proven common semantics, keep provider-specific flows in
-their existing owners, and do not build another generic token vault, registry,
-or plugin system. Follow feature slices and the current AGENTS quality gates.
+Advanced manual setup remains supported until the token-free path is actually
+qualified. No automatic background sync or webhook work is needed to satisfy
+this first release. Listing again is the refresh mechanism for the catalogue.
+A selected catalogue row grants no workspace or repository authority by itself.
 
-## Delivery sequence and estimates
+## 2. Concrete owners and constraints
 
-| Phase | Work | Changed LOC (incl. focused tests) | Complexity | Confidence |
+| Existing owner | Responsibility | What it must not do |
+| --- | --- | --- |
+| Identity / auth session | Human authentication and local User/session | Supply product OAuth or runtime permissions based on last sign-in method |
+| Auth feature | OAuth intent, verified native account, encrypted grant and lifecycle | Record inventory or install repositories |
+| GitLab integration | GitLab API calls, typed catalogue, CI plan and provider outcomes | Resolve workspace membership or store human credentials |
+| Source connections | Workspace admission, selected project IDs, setup orchestration and inventory | Exchange OAuth codes or issue review-job authority |
+| Review runtime/publishing | Verified job and MR identity, per-project publication and deduplication | Receive the human OAuth token in CI |
+| Web host | Existing feature composition and UI | Introduce a second repository/auth domain |
+
+Read [ADR-027](../decisions/027-provider-neutral-scm-gitlab.md),
+[Identity/SCM plan](./2026-11-26-unified-identity-and-scm-connections.md),
+[auth boundary](../architecture/30-auth-provider-boundary.md),
+and [release management](../operations/07-environments-and-release-management.md).
+Use the root AGENTS rules, feature-map ownership, current Foundation gates and
+existing node-or-bun policy. No new feature package or general-purpose port
+hierarchy. Extract only a shared primitive when both concrete consumers use it.
+Provider-specific OAuth, installation and publishing adapters stay separate;
+common catalogue IDs are provider + trusted origin + native repository ID,
+not names, emails, GitHub IDs, or mutable paths. Do not change existing
+persisted legacy keys wholesale. Native login and SCM consent are different
+operations; never create/adopt a User from SCM consent.
+
+## 3. Resolve provider capability before widening scope
+
+GitLab OAuth read_api supports discovery; api is broad read/write authority
+and cannot be treated as an installation-limited GitHub App token.
+OAuth access/refresh credentials rotate together; an uncertain refresh must
+not be retried blindly. Use one connection record per user/registration, with
+a typed current scope; first implement read_api, upgrade only through explicit
+new consent when setup is requested. Never keep a second read-only and write
+grant for the same registration or request api at human sign-in.
+
+GitLab.com Free lacks normal project/group access tokens, and GitLab's project
+access token creation API documents a personal token prerequisite. Do not
+automate unsupported token creation, ask for a paid subscription, or store a
+human OAuth credential in CI variables. CI_JOB_TOKEN access to MR information
+does not establish authority to create MR discussions. Fine-grained OAuth is
+not the production baseline.
+
+**Publication gate:** the leading candidate for Free is a narrowly scoped
+server-mediated publication using the existing publisher and explicitly
+authorized account grant; CI receives only its own short-lived job authority.
+The product must not relay a broad human token, raw diff, repository contents
+or model output. ADR-027 currently keeps finding bodies CI-local by default.
+Sending even bounded finding text for publication is a change in that
+contract: require a reviewed opt-in privacy decision and explicit per-project
+user consent before enabling it. Persist only safe publication receipts.
+First prove the supported GitLab authorization path, verify exact job/project/
+MR/head and current installation/permission, and show deterministic retries
+without duplicate comments. If this candidate is not accepted or technically
+qualified, keep the existing isolated manual-credential path; do not enable
+the normal token-free CTA or claim the overall goal complete. Discovery and
+setup work can proceed independently. A scoped bot is an optional later
+profile, not a second required implementation.
+
+## 4. Delivery slices (one draft, no speculative infrastructure)
+
+| Slice | Acceptance outcome | Changed LOC incl. tests | Complexity | Confidence |
 | --- | --- | ---: | ---: | ---: |
-| A | Read-only OAuth transport and account membership catalogue, bounded pages, stable IDs, safe errors | 300–650 | 4/10 | 8/10 |
-| B | Actual product consent begin/callback, durable instance-qualified grant and revision fences, refresh/revoke, account connection UX | 1,300–2,500 | 8/10 | 6/10 |
-| C | Selection by stable ID, cross-namespace grouping, current provider permissions, inventory reconciliation, setup consent | 700–1,400 | 6/10 | 7/10 |
-| D | Credential-free normal review setup and publication on GitLab.com Free; scoped bot profile where qualified | 900–2,000 | 8/10 | 5/10 |
-| E | Sync, lifecycle/status and real browser/CI/MR E2E, documentation and rollout | 900–1,800 | 7/10 | 6/10 |
+| A | Actual OAuth transport and member-project catalogue | 350–750 | 4/10 | 8/10 |
+| B | Browser consent + durable encrypted read grant, reconnect/disconnect | 1,000–1,900 | 8/10 | 6/10 |
+| C | Explicit setup consent, selected projects and existing inventory | 650–1,200 | 7/10 | 7/10 |
+| D | Qualify and implement one token-free publication transport | 750–1,650 | 8/10 | 5/10 |
+| E | Product browser/real GitLab CI E2E and release evidence | 550–1,100 | 7/10 | 6/10 |
 
-Estimates are provisional, not measured code or acceptance. Target reliability
-9/10 only after the actual authority and E2E tests; currently unqualified.
+Ranges are planning estimates, not commitments. Reliability target 9/10 after
+qualification; current source alone is unqualified. Do not add abstraction or
+another worker simply to meet a line count. Preserve the current GitHub
+consent's verified invariants and lock ordering.
 
-### A — first source increment
+### A — transport and catalogue
 
-Implement account member-project discovery independently of an entered group
-path, with read-only OAuth bearer credentials admitted by the server. List one
-bounded page at a time; never follow arbitrary pagination URLs. Map immutable
-IDs, origin, namespace, default branch and visibility, exclude archived
-projects. Discovery is read-only and must never record inventory or install.
-Add provider-transport tests and do not enable a public CTA yet.
+Reuse the existing OpenID client, deadline helper and GitLab adapter.
+Validate response shape and bounded page/search, use stable repository
+identity, do not follow arbitrary pagination links or send the grant to a
+different origin. Archived projects are excluded; an empty repository is
+visible but is not installable. Real provider fixture verifies consent,
+effective scope/account and catalogue. A successful read-only result is not
+proof of setup access. Existing source is present in #1110.
 
-Current A candidate: the shared catalogue contract, member-project read adapter
-and read-only GitLab OAuth transport are implemented in this draft. The latter
-uses the existing OpenID client and shared request deadline helper, checks
-the effective grant through token-info and verifies the provider account.
-Neither transport is a browser-facing consent workflow or credential store.
-Full source/type/runtime checks and a real GitLab.com OAuth proof remain pending.
+### B — consent and custody (one connection lifecycle)
 
-### B — consent and custody
+Reuse the signed-in generation, live central authority, consent session
+denial and token encryption already owned by auth. First extract only
+actually shared session primitives; do not replace GitHub consent. Persist
+a bounded one-use intent with owner/session/registration/purpose and
+expected revision. Claim before external exchange. Complete under the same
+owner/session fence, including live proof, expiry and current revision.
+Store the verified GitLab account ID with the trusted origin; reject native
+owner conflicts, never merge by email. A persistent connection owns encrypted
+access/refresh credentials and retained revocation revision. Rotate once
+under a durable claim; after response loss or provider refusal require
+reconnect rather than resubmit an invalidated token. Disconnect denies new
+uses and late writes. A callback failure or cancellation cannot modify the
+existing grant or login; logout fences pending intents. No browser tokens,
+logs or URLs containing bearer credentials. Add only the storage necessary
+for these invariants; exact additive migration and existing ACL/rehearsal
+catalogues must qualify before the browser route is exposed.
 
-Use a server-controlled GitLab.com registration (self-managed registration
-later). Authorization code with PKCE, one-use intent bound to original user,
-session generation, provider origin, client, purpose and grant revision.
-Claim state before exchange; reject stale callbacks and account collisions;
-never merge by email. Verify native identity by provider response. Keep
-credentials encrypted server-side using existing encryption and lifecycle
-patterns, never in browser session, localStorage, URLs or logs. Read-only
-discovery consent can be separate from explicitly approved setup authority.
-GitLab rotating refresh requires one durable claim and revision fencing across
-replicas; an uncertain response leads to reconnect, not blind retries. Native
-and central logout invalidate pending intents; revoke/disconnect cannot be
-undone by late exchange or refresh. No new schema until exact authority,
-migration ordering, grant/revocation and compatible rollback are reviewed.
+User outcome: one Connect GitLab action, consent return, account status,
+list/search/page, reconnect or disconnect. Extend the existing account
+connections screen and request-owned route adapters; no new wizard framework.
 
-### C — selection and setup
+### C — select and install
 
-Resolve selected native IDs against current account permission; group by actual
-namespace and preserve unrelated existing installations. Reuse the #1107 safe
-CI setup and #1109 inventory authority. Do not implicitly deselect projects in
-other namespaces, expand a selected set to a group-wide grant, or use a
-server-global GitLab token as fallback. Show per-repository permissions and
-setup MR pending status. Model GitHub App installation and GitLab OAuth consent
-as different provider capabilities rather than forcing one provider's API
-shape into the other.
+Use explicit setup consent with api only when necessary; explain its
+provider-wide scope and the product's selected-project limit. The server
+resolves selected native IDs afresh under the current actor and provider
+grant. Reuse #1107 CI lint/safe setup and #1109 inventory routine, treating
+selected projects as explicit changes, not an implicit full namespace
+replacement. Do not mutate group-wide credentials or deselect unrelated
+projects. Verify provider permissions before each external mutation; never
+fall back to a server-global access token. Return accurate configured, setup
+MR pending, permission error and reconnect outcomes. Retry only a verified
+missing/failed step; preserve user CI and already-completed work.
+Do not add a second installation state machine or blanket database grant.
 
-### D — remove the second token
+### D — publish
 
-Separate product setup credential from review publication authority. Never
-write an account OAuth access/refresh token into project or group CI variables.
-Qualify project-scoped bot credentials where supported; do not make Premium
-a requirement for the normal GitLab.com Free UX. Investigate server-mediated
-publication through the existing provider-neutral publisher: exact selected
-installation, verified GitLab CI ID token, job/MR/head binding, current grant
-and provider permission, bounded publication request, idempotency and
-revocation. The existing ADR defaults to CI-local findings; sending finding
-bodies to the product service would require an explicit privacy/architecture
-decision and visible consent, not a silent fallback. Qualify whether a provider
-capability supports CI-local tokenless write before choosing a final publication
-transport. Do not claim that CI_JOB_TOKEN can post discussions, and do not
-silently expand login consent. Existing manually configured isolated review
-credentials remain an advanced compatibility path until the replacement passes
-real provider E2E.
+Qualify the concrete publication gate in section 3 first. Keep existing
+CI-local analysis and isolated manual credential flow unchanged. Use the
+existing publisher and action admission contracts, not a second review
+runtime. Reuse existing idempotency and bounded metadata receipts. Only
+allow a validated configured repository and same-project MR at the current
+revision; revoke/permission loss must stop new dispatch. A missing publication
+capability is a typed unavailable status, not success. No secret in the
+browser, generated CI configuration, or logs.
 
-### E — qualification
+### E — verify and roll out
 
-Real browser: GitLab login -> separate consent -> list private and public
-member repos in personal/group/subgroup namespaces -> select -> install ->
-same-project MR -> CI job -> one real review -> rerun without duplicate ->
-revoke/reconnect. Test GitHub login with GitLab consent and vice versa,
-pagination/search, empty/archived projects, permissions removed mid-operation,
-namespace collision, cross-instance IDs, stale selection, invalid/replayed
-callback, concurrent refresh, disconnect, retry after partial setup, and
-no leaked credentials. Run current PostgreSQL ACL and migration rehearsal,
-GitHub regression, lint/type/architecture and required CI. Record actual
-provider environment and immutable revisions. Do not report skipped or queued
-checks as successful. Enable the normal CTA only after full qualification.
-Use the existing deployment registry for an independently authorized rollout.
+Extend existing provider/Identity browser fixtures and PostgreSQL harness.
+The release gate is real GitLab.com in a disposable subgroup: OAuth with a
+real user -> private/public membership catalogue -> select projects ->
+install -> same-project MR -> CI -> real review -> repeat -> disconnect and
+reconnect. Browser/DB fixtures and CI tests are additional evidence, not a
+substitute for that journey. Reuse the existing disposable group where safe.
+For production use the deployment registry, existing release authority and
+compatible rollback. No deployment requested by this plan alone.
 
-## Non-goals
+## 5. Critical acceptance matrix
 
-No framework or ORM migration, second central identity, broad GitHub rewrite,
-new plugin runtime, unsupported self-managed hosts, fork-MR support, automatic
-credential creation through undocumented API, or deployment with pending
-required gates.
+| Case | Minimum required evidence |
+| --- | --- |
+| Login independence | GitHub login + GitLab connection; GitLab login + existing GitHub connection |
+| OAuth intent | Wrong state/actor/session/scope/client, expiry, replay, cancel; no grant change |
+| Credential lifecycle | Two replicas, one refresh winner; revoke/logout during in-flight work, stale result denied |
+| Catalogue | Private and public projects, personal/group/subgroup, search/pagination, archived/empty project |
+| Ownership | Stable IDs, renamed repo, wrong workspace, duplicate/cross-namespace selection, changed membership |
+| Setup | Existing CI preserved, lint/permissions refusal, partial failure/retry, no unselected or group-wide mutation |
+| Publication | Current job/MR/head binding, duplicate suppression, stale head/revoke, no broad credential in CI |
+| UX | No pasted PAT/review token in supported path, explicit consent, accurate pending/error/ready states |
+| Release | Required CI, lint/type/architecture, PostgreSQL restricted-role/migration/rollback checks, real GitLab E2E |
 
-## References
+Review passes: (1) scope and ownership; (2) OAuth and permission lifecycle;
+(3) repository selection, installer and partial failures; (4) UI and
+GitHub regression; (5) executable evidence and rollout. Fix material findings,
+do not introduce unrelated refactors or resolve open findings without
+verifying the fix. Record exact HEAD and distinguish static review, fixture
+PASS, real service PASS and skipped/queued checks.
+
+## 6. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
+- https://docs.gitlab.com/api/oauth2/
 - https://docs.gitlab.com/api/rest/authentication/
 - https://docs.gitlab.com/api/projects/
 - https://docs.gitlab.com/api/project_access_tokens/
