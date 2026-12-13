@@ -1,27 +1,23 @@
-import type { createPrismaClient } from "@reviewrouter/platform-db";
 import { authModeFor } from "@reviewrouter/features-auth/auth-mode";
 import {
   createNativeCentralLifecycleWorker,
   type CentralLifecycleWorker,
 } from "./central-lifecycle-worker-runtime";
+import type {
+  IdentityWorkerModule,
+  WorkerIdentityConstruction,
+} from "./worker-identity-deployment-contract";
 
-export interface WorkerIdentityConstruction {
-  readonly prisma: ReturnType<typeof createPrismaClient>;
-  readonly signal: AbortSignal;
-}
-
-/** Port of the Identity worker module that this selector loads on demand. */
-export interface IdentityWorkerModule {
-  createWorkerIdentityLifecycle(
-    input: WorkerIdentityConstruction,
-  ): Promise<CentralLifecycleWorker>;
-}
+export type {
+  IdentityWorkerModule,
+  WorkerIdentityConstruction,
+} from "./worker-identity-deployment-contract";
 
 /**
  * Computed on purpose: TypeScript does not follow a non-literal specifier, so
  * programs that compile `worker.ts` (the modular qualification also checks
  * library declarations) do not pull in the Identity broker client. The module
- * is type-checked on its own, and its unit test pins it to the port above.
+ * is type-checked on its own, and its unit test pins it to the shared port.
  */
 const identityWorkerModule = "./worker-identity-central-deployment.js";
 
