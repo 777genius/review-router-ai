@@ -164,7 +164,7 @@ describe.skipIf(!adminUrl)(
           workspaceId: "workspace_1",
           sourceBaseUrl: "https://gitlab.com",
           namespacePath: "team",
-          projectIds: ["101"],
+          projects: [project("101")],
         }),
       ).rejects.toThrow("gitlab_repository_already_owned");
       await expect(
@@ -216,6 +216,27 @@ describe.skipIf(!adminUrl)(
         workspaceId: "workspace_2",
         selected: true,
       });
+    });
+
+    it("preflights full-name conflicts before provisioning a replacement project ID", async () => {
+      await inventory.record(snapshot("workspace_1", ["101"]));
+      const selection = {
+        sourceBaseUrl: "https://gitlab.com",
+        namespacePath: "team",
+        projects: [{ ...project("101"), projectId: "999" }],
+      };
+      await expect(
+        inventory.assertProjectsNotOwned({
+          ...selection,
+          workspaceId: "workspace_1",
+        }),
+      ).rejects.toThrow("gitlab_repository_full_name_conflict");
+      await expect(
+        inventory.assertProjectsNotOwned({
+          ...selection,
+          workspaceId: "workspace_2",
+        }),
+      ).resolves.toBeUndefined();
     });
 
     it("rejects a concurrent cross-workspace claim with an ownership conflict", async () => {
@@ -276,7 +297,7 @@ describe.skipIf(!adminUrl)(
       const selection = {
         workspaceId: "workspace_1",
         sourceBaseUrl: "https://gitlab.com",
-        projectIds: ["101"],
+        projects: [project("101")],
       };
       await expect(
         inventory.assertProjectsNotOwned({

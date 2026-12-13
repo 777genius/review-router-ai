@@ -116,7 +116,12 @@ describe("PrismaGitLabInstallationInventory", () => {
     const findMany = vi
       .fn()
       .mockResolvedValue([
-        { workspaceId: "other", gitlabInstallation: { namespacePath: "team" } },
+        {
+          externalRepositoryId: "101",
+          fullName: "team/repository-101",
+          workspaceId: "other",
+          gitlabInstallation: { namespacePath: "team" },
+        },
       ]);
     const inventory = new PrismaGitLabInstallationInventory({
       ...f.prisma,
@@ -127,16 +132,24 @@ describe("PrismaGitLabInstallationInventory", () => {
         workspaceId: "workspace_1",
         sourceBaseUrl: "https://gitlab.example",
         namespacePath: "team",
-        projectIds: ["101", "101", "102"],
+        projects: [project("101"), project("101"), project("102")],
       }),
     ).rejects.toThrow("gitlab_repository_already_owned");
     expect(findMany).toHaveBeenCalledExactlyOnceWith({
       where: {
         provider: "gitlab",
         sourceBaseUrl: "https://gitlab.example",
-        externalRepositoryId: { in: ["101", "102"] },
+        OR: [
+          { externalRepositoryId: { in: ["101", "102"] } },
+          {
+            workspaceId: "workspace_1",
+            fullName: { in: ["team/repository-101", "team/repository-102"] },
+          },
+        ],
       },
       select: {
+        externalRepositoryId: true,
+        fullName: true,
         workspaceId: true,
         gitlabInstallation: {
           select: {
@@ -147,6 +160,30 @@ describe("PrismaGitLabInstallationInventory", () => {
         },
       },
     });
+  });
+
+  it("rejects an existing same-workspace path owned by a different project ID", async () => {
+    const f = fakePrisma();
+    const findMany = vi.fn().mockResolvedValue([
+      {
+        externalRepositoryId: "999",
+        fullName: "team/repository-101",
+        workspaceId: "workspace_1",
+        gitlabInstallation: null,
+      },
+    ]);
+    const inventory = new PrismaGitLabInstallationInventory({
+      ...f.prisma,
+      repositoryConnection: { findMany },
+    } as never);
+    await expect(
+      inventory.assertProjectsNotOwned({
+        workspaceId: "workspace_1",
+        sourceBaseUrl: "https://gitlab.com",
+        namespacePath: "team",
+        projects: [project("101")],
+      }),
+    ).rejects.toThrow("gitlab_repository_full_name_conflict");
   });
 
   it("uses database time for concurrent request ordering", async () => {

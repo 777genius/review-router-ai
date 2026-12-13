@@ -28,15 +28,34 @@ export class PrismaGitLabInstallationInventory {
     readonly workspaceId: string;
     readonly sourceBaseUrl: string;
     readonly namespacePath: string;
-    readonly projectIds: readonly string[];
+    readonly projects: readonly Pick<GitLabGroupProject, "projectId" | "fullName">[];
   }): Promise<void> {
+    const projectIds = new Set(input.projects.map((project) => project.projectId));
+    const projectIdsByName = new Map(
+      input.projects.map((project) => [project.fullName, project.projectId]),
+    );
+    if (
+      input.projects.some(
+        (project) => projectIdsByName.get(project.fullName) !== project.projectId,
+      )
+    ) {
+      throw new Error("gitlab_repository_full_name_conflict");
+    }
     const existing = await this.prisma.repositoryConnection.findMany({
       where: {
         provider: "gitlab",
         sourceBaseUrl: input.sourceBaseUrl,
-        externalRepositoryId: { in: [...new Set(input.projectIds)] },
+        OR: [
+          { externalRepositoryId: { in: [...projectIds] } },
+          {
+            workspaceId: input.workspaceId,
+            fullName: { in: [...projectIdsByName.keys()] },
+          },
+        ],
       },
       select: {
+        externalRepositoryId: true,
+        fullName: true,
         workspaceId: true,
         gitlabInstallation: {
           select: {
@@ -47,11 +66,14 @@ export class PrismaGitLabInstallationInventory {
         },
       },
     });
-    if (existing.some((row) => row.workspaceId !== input.workspaceId)) {
+    const existingById = existing.filter((row) =>
+      projectIds.has(row.externalRepositoryId),
+    );
+    if (existingById.some((row) => row.workspaceId !== input.workspaceId)) {
       throw new Error("gitlab_repository_already_owned");
     }
     if (
-      existing.some(
+      existingById.some(
         ({ gitlabInstallation }) =>
           gitlabInstallation?.workspaceId !== input.workspaceId ||
           gitlabInstallation.sourceBaseUrl !== input.sourceBaseUrl ||
@@ -59,6 +81,18 @@ export class PrismaGitLabInstallationInventory {
       )
     ) {
       throw new Error("gitlab_repository_installation_conflict");
+    }
+    if (
+      existing.some((row) => {
+        const requestedId = projectIdsByName.get(row.fullName);
+        return (
+          row.workspaceId === input.workspaceId &&
+          requestedId !== undefined &&
+          row.externalRepositoryId !== requestedId
+        );
+      })
+    ) {
+      throw new Error("gitlab_repository_full_name_conflict");
     }
   }
 

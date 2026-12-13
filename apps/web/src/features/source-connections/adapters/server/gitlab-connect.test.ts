@@ -178,7 +178,7 @@ describe("installGitLabConnectProjects", () => {
       namespacePath: "acme/platform",
       workspaceId: "workspace_1",
       sourceBaseUrl: "https://gitlab.com",
-      projectIds: ["101"],
+      projects: [{ projectId: "101", fullName: "acme/platform/api" }],
     });
     expect(mocks.requestStartedAt).toHaveBeenCalledOnce();
     expect(mocks.recordInventory).toHaveBeenCalledExactlyOnceWith(
@@ -216,6 +216,7 @@ describe("installGitLabConnectProjects", () => {
   it.each([
     "gitlab_repository_already_owned",
     "gitlab_repository_installation_conflict",
+    "gitlab_repository_full_name_conflict",
   ])("denies %s before provisioning any GitLab changes", async (conflict) => {
     mocks.assertProjectsNotOwned.mockRejectedValueOnce(new Error(conflict));
     await expect(

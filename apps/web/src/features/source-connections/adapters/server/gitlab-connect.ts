@@ -81,7 +81,10 @@ export async function installGitLabConnectProjects(input: {
     namespacePath,
     workspaceId: input.workspaceId,
     sourceBaseUrl: discovery.source.baseUrl,
-    projectIds: selectedProjects.map((project) => project.projectId),
+    projects: selectedProjects.map(({ projectId, fullName }) => ({
+      projectId,
+      fullName,
+    })),
   });
   const gateway = gitLabInstallationGateway(input.token);
   const apiBaseUrl = resolveWorkflowPublicApiUrl();
