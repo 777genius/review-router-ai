@@ -46,6 +46,58 @@ function createPlan() {
 }
 
 describe("GitLabReviewPublisher", () => {
+  it.each([
+    { nextPage: "2", limit: 1, error: "limit_exceeded" },
+    { nextPage: "1", limit: 2, error: "pagination_invalid" },
+    { nextPage: "2&unexpected=1", limit: 2, error: "pagination_invalid" },
+  ])(
+    "does not publish when the existing discussion list is incomplete: $error",
+    async ({ nextPage, limit, error }) => {
+      const writes: string[] = [];
+      const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
+        const href = String(url);
+        if (init?.method !== "GET") {
+          writes.push(href);
+          throw new Error("unexpected_write");
+        }
+        if (href.endsWith("/projects/123/merge_requests/7"))
+          return jsonResponse({
+            iid: 7,
+            project_id: 123,
+            source_project_id: 123,
+            target_project_id: 123,
+            state: "opened",
+            sha: headSha,
+          });
+        if (href.endsWith("/projects/123/merge_requests/7/versions"))
+          return jsonResponse([
+            {
+              head_commit_sha: headSha,
+              base_commit_sha: baseSha,
+              start_commit_sha: startSha,
+            },
+          ]);
+        if (href.includes("/diffs?")) return jsonResponse([]);
+        if (href.includes("/discussions?"))
+          return new Response("[]", {
+            status: 200,
+            headers: { "x-next-page": nextPage },
+          });
+        throw new Error("unexpected_fetch");
+      }) as unknown as typeof fetch;
+      const publisher = new GitLabReviewPublisher({
+        token: "glpat-token",
+        apiBaseUrl: "https://gitlab.test/api/v4",
+        maxDiscussionPages: limit,
+        fetchImpl,
+      });
+      await expect(publisher.publishReview(createPlan())).rejects.toThrow(
+        `gitlab_merge_request_discussions_${error}`,
+      );
+      expect(writes).toEqual([]);
+    },
+  );
+
   it("does not forward the publisher token through a redirect", async () => {
     let requests = 0;
     let redirectedRequests = 0;

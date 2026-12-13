@@ -257,7 +257,12 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
   ): Promise<readonly GitLabDiscussion[]> {
     const discussions: GitLabDiscussion[] = [];
     let nextPage = "1";
+    const seenPages = new Set<string>();
     for (let page = 0; page < this.maxDiscussionPages; page += 1) {
+      if (!/^[1-9][0-9]*$/u.test(nextPage) || seenPages.has(nextPage)) {
+        throw new Error("gitlab_merge_request_discussions_pagination_invalid");
+      }
+      seenPages.add(nextPage);
       const response = await this.request({
         method: "GET",
         path: `/projects/${encodeURIComponent(target.repositoryExternalId)}/merge_requests/${encodeURIComponent(target.changeRequestExternalId)}/discussions?per_page=100&page=${nextPage}`,
@@ -270,10 +275,12 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
       discussions.push(...(body as GitLabDiscussion[]));
       nextPage = response.headers.get("x-next-page")?.trim() ?? "";
       if (!nextPage) {
-        break;
+        return discussions;
       }
     }
-    return discussions;
+    // An incomplete list cannot establish whether our existing note is on a
+    // later page. Refuse to write instead of creating a duplicate.
+    throw new Error("gitlab_merge_request_discussions_limit_exceeded");
   }
 
   private async upsertDiscussionNote(input: {
