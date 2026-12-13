@@ -228,10 +228,9 @@ for role, marker in roles.items():
         raise SystemExit(f"verify: {role} is unhealthy")
     verified[role] = c["Id"]
     print(f"{role}: running, no restarts, revision={revision}")
-# API and worker have different authority requirements. Check both actual
-# running containers, using the same immutable checker bytes for each role.
+# Check each application role through its own running container.
 checker = base64.b64decode(os.environ["DB_CHECK_B64"], validate=True)
-for role in ("api", "worker"):
+for role in ("api", "worker", "web"):
     subprocess.run(["docker", "exec", "-i", "-w", "/app",
                     "-e", f"REVIEW_ROUTER_EXPECT_DB_ROLE=reviewrouter_{role}",
                     verified[role], "node", "--input-type=module", "-"],

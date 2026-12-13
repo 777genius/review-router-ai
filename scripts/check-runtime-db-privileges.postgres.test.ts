@@ -23,6 +23,8 @@ let port = "";
 let admin: pg.Client | undefined;
 const repositoryWebhook =
   "public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)";
+const gitlabInventory =
+  "public.rr_gitlab_inventory_apply(text,text,text,timestamp without time zone,jsonb,jsonb)";
 const canonicalWorkerGrants = readFileSync(
   new URL(
     "../deploy/hetzner/db-grants/worker-repository-sync.sql",
@@ -295,6 +297,7 @@ describe.skipIf(!enabled)(
         "000169_review_resolution_repository_lock",
         "000170_installation_runtime_authority",
         "000171_repository_webhook_mutation_authority",
+        "000175_gitlab_inventory_apply",
       ].map((migration) =>
         readFileSync(
           new URL(
@@ -339,21 +342,25 @@ describe.skipIf(!enabled)(
       if (!admin) throw new Error("privilege_postgres_fixture_unavailable");
       await admin.query(`
       CREATE ROLE reviewrouter LOGIN PASSWORD 'fixture-only';
+      CREATE ROLE reviewrouter_web LOGIN PASSWORD 'fixture-only';
       CREATE ROLE reviewrouter_api LOGIN PASSWORD 'fixture-only';
       CREATE ROLE reviewrouter_worker LOGIN PASSWORD 'fixture-only';
       CREATE ROLE unknown_privilege_test LOGIN PASSWORD 'fixture-only';
       REVOKE USAGE ON SCHEMA public FROM PUBLIC;
-      GRANT USAGE ON SCHEMA public TO reviewrouter, reviewrouter_api, reviewrouter_worker;
+      GRANT USAGE ON SCHEMA public TO reviewrouter, reviewrouter_web, reviewrouter_api, reviewrouter_worker;
       GRANT CREATE ON SCHEMA public TO reviewrouter;
       SET ROLE reviewrouter;
       CREATE SEQUENCE public."RepositoryInventoryGeneration" AS bigint;
       CREATE TYPE public."RepositoryVisibility" AS ENUM ('public', 'private', 'internal');
+      CREATE TYPE public."ScmProvider" AS ENUM ('github', 'gitlab');
+      CREATE TYPE public."RepositorySetupStatus" AS ENUM ('not_configured', 'configured');
+      CREATE TABLE public."GitLabInstallation" (id text PRIMARY KEY);
       CREATE TABLE public."GitHubInstallation" (
         id text PRIMARY KEY, "workspaceId" text NOT NULL, "inventoryGeneration" bigint NOT NULL DEFAULT 0,
         "githubInstallationId" bigint NOT NULL DEFAULT 0,
         status text NOT NULL DEFAULT 'active', "updatedAt" timestamp(3) NOT NULL DEFAULT now());
       CREATE TABLE public."RepositoryConnection" (
-        id text PRIMARY KEY, "workspaceId" text NOT NULL, "installationId" text,
+        id text PRIMARY KEY, "workspaceId" text NOT NULL, "installationId" text, "gitlabInstallationId" text,
         provider text NOT NULL DEFAULT 'github', "sourceBaseUrl" text NOT NULL DEFAULT 'https://github.com',
         "externalRepositoryId" text NOT NULL DEFAULT 'fixture',
         "setupStatus" text NOT NULL DEFAULT 'not_configured', "inventoryGeneration" bigint NOT NULL DEFAULT 0,
@@ -381,6 +388,8 @@ describe.skipIf(!enabled)(
       for (const migration of migrations) await admin.query(migration);
       await admin.query(`
       RESET ROLE;
+      GRANT EXECUTE ON FUNCTION ${gitlabInventory} TO reviewrouter_web;
+      GRANT SELECT ON public."OutboxEvent" TO reviewrouter_web;
       GRANT SELECT ON ALL TABLES IN SCHEMA public TO reviewrouter_api, reviewrouter_worker;
       ${workerRepositoryWriteGrants.map(({ statement }) => statement).join("\n")}
       GRANT USAGE ON SEQUENCE public."RepositoryInventoryGeneration" TO reviewrouter_worker;
@@ -415,7 +424,7 @@ describe.skipIf(!enabled)(
       }
     }, 65_000);
 
-    it.each(["reviewrouter_api", "reviewrouter_worker", "reviewrouter"])(
+    it.each(["reviewrouter_api", "reviewrouter_worker", "reviewrouter_web", "reviewrouter"])(
       "qualifies %s using its real login, including standalone ownership",
       async (role) => {
         const report = await run(role, role);
@@ -526,6 +535,8 @@ describe.skipIf(!enabled)(
         "public.rr_removed_installation_unselect_repositories(text)",
       ],
       ["reviewrouter_worker", repositoryWebhook],
+      ["reviewrouter_worker", gitlabInventory],
+      ["reviewrouter_api", gitlabInventory],
     ])("rejects unintended EXECUTE by %s of %s", async (role, signature) => {
       await admin!.query(`GRANT EXECUTE ON FUNCTION ${signature} TO ${role}`);
       try {

@@ -116,6 +116,11 @@ if [ "$1" = exec ]; then
       cmp -s "$RR_FIXTURE_DB_STDIN" "$RR_FIXTURE_CHECKER" || exit 81
       exit "${RR_DB_API_RC:-0}"
       ;;
+    REVIEW_ROUTER_EXPECT_DB_ROLE=reviewrouter_web)
+      [ "${7:-}" = fixture-rr-test-web-1 ] || exit 79
+      cmp -s "$RR_FIXTURE_DB_STDIN" "$RR_FIXTURE_CHECKER" || exit 81
+      exit "${RR_DB_WEB_RC:-0}"
+      ;;
     REVIEW_ROUTER_EXPECT_DB_ROLE=reviewrouter_worker)
       [ "${7:-}" = "fixture-${RR_FIXTURE_WORKER:-rr-test-worker-1}" ] || exit 79
       cmp -s "$RR_FIXTURE_DB_STDIN" "$RR_FIXTURE_CHECKER" || exit 81
@@ -153,11 +158,11 @@ export FIXTURE_SHA="$GOOD_SHA"
 export RR_FIXTURE_CALLS="$CALLS" RR_FIXTURE_DB_STDIN="$WORK/db-check-input" RR_FIXTURE_CHECKER="$HERE/../../scripts/check-runtime-db-privileges.mjs"
 run verify "$GOOD_SHA"
 [ "$RC" = 0 ] || echo "$OUT"
-check "healthy exact-revision fleet and API/worker checks succeed" "$([ "$RC" = 0 ] && [ "$(calls curl)" = 1 ] && echo 0 || echo 1)"
-check "privilege probes use both inspected identities and exact checker input" "$([ "$(calls docker-exec)" = 2 ] && grep -q 'REVIEW_ROUTER_EXPECT_DB_ROLE=reviewrouter_api fixture-rr-test-api-1 node' "$CALLS" && grep -q 'REVIEW_ROUTER_EXPECT_DB_ROLE=reviewrouter_worker fixture-rr-test-worker-1 node' "$CALLS" && cmp -s "$RR_FIXTURE_DB_STDIN" "$RR_FIXTURE_CHECKER" && echo 0 || echo 1)"
+check "healthy exact-revision fleet and API/worker/web checks succeed" "$([ "$RC" = 0 ] && [ "$(calls curl)" = 1 ] && echo 0 || echo 1)"
+check "privilege probes use all inspected identities and exact checker input" "$([ "$(calls docker-exec)" = 3 ] && grep -q 'REVIEW_ROUTER_EXPECT_DB_ROLE=reviewrouter_api fixture-rr-test-api-1 node' "$CALLS" && grep -q 'REVIEW_ROUTER_EXPECT_DB_ROLE=reviewrouter_worker fixture-rr-test-worker-1 node' "$CALLS" && grep -q 'REVIEW_ROUTER_EXPECT_DB_ROLE=reviewrouter_web fixture-rr-test-web-1 node' "$CALLS" && cmp -s "$RR_FIXTURE_DB_STDIN" "$RR_FIXTURE_CHECKER" && echo 0 || echo 1)"
 export RR_FIXTURE_WORKER=rr-alternate-worker-production-7
 run verify "$GOOD_SHA"
-check "renamed worker is verified and probed in the same remote invocation" "$([ "$RC" = 0 ] && [ "$(calls ssh)" = 1 ] && [ "$(calls docker-exec)" = 2 ] && grep -q 'fixture-rr-alternate-worker-production-7 node' "$CALLS" && echo 0 || echo 1)"
+check "renamed worker is verified and probed in the same remote invocation" "$([ "$RC" = 0 ] && [ "$(calls ssh)" = 1 ] && [ "$(calls docker-exec)" = 3 ] && grep -q 'fixture-rr-alternate-worker-production-7 node' "$CALLS" && echo 0 || echo 1)"
 unset RR_FIXTURE_WORKER
 for scenario in missing duplicate revision stopped restarted unhealthy; do
   export RR_VERIFY_CASE="$scenario"
@@ -173,6 +178,10 @@ export RR_DB_RC=1
 run verify "$GOOD_SHA"
 check "worker privilege failure stops verification after API probe but before readiness" "$([ "$RC" -ne 0 ] && [ "$(calls curl)" = 0 ] && [ "$(calls docker-exec)" = 2 ] && echo 0 || echo 1)"
 unset RR_DB_RC
+export RR_DB_WEB_RC=1
+run verify "$GOOD_SHA"
+check "web privilege failure prevents readiness" "$([ "$RC" -ne 0 ] && [ "$(calls curl)" = 0 ] && [ "$(calls docker-exec)" = 3 ] && echo 0 || echo 1)"
+unset RR_DB_WEB_RC
 
 # Run the actual swap-spec generator with disposable inspect/ps results. The API
 # and main worker have only the platform network; web and scan use a private one.
