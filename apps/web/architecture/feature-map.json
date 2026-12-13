@@ -104,9 +104,17 @@
       "order": 24
     }
   ],
-  "platform": ["database", "http-guards", "read-timing"],
+  "platform": [
+    "database",
+    "http-guards",
+    "read-timing"
+  ],
   "subFeatures": {
-    "account-gateway": ["limits", "lifecycle", "native"]
+    "account-gateway": [
+      "limits",
+      "lifecycle",
+      "native"
+    ]
   },
   "splitHubs": [],
   "resolutions": [
@@ -6822,6 +6830,48 @@
       "kind": "test",
       "target": "src/features/account-settings/application/account-sections.test.ts",
       "testHow": "stem"
+    },
+    "src/features/source-connections/adapters/server/scm-connection-principals.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/scm-connection-principals.ts"
+    },
+    "src/features/source-connections/adapters/server/gitlab-account-connection.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-account-connection.ts"
+    },
+    "src/features/source-connections/adapters/inbound-http/gitlab-account-connection-routes.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/inbound-http/gitlab-account-connection-routes.ts"
+    },
+    "app/api/connections/gitlab/begin/route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "route",
+      "target": "app/api/connections/gitlab/begin/route.ts"
+    },
+    "app/api/connections/gitlab/callback/route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "route",
+      "target": "app/api/connections/gitlab/callback/route.ts"
+    },
+    "app/api/connections/gitlab/disconnect/route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "route",
+      "target": "app/api/connections/gitlab/disconnect/route.ts"
+    },
+    "app/api/connections/gitlab/projects/route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "route",
+      "target": "app/api/connections/gitlab/projects/route.ts"
     }
   }
 }

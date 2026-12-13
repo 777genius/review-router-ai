@@ -9,3 +9,9 @@ export { loadOrganizationSecretPolicy } from "./adapters/server/dashboard-organi
 export { getGitHubAppInstallUrl } from "./adapters/server/github-app-install-url";
 export { buildGitHubAppSetupNotice } from "./adapters/server/github-app-setup-notice";
 export { GitLabSetupPage } from "./interface/components/setup/gitlab/gitlab-setup-page";
+export {
+  handleGitLabConnectionBeginPost,
+  handleGitLabConnectionCallbackGet,
+  handleGitLabConnectionDisconnectPost,
+  handleGitLabAccountProjectsGet,
+} from "./adapters/inbound-http/gitlab-account-connection-routes";
