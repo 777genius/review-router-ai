@@ -581,6 +581,165 @@ export class GitLabInstallationGateway
     return key;
   }
 
+  /** Caller must claim the durable rotation journal before invoking this mutation. */
+  async replaceEncryptedProjectPublisher(input: {
+    readonly projectId: string;
+    readonly accountId: string;
+    readonly oldTokenId: string;
+    readonly newTokenId: string;
+    readonly newToken: string;
+  }): Promise<void> {
+    this.assertProductOAuthProject(input.projectId);
+    const validId = (id: string) =>
+      /^[1-9][0-9]{0,15}$/u.test(id) && Number.isSafeInteger(Number(id));
+    if (
+      ![input.accountId, input.oldTokenId, input.newTokenId].every(validId) ||
+      input.oldTokenId === input.newTokenId ||
+      !input.newToken ||
+      input.newToken !== input.newToken.trim() ||
+      input.newToken.length > 16_384
+    )
+      throw new Error("gitlab_project_setup_repair_required");
+    try {
+      const key = await this.readPublisherSecretVariable(
+        input.projectId,
+        "REVIEWROUTER_GITLAB_CREDENTIAL_KEY",
+      );
+      if (
+        !key ||
+        (await this.readPublisherSecretVariable(
+          input.projectId,
+          "REVIEWROUTER_GITLAB_TOKEN",
+        ))
+      )
+        throw new Error("invalid");
+      // Authenticate the existing envelope before making a provider mutation.
+      await this.readEncryptedPublisherForReconciliation({
+        projectId: input.projectId,
+        accountId: input.accountId,
+        tokenId: input.oldTokenId,
+        key,
+      });
+      const prefix = `reviewrouter-publisher-${input.projectId}-`;
+      const lockPrefix = `reviewrouter-publisher-lock-${input.projectId}-`;
+      const oldName = `${prefix}${input.accountId}-${input.oldTokenId}.json`;
+      const newName = `${prefix}${input.accountId}-${input.newTokenId}.json`;
+      const base = `/projects/${input.projectId}/secure_files`;
+      const listManaged = async () => {
+        const response = await this.request({
+          method: "GET",
+          path: `${base}?per_page=100&page=1`,
+        });
+        if (!response.ok || response.headers.get("x-next-page")?.trim())
+          throw new Error("invalid");
+        const files = z
+          .array(
+            z.object({
+              id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+              name: z.string(),
+            }),
+          )
+          .max(100)
+          .parse(await response.json());
+        return {
+          count: files.length,
+          managed: files.filter(
+            (file) =>
+              file.name.startsWith(prefix) || file.name.startsWith(lockPrefix),
+          ),
+        };
+      };
+      const before = await listManaged();
+      if (
+        before.count >= 100 ||
+        before.managed.length !== 1 ||
+        before.managed[0]?.name !== oldName
+      )
+        throw new Error("invalid");
+      const oldId = before.managed[0].id;
+      const sealed = await sealSecret({
+        key,
+        plaintext: input.newToken,
+        associatedData: `reviewrouter.gitlab.publisher.v1\n${input.projectId}\n${input.accountId}\n${input.newTokenId}`,
+      });
+      const content = JSON.stringify({
+        version: 1,
+        projectId: input.projectId,
+        accountId: input.accountId,
+        tokenId: input.newTokenId,
+        ...sealed,
+      });
+      const checksum = Array.from(
+        new Uint8Array(
+          await crypto.subtle.digest(
+            "SHA-256",
+            new TextEncoder().encode(content),
+          ),
+        ),
+        (byte) => byte.toString(16).padStart(2, "0"),
+      ).join("");
+      const body = new FormData();
+      body.set("name", newName);
+      body.set(
+        "file",
+        new Blob([content], { type: "application/json" }),
+        "credential.json",
+      );
+      await this.assertCurrent?.();
+      const upload = await this.fetchImpl(`${this.apiBaseUrl}${base}`, {
+        method: "POST",
+        headers: { Accept: "application/json", ...this.authHeaders() },
+        body,
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+      });
+      await this.assertCurrent?.();
+      if (!upload.ok) throw new Error("invalid");
+      const metadata = z
+        .object({
+          id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+          name: z.literal(newName),
+          checksum_algorithm: z.literal("sha256"),
+          checksum: z.literal(checksum),
+        })
+        .parse(await upload.json());
+      const staged = await listManaged();
+      if (
+        metadata.id === oldId ||
+        staged.managed.length !== 2 ||
+        !staged.managed.some(
+          (file) => file.id === oldId && file.name === oldName,
+        ) ||
+        !staged.managed.some(
+          (file) => file.id === metadata.id && file.name === newName,
+        )
+      )
+        throw new Error("invalid");
+      const removal = await this.request({
+        method: "DELETE",
+        path: `${base}/${oldId}`,
+      });
+      if (removal.status !== 204) throw new Error("invalid");
+      const after = await listManaged();
+      if (
+        after.managed.length !== 1 ||
+        after.managed[0]?.id !== metadata.id ||
+        after.managed[0]?.name !== newName
+      )
+        throw new Error("invalid");
+      const saved = await this.readEncryptedPublisherForReconciliation({
+        projectId: input.projectId,
+        accountId: input.accountId,
+        tokenId: input.newTokenId,
+        key,
+      });
+      if (saved !== input.newToken) throw new Error("invalid");
+    } catch {
+      // A write or its response may have succeeded. Never replay blindly.
+      throw new Error("gitlab_project_setup_repair_required");
+    }
+  }
+
   /** Read-only reconciliation of a previously completed project-owned publisher. */
   async assertExistingProjectPublisher(input: {
     readonly projectId: string;
