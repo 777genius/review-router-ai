@@ -22,10 +22,10 @@
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker                                                                                      |
-| -------------------- | --------- | ------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| staging              | `pending` | Not verified                    | Not verified        | No staging stand is used for this task.                                                                             |
-| production           | `pending` | Not deployed                    | Not verified        | Verified on real gitlab.com (7 scenarios, 2026-12-13, branch revision after review fixes). Not released: see steps. |
+| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker                                                                                                            |
+| -------------------- | --------- | ------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| staging              | `pending` | Not verified                    | Not verified        | No staging stand is used for this task.                                                                                                   |
+| production           | `pending` | Not deployed                    | Not verified        | Verified on real gitlab.com (7 scenarios, 2026-12-13, branch revision `e856841bc`; scenario 7 rerun separately). Not released: see steps. |
 
 `pending` means no verified completion is recorded. A merge or green CI alone is
 not `deployed`.
@@ -51,7 +51,7 @@ not `deployed`.
 
 ## Verification and completion
 
-Real gitlab.com run (disposable subgroup, 2026-12-13), after the review fixes:
+Real gitlab.com run (disposable subgroup, 2026-12-13, branch revision `e856841bc`):
 
 - Own root file without include: one MR, merged file lints valid, jobs
   `reviewrouter:review` and `own-job`; a rerun reuses the same MR.
@@ -61,6 +61,9 @@ Real gitlab.com run (disposable subgroup, 2026-12-13), after the review fixes:
 - Foreign `ci_config_path`: skipped (`existing_ci_config_path_not_owned`).
 - No root file: `ci_config_path` set to the control file.
 - Custom `stages:` without `test`: skipped (`ci_lint_invalid`), nothing created.
+- Not exercised on real gitlab.com: replacing a stale own merge request, the
+  deferred group token write, a project that already runs the control file
+  without edit rights. These are covered by unit tests only.
 
 After release, on production: run the wizard against a disposable project and
 confirm the same outcomes. Not done yet.
