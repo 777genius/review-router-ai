@@ -155,7 +155,19 @@ setup MR, clean lint, and these outcomes:
 as the real restricted role (not admin).
 2.1 Production env (names only): web `REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_PATH`;
 api `REVIEW_ROUTER_GITLAB_API_TOKEN`. New keys use the overlay `add` operation.
-2.2 Run the real wizard on production against the subgroup; observe rows
+
+#### Release gate before the production wizard
+
+Fixes go in small commits with a regression test each, in one Draft PR from a
+branch off `main`. Independent read-only review of the diff, fixes, required
+checks green (`Quality Gates`, `Dedicated Release Authority PG17 contract`), merge.
+Then, after D4 and after reading the deployment registry for pending items:
+one batch release of the merged `main` SHA together with the env keys (the
+control file pinned to the `:sha-<12>` image of that merge). More than one extra
+release means stop and report. Record environment status and evidence in a new
+registry task file and the README index.
+
+2.2 After verifying the deployed B1 fix, run the real wizard on production against the subgroup; observe rows
 (`GitLabInstallation` active, one selected `RepositoryConnection`).
 
 ### Phase 3 - pipeline and exchange
@@ -172,16 +184,7 @@ second push updates the same note (no duplicates).
 4.1 With a credential (D3): the real review. Do not use the owner's local Codex
 login (rotating refresh token).
 
-### Phase 5 - ship (single path, no side deploys)
-
-Fixes go in small commits with a regression test each, in one Draft PR from a
-branch off `main`. Independent read-only review of the diff, fixes, required
-checks green (`Quality Gates`, `Dedicated Release Authority PG17 contract`), merge.
-Then, after D4 and after reading the deployment registry for pending items:
-one batch release of the merged `main` SHA together with the env keys (the
-control file pinned to the `:sha-<12>` image of that merge). More than one extra
-release means stop and report. Record environment status and evidence in a new
-registry task file and the README index.
+### Phase 5 - cleanup
 
 Cleanup (reported honestly): revoke every token immediately after the last use;
 delete the subgroup; verify `GET /groups/QuantJumpPro-group/variables` has no

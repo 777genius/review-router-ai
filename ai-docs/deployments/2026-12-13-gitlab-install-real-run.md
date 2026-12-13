@@ -42,9 +42,13 @@ not `deployed`.
 
 ## Ordered rollout
 
-1. Regenerate and commit `.gitlab/reviewrouter.yml` in the control project
-   (the wizard's control-project step or a manual commit of the rendered file).
-2. Merge #1107 after the required checks are green.
+1. Identify every project that includes the shared file or uses it as its CI
+   configuration. Render the proposed control file on a candidate ref. For each
+   consumer, lint its effective pipeline against that ref and record the result.
+   If its custom stages omit `test`, have the project owner add that stage and
+   verify the resulting pipeline before refreshing the shared file.
+2. Merge #1107 after the required checks pass. Manually commit the validated
+   rendered content to `.gitlab/reviewrouter.yml` in the control project.
 3. Ship the merged revision with the next coherent batch
    (`deploy/hetzner/release.sh all <sha> --apply`; ordinary code deployment).
 4. Verify on a real project (below).

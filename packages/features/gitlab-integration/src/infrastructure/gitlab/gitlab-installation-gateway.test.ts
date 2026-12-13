@@ -433,15 +433,20 @@ describe("GitLabInstallationGateway", () => {
             parsed.pathname.endsWith("/merge_requests") &&
             init?.method === "GET"
           ) {
-            return jsonResponse([
-              mr({ iid: 4, source_project_id: 999 }),
-              mr({ iid: 5, author: { id: 666 } }),
-              mr({
-                iid: 9,
-                source_branch: "reviewrouter/setup-456-20261212222336",
-              }),
-              mr({}),
-            ]);
+            if (parsed.searchParams.get("page") === "2")
+              return jsonResponse([mr({})]);
+            return jsonResponse(
+              [
+                mr({ iid: 4, source_project_id: 999 }),
+                mr({ iid: 5, author: { id: 666 } }),
+                mr({
+                  iid: 9,
+                  source_branch: "reviewrouter/setup-456-20261212222336",
+                }),
+              ],
+              200,
+              { "x-next-page": "2" },
+            );
           }
           if (parsed.pathname.endsWith("/repository/branches"))
             return jsonResponse({}, 201);
