@@ -3,26 +3,13 @@
 \else
   \set inventory_deny_only false
 \endif
--- The GitLab install wizard runs in the web process and records the selected
--- projects in RepositoryConnection. The canonical runtime ACL applied after
--- every release migration (scripts/run-codex-rotating-release-migration.mjs)
--- makes that table read-only for api, web and worker, so the wizard fails with
--- "permission denied for table RepositoryConnection" on production.
--- Apply this after the canonical ACL (and after worker-repository-sync.sql) of
--- every release, as the database owner session.
---
--- Least privilege: web gets no table or column write privilege. It gets
--- EXECUTE on exactly one owner-controlled SECURITY DEFINER routine,
--- public.rr_gitlab_inventory_apply, installed by migration
--- 000175_gitlab_inventory_apply. This file never creates or replaces it: it
--- verifies the exact routine, completes the production owner handoff the
--- migration leaves to this qualified post-ACL step, and grants EXECUTE to web.
--- The canonical ACL does not know this routine and revokes its EXECUTE again on
--- each release, which is why this file must run after it every time.
---
--- Same shape as worker-repository-sync.sql: hold the activation fence as a
--- SESSION advisory lock, first commit the EXECUTE denial, then verify the exact
--- routine before granting EXECUTE again. Drift is refused, never repaired.
+-- The web wizard records GitLab projects through the migration 175 routine.
+-- Web receives EXECUTE on this verified function and read access to the table.
+-- Release first runs this file with inventory_deny_only=true to commit the
+-- denial before canonical activation and holds the session lock through that
+-- activation. It runs the default mode after the worker grant to qualify the
+-- installed function, transfer it to the table owner on its first Hetzner
+-- release, and reconcile web-only EXECUTE. The release stops on integrity drift. The body lives in the migration.
 BEGIN;
 SET LOCAL search_path = pg_catalog, public;
 SET LOCAL lock_timeout = '5000ms';
