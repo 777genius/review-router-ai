@@ -77,21 +77,59 @@ human OAuth credential in CI variables. CI_JOB_TOKEN access to MR information
 does not establish authority to create MR discussions. Fine-grained OAuth is
 not the production baseline.
 
-**Publication gate:** the leading candidate for Free is a narrowly scoped
-server-mediated publication using the existing publisher and explicitly
-authorized account grant; CI receives only its own short-lived job authority.
-The product must not relay a broad human token, raw diff, repository contents
-or model output. ADR-027 currently keeps finding bodies CI-local by default.
-Sending even bounded finding text for publication is a change in that
-contract: require a reviewed opt-in privacy decision and explicit per-project
-user consent before enabling it. Persist only safe publication receipts.
-First prove the supported GitLab authorization path, verify exact job/project/
-MR/head and current installation/permission, and show deterministic retries
-without duplicate comments. If this candidate is not accepted or technically
-qualified, keep the existing isolated manual-credential path; do not enable
-the normal token-free CTA or claim the overall goal complete. Discovery and
-setup work can proceed independently. A scoped bot is an optional later
-profile, not a second required implementation.
+**Publication gate — prefer the existing CI-local publisher.** GitLab 18.11
+made project service accounts generally available on Free. Unlike ordinary
+project access tokens, these are separate non-human identities limited to
+their owning project. GitLab.com documents Maintainer/Owner admission and
+a 100-account limit per top-level Free group. This materially changes the
+candidate order: first qualify whether the existing product OAuth `api`
+consent can create a project service account, enroll its minimum required
+project membership and issue a finite credential through the documented
+service-account API. The API examples use a personal token, so successful
+OAuth authorization for these operations, personal-namespace eligibility and
+the actual MR write role must be observed, not assumed.
+
+| Candidate | Decision |
+| --- | --- |
+| Project-owned service account + existing CI-local publisher | First qualification candidate; avoids a new finding relay or long-lived human write grant |
+| Ordinary project/group access token | Existing advanced/manual path; not a Free baseline |
+| CI_JOB_TOKEN alone | Not proven to support discussion writes; no speculative fallback |
+| Server-mediated findings publication | Deferred unless the project account path is insufficient and the owner explicitly accepts the ADR-027 privacy change |
+
+If qualified, implement only one automatic provisioning adapter in
+gitlab-integration. Use one project-owned identity, the minimum role and
+finite lifetime, existing project-scoped CI variable handling and a receipt
+containing non-secret native account/token identifiers. Never place the human
+OAuth grant in CI. Reuse the existing review publisher unchanged. Do not
+introduce a central review credential vault, group-wide bot or publication
+service. Do not automatically delete an account or rotate a token when an
+earlier create/write response is uncertain: reconcile the exact managed
+resource first; report repair-required when ownership cannot be established.
+Rotation, uninstall and expiration behavior must be explicit; no deletion of
+user-owned credentials or historical comments. Scope selection is not a grant
+for any other project.
+
+For personal projects and unavailable capabilities, preserve read-only
+discovery, show the actual prerequisite or unavailable status, and keep the
+advanced/manual path available. This does not waive the full goal: real
+token-free installation/publication on every supported class is still a
+release gate. Do not silently replace this with a paid plan, broad account
+token or server relay. The existing ADR-027 contract keeps finding bodies
+CI-local; no privacy relaxation is assumed. Record provider proof before
+expanding setup authority or adding any credential provisioning logic.
+
+### Read-only browser slice boundary
+
+The read-only personal catalogue may be exercised using the existing account
+repositories page when the separate product OAuth registration is explicitly
+configured in a qualification environment. Keep the default configuration
+empty. The UI must clearly distinguish account discovery from an installed
+repository or an enabled review. A browse action is read-only, not a selection
+or installation claim. No token fields in this slice; no workspace writes,
+automatic group enrollment, new wizard framework or public setup CTA. Preserve
+the existing manual path and GitHub controls. Use one bounded page, search and
+explicit next/previous navigation, safe errors and no cached stale private
+project list after a rejected request.
 
 ## 4. Delivery slices (one draft, no speculative infrastructure)
 
@@ -157,10 +195,9 @@ Do not add a second installation state machine or blanket database grant.
 
 ### D — publish
 
-Qualify the concrete publication gate in section 3 first. Keep existing
-CI-local analysis and isolated manual credential flow unchanged. Use the
-existing publisher and action admission contracts, not a second review
-runtime. Reuse existing idempotency and bounded metadata receipts. Only
+Qualify the project-owned service account candidate in section 3 first.
+Keep existing CI-local analysis, publisher and isolated manual credential
+flow unchanged. Do not introduce a second review runtime. Reuse existing idempotency and bounded metadata receipts. Only
 allow a validated configured repository and same-project MR at the current
 revision; revoke/permission loss must stop new dispatch. A missing publication
 capability is a typed unavailable status, not success. No secret in the
@@ -228,3 +265,5 @@ unchanged; #1107/#1109 are dependencies, not already accepted releases.
 - https://docs.gitlab.com/user/project/settings/project_access_tokens/
 - https://docs.gitlab.com/ci/jobs/fine_grained_permissions/
 - https://docs.gitlab.com/ci/jobs/ci_job_token/
+- https://docs.gitlab.com/api/service_accounts/
+- https://docs.gitlab.com/user/profile/service_accounts/
