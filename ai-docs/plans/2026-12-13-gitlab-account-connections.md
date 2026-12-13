@@ -237,23 +237,37 @@ PASS, real service PASS and skipped/queued checks.
 
 ## 6. Implementation and qualification checkpoint
 
-A and the server-side part of B are present in the draft: GitLab.com read_api
-OAuth, personal catalogue, migration 000176, one-use consent, existing session
-fence, encrypted credential lifecycle, and account HTTP routes. The separate
-product OAuth registration is not a sign-in client. No public token-free setup
-button has been enabled. Disconnect currently denies local use and clears
-stored credentials; upstream grant revocation and its interaction with a later
-reconnect require qualification before declaring full disconnect complete.
+Draft source now contains the account catalogue and the selected-project setup
+path, including separate `api` consent, project-owned publisher creation,
+create-only project CI variables, a durable provisioning receipt and a
+fail-closed inventory lookup. These changes are candidates for qualification,
+not a claim that installation, review or lifecycle is production-ready.
 
-Added real PostgreSQL/loopback OAuth integration scenarios (including replay,
-decline, logout, refresh ownership/failure and later native-owner conflict),
-catalogue transport checks, and HTTP boundary tests. They are source evidence
-until executed on the exact candidate. Previous green CI on 4979f54 does not
-qualify these changes. Required migration/release checks and actual browser
-qualification remain mandatory. C, D and E are not complete: do not use the
-read-only grant for setup or send finding bodies through a new publication
-transport without the section 3 privacy gate. Existing manual setup remains
-unchanged; #1107/#1109 are dependencies, not already accepted releases.
+Real GitLab.com tests in a disposable project have established the following:
+
+- The project service-account API accepted OAuth authority, created the
+  ReviewRouter account, added it as Developer and issued a finite API token.
+  The account read a test MR. The test token and account were removed.
+- CI job [18929292832](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18929292832)
+  confirmed that `/job` identifies the calling CI job and the same job token
+  can read an MR in that project.
+- MR pipeline [3192930672](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/pipelines/3192930672),
+  job [18929325561](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18929325561),
+  exchanged a real GitLab-signed ID token and matching job token through the
+  ReviewRouter exchange handler. The handler ran locally behind a temporary
+  tunnel with an in-memory test repository registry; it was not the deployed
+  API and did not run the installer, model or publisher. The temporary MR was
+  closed, the branch deleted, OAuth grant revoked, and tunnel stopped.
+
+The full user journey and rollout gate in section 4.E remain open. In
+particular: test real account selection and installer with restricted database
+roles; complete the real CI-to-model-to-comment path and repeat it; qualify
+permission loss, upstream OAuth revocation and disconnect/reconnect; provide a
+safe lifecycle for the current 30-day publisher credential; run required
+exact-head CI and deployment checks. Existing production previously returned
+404 for the GitLab exchange because the route was not configured there. Do
+not treat the temporary test handler or successful isolated provider calls as
+production E2E. Keep the PR draft until the open gates are satisfied.
 
 ## 7. References
 

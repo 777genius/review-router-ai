@@ -47,6 +47,9 @@ export async function exchangeGitLabCiIdToken(
     token: input.idToken,
     audience: input.audience,
   });
+  if (claims.sha.toLowerCase() !== input.headSha.toLowerCase()) {
+    throw new Error("gitlab_ci_head_sha_mismatch");
+  }
   const projectId = claims.job_project_id ?? claims.project_id;
   const repository =
     await dependencies.repositories.findRepositoryByGitLabProjectIdentity({

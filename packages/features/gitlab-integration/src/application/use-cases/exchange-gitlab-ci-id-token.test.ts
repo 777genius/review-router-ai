@@ -251,6 +251,32 @@ describe("exchangeGitLabCiIdToken", () => {
     ).rejects.toThrow("gitlab_merge_request_fork_unsupported");
   });
 
+  it("rejects a different SHA from the signed job before reading the merge request", async () => {
+    const mergeRequests = new StaticMergeRequests();
+    const lookup = vi.spyOn(mergeRequests, "getMergeRequest");
+    const sessions = new StaticSessions();
+    await expect(
+      exchangeGitLabCiIdToken(
+        {
+          idToken: "id-token",
+          jobToken: "ci-job-token",
+          audience: "reviewrouter",
+          mergeRequestIid: "5",
+          headSha,
+        },
+        {
+          verifier: new StaticVerifier({ ...claims, sha: "c".repeat(40) }),
+          repositories: new InMemoryRepositories(),
+          mergeRequests,
+          sessions,
+          clock,
+        },
+      ),
+    ).rejects.toThrow("gitlab_ci_head_sha_mismatch");
+    expect(lookup).not.toHaveBeenCalled();
+    expect(sessions.signedClaims).toBeNull();
+  });
+
   it("rejects stale head SHA before issuing a session", async () => {
     await expect(
       exchangeGitLabCiIdToken(
