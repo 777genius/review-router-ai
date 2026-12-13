@@ -51,11 +51,14 @@ export async function exchangeGitLabCiIdToken(
     throw new Error("gitlab_ci_head_sha_mismatch");
   }
   const projectId = claims.job_project_id ?? claims.project_id;
+  const identity = {
+    gitlabProjectId: projectId,
+    sourceBaseUrl: normalizeGitLabSourceBaseUrl(claims.iss),
+  };
   const repository =
-    await dependencies.repositories.findRepositoryByGitLabProjectIdentity({
-      gitlabProjectId: projectId,
-      sourceBaseUrl: normalizeGitLabSourceBaseUrl(claims.iss),
-    });
+    await dependencies.repositories.findRepositoryByGitLabProjectIdentity(
+      identity,
+    );
   if (!repository) {
     throw new Error("repository_not_registered");
   }
@@ -73,6 +76,24 @@ export async function exchangeGitLabCiIdToken(
     mergeRequestIid: input.mergeRequestIid,
     headSha: input.headSha,
   });
+
+  // Provider revalidation can take time. Observe the current product
+  // admission again before issuing a new short-lived CI session.
+  const current =
+    await dependencies.repositories.findRepositoryByGitLabProjectIdentity(
+      identity,
+    );
+  if (
+    !current ||
+    current.workspaceId !== repository.workspaceId ||
+    current.repositoryId !== repository.repositoryId ||
+    current.fullName !== repository.fullName ||
+    current.owner !== repository.owner ||
+    current.sourceBaseUrl !== repository.sourceBaseUrl
+  ) {
+    throw new Error("repository_not_selected");
+  }
+  validateGitLabCiClaimsAgainstRepository({ claims, repository: current });
 
   const issuedAt = dependencies.clock.now();
   const session = await dependencies.sessions.sign({

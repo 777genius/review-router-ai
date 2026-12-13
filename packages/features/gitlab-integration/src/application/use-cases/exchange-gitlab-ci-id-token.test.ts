@@ -277,6 +277,43 @@ describe("exchangeGitLabCiIdToken", () => {
     expect(sessions.signedClaims).toBeNull();
   });
 
+  it.each(["deselected", "removed", "reassigned"] as const)(
+    "denies a new session when repository admission changes during provider IO: %s",
+    async (change) => {
+      const repositories = new InMemoryRepositories();
+      const sessions = new StaticSessions();
+      const mergeRequests = new StaticMergeRequests();
+      vi.spyOn(mergeRequests, "getMergeRequest").mockImplementation(async () => {
+        repositories.repository =
+          change === "removed"
+            ? null
+            : change === "reassigned"
+              ? { ...repository, workspaceId: "other_workspace" }
+              : { ...repository, selected: false };
+        return mergeRequest;
+      });
+      await expect(
+        exchangeGitLabCiIdToken(
+          {
+            idToken: "id-token",
+            jobToken: "ci-job-token",
+            audience: "reviewrouter",
+            mergeRequestIid: "5",
+            headSha,
+          },
+          {
+            verifier: new StaticVerifier(),
+            repositories,
+            mergeRequests,
+            sessions,
+            clock,
+          },
+        ),
+      ).rejects.toThrow("repository_not_selected");
+      expect(sessions.signedClaims).toBeNull();
+    },
+  );
+
   it("rejects stale head SHA before issuing a session", async () => {
     await expect(
       exchangeGitLabCiIdToken(

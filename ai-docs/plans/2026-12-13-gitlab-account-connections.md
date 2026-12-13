@@ -294,6 +294,16 @@ Real GitLab.com tests in a disposable project have established the following:
   web route or deployed runtime. Both test grants were revoked; the bot was
   removed and both test projects scheduled for deletion.
 
+Continuation source review tightened the final database boundary: the
+inventory and managed receipt are committed in one transaction, after
+rechecking the grant revision. A successful revalidation after merging a setup
+MR also reconciles the inventory status without another provider mutation.
+All product OAuth requests use bounded deadlines and reject redirects;
+publisher revalidation refuses a role other than the expected Developer.
+The action-session exchange rechecks repository admission after GitLab IO.
+Regression sources cover the rollback and changed admission. These are not
+new executable PASS receipts until exact-head checks finish.
+
 The full user journey and rollout gate in section 4.E remain open. In
 particular: test browser account selection and installation with restricted
 database roles; run the deployed runtime with a real model and verify its

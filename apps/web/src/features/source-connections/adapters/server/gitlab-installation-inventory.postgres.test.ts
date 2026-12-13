@@ -132,6 +132,24 @@ describe.skipIf(!adminUrl)(
       expect(await prisma.repositoryConnection.count()).toBe(1);
     });
 
+    it("rolls back inventory if managed receipt finalization refuses the snapshot", async () => {
+      await expect(
+        inventory.record({
+          ...snapshot(),
+          finalize: async (tx, installationId) => {
+            expect(
+              await tx.repositoryConnection.findFirst({
+                where: { gitlabInstallationId: installationId },
+              }),
+            ).toMatchObject({ externalRepositoryId: "101", selected: true });
+            throw new Error("managed_receipt_refused");
+          },
+        }),
+      ).rejects.toThrow("managed_receipt_refused");
+      expect(await prisma.gitLabInstallation.count()).toBe(0);
+      expect(await prisma.repositoryConnection.count()).toBe(0);
+    });
+
     it("rolls back deselections and new repository inserts when an existing inventory update fails", async () => {
       const first = await inventory.record(snapshot("workspace_1", ["101"]));
       const before = await prisma.gitLabInstallation.findUniqueOrThrow({
