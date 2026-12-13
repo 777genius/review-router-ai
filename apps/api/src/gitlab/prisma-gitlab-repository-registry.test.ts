@@ -139,12 +139,17 @@ describe("PrismaGitLabRepositoryRegistry", () => {
         findUnique: vi.fn().mockResolvedValue({
           workspaceId: "workspace_1",
           phase: "completed",
+          accountId: "57",
         }),
       },
     } as never);
     await expect(
       registry.findRepositoryByGitLabProjectIdentity(gitlabIdentity),
-    ).resolves.toMatchObject({ selected: true, requiresJobToken: true });
+    ).resolves.toMatchObject({
+      selected: true,
+      requiresJobToken: true,
+      publisherAccountId: "57",
+    });
   });
 
   it("does not fall back to static configuration for a pending managed project", async () => {

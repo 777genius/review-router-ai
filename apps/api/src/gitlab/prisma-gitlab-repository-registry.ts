@@ -34,7 +34,7 @@ export class PrismaGitLabRepositoryRegistry implements GitLabRepositoryPort {
       identity.sourceBaseUrl === "https://gitlab.com"
         ? await this.prisma.gitLabProjectProvisioning.findUnique({
             where: { projectId: identity.gitlabProjectId },
-            select: { workspaceId: true, phase: true },
+            select: { workspaceId: true, phase: true, accountId: true },
           })
         : null;
     // An unfinished managed setup is an authoritative denial even before an
@@ -54,6 +54,7 @@ export class PrismaGitLabRepositoryRegistry implements GitLabRepositoryPort {
       fullName: repository.fullName,
       owner: repository.owner,
       ...(setup ? { requiresJobToken: true } : {}),
+      ...(setup?.accountId ? { publisherAccountId: setup.accountId } : {}),
       selected:
         repository.selected &&
         (!setup ||

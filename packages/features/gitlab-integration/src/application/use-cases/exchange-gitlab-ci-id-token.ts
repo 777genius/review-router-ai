@@ -35,6 +35,7 @@ export async function exchangeGitLabCiIdToken(
   readonly sessionToken: string;
   readonly expiresAt: string;
   readonly repository: string;
+  readonly publisherAccountId?: string | undefined;
 }> {
   if (!/^[1-9][0-9]*$/.test(input.mergeRequestIid)) {
     throw new Error("gitlab_merge_request_iid_invalid");
@@ -92,6 +93,7 @@ export async function exchangeGitLabCiIdToken(
     current.repositoryId !== repository.repositoryId ||
     current.fullName !== repository.fullName ||
     current.owner !== repository.owner ||
+    current.publisherAccountId !== repository.publisherAccountId ||
     current.sourceBaseUrl !== repository.sourceBaseUrl
   ) {
     throw new Error("repository_not_selected");
@@ -119,5 +121,8 @@ export async function exchangeGitLabCiIdToken(
     sessionToken: session.token,
     expiresAt: session.expiresAt.toISOString(),
     repository: repository.fullName,
+    ...(current.publisherAccountId
+      ? { publisherAccountId: current.publisherAccountId }
+      : {}),
   };
 }

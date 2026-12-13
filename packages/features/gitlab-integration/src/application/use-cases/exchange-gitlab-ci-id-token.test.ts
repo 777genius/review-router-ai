@@ -120,7 +120,11 @@ class StaticSessions implements GitLabActionSessionTokenServicePort {
 describe("exchangeGitLabCiIdToken", () => {
   it("requires a live job token for a managed account installation", async () => {
     const repositories = new InMemoryRepositories();
-    repositories.repository = { ...repository, requiresJobToken: true };
+    repositories.repository = {
+      ...repository,
+      requiresJobToken: true,
+      publisherAccountId: "57",
+    };
     const mergeRequests = new StaticMergeRequests();
     const lookup = vi.spyOn(mergeRequests, "getMergeRequest");
     const sessions = new StaticSessions();
@@ -147,7 +151,10 @@ describe("exchangeGitLabCiIdToken", () => {
         { ...input, jobToken: "ci-job-token" },
         dependencies,
       ),
-    ).resolves.toMatchObject({ repository: "group/project" });
+    ).resolves.toMatchObject({
+      repository: "group/project",
+      publisherAccountId: "57",
+    });
     expect(lookup).toHaveBeenCalledWith(
       expect.objectContaining({ jobId: "2002", jobToken: "ci-job-token" }),
     );
@@ -346,15 +353,17 @@ describe("exchangeGitLabCiIdToken", () => {
       const repositories = new InMemoryRepositories();
       const sessions = new StaticSessions();
       const mergeRequests = new StaticMergeRequests();
-      vi.spyOn(mergeRequests, "getMergeRequest").mockImplementation(async () => {
-        repositories.repository =
-          change === "removed"
-            ? null
-            : change === "reassigned"
-              ? { ...repository, workspaceId: "other_workspace" }
-              : { ...repository, selected: false };
-        return mergeRequest;
-      });
+      vi.spyOn(mergeRequests, "getMergeRequest").mockImplementation(
+        async () => {
+          repositories.repository =
+            change === "removed"
+              ? null
+              : change === "reassigned"
+                ? { ...repository, workspaceId: "other_workspace" }
+                : { ...repository, selected: false };
+          return mergeRequest;
+        },
+      );
       await expect(
         exchangeGitLabCiIdToken(
           {

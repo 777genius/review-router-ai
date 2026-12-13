@@ -224,9 +224,11 @@ describe("reviewrouter-gitlab-review CLI", () => {
       expect(artifact.findings[0].fingerprint).toMatch(/^rr-[a-f0-9]{40}$/);
       expect(postedBodies).toHaveLength(2);
       expect(
-        vi.mocked(fetchImpl).mock.calls.filter(([url]) =>
-          String(url).endsWith("/api/gitlab/action/v1/session/exchange"),
-        ),
+        vi
+          .mocked(fetchImpl)
+          .mock.calls.filter(([url]) =>
+            String(url).endsWith("/api/gitlab/action/v1/session/exchange"),
+          ),
       ).toHaveLength(2);
     } finally {
       await rm(cwd, { recursive: true, force: true });
@@ -280,6 +282,59 @@ describe("reviewrouter-gitlab-review CLI", () => {
       ).rejects.toThrow("gitlab_control_plane_session_exchange_failed:403");
       expect(exchanges).toBe(2);
       expect(fetchImpl).toHaveBeenCalledTimes(2);
+    } finally {
+      await rm(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it("does not fall back to an older token when encrypted credential state is broken", async () => {
+    const cwd = await mkdtemp(join(tmpdir(), "reviewrouter-gitlab-review-"));
+    const modelOutputPath = join(cwd, "model-output.json");
+    const fetchImpl = vi.fn(async (url: string | URL) => {
+      const href = String(url);
+      if (href.endsWith("/api/gitlab/action/v1/session/exchange"))
+        return jsonResponse({
+          protocolVersion: 1,
+          sessionToken: "gitlab-session-secret",
+          expiresAt: "2026-05-30T12:15:00.000Z",
+          repository: "group/project",
+          publisherAccountId: "57",
+        });
+      if (href.endsWith("/projects/123/secure_files?per_page=100&page=1"))
+        return jsonResponse([]);
+      throw new Error("unexpected_fetch");
+    }) as unknown as typeof fetch;
+    try {
+      await writeFile(
+        modelOutputPath,
+        JSON.stringify({
+          protocolVersion: 1,
+          summaryMarkdown: "Done.",
+          findings: [],
+        }),
+      );
+      await expect(
+        runGitLabReviewCli({
+          argv: ["--model-output", modelOutputPath],
+          cwd,
+          env: {
+            REVIEWROUTER_API_URL: "https://reviewrouter.test",
+            REVIEWROUTER_ID_TOKEN: "gitlab-id-token",
+            CI_JOB_TOKEN: "ci-job-token",
+            REVIEWROUTER_GITLAB_TOKEN: "glpat-legacy",
+            REVIEWROUTER_GITLAB_CREDENTIAL_KEY: Buffer.alloc(32, 7).toString(
+              "base64url",
+            ),
+            CI_PROJECT_ID: "123",
+            CI_PROJECT_PATH: "group/project",
+            CI_MERGE_REQUEST_IID: "5",
+            CI_COMMIT_SHA: headSha,
+          },
+          fetchImpl,
+          stdout: { write: () => undefined },
+        }),
+      ).rejects.toThrow("gitlab_encrypted_publisher_repair_required");
+      expect(fetchImpl).toHaveBeenCalledTimes(3);
     } finally {
       await rm(cwd, { recursive: true, force: true });
     }
@@ -448,10 +503,7 @@ describe("reviewrouter-gitlab-review CLI", () => {
     const openAiApiKey = "sk-test-secret-openai-key";
 
     try {
-      await writeFile(
-        diffPath,
-        `@@ -1,1 +1,2 @@\n+${"x".repeat(1_000_000)}\n`,
-      );
+      await writeFile(diffPath, `@@ -1,1 +1,2 @@\n+${"x".repeat(1_000_000)}\n`);
       await writeFile(
         codexCommandPath,
         [
@@ -494,6 +546,7 @@ describe("reviewrouter-gitlab-review CLI", () => {
     const diffPath = join(cwd, "diff.patch");
     const codexCommandPath = join(cwd, "codex-env.sh");
     vi.stubEnv("REVIEWROUTER_GITLAB_TOKEN", "glpat-parent-test-secret");
+    vi.stubEnv("REVIEWROUTER_GITLAB_CREDENTIAL_KEY", "test-parent-key");
     try {
       await writeFile(diffPath, "+example\n");
       await writeFile(
@@ -501,6 +554,7 @@ describe("reviewrouter-gitlab-review CLI", () => {
         [
           "#!/bin/sh",
           'test -z "${REVIEWROUTER_GITLAB_TOKEN+x}" || exit 9',
+          'test -z "${REVIEWROUTER_GITLAB_CREDENTIAL_KEY+x}" || exit 9',
           'while [ "$#" -gt 0 ]; do',
           '  if [ "$1" = "--output-last-message" ]; then shift; output="$1"; break; fi',
           "  shift",
@@ -518,6 +572,7 @@ describe("reviewrouter-gitlab-review CLI", () => {
           env: {
             PATH: process.env.PATH,
             REVIEWROUTER_GITLAB_TOKEN: "glpat-input-test-secret",
+            REVIEWROUTER_GITLAB_CREDENTIAL_KEY: "test-input-key",
             REVIEWROUTER_CODEX_COMMAND: codexCommandPath,
             CI_PROJECT_PATH: "group/project",
             CI_COMMIT_SHA: headSha,

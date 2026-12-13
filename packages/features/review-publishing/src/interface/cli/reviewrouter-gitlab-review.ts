@@ -18,6 +18,7 @@ import {
 import { createReviewFindingsArtifactFromModelOutput } from "../../domain/review-model-output-artifact";
 import { publishReviewFindingsArtifact } from "../../application/use-cases/publish-review-findings-artifact";
 import { GitLabReviewPublisher } from "../../infrastructure/gitlab/gitlab-review-publisher";
+import { readEncryptedGitLabPublisherCredential } from "../../infrastructure/gitlab/gitlab-encrypted-publisher-credential";
 
 type FetchLike = typeof fetch;
 
@@ -69,6 +70,7 @@ type GitLabControlPlaneSessionMetadata = {
   readonly exchanged: true;
   readonly repository: string;
   readonly expiresAt: string;
+  readonly publisherAccountId?: string | undefined;
 };
 
 const defaultCodexModel = "gpt-5.5";
@@ -162,7 +164,9 @@ export async function runGitLabReviewCli(
     });
     if (
       !currentSession ||
-      currentSession.repository !== controlPlaneSession.repository
+      currentSession.repository !== controlPlaneSession.repository ||
+      currentSession.publisherAccountId !==
+        controlPlaneSession.publisherAccountId
     ) {
       throw new Error("gitlab_control_plane_repository_changed");
     }
@@ -170,6 +174,18 @@ export async function runGitLabReviewCli(
   }
 
   const target = buildGitLabTargetFromEnv(env);
+  const encryptionKey = env.REVIEWROUTER_GITLAB_CREDENTIAL_KEY;
+  const publisherToken =
+    encryptionKey !== undefined
+      ? await readEncryptedGitLabPublisherCredential({
+          projectId: target.repositoryExternalId,
+          accountId: controlPlaneSession?.publisherAccountId ?? "",
+          jobToken: readRequiredEnv(env, "CI_JOB_TOKEN"),
+          key: encryptionKey,
+          fetchImpl: input.fetchImpl ?? fetch,
+          now: input.now ?? new Date(),
+        })
+      : readRequiredEnv(env, "REVIEWROUTER_GITLAB_TOKEN");
   const result = await publishReviewFindingsArtifact(
     {
       artifactJson,
@@ -182,7 +198,7 @@ export async function runGitLabReviewCli(
     },
     {
       publisher: new GitLabReviewPublisher({
-        token: readRequiredEnv(env, "REVIEWROUTER_GITLAB_TOKEN"),
+        token: publisherToken,
         ...(readOptionalEnv(env, "REVIEWROUTER_GITLAB_API_BASE_URL")
           ? {
               apiBaseUrl: readOptionalEnv(
@@ -587,6 +603,9 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
     exchanged: true,
     repository: body.repository,
     expiresAt: body.expiresAt,
+    ...(body.publisherAccountId
+      ? { publisherAccountId: body.publisherAccountId }
+      : {}),
   };
 }
 
@@ -714,6 +733,7 @@ function isControlPlaneSessionExchangeResponse(value: unknown): value is {
   readonly sessionToken: string;
   readonly expiresAt: string;
   readonly repository: string;
+  readonly publisherAccountId?: string | undefined;
 } {
   if (typeof value !== "object" || value === null) {
     return false;
@@ -726,7 +746,11 @@ function isControlPlaneSessionExchangeResponse(value: unknown): value is {
     typeof record.expiresAt === "string" &&
     record.expiresAt.length > 0 &&
     typeof record.repository === "string" &&
-    record.repository.length > 0
+    record.repository.length > 0 &&
+    (record.publisherAccountId === undefined ||
+      (typeof record.publisherAccountId === "string" &&
+        /^[1-9][0-9]{0,15}$/u.test(record.publisherAccountId) &&
+        Number.isSafeInteger(Number(record.publisherAccountId))))
   );
 }
 

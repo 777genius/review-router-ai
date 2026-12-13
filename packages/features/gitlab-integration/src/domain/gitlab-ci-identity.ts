@@ -82,6 +82,8 @@ export type GitLabRepositoryContext = {
   readonly selected: boolean;
   /** Managed account connections must prove the signed job is still live. */
   readonly requiresJobToken?: boolean | undefined;
+  /** Non-secret owner of the managed publisher credential, when installed. */
+  readonly publisherAccountId?: string | undefined;
   readonly installationStatus:
     | "active"
     | "pending"
