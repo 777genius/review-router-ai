@@ -300,17 +300,22 @@ describe("provisionGitLabReviewRouterProject", () => {
     ]);
   });
 
-  it("skips a project that runs another pipeline file instead of opening an unused merge request", async () => {
+  it.each([
+    "custom/gitlab-ci.yml@platform/pipelines",
+    ".gitlab/ReviewRouter.yml@reviewrouter/control:main",
+    ".gitlab/reviewrouter.yml@reviewrouter/control:MAIN",
+  ])("skips an unmanaged pipeline file %s without writing anything", async (ciConfigPath) => {
     const installation = new InMemoryInstallation();
     installation.project = {
       ...project,
-      ciConfigPath: "custom/gitlab-ci.yml@platform/pipelines",
+      ciConfigPath,
     };
 
     const result = await provisionGitLabReviewRouterProject(
       {
         projectId: "123",
         controlProjectPath: "reviewrouter/control",
+        controlProjectRef: "main",
         reviewRouterApiBaseUrl: "https://reviewrouter.example.com",
         idTokenAudience: "reviewrouter",
         variableTarget: { kind: "project", id: "123" },

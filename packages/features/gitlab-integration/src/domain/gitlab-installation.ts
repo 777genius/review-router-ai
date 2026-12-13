@@ -317,10 +317,9 @@ export function isReviewRouterManagedCiConfigPath(input: {
   readonly existingCiConfigPath: string;
   readonly desiredCiConfigPath: string;
 }): boolean {
-  return (
-    input.existingCiConfigPath.trim().toLowerCase() ===
-    input.desiredCiConfigPath.trim().toLowerCase()
-  );
+  // File paths and Git refs are case-sensitive. Refuse a near match rather
+  // than replacing a pipeline configuration that we do not own.
+  return input.existingCiConfigPath.trim() === input.desiredCiConfigPath.trim();
 }
 
 function setupMergeRequestPlan(input: {
