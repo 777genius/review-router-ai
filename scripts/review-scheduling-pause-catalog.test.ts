@@ -14,7 +14,7 @@ const adoptionChecksum =
   "dea326091377235c7289ceb7aa58cff8e2f437f3555b1cf771994f2f0112154a";
 const gitLabInventoryMigrationName = "000175_gitlab_inventory_apply";
 const gitLabInventoryChecksum =
-  "f2f8f42db6304dff0995243391c814b11a8ad96aff35a3d1dbef881a95726990";
+  "125a9d580ce08bc84b86e4f6145c48afbc84e06df1049c36484bc85234feff2f";
 describe("review scheduling pause, central adoption and GitLab inventory migration classification", () => {
   it("admits exact application-only SQL while retaining predecessor and frozen execution catalogs", () => {
     const current = readRenderManagedCheckoutInventory();

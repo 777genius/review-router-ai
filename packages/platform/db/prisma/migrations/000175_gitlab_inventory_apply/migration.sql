@@ -262,6 +262,14 @@ DECLARE repository_owner oid := (SELECT relowner FROM pg_catalog.pg_class
   WHERE oid = 'public."RepositoryConnection"'::regclass);
 DECLARE column_name text;
 BEGIN
+  -- Compose runs migrations and the wizard as the same table-owning
+  -- superuser. Use its existing rights without lending them to other callers.
+  IF current_user = 'reviewrouter' AND pg_catalog.to_regrole('reviewrouter_web') IS NULL
+     AND EXISTS (SELECT 1 FROM pg_catalog.pg_roles
+                 WHERE oid = repository_owner AND rolname = current_user AND rolsuper) THEN
+    ALTER FUNCTION public.rr_gitlab_inventory_apply(text,text,text,timestamp without time zone,jsonb,jsonb)
+      SECURITY INVOKER;
+  END IF;
   -- Preserve the qualified legacy-owner handoff and standalone-owner behavior.
   -- The production legacy owner is completed by its qualified post-ACL step.
   IF schema_owner IS NOT NULL AND (
