@@ -15,7 +15,7 @@ const newName = `reviewrouter-publisher-${projectId}-${accountId}-${newTokenId}.
 const aad = (id: string) =>
   `reviewrouter.gitlab.publisher.v1\n${projectId}\n${accountId}\n${id}`;
 
-async function fixture(failure?: "duplicate" | "lost-delete") {
+async function fixture(failure?: "duplicate" | "lost-delete" | "wrong-owner") {
   const key = generateSealedSecretKey();
   const sealed = await sealSecret({
     key,
@@ -40,6 +40,19 @@ async function fixture(failure?: "duplicate" | "lost-delete") {
   const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
     const href = String(url);
     const method = init?.method ?? "GET";
+    if (href.endsWith("/personal_access_tokens/self")) {
+      expect(new Headers(init?.headers).get("PRIVATE-TOKEN")).toBe(
+        "new-test-token",
+      );
+      return Response.json({
+        id: 82,
+        user_id: failure === "wrong-owner" ? 58 : 57,
+        active: true,
+        revoked: false,
+        scopes: ["api"],
+        expires_at: "2030-02-01",
+      });
+    }
     if (href.endsWith("/variables/REVIEWROUTER_GITLAB_TOKEN"))
       return new Response(null, { status: 404 });
     if (href.endsWith("/variables/REVIEWROUTER_GITLAB_CREDENTIAL_KEY"))
@@ -107,6 +120,7 @@ const input = {
   oldTokenId,
   newTokenId,
   newToken: "new-test-token",
+  now: new Date("2030-01-01T00:00:00Z"),
 };
 
 describe("encrypted publisher replacement", () => {
@@ -137,6 +151,18 @@ describe("encrypted publisher replacement", () => {
     expect(f.files.has(901)).toBe(true);
     expect(
       f.fetchImpl.mock.calls.some(([, init]) => init?.method === "DELETE"),
+    ).toBe(false);
+  });
+  it("refuses a replacement belonging to a different account before writing", async () => {
+    const f = await fixture("wrong-owner");
+    await expect(
+      f.gateway.replaceEncryptedProjectPublisher(input),
+    ).rejects.toThrow("gitlab_project_setup_repair_required");
+    expect([...f.files.keys()]).toEqual([901]);
+    expect(
+      f.fetchImpl.mock.calls.some(
+        ([, init]) => init?.method === "POST" || init?.method === "DELETE",
+      ),
     ).toBe(false);
   });
   it("does not replay a delete whose outcome is unknown", async () => {

@@ -588,6 +588,7 @@ export class GitLabInstallationGateway
     readonly oldTokenId: string;
     readonly newTokenId: string;
     readonly newToken: string;
+    readonly now: Date;
   }): Promise<void> {
     this.assertProductOAuthProject(input.projectId);
     const validId = (id: string) =>
@@ -597,10 +598,49 @@ export class GitLabInstallationGateway
       input.oldTokenId === input.newTokenId ||
       !input.newToken ||
       input.newToken !== input.newToken.trim() ||
-      input.newToken.length > 16_384
+      input.newToken.length > 16_384 ||
+      !Number.isFinite(input.now.getTime())
     )
       throw new Error("gitlab_project_setup_repair_required");
     try {
+      // A successful create response alone does not prove the token remains
+      // active or belongs to the recorded publisher at handover time.
+      await this.assertCurrent?.();
+      const self = await this.fetchImpl(
+        `${defaultGitLabApiBaseUrl}/personal_access_tokens/self`,
+        {
+          method: "GET",
+          headers: {
+            Accept: "application/json",
+            "PRIVATE-TOKEN": input.newToken,
+          },
+          redirect: "error",
+          signal: AbortSignal.timeout(10_000),
+        },
+      );
+      await this.assertCurrent?.();
+      if (!self.ok) throw new Error("invalid");
+      const identity = z
+        .object({
+          id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+          user_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+          active: z.literal(true),
+          revoked: z.literal(false),
+          scopes: z.array(z.string()),
+          expires_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+        })
+        .parse(await self.json());
+      const expiry = new Date(`${identity.expires_at}T00:00:00.000Z`);
+      if (
+        String(identity.id) !== input.newTokenId ||
+        String(identity.user_id) !== input.accountId ||
+        identity.scopes.length !== 1 ||
+        identity.scopes[0] !== "api" ||
+        !Number.isFinite(expiry.getTime()) ||
+        expiry.toISOString().slice(0, 10) !== identity.expires_at ||
+        expiry.getTime() <= input.now.getTime()
+      )
+        throw new Error("invalid");
       const key = await this.readPublisherSecretVariable(
         input.projectId,
         "REVIEWROUTER_GITLAB_CREDENTIAL_KEY",
@@ -751,6 +791,10 @@ export class GitLabInstallationGateway
     readonly apiBaseUrl: string;
     readonly audience: string;
     readonly now: Date;
+    readonly onPublisherValidated?: (value: {
+      readonly expiresAt: Date;
+      readonly encrypted: boolean;
+    }) => void;
   }): Promise<GitLabSetupMergeRequestResult | void> {
     this.assertProductOAuthProject(input.projectId);
     if (
@@ -947,6 +991,10 @@ export class GitLabInstallationGateway
         input.now.getTime()
     )
       throw new Error("gitlab_project_setup_repair_required");
+    input.onPublisherValidated?.({
+      expiresAt: new Date(`${token.data.expires_at}T00:00:00.000Z`),
+      encrypted: Boolean(encryptionKey),
+    });
     return pending;
   }
 

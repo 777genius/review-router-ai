@@ -9,6 +9,8 @@ import {
 import type { GitLabConnectionLease } from "@reviewrouter/features-auth/gitlab-connection";
 import type { PrismaGitLabInstallationInventory } from "./gitlab-installation-inventory";
 import type { GitLabPublisherResumeJournal } from "./gitlab-project-publisher-journal";
+import type { PrismaGitLabPublisherJournal } from "./gitlab-project-publisher-journal";
+import { rotateGitLabProjectPublisher } from "./gitlab-project-publisher-rotation";
 
 type Inventory = Pick<
   PrismaGitLabInstallationInventory,
@@ -30,7 +32,15 @@ export async function installGitLabAccountProject(
   dependencies: {
     readonly gateway: GitLabInstallationGateway;
     readonly accounts: GitLabProjectServiceAccounts;
-    readonly journal: GitLabPublisherJournal & GitLabPublisherResumeJournal;
+    readonly journal: GitLabPublisherJournal &
+      GitLabPublisherResumeJournal &
+      Pick<
+        PrismaGitLabPublisherJournal,
+        | "beginRotation"
+        | "recordRotationToken"
+        | "recordRotationFile"
+        | "completeRotation"
+      >;
     readonly inventory: Inventory;
     readonly assertCurrent: () => Promise<void>;
     readonly now: () => Date;
@@ -64,6 +74,8 @@ export async function installGitLabAccountProject(
   };
   const reusable = await dependencies.journal.findReusable(resumeIdentity);
   if (reusable) {
+    const validation: { publisher?: { expiresAt: Date; encrypted: boolean } } =
+      {};
     const pending = await dependencies.gateway.assertExistingProjectPublisher({
       projectId: selected.projectId,
       accountId: reusable.accountId,
@@ -74,6 +86,9 @@ export async function installGitLabAccountProject(
       apiBaseUrl: input.apiBaseUrl,
       audience: input.audience,
       now: dependencies.now(),
+      onPublisherValidated: (value) => {
+        validation.publisher = value;
+      },
     });
     await dependencies.assertCurrent();
     if (pending) {
@@ -123,6 +138,16 @@ export async function installGitLabAccountProject(
         );
       },
     });
+    if (
+      validation.publisher?.encrypted &&
+      validation.publisher.expiresAt.getTime() - dependencies.now().getTime() <=
+        7 * 86_400_000
+    ) {
+      await rotateGitLabProjectPublisher(
+        { ...resumeIdentity, ...reusable },
+        dependencies,
+      );
+    }
     return { result, installationId: inventory.installationId };
   }
   let attemptId: string | undefined;

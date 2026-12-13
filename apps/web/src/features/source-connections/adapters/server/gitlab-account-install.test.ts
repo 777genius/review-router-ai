@@ -46,6 +46,7 @@ function fixture() {
     ),
     assertProjectReviewVariablesAbsent: vi.fn(async () => {}),
     createEncryptedProjectPublisher: vi.fn(async () => "encrypted-key-secret"),
+    replaceEncryptedProjectPublisher: vi.fn(async () => {}),
     assertExistingProjectPublisher: vi.fn<
       GitLabInstallationGateway["assertExistingProjectPublisher"]
     >(async () => undefined),
@@ -65,6 +66,7 @@ function fixture() {
       tokenId: "81",
       token: "publisher_secret",
     })),
+    revokeToken: vi.fn(async () => {}),
   };
   const journal = {
     findReusable: vi.fn(
@@ -84,6 +86,10 @@ function fixture() {
     })),
     transition: vi.fn(async () => {}),
     requireRepair: vi.fn(async () => {}),
+    beginRotation: vi.fn(async () => "147f7ae7-4166-4244-9dcc-3306d1e77f76"),
+    recordRotationToken: vi.fn(async () => {}),
+    recordRotationFile: vi.fn(async () => {}),
+    completeRotation: vi.fn(async () => {}),
   };
   const transaction = {} as Prisma.TransactionClient;
   const inventory = {
@@ -127,6 +133,64 @@ function fixture() {
 }
 
 describe("automatic GitLab account project install", () => {
+  it("renews a nearly expired encrypted publisher when a verified project is reconnected", async () => {
+    const f = fixture();
+    const receipt = {
+      attemptId,
+      accountId: "57",
+      tokenId: "81",
+      installationId: "install_1",
+      phase: "suspended" as const,
+    };
+    f.journal.findReusable.mockResolvedValueOnce(receipt);
+    f.gateway.assertExistingProjectPublisher.mockImplementationOnce(
+      async (value) => {
+        value.onPublisherValidated?.({
+          encrypted: true,
+          expiresAt: new Date("2026-12-17T00:00:00Z"),
+        });
+        return undefined;
+      },
+    );
+    f.accounts.createToken.mockResolvedValueOnce({
+      tokenId: "82",
+      token: "replacement_secret",
+    });
+    await installGitLabAccountProject(f.input, f.dependencies);
+    expect(f.journal.resume).toHaveBeenCalledOnce();
+    expect(f.journal.beginRotation).toHaveBeenCalledWith(
+      expect.objectContaining({ attemptId, tokenId: "81" }),
+    );
+    expect(f.gateway.replaceEncryptedProjectPublisher).toHaveBeenCalledWith(
+      expect.objectContaining({ oldTokenId: "81", newTokenId: "82" }),
+    );
+    expect(f.accounts.revokeToken).toHaveBeenCalledWith({
+      projectId: "42",
+      accountId: "57",
+      tokenId: "81",
+    });
+    expect(f.journal.completeRotation).toHaveBeenCalledOnce();
+  });
+  it("does not rotate a legacy manual-token installation", async () => {
+    const f = fixture();
+    f.journal.findReusable.mockResolvedValueOnce({
+      attemptId,
+      accountId: "57",
+      tokenId: "81",
+      installationId: "install_1",
+      phase: "completed",
+    });
+    f.gateway.assertExistingProjectPublisher.mockImplementationOnce(
+      async (value) => {
+        value.onPublisherValidated?.({
+          encrypted: false,
+          expiresAt: new Date("2026-12-17T00:00:00Z"),
+        });
+      },
+    );
+    await installGitLabAccountProject(f.input, f.dependencies);
+    expect(f.journal.beginRotation).not.toHaveBeenCalled();
+  });
   it("uses one selected project, only project variables and stores no credentials in its result or inventory", async () => {
     const f = fixture();
     const result = await installGitLabAccountProject(f.input, f.dependencies);

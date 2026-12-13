@@ -60,6 +60,7 @@ export async function rotateGitLabProjectPublisher(
       oldTokenId: input.tokenId,
       newTokenId: replacement.tokenId,
       newToken: replacement.token,
+      now,
     });
     await dependencies.journal.recordRotationFile(receipt);
     await dependencies.assertCurrent();
