@@ -322,6 +322,25 @@ full automatic renewal: a timed run, schedule-owner loss, other CI config
 paths, protected branches, job-token authorization and recovery remain
 unqualified. A schedule and maintenance branch would also be additional
 per-project resources that need explicit product justification.
+
+A combined disposable-project qualification exercised the split roles: a
+manually played, Maintainer-owned schedule rotated a project service-account
+token and wrote its replacement as AES-GCM ciphertext
+([job 18930738737](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18930738737));
+a different Developer-triggered job then decrypted it using the masked
+project-variable key and authenticated as the same publisher
+([job 18930747371](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18930747371)).
+The schedule was disabled after the manual play; both accounts, their active
+tokens, the two ciphertext files, key variable, schedule and test branches
+were removed. The test did not use a real model or publish a review.
+
+The GitLab Free test project reported the next automatic run at 23:00 UTC
+when configured shortly after 22:39 UTC, including after changing the test
+cron to every five minutes. To avoid retaining the test credentials until
+then, the schedule was manually played, so a real time-triggered run and its
+schedule-owner authorization remain unverified. These observations still do
+not resolve crash recovery, concurrent MRs, disconnect, ownership and cleanup
+or the architecture and deployment work described above.
 - CI job [18929292832](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18929292832)
   confirmed that `/job` identifies the calling CI job and the same job token
   can read an MR in that project.
