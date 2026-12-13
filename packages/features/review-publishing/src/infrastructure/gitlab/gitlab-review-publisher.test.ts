@@ -1,3 +1,4 @@
+import { createServer } from "node:http";
 import { describe, expect, it, vi } from "vitest";
 import { createReviewPublicationPlan } from "../../domain/review-publication";
 import { GitLabReviewPublisher } from "./gitlab-review-publisher";
@@ -45,6 +46,39 @@ function createPlan() {
 }
 
 describe("GitLabReviewPublisher", () => {
+  it("does not forward the publisher token through a redirect", async () => {
+    let requests = 0;
+    let redirectedRequests = 0;
+    const server = createServer((request, response) => {
+      requests += 1;
+      if (request.url === "/redirect-target") {
+        redirectedRequests += 1;
+        response.writeHead(200).end();
+        return;
+      }
+      response.writeHead(307, { Location: "/redirect-target" }).end();
+    });
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    try {
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("no_port");
+      const publisher = new GitLabReviewPublisher({
+        token: "glpat-test-token",
+        apiBaseUrl: `http://127.0.0.1:${address.port}/api/v4`,
+      });
+      await expect(publisher.publishReview(createPlan())).rejects.toThrow();
+      expect(requests).toBe(1);
+      expect(redirectedRequests).toBe(0);
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+  });
+
   it("posts summary and inline discussions for added, removed, and context lines", async () => {
     const postedBodies: URLSearchParams[] = [];
     const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {

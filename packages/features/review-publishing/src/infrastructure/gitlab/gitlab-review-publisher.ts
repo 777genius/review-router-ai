@@ -339,6 +339,8 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
   }): Promise<Response> {
     const response = await this.fetchImpl(`${this.apiBaseUrl}${input.path}`, {
       method: input.method,
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
       headers: {
         accept: "application/json",
         "content-type": "application/x-www-form-urlencoded",
