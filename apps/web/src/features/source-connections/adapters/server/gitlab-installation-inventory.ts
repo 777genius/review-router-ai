@@ -146,8 +146,9 @@ export class PrismaGitLabInstallationInventory {
         });
 
         // RepositoryConnection is read-only for runtime roles. The web role may
-        // only apply this installation's snapshot through the owner routine
-        // from deploy/hetzner/db-grants/web-gitlab-inventory.sql; it deselects
+        // only apply this installation's snapshot through the owner routine of
+        // migration 000175_gitlab_inventory_apply (EXECUTE on production comes
+        // from deploy/hetzner/db-grants/web-gitlab-inventory.sql); it deselects
         // and upserts GitLab rows of this installation and never moves a row to
         // another workspace or installation.
         let rows: readonly { applied: number }[];

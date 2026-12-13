@@ -3,9 +3,12 @@
 # prefix that targets a fresh disposable server only (native psql or
 # docker exec -i CONTAINER psql), as the bootstrap superuser.
 #
-# It replays every real migration, then the canonical runtime ACL, the worker
-# grant and this grant in the order deploy/hetzner/release.sh uses, and drives
-# the routine through the actual LOGIN roles, never through SET ROLE.
+# It replays every real migration (migration 000175 installs the routine after
+# the production owner topology exists, as on production), then the canonical
+# runtime ACL, the worker grant and this grant in the order
+# deploy/hetzner/release.sh uses, and drives the routine through the actual
+# LOGIN roles, never through SET ROLE. A separate disposable database runs the
+# real canonical function revoke under the restricted schema owner.
 set -euo pipefail
 export LC_ALL=C
 if [ "$#" -eq 0 ]; then
@@ -16,6 +19,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 GRANT_SQL="$ROOT/deploy/hetzner/db-grants/web-gitlab-inventory.sql"
 WORKER_GRANT_SQL="$ROOT/deploy/hetzner/db-grants/worker-repository-sync.sql"
 MIGRATIONS="$ROOT/packages/platform/db/prisma/migrations"
+ROUTINE_MIGRATION=000175_gitlab_inventory_apply
 SIGNATURE='public.rr_gitlab_inventory_apply(text,text,text,timestamp without time zone,jsonb,jsonb)'
 PSQL=("$@")
 mkdir -p "$ROOT/tmp"
@@ -26,6 +30,14 @@ database() { "${PSQL[@]}" -X -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -d review_r
 owner() { database -U reviewrouter; }
 web() { database -U reviewrouter_web "$@"; }
 scalar() { database -qAt -c "$1"; }
+routine_state() {
+  scalar "SELECT coalesce(proacl::text, '') || '|' || proowner::regrole::text
+    FROM pg_proc WHERE oid = '$SIGNATURE'::regprocedure"
+}
+replay() { # replay <migration directory>
+  database -q < "$1/migration.sql" > "$WORK/migration.log" 2>&1 ||
+    fail "migration $(basename "$1") failed: $(tail -5 "$WORK/migration.log")"
+}
 canonical_acl() {
   database < "$WORK/canonical-runtime-acl.sql" > "$WORK/canonical-acl.log" 2>&1 ||
     fail "canonical runtime ACL failed"
@@ -41,8 +53,8 @@ refuse_grant() {
   if apply_grant; then fail "$label: grant unexpectedly succeeded"; fi
   cp "$WORK/grant.log" "$WORK/$label.log"
   grep -Fq "$message" "$WORK/$label.log" || fail "$label: refused for another reason"
-  [ "$(scalar "SELECT has_function_privilege('reviewrouter_web',
-    to_regprocedure('$SIGNATURE'),'EXECUTE')")" = f ] ||
+  [ "$(scalar "SELECT coalesce(has_function_privilege('reviewrouter_web',
+    to_regprocedure('$SIGNATURE'),'EXECUTE'), false)")" = f ] ||
     fail "$label: web kept EXECUTE after a refused verification"
   echo "ok - $label refused and web EXECUTE stays revoked"
 }
@@ -106,8 +118,9 @@ COMMIT;
 CREATE DATABASE review_router_dimy OWNER reviewrouter;
 SQL
 
-# Every real migration, in the Prisma order, as the bootstrap superuser. The
-# ledger table is Prisma's own DDL; the canonical ACL revokes access to it.
+# Every real migration before the routine, in the Prisma order, as the
+# bootstrap superuser. The ledger table is Prisma's own DDL; the canonical ACL
+# revokes access to it.
 database > "$WORK/ledger.log" 2>&1 <<'SQL' || fail "migration ledger failed"
 CREATE TABLE public."_prisma_migrations" (
   "id" VARCHAR(36) PRIMARY KEY NOT NULL,
@@ -120,11 +133,14 @@ CREATE TABLE public."_prisma_migrations" (
   "applied_steps_count" INTEGER NOT NULL DEFAULT 0
 );
 SQL
-for migration in "$MIGRATIONS"/*/migration.sql; do
-  database -q < "$migration" > "$WORK/migration.log" 2>&1 ||
-    fail "migration $(basename "$(dirname "$migration")") failed: $(tail -5 "$WORK/migration.log")"
+test -r "$MIGRATIONS/$ROUTINE_MIGRATION/migration.sql" || fail "routine migration is missing"
+replayed=0
+for migration in "$MIGRATIONS"/*/; do
+  migration="${migration%/}"
+  [[ "$(basename "$migration")" < "$ROUTINE_MIGRATION" ]] || continue
+  replay "$migration"
+  replayed=$((replayed + 1))
 done
-echo "ok - replayed $(find "$MIGRATIONS" -name migration.sql | wc -l | tr -d ' ') real migrations"
 
 # Mirror production: reviewrouter owns the application objects but neither
 # owns public nor has CREATE there; runtime profiles are separate LOGIN roles.
@@ -176,6 +192,26 @@ ALTER SCHEMA public OWNER TO CURRENT_USER;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC, reviewrouter;
 SQL
 
+# The routine migration and every later one run like production's release
+# migrate step: as the administrator session, on the reviewrouter-owned schema.
+schema_before_migration="$(scalar "SELECT coalesce(nspacl::text, '') FROM pg_namespace WHERE nspname = 'public'")"
+for migration in "$MIGRATIONS"/*/; do
+  migration="${migration%/}"
+  [[ "$(basename "$migration")" < "$ROUTINE_MIGRATION" ]] && continue
+  replay "$migration"
+  replayed=$((replayed + 1))
+done
+echo "ok - replayed $replayed real migrations"
+[ "$(scalar "SELECT coalesce(nspacl::text, '') FROM pg_namespace WHERE nspname = 'public'")" = "$schema_before_migration" ] ||
+  fail "routine migration left a schema ACL change behind"
+[ "$(scalar "SELECT has_schema_privilege('reviewrouter_release_schema_owner', 'public', 'CREATE')")" = f ] ||
+  fail "routine migration left the schema owner with CREATE"
+# The migration hands the routine to the NOLOGIN schema owner and grants no one
+# EXECUTE; the production owner handoff is this grant's job.
+[ "$(routine_state)" = '{reviewrouter_release_schema_owner=X/reviewrouter_release_schema_owner}|reviewrouter_release_schema_owner' ] ||
+  fail "unexpected routine state after the migration: $(routine_state)"
+echo "ok - migration installs the routine for the schema owner, without runtime EXECUTE"
+
 # The canonical ACL exactly as release.sh generates and applies it.
 (cd "$ROOT" && node --import tsx --input-type=module -e "import{runtimeGrantSql}from'./scripts/run-codex-rotating-release-migration.mjs';process.stdout.write(runtimeGrantSql({roles:[{role:'api',username:'reviewrouter_api'},{role:'web',username:'reviewrouter_web'},{role:'worker',username:'reviewrouter_worker'},{role:'comment-token-custody',username:'reviewrouter_comment_token_custody'},{role:'effect-authority',username:'reviewrouter_codex_effect_authority'}]}))") \
   > "$WORK/canonical-runtime-acl.sql" || fail "canonical runtime ACL generation failed"
@@ -185,24 +221,28 @@ worker_grant
 schema_before="$(schema_acl)"
 case "$schema_before" in *'|false') ;; *) fail "fixture owner kept schema CREATE ($schema_before)" ;; esac
 
-# A confined object-owner LOGIN cannot initialize the absent routine.
+[ "$(scalar "SELECT has_function_privilege('reviewrouter_web', '$SIGNATURE', 'EXECUTE')")" = f ] ||
+  fail "web can execute the routine before its grant"
+echo "ok - before this grant web cannot execute the routine"
+
+# A confined object-owner LOGIN cannot complete the owner handoff.
+routine_before_confined="$(routine_state)"
 if owner < "$GRANT_SQL" > "$WORK/confined-owner.log" 2>&1; then
-  fail "confined owner initialized the routine without the installation session"
+  fail "confined owner completed the handoff without the installation session"
 fi
-grep -Fq 'authorized superuser session required to initialize gitlab inventory routine' "$WORK/confined-owner.log" ||
+grep -Fq 'authorized superuser session required for gitlab inventory routine denial' "$WORK/confined-owner.log" ||
   fail "confined owner failed for another reason: $(cat "$WORK/confined-owner.log")"
-[ "$(scalar "SELECT to_regprocedure('$SIGNATURE') IS NULL")" = t ] || fail "refused initialization left a routine"
-echo "ok - confined owner cannot initialize the routine"
+[ "$(routine_state)" = "$routine_before_confined" ] || fail "refused handoff changed the routine"
+echo "ok - confined owner cannot complete the owner handoff"
 
 apply_grant_ok "first grant application failed"
-acl_after_first="$(scalar "SELECT proacl::text || '|' || proowner::regrole::text FROM pg_proc WHERE oid = '$SIGNATURE'::regprocedure")"
+acl_after_first="$(routine_state)"
 apply_grant_ok "repeated grant application failed"
-[ "$(scalar "SELECT proacl::text || '|' || proowner::regrole::text FROM pg_proc WHERE oid = '$SIGNATURE'::regprocedure")" = "$acl_after_first" ] ||
-  fail "repeated grant changed the routine ACL or owner"
+[ "$(routine_state)" = "$acl_after_first" ] || fail "repeated grant changed the routine ACL or owner"
 [ "$acl_after_first" = '{reviewrouter=X/reviewrouter,reviewrouter_web=X/reviewrouter}|reviewrouter' ] ||
   fail "unexpected routine ACL $acl_after_first"
 [ "$(schema_acl)" = "$schema_before" ] || fail "grant changed the public schema owner or ACL"
-echo "ok - installs once, repeats idempotently, owner reviewrouter, EXECUTE only for web"
+echo "ok - hands off to reviewrouter once, repeats idempotently, EXECUTE only for web"
 
 [ "$(scalar "SELECT string_agg(r || '=' || has_function_privilege(r, '$SIGNATURE', 'EXECUTE')::text, ',' ORDER BY r)
   FROM unnest(ARRAY['public','reviewrouter_api','reviewrouter_codex_effect_authority',
@@ -326,34 +366,88 @@ expect_error after_canonical_acl reviewrouter_web 42501 'permission denied for f
   "$(apply_sql workspace-1 gitlab-installation-1 https://gitlab.com '["101"]' '[]')"
 worker_grant
 apply_grant_ok "grant after reapplied canonical ACL failed"
-[ "$(scalar "SELECT proacl::text || '|' || proowner::regrole::text FROM pg_proc WHERE oid = '$SIGNATURE'::regprocedure")" = "$acl_after_first" ] ||
-  fail "grant after canonical ACL restored a different ACL"
+[ "$(routine_state)" = "$acl_after_first" ] || fail "grant after canonical ACL restored a different ACL"
 expect_applied after_release_cycle 1 "$(apply_sql workspace-1 gitlab-installation-1 https://gitlab.com \
   '["101","102"]' "[$(project 102 team/repository-102)]")"
 echo "ok - canonical ACL, worker grant and this grant converge on every release"
 
-# Existing routines are verified only; drift is refused, never repaired.
+# The routine is verified only; drift is refused, never repaired or replaced.
 database > /dev/null <<'SQL'
 CREATE OR REPLACE FUNCTION public.rr_gitlab_inventory_apply(
   p_workspace_id text, p_gitlab_installation_id text, p_source_base_url text,
   p_snapshot_at timestamp without time zone, p_selected_project_ids jsonb, p_projects jsonb
 ) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp AS $tampered$ BEGIN RETURN 0; END $tampered$;
+SET search_path = pg_catalog, pg_temp AS $tampered$ BEGIN RETURN 0; END $tampered$;
 SQL
 refuse_grant tampered_body 'gitlab inventory routine integrity failed'
 database -c "DROP FUNCTION $SIGNATURE" > /dev/null
-apply_grant_ok "grant did not reinstall after explicit fixture repair"
+refuse_grant missing_routine 'gitlab inventory routine missing: run migrations first'
+# The operator's repair is the reviewed migration itself.
+replay "$MIGRATIONS/$ROUTINE_MIGRATION"
+apply_grant_ok "grant did not accept the reinstalled migration routine"
+[ "$(routine_state)" = "$acl_after_first" ] || fail "reinstalled routine has a different ACL"
 database -c "ALTER FUNCTION $SIGNATURE OWNER TO CURRENT_USER" > /dev/null
-refuse_grant foreign_owner 'gitlab inventory routine integrity failed'
+refuse_grant superuser_owner 'gitlab inventory routine integrity failed'
 [ "$(scalar "SELECT proowner = session_user::regrole FROM pg_proc WHERE oid = '$SIGNATURE'::regprocedure")" = t ] ||
   fail "a foreign routine owner was repaired instead of refused"
+database -c "ALTER FUNCTION $SIGNATURE OWNER TO reviewrouter_api" > /dev/null
+refuse_grant runtime_owner 'gitlab inventory routine integrity failed'
 database -c "ALTER FUNCTION $SIGNATURE OWNER TO reviewrouter" > /dev/null
+database -c "ALTER FUNCTION $SIGNATURE SET search_path = pg_catalog, public, pg_temp" > /dev/null
+refuse_grant changed_search_path 'gitlab inventory routine integrity failed'
+database -c "ALTER FUNCTION $SIGNATURE SET search_path = pg_catalog, pg_temp" > /dev/null
 database -c "GRANT reviewrouter_web TO reviewrouter_api" > /dev/null
 refuse_grant shared_web_membership 'gitlab inventory runtime role boundary incompatible'
 database -c "REVOKE reviewrouter_web FROM reviewrouter_api" > /dev/null
+database -c "GRANT reviewrouter TO reviewrouter_worker" > /dev/null
+refuse_grant runtime_reaches_owner 'gitlab inventory routine owner authority incompatible'
+database -c "REVOKE reviewrouter FROM reviewrouter_worker" > /dev/null
 apply_grant_ok "grant did not recover after explicit fixture repair"
 expect_applied after_recovery 1 "$(apply_sql workspace-1 gitlab-installation-1 https://gitlab.com \
   '["101","102"]' "[$(project 101 team/renamed-101)]")"
 [ "$(github_rows)" = "$github_before" ] || fail "a GitLab snapshot changed a GitHub row"
 [ "$(schema_acl)" = "$schema_before" ] || fail "a grant application changed the public schema owner or ACL"
+
+# Activation path: the real canonical function revoke loop, unchanged, run
+# under the restricted NOLOGIN schema owner in a separate disposable database
+# whose only public routine is this one, as the migration and this grant leave it.
+"${PSQL[@]}" -X -q -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE rr_activation_probe' > /dev/null
+probe() { "${PSQL[@]}" -X -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -d rr_activation_probe "$@"; }
+awk '/^DO \$revoke_runtime_functions\$$/ { capture=1 } capture { print } /^\$revoke_runtime_functions\$;$/ { capture=0 }' \
+  "$WORK/canonical-runtime-acl.sql" > "$WORK/canonical-function-revoke.sql"
+revoke_block_start="DO \$revoke_runtime_functions\$"
+[ "$(grep -cF "$revoke_block_start" "$WORK/canonical-function-revoke.sql")" = 6 ] ||
+  fail "canonical function revoke blocks not found"
+{
+  echo 'CREATE TYPE public."ScmProvider" AS ENUM ('"'github'"', '"'gitlab'"');'
+  echo 'CREATE TYPE public."RepositoryVisibility" AS ENUM ('"'public'"', '"'private'"', '"'internal'"');'
+  echo 'CREATE TYPE public."RepositorySetupStatus" AS ENUM ('"'not_configured'"', '"'setup_pr_open'"', '"'configured'"', '"'needs_attention'"');'
+  awk '/^CREATE FUNCTION public.rr_gitlab_inventory_apply\($/ { capture=1 } capture { print } /^\$gitlab_inventory_apply_body\$;$/ { capture=0 }' \
+    "$MIGRATIONS/$ROUTINE_MIGRATION/migration.sql"
+  echo 'GRANT CREATE ON SCHEMA public TO reviewrouter_release_schema_owner;'
+  echo "ALTER FUNCTION $SIGNATURE OWNER TO reviewrouter_release_schema_owner;"
+  echo 'REVOKE CREATE ON SCHEMA public FROM reviewrouter_release_schema_owner;'
+  echo "GRANT EXECUTE ON FUNCTION $SIGNATURE TO reviewrouter_web;"
+} | probe > "$WORK/activation-probe-setup.log" 2>&1 || fail "activation probe setup failed"
+activation_revoke() {
+  { echo 'SET ROLE reviewrouter_release_schema_owner;'; cat "$WORK/canonical-function-revoke.sql"; } |
+    probe > "$WORK/$1.log" 2>&1
+}
+activation_revoke activation-schema-owner || fail "canonical revoke under the schema owner failed: $(cat "$WORK/activation-schema-owner.log")"
+[ "$(probe -qAt -c "SELECT has_function_privilege('reviewrouter_web', '$SIGNATURE', 'EXECUTE')")" = f ] ||
+  fail "canonical revoke under the schema owner left web EXECUTE"
+echo "ok - activation revoke under the schema owner covers the migration-owned routine"
+probe -q -c "ALTER FUNCTION $SIGNATURE OWNER TO reviewrouter" -c "GRANT EXECUTE ON FUNCTION $SIGNATURE TO reviewrouter_web" > /dev/null
+if grep -q 'rr_gitlab_inventory_apply' "$WORK/canonical-runtime-acl.sql"; then
+  activation_revoke activation-handed-off || fail "canonical revoke skipped an exempted routine and still failed"
+  echo "ok - activation revoke exempts the handed-off routine"
+else
+  # The pinned canonical list exempts only the four existing owner-operated
+  # routines; after the production handoff it cannot revoke this one.
+  if activation_revoke activation-handed-off; then fail "activation revoke unexpectedly passed"; fi
+  grep -Eq 'ERROR:[[:space:]]+42501: permission denied for function rr_gitlab_inventory_apply' "$WORK/activation-handed-off.log" ||
+    fail "activation revoke failed for another reason: $(cat "$WORK/activation-handed-off.log")"
+  echo "known gap - activation revoke under the schema owner fails after the production handoff (needs a canonical exemption)"
+fi
+"${PSQL[@]}" -X -q -d postgres -c 'DROP DATABASE rr_activation_probe' > /dev/null
 echo "PASS - web GitLab inventory routine contract ($WORK)"

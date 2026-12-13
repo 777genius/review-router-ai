@@ -83,16 +83,18 @@ Do not treat merge or a passing disposable PG17 test as a production rollout.
 
 ## Web GitLab inventory routine
 
-`web-gitlab-inventory.sql` installs `public.rr_gitlab_inventory_apply(...)` and
-gives `reviewrouter_web` EXECUTE on it and nothing else. The GitLab install
-wizard runs in the web process and records the selected projects in
-`RepositoryConnection`; the canonical runtime ACL makes that table read-only for
-web, so on production the wizard failed with `permission denied for table
+Migration `000175_gitlab_inventory_apply` creates
+`public.rr_gitlab_inventory_apply(...)`; `web-gitlab-inventory.sql` only
+verifies it and gives `reviewrouter_web` EXECUTE on it and nothing else. The
+GitLab install wizard runs in the web process and records the selected projects
+in `RepositoryConnection`; the canonical runtime ACL makes that table read-only
+for web, so on production the wizard failed with `permission denied for table
 RepositoryConnection`. Web gets no table or column write privilege for this.
 
-The routine is owned by `reviewrouter`, `SECURITY DEFINER` with a fixed
-`search_path`, and applies one GitLab inventory snapshot for one GitLab
-installation of one workspace, in the caller's transaction:
+The routine is `SECURITY DEFINER` with `search_path = pg_catalog, pg_temp` (every
+application object is schema-qualified) and applies one GitLab inventory
+snapshot for one GitLab installation of one workspace, in the caller's
+transaction:
 
 - validates the whole input first and fails with SQLSTATE `22023` on anything
   outside the contract (unknown keys, ids that are not GitLab project ids,
@@ -111,22 +113,29 @@ sourceBaseUrl)`: a row of another workspace fails with `RRGL1`
   `gitlabInstallationId` of an existing row, `scmRepositoryIdentityId`,
   `workspaceId`, inventory generation or lifecycle columns.
 
-The file has the same shape as the worker grant: it holds the activation
-advisory lock, first commits the EXECUTE revoke, then checks prerequisites
-(`reviewrouter` holds the table privileges it uses, no runtime LOGIN is a member
-of `reviewrouter`, no other runtime role is a member of `reviewrouter_web`),
-verifies the exact routine (owner, security definer, language, search path and
-the sha256 of its body) and only then grants EXECUTE to web. The first
-installation needs the approved superuser session for the same reason as the
-worker guard: `reviewrouter` has no CREATE on `public`. An existing routine is
-only verified; a changed body or owner is refused, never replaced, and leaves
-web without EXECUTE until an operator repairs it. A new routine body is a
-reviewed change of this file and its pinned hash, and the old function has to
-be dropped explicitly by the operator before the next run installs it.
+The migration grants no runtime role anything. It follows the owner handoff of
+`000171_repository_webhook_mutation_authority`: on the release topology (the
+table is owned by `reviewrouter_release_schema_owner` or `reviewrouter`) the
+routine goes to the NOLOGIN schema owner, otherwise the migrating owner must hold
+the table privileges the routine uses; PUBLIC loses EXECUTE.
+
+The grant file has the same shape as the worker grant: it holds the activation
+advisory lock, first commits the EXECUTE revoke, then checks prerequisites (no
+other runtime role is a member of `reviewrouter_web`), verifies the exact routine
+(security definer, language, return type, search path, the sha256 of its body
+and an owner of `reviewrouter_release_schema_owner` or `reviewrouter`), checks
+that `reviewrouter` owns `RepositoryConnection` and `GitLabInstallation` with the
+privileges the routine uses and that no runtime LOGIN can reach the owner roles,
+and only then grants EXECUTE to web. A routine still owned by the schema owner
+is handed to `reviewrouter`, which needs the approved superuser session, as the
+worker guard does; later runs only verify. A missing routine fails with `run
+migrations first`; a changed body or a foreign owner is refused, never replaced,
+and leaves web without EXECUTE until an operator repairs it. A new routine body
+is a new migration plus a reviewed update of the pinned hash in this file.
 
 The canonical ACL does not know this routine and revokes its EXECUTE on every
-release, so run the file after the canonical ACL and the worker grant of each
-release (`deploy/hetzner/release.sh migrate` does this):
+release, so run the file after the migrations, the canonical ACL and the worker
+grant of each release (`deploy/hetzner/release.sh migrate` does this):
 
 ```bash
 sudo -u reviewrouter_pg psql -h /var/lib/review-router-postgres/socket -p 5434 \
@@ -134,10 +143,16 @@ sudo -u reviewrouter_pg psql -h /var/lib/review-router-postgres/socket -p 5434 \
 ```
 
 `web-gitlab-inventory.test.sh` is the disposable PG17 contract: it replays the
-real migrations, applies the real canonical ACL, the worker grant and this
-grant, and drives the routine through the actual LOGIN roles (web cannot write
-the table directly; api and worker cannot execute; refused snapshots are
+real migrations (000175 included) in the production role topology, applies the
+real canonical ACL, the worker grant and this grant, and drives the routine
+through the actual LOGIN roles (web has no EXECUTE before this grant and cannot
+write the table directly; api and worker cannot execute; refused snapshots are
 atomic; GitHub rows never change; the canonical ACL removes EXECUTE and this
-grant restores it; a changed body, a foreign owner or a shared web membership is
-refused). Like the worker grant this does not reconcile the canonical ACL
-(issue #761), and a passing test is not a production rollout.
+grant restores it; a changed body, a missing routine, a foreign owner, a changed
+search path or a shared web membership is refused). It also runs the canonical
+activation revoke under `reviewrouter_release_schema_owner`: that passes while
+the schema owner owns the routine and fails with `42501` once this grant has
+handed it to `reviewrouter`, because the activation exemption list in
+`scripts/run-codex-rotating-release-migration.mjs` does not name the routine yet.
+Like the worker grant this does not reconcile the canonical ACL (issue #761), and
+a passing test is not a production rollout.

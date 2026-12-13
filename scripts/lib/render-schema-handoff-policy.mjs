@@ -407,6 +407,22 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
+  // The GitLab inventory definer is an application routine with the reviewed
+  // 000171 owner handoff and no runtime EXECUTE. Bind its exact bytes before
+  // reusing the unchanged adoption, pause and historical catalog validators.
+  const gitLabInventoryApply = catalog.find(
+    (row) => row.migrationName === "000175_gitlab_inventory_apply",
+  );
+  if (gitLabInventoryApply) {
+    if (
+      catalog.length !== 185 ||
+      catalog.at(-1) !== gitLabInventoryApply ||
+      gitLabInventoryApply.checksum !==
+        "f2f8f42db6304dff0995243391c814b11a8ad96aff35a3d1dbef881a95726990"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
   // Owner adoption is an ordinary application migration. Bind its exact bytes
   // before reusing the unchanged pause and historical catalog validators.
   const centralOwnerAdoption = catalog.find(

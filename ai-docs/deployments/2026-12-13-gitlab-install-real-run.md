@@ -5,19 +5,30 @@
   no broken or duplicate setup merge requests, the project's own pipeline is
   never replaced or broken, the review token is not written into projects that
   were refused.
-- Affected services/targets: Web (install provisioning runs in the web process).
-  No migration, no new configuration. GitLab is not enabled on production yet, so
-  no production project was installed by the previous version.
+- Affected services/targets: Web (install provisioning runs in the web process)
+  and the production database: migration `000175_gitlab_inventory_apply` adds the
+  owner routine `public.rr_gitlab_inventory_apply`, and the post-ACL grant
+  `deploy/hetzner/db-grants/web-gitlab-inventory.sql` verifies it and gives
+  `reviewrouter_web` EXECUTE. No new configuration. GitLab is not enabled on
+  production yet, so no production project was installed by the previous version.
 - Plan: [GitLab e2e qualification](../plans/2026-12-13-gitlab-e2e-qualification.md).
 - Implementation PR: [ReviewRouter #1107](https://github.com/777genius/review-router-ai/pull/1107), Draft until required checks are green.
-- Implementation reference: not merged yet.
+- Implementation reference: not merged yet. The database authority (B1) is on
+  the local branch `feat/gitlab-inventory-db-function-20261213` on top of #1107;
+  not pushed, no PR yet.
 - Dependencies: the control project's `.gitlab/reviewrouter.yml` must be
   regenerated and committed before this ships. The new render has no `stages:`
   list (the old one broke every including project with "chosen stage test does
   not exist"), so a control project created by the previous version keeps the
-  broken file until it is refreshed. The wizard cannot finish on production
-  until the database authority for `RepositoryConnection` writes is in place
-  (plan, B1; decision: a narrow database function, separate delivery).
+  broken file until it is refreshed. The wizard writes `RepositoryConnection`
+  only through the owner routine (plan, B1): the web image, migration 000175 and
+  the web grant ship in the same release. Without the migration the wizard fails
+  with `gitlab_inventory_database_function_missing`, without the grant with
+  `gitlab_inventory_database_grant_missing`. The canonical activation revoke
+  (`scripts/run-codex-rotating-release-migration.mjs`) does not exempt this
+  routine yet: once the grant hands the routine to `reviewrouter`, a later
+  activation-path revoke under `reviewrouter_release_schema_owner` fails with
+  `42501` until that pinned script is updated (separate reviewed change).
 - Last updated: `2026-12-13`.
 
 ## Environment status
@@ -44,9 +55,17 @@ not `deployed`.
 
 1. Regenerate and commit `.gitlab/reviewrouter.yml` in the control project
    (the wizard's control-project step or a manual commit of the rendered file).
-2. Merge #1107 after the required checks are green.
+2. Merge #1107 and the B1 change after the required checks are green.
 3. Ship the merged revision with the next coherent batch
-   (`deploy/hetzner/release.sh all <sha> --apply`; ordinary code deployment).
+   (`deploy/hetzner/release.sh all <sha> --apply`). Its `migrate` step applies
+   000175 (`db:migrate:deploy` as `reviewrouter_pg`; the routine goes to the
+   NOLOGIN schema owner, nobody can execute it), then the canonical runtime ACL,
+   the worker grant and `web-gitlab-inventory.sql`. The first run hands the
+   routine to `reviewrouter` in the approved superuser session and must print
+   `web can apply gitlab inventory|t`; its log is
+   `web-gitlab-inventory-grant.log` in the release directory. A failing grant
+   stops the release before the swap. The grant repeats on every release because
+   the canonical ACL revokes the EXECUTE.
 4. Verify on a real project (below).
 
 ## Verification and completion
@@ -70,8 +89,15 @@ confirm the same outcomes. Not done yet.
 
 ## Retry, rollback and cleanup
 
-- Web-only change: roll back by releasing the previous revision. Merge requests
-  and variables created by an install are not removed by a rollback.
+- Roll back by releasing the previous revision. The routine and its EXECUTE
+  stay in the database (the migration is additive and the old web does not call
+  it); a later release's canonical ACL revokes the EXECUTE unless the grant runs
+  again. Merge requests and variables created by an install are not removed by
+  a rollback.
+- A refused grant (`routine integrity failed`, `owner authority incompatible`,
+  `run migrations first`) leaves web without EXECUTE; repair the routine through
+  a reviewed migration and rerun `release.sh migrate`, never by editing the
+  function by hand.
 - Disposable GitLab objects from the qualification run (subgroup, tokens,
   merge requests) are removed by the owner of that run; this is tracked in the
   plan, not here.
@@ -85,3 +111,7 @@ confirm the same outcomes. Not done yet.
 
 - 2026-12-13: implemented, reviewed twice, verified on real gitlab.com. Not
   released.
+- 2026-12-13: B1 database authority implemented as migration 000175 plus the
+  verifying web grant; disposable PG17 contract
+  (`deploy/hetzner/db-grants/web-gitlab-inventory.test.sh`) passes locally.
+  Not pushed, not released.

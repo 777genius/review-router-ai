@@ -322,20 +322,21 @@ describe.skipIf(!adminUrl)(
   },
 );
 
-// The exact deployed routine body. Its owner, ACL and the real migrated schema
-// are covered by deploy/hetzner/db-grants/web-gitlab-inventory.test.sh.
+// The exact routine definition from its migration. Its owner handoff, ACL and
+// the real migrated schema are covered by
+// deploy/hetzner/db-grants/web-gitlab-inventory.test.sh.
 function inventoryRoutine(): string {
-  const grant = readFileSync(
+  const migration = readFileSync(
     new URL(
-      "../../../../../../../deploy/hetzner/db-grants/web-gitlab-inventory.sql",
+      "../../../../../../../packages/platform/db/prisma/migrations/000175_gitlab_inventory_apply/migration.sql",
       import.meta.url,
     ),
     "utf8",
   );
   const routine =
-    /EXECUTE \$create_gitlab_inventory_apply\$\n([\s\S]+?)\n\$create_gitlab_inventory_apply\$;/u.exec(
-      grant,
-    )?.[1];
+    /^CREATE FUNCTION public\.rr_gitlab_inventory_apply\([\s\S]+?^\$gitlab_inventory_apply_body\$;$/mu.exec(
+      migration,
+    )?.[0];
   if (!routine) throw new Error("gitlab_inventory_routine_fixture_missing");
   return routine;
 }

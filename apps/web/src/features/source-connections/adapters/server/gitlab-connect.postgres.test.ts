@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import {
   createPrismaClient,
@@ -14,25 +13,6 @@ vi.mock("../../../../platform/database/prisma", () => ({
 }));
 
 const databaseUrl = process.env.REVIEW_ROUTER_TEST_DATABASE_URL;
-const inventoryRoutineSignature =
-  "public.rr_gitlab_inventory_apply(text,text,text,timestamp without time zone,jsonb,jsonb)";
-let installedRoutine = false;
-
-function inventoryRoutine(): string {
-  const grant = readFileSync(
-    new URL(
-      "../../../../../../../deploy/hetzner/db-grants/web-gitlab-inventory.sql",
-      import.meta.url,
-    ),
-    "utf8",
-  );
-  const routine =
-    /EXECUTE \$create_gitlab_inventory_apply\$\n([\s\S]+?)\n\$create_gitlab_inventory_apply\$;/u.exec(
-      grant,
-    )?.[1];
-  if (!routine) throw new Error("gitlab_inventory_routine_fixture_missing");
-  return routine;
-}
 
 describe.skipIf(!databaseUrl)(
   "GitLab connect through HTTP and the maintained PostgreSQL schema",
@@ -131,15 +111,6 @@ describe.skipIf(!databaseUrl)(
       )
         throw new Error("gitlab_connect_disposable_database_required");
       prisma = createPrismaClient({ databaseUrl: databaseUrl!, poolMax: 2 });
-      // Production installs the inventory routine with a deploy grant, not a
-      // Prisma migration; install the same body into the migrated test schema.
-      const routine = await prisma.$queryRaw<{ present: boolean }[]>`
-        SELECT to_regprocedure(${inventoryRoutineSignature}) IS NOT NULL AS "present"
-      `;
-      if (!routine[0]?.present) {
-        await prisma.$executeRawUnsafe(inventoryRoutine());
-        installedRoutine = true;
-      }
       await prisma.$transaction([
         prisma.user.create({ data: { id: userId } }),
         prisma.workspace.create({
@@ -172,11 +143,6 @@ describe.skipIf(!databaseUrl)(
       if (prisma) {
         await prisma.workspace.deleteMany({ where: { id: workspaceId } });
         await prisma.user.deleteMany({ where: { id: userId } });
-        if (installedRoutine) {
-          await prisma.$executeRawUnsafe(
-            `DROP FUNCTION ${inventoryRoutineSignature}`,
-          );
-        }
         await prisma.$disconnect();
       }
     });
