@@ -314,6 +314,15 @@ creating a marker with a fixed filename alone cannot grant exclusive ownership.
 The installer checks the file list after upload and stops for repair on a
 conflict, but that observation is not a lock against later writes.
 
+In a separate disposable experiment, four jobs across two pipelines using the
+same project `resource_group` ran without overlapping. The jobs in
+[pipeline 3193212422](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/pipelines/3193212422)
+completed before those in
+[pipeline 3193212457](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/pipelines/3193212457)
+started. This demonstrates serialization for those test jobs, not durable
+recovery after a rotation job fails or authorization after disconnect. The
+test branches were removed.
+
 The prototype does not qualify scheduled renewal, multiple concurrent MRs,
 disconnect, expired or lost keys, lost provider responses, encrypted-file
 replacement, exact ownership/cleanup, secure-file limits or existing user
