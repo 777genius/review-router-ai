@@ -256,6 +256,12 @@ Real GitLab.com tests in a disposable project have established the following:
 - The project service-account API accepted OAuth authority, created the
   ReviewRouter account, added it as Developer and issued a finite API token.
   The account read a test MR. The test token and account were removed.
+- In a separate disposable **personal-namespace** private project
+  (`90269412`), OAuth `api` authority also created a project service account,
+  enrolled it as Developer, issued a 30-day token, and used that token to read
+  the project. The token was revoked, the account removed, and project
+  deletion requested. This establishes those provider operations only; it
+  does not establish a personal-project installer or review E2E.
 - CI job [18929292832](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18929292832)
   confirmed that `/job` identifies the calling CI job and the same job token
   can read an MR in that project.
@@ -315,6 +321,14 @@ exact-head CI and deployment checks. Existing production previously returned
 404 for the GitLab exchange because the route was not configured there. Do
 not treat the temporary test handler or successful isolated provider calls as
 production E2E. Keep the PR draft until the open gates are satisfied.
+
+The default control project `777genius/review-router` returned 404 to an
+anonymous GitLab API lookup on 2026-12-13. A private project may also return
+404, so this does not establish that it is absent; it does establish that a
+public installation cannot rely on anonymous access without further provider
+qualification. The runtime image's `v1` manifest is anonymously pullable,
+but that does not establish that it contains this PR. Both the control-file
+configuration and the image revision must be validated during rollout.
 
 ## 7. References
 
