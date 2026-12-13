@@ -117,7 +117,9 @@ The migration grants no runtime role anything. It follows the owner handoff of
 `000171_repository_webhook_mutation_authority`: on the release topology (the
 table is owned by `reviewrouter_release_schema_owner` or `reviewrouter`) the
 routine goes to the NOLOGIN schema owner, otherwise the migrating owner must hold
-the table privileges the routine uses; PUBLIC loses EXECUTE.
+the table privileges the routine uses. PUBLIC loses EXECUTE. In single-role
+Compose deployments, the superuser that owns the tables calls the routine with
+its existing rights (SECURITY INVOKER).
 
 The grant file has the same shape as the worker grant: it holds the activation
 advisory lock, first commits the EXECUTE revoke, then checks prerequisites (no
@@ -133,26 +135,17 @@ migrations first`; a changed body or a foreign owner is refused, never replaced,
 and leaves web without EXECUTE until an operator repairs it. A new routine body
 is a new migration plus a reviewed update of the pinned hash in this file.
 
-The canonical ACL does not know this routine and revokes its EXECUTE on every
-release, so run the file after the migrations, the canonical ACL and the worker
-grant of each release (`deploy/hetzner/release.sh migrate` does this):
+On the first Hetzner release the canonical ACL leaves the routine closed pending
+the owner transfer. On subsequent releases it verifies the function signature,
+body, owner and web-only EXECUTE. The post-ACL step independently verifies and
+reconciles the grant from the release archive. On the managed topology where
+the schema owner already owns both tables, canonical activation grants EXECUTE
+directly. The closed gate requires effective runtime access to be revoked by
+an authorized owner.
 
-```bash
-sudo -u reviewrouter_pg psql -h /var/lib/review-router-postgres/socket -p 5434 \
-  -d review_router_dimy -X -f deploy/hetzner/db-grants/web-gitlab-inventory.sql
-```
-
-`web-gitlab-inventory.test.sh` is the disposable PG17 contract: it replays the
-real migrations (000175 included) in the production role topology, applies the
-real canonical ACL, the worker grant and this grant, and drives the routine
-through the actual LOGIN roles (web has no EXECUTE before this grant and cannot
-write the table directly; api and worker cannot execute; refused snapshots are
-atomic; GitHub rows never change; the canonical ACL removes EXECUTE and this
-grant restores it; a changed body, a missing routine, a foreign owner, a changed
-search path or a shared web membership is refused). It also runs the canonical
-activation revoke under `reviewrouter_release_schema_owner`: that passes while
-the schema owner owns the routine and fails with `42501` once this grant has
-handed it to `reviewrouter`, because the activation exemption list in
-`scripts/run-codex-rotating-release-migration.mjs` does not name the routine yet.
-Like the worker grant this does not reconcile the canonical ACL (issue #761), and
-a passing test is not a production rollout.
+`web-gitlab-inventory.test.sh` replays the migrations and production ACL on a
+disposable PG17 server. It checks real web, API and worker logins, cross-workspace
+and cross-installation conflicts, unchanged GitHub rows, repeated releases, and
+denial after integrity or membership drift. A separate database exercises the
+restricted activation path before and after the legacy handoff, and with
+schema-owner tables.

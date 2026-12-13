@@ -12,10 +12,8 @@
   `reviewrouter_web` EXECUTE. No new configuration. GitLab is not enabled on
   production yet, so no production project was installed by the previous version.
 - Plan: [GitLab e2e qualification](../plans/2026-12-13-gitlab-e2e-qualification.md).
-- Implementation PR: [ReviewRouter #1107](https://github.com/777genius/review-router-ai/pull/1107), GitLab installation fixes.
-- Implementation reference: not merged yet. The database authority (B1) is on
-  branch `feat/gitlab-inventory-db-function-20261213` on top of #1107;
-  the database changes require their own review and checks.
+- Implementation PRs: [GitLab installation fixes #1107](https://github.com/777genius/review-router-ai/pull/1107)
+  and [database inventory authority #1109](https://github.com/777genius/review-router-ai/pull/1109).
 - Dependencies: the control project's `.gitlab/reviewrouter.yml` must be
   regenerated and committed before this ships. The new render has no `stages:`
   list (the old one broke every including project with "chosen stage test does
@@ -67,8 +65,7 @@ not `deployed`.
    routine to `reviewrouter` in the approved superuser session and must print
    `web can apply gitlab inventory|t`; its log is
    `web-gitlab-inventory-grant.log` in the release directory. A failing grant
-   stops the release before the swap. The grant repeats on every release because
-   the canonical ACL revokes the EXECUTE.
+   stops the release before the swap. The grant rechecks the installed routine and web-only access on every release.
 4. Verify on a real project (below).
 
 ## Verification and completion
@@ -94,8 +91,7 @@ confirm the same outcomes. Not done yet.
 
 - Roll back by releasing the previous revision. The routine and its EXECUTE
   stay in the database (the migration is additive and the old web does not call
-  it); a later release's canonical ACL revokes the EXECUTE unless the grant runs
-  again. Merge requests and variables created by an install are not removed by
+  it). The previous release's ACL can revoke the grant. Merge requests and variables created by an install are not removed by
   a rollback.
 - A refused grant (`routine integrity failed`, `owner authority incompatible`,
   `run migrations first`) leaves web without EXECUTE; repair the routine through
@@ -117,4 +113,4 @@ confirm the same outcomes. Not done yet.
 - 2026-12-13: B1 database authority implemented as migration 000175 plus the
   verifying web grant; disposable PG17 contract
   (`deploy/hetzner/db-grants/web-gitlab-inventory.test.sh`) passes locally.
-  Not pushed, not released.
+  PR #1109 adds restricted activation and the self-hosted Compose qualification.
