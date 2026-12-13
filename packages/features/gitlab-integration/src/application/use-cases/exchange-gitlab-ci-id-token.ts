@@ -24,6 +24,7 @@ export type ExchangeGitLabCiIdTokenDependencies = {
 export async function exchangeGitLabCiIdToken(
   input: {
     readonly idToken: string;
+    readonly jobToken?: string | undefined;
     readonly audience: string;
     readonly mergeRequestIid: string;
     readonly headSha: string;
@@ -60,6 +61,8 @@ export async function exchangeGitLabCiIdToken(
   const mergeRequest = await dependencies.mergeRequests.getMergeRequest({
     projectId: repository.gitlabProjectId,
     mergeRequestIid: input.mergeRequestIid,
+    jobToken: input.jobToken,
+    jobId: claims.job_id,
   });
   validateGitLabMergeRequestForSession({
     mergeRequest,

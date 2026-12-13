@@ -65,6 +65,7 @@ describe("reviewrouter-gitlab-review CLI", () => {
         expect(init?.method).toBe("POST");
         expect(JSON.parse(String(init?.body))).toEqual({
           idToken: "gitlab-id-token",
+          jobToken: "ci-job-token",
           audience: "reviewrouter",
           mergeRequestIid: "5",
           headSha,
@@ -132,6 +133,7 @@ describe("reviewrouter-gitlab-review CLI", () => {
         env: {
           PATH: process.env.PATH,
           REVIEWROUTER_API_URL: "https://reviewrouter.test",
+          CI_JOB_TOKEN: "ci-job-token",
           REVIEWROUTER_ID_TOKEN: "gitlab-id-token",
           REVIEWROUTER_ID_TOKEN_AUDIENCE: "reviewrouter",
           REVIEWROUTER_GITLAB_TOKEN: "glpat-test",
@@ -173,6 +175,7 @@ describe("reviewrouter-gitlab-review CLI", () => {
       });
       expect(output).not.toContain("validate input first");
       expect(output).not.toContain("gitlab-id-token");
+      expect(output).not.toContain("ci-job-token");
       expect(output).not.toContain("gitlab-session-secret");
       expect(artifact.findings[0].fingerprint).toMatch(/^rr-[a-f0-9]{40}$/);
       expect(postedBodies).toHaveLength(2);

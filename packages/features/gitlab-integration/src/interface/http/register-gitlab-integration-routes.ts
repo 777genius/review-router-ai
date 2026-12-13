@@ -45,6 +45,7 @@ export type RegisterGitLabIntegrationRoutesDependencies = {
 const exchangeBodySchema = z
   .object({
     idToken: z.string().min(1),
+    jobToken: z.string().min(1).max(4096).optional(),
     audience: z.string().min(1).optional(),
     mergeRequestIid: z.string().regex(/^[1-9][0-9]*$/),
     headSha: z.string().regex(/^[a-fA-F0-9]{40}$/),
@@ -166,6 +167,7 @@ export async function registerGitLabIntegrationRoutes(
         const result = await exchangeGitLabCiIdToken(
           {
             idToken: body.idToken,
+            jobToken: body.jobToken,
             audience: dependencies.defaultAudience ?? defaultGitLabAudience,
             mergeRequestIid: body.mergeRequestIid,
             headSha: body.headSha,
@@ -492,9 +494,6 @@ function missingExchangeEnv(
   const missing: string[] = [];
   if (!status.actionSessionSecretConfigured) {
     missing.push("REVIEW_ROUTER_ACTION_SESSION_SECRET");
-  }
-  if (!status.apiTokenConfigured) {
-    missing.push("REVIEW_ROUTER_GITLAB_API_TOKEN");
   }
   if (!status.staticRepositoriesConfigured) {
     missing.push("REVIEW_ROUTER_GITLAB_STATIC_REPOSITORIES_JSON");

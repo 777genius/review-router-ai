@@ -1461,7 +1461,7 @@ function createDefaultGitLabIntegrationDependencies(input: {
         ])
       : (prismaRepositoryRegistry ?? staticRepositoryRegistry);
   const exchange =
-    input.actionSessionSecret && apiToken && repositoryRegistry
+    input.actionSessionSecret && repositoryRegistry
       ? {
           verifier: new JoseGitLabCiIdTokenVerifier({
             ...(input.env.REVIEW_ROUTER_GITLAB_OIDC_ISSUER
@@ -1473,7 +1473,7 @@ function createDefaultGitLabIntegrationDependencies(input: {
           }),
           repositories: repositoryRegistry,
           mergeRequests: new GitLabMergeRequestGateway({
-            token: apiToken,
+            ...(apiToken ? { token: apiToken } : {}),
             ...(apiBaseUrl ? { apiBaseUrl } : {}),
           }),
           sessions: new JoseGitLabActionSessionTokenService(

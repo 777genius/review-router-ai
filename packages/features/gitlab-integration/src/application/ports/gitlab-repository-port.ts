@@ -20,5 +20,7 @@ export interface GitLabMergeRequestPort {
   getMergeRequest(input: {
     readonly projectId: string;
     readonly mergeRequestIid: string;
+    readonly jobToken?: string | undefined;
+    readonly jobId?: string | undefined;
   }): Promise<GitLabMergeRequestIdentity>;
 }

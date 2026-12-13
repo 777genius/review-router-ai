@@ -451,10 +451,7 @@ describe("registerGitLabIntegrationRoutes", () => {
       },
       exchange: {
         available: false,
-        missingEnv: [
-          "REVIEW_ROUTER_GITLAB_API_TOKEN",
-          "REVIEW_ROUTER_GITLAB_STATIC_REPOSITORIES_JSON",
-        ],
+        missingEnv: ["REVIEW_ROUTER_GITLAB_STATIC_REPOSITORIES_JSON"],
         registeredRepositoryCount: 0,
       },
       defaults: {

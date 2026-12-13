@@ -547,6 +547,9 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
       },
       body: JSON.stringify({
         idToken,
+        ...(readOptionalEnv(input.env, "CI_JOB_TOKEN")
+          ? { jobToken: readOptionalEnv(input.env, "CI_JOB_TOKEN") }
+          : {}),
         ...(audience ? { audience } : {}),
         mergeRequestIid: readRequiredMergeRequestIid(input.env),
         headSha: readRequiredEnv(input.env, "CI_COMMIT_SHA"),

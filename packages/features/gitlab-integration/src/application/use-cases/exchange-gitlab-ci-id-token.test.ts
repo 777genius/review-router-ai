@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Clock } from "@reviewrouter/shared";
 import type { GitLabActionSessionTokenServicePort } from "../ports/gitlab-action-session-token-service-port";
 import type { GitLabCiIdTokenVerifierPort } from "../ports/gitlab-ci-id-token-verifier-port";
@@ -120,11 +120,14 @@ class StaticSessions implements GitLabActionSessionTokenServicePort {
 describe("exchangeGitLabCiIdToken", () => {
   it("issues a provider-neutral action session after GitLab API revalidation", async () => {
     const sessions = new StaticSessions();
+    const mergeRequests = new StaticMergeRequests();
+    const getMergeRequest = vi.spyOn(mergeRequests, "getMergeRequest");
 
     await expect(
       exchangeGitLabCiIdToken(
         {
           idToken: "id-token",
+          jobToken: "ci-job-token",
           audience: "reviewrouter",
           mergeRequestIid: "5",
           headSha,
@@ -132,7 +135,7 @@ describe("exchangeGitLabCiIdToken", () => {
         {
           verifier: new StaticVerifier(),
           repositories: new InMemoryRepositories(),
-          mergeRequests: new StaticMergeRequests(),
+          mergeRequests,
           sessions,
           clock,
         },
@@ -144,6 +147,12 @@ describe("exchangeGitLabCiIdToken", () => {
       repository: "group/project",
     });
 
+    expect(getMergeRequest).toHaveBeenCalledWith({
+      projectId: "123",
+      mergeRequestIid: "5",
+      jobId: "2002",
+      jobToken: "ci-job-token",
+    });
     expect(sessions.signedClaims).toMatchObject({
       provider: "gitlab",
       repositoryExternalId: "123",

@@ -14,22 +14,19 @@ type GitLabMergeRequestApiResponse = {
 };
 
 export type GitLabMergeRequestGatewayOptions = {
-  readonly token: string;
+  readonly token?: string | undefined;
   readonly tokenAuthMode?: GitLabTokenAuthMode | undefined;
   readonly apiBaseUrl?: string | undefined;
   readonly fetchImpl?: typeof fetch | undefined;
 };
 
 export class GitLabMergeRequestGateway implements GitLabMergeRequestPort {
-  private readonly token: string;
+  private readonly token: string | undefined;
   private readonly tokenAuthMode: GitLabTokenAuthMode;
   private readonly apiBaseUrl: string;
   private readonly fetchImpl: typeof fetch;
 
   constructor(options: GitLabMergeRequestGatewayOptions) {
-    if (options.token.length === 0) {
-      throw new Error("gitlab_token_required");
-    }
     this.token = options.token;
     this.tokenAuthMode = options.tokenAuthMode ?? "private-token";
     this.apiBaseUrl = (options.apiBaseUrl ?? defaultGitLabApiBaseUrl).replace(
@@ -42,9 +39,27 @@ export class GitLabMergeRequestGateway implements GitLabMergeRequestPort {
   async getMergeRequest(input: {
     readonly projectId: string;
     readonly mergeRequestIid: string;
+    readonly jobToken?: string | undefined;
+    readonly jobId?: string | undefined;
   }): Promise<GitLabMergeRequestIdentity> {
+    let headers: Record<string, string>;
+    if (input.jobToken) {
+      if (!input.jobId || !/^[1-9][0-9]*$/.test(input.jobId))
+        throw new Error("gitlab_job_identity_invalid");
+      headers = { "JOB-TOKEN": input.jobToken };
+      const job = await this.requestJson<{ readonly id?: unknown }>(
+        "/job",
+        headers,
+      );
+      if (String(job.id) !== input.jobId)
+        throw new Error("gitlab_job_identity_invalid");
+    } else {
+      if (!this.token) throw new Error("gitlab_job_token_required");
+      headers = this.authHeaders();
+    }
     const mergeRequest = await this.requestJson<GitLabMergeRequestApiResponse>(
       `/projects/${encodeURIComponent(input.projectId)}/merge_requests/${encodeURIComponent(input.mergeRequestIid)}`,
+      headers,
     );
 
     return {
@@ -57,11 +72,15 @@ export class GitLabMergeRequestGateway implements GitLabMergeRequestPort {
     };
   }
 
-  private async requestJson<T>(path: string): Promise<T> {
+  private async requestJson<T>(
+    path: string,
+    headers: Record<string, string>,
+  ): Promise<T> {
     const response = await this.fetchImpl(`${this.apiBaseUrl}${path}`, {
+      redirect: "error",
       headers: {
         Accept: "application/json",
-        ...this.authHeaders(),
+        ...headers,
       },
     });
     if (!response.ok) {
@@ -71,6 +90,7 @@ export class GitLabMergeRequestGateway implements GitLabMergeRequestPort {
   }
 
   private authHeaders(): Record<string, string> {
+    if (!this.token) throw new Error("gitlab_job_token_required");
     if (this.tokenAuthMode === "bearer") {
       return { Authorization: `Bearer ${this.token}` };
     }
