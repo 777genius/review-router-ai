@@ -1,3 +1,5 @@
+import type { ScmConsentActor } from "./scm-consent-actor";
+
 /** Product repository consent; never use a sign-in or job token here. */
 export type GitLabConnectionConfiguration = {
   readonly sourceBaseUrl: "https://gitlab.com";
@@ -27,4 +29,16 @@ export type GitLabDiscoveryGrant = {
   readonly refreshToken: string;
   readonly accessTokenExpiresAt: Date;
   readonly scope: "read_api";
+};
+
+/** Store claims include the actor and revision of the original intent. */
+export type GitLabConnectionClaim = GitLabDiscoveryConsentClaim & {
+  readonly actor: ScmConsentActor;
+  readonly expectedRevision: number | null;
+};
+
+export type GitLabConnectionStatus = {
+  readonly revision: number | null;
+  readonly state: "missing" | "connected" | "reconnect-required" | "conflict";
+  readonly login: string | null;
 };
