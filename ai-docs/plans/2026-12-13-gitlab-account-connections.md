@@ -295,13 +295,33 @@ the key variable removed, the bot removed, and the test branch deleted.
 
 This suggests a native GitLab candidate with no plaintext bot token in the
 secure file, but it changes ADR-027's write-token storage and is not yet an
-accepted or implemented production mechanism. The test does not qualify
-Developer-triggered jobs, scheduled renewal, multiple concurrent MRs,
+accepted or implemented production mechanism. A follow-up used a disposable
+project service account with the Developer role to trigger two jobs. Its job
+token could list and download a synthetic secure file
+([job 18930663802](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18930663802)),
+but creation was refused with HTTP 403
+([job 18930651028](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18930651028)).
+The two test tokens, synthetic file, test account and branch were removed.
+Consequently a Developer-triggered review cannot itself persist a rotated
+credential with this configuration; do not silently raise the bot's role.
+
+The prototype does not qualify scheduled renewal, multiple concurrent MRs,
 disconnect, expired or lost keys, lost provider responses, encrypted-file
 replacement, exact ownership/cleanup, secure-file limits or existing user
 pipelines. A finished design must address those cases, justify any GitLab
 schedule against the no-extra-infrastructure requirement, and must never
 automatically retry an uncertain self-rotation.
+
+In the same disposable project with its default root CI configuration, a
+schedule pointed to a separate temporary branch containing only a schedule
+fixture. Manually playing it produced a `schedule` pipeline with only the
+fixture job ([18930699315](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18930699315));
+the schedule and branch were removed afterwards. This demonstrates one
+way to avoid running the default branch's jobs in that configuration, not a
+full automatic renewal: a timed run, schedule-owner loss, other CI config
+paths, protected branches, job-token authorization and recovery remain
+unqualified. A schedule and maintenance branch would also be additional
+per-project resources that need explicit product justification.
 - CI job [18929292832](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18929292832)
   confirmed that `/job` identifies the calling CI job and the same job token
   can read an MR in that project.
