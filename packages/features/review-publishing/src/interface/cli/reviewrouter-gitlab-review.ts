@@ -102,7 +102,7 @@ export async function runGitLabReviewCli(
       readOptionalEnv(env, "REVIEWROUTER_FINDINGS_ARTIFACT_PATH") ??
       reviewFindingsArtifactFileName,
   );
-  const controlPlaneSession = options.skipPublish
+  let controlPlaneSession = options.skipPublish
     ? null
     : await maybeExchangeGitLabControlPlaneSession({
         env,
@@ -151,6 +151,22 @@ export async function runGitLabReviewCli(
       )}\n`,
     );
     return;
+  }
+
+  // Analysis may take several minutes. Recheck the job, selected repository
+  // and current MR head immediately before handing findings to the publisher.
+  if (controlPlaneSession) {
+    const currentSession = await maybeExchangeGitLabControlPlaneSession({
+      env,
+      fetchImpl: input.fetchImpl ?? fetch,
+    });
+    if (
+      !currentSession ||
+      currentSession.repository !== controlPlaneSession.repository
+    ) {
+      throw new Error("gitlab_control_plane_repository_changed");
+    }
+    controlPlaneSession = currentSession;
   }
 
   const target = buildGitLabTargetFromEnv(env);

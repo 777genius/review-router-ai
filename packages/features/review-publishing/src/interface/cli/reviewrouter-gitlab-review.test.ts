@@ -179,6 +179,63 @@ describe("reviewrouter-gitlab-review CLI", () => {
       expect(output).not.toContain("gitlab-session-secret");
       expect(artifact.findings[0].fingerprint).toMatch(/^rr-[a-f0-9]{40}$/);
       expect(postedBodies).toHaveLength(2);
+      expect(
+        vi.mocked(fetchImpl).mock.calls.filter(([url]) =>
+          String(url).endsWith("/api/gitlab/action/v1/session/exchange"),
+        ),
+      ).toHaveLength(2);
+    } finally {
+      await rm(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses to publish when admission is revoked during review", async () => {
+    const cwd = await mkdtemp(join(tmpdir(), "reviewrouter-gitlab-review-"));
+    const modelOutputPath = join(cwd, "model-output.json");
+    let exchanges = 0;
+    const fetchImpl = vi.fn(async (url: string | URL) => {
+      expect(String(url)).toBe(
+        "https://reviewrouter.test/api/gitlab/action/v1/session/exchange",
+      );
+      exchanges += 1;
+      return exchanges === 1
+        ? jsonResponse({
+            protocolVersion: 1,
+            sessionToken: "gitlab-session-secret",
+            expiresAt: "2026-05-30T12:15:00.000Z",
+            repository: "group/project",
+          })
+        : new Response(null, { status: 403 });
+    }) as unknown as typeof fetch;
+
+    try {
+      await writeFile(
+        modelOutputPath,
+        JSON.stringify({
+          protocolVersion: 1,
+          summaryMarkdown: "Review completed.",
+          findings: [],
+        }),
+      );
+      await expect(
+        runGitLabReviewCli({
+          argv: ["--model-output", modelOutputPath],
+          cwd,
+          env: {
+            REVIEWROUTER_API_URL: "https://reviewrouter.test",
+            REVIEWROUTER_ID_TOKEN: "gitlab-id-token",
+            REVIEWROUTER_GITLAB_TOKEN: "glpat-test",
+            CI_PROJECT_ID: "123",
+            CI_PROJECT_PATH: "group/project",
+            CI_MERGE_REQUEST_IID: "5",
+            CI_COMMIT_SHA: headSha,
+          },
+          fetchImpl,
+          stdout: { write: () => undefined },
+        }),
+      ).rejects.toThrow("gitlab_control_plane_session_exchange_failed:403");
+      expect(exchanges).toBe(2);
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
     } finally {
       await rm(cwd, { recursive: true, force: true });
     }
