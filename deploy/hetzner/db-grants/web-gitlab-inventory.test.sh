@@ -379,7 +379,14 @@ CREATE OR REPLACE FUNCTION public.rr_gitlab_inventory_apply(
 ) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp AS $tampered$ BEGIN RETURN 0; END $tampered$;
 SQL
+database -c "CREATE ROLE unexpected_inventory_grantee" \
+  -c "GRANT EXECUTE ON FUNCTION $SIGNATURE TO unexpected_inventory_grantee WITH GRANT OPTION" \
+  -c "GRANT unexpected_inventory_grantee TO reviewrouter_worker" > /dev/null
 refuse_grant tampered_body 'gitlab inventory routine integrity failed'
+[ "$(scalar "SELECT has_function_privilege('unexpected_inventory_grantee', '$SIGNATURE', 'EXECUTE')
+  OR has_function_privilege('reviewrouter_worker', '$SIGNATURE', 'EXECUTE')")" = f ] ||
+  fail "an unexpected grantee retained EXECUTE after refused verification"
+database -c "DROP ROLE unexpected_inventory_grantee" > /dev/null
 database -c "DROP FUNCTION $SIGNATURE" > /dev/null
 refuse_grant missing_routine 'gitlab inventory routine missing: run migrations first'
 # The operator's repair is the reviewed migration itself.

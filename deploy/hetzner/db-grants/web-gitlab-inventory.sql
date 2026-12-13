@@ -37,6 +37,7 @@ $pre_revoke$;
 -- previous EXECUTE grant.
 DO $revoke_gitlab_inventory_execute$
 DECLARE routine record;
+DECLARE recipient record;
 BEGIN
   FOR routine IN
     SELECT oid, proowner FROM pg_catalog.pg_proc
@@ -52,10 +53,20 @@ BEGIN
         SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = current_user AND rolsuper
       ) THEN RAISE EXCEPTION 'authorized superuser session required for gitlab inventory routine denial'; END IF;
     END IF;
-    EXECUTE pg_catalog.format(
-      'REVOKE ALL ON FUNCTION %s FROM PUBLIC, reviewrouter_api, reviewrouter_web, reviewrouter_worker, reviewrouter_codex_effect_authority, reviewrouter_comment_token_custody',
-      routine.oid::regprocedure
-    );
+    -- Include drifted grantees and delegated grants in the committed denial.
+    FOR recipient IN
+      SELECT DISTINCT acl.grantee, role.rolname
+      FROM pg_catalog.pg_proc p
+      CROSS JOIN LATERAL pg_catalog.aclexplode(
+        coalesce(p.proacl, pg_catalog.acldefault('f', p.proowner))) acl
+      LEFT JOIN pg_catalog.pg_roles role ON role.oid = acl.grantee
+      WHERE p.oid = routine.oid AND acl.grantee <> p.proowner
+    LOOP
+      EXECUTE pg_catalog.format('REVOKE ALL ON FUNCTION %s FROM %s CASCADE',
+        routine.oid::regprocedure,
+        CASE WHEN recipient.grantee = 0 THEN 'PUBLIC'
+             ELSE pg_catalog.quote_ident(recipient.rolname) END);
+    END LOOP;
     EXECUTE 'SET LOCAL ROLE reviewrouter';
   END LOOP;
 END

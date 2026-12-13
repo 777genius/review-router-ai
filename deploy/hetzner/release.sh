@@ -88,13 +88,12 @@ REMOTE
 
 cmd_migrate() {
   local sha="$1"
-  copy_to_host /home/iliya/worker-repository-sync.sql "$ROOT/deploy/hetzner/db-grants/worker-repository-sync.sql"
-  copy_to_host /home/iliya/web-gitlab-inventory.sql "$ROOT/deploy/hetzner/db-grants/web-gitlab-inventory.sql"
   remote "SRC=$sha" <<'REMOTE'
 set -euo pipefail
 B=/srv/platform/projects/review-router/builds/rr-build-${SRC:0:12}
 [ "$(stat -c %u:%a "$B")" = 0:700 ] || { echo "build directory is not root-only" >&2; exit 1; }
 IMG=$(cat "$B/image.id")
+[ "$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$IMG")" = "$SRC" ] || { echo "migration image revision mismatch" >&2; exit 1; }
 C=/srv/platform/projects/review-router/releases/main-${SRC:0:8}-migrate-$(date -u +%Y%m%d)
 PGUID=$(id -u reviewrouter_pg); SOCKGID=$(stat -c %g /var/lib/review-router-postgres/socket)
 psql_rr() { sudo -n -u reviewrouter_pg /usr/lib/postgresql/17/bin/psql -X -qAt -v ON_ERROR_STOP=1 -h /var/lib/review-router-postgres/socket -p 5434 -U reviewrouter_pg -d review_router_dimy "$@"; }
@@ -109,13 +108,11 @@ echo "== canonical runtime ACL"
 "${RUN[@]}" --entrypoint node "$IMG" --import tsx --input-type=module -e "import{runtimeGrantSql}from'./scripts/run-codex-rotating-release-migration.mjs';process.stdout.write(runtimeGrantSql({roles:[{role:'api',username:'reviewrouter_api'},{role:'web',username:'reviewrouter_web'},{role:'worker',username:'reviewrouter_worker'},{role:'comment-token-custody',username:'reviewrouter_comment_token_custody'},{role:'effect-authority',username:'reviewrouter_codex_effect_authority'}]}))" > "$C/canonical-runtime-acl.sql"
 psql_rr -f - < "$C/canonical-runtime-acl.sql" > "$C/acl.log" 2>&1
 echo "== worker repository sync grant (the ACL above revokes it)"
-psql_rr -f - < /home/iliya/worker-repository-sync.sql > "$C/worker-grant.log" 2>&1
+psql_rr -f - < "$B/src/deploy/hetzner/db-grants/worker-repository-sync.sql" > "$C/worker-grant.log" 2>&1
 psql_rr -c "SELECT 'worker can update fullName', has_column_privilege('reviewrouter_worker','public.\"RepositoryConnection\"','fullName','UPDATE')"
-rm -f /home/iliya/worker-repository-sync.sql
 echo "== web GitLab inventory routine grant (the ACL above revokes it)"
-psql_rr -f - < /home/iliya/web-gitlab-inventory.sql > "$C/web-gitlab-inventory-grant.log" 2>&1 || { tail -20 "$C/web-gitlab-inventory-grant.log"; exit 1; }
+psql_rr -f - < "$B/src/deploy/hetzner/db-grants/web-gitlab-inventory.sql" > "$C/web-gitlab-inventory-grant.log" 2>&1 || { tail -20 "$C/web-gitlab-inventory-grant.log"; exit 1; }
 psql_rr -c "SELECT 'web can apply gitlab inventory', has_function_privilege('reviewrouter_web','public.rr_gitlab_inventory_apply(text,text,text,timestamp without time zone,jsonb,jsonb)','EXECUTE')"
-rm -f /home/iliya/web-gitlab-inventory.sql
 REMOTE
 }
 

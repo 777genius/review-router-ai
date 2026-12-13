@@ -55,6 +55,9 @@ done
 run build
 check "build without sha is rejected" "$([ "$RC" -ne 0 ] && [ ! -s "$CALLS" ] && echo 0 || echo 1)"
 
+run migrate "$GOOD_SHA"
+check "migrate uses the remote build archive without uploading checkout grants" "$([ "$RC" = 0 ] && [ "$(calls scp)" = 0 ] && [ "$(calls ssh)" = 1 ] && echo 0 || echo 1)"
+
 run swap "$GOOD_SHA"
 check "swap without --apply exits 0" "$([ "$RC" -eq 0 ] && echo 0 || echo 1)"
 check "swap without --apply passes APPLY=0" "$(grep -q 'APPLY=0' "$CALLS" && ! grep -q 'APPLY=1' "$CALLS" && echo 0 || echo 1)"
