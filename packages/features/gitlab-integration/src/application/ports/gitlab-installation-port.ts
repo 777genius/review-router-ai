@@ -11,8 +11,15 @@ export type GitLabSetupMergeRequestResult = {
   readonly webUrl: string;
 };
 
+export type GitLabPreparedSetup = {
+  readonly baseSha: string;
+  readonly files: readonly (GitLabSetupMergeRequestFile & {
+    readonly action: "create" | "update";
+  })[];
+};
+
 export type GitLabSetupMergeRequestValidation =
-  | { readonly status: "ready" }
+  | { readonly status: "ready"; readonly prepared: GitLabPreparedSetup }
   /** The default branch already contains the include: there is nothing to merge. */
   | { readonly status: "unchanged" }
   | {
@@ -68,6 +75,6 @@ export interface GitLabInstallationPort {
     readonly targetBranch: string;
     readonly title: string;
     readonly description: string;
-    readonly files: readonly GitLabSetupMergeRequestFile[];
+    readonly prepared: GitLabPreparedSetup;
   }): Promise<GitLabSetupMergeRequestResult>;
 }

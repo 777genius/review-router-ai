@@ -1,6 +1,7 @@
 import { mergeReviewRouterInclude } from "./gitlab-ci-include-merge";
 import type {
   GitLabInstallationPort,
+  GitLabPreparedSetup,
   GitLabSetupMergeRequestValidation,
 } from "../../application/ports/gitlab-installation-port";
 import type {
@@ -259,13 +260,13 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
     readonly targetBranch: string;
     readonly title: string;
     readonly description: string;
-    readonly files: readonly GitLabSetupMergeRequestFile[];
+    readonly prepared: GitLabPreparedSetup;
   }): Promise<{ readonly iid: string; readonly webUrl: string }> {
-    const { actions } = await this.buildCommitActions({
-      projectId: input.projectId,
-      ref: input.targetBranch,
-      files: input.files,
-    });
+    const actions = input.prepared.files.map((file) => ({
+      action: file.action,
+      file_path: file.path,
+      content: file.content,
+    }));
     // A repeated install must not stack up setup branches and merge requests.
     const open = await this.findOpenSetupMergeRequest(input);
     if (
@@ -274,16 +275,13 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
     ) {
       return { iid: open.iid, webUrl: open.webUrl };
     }
-    await this.createBranch({
-      projectId: input.projectId,
-      sourceBranch: input.sourceBranch,
-      targetBranch: input.targetBranch,
-    });
+    // Commit and create the branch from the validated immutable snapshot.
     await this.requestJson({
       method: "POST",
       path: `/projects/${encodeURIComponent(input.projectId)}/repository/commits`,
       body: {
         branch: input.sourceBranch,
+        start_sha: input.prepared.baseSha,
         commit_message: "Install ReviewRouter GitLab CI include",
         actions,
       },
@@ -320,11 +318,12 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
     readonly targetBranch: string;
     readonly files: readonly GitLabSetupMergeRequestFile[];
   }): Promise<GitLabSetupMergeRequestValidation> {
+    const baseSha = await this.getBranchHead(input.projectId, input.targetBranch);
     let built;
     try {
       built = await this.buildCommitActions({
         projectId: input.projectId,
-        ref: input.targetBranch,
+        ref: baseSha,
         files: input.files,
       });
     } catch (error) {
@@ -340,8 +339,7 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
       }
       throw error;
     }
-    if (!built.changed) return { status: "unchanged" };
-    // The merged file is what the project will run: refuse a setup GitLab
+    // The merged or unchanged file is what the project will run: refuse a setup GitLab
     // cannot build (custom stages, broken YAML) before anything is created.
     for (const action of built.actions) {
       const lint = await this.lintCiConfig({
@@ -357,7 +355,28 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
         };
       }
     }
-    return { status: "ready" };
+    // CI lint uses branch context; reject a moving branch before applying.
+    if (
+      (await this.getBranchHead(input.projectId, input.targetBranch)) !== baseSha
+    ) {
+      return {
+        status: "invalid",
+        reason: "ci_lint_invalid",
+        lintErrors: ["The target branch changed during setup validation; retry."],
+      };
+    }
+    if (!built.changed) return { status: "unchanged" };
+    return {
+      status: "ready",
+      prepared: {
+        baseSha,
+        files: built.actions.map((action) => ({
+          action: action.action,
+          path: action.file_path,
+          content: action.content,
+        })),
+      },
+    };
   }
 
   private async hasRootCiConfig(input: {
@@ -467,19 +486,17 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
     }
   }
 
-  private async createBranch(input: {
-    readonly projectId: string;
-    readonly sourceBranch: string;
-    readonly targetBranch: string;
-  }): Promise<void> {
-    const params = new URLSearchParams({
-      branch: input.sourceBranch,
-      ref: input.targetBranch,
+  private async getBranchHead(
+    projectId: string,
+    branch: string,
+  ): Promise<string> {
+    const result = await this.requestJson<{
+      readonly commit: { readonly id: string };
+    }>({
+      method: "GET",
+      path: `/projects/${encodeURIComponent(projectId)}/repository/branches/${encodeURIComponent(branch)}`,
     });
-    await this.requestJson({
-      method: "POST",
-      path: `/projects/${encodeURIComponent(input.projectId)}/repository/branches?${params.toString()}`,
-    });
+    return result.commit.id;
   }
 
   private async buildCommitActions(input: {

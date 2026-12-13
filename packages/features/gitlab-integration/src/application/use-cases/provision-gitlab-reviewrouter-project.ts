@@ -161,8 +161,8 @@ export async function provisionGitLabReviewRouterProject(
           targetBranch: plan.targetBranch,
           files: plan.files,
         })
-      : { status: "ready" as const };
-  if (validation.status === "invalid") {
+      : undefined;
+  if (validation?.status === "invalid") {
     return {
       mode: "skipped",
       reason: validation.reason,
@@ -176,7 +176,7 @@ export async function provisionGitLabReviewRouterProject(
     variables: plan.variables,
   });
 
-  if (validation.status === "unchanged") {
+  if (validation?.status === "unchanged") {
     return {
       mode: "already_configured",
       variablesConfigured: plan.variables.length,
@@ -195,13 +195,16 @@ export async function provisionGitLabReviewRouterProject(
     };
   }
 
+  if (validation?.status !== "ready") {
+    throw new Error("gitlab_setup_snapshot_missing");
+  }
   const mergeRequest = await dependencies.installation.createSetupMergeRequest({
     projectId: plan.projectId,
     sourceBranch: plan.sourceBranch,
     targetBranch: plan.targetBranch,
     title: plan.title,
     description: plan.description,
-    files: plan.files,
+    prepared: validation.prepared,
   });
   return {
     mode: "setup_merge_request",

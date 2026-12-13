@@ -80,7 +80,10 @@ class DiscoveryInstallation implements GitLabInstallationPort {
   async upsertCiVariable(): Promise<void> {}
 
   async validateSetupMergeRequest(): Promise<GitLabSetupMergeRequestValidation> {
-    return { status: "ready" };
+    return {
+      status: "ready",
+      prepared: { baseSha: "a".repeat(40), files: [] },
+    };
   }
 
   async createSetupMergeRequest() {

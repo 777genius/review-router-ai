@@ -134,19 +134,29 @@ class InMemoryInstallation implements GitLabInstallationPort {
     this.variables.push(input.variable);
   }
 
-  public validation: GitLabSetupMergeRequestValidation = { status: "ready" };
+  public validation: GitLabSetupMergeRequestValidation | undefined;
 
-  async validateSetupMergeRequest(): Promise<GitLabSetupMergeRequestValidation> {
-    return this.validation;
+  async validateSetupMergeRequest(input: {
+    readonly files: readonly GitLabSetupMergeRequestFile[];
+  }): Promise<GitLabSetupMergeRequestValidation> {
+    return (
+      this.validation ?? {
+        status: "ready",
+        prepared: {
+          baseSha: "a".repeat(40),
+          files: input.files.map((file) => ({ ...file, action: "create" })),
+        },
+      }
+    );
   }
 
   async createSetupMergeRequest(input: {
     readonly sourceBranch: string;
-    readonly files: readonly GitLabSetupMergeRequestFile[];
+    readonly prepared: { readonly files: readonly GitLabSetupMergeRequestFile[] };
   }) {
     this.setupMergeRequest = {
       sourceBranch: input.sourceBranch,
-      files: input.files,
+      files: input.prepared.files,
     };
     return {
       iid: "8",
