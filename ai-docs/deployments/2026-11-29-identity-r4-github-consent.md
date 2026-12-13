@@ -1010,7 +1010,7 @@ record completed steps, and reconcile the remaining callbacks before retrying.
 - [Auth ownership](../architecture/30-auth-provider-boundary.md#explicit-github-source-consent-r4).
 - [Public connection boundary](../../packages/features/auth/src/github-connection.ts).
 - [Migration](../../packages/platform/db/prisma/migrations/000170_github_connection_consent/migration.sql).
-- [Connections screen](../../apps/web/app/connections/page.tsx).
+- Connections screen (replaced by the [account page](../../apps/web/app/account/page.tsx) in #1102).
 - [Quality gates](../operations/03-quality-gates.md).
 
 ## Execution log
