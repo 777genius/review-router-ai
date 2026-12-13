@@ -259,9 +259,26 @@ Real GitLab.com tests in a disposable project have established the following:
   API and did not run the installer, model or publisher. The temporary MR was
   closed, the branch deleted, OAuth grant revoked, and tunnel stopped.
 
+- On candidate `41437d1`, the actual selected-project installer provisioned a
+  new private GitLab project using a test OAuth grant and a disposable local
+  PostgreSQL database. It created the service account and three project
+  variables, and the real inventory adapter recorded the selected project.
+- With that installation and the Prisma repository registry, the bundled
+  candidate CLI ran in GitLab MR CI and published both summary and inline
+  discussions as the project service account. Jobs
+  [18929436344](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/test-rr-project-bb5de16b83/-/jobs/18929436344)
+  and [18929440473](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/test-rr-project-bb5de16b83/-/jobs/18929440473)
+  succeeded; retry updated the same two notes. This test used a fixed model
+  output, a test-specific control CI file, a local exchange API behind a
+  temporary tunnel, and a synthetic local consent lease. It did not exercise
+  the browser consent flow, the production image/API or a live model. The
+  MR was closed, test bot token revoked, bot removed, both disposable projects
+  scheduled for deletion, and local database and tunnel stopped.
+
 The full user journey and rollout gate in section 4.E remain open. In
-particular: test real account selection and installer with restricted database
-roles; complete the real CI-to-model-to-comment path and repeat it; qualify
+particular: test browser account selection and installation with restricted
+database roles; run the deployed runtime with a real model and verify its
+comment; qualify
 permission loss, upstream OAuth revocation and disconnect/reconnect; provide a
 safe lifecycle for the current 30-day publisher credential; run required
 exact-head CI and deployment checks. Existing production previously returned
