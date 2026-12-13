@@ -262,6 +262,25 @@ Real GitLab.com tests in a disposable project have established the following:
   the project. The token was revoked, the account removed, and project
   deletion requested. This establishes those provider operations only; it
   does not establish a personal-project installer or review E2E.
+- Rotation capability was separately checked in the disposable subgroup
+  project: a project service-account token with `api` scope successfully
+  self-rotated, and its replacement authenticated as the same account with
+  the requested finite expiry. The replacement was revoked and the test
+  account removed. A separate GitLab CI job
+  [18930331713](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18930331713)
+  created, listed, downloaded and deleted a **synthetic** project secure file
+  using only its job token. The job was triggered by the test project's
+  Maintainer; Developer-triggered permissions remain unverified.
+
+These two observations do not yet implement safe rotation. GitLab revokes
+the old token immediately and can revoke the token family if an old token is
+reused for rotation. A lost response must therefore never be retried blindly.
+Secure files are accessible to project Developers and have a project-wide
+limit, so replacing the existing masked CI variable with a secure file would
+change credential visibility and must not be done without addressing that
+tradeoff. Any candidate also needs project-wide serialization across MRs,
+durable unknown-outcome recovery, and a way to renew during idle periods
+before expiry. The isolated tests above do not establish those properties.
 - CI job [18929292832](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18929292832)
   confirmed that `/job` identifies the calling CI job and the same job token
   can read an MR in that project.
