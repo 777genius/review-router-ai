@@ -6855,6 +6855,19 @@
       "kind": "module",
       "target": "src/features/source-connections/adapters/server/gitlab-project-publisher-journal.ts"
     },
+    "src/features/source-connections/adapters/server/gitlab-project-publisher-rotation.test.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/source-connections/adapters/server/gitlab-project-publisher-rotation.test.ts",
+      "testHow": "stem"
+    },
+    "src/features/source-connections/adapters/server/gitlab-project-publisher-rotation.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-project-publisher-rotation.ts"
+    },
     "src/features/source-connections/adapters/server/gitlab-account-connection.ts": {
       "feature": "source-connections",
       "sub": null,
