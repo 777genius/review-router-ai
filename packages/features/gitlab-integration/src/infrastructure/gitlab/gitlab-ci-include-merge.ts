@@ -29,14 +29,6 @@ export function mergeReviewRouterInclude(
   existingContent: string,
   includeContent: string,
 ): GitLabCiIncludeMerge {
-  const merged = mergeInclude(existingContent, includeContent);
-  return ensureRootReviewRules(merged, includeContent);
-}
-
-function mergeInclude(
-  existingContent: string,
-  includeContent: string,
-): GitLabCiIncludeMerge {
   const ours = readIncludeItem(includeContent);
   const text = stripBom(existingContent);
   const documents = parseAllDocuments(text, parseOptions);
@@ -106,52 +98,6 @@ function mergeInclude(
     );
   }
   return { content: printDocument(document), changed: true };
-}
-
-function ensureRootReviewRules(
-  merged: GitLabCiIncludeMerge,
-  includeContent: string,
-): GitLabCiIncludeMerge {
-  const desired = parseDocument(includeContent, parseOptions).toJS() as
-    | Record<string, unknown>
-    | null;
-  const job = desired?.["reviewrouter:review"];
-  if (!job) return merged;
-  const documents = parseAllDocuments(merged.content, parseOptions);
-  const document = documents[documents.length - 1];
-  const root = document?.contents;
-  if (
-    !document ||
-    !isMap(root) ||
-    documents.some((entry) => entry.errors.length)
-  )
-    throw unparseable("cannot inspect the ReviewRouter job");
-  if (
-    root.items.filter((pair) => keyIs(pair.key, "reviewrouter:review")).length >
-    1
-  )
-    throw unparseable("the file has multiple ReviewRouter jobs");
-  let effective: Record<string, unknown> | null;
-  try {
-    effective = document.toJS() as Record<string, unknown> | null;
-  } catch {
-    throw unparseable("cannot inspect the ReviewRouter job");
-  }
-  const existing = effective?.["reviewrouter:review"];
-  if (existing !== undefined) {
-    if (
-      !root.has("reviewrouter:review") ||
-      JSON.stringify(existing) !== JSON.stringify(job)
-    )
-      throw unparseable(
-        "the existing ReviewRouter job has conflicting settings",
-      );
-    return merged;
-  }
-  const offset = includeContent.indexOf("\nreviewrouter:review:\n");
-  if (offset < 0) throw unparseable("the ReviewRouter job is invalid");
-  const result = appendBlock(merged.content, includeContent.slice(offset + 1));
-  return { content: result.content, changed: true };
 }
 
 function printDocument(document: Document.Parsed): string {

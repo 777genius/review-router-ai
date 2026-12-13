@@ -29,11 +29,6 @@ describe("GitLab installation domain helpers", () => {
         '  - project: "reviewrouter/control"',
         '    file: "/.gitlab/reviewrouter.yml"',
         '    ref: "main"',
-        "reviewrouter:review:",
-        "  rules:",
-        '    - if: \'$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID && $CI_MERGE_REQUEST_IID\'',
-        "      when: on_success",
-        "    - when: never",
         "",
       ].join("\n"),
     );
