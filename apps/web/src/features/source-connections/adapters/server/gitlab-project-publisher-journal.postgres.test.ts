@@ -224,6 +224,55 @@ describe.skipIf(!adminUrl)(
       );
     });
 
+    it("rechecks selected inventory at the final receipt transition", async () => {
+      const identity = await suspendedFixture();
+      const receipt = await journal.findReusable(identity);
+      if (!receipt) throw new Error("receipt_missing");
+      await database.prisma.repositoryConnection.updateMany({
+        where: { provider: "gitlab", externalRepositoryId: identity.projectId },
+        data: { selected: false },
+      });
+      await expect(journal.resume({ ...identity, receipt })).rejects.toThrow(
+        "gitlab_project_setup_repair_required",
+      );
+      expect(
+        await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
+          where: { id: receipt.attemptId },
+        }),
+      ).toMatchObject({ phase: "suspended" });
+    });
+
+    it("rolls back inventory changes when the final grant revision changed", async () => {
+      const identity = await suspendedFixture();
+      const receipt = await journal.findReusable(identity);
+      if (!receipt) throw new Error("receipt_missing");
+      await database.prisma.gitLabProjectProvisioning.updateMany({
+        where: { id: receipt.attemptId },
+        data: { phase: "installing" },
+      });
+      await database.prisma.gitLabUserAuthorization.update({
+        where: { id: identity.authorizationId },
+        data: { revision: { increment: 1 } },
+      });
+      await expect(
+        database.prisma.$transaction(async (tx) => {
+          await tx.repositoryConnection.updateMany({
+            where: { provider: "gitlab", externalRepositoryId: identity.projectId },
+            data: { setupStatus: "configured" },
+          });
+          await journal.completeInstallation(
+            { ...identity, attemptId: receipt.attemptId },
+            tx,
+          );
+        }),
+      ).rejects.toThrow("gitlab_connection_changed");
+      expect(
+        await database.prisma.repositoryConnection.findFirstOrThrow({
+          where: { provider: "gitlab", externalRepositoryId: identity.projectId },
+        }),
+      ).toMatchObject({ setupStatus: "not_configured" });
+    });
+
     it("revalidates an already completed setup without creating another receipt", async () => {
       const identity = await suspendedFixture();
       await database.prisma.gitLabProjectProvisioning.updateMany({

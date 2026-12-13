@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import type {
   GitLabBulkProvisionResult,
@@ -105,6 +106,11 @@ export class PrismaGitLabInstallationInventory {
     readonly requestStartedAt: Date;
     readonly selectedProjects: readonly GitLabGroupProject[];
     readonly provision: GitLabBulkProvisionResult;
+    /** Optional database-only completion of a managed publisher receipt. */
+    readonly finalize?: (
+      tx: Prisma.TransactionClient,
+      installationId: string,
+    ) => Promise<void>;
   }): Promise<{ readonly installationId: string }> {
     if (!Number.isFinite(input.requestStartedAt.getTime())) {
       throw new Error("gitlab_inventory_request_time_invalid");
@@ -225,6 +231,7 @@ export class PrismaGitLabInstallationInventory {
           throw new Error("gitlab_inventory_apply_incomplete");
         }
 
+        await input.finalize?.(tx, installation.id);
         return { installationId: installation.id };
       },
       { isolationLevel: "ReadCommitted", timeout: 15_000 },

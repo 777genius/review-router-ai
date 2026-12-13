@@ -76,14 +76,41 @@ export async function installGitLabAccountProject(
       now: dependencies.now(),
     });
     await dependencies.assertCurrent();
-    await dependencies.journal.resume({
-      ...resumeIdentity,
-      receipt: reusable,
-    });
-    return {
-      result: { mode: "already_configured" as const, variablesConfigured: 3 },
-      installationId: reusable.installationId,
+    const result = {
+      mode: "already_configured" as const,
+      variablesConfigured: 3,
     };
+    // Reconcile setup_pr_open after the setup MR is merged. Publish the
+    // inventory and the validated receipt atomically, without new GitLab writes.
+    const inventory = await dependencies.inventory.record({
+      workspaceId: input.workspaceId,
+      installedByUserId: lease.userId,
+      sourceBaseUrl: "https://gitlab.com",
+      namespacePath,
+      sourceKind: "project",
+      requestStartedAt: requestedAt,
+      selectedProjects: [selected],
+      provision: {
+        protocolVersion: 1,
+        requested: 1,
+        succeeded: 1,
+        failed: 0,
+        sharedVariablesConfigured: 0,
+        results: [
+          { projectId: selected.projectId, status: "fulfilled", result },
+        ],
+      },
+      finalize: async (tx, installationId) => {
+        if (installationId !== reusable.installationId) {
+          throw new Error("gitlab_project_setup_repair_required");
+        }
+        await dependencies.journal.resume(
+          { ...resumeIdentity, receipt: reusable },
+          tx,
+        );
+      },
+    });
+    return { result, installationId: inventory.installationId };
   }
   let attemptId: string | undefined;
   const gateway = dependencies.gateway;
@@ -145,6 +172,7 @@ export async function installGitLabAccountProject(
     );
     if (result.mode === "skipped") return { result, installationId: null };
     if (!attemptId) throw new Error("gitlab_project_setup_receipt_missing");
+    const completedAttempt = attemptId;
     await dependencies.assertCurrent();
     const inventory = await dependencies.inventory.record({
       workspaceId: input.workspaceId,
@@ -164,12 +192,11 @@ export async function installGitLabAccountProject(
           { projectId: selected.projectId, status: "fulfilled", result },
         ],
       },
-    });
-    await dependencies.assertCurrent();
-    await dependencies.journal.transition({
-      attemptId,
-      from: "installing",
-      to: "completed",
+      finalize: (tx) =>
+        dependencies.journal.completeInstallation(
+          { ...resumeIdentity, attemptId: completedAttempt },
+          tx,
+        ),
     });
     return { result, installationId: inventory.installationId };
   } catch (error) {

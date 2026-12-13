@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import type { Prisma } from "@prisma/client";
+import type { PrismaGitLabInstallationInventory } from "./gitlab-installation-inventory";
 import type {
   GitLabInstallationGateway,
   GitLabProjectServiceAccounts,
@@ -72,6 +74,7 @@ function fixture() {
       } | null> => null,
     ),
     resume: vi.fn(async () => {}),
+    completeInstallation: vi.fn(async () => {}),
     begin: vi.fn(async () => ({
       attemptId,
       username: `reviewrouter_${attemptId.replaceAll("-", "")}`,
@@ -79,10 +82,18 @@ function fixture() {
     transition: vi.fn(async () => {}),
     requireRepair: vi.fn(async () => {}),
   };
+  const transaction = {} as Prisma.TransactionClient;
   const inventory = {
     requestStartedAt: vi.fn(async () => new Date("2026-12-13T00:00:00Z")),
     assertProjectsNotOwned: vi.fn(async () => {}),
-    record: vi.fn(async () => ({ installationId: "install_1" })),
+    record: vi.fn(
+      async (
+        input: Parameters<PrismaGitLabInstallationInventory["record"]>[0],
+      ) => {
+        await input.finalize?.(transaction, "install_1");
+        return { installationId: "install_1" };
+      },
+    ),
   };
   const assertCurrent = vi.fn(async () => {});
   const dependencies = {
@@ -145,9 +156,13 @@ describe("automatic GitLab account project install", () => {
     );
     expect(f.journal.transition).toHaveBeenLastCalledWith({
       attemptId,
-      from: "installing",
-      to: "completed",
+      from: "token_created",
+      to: "installing",
     });
+    expect(f.journal.completeInstallation).toHaveBeenCalledWith(
+      expect.objectContaining({ attemptId, authorizationRevision: 3 }),
+      expect.anything(),
+    );
     expect(JSON.stringify([result, f.inventory.record.mock.calls])).not.toMatch(
       /publisher_secret|human_oauth_secret/,
     );
@@ -198,10 +213,21 @@ describe("automatic GitLab account project install", () => {
     );
     expect(f.journal.resume).toHaveBeenCalledWith(
       expect.objectContaining({ receipt, authorizationRevision: 3 }),
+      expect.anything(),
     );
     expect(f.accounts.createAccount).not.toHaveBeenCalled();
     expect(f.gateway.createProjectReviewVariable).not.toHaveBeenCalled();
-    expect(f.inventory.record).not.toHaveBeenCalled();
+    expect(f.inventory.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provision: expect.objectContaining({
+          results: [
+            { projectId: "42", status: "fulfilled", result: {
+              mode: "already_configured", variablesConfigured: 3,
+            } },
+          ],
+        }),
+      }),
+    );
   });
   it("reuses a previously completed setup when the user repeats the action", async () => {
     const f = fixture();
