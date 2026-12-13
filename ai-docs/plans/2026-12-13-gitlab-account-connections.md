@@ -336,11 +336,22 @@ requests succeeded after the second token was created; both tokens were then
 revoked and the service account deleted. This suggests another candidate:
 the existing server-side OAuth integration could create a replacement before
 revoking the old credential, without giving the user's OAuth token to CI.
-It is not yet implemented or qualified. It needs current workspace and grant
-authority on background use, a durable per-project mutation journal, safe
-ciphertext handover and recovery for lost responses, bounded old-token
-retirement, and a way to trigger renewal after an idle period. The mere
-existence of two active tokens does not establish those properties.
+The draft has a durable per-project journal and can renew a near-expiry
+credential during a validated reconnect. Background authority, recovery for
+lost responses, and a trigger after an idle period remain unqualified. The
+mere existence of two active tokens does not establish those properties.
+
+On candidate `61bc43d`, disposable GitLab job
+[18931585304](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18931585304)
+ran the actual server rotation, account and encrypted-file adapters against
+GitLab.com. It created and verified the replacement token for the same bot,
+replaced the encrypted file, and confirmed the old token was revoked and the
+new token active. The job used a test Maintainer service-account token as the
+server credential and an in-memory journal; it did not qualify the real OAuth
+lease, PostgreSQL journal, browser reconnect, model or deployed runtime. Both
+test accounts and their active tokens, all five test variables, the encrypted
+file and the test branch were removed and their absence verified. A live
+model review, production admission and unattended renewal remain open.
 
 In the same disposable project with its default root CI configuration, a
 schedule pointed to a separate temporary branch containing only a schedule
