@@ -64,7 +64,7 @@ export async function installGitLabAccountProject(
   };
   const reusable = await dependencies.journal.findReusable(resumeIdentity);
   if (reusable) {
-    await dependencies.gateway.assertExistingProjectPublisher({
+    const pending = await dependencies.gateway.assertExistingProjectPublisher({
       projectId: selected.projectId,
       accountId: reusable.accountId,
       tokenId: reusable.tokenId,
@@ -76,6 +76,19 @@ export async function installGitLabAccountProject(
       now: dependencies.now(),
     });
     await dependencies.assertCurrent();
+    if (pending) {
+      return {
+        installationId: reusable.installationId,
+        result: {
+          mode: "setup_merge_request" as const,
+          reason: "project_has_own_ci_config" as const,
+          mergeRequestIid: pending.iid,
+          mergeRequestUrl: pending.webUrl,
+          variablesConfigured: 3,
+          lintErrors: [],
+        },
+      };
+    }
     const result = {
       mode: "already_configured" as const,
       variablesConfigured: 3,

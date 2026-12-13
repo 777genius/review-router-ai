@@ -36,11 +36,14 @@ function fixture(
     masked?: boolean;
     memberLevel?: number;
     expiry?: string;
+    beforeVariables?: Response[];
   } = {},
 ) {
-  const fetchImpl = vi
-    .fn<typeof fetch>()
-    .mockResolvedValueOnce(
+  const fetchImpl = vi.fn<typeof fetch>();
+  for (const response of overrides.beforeVariables ?? []) {
+    fetchImpl.mockResolvedValueOnce(response);
+  }
+  fetchImpl.mockResolvedValueOnce(
       variable("REVIEWROUTER_API_URL", "https://api.example.test"),
     )
     .mockResolvedValueOnce(
@@ -109,6 +112,76 @@ describe("revalidating an existing GitLab project publisher", () => {
       f.gateway.assertExistingProjectPublisher(input),
     ).rejects.toThrow("gitlab_project_setup_repair_required");
   });
+  it("accepts an explicitly configured root CI path after merge", async () => {
+    const f = fixture();
+    vi.mocked(f.gateway.getProjectSettings).mockResolvedValue({
+      ...project,
+      ciConfigPath: ".gitlab-ci.yml",
+      hasRootCiConfig: true,
+    });
+    vi.spyOn(f.gateway, "validateSetupMergeRequest").mockResolvedValue({
+      status: "unchanged",
+    });
+    await expect(
+      f.gateway.assertExistingProjectPublisher(input),
+    ).resolves.toBeUndefined();
+  });
+
+  it.each([true, false])(
+    "reuses only a matching open setup MR (matches: %s)",
+    async (matches) => {
+      const content = "include: []\n";
+      const webUrl = "https://gitlab.com/team/project/-/merge_requests/9";
+      const f = fixture({
+        beforeVariables: [
+          Response.json({ id: 7 }),
+          Response.json([
+            {
+              iid: 9,
+              title: "Install ReviewRouter",
+              author: { id: 7 },
+              source_branch: "reviewrouter/setup-42-20300101000000",
+              source_project_id: 42,
+              target_project_id: 42,
+              web_url: webUrl,
+            },
+          ]),
+          Response.json({
+            encoding: "base64",
+            content: Buffer.from(matches ? content : "different").toString(
+              "base64",
+            ),
+          }),
+        ],
+      });
+      vi.mocked(f.gateway.getProjectSettings).mockResolvedValue({
+        ...project,
+        ciConfigPath: ".gitlab-ci.yml",
+        hasRootCiConfig: true,
+      });
+      vi.spyOn(f.gateway, "validateSetupMergeRequest").mockResolvedValue({
+        status: "ready",
+        prepared: {
+          baseSha: "a".repeat(40),
+          files: [{ action: "update", path: ".gitlab-ci.yml", content }],
+        },
+      });
+      const result = f.gateway.assertExistingProjectPublisher(input);
+      if (matches) {
+        await expect(result).resolves.toEqual({ iid: "9", webUrl });
+        expect(f.fetchImpl).toHaveBeenCalledTimes(8);
+      } else {
+        await expect(result).rejects.toThrow(
+          "gitlab_project_setup_repair_required",
+        );
+        expect(f.fetchImpl).toHaveBeenCalledTimes(3);
+      }
+      expect(
+        f.fetchImpl.mock.calls.every(([, init]) => init?.method === "GET"),
+      ).toBe(true);
+    },
+  );
+
   it("refuses a foreign CI path before reading the token", async () => {
     const f = fixture();
     vi.mocked(f.gateway.getProjectSettings).mockResolvedValue({

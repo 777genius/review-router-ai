@@ -7,10 +7,13 @@ import type {
   GitLabInstallationPort,
   GitLabPreparedSetup,
   GitLabSetupMergeRequestValidation,
+  GitLabSetupMergeRequestResult,
 } from "../../application/ports/gitlab-installation-port";
 import {
   buildGitLabCiConfigPath,
   buildGitLabReviewRouterVariables,
+  buildGitLabSetupBranchName,
+  normalizeOptionalCiConfigPath,
   renderGitLabReviewRouterSetupInclude,
 } from "../../domain/gitlab-installation";
 import type {
@@ -443,7 +446,7 @@ export class GitLabInstallationGateway
     readonly apiBaseUrl: string;
     readonly audience: string;
     readonly now: Date;
-  }): Promise<void> {
+  }): Promise<GitLabSetupMergeRequestResult | void> {
     this.assertProductOAuthProject(input.projectId);
     if (
       ![input.accountId, input.tokenId].every(
@@ -472,21 +475,54 @@ export class GitLabInstallationGateway
       configPath: input.controlProjectConfigPath,
       ref: input.controlProjectRef,
     });
-    if (settings.ciConfigPath === desiredPath) {
+    const existingPath = normalizeOptionalCiConfigPath(settings.ciConfigPath);
+    let pending: GitLabSetupMergeRequestResult | undefined;
+    if (existingPath === desiredPath) {
       const lint = await this.lintCiConfig({
         projectId: input.projectId,
         ref: settings.defaultBranch,
         content: include,
       });
       if (!lint.valid) throw new Error("gitlab_project_setup_repair_required");
-    } else if (settings.ciConfigPath === null && settings.hasRootCiConfig) {
+    } else if (existingPath === null && settings.hasRootCiConfig) {
       const validation = await this.validateSetupMergeRequest({
         projectId: input.projectId,
         targetBranch: settings.defaultBranch,
         files: [{ path: ".gitlab-ci.yml", content: include }],
       });
-      if (validation.status !== "unchanged")
+      if (validation.status === "ready") {
+        const open = await this.findOpenSetupMergeRequest({
+          projectId: input.projectId,
+          sourceBranch: buildGitLabSetupBranchName({
+            projectId: input.projectId,
+            now: input.now,
+          }),
+          targetBranch: settings.defaultBranch,
+          title: "Install ReviewRouter",
+        });
+        if (
+          !open ||
+          !/^[1-9][0-9]*$/u.test(open.iid) ||
+          open.webUrl !==
+            `https://gitlab.com/${settings.fullName}/-/merge_requests/${open.iid}` ||
+          !(await this.carriesActions(
+            input.projectId,
+            open.sourceBranch,
+            validation.prepared.files.map((file) => ({
+              action: file.action,
+              file_path: file.path,
+              content: file.content,
+            })),
+          ))
+        ) {
+          throw new Error("gitlab_project_setup_repair_required");
+        }
+        // An existing setup MR is still awaiting the user's merge. Validate
+        // the publisher too, but do not claim the default branch is ready.
+        pending = { iid: open.iid, webUrl: open.webUrl };
+      } else if (validation.status !== "unchanged") {
         throw new Error("gitlab_project_setup_repair_required");
+      }
     } else {
       throw new Error("gitlab_project_setup_repair_required");
     }
@@ -594,6 +630,7 @@ export class GitLabInstallationGateway
         input.now.getTime()
     )
       throw new Error("gitlab_project_setup_repair_required");
+    return pending;
   }
 
   private assertProductOAuthProject(projectId: string): void {

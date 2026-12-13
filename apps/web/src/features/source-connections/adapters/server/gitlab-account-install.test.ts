@@ -45,7 +45,9 @@ function fixture() {
       }),
     ),
     assertProjectReviewVariablesAbsent: vi.fn(async () => {}),
-    assertExistingProjectPublisher: vi.fn(async () => {}),
+    assertExistingProjectPublisher: vi.fn<
+      GitLabInstallationGateway["assertExistingProjectPublisher"]
+    >(async () => undefined),
     createProjectReviewVariable: vi.fn(
       async (_variable: { target: { kind: string; id: string } }) => {},
     ),
@@ -245,6 +247,32 @@ describe("automatic GitLab account project install", () => {
     expect(f.accounts.createAccount).not.toHaveBeenCalled();
     expect(f.gateway.createProjectReviewVariable).not.toHaveBeenCalled();
   });
+  it("returns an existing setup MR without restoring a suspended receipt", async () => {
+    const f = fixture();
+    f.journal.findReusable.mockResolvedValueOnce({
+      attemptId,
+      accountId: "57",
+      tokenId: "81",
+      installationId: "install_1",
+      phase: "suspended",
+    });
+    const webUrl = "https://gitlab.com/group/project/-/merge_requests/9";
+    f.gateway.assertExistingProjectPublisher.mockResolvedValueOnce({
+      iid: "9",
+      webUrl,
+    });
+    await expect(
+      installGitLabAccountProject(f.input, f.dependencies),
+    ).resolves.toMatchObject({
+      installationId: "install_1",
+      result: { mode: "setup_merge_request", mergeRequestUrl: webUrl },
+    });
+    expect(f.journal.resume).not.toHaveBeenCalled();
+    expect(f.inventory.record).not.toHaveBeenCalled();
+    expect(f.accounts.createAccount).not.toHaveBeenCalled();
+    expect(f.gateway.createSetupMergeRequest).not.toHaveBeenCalled();
+  });
+
   it("keeps a suspended project denied when provider reconciliation fails", async () => {
     const f = fixture();
     f.journal.findReusable.mockResolvedValueOnce({
