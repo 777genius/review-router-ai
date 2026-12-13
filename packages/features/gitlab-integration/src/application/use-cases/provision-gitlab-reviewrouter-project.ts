@@ -95,6 +95,18 @@ export async function provisionGitLabReviewRouterProject(
   if (runsManagedConfig && !project.canEditProjectSettings) {
     // The project already runs the control file: a merge request into the root
     // pipeline file would never be used, so only the variables are refreshed.
+    const lint = await dependencies.installation.lintCiConfig({
+      projectId: project.projectId,
+      content: setupIncludeContent,
+      ref: project.defaultBranch,
+    });
+    if (!lint.valid) {
+      return {
+        mode: "skipped",
+        reason: "ci_lint_invalid",
+        lintErrors: lint.errors,
+      };
+    }
     await input.beforeApply?.();
     await configureVariables({
       installation: dependencies.installation,
@@ -149,8 +161,8 @@ export async function provisionGitLabReviewRouterProject(
           targetBranch: plan.targetBranch,
           files: plan.files,
         })
-      : { status: "ready" as const };
-  if (validation.status === "invalid") {
+      : undefined;
+  if (validation?.status === "invalid") {
     return {
       mode: "skipped",
       reason: validation.reason,
@@ -164,7 +176,7 @@ export async function provisionGitLabReviewRouterProject(
     variables: plan.variables,
   });
 
-  if (validation.status === "unchanged") {
+  if (validation?.status === "unchanged") {
     return {
       mode: "already_configured",
       variablesConfigured: plan.variables.length,
@@ -183,13 +195,16 @@ export async function provisionGitLabReviewRouterProject(
     };
   }
 
+  if (validation?.status !== "ready") {
+    throw new Error("gitlab_setup_snapshot_missing");
+  }
   const mergeRequest = await dependencies.installation.createSetupMergeRequest({
     projectId: plan.projectId,
     sourceBranch: plan.sourceBranch,
     targetBranch: plan.targetBranch,
     title: plan.title,
     description: plan.description,
-    files: plan.files,
+    prepared: validation.prepared,
   });
   return {
     mode: "setup_merge_request",

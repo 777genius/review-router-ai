@@ -134,19 +134,29 @@ class InMemoryInstallation implements GitLabInstallationPort {
     this.variables.push(input.variable);
   }
 
-  public validation: GitLabSetupMergeRequestValidation = { status: "ready" };
+  public validation: GitLabSetupMergeRequestValidation | undefined;
 
-  async validateSetupMergeRequest(): Promise<GitLabSetupMergeRequestValidation> {
-    return this.validation;
+  async validateSetupMergeRequest(input: {
+    readonly files: readonly GitLabSetupMergeRequestFile[];
+  }): Promise<GitLabSetupMergeRequestValidation> {
+    return (
+      this.validation ?? {
+        status: "ready",
+        prepared: {
+          baseSha: "a".repeat(40),
+          files: input.files.map((file) => ({ ...file, action: "create" })),
+        },
+      }
+    );
   }
 
   async createSetupMergeRequest(input: {
     readonly sourceBranch: string;
-    readonly files: readonly GitLabSetupMergeRequestFile[];
+    readonly prepared: { readonly files: readonly GitLabSetupMergeRequestFile[] };
   }) {
     this.setupMergeRequest = {
       sourceBranch: input.sourceBranch,
-      files: input.files,
+      files: input.prepared.files,
     };
     return {
       iid: "8",
@@ -617,6 +627,32 @@ describe("provisionGitLabReviewRouterProjects", () => {
         { installation, clock },
       ),
     ).resolves.toMatchObject({ mode: "already_configured" });
+    expect(installation.setupMergeRequest).toBeNull();
+    expect(installation.lintCalls).toBe(1);
+  });
+
+  it("does not refresh variables when an already managed control file fails lint", async () => {
+    const installation = new InMemoryInstallation();
+    installation.project = {
+      ...project,
+      ciConfigPath: ".gitlab/reviewrouter.yml@reviewrouter/control",
+      hasRootCiConfig: true,
+      canEditProjectSettings: false,
+    };
+    installation.lint = { valid: false, errors: ["missing control file"] };
+    await expect(
+      provisionGitLabReviewRouterProject(
+        {
+          projectId: "123",
+          controlProjectPath: "reviewrouter/control",
+          reviewRouterApiBaseUrl: "https://reviewrouter.example.com",
+          idTokenAudience: "reviewrouter",
+          variableTarget: { kind: "project", id: "123" },
+        },
+        { installation, clock },
+      ),
+    ).resolves.toMatchObject({ mode: "skipped", reason: "ci_lint_invalid" });
+    expect(installation.variables).toEqual([]);
     expect(installation.setupMergeRequest).toBeNull();
   });
 

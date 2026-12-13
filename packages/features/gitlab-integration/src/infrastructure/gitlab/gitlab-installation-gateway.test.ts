@@ -10,6 +10,8 @@ type RecordedRequest = {
   readonly init: RequestInit | undefined;
 };
 
+const BASE_SHA = "a".repeat(40);
+
 describe("GitLabInstallationGateway", () => {
   it("lists group projects with safe filters and pagination metadata", async () => {
     const requests: RecordedRequest[] = [];
@@ -226,9 +228,10 @@ describe("GitLabInstallationGateway", () => {
     ) => {
       requests.push({ url: String(url), init });
       const path = new URL(String(url)).pathname;
-      if (path.endsWith("/repository/branches")) {
-        return jsonResponse({ name: "reviewrouter/setup-123" }, 201);
+      if (path.endsWith("/repository/branches/main")) {
+        return jsonResponse({ commit: { id: BASE_SHA } });
       }
+      if (path.endsWith("/ci/lint")) return jsonResponse({ valid: true });
       if (path.includes("/repository/files/")) {
         return jsonResponse({
           file_path: ".gitlab-ci.yml",
@@ -263,6 +266,13 @@ describe("GitLabInstallationGateway", () => {
       fetchImpl,
     });
 
+    const validation = await gateway.validateSetupMergeRequest({
+      projectId: "123",
+      targetBranch: "main",
+      files: [{ path: ".gitlab-ci.yml", content: INCLUDE }],
+    });
+    if (validation.status !== "ready")
+      throw new Error("expected ready snapshot");
     await expect(
       gateway.createSetupMergeRequest({
         projectId: "123",
@@ -270,12 +280,7 @@ describe("GitLabInstallationGateway", () => {
         targetBranch: "main",
         title: "Install ReviewRouter",
         description: "setup",
-        files: [
-          {
-            path: ".gitlab-ci.yml",
-            content: INCLUDE,
-          },
-        ],
+        prepared: validation.prepared,
       }),
     ).resolves.toEqual({
       iid: "8",
@@ -286,8 +291,16 @@ describe("GitLabInstallationGateway", () => {
       request.url.endsWith("/repository/commits"),
     );
     const body = JSON.parse(String(commitRequest?.init?.body)) as {
+      readonly start_sha: string;
       readonly actions: readonly [{ readonly content: string }];
     };
+    expect(body.start_sha).toBe(BASE_SHA);
+    expect(
+      requests.some((request) => request.url.includes("/repository/branches?")),
+    ).toBe(false);
+    expect(
+      requests.filter((request) => request.url.includes("/repository/files/")),
+    ).toHaveLength(1);
     expect(body.actions[0].content).toContain("test:\n  script: npm test");
     expect(body.actions[0].content).toContain("ReviewRouter");
     expect(body.actions[0].content).toContain("reviewrouter/control");
@@ -300,6 +313,9 @@ describe("GitLabInstallationGateway", () => {
       fetchImpl: async (url: string | URL | Request, init?: RequestInit) => {
         requests.push({ url: String(url), init });
         const path = new URL(String(url)).pathname;
+        if (path.endsWith("/repository/branches/main")) {
+          return jsonResponse({ commit: { id: BASE_SHA } });
+        }
         if (path.includes("/repository/files/")) {
           return jsonResponse({
             file_path: ".gitlab-ci.yml",
@@ -342,13 +358,15 @@ describe("GitLabInstallationGateway", () => {
       new GitLabInstallationGateway({
         token: "token",
         fetchImpl: async (url: string | URL | Request) =>
-          new URL(String(url)).pathname.endsWith("/ci/lint")
-            ? jsonResponse({ valid: true, errors: [] })
-            : jsonResponse({
-                file_path: ".gitlab-ci.yml",
-                encoding: "base64",
-                content: Buffer.from(content).toString("base64"),
-              }),
+          new URL(String(url)).pathname.endsWith("/repository/branches/main")
+            ? jsonResponse({ commit: { id: BASE_SHA } })
+            : new URL(String(url)).pathname.endsWith("/ci/lint")
+              ? jsonResponse({ valid: true, errors: [] })
+              : jsonResponse({
+                  file_path: ".gitlab-ci.yml",
+                  encoding: "base64",
+                  content: Buffer.from(content).toString("base64"),
+                }),
       });
     const files = [{ path: ".gitlab-ci.yml", content: INCLUDE }];
     const validate = (content: string) =>
@@ -369,11 +387,55 @@ describe("GitLabInstallationGateway", () => {
     ).resolves.toEqual({ status: "unchanged" });
     await expect(
       validate("include:\n  - local: other.yml\njob:\n  script: [x]\n"),
-    ).resolves.toEqual({ status: "ready" });
+    ).resolves.toMatchObject({
+      status: "ready",
+      prepared: { baseSha: BASE_SHA },
+    });
     await expect(validate("a: [unclosed\n")).resolves.toMatchObject({
       status: "invalid",
       reason: "ci_lint_invalid",
     });
+  });
+
+  it("lints unchanged includes and refuses a moving target before setup writes", async () => {
+    for (const moving of [false, true]) {
+      let headReads = 0;
+      const gateway = new GitLabInstallationGateway({
+        token: "token",
+        fetchImpl: async (url: string | URL | Request) => {
+          const parsed = new URL(String(url));
+          if (parsed.pathname.endsWith("/repository/branches/main")) {
+            headReads++;
+            return jsonResponse({
+              commit: {
+                id: moving && headReads > 1 ? "b".repeat(40) : BASE_SHA,
+              },
+            });
+          }
+          if (parsed.pathname.includes("/repository/files/")) {
+            expect(parsed.searchParams.get("ref")).toBe(BASE_SHA);
+            return jsonResponse({
+              file_path: ".gitlab-ci.yml",
+              encoding: "base64",
+              content: Buffer.from(INCLUDE).toString("base64"),
+            });
+          }
+          if (parsed.pathname.endsWith("/ci/lint"))
+            return jsonResponse({
+              valid: moving,
+              errors: ["missing control file"],
+            });
+          throw new Error("unexpected setup write");
+        },
+      });
+      await expect(
+        gateway.validateSetupMergeRequest({
+          projectId: "123",
+          targetBranch: "main",
+          files: [{ path: ".gitlab-ci.yml", content: INCLUDE }],
+        }),
+      ).resolves.toMatchObject({ status: "invalid", reason: "ci_lint_invalid" });
+    }
   });
 
   it("assumes a root pipeline file exists when the token cannot read the repository", async () => {
@@ -417,6 +479,10 @@ describe("GitLabInstallationGateway", () => {
           requests.push({ url: String(url), init });
           const parsed = new URL(String(url));
           if (parsed.pathname.endsWith("/user")) return jsonResponse({ id: 7 });
+          if (parsed.pathname.endsWith("/repository/branches/main"))
+            return jsonResponse({ commit: { id: BASE_SHA } });
+          if (parsed.pathname.endsWith("/ci/lint"))
+            return jsonResponse({ valid: true });
           if (parsed.pathname.includes("/repository/files/")) {
             const onBranch = parsed.searchParams
               .get("ref")
@@ -448,8 +514,6 @@ describe("GitLabInstallationGateway", () => {
               { "x-next-page": "2" },
             );
           }
-          if (parsed.pathname.endsWith("/repository/branches"))
-            return jsonResponse({}, 201);
           if (parsed.pathname.endsWith("/repository/commits"))
             return jsonResponse({ id: "c" }, 201);
           if (parsed.pathname.endsWith("/merge_requests")) {
@@ -461,20 +525,31 @@ describe("GitLabInstallationGateway", () => {
           return jsonResponse({ iid: 3 });
         },
       });
+      const validation = await gateway.validateSetupMergeRequest({
+        projectId: "123",
+        targetBranch: "main",
+        files: [{ path: ".gitlab-ci.yml", content: INCLUDE }],
+      });
+      if (validation.status !== "ready")
+        throw new Error("expected ready snapshot");
       const result = await gateway.createSetupMergeRequest({
         projectId: "123",
         sourceBranch: "reviewrouter/setup-123-20261213101500",
         targetBranch: "main",
         title: "Install ReviewRouter",
         description: "setup",
-        files: [{ path: ".gitlab-ci.yml", content: INCLUDE }],
+        prepared: validation.prepared,
       });
       return { result, requests };
     };
 
     const reused = await run(expected);
     expect(reused.result.iid).toBe("3");
-    expect(reused.requests.some((r) => r.init?.method === "POST")).toBe(false);
+    expect(
+      reused.requests.some(
+        (r) => r.init?.method === "POST" && !r.url.endsWith("/ci/lint"),
+      ),
+    ).toBe(false);
     const listUrl = new URL(
       reused.requests.find((r) => r.url.includes("/merge_requests?"))!.url,
     );
