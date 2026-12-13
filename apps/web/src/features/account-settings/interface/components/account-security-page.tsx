@@ -37,8 +37,8 @@ export function AccountSecurityPage(): React.ReactElement {
           }
         />
         <AccountRow
-          title="Credentials"
-          description="Review how you prove it is you, including a second factor when one is available for your account."
+          title="Password & two-factor"
+          description="Set a password and an authenticator app as a second step, so signing in does not depend only on GitHub or GitLab."
           action={
             <LinkButton href={signingIn} variant="outline" size="sm">
               Open sign-in settings
