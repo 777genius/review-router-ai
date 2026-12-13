@@ -23,7 +23,7 @@ not `deployed`.
 ## Applicability and prerequisites
 
 The backdrop mounts only when the visitor allows motion and the block is
-near the viewport. This release adds upstream LetterGlitch TSX and CSS with a local attribution header; `NOTICE`
+near the viewport. This release adds upstream LetterGlitch TSX and CSS with local context recovery and resource cleanup; `NOTICE`
 lists it next to AcidSquares.
 
 ## Ordered rollout

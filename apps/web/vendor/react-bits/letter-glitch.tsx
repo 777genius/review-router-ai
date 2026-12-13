@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
-// @ts-nocheck - third-party source kept unchanged; it predates our noUncheckedIndexedAccess setting.
+// @ts-nocheck - third-party source; it predates our noUncheckedIndexedAccess setting.
 /**
  * LetterGlitch from React Bits (https://reactbits.dev, registry item
- * LetterGlitch-TS-CSS) by David Haz, copied unchanged apart from these headers.
+ * LetterGlitch-TS-CSS) by David Haz, adapted for context recovery and resource cleanup.
  * License: MIT + Commons Clause. It is used here as part of an application;
  * the component itself must not be sold or redistributed standalone. Full
  * license text: ./LICENSE.md. See also NOTICE.
@@ -12,6 +12,7 @@
 import {
   useEffect,
   useRef,
+  useState,
   type CSSProperties,
   type HTMLAttributes,
 } from "react";
@@ -272,6 +273,7 @@ const LetterGlitch = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wakeRef = useRef<(() => void) | null>(null);
+  const [contextGeneration, setContextGeneration] = useState(0);
   const customColors =
     Array.isArray(glitchColors) && glitchColors.length ? glitchColors : null;
   const settings: Settings = {
@@ -314,6 +316,10 @@ const LetterGlitch = ({
     });
     if (!container || !canvas || !gl) return undefined;
 
+    const atlas = document.createElement("canvas");
+    const atlasContext = atlas.getContext("2d");
+    if (!atlasContext) return undefined;
+
     const program = link(gl);
     if (!program) return undefined;
     const u = program.uniforms;
@@ -330,12 +336,9 @@ const LetterGlitch = ({
     const atlasTexture = makeTexture();
     const stateTexture = makeTexture();
     const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-    const atlas = document.createElement("canvas");
-    const atlasContext = atlas.getContext("2d");
     const probe = document
       .createElement("canvas")
       .getContext("2d", { willReadFrequently: true });
-    if (!atlasContext) return undefined;
 
     const colorCache = new Map<string, number[]>();
     const parse = (value: string): number[] => {
@@ -1024,7 +1027,7 @@ const LetterGlitch = ({
     };
 
     function wake() {
-      if (!raf && visible && !document.hidden)
+      if (alive && !raf && visible && !document.hidden)
         raf = requestAnimationFrame(frame);
     }
 
@@ -1102,19 +1105,31 @@ const LetterGlitch = ({
       }
     });
     intersection.observe(container);
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
-    window.addEventListener("pointerdown", onPointerDown, { passive: true });
-    window.addEventListener("pointerup", onPointerUp, { passive: true });
-    window.addEventListener("pointercancel", onPointerUp, { passive: true });
-    document.documentElement.addEventListener("pointerleave", onPointerLeave);
+    if (interactive || clickEffect !== "none") {
+      window.addEventListener("pointermove", onPointerMove, { passive: true });
+      window.addEventListener("pointerdown", onPointerDown, { passive: true });
+      window.addEventListener("pointerup", onPointerUp, { passive: true });
+      window.addEventListener("pointercancel", onPointerUp, { passive: true });
+      document.documentElement.addEventListener("pointerleave", onPointerLeave);
+    }
     document.addEventListener("visibilitychange", onVisibility);
     document.fonts?.addEventListener?.("loadingdone", onFonts);
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      alive = false;
+      cancelAnimationFrame(raf);
+    };
+    const onContextRestored = () => setContextGeneration((value) => value + 1);
+    canvas.addEventListener("webglcontextlost", onContextLost);
+    canvas.addEventListener("webglcontextrestored", onContextRestored);
     resize();
     wakeRef.current = wake;
 
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
+      canvas.removeEventListener("webglcontextlost", onContextLost);
+      canvas.removeEventListener("webglcontextrestored", onContextRestored);
       wakeRef.current = null;
       resizeObserver.disconnect();
       intersection.disconnect();
@@ -1135,7 +1150,7 @@ const LetterGlitch = ({
       if (!canvas.isConnected)
         gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
-  }, []);
+  }, [interactive, clickEffect, contextGeneration]);
 
   useEffect(() => {
     wakeRef.current?.();
