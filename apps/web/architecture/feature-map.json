@@ -6872,6 +6872,13 @@
       "sub": null,
       "kind": "route",
       "target": "app/api/connections/gitlab/projects/route.ts"
+    },
+    "src/features/source-connections/adapters/inbound-http/gitlab-account-connection-routes.test.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/source-connections/adapters/inbound-http/gitlab-account-connection-routes.test.ts",
+      "testHow": "stem"
     }
   }
 }

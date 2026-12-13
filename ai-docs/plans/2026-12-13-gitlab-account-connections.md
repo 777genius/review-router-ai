@@ -198,7 +198,27 @@ do not introduce unrelated refactors or resolve open findings without
 verifying the fix. Record exact HEAD and distinguish static review, fixture
 PASS, real service PASS and skipped/queued checks.
 
-## 6. References
+## 6. Implementation and qualification checkpoint
+
+A and the server-side part of B are present in the draft: GitLab.com read_api
+OAuth, personal catalogue, migration 000176, one-use consent, existing session
+fence, encrypted credential lifecycle, and account HTTP routes. The separate
+product OAuth registration is not a sign-in client. No public token-free setup
+button has been enabled. Disconnect currently denies local use and clears
+stored credentials; upstream grant revocation and its interaction with a later
+reconnect require qualification before declaring full disconnect complete.
+
+Added real PostgreSQL/loopback OAuth integration scenarios (including replay,
+decline, logout, refresh ownership/failure and later native-owner conflict),
+catalogue transport checks, and HTTP boundary tests. They are source evidence
+until executed on the exact candidate. Previous green CI on 4979f54 does not
+qualify these changes. Required migration/release checks and actual browser
+qualification remain mandatory. C, D and E are not complete: do not use the
+read-only grant for setup or send finding bodies through a new publication
+transport without the section 3 privacy gate. Existing manual setup remains
+unchanged; #1107/#1109 are dependencies, not already accepted releases.
+
+## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
 - https://docs.gitlab.com/api/oauth2/
