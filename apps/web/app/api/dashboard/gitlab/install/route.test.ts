@@ -122,6 +122,8 @@ describe("GitLab install route", () => {
 
   it.each([
     "gitlab_repository_already_owned",
+    "gitlab_repository_installation_conflict",
+    "gitlab_repository_full_name_conflict",
     "gitlab_install_superseded",
     "gitlab_connect_project_selection_stale",
   ])("returns sanitized conflict for %s", async (code) => {

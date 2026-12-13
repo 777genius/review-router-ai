@@ -1,0 +1,359 @@
+#!/usr/bin/env bash
+# Real PG17 contract for web-gitlab-inventory.sql. Pass an explicit psql command
+# prefix that targets a fresh disposable server only (native psql or
+# docker exec -i CONTAINER psql), as the bootstrap superuser.
+#
+# It replays every real migration, then the canonical runtime ACL, the worker
+# grant and this grant in the order deploy/hetzner/release.sh uses, and drives
+# the routine through the actual LOGIN roles, never through SET ROLE.
+set -euo pipefail
+export LC_ALL=C
+if [ "$#" -eq 0 ]; then
+  echo "usage: $0 <psql command prefix...>" >&2
+  exit 2
+fi
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+GRANT_SQL="$ROOT/deploy/hetzner/db-grants/web-gitlab-inventory.sql"
+WORKER_GRANT_SQL="$ROOT/deploy/hetzner/db-grants/worker-repository-sync.sql"
+MIGRATIONS="$ROOT/packages/platform/db/prisma/migrations"
+SIGNATURE='public.rr_gitlab_inventory_apply(text,text,text,timestamp without time zone,jsonb,jsonb)'
+PSQL=("$@")
+mkdir -p "$ROOT/tmp"
+WORK="$(mktemp -d "$ROOT/tmp/web-gitlab-inventory-contract.XXXXXX")"
+fail() { echo "FAIL: $* (fixture logs: $WORK)" >&2; exit 1; }
+admin() { "${PSQL[@]}" -X -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -d postgres; }
+database() { "${PSQL[@]}" -X -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -d review_router_dimy "$@"; }
+owner() { database -U reviewrouter; }
+web() { database -U reviewrouter_web "$@"; }
+scalar() { database -qAt -c "$1"; }
+canonical_acl() {
+  database < "$WORK/canonical-runtime-acl.sql" > "$WORK/canonical-acl.log" 2>&1 ||
+    fail "canonical runtime ACL failed"
+}
+worker_grant() {
+  database < "$WORKER_GRANT_SQL" > "$WORK/worker-grant.log" 2>&1 ||
+    fail "worker repository sync grant failed"
+}
+apply_grant() { database < "$GRANT_SQL" > "$WORK/grant.log" 2>&1; }
+apply_grant_ok() { apply_grant || fail "$1: $(cat "$WORK/grant.log")"; }
+refuse_grant() {
+  local label="$1" message="$2"
+  if apply_grant; then fail "$label: grant unexpectedly succeeded"; fi
+  cp "$WORK/grant.log" "$WORK/$label.log"
+  grep -Fq "$message" "$WORK/$label.log" || fail "$label: refused for another reason"
+  [ "$(scalar "SELECT has_function_privilege('reviewrouter_web',
+    to_regprocedure('$SIGNATURE'),'EXECUTE')")" = f ] ||
+    fail "$label: web kept EXECUTE after a refused verification"
+  echo "ok - $label refused and web EXECUTE stays revoked"
+}
+
+# JSON for one project; owner/name come from the path like the web adapter.
+project() {
+  local id="$1" full="$2" visibility="${3:-private}" status="${4:-configured}"
+  local branch="${5:-main}"
+  printf '{"externalRepositoryId":"%s","owner":"%s","name":"%s","fullName":"%s","defaultBranch":"%s","visibility":"%s","archived":false,"setupStatus":"%s"}' \
+    "$id" "${full%/*}" "${full##*/}" "$full" "$branch" "$visibility" "$status"
+}
+apply_sql() {
+  local workspace="$1" installation="$2" source="$3" selected="$4" projects="$5"
+  printf "SELECT public.rr_gitlab_inventory_apply('%s','%s','%s',(statement_timestamp() AT TIME ZONE 'UTC'),'%s'::jsonb,'%s'::jsonb);" \
+    "$workspace" "$installation" "$source" "$selected" "$projects"
+}
+expect_applied() {
+  local label="$1" expected="$2" sql="$3" result
+  result="$(web -qAt -c "$sql" 2> "$WORK/$label.log")" || fail "$label: $(cat "$WORK/$label.log")"
+  [ "$result" = "$expected" ] || fail "$label returned $result instead of $expected"
+  echo "ok - $label"
+}
+expect_error() {
+  local label="$1" role="$2" state="$3" message="$4" sql="$5"
+  if database -U "$role" -c "$sql" > "$WORK/$label.log" 2>&1; then
+    fail "$label unexpectedly succeeded"
+  fi
+  grep -Eq "ERROR:[[:space:]]+$state: $message" "$WORK/$label.log" ||
+    fail "$label did not fail with $state $message: $(cat "$WORK/$label.log")"
+  echo "ok - $label rejected with $state"
+}
+github_rows() {
+  scalar "SELECT md5(string_agg(row_to_json(r)::text, ',' ORDER BY r.id))
+    FROM public.\"RepositoryConnection\" r WHERE r.provider = 'github'"
+}
+gitlab_rows() {
+  scalar "SELECT coalesce(md5(string_agg(row_to_json(r)::text, ',' ORDER BY r.id)), 'none')
+    FROM public.\"RepositoryConnection\" r WHERE r.provider = 'gitlab'"
+}
+schema_acl() {
+  scalar "SELECT nspowner::regrole::text || '|' || coalesce(nspacl::text, '') ||
+    '|' || has_schema_privilege('reviewrouter', 'public', 'CREATE')::text
+    FROM pg_namespace WHERE nspname = 'public'"
+}
+
+test -r "$GRANT_SQL" || fail "grant SQL is not readable"
+
+# No IF EXISTS, role reuse, or cleanup of someone else's database is allowed.
+admin > "$WORK/bootstrap.log" 2>&1 <<'SQL' || fail "fresh disposable PostgreSQL 17 server required"
+BEGIN;
+DO $$ BEGIN
+  IF current_setting('server_version_num')::int NOT BETWEEN 170000 AND 179999
+     OR NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user)
+     OR EXISTS (SELECT 1 FROM pg_database WHERE NOT datistemplate AND datname <> 'postgres')
+     OR EXISTS (SELECT 1 FROM pg_roles WHERE rolname LIKE 'reviewrouter%') THEN
+    RAISE EXCEPTION 'fresh disposable PostgreSQL 17 server required';
+  END IF;
+END $$;
+CREATE ROLE reviewrouter LOGIN;
+COMMIT;
+CREATE DATABASE review_router_dimy OWNER reviewrouter;
+SQL
+
+# Every real migration, in the Prisma order, as the bootstrap superuser. The
+# ledger table is Prisma's own DDL; the canonical ACL revokes access to it.
+database > "$WORK/ledger.log" 2>&1 <<'SQL' || fail "migration ledger failed"
+CREATE TABLE public."_prisma_migrations" (
+  "id" VARCHAR(36) PRIMARY KEY NOT NULL,
+  "checksum" VARCHAR(64) NOT NULL,
+  "finished_at" TIMESTAMPTZ,
+  "migration_name" VARCHAR(255) NOT NULL,
+  "logs" TEXT,
+  "rolled_back_at" TIMESTAMPTZ,
+  "started_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
+  "applied_steps_count" INTEGER NOT NULL DEFAULT 0
+);
+SQL
+for migration in "$MIGRATIONS"/*/migration.sql; do
+  database -q < "$migration" > "$WORK/migration.log" 2>&1 ||
+    fail "migration $(basename "$(dirname "$migration")") failed: $(tail -5 "$WORK/migration.log")"
+done
+echo "ok - replayed $(find "$MIGRATIONS" -name migration.sql | wc -l | tr -d ' ') real migrations"
+
+# Mirror production: reviewrouter owns the application objects but neither
+# owns public nor has CREATE there; runtime profiles are separate LOGIN roles.
+database > "$WORK/topology.log" 2>&1 <<'SQL' || fail "production-like owner topology failed"
+CREATE ROLE reviewrouter_api LOGIN;
+CREATE ROLE reviewrouter_web LOGIN;
+CREATE ROLE reviewrouter_worker LOGIN;
+CREATE ROLE reviewrouter_codex_effect_authority LOGIN;
+CREATE ROLE reviewrouter_comment_token_custody LOGIN;
+DO $$ BEGIN
+  IF to_regrole('reviewrouter_release_schema_owner') IS NULL THEN
+    CREATE ROLE reviewrouter_release_schema_owner NOLOGIN;
+  END IF;
+END $$;
+DO $handoff$
+DECLARE object record;
+BEGIN
+  FOR object IN
+    SELECT c.oid, c.relkind FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relowner = current_user::regrole
+      AND c.relkind IN ('r', 'p', 'v', 'm', 'S')
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_depend d
+        WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid
+          AND d.refclassid = 'pg_class'::regclass AND d.deptype IN ('a', 'i')
+      )
+  LOOP
+    EXECUTE format('ALTER %s %s OWNER TO reviewrouter',
+      CASE object.relkind WHEN 'v' THEN 'VIEW' WHEN 'm' THEN 'MATERIALIZED VIEW'
+        WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END, object.oid::regclass);
+  END LOOP;
+  FOR object IN
+    SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.proowner = current_user::regrole
+  LOOP
+    EXECUTE format('ALTER ROUTINE %s OWNER TO reviewrouter', object.oid::regprocedure);
+  END LOOP;
+  FOR object IN
+    SELECT t.oid FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace
+    WHERE n.nspname = 'public' AND t.typowner = current_user::regrole
+      AND t.typrelid = 0 AND t.typelem = 0
+  LOOP
+    EXECUTE format('ALTER TYPE %s OWNER TO reviewrouter', object.oid::regtype);
+  END LOOP;
+END
+$handoff$;
+ALTER SCHEMA public OWNER TO CURRENT_USER;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC, reviewrouter;
+SQL
+
+# The canonical ACL exactly as release.sh generates and applies it.
+(cd "$ROOT" && node --import tsx --input-type=module -e "import{runtimeGrantSql}from'./scripts/run-codex-rotating-release-migration.mjs';process.stdout.write(runtimeGrantSql({roles:[{role:'api',username:'reviewrouter_api'},{role:'web',username:'reviewrouter_web'},{role:'worker',username:'reviewrouter_worker'},{role:'comment-token-custody',username:'reviewrouter_comment_token_custody'},{role:'effect-authority',username:'reviewrouter_codex_effect_authority'}]}))") \
+  > "$WORK/canonical-runtime-acl.sql" || fail "canonical runtime ACL generation failed"
+canonical_acl
+worker_grant
+# This grant must never change the schema; the canonical ACL owns its USAGE.
+schema_before="$(schema_acl)"
+case "$schema_before" in *'|false') ;; *) fail "fixture owner kept schema CREATE ($schema_before)" ;; esac
+
+# A confined object-owner LOGIN cannot initialize the absent routine.
+if owner < "$GRANT_SQL" > "$WORK/confined-owner.log" 2>&1; then
+  fail "confined owner initialized the routine without the installation session"
+fi
+grep -Fq 'authorized superuser session required to initialize gitlab inventory routine' "$WORK/confined-owner.log" ||
+  fail "confined owner failed for another reason: $(cat "$WORK/confined-owner.log")"
+[ "$(scalar "SELECT to_regprocedure('$SIGNATURE') IS NULL")" = t ] || fail "refused initialization left a routine"
+echo "ok - confined owner cannot initialize the routine"
+
+apply_grant_ok "first grant application failed"
+acl_after_first="$(scalar "SELECT proacl::text || '|' || proowner::regrole::text FROM pg_proc WHERE oid = '$SIGNATURE'::regprocedure")"
+apply_grant_ok "repeated grant application failed"
+[ "$(scalar "SELECT proacl::text || '|' || proowner::regrole::text FROM pg_proc WHERE oid = '$SIGNATURE'::regprocedure")" = "$acl_after_first" ] ||
+  fail "repeated grant changed the routine ACL or owner"
+[ "$acl_after_first" = '{reviewrouter=X/reviewrouter,reviewrouter_web=X/reviewrouter}|reviewrouter' ] ||
+  fail "unexpected routine ACL $acl_after_first"
+[ "$(schema_acl)" = "$schema_before" ] || fail "grant changed the public schema owner or ACL"
+echo "ok - installs once, repeats idempotently, owner reviewrouter, EXECUTE only for web"
+
+[ "$(scalar "SELECT string_agg(r || '=' || has_function_privilege(r, '$SIGNATURE', 'EXECUTE')::text, ',' ORDER BY r)
+  FROM unnest(ARRAY['public','reviewrouter_api','reviewrouter_codex_effect_authority',
+    'reviewrouter_comment_token_custody','reviewrouter_web','reviewrouter_worker']) r")" = \
+  'public=false,reviewrouter_api=false,reviewrouter_codex_effect_authority=false,reviewrouter_comment_token_custody=false,reviewrouter_web=true,reviewrouter_worker=false' ] ||
+  fail "routine EXECUTE matrix is not web-only"
+echo "ok - EXECUTE matrix is web-only"
+
+# Fixture data. The web LOGIN writes GitLab installations itself, as the wizard does.
+database > "$WORK/seed.log" 2>&1 <<'SQL' || fail "seed failed"
+INSERT INTO public."Workspace" (id, slug, name, "updatedAt") VALUES
+  ('workspace-1', 'workspace-1', 'Workspace 1', now()),
+  ('workspace-2', 'workspace-2', 'Workspace 2', now());
+INSERT INTO public."GitHubInstallation"
+  (id, "workspaceId", "githubInstallationId", "accountLogin", "accountType", "repositorySelection", "updatedAt")
+  VALUES ('github-installation-1', 'workspace-1', 9001, 'team', 'Organization', 'selected', now());
+-- A GitHub row with the same project id and path the GitLab snapshot uses, and
+-- a malformed GitHub row bound to the GitLab installation. Neither may change.
+INSERT INTO public."RepositoryConnection"
+  (id, "workspaceId", provider, "sourceBaseUrl", "externalRepositoryId", "installationId",
+   "githubRepositoryId", owner, name, "fullName", "defaultBranch", visibility, "updatedAt")
+  VALUES ('github-repository-101', 'workspace-1', 'github', 'https://github.com', '101',
+    'github-installation-1', 101, 'team', 'repository-101', 'team/repository-101', 'main', 'private', now());
+SQL
+web > "$WORK/seed-web.log" 2>&1 <<'SQL' || fail "web could not write its GitLab installations: $(cat "$WORK/seed-web.log")"
+INSERT INTO public."GitLabInstallation" (id, "workspaceId", "sourceBaseUrl", "namespacePath", "sourceKind", status, "updatedAt") VALUES
+  ('gitlab-installation-1', 'workspace-1', 'https://gitlab.com', 'team', 'group', 'active', now()),
+  ('gitlab-installation-1b', 'workspace-1', 'https://gitlab.com', 'team/sub', 'group', 'active', now()),
+  ('gitlab-installation-2', 'workspace-2', 'https://gitlab.com', 'team', 'group', 'active', now());
+SQL
+database > "$WORK/seed-forged.log" 2>&1 <<'SQL' || fail "forged GitHub row seed failed"
+INSERT INTO public."RepositoryConnection"
+  (id, "workspaceId", provider, "sourceBaseUrl", "externalRepositoryId", "installationId",
+   "gitlabInstallationId", "githubRepositoryId", owner, name, "fullName", "defaultBranch", visibility, "updatedAt")
+  VALUES ('github-repository-777', 'workspace-1', 'github', 'https://github.com', '777',
+    'github-installation-1', 'gitlab-installation-1', 777, 'team', 'github-777', 'team/github-777', 'main', 'private', now());
+SQL
+github_before="$(github_rows)"
+
+for statement in \
+  "INSERT INTO public.\"RepositoryConnection\" (id, \"workspaceId\", provider, \"sourceBaseUrl\", \"externalRepositoryId\", \"gitlabInstallationId\", owner, name, \"fullName\", \"defaultBranch\", visibility, \"updatedAt\") VALUES ('direct', 'workspace-1', 'gitlab', 'https://gitlab.com', '999', 'gitlab-installation-1', 'team', 'direct', 'team/direct', 'main', 'private', now())" \
+  "UPDATE public.\"RepositoryConnection\" SET selected = false WHERE id = 'github-repository-101'" \
+  "DELETE FROM public.\"RepositoryConnection\" WHERE id = 'github-repository-101'"; do
+  if web -c "$statement" > "$WORK/direct-write.log" 2>&1; then fail "web wrote RepositoryConnection directly"; fi
+  grep -Eq 'ERROR:[[:space:]]+42501:' "$WORK/direct-write.log" || fail "direct web write failed for another reason"
+done
+echo "ok - web has no direct RepositoryConnection writes"
+
+expect_applied create 2 "$(apply_sql workspace-1 gitlab-installation-1 https://gitlab.com \
+  '["101","102"]' "[$(project 101 team/repository-101),$(project 102 team/repository-102)]")"
+[ "$(scalar "SELECT string_agg(concat_ws('|', \"externalRepositoryId\", \"workspaceId\", \"gitlabInstallationId\",
+    selected, \"setupStatus\", \"fullName\", owner, name, (id ~ '^c[0-9a-f]{24}\$'),
+    \"installationId\" IS NULL AND \"githubRepositoryId\" IS NULL AND \"scmRepositoryIdentityId\" IS NULL,
+    \"lifecycleResolutionMode\", \"inventoryGeneration\", \"lastSyncedAt\" IS NOT NULL), ',' ORDER BY \"externalRepositoryId\")
+  FROM public.\"RepositoryConnection\" WHERE provider = 'gitlab'")" = \
+  '101|workspace-1|gitlab-installation-1|t|configured|team/repository-101|team|repository-101|t|t|legacy_open|0|t,102|workspace-1|gitlab-installation-1|t|configured|team/repository-102|team|repository-102|t|t|legacy_open|0|t' ] ||
+  fail "created GitLab rows have unexpected columns"
+first_id="$(scalar "SELECT id FROM public.\"RepositoryConnection\" WHERE provider = 'gitlab' AND \"externalRepositoryId\" = '101'")"
+
+# Full replacement: 103 was selected but not provisioned, so it is not created
+# and is not deselected either; 102 is no longer selected.
+expect_applied replace 1 "$(apply_sql workspace-1 gitlab-installation-1 https://gitlab.com \
+  '["101","103"]' "[$(project 101 team/renamed-101 internal setup_pr_open trunk)]")"
+[ "$(scalar "SELECT string_agg(concat_ws('|', id = '$first_id' OR \"externalRepositoryId\" <> '101', \"externalRepositoryId\", selected,
+    \"fullName\", \"defaultBranch\", visibility, \"setupStatus\", \"gitlabInstallationId\"), ',' ORDER BY \"externalRepositoryId\")
+  FROM public.\"RepositoryConnection\" WHERE provider = 'gitlab'")" = \
+  't|101|t|team/renamed-101|trunk|internal|setup_pr_open|gitlab-installation-1,t|102|f|team/repository-102|main|private|configured|gitlab-installation-1' ] ||
+  fail "replacement snapshot did not update and deselect exactly"
+gitlab_after_replace="$(gitlab_rows)"
+
+expect_error foreign_workspace reviewrouter_web RRGL1 gitlab_repository_already_owned \
+  "$(apply_sql workspace-2 gitlab-installation-2 https://gitlab.com '["100","101"]' \
+    "[$(project 100 team/repository-100),$(project 101 team/repository-101)]")"
+expect_error other_installation reviewrouter_web RRGL2 gitlab_repository_installation_conflict \
+  "$(apply_sql workspace-1 gitlab-installation-1b https://gitlab.com '["101"]' "[$(project 101 team/renamed-101)]")"
+expect_error full_name_conflict reviewrouter_web RRGL3 gitlab_repository_full_name_conflict \
+  "$(apply_sql workspace-1 gitlab-installation-1 https://gitlab.com '["101","104"]' \
+    "[$(project 101 team/renamed-101),$(project 104 team/repository-102)]")"
+expect_error installation_of_other_workspace reviewrouter_web 42501 gitlab_inventory_installation_forbidden \
+  "$(apply_sql workspace-1 gitlab-installation-2 https://gitlab.com '["105"]' "[$(project 105 team/repository-105)]")"
+expect_error installation_other_source reviewrouter_web 42501 gitlab_inventory_installation_forbidden \
+  "$(apply_sql workspace-1 gitlab-installation-1 https://gitlab.example '["105"]' "[$(project 105 team/repository-105)]")"
+expect_error missing_installation reviewrouter_web 42501 gitlab_inventory_installation_forbidden \
+  "$(apply_sql workspace-1 gitlab-installation-missing https://gitlab.com '["105"]' "[$(project 105 team/repository-105)]")"
+invalid=0
+for case in \
+  "workspace-1|https://github.com|[\"105\"]|[$(project 105 team/repository-105)]" \
+  "workspace-1|https://gitlab.com|[\"105\"]|[$(project 105 team/repository-105 secret)]" \
+  "workspace-1|https://gitlab.com|[\"105\"]|[$(project 105 team/repository-105 private not_configured)]" \
+  "workspace-1|https://gitlab.com|[\"105\"]|[$(project 106 team/repository-106)]" \
+  "workspace-1|https://gitlab.com|[\"10x\"]|[]" \
+  "workspace-1|https://gitlab.com|[\"105\",\"105\"]|[]" \
+  "workspace-1|https://gitlab.com|[]|[]" \
+  "workspace-1|https://gitlab.com|[\"105\"]|{}" \
+  "workspace-1|https://gitlab.com|[\"105\"]|[{\"externalRepositoryId\":\"105\"}]" \
+  "workspace-1|https://gitlab.com|[\"105\"]|[$(project 105 team/repository-105 | sed 's/"archived":false/"archived":false,"installationId":"x"/')]" \
+  "workspace-1|https://gitlab.com|[\"105\"]|[$(project 105 ' ')]" \
+  "workspace-1 |https://gitlab.com|[\"105\"]|[]"; do
+  IFS='|' read -r workspace source selected projects <<< "$case"
+  invalid=$((invalid + 1))
+  expect_error "invalid_input_$invalid" reviewrouter_web 22023 gitlab_inventory_input_invalid \
+    "$(apply_sql "$workspace" gitlab-installation-1 "$source" "$selected" "$projects")"
+done
+[ "$(gitlab_rows)" = "$gitlab_after_replace" ] || fail "a refused snapshot changed GitLab rows"
+[ "$(scalar "SELECT count(*) FROM public.\"RepositoryConnection\" WHERE \"workspaceId\" = 'workspace-2'")" = 0 ] ||
+  fail "a refused foreign snapshot left rows behind"
+[ "$(github_rows)" = "$github_before" ] || fail "a GitLab snapshot changed a GitHub row"
+echo "ok - refused snapshots are atomic and GitHub rows never change"
+
+expect_error api_execute reviewrouter_api 42501 'permission denied for function rr_gitlab_inventory_apply' \
+  "$(apply_sql workspace-1 gitlab-installation-1 https://gitlab.com '["101"]' '[]')"
+expect_error worker_execute reviewrouter_worker 42501 'permission denied for function rr_gitlab_inventory_apply' \
+  "$(apply_sql workspace-1 gitlab-installation-1 https://gitlab.com '["101"]' '[]')"
+
+# Every release reapplies the canonical ACL, which drops the grant again; the
+# worker grant and this grant then restore exactly the same authority.
+canonical_acl
+[ "$(scalar "SELECT has_function_privilege('reviewrouter_web', '$SIGNATURE', 'EXECUTE')")" = f ] ||
+  fail "canonical ACL left web EXECUTE on an unlisted routine"
+expect_error after_canonical_acl reviewrouter_web 42501 'permission denied for function rr_gitlab_inventory_apply' \
+  "$(apply_sql workspace-1 gitlab-installation-1 https://gitlab.com '["101"]' '[]')"
+worker_grant
+apply_grant_ok "grant after reapplied canonical ACL failed"
+[ "$(scalar "SELECT proacl::text || '|' || proowner::regrole::text FROM pg_proc WHERE oid = '$SIGNATURE'::regprocedure")" = "$acl_after_first" ] ||
+  fail "grant after canonical ACL restored a different ACL"
+expect_applied after_release_cycle 1 "$(apply_sql workspace-1 gitlab-installation-1 https://gitlab.com \
+  '["101","102"]' "[$(project 102 team/repository-102)]")"
+echo "ok - canonical ACL, worker grant and this grant converge on every release"
+
+# Existing routines are verified only; drift is refused, never repaired.
+database > /dev/null <<'SQL'
+CREATE OR REPLACE FUNCTION public.rr_gitlab_inventory_apply(
+  p_workspace_id text, p_gitlab_installation_id text, p_source_base_url text,
+  p_snapshot_at timestamp without time zone, p_selected_project_ids jsonb, p_projects jsonb
+) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $tampered$ BEGIN RETURN 0; END $tampered$;
+SQL
+refuse_grant tampered_body 'gitlab inventory routine integrity failed'
+database -c "DROP FUNCTION $SIGNATURE" > /dev/null
+apply_grant_ok "grant did not reinstall after explicit fixture repair"
+database -c "ALTER FUNCTION $SIGNATURE OWNER TO CURRENT_USER" > /dev/null
+refuse_grant foreign_owner 'gitlab inventory routine integrity failed'
+[ "$(scalar "SELECT proowner = session_user::regrole FROM pg_proc WHERE oid = '$SIGNATURE'::regprocedure")" = t ] ||
+  fail "a foreign routine owner was repaired instead of refused"
+database -c "ALTER FUNCTION $SIGNATURE OWNER TO reviewrouter" > /dev/null
+database -c "GRANT reviewrouter_web TO reviewrouter_api" > /dev/null
+refuse_grant shared_web_membership 'gitlab inventory runtime role boundary incompatible'
+database -c "REVOKE reviewrouter_web FROM reviewrouter_api" > /dev/null
+apply_grant_ok "grant did not recover after explicit fixture repair"
+expect_applied after_recovery 1 "$(apply_sql workspace-1 gitlab-installation-1 https://gitlab.com \
+  '["101","102"]' "[$(project 101 team/renamed-101)]")"
+[ "$(github_rows)" = "$github_before" ] || fail "a GitLab snapshot changed a GitHub row"
+[ "$(schema_acl)" = "$schema_before" ] || fail "a grant application changed the public schema owner or ACL"
+echo "PASS - web GitLab inventory routine contract ($WORK)"

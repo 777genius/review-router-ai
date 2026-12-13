@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import {
   createPrismaClient,
   type PrismaClient,
@@ -45,6 +46,7 @@ describe.skipIf(!adminUrl)(
       for (const statement of schema) {
         await prisma.$executeRawUnsafe(statement);
       }
+      await prisma.$executeRawUnsafe(inventoryRoutine());
       inventory = new PrismaGitLabInstallationInventory(prisma);
     });
 
@@ -104,12 +106,13 @@ describe.skipIf(!adminUrl)(
       workspaceId = "workspace_1",
       ids: readonly string[] = ["101"],
       requestStartedAt = new Date("2026-10-31T10:00:00.000Z"),
+      namespacePath = "team",
     ) {
       return {
         workspaceId,
         installedByUserId: "user_1",
         sourceBaseUrl: "https://gitlab.com",
-        namespacePath: "team",
+        namespacePath,
         sourceKind: "group" as const,
         requestStartedAt,
         selectedProjects: ids.map(project),
@@ -267,6 +270,27 @@ describe.skipIf(!adminUrl)(
       ).toBe(true);
     });
 
+    it("refuses to move a project between installations of one workspace", async () => {
+      const first = await inventory.record(snapshot("workspace_1", ["101"]));
+      await expect(
+        inventory.record(
+          snapshot(
+            "workspace_1",
+            ["101"],
+            new Date("2026-10-31T10:00:01.000Z"),
+            "team/sub",
+          ),
+        ),
+      ).rejects.toThrow("gitlab_repository_installation_conflict");
+      expect(await prisma.gitLabInstallation.count()).toBe(1);
+      expect(
+        await prisma.repositoryConnection.findFirstOrThrow(),
+      ).toMatchObject({
+        gitlabInstallationId: first.installationId,
+        selected: true,
+      });
+    });
+
     it("does not overwrite a newer committed install with late older network work", async () => {
       await inventory.record(
         snapshot("workspace_1", ["102"], new Date("2026-10-31T10:00:02.000Z")),
@@ -297,6 +321,24 @@ describe.skipIf(!adminUrl)(
     });
   },
 );
+
+// The exact deployed routine body. Its owner, ACL and the real migrated schema
+// are covered by deploy/hetzner/db-grants/web-gitlab-inventory.test.sh.
+function inventoryRoutine(): string {
+  const grant = readFileSync(
+    new URL(
+      "../../../../../../../deploy/hetzner/db-grants/web-gitlab-inventory.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const routine =
+    /EXECUTE \$create_gitlab_inventory_apply\$\n([\s\S]+?)\n\$create_gitlab_inventory_apply\$;/u.exec(
+      grant,
+    )?.[1];
+  if (!routine) throw new Error("gitlab_inventory_routine_fixture_missing");
+  return routine;
+}
 
 // Minimal scalar/foreign-key and uniqueness fixture for the actual Prisma
 // adapter and PostgreSQL transaction/advisory-lock semantics. This is not a

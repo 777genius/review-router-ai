@@ -349,6 +349,31 @@ jobs:
           node --import tsx scripts/write-installation-acl-test-fragment.ts --closed-gate > "$gate_fragment"
           RR_INSTALLATION_GATE_SQL="$gate_fragment" RR_INSTALLATION_ACL_FRAGMENT_SQL="$acl_fragment" bash deploy/hetzner/db-grants/worker-repository-sync.test.sh \
             docker exec -i "$container_id" psql -h 127.0.0.1 -U postgres
+      - name: Verify web GitLab inventory routine least-privilege contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          container_id=""
+          cleanup() {
+            local status=$?
+            if [ -n "$container_id" ]; then docker rm -f "$container_id" >/dev/null 2>&1 || true; fi
+            exit "$status"
+          }
+          trap cleanup EXIT
+          container_id=$(docker run --rm -d --network none \
+            -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=postgres \
+            "$REVIEW_ROUTER_PG17_ADVERSARIAL_IMAGE")
+          ready=false
+          for ((attempt=0; attempt<60; attempt++)); do
+            if docker exec "$container_id" pg_isready -h 127.0.0.1 -U postgres -d postgres >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          [ "$ready" = true ] || { docker logs "$container_id"; exit 1; }
+          bash deploy/hetzner/db-grants/web-gitlab-inventory.test.sh \
+            docker exec -i "$container_id" psql -h 127.0.0.1 -U postgres
       - name: Run digest-pinned activation adversarial proof
         if: ${{ github.event_name != 'pull_request' }}
         env:

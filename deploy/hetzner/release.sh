@@ -5,7 +5,7 @@
 #
 #   deploy/hetzner/release.sh build   <sha>   # archive, upload, docker build on the host
 #   deploy/hetzner/release.sh backup          # full pgBackRest backup
-#   deploy/hetzner/release.sh migrate <sha>   # prisma migrate deploy, canonical ACL, worker grant
+#   deploy/hetzner/release.sh migrate <sha>   # prisma migrate deploy, canonical ACL, worker + web grants
 #   deploy/hetzner/release.sh swap    <sha>   # prepare + plan; apply only with --apply
 #   deploy/hetzner/release.sh verify  <sha>   # fleet, privileges, readiness
 #   deploy/hetzner/release.sh all     <sha> [--apply]
@@ -89,6 +89,7 @@ REMOTE
 cmd_migrate() {
   local sha="$1"
   copy_to_host /home/iliya/worker-repository-sync.sql "$ROOT/deploy/hetzner/db-grants/worker-repository-sync.sql"
+  copy_to_host /home/iliya/web-gitlab-inventory.sql "$ROOT/deploy/hetzner/db-grants/web-gitlab-inventory.sql"
   remote "SRC=$sha" <<'REMOTE'
 set -euo pipefail
 B=/srv/platform/projects/review-router/builds/rr-build-${SRC:0:12}
@@ -111,6 +112,10 @@ echo "== worker repository sync grant (the ACL above revokes it)"
 psql_rr -f - < /home/iliya/worker-repository-sync.sql > "$C/worker-grant.log" 2>&1
 psql_rr -c "SELECT 'worker can update fullName', has_column_privilege('reviewrouter_worker','public.\"RepositoryConnection\"','fullName','UPDATE')"
 rm -f /home/iliya/worker-repository-sync.sql
+echo "== web GitLab inventory routine grant (the ACL above revokes it)"
+psql_rr -f - < /home/iliya/web-gitlab-inventory.sql > "$C/web-gitlab-inventory-grant.log" 2>&1 || { tail -20 "$C/web-gitlab-inventory-grant.log"; exit 1; }
+psql_rr -c "SELECT 'web can apply gitlab inventory', has_function_privilege('reviewrouter_web','public.rr_gitlab_inventory_apply(text,text,text,timestamp without time zone,jsonb,jsonb)','EXECUTE')"
+rm -f /home/iliya/web-gitlab-inventory.sql
 REMOTE
 }
 

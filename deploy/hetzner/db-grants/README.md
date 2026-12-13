@@ -80,3 +80,64 @@ release. The existing release script must still apply this guarded grant
 _after_ the canonical ACL, then qualify with the worker privilege checker.
 The broader trust-root/canonical-ACL decision is still tracked in issue #761.
 Do not treat merge or a passing disposable PG17 test as a production rollout.
+
+## Web GitLab inventory routine
+
+`web-gitlab-inventory.sql` installs `public.rr_gitlab_inventory_apply(...)` and
+gives `reviewrouter_web` EXECUTE on it and nothing else. The GitLab install
+wizard runs in the web process and records the selected projects in
+`RepositoryConnection`; the canonical runtime ACL makes that table read-only for
+web, so on production the wizard failed with `permission denied for table
+RepositoryConnection`. Web gets no table or column write privilege for this.
+
+The routine is owned by `reviewrouter`, `SECURITY DEFINER` with a fixed
+`search_path`, and applies one GitLab inventory snapshot for one GitLab
+installation of one workspace, in the caller's transaction:
+
+- validates the whole input first and fails with SQLSTATE `22023` on anything
+  outside the contract (unknown keys, ids that are not GitLab project ids,
+  duplicates, the GitHub source URL, projects outside the selection);
+- requires the GitLab installation to belong to the same workspace and source,
+  else `42501`;
+- deselects this installation's GitLab rows that are not in the selection;
+- upserts each provisioned project by `(provider, externalRepositoryId,
+sourceBaseUrl)`: a row of another workspace fails with `RRGL1`
+  (`gitlab_repository_already_owned`), a row of another installation with
+  `RRGL2`, and a different project with the same `fullName` in the workspace
+  with `RRGL3`;
+- writes only owner, name, fullName, defaultBranch, visibility, archived,
+  selected, setupStatus, lastSyncedAt and updatedAt on update, never deletes and
+  never touches GitHub rows, `githubRepositoryId`, `installationId`,
+  `gitlabInstallationId` of an existing row, `scmRepositoryIdentityId`,
+  `workspaceId`, inventory generation or lifecycle columns.
+
+The file has the same shape as the worker grant: it holds the activation
+advisory lock, first commits the EXECUTE revoke, then checks prerequisites
+(`reviewrouter` holds the table privileges it uses, no runtime LOGIN is a member
+of `reviewrouter`, no other runtime role is a member of `reviewrouter_web`),
+verifies the exact routine (owner, security definer, language, search path and
+the sha256 of its body) and only then grants EXECUTE to web. The first
+installation needs the approved superuser session for the same reason as the
+worker guard: `reviewrouter` has no CREATE on `public`. An existing routine is
+only verified; a changed body or owner is refused, never replaced, and leaves
+web without EXECUTE until an operator repairs it. A new routine body is a
+reviewed change of this file and its pinned hash, and the old function has to
+be dropped explicitly by the operator before the next run installs it.
+
+The canonical ACL does not know this routine and revokes its EXECUTE on every
+release, so run the file after the canonical ACL and the worker grant of each
+release (`deploy/hetzner/release.sh migrate` does this):
+
+```bash
+sudo -u reviewrouter_pg psql -h /var/lib/review-router-postgres/socket -p 5434 \
+  -d review_router_dimy -X -f deploy/hetzner/db-grants/web-gitlab-inventory.sql
+```
+
+`web-gitlab-inventory.test.sh` is the disposable PG17 contract: it replays the
+real migrations, applies the real canonical ACL, the worker grant and this
+grant, and drives the routine through the actual LOGIN roles (web cannot write
+the table directly; api and worker cannot execute; refused snapshots are
+atomic; GitHub rows never change; the canonical ACL removes EXECUTE and this
+grant restores it; a changed body, a foreign owner or a shared web membership is
+refused). Like the worker grant this does not reconcile the canonical ACL
+(issue #761), and a passing test is not a production rollout.
