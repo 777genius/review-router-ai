@@ -1,8 +1,8 @@
 import type { GitLabConnectionDependencies } from "../ports/gitlab-connection-store-port";
-import type {
-  GitLabConnectionClaim,
-  GitLabConnectionConfiguration,
-  GitLabDiscoveryGrant,
+import {
+  validateGitLabDiscoveryGrant,
+  type GitLabConnectionClaim,
+  type GitLabConnectionConfiguration,
 } from "../../domain/gitlab-connection";
 import {
   hasLiveScmConsentAuthority,
@@ -67,7 +67,7 @@ export async function completeGitLabConnection(
       code: result.code,
       claim,
     });
-    assertGrant(grant, configuration);
+    validateGitLabDiscoveryGrant(grant, configuration, new Date());
     await recheckActor(actor, dependencies);
     await dependencies.store.complete(claim, grant);
     await recheckActor(actor, dependencies);
@@ -149,27 +149,5 @@ function assertClaim(
     claim.configuration.callbackUrl !== configuration.callbackUrl
   ) {
     throw new Error("gitlab_connection_intent_unavailable");
-  }
-}
-
-function assertGrant(
-  grant: GitLabDiscoveryGrant,
-  configuration: GitLabConnectionConfiguration,
-): void {
-  if (
-    grant.sourceBaseUrl !== configuration.sourceBaseUrl ||
-    grant.scope !== "read_api" ||
-    !/^[1-9][0-9]{0,19}$/u.test(grant.externalUserId) ||
-    !grant.login ||
-    grant.login.length > 255 ||
-    /[\u0000-\u001f\u007f]/u.test(grant.login) ||
-    !grant.accessToken ||
-    grant.accessToken.length > 16_384 ||
-    !grant.refreshToken ||
-    grant.refreshToken.length > 16_384 ||
-    !Number.isFinite(grant.accessTokenExpiresAt.getTime()) ||
-    grant.accessTokenExpiresAt.getTime() <= Date.now()
-  ) {
-    throw new Error("gitlab_connection_provider_invalid");
   }
 }

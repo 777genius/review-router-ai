@@ -39,6 +39,29 @@ export type GitLabConnectionClaim = GitLabDiscoveryConsentClaim & {
 
 export type GitLabConnectionStatus = {
   readonly revision: number | null;
-  readonly state: "missing" | "connected" | "reconnect-required" | "conflict";
+  readonly state: "missing" | "connected" | "reconnect-required" | "conflict" | "busy";
   readonly login: string | null;
 };
+
+export function validateGitLabDiscoveryGrant(
+  grant: GitLabDiscoveryGrant,
+  configuration: GitLabConnectionConfiguration,
+  now: Date,
+): void {
+  if (
+    grant.sourceBaseUrl !== configuration.sourceBaseUrl ||
+    grant.scope !== "read_api" ||
+    !/^[1-9][0-9]{0,19}$/u.test(grant.externalUserId) ||
+    !grant.login ||
+    grant.login.length > 255 ||
+    /[\u0000-\u001f\u007f]/u.test(grant.login) ||
+    !grant.accessToken ||
+    grant.accessToken.length > 16_384 ||
+    !grant.refreshToken ||
+    grant.refreshToken.length > 16_384 ||
+    !Number.isFinite(grant.accessTokenExpiresAt.getTime()) ||
+    grant.accessTokenExpiresAt.getTime() <= now.getTime()
+  ) {
+    throw new Error("gitlab_connection_provider_invalid");
+  }
+}
