@@ -268,19 +268,11 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
     });
     // A repeated install must not stack up setup branches and merge requests.
     const open = await this.findOpenSetupMergeRequest(input);
-    if (open) {
-      if (
-        await this.carriesActions(input.projectId, open.sourceBranch, actions)
-      ) {
-        return { iid: open.iid, webUrl: open.webUrl };
-      }
-      // Our own merge request no longer matches what would be installed now
-      // (the control project or the target file changed): replace it.
-      await this.requestJson({
-        method: "PUT",
-        path: `/projects/${encodeURIComponent(input.projectId)}/merge_requests/${open.iid}`,
-        body: { state_event: "close" },
-      });
+    if (
+      open &&
+      (await this.carriesActions(input.projectId, open.sourceBranch, actions))
+    ) {
+      return { iid: open.iid, webUrl: open.webUrl };
     }
     await this.createBranch({
       projectId: input.projectId,
@@ -307,6 +299,16 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
         remove_source_branch: true,
       },
     });
+    if (open) {
+      // Our own merge request no longer matches what is installed now (the
+      // control project or the target file changed). It is closed only once its
+      // replacement exists, so a failure above never leaves the project without one.
+      await this.requestJson({
+        method: "PUT",
+        path: `/projects/${encodeURIComponent(input.projectId)}/merge_requests/${open.iid}`,
+        body: { state_event: "close" },
+      });
+    }
     return {
       iid: String(mergeRequest.iid),
       webUrl: mergeRequest.web_url,

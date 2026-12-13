@@ -1,9 +1,23 @@
-import { isMap, isSeq, parseDocument, YAMLMap, YAMLSeq } from "yaml";
+import {
+  isMap,
+  isScalar,
+  isSeq,
+  parseAllDocuments,
+  parseDocument,
+  type Document,
+  type YAMLMap,
+} from "yaml";
 
 export type GitLabCiIncludeMerge = {
   readonly content: string;
   readonly changed: boolean;
 };
+
+// GitLab reads the file with a YAML 1.1 loader (Psych): octal `0777`, merge keys
+// and repeated keys behave that way, so the file is parsed and written back with
+// the same rules and without re-wrapping the project's own lines.
+const parseOptions = { version: "1.1", uniqueKeys: false } as const;
+const printOptions = { lineWidth: 0, flowCollectionPadding: false } as const;
 
 /**
  * Adds the ReviewRouter include to a project's own `.gitlab-ci.yml` without
@@ -17,48 +31,93 @@ export function mergeReviewRouterInclude(
 ): GitLabCiIncludeMerge {
   const ours = readIncludeItem(includeContent);
   const text = stripBom(existingContent);
-  const document = parseDocument(text, { uniqueKeys: true });
-  if (document.errors.length > 0) {
-    throw new Error(
-      `gitlab_ci_unparseable: ${document.errors[0]?.message ?? "invalid YAML"}`,
-    );
-  }
+  const documents = parseAllDocuments(text, parseOptions);
+  const document = documents[documents.length - 1];
+  const error = documents.flatMap((entry) => entry.errors)[0];
+  if (error) throw unparseable(error.message);
+  if (!document) return appendBlock(text, includeContent);
 
   const root = document.contents;
   if (root !== null && !isMap(root)) {
-    throw new Error("gitlab_ci_unparseable: the file is not a YAML mapping");
+    throw unparseable("the file is not a YAML mapping");
+  }
+  if (!root) return appendBlock(text, includeContent);
+  if (root.items.filter((pair) => keyIs(pair.key, "include")).length > 1) {
+    throw unparseable("the file has more than one top-level include key");
   }
 
-  const current = root?.get("include", true);
-  if (current === undefined || current === null) {
+  const current = root.get("include", true);
+  const isEmptyInclude =
+    current === undefined ||
+    current === null ||
+    (isScalar(current) && current.value === null);
+  if (isEmptyInclude && !root.has("include")) {
     // No include yet: append our block as text so the file's own formatting and
     // comments stay byte-for-byte.
-    const base = text.endsWith("\n") || text === "" ? text : `${text}\n`;
-    return {
-      content: `${base}${base === "" ? "" : "\n"}# ReviewRouter\n${includeContent}`,
-      changed: true,
-    };
+    return appendBlock(text, includeContent);
+  }
+  if (documents.length > 1) {
+    throw unparseable("the file has several YAML documents and an include");
   }
 
-  const items = isSeq(current) ? current.items : [current];
-  const alreadyIncluded = items.some((item) => {
-    const plain = (item as { toJSON?: () => unknown }).toJSON?.() ?? item;
-    return (
-      typeof plain === "object" &&
-      plain !== null &&
-      (plain as Record<string, unknown>).project === ours.project &&
-      (plain as Record<string, unknown>).file === ours.file
+  const items = isEmptyInclude
+    ? []
+    : isSeq(current)
+      ? current.items
+      : [current];
+  if (items.some((item) => isOurs(item, ours))) {
+    return { content: text, changed: false };
+  }
+
+  if (isSeq(current)) {
+    current.add(document.createNode(ours.raw));
+  } else {
+    (root as YAMLMap).set(
+      "include",
+      document.createNode(isEmptyInclude ? [ours.raw] : [current, ours.raw]),
     );
-  });
-  if (alreadyIncluded) return { content: text, changed: false };
-
-  const list =
-    current instanceof YAMLSeq ? current : document.createNode([current]);
-  if (!(current instanceof YAMLSeq)) {
-    (root as YAMLMap).set("include", list);
   }
-  (list as YAMLSeq).add(document.createNode(ours.raw));
-  return { content: document.toString(), changed: true };
+  return { content: printDocument(document), changed: true };
+}
+
+function printDocument(document: Document.Parsed): string {
+  return document.toString(printOptions);
+}
+
+function appendBlock(
+  text: string,
+  includeContent: string,
+): GitLabCiIncludeMerge {
+  const base = text.endsWith("\n") || text === "" ? text : `${text}\n`;
+  return {
+    content: `${base}${base === "" ? "" : "\n"}# ReviewRouter\n${includeContent}`,
+    changed: true,
+  };
+}
+
+function keyIs(key: unknown, name: string): boolean {
+  return (isScalar(key) ? key.value : key) === name;
+}
+
+function isOurs(
+  item: unknown,
+  ours: { readonly project: string; readonly file: string },
+): boolean {
+  const plain = (item as { toJSON?: () => unknown } | null)?.toJSON?.() ?? item;
+  if (typeof plain !== "object" || plain === null) return false;
+  const record = plain as Record<string, unknown>;
+  const files = Array.isArray(record.file) ? record.file : [record.file];
+  const normalize = (value: unknown) =>
+    typeof value === "string" ? value.replace(/^\/+/, "") : value;
+  return (
+    typeof record.project === "string" &&
+    record.project.toLowerCase() === ours.project.toLowerCase() &&
+    files.some((file) => normalize(file) === normalize(ours.file))
+  );
+}
+
+function unparseable(message: string): Error {
+  return new Error(`gitlab_ci_unparseable: ${message.split("\n")[0]}`);
 }
 
 function readIncludeItem(includeContent: string): {

@@ -34,11 +34,45 @@ describe("mergeReviewRouterInclude", () => {
         INCLUDE,
       ).changed,
     ).toBe(false);
-    expect(() => mergeReviewRouterInclude("a: 1\na: 2\n", INCLUDE)).toThrow(
-      /gitlab_ci_unparseable/,
-    );
+    expect(() =>
+      mergeReviewRouterInclude(
+        "include: a.yml\ninclude:\n  - local: b.yml\n",
+        INCLUDE,
+      ),
+    ).toThrow(/gitlab_ci_unparseable/);
     expect(() =>
       mergeReviewRouterInclude("- just\n- a list\n", INCLUDE),
     ).toThrow(/gitlab_ci_unparseable/);
+  });
+
+  it("leaves the project's own lines alone when it extends an include list", () => {
+    const own =
+      "include:\n  - local: a.yml\njob:\n  variables:\n    MODE: 0777\n  script: [x, y]\n  rules: [{ if: $CI }]\n  after_script:\n    - echo a very long line that must not be wrapped by the printer at eighty columns, ever\n";
+    const { content } = mergeReviewRouterInclude(own, INCLUDE);
+    expect(content).toContain("MODE: 0777");
+    expect(content).toContain("script: [x, y]");
+    expect(content).toContain(
+      "echo a very long line that must not be wrapped by the printer at eighty columns, ever",
+    );
+  });
+
+  it("fills an empty include key and tolerates repeated job keys and several documents", () => {
+    const empty = mergeReviewRouterInclude(
+      "include:\njob:\n  script: [x]\n",
+      INCLUDE,
+    );
+    expect(empty.changed).toBe(true);
+    expect(empty.content).toContain("reviewrouter/control");
+    expect(empty.content).not.toMatch(/-\s*\n/);
+    // Psych keeps the last repeated key and reads every document.
+    expect(mergeReviewRouterInclude("a: 1\na: 2\n", INCLUDE).changed).toBe(
+      true,
+    );
+    expect(
+      mergeReviewRouterInclude(
+        "spec:\n  inputs: {}\n---\njob:\n  script: [x]\n",
+        INCLUDE,
+      ).changed,
+    ).toBe(true);
   });
 });

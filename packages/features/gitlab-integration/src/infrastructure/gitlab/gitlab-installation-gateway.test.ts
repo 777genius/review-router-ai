@@ -475,14 +475,26 @@ describe("GitLabInstallationGateway", () => {
     );
     expect(listUrl.searchParams.get("author_id")).toBe("7");
 
-    // Someone changed the branch behind the merge request: it is not ours anymore.
+    // The branch no longer matches what would be installed: replaced, and the
+    // old merge request is closed only after the new one exists.
     const stale = await run("job:\n  script: [changed]\n");
     expect(stale.result.iid).toBe("11");
+    const methods = stale.requests
+      .filter((r) => r.init?.method && r.init.method !== "GET")
+      .map(
+        (r) =>
+          `${r.init!.method} ${new URL(r.url).pathname.split("/").slice(-2).join("/")}`,
+      );
+    // The old merge request is closed last, with exactly one close call.
+    expect(methods[methods.length - 1]).toBe("PUT merge_requests/3");
+    expect(methods.filter((m) => m.startsWith("PUT"))).toHaveLength(1);
     expect(
-      stale.requests.some(
-        (r) => r.init?.method === "PUT" && r.url.endsWith("/merge_requests/3"),
+      JSON.parse(
+        String(
+          stale.requests.find((r) => r.init?.method === "PUT")?.init?.body,
+        ),
       ),
-    ).toBe(true);
+    ).toEqual({ state_event: "close" });
   });
 });
 

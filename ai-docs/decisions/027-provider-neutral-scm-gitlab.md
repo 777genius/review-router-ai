@@ -206,7 +206,9 @@ A run against real gitlab.com projects changed the install rules above:
 - A project that already runs another `ci_config_path` is skipped with a visible
   reason; a setup merge request into the root file would never be used.
 - The pipeline GitLab would build (control file plus the project's own file) is
-  linted before any merge request, branch or variable is created. A refusal
-  leaves the project and the review token untouched.
+  linted before any merge request or branch is created, and a refusal writes no
+  variable. A project that already runs the control file only has its variables
+  refreshed. A group variable written for one project is visible to every
+  project below that group.
 - The control file declares no `stages:` list, because a list there replaces the
   default stages of every including project.

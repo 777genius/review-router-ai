@@ -576,6 +576,27 @@ describe("provisionGitLabReviewRouterProjects", () => {
     expect(installed.result.sharedVariablesConfigured).toBeGreaterThan(0);
   });
 
+  it("lets a failed group-variable write surface so the caller can fall back to project variables", async () => {
+    const installation = new InMemoryInstallation();
+    installation.upsertCiVariable = async () => {
+      throw new Error("gitlab_api_error_403");
+    };
+
+    await expect(
+      provisionGitLabReviewRouterProjects(
+        {
+          projectIds: ["123", "124"],
+          controlProjectPath: "reviewrouter/control",
+          reviewRouterApiBaseUrl: "https://reviewrouter.example.com",
+          idTokenAudience: "reviewrouter",
+          variableTarget: { kind: "group", id: "12" },
+          reviewToken: "review-token",
+        },
+        { installation, clock },
+      ),
+    ).rejects.toThrow("gitlab_api_error_403");
+  });
+
   it("only refreshes variables for a project that already runs the control file and cannot be edited", async () => {
     const installation = new InMemoryInstallation();
     installation.project = {

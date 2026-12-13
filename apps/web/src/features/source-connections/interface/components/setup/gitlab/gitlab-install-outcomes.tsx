@@ -42,7 +42,7 @@ function notInstalled(
         reason: `${
           notInstalledReasons[outcome.result.reason ?? ""] ??
           "ReviewRouter was not installed in this project."
-        }${detail ? ` GitLab says: ${detail}` : ""}`,
+        }${detail ? ` Details: ${detail}` : ""}`,
       },
     ];
   });
