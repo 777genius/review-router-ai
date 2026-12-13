@@ -13,7 +13,7 @@ describe("review resolution lock migration catalog", () => {
         row.migrationName !== "000173_review_scheduling_pause" &&
         row.migrationName !== "000174_central_owner_adoption",
     );
-    expect(checkout).toHaveLength(182);
+    expect(checkout).toHaveLength(183);
     expect(() => partitionRenderSchemaHandoffCheckout(checkout)).not.toThrow();
     // Preserve the installation-authority predecessor proof within the joined checkout.
     const webhookCatalog = checkout.filter(
@@ -22,6 +22,7 @@ describe("review resolution lock migration catalog", () => {
           "000169_central_identity_sessions",
           "000170_github_connection_consent",
           "000172_central_identity_lifecycle_inbox",
+          "000172_pr_monitor_revision_index",
         ].includes(row.migrationName),
     );
     expect(webhookCatalog).toHaveLength(179);

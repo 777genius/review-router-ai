@@ -5,8 +5,7 @@ import {
   loadDashboardPersonalAccounts,
   productionGatewayModelAccounts,
 } from "../../features/account-gateway/server";
-import { ReviewStatisticsSection } from "../../features/review-statistics/server";
-import { ReviewHistorySection } from "../../features/review-history/server";
+import { DashboardActivitySection } from "./dashboard-activity-section";
 import { ReviewSkillsSection } from "../../features/review-skills/server";
 import { listDashboardContextConnections } from "../../features/context-tools/server";
 import {
@@ -257,17 +256,14 @@ export async function DashboardSectionContent({
       );
     }
   }
-  if (selectedSection === "reviews") {
+  if (
+    selectedSection === "reviews" ||
+    selectedSection === "statistics" ||
+    selectedSection === "pull-requests"
+  ) {
     return (
-      <ReviewHistorySection
-        workspaceId={selectedWorkspace.workspace.id}
-        params={params}
-      />
-    );
-  }
-  if (selectedSection === "statistics") {
-    return (
-      <ReviewStatisticsSection
+      <DashboardActivitySection
+        section={selectedSection}
         workspaceId={selectedWorkspace.workspace.id}
         params={params}
       />

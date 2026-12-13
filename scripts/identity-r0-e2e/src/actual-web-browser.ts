@@ -228,9 +228,9 @@ export async function exerciseActualWeb(input: ActualWebExerciseInput) {
     await sessionStillLive(input.database, original);
     await input.restart();
     assert.equal(await token(context), cookie);
-    await page.goto(origin + "/connections");
+    await page.goto(origin + "/account/repositories");
     await page
-      .getByText("Sign in to manage your source connections.", { exact: true })
+      .getByText("Sign in to manage your account.", { exact: true })
       .waitFor();
     await page.screenshot({
       path: join(input.screens, "restart-denied.png"),
@@ -280,7 +280,7 @@ async function assertRealConsumers(
   screens: string,
 ): Promise<void> {
   await page
-    .getByRole("heading", { name: "Source connections", exact: true })
+    .getByRole("heading", { name: "Repositories", exact: true })
     .waitFor();
   await page
     .getByRole("button", {

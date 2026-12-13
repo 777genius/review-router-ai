@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { writeSync } from "node:fs";
 import { access, mkdir, open } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
@@ -23,6 +24,7 @@ export async function startNextApp(input: {
   readonly secrets: FixtureSecrets;
   readonly browserExecutable: string | null;
   readonly lowMemoryWebpack?: boolean;
+  readonly isolateNextOutput?: boolean;
   readonly skillCatalog?: {
     readonly environment: Readonly<Record<string, string>>;
   };
@@ -59,6 +61,8 @@ export async function startNextApp(input: {
     tmpDir: join(input.workDir, "app-tmp"),
   });
   if (input.lowMemoryWebpack) {
+    if (input.isolateNextOutput)
+      environment.REVIEW_ROUTER_E2E_ISOLATE_NEXT_OUTPUT = "1";
     const preload = pathToFileURL(
       join(
         input.repoRoot,
@@ -133,12 +137,29 @@ export async function startNextApp(input: {
   child.stdout?.pipe(logStream);
   child.stderr?.pipe(logStream);
   let stopped = false;
-  child.once("exit", () => {
+  let stopRequested = false;
+  child.once("exit", (code, signal) => {
     stopped = true;
+    try {
+      writeSync(
+        2,
+        JSON.stringify({
+          event: "accounts_reference_e2e_next_exit",
+          at: new Date().toISOString(),
+          port,
+          code,
+          signal,
+          stopRequested,
+        }) + "\n",
+      );
+    } catch {
+      // Best-effort diagnostics must never prevent fixture cleanup.
+    }
   });
   try {
     await waitForHealth(appUrl);
   } catch (error) {
+    stopRequested = true;
     await stopChild(child);
     await log.close();
     throw error;
@@ -147,7 +168,10 @@ export async function startNextApp(input: {
     url: appUrl,
     port,
     async stop() {
-      if (!stopped) await stopChild(child);
+      if (!stopped) {
+        stopRequested = true;
+        await stopChild(child);
+      }
       await log.close();
     },
   };

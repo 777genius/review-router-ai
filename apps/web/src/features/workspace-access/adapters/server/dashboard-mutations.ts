@@ -1,5 +1,9 @@
 import { App } from "@octokit/app";
-import { githubAppTestTransport } from "./github-app-test-transport";
+import {
+  createGitHubAppInstallationOctokit,
+  parsePositiveSafeGitHubId,
+} from "./github-app-installation-octokit";
+export { createGitHubAppInstallationOctokit } from "./github-app-installation-octokit";
 import {
   assertWorkspaceMutationAllowed,
   PrismaWorkspaceAccessRepository,
@@ -475,19 +479,6 @@ export async function assertDashboardWorkspaceAdminMutationAllowed(
   return assertDashboardWorkspaceAdminAllowed(workspaceId);
 }
 
-export async function createGitHubAppInstallationOctokit(
-  githubInstallationId: string,
-) {
-  const appId = requiredEnv("GITHUB_APP_ID");
-  const app = new App({
-    appId,
-    privateKey: requireGitHubAppPrivateKey(),
-    ...githubAppTestTransport(),
-  });
-
-  return app.getInstallationOctokit(Number(githubInstallationId));
-}
-
 type GitHubAppInstallationAuthentication = Readonly<{
   token?: unknown;
   permissions?: Readonly<Record<string, unknown>>;
@@ -575,11 +566,4 @@ function requiredEnv(name: string): string {
     throw new Error(`missing_env:${name}`);
   }
   return value;
-}
-
-function parsePositiveSafeGitHubId(value: string, error: string): number {
-  if (!/^[1-9][0-9]*$/u.test(value)) throw new Error(error);
-  const parsed = Number(value);
-  if (!Number.isSafeInteger(parsed)) throw new Error(error);
-  return parsed;
 }

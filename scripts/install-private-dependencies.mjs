@@ -41,6 +41,15 @@ const reviewedMinimumReleaseAgeExclusions = new Set([
   "stack-toolchain@0.3.1",
 ]);
 
+// Unpublished packages are consumed as one source-provenance-bound cohort.
+// Only these literal repository paths are admitted; arbitrary file redirects
+// stay forbidden while the dependency fetch carries a deploy-key command.
+const reviewedVendorOverrides = new Map([
+  ["@pr-monitor/core", "file:vendor/pr-monitor/pr-monitor-core-0.1.0.tgz"],
+  ["@pr-monitor/github", "file:vendor/pr-monitor/pr-monitor-github-0.1.0.tgz"],
+  ["@pr-monitor/react", "file:vendor/pr-monitor/pr-monitor-react-0.1.0.tgz"],
+]);
+
 const reviewedBuildDecisions = new Map([
   ["@prisma/engines@7.9.0", true],
   ["bun@1.4.3", false],
@@ -92,8 +101,8 @@ function validateDeployKeyInstallConfiguration() {
       else if (section === "minimumReleaseAgeExclude") {
         // Only explicitly reviewed registry artifacts may bypass the age gate.
       } else if (section === "overrides") {
-        // pnpm 11 moved overrides out of package.json. Only exact data-only
-        // registry version pins are accepted while the deploy key is present.
+        // pnpm 11 moved overrides out of package.json. Registry version pins
+        // and the exact reviewed vendor cohort remain data-only.
       } else if (section === "allowBuilds") sawAllowBuilds = true;
       else throw new Error("pnpm-workspace executable configuration denied");
       continue;
@@ -114,7 +123,11 @@ function validateDeployKeyInstallConfiguration() {
       continue;
     }
     if (section === "overrides") {
+      const vendor = /^ {2}"([^"]+)": "([^"]+)"\s*$/u.exec(line);
+      const reviewedVendor =
+        vendor !== null && reviewedVendorOverrides.get(vendor[1]) === vendor[2];
       if (
+        !reviewedVendor &&
         !/^ {2}"[A-Za-z0-9@._/ >=<*-]+": "[0-9]+\.[0-9]+\.[0-9]+"\s*$/u.test(
           line,
         )

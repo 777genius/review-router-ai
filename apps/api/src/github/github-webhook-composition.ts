@@ -23,6 +23,8 @@ import {
   isConflictReviewFallbackEnabled,
 } from "@reviewrouter/platform-config";
 import { SystemClock } from "@reviewrouter/shared";
+import { createPrMonitorVerifiedEvents } from "../features/pr-monitor/adapters/verified-events.js";
+import { recordPrMonitorFencedEvent } from "../features/pr-monitor/adapters/record-fenced-event.js";
 import { assertReviewIntentRolloutConfiguration } from "../review-v2-intent-rollout-configuration.js";
 import { handleFencedPullRequestComposite } from "./fenced-pull-request-composite.js";
 import { handleFencedPushWebhook } from "./fenced-push-webhook.js";
@@ -115,6 +117,11 @@ export function createDefaultGitHubWebhookDependencies(input: {
   }
   const processor: GitHubWebhookProcessor = {
     verify,
+    processAdditional(event, verification) {
+      return createPrMonitorVerifiedEvents((record) =>
+        recordPrMonitorFencedEvent(input.prisma, verification, record),
+      ).handleVerifiedEvent(event);
+    },
     async process(envelope, verification) {
       const ownerHash = randomBytes(32).toString("hex");
       const acquisition =

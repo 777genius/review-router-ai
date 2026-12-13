@@ -1307,10 +1307,11 @@ describe("disposable dual-version rehearsal", () => {
         name !== "000170_installation_runtime_authority" &&
         name !== "000171_repository_webhook_mutation_authority" &&
         name !== "000172_central_identity_lifecycle_inbox" &&
+        name !== "000172_pr_monitor_revision_index" &&
         name !== "000173_review_scheduling_pause" &&
         name !== "000174_central_owner_adoption",
     );
-    expect(migrationNames).toHaveLength(184);
+    expect(migrationNames).toHaveLength(185);
     const legacyMigrationNames = currentMigrationNames.filter(
       (name) =>
         name !== "000155_usage_member_report_index" &&
@@ -1699,6 +1700,7 @@ describe("disposable dual-version rehearsal", () => {
       "000170_installation_runtime_authority",
       "000171_repository_webhook_mutation_authority",
       "000172_central_identity_lifecycle_inbox",
+      "000172_pr_monitor_revision_index",
       "000173_review_scheduling_pause",
       "000174_central_owner_adoption",
       "000150_skills_catalog_security",
@@ -1838,6 +1840,7 @@ describe("disposable dual-version rehearsal", () => {
         "000170_github_connection_consent",
         "000171_repository_webhook_mutation_authority",
         "000172_central_identity_lifecycle_inbox",
+        "000172_pr_monitor_revision_index",
         "000173_review_scheduling_pause",
         "000174_central_owner_adoption",
       ].flatMap((migrationName) => [
@@ -2022,6 +2025,7 @@ describe("disposable dual-version rehearsal", () => {
     "000170_installation_runtime_authority",
     "000171_repository_webhook_mutation_authority",
     "000172_central_identity_lifecycle_inbox",
+    "000172_pr_monitor_revision_index",
     "000173_review_scheduling_pause",
     "000174_central_owner_adoption",
   ])(
@@ -2122,6 +2126,7 @@ describe("disposable dual-version rehearsal", () => {
                 name !== "000170_installation_runtime_authority" &&
                 name !== "000171_repository_webhook_mutation_authority" &&
                 name !== "000172_central_identity_lifecycle_inbox" &&
+                name !== "000172_pr_monitor_revision_index" &&
                 name !== "000173_review_scheduling_pause" &&
                 name !== "000174_central_owner_adoption" &&
                 name !== "000155_usage_member_report_index" &&

@@ -104,9 +104,11 @@ const withdrawnGitLabMigrations = [
       "2601fc81e067cb0804f5e74011c3ac2e22af64da65880ecac144eca5dda35e4a",
   },
 ];
+const prMonitorRevisionIndexName = "000172_pr_monitor_revision_index";
 const readJoinedCheckout182Inventory = () =>
   readRenderManagedCheckoutInventory().filter(
     (row) =>
+      row.migrationName !== prMonitorRevisionIndexName &&
       row.migrationName !== "000173_review_scheduling_pause" &&
       row.migrationName !== centralOwnerAdoptionName,
   );
@@ -320,6 +322,7 @@ const canonicalPrismaMigrationNames =
       !identityCheckoutMigrationNames.includes(name) &&
       name !== repositoryWebhookAuthorityMigrationName &&
       name !== centralLifecycleInboxName &&
+      name !== prMonitorRevisionIndexName &&
       name !== "000173_review_scheduling_pause" &&
       name !== centralOwnerAdoptionName &&
       !runtimeAuthorityMigrationNames.includes(name) &&
@@ -729,6 +732,36 @@ describe("explicit checkout partition with an unchanged managed92 validator", ()
     },
   );
 
+  it("admits only the exact PR Monitor index after checkout182", () => {
+    const current = readRenderManagedCheckoutInventory().filter(
+      (row) =>
+        row.migrationName !== "000173_review_scheduling_pause" &&
+        row.migrationName !== centralOwnerAdoptionName,
+    );
+    expect(current).toHaveLength(183);
+    expect(current.at(-1)).toEqual({
+      migrationName: prMonitorRevisionIndexName,
+      checksum:
+        "d231393749b199441572ffa600b4f1051badadcd1813bcb2cd9613decc1ab278",
+    });
+    expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(catalog);
+    expect(partitionRenderSchemaHandoffCheckout(current.slice(0, -1))).toEqual(
+      catalog,
+    );
+    expect(() =>
+      partitionRenderSchemaHandoffCheckout([
+        ...current.slice(0, -1),
+        { ...current.at(-1)!, checksum: "0".repeat(64) },
+      ]),
+    ).toThrow("checkout_extension");
+    expect(() =>
+      partitionRenderSchemaHandoffCheckout(
+        current.filter(
+          (row) => row.migrationName !== centralLifecycleInboxName,
+        ),
+      ),
+    ).toThrow("checkout_extension");
+  });
   it("admits only the exact joined182 checkout before projecting either reviewed history", () => {
     const current = readJoinedCheckout182Inventory();
     expect(current).toHaveLength(182);
@@ -3714,6 +3747,7 @@ describe("complete filesystem checkout inventory", () => {
         ...runtimeAuthorityMigrationNames,
         repositoryWebhookAuthorityMigrationName,
         centralLifecycleInboxName,
+        prMonitorRevisionIndexName,
         "000173_review_scheduling_pause",
         centralOwnerAdoptionName,
       ])
@@ -3834,10 +3868,10 @@ describe("complete filesystem checkout inventory", () => {
     };
   }
 
-  it("reads the exact current184 SQL checkout with its canonical inventory", async () => {
+  it("reads the exact current185 SQL checkout with its canonical inventory", async () => {
     const fixture = await checkout(undefined, true);
     const inventory = readdirSync(fixture.migrations).sort();
-    expect(inventory).toHaveLength(184);
+    expect(inventory).toHaveLength(185);
     expect(inventory).toEqual(fixture.canonical.canonicalPrismaMigrationNames);
     expect(fixture.read()).toEqual(catalog);
     expect(
@@ -3847,10 +3881,11 @@ describe("complete filesystem checkout inventory", () => {
     ).toEqual([]);
   });
 
-  it("preserves main179 and Identity178 from the complete current184 SQL checkout", async () => {
+  it("preserves main179 and Identity178 from the complete current185 SQL checkout", async () => {
     const incoming = await checkout(undefined, true);
     for (const name of [
       ...centralIdentityMigrationNames,
+      prMonitorRevisionIndexName,
       "000173_review_scheduling_pause",
       centralOwnerAdoptionName,
     ])
@@ -3873,10 +3908,11 @@ describe("complete filesystem checkout inventory", () => {
     expect(identity.read()).toEqual(catalog);
   });
 
-  it("checks every current184 SQL tail before any historical projection", async () => {
+  it("checks every current185 SQL tail before any historical projection", async () => {
     const fixture = await checkout(undefined, true);
     for (const name of [
       ...joinedCheckoutMigrationNames,
+      prMonitorRevisionIndexName,
       "000173_review_scheduling_pause",
       centralOwnerAdoptionName,
     ]) {

@@ -60,6 +60,8 @@ export async function createDatabaseFixture(input: {
     const client = new pg.Client({
       connectionString: databaseUrl,
       application_name: "reviewrouter-accounts-reference-e2e-fixture",
+      connectionTimeoutMillis: 5_000,
+      query_timeout: 30_000,
     });
     await client.connect();
     try {
@@ -680,10 +682,18 @@ WHERE "id" = '${FIXTURES.sources.viewerLegacyDisabled}';
 export async function withDatabase<T>(
   databaseUrl: string,
   callback: (client: Queryable) => Promise<T>,
+  timeouts: Pick<
+    pg.ClientConfig,
+    | "connectionTimeoutMillis"
+    | "statement_timeout"
+    | "lock_timeout"
+    | "query_timeout"
+  > = {},
 ): Promise<T> {
   const client = new pg.Client({
     connectionString: databaseUrl,
     application_name: "reviewrouter-accounts-reference-e2e-assertion",
+    ...timeouts,
   });
   await client.connect();
   try {

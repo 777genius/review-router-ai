@@ -61,12 +61,19 @@
     "sonner": "^2.0.7",
     "zod": "^4.4.2",
     "zustand": "^5.0.12",
-    "@prisma/client": "7.9.0"
+    "@prisma/client": "7.9.0",
+    "@pr-monitor/core": "file:../../vendor/pr-monitor/pr-monitor-core-0.1.0.tgz",
+    "@pr-monitor/github": "file:../../vendor/pr-monitor/pr-monitor-github-0.1.0.tgz",
+    "@pr-monitor/react": "file:../../vendor/pr-monitor/pr-monitor-react-0.1.0.tgz",
+    "@get-modular/assembly": "0.8.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.4.1",
     "@electric-sql/pglite-socket": "0.1.1",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "@get-modular/conformance": "0.5.2",
+    "@testing-library/react": "16.3.2",
+    "vitest": "4.1.12"
   },
   "scripts": {
     "dev": "next dev -p 3000",

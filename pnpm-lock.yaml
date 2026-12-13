@@ -5,6 +5,9 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
+  '@pr-monitor/core': file:vendor/pr-monitor/pr-monitor-core-0.1.0.tgz
+  '@pr-monitor/github': file:vendor/pr-monitor/pr-monitor-github-0.1.0.tgz
+  '@pr-monitor/react': file:vendor/pr-monitor/pr-monitor-react-0.1.0.tgz
   '@hono/node-server': 2.1.6
   '@modelcontextprotocol/sdk@>=1.0.0 <1.32.0': 1.32.2
   body-parser@>=2.0.0 <2.4.0: 2.4.0
@@ -356,18 +359,34 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      vitest:
+        specifier: 4.1.12
+        version: 4.1.12(@types/node@22.19.17)(jsdom@29.1.1)(vite@8.1.7(@types/node@22.19.17)(esbuild@0.28.1)(jiti@2.6.1)(tsx@4.23.1)(yaml@2.9.0))
 
   apps/web:
     dependencies:
       '@agent-teams/account-gateway':
         specifier: file:../../vendor/account-gateway/agent-teams-account-gateway-0.1.0-native-parity-90739814c9e8.tgz
         version: file:vendor/account-gateway/agent-teams-account-gateway-0.1.0-native-parity-90739814c9e8.tgz
+      '@get-modular/assembly':
+        specifier: 0.8.0
+        version: 0.8.0
       '@mux/mux-player-react':
         specifier: ^3.14.1
         version: 3.14.1(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@octokit/app':
         specifier: ^16.1.2
         version: 16.1.2
+      '@pr-monitor/core':
+        specifier: file:../../vendor/pr-monitor/pr-monitor-core-0.1.0.tgz
+        version: file:vendor/pr-monitor/pr-monitor-core-0.1.0.tgz
+      '@pr-monitor/github':
+        specifier: file:../../vendor/pr-monitor/pr-monitor-github-0.1.0.tgz
+        version: file:vendor/pr-monitor/pr-monitor-github-0.1.0.tgz
+      '@pr-monitor/react':
+        specifier: file:../../vendor/pr-monitor/pr-monitor-react-0.1.0.tgz
+        version: file:vendor/pr-monitor/pr-monitor-react-0.1.0.tgz(react@19.2.5)
       '@prisma/client':
         specifier: 7.9.0
         version: 7.9.0(prisma@7.9.0(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(typescript@7.0.2))(typescript@7.0.2)
@@ -531,9 +550,18 @@ importers:
       '@electric-sql/pglite-socket':
         specifier: 0.1.1
         version: 0.1.1(@electric-sql/pglite@0.4.1)
+      '@get-modular/conformance':
+        specifier: 0.5.2
+        version: 0.5.2(@get-modular/assembly@0.8.0)(@get-modular/core@0.8.0)(@get-modular/resources@0.2.2)
+      '@testing-library/react':
+        specifier: 16.3.2
+        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
+      vitest:
+        specifier: 4.1.12
+        version: 4.1.12(@types/node@22.19.17)(jsdom@29.1.1)(vite@8.1.7(@types/node@22.19.17)(esbuild@0.28.1)(jiti@2.6.1)(tsx@4.23.1)(yaml@2.9.0))
 
   apps/worker:
     dependencies:
@@ -3826,6 +3854,23 @@ packages:
   '@pkgjs/parseargs@0.11.0':
     resolution: {integrity: sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==}
     engines: {node: '>=14'}
+
+  '@pr-monitor/core@file:vendor/pr-monitor/pr-monitor-core-0.1.0.tgz':
+    resolution: {integrity: sha512-FnNT2+o3Ne9mdTkn+43Gmj9IK0WqTsGncvyeXMvcmZjhdmIw5KKAmxsPshPOFj1rk9JSFOB7IM7urx/VqFcrXQ==, tarball: file:vendor/pr-monitor/pr-monitor-core-0.1.0.tgz}
+    version: 0.1.0
+    engines: {node: '>=24.22.3 <25 || >=26.11.1 <27'}
+
+  '@pr-monitor/github@file:vendor/pr-monitor/pr-monitor-github-0.1.0.tgz':
+    resolution: {integrity: sha512-viBRGT7KqRnMOr6TPQ8qgNRne6XU62Dxd8Q2PeGsDGcsds9ugR/4Fiy3dfC5ZcEgJmuFPTRuQt2hjlSyXCibxw==, tarball: file:vendor/pr-monitor/pr-monitor-github-0.1.0.tgz}
+    version: 0.1.0
+    engines: {node: '>=24.22.3 <25 || >=26.11.1 <27'}
+
+  '@pr-monitor/react@file:vendor/pr-monitor/pr-monitor-react-0.1.0.tgz':
+    resolution: {integrity: sha512-uZQSUsz/hb8pKA4f8nyNw+Uo/kff0a1NhMg0Gd9KbOLlDUu5FLuS/TxNsCUyLQdf01cyQnrLcwPolgfZjlYjoQ==, tarball: file:vendor/pr-monitor/pr-monitor-react-0.1.0.tgz}
+    version: 0.1.0
+    engines: {node: '>=24.22.3 <25 || >=26.11.1 <27'}
+    peerDependencies:
+      react: 19.2.5
 
   '@prettier/plugin-oxc@0.2.4':
     resolution: {integrity: sha512-XiXCHZIJ/Xrrc40rQAjXzNcCig8piVImL0tBvakuHGWGqSN7c+hA7Dli79ZbIwOeeSG+8gT6JRZr2hMQAuP+jA==}
@@ -9375,6 +9420,19 @@ snapshots:
 
   '@pkgjs/parseargs@0.11.0':
     optional: true
+
+  '@pr-monitor/core@file:vendor/pr-monitor/pr-monitor-core-0.1.0.tgz': {}
+
+  '@pr-monitor/github@file:vendor/pr-monitor/pr-monitor-github-0.1.0.tgz':
+    dependencies:
+      '@get-modular/assembly': 0.8.0
+      '@get-modular/core': 0.8.0
+      '@pr-monitor/core': file:vendor/pr-monitor/pr-monitor-core-0.1.0.tgz
+
+  '@pr-monitor/react@file:vendor/pr-monitor/pr-monitor-react-0.1.0.tgz(react@19.2.5)':
+    dependencies:
+      '@pr-monitor/core': file:vendor/pr-monitor/pr-monitor-core-0.1.0.tgz
+      react: 19.2.5
 
   '@prettier/plugin-oxc@0.2.4':
     dependencies:
