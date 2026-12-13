@@ -374,6 +374,23 @@ jobs:
           [ "$ready" = true ] || { docker logs "$container_id"; exit 1; }
           bash deploy/hetzner/db-grants/web-gitlab-inventory.test.sh \
             docker exec -i "$container_id" psql -h 127.0.0.1 -U postgres
+      - name: Verify GitLab installation with the self-hosted Compose database owner
+        shell: bash
+        run: |
+          set -euo pipefail
+          container_id=$(docker run -d -p 127.0.0.1::5432 \
+            -e POSTGRES_USER=reviewrouter -e POSTGRES_DB=gitlab_connect_test \
+            -e POSTGRES_PASSWORD=disposable-ci-password "$REVIEW_ROUTER_PG17_ADVERSARIAL_IMAGE")
+          trap 'docker rm -f "$container_id" >/dev/null' EXIT
+          binding=$(docker port "$container_id" 5432/tcp)
+          export DATABASE_URL="postgresql://reviewrouter:disposable-ci-password@127.0.0.1:${binding##*:}/gitlab_connect_test"
+          for ((attempt=0; attempt<60; attempt++)); do
+            if pg_isready -d "$DATABASE_URL"; then break; fi
+            sleep 1
+          done
+          pnpm --dir packages/platform/db db:migrate:deploy
+          REVIEW_ROUTER_TEST_DATABASE_URL="$DATABASE_URL" pnpm exec vitest run \
+            apps/web/src/features/source-connections/adapters/server/gitlab-connect.postgres.test.ts
       - name: Run digest-pinned activation adversarial proof
         if: ${{ github.event_name != 'pull_request' }}
         env:
