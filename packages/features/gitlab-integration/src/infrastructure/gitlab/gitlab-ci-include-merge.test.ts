@@ -45,6 +45,26 @@ describe("mergeReviewRouterInclude", () => {
     ).toThrow(/gitlab_ci_unparseable/);
   });
 
+  it("resolves YAML merge keys and aliases in document context", () => {
+    const own =
+      "include:\n  - &shared\n    project: other/control\n    file: /a.yml\n  - <<: *shared\n    file: /b.yml\n";
+    const merged = mergeReviewRouterInclude(own, INCLUDE);
+    expect(merged.changed).toBe(true);
+    expect(merged.content).toContain("<<: *shared");
+    expect(merged.content).toContain("reviewrouter/control");
+  });
+
+  it("refuses a matching include with a different ref or execution options", () => {
+    const desired = INCLUDE + "    ref: main\n";
+    expect(mergeReviewRouterInclude(desired, desired).changed).toBe(false);
+    expect(() =>
+      mergeReviewRouterInclude(INCLUDE + "    ref: old\n", desired),
+    ).toThrow(/gitlab_ci_unparseable/);
+    expect(() =>
+      mergeReviewRouterInclude(desired + "    rules: [{ when: never }]\n", desired),
+    ).toThrow(/gitlab_ci_unparseable/);
+  });
+
   it("leaves the project's own lines alone when it extends an include list", () => {
     const own =
       "include:\n  - local: a.yml\njob:\n  variables:\n    MODE: 0777\n  script: [x, y]\n  rules: [{ if: $CI }]\n  after_script:\n    - echo a very long line that must not be wrapped by the printer at eighty columns, ever\n";

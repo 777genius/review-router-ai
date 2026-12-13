@@ -618,6 +618,32 @@ describe("provisionGitLabReviewRouterProjects", () => {
       ),
     ).resolves.toMatchObject({ mode: "already_configured" });
     expect(installation.setupMergeRequest).toBeNull();
+    expect(installation.lintCalls).toBe(1);
+  });
+
+  it("does not refresh variables when an already managed control file fails lint", async () => {
+    const installation = new InMemoryInstallation();
+    installation.project = {
+      ...project,
+      ciConfigPath: ".gitlab/reviewrouter.yml@reviewrouter/control",
+      hasRootCiConfig: true,
+      canEditProjectSettings: false,
+    };
+    installation.lint = { valid: false, errors: ["missing control file"] };
+    await expect(
+      provisionGitLabReviewRouterProject(
+        {
+          projectId: "123",
+          controlProjectPath: "reviewrouter/control",
+          reviewRouterApiBaseUrl: "https://reviewrouter.example.com",
+          idTokenAudience: "reviewrouter",
+          variableTarget: { kind: "project", id: "123" },
+        },
+        { installation, clock },
+      ),
+    ).resolves.toMatchObject({ mode: "skipped", reason: "ci_lint_invalid" });
+    expect(installation.variables).toEqual([]);
+    expect(installation.setupMergeRequest).toBeNull();
   });
 
   it("writes variables per project when group variables are not available", async () => {

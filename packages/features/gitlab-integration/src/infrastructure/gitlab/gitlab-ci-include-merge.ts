@@ -46,7 +46,16 @@ export function mergeReviewRouterInclude(
     throw unparseable("the file has more than one top-level include key");
   }
 
+  let effective: { include?: unknown } | null;
+  try {
+    effective = document.toJS() as { include?: unknown } | null;
+  } catch (error) {
+    throw unparseable(error instanceof Error ? error.message : String(error));
+  }
   const current = root.get("include", true);
+  if (!root.has("include") && effective?.include != null) {
+    throw unparseable("the file inherits a top-level include through a YAML merge");
+  }
   const isEmptyInclude =
     current === undefined ||
     current === null ||
@@ -60,12 +69,23 @@ export function mergeReviewRouterInclude(
     throw unparseable("the file has several YAML documents and an include");
   }
 
-  const items = isEmptyInclude
-    ? []
-    : isSeq(current)
-      ? current.items
-      : [current];
-  if (items.some((item) => isOurs(item, ours))) {
+  const included = effective?.include;
+  const items = Array.isArray(included) ? included : [included];
+  const matching = items.filter((item) => isOurs(item, ours));
+  if (matching.length > 0) {
+    if (
+      matching.some((item) => {
+        const record = item as Record<string, unknown>;
+        return (
+          record.ref !== ours.raw.ref ||
+          Object.keys(record).some(
+            (key) => key !== "project" && key !== "file" && key !== "ref",
+          )
+        );
+      })
+    ) {
+      throw unparseable("the existing ReviewRouter include has a conflicting ref or options");
+    }
     return { content: text, changed: false };
   }
 
@@ -103,9 +123,8 @@ function isOurs(
   item: unknown,
   ours: { readonly project: string; readonly file: string },
 ): boolean {
-  const plain = (item as { toJSON?: () => unknown } | null)?.toJSON?.() ?? item;
-  if (typeof plain !== "object" || plain === null) return false;
-  const record = plain as Record<string, unknown>;
+  if (typeof item !== "object" || item === null) return false;
+  const record = item as Record<string, unknown>;
   const files = Array.isArray(record.file) ? record.file : [record.file];
   const normalize = (value: unknown) =>
     typeof value === "string" ? value.replace(/^\/+/, "") : value;

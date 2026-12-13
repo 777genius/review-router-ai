@@ -95,6 +95,18 @@ export async function provisionGitLabReviewRouterProject(
   if (runsManagedConfig && !project.canEditProjectSettings) {
     // The project already runs the control file: a merge request into the root
     // pipeline file would never be used, so only the variables are refreshed.
+    const lint = await dependencies.installation.lintCiConfig({
+      projectId: project.projectId,
+      content: setupIncludeContent,
+      ref: project.defaultBranch,
+    });
+    if (!lint.valid) {
+      return {
+        mode: "skipped",
+        reason: "ci_lint_invalid",
+        lintErrors: lint.errors,
+      };
+    }
     await input.beforeApply?.();
     await configureVariables({
       installation: dependencies.installation,
