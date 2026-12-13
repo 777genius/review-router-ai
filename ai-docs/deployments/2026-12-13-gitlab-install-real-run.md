@@ -13,7 +13,7 @@
   production yet, so no production project was installed by the previous version.
 - Plan: [GitLab e2e qualification](../plans/2026-12-13-gitlab-e2e-qualification.md).
 - Implementation PRs: [GitLab installation fixes #1107](https://github.com/777genius/review-router-ai/pull/1107)
-  and [database inventory authority #1109](https://github.com/777genius/review-router-ai/pull/1109).
+  and [database inventory authority and OIDC audience validation #1109](https://github.com/777genius/review-router-ai/pull/1109).
 - Dependencies: the control project's `.gitlab/reviewrouter.yml` must be
   regenerated and committed before this ships. The new render has no `stages:`
   list (the old one broke every including project with "chosen stage test does
@@ -40,7 +40,9 @@ not `deployed`.
 
 ## Applicability and prerequisites
 
-- Only the GitLab wizard path is affected. GitHub installs are untouched.
+- GitLab token exchange validates the configured server-side OIDC audience.
+  Configure the same audience for the issuer and for the CI job that requests
+  the ID token. The wizard records installation inventory through the web grant.
 - A project with its own root `.gitlab-ci.yml` gets one setup merge request that
   adds the ReviewRouter include next to what it already includes. A project
   without a root file gets `ci_config_path` set directly. A project that runs

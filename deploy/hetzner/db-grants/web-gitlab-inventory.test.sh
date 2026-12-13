@@ -46,6 +46,10 @@ worker_grant() {
   database < "$WORKER_GRANT_SQL" > "$WORK/worker-grant.log" 2>&1 ||
     fail "worker repository sync grant failed"
 }
+pre_deny() {
+  database -v inventory_deny_only=true < "$GRANT_SQL" > "$WORK/pre-deny.log" 2>&1 ||
+    fail "pre-ACL denial failed: $(cat "$WORK/pre-deny.log")"
+}
 apply_grant() { database < "$GRANT_SQL" > "$WORK/grant.log" 2>&1; }
 apply_grant_ok() { apply_grant || fail "$1: $(cat "$WORK/grant.log")"; }
 refuse_grant() {
@@ -357,7 +361,10 @@ expect_error api_execute reviewrouter_api 42501 'permission denied for function 
 expect_error worker_execute reviewrouter_worker 42501 'permission denied for function rr_gitlab_inventory_apply' \
   "$(apply_sql workspace-1 gitlab-installation-1 https://gitlab.com '["101"]' '[]')"
 
-# The canonical ACL now reconciles the transferred authority on every release.
+# Repeat release order, including the committed denial before canonical checks.
+pre_deny
+[ "$(scalar "SELECT has_function_privilege('reviewrouter_web', '$SIGNATURE', 'EXECUTE')")" = f ] ||
+  fail "pre-ACL denial left web EXECUTE"
 canonical_acl
 [ "$(routine_state)" = "$acl_after_first" ] || fail "canonical ACL failed to preserve web-only EXECUTE"
 worker_grant
@@ -378,6 +385,15 @@ SQL
 database -c "CREATE ROLE unexpected_inventory_grantee" \
   -c "GRANT EXECUTE ON FUNCTION $SIGNATURE TO unexpected_inventory_grantee WITH GRANT OPTION" \
   -c "GRANT unexpected_inventory_grantee TO reviewrouter_worker" > /dev/null
+pre_deny
+if database < "$WORK/canonical-runtime-acl.sql" > "$WORK/canonical-tampered.log" 2>&1; then
+  fail "canonical activation unexpectedly accepted a changed body"
+fi
+grep -Fq "gitlab inventory runtime authority incompatible" "$WORK/canonical-tampered.log" ||
+  fail "canonical activation failed for another reason: $(tail -8 "$WORK/canonical-tampered.log")"
+[ "$(scalar "SELECT has_function_privilege('reviewrouter_web', '$SIGNATURE', 'EXECUTE')
+  OR has_function_privilege('reviewrouter_worker', '$SIGNATURE', 'EXECUTE')")" = f ] ||
+  fail "failed canonical activation restored runtime access"
 refuse_grant tampered_body 'gitlab inventory routine integrity failed'
 [ "$(scalar "SELECT has_function_privilege('unexpected_inventory_grantee', '$SIGNATURE', 'EXECUTE')
   OR has_function_privilege('reviewrouter_worker', '$SIGNATURE', 'EXECUTE')")" = f ] ||
