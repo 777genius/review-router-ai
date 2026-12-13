@@ -406,12 +406,14 @@ describe("reviewrouter-gitlab-review CLI", () => {
     try {
       await writeFile(
         diffPath,
-        "@@ -1,1 +1,2 @@\n const old = true;\n+const added = true;\n",
+        `@@ -1,1 +1,2 @@\n+${"x".repeat(1_000_000)}\n`,
       );
       await writeFile(
         codexCommandPath,
         [
           "#!/bin/sh",
+          "exec 0<&-",
+          "sleep 0.1",
           'echo "codex diagnostic: $OPENAI_API_KEY" >&2',
           "exit 1",
           "",
@@ -439,6 +441,48 @@ describe("reviewrouter-gitlab-review CLI", () => {
       expect(String(error)).not.toContain(openAiApiKey);
       throw error;
     } finally {
+      await rm(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it("does not pass the GitLab publisher token to the model process", async () => {
+    const cwd = await mkdtemp(join(tmpdir(), "reviewrouter-gitlab-review-"));
+    const diffPath = join(cwd, "diff.patch");
+    const codexCommandPath = join(cwd, "codex-env.sh");
+    vi.stubEnv("REVIEWROUTER_GITLAB_TOKEN", "glpat-parent-test-secret");
+    try {
+      await writeFile(diffPath, "+example\n");
+      await writeFile(
+        codexCommandPath,
+        [
+          "#!/bin/sh",
+          'test -z "${REVIEWROUTER_GITLAB_TOKEN+x}" || exit 9',
+          'while [ "$#" -gt 0 ]; do',
+          '  if [ "$1" = "--output-last-message" ]; then shift; output="$1"; break; fi',
+          "  shift",
+          "done",
+          "cat >/dev/null",
+          `printf '%s' '{"protocolVersion":1,"summaryMarkdown":"Review completed.","findings":[]}' > "$output"`,
+          "",
+        ].join("\n"),
+      );
+      await chmod(codexCommandPath, 0o700);
+      await expect(
+        runGitLabReviewCli({
+          argv: ["--diff-file", diffPath, "--skip-publish"],
+          cwd,
+          env: {
+            PATH: process.env.PATH,
+            REVIEWROUTER_GITLAB_TOKEN: "glpat-input-test-secret",
+            REVIEWROUTER_CODEX_COMMAND: codexCommandPath,
+            CI_PROJECT_PATH: "group/project",
+            CI_COMMIT_SHA: headSha,
+          },
+          stdout: { write: () => undefined },
+        }),
+      ).resolves.toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
       await rm(cwd, { recursive: true, force: true });
     }
   });

@@ -734,11 +734,12 @@ async function nodeCommandRunner(
   return new Promise((resolvePromise, reject) => {
     const child = spawn(input.command, input.args, {
       cwd: input.cwd,
-      env: { ...process.env, ...input.env },
+      env: input.env ?? process.env,
       stdio: ["pipe", "pipe", "pipe"],
     });
     let stdout = "";
     let stderr = "";
+    let stdinClosedEarly = false;
     const timer = setTimeout(() => {
       child.kill("SIGTERM");
       reject(new Error("gitlab_review_command_timeout"));
@@ -755,6 +756,17 @@ async function nodeCommandRunner(
       clearTimeout(timer);
       reject(error);
     });
+    child.stdin.on("error", (error: NodeJS.ErrnoException) => {
+      // A child that exits early can close stdin before the prompt is written.
+      // Its close handler reports the exit code and redacted diagnostics.
+      if (error.code === "EPIPE") {
+        stdinClosedEarly = true;
+        return;
+      }
+      clearTimeout(timer);
+      child.kill("SIGTERM");
+      reject(new Error("gitlab_review_command_stdin_failed"));
+    });
     child.on("close", (code) => {
       clearTimeout(timer);
       if (code !== 0) {
@@ -764,10 +776,14 @@ async function nodeCommandRunner(
               command: input.command,
               code,
               stderr,
-              env: { ...process.env, ...input.env },
+              env: input.env ?? process.env,
             }),
           ),
         );
+        return;
+      }
+      if (stdinClosedEarly) {
+        reject(new Error("gitlab_review_command_stdin_failed"));
         return;
       }
       resolvePromise({ stdout, stderr });
