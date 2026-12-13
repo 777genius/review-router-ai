@@ -66,6 +66,26 @@ describe("selected GitLab project admission", () => {
       expect(fetchImpl).toHaveBeenCalledOnce();
     },
   );
+  it("applies the OAuth deadline and redirect policy to shared CI calls", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(Response.json({ valid: true }));
+    const gateway = new GitLabInstallationGateway({
+      token: "test",
+      tokenAuthMode: "bearer",
+      fetchImpl,
+    });
+    await gateway.lintCiConfig({
+      projectId: "42",
+      ref: "main",
+      content: "job:\n  script: [test]\n",
+    });
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(fetchImpl.mock.calls[0]?.[1]).toMatchObject({
+      method: "POST",
+      redirect: "error",
+      signal: expect.any(AbortSignal),
+    });
+  });
+
   it("rejects a Developer and never accepts another user's membership", async () => {
     for (const member of [
       { id: 7, access_level: 30 },

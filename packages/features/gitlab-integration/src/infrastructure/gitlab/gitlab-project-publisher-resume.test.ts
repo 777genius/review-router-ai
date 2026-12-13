@@ -100,6 +100,7 @@ describe("revalidating an existing GitLab project publisher", () => {
     { tokenId: 82 },
     { masked: false },
     { memberLevel: 20 },
+    { memberLevel: 40 },
     { expiry: "2029-12-31" },
     { expiry: "2030-02-31" },
   ])("refuses changed or expired provider authority: %j", async (change) => {

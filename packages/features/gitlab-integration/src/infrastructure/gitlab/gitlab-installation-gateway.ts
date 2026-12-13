@@ -542,7 +542,7 @@ export class GitLabInstallationGateway
     const member = z
       .object({
         id: z.number().int().positive(),
-        access_level: z.number().int().min(30),
+        access_level: z.literal(30),
       })
       .safeParse(await memberResponse.json());
     if (!member.success || String(member.data.id) !== input.accountId)
@@ -934,11 +934,18 @@ export class GitLabInstallationGateway
       Accept: "application/json",
       ...this.authHeaders(),
     };
+    // All product OAuth calls, including legacy shared CI helpers, keep
+    // their authority on the registered instance and have a finite deadline.
+    const redirect =
+      this.tokenAuthMode === "bearer" ? "error" : input.redirect;
+    const signal =
+      input.signal ??
+      (this.tokenAuthMode === "bearer" ? AbortSignal.timeout(10_000) : undefined);
     const init: RequestInit = {
       method: input.method,
       headers,
-      ...(input.redirect === undefined ? {} : { redirect: input.redirect }),
-      ...(input.signal === undefined ? {} : { signal: input.signal }),
+      ...(redirect === undefined ? {} : { redirect }),
+      ...(signal === undefined ? {} : { signal }),
     };
     if (input.body !== undefined) {
       headers["Content-Type"] = "application/json";
