@@ -407,6 +407,21 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
+  // Account consent is an additive application schema, never part of the
+  // historical provider execution catalog. Admit only the exact new SQL.
+  const gitLabAccountConnection = catalog.find(
+    (row) => row.migrationName === "000176_gitlab_account_connection",
+  );
+  if (gitLabAccountConnection) {
+    if (
+      catalog.length !== 186 ||
+      catalog.at(-1) !== gitLabAccountConnection ||
+      gitLabAccountConnection.checksum !==
+        "72f663cd5a0df480bd59a6e47fbe1c8d008c40ade2d47162aa23657665f2062a"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
   // The GitLab inventory definer is an application routine with the reviewed
   // 000171 owner handoff and no runtime EXECUTE. Bind its exact bytes before
   // reusing the unchanged adoption, pause and historical catalog validators.

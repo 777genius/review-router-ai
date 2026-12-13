@@ -5481,6 +5481,19 @@ GRANT EXECUTE ON FUNCTION public."codex_oauth_authorize_runtime_completion"(text
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${username};
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${username};
 REVOKE ALL ON TABLE public."_prisma_migrations" FROM ${username};
+-- Account connection credentials are web-owned. The canonical blanket table
+-- grant above must never give other roles access to these tables.
+DO $gitlab_account_connection_acl$
+DECLARE relation_name text;
+BEGIN
+  FOREACH relation_name IN ARRAY ARRAY['GitLabUserAuthorization', 'GitLabConnectionIntent'] LOOP
+    IF pg_catalog.to_regclass(pg_catalog.format('public.%I', relation_name)) IS NOT NULL THEN
+      EXECUTE pg_catalog.format('REVOKE ALL ON TABLE public.%I FROM %I', relation_name, ${quoted(username)});
+      ${role === "web" ? `EXECUTE pg_catalog.format('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.%I TO %I', relation_name, ${quoted(username)});` : ""}
+    END IF;
+  END LOOP;
+END
+$gitlab_account_connection_acl$;
 DO $runtime_acl$
 DECLARE protected_column record;
 BEGIN

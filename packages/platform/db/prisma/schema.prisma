@@ -111,6 +111,8 @@ model User {
   centralAdoptionIntents          CentralAdoptionIntent[]
   githubAuthorizations            GitHubUserAuthorization[]
   githubConnectionIntents         GitHubConnectionIntent[]
+  gitLabAuthorizations            GitLabUserAuthorization[]
+  gitLabConnectionIntents         GitLabConnectionIntent[]
   gitLabInstallations             GitLabInstallation[]
   repositoryPermissionCaches      RepositoryPermissionCache[]
   memoryItems                     MemoryItem[]
@@ -408,6 +410,49 @@ model UserExternalIdentity {
 
 // A logout generation cannot create new SCM consent after pending work is cancelled.
 // Retain this denial independently from identity sessions and established grants.
+model GitLabUserAuthorization {
+  id                    String    @id @default(cuid())
+  userId                String
+  sourceBaseUrl         String    @db.VarChar(2048)
+  clientId              String    @db.VarChar(256)
+  externalUserId        String    @db.VarChar(32)
+  login                 String    @db.VarChar(256)
+  scope                 String    @db.VarChar(16)
+  revision              Int       @default(0)
+  status                String    @db.VarChar(24)
+  encryptedAccessToken  String?
+  encryptedRefreshToken String?
+  accessTokenExpiresAt  DateTime  @db.Timestamptz(3)
+  refreshAttemptId      String?   @db.Uuid
+  refreshDeadline       DateTime? @db.Timestamptz(3)
+  createdAt             DateTime  @db.Timestamptz(3)
+  updatedAt             DateTime  @db.Timestamptz(3)
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([userId, sourceBaseUrl])
+  @@unique([sourceBaseUrl, externalUserId])
+}
+
+model GitLabConnectionIntent {
+  stateDigest       String    @id @db.Char(64)
+  userId            String
+  sessionDigest     String    @db.Char(64)
+  sourceBaseUrl     String    @db.VarChar(2048)
+  clientId          String    @db.VarChar(256)
+  callbackUrl       String    @db.VarChar(2048)
+  expectedRevision  Int?
+  encryptedVerifier String?
+  status            String    @db.VarChar(16)
+  createdAt         DateTime  @db.Timestamptz(3)
+  expiresAt         DateTime  @db.Timestamptz(3)
+  claimedAt         DateTime? @db.Timestamptz(3)
+  completedAt       DateTime? @db.Timestamptz(3)
+  user              User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId, sourceBaseUrl, expiresAt])
+  @@index([sessionDigest, status])
+}
+
 model GitHubConsentSessionFence {
   sessionDigest String   @id @db.Char(64)
   closedAt      DateTime @db.Timestamptz(3)
