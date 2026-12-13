@@ -7,7 +7,10 @@ import type {
 
 const allowed: Readonly<
   Record<
-    Exclude<GitLabPublisherPhase, "completed" | "repair_required">,
+    Exclude<
+      GitLabPublisherPhase,
+      "completed" | "suspended" | "repair_required"
+    >,
     GitLabPublisherPhase
   >
 > = {
@@ -21,8 +24,36 @@ const allowed: Readonly<
   installing: "completed",
 };
 
+export type GitLabReusablePublisher = Readonly<{
+  attemptId: string;
+  accountId: string;
+  tokenId: string;
+  installationId: string;
+  phase: "completed" | "suspended";
+}>;
+export type GitLabPublisherResumeIdentity = Readonly<{
+  projectId: string;
+  fullName: string;
+  workspaceId: string;
+  userId: string;
+  authorizationId: string;
+  authorizationRevision: number;
+}>;
+export interface GitLabPublisherResumeJournal {
+  findReusable(
+    input: GitLabPublisherResumeIdentity,
+  ): Promise<GitLabReusablePublisher | null>;
+  resume(
+    input: GitLabPublisherResumeIdentity & {
+      readonly receipt: GitLabReusablePublisher;
+    },
+  ): Promise<void>;
+}
+
 /** Durable, non-secret receipts; never infer that a pending provider call failed. */
-export class PrismaGitLabPublisherJournal implements GitLabPublisherJournal {
+export class PrismaGitLabPublisherJournal
+  implements GitLabPublisherJournal, GitLabPublisherResumeJournal
+{
   constructor(private readonly prisma: PrismaClient) {}
 
   async begin(input: {
@@ -83,6 +114,7 @@ export class PrismaGitLabPublisherJournal implements GitLabPublisherJournal {
   }): Promise<void> {
     if (
       input.from === "completed" ||
+      input.from === "suspended" ||
       input.from === "repair_required" ||
       allowed[input.from] !== input.to ||
       (input.to === "account_created") !== (input.accountId !== undefined) ||
@@ -102,11 +134,108 @@ export class PrismaGitLabPublisherJournal implements GitLabPublisherJournal {
     if (result.count !== 1) throw new Error("gitlab_project_setup_changed");
   }
 
+  async findReusable(
+    input: GitLabPublisherResumeIdentity,
+  ): Promise<GitLabReusablePublisher | null> {
+    const row = await this.prisma.gitLabProjectProvisioning.findUnique({
+      where: { projectId: input.projectId },
+    });
+    if (!row || (row.phase !== "suspended" && row.phase !== "completed"))
+      return null;
+    if (
+      row.userId !== input.userId ||
+      row.workspaceId !== input.workspaceId ||
+      row.authorizationId !== input.authorizationId ||
+      !row.accountId ||
+      !row.tokenId
+    )
+      throw new Error("gitlab_project_setup_existing_or_repair_required");
+    const repo = await this.prisma.repositoryConnection.findUnique({
+      where: {
+        provider_externalRepositoryId_sourceBaseUrl: {
+          provider: "gitlab",
+          externalRepositoryId: input.projectId,
+          sourceBaseUrl: "https://gitlab.com",
+        },
+      },
+      select: {
+        workspaceId: true,
+        fullName: true,
+        selected: true,
+        gitlabInstallationId: true,
+        gitlabInstallation: {
+          select: {
+            workspaceId: true,
+            status: true,
+            namespacePath: true,
+            sourceBaseUrl: true,
+          },
+        },
+      },
+    });
+    if (
+      !repo ||
+      !repo.selected ||
+      repo.workspaceId !== input.workspaceId ||
+      repo.fullName !== input.fullName ||
+      !repo.gitlabInstallationId ||
+      repo.gitlabInstallation?.status !== "active" ||
+      repo.gitlabInstallation.workspaceId !== input.workspaceId ||
+      repo.gitlabInstallation.namespacePath !== input.fullName ||
+      repo.gitlabInstallation.sourceBaseUrl !== "https://gitlab.com"
+    )
+      throw new Error("gitlab_project_setup_repair_required");
+    return {
+      attemptId: row.id,
+      accountId: row.accountId,
+      tokenId: row.tokenId,
+      installationId: repo.gitlabInstallationId,
+      phase: row.phase,
+    };
+  }
+
+  async resume(
+    input: GitLabPublisherResumeIdentity & {
+      readonly receipt: GitLabReusablePublisher;
+    },
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      // The disconnect path updates this same authorization row before the
+      // receipt. Lock it so a late reactivation cannot cross a disconnect.
+      const rows = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "GitLabUserAuthorization"
+        WHERE "id" = ${input.authorizationId} AND "userId" = ${input.userId}
+          AND "sourceBaseUrl" = 'https://gitlab.com' AND "scope" = 'api'
+          AND "status" = 'active' AND "revision" = ${input.authorizationRevision}
+          AND "accessTokenExpiresAt" > clock_timestamp()
+        FOR UPDATE
+      `;
+      if (rows.length !== 1) throw new Error("gitlab_connection_changed");
+      const changed = await tx.gitLabProjectProvisioning.updateMany({
+        where: {
+          id: input.receipt.attemptId,
+          projectId: input.projectId,
+          workspaceId: input.workspaceId,
+          userId: input.userId,
+          authorizationId: input.authorizationId,
+          phase: input.receipt.phase,
+          accountId: input.receipt.accountId,
+          tokenId: input.receipt.tokenId,
+        },
+        data: {
+          phase: "completed",
+          authorizationRevision: input.authorizationRevision,
+        },
+      });
+      if (changed.count !== 1) throw new Error("gitlab_project_setup_changed");
+    });
+  }
+
   async requireRepair(attemptId: string): Promise<void> {
     await this.prisma.gitLabProjectProvisioning.updateMany({
       where: {
         id: attemptId,
-        phase: { notIn: ["completed", "repair_required"] },
+        phase: { notIn: ["completed", "suspended", "repair_required"] },
       },
       data: { phase: "repair_required" },
     });

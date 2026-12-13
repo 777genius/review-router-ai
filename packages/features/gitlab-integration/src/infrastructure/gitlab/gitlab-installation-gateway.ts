@@ -8,6 +8,11 @@ import type {
   GitLabPreparedSetup,
   GitLabSetupMergeRequestValidation,
 } from "../../application/ports/gitlab-installation-port";
+import {
+  buildGitLabCiConfigPath,
+  buildGitLabReviewRouterVariables,
+  renderGitLabReviewRouterSetupInclude,
+} from "../../domain/gitlab-installation";
 import type {
   GitLabCiLintResult,
   GitLabGroupProjectsPage,
@@ -425,6 +430,170 @@ export class GitLabInstallationGateway
       throw new Error("gitlab_project_variable_repair_required");
     }
     await ensureOk(response);
+  }
+
+  /** Read-only reconciliation of a previously completed project-owned publisher. */
+  async assertExistingProjectPublisher(input: {
+    readonly projectId: string;
+    readonly accountId: string;
+    readonly tokenId: string;
+    readonly controlProjectPath: string;
+    readonly controlProjectConfigPath?: string | undefined;
+    readonly controlProjectRef?: string | undefined;
+    readonly apiBaseUrl: string;
+    readonly audience: string;
+    readonly now: Date;
+  }): Promise<void> {
+    this.assertProductOAuthProject(input.projectId);
+    if (
+      ![input.accountId, input.tokenId].every(
+        (id) =>
+          /^[1-9][0-9]{0,15}$/u.test(id) && Number.isSafeInteger(Number(id)),
+      ) ||
+      !Number.isFinite(input.now.getTime())
+    ) {
+      throw new Error("gitlab_project_setup_repair_required");
+    }
+    const settings = await this.getProjectSettings({
+      projectId: input.projectId,
+    });
+    if (
+      settings.projectId !== input.projectId ||
+      !settings.canEditProjectSettings
+    )
+      throw new Error("gitlab_project_setup_repair_required");
+    const desiredPath = buildGitLabCiConfigPath({
+      controlProjectPath: input.controlProjectPath,
+      configPath: input.controlProjectConfigPath,
+      ref: input.controlProjectRef,
+    });
+    const include = renderGitLabReviewRouterSetupInclude({
+      controlProjectPath: input.controlProjectPath,
+      configPath: input.controlProjectConfigPath,
+      ref: input.controlProjectRef,
+    });
+    if (settings.ciConfigPath === desiredPath) {
+      const lint = await this.lintCiConfig({
+        projectId: input.projectId,
+        ref: settings.defaultBranch,
+        content: include,
+      });
+      if (!lint.valid) throw new Error("gitlab_project_setup_repair_required");
+    } else if (settings.ciConfigPath === null && settings.hasRootCiConfig) {
+      const validation = await this.validateSetupMergeRequest({
+        projectId: input.projectId,
+        targetBranch: settings.defaultBranch,
+        files: [{ path: ".gitlab-ci.yml", content: include }],
+      });
+      if (validation.status !== "unchanged")
+        throw new Error("gitlab_project_setup_repair_required");
+    } else {
+      throw new Error("gitlab_project_setup_repair_required");
+    }
+    const specs = buildGitLabReviewRouterVariables({
+      target: { kind: "project", id: input.projectId },
+      apiBaseUrl: input.apiBaseUrl,
+      idTokenAudience: input.audience,
+      reviewToken: "verification-placeholder",
+    });
+    let publisherToken: string | undefined;
+    for (const spec of specs) {
+      const response = await this.request({
+        method: "GET",
+        path: `/projects/${input.projectId}/variables/${spec.key}`,
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) throw new Error("gitlab_project_setup_repair_required");
+      const value: unknown = await response.json();
+      const parsed = z
+        .object({
+          key: z.literal(spec.key),
+          value: z.string().min(1).max(16_384),
+          environment_scope: z.literal("*"),
+          masked: z.boolean(),
+          protected: z.boolean(),
+          raw: z.boolean(),
+          variable_type: z.literal("env_var"),
+        })
+        .safeParse(value);
+      if (
+        !parsed.success ||
+        parsed.data.masked !== (spec.masked ?? false) ||
+        parsed.data.protected !== (spec.protected ?? false) ||
+        parsed.data.raw !== (spec.raw ?? true)
+      )
+        throw new Error("gitlab_project_setup_repair_required");
+      if (spec.key === "REVIEWROUTER_GITLAB_TOKEN")
+        publisherToken = parsed.data.value;
+      else if (parsed.data.value !== spec.value)
+        throw new Error("gitlab_project_setup_repair_required");
+    }
+    if (!publisherToken)
+      throw new Error("gitlab_project_setup_repair_required");
+    const memberResponse = await this.request({
+      method: "GET",
+      path: `/projects/${input.projectId}/members/all/${input.accountId}`,
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!memberResponse.ok)
+      throw new Error("gitlab_project_setup_repair_required");
+    const member = z
+      .object({
+        id: z.number().int().positive(),
+        access_level: z.number().int().min(30),
+      })
+      .safeParse(await memberResponse.json());
+    if (!member.success || String(member.data.id) !== input.accountId)
+      throw new Error("gitlab_project_setup_repair_required");
+    await this.assertCurrent?.();
+    let tokenResponse: Response;
+    try {
+      tokenResponse = await this.fetchImpl(
+        `${defaultGitLabApiBaseUrl}/personal_access_tokens/self`,
+        {
+          method: "GET",
+          headers: {
+            Accept: "application/json",
+            "PRIVATE-TOKEN": publisherToken,
+          },
+          redirect: "error",
+          signal: AbortSignal.timeout(10_000),
+        },
+      );
+    } catch {
+      throw new Error("gitlab_project_setup_repair_required");
+    }
+    await this.assertCurrent?.();
+    if (!tokenResponse.ok)
+      throw new Error("gitlab_project_setup_repair_required");
+    const token = z
+      .object({
+        id: z.number().int().positive(),
+        user_id: z.number().int().positive(),
+        active: z.literal(true),
+        revoked: z.literal(false),
+        scopes: z.array(z.string()),
+        expires_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+      })
+      .safeParse(await tokenResponse.json());
+    if (
+      !token.success ||
+      String(token.data.id) !== input.tokenId ||
+      String(token.data.user_id) !== input.accountId ||
+      token.data.scopes.length !== 1 ||
+      token.data.scopes[0] !== "api" ||
+      !Number.isFinite(
+        new Date(`${token.data.expires_at}T00:00:00.000Z`).getTime(),
+      ) ||
+      new Date(`${token.data.expires_at}T00:00:00.000Z`)
+        .toISOString()
+        .slice(0, 10) !== token.data.expires_at ||
+      new Date(`${token.data.expires_at}T00:00:00.000Z`).getTime() <=
+        input.now.getTime()
+    )
+      throw new Error("gitlab_project_setup_repair_required");
   }
 
   private assertProductOAuthProject(projectId: string): void {

@@ -20,7 +20,7 @@ const gitLabAccountConnectionChecksum =
   "72f663cd5a0df480bd59a6e47fbe1c8d008c40ade2d47162aa23657665f2062a";
 const gitLabSetupName = "000177_gitlab_setup_consent";
 const gitLabSetupChecksum =
-  "264d75d4f87c283cde8c786051d1f7143aec13d6abdd2ec7dc0110119be76ec1";
+  "37f414272d48f237b3a184c1ea6ec03573a77a3c165320f5e9f50d63367a5f75";
 describe("application migration classification including GitLab account consent", () => {
   it("admits exact application-only SQL while retaining predecessor and frozen execution catalogs", () => {
     const current = readRenderManagedCheckoutInventory();

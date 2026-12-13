@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import type {
   GitLabInstallationGateway,
   GitLabProjectServiceAccounts,
-  GitLabPublisherJournal,
 } from "@reviewrouter/features-gitlab-integration";
 import type { GitLabConnectionLease } from "@reviewrouter/features-auth/gitlab-connection";
 import { installGitLabAccountProject } from "./gitlab-account-install";
@@ -44,6 +43,7 @@ function fixture() {
       }),
     ),
     assertProjectReviewVariablesAbsent: vi.fn(async () => {}),
+    assertExistingProjectPublisher: vi.fn(async () => {}),
     createProjectReviewVariable: vi.fn(
       async (_variable: { target: { kind: string; id: string } }) => {},
     ),
@@ -62,6 +62,16 @@ function fixture() {
     })),
   };
   const journal = {
+    findReusable: vi.fn(
+      async (): Promise<{
+        attemptId: string;
+        accountId: string;
+        tokenId: string;
+        installationId: string;
+        phase: "completed" | "suspended";
+      } | null> => null,
+    ),
+    resume: vi.fn(async () => {}),
     begin: vi.fn(async () => ({
       attemptId,
       username: `reviewrouter_${attemptId.replaceAll("-", "")}`,
@@ -78,7 +88,7 @@ function fixture() {
   const dependencies = {
     gateway: gateway as unknown as GitLabInstallationGateway,
     accounts: accounts as unknown as GitLabProjectServiceAccounts,
-    journal: journal as GitLabPublisherJournal,
+    journal,
     inventory,
     assertCurrent,
     now: () => new Date("2026-12-13T12:00:00Z"),
@@ -163,6 +173,69 @@ describe("automatic GitLab account project install", () => {
     });
     expect(f.accounts.createAccount).not.toHaveBeenCalled();
     expect(f.inventory.record).not.toHaveBeenCalled();
+  });
+  it("revalidates a suspended project and resumes it without creating a second bot or writing variables", async () => {
+    const f = fixture();
+    const receipt = {
+      attemptId,
+      accountId: "57",
+      tokenId: "81",
+      installationId: "install_1",
+      phase: "suspended" as const,
+    };
+    f.journal.findReusable.mockResolvedValueOnce(receipt);
+    const result = await installGitLabAccountProject(f.input, f.dependencies);
+    expect(result).toEqual({
+      installationId: "install_1",
+      result: { mode: "already_configured", variablesConfigured: 3 },
+    });
+    expect(f.gateway.assertExistingProjectPublisher).toHaveBeenCalledWith(
+      expect.objectContaining({
+        projectId: "42",
+        accountId: "57",
+        tokenId: "81",
+      }),
+    );
+    expect(f.journal.resume).toHaveBeenCalledWith(
+      expect.objectContaining({ receipt, authorizationRevision: 3 }),
+    );
+    expect(f.accounts.createAccount).not.toHaveBeenCalled();
+    expect(f.gateway.createProjectReviewVariable).not.toHaveBeenCalled();
+    expect(f.inventory.record).not.toHaveBeenCalled();
+  });
+  it("reuses a previously completed setup when the user repeats the action", async () => {
+    const f = fixture();
+    f.journal.findReusable.mockResolvedValueOnce({
+      attemptId,
+      accountId: "57",
+      tokenId: "81",
+      installationId: "install_1",
+      phase: "completed",
+    });
+    await expect(
+      installGitLabAccountProject(f.input, f.dependencies),
+    ).resolves.toMatchObject({ result: { mode: "already_configured" } });
+    expect(f.journal.resume).toHaveBeenCalledOnce();
+    expect(f.accounts.createAccount).not.toHaveBeenCalled();
+    expect(f.gateway.createProjectReviewVariable).not.toHaveBeenCalled();
+  });
+  it("keeps a suspended project denied when provider reconciliation fails", async () => {
+    const f = fixture();
+    f.journal.findReusable.mockResolvedValueOnce({
+      attemptId,
+      accountId: "57",
+      tokenId: "81",
+      installationId: "install_1",
+      phase: "suspended",
+    });
+    f.gateway.assertExistingProjectPublisher.mockRejectedValueOnce(
+      new Error("gitlab_project_setup_repair_required"),
+    );
+    await expect(
+      installGitLabAccountProject(f.input, f.dependencies),
+    ).rejects.toThrow("gitlab_project_setup_repair_required");
+    expect(f.journal.resume).not.toHaveBeenCalled();
+    expect(f.accounts.createAccount).not.toHaveBeenCalled();
   });
   it("marks the durable attempt for repair if a project variable write fails", async () => {
     const f = fixture();

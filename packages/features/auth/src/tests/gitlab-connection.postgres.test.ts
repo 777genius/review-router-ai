@@ -319,7 +319,26 @@ describe.skipIf(!adminUrl)(
           tokenId: "81",
         },
       });
+      const inFlightId = randomUUID();
+      await database.prisma.gitLabProjectProvisioning.create({
+        data: {
+          id: inFlightId,
+          username: `reviewrouter_${inFlightId.replaceAll("-", "")}`,
+          userId: actor.userId,
+          workspaceId: workspace.id,
+          authorizationId: active.id,
+          authorizationRevision: active.revision,
+          projectId: "124",
+          phase: "token_pending",
+          accountId: "58",
+        },
+      });
       await disconnectGitLabConnection(active.revision, dependencies);
+      expect(
+        await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
+          where: { id: inFlightId },
+        }),
+      ).toMatchObject({ phase: "repair_required" });
       expect(await row()).toMatchObject({
         status: "revoked",
         encryptedAccessToken: null,
@@ -328,7 +347,7 @@ describe.skipIf(!adminUrl)(
         await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
           where: { id: attemptId },
         }),
-      ).toMatchObject({ phase: "repair_required" });
+      ).toMatchObject({ phase: "suspended" });
     });
 
     it("connects once, stores only encrypted credentials and preserves existing identity and SCM assets", async () => {

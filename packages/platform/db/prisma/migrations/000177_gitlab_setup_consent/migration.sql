@@ -37,7 +37,7 @@ CREATE TABLE "GitLabProjectProvisioning" (
   CONSTRAINT "gitlab_project_setup_phase" CHECK (
     ("phase" IN ('claimed', 'account_pending') AND "accountId" IS NULL AND "tokenId" IS NULL) OR
     ("phase" IN ('account_created', 'membership_pending', 'membership_created', 'token_pending') AND "accountId" IS NOT NULL AND "tokenId" IS NULL) OR
-    ("phase" IN ('token_created', 'installing', 'completed') AND "accountId" IS NOT NULL AND "tokenId" IS NOT NULL) OR
+    ("phase" IN ('token_created', 'installing', 'completed', 'suspended') AND "accountId" IS NOT NULL AND "tokenId" IS NOT NULL) OR
     "phase" = 'repair_required'
   )
 );

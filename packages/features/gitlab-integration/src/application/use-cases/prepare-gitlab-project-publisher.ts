@@ -31,6 +31,7 @@ export type GitLabPublisherPhase =
   | "token_created"
   | "installing"
   | "completed"
+  | "suspended"
   | "repair_required";
 
 export interface GitLabPublisherProvider {

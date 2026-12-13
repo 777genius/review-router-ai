@@ -283,11 +283,23 @@ Real GitLab.com tests in a disposable project have established the following:
   MR was closed, test bot token revoked, bot removed, both disposable projects
   scheduled for deletion, and local database and tunnel stopped.
 
+- A separate disposable project qualified disconnect and reconnect with the
+  actual GitLab OAuth callback and the Prisma-backed connection store. Local
+  disconnect denied the project in the registry; renewed consent and provider
+  reconciliation restored the same bot and token. GitLab jobs
+  [18929621923](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/test-rr-project-3bbe561b2a/-/jobs/18929621923)
+  and [18929628358](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/test-rr-project-3bbe561b2a/-/jobs/18929628358)
+  published and then updated the same fixture-based notes. The test used a
+  local PostgreSQL fixture and temporary exchange handler, not the production
+  web route or deployed runtime. Both test grants were revoked; the bot was
+  removed and both test projects scheduled for deletion.
+
 The full user journey and rollout gate in section 4.E remain open. In
 particular: test browser account selection and installation with restricted
 database roles; run the deployed runtime with a real model and verify its
 comment; qualify
-permission loss, upstream OAuth revocation and disconnect/reconnect; provide a
+permission loss, upstream OAuth revocation and the full browser disconnect/reconnect
+journey; provide a
 safe lifecycle for the current 30-day publisher credential; run required
 exact-head CI and deployment checks. Existing production previously returned
 404 for the GitLab exchange because the route was not configured there. Do

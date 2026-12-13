@@ -302,10 +302,7 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
               data: { ...data, revision: { increment: 1 } },
             });
             if (grant.scope !== "api") {
-              await tx.gitLabProjectProvisioning.updateMany({
-                where: { authorizationId: previous.id, phase: "completed" },
-                data: { phase: "repair_required" },
-              });
+              await suspendManagedProjects(tx, previous.id);
             }
           }
           const completedAt = await checkedGitLabTime(tx, actor, deadline);
@@ -392,10 +389,7 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
             updatedAt: now,
           },
         });
-        await tx.gitLabProjectProvisioning.updateMany({
-          where: { authorizationId: row.id, phase: { not: "repair_required" } },
-          data: { phase: "repair_required" },
-        });
+        await suspendManagedProjects(tx, row.id);
       }
       await checkedGitLabTime(tx, actor, deadline);
     });
@@ -428,10 +422,7 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
           where: { id: row.id },
           data: { ...clearedCredential, updatedAt: now },
         });
-        await tx.gitLabProjectProvisioning.updateMany({
-          where: { authorizationId: row.id, phase: { not: "repair_required" } },
-          data: { phase: "repair_required" },
-        });
+        await suspendManagedProjects(tx, row.id);
         return null;
       }
       if (
@@ -667,14 +658,26 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
         data: { ...clearedCredential, updatedAt: now },
       });
       if (changed.count === 1) {
-        await tx.gitLabProjectProvisioning.updateMany({
-          where: {
-            authorizationId: where.id,
-            phase: { not: "repair_required" },
-          },
-          data: { phase: "repair_required" },
-        });
+        await suspendManagedProjects(tx, where.id);
       }
     });
   }
+}
+
+/** Finished setups can be revalidated; uncertain in-flight effects require repair. */
+async function suspendManagedProjects(
+  tx: Prisma.TransactionClient,
+  authorizationId: string,
+): Promise<void> {
+  await tx.gitLabProjectProvisioning.updateMany({
+    where: { authorizationId, phase: "completed" },
+    data: { phase: "suspended" },
+  });
+  await tx.gitLabProjectProvisioning.updateMany({
+    where: {
+      authorizationId,
+      phase: { notIn: ["suspended", "repair_required"] },
+    },
+    data: { phase: "repair_required" },
+  });
 }

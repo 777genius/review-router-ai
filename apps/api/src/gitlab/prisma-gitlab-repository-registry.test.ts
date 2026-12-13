@@ -113,6 +113,7 @@ describe("PrismaGitLabRepositoryRegistry", () => {
     for (const setup of [
       { workspaceId: "workspace_1", phase: "installing" },
       { workspaceId: "workspace_1", phase: "repair_required" },
+      { workspaceId: "workspace_1", phase: "suspended" },
       { workspaceId: "another_workspace", phase: "completed" },
     ]) {
       const registry = new PrismaGitLabRepositoryRegistry({
@@ -133,12 +134,10 @@ describe("PrismaGitLabRepositoryRegistry", () => {
     const registry = new PrismaGitLabRepositoryRegistry({
       repositoryConnection: { findUnique: vi.fn().mockResolvedValue(null) },
       gitLabProjectProvisioning: {
-        findUnique: vi
-          .fn()
-          .mockResolvedValue({
-            workspaceId: "workspace_1",
-            phase: "account_pending",
-          }),
+        findUnique: vi.fn().mockResolvedValue({
+          workspaceId: "workspace_1",
+          phase: "account_pending",
+        }),
       },
     } as never);
     await expect(

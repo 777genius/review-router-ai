@@ -417,7 +417,7 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
       catalog.length !== 187 ||
       catalog.at(-1) !== gitLabSetupConsent ||
       gitLabSetupConsent.checksum !==
-        "264d75d4f87c283cde8c786051d1f7143aec13d6abdd2ec7dc0110119be76ec1"
+        "37f414272d48f237b3a184c1ea6ec03573a77a3c165320f5e9f50d63367a5f75"
     )
       fail("checkout_extension");
     return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));

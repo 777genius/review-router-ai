@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createConnectionTestDatabase } from "../../../../../../../packages/features/auth/src/tests/github-connection-postgres-fixture";
 import { PrismaGitLabPublisherJournal } from "./gitlab-project-publisher-journal";
@@ -21,6 +22,17 @@ describe.skipIf(!adminUrl)(
     };
     beforeAll(async () => {
       database = await createConnectionTestDatabase(adminUrl!);
+      await database.sql
+        .query(`CREATE TYPE "GitLabInstallationStatus" AS ENUM ('pending', 'active', 'removed', 'permission_error', 'sync_error');
+        CREATE TABLE "GitLabInstallation" (
+          "id" text PRIMARY KEY, "workspaceId" text NOT NULL REFERENCES "Workspace"("id") ON DELETE CASCADE,
+          "namespaceId" text, "sourceBaseUrl" text NOT NULL DEFAULT 'https://gitlab.com', "namespacePath" text NOT NULL,
+          "sourceKind" text NOT NULL, "status" "GitLabInstallationStatus" NOT NULL DEFAULT 'active',
+          "installedByUserId" text REFERENCES "User"("id") ON DELETE SET NULL,
+          "selectedProjects" integer NOT NULL DEFAULT 0, "installSummary" jsonb, "lastInstalledAt" timestamp(3),
+          "createdAt" timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" timestamp(3) NOT NULL,
+          UNIQUE ("workspaceId", "sourceBaseUrl", "namespacePath")
+        );`);
       for (const name of [
         "000176_gitlab_account_connection",
         "000177_gitlab_setup_consent",
@@ -117,6 +129,164 @@ describe.skipIf(!adminUrl)(
       await expect(journal.begin(input)).rejects.toThrow(
         "gitlab_project_setup_existing_or_repair_required",
       );
+    });
+
+    async function suspendedFixture() {
+      const id = randomUUID();
+      await database.prisma.gitLabProjectProvisioning.create({
+        data: {
+          id,
+          username: `reviewrouter_${id.replaceAll("-", "")}`,
+          ...input,
+          phase: "suspended",
+          accountId: "57",
+          tokenId: "81",
+        },
+      });
+      const installation = await database.prisma.gitLabInstallation.create({
+        data: {
+          workspaceId: input.workspaceId,
+          namespacePath: "team/project",
+          sourceKind: "project",
+          installedByUserId: input.userId,
+        },
+      });
+      await database.prisma.repositoryConnection.create({
+        data: {
+          workspaceId: input.workspaceId,
+          provider: "gitlab",
+          sourceBaseUrl: "https://gitlab.com",
+          externalRepositoryId: input.projectId,
+          gitlabInstallationId: installation.id,
+          owner: "team",
+          name: "project",
+          fullName: "team/project",
+          defaultBranch: "main",
+          visibility: "private",
+          selected: true,
+        },
+      });
+      return { ...input, fullName: "team/project" };
+    }
+
+    it("resumes one verified suspended setup and serializes competing resumes", async () => {
+      const identity = await suspendedFixture();
+      const receipt = await journal.findReusable(identity);
+      expect(receipt).toMatchObject({ accountId: "57", tokenId: "81" });
+      if (!receipt) throw new Error("receipt_missing");
+      const results = await Promise.allSettled([
+        journal.resume({ ...identity, receipt }),
+        journal.resume({ ...identity, receipt }),
+      ]);
+      expect(
+        results.filter((item) => item.status === "fulfilled"),
+      ).toHaveLength(1);
+      expect(results.filter((item) => item.status === "rejected")).toHaveLength(
+        1,
+      );
+      expect(
+        await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
+          where: { id: receipt.attemptId },
+        }),
+      ).toMatchObject({
+        phase: "completed",
+        authorizationRevision: identity.authorizationRevision,
+      });
+    });
+
+    it("does not resume after authorization is revoked or if inventory is deselected", async () => {
+      const identity = await suspendedFixture();
+      const receipt = await journal.findReusable(identity);
+      if (!receipt) throw new Error("receipt_missing");
+      await database.prisma.gitLabUserAuthorization.update({
+        where: { id: identity.authorizationId },
+        data: {
+          status: "revoked",
+          encryptedAccessToken: null,
+          encryptedRefreshToken: null,
+          revision: { increment: 1 },
+        },
+      });
+      await expect(journal.resume({ ...identity, receipt })).rejects.toThrow(
+        "gitlab_connection_changed",
+      );
+      expect(
+        await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
+          where: { id: receipt.attemptId },
+        }),
+      ).toMatchObject({ phase: "suspended" });
+      await database.prisma.repositoryConnection.updateMany({
+        where: { provider: "gitlab", externalRepositoryId: identity.projectId },
+        data: { selected: false },
+      });
+      await expect(journal.findReusable(identity)).rejects.toThrow(
+        "gitlab_project_setup_repair_required",
+      );
+    });
+
+    it("revalidates an already completed setup without creating another receipt", async () => {
+      const identity = await suspendedFixture();
+      await database.prisma.gitLabProjectProvisioning.updateMany({
+        where: { projectId: identity.projectId },
+        data: { phase: "completed" },
+      });
+      const receipt = await journal.findReusable(identity);
+      expect(receipt?.phase).toBe("completed");
+      if (!receipt) throw new Error("receipt_missing");
+      await journal.resume({ ...identity, receipt });
+      expect(await database.prisma.gitLabProjectProvisioning.count()).toBe(1);
+    });
+
+    it("does not reactivate after a concurrent disconnect has locked the grant", async () => {
+      const identity = await suspendedFixture();
+      const receipt = await journal.findReusable(identity);
+      if (!receipt) throw new Error("receipt_missing");
+      let signalLocked!: () => void;
+      const locked = new Promise<void>((resolve) => {
+        signalLocked = resolve;
+      });
+      let release!: () => void;
+      const continueDisconnect = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const disconnect = database.prisma.$transaction(async (tx) => {
+        await tx.gitLabUserAuthorization.update({
+          where: { id: identity.authorizationId },
+          data: {
+            status: "revoked",
+            encryptedAccessToken: null,
+            encryptedRefreshToken: null,
+            revision: { increment: 1 },
+          },
+        });
+        signalLocked();
+        await continueDisconnect;
+      });
+      await locked;
+      const resume = journal.resume({ ...identity, receipt }).then(
+        () => "resumed",
+        (error: Error) => error.message,
+      );
+      release();
+      await disconnect;
+      expect(await resume).toBe("gitlab_connection_changed");
+      expect(
+        await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
+          where: { id: receipt.attemptId },
+        }),
+      ).toMatchObject({ phase: "suspended" });
+    });
+
+    it("does not restore a different owner or an uncertain provisioning attempt", async () => {
+      const identity = await suspendedFixture();
+      await expect(
+        journal.findReusable({ ...identity, workspaceId: "other" }),
+      ).rejects.toThrow("gitlab_project_setup_existing_or_repair_required");
+      await database.prisma.gitLabProjectProvisioning.updateMany({
+        where: { projectId: identity.projectId },
+        data: { phase: "repair_required" },
+      });
+      expect(await journal.findReusable(identity)).toBeNull();
     });
 
     it("rejects a stale or discovery-only authorization before creating an attempt", async () => {

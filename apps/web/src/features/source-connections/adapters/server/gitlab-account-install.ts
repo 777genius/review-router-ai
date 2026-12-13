@@ -8,6 +8,7 @@ import {
 } from "@reviewrouter/features-gitlab-integration";
 import type { GitLabConnectionLease } from "@reviewrouter/features-auth/gitlab-connection";
 import type { PrismaGitLabInstallationInventory } from "./gitlab-installation-inventory";
+import type { GitLabPublisherResumeJournal } from "./gitlab-project-publisher-journal";
 
 type Inventory = Pick<
   PrismaGitLabInstallationInventory,
@@ -29,7 +30,7 @@ export async function installGitLabAccountProject(
   dependencies: {
     readonly gateway: GitLabInstallationGateway;
     readonly accounts: GitLabProjectServiceAccounts;
-    readonly journal: GitLabPublisherJournal;
+    readonly journal: GitLabPublisherJournal & GitLabPublisherResumeJournal;
     readonly inventory: Inventory;
     readonly assertCurrent: () => Promise<void>;
     readonly now: () => Date;
@@ -53,6 +54,37 @@ export async function installGitLabAccountProject(
     namespacePath,
     projects: [selected],
   });
+  const resumeIdentity = {
+    projectId: selected.projectId,
+    fullName: selected.fullName,
+    workspaceId: input.workspaceId,
+    userId: lease.userId,
+    authorizationId: lease.authorizationId,
+    authorizationRevision: lease.revision,
+  };
+  const reusable = await dependencies.journal.findReusable(resumeIdentity);
+  if (reusable) {
+    await dependencies.gateway.assertExistingProjectPublisher({
+      projectId: selected.projectId,
+      accountId: reusable.accountId,
+      tokenId: reusable.tokenId,
+      controlProjectPath: input.controlProjectPath,
+      controlProjectConfigPath: input.controlProjectConfigPath,
+      controlProjectRef: input.controlProjectRef,
+      apiBaseUrl: input.apiBaseUrl,
+      audience: input.audience,
+      now: dependencies.now(),
+    });
+    await dependencies.assertCurrent();
+    await dependencies.journal.resume({
+      ...resumeIdentity,
+      receipt: reusable,
+    });
+    return {
+      result: { mode: "already_configured" as const, variablesConfigured: 3 },
+      installationId: reusable.installationId,
+    };
+  }
   let attemptId: string | undefined;
   const gateway = dependencies.gateway;
   const installation: GitLabInstallationPort = {
