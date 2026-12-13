@@ -430,29 +430,41 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
       author_id: String(me),
       per_page: "100",
     });
-    const merged = await this.requestJson<
-      readonly GitLabMergeRequestApiResponse[]
-    >({
-      method: "GET",
-      path: `/projects/${encodeURIComponent(input.projectId)}/merge_requests?${params.toString()}`,
-    });
-    const existing = merged.find(
-      (mergeRequest) =>
-        stripDraftPrefix(mergeRequest.title) === input.title &&
-        mergeRequest.source_branch?.startsWith(family) === true &&
-        // Only a merge request this token's user opened inside the project:
-        // a fork's or a stranger's look-alike is never offered as ours.
-        mergeRequest.author?.id === me &&
-        String(mergeRequest.source_project_id) === input.projectId &&
-        String(mergeRequest.target_project_id) === input.projectId,
-    );
-    return existing?.source_branch
-      ? {
+    let page = 1;
+    while (true) {
+      params.set("page", String(page));
+      const response = await this.request({
+        method: "GET",
+        path: `/projects/${encodeURIComponent(input.projectId)}/merge_requests?${params.toString()}`,
+      });
+      await ensureOk(response);
+      const merged =
+        (await response.json()) as readonly GitLabMergeRequestApiResponse[];
+      const existing = merged.find(
+        (mergeRequest) =>
+          stripDraftPrefix(mergeRequest.title) === input.title &&
+          mergeRequest.source_branch?.startsWith(family) === true &&
+          // Only a merge request this token's user opened inside the project:
+          // a fork's or a stranger's look-alike is never offered as ours.
+          mergeRequest.author?.id === me &&
+          String(mergeRequest.source_project_id) === input.projectId &&
+          String(mergeRequest.target_project_id) === input.projectId,
+      );
+      if (existing?.source_branch) {
+        return {
           iid: String(existing.iid),
           webUrl: existing.web_url,
           sourceBranch: existing.source_branch,
-        }
-      : null;
+        };
+      }
+      const nextPage = parsePositiveIntegerHeader(
+        response.headers,
+        "x-next-page",
+      );
+      if (nextPage === null) return null;
+      if (nextPage <= page) throw new Error("gitlab_invalid_pagination");
+      page = nextPage;
+    }
   }
 
   private async createBranch(input: {

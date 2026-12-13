@@ -12,10 +12,10 @@
   `reviewrouter_web` EXECUTE. No new configuration. GitLab is not enabled on
   production yet, so no production project was installed by the previous version.
 - Plan: [GitLab e2e qualification](../plans/2026-12-13-gitlab-e2e-qualification.md).
-- Implementation PR: [ReviewRouter #1107](https://github.com/777genius/review-router-ai/pull/1107), Draft until required checks are green.
+- Implementation PR: [ReviewRouter #1107](https://github.com/777genius/review-router-ai/pull/1107), GitLab installation fixes.
 - Implementation reference: not merged yet. The database authority (B1) is on
-  the local branch `feat/gitlab-inventory-db-function-20261213` on top of #1107;
-  not pushed, no PR yet.
+  branch `feat/gitlab-inventory-db-function-20261213` on top of #1107;
+  the database changes require their own review and checks.
 - Dependencies: the control project's `.gitlab/reviewrouter.yml` must be
   regenerated and committed before this ships. The new render has no `stages:`
   list (the old one broke every including project with "chosen stage test does
@@ -24,11 +24,10 @@
   only through the owner routine (plan, B1): the web image, migration 000175 and
   the web grant ship in the same release. Without the migration the wizard fails
   with `gitlab_inventory_database_function_missing`, without the grant with
-  `gitlab_inventory_database_grant_missing`. The canonical activation revoke
-  (`scripts/run-codex-rotating-release-migration.mjs`) does not exempt this
-  routine yet: once the grant hands the routine to `reviewrouter`, a later
-  activation-path revoke under `reviewrouter_release_schema_owner` fails with
-  `42501` until that pinned script is updated (separate reviewed change).
+  `gitlab_inventory_database_grant_missing`. The canonical activation validates the web-only EXECUTE grant after the
+  legacy owner handoff. On schema-owner deployments it verifies and issues the
+  grant directly. With the standard self-hosted Compose database owner, the
+  routine uses the caller's existing table permissions.
 - Last updated: `2026-12-13`.
 
 ## Environment status
@@ -53,9 +52,13 @@ not `deployed`.
 
 ## Ordered rollout
 
-1. Regenerate and commit `.gitlab/reviewrouter.yml` in the control project
-   (the wizard's control-project step or a manual commit of the rendered file).
-2. Merge #1107 and the B1 change after the required checks are green.
+1. Identify every project that includes the shared file or uses it as its CI
+   configuration. Render the proposed control file on a candidate ref. For each
+   consumer, lint its effective pipeline against that ref and record the result.
+   If its custom stages omit `test`, have the project owner add that stage and
+   verify the resulting pipeline before refreshing the shared file.
+2. Merge #1107 and the database authority change after the required checks pass. Manually commit the validated
+   rendered content to `.gitlab/reviewrouter.yml` in the control project.
 3. Ship the merged revision with the next coherent batch
    (`deploy/hetzner/release.sh all <sha> --apply`). Its `migrate` step applies
    000175 (`db:migrate:deploy` as `reviewrouter_pg`; the routine goes to the
