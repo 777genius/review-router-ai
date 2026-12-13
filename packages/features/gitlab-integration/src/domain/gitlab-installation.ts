@@ -184,7 +184,10 @@ export function buildGitLabReviewRouterVariables(input: {
   readonly apiBaseUrl: string;
   readonly idTokenAudience: string;
   readonly reviewToken?: string | undefined;
+  readonly credentialKey?: string | undefined;
 }): readonly GitLabCiVariableSpec[] {
+  if (input.reviewToken && input.credentialKey)
+    throw new Error("gitlab_review_credentials_conflict");
   const variables: GitLabCiVariableSpec[] = [
     {
       target: input.target,
@@ -214,6 +217,20 @@ export function buildGitLabReviewRouterVariables(input: {
       value: assertNonEmpty(
         input.reviewToken,
         "gitlab_reviewrouter_review_token_invalid",
+      ),
+      masked: true,
+      protected: false,
+      raw: true,
+      variableType: "env_var",
+    });
+  }
+  if (input.credentialKey) {
+    variables.push({
+      target: input.target,
+      key: "REVIEWROUTER_GITLAB_CREDENTIAL_KEY",
+      value: assertNonEmpty(
+        input.credentialKey,
+        "gitlab_credential_key_invalid",
       ),
       masked: true,
       protected: false,

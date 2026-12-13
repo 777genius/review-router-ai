@@ -32,6 +32,8 @@ export async function provisionGitLabReviewRouterProject(
     readonly beforeApply?: (() => Promise<void>) | undefined;
     /** Creates one project-scoped publisher only after CI validation succeeds. */
     readonly prepareReviewToken?: (() => Promise<string>) | undefined;
+    /** Creates a project-scoped encrypted credential after CI validation. */
+    readonly prepareEncryptedReviewKey?: (() => Promise<string>) | undefined;
   },
   dependencies: ProvisionGitLabReviewRouterProjectDependencies,
 ): Promise<
@@ -88,23 +90,27 @@ export async function provisionGitLabReviewRouterProject(
   const prepareVariables = async (): Promise<
     readonly GitLabCiVariableSpec[]
   > => {
-    if (input.prepareReviewToken) {
+    if (input.prepareReviewToken || input.prepareEncryptedReviewKey) {
       if (
         input.beforeApply ||
         input.reviewToken ||
+        (input.prepareReviewToken && input.prepareEncryptedReviewKey) ||
         input.variableTarget?.kind !== "project" ||
         input.variableTarget.id !== project.projectId ||
         !project.canEditProjectSettings
       ) {
         throw new Error("gitlab_project_publisher_precondition_failed");
       }
-      const reviewToken = await input.prepareReviewToken();
-      if (!reviewToken.trim()) throw new Error("gitlab_review_token_missing");
+      const secret = await (input.prepareEncryptedReviewKey ??
+        input.prepareReviewToken)!();
+      if (!secret.trim()) throw new Error("gitlab_review_token_missing");
       return buildGitLabReviewRouterVariables({
         target: input.variableTarget,
         apiBaseUrl: input.reviewRouterApiBaseUrl,
         idTokenAudience: input.idTokenAudience,
-        reviewToken,
+        ...(input.prepareEncryptedReviewKey
+          ? { credentialKey: secret }
+          : { reviewToken: secret }),
       });
     }
     await input.beforeApply?.();

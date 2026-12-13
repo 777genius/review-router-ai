@@ -45,6 +45,7 @@ function fixture() {
       }),
     ),
     assertProjectReviewVariablesAbsent: vi.fn(async () => {}),
+    createEncryptedProjectPublisher: vi.fn(async () => "encrypted-key-secret"),
     assertExistingProjectPublisher: vi.fn<
       GitLabInstallationGateway["assertExistingProjectPublisher"]
     >(async () => undefined),
@@ -141,6 +142,12 @@ describe("automatic GitLab account project install", () => {
       "42",
     );
     expect(f.accounts.createAccount).toHaveBeenCalledOnce();
+    expect(f.gateway.createEncryptedProjectPublisher).toHaveBeenCalledWith({
+      projectId: "42",
+      accountId: "57",
+      tokenId: "81",
+      token: "publisher_secret",
+    });
     expect(f.gateway.createProjectReviewVariable).toHaveBeenCalledTimes(3);
     expect(
       f.gateway.createProjectReviewVariable.mock.calls.map(([v]) => v.target),
@@ -166,7 +173,7 @@ describe("automatic GitLab account project install", () => {
       expect.anything(),
     );
     expect(JSON.stringify([result, f.inventory.record.mock.calls])).not.toMatch(
-      /publisher_secret|human_oauth_secret/,
+      /publisher_secret|human_oauth_secret|encrypted-key-secret/,
     );
   });
   it("does not create accounts or inventory for discovery-only consent or invalid CI", async () => {
@@ -223,9 +230,14 @@ describe("automatic GitLab account project install", () => {
       expect.objectContaining({
         provision: expect.objectContaining({
           results: [
-            { projectId: "42", status: "fulfilled", result: {
-              mode: "already_configured", variablesConfigured: 3,
-            } },
+            {
+              projectId: "42",
+              status: "fulfilled",
+              result: {
+                mode: "already_configured",
+                variablesConfigured: 3,
+              },
+            },
           ],
         }),
       }),

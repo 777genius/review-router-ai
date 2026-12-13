@@ -47,7 +47,12 @@ describe("prepare a GitLab project publisher", () => {
   it("journals every external mutation and returns the secret only in memory", async () => {
     const f = fixture();
     const result = await prepareGitLabProjectPublisher(input, f);
-    expect(result).toEqual({ attemptId, token: "test_publisher_secret" });
+    expect(result).toEqual({
+      attemptId,
+      accountId: "57",
+      tokenId: "81",
+      token: "test_publisher_secret",
+    });
     expect(f.phases).toEqual([
       "account_pending",
       "account_created",

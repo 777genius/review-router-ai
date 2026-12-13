@@ -69,7 +69,12 @@ export async function prepareGitLabProjectPublisher(
     /** Rechecks the workspace administrator and current api-scoped grant. */
     readonly assertCurrent: () => Promise<void>;
   },
-): Promise<{ readonly attemptId: string; readonly token: string }> {
+): Promise<{
+  readonly attemptId: string;
+  readonly accountId: string;
+  readonly tokenId: string;
+  readonly token: string;
+}> {
   const { provider, journal, assertCurrent } = dependencies;
   if (
     !/^[1-9][0-9]{0,15}$/u.test(input.projectId) ||
@@ -135,7 +140,12 @@ export async function prepareGitLabProjectPublisher(
     await assertCurrent();
     // Only the in-memory caller receives the secret; journal records identifiers.
     await transition("token_created", "installing");
-    return { attemptId: attempt.attemptId, token: token.token };
+    return {
+      attemptId: attempt.attemptId,
+      accountId: account.accountId,
+      tokenId: token.tokenId,
+      token: token.token,
+    };
   } catch {
     // The exact pending/created resource may require human reconciliation.
     // This handler must not delete or replay any provider mutation.

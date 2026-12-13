@@ -1,4 +1,4 @@
-import { webcrypto } from "node:crypto";
+import { openSealedSecret } from "@reviewrouter/shared";
 
 const api = "https://gitlab.com/api/v4";
 const idPattern = /^[1-9][0-9]{0,15}$/u;
@@ -22,7 +22,6 @@ export async function readEncryptedGitLabPublisherCredential(input: {
     !Number.isFinite(input.now.getTime())
   )
     throw new Error("gitlab_encrypted_publisher_identity_invalid");
-  const keyBytes = decode(input.key, 32);
   const prefix = `reviewrouter-publisher-${input.projectId}-${input.accountId}-`;
   const lock = `reviewrouter-publisher-lock-${input.projectId}-${input.accountId}`;
   const base = `${api}/projects/${input.projectId}/secure_files`;
@@ -96,31 +95,13 @@ export async function readEncryptedGitLabPublisherCredential(input: {
     typeof envelope.ciphertext !== "string"
   )
     throw new Error("gitlab_encrypted_publisher_invalid");
-  const iv = decode(envelope.iv, 12);
-  const ciphertext = decode(envelope.ciphertext);
-  if (ciphertext.length < 17 || ciphertext.length > 32_768)
-    throw new Error("gitlab_encrypted_publisher_invalid");
   let token: string;
   try {
-    const key = await webcrypto.subtle.importKey(
-      "raw",
-      keyBytes,
-      "AES-GCM",
-      false,
-      ["decrypt"],
-    );
-    const plain = await webcrypto.subtle.decrypt(
-      {
-        name: "AES-GCM",
-        iv,
-        additionalData: new TextEncoder().encode(
-          `reviewrouter.gitlab.publisher.v1\n${input.projectId}\n${input.accountId}\n${candidate.tokenId}`,
-        ),
-      },
-      key,
-      ciphertext,
-    );
-    token = new TextDecoder("utf-8", { fatal: true }).decode(plain);
+    token = await openSealedSecret({
+      key: input.key,
+      sealed: { iv: envelope.iv, ciphertext: envelope.ciphertext },
+      associatedData: `reviewrouter.gitlab.publisher.v1\n${input.projectId}\n${input.accountId}\n${candidate.tokenId}`,
+    });
   } catch {
     throw new Error("gitlab_encrypted_publisher_invalid");
   }
@@ -156,18 +137,6 @@ export async function readEncryptedGitLabPublisherCredential(input: {
   )
     throw new Error("gitlab_encrypted_publisher_expired");
   return token;
-}
-
-function decode(value: string, length?: number): Uint8Array<ArrayBuffer> {
-  if (!/^[A-Za-z0-9_-]+$/u.test(value) || value.length > 65_536)
-    throw new Error("gitlab_encrypted_publisher_invalid");
-  const bytes = Buffer.from(value, "base64url");
-  if (
-    bytes.toString("base64url") !== value ||
-    (length !== undefined && bytes.length !== length)
-  )
-    throw new Error("gitlab_encrypted_publisher_invalid");
-  return Uint8Array.from(bytes);
 }
 
 async function request(

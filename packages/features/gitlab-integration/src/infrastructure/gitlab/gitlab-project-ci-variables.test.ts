@@ -34,6 +34,8 @@ describe("automatic GitLab project variables", () => {
       .mockResolvedValueOnce(new Response(null, { status: 404 }))
       .mockResolvedValueOnce(new Response(null, { status: 404 }))
       .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(Response.json([]))
       .mockResolvedValueOnce(
         Response.json({ message: "already exists" }, { status: 400 }),
       );
@@ -50,9 +52,11 @@ describe("automatic GitLab project variables", () => {
       "GET",
       "GET",
       "GET",
+      "GET",
+      "GET",
       "POST",
     ]);
-    expect(fetchImpl.mock.calls[3]![0]).toBe(
+    expect(fetchImpl.mock.calls[5]![0]).toBe(
       "https://gitlab.com/api/v4/projects/42/variables",
     );
     expect(

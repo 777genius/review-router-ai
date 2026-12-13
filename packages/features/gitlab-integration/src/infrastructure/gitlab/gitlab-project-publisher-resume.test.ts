@@ -43,7 +43,8 @@ function fixture(
   for (const response of overrides.beforeVariables ?? []) {
     fetchImpl.mockResolvedValueOnce(response);
   }
-  fetchImpl.mockResolvedValueOnce(
+  fetchImpl
+    .mockResolvedValueOnce(
       variable("REVIEWROUTER_API_URL", "https://api.example.test"),
     )
     .mockResolvedValueOnce(
@@ -56,6 +57,7 @@ function fixture(
         overrides.masked ?? true,
       ),
     )
+    .mockResolvedValueOnce(new Response(null, { status: 404 }))
     .mockResolvedValueOnce(
       Response.json({ id: 57, access_level: overrides.memberLevel ?? 30 }),
     )
@@ -89,11 +91,11 @@ describe("revalidating an existing GitLab project publisher", () => {
     await expect(
       f.gateway.assertExistingProjectPublisher(input),
     ).resolves.toBeUndefined();
-    expect(f.fetchImpl).toHaveBeenCalledTimes(5);
-    expect(f.fetchImpl.mock.calls[4]?.[0]).toBe(
+    expect(f.fetchImpl).toHaveBeenCalledTimes(6);
+    expect(f.fetchImpl.mock.calls[5]?.[0]).toBe(
       "https://gitlab.com/api/v4/personal_access_tokens/self",
     );
-    expect(f.fetchImpl.mock.calls[4]?.[1]).toMatchObject({
+    expect(f.fetchImpl.mock.calls[5]?.[1]).toMatchObject({
       headers: { "PRIVATE-TOKEN": "project_secret" },
       redirect: "error",
     });
@@ -169,7 +171,7 @@ describe("revalidating an existing GitLab project publisher", () => {
       const result = f.gateway.assertExistingProjectPublisher(input);
       if (matches) {
         await expect(result).resolves.toEqual({ iid: "9", webUrl });
-        expect(f.fetchImpl).toHaveBeenCalledTimes(8);
+        expect(f.fetchImpl).toHaveBeenCalledTimes(9);
       } else {
         await expect(result).rejects.toThrow(
           "gitlab_project_setup_repair_required",

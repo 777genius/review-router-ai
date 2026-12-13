@@ -152,7 +152,7 @@ export async function installGitLabAccountProject(
         reviewRouterApiBaseUrl: input.apiBaseUrl,
         idTokenAudience: input.audience,
         variableTarget: { kind: "project", id: selected.projectId },
-        prepareReviewToken: async () => {
+        prepareEncryptedReviewKey: async () => {
           const prepared = await prepareGitLabProjectPublisher(
             {
               projectId: selected.projectId,
@@ -178,7 +178,12 @@ export async function installGitLabAccountProject(
             },
           );
           attemptId = prepared.attemptId;
-          return prepared.token;
+          return gateway.createEncryptedProjectPublisher({
+            projectId: selected.projectId,
+            accountId: prepared.accountId,
+            tokenId: prepared.tokenId,
+            token: prepared.token,
+          });
         },
       },
       { installation, clock: { now: dependencies.now } },
