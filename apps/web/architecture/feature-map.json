@@ -100,8 +100,12 @@
       "order": 23
     },
     {
-      "name": "pr-monitor",
+      "name": "account-settings",
       "order": 24
+    },
+    {
+      "name": "pr-monitor",
+      "order": 25
     }
   ],
   "platform": ["database", "http-guards", "read-timing"],
@@ -459,11 +463,11 @@
       "kind": "module",
       "target": "src/features/source-connections/interface/components/connect-source-dialog.tsx"
     },
-    "app/connections/page.tsx": {
-      "feature": "source-connections",
+    "app/account/page.tsx": {
+      "feature": "account-settings",
       "sub": null,
       "kind": "route",
-      "target": "app/connections/page.tsx"
+      "target": "app/account/page.tsx"
     },
     "app/dashboard-aware-footer.tsx": {
       "feature": "site-chrome",
@@ -2679,11 +2683,24 @@
       "kind": "module",
       "target": "src/features/source-connections/application/source-installation-copy.ts"
     },
-    "src/features/source-connections/interface/components/connections-page.tsx": {
+    "src/features/source-connections/application/account-source-summary.ts": {
       "feature": "source-connections",
       "sub": null,
       "kind": "module",
-      "target": "src/features/source-connections/interface/components/connections-page.tsx"
+      "target": "src/features/source-connections/application/account-source-summary.ts"
+    },
+    "src/features/source-connections/application/account-source-summary.test.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/source-connections/application/account-source-summary.test.ts",
+      "testHow": "stem"
+    },
+    "src/features/source-connections/adapters/server/account-source-facts.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/account-source-facts.ts"
     },
     "src/features/source-connections/interface/components/disconnect-page.tsx": {
       "feature": "source-connections",
@@ -6699,6 +6716,109 @@
       "sub": null,
       "kind": "test",
       "target": "src/features/auth/application/central-production-composition.test.ts",
+      "testHow": "stem"
+    },
+    "app/account/security/page.tsx": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "route",
+      "target": "app/account/security/page.tsx"
+    },
+    "app/account/repositories/page.tsx": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "route",
+      "target": "app/account/repositories/page.tsx"
+    },
+    "app/account/layout.tsx": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "route",
+      "target": "app/account/layout.tsx"
+    },
+    "src/features/account-settings/application/account-sections.ts": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-settings/application/account-sections.ts"
+    },
+    "src/features/account-settings/application/account-source-status.ts": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-settings/application/account-source-status.ts"
+    },
+    "src/features/account-settings/adapters/server/load-account-sources.ts": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-settings/adapters/server/load-account-sources.ts"
+    },
+    "src/features/account-settings/server.ts": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-settings/server.ts"
+    },
+    "src/features/account-settings/interface/components/account-primitives.tsx": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-settings/interface/components/account-primitives.tsx"
+    },
+    "src/features/account-settings/interface/components/account-navigation.tsx": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-settings/interface/components/account-navigation.tsx"
+    },
+    "src/features/account-settings/interface/components/account-shell.tsx": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-settings/interface/components/account-shell.tsx"
+    },
+    "src/features/account-settings/interface/components/account-layout.tsx": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-settings/interface/components/account-layout.tsx"
+    },
+    "src/features/account-settings/interface/components/account-overview-page.tsx": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-settings/interface/components/account-overview-page.tsx"
+    },
+    "src/features/account-settings/interface/components/account-security-page.tsx": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-settings/interface/components/account-security-page.tsx"
+    },
+    "src/features/account-settings/interface/components/account-repositories-page.tsx": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-settings/interface/components/account-repositories-page.tsx"
+    },
+    "src/features/account-settings/interface/components/github-consent-controls.tsx": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-settings/interface/components/github-consent-controls.tsx"
+    },
+    "src/features/account-settings/interface/components/provider-labels.ts": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-settings/interface/components/provider-labels.ts"
+    },
+    "src/features/account-settings/application/account-sections.test.ts": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/account-settings/application/account-sections.test.ts",
       "testHow": "stem"
     },
     "app/api/dashboard/pr-monitor/events/route.ts": {

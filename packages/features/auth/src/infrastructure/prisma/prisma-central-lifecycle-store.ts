@@ -27,9 +27,16 @@ import {
   assertSameLifecycleEvent,
 } from "./central-lifecycle-reconciliation";
 
+/**
+ * A terminal closure fence records only the closure revision and participant
+ * generation, never the security epoch, so a closed binding's counters cannot
+ * be compared with an ordinary status at the same revision. The fence already
+ * denies the account; the status only has to reach the floor.
+ */
 function bindingCounters(
   binding: CentralAccountBinding,
-): CentralLifecycleCounters {
+): CentralLifecycleCounters | null {
+  if (binding.closedAt !== null) return null;
   return {
     accountRevision: binding.observedAccountRevision,
     securityEpoch: binding.observedSecurityEpoch,
@@ -99,11 +106,12 @@ export class PrismaCentralLifecycleStore implements CentralLifecycleStorePort {
         where,
       });
       let next: CentralLifecycleCounters = event;
+      const observed = binding === null ? null : bindingCounters(binding);
       if (
-        binding !== null &&
-        compareCentralLifecycleCounters(next, bindingCounters(binding)) < 0
+        observed !== null &&
+        compareCentralLifecycleCounters(next, observed) < 0
       ) {
-        next = bindingCounters(binding);
+        next = observed;
       }
       if (floor !== null && compareCentralLifecycleCounters(next, floor) < 0)
         next = floor;
@@ -179,9 +187,10 @@ export class PrismaCentralLifecycleStore implements CentralLifecycleStorePort {
         status.eligibility !== "closed"
       )
         throw new CentralLifecycleFailure("terminal-conflict");
+      const observed = binding === null ? null : bindingCounters(binding);
       if (
-        binding !== null &&
-        compareCentralLifecycleCounters(status, bindingCounters(binding)) < 0
+        observed !== null &&
+        compareCentralLifecycleCounters(status, observed) < 0
       ) {
         throw new CentralLifecycleFailure("stale-status");
       }

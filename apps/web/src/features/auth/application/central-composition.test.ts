@@ -155,6 +155,17 @@ beforeEach(() => {
 });
 
 describe("central sign-in admission", () => {
+  it("publishes the hosted Identity pages for managing the account", () => {
+    expect(compose("closed").publicConfiguration()).toMatchObject({
+      kind: "central",
+      accountManagement: {
+        linkedAccounts: issuer + "/account/account-security/linked-accounts",
+        signingIn: issuer + "/account/account-security/signing-in",
+        deviceActivity: issuer + "/account/account-security/device-activity",
+      },
+    });
+  });
+
   it("refuses an unbound account while creation is closed and opens it only when configured", async () => {
     for (const [mode, expected] of [
       ["closed", "existing-bound"],

@@ -8,6 +8,7 @@ import type {
   CentralSessionFailureReason,
   CentralSessionStorePort,
 } from "@reviewrouter/features-auth/central-session";
+import { identityAccountManagementUrl } from "@reviewrouter/features-auth/identity/configuration";
 import { prepareCentralSessionRuntime } from "@reviewrouter/features-auth/native/central-session-runtime";
 import { handleAuthRoute, type AuthRouteContext } from "./auth-route";
 import {
@@ -345,6 +346,20 @@ export function createCentralWebAuth(
       provider: "identity",
       brokerHints: configuration.brokerHints,
       accountCreation: configuration.accountCreation,
+      accountManagement: {
+        linkedAccounts: identityAccountManagementUrl(
+          configuration.issuer,
+          "linked-accounts",
+        ),
+        signingIn: identityAccountManagementUrl(
+          configuration.issuer,
+          "signing-in",
+        ),
+        deviceActivity: identityAccountManagementUrl(
+          configuration.issuer,
+          "device-activity",
+        ),
+      },
     }),
     handleRoute,
     readSession,

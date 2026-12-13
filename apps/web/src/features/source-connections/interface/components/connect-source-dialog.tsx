@@ -79,7 +79,7 @@ export function ConnectSourceDialog({
                 body="Approve your GitHub connection, then choose App access and repositories."
                 action={
                   <LinkButton
-                    href="/connections"
+                    href="/account/repositories"
                     size="sm"
                     className="w-full justify-center rounded-xl"
                   >
