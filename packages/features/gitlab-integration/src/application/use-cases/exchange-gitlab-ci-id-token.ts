@@ -64,6 +64,9 @@ export async function exchangeGitLabCiIdToken(
   }
 
   validateGitLabCiClaimsAgainstRepository({ claims, repository });
+  if (repository.requiresJobToken && !input.jobToken?.trim()) {
+    throw new Error("gitlab_job_token_required");
+  }
   const mergeRequest = await dependencies.mergeRequests.getMergeRequest({
     projectId: repository.gitlabProjectId,
     mergeRequestIid: input.mergeRequestIid,
@@ -94,6 +97,10 @@ export async function exchangeGitLabCiIdToken(
     throw new Error("repository_not_selected");
   }
   validateGitLabCiClaimsAgainstRepository({ claims, repository: current });
+  // A managed setup may have appeared while the provider request was running.
+  if (current.requiresJobToken && !input.jobToken?.trim()) {
+    throw new Error("gitlab_job_token_required");
+  }
 
   const issuedAt = dependencies.clock.now();
   const session = await dependencies.sessions.sign({

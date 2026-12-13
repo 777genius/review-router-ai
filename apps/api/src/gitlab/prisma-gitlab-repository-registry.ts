@@ -53,6 +53,7 @@ export class PrismaGitLabRepositoryRegistry implements GitLabRepositoryPort {
       sourceBaseUrl: repository.sourceBaseUrl,
       fullName: repository.fullName,
       owner: repository.owner,
+      ...(setup ? { requiresJobToken: true } : {}),
       selected:
         repository.selected &&
         (!setup ||

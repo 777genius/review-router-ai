@@ -80,6 +80,8 @@ export type GitLabRepositoryContext = {
   readonly fullName: string;
   readonly owner: string;
   readonly selected: boolean;
+  /** Managed account connections must prove the signed job is still live. */
+  readonly requiresJobToken?: boolean | undefined;
   readonly installationStatus:
     | "active"
     | "pending"

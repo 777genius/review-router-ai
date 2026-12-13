@@ -130,6 +130,23 @@ describe("PrismaGitLabRepositoryRegistry", () => {
     }
   });
 
+  it("requires a live job token for a completed managed setup", async () => {
+    const registry = new PrismaGitLabRepositoryRegistry({
+      repositoryConnection: {
+        findUnique: vi.fn().mockResolvedValue(repository()),
+      },
+      gitLabProjectProvisioning: {
+        findUnique: vi.fn().mockResolvedValue({
+          workspaceId: "workspace_1",
+          phase: "completed",
+        }),
+      },
+    } as never);
+    await expect(
+      registry.findRepositoryByGitLabProjectIdentity(gitlabIdentity),
+    ).resolves.toMatchObject({ selected: true, requiresJobToken: true });
+  });
+
   it("does not fall back to static configuration for a pending managed project", async () => {
     const registry = new PrismaGitLabRepositoryRegistry({
       repositoryConnection: { findUnique: vi.fn().mockResolvedValue(null) },

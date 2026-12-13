@@ -118,6 +118,69 @@ class StaticSessions implements GitLabActionSessionTokenServicePort {
 }
 
 describe("exchangeGitLabCiIdToken", () => {
+  it("requires a live job token for a managed account installation", async () => {
+    const repositories = new InMemoryRepositories();
+    repositories.repository = { ...repository, requiresJobToken: true };
+    const mergeRequests = new StaticMergeRequests();
+    const lookup = vi.spyOn(mergeRequests, "getMergeRequest");
+    const sessions = new StaticSessions();
+    const dependencies = {
+      verifier: new StaticVerifier(),
+      repositories,
+      mergeRequests,
+      sessions,
+      clock,
+    };
+    const input = {
+      idToken: "id-token",
+      audience: "reviewrouter",
+      mergeRequestIid: "5",
+      headSha,
+    };
+    await expect(exchangeGitLabCiIdToken(input, dependencies)).rejects.toThrow(
+      "gitlab_job_token_required",
+    );
+    expect(lookup).not.toHaveBeenCalled();
+    expect(sessions.signedClaims).toBeNull();
+    await expect(
+      exchangeGitLabCiIdToken(
+        { ...input, jobToken: "ci-job-token" },
+        dependencies,
+      ),
+    ).resolves.toMatchObject({ repository: "group/project" });
+    expect(lookup).toHaveBeenCalledWith(
+      expect.objectContaining({ jobId: "2002", jobToken: "ci-job-token" }),
+    );
+  });
+
+  it("rechecks job token requirement if management starts during provider IO", async () => {
+    const repositories = new InMemoryRepositories();
+    const mergeRequests = new StaticMergeRequests();
+    vi.spyOn(mergeRequests, "getMergeRequest").mockImplementation(async () => {
+      repositories.repository = { ...repository, requiresJobToken: true };
+      return mergeRequest;
+    });
+    const sessions = new StaticSessions();
+    await expect(
+      exchangeGitLabCiIdToken(
+        {
+          idToken: "id-token",
+          audience: "reviewrouter",
+          mergeRequestIid: "5",
+          headSha,
+        },
+        {
+          verifier: new StaticVerifier(),
+          repositories,
+          mergeRequests,
+          sessions,
+          clock,
+        },
+      ),
+    ).rejects.toThrow("gitlab_job_token_required");
+    expect(sessions.signedClaims).toBeNull();
+  });
+
   it("issues a provider-neutral action session after GitLab API revalidation", async () => {
     const sessions = new StaticSessions();
     const mergeRequests = new StaticMergeRequests();
