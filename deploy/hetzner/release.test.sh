@@ -21,7 +21,7 @@ if [ "$tool" = git ] && [ "\${3:-}" = archive ]; then
   done
 fi
 echo "$tool \$*" >> "$CALLS"
-[ "$tool" = ssh ] && cat > /dev/null
+[ "$tool" = ssh ] && cat > "$WORK/remote-body"
 exit 0
 STUB
   chmod +x "$WORK/bin/$tool"
@@ -57,6 +57,21 @@ check "build without sha is rejected" "$([ "$RC" -ne 0 ] && [ ! -s "$CALLS" ] &&
 
 run migrate "$GOOD_SHA"
 check "migrate uses the remote build archive without uploading checkout grants" "$([ "$RC" = 0 ] && [ "$(calls scp)" = 0 ] && [ "$(calls ssh)" = 1 ] && echo 0 || echo 1)"
+
+python3 - "$WORK/remote-body" <<'PYORDER'
+import pathlib
+import sys
+body = pathlib.Path(sys.argv[1]).read_text()
+steps = [
+    'cat "$B/src/deploy/hetzner/db-grants/web-gitlab-inventory.sql" && cat "$C/canonical-runtime-acl.sql"',
+    'psql_rr -v inventory_deny_only=true -f -',
+    'psql_rr -f - < "$B/src/deploy/hetzner/db-grants/worker-repository-sync.sql"',
+    'psql_rr -f - < "$B/src/deploy/hetzner/db-grants/web-gitlab-inventory.sql"',
+]
+offsets = [body.index(step) for step in steps]
+assert offsets == sorted(offsets)
+PYORDER
+check "migrate commits inventory denial before canonical ACL and grants" "$?"
 
 run swap "$GOOD_SHA"
 check "swap without --apply exits 0" "$([ "$RC" -eq 0 ] && echo 0 || echo 1)"

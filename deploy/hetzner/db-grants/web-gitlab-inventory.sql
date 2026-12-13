@@ -1,4 +1,8 @@
 \set ON_ERROR_STOP on
+\if :{?inventory_deny_only}
+\else
+  \set inventory_deny_only false
+\endif
 -- The GitLab install wizard runs in the web process and records the selected
 -- projects in RepositoryConnection. The canonical runtime ACL applied after
 -- every release migration (scripts/run-codex-rotating-release-migration.mjs)
@@ -73,6 +77,10 @@ END
 $revoke_gitlab_inventory_execute$;
 COMMIT;
 
+\if :inventory_deny_only
+-- Keep the session lock across the canonical ACL transaction that follows.
+-- Closing this psql session also releases the lock on any refusal.
+\else
 -- With the denial committed, verify the prerequisites and the exact routine
 -- before granting EXECUTE. The session lock still excludes canonical activation.
 BEGIN;
@@ -204,3 +212,4 @@ $verify_gitlab_inventory_acl$;
 COMMIT;
 -- The session is no longer allowed to retain the activation exclusion.
 SELECT pg_catalog.pg_advisory_unlock(1381126735, 1129271120);
+\endif

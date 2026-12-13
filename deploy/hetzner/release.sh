@@ -106,11 +106,14 @@ echo "== migrate"; "${RUN[@]}" "${DB[@]}" --entrypoint pnpm "$IMG" db:migrate:de
 psql_rr -c "SELECT 'ledger', count(*), count(*) FILTER (WHERE finished_at IS NULL AND rolled_back_at IS NULL) AS unfinished FROM _prisma_migrations"
 echo "== canonical runtime ACL"
 "${RUN[@]}" --entrypoint node "$IMG" --import tsx --input-type=module -e "import{runtimeGrantSql}from'./scripts/run-codex-rotating-release-migration.mjs';process.stdout.write(runtimeGrantSql({roles:[{role:'api',username:'reviewrouter_api'},{role:'web',username:'reviewrouter_web'},{role:'worker',username:'reviewrouter_worker'},{role:'comment-token-custody',username:'reviewrouter_comment_token_custody'},{role:'effect-authority',username:'reviewrouter_codex_effect_authority'}]}))" > "$C/canonical-runtime-acl.sql"
-psql_rr -f - < "$C/canonical-runtime-acl.sql" > "$C/acl.log" 2>&1
+# Commit the denial before canonical verification. Use one session so its
+# advisory lock excludes another activation until the canonical ACL finishes.
+{ cat "$B/src/deploy/hetzner/db-grants/web-gitlab-inventory.sql" && cat "$C/canonical-runtime-acl.sql"; } |
+  psql_rr -v inventory_deny_only=true -f - > "$C/acl.log" 2>&1 || { tail -20 "$C/acl.log"; exit 1; }
 echo "== worker repository sync grant (the ACL above revokes it)"
 psql_rr -f - < "$B/src/deploy/hetzner/db-grants/worker-repository-sync.sql" > "$C/worker-grant.log" 2>&1
 psql_rr -c "SELECT 'worker can update fullName', has_column_privilege('reviewrouter_worker','public.\"RepositoryConnection\"','fullName','UPDATE')"
-echo "== web GitLab inventory routine grant (the ACL above revokes it)"
+echo "== verify GitLab inventory routine and grant web access"
 psql_rr -f - < "$B/src/deploy/hetzner/db-grants/web-gitlab-inventory.sql" > "$C/web-gitlab-inventory-grant.log" 2>&1 || { tail -20 "$C/web-gitlab-inventory-grant.log"; exit 1; }
 psql_rr -c "SELECT 'web can apply gitlab inventory', has_function_privilege('reviewrouter_web','public.rr_gitlab_inventory_apply(text,text,text,timestamp without time zone,jsonb,jsonb)','EXECUTE')"
 REMOTE
