@@ -75,6 +75,46 @@ describe("GitLab project service accounts", () => {
     expect(fetchImpl).toHaveBeenCalledOnce();
   });
 
+  it("revokes only the exact recorded token using the server-side OAuth grant", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 204 }));
+    const gateway = new GitLabProjectServiceAccounts("test_oauth", fetchImpl);
+    await gateway.revokeToken({
+      projectId: "42",
+      accountId: "57",
+      tokenId: "81",
+    });
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe(
+      "https://gitlab.com/api/v4/projects/42/service_accounts/57/personal_access_tokens/81",
+    );
+    expect(init.method).toBe("DELETE");
+    expect(init.redirect).toBe("error");
+    expect(new Headers(init.headers).get("authorization")).toBe(
+      "Bearer test_oauth",
+    );
+  });
+
+  it.each(["lost", "not-found"])(
+    "does not replay a revocation after %s",
+    async (failure) => {
+      const fetchImpl =
+        failure === "lost"
+          ? vi.fn().mockRejectedValue(new Error("provider secret"))
+          : vi.fn().mockResolvedValue(new Response(null, { status: 404 }));
+      const gateway = new GitLabProjectServiceAccounts("test_oauth", fetchImpl);
+      await expect(
+        gateway.revokeToken({
+          projectId: "42",
+          accountId: "57",
+          tokenId: "81",
+        }),
+      ).rejects.toThrow("gitlab_service_account_repair_required");
+      expect(fetchImpl).toHaveBeenCalledOnce();
+    },
+  );
+
   it("fails closed for a malformed token response, retaining no false receipt", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(
       Response.json({

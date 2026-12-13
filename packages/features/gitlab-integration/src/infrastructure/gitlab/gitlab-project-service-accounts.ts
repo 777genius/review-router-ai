@@ -99,6 +99,38 @@ export class GitLabProjectServiceAccounts {
     return { tokenId: responseId(value), token: value.token };
   }
 
+  /** Caller must durably record the exact token and mutation before revoking. */
+  async revokeToken(input: {
+    readonly projectId: string;
+    readonly accountId: string;
+    readonly tokenId: string;
+  }): Promise<void> {
+    const project = numericId(input.projectId);
+    const account = numericId(input.accountId);
+    const token = numericId(input.tokenId);
+    let response: Response;
+    try {
+      response = await this.fetchImpl(
+        `https://gitlab.com/api/v4/projects/${project}/service_accounts/${account}/personal_access_tokens/${token}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${this.oauthToken}`,
+            Accept: "application/json",
+          },
+          redirect: "error",
+          signal: AbortSignal.timeout(10_000),
+        },
+      );
+    } catch {
+      // Even a lost response may mean GitLab already revoked the token.
+      throw new Error("gitlab_service_account_repair_required");
+    }
+    // 404 and other responses are not proof of the expected token's state.
+    if (response.status !== 204)
+      throw new Error("gitlab_service_account_repair_required");
+  }
+
   private async mutate(path: string, body: unknown): Promise<unknown> {
     let response: Response;
     try {

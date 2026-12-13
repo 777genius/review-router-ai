@@ -330,6 +330,18 @@ pipelines. A finished design must address those cases, justify any GitLab
 schedule against the no-extra-infrastructure requirement, and must never
 automatically retry an uncertain self-rotation.
 
+An additional live test created two independent personal access tokens for
+the same disposable project service account. Both `/personal_access_tokens/self`
+requests succeeded after the second token was created; both tokens were then
+revoked and the service account deleted. This suggests another candidate:
+the existing server-side OAuth integration could create a replacement before
+revoking the old credential, without giving the user's OAuth token to CI.
+It is not yet implemented or qualified. It needs current workspace and grant
+authority on background use, a durable per-project mutation journal, safe
+ciphertext handover and recovery for lost responses, bounded old-token
+retirement, and a way to trigger renewal after an idle period. The mere
+existence of two active tokens does not establish those properties.
+
 In the same disposable project with its default root CI configuration, a
 schedule pointed to a separate temporary branch containing only a schedule
 fixture. Manually playing it produced a `schedule` pipeline with only the
