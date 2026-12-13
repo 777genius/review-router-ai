@@ -245,6 +245,14 @@ not a claim that installation, review or lifecycle is production-ready.
 
 Real GitLab.com tests in a disposable project have established the following:
 
+- The candidate OAuth adapter completed real `api`-scope PKCE consent,
+  project discovery, selected-project permission lookup and rotating refresh
+  against GitLab.com. The test grant was revoked afterwards.
+- A disposable local PostgreSQL 17.11 cluster passed 22 existing OAuth,
+  publisher-journal and inventory integration tests. A separate SQL check
+  verified migration-created web/API receipt and credential table privileges
+  using the actual restricted roles. This is not the full private PG16-to-17
+  rollout rehearsal, nor an installation executed under the web role.
 - The project service-account API accepted OAuth authority, created the
   ReviewRouter account, added it as Developer and issued a finite API token.
   The account read a test MR. The test token and account were removed.
