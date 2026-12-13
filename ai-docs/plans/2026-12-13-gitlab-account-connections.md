@@ -281,6 +281,27 @@ change credential visibility and must not be done without addressing that
 tradeoff. Any candidate also needs project-wide serialization across MRs,
 durable unknown-outcome recovery, and a way to renew during idle periods
 before expiry. The isolated tests above do not establish those properties.
+
+An additional disposable GitLab CI prototype stored the test bot token as
+AES-GCM ciphertext in a project secure file, with its random encryption key
+in a masked project variable. Job
+[18930588864](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18930588864)
+decrypted and self-rotated the bot token and saved the replacement as a new
+encrypted file. A separate job
+[18930600773](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18930600773)
+read it back and authenticated as the same account. Both jobs were triggered
+by the test project's Maintainer. The new token was revoked, both files and
+the key variable removed, the bot removed, and the test branch deleted.
+
+This suggests a native GitLab candidate with no plaintext bot token in the
+secure file, but it changes ADR-027's write-token storage and is not yet an
+accepted or implemented production mechanism. The test does not qualify
+Developer-triggered jobs, scheduled renewal, multiple concurrent MRs,
+disconnect, expired or lost keys, lost provider responses, encrypted-file
+replacement, exact ownership/cleanup, secure-file limits or existing user
+pipelines. A finished design must address those cases, justify any GitLab
+schedule against the no-extra-infrastructure requirement, and must never
+automatically retry an uncertain self-rotation.
 - CI job [18929292832](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18929292832)
   confirmed that `/job` identifies the calling CI job and the same job token
   can read an MR in that project.
