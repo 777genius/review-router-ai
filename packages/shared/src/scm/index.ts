@@ -14,6 +14,20 @@ export type ScmRepositoryIdentity = {
   readonly name: string;
 };
 
+/** A repository visible through a user's SCM connection, not an installation grant. */
+export type ScmRepositoryCatalogEntry = ScmRepositoryIdentity & {
+  readonly sourceBaseUrl: string;
+  readonly defaultBranch: string | null;
+  readonly visibility: "public" | "internal" | "private";
+};
+
+export type ScmRepositoryCatalogPage = {
+  readonly repositories: readonly ScmRepositoryCatalogEntry[];
+  readonly page: number;
+  readonly perPage: number;
+  readonly nextPage: number | null;
+};
+
 export type CiRunIdentity = {
   readonly provider: CiProvider;
   readonly externalRepositoryId: string;

@@ -1,3 +1,6 @@
+import type { ScmRepositoryCatalogPage } from "@reviewrouter/shared";
+import type { GitLabAccountProjectsPort } from "../../application/ports/gitlab-account-projects-port";
+import { mapGitLabAccountProjects } from "./gitlab-account-projects";
 import { mergeReviewRouterInclude } from "./gitlab-ci-include-merge";
 import type {
   GitLabInstallationPort,
@@ -84,7 +87,9 @@ export type GitLabInstallationGatewayOptions = {
   readonly fetchImpl?: typeof fetch | undefined;
 };
 
-export class GitLabInstallationGateway implements GitLabInstallationPort {
+export class GitLabInstallationGateway
+  implements GitLabInstallationPort, GitLabAccountProjectsPort
+{
   private readonly token: string;
   private readonly tokenAuthMode: GitLabTokenAuthMode;
   private readonly apiBaseUrl: string;
@@ -102,6 +107,38 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
       "",
     );
     this.fetchImpl = options.fetchImpl ?? fetch;
+  }
+
+  async listAccountProjects(input: {
+    readonly page: number;
+    readonly perPage: number;
+    readonly search?: string | undefined;
+  }): Promise<ScmRepositoryCatalogPage> {
+    if (this.tokenAuthMode !== "bearer") {
+      throw new Error("gitlab_account_oauth_required");
+    }
+    const params = new URLSearchParams({
+      membership: "true",
+      archived: "false",
+      simple: "true",
+      order_by: "id",
+      sort: "asc",
+      page: String(input.page),
+      per_page: String(input.perPage),
+    });
+    if (input.search) params.set("search", input.search);
+    const response = await this.request({
+      method: "GET",
+      path: `/projects?${params.toString()}`,
+    });
+    await ensureOk(response);
+    return mapGitLabAccountProjects({
+      payload: await response.json(),
+      headers: response.headers,
+      sourceBaseUrl: new URL(this.apiBaseUrl).origin,
+      page: input.page,
+      perPage: input.perPage,
+    });
   }
 
   async listGroupProjects(input: {
