@@ -157,4 +157,59 @@ describe("encrypted GitLab project publisher", () => {
     ).rejects.toThrow("gitlab_project_setup_repair_required");
     expect(fetchImpl).toHaveBeenCalledOnce();
   });
+
+  it.each(["duplicate", "other-publisher", "lock", "missing", "incomplete"])(
+    "requires repair when the uploaded file has a %s listing",
+    async (condition) => {
+      const name = `reviewrouter-publisher-${projectId}-${accountId}-${tokenId}.json`;
+      const fetchImpl = vi.fn(
+        async (_url: string | URL, init?: RequestInit) => {
+          if (init?.method === "POST") {
+            const file = (init.body as FormData).get("file") as Blob;
+            const digest = await crypto.subtle.digest(
+              "SHA-256",
+              await file.arrayBuffer(),
+            );
+            const checksum = Array.from(new Uint8Array(digest), (byte) =>
+              byte.toString(16).padStart(2, "0"),
+            ).join("");
+            return Response.json(
+              { id: 901, name, checksum, checksum_algorithm: "sha256" },
+              { status: 201 },
+            );
+          }
+          const own = { id: 901, name };
+          const files = condition === "missing" ? [] : [own];
+          if (condition === "duplicate") files.push({ id: 902, name });
+          if (condition === "other-publisher")
+            files.push({
+              id: 902,
+              name: `reviewrouter-publisher-${projectId}-58-82.json`,
+            });
+          if (condition === "lock")
+            files.push({
+              id: 902,
+              name: `reviewrouter-publisher-lock-${projectId}-${accountId}`,
+            });
+          return Response.json(files, {
+            headers: condition === "incomplete" ? { "x-next-page": "2" } : {},
+          });
+        },
+      );
+      const gateway = new GitLabInstallationGateway({
+        token: "human-oauth-secret",
+        tokenAuthMode: "bearer",
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      });
+      await expect(
+        gateway.createEncryptedProjectPublisher({
+          projectId,
+          accountId,
+          tokenId,
+          token,
+        }),
+      ).rejects.toThrow("gitlab_project_setup_repair_required");
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    },
+  );
 });

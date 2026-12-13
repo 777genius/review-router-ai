@@ -535,7 +535,7 @@ export class GitLabInstallationGateway
     }
     const parsed = z
       .object({
-        id: z.number().int().positive(),
+        id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
         name: z.literal(name),
         checksum_algorithm: z.literal("sha256"),
         checksum: z.literal(checksum),
@@ -543,6 +543,41 @@ export class GitLabInstallationGateway
       .safeParse(metadata);
     if (!parsed.success)
       throw new Error("gitlab_project_setup_repair_required");
+    // GitLab permits multiple secure files with the same name. The journal
+    // serializes our installers, but a conflicting external write must not be
+    // reported as a successful installation. This check is not a lock.
+    try {
+      const list = await this.request({
+        method: "GET",
+        path: `/projects/${input.projectId}/secure_files?per_page=100&page=1`,
+      });
+      if (!list.ok || list.headers.get("x-next-page")?.trim())
+        throw new Error("invalid");
+      const files = z
+        .array(
+          z.object({
+            id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+            name: z.string(),
+          }),
+        )
+        .max(99)
+        .parse(await list.json());
+      const managed = files.filter(
+        (file) =>
+          file.name.startsWith(`reviewrouter-publisher-${input.projectId}-`) ||
+          file.name.startsWith(
+            `reviewrouter-publisher-lock-${input.projectId}-`,
+          ),
+      );
+      if (
+        managed.length !== 1 ||
+        managed[0]?.id !== parsed.data.id ||
+        managed[0]?.name !== name
+      )
+        throw new Error("invalid");
+    } catch {
+      throw new Error("gitlab_project_setup_repair_required");
+    }
     return key;
   }
 

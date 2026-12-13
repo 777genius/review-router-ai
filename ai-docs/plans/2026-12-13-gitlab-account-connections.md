@@ -293,9 +293,10 @@ read it back and authenticated as the same account. Both jobs were triggered
 by the test project's Maintainer. The new token was revoked, both files and
 the key variable removed, the bot removed, and the test branch deleted.
 
-This suggests a native GitLab candidate with no plaintext bot token in the
-secure file, but it changes ADR-027's write-token storage and is not yet an
-accepted or implemented production mechanism. A follow-up used a disposable
+The draft implementation now uses this encrypted-file format for initial
+provisioning and publishing. It changes ADR-027's write-token storage and is
+not yet a qualified production lifecycle: renewal and recovery remain open.
+A follow-up used a disposable
 project service account with the Developer role to trigger two jobs. Its job
 token could list and download a synthetic secure file
 ([job 18930663802](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18930663802)),
@@ -304,6 +305,14 @@ but creation was refused with HTTP 403
 The two test tokens, synthetic file, test account and branch were removed.
 Consequently a Developer-triggered review cannot itself persist a rotated
 credential with this configuration; do not silently raise the bot's role.
+
+GitLab's secure-file name is not a mutex: five concurrent uploads of a
+synthetic file with the same name in the disposable test project all returned
+201 and distinct file IDs. All five files were then deleted. A rotation design
+must therefore use a separately qualified project-wide serialization mechanism;
+creating a marker with a fixed filename alone cannot grant exclusive ownership.
+The installer checks the file list after upload and stops for repair on a
+conflict, but that observation is not a lock against later writes.
 
 The prototype does not qualify scheduled renewal, multiple concurrent MRs,
 disconnect, expired or lost keys, lost provider responses, encrypted-file
