@@ -1,12 +1,15 @@
+import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type { GitLabConnectionStorePort } from "../../application/ports/gitlab-connection-store-port";
 import {
   validateGitLabDiscoveryGrant,
   type GitLabConnectionClaim,
   type GitLabConnectionConfiguration,
+  type GitLabConnectionLease,
   type GitLabConnectionStatus,
   type GitLabConsentStart,
   type GitLabDiscoveryGrant,
+  type GitLabRefreshClaim,
 } from "../../domain/gitlab-connection";
 import type { ScmConsentActor } from "../../domain/scm-consent-actor";
 import { decryptServerToken, encryptServerToken } from "../github/token-crypto";
@@ -30,6 +33,18 @@ import {
   validateGitLabConfiguration,
   validateGitLabState,
 } from "./gitlab-connection-records";
+
+const refreshMarginMilliseconds = 30_000;
+const refreshClaimMilliseconds = 60_000;
+const maximumWritableRevision = 2_147_483_645;
+
+const clearedCredential = {
+  status: "reconnect-required",
+  encryptedAccessToken: null,
+  encryptedRefreshToken: null,
+  refreshAttemptId: null,
+  refreshDeadline: null,
+} as const;
 
 /** GitLab grant custody remains in the auth feature; never in repository data. */
 export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
@@ -296,6 +311,209 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
         });
       }
       await checkedGitLabTime(tx, actor, deadline);
+    });
+  }
+
+  async lease(
+    input: ScmConsentActor,
+    config: GitLabConnectionConfiguration,
+  ): Promise<GitLabConnectionLease | GitLabRefreshClaim> {
+    const actor = { ...input };
+    const configuration = { ...config };
+    validateGitLabConfiguration(configuration);
+    const result = await this.prisma.$transaction(async (tx) => {
+      const deadline = await lockGitLabActor(tx, actor);
+      const row = await this.readCredential(tx, actor, configuration);
+      const now = await checkedGitLabTime(tx, actor, deadline);
+      if (!row || row.clientId !== configuration.clientId) return null;
+      if (row.status === "refreshing") {
+        if (row.refreshDeadline !== null && row.refreshDeadline > now) {
+          throw new Error("gitlab_connection_busy");
+        }
+        // A process may have died after consuming the rotating refresh token.
+        // Do not retry that token, even after the attempt deadline.
+        await tx.gitLabUserAuthorization.update({
+          where: { id: row.id },
+          data: { ...clearedCredential, updatedAt: now },
+        });
+        return null;
+      }
+      if (
+        row.status !== "active" ||
+        row.scope !== "read_api" ||
+        row.encryptedAccessToken === null ||
+        row.encryptedRefreshToken === null
+      ) return null;
+      if (row.accessTokenExpiresAt.getTime() > now.getTime() + refreshMarginMilliseconds) {
+        return {
+          kind: "ready" as const,
+          authorizationId: row.id,
+          revision: row.revision,
+          externalUserId: row.externalUserId,
+          accessToken: decryptServerToken(row.encryptedAccessToken, this.env),
+          accessTokenExpiresAt: row.accessTokenExpiresAt,
+        };
+      }
+      if (row.revision > maximumWritableRevision) return null;
+      const refreshToken = decryptServerToken(row.encryptedRefreshToken, this.env);
+      const attemptId = randomUUID();
+      await tx.gitLabUserAuthorization.update({
+        where: { id: row.id },
+        data: {
+          status: "refreshing",
+          refreshAttemptId: attemptId,
+          refreshDeadline: new Date(now.getTime() + refreshClaimMilliseconds),
+          updatedAt: now,
+        },
+      });
+      await checkedGitLabTime(tx, actor, deadline);
+      return {
+        kind: "refresh" as const,
+        authorizationId: row.id,
+        revision: row.revision,
+        attemptId,
+        externalUserId: row.externalUserId,
+        refreshToken,
+      };
+    });
+    if (result === null) throw new Error("gitlab_connection_reconnect_required");
+    return result;
+  }
+
+  async commitRefresh(
+    input: ScmConsentActor,
+    config: GitLabConnectionConfiguration,
+    value: GitLabRefreshClaim,
+    result: GitLabDiscoveryGrant,
+  ): Promise<void> {
+    const actor = { ...input };
+    const configuration = { ...config };
+    const claim = { ...value };
+    const grant = { ...result, accessTokenExpiresAt: new Date(result.accessTokenExpiresAt) };
+    validateGitLabConfiguration(configuration);
+    validateGitLabDiscoveryGrant(grant, configuration, new Date());
+    const encryptedAccessToken = encryptServerToken(grant.accessToken, this.env);
+    const encryptedRefreshToken = encryptServerToken(grant.refreshToken, this.env);
+    await this.prisma.$transaction(async (tx) => {
+      const deadline = await lockGitLabActor(tx, actor);
+      const row = await this.readCredential(tx, actor, configuration);
+      const now = await checkedGitLabTime(tx, actor, deadline);
+      if (
+        row === null ||
+        row.id !== claim.authorizationId ||
+        row.clientId !== configuration.clientId ||
+        row.status !== "refreshing" ||
+        row.revision !== claim.revision ||
+        row.revision > maximumWritableRevision ||
+        row.refreshAttemptId !== claim.attemptId ||
+        row.refreshDeadline === null ||
+        row.refreshDeadline <= now ||
+        row.externalUserId !== claim.externalUserId ||
+        row.externalUserId !== grant.externalUserId
+      ) {
+        throw new Error("gitlab_connection_changed");
+      }
+      validateGitLabDiscoveryGrant(grant, configuration, now);
+      await tx.gitLabUserAuthorization.update({
+        where: { id: row.id },
+        data: {
+          status: "active",
+          revision: { increment: 1 },
+          login: grant.login,
+          encryptedAccessToken,
+          encryptedRefreshToken,
+          accessTokenExpiresAt: grant.accessTokenExpiresAt,
+          refreshAttemptId: null,
+          refreshDeadline: null,
+          updatedAt: now,
+        },
+      });
+      const finished = await checkedGitLabTime(tx, actor, deadline);
+      if (grant.accessTokenExpiresAt <= finished) {
+        throw new Error("gitlab_connection_reconnect_required");
+      }
+    });
+  }
+
+  async failRefresh(claim: GitLabRefreshClaim): Promise<void> {
+    await this.invalidateCredential({
+      id: claim.authorizationId,
+      revision: claim.revision,
+      externalUserId: claim.externalUserId,
+      status: "refreshing",
+      refreshAttemptId: claim.attemptId,
+    });
+  }
+
+  async assertLease(
+    input: ScmConsentActor,
+    config: GitLabConnectionConfiguration,
+    lease: GitLabConnectionLease,
+  ): Promise<void> {
+    const actor = { ...input };
+    const configuration = { ...config };
+    validateGitLabConfiguration(configuration);
+    await this.prisma.$transaction(async (tx) => {
+      const deadline = await lockGitLabActor(tx, actor);
+      const row = await this.readCredential(tx, actor, configuration);
+      const now = await checkedGitLabTime(tx, actor, deadline);
+      if (
+        row === null ||
+        row.id !== lease.authorizationId ||
+        row.clientId !== configuration.clientId ||
+        row.externalUserId !== lease.externalUserId ||
+        row.revision !== lease.revision ||
+        row.status !== "active" ||
+        row.scope !== "read_api" ||
+        row.accessTokenExpiresAt <= now ||
+        row.accessTokenExpiresAt.getTime() !== lease.accessTokenExpiresAt.getTime()
+      ) {
+        throw new Error("gitlab_connection_changed");
+      }
+    });
+  }
+
+  async invalidateLease(lease: GitLabConnectionLease): Promise<void> {
+    await this.invalidateCredential({
+      id: lease.authorizationId,
+      revision: lease.revision,
+      externalUserId: lease.externalUserId,
+      status: "active",
+    });
+  }
+
+  private readCredential(
+    tx: Prisma.TransactionClient,
+    actor: ScmConsentActor,
+    configuration: GitLabConnectionConfiguration,
+  ) {
+    return tx.gitLabUserAuthorization.findUnique({
+      where: {
+        userId_sourceBaseUrl: {
+          userId: actor.userId,
+          sourceBaseUrl: configuration.sourceBaseUrl,
+        },
+      },
+    });
+  }
+
+  private async invalidateCredential(
+    where: Prisma.GitLabUserAuthorizationWhereInput & { readonly id: string },
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const row = await tx.gitLabUserAuthorization.findUnique({
+        where: { id: where.id },
+        select: { userId: true },
+      });
+      if (row === null) return;
+      // Cleanup can run after logout. It has no authority to install a grant,
+      // and uses the same User lock plus exact stale-attempt/revision fence.
+      await lockConnectionUser(tx, row.userId);
+      const now = await connectionDatabaseTime(tx);
+      await tx.gitLabUserAuthorization.updateMany({
+        where,
+        data: { ...clearedCredential, updatedAt: now },
+      });
     });
   }
 }
