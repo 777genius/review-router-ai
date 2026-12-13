@@ -67,6 +67,7 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
       },
       select: {
         revision: true,
+        externalUserId: true,
         status: true,
         login: true,
         clientId: true,
@@ -74,6 +75,9 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
       },
     });
     if (!row) return { revision: null, state: "missing", login: null };
+    if (!(await this.nativeOwnerMatches(this.prisma, userId, row.externalUserId))) {
+      return { revision: row.revision, state: "conflict", login: null };
+    }
     const state =
       row.clientId !== configuration.clientId
         ? "reconnect-required"
@@ -200,19 +204,8 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
         ) {
           throw new Error("gitlab_connection_intent_unavailable");
         }
-        const identity = await tx.userExternalIdentity.findUnique({
-          where: {
-            provider_externalUserId: { provider: "gitlab", externalUserId: grant.externalUserId },
-          },
-          select: { userId: true },
-        });
-        const ownIdentity = await tx.userExternalIdentity.findFirst({
-          where: { userId: actor.userId, provider: "gitlab" },
-          select: { externalUserId: true },
-        });
         if (
-          (identity !== null && identity.userId !== actor.userId) ||
-          (ownIdentity !== null && ownIdentity.externalUserId !== grant.externalUserId) ||
+          !(await this.nativeOwnerMatches(tx, actor.userId, grant.externalUserId)) ||
           (previous !== null && previous.externalUserId !== grant.externalUserId)
         ) {
           throw new Error("gitlab_connection_owner_conflict");
@@ -326,6 +319,9 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
       const row = await this.readCredential(tx, actor, configuration);
       const now = await checkedGitLabTime(tx, actor, deadline);
       if (!row || row.clientId !== configuration.clientId) return null;
+      if (!(await this.nativeOwnerMatches(tx, actor.userId, row.externalUserId))) {
+        throw new Error("gitlab_connection_owner_conflict");
+      }
       if (row.status === "refreshing") {
         if (row.refreshDeadline !== null && row.refreshDeadline > now) {
           throw new Error("gitlab_connection_busy");
@@ -413,6 +409,9 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
       ) {
         throw new Error("gitlab_connection_changed");
       }
+      if (!(await this.nativeOwnerMatches(tx, actor.userId, row.externalUserId))) {
+        throw new Error("gitlab_connection_owner_conflict");
+      }
       validateGitLabDiscoveryGrant(grant, configuration, now);
       await tx.gitLabUserAuthorization.update({
         where: { id: row.id },
@@ -470,6 +469,10 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
       ) {
         throw new Error("gitlab_connection_changed");
       }
+      if (!(await this.nativeOwnerMatches(tx, actor.userId, row.externalUserId))) {
+        throw new Error("gitlab_connection_owner_conflict");
+      }
+      await checkedGitLabTime(tx, actor, deadline);
     });
   }
 
@@ -480,6 +483,25 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
       externalUserId: lease.externalUserId,
       status: "active",
     });
+  }
+
+  private async nativeOwnerMatches(
+    tx: Pick<Prisma.TransactionClient, "userExternalIdentity">,
+    userId: string,
+    externalUserId: string,
+  ): Promise<boolean> {
+    const identity = await tx.userExternalIdentity.findUnique({
+      where: { provider_externalUserId: { provider: "gitlab", externalUserId } },
+      select: { userId: true },
+    });
+    const ownIdentity = await tx.userExternalIdentity.findFirst({
+      where: { userId, provider: "gitlab" },
+      select: { externalUserId: true },
+    });
+    return (
+      (identity === null || identity.userId === userId) &&
+      (ownIdentity === null || ownIdentity.externalUserId === externalUserId)
+    );
   }
 
   private readCredential(

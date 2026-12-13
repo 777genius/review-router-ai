@@ -21,7 +21,8 @@ vi.mock(
     OpenIdGitHubConnectionOAuth: mocks.oauth,
   }),
 );
-vi.mock("@reviewrouter/features-auth", () => ({
+vi.mock("@reviewrouter/features-auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@reviewrouter/features-auth")>()),
   resolveGitHubUserAuthorizationAppSlug: () => "connection-test",
 }));
 vi.mock("../../../../platform/database/prisma", () => ({

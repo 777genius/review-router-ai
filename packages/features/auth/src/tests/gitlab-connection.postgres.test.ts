@@ -13,6 +13,7 @@ import {
   type GitLabConnectionDependencies,
   type ScmConsentActor,
 } from "../gitlab-connection";
+import { PrismaUserRepository } from "../infrastructure/prisma/prisma-user-repository";
 import { connectionTestEnvironment as env } from "./github-connection-oauth-fixture";
 import { createConnectionTestDatabase } from "./github-connection-postgres-fixture";
 
@@ -219,6 +220,20 @@ describe.skipIf(!adminUrl)("GitLab consent, custody and rotating refresh on Post
     expect(await row()).toMatchObject({ revision: 1, status: "active", refreshAttemptId: null });
     expect(await withGitLabConnection(dependencies, async (lease) => lease.accessToken === "TEST_access_2")).toBe(true);
     expect(provider.calls()).toEqual({ exchangeCalls: 1, refreshCalls: 1 });
+  });
+
+  it("denies later catalogue use if native account ownership is established elsewhere", async () => {
+    await connect();
+    const native = await new PrismaUserRepository(database.prisma).upsertExternalIdentity({
+      provider: "gitlab",
+      externalUserId: "42",
+      login: "test-user",
+      primaryEmail: null,
+      avatarUrl: null,
+    });
+    expect(native.userId).not.toBe(actor.userId);
+    expect(await store.read(actor.userId, configuration)).toMatchObject({ state: "conflict", login: null });
+    await expect(withGitLabConnection(dependencies, async () => true)).rejects.toThrow("gitlab_connection_owner_conflict");
   });
 
   it("does not retry a potentially consumed refresh token after provider failure", async () => {

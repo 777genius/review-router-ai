@@ -3,8 +3,8 @@ import { getToken } from "next-auth/jwt";
 import {
   isCentralConsentSessionId,
   isNativeConsentSessionId,
-} from "@reviewrouter/features-auth/github-connection";
-import type { ScmConsentActor } from "@reviewrouter/features-auth/gitlab-connection";
+  type ScmConsentActor,
+} from "@reviewrouter/features-auth";
 import { assertDashboardSignedInMutationActor } from "../../../workspace-access/server";
 import { webAuth } from "../../../auth/server";
 
