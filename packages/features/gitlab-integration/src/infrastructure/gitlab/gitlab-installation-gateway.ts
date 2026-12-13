@@ -122,10 +122,11 @@ export class GitLabInstallationGateway
     if (this.apiBaseUrl !== defaultGitLabApiBaseUrl) {
       throw new Error("gitlab_account_oauth_origin_unsupported");
     }
+    // GitLab's simple project representation omits fields required by the
+    // catalogue (notably archived); request the full project representation.
     const params = new URLSearchParams({
       membership: "true",
       archived: "false",
-      simple: "true",
       order_by: "id",
       sort: "asc",
       page: String(input.page),
@@ -362,7 +363,10 @@ export class GitLabInstallationGateway
     readonly targetBranch: string;
     readonly files: readonly GitLabSetupMergeRequestFile[];
   }): Promise<GitLabSetupMergeRequestValidation> {
-    const baseSha = await this.getBranchHead(input.projectId, input.targetBranch);
+    const baseSha = await this.getBranchHead(
+      input.projectId,
+      input.targetBranch,
+    );
     let built;
     try {
       built = await this.buildCommitActions({
@@ -401,12 +405,15 @@ export class GitLabInstallationGateway
     }
     // CI lint uses branch context; reject a moving branch before applying.
     if (
-      (await this.getBranchHead(input.projectId, input.targetBranch)) !== baseSha
+      (await this.getBranchHead(input.projectId, input.targetBranch)) !==
+      baseSha
     ) {
       return {
         status: "invalid",
         reason: "ci_lint_invalid",
-        lintErrors: ["The target branch changed during setup validation; retry."],
+        lintErrors: [
+          "The target branch changed during setup validation; retry.",
+        ],
       };
     }
     if (!built.changed) return { status: "unchanged" };

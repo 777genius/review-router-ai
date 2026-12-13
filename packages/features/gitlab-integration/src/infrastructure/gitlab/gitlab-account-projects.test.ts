@@ -12,30 +12,33 @@ const project = {
 
 describe("GitLab account repository catalogue", () => {
   it("lists membership projects through Bearer OAuth, not a supplied namespace", async () => {
-    const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
-      const parsed = new URL(String(url));
-      expect(parsed.origin).toBe("https://gitlab.com");
-      expect(parsed.pathname).toBe("/api/v4/projects");
-      expect(Object.fromEntries(parsed.searchParams)).toEqual({
-        membership: "true",
-        archived: "false",
-        simple: "true",
-        order_by: "id",
-        sort: "asc",
-        page: "2",
-        per_page: "50",
-        search: "private",
-      });
-      expect(init?.method).toBe("GET");
-      expect(init?.redirect).toBe("error");
-      expect(init?.signal).toBeInstanceOf(AbortSignal);
-      expect(new Headers(init?.headers).get("authorization")).toBe("Bearer fixture");
-      expect(new Headers(init?.headers).has("private-token")).toBe(false);
-      return Response.json(
-        [project, { ...project, id: 43, archived: true }],
-        { headers: { "x-next-page": "3" } },
-      );
-    });
+    const fetchImpl = vi.fn(
+      async (url: string | URL | Request, init?: RequestInit) => {
+        const parsed = new URL(String(url));
+        expect(parsed.origin).toBe("https://gitlab.com");
+        expect(parsed.pathname).toBe("/api/v4/projects");
+        expect(Object.fromEntries(parsed.searchParams)).toEqual({
+          membership: "true",
+          archived: "false",
+          order_by: "id",
+          sort: "asc",
+          page: "2",
+          per_page: "50",
+          search: "private",
+        });
+        expect(init?.method).toBe("GET");
+        expect(init?.redirect).toBe("error");
+        expect(init?.signal).toBeInstanceOf(AbortSignal);
+        expect(new Headers(init?.headers).get("authorization")).toBe(
+          "Bearer fixture",
+        );
+        expect(new Headers(init?.headers).has("private-token")).toBe(false);
+        return Response.json(
+          [project, { ...project, id: 43, archived: true }],
+          { headers: { "x-next-page": "3" } },
+        );
+      },
+    );
     const gateway = new GitLabInstallationGateway({
       token: "fixture",
       tokenAuthMode: "bearer",
@@ -78,7 +81,10 @@ describe("GitLab account repository catalogue", () => {
       fetchImpl,
     });
     await expect(
-      discoverGitLabAccountProjects({ perPage: 1 }, { accountProjects: gateway }),
+      discoverGitLabAccountProjects(
+        { perPage: 1 },
+        { accountProjects: gateway },
+      ),
     ).resolves.toMatchObject({ nextPage: 2 });
     expect(fetchImpl).toHaveBeenCalledOnce();
   });
@@ -93,14 +99,19 @@ describe("GitLab account repository catalogue", () => {
   ])("rejects an invalid query before provider IO: %j", async (query) => {
     const listAccountProjects = vi.fn();
     await expect(
-      discoverGitLabAccountProjects(query, { accountProjects: { listAccountProjects } }),
+      discoverGitLabAccountProjects(query, {
+        accountProjects: { listAccountProjects },
+      }),
     ).rejects.toThrow("gitlab_account_projects_query_invalid");
     expect(listAccountProjects).not.toHaveBeenCalled();
   });
 
   it("fails closed without OAuth, or on an unauthorized or malformed response", async () => {
     const fetchImpl = vi.fn(async () => Response.json({}, { status: 401 }));
-    const manual = new GitLabInstallationGateway({ token: "fixture", fetchImpl });
+    const manual = new GitLabInstallationGateway({
+      token: "fixture",
+      fetchImpl,
+    });
     await expect(
       discoverGitLabAccountProjects({}, { accountProjects: manual }),
     ).rejects.toThrow("gitlab_account_oauth_required");

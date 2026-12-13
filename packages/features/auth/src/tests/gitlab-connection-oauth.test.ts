@@ -5,7 +5,13 @@ import { describe, expect, it } from "vitest";
 import { OpenIdGitLabConnectionOAuth } from "../infrastructure/gitlab/openid-gitlab-connection-oauth";
 
 describe("GitLab read-only product OAuth transport", () => {
-  it.each(["valid", "wrong-scope", "wrong-owner", "wrong-client", "wrong-state"] as const)(
+  it.each([
+    "valid",
+    "wrong-scope",
+    "wrong-owner",
+    "wrong-client",
+    "wrong-state",
+  ] as const)(
     "checks the PKCE exchange and provider grant facts: %s",
     async (scenario) => {
       let challenge = "";
@@ -25,7 +31,9 @@ describe("GitLab read-only product OAuth transport", () => {
               form.get("code") !== "TEST_code" ||
               form.get("client_id") !== "TEST_client" ||
               form.get("client_secret") !== "TEST_secret" ||
-              createHash("sha256").update(form.get("code_verifier") ?? "").digest("base64url") !== challenge
+              createHash("sha256")
+                .update(form.get("code_verifier") ?? "")
+                .digest("base64url") !== challenge
             ) {
               return send({ error: "invalid_grant" }, 400);
             }
@@ -36,7 +44,9 @@ describe("GitLab read-only product OAuth transport", () => {
               expires_in: 7200,
             });
           }
-          if (request.headers.authorization !== "Bearer TEST_access") {
+          if (
+            !/^bearer TEST_access$/i.test(request.headers.authorization ?? "")
+          ) {
             return send({ error: "unauthorized" }, 401);
           }
           if (request.url === "/oauth/token/info") {
@@ -44,7 +54,9 @@ describe("GitLab read-only product OAuth transport", () => {
               resource_owner_id: 42,
               expires_in: 7200,
               scope: [scenario === "wrong-scope" ? "api" : "read_api"],
-              application: { uid: scenario === "wrong-client" ? "other" : "TEST_client" },
+              application: {
+                uid: scenario === "wrong-client" ? "other" : "TEST_client",
+              },
             });
           }
           if (request.url === "/api/v4/user") {
@@ -67,7 +79,8 @@ describe("GitLab read-only product OAuth transport", () => {
         const configuration = {
           sourceBaseUrl: "https://gitlab.com" as const,
           clientId: "TEST_client",
-          callbackUrl: "https://reviewrouter.example/api/connections/gitlab/callback",
+          callbackUrl:
+            "https://reviewrouter.example/api/connections/gitlab/callback",
         };
         const oauth = new OpenIdGitLabConnectionOAuth(
           configuration,
@@ -89,7 +102,11 @@ describe("GitLab read-only product OAuth transport", () => {
         const grant = oauth.exchange({
           code: "TEST_code",
           state: scenario === "wrong-state" ? "other" : start.state,
-          claim: { configuration, state: start.state, verifier: start.verifier },
+          claim: {
+            configuration,
+            state: start.state,
+            verifier: start.verifier,
+          },
         });
         if (scenario === "valid") {
           await expect(grant).resolves.toMatchObject({
