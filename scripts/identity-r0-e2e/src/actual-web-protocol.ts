@@ -105,7 +105,7 @@ export async function beginActualLogin(
       await context.request.post(origin + "/api/auth/signin/identity", {
         form: {
           csrfToken: csrf,
-          callbackUrl: origin + "/connections",
+          callbackUrl: origin + "/account/repositories",
           json: "true",
           ...fields,
         },
@@ -235,7 +235,7 @@ export async function rejectQueryControls(
       {
         form: {
           csrfToken: csrf,
-          callbackUrl: origin + "/connections",
+          callbackUrl: origin + "/account/repositories",
           json: "true",
         },
         timeout: 5_000,
@@ -272,7 +272,11 @@ export async function rejectCsrf(context: BrowserContext): Promise<void> {
     const response = await context.request.post(
       origin + "/api/auth/signin/identity",
       {
-        form: { callbackUrl: origin + "/connections", json: "true", ...fields },
+        form: {
+          callbackUrl: origin + "/account/repositories",
+          json: "true",
+          ...fields,
+        },
         timeout: 5_000,
         maxRedirects: 0,
       },
