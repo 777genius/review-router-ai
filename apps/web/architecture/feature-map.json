@@ -5546,7 +5546,7 @@
     "app/vendor/react-bits/letter-glitch.css": {
       "feature": "vendor",
       "sub": null,
-      "kind": "vendor",
+      "kind": "asset",
       "target": "vendor/react-bits/letter-glitch.css"
     },
     "src/features/review-history/interface/history.module.css": {

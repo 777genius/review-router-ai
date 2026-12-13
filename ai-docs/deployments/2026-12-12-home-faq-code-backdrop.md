@@ -22,19 +22,23 @@ not `deployed`.
 
 ## Applicability and prerequisites
 
-The backdrop mounts only when the visitor allows motion and the block is on
-screen. The vendored component is unchanged apart from its header; `NOTICE`
+The backdrop mounts only when the visitor allows motion and the block is
+near the viewport. This release adds upstream LetterGlitch TSX and CSS with a local attribution header; `NOTICE`
 lists it next to AcidSquares.
 
 ## Ordered rollout
 
 1. Release the merged commit with `deploy/hetzner/release.sh all <sha> --apply`.
-2. Open the home page on production: the FAQ block spans the full width, shows
+2. Open the home page in a WebGL2 desktop browser with motion enabled, a fine
+   pointer, at least 640 px viewport width and more than two hardware threads
+   and 2 GB of reported device memory. Scroll to the FAQ and verify: the FAQ block spans the full width, shows
    the animated code behind the questions, and the questions still open and close.
 
 ## Retry, partial completion, and rollback
 
-Web-only change: roll back by deploying the previous release.
+Follow the [Hetzner fleet rollback](../../deploy/hetzner/README.md#rollback)
+to restore the previous containers. Verify their compatibility with the retained
+database schema before switching back.
 
 ## Related links
 

@@ -13,7 +13,7 @@
 
 | Environment / target | Status     | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker                                                                                                                   |
 | -------------------- | ---------- | ------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| production host      | `deployed` | QASPA `28851407e`               | 2026-12-12          | `http://37.27.125.57/` answers 200 with the Qaspa title and static assets; `reviewrouter.org`, `api.reviewrouter.org` and Identity still answer. |
+| production host      | `deployed` | QASPA `28851407e`               | 2026-12-12 19:22:11 | `http://37.27.125.57/` answers 200 with the Qaspa title and static assets; `reviewrouter.org`, `api.reviewrouter.org` and Identity still answer. |
 
 ## What was installed
 
@@ -22,7 +22,7 @@
 - Caddy: `/etc/caddy/projects/qaspa-landing.caddy`, an `http://37.27.125.57`
   site with `file_server`, `X-Robots-Tag: noindex, nofollow` and cache headers.
   It was checked with `caddy validate` and applied with a graceful reload.
-- HTTP only: a certificate cannot be issued for a bare IP.
+- The current IP site is configured for HTTP only.
 
 ## Attaching the domain later
 

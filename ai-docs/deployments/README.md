@@ -70,7 +70,7 @@ FAQ full width with the code animation behind it; Web-only, `deployed` to produc
 
 [Account settings sections](2026-12-12-account-settings-sections.md) turns the
 account area into a dashboard-style section menu and merges `/connections` into
-it; Web-only, `deployed` to production as RR `6566d34c`.
+it. Production has RR `00184c62` installed; remaining signed-in checks are tracked in the task.
 
 [Account page and login-method management](2026-12-12-account-page-login-methods.md)
 adds `/account` with login-method links to the Identity console and per-provider
