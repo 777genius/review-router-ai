@@ -6879,6 +6879,18 @@
       "kind": "test",
       "target": "src/features/source-connections/adapters/inbound-http/gitlab-account-connection-routes.test.ts",
       "testHow": "stem"
+    },
+    "src/features/account-settings/interface/components/gitlab-account-controls.tsx": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-settings/interface/components/gitlab-account-controls.tsx"
+    },
+    "src/features/account-settings/interface/components/gitlab-repository-catalogue.tsx": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-settings/interface/components/gitlab-repository-catalogue.tsx"
     }
   }
 }
