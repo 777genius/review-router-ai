@@ -357,13 +357,9 @@ expect_error api_execute reviewrouter_api 42501 'permission denied for function 
 expect_error worker_execute reviewrouter_worker 42501 'permission denied for function rr_gitlab_inventory_apply' \
   "$(apply_sql workspace-1 gitlab-installation-1 https://gitlab.com '["101"]' '[]')"
 
-# Every release reapplies the canonical ACL, which drops the grant again; the
-# worker grant and this grant then restore exactly the same authority.
+# The canonical ACL now reconciles the transferred authority on every release.
 canonical_acl
-[ "$(scalar "SELECT has_function_privilege('reviewrouter_web', '$SIGNATURE', 'EXECUTE')")" = f ] ||
-  fail "canonical ACL left web EXECUTE on an unlisted routine"
-expect_error after_canonical_acl reviewrouter_web 42501 'permission denied for function rr_gitlab_inventory_apply' \
-  "$(apply_sql workspace-1 gitlab-installation-1 https://gitlab.com '["101"]' '[]')"
+[ "$(routine_state)" = "$acl_after_first" ] || fail "canonical ACL failed to preserve web-only EXECUTE"
 worker_grant
 apply_grant_ok "grant after reapplied canonical ACL failed"
 [ "$(routine_state)" = "$acl_after_first" ] || fail "grant after canonical ACL restored a different ACL"
@@ -445,16 +441,37 @@ activation_revoke activation-schema-owner || fail "canonical revoke under the sc
   fail "canonical revoke under the schema owner left web EXECUTE"
 echo "ok - activation revoke under the schema owner covers the migration-owned routine"
 probe -q -c "ALTER FUNCTION $SIGNATURE OWNER TO reviewrouter" -c "GRANT EXECUTE ON FUNCTION $SIGNATURE TO reviewrouter_web" > /dev/null
-if grep -q 'rr_gitlab_inventory_apply' "$WORK/canonical-runtime-acl.sql"; then
-  activation_revoke activation-handed-off || fail "canonical revoke skipped an exempted routine and still failed"
-  echo "ok - activation revoke exempts the handed-off routine"
-else
-  # The pinned canonical list exempts only the four existing owner-operated
-  # routines; after the production handoff it cannot revoke this one.
-  if activation_revoke activation-handed-off; then fail "activation revoke unexpectedly passed"; fi
-  grep -Eq 'ERROR:[[:space:]]+42501: permission denied for function rr_gitlab_inventory_apply' "$WORK/activation-handed-off.log" ||
-    fail "activation revoke failed for another reason: $(cat "$WORK/activation-handed-off.log")"
-  echo "known gap - activation revoke under the schema owner fails after the production handoff (needs a canonical exemption)"
-fi
+activation_revoke activation-handed-off || fail "restricted canonical revoke failed after handoff"
+[ "$(probe -qAt -c "SELECT has_function_privilege('reviewrouter_web', '$SIGNATURE', 'EXECUTE')")" = t ] ||
+  fail "restricted revoke changed the owner-controlled grant"
+awk '/^DO \$gitlab_inventory_runtime_acl\$$/ { capture=1 } capture { print } /^\$gitlab_inventory_runtime_acl\$;$/ { capture=0 }' \
+  "$WORK/canonical-runtime-acl.sql" > "$WORK/canonical-inventory-acl.sql"
+[ -s "$WORK/canonical-inventory-acl.sql" ] || fail "canonical inventory block not found"
+probe -q <<'SQL'
+CREATE TABLE public."RepositoryConnection" (id text PRIMARY KEY);
+CREATE TABLE public."GitLabInstallation" (id text PRIMARY KEY);
+ALTER TABLE public."RepositoryConnection" OWNER TO reviewrouter;
+ALTER TABLE public."GitLabInstallation" OWNER TO reviewrouter;
+SQL
+restricted_grant() {
+  { echo 'SET ROLE reviewrouter_release_schema_owner;'; cat "$WORK/canonical-inventory-acl.sql"; } |
+    probe > "$WORK/$1.log" 2>&1
+}
+restricted_grant activation-legacy || fail "restricted activation failed to verify owner-controlled grant"
+probe -q -c "REVOKE EXECUTE ON FUNCTION $SIGNATURE FROM reviewrouter_web" > /dev/null
+if restricted_grant activation-missing; then fail "restricted activation accepted a missing web grant"; fi
+grep -Fq 'gitlab inventory runtime execute ACL incompatible' "$WORK/activation-missing.log" ||
+  fail "missing web grant rejected for another reason"
+probe -q <<SQL
+ALTER TABLE public."RepositoryConnection" OWNER TO reviewrouter_release_schema_owner;
+ALTER TABLE public."GitLabInstallation" OWNER TO reviewrouter_release_schema_owner;
+ALTER FUNCTION $SIGNATURE OWNER TO reviewrouter_release_schema_owner;
+SQL
+restricted_grant activation-modern || fail "schema owner failed to activate web on its tables"
+[ "$(probe -qAt -c "SELECT has_function_privilege('reviewrouter_web', '$SIGNATURE', 'EXECUTE')
+  AND NOT has_function_privilege('reviewrouter_api', '$SIGNATURE', 'EXECUTE')
+  AND NOT has_function_privilege('reviewrouter_worker', '$SIGNATURE', 'EXECUTE')")" = t ] ||
+  fail "modern activation failed to establish a web-only grant"
+echo "ok - restricted activation verifies transferred ownership and grants on the modern topology"
 "${PSQL[@]}" -X -q -d postgres -c 'DROP DATABASE rr_activation_probe' > /dev/null
 echo "PASS - web GitLab inventory routine contract ($WORK)"
