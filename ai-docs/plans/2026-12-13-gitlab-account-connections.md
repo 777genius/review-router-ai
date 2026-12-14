@@ -789,6 +789,11 @@ running status and pipeline ID, and that job and pipeline IDs match the signed
 OIDC claims. Protected session admission now requires the exact ReviewRouter
 job name and matching live pipeline before reading the MR. This does not by
 itself attest the job configuration or protect a key already injected into CI.
+At `2ed0d8ed8`, protected GitLab job
+[18936486058](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18936486058)
+also ran the actual gateway against a real signed ID token, job token and test
+MR; 42 tests and typecheck passed, with one unrelated integration test skipped.
+The temporary branch and branch protection were removed.
 
 The protected-session admission use case checks these signed facts against a
 durable dispatch identity, revalidates the live job and current MR head, and
