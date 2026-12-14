@@ -217,6 +217,24 @@ class StaticInstallation implements GitLabInstallationPort {
 }
 
 describe("registerGitLabIntegrationRoutes", () => {
+  it("reports temporary JWKS unavailability as retryable", async () => {
+    const app = await createApp({
+      verifier: {
+        verify: vi
+          .fn()
+          .mockRejectedValue(new Error("gitlab_ci_jwks_unavailable")),
+      },
+    });
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/gitlab/action/v1/session/exchange",
+      payload: { idToken: "id-token", mergeRequestIid: "5", headSha },
+    });
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toMatchObject({
+      error: { code: "gitlab_ci_jwks_unavailable", retryable: true },
+    });
+  });
   it("uses the configured audience when verifying the GitLab CI token", async () => {
     const verify = vi.fn().mockResolvedValue(claims);
     const app = await createApp({

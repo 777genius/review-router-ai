@@ -239,7 +239,7 @@ describe("reviewrouter-gitlab-review CLI", () => {
     }
   });
 
-  it("refuses to publish when admission is revoked during review", async () => {
+  it("retries a temporary exchange failure but refuses revoked admission", async () => {
     const cwd = await mkdtemp(join(tmpdir(), "reviewrouter-gitlab-review-"));
     const modelOutputPath = join(cwd, "model-output.json");
     let exchanges = 0;
@@ -248,7 +248,8 @@ describe("reviewrouter-gitlab-review CLI", () => {
         "https://reviewrouter.test/api/gitlab/action/v1/session/exchange",
       );
       exchanges += 1;
-      return exchanges === 1
+      if (exchanges === 1) return new Response(null, { status: 503 });
+      return exchanges === 2
         ? jsonResponse({
             protocolVersion: 1,
             sessionToken: "gitlab-session-secret",
@@ -284,11 +285,29 @@ describe("reviewrouter-gitlab-review CLI", () => {
           stdout: { write: () => undefined },
         }),
       ).rejects.toThrow("gitlab_control_plane_session_exchange_failed:403");
-      expect(exchanges).toBe(2);
-      expect(fetchImpl).toHaveBeenCalledTimes(2);
+      expect(exchanges).toBe(3);
+      expect(fetchImpl).toHaveBeenCalledTimes(3);
     } finally {
       await rm(cwd, { recursive: true, force: true });
     }
+  });
+
+  it("bounds exchange retries when the server remains unavailable", async () => {
+    const fetchImpl = vi.fn(async () => new Response(null, { status: 503 }));
+    await expect(
+      runGitLabReviewCli({
+        argv: ["--model-output", "unused.json"],
+        env: {
+          REVIEWROUTER_API_URL: "https://reviewrouter.test",
+          REVIEWROUTER_ID_TOKEN: "gitlab-id-token",
+          CI_MERGE_REQUEST_IID: "5",
+          CI_COMMIT_SHA: headSha,
+        },
+        fetchImpl,
+        stdout: { write: () => undefined },
+      }),
+    ).rejects.toThrow("gitlab_control_plane_session_exchange_failed:503");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
   it("does not fall back to an older token when encrypted credential state is broken", async () => {

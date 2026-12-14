@@ -572,9 +572,9 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
   }
 
   const audience = readOptionalEnv(input.env, "REVIEWROUTER_ID_TOKEN_AUDIENCE");
-  const response = await input.fetchImpl(
-    `${normalizeUrlBase(apiUrl, "gitlab_reviewrouter_api_url_invalid")}/api/gitlab/action/v1/session/exchange`,
-    {
+  const url = `${normalizeUrlBase(apiUrl, "gitlab_reviewrouter_api_url_invalid")}/api/gitlab/action/v1/session/exchange`;
+  const request = () =>
+    input.fetchImpl(url, {
       method: "POST",
       redirect: "error",
       signal: AbortSignal.timeout(10_000),
@@ -591,8 +591,13 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
         mergeRequestIid: readRequiredMergeRequestIid(input.env),
         headSha: readRequiredEnv(input.env, "CI_COMMIT_SHA"),
       }),
-    },
-  );
+    });
+  let response = await request();
+  // Session exchange has no provider-side mutations. Retry a temporary server
+  // failure once; never retry an authorization denial or a redirect.
+  if ([502, 503, 504].includes(response.status)) {
+    response = await request();
+  }
   if (!response.ok) {
     throw new Error(
       `gitlab_control_plane_session_exchange_failed:${response.status}`,
