@@ -46,6 +46,103 @@ function createPlan() {
 }
 
 describe("GitLabReviewPublisher", () => {
+  it("publishes inline findings whose files occur on later diff pages", async () => {
+    const postedBodies: URLSearchParams[] = [];
+    const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const href = String(url);
+      if (href.endsWith("/projects/123/merge_requests/7"))
+        return jsonResponse({
+          iid: 7,
+          project_id: 123,
+          source_project_id: 123,
+          target_project_id: 123,
+          state: "opened",
+          sha: headSha,
+        });
+      if (href.endsWith("/projects/123/merge_requests/7/versions"))
+        return jsonResponse([
+          {
+            head_commit_sha: headSha,
+            base_commit_sha: baseSha,
+            start_commit_sha: startSha,
+          },
+        ]);
+      if (href.endsWith("/diffs?per_page=100"))
+        return jsonResponse(
+          Array.from({ length: 100 }, (_, index) => ({
+            old_path: `other-${index}.ts`,
+            new_path: `other-${index}.ts`,
+            diff: "@@ -0,0 +1 @@\n+unchanged fixture",
+          })),
+        );
+      if (href.endsWith("/diffs?per_page=100&page=2"))
+        return jsonResponse([
+          {
+            old_path: "src/app.ts",
+            new_path: "src/app.ts",
+            diff: "@@ -1,4 +1,5 @@\n line1\n-line2\n+line2 changed\n+line3 added\n line4\n line5",
+          },
+        ]);
+      if (href.includes("/discussions?")) return jsonResponse([]);
+      if (href.endsWith("/discussions")) {
+        postedBodies.push(init?.body as URLSearchParams);
+        return jsonResponse({
+          id: `discussion-${postedBodies.length}`,
+          notes: [{ id: postedBodies.length }],
+        });
+      }
+      throw new Error(`unexpected_fetch:${href}`);
+    }) as unknown as typeof fetch;
+    const publisher = new GitLabReviewPublisher({
+      token: "glpat-token",
+      fetchImpl,
+    });
+    const result = await publisher.publishReview(createPlan());
+    expect(result.inlineCommentCount).toBe(3);
+    expect(result.skippedInlineFindings).toEqual([]);
+    expect(postedBodies[1]?.get("position[new_line]")).toBe("3");
+  });
+
+  it("does not publish when GitLab returns a repeated diff page", async () => {
+    const writes: string[] = [];
+    const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const href = String(url);
+      if (init?.method !== "GET") {
+        writes.push(href);
+        throw new Error("unexpected_write");
+      }
+      if (href.endsWith("/projects/123/merge_requests/7"))
+        return jsonResponse({
+          iid: 7,
+          project_id: 123,
+          source_project_id: 123,
+          target_project_id: 123,
+          state: "opened",
+          sha: headSha,
+        });
+      if (href.endsWith("/projects/123/merge_requests/7/versions"))
+        return jsonResponse([
+          {
+            head_commit_sha: headSha,
+            base_commit_sha: baseSha,
+            start_commit_sha: startSha,
+          },
+        ]);
+      if (href.includes("/diffs?"))
+        return new Response("[]", { headers: { "x-next-page": "1" } });
+      if (href.includes("/discussions?")) return jsonResponse([]);
+      throw new Error(`unexpected_fetch:${href}`);
+    }) as unknown as typeof fetch;
+    const publisher = new GitLabReviewPublisher({
+      token: "glpat-token",
+      fetchImpl,
+    });
+    await expect(publisher.publishReview(createPlan())).rejects.toThrow(
+      "gitlab_merge_request_diffs_pagination_invalid",
+    );
+    expect(writes).toEqual([]);
+  });
+
   it.each([
     { nextPage: "2", limit: 1, error: "limit_exceeded" },
     { nextPage: "1", limit: 2, error: "pagination_invalid" },

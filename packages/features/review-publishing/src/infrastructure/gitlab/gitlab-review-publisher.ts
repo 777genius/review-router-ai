@@ -92,6 +92,7 @@ type ExistingReviewNote = {
 
 const defaultGitLabApiBaseUrl = "https://gitlab.com/api/v4";
 const defaultMaxDiscussionPages = 10;
+const maxDiffPages = 100;
 
 export class GitLabReviewPublisher implements ReviewPublisherPort {
   private readonly token: string;
@@ -241,15 +242,31 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
   private async listMergeRequestDiffs(
     target: ReviewPublicationTarget,
   ): Promise<readonly GitLabDiff[]> {
-    const diffs = await this.requestJson<GitLabDiff[]>({
-      method: "GET",
-      path: `/projects/${encodeURIComponent(target.repositoryExternalId)}/merge_requests/${encodeURIComponent(target.changeRequestExternalId)}/diffs?per_page=100`,
-      label: "gitlab_merge_request_diffs_fetch",
-    });
-    if (!Array.isArray(diffs)) {
-      throw new Error("gitlab_merge_request_diffs_invalid");
+    const diffs: GitLabDiff[] = [];
+    const seenPages = new Set<string>();
+    let nextPage = "1";
+    for (let page = 0; page < maxDiffPages; page += 1) {
+      if (!/^[1-9][0-9]*$/u.test(nextPage) || seenPages.has(nextPage)) {
+        throw new Error("gitlab_merge_request_diffs_pagination_invalid");
+      }
+      seenPages.add(nextPage);
+      const response = await this.request({
+        method: "GET",
+        path: `/projects/${encodeURIComponent(target.repositoryExternalId)}/merge_requests/${encodeURIComponent(target.changeRequestExternalId)}/diffs?per_page=100${nextPage === "1" ? "" : `&page=${nextPage}`}`,
+        label: "gitlab_merge_request_diffs_fetch",
+      });
+      const body: unknown = await response.json();
+      if (!Array.isArray(body)) {
+        throw new Error("gitlab_merge_request_diffs_invalid");
+      }
+      diffs.push(...(body as GitLabDiff[]));
+      const header = response.headers.get("x-next-page")?.trim() ?? "";
+      // GitLab.com may omit pagination headers. A full page is ambiguous,
+      // so request the next page instead of silently dropping later files.
+      nextPage = header || (body.length === 100 ? String(page + 2) : "");
+      if (!nextPage) return diffs;
     }
-    return diffs;
+    throw new Error("gitlab_merge_request_diffs_limit_exceeded");
   }
 
   private async listMergeRequestDiscussions(
