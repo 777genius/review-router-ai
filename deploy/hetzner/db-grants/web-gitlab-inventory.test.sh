@@ -521,4 +521,22 @@ restricted_grant activation-modern || fail "schema owner failed to activate web 
   fail "modern activation failed to establish a web-only grant"
 echo "ok - restricted activation verifies transferred ownership and grants on the modern topology"
 "${PSQL[@]}" -X -q -d postgres -c 'DROP DATABASE rr_activation_probe' > /dev/null
+# Exercise the real function owner and API LOGIN against an active tenant, not
+# only an absent project or a superuser-owned test function.
+database > "$WORK/gitlab-webhook-active-seed.log" 2>&1 <<'SQL' || fail "GitLab webhook active seed failed: $(tail -8 "$WORK/gitlab-webhook-active-seed.log")"
+INSERT INTO public."User" (id, "updatedAt") VALUES ('scope-user', now());
+INSERT INTO public."Workspace" (id, slug, name, "updatedAt") VALUES ('scope-workspace', 'scope-workspace', 'Scope', now());
+INSERT INTO public."WorkspaceMember" (id, "workspaceId", "userId", role, "updatedAt") VALUES ('scope-member', 'scope-workspace', 'scope-user', 'admin', now());
+INSERT INTO public."GitLabInstallation" (id, "workspaceId", "sourceBaseUrl", "namespacePath", "sourceKind", status, "updatedAt") VALUES ('scope-installation', 'scope-workspace', 'https://gitlab.com', 'scope/project', 'project', 'active', now());
+INSERT INTO public."RepositoryConnection" (id, "workspaceId", provider, "sourceBaseUrl", "externalRepositoryId", "gitlabInstallationId", owner, name, "fullName", "defaultBranch", visibility, selected, archived, "updatedAt") VALUES ('scope-repository', 'scope-workspace', 'gitlab', 'https://gitlab.com', '7654321', 'scope-installation', 'scope', 'project', 'scope/project', 'main', 'private', true, false, now());
+INSERT INTO public."ScmRepositoryIdentity" ("scmRepositoryIdentityId", provider, "normalizedSourceBaseUrl", "externalRepositoryId", version, "currentWorkspaceId", "currentRepositoryConnectionId", "createdAt", "boundAt") VALUES ('scope-identity', 'gitlab', 'https://gitlab.com', '7654321', 1, 'scope-workspace', 'scope-repository', now(), now());
+UPDATE public."RepositoryConnection" SET "scmRepositoryIdentityId" = 'scope-identity' WHERE id = 'scope-repository';
+INSERT INTO public."GitLabUserAuthorization" (id, "userId", "sourceBaseUrl", "clientId", "externalUserId", login, scope, revision, status, "encryptedAccessToken", "encryptedRefreshToken", "accessTokenExpiresAt", "createdAt", "updatedAt") VALUES ('scope-auth', 'scope-user', 'https://gitlab.com', 'client', '987654', 'scope-user', 'api', 1, 'active', 'fixture', 'fixture', now()+interval '1 hour', now(), now());
+INSERT INTO public."GitLabProjectProvisioning" (id, "userId", "workspaceId", "authorizationId", "authorizationRevision", "projectId", username, phase, "accountId", "tokenId", "updatedAt") VALUES ('147f7ae7-4166-4244-9dcc-3306d1e77f76', 'scope-user', 'scope-workspace', 'scope-auth', 1, '7654321', 'reviewrouter_147f7ae7416642449dcc3306d1e77f76', 'completed', '57', '88', now());
+SQL
+[ "$(database -U reviewrouter_api -qAt -c "SELECT state || '|' || workspace_id || '|' || repository_id FROM public.rr_gitlab_webhook_scope('7654321')")" = 'active|scope-workspace|scope-repository' ] ||
+  fail "restricted API could not lock an active GitLab webhook scope"
+database -c "UPDATE public.\"WorkspaceMember\" SET role = 'member' WHERE id = 'scope-member'" > /dev/null
+[ "$(database -U reviewrouter_api -qAt -c "SELECT state FROM public.rr_gitlab_webhook_scope('7654321')")" = inactive ] ||
+  fail "GitLab webhook scope did not detect lost workspace authority"
 echo "PASS - web GitLab inventory routine contract ($WORK)"
