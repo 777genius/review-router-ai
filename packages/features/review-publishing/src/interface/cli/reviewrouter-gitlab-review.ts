@@ -135,13 +135,15 @@ export async function runGitLabReviewCli(
     return;
   }
   if (
+    !options.skipPublish &&
+    readOptionalEnv(env, "REVIEWROUTER_REQUEST_ID") &&
+    !controlPlaneSession
+  )
+    throw new Error("gitlab_control_plane_session_incomplete");
+  if (
     controlPlaneSession &&
     readOptionalEnv(env, "REVIEWROUTER_REQUEST_ID") &&
-    !options.modelOutputFile &&
-    !readOptionalEnv(env, "REVIEWROUTER_CODEX_COMMAND") &&
-    !readOptionalEnv(env, "OPENAI_API_KEY") &&
-    !readOptionalEnv(env, "CODEX_AUTH_JSON") &&
-    !readOptionalEnv(env, "CODEX_CONFIG_TOML")
+    !options.modelOutputFile
   ) {
     if (options.diffFile)
       throw new Error("gitlab_review_managed_diff_override_invalid");

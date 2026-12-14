@@ -106,4 +106,51 @@ describe("protected GitLab managed review CLI", () => {
       }),
     ).rejects.toThrow("gitlab_review_managed_publication_unavailable");
   });
+  it.each([
+    "OPENAI_API_KEY",
+    "CODEX_AUTH_JSON",
+    "CODEX_CONFIG_TOML",
+    "REVIEWROUTER_CODEX_COMMAND",
+  ])(
+    "keeps managed reviews on the account gateway when %s exists in project variables",
+    async (key) => {
+      vi.mocked(authorizeGitLabReviewRun).mockResolvedValueOnce({
+        status: "authorized",
+        authorizationToken: "scoped-run",
+      } as never);
+      vi.mocked(fetchGitLabReviewRuntimeConfig).mockResolvedValueOnce({
+        protocolVersion: 1,
+        configVersion: 1,
+        runtimeEnv: {},
+      });
+      const runManaged = vi.fn().mockResolvedValue({ outcome: "completed" });
+      const runCommand = vi.fn();
+      await runGitLabReviewCli({
+        env: { ...env, [key]: "synthetic-unrelated-project-variable" },
+        fetchImpl: vi.fn().mockResolvedValue(session()),
+        runManaged,
+        runCommand,
+        stdout: { write: () => undefined },
+      });
+      expect(runManaged).toHaveBeenCalledOnce();
+      expect(runCommand).not.toHaveBeenCalled();
+      expect(JSON.stringify(runManaged.mock.calls)).not.toContain(
+        "synthetic-unrelated-project-variable",
+      );
+    },
+  );
+  it("does not start a legacy review when a managed request lacks its control plane", async () => {
+    const runCommand = vi.fn();
+    await expect(
+      runGitLabReviewCli({
+        env: {
+          REVIEWROUTER_REQUEST_ID: env.REVIEWROUTER_REQUEST_ID,
+          OPENAI_API_KEY: "synthetic-project-key",
+        },
+        runCommand,
+        stdout: { write: () => undefined },
+      }),
+    ).rejects.toThrow("gitlab_control_plane_session_incomplete");
+    expect(runCommand).not.toHaveBeenCalled();
+  });
 });
