@@ -1155,6 +1155,17 @@ OAuth grant and GitLab API, verified the replacement was active and the old
 token revoked, and deleted the temporary account, variables and OAuth app. The
 full GitLab model-review and deployed browser onboarding remain unqualified.
 
+GitLab CI [pipeline 3198733686](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3198733686)
+ran the pinned Codex binary against a real OpenAI model through the engine's
+account-gateway transport and local bridge. The model identified the unsafe
+`eval` in a synthetic input, and the test verified requests reached the
+gateway. A test HTTPS relay forwarded those requests using a short-lived,
+spend-limited provider key held outside the unprivileged agent environment;
+the key was revoked and the temporary CI branch deleted afterwards. Engine
+typechecking and the live test's lint also passed. The relay and run capability
+were fixtures: this does not qualify the deployed production gateway, a real
+repository review, or end-to-end publication in the product.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
