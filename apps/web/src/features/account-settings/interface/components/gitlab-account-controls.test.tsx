@@ -172,12 +172,20 @@ describe("GitLab account discovery controls", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(
+        Response.json({
+          repositories: [repository],
+          page: 1,
+          perPage: 50,
+          nextPage: 2,
+        }),
+      )
+      .mockResolvedValueOnce(
         Response.json({ error: { code: "unavailable" } }, { status: 503 }),
       )
       .mockResolvedValueOnce(
         Response.json({
           repositories: [repository],
-          page: 1,
+          page: 2,
           perPage: 50,
           nextPage: null,
         }),
@@ -189,12 +197,19 @@ describe("GitLab account discovery controls", () => {
         enabled
       />,
     );
+    expect(await screen.findByText("team/private")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     expect(await screen.findByRole("alert")).toBeTruthy();
     fireEvent.click(
       screen.getByRole("button", { name: "Retry loading repositories" }),
     );
     expect(await screen.findByText("team/private")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      "/api/connections/gitlab/projects?page=2&perPage=50",
+      expect.anything(),
+    );
   });
 
   it("prevents new consent and catalogue access when mutations are disabled", () => {

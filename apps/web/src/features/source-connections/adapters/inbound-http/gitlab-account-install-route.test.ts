@@ -117,18 +117,6 @@ describe("GitLab installation HTTP boundary", () => {
       "PRIVATE_TOKEN",
     );
   });
-  it("asks for reconnection when GitLab rejects the account grant", async () => {
-    mocks.selected.mockRejectedValueOnce(new Error("gitlab_api_error_401"));
-    const response = await handleGitLabAccountSelectedProjectGet(
-      new NextRequest(
-        "https://rr.example/api/connections/gitlab/install?projectId=42",
-      ),
-    );
-    expect(response.status).toBe(409);
-    expect(await response.json()).toEqual({
-      error: { code: "reconnect-required" },
-    });
-  });
   it("requires same-origin intent with only a project and workspace", async () => {
     for (const invalid of [
       request({ workspaceId: "w", projectId: "42" }, "https://evil.example"),

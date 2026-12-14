@@ -73,8 +73,7 @@ export async function handleGitLabAccountSelectedProjectGet(
     const code =
       message === "gitlab_connection_requires_sign_in"
         ? "sign-in"
-        : message === "gitlab_connection_reconnect_required" ||
-            message === "gitlab_api_error_401"
+        : message === "gitlab_connection_reconnect_required"
           ? "reconnect-required"
           : message === "gitlab_project_permission_required"
             ? "permission-required"

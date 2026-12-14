@@ -52,7 +52,6 @@ function errorCode(error: unknown): string {
     case "intent-unavailable":
       return "expired";
     case "gitlab_connection_reconnect_required":
-    case "gitlab_api_error_401":
       return "reconnect-required";
     case "gitlab_connection_busy":
       return "busy";

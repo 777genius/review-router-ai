@@ -32,9 +32,11 @@ export function GitLabRepositoryCatalogue({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const activeRequest = useRef<AbortController | null>(null);
+  const lastRequest = useRef({ page: 1, query: "" });
 
   const load = useCallback(
     async (page: number, query: string): Promise<void> => {
+      lastRequest.current = { page, query };
       activeRequest.current?.abort();
       const controller = new AbortController();
       activeRequest.current = controller;
@@ -159,7 +161,9 @@ export function GitLabRepositoryCatalogue({
           <Button
             type="button"
             variant="outline"
-            onClick={() => void load(1, search.trim())}
+            onClick={() =>
+              void load(lastRequest.current.page, lastRequest.current.query)
+            }
           >
             Retry loading repositories
           </Button>
