@@ -11,6 +11,11 @@ import {
   ReviewMutationExecutionAuthorityMode,
   ReviewMutationLaneKind,
   ReviewSafetyControlWriteStatus,
+  ReviewSafetyCapability,
+  ReviewSafetyPolicyScope,
+  ReviewSafetyRolloutMode,
+  createReviewSafetyPolicy,
+  createReviewSafetyEmergencyControl,
   ReviewMutationMode,
   ScmProvider,
   sealReviewMutationAuthorityProof,
@@ -30,6 +35,13 @@ const facts = {
   safetyDecisionEnabled: true,
   activationSafetyDecisionHash: "b".repeat(64),
 };
+const requiredCapabilities = [
+  ReviewSafetyCapability.MutationEpochV2,
+  ReviewSafetyCapability.RunAuthorizationV2,
+  ReviewSafetyCapability.EvidenceWritesV2,
+  ReviewSafetyCapability.EvidenceReuseV2,
+  ReviewSafetyCapability.PublicationOperationsV2,
+];
 const proof = sealReviewMutationAuthorityProof(
   {
     proofVersion: ReviewMutationAuthorityProofVersion.V1,
@@ -72,8 +84,32 @@ function fixture() {
     }),
   };
   const safetyQueries = {
-    findApplicableReviewSafetyPolicies: vi.fn().mockResolvedValue([]),
-    findApplicableReviewSafetyEmergencyControls: vi.fn().mockResolvedValue([]),
+    findApplicableReviewSafetyPolicies: vi
+      .fn()
+      .mockResolvedValue(
+        requiredCapabilities.map((capability) =>
+          createReviewSafetyPolicy({
+            policyId: `global:${capability}`,
+            scope: { scope: ReviewSafetyPolicyScope.Global },
+            capability,
+            rolloutMode: ReviewSafetyRolloutMode.Enabled,
+            updatedBy: "operator",
+            updatedAt: new Date("2026-12-14T00:00:00.000Z"),
+          }),
+        ),
+      ),
+    findApplicableReviewSafetyEmergencyControls: vi
+      .fn()
+      .mockResolvedValue([
+        createReviewSafetyEmergencyControl({
+          emergencyControlId: "global",
+          scope: { scope: ReviewSafetyPolicyScope.Global },
+          stopped: false,
+          reason: "enabled",
+          updatedBy: "operator",
+          updatedAt: new Date("2026-12-14T00:00:00.000Z"),
+        }),
+      ]),
   };
   const safetyControls = {
     updateReviewSafetyPolicy: vi
@@ -111,6 +147,21 @@ const target = { projectId: "123", scmRepositoryIdentityId: "identity" };
 describe("GitLab direct activation", () => {
   it("initializes the actual mutation authority after the real proof is recollected", async () => {
     const kit = createReviewRunControlTestKit();
+    for (const capability of requiredCapabilities)
+      await kit.control.safetyControls.updateReviewSafetyPolicy({
+        expectedVersion: 0,
+        scope: { scope: ReviewSafetyPolicyScope.Global },
+        capability,
+        rolloutMode: ReviewSafetyRolloutMode.Enabled,
+        updatedBy: "operator",
+      });
+    await kit.control.safetyControls.setReviewSafetyEmergencyStop({
+      expectedVersion: 0,
+      scope: { scope: ReviewSafetyPolicyScope.Global },
+      stopped: false,
+      reason: "enabled",
+      updatedBy: "operator",
+    });
     const registered =
       await kit.control.repositoryIdentities.resolveOrRegisterScmRepositoryIdentity(
         {
@@ -127,16 +178,14 @@ describe("GitLab direct activation", () => {
       repositoryConnectionId: "repository",
     });
     const inventory = {
-      inspect: vi
-        .fn()
-        .mockResolvedValue({
-          inventoryHash: "a".repeat(64),
-          workspaceId: "workspace",
-          repositoryConnectionId: "repository",
-          scmRepositoryIdentityId: id,
-          userId: "user",
-          assertCurrent: vi.fn(),
-        }),
+      inspect: vi.fn().mockResolvedValue({
+        inventoryHash: "a".repeat(64),
+        workspaceId: "workspace",
+        repositoryConnectionId: "repository",
+        scmRepositoryIdentityId: id,
+        userId: "user",
+        assertCurrent: vi.fn(),
+      }),
     };
     const release = {
       inspect: vi.fn().mockResolvedValue({ producerReleaseId: "release" }),
@@ -222,6 +271,15 @@ describe("GitLab direct activation", () => {
     });
     f.inventory.inspect.mockResolvedValue({ inventoryHash: "d".repeat(64) });
     await expect(f.activation.activate(target)).resolves.toBe("blocked");
+  });
+  it("does not override missing or stopped global safety controls", async () => {
+    const f = fixture();
+    f.safetyQueries.findApplicableReviewSafetyEmergencyControls.mockResolvedValue(
+      [],
+    );
+    await expect(f.activation.activate(target)).resolves.toBe("blocked");
+    expect(f.safetyControls.updateReviewSafetyPolicy).not.toHaveBeenCalled();
+    expect(f.mutation.initializeDirectV2).not.toHaveBeenCalled();
   });
   it("does not replace an existing authority or proceed past a blocked proof", async () => {
     const f = fixture();
