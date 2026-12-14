@@ -39,6 +39,7 @@ export interface GitLabReviewDispatchAuthority {
 
 /** Adapter for the existing fenced dispatcher and its recovery worker. */
 export class GitLabReviewRequestedDispatchGateway implements ReviewRequestedDispatchGatewayPort {
+  readonly preparationWaitMs = 30_000;
   constructor(
     private readonly authority: GitLabReviewDispatchAuthority,
     private readonly receipts: Pick<

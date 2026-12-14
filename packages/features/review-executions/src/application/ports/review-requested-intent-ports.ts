@@ -317,6 +317,8 @@ export type ReviewRequestedRunnerWaitInspection = Readonly<{
 }>;
 
 export interface ReviewRequestedDispatchGatewayPort {
+  /** Maximum time to observe provider preparation, capped by the claim. */
+  readonly preparationWaitMs?: number | undefined;
   /** Resolve repository, credentials, and transport before durable submission. */
   prepare(input: {
     readonly intent: ReviewRequestedIntent;
