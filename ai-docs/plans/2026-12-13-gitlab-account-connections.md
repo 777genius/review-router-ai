@@ -365,6 +365,19 @@ removed, both active tokens revoked, and both test accounts removed from the
 project. GitLab accepted account-deletion requests; account records were still
 visible immediately afterward, with no project membership or active token.
 
+On candidate `80c37df`, disposable job
+[18931843474](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18931843474)
+combined the actual rotation adapters with the Prisma journal and a real
+PostgreSQL database while using a genuinely expired GitLab service-account
+token. GitLab confirmed the same publisher's new token was active and the old
+one invalid; PostgreSQL held the new token ID in the completed receipt with
+no token bytes. The job used a test Maintainer token, fixture authorization,
+and stubbed CI settings/lint, so it does not qualify the real OAuth session,
+browser install, publication, deployed runtime or model. The disposable
+database was removed. Test variables, ciphertext and branch were removed,
+active tokens revoked, and test accounts blocked and removed from the project;
+GitLab accepted their deletion requests.
+
 In the same disposable project with its default root CI configuration, a
 schedule pointed to a separate temporary branch containing only a schedule
 fixture. Manually playing it produced a `schedule` pipeline with only the
