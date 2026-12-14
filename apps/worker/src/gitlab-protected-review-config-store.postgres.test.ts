@@ -27,6 +27,8 @@ import { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential
 import { GitLabReviewIngressScopes } from "./gitlab-review-ingress-scope";
 import { GitLabReviewIngressAuthorityAdapter } from "./gitlab-review-ingress-authority";
 import { PrismaGitLabWebhookInbox } from "../../api/src/gitlab/prisma-gitlab-webhook-inbox";
+import type { GitLabProjectReviewWebhook } from "@reviewrouter/features-gitlab-integration";
+import { PrismaGitLabProjectWebhookProvisioner } from "../../web/src/features/source-connections/adapters/server/gitlab-project-webhook-provisioner";
 import { PrismaGitLabAutomationStore } from "@reviewrouter/features-auth/gitlab-connection";
 import { encryptServerToken } from "@reviewrouter/features-auth";
 
@@ -102,6 +104,15 @@ describe.skipIf(!databaseUrl)(
         "utf8",
       );
       for (const statement of submissionMigration
+        .split(";")
+        .map((value) => value.trim())
+        .filter(Boolean))
+        await prisma.$executeRawUnsafe(statement);
+      const webhookMigration = readFileSync(
+        "packages/platform/db/prisma/migrations/000183_gitlab_webhook_create_fence/migration.sql",
+        "utf8",
+      );
+      for (const statement of webhookMigration
         .split(";")
         .map((value) => value.trim())
         .filter(Boolean))
@@ -325,6 +336,87 @@ describe.skipIf(!databaseUrl)(
       await expect(renewed.assertCurrent()).rejects.toThrow(
         "gitlab_automation_scope_unavailable",
       );
+    });
+
+    it("serializes concurrent webhook provisioning per project", async () => {
+      let release!: () => void;
+      let started!: () => void;
+      const entered = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const ensure = vi.fn(async () => {
+        started();
+        await gate;
+      });
+      const env = {
+        REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
+      };
+      const provisioner = new PrismaGitLabProjectWebhookProvisioner(
+        prisma,
+        { ensure },
+        env,
+      );
+      const identity = {
+        projectId: "123",
+        apiBaseUrl: "https://reviewrouter.example",
+        workspaceId: "workspace",
+        userId: "user",
+        authorizationId: "authorization",
+      };
+      const first = provisioner.ensure(identity);
+      await entered;
+      try {
+        await expect(provisioner.ensure(identity)).rejects.toThrow(
+          "gitlab_webhook_setup_busy",
+        );
+        expect(ensure).toHaveBeenCalledOnce();
+      } finally {
+        release();
+      }
+      await first;
+      await provisioner.ensure(identity);
+      expect(ensure).toHaveBeenCalledTimes(2);
+    });
+
+    it("fences an uncertain webhook creation until an existing hook is reconciled", async () => {
+      const env = {
+        REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
+      };
+      const identity = {
+        projectId: "123",
+        apiBaseUrl: "https://reviewrouter.example",
+        workspaceId: "workspace",
+        userId: "user",
+        authorizationId: "authorization",
+      };
+      const ensure = vi.fn(
+        async (input: Parameters<GitLabProjectReviewWebhook["ensure"]>[0]) => {
+          await input.beforeCreate();
+          throw new Error("provider outcome unknown");
+        },
+      );
+      const provisioner = new PrismaGitLabProjectWebhookProvisioner(
+        prisma,
+        { ensure },
+        env,
+      );
+      await expect(provisioner.ensure(identity)).rejects.toThrow(
+        "provider outcome unknown",
+      );
+      await expect(provisioner.ensure(identity)).rejects.toThrow(
+        "gitlab_webhook_setup_repair_required",
+      );
+      ensure.mockImplementationOnce(async (input) => {
+        await input.afterEnsure();
+      });
+      await provisioner.ensure(identity);
+      const rows = await prisma.$queryRaw<
+        Array<{ pending: boolean }>
+      >`SELECT "webhookCreatePending" AS pending FROM "GitLabProjectProvisioning" WHERE "projectId" = '123'`;
+      expect(rows).toEqual([{ pending: false }]);
     });
 
     it("persists scoped webhook delivery once and refuses mismatched retries or deselection", async () => {

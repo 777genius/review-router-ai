@@ -4,6 +4,7 @@ import { withGitLabConnection } from "@reviewrouter/features-auth/gitlab-connect
 import {
   GitLabInstallationGateway,
   GitLabProjectServiceAccounts,
+  GitLabProjectReviewWebhook,
 } from "@reviewrouter/features-gitlab-integration";
 import { assertDashboardWorkspaceAdminMutationAllowed } from "../../../workspace-access/server";
 import {
@@ -18,6 +19,7 @@ import { installProtectedGitLabAccountProject } from "../server/gitlab-protected
 import { PrismaGitLabProtectedPublisherCredentialWriter } from "../server/gitlab-protected-publisher-credential";
 import { PrismaGitLabInstallationInventory } from "../server/gitlab-installation-inventory";
 import { PrismaGitLabPublisherJournal } from "../server/gitlab-project-publisher-journal";
+import { PrismaGitLabProjectWebhookProvisioner } from "../server/gitlab-project-webhook-provisioner";
 
 const bodySchema = z
   .object({
@@ -172,6 +174,10 @@ export async function handleGitLabAccountInstallPost(
               prisma,
             ),
             inventory: new PrismaGitLabInstallationInventory(prisma),
+            webhook: new PrismaGitLabProjectWebhookProvisioner(
+              prisma,
+              new GitLabProjectReviewWebhook(lease.accessToken, assertCurrent),
+            ),
             assertCurrent,
             now: () => new Date(),
           },
@@ -197,6 +203,8 @@ export async function handleGitLabAccountInstallPost(
       "gitlab_protected_branch_policy_invalid",
       "gitlab_protected_ci_attestation_invalid",
       "gitlab_protected_ci_lint_invalid",
+      "gitlab_webhook_setup_repair_required",
+      "gitlab_webhook_setup_busy",
     ].includes(message)
       ? message
       : "gitlab_project_setup_unavailable";

@@ -92,6 +92,7 @@ function fixture() {
     journal,
     credentials,
     inventory,
+    webhook: { ensure: vi.fn() },
     assertCurrent: vi.fn(),
     now: () => new Date("2026-12-14T12:00:00Z"),
   };
@@ -109,6 +110,7 @@ function fixture() {
     journal,
     credentials,
     inventory,
+    webhook: dependencies.webhook,
     candidate,
     input,
   };
@@ -128,6 +130,7 @@ describe("protected GitLab account installation", () => {
     expect(f.accounts.createAccount).not.toHaveBeenCalled();
     expect(f.credentials.save).not.toHaveBeenCalled();
     expect(f.inventory.record).not.toHaveBeenCalled();
+    expect(f.webhook.ensure).not.toHaveBeenCalled();
   });
   it("after merge creates one project bot, stores its token server-side, and writes only nonsecret variables", async () => {
     const f = fixture();
@@ -153,6 +156,13 @@ describe("protected GitLab account installation", () => {
     ).not.toContain("synthetic-bot-token");
     expect(JSON.stringify(result)).not.toContain("synthetic-bot-token");
     expect(f.journal.completeInstallation).toHaveBeenCalledOnce();
+    expect(f.webhook.ensure).toHaveBeenCalledWith({
+      projectId: "42",
+      apiBaseUrl: "https://api.example",
+      workspaceId: "workspace",
+      userId: "user",
+      authorizationId: "auth",
+    });
   });
   it("revalidates and reuses a previously completed publisher", async () => {
     const f = fixture();
@@ -175,6 +185,7 @@ describe("protected GitLab account installation", () => {
     expect(f.gateway.createProjectReviewVariable).not.toHaveBeenCalled();
     expect(f.gateway.assertProtectedProjectPublisher).toHaveBeenCalledOnce();
     expect(f.journal.resume).toHaveBeenCalledOnce();
+    expect(f.webhook.ensure).toHaveBeenCalledOnce();
   });
   it("marks the attempt for repair and does not expose the token when custody fails", async () => {
     const f = fixture();

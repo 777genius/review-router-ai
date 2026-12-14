@@ -11,6 +11,7 @@ import { checkGitLabAccountProjectAccess } from "./gitlab-account-install";
 import type { PrismaGitLabInstallationInventory } from "./gitlab-installation-inventory";
 import type { GitLabPublisherResumeJournal } from "./gitlab-project-publisher-journal";
 import type { PrismaGitLabProtectedPublisherCredentialWriter } from "./gitlab-protected-publisher-credential";
+import type { PrismaGitLabProjectWebhookProvisioner } from "./gitlab-project-webhook-provisioner";
 
 /** A protected root job and server-held project bot; never writes a token to CI. */
 export async function installProtectedGitLabAccountProject(
@@ -34,6 +35,7 @@ export async function installProtectedGitLabAccountProject(
       PrismaGitLabInstallationInventory,
       "requestStartedAt" | "assertProjectsNotOwned" | "record"
     >;
+    readonly webhook: Pick<PrismaGitLabProjectWebhookProvisioner, "ensure">;
     readonly assertCurrent: () => Promise<void>;
     readonly now: () => Date;
   },
@@ -171,6 +173,13 @@ export async function installProtectedGitLabAccountProject(
           }
         : undefined,
     );
+    await dependencies.webhook.ensure({
+      projectId: selected.projectId,
+      apiBaseUrl: input.apiBaseUrl,
+      workspaceId: input.workspaceId,
+      userId: lease.userId,
+      authorizationId: lease.authorizationId,
+    });
     return {
       installationId: inventory.installationId,
       result: { mode: "protected_setup_ready" as const },
@@ -210,6 +219,13 @@ export async function installProtectedGitLabAccountProject(
         tx,
       ),
     );
+    await dependencies.webhook.ensure({
+      projectId: selected.projectId,
+      apiBaseUrl: input.apiBaseUrl,
+      workspaceId: input.workspaceId,
+      userId: lease.userId,
+      authorizationId: lease.authorizationId,
+    });
     return {
       installationId: inventory.installationId,
       result: { mode: "protected_setup_ready" as const },

@@ -6854,6 +6854,31 @@
       "kind": "module",
       "target": "src/features/source-connections/adapters/server/gitlab-account-install.ts"
     },
+    "src/features/source-connections/adapters/server/gitlab-project-webhook-provisioner.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-project-webhook-provisioner.ts"
+    },
+    "src/features/source-connections/adapters/server/gitlab-protected-account-install.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-protected-account-install.ts"
+    },
+    "src/features/source-connections/adapters/server/gitlab-protected-account-install.test.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/source-connections/adapters/server/gitlab-protected-account-install.test.ts",
+      "testHow": "stem"
+    },
+    "src/features/source-connections/adapters/server/gitlab-protected-publisher-credential.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-protected-publisher-credential.ts"
+    },
     "src/features/source-connections/adapters/server/gitlab-project-publisher-journal.postgres.test.ts": {
       "feature": "source-connections",
       "sub": null,

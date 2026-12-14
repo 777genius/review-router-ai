@@ -26,6 +26,7 @@ vi.mock("@reviewrouter/features-gitlab-integration", () => ({
     resolveSelectedAccountProject = mocks.selected;
   },
   GitLabProjectServiceAccounts: class {},
+  GitLabProjectReviewWebhook: class {},
 }));
 vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: () => ({}),

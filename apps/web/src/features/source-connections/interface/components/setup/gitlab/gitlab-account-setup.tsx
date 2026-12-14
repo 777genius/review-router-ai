@@ -280,6 +280,10 @@ export function GitLabAccountSetup({
             "This project already has a setup or needs repair. No duplicate was created.",
           gitlab_project_setup_repair_required:
             "Setup needs repair before it can be retried. No automatic retry was attempted.",
+          gitlab_webhook_setup_repair_required:
+            "ReviewRouter could not confirm the GitLab webhook. Wait and retry setup; duplicate hooks will not be created.",
+          gitlab_webhook_setup_busy:
+            "Setup is already in progress for this project. Try again shortly.",
           gitlab_protected_runtime_unavailable:
             "Protected GitLab reviews are not available yet. Try again later.",
           gitlab_publisher_custody_unavailable:
