@@ -8,6 +8,7 @@ import {
 import type { ReviewPublicationScope } from "../../domain/review-publication-attempt";
 import { extractUniqueReviewFindingFingerprint } from "../../domain/review-finding-marker";
 import { verifiedFixThreadReply } from "../../domain/canonical-review-publication-renderer";
+import { gitLabVerifiedFixThreadReply } from "../../domain/gitlab-review-publication-renderer";
 import { reviewLifecycleThreadStateHash } from "../review-lifecycle-thread-state-witness";
 
 type GitLabLifecycleTarget = Readonly<{
@@ -133,7 +134,8 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
           if (
             reply.system ||
             reply.authorId !== target.botUserId ||
-            reply.body !== verifiedFixThreadReply(targetId).body
+            (reply.body !== gitLabVerifiedFixThreadReply(targetId).body &&
+              reply.body !== verifiedFixThreadReply(targetId).body)
           )
             break;
           verifiedReplyPrefixHashes.push(

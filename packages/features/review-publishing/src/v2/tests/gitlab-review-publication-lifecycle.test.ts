@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { GitLabReviewPublicationLifecycleAdapter } from "../infrastructure/gitlab/gitlab-review-publication-lifecycle";
 import { reviewLifecycleThreadStateHash } from "../infrastructure/review-lifecycle-thread-state-witness";
 import { verifiedFixThreadReply } from "../domain/canonical-review-publication-renderer";
+import { gitLabVerifiedFixThreadReply } from "../domain/gitlab-review-publication-renderer";
 
 const scope = {
   workspaceId: "workspace",
@@ -155,13 +156,21 @@ describe("GitLab publication lifecycle inventory", () => {
       ...note,
       id: 102,
       resolvable: false,
-      body: verifiedFixThreadReply(original.targetId).body,
+      body: gitLabVerifiedFixThreadReply(original.targetId).body,
     };
     const read = async (reply: typeof acknowledgement) =>
       fixture({ first: [{ ...discussion, notes: [note, reply] }] }).adapter.resolve(scope);
     const confirmed = await read(acknowledgement);
     if (confirmed.status !== "available") throw new Error();
     expect(confirmed.targets[0]?.verifiedReplyPrefixHashes).toEqual([
+      original.threadStateHash,
+    ]);
+    const legacy = await read({
+      ...acknowledgement,
+      body: verifiedFixThreadReply(original.targetId).body,
+    });
+    if (legacy.status !== "available") throw new Error();
+    expect(legacy.targets[0]?.verifiedReplyPrefixHashes).toEqual([
       original.threadStateHash,
     ]);
     for (const reply of [

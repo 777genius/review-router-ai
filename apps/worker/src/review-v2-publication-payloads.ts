@@ -279,7 +279,7 @@ function buildCatalog(
           body: chunk.submit.reviewBody,
         } as const,
       }));
-  const lifecycle = rendered.lifecycle.map((entry) => ({
+  const lifecycle = (gitlab?.lifecycle ?? rendered.lifecycle).map((entry) => ({
     payload:
       entry.semantic === ReviewPublicationLifecycleSemantic.ConfirmReply
         ? ({

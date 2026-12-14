@@ -1392,7 +1392,7 @@ function publishedEnvelope(input: {
           create: bodyFactsOf(entry.create),
           submit: bodyFactsOf(entry.submit),
         })),
-    lifecycle: rendered.lifecycle.map((entry) => ({
+    lifecycle: (gitlab?.lifecycle ?? rendered.lifecycle).map((entry) => ({
       chunkIndex: entry.chunkIndex,
       semantic: entry.semantic,
       ...bodyFactsOf(entry),

@@ -2,9 +2,19 @@ import { escapeGitLabQuickActions } from "../../domain/gitlab-note-body";
 import { canonicalReviewPublicationJson } from "./canonical-review-publication-json";
 import {
   renderCanonicalReviewPublication,
+  verifiedFixThreadReply,
   type CanonicalReviewPublicationRenderingPrimitives,
 } from "./canonical-review-publication-renderer";
-import { ReviewPublicationInlineReviewDelivery } from "./review-publication-operation-planning";
+import { ReviewPublicationInlineReviewDelivery, ReviewPublicationLifecycleSemantic } from "./review-publication-operation-planning";
+
+/** Use GitLab's terminology while retaining the shared stable reply marker. */
+export function gitLabVerifiedFixThreadReply(targetId: string) {
+  const reply = verifiedFixThreadReply(targetId);
+  return {
+    ...reply,
+    body: reply.body.replace("GitHub thread resolution", "GitLab discussion resolution"),
+  };
+}
 
 /** Each GitLab discussion is an independent effect and needs its own receipt. */
 export function renderCanonicalGitLabReviewPublication(
@@ -64,6 +74,16 @@ export function renderCanonicalGitLabReviewPublication(
       bodyByteCount: primitives.utf8ByteLength(summaryBody),
     },
     inlineReviews,
-    lifecycle: rendered.lifecycle,
+    lifecycle: rendered.lifecycle.map((entry) => {
+      if (entry.semantic !== ReviewPublicationLifecycleSemantic.ConfirmReply)
+        return entry;
+      const body = gitLabVerifiedFixThreadReply(entry.targetId).body;
+      return {
+        ...entry,
+        body,
+        bodyHash: primitives.digestUtf8(body),
+        bodyByteCount: primitives.utf8ByteLength(body),
+      };
+    }),
   };
 }

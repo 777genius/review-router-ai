@@ -342,6 +342,22 @@ describe("canonical review publication renderer", () => {
       "<!-- reviewrouter:fix-verified:v1:rrt_verified_1 -->",
     );
     expect(completed.lifecycle[0]?.body).not.toContain("thread resolved");
+    const gitlab = renderCanonicalGitLabReviewPublication(
+      {
+        coverage: ReviewPublicationProjectionCoverage.Completed,
+        renderPolicyVersion:
+          CanonicalReviewPublicationRenderPolicyVersion.LifecycleVerificationV6,
+        targetCommitId: "a".repeat(40),
+        occurrenceStates: [ReviewPublicationOccurrenceState.New],
+        source: { ...base, lifecycle: [verified] },
+      },
+      primitives,
+    ).lifecycle[0]!;
+    expect(gitlab.body).toContain("GitLab discussion resolution");
+    expect(gitlab.body).not.toContain("GitHub");
+    expect(gitlab.bodyHash).toBe(hash(gitlab.body));
+    expect(gitlab.bodyByteCount).toBe(Buffer.byteLength(gitlab.body));
+    expect(gitlab.markerHash).toBe(completed.lifecycle[0]?.markerHash);
     expect(render(ReviewPublicationProjectionCoverage.Completed)).toEqual(
       completed,
     );
