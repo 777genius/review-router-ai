@@ -91,7 +91,10 @@ export class GitLabProjectReviewWebhook {
       (value as Record<string, unknown>).url !== input.url ||
       typeof (value as Record<string, unknown>).id !== "number" ||
       !Number.isSafeInteger((value as { id: number }).id) ||
-      (value as { id: number }).id <= 0
+      (value as { id: number }).id <= 0 ||
+      (value as Record<string, unknown>).merge_requests_events !== true ||
+      (value as Record<string, unknown>).push_events !== false ||
+      (value as Record<string, unknown>).enable_ssl_verification !== true
     )
       throw new Error("gitlab_webhook_setup_unavailable");
     await input.afterEnsure();

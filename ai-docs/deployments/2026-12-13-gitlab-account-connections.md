@@ -41,6 +41,10 @@ was attempted. No release is authorized by this record alone.
   Migration `000179` adds an immutable, non-secret protected-CI receipt; the
   API read and worker capture grants and their ownership checks must be
   qualified against actual deployment roles before activation.
+- Migration `000183` fences an uncertain GitLab webhook creation. On an
+  ambiguous result, list the exact project callback first; never blindly
+  repeat a create while its pending marker remains set. The Web role needs its
+  existing update authority over the provisioning row.
 - Migration `000180` introduces server-encrypted project bot credentials. Review
   its Web write and API read privileges against the actual deployment role
   bootstrap and renewal procedure before activation; the protected installer is

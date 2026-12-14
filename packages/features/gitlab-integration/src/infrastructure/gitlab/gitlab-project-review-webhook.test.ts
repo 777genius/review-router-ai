@@ -2,6 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { GitLabProjectReviewWebhook } from "./gitlab-project-review-webhook";
 
 const url = "https://reviewrouter.example/webhooks/gitlab/42";
+const configured = {
+  id: 5,
+  url,
+  merge_requests_events: true,
+  push_events: false,
+  enable_ssl_verification: true,
+};
 const input = {
   projectId: "42",
   url,
@@ -16,7 +23,7 @@ describe("GitLab project review webhook", () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json([]))
-      .mockResolvedValueOnce(Response.json({ id: 5, url }));
+      .mockResolvedValueOnce(Response.json(configured));
     const assertCurrent = vi.fn();
     await new GitLabProjectReviewWebhook(
       "synthetic-oauth",
@@ -46,7 +53,7 @@ describe("GitLab project review webhook", () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json([existing]))
-      .mockResolvedValueOnce(Response.json(existing));
+      .mockResolvedValueOnce(Response.json(configured));
     await new GitLabProjectReviewWebhook(
       "synthetic-oauth",
       async () => {},
@@ -74,7 +81,7 @@ describe("GitLab project review webhook", () => {
       .mockResolvedValueOnce(Response.json([]))
       .mockRejectedValueOnce(new Error("synthetic-oauth"))
       .mockResolvedValueOnce(Response.json([{ id: 5, url }]))
-      .mockResolvedValueOnce(Response.json({ id: 5, url }));
+      .mockResolvedValueOnce(Response.json(configured));
     const gateway = new GitLabProjectReviewWebhook(
       "synthetic-oauth",
       async () => {},
@@ -90,6 +97,25 @@ describe("GitLab project review webhook", () => {
       "GET",
       "PUT",
     ]);
+  });
+  it("keeps the pending fence when GitLab does not confirm the requested settings", async () => {
+    const beforeCreate = vi.fn();
+    const afterEnsure = vi.fn();
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json([]))
+      .mockResolvedValueOnce(
+        Response.json({ ...configured, merge_requests_events: false }),
+      );
+    await expect(
+      new GitLabProjectReviewWebhook(
+        "synthetic-oauth",
+        async () => {},
+        fetchImpl,
+      ).ensure({ ...input, beforeCreate, afterEnsure }),
+    ).rejects.toThrow("gitlab_webhook_setup_unavailable");
+    expect(beforeCreate).toHaveBeenCalledOnce();
+    expect(afterEnsure).not.toHaveBeenCalled();
   });
   it("rejects an invalid callback path and stops after cancellation", async () => {
     const fetchImpl = vi.fn<typeof fetch>();
