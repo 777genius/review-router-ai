@@ -1067,6 +1067,20 @@ the original name. The temporary OAuth application and test branch were
 removed. This validates synchronization against GitLab, but does not establish
 the deployed user interface or an end-to-end model review.
 
+GitLab CI [pipeline 3198651198](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3198651198)
+connected a real user OAuth grant to the actual protected installer on a new
+private personal-namespace project, with the full migrated database and
+restricted web role. It created and merged the setup MR, provisioned the
+project service account and encrypted publisher credential, saved selected
+inventory, configured the webhook, and verified repeated setup reuses the
+same installation. GitLab's CI lint first exposed an unsupported repetition
+count in the branch-input regex; the corrected expression passed GitLab's
+lint and the rerun. The OAuth application, hook, variables and temporary CI
+branch were removed, the bot token was revoked, account deletion was
+accepted, and project deletion was requested. The local principal and
+workspace were database fixtures, and the image digest and webhook endpoint
+were synthetic; this was not a deployed product or live-model review.
+
 The review-engine candidate at `17540e60` passed lint, typecheck and 19
 targeted gateway and lifecycle tests in GitLab CI
 [pipeline 3198418462](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3198418462).
