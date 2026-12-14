@@ -150,16 +150,18 @@ describe("review v2 production worker composition", () => {
     expect(() =>
       build({ REVIEW_ROUTER_GITLAB_PROTECTED_REVIEW_ENABLED: "yes" }),
     ).toThrow("gitlab_protected_review_config_invalid");
-    expect(
-      build({
-        REVIEW_ROUTER_GITLAB_PROTECTED_REVIEW_ENABLED: "true",
-        GITLAB_CONNECTION_CLIENT_ID: "client",
-        GITLAB_CONNECTION_CLIENT_SECRET: "synthetic-secret",
-        REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "x".repeat(32),
-        REVIEW_ROUTER_WEB_URL: "https://reviewrouter.example",
-        REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE: `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`,
-      }).intents,
-    ).toBeDefined();
+    const gitlab = build({
+      REVIEW_ROUTER_GITLAB_PROTECTED_REVIEW_ENABLED: "true",
+      GITLAB_CONNECTION_CLIENT_ID: "client",
+      GITLAB_CONNECTION_CLIENT_SECRET: "synthetic-secret",
+      REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "x".repeat(32),
+      REVIEW_ROUTER_WEB_URL: "https://reviewrouter.example",
+      REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE: `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`,
+    });
+    expect(gitlab.intents).toBeDefined();
+    expect(gitlab.ingressHandlers.map((handler) => handler.type)).toContain(
+      "gitlab.merge_request.review_request_ingress",
+    );
   });
 
   it("runs the live progress comment by default and stops it with the kill switch", () => {

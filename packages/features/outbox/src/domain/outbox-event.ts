@@ -139,6 +139,7 @@ const safeOutboxHandlerErrorCodes = new Set<string>([
   "e2e_permanent_failure",
   "github_mergeability_unknown",
   "github_review_request_ingress_envelope_invalid",
+  "gitlab_review_ingress_envelope_invalid",
   "history_event_invalid",
   "history_fact_collision",
   "invalid_event_payload",

@@ -73,6 +73,11 @@ export class GitLabReviewRequestIngress {
     hint: GitLabReviewRequestHint;
     deliveryIdentityHash: string;
     occurredAt: Date;
+    expectedScope: {
+      workspaceId: string;
+      repositoryConnectionId: string;
+      scmRepositoryIdentityId: string;
+    };
   }): Promise<void> {
     if (
       !/^[a-f0-9]{64}$/u.test(input.deliveryIdentityHash) ||
@@ -81,7 +86,14 @@ export class GitLabReviewRequestIngress {
       throw new Error("gitlab_review_ingress_invalid");
     const d = this.dependencies;
     const context = await d.authority.open(input.hint.projectId);
-    if (context.projectId !== input.hint.projectId)
+    if (
+      context.projectId !== input.hint.projectId ||
+      context.workspaceId !== input.expectedScope.workspaceId ||
+      context.repositoryConnectionId !==
+        input.expectedScope.repositoryConnectionId ||
+      context.scmRepositoryIdentityId !==
+        input.expectedScope.scmRepositoryIdentityId
+    )
       throw new Error("gitlab_review_ingress_scope_mismatch");
     const scope = {
       workspaceId: context.workspaceId,

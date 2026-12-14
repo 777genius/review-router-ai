@@ -181,10 +181,12 @@ import {
   createProviderDraftDispatchGate,
   createWorkspaceDraftDispatchGate,
 } from "./review-v2-draft-dispatch-gate";
-import { createGitLabReviewDispatch } from "./gitlab-review-dispatch-composition";
+import { createGitLabReviewComponents } from "./gitlab-review-dispatch-composition";
 import { ReviewRequestedProviderGateway } from "./review-requested-provider-gateway";
 import { GitLabRepositoryIdentitySynchronizer } from "./gitlab-repository-identity-synchronization";
 import { ManageScmRepositoryIdentities } from "@reviewrouter/features-review-run-control";
+import { GitLabReviewRequestIngress } from "./gitlab-review-request-ingress";
+import { createGitLabReviewRequestIngressHandler } from "./gitlab-review-request-ingress-handler";
 import {
   ReviewRequestIngressApplicationService,
   createReviewRequestIngressHandler,
@@ -505,10 +507,11 @@ export function createProductionReviewV2WorkerRuntime(input: {
     protectedGitLabEnabled !== "true"
   )
     throw new Error("gitlab_protected_review_config_invalid");
-  const gitlabIntentGateway =
+  const gitlabComponents =
     protectedGitLabEnabled === "true"
-      ? createGitLabReviewDispatch({ prisma: input.prisma, env: input.env })
+      ? createGitLabReviewComponents({ prisma: input.prisma, env: input.env })
       : undefined;
+  const gitlabIntentGateway = gitlabComponents?.dispatch;
   const providerIntentGateway = gitlabIntentGateway
     ? new ReviewRequestedProviderGateway(
         input.prisma,
@@ -600,6 +603,35 @@ export function createProductionReviewV2WorkerRuntime(input: {
       ),
     }),
     createReviewRequestIngressHandler(ingressApplicationDependencies),
+    ...(gitlabComponents
+      ? [
+          createGitLabReviewRequestIngressHandler(
+            new GitLabReviewRequestIngress({
+              authority: gitlabComponents.ingressAuthority,
+              intents: intentService,
+              reviewDrafts: (workspaceId) =>
+                workspaceReviewSettings.reviewDrafts(workspaceId),
+              digestUtf8: async (value) => sha256(value),
+              now: () => input.clock.now(),
+              readyQuietPeriodMs: positiveInteger(
+                input.env.REVIEW_ROUTER_REVIEW_V2_READY_QUIET_PERIOD_MS,
+                15_000,
+                "review_v2_ready_quiet_period_invalid",
+              ),
+              draftQuietPeriodMs: positiveInteger(
+                input.env.REVIEW_ROUTER_REVIEW_V2_DRAFT_QUIET_PERIOD_MS,
+                45_000,
+                "review_v2_draft_quiet_period_invalid",
+              ),
+              retentionMs: positiveInteger(
+                input.env.REVIEW_ROUTER_REVIEW_V2_INTENT_RETENTION_MS,
+                2_592_000_000,
+                "review_v2_intent_retention_invalid",
+              ),
+            }),
+          ),
+        ]
+      : []),
   ] as const;
   const intentClaimDurationMs = positiveInteger(
     input.env.REVIEW_ROUTER_REVIEW_V2_INTENT_CLAIM_MS,

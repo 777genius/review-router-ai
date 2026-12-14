@@ -1,3 +1,9 @@
+import { z } from "zod";
+
+export const gitLabReviewRequestIngressEventType =
+  "gitlab.merge_request.review_request_ingress";
+export const gitLabReviewRequestIngressEventVersion = 1;
+
 /** A webhook is only a hint. Authenticate its project and re-read the MR before
  * using this value to register or cancel a review request. */
 export type GitLabReviewRequestHint =
@@ -15,6 +21,46 @@ export type GitLabReviewRequestHint =
       mergeRequestIid: number;
       trigger: "closed" | "draft";
     }>;
+
+const hintBase = {
+  projectId: z
+    .string()
+    .regex(/^[1-9][0-9]{0,15}$/u)
+    .refine((value) => Number.isSafeInteger(Number(value))),
+  mergeRequestIid: z.number().int().positive().refine(Number.isSafeInteger),
+};
+const ingressSchema = z
+  .object({
+    protocolVersion: z.literal(1),
+    deliveryIdentityHash: z.string().regex(/^[a-f0-9]{64}$/u),
+    scmRepositoryIdentityId: z.string().min(1).max(255),
+    hint: z.discriminatedUnion("command", [
+      z
+        .object({
+          ...hintBase,
+          command: z.literal("request"),
+          trigger: z.enum(["opened", "synchronize", "ready", "target_changed"]),
+          expectedHeadSha: z.string().regex(/^[a-f0-9]{40}$/u),
+          draftAtIngress: z.boolean(),
+        })
+        .strict(),
+      z
+        .object({
+          ...hintBase,
+          command: z.literal("cancel"),
+          trigger: z.enum(["closed", "draft"]),
+        })
+        .strict(),
+    ]),
+  })
+  .strict();
+
+export type GitLabReviewRequestIngressPayload = z.infer<typeof ingressSchema>;
+export function parseGitLabReviewRequestIngressPayload(
+  value: unknown,
+): GitLabReviewRequestIngressPayload {
+  return ingressSchema.parse(value);
+}
 
 /** Normalize only lifecycle changes relevant to automatic reviews. A renamed
  * MR, approval, or discussion update must not start another model run. */

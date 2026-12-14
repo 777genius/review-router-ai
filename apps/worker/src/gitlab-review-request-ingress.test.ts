@@ -64,6 +64,11 @@ function fixture() {
       hint: value,
       deliveryIdentityHash: "d".repeat(64),
       occurredAt,
+      expectedScope: {
+        workspaceId: "workspace",
+        repositoryConnectionId: "repo",
+        scmRepositoryIdentityId: "identity",
+      },
     });
   return { context, register, cancelPreAdmission, reviewDrafts, ingress, run };
 }
@@ -101,6 +106,11 @@ describe("GitLab review request ingress", () => {
       },
       deliveryIdentityHash: "d".repeat(64),
       occurredAt,
+      expectedScope: {
+        workspaceId: "workspace",
+        repositoryConnectionId: "repo",
+        scmRepositoryIdentityId: "identity",
+      },
     });
     expect(f.register).not.toHaveBeenCalled();
     expect(f.cancelPreAdmission).not.toHaveBeenCalled();
@@ -152,5 +162,21 @@ describe("GitLab review request ingress", () => {
     await expect(f.run()).rejects.toThrow(
       "gitlab_review_ingress_idempotency_conflict",
     );
+  });
+  it("rejects a delivery scoped to another repository", async () => {
+    const f = fixture();
+    await expect(
+      f.ingress.execute({
+        hint,
+        deliveryIdentityHash: "d".repeat(64),
+        occurredAt,
+        expectedScope: {
+          workspaceId: "workspace",
+          repositoryConnectionId: "other",
+          scmRepositoryIdentityId: "identity",
+        },
+      }),
+    ).rejects.toThrow("gitlab_review_ingress_scope_mismatch");
+    expect(f.context.readMergeRequest).not.toHaveBeenCalled();
   });
 });

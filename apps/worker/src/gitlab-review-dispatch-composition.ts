@@ -11,9 +11,11 @@ import { GitLabProtectedReviewConfigStore } from "./gitlab-protected-review-conf
 import { GitLabReviewDispatchAuthorityAdapter } from "./gitlab-review-dispatch-authority";
 import { GitLabReviewDispatchScope } from "./gitlab-review-dispatch-scope";
 import { GitLabReviewRequestedDispatchGateway } from "./gitlab-review-requested-dispatch-gateway";
+import { GitLabReviewIngressAuthorityAdapter } from "./gitlab-review-ingress-authority";
+import { GitLabReviewIngressScopes } from "./gitlab-review-ingress-scope";
 
 /** Construct protected dispatch using the server-side account grant. */
-export function createGitLabReviewDispatch(input: {
+export function createGitLabReviewComponents(input: {
   readonly prisma: PrismaClient;
   readonly env: Readonly<Record<string, string | undefined>>;
 }) {
@@ -65,9 +67,22 @@ export function createGitLabReviewDispatch(input: {
     leases,
     clientId,
   );
-  return new GitLabReviewRequestedDispatchGateway(
-    authority,
-    new GitLabProtectedReviewConfigStore(input.prisma),
-    runtimeImage,
-  );
+  return {
+    dispatch: new GitLabReviewRequestedDispatchGateway(
+      authority,
+      new GitLabProtectedReviewConfigStore(input.prisma),
+      runtimeImage,
+    ),
+    ingressAuthority: new GitLabReviewIngressAuthorityAdapter(
+      new GitLabReviewIngressScopes(input.prisma),
+      leases,
+      clientId,
+    ),
+  };
+}
+
+export function createGitLabReviewDispatch(
+  input: Parameters<typeof createGitLabReviewComponents>[0],
+) {
+  return createGitLabReviewComponents(input).dispatch;
 }
