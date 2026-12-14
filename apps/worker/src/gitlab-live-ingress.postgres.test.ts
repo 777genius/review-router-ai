@@ -4,6 +4,7 @@ import {
   createHash,
   generateKeyPairSync,
   privateDecrypt,
+  randomUUID,
 } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import Fastify from "fastify";
@@ -11,7 +12,14 @@ import { Client } from "pg";
 import { describe, expect, it } from "vitest";
 import { encryptServerToken } from "@reviewrouter/features-auth";
 import { PrismaGitLabAutomationStore } from "@reviewrouter/features-auth/gitlab-connection";
-import { ReviewRequestedIntentService } from "@reviewrouter/features-review-executions";
+import {
+  DispatchDueReviewRequestedIntents,
+  ReviewRequestedIntentService,
+} from "@reviewrouter/features-review-executions";
+import {
+  GitLabInstallationGateway,
+  renderGitLabProtectedReviewCiConfig,
+} from "@reviewrouter/features-gitlab-integration";
 import { PrismaReviewRequestedIntentStore } from "@reviewrouter/features-review-executions/composition";
 import { createPrismaClient } from "@reviewrouter/platform-db";
 import { PrismaGitLabWebhookInbox } from "../../api/src/gitlab/prisma-gitlab-webhook-inbox";
@@ -21,6 +29,10 @@ import { GitLabReviewIngressScopes } from "./gitlab-review-ingress-scope";
 import { GitLabReviewIngressAuthorityAdapter } from "./gitlab-review-ingress-authority";
 import { GitLabReviewRequestIngress } from "./gitlab-review-request-ingress";
 import { createGitLabReviewRequestIngressHandler } from "./gitlab-review-request-ingress-handler";
+import { GitLabProtectedReviewConfigStore } from "./gitlab-protected-review-config-store";
+import { GitLabReviewDispatchScope } from "./gitlab-review-dispatch-scope";
+import { GitLabReviewDispatchAuthorityAdapter } from "./gitlab-review-dispatch-authority";
+import { GitLabReviewRequestedDispatchGateway } from "./gitlab-review-requested-dispatch-gateway";
 
 const enabled = process.env.GITLAB_INGRESS_LIVE === "1";
 if (
@@ -40,6 +52,9 @@ describe.skipIf(!enabled)("real GitLab ingress through durable worker", () => {
     const workerUrl = process.env.GITLAB_LIVE_INGRESS_WORKER_URL;
     const branch = process.env.CI_COMMIT_REF_NAME;
     const jobToken = process.env.CI_JOB_TOKEN;
+    const dispatchEnabled = process.env.GITLAB_INGRESS_DISPATCH_LIVE === "1";
+    const runtimeImage =
+      "ghcr.io/777genius/review-router-gitlab-runtime@sha256:5e34b61b2e6a995e17919f8cbd0229c4c9b46424bb13f48ac6c006ee9ea34b5b";
     if (
       !projectId ||
       !/^[1-9][0-9]*$/.test(projectId) ||
@@ -70,7 +85,7 @@ describe.skipIf(!enabled)("real GitLab ingress through durable worker", () => {
       privateKeyEncoding: { type: "pkcs8", format: "pem" },
     });
     process.stdout.write(
-      `GITLAB_INGRESS_TOKEN_READY ${JSON.stringify({ publicKey: keys.publicKey.toString("base64"), projectId })}\n`,
+      `GITLAB_INGRESS_TOKEN_READY ${JSON.stringify({ publicKey: keys.publicKey.toString("base64"), projectId, ...(dispatchEnabled ? { config: renderGitLabProtectedReviewCiConfig({ runtimeImage }) } : {}) })}\n`,
     );
     const file = `https://gitlab.com/api/v4/projects/90292267/repository/files/${encodeURIComponent("rr-ingress-token.enc")}/raw?ref=${encodeURIComponent(branch)}`;
     let ciphertext: string | undefined;
@@ -129,6 +144,18 @@ describe.skipIf(!enabled)("real GitLab ingress through durable worker", () => {
       project.default_branch !== "main"
     )
       throw new Error("disposable_gitlab_ingress_project_invalid");
+    if (dispatchEnabled) {
+      const setup = await new GitLabInstallationGateway({
+        token: credential.token,
+        tokenAuthMode: "bearer",
+      }).prepareProtectedReviewSetup({
+        projectId,
+        fullName: project.path_with_namespace!,
+        runtimeImage,
+      });
+      if (setup.changed)
+        throw new Error("disposable_gitlab_ingress_setup_unmerged");
+    }
     const secretEnv = {
       REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "synthetic-webhook-key-".repeat(3),
     };
@@ -272,6 +299,61 @@ describe.skipIf(!enabled)("real GitLab ingress through durable worker", () => {
       });
       expect(intent?.baseSha).toMatch(/^[a-f0-9]{40}$/);
       expect(intent?.mergeBaseSha).toMatch(/^[a-f0-9]{40}$/);
+      if (dispatchEnabled) {
+        if (!intent)
+          throw new Error("disposable_gitlab_dispatch_intent_missing");
+        await delay(
+          Math.max(0, intent.notBefore.getTime() - Date.now()) + 1000,
+        );
+        const gateway = new GitLabReviewRequestedDispatchGateway(
+          new GitLabReviewDispatchAuthorityAdapter(
+            new GitLabReviewDispatchScope(worker),
+            leases,
+            "client",
+          ),
+          new GitLabProtectedReviewConfigStore(worker),
+          runtimeImage,
+        );
+        const digest = {
+          digestUtf8: async (value: string) =>
+            createHash("sha256").update(value).digest("hex"),
+        };
+        const dispatcher = new DispatchDueReviewRequestedIntents(
+          store,
+          store,
+          gateway,
+          { now: () => new Date() },
+          {
+            nextClaimId: () => `review-request-dispatch-${randomUUID()}`,
+            nextRequestId: () => `review-request-${randomUUID()}`,
+          },
+          digest,
+          undefined,
+          (current, signal) =>
+            gateway.canDispatchNonDraft({ intent: current, signal }),
+        );
+        const result = await dispatcher.execute({
+          ownerIdHash: "a".repeat(64),
+          limit: 1,
+        });
+        if (result.dispatched !== 1) {
+          const current = await store.findByRequestId(intent.requestId);
+          if (
+            current?.state === "dispatching" &&
+            current.claim &&
+            current.submissionStartedAt === null
+          )
+            await gateway.prepare({ intent: current });
+          throw new Error(
+            `disposable_gitlab_dispatch_failed:${JSON.stringify(result)}`,
+          );
+        }
+        const dispatched = await worker.reviewRequestedIntent.findUniqueOrThrow(
+          { where: { requestId: intent.requestId } },
+        );
+        expect(dispatched.sourceRunId).toMatch(/^[1-9][0-9]*$/);
+        expect(dispatched.sourceRunAttempt).toMatch(/^[1-9][0-9]*$/);
+      }
     } finally {
       tunnel?.kill("SIGTERM");
       await app.close();
