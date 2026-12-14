@@ -1,11 +1,26 @@
 import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import {
+  ReviewRequestedDispatchLookupStatus,
+  ReviewRequestedDispatchSubmissionStatus,
+  type ReviewRequestedIntent,
+} from "@reviewrouter/features-review-executions";
 import {
   createPrismaClient,
   type PrismaClient,
 } from "@reviewrouter/platform-db";
 import { PrismaGitLabProtectedReviewDispatch } from "../../api/src/gitlab/prisma-gitlab-protected-review-dispatch";
 import { GitLabProtectedReviewConfigStore } from "./gitlab-protected-review-config-store";
+import { prepareGitLabProtectedReview } from "./gitlab-protected-review-preparation";
+import { reconcileGitLabProtectedReview } from "./gitlab-protected-review-reconciliation";
 
 const databaseUrl = process.env.GITLAB_PROTECTED_REVIEW_TEST_DATABASE_URL;
 if (
@@ -170,6 +185,88 @@ describe.skipIf(!databaseUrl)(
       await expect(store.recordPipeline(receipt)).rejects.toThrow(
         "gitlab_protected_submission_claim_stale",
       );
+    });
+
+    it("carries the real receipt through submission, job lookup and admission", async () => {
+      const revision = {
+        headSha,
+        targetSha: "c".repeat(40),
+        mergeBaseSha: "d".repeat(40),
+        targetBranch: "release",
+      };
+      const intent = {
+        requestId,
+        version: 3n,
+        pullRequestNumber: 5,
+        submissionStartedAt: null,
+        claim: { claimId: "claim", ownerIdHash: "owner", fencingToken: 7n },
+        revision: {
+          headSha,
+          baseSha: revision.targetSha,
+          mergeBaseSha: revision.mergeBaseSha,
+        },
+      } as unknown as ReviewRequestedIntent;
+      const pipelines = {
+        start: vi
+          .fn()
+          .mockResolvedValue({
+            pipelineId: "100",
+            projectId: "123",
+            ref: "main",
+            sha: configSha,
+            status: "pending",
+          }),
+        findReviewJob: vi.fn().mockResolvedValue("200"),
+      };
+      const assertCurrent = vi.fn().mockResolvedValue(undefined);
+      const prepared = await prepareGitLabProtectedReview(
+        {
+          intent,
+          projectId: "123",
+          fullName: "group/project",
+          runtimeImage: "fixture",
+        },
+        {
+          installation: {
+            prepareProtectedReviewSetup: vi
+              .fn()
+              .mockResolvedValue({
+                changed: false,
+                protectedBranch: "main",
+                configSha,
+                configRefUri,
+                prepared: { baseSha: configSha, files: [] },
+              }),
+          },
+          revisions: { read: vi.fn().mockResolvedValue(revision) },
+          receipts: store,
+          pipelines,
+          assertCurrent,
+        },
+      );
+      await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'reconciling_dispatch', "submissionStartedAt" = clock_timestamp() WHERE "requestId" = ${requestId}`;
+      await expect(prepared.submit()).resolves.toEqual({
+        status: ReviewRequestedDispatchSubmissionStatus.Accepted,
+        sourceRunId: "100",
+        sourceRunAttempt: "200",
+      });
+      await expect(
+        reconcileGitLabProtectedReview(
+          { requestId, projectId: "123" },
+          { receipts: store, pipelines, assertCurrent },
+        ),
+      ).resolves.toEqual({
+        status: ReviewRequestedDispatchLookupStatus.Found,
+        sourceRunId: "100",
+        sourceRunAttempt: "200",
+      });
+      await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'awaiting_authorization', "sourceRunId" = '100', "sourceRunAttempt" = '200', "resolutionDeadlineAt" = clock_timestamp()+interval '1 hour' WHERE "requestId" = ${requestId}`;
+      await expect(reader.findActive({ requestId })).resolves.toMatchObject({
+        pipelineId: "100",
+        jobId: "200",
+        targetBranch: "release",
+      });
+      await expect(store.readPipeline({ requestId })).resolves.toBeNull();
     });
     it("denies superseded, expired and unbound requests", async () => {
       await store.capture(capture);
