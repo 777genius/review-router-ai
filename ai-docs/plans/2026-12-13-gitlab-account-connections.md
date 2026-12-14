@@ -782,6 +782,16 @@ protection, image provenance, pipeline-variable restrictions, or the actual
 credential scope. Those checks and the trust binding to the dispatch remain
 required before it can authorize any production run.
 
+GitLab CI lint on a disposable project confirmed that the same root YAML can
+resolve to different effective jobs when a referenced project-include branch
+changes. The attestation therefore rejects root `include` directives, including
+local includes whose nested dependencies are not yet verified. This is a
+conservative unsupported-project case, not a completed include solution. At
+`ad9a095eb`, [GitLab job 18936632084](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18936632084)
+passed 26 attestation and merge tests and the GitLab integration typecheck.
+The disposable branches used for the experiment and tests were removed. This
+does not resolve the separate branch-change race or credential custody.
+
 A real GitLab protected job
 ([18936450587](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18936450587))
 confirmed that `GET /job` authenticated with its job token returns its name,
