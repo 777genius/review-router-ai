@@ -198,7 +198,7 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
           parentUpdatedAt: parent.updatedAt,
           threadCommentCount: thread.notes.length,
           hasHumanReply: thread.notes.slice(1).some(
-            (note) => !note.system && note.authorId !== target.botUserId,
+            (note) => note.system || note.authorId !== target.botUserId,
           ),
           resolvable: parent.resolvable,
           position: parent.position,

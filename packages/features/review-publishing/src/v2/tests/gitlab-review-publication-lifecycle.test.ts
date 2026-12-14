@@ -149,6 +149,12 @@ describe("GitLab publication lifecycle inventory", () => {
     expect(JSON.stringify(result.observations)).not.toContain("private reply");
     expect(JSON.stringify(result.observations)).not.toContain(target.token);
   });
+  it("treats system activity in a bot discussion as relevant interaction", async () => {
+    const system = { ...note, id: 102, system: true, body: "changed discussion" };
+    const result = await fixture({ first: [{ ...discussion, notes: [note, system] }] }).adapter.resolveForReview(scope);
+    if (result.status !== "available") throw new Error();
+    expect(result.observations[0]?.hasHumanReply).toBe(true);
+  });
   it("ignores a human copying the bot marker and records a human reply as interaction", async () => {
     const human = { ...note, id: 102, author: { id: 88, username: "human" } };
     const spoof = { id: "d".repeat(40), notes: [human] };
