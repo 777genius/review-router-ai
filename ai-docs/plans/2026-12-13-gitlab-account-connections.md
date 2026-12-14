@@ -839,6 +839,19 @@ the product model gateway, or prove confinement for all runners. Child-process
 cleanup and network boundaries still need qualification. The protected job and
 credential custody are not yet composed for release.
 
+The managed engine now fences the runner builds directory while it runs, uses
+an engine workspace outside that directory, and starts through `setpriv` with
+supplementary groups cleared and `no_new_privs` set. GitLab CI
+[pipeline 3198524055](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3198524055)
+passed eight tests and the publishing typecheck. On GitLab's hosted runner,
+the test verified that the unprivileged engine could not read synthetic files
+in a project directory or its sibling file-variable directory under the real
+runner builds directory, while it could read its isolated checkout and renew
+the run through the parent. It also checked the process groups, privilege
+flag and restoration of the builds-directory mode. This does not establish
+network isolation, containment of escaped descendants, security of secrets
+outside that directory, or a released-image and live-model review.
+
 Managed review routing no longer falls back to the legacy local model path
 when a GitLab project already defines `OPENAI_API_KEY`, `CODEX_AUTH_JSON`,
 `CODEX_CONFIG_TOML`, or `REVIEWROUTER_CODEX_COMMAND`. The protected job still
