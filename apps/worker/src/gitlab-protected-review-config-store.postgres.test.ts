@@ -393,7 +393,9 @@ describe.skipIf(!databaseUrl)(
         authorizationId: "authorization",
       };
       const ensure = vi.fn(
-        async (input: Parameters<GitLabProjectReviewWebhook["ensure"]>[0]) => {
+        async (
+          input: Parameters<GitLabProjectReviewWebhook["ensure"]>[0],
+        ): Promise<void> => {
           await input.beforeCreate();
           throw new Error("provider outcome unknown");
         },
