@@ -205,6 +205,7 @@ export function createGitLabReviewRunGatewayRuntimeConfig(
     modelTransport: "account_gateway",
   });
   return Object.freeze({
+    modelTransport: "gitlab_gateway" as const,
     maxInFlight: checkout.maxInFlight,
     timeoutMs: checkout.timeoutMs,
     async issue(
@@ -867,7 +868,9 @@ export { registerReviewRunCheckoutRoute as registerReviewRunGatewayCheckoutRoute
 
 export async function registerReviewRunCheckoutRoute(
   app: FastifyInstance,
-  checkout: ReviewRunGatewayCheckout,
+  checkout:
+    | ReviewRunGatewayCheckout
+    | ReturnType<typeof createGitLabReviewRunGatewayRuntimeConfig>,
 ) {
   const active = new Set<AbortController>();
   let stopping = false;
@@ -929,11 +932,13 @@ export async function registerReviewRunCheckoutRoute(
         .send({ error: { code: "invalid_request" } });
     });
     scope.post(
-      checkout.modelTransport === "provider_api"
-        ? providerApiCheckoutCompanionContract.path
-        : checkout.modelTransport === "model_route"
-          ? "/api/action/v2/model-route/checkout"
-          : "/api/action/v2/account-gateway/checkout",
+      checkout.modelTransport === "gitlab_gateway"
+        ? "/api/gitlab/action/v1/review-run/runtime-config"
+        : checkout.modelTransport === "provider_api"
+          ? providerApiCheckoutCompanionContract.path
+          : checkout.modelTransport === "model_route"
+            ? "/api/action/v2/model-route/checkout"
+            : "/api/action/v2/account-gateway/checkout",
       { bodyLimit: 512 },
       async (request, reply) => {
         const reservation = reservations.get(request);
@@ -945,11 +950,14 @@ export async function registerReviewRunCheckoutRoute(
             request,
             checkout.modelTransport,
           );
-          const result = await checkout.issue(
-            token,
-            reservation.controller.signal,
-            selectors,
-          );
+          const result =
+            checkout.modelTransport === "gitlab_gateway"
+              ? await checkout.issue(token, reservation.controller.signal)
+              : await checkout.issue(
+                  token,
+                  reservation.controller.signal,
+                  selectors!,
+                );
           if (reservation.controller.signal.aborted)
             throw new CheckoutFailure("checkout_cancelled", 503);
           return reply.code(200).send(result);
@@ -975,13 +983,18 @@ export async function registerReviewRunCheckoutRoute(
 
 function parseRequest(
   request: FastifyRequest,
-  modelTransport: "account_gateway" | "provider_api" | "model_route",
+  modelTransport:
+    | "account_gateway"
+    | "provider_api"
+    | "model_route"
+    | "gitlab_gateway",
 ): {
   token: string;
   selectors:
     | CheckoutSelectors
     | ProviderApiCheckoutSelectors
-    | ReviewRunModelRouteCheckoutSelectors;
+    | ReviewRunModelRouteCheckoutSelectors
+    | null;
 } {
   const raw = request.raw.rawHeaders;
   let bytes = 0;
@@ -1016,6 +1029,11 @@ function parseRequest(
     !/^Bearer [A-Za-z0-9._~-]+$/.test(header)
   )
     throw new CheckoutFailure("authorization_denied", 401);
+  if (modelTransport === "gitlab_gateway") {
+    if (!/^\s*\{\s*\}\s*$/u.test(request.body.toString("utf8")))
+      throw new CheckoutFailure("invalid_request", 400);
+    return { token: header.slice(7), selectors: null };
+  }
   // Exact scalar members. Decode keys before checking uniqueness so
   // escaped duplicate names cannot disappear through JSON.parse's last-wins rule.
   const jsonString =

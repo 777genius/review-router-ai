@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import Fastify from "fastify";
 import {
   parseReviewReviewerPlan,
   reviewerPlanContract,
@@ -16,6 +17,7 @@ import { workspacePolicyFixture } from "../../../packages/features/review-config
 import {
   createGitLabReviewRunGatewayRuntimeConfig,
   createReviewRunGatewayCheckout,
+  registerReviewRunCheckoutRoute,
 } from "./review-run-gateway-checkout";
 import type { ReadSelectedGatewayModelSettings } from "./review-run-gateway-model-settings";
 
@@ -235,6 +237,7 @@ function fixture(
     settings,
     issuer,
     gitlabRepository,
+    gitlab,
     issueGitLab: () =>
       gitlab.issue("verified-parent-token", new AbortController().signal),
     revokeParent: () => {
@@ -249,6 +252,39 @@ function fixture(
 }
 
 describe("multi-reviewer checkout projection", () => {
+  it("serves only the scoped GitLab runtime configuration with a bearer capability", async () => {
+    const f = fixture();
+    const app = Fastify();
+    await registerReviewRunCheckoutRoute(app, f.gitlab);
+    try {
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/gitlab/action/v1/review-run/runtime-config",
+        headers: {
+          authorization: "Bearer verified-parent-token",
+          "content-type": "application/json",
+        },
+        payload: "{}",
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["cache-control"]).toBe("no-store");
+      expect(response.json()).toEqual(await f.issueGitLab());
+      expect(response.body).not.toContain("private-account");
+      expect(response.body).not.toContain("verified-parent-token");
+      const invalid = await app.inject({
+        method: "POST",
+        url: "/api/gitlab/action/v1/review-run/runtime-config",
+        headers: {
+          authorization: "Bearer verified-parent-token",
+          "content-type": "application/json",
+        },
+        payload: '{"repository":"other"}',
+      });
+      expect(invalid.statusCode).toBe(400);
+    } finally {
+      await app.close();
+    }
+  });
   it("issues the same frozen reviewer configuration for GitLab without an SCM token or private gateway identity", async () => {
     const f = fixture();
     const result = await f.issueGitLab();

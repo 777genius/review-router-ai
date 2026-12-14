@@ -1089,6 +1089,12 @@ export async function createApiApp(
         gitLabIntegrationDependencies?.defaultAudience ?? defaultGitLabAudience,
     });
   }
+  if (productionReviewActionV2Dependencies?.gitlabGatewayRuntimeConfig) {
+    await registerReviewRunCheckoutRoute(
+      app,
+      productionReviewActionV2Dependencies.gitlabGatewayRuntimeConfig,
+    );
+  }
   const standaloneUsagePrivateKey =
     !productionReviewActionV2Dependencies?.providerUsage &&
     prisma &&
