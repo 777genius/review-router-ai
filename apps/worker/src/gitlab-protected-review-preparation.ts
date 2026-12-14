@@ -4,7 +4,10 @@ import type {
   GitLabProtectedReviewRevisionGateway,
 } from "@reviewrouter/features-gitlab-integration";
 import type { ReviewRequestedIntent } from "@reviewrouter/features-review-executions";
-import { ReviewRequestedStaleRevisionError } from "@reviewrouter/features-review-executions";
+import {
+  ReviewRequestedDispatchSubmissionStatus,
+  ReviewRequestedStaleRevisionError,
+} from "@reviewrouter/features-review-executions";
 import type { GitLabProtectedReviewConfigStore } from "./gitlab-protected-review-config-store";
 
 /** Prepare under the existing dispatch claim. The caller owns the OAuth lease
@@ -118,7 +121,18 @@ export async function prepareGitLabProtectedReview(
         fencingToken: claim.fencingToken,
         pipelineId: result.pipelineId,
       });
-      return result;
+      // The job can be created asynchronously. The pipeline receipt makes a
+      // missing or failed lookup recoverable without another POST.
+      const jobId = await dependencies.pipelines.findReviewJob({
+        projectId: input.projectId,
+        pipelineId: result.pipelineId,
+      });
+      if (!jobId) throw new Error("gitlab_review_dispatch_pending");
+      return {
+        status: ReviewRequestedDispatchSubmissionStatus.Accepted as const,
+        sourceRunId: result.pipelineId,
+        sourceRunAttempt: jobId,
+      };
     },
   });
 }

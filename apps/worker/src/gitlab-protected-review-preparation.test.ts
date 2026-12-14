@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ReviewRequestedIntent } from "@reviewrouter/features-review-executions";
+import {
+  ReviewRequestedDispatchSubmissionStatus,
+  type ReviewRequestedIntent,
+} from "@reviewrouter/features-review-executions";
 import { prepareGitLabProtectedReview } from "./gitlab-protected-review-preparation";
 
 const revision = {
@@ -51,6 +54,7 @@ function fixture() {
         sha: setup.configSha,
         status: "pending",
       }),
+      findReviewJob: vi.fn().mockResolvedValue("200"),
     },
     assertCurrent: vi.fn().mockResolvedValue(undefined),
   };
@@ -72,7 +76,9 @@ describe("protected GitLab review preparation", () => {
       }),
     );
     await expect(prepared.submit()).resolves.toMatchObject({
-      pipelineId: "100",
+      status: ReviewRequestedDispatchSubmissionStatus.Accepted,
+      sourceRunId: "100",
+      sourceRunAttempt: "200",
     });
     expect(f.receipts.recordPipeline).toHaveBeenCalledWith({
       requestId: intent.requestId,
@@ -150,6 +156,20 @@ describe("protected GitLab review preparation", () => {
     );
     const prepared = await prepareGitLabProtectedReview(input, f);
     await expect(prepared.submit()).rejects.toThrow("database_unavailable");
+    await expect(prepared.submit()).rejects.toThrow(
+      "gitlab_review_dispatch_already_attempted",
+    );
+    expect(f.pipelines.start).toHaveBeenCalledOnce();
+  });
+
+  it("persists the pipeline before waiting for an asynchronously created job", async () => {
+    const f = fixture();
+    f.pipelines.findReviewJob.mockResolvedValueOnce(null);
+    const prepared = await prepareGitLabProtectedReview(input, f);
+    await expect(prepared.submit()).rejects.toThrow(
+      "gitlab_review_dispatch_pending",
+    );
+    expect(f.receipts.recordPipeline).toHaveBeenCalledOnce();
     await expect(prepared.submit()).rejects.toThrow(
       "gitlab_review_dispatch_already_attempted",
     );

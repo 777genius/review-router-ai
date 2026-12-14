@@ -906,13 +906,13 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
   // identity. Exchange is read-only; retry only this exact admission denial,
   // only during startup, and still require full admission on every attempt.
   if (requestId && input.retryPendingDispatch) {
-    for (let attempt = 0; attempt < 10; attempt += 1) {
+    for (let attempt = 0; attempt < 45; attempt += 1) {
       if (!(await isProtectedAdmissionPending(response))) break;
       await (
         input.retryDelay ??
         ((milliseconds) =>
           new Promise<void>((resolve) => setTimeout(resolve, milliseconds)))
-      )(500);
+      )(1_000);
       response = await request();
     }
   }

@@ -480,7 +480,7 @@ describe("reviewrouter-gitlab-review CLI", () => {
     ).rejects.toThrow("gitlab_control_plane_session_exchange_failed:401");
     expect(fetchImpl).toHaveBeenCalledTimes(3);
     expect(retryDelay).toHaveBeenCalledTimes(2);
-    expect(retryDelay).toHaveBeenCalledWith(500);
+    expect(retryDelay).toHaveBeenCalledWith(1_000);
   });
 
   it("bounds startup retries when a protected job is never admitted", async () => {
@@ -513,8 +513,8 @@ describe("reviewrouter-gitlab-review CLI", () => {
         stdout: { write: () => undefined },
       }),
     ).rejects.toThrow("gitlab_control_plane_session_exchange_failed:403");
-    expect(fetchImpl).toHaveBeenCalledTimes(11);
-    expect(retryDelay).toHaveBeenCalledTimes(10);
+    expect(fetchImpl).toHaveBeenCalledTimes(46);
+    expect(retryDelay).toHaveBeenCalledTimes(45);
   });
   it.skipIf(process.env.RUN_GITLAB_REAL_DIFF_INTEGRATION !== "1")(
     "reads a real git diff before invoking the configured model command",

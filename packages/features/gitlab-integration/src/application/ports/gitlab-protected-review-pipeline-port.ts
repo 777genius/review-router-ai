@@ -1,5 +1,9 @@
 /** Only a durably claimed, currently authorized request may invoke this port. */
 export interface GitLabProtectedReviewPipelinePort {
+  findReviewJob(input: {
+    readonly projectId: string;
+    readonly pipelineId: string;
+  }): Promise<string | null>;
   start(input: {
     readonly projectId: string;
     readonly protectedBranch: string;
