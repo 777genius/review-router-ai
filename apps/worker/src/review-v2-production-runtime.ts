@@ -185,6 +185,7 @@ import {
 } from "./review-v2-draft-dispatch-gate";
 import { createGitLabReviewComponents } from "./gitlab-review-dispatch-composition";
 import { GitLabPublicationLiveRevision } from "./gitlab-publication-live-revision";
+import { GitLabPublicationCredentialProvider } from "./gitlab-publication-credential-provider";
 import { ReviewRequestedProviderGateway } from "./review-requested-provider-gateway";
 import { GitLabRepositoryIdentitySynchronizer } from "./gitlab-repository-identity-synchronization";
 import { ManageScmRepositoryIdentities } from "@reviewrouter/features-review-run-control";
@@ -488,6 +489,17 @@ export function createProductionReviewV2WorkerRuntime(input: {
     assertUnreservedCheckIdentity,
     trustedReviewCommandLedgerAuthorsFromEnv(input.env),
   );
+  const gitlabRevision = gitlabComponents
+    ? new GitLabPublicationLiveRevision(gitlabComponents.publicationLifecycle)
+    : undefined;
+  const gitlabProvider = gitlabRevision
+    ? new GitLabPublicationCredentialProvider(
+        input.prisma,
+        projections,
+        gitlabRevision,
+        input.env,
+      )
+    : undefined;
   const operationCapabilityIssuer =
     new RotatingReviewV2OperationCapabilityIssuer(
       capabilityKeyRing,
@@ -495,7 +507,7 @@ export function createProductionReviewV2WorkerRuntime(input: {
     );
   const capabilityCodec = new JoseRotatingCapabilityCodec(capabilityKeyRing);
   const credentials = new ProviderNeutralReviewV2ScmCredentialRouter(
-    [githubProvider],
+    [githubProvider, ...(gitlabProvider ? [gitlabProvider] : [])],
     new SignedReviewV2OperationCapabilityVerifier(
       { verify: (request) => capabilityCodec.verify(request) },
       input.clock,
@@ -503,16 +515,7 @@ export function createProductionReviewV2WorkerRuntime(input: {
   );
   const freshness = new ProductionReviewV2Freshness(
     decisions,
-    [
-      githubProvider,
-      ...(gitlabComponents
-        ? [
-            new GitLabPublicationLiveRevision(
-              gitlabComponents.publicationLifecycle,
-            ),
-          ]
-        : []),
-    ],
+    [githubProvider, ...(gitlabRevision ? [gitlabRevision] : [])],
     contextReusePublicationPolicy,
   );
   const ownerIdHash = createReviewV2WorkerOwnerId(
