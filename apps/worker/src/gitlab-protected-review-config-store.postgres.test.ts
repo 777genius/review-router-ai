@@ -285,17 +285,15 @@ describe.skipIf(!databaseUrl)(
       } as ReviewRequestedIntent;
       const scopeReader = new GitLabReviewDispatchScope(prisma);
       const store = new PrismaGitLabAutomationStore(prisma, env);
-      const refresh = vi
-        .fn()
-        .mockResolvedValue({
-          sourceBaseUrl: "https://gitlab.com",
-          externalUserId: "12",
-          login: "tester",
-          scope: "api",
-          accessToken: "synthetic-new-access",
-          refreshToken: "synthetic-new-refresh",
-          accessTokenExpiresAt: new Date(Date.now() + 3_600_000),
-        });
+      const refresh = vi.fn().mockResolvedValue({
+        sourceBaseUrl: "https://gitlab.com",
+        externalUserId: "12",
+        login: "tester",
+        scope: "api",
+        accessToken: "synthetic-new-access",
+        refreshToken: "synthetic-new-refresh",
+        accessTokenExpiresAt: new Date(Date.now() + 3_600_000),
+      });
       const leases = new GitLabAutomationCredentialLeases(
         store,
         { refresh },
@@ -409,6 +407,55 @@ describe.skipIf(!databaseUrl)(
       await store.failRefresh(claim);
     });
 
+    it("does not commit a refreshed token after workspace authority is revoked", async () => {
+      const env = {
+        REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
+      };
+      const configuration = {
+        sourceBaseUrl: "https://gitlab.com" as const,
+        clientId: "client",
+        callbackUrl:
+          "https://reviewrouter.example/api/connections/gitlab/callback",
+      };
+      const identity = {
+        requestId,
+        workspaceId: "workspace",
+        repositoryConnectionId: "repository",
+        scmRepositoryIdentityId: "identity",
+        projectId: "123",
+        userId: "user",
+        authorizationId: "authorization",
+        externalUserId: "12",
+        purpose: "active" as const,
+        intentState: "dispatching",
+        intentVersion: 3n,
+      };
+      await prisma.$executeRaw`UPDATE "GitLabUserAuthorization" SET "accessTokenExpiresAt" = clock_timestamp() WHERE "id" = 'authorization'`;
+      const store = new PrismaGitLabAutomationStore(prisma, env);
+      const claim = await store.lease(identity, configuration);
+      if (claim.kind !== "refresh") throw new Error("refresh_claim_expected");
+      await prisma.$executeRaw`UPDATE "WorkspaceMember" SET "role" = 'member'`;
+      const grant = {
+        sourceBaseUrl: "https://gitlab.com" as const,
+        externalUserId: "12",
+        login: "tester",
+        scope: "api" as const,
+        accessToken: "synthetic-new-access",
+        refreshToken: "synthetic-new-refresh",
+        accessTokenExpiresAt: new Date(Date.now() + 3_600_000),
+      };
+      await expect(
+        store.commitRefresh(identity, configuration, claim, grant),
+      ).rejects.toThrow("gitlab_automation_scope_unavailable");
+      await store.failRefresh(claim);
+      const rows = await prisma.$queryRaw<
+        Array<{ status: string; phase: string }>
+      >`SELECT u."status", p."phase" FROM "GitLabUserAuthorization" u JOIN "GitLabProjectProvisioning" p ON p."authorizationId" = u."id"`;
+      expect(rows).toEqual([
+        { status: "reconnect-required", phase: "suspended" },
+      ]);
+    });
+
     it("carries the real receipt through submission, job lookup and admission", async () => {
       const revision = {
         headSha,
@@ -518,7 +565,7 @@ const schema = [
   `CREATE TABLE "GitLabProjectProvisioning" ("projectId" text primary key, "workspaceId" text, "authorizationId" text, "userId" text, "phase" text, "accountId" text, "updatedAt" timestamptz)`,
   `CREATE TABLE "GitLabUserAuthorization" ("id" text primary key, "userId" text, "status" text, "scope" text, "sourceBaseUrl" text, "clientId" text, "externalUserId" text, "revision" int, "login" text, "encryptedAccessToken" text, "encryptedRefreshToken" text, "accessTokenExpiresAt" timestamptz, "refreshAttemptId" uuid, "refreshDeadline" timestamptz, "createdAt" timestamptz, "updatedAt" timestamptz)`,
   `CREATE TABLE "User" ("id" text primary key)`,
-  `CREATE TABLE "UserExternalIdentity" ("userId" text, "provider" text, "externalUserId" text, UNIQUE ("provider", "externalUserId"), UNIQUE ("userId", "provider"))`,
+  `CREATE TABLE "UserExternalIdentity" ("id" text primary key, "userId" text, "provider" text, "externalUserId" text, UNIQUE ("provider", "externalUserId"), UNIQUE ("userId", "provider"))`,
   `CREATE TABLE "WorkspaceMember" ("workspaceId" text, "userId" text, "role" text)`,
   `CREATE TABLE "ReviewRunAuthorization" ("authorizationId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" integer, "sourceRunId" text, "sourceRunAttempt" text, "headSha" text, "state" text, "expiresAt" timestamp)`,
 ];
