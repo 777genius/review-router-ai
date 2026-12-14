@@ -898,6 +898,27 @@ Previously, [job 18938118176](https://gitlab.com/quantjumppro-group/rr-e2e-20261
 qualified a signed session only for the default target at `98fdc735f` using
 fixture dispatch and repository stores; that older restriction has since been
 replaced by target-bound admission.
+The protected dispatch candidate now resolves the live MR revision and exact
+pipeline job, captures the revision under the existing fenced claim and
+rechecks the configuration and grant before its one permitted submission.
+Session admission requires the recorded GitLab job ID as well as pipeline ID.
+These components are not yet wired into the production dispatcher: durable
+pipeline/job reconciliation, the run-start race, a suitable preparation timeout,
+background OAuth authority and model access remain open.
+
+GitLab can retain an MR diff version's original target SHA after the target
+branch advances. The candidate now separately uses the actual target head for
+fetch verification and GitLab's latest diff version for inline positions, while
+requiring the merge base to match. In disposable GitLab job
+[18939029779](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-revision-qualification-1797234146457/-/jobs/18939029779),
+99 tests passed (five skipped), with four typechecks. The job resolved a real
+advanced-target MR, found its own real pipeline job and published a synthetic
+summary and inline comment as a disposable project service account. A repeated
+run left one summary and one inline comment. The session exchange, credential
+release and model output in this publication test were fixtures; it does not
+prove a complete production review. The temporary token was revoked, its CI
+variable removed and the test project deletion requested.
+
 An archived selected project is now distinguished from an ambiguous provider
 response. When its workspace administrator explicitly rechecks it, the existing
 fenced receipt is suspended and the setup UI explains the archived state; an
