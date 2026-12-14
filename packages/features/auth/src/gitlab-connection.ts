@@ -13,4 +13,5 @@ export { PrismaGitLabConnectionStore } from "./infrastructure/prisma/prisma-gitl
 export {
   PrismaGitLabAutomationStore,
   type GitLabAutomationIdentity,
+  type GitLabAutomationProjectIdentity,
 } from "./infrastructure/prisma/prisma-gitlab-automation-store";

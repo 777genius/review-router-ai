@@ -34,15 +34,14 @@ function fixture() {
     scmRepositoryIdentityId: "identity",
     fullName: "group/nested/repo",
     assertCurrent: vi.fn().mockResolvedValue(undefined),
+    canRequest: vi.fn().mockResolvedValue(true),
     readMergeRequest: vi.fn().mockResolvedValue(current),
-    readRevision: vi
-      .fn()
-      .mockResolvedValue({
-        targetBranch: "main",
-        headSha: head,
-        targetSha: base,
-        mergeBaseSha: mergeBase,
-      }),
+    readRevision: vi.fn().mockResolvedValue({
+      targetBranch: "main",
+      headSha: head,
+      targetSha: base,
+      mergeBaseSha: mergeBase,
+    }),
   };
   const register = vi
     .fn()
@@ -120,6 +119,18 @@ describe("GitLab review request ingress", () => {
     await f.run();
     expect(f.cancelPreAdmission).toHaveBeenCalledTimes(2);
     expect(f.register).not.toHaveBeenCalled();
+  });
+  it("honors paused scheduling without suppressing cancellation", async () => {
+    const f = fixture();
+    f.context.canRequest.mockResolvedValue(false);
+    await f.run();
+    f.context.readMergeRequest.mockResolvedValueOnce({
+      ...current,
+      state: "closed",
+    });
+    await f.run();
+    expect(f.register).not.toHaveBeenCalled();
+    expect(f.cancelPreAdmission).toHaveBeenCalledOnce();
   });
   it("refuses a moving revision and revoked authority", async () => {
     const f = fixture();

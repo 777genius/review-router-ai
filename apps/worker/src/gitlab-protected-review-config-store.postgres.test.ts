@@ -321,6 +321,60 @@ describe.skipIf(!databaseUrl)(
       );
     });
 
+    it("leases the selected project before its first intent and fences revocation", async () => {
+      const env = {
+        REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
+      };
+      const configuration = {
+        sourceBaseUrl: "https://gitlab.com" as const,
+        clientId: "client",
+        callbackUrl:
+          "https://reviewrouter.example/api/connections/gitlab/callback",
+      };
+      const identity = {
+        workspaceId: "workspace",
+        repositoryConnectionId: "repository",
+        scmRepositoryIdentityId: "identity",
+        projectId: "123",
+        userId: "user",
+        authorizationId: "authorization",
+        externalUserId: "12",
+        purpose: "ingress" as const,
+      };
+      await prisma.$executeRaw`DELETE FROM "ReviewRequestedIntent"`;
+      const refresh = vi.fn().mockResolvedValue({
+        sourceBaseUrl: "https://gitlab.com",
+        externalUserId: "12",
+        login: "tester",
+        scope: "api",
+        accessToken: "synthetic-new-access",
+        refreshToken: "synthetic-new-refresh",
+        accessTokenExpiresAt: new Date(Date.now() + 3_600_000),
+      });
+      const leases = new GitLabAutomationCredentialLeases(
+        new PrismaGitLabAutomationStore(prisma, env),
+        { refresh },
+        configuration,
+      );
+      const current = await leases.acquireProject(identity);
+      expect(current.accessToken).toBe("synthetic-access");
+      await expect(current.assertCurrent()).resolves.toBeUndefined();
+      await expect(
+        leases.acquireProject({ ...identity, workspaceId: "other" }),
+      ).rejects.toThrow("gitlab_automation_scope_unavailable");
+      await expect(
+        leases.acquireProject({ ...identity, projectId: "999" }),
+      ).rejects.toThrow("gitlab_automation_scope_unavailable");
+      await prisma.$executeRaw`UPDATE "GitLabUserAuthorization" SET "accessTokenExpiresAt" = clock_timestamp()`;
+      const renewed = await leases.acquireProject(identity);
+      expect(renewed.accessToken).toBe("synthetic-new-access");
+      expect(refresh).toHaveBeenCalledOnce();
+      await prisma.$executeRaw`UPDATE "WorkspaceMember" SET "role" = 'member'`;
+      await expect(renewed.assertCurrent()).rejects.toThrow(
+        "gitlab_automation_scope_unavailable",
+      );
+    });
+
     it("never retries an uncertain rotating refresh and suspends its managed project", async () => {
       const env = {
         REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),

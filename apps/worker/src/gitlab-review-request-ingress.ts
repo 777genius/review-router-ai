@@ -15,8 +15,8 @@ type CurrentMergeRequest = Readonly<{
   title: string | null;
 }>;
 
-/** The implementation must resolve the selected GitLab.com project, enabled
- * review scheduling and current workspace authority; the token stays server-side. */
+/** Resolve the selected GitLab.com project and workspace authority. Scheduling
+ * admission is separate so cancellation still works while reviews are paused. */
 export interface GitLabReviewIngressAuthority {
   open(projectId: string): Promise<{
     projectId: string;
@@ -25,6 +25,7 @@ export interface GitLabReviewIngressAuthority {
     scmRepositoryIdentityId: string;
     fullName: string;
     assertCurrent(): Promise<void>;
+    canRequest(): Promise<boolean>;
     readMergeRequest(iid: number): Promise<CurrentMergeRequest>;
     readRevision(iid: number): Promise<{
       targetBranch: string;
@@ -107,6 +108,7 @@ export class GitLabReviewRequestIngress {
       current.headSha !== input.hint.expectedHeadSha
     )
       return;
+    if (!(await context.canRequest())) return;
     const providerRevision = await context.readRevision(
       input.hint.mergeRequestIid,
     );
@@ -154,6 +156,7 @@ export class GitLabReviewRequestIngress {
       }),
     );
     await context.assertCurrent();
+    if (!(await context.canRequest())) return;
     const result = await d.intents.register({
       candidate: {
         ...scope,

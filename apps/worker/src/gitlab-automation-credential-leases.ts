@@ -1,6 +1,7 @@
 import {
   PrismaGitLabAutomationStore,
   type GitLabAutomationIdentity,
+  type GitLabAutomationProjectIdentity,
   type GitLabConnectionConfiguration,
   type GitLabConnectionOAuthPort,
 } from "@reviewrouter/features-auth/gitlab-connection";
@@ -39,6 +40,21 @@ export class GitLabAutomationCredentialLeases implements GitLabDispatchCredentia
           ? "cleanup"
           : "active",
     };
+    return this.acquireIdentity(identity, signal);
+  }
+
+  /** An event must be scoped to a selected project before its first intent exists. */
+  async acquireProject(
+    identity: GitLabAutomationProjectIdentity,
+    signal?: AbortSignal,
+  ) {
+    return this.acquireIdentity(identity, signal);
+  }
+
+  private async acquireIdentity(
+    identity: GitLabAutomationIdentity | GitLabAutomationProjectIdentity,
+    signal?: AbortSignal,
+  ) {
     signal?.throwIfAborted();
     let lease = await this.store.lease(identity, this.configuration);
     if (lease.kind === "refresh") {

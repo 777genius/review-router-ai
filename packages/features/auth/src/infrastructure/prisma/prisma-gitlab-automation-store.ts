@@ -31,6 +31,22 @@ export type GitLabAutomationIdentity = {
   readonly intentVersion: bigint;
 };
 
+/** An authenticated project event can precede its first review intent. */
+export type GitLabAutomationProjectIdentity = Pick<
+  GitLabAutomationIdentity,
+  | "workspaceId"
+  | "repositoryConnectionId"
+  | "scmRepositoryIdentityId"
+  | "projectId"
+  | "userId"
+  | "authorizationId"
+  | "externalUserId"
+> & { readonly purpose: "ingress" };
+
+type AutomationScope =
+  | GitLabAutomationIdentity
+  | GitLabAutomationProjectIdentity;
+
 /** Background access to the existing rotating OAuth grant. Every transaction
  * rechecks the specific selected project and the owner's workspace authority. */
 export class PrismaGitLabAutomationStore {
@@ -42,7 +58,7 @@ export class PrismaGitLabAutomationStore {
   ) {}
 
   async lease(
-    identity: GitLabAutomationIdentity,
+    identity: AutomationScope,
     configuration: GitLabConnectionConfiguration,
   ): Promise<GitLabConnectionLease | GitLabRefreshClaim> {
     validateGitLabConfiguration(configuration);
@@ -116,7 +132,7 @@ export class PrismaGitLabAutomationStore {
   }
 
   async commitRefresh(
-    identity: GitLabAutomationIdentity,
+    identity: AutomationScope,
     configuration: GitLabConnectionConfiguration,
     claim: GitLabRefreshClaim,
     grant: GitLabDiscoveryGrant,
@@ -176,7 +192,7 @@ export class PrismaGitLabAutomationStore {
   }
 
   async assertLease(
-    identity: GitLabAutomationIdentity,
+    identity: AutomationScope,
     configuration: GitLabConnectionConfiguration,
     lease: GitLabConnectionLease,
   ): Promise<void> {
@@ -203,7 +219,7 @@ export class PrismaGitLabAutomationStore {
 
   private async lockScope(
     tx: Prisma.TransactionClient,
-    identity: GitLabAutomationIdentity,
+    identity: AutomationScope,
     configuration: GitLabConnectionConfiguration,
   ) {
     if (
@@ -213,7 +229,24 @@ export class PrismaGitLabAutomationStore {
       throw new Error("gitlab_automation_scope_invalid");
     await lockExternalIdentityOwner(tx, "gitlab", identity.externalUserId);
     await lockConnectionUser(tx, identity.userId);
-    const rows = await tx.$queryRaw<Array<{ id: string }>>`
+    const rows =
+      identity.purpose === "ingress"
+        ? await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT u."id" FROM "RepositoryConnection" r
+      JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
+      JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId"
+      JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId" AND u."userId" = p."userId"
+      JOIN "WorkspaceMember" m ON m."workspaceId" = r."workspaceId" AND m."userId" = p."userId"
+      WHERE r."id" = ${identity.repositoryConnectionId} AND r."workspaceId" = ${identity.workspaceId}
+        AND r."scmRepositoryIdentityId" = ${identity.scmRepositoryIdentityId}
+        AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com' AND r."externalRepositoryId" = ${identity.projectId}
+        AND r."selected" AND NOT r."archived" AND g."status" = 'active'
+        AND p."phase" = 'completed' AND p."accountId" IS NOT NULL AND p."userId" = ${identity.userId} AND p."authorizationId" = ${identity.authorizationId}
+        AND u."sourceBaseUrl" = 'https://gitlab.com' AND u."clientId" = ${configuration.clientId} AND u."externalUserId" = ${identity.externalUserId}
+        AND m."role" IN ('owner', 'admin')
+      FOR SHARE OF r, g, p, m
+    `
+        : await tx.$queryRaw<Array<{ id: string }>>`
       SELECT u."id" FROM "ReviewRequestedIntent" i
       JOIN "RepositoryConnection" r ON r."id" = i."repositoryConnectionId" AND r."workspaceId" = i."workspaceId" AND r."scmRepositoryIdentityId" = i."scmRepositoryIdentityId"
       JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
