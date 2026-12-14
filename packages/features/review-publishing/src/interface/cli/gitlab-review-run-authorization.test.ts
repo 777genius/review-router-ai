@@ -7,6 +7,7 @@ import {
 import {
   authorizeGitLabReviewRun,
   fetchGitLabReviewRuntimeConfig,
+  renewGitLabReviewRun,
 } from "./gitlab-review-run-authorization";
 
 const revision = {
@@ -109,6 +110,75 @@ function response() {
 }
 
 describe("protected GitLab review-run client", () => {
+  it("renews with the exact protected job and safely retries a lost response", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new Error("network"))
+      .mockResolvedValueOnce(
+        Response.json({
+          protocolVersion: reviewActionV2PublishedProtocolVersion,
+          schemaDigest: reviewActionV2PublishedSchemaDigest,
+          serverTime: "2026-12-14T00:00:00.000Z",
+          result: {
+            status: "restored",
+            authorizationId: "run",
+            authorizationToken: "new-capability",
+            mutationEpoch: "7",
+            expiresAt: "2026-12-14T01:00:00.000Z",
+          },
+        }),
+      );
+    const result = await renewGitLabReviewRun({
+      ...input,
+      authorizationId: "run",
+      authorizationToken: "old-capability",
+      idempotencyKey: "renew:key",
+      renewalRequestId: "renew-1",
+      requestedTtlMs: 3_600_000,
+      mutationEpoch: "7",
+      fetchImpl,
+    });
+    expect(result.result).toMatchObject({
+      status: "restored",
+      authorizationToken: "new-capability",
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl.mock.calls[0]?.[1]?.body).toBe(
+      fetchImpl.mock.calls[1]?.[1]?.body,
+    );
+    expect(JSON.stringify(result)).not.toContain(input.idToken);
+    expect(JSON.stringify(result)).not.toContain(input.jobToken);
+  });
+  it("rejects a renewal for a changed mutation epoch", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        Response.json({
+          protocolVersion: reviewActionV2PublishedProtocolVersion,
+          schemaDigest: reviewActionV2PublishedSchemaDigest,
+          serverTime: "2026-12-14T00:00:00.000Z",
+          result: {
+            status: "renewed",
+            authorizationId: "run",
+            authorizationToken: "new-capability",
+            mutationEpoch: "8",
+            expiresAt: "2026-12-14T01:00:00.000Z",
+          },
+        }),
+      );
+    await expect(
+      renewGitLabReviewRun({
+        ...input,
+        authorizationId: "run",
+        authorizationToken: "old-capability",
+        idempotencyKey: "renew:key",
+        renewalRequestId: "renew-1",
+        requestedTtlMs: 3_600_000,
+        mutationEpoch: "7",
+        fetchImpl,
+      }),
+    ).rejects.toThrow("gitlab_review_run_renewal_invalid");
+  });
   it("reads the admitted runtime config without passing the GitLab job or OAuth token", async () => {
     const profile = canonical({ agentKind: "codex", profileRef: "approved" });
     const runtimeEnv = {

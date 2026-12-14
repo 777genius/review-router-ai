@@ -24,12 +24,19 @@ const body = z.strictObject({
   targetSha: z.string().regex(/^[a-f0-9]{40}$/u),
   mergeBaseSha: z.string().regex(/^[a-f0-9]{40}$/u),
 });
+const renewalBody = body.extend({
+  authorizationId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u),
+  authorizationToken: z.string().regex(/^[A-Za-z0-9._~-]{1,16377}$/u),
+  idempotencyKey: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u),
+  renewalRequestId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u),
+  requestedTtlMs: z.number().int().min(1).max(21_600_000),
+});
 
 /** Exchange a verified protected job for a narrowly scoped review-run token. */
 export async function registerGitLabReviewRunAuthorizationRoute(
   app: FastifyInstance,
   dependencies: {
-    readonly service: Pick<GitLabReviewRunAuthorization, "authorize">;
+    readonly service: Pick<GitLabReviewRunAuthorization, "authorize" | "renew">;
     readonly audience: string;
   },
 ) {
@@ -88,6 +95,38 @@ export async function registerGitLabReviewRunAuthorizationRoute(
         });
       } catch {
         // No upstream diagnostic may disclose OIDC, job or publisher credentials.
+        return reply
+          .code(403)
+          .send({ error: { code: "gitlab_review_authorization_unavailable" } });
+      }
+    },
+  );
+  app.post(
+    "/api/gitlab/action/v1/review-run/renew",
+    { bodyLimit: 45_056 },
+    async (request, reply) => {
+      reply.header("cache-control", "no-store");
+      const parsed = renewalBody.safeParse(request.body);
+      if (!parsed.success)
+        return reply.code(400).send({ error: { code: "invalid_request" } });
+      try {
+        const result = await dependencies.service.renew({
+          ...parsed.data,
+          audience: dependencies.audience,
+        });
+        return reply.code(200).send({
+          protocolVersion: reviewActionV2PublishedProtocolVersion,
+          schemaDigest: reviewActionV2PublishedSchemaDigest,
+          serverTime: new Date().toISOString(),
+          result: {
+            status: result.status,
+            authorizationId: result.authorization.authorizationId,
+            authorizationToken: result.token.token,
+            mutationEpoch: result.authorization.mutationEpoch.toString(10),
+            expiresAt: result.authorization.expiresAt.toISOString(),
+          },
+        });
+      } catch {
         return reply
           .code(403)
           .send({ error: { code: "gitlab_review_authorization_unavailable" } });

@@ -33,6 +33,122 @@ export type GitLabReviewRuntimeConfig = Readonly<{
   runtimeEnv: Readonly<Record<string, string>>;
 }>;
 
+/** Revalidate the protected job for every V2 authorization renewal. */
+export async function renewGitLabReviewRun(input: {
+  readonly apiUrl: string;
+  readonly idToken: string;
+  readonly jobToken: string;
+  readonly requestId: string;
+  readonly revision: Revision;
+  readonly authorizationId: string;
+  readonly authorizationToken: string;
+  readonly idempotencyKey: string;
+  readonly renewalRequestId: string;
+  readonly requestedTtlMs: number;
+  readonly mutationEpoch: string;
+  readonly fetchImpl?: typeof fetch;
+}) {
+  const origin = apiOrigin(input.apiUrl);
+  if (
+    !validSecret(input.idToken, 16_384) ||
+    !validSecret(input.jobToken, 4_096) ||
+    !/^(?:review-request-[a-f0-9]{64}|(?:review-request-)?[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/u.test(
+      input.requestId,
+    ) ||
+    !positiveId(input.revision.mergeRequestIid) ||
+    ![
+      input.revision.headSha,
+      input.revision.targetSha,
+      input.revision.mergeBaseSha,
+    ].every(isSha) ||
+    !/^[^\u0000-\u0020\u007f]{1,255}$/u.test(input.revision.targetBranch) ||
+    !identifier(input.authorizationId) ||
+    !/^[A-Za-z0-9._~-]{1,16377}$/u.test(input.authorizationToken) ||
+    !identifier(input.idempotencyKey) ||
+    !identifier(input.renewalRequestId) ||
+    !Number.isSafeInteger(input.requestedTtlMs) ||
+    input.requestedTtlMs < 1 ||
+    input.requestedTtlMs > 21_600_000 ||
+    !/^(0|[1-9][0-9]{0,19})$/u.test(input.mutationEpoch)
+  )
+    throw new Error("gitlab_review_run_renewal_input_invalid");
+  const body = JSON.stringify({
+    idToken: input.idToken,
+    jobToken: input.jobToken,
+    requestId: input.requestId,
+    ...input.revision,
+    authorizationId: input.authorizationId,
+    authorizationToken: input.authorizationToken,
+    idempotencyKey: input.idempotencyKey,
+    renewalRequestId: input.renewalRequestId,
+    requestedTtlMs: input.requestedTtlMs,
+  });
+  const request = () =>
+    (input.fetchImpl ?? fetch)(
+      `${origin}/api/gitlab/action/v1/review-run/renew`,
+      {
+        method: "POST",
+        redirect: "error",
+        signal: AbortSignal.timeout(30_000),
+        headers: {
+          accept: "application/json",
+          "content-type": "application/json",
+        },
+        body,
+      },
+    );
+  let response: Response;
+  try {
+    try {
+      response = await request();
+    } catch {
+      response = await request();
+    }
+    if ([502, 503, 504].includes(response.status)) {
+      await response.body?.cancel().catch(() => {});
+      response = await request();
+    }
+  } catch {
+    throw new Error("gitlab_review_run_renewal_unavailable");
+  }
+  if (response.status !== 200) {
+    await response.body?.cancel().catch(() => {});
+    throw new Error("gitlab_review_run_renewal_unavailable");
+  }
+  const value = await boundedJson(response);
+  if (
+    !isRecord(value) ||
+    value.protocolVersion !== reviewActionV2PublishedProtocolVersion ||
+    value.schemaDigest !== reviewActionV2PublishedSchemaDigest ||
+    typeof value.serverTime !== "string" ||
+    !Number.isFinite(Date.parse(value.serverTime)) ||
+    !isRecord(value.result)
+  )
+    throw new Error("gitlab_review_run_renewal_invalid");
+  const result = value.result;
+  if (
+    (result.status !== "renewed" && result.status !== "restored") ||
+    result.authorizationId !== input.authorizationId ||
+    !validSecret(result.authorizationToken, 16_384) ||
+    !/^[A-Za-z0-9._~-]+$/u.test(result.authorizationToken) ||
+    result.mutationEpoch !== input.mutationEpoch ||
+    typeof result.expiresAt !== "string" ||
+    !Number.isFinite(Date.parse(result.expiresAt)) ||
+    Date.parse(result.expiresAt) <= Date.parse(value.serverTime)
+  )
+    throw new Error("gitlab_review_run_renewal_invalid");
+  return Object.freeze({
+    serverTime: value.serverTime,
+    result: Object.freeze({
+      status: result.status,
+      authorizationId: result.authorizationId,
+      authorizationToken: result.authorizationToken,
+      mutationEpoch: result.mutationEpoch,
+      expiresAt: result.expiresAt,
+    }),
+  });
+}
+
 /** Read the frozen run configuration using only the scoped run capability. */
 export async function fetchGitLabReviewRuntimeConfig(input: {
   readonly apiUrl: string;

@@ -52,6 +52,7 @@ function fixture() {
   const limits = {
     ...reviewActionV2AbsoluteProtocolMaxima,
     protocolLimitsProfileId: "limits",
+    mutationEpoch: 1n,
     limitsDigest: "",
   };
   limits.limitsDigest = createHash("sha256")
@@ -106,14 +107,22 @@ function fixture() {
       resolve: vi.fn().mockResolvedValue({ producerReleaseId: "release" }),
     },
     authorizations: {
-      authorizeReviewRun: vi
-        .fn()
-        .mockResolvedValue({
-          status: ReviewRunAuthorizationUseCaseStatus.Authorized,
-          authorization,
-          token: { token: "run-capability" },
-          protocolLimits: limits,
-        }),
+      authorizeReviewRun: vi.fn().mockResolvedValue({
+        status: ReviewRunAuthorizationUseCaseStatus.Authorized,
+        authorization,
+        token: { token: "run-capability" },
+        protocolLimits: limits,
+      }),
+      resolveReviewRunAuthorizationToken: vi.fn().mockResolvedValue({
+        status: "valid",
+        authorization,
+      }),
+      renewReviewRunAuthorization: vi.fn().mockResolvedValue({
+        status: "renewed",
+        authorization,
+        token: { token: "renewed-capability" },
+        protocolLimits: limits,
+      }),
     },
     providerVoteLanes: [
       { providerKind: "codex", providerVoteIdentityHash: "1".repeat(64) },
@@ -224,5 +233,92 @@ describe("GitLab protected review run authorization", () => {
     await expect(f.service.authorize(input)).rejects.toThrow(
       "gitlab_review_authorization_changed",
     );
+  });
+  it("renews the exact protected job without passing its credentials to run control", async () => {
+    const f = fixture();
+    f.d.intents.findByRepositorySourceRunIdentity.mockResolvedValue({
+      ...f.intent,
+      state: ReviewRequestedIntentState.Dispatched,
+      authorizationId: "run",
+      executionId: "execution",
+    });
+    const renewal = {
+      ...input,
+      authorizationId: "run",
+      authorizationToken: "run-capability",
+      idempotencyKey: "renew:key",
+      renewalRequestId: "renew-1",
+      requestedTtlMs: 30_000,
+    };
+    await expect(f.service.renew(renewal)).resolves.toMatchObject({
+      status: "renewed",
+      token: { token: "renewed-capability" },
+    });
+    const call = JSON.stringify(
+      f.d.authorizations.renewReviewRunAuthorization.mock.calls,
+    );
+    expect(call).not.toContain(input.idToken);
+    expect(call).not.toContain(input.jobToken);
+    f.d.authorizations.resolveReviewRunAuthorizationToken.mockResolvedValueOnce(
+      { status: "expired" },
+    );
+    await expect(f.service.renew(renewal)).rejects.toThrow(
+      "gitlab_review_authorization_denied",
+    );
+    f.d.intents.findByRepositorySourceRunIdentity.mockResolvedValueOnce({
+      ...f.intent,
+      state: ReviewRequestedIntentState.Dispatched,
+      authorizationId: "different-run",
+    });
+    await expect(f.service.renew(renewal)).rejects.toThrow(
+      "gitlab_review_authorization_changed",
+    );
+    expect(
+      f.d.authorizations.renewReviewRunAuthorization,
+    ).toHaveBeenCalledOnce();
+  });
+  it("recovers a lost renewal response only through the same restored protected run", async () => {
+    const f = fixture();
+    f.d.authorizations.resolveReviewRunAuthorizationToken.mockResolvedValueOnce(
+      { status: "claim_drift" },
+    );
+    f.d.authorizations.authorizeReviewRun.mockResolvedValueOnce({
+      status: "restored",
+      authorization: f.authorization,
+      token: { token: "recovered" },
+      protocolLimits: f.limits,
+    });
+    f.d.authorizations.renewReviewRunAuthorization.mockResolvedValueOnce({
+      status: "restored",
+      authorization: f.authorization,
+      token: { token: "renewed-capability" },
+      protocolLimits: f.limits,
+    });
+    await expect(
+      f.service.renew({
+        ...input,
+        authorizationId: "run",
+        authorizationToken: "old-capability",
+        idempotencyKey: "renew:key",
+        renewalRequestId: "renew-1",
+        requestedTtlMs: 30_000,
+      }),
+    ).resolves.toMatchObject({ status: "restored" });
+  });
+  it("withholds a renewed token if the protected revision changes", async () => {
+    const f = fixture();
+    mock.facts
+      .mockResolvedValueOnce(facts)
+      .mockResolvedValueOnce({ ...facts, headSha: "9".repeat(40) });
+    await expect(
+      f.service.renew({
+        ...input,
+        authorizationId: "run",
+        authorizationToken: "run-capability",
+        idempotencyKey: "renew:key",
+        renewalRequestId: "renew-1",
+        requestedTtlMs: 30_000,
+      }),
+    ).rejects.toThrow("gitlab_review_authorization_changed");
   });
 });

@@ -6,7 +6,10 @@ import { registerGitLabReviewRunAuthorizationRoute } from "./gitlab-review-run-a
 import { reviewActionV2AbsoluteProtocolMaxima } from "../review-action-v2-protocol-policy";
 import { canonicalJson } from "@reviewrouter/features-review-run-control";
 import { reviewActionV2PublishedSchemaDigest } from "@reviewrouter/protocol-review-action-v2";
-import { authorizeGitLabReviewRun } from "../../../../packages/features/review-publishing/src/interface/cli/gitlab-review-run-authorization";
+import {
+  authorizeGitLabReviewRun,
+  renewGitLabReviewRun,
+} from "../../../../packages/features/review-publishing/src/interface/cli/gitlab-review-run-authorization";
 
 const input = {
   idToken: "oidc-secret",
@@ -63,16 +66,135 @@ function fixture() {
       oidcReplayKeyHash: "internal-replay-hash",
     },
   });
+  const renew = vi
+    .fn()
+    .mockResolvedValue({
+      status: "renewed",
+      token: { token: "renewed-capability" },
+      authorization: {
+        authorizationId: "run",
+        mutationEpoch: 1n,
+        expiresAt: new Date("2026-12-14T15:00:00Z"),
+      },
+    });
   return {
     authorize,
-    service: { authorize } as unknown as Pick<
+    renew,
+    service: { authorize, renew } as unknown as Pick<
       GitLabReviewRunAuthorization,
-      "authorize"
+      "authorize" | "renew"
     >,
   };
 }
 
 describe("GitLab review-run authorization route", () => {
+  it("renews the protected job using the server audience without disclosing credentials", async () => {
+    const app = Fastify(),
+      f = fixture();
+    try {
+      await registerGitLabReviewRunAuthorizationRoute(app, {
+        service: f.service,
+        audience: "server-audience",
+      });
+      const payload = {
+        ...input,
+        authorizationId: "run",
+        authorizationToken: "scoped-capability",
+        idempotencyKey: "renew:key",
+        renewalRequestId: "renew-1",
+        requestedTtlMs: 30_000,
+      };
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/gitlab/action/v1/review-run/renew",
+        payload,
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["cache-control"]).toBe("no-store");
+      expect(response.json().result).toMatchObject({
+        status: "renewed",
+        authorizationId: "run",
+        authorizationToken: "renewed-capability",
+        mutationEpoch: "1",
+      });
+      expect(f.renew).toHaveBeenCalledWith({
+        ...payload,
+        audience: "server-audience",
+      });
+      for (const secret of [
+        input.idToken,
+        input.jobToken,
+        payload.authorizationToken,
+      ])
+        expect(response.body).not.toContain(secret);
+      const forged = await app.inject({
+        method: "POST",
+        url: "/api/gitlab/action/v1/review-run/renew",
+        payload: { ...payload, audience: "attacker" },
+      });
+      expect(forged.statusCode).toBe(400);
+    } finally {
+      await app.close();
+    }
+  });
+  it("returns a renewal that the GitLab runtime client can consume", async () => {
+    const app = Fastify(),
+      f = fixture();
+    f.renew.mockResolvedValueOnce({
+      status: "renewed",
+      token: { token: "renewed-capability" },
+      authorization: {
+        authorizationId: "run",
+        mutationEpoch: 1n,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await registerGitLabReviewRunAuthorizationRoute(app, {
+      service: f.service,
+      audience: "server",
+    });
+    try {
+      const fetchImpl: typeof fetch = async (url, options) => {
+        const response = await app.inject({
+          method: "POST",
+          url: new URL(String(url)).pathname,
+          payload: options?.body as string,
+          headers: { "content-type": "application/json" },
+        });
+        return new Response(response.body, {
+          status: response.statusCode,
+          headers: { "content-type": "application/json" },
+        });
+      };
+      const result = await renewGitLabReviewRun({
+        apiUrl: "https://reviewrouter.example",
+        idToken: input.idToken,
+        jobToken: input.jobToken,
+        requestId: input.requestId,
+        revision: {
+          mergeRequestIid: input.mergeRequestIid,
+          headSha: input.headSha,
+          targetBranch: input.targetBranch,
+          targetSha: input.targetSha,
+          mergeBaseSha: input.mergeBaseSha,
+        },
+        authorizationId: "run",
+        authorizationToken: "scoped-capability",
+        idempotencyKey: "renew:key",
+        renewalRequestId: "renew-1",
+        requestedTtlMs: 30_000,
+        mutationEpoch: "1",
+        fetchImpl,
+      });
+      expect(result.result).toMatchObject({
+        status: "renewed",
+        authorizationId: "run",
+        authorizationToken: "renewed-capability",
+      });
+    } finally {
+      await app.close();
+    }
+  });
   it("uses the server audience and returns only the scoped capability and public facts", async () => {
     const app = Fastify(),
       f = fixture();

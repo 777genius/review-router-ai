@@ -7,6 +7,7 @@ import {
 } from "@reviewrouter/features-review-executions";
 import {
   ReviewRunAuthorizationUseCaseStatus,
+  ReviewRunAuthorizationTokenResolutionStatus,
   ReviewTrustDomain,
   canonicalJson,
   canonicalReviewProtocolLimits,
@@ -35,7 +36,9 @@ export class GitLabReviewRunAuthorization {
       readonly releases: Pick<GitLabRuntimeReleaseResolver, "resolve">;
       readonly authorizations: Pick<
         ManageReviewRunAuthorizations,
-        "authorizeReviewRun"
+        | "authorizeReviewRun"
+        | "resolveReviewRunAuthorizationToken"
+        | "renewReviewRunAuthorization"
       >;
       readonly providerVoteLanes: readonly ProviderVoteLane[];
       readonly authorizationTtlMs: number;
@@ -133,6 +136,126 @@ export class GitLabReviewRunAuthorization {
       current.authorizationId !== authorized.authorizationId
     )
       throw new Error("gitlab_review_authorization_changed");
+    return outcome;
+  }
+
+  /** Renew only after revalidating the exact protected job and its current MR. */
+  async renew(
+    input: Parameters<typeof resolveGitLabReviewRunFacts>[0] & {
+      readonly authorizationId: string;
+      readonly authorizationToken: string;
+      readonly idempotencyKey: string;
+      readonly renewalRequestId: string;
+      readonly requestedTtlMs: number;
+    },
+  ) {
+    const d = this.dependencies;
+    if (
+      !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u.test(input.authorizationId) ||
+      !/^[A-Za-z0-9._~-]{1,16377}$/u.test(input.authorizationToken) ||
+      !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u.test(input.idempotencyKey) ||
+      !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u.test(input.renewalRequestId) ||
+      !Number.isSafeInteger(input.requestedTtlMs) ||
+      input.requestedTtlMs < 1 ||
+      input.requestedTtlMs > 21_600_000
+    )
+      throw new Error("gitlab_review_authorization_invalid");
+    let current = await d.authorizations.resolveReviewRunAuthorizationToken({
+      token: input.authorizationToken,
+    });
+    // A lost renewal response makes the previously signed capability stale.
+    // The same protected job can recover only its already-authorized run.
+    if (
+      current.status === ReviewRunAuthorizationTokenResolutionStatus.ClaimDrift
+    ) {
+      const restored = await this.authorize(input);
+      if (
+        restored.status !== ReviewRunAuthorizationUseCaseStatus.Restored ||
+        restored.authorization.authorizationId !== input.authorizationId
+      )
+        throw new Error("gitlab_review_authorization_denied");
+      current = {
+        status: ReviewRunAuthorizationTokenResolutionStatus.Valid,
+        authorization: restored.authorization,
+      };
+    }
+    if (
+      current.status !== ReviewRunAuthorizationTokenResolutionStatus.Valid ||
+      current.authorization.authorizationId !== input.authorizationId
+    )
+      throw new Error("gitlab_review_authorization_denied");
+    const admission = await d.admission.evaluate(input);
+    if (admission.status !== "admitted")
+      throw new Error("gitlab_review_authorization_denied");
+    const facts = await resolveGitLabReviewRunFacts(input, d.facts);
+    const identity = {
+      workspaceId: facts.workspaceId,
+      repositoryConnectionId: facts.repositoryConnectionId,
+      scmRepositoryIdentityId: facts.scmRepositoryIdentityId,
+      pullRequestNumber: facts.pullRequestNumber,
+      sourceRunId: facts.sourceRunId,
+      sourceRunAttempt: facts.sourceRunAttempt,
+      workflowIdentityHash: facts.workflowIdentityHash,
+      baseSha: facts.baseSha,
+      mergeBaseSha: facts.mergeBaseSha,
+      headSha: facts.headSha,
+      reviewRevisionHash: facts.reviewRevisionHash,
+      trustDomain: ReviewTrustDomain.TrustedManaged,
+    } as const;
+    if (
+      Object.entries(identity).some(
+        ([key, value]) => Reflect.get(current.authorization, key) !== value,
+      )
+    )
+      throw new Error("gitlab_review_authorization_changed");
+    const lookup = {
+      repositoryConnectionId: facts.repositoryConnectionId,
+      sourceRunId: facts.sourceRunId,
+      sourceRunAttempt: facts.sourceRunAttempt,
+    };
+    const checkIntent = async () => {
+      const intent = await d.intents.findByRepositorySourceRunIdentity(lookup);
+      assertIntent(intent, facts, admission.decisionHash);
+      if (
+        intent.state === ReviewRequestedIntentState.Dispatched &&
+        intent.authorizationId !== input.authorizationId
+      )
+        throw new Error("gitlab_review_authorization_changed");
+    };
+    await checkIntent();
+    const release = await d.releases.resolve(facts.runtimeImage);
+    if (release.producerReleaseId !== current.authorization.producerReleaseId)
+      throw new Error("gitlab_review_authorization_changed");
+    const outcome = await d.authorizations.renewReviewRunAuthorization({
+      authorizationId: input.authorizationId,
+      verifiedIdentity: identity,
+      renewalReplayKeyHash: digest(
+        canonicalJson({
+          authorizationId: input.authorizationId,
+          idempotencyKey: input.idempotencyKey,
+          renewalRequestId: input.renewalRequestId,
+          idTokenHash: digest(input.idToken),
+          requestedTtlMs: input.requestedTtlMs,
+        }),
+      ),
+      requestedTtlMs: input.requestedTtlMs,
+    });
+    if (
+      (outcome.status !== ReviewRunAuthorizationUseCaseStatus.Renewed &&
+        outcome.status !== ReviewRunAuthorizationUseCaseStatus.Restored) ||
+      outcome.authorization.authorizationId !== input.authorizationId ||
+      outcome.authorization.mutationEpoch !==
+        current.authorization.mutationEpoch ||
+      outcome.authorization.producerReleaseId !== release.producerReleaseId ||
+      !outcome.token.token
+    )
+      throw new Error("gitlab_review_authorization_denied");
+    if (
+      canonicalJson(await resolveGitLabReviewRunFacts(input, d.facts)) !==
+      canonicalJson(facts)
+    )
+      throw new Error("gitlab_review_authorization_changed");
+    await checkIntent();
     return outcome;
   }
 }
