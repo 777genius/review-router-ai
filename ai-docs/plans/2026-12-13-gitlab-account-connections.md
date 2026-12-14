@@ -590,6 +590,26 @@ lease, not a human OAuth session or the deployed API. Test credentials,
 secure file, variables, accounts and branch were removed; deletion of the
 disposable project was accepted.
 
+The existing authenticated browser qualification failed on the predecessor
+because its mocked manual GitLab installation omitted the required per-project
+`results` array. The fixture now returns a realistic successful outcome; the
+actual Next.js page, Chromium interactions and migrated PostgreSQL fixture
+passed at candidate `e0d056890` in
+[18933842476](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18933842476).
+The GitLab HTTP calls in that browser scenario remain mocked; this is not the
+account OAuth or real-provider review journey. The predecessor's formatting
+findings were also corrected. Its previous PG17 prerequisite failure was an
+external Microsoft apt repository 403; the actual-host failure was recorded
+as a native baseline failure and still needs its own successful CI run.
+
+The current GitLab review CLI invokes Codex using CI-provided `OPENAI_API_KEY`
+or `CODEX_AUTH_JSON`; the GitLab session exchange checks project admission but
+does not deliver the workspace's configured AI provider to the job. Therefore
+the current token-free GitLab installation alone does not establish a working
+model review for a user who has configured their provider only in ReviewRouter.
+Integrating the existing provider authority safely, or explicitly qualifying
+another accepted model credential path, remains part of the end-to-end gate.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
