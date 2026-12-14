@@ -50,6 +50,38 @@ function createPlan() {
 }
 
 describe("GitLabReviewPublisher", () => {
+  it("maps the changed lines of a renamed file to the GitLab-verified range", () => {
+    expect(
+      mapGitLabReviewCommentPosition({
+        path: "renamed.txt",
+        line: 6,
+        startLine: 5,
+        diffs: [
+          {
+            old_path: "original.txt",
+            new_path: "renamed.txt",
+            diff: "@@ -2,8 +2,8 @@ original line 1\n original line 2\n original line 3\n original line 4\n-original line 5\n-original line 6\n+changed line five\n+changed line six\n original line 7\n original line 8\n original line 9\n",
+          },
+        ],
+      }),
+    ).toEqual({
+      oldPath: "original.txt",
+      newPath: "renamed.txt",
+      newLine: 6,
+      lineRange: {
+        start: {
+          line_code: "70fa072ee1968882441a966ed2bb8fd0b07c2eea_7_5",
+          type: "new",
+          new_line: 5,
+        },
+        end: {
+          line_code: "70fa072ee1968882441a966ed2bb8fd0b07c2eea_7_6",
+          type: "new",
+          new_line: 6,
+        },
+      },
+    });
+  });
   it("maps a multiline new-side comment to a verifiable GitLab diff position", () => {
     const diff = {
       old_path: "rr-diff-test.txt",
