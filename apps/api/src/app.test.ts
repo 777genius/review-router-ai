@@ -2523,6 +2523,45 @@ describe("API app", () => {
     });
   });
 
+  it("enables the managed GitLab exchange with the database and no shared GitLab token", async () => {
+    vi.stubEnv("REVIEW_ROUTER_GITLAB_INSTALLER_ADMIN_TOKEN", "test-admin");
+    vi.stubEnv("REVIEW_ROUTER_GITLAB_API_TOKEN", "");
+    vi.stubEnv("REVIEW_ROUTER_GITLAB_STATIC_REPOSITORIES_JSON", "");
+    const app = await createApiApp({
+      actionSessionSecret: "s".repeat(32),
+      prisma: {} as NonNullable<Parameters<typeof createApiApp>[0]>["prisma"],
+      reviewActionV2Env: {},
+    });
+    try {
+      const status = await app.inject({
+        method: "GET",
+        url: "/api/gitlab/install/v1/status",
+        headers: { authorization: "Bearer test-admin" },
+      });
+      expect(status.statusCode).toBe(200);
+      expect(status.json().exchange).toMatchObject({
+        available: true,
+        missingEnv: [],
+        registeredRepositoryCount: null,
+      });
+      const exchange = await app.inject({
+        method: "POST",
+        url: "/api/gitlab/action/v1/session/exchange",
+        payload: {
+          idToken: "invalid",
+          jobToken: "job",
+          mergeRequestIid: "5",
+          headSha: "a".repeat(40),
+        },
+      });
+      expect(exchange.statusCode).not.toBe(404);
+      expect(exchange.statusCode).not.toBe(503);
+    } finally {
+      await app.close();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("registers the GitLab control CI config route with only an installer admin token", async () => {
     const envKeys = [
       "REVIEW_ROUTER_GITLAB_INSTALLER_ADMIN_TOKEN",
@@ -2580,7 +2619,6 @@ describe("API app", () => {
           available: false,
           missingEnv: [
             "REVIEW_ROUTER_ACTION_SESSION_SECRET",
-            "REVIEW_ROUTER_GITLAB_API_TOKEN",
             "REVIEW_ROUTER_GITLAB_STATIC_REPOSITORIES_JSON",
           ],
           registeredRepositoryCount: 0,
