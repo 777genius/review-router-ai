@@ -792,6 +792,17 @@ passed 26 attestation and merge tests and the GitLab integration typecheck.
 The disposable branches used for the experiment and tests were removed. This
 does not resolve the separate branch-change race or credential custody.
 
+An archived selected project is now distinguished from an ambiguous provider
+response. When its workspace administrator explicitly rechecks it, the existing
+fenced receipt is suspended and the setup UI explains the archived state; an
+unrelated or malformed project response does not suspend it. This is an explicit
+recheck, not automatic background synchronization. A disposable GitLab project
+confirmed that its project endpoint returns its ID and `archived: true` after
+archiving; it was unarchived and deletion was requested. At `dce38b4b8`,
+[GitLab job 18936731469](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18936731469)
+passed 57 gateway, setup, HTTP and UI tests and both integration and web
+typechecks. The test branch was removed.
+
 A real GitLab protected job
 ([18936450587](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18936450587))
 confirmed that `GET /job` authenticated with its job token returns its name,
