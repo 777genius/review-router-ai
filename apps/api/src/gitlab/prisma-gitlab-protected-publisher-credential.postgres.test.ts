@@ -77,7 +77,7 @@ describe.skipIf(!databaseUrl)(
       CREATE TABLE "ReviewRequestedIntent" ("requestId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "headSha" text, "state" text, "sourceRunId" text, "sourceRunAttempt" text, "authorizationId" text, "resolutionDeadlineAt" timestamptz, "supersededByRequestId" text, "baseSha" text, "mergeBaseSha" text);
       CREATE TABLE "GitLabProtectedReviewConfig" ("requestId" text primary key, "protectedBranch" text, "configRefUri" text, "runtimeImage" text);
       CREATE TABLE "ReviewRunAuthorization" ("authorizationId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "headSha" text, "sourceRunId" text, "sourceRunAttempt" text, "state" text, "expiresAt" timestamptz, "baseSha" text, "mergeBaseSha" text);
-      ALTER TABLE "ReviewRequestedIntent" ADD COLUMN "admissionState" text, ADD COLUMN "reviewRevisionHash" text;
+      ALTER TABLE "ReviewRequestedIntent" ADD COLUMN "admissionState" text, ADD COLUMN "reviewRevisionHash" text, ADD COLUMN "executionId" text;
       ALTER TABLE "GitLabProtectedReviewConfig" ADD COLUMN "targetBranch" text, ADD COLUMN "configSha" text;
       ALTER TABLE "ReviewRunAuthorization" ADD COLUMN "reviewRevisionHash" text, ADD COLUMN "maxExpiresAt" timestamptz, ADD COLUMN "createdAt" timestamptz;
       DO $$ BEGIN CREATE ROLE reviewrouter_web NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
@@ -263,7 +263,7 @@ describe.skipIf(!databaseUrl)(
         `UPDATE "GitLabProtectedReviewConfig" SET "targetBranch"='main', "configSha"='${"e".repeat(40)}'`,
       );
       await client.query(
-        `UPDATE "ReviewRequestedIntent" SET "state"='dispatched', "authorizationId"='run', "admissionState"='admitted', "reviewRevisionHash"=$1`,
+        `UPDATE "ReviewRequestedIntent" SET "admissionState"='admitted', "reviewRevisionHash"=$1`,
         [revisionHash],
       );
       await client.query(
@@ -316,6 +316,13 @@ describe.skipIf(!databaseUrl)(
         });
       });
       expect(fetchImpl).toHaveBeenCalledTimes(6);
+      await client.query(
+        `UPDATE "ReviewRequestedIntent" SET "state"='dispatched', "authorizationId"='run', "executionId"='execution'`,
+      );
+      const linked = new GitLabCurrentReviewRevision(prisma, env, fetchImpl);
+      await expect(linked.resolve(scope)).resolves.toMatchObject({
+        status: "found",
+      });
       currentHead = "f".repeat(40);
       const current = new GitLabCurrentReviewRevision(prisma, env, fetchImpl);
       await expect(current.resolve(scope)).resolves.toEqual({

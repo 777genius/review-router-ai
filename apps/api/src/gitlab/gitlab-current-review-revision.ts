@@ -74,8 +74,7 @@ export class GitLabCurrentReviewRevision {
     const rows = await this.prisma.$queryRaw<Candidate[]>`
       SELECT i."requestId", p."accountId", a."authorizationId", i."reviewRevisionHash"
       FROM "ReviewRequestedIntent" i
-      JOIN "ReviewRunAuthorization" a ON a."authorizationId" = i."authorizationId"
-        AND a."workspaceId" = i."workspaceId" AND a."repositoryConnectionId" = i."repositoryConnectionId"
+      JOIN "ReviewRunAuthorization" a ON a."workspaceId" = i."workspaceId" AND a."repositoryConnectionId" = i."repositoryConnectionId"
         AND a."scmRepositoryIdentityId" = i."scmRepositoryIdentityId" AND a."pullRequestNumber" = i."pullRequestNumber"
         AND a."sourceRunId" = i."sourceRunId" AND a."sourceRunAttempt" = i."sourceRunAttempt"
         AND a."headSha" = i."headSha" AND a."baseSha" = i."baseSha" AND a."mergeBaseSha" = i."mergeBaseSha"
@@ -84,7 +83,10 @@ export class GitLabCurrentReviewRevision {
       JOIN "GitLabProjectProvisioning" p ON p."workspaceId" = r."workspaceId" AND p."projectId" = r."externalRepositoryId"
       WHERE i."workspaceId" = ${scope.workspaceId} AND i."repositoryConnectionId" = ${scope.repositoryConnectionId}
         AND i."scmRepositoryIdentityId" = ${scope.scmRepositoryIdentityId} AND i."pullRequestNumber" = ${scope.pullRequestNumber}
-        AND i."state" = 'dispatched' AND i."admissionState" = 'admitted' AND i."supersededByRequestId" IS NULL
+        AND i."admissionState" = 'admitted' AND i."supersededByRequestId" IS NULL
+        AND ((i."state" = 'awaiting_authorization' AND i."authorizationId" IS NULL AND i."executionId" IS NULL
+          AND i."resolutionDeadlineAt" > clock_timestamp())
+          OR (i."state" = 'dispatched' AND i."authorizationId" = a."authorizationId"))
         AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com' AND p."accountId" IS NOT NULL
         AND a."state" = 'active' AND a."expiresAt" > clock_timestamp() AND a."maxExpiresAt" > clock_timestamp()
       ORDER BY a."createdAt" DESC, a."authorizationId" ASC LIMIT 1
