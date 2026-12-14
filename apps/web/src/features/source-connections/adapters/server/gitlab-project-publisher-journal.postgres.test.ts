@@ -41,6 +41,7 @@ describe.skipIf(!adminUrl)(
         "000177_gitlab_setup_consent",
         "000178_gitlab_publisher_rotation",
         "000180_gitlab_publisher_custody",
+        "000183_gitlab_webhook_create_fence",
       ]) {
         await database.sql.query(
           await readFile(
