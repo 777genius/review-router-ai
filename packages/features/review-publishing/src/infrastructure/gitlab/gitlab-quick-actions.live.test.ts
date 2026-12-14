@@ -12,9 +12,13 @@ describe.skipIf(process.env.RUN_GITLAB_QUICK_ACTION_PROBE !== "1")(
       const label = process.env.RR_QA_LABEL;
       if (
         !token ||
-        project !== "90292267" ||
-        iid !== "3" ||
-        label !== "rr-quick-probe-1797255800"
+        process.env.CI !== "true" ||
+        !project ||
+        !/^[1-9][0-9]{0,15}$/u.test(project) ||
+        !iid ||
+        !/^[1-9][0-9]{0,15}$/u.test(iid) ||
+        !label ||
+        !/^rr-quick-probe-[0-9]+$/u.test(label)
       )
         throw new Error("gitlab_quick_action_fixture_invalid");
       const root = `https://gitlab.com/api/v4/projects/${project}/merge_requests/${iid}`;
@@ -40,6 +44,17 @@ describe.skipIf(process.env.RUN_GITLAB_QUICK_ACTION_PROBE !== "1")(
       const user = await request<{ id: number }>(
         "https://gitlab.com/api/v4/user",
       );
+      const projectInfo = await request<{
+        id: number;
+        path_with_namespace: string;
+      }>(`https://gitlab.com/api/v4/projects/${project}`);
+      if (
+        String(projectInfo.id) !== project ||
+        !/^[A-Za-z0-9_.-]+\/rr-custody-ci-[0-9]+$/u.test(
+          projectInfo.path_with_namespace,
+        )
+      )
+        throw new Error("gitlab_quick_action_fixture_invalid");
       const original = await request<{ labels: string[]; sha: string }>(root);
       expect(original.labels).not.toContain(label);
       await request(`${root}/discussions`, "POST", {
@@ -57,7 +72,7 @@ describe.skipIf(process.env.RUN_GITLAB_QUICK_ACTION_PROBE !== "1")(
         target: {
           provider: "gitlab",
           repositoryExternalId: project,
-          repositoryFullName: "quantjumppro/rr-custody-ci-1797247056162",
+          repositoryFullName: projectInfo.path_with_namespace,
           changeRequestExternalId: iid,
           headSha: original.sha,
           baseSha: latest.base_commit_sha,
@@ -85,11 +100,13 @@ describe.skipIf(process.env.RUN_GITLAB_QUICK_ACTION_PROBE !== "1")(
         Array<{ notes?: Array<{ author?: { id: number }; body?: string }> }>
       >(`${root}/discussions?per_page=100`);
       const notes = discussions.flatMap((discussion) => discussion.notes ?? []);
-      const inline = notes.find(
+      const matching = notes.filter(
         (note) =>
           note.author?.id === user.id &&
           note.body?.includes("finding=quick-action-finding"),
       );
+      expect(matching).toHaveLength(1);
+      const inline = matching[0];
       expect(inline?.body).toContain(`\\/label ~${label}`);
       expect(inline?.body).toContain(
         `\x60\x60\x60sh\n/label ~${label}\n\x60\x60\x60`,

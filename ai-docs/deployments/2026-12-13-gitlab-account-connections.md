@@ -83,6 +83,13 @@ was attempted. No release is authorized by this record alone.
   It reported the expected two additions and zero deletions. The temporary
   account, token, variable and branches were removed. This checks provider
   access and counting only; it is not a complete model review.
+- GitLab interprets slash commands in note text. On a disposable merge request,
+  a control comment from a temporary project service account applied a label,
+  while a model-style inline comment escaped by the publisher did not. A
+  fenced code example remained unchanged. Both the creation and update paths
+  passed in [job 18952331493](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/jobs/18952331493)
+  and [job 18952454093](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/jobs/18952454093).
+  These use a fixture finding, not a complete model review.
 - Configure the GitLab.com product OAuth client separately from sign-in:
   `GITLAB_CONNECTION_CLIENT_ID`, `GITLAB_CONNECTION_CLIENT_SECRET`,
   `AUTH_SECRET`, and `REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY`. Register the exact
