@@ -127,6 +127,15 @@ describe.skipIf(!databaseUrl)(
       await client.query(
         `UPDATE "GitLabUserAuthorization" SET "status"='active'`,
       );
+      await client.query(
+        `UPDATE "GitLabUserAuthorization" SET "accessTokenExpiresAt"=clock_timestamp()-interval '1 second'`,
+      );
+      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
+        "gitlab_publisher_credential_unavailable",
+      );
+      await client.query(
+        `UPDATE "GitLabUserAuthorization" SET "accessTokenExpiresAt"=clock_timestamp()+interval '1 hour'`,
+      );
       await client.query(`UPDATE "RepositoryConnection" SET "selected"=false`);
       await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
         "gitlab_publisher_credential_unavailable",
