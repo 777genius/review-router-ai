@@ -14,7 +14,11 @@ if (
 
 describe.skipIf(!enabled)("GitLab.com OAuth account discovery", () => {
   it("exchanges a real one-use consent, discovers the selected project, and refreshes the grant", async () => {
-    const bundle = JSON.parse(process.env.GITLAB_LIVE_OAUTH_BUNDLE!) as {
+    const bundle = JSON.parse(
+      Buffer.from(process.env.GITLAB_LIVE_OAUTH_BUNDLE!, "base64").toString(
+        "utf8",
+      ),
+    ) as {
       clientId: string;
       clientSecret: string;
       callbackUrl: string;
