@@ -244,6 +244,40 @@ describe("protected GitLab account installation", () => {
       f.accounts.revokeToken.mock.invocationCallOrder[0]!,
     );
   });
+  it("replaces an expired publisher only after verifying its identity", async () => {
+    const f = fixture();
+    f.journal.findReusable.mockResolvedValue({
+      attemptId: "147f7ae7-4166-4244-9dcc-3306d1e77f76",
+      accountId: "57",
+      tokenId: "88",
+      installationId: "installation",
+      phase: "completed",
+    });
+    f.credentials.readForSetup.mockResolvedValue({
+      token: "expired-bot-token",
+      expiresAt: new Date("2026-12-10T00:00:00Z"),
+    });
+    f.accounts.createToken.mockResolvedValue({
+      tokenId: "89",
+      token: "new-bot-token",
+    });
+    f.gateway.assertProtectedProjectPublisher.mockRejectedValueOnce(
+      new Error("identity mismatch"),
+    );
+    await expect(f.run()).rejects.toThrow("identity mismatch");
+    expect(f.accounts.createToken).not.toHaveBeenCalled();
+    await expect(f.run()).resolves.toMatchObject({
+      result: { mode: "protected_setup_ready" },
+    });
+    expect(f.credentials.replace).toHaveBeenCalledWith(
+      expect.objectContaining({ oldTokenId: "88", tokenId: "89" }),
+    );
+    expect(f.accounts.revokeToken).toHaveBeenCalledWith({
+      projectId: "42",
+      accountId: "57",
+      tokenId: "88",
+    });
+  });
   it("keeps publication paused when replacement custody fails", async () => {
     const f = fixture();
     f.journal.findReusable.mockResolvedValue({
