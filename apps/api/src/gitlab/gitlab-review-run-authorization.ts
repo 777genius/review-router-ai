@@ -256,6 +256,17 @@ export class GitLabReviewRunAuthorization {
     )
       throw new Error("gitlab_review_authorization_changed");
     await checkIntent();
+    const confirmed = await d.authorizations.resolveReviewRunAuthorizationToken(
+      {
+        token: outcome.token.token,
+      },
+    );
+    if (
+      confirmed.status !== ReviewRunAuthorizationTokenResolutionStatus.Valid ||
+      confirmed.authorization.authorizationId !== input.authorizationId ||
+      confirmed.authorization.version !== outcome.authorization.version
+    )
+      throw new Error("gitlab_review_authorization_changed");
     return outcome;
   }
 }

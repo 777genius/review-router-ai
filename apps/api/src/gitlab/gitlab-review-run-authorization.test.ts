@@ -321,4 +321,23 @@ describe("GitLab protected review run authorization", () => {
       }),
     ).rejects.toThrow("gitlab_review_authorization_changed");
   });
+  it("withholds a renewal that has already been superseded", async () => {
+    const f = fixture();
+    f.d.authorizations.resolveReviewRunAuthorizationToken
+      .mockResolvedValueOnce({
+        status: "valid",
+        authorization: f.authorization,
+      })
+      .mockResolvedValueOnce({ status: "claim_drift" });
+    await expect(
+      f.service.renew({
+        ...input,
+        authorizationId: "run",
+        authorizationToken: "run-capability",
+        idempotencyKey: "renew:key",
+        renewalRequestId: "renew-1",
+        requestedTtlMs: 30_000,
+      }),
+    ).rejects.toThrow("gitlab_review_authorization_changed");
+  });
 });
