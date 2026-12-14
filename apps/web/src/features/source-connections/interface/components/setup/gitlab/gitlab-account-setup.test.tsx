@@ -88,7 +88,7 @@ describe("selected GitLab project setup", () => {
       screen.getByRole("button", { name: "Check merge and finish setup" }),
     ).toBeTruthy();
   });
-  it("explains that protected setup is connected while automatic reviews are still unavailable", async () => {
+  it("explains that protected setup is connected and activation is automatic", async () => {
     vi.stubGlobal(
       "fetch",
       setupFetch(
@@ -102,7 +102,7 @@ describe("selected GitLab project setup", () => {
     await chooseWorkspace();
     fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
     expect((await screen.findByRole("status")).textContent).toContain(
-      "Automatic reviews are not available",
+      "ReviewRouter enables automatic reviews",
     );
   });
   it("finishes setup after the merge and does not show its result in another workspace", async () => {

@@ -437,8 +437,8 @@ export function GitLabAccountSetup({
       ) : null}
       {currentOutcome?.mode === "protected_setup_ready" ? (
         <p role="status">
-          Protected GitLab setup is connected. Automatic reviews are not
-          available until the review service is ready.
+          Protected GitLab setup is connected. ReviewRouter enables automatic
+          reviews when the review service is ready.
         </p>
       ) : null}
       {currentOutcome?.mode === "setup_merge_request" ? (
