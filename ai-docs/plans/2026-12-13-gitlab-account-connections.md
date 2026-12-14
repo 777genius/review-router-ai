@@ -1223,6 +1223,18 @@ image, model review, automatic worker scheduling or end-to-end publication.
 The temporary token was revoked, account deletion accepted, hook and variables
 removed, test CI branch removed, and project deletion requested.
 
+An isolated, network-disabled Linux container on the Hetzner worker reproduced
+a process-isolation failure relevant to the managed review launcher. A fake
+unprivileged engine started a detached descendant, the parent killed the
+engine's process group and restored access to a synthetic `/builds` canary,
+and the detached descendant subsequently read the canary. The container had no
+host mounts or credentials and was removed after the test. This reproduces the
+mechanism, not an exploit against a deployed job; it means process-group
+cleanup alone cannot establish that agent descendants have exited before CI
+file access is restored. Production activation remains blocked until the
+launcher enforces descendant containment and an adversarial test, including a
+real supported engine run, verifies that boundary.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
