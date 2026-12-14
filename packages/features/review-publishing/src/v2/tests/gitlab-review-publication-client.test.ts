@@ -47,7 +47,7 @@ const response = (value: unknown, init?: ResponseInit) =>
   });
 
 describe("GitLab V2 discussion publication", () => {
-  it("publishes exactly one positioned bot discussion and reconciles its real position", async () => {
+  it.each(["rr-diff-test.txt", "old-name.txt"])("publishes and reconciles a positioned bot discussion when the old path is %s", async (oldPath) => {
     let created: Record<string, unknown> | null = null;
     const fetchImpl = vi.fn(
       async (url: string | URL | Request, init?: RequestInit) => {
@@ -64,13 +64,15 @@ describe("GitLab V2 discussion publication", () => {
         if (path.includes("/diffs?"))
           return response([
             {
-              old_path: "rr-diff-test.txt",
+              old_path: oldPath,
               new_path: "rr-diff-test.txt",
               diff: "@@ -0,0 +1,2 @@\n+one\n+two\n",
             },
           ]);
         if (path.includes("/discussions") && init?.method === "POST") {
           const request = JSON.parse(String(init.body));
+          expect(request.position.old_path).toBe(oldPath);
+          expect(request.position.new_path).toBe("rr-diff-test.txt");
           expect(request.position.line_range.start.new_line).toBe(1);
           created = {
             id: 11,

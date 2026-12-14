@@ -1166,6 +1166,13 @@ typechecking and the live test's lint also passed. The relay and run capability
 were fixtures: this does not qualify the deployed production gateway, a real
 repository review, or end-to-end publication in the product.
 
+GitLab.com displayed multiline discussions on both changed lines of a renamed
+file in a disposable merge request using the new filename's SHA-1 line code.
+The project was scheduled for deletion after the check. The V2 position mapper
+now permits that case instead of refusing the finding. This check used the
+signed-in user's API session; it did not exercise bot custody, the model, or a
+deployed review run.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/

@@ -87,7 +87,23 @@ describe("GitLabReviewPublisher", () => {
         startLine: 1,
         diffs: [{ ...diff, old_path: "old-name.txt" }],
       }),
-    ).toBeNull();
+    ).toEqual({
+      oldPath: "old-name.txt",
+      newPath: diff.new_path,
+      newLine: 2,
+      lineRange: {
+        start: {
+          line_code: "53704e274bc353659b65d98434e8cfdcfbb18dbe_0_1",
+          type: "new",
+          new_line: 1,
+        },
+        end: {
+          line_code: "53704e274bc353659b65d98434e8cfdcfbb18dbe_0_2",
+          type: "new",
+          new_line: 2,
+        },
+      },
+    });
     expect(
       mapGitLabReviewCommentPosition({
         path: diff.new_path,

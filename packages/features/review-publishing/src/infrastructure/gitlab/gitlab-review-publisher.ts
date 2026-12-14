@@ -615,9 +615,6 @@ export function mapGitLabReviewCommentPosition(input: {
     ...(end.newLine === undefined ? {} : { newLine: end.newLine }),
   };
   if (input.startLine === null || input.startLine === input.line) return result;
-  // The filename used by GitLab's line-code calculation for renames is not
-  // interchangeable with the new path. Refuse an unqualified range.
-  if (diff.old_path !== diff.new_path) return null;
   const start = findLocationInUnifiedDiff({
     diff: diff.diff!,
     location: { filePath: input.path, newLine: input.startLine },
