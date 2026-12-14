@@ -55,7 +55,7 @@ BEGIN
     RAISE EXCEPTION 'gitlab automation custody owner was untrusted';
   END IF;
   FOR signature, expected_hash IN SELECT * FROM (VALUES
-    ('public.rr_gitlab_automation_lock(jsonb)', 'e02b37fbcae97f082885627fbc985f49d1438324be6b2ea7df4014909e219502'),
+    ('public.rr_gitlab_automation_lock(jsonb)', 'df033b99e1121fde5ec5abe2e88a5209f580962fd2e6c97c0d74355b33223a1b'),
     ('public.rr_gitlab_automation_transition(jsonb,text,jsonb)', '358c8bb75009aafe88cf135b886649256c74f05faba824485dbcf35e68715570'),
     ('public.rr_gitlab_automation_fail(text,integer,text,uuid)', 'b944e3cc55f0f2ecebd1b4ac745e382e21a4317b42eec7f144d8547c8382538c')
   ) AS expected(signature, digest) LOOP

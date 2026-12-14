@@ -13,7 +13,8 @@ BEGIN
     OR kind NOT IN ('ingress','inventory','active','cleanup')
     OR coalesce(p ->> 'projectId','') !~ '^[1-9][0-9]{0,15}$'
     OR coalesce(p ->> 'externalUserId','') !~ '^[1-9][0-9]{0,19}$'
-    OR coalesce(p ->> 'clientId','') !~ '^[^[:space:][:cntrl:]]{1,256}$'
+    OR coalesce(p ->> 'clientId','') !~ '^[^[:space:][:cntrl:]]+$'
+    OR length(p ->> 'clientId') > 256
     OR coalesce(p ->> 'workspaceId','') = '' OR coalesce(p ->> 'repositoryConnectionId','') = ''
     OR coalesce(p ->> 'scmRepositoryIdentityId','') = '' OR coalesce(p ->> 'authorizationId','') = ''
     OR coalesce(p ->> 'userId','') = '' THEN
