@@ -183,6 +183,8 @@ import {
 } from "./review-v2-draft-dispatch-gate";
 import { createGitLabReviewDispatch } from "./gitlab-review-dispatch-composition";
 import { ReviewRequestedProviderGateway } from "./review-requested-provider-gateway";
+import { GitLabRepositoryIdentitySynchronizer } from "./gitlab-repository-identity-synchronization";
+import { ManageScmRepositoryIdentities } from "@reviewrouter/features-review-run-control";
 import {
   ReviewRequestIngressApplicationService,
   createReviewRequestIngressHandler,
@@ -515,6 +517,19 @@ export function createProductionReviewV2WorkerRuntime(input: {
       )
     : undefined;
   const intentGateway = providerIntentGateway ?? githubIntentGateway;
+  const scmIdentities = new PrismaScmRepositoryIdentityRepository(input.prisma);
+  const gitlabRepositoryIdentities = gitlabIntentGateway
+    ? new GitLabRepositoryIdentitySynchronizer(
+        input.prisma,
+        new ManageScmRepositoryIdentities({
+          clock: input.clock,
+          identifiers: { nextId: (prefix) => `${prefix}:${randomUUID()}` },
+          identityQueries: scmIdentities,
+          identityCommands: scmIdentities,
+          authorityQueries: authorities,
+        }),
+      )
+    : undefined;
   const terminalRunRecovery = new ReviewV2TerminalRunRecovery(
     executions,
     requestedIntents,
@@ -796,6 +811,22 @@ export function createProductionReviewV2WorkerRuntime(input: {
           10,
           "review_v2_intent_batch_size_invalid",
         );
+        if (gitlabRepositoryIdentities) {
+          try {
+            const identitySync = await gitlabRepositoryIdentities.synchronize(
+              Math.min(limit, 100),
+            );
+            if (identitySync.failed)
+              input.logger?.warn(
+                "GitLab repository identity synchronization failed",
+                { count: identitySync.failed },
+              );
+          } catch {
+            input.logger?.warn(
+              "GitLab repository identity synchronization unavailable",
+            );
+          }
+        }
         const recovery = await intentRecovery.execute({ limit, ...admission });
         const dispatch = await intentDispatcher.execute({
           ownerIdHash,
