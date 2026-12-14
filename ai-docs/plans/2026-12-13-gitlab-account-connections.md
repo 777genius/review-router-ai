@@ -795,6 +795,16 @@ also ran the actual gateway against a real signed ID token, job token and test
 MR; 42 tests and typecheck passed, with one unrelated integration test skipped.
 The temporary branch and branch protection were removed.
 
+The read-only branch-policy adapter binds the default branch and its commit to
+the expected GitLab.com project, requires pipeline-variable overrides to be
+disabled, rejects unprotected or force-pushable branches and Developer-level
+push or merge, and fails closed on wildcard or explicitly granted protection
+rules. It was exercised against the disposable project's live API through the
+existing browser session (not an OAuth credential qualification). The adapter
+does not attest the job, image, or key custody, and a caller must recheck policy
+and handle changes between inspection and dispatch. Wildcard protection is
+currently a deliberate unsupported case, not evidence that such projects work.
+
 The protected-session admission use case checks these signed facts against a
 durable dispatch identity, revalidates the live job and current MR head, and
 rechecks the repository and dispatch before issuing a session. The HTTP route
