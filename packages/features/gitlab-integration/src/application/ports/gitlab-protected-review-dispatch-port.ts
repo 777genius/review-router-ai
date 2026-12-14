@@ -19,6 +19,7 @@ export interface GitLabProtectedReviewDispatchPort {
     readonly protectedBranch: string;
     readonly configSha: string;
     readonly configRefUri: string;
+    readonly runtimeImage: string;
     readonly expiresAt: Date;
   } | null>;
 }

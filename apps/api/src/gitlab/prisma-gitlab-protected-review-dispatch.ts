@@ -22,6 +22,7 @@ export class PrismaGitLabProtectedReviewDispatch implements GitLabProtectedRevie
         protectedBranch: string;
         configSha: string;
         configRefUri: string;
+        runtimeImage: string;
         expiresAt: Date;
       }>
     >`
@@ -29,7 +30,7 @@ export class PrismaGitLabProtectedReviewDispatch implements GitLabProtectedRevie
         i."repositoryConnectionId" AS "repositoryId",
         r."externalRepositoryId" AS "projectId", i."sourceRunId" AS "pipelineId", i."sourceRunAttempt" AS "jobId",
         i."pullRequestNumber"::text AS "mergeRequestIid", i."headSha",
-        c."protectedBranch", c."targetBranch", i."baseSha" AS "targetSha", i."mergeBaseSha", c."configSha", c."configRefUri",
+        c."protectedBranch", c."targetBranch", i."baseSha" AS "targetSha", i."mergeBaseSha", c."configSha", c."configRefUri", c."runtimeImage",
         CASE WHEN i."state" = 'awaiting_authorization'
           THEN i."resolutionDeadlineAt" ELSE a."expiresAt" END AS "expiresAt"
       FROM "ReviewRequestedIntent" i
@@ -66,6 +67,7 @@ export class PrismaGitLabProtectedReviewDispatch implements GitLabProtectedRevie
         AND i."headSha" ~ '^[a-f0-9]{40}$'
         AND i."baseSha" ~ '^[a-f0-9]{40}$' AND i."mergeBaseSha" ~ '^[a-f0-9]{40}$'
         AND c."targetBranch" IS NOT NULL
+        AND c."runtimeImage" ~ '^ghcr[.]io/777genius/review-router-gitlab-runtime@sha256:[a-f0-9]{64}$'
         AND i."pullRequestNumber" > 0
         AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com'
         AND r."selected" AND NOT r."archived" AND g."status" = 'active'

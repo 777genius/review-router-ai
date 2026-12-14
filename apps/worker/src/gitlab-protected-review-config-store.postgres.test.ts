@@ -51,6 +51,7 @@ describe.skipIf(!databaseUrl)(
     const baseSha = "c".repeat(40);
     const mergeBaseSha = "d".repeat(40);
     const configSha = "b".repeat(40);
+    const runtimeImage = `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"e".repeat(64)}`;
     const configRefUri =
       "gitlab.com/group/project//.gitlab-ci.yml@refs/heads/main";
     const capture = {
@@ -67,6 +68,7 @@ describe.skipIf(!databaseUrl)(
       protectedBranch: "main",
       configSha,
       configRefUri,
+      runtimeImage,
     };
 
     beforeAll(async () => {
@@ -107,6 +109,15 @@ describe.skipIf(!databaseUrl)(
         "utf8",
       );
       for (const statement of submissionMigration
+        .split(";")
+        .map((value) => value.trim())
+        .filter(Boolean))
+        await prisma.$executeRawUnsafe(statement);
+      const imageMigration = readFileSync(
+        "packages/platform/db/prisma/migrations/000188_gitlab_runtime_image_receipt/migration.sql",
+        "utf8",
+      );
+      for (const statement of imageMigration
         .split(";")
         .map((value) => value.trim())
         .filter(Boolean))
@@ -226,6 +237,7 @@ describe.skipIf(!databaseUrl)(
         headSha,
         configSha,
         configRefUri,
+        runtimeImage,
         targetBranch: "release",
         targetSha: "c".repeat(40),
         mergeBaseSha: "d".repeat(40),
@@ -241,10 +253,29 @@ describe.skipIf(!databaseUrl)(
       await expect(
         store.capture({ ...capture, configSha: "c".repeat(40) }),
       ).rejects.toThrow("gitlab_protected_config_conflict");
+      await expect(
+        store.capture({
+          ...capture,
+          runtimeImage: `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"f".repeat(64)}`,
+        }),
+      ).rejects.toThrow("gitlab_protected_config_conflict");
+      await expect(
+        store.capture({
+          ...capture,
+          runtimeImage: "ghcr.io/777genius/review-router-gitlab-runtime:v1",
+        }),
+      ).rejects.toThrow("gitlab_protected_config_invalid");
       await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "submissionStartedAt" = clock_timestamp() WHERE "requestId" = ${requestId}`;
       await expect(store.capture(capture)).rejects.toThrow(
         "gitlab_protected_config_claim_stale",
       );
+    });
+    it("does not admit a legacy receipt with no attested runtime image", async () => {
+      await store.capture(capture);
+      await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'awaiting_authorization', "sourceRunId" = '100', "sourceRunAttempt" = '200', "resolutionDeadlineAt" = clock_timestamp()+interval '1 hour' WHERE "requestId" = ${requestId}`;
+      await expect(reader.findActive({ requestId })).resolves.not.toBeNull();
+      await prisma.$executeRaw`UPDATE "GitLabProtectedReviewConfig" SET "runtimeImage" = NULL WHERE "requestId" = ${requestId}`;
+      await expect(reader.findActive({ requestId })).resolves.toBeNull();
     });
     it("records a returned pipeline exactly once under the original durable submission", async () => {
       await store.capture(capture);
@@ -1266,7 +1297,7 @@ describe.skipIf(!databaseUrl)(
           intent,
           projectId: "123",
           fullName: "group/project",
-          runtimeImage: "fixture",
+          runtimeImage,
         },
         {
           installation: {

@@ -67,6 +67,7 @@ function fixture() {
     protectedBranch: "main",
     configSha,
     configRefUri,
+    runtimeImage: `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"f".repeat(64)}`,
     expiresAt: new Date("2026-12-14T12:30:00Z"),
   };
   const identity = {
@@ -90,17 +91,15 @@ function fixture() {
     },
     dispatches: { findActive: vi.fn().mockResolvedValue(dispatch) },
     mergeRequests: {
-      getMergeRequest: vi
-        .fn()
-        .mockResolvedValue({
-          projectId: "123",
-          mergeRequestIid: "5",
-          headSha,
-          sourceProjectId: "123",
-          targetProjectId: "123",
-          targetBranch: "main",
-          state: "opened",
-        }),
+      getMergeRequest: vi.fn().mockResolvedValue({
+        projectId: "123",
+        mergeRequestIid: "5",
+        headSha,
+        sourceProjectId: "123",
+        targetProjectId: "123",
+        targetBranch: "main",
+        state: "opened",
+      }),
     },
     identities: {
       findScmRepositoryIdentityByExternalIdentity: vi

@@ -72,6 +72,7 @@ export class GitLabProtectedReviewConfigStore {
     readonly protectedBranch: string;
     readonly configSha: string;
     readonly configRefUri: string;
+    readonly runtimeImage: string;
   }): Promise<void> {
     if (
       !/^[1-9][0-9]{0,15}$/u.test(input.projectId) ||
@@ -80,6 +81,9 @@ export class GitLabProtectedReviewConfigStore {
       !/^[a-f0-9]{40}$/u.test(input.mergeBaseSha) ||
       !isSafeBranch(input.targetBranch) ||
       !/^[a-f0-9]{40}$/u.test(input.configSha) ||
+      !/^ghcr\.io\/777genius\/review-router-gitlab-runtime@sha256:[a-f0-9]{64}$/u.test(
+        input.runtimeImage,
+      ) ||
       !isSafeBranch(input.protectedBranch)
     )
       throw new Error("gitlab_protected_config_invalid");
@@ -119,8 +123,8 @@ export class GitLabProtectedReviewConfigStore {
       )
         throw new Error("gitlab_protected_config_claim_stale");
       await tx.$executeRaw`
-        INSERT INTO "GitLabProtectedReviewConfig" ("requestId", "protectedBranch", "targetBranch", "configSha", "configRefUri")
-        VALUES (${input.requestId}, ${input.protectedBranch}, ${input.targetBranch}, ${input.configSha}, ${input.configRefUri})
+        INSERT INTO "GitLabProtectedReviewConfig" ("requestId", "protectedBranch", "targetBranch", "configSha", "configRefUri", "runtimeImage")
+        VALUES (${input.requestId}, ${input.protectedBranch}, ${input.targetBranch}, ${input.configSha}, ${input.configRefUri}, ${input.runtimeImage})
         ON CONFLICT ("requestId") DO NOTHING
       `;
       const existing = await tx.$queryRaw<
@@ -129,9 +133,10 @@ export class GitLabProtectedReviewConfigStore {
           targetBranch: string;
           configSha: string;
           configRefUri: string;
+          runtimeImage: string | null;
         }>
       >`
-        SELECT "protectedBranch", "targetBranch", "configSha", "configRefUri"
+        SELECT "protectedBranch", "targetBranch", "configSha", "configRefUri", "runtimeImage"
         FROM "GitLabProtectedReviewConfig" WHERE "requestId" = ${input.requestId}
       `;
       if (
@@ -139,7 +144,8 @@ export class GitLabProtectedReviewConfigStore {
         existing[0]?.protectedBranch !== input.protectedBranch ||
         existing[0]?.targetBranch !== input.targetBranch ||
         existing[0]?.configSha !== input.configSha ||
-        existing[0]?.configRefUri !== input.configRefUri
+        existing[0]?.configRefUri !== input.configRefUri ||
+        existing[0]?.runtimeImage !== input.runtimeImage
       )
         throw new Error("gitlab_protected_config_conflict");
     });

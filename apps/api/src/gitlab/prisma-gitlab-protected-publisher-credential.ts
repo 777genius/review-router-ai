@@ -44,6 +44,7 @@ export class PrismaGitLabProtectedPublisherCredentialReader {
         AND a."workspaceId" = i."workspaceId" AND a."repositoryConnectionId" = i."repositoryConnectionId"
         AND a."scmRepositoryIdentityId" = i."scmRepositoryIdentityId" AND a."pullRequestNumber" = i."pullRequestNumber"
         AND a."sourceRunId" = i."sourceRunId" AND a."sourceRunAttempt" = i."sourceRunAttempt" AND a."headSha" = i."headSha"
+        AND a."baseSha" = i."baseSha" AND a."mergeBaseSha" = i."mergeBaseSha"
       WHERE i."requestId" = ${input.requestId} AND i."supersededByRequestId" IS NULL
         AND i."sourceRunId" ~ '^[1-9][0-9]*$' AND i."headSha" ~ '^[a-f0-9]{40}$' AND i."pullRequestNumber" > 0
         AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com' AND r."selected" AND NOT r."archived"
@@ -51,6 +52,7 @@ export class PrismaGitLabProtectedPublisherCredentialReader {
         AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = 'https://gitlab.com'
         AND u."accessTokenExpiresAt" > clock_timestamp() AND c."expiresAt" > clock_timestamp()
         AND r."defaultBranch" = cfg."protectedBranch"
+        AND cfg."runtimeImage" ~ '^ghcr[.]io/777genius/review-router-gitlab-runtime@sha256:[a-f0-9]{64}$'
         AND cfg."configRefUri" = 'gitlab.com/' || r."fullName" || '//.gitlab-ci.yml@refs/heads/' || cfg."protectedBranch"
         AND ((i."state" = 'awaiting_authorization' AND i."resolutionDeadlineAt" > clock_timestamp())
           OR (i."state" = 'dispatched' AND a."state" = 'active' AND a."expiresAt" > clock_timestamp()))

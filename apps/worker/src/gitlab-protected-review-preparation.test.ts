@@ -34,7 +34,7 @@ const input = {
   intent,
   projectId: "42",
   fullName: "group/project",
-  runtimeImage: "image",
+  runtimeImage: `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"e".repeat(64)}`,
 };
 function fixture() {
   return {
@@ -73,6 +73,7 @@ describe("protected GitLab review preparation", () => {
         fencingToken: 3n,
         ...revision,
         configSha: setup.configSha,
+        runtimeImage: input.runtimeImage,
       }),
     );
     await expect(prepared.submit()).resolves.toMatchObject({

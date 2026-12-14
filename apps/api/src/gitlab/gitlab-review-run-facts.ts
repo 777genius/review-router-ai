@@ -72,6 +72,7 @@ export async function resolveGitLabReviewRunFacts(
       provider: "gitlab",
       configRefUri: dispatch.configRefUri,
       configSha: dispatch.configSha,
+      runtimeImage: dispatch.runtimeImage,
       protectedBranch: dispatch.protectedBranch,
     }),
   );

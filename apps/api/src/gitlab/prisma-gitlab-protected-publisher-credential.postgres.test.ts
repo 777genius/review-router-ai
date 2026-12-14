@@ -63,9 +63,9 @@ describe.skipIf(!databaseUrl)(
       CREATE TABLE "WorkspaceMember" ("workspaceId" text, "userId" text, "role" text);
       CREATE TABLE "ScmRepositoryIdentity" ("scmRepositoryIdentityId" text primary key, "currentWorkspaceId" text, "currentRepositoryConnectionId" text, "provider" text, "normalizedSourceBaseUrl" text, "externalRepositoryId" text, "boundAt" timestamptz, "unboundAt" timestamptz);
       CREATE TABLE "RepositoryConnection" ("id" text primary key, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "fullName" text, "defaultBranch" text, "provider" text, "sourceBaseUrl" text, "selected" boolean, "archived" boolean);
-      CREATE TABLE "ReviewRequestedIntent" ("requestId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "headSha" text, "state" text, "sourceRunId" text, "sourceRunAttempt" text, "authorizationId" text, "resolutionDeadlineAt" timestamptz, "supersededByRequestId" text);
-      CREATE TABLE "GitLabProtectedReviewConfig" ("requestId" text primary key, "protectedBranch" text, "configRefUri" text);
-      CREATE TABLE "ReviewRunAuthorization" ("authorizationId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "headSha" text, "sourceRunId" text, "sourceRunAttempt" text, "state" text, "expiresAt" timestamptz);
+      CREATE TABLE "ReviewRequestedIntent" ("requestId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "headSha" text, "state" text, "sourceRunId" text, "sourceRunAttempt" text, "authorizationId" text, "resolutionDeadlineAt" timestamptz, "supersededByRequestId" text, "baseSha" text, "mergeBaseSha" text);
+      CREATE TABLE "GitLabProtectedReviewConfig" ("requestId" text primary key, "protectedBranch" text, "configRefUri" text, "runtimeImage" text);
+      CREATE TABLE "ReviewRunAuthorization" ("authorizationId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "headSha" text, "sourceRunId" text, "sourceRunAttempt" text, "state" text, "expiresAt" timestamptz, "baseSha" text, "mergeBaseSha" text);
       DO $$ BEGIN CREATE ROLE reviewrouter_web NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
       DO $$ BEGIN CREATE ROLE reviewrouter_api NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
       DO $$ BEGIN CREATE ROLE reviewrouter_worker NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
@@ -103,8 +103,8 @@ describe.skipIf(!databaseUrl)(
       INSERT INTO "WorkspaceMember" VALUES ('workspace','user','admin');
       INSERT INTO "ScmRepositoryIdentity" VALUES ('identity','workspace','repository','gitlab','https://gitlab.com','123',clock_timestamp(),NULL);
       INSERT INTO "RepositoryConnection" VALUES ('repository','workspace','identity','installation','123','group/project','main','gitlab','https://gitlab.com',true,false);
-      INSERT INTO "ReviewRequestedIntent" VALUES ('${requestId}','workspace','repository','identity',5,'${headSha}','awaiting_authorization','100','1',NULL,clock_timestamp()+interval '1 hour',NULL);
-      INSERT INTO "GitLabProtectedReviewConfig" VALUES ('${requestId}','main','gitlab.com/group/project//.gitlab-ci.yml@refs/heads/main');
+      INSERT INTO "ReviewRequestedIntent" VALUES ('${requestId}','workspace','repository','identity',5,'${headSha}','awaiting_authorization','100','1',NULL,clock_timestamp()+interval '1 hour',NULL,'${"b".repeat(40)}','${"c".repeat(40)}');
+      INSERT INTO "GitLabProtectedReviewConfig" VALUES ('${requestId}','main','gitlab.com/group/project//.gitlab-ci.yml@refs/heads/main','ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"d".repeat(64)}');
     `);
     });
     afterAll(async () => {
@@ -190,6 +190,43 @@ describe.skipIf(!databaseUrl)(
         api_insert: false,
         worker_select: false,
       });
+    });
+
+    it("requires the recorded image and the exact authorized review revision", async () => {
+      await writer.save(input);
+      await client.query(
+        `UPDATE "GitLabProjectProvisioning" SET "phase"='completed'`,
+      );
+      await client.query(
+        `UPDATE "GitLabProtectedReviewConfig" SET "runtimeImage"=NULL`,
+      );
+      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
+        "gitlab_publisher_credential_unavailable",
+      );
+      await client.query(
+        `UPDATE "GitLabProtectedReviewConfig" SET "runtimeImage"='ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"d".repeat(64)}'`,
+      );
+      await client.query(
+        `UPDATE "ReviewRequestedIntent" SET "state"='dispatched', "authorizationId"='run'`,
+      );
+      await client.query(
+        `INSERT INTO "ReviewRunAuthorization" VALUES ('run','workspace','repository','identity',5,'${headSha}','100','1','active',clock_timestamp()+interval '1 hour','${"e".repeat(40)}','${"c".repeat(40)}')`,
+      );
+      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
+        "gitlab_publisher_credential_unavailable",
+      );
+      await client.query(
+        `UPDATE "ReviewRunAuthorization" SET "baseSha"='${"b".repeat(40)}', "mergeBaseSha"='${"f".repeat(40)}'`,
+      );
+      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
+        "gitlab_publisher_credential_unavailable",
+      );
+      await client.query(
+        `UPDATE "ReviewRunAuthorization" SET "mergeBaseSha"='${"c".repeat(40)}'`,
+      );
+      await expect(reader.read({ requestId, accountId: "57" })).resolves.toBe(
+        input.token,
+      );
     });
 
     it("releases the exact publisher under the restricted API role without OAuth token access", async () => {

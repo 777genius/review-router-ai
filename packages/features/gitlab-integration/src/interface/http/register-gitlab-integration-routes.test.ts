@@ -272,6 +272,7 @@ describe("registerGitLabIntegrationRoutes", () => {
           protectedBranch: "main",
           configSha,
           configRefUri,
+          runtimeImage: `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"e".repeat(64)}`,
           expiresAt: new Date("2026-05-30T12:30:00.000Z"),
         }),
       },
@@ -330,6 +331,7 @@ describe("registerGitLabIntegrationRoutes", () => {
       protectedBranch: "main",
       configSha,
       configRefUri,
+      runtimeImage: `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"e".repeat(64)}`,
       expiresAt: new Date("2026-05-30T12:30:00.000Z"),
     };
     const findActive = vi.fn().mockResolvedValue(dispatch);

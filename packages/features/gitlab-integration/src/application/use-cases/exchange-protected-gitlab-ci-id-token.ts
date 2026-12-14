@@ -247,6 +247,9 @@ function assertAdmission(input: {
     claims.ci_config_sha !== dispatch.configSha ||
     claims.ci_config_ref_uri !== dispatch.configRefUri ||
     !dispatch.configRefUri ||
+    !/^ghcr\.io\/777genius\/review-router-gitlab-runtime@sha256:[a-f0-9]{64}$/u.test(
+      dispatch.runtimeImage,
+    ) ||
     !(dispatch.expiresAt instanceof Date) ||
     !Number.isFinite(now.getTime()) ||
     !Number.isFinite(dispatch.expiresAt.getTime()) ||

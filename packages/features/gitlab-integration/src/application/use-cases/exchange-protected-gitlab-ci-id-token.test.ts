@@ -72,6 +72,7 @@ const dispatch = {
   protectedBranch: "main",
   configSha,
   configRefUri,
+  runtimeImage: `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"e".repeat(64)}`,
   expiresAt: new Date("2026-12-14T00:30:00.000Z"),
 };
 function fixture() {

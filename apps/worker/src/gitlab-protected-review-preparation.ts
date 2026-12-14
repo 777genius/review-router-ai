@@ -93,6 +93,7 @@ export async function prepareGitLabProtectedReview(
     protectedBranch: initial.setup.protectedBranch,
     configSha: initial.setup.configSha,
     configRefUri: initial.setup.configRefUri,
+    runtimeImage: input.runtimeImage,
   });
   await assertLive();
   let submitted = false;

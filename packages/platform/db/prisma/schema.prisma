@@ -1843,6 +1843,7 @@ model GitLabProtectedReviewConfig {
   targetBranch    String?
   configSha       String
   configRefUri    String
+  runtimeImage    String?
   capturedAt      DateTime @default(now())
   submittedPipelineId String? @unique
 }
