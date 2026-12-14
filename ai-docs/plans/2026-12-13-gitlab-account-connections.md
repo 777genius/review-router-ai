@@ -1182,6 +1182,14 @@ service-account deletion returned 204, the project was marked for deletion,
 and the temporary CI branch was removed. The publication permit and authority
 checks were fixtures; this was not a model review or deployed product E2E.
 
+GitLab CI [pipeline 3198949798](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3198949798)
+received real GitLab.com HTTPS webhook deliveries for opening, draft, ready and
+source-push events through a temporary tunnel into the actual authenticated
+Fastify route. All four reached the test inbox with distinct delivery hashes;
+the API typecheck passed. The temporary hook and CI branch were removed and
+project deletion was requested. The route used a synthetic secret and in-memory
+inbox, not the deployed API, production database or complete review pipeline.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
