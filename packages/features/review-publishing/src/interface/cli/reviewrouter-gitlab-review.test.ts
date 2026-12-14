@@ -51,7 +51,7 @@ describe("reviewrouter-gitlab-review CLI", () => {
                 id: "resp_1",
                 status: "completed",
                 output: [message],
-                usage: { input_tokens: 1, output_tokens: 1 },
+                usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
               },
             },
           ])
