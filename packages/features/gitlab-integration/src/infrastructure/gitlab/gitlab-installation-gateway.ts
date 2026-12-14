@@ -318,7 +318,10 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
     readonly targetBranch: string;
     readonly files: readonly GitLabSetupMergeRequestFile[];
   }): Promise<GitLabSetupMergeRequestValidation> {
-    const baseSha = await this.getBranchHead(input.projectId, input.targetBranch);
+    const baseSha = await this.getBranchHead(
+      input.projectId,
+      input.targetBranch,
+    );
     let built;
     try {
       built = await this.buildCommitActions({
@@ -357,12 +360,15 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
     }
     // CI lint uses branch context; reject a moving branch before applying.
     if (
-      (await this.getBranchHead(input.projectId, input.targetBranch)) !== baseSha
+      (await this.getBranchHead(input.projectId, input.targetBranch)) !==
+      baseSha
     ) {
       return {
         status: "invalid",
         reason: "ci_lint_invalid",
-        lintErrors: ["The target branch changed during setup validation; retry."],
+        lintErrors: [
+          "The target branch changed during setup validation; retry.",
+        ],
       };
     }
     if (!built.changed) return { status: "unchanged" };

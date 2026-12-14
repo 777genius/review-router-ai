@@ -152,7 +152,9 @@ class InMemoryInstallation implements GitLabInstallationPort {
 
   async createSetupMergeRequest(input: {
     readonly sourceBranch: string;
-    readonly prepared: { readonly files: readonly GitLabSetupMergeRequestFile[] };
+    readonly prepared: {
+      readonly files: readonly GitLabSetupMergeRequestFile[];
+    };
   }) {
     this.setupMergeRequest = {
       sourceBranch: input.sourceBranch,
@@ -304,35 +306,38 @@ describe("provisionGitLabReviewRouterProject", () => {
     "custom/gitlab-ci.yml@platform/pipelines",
     ".gitlab/ReviewRouter.yml@reviewrouter/control:main",
     ".gitlab/reviewrouter.yml@reviewrouter/control:MAIN",
-  ])("skips an unmanaged pipeline file %s without writing anything", async (ciConfigPath) => {
-    const installation = new InMemoryInstallation();
-    installation.project = {
-      ...project,
-      ciConfigPath,
-    };
+  ])(
+    "skips an unmanaged pipeline file %s without writing anything",
+    async (ciConfigPath) => {
+      const installation = new InMemoryInstallation();
+      installation.project = {
+        ...project,
+        ciConfigPath,
+      };
 
-    const result = await provisionGitLabReviewRouterProject(
-      {
-        projectId: "123",
-        controlProjectPath: "reviewrouter/control",
-        controlProjectRef: "main",
-        reviewRouterApiBaseUrl: "https://reviewrouter.example.com",
-        idTokenAudience: "reviewrouter",
-        variableTarget: { kind: "project", id: "123" },
-        reviewToken: "review-token",
-      },
-      { installation, clock },
-    );
+      const result = await provisionGitLabReviewRouterProject(
+        {
+          projectId: "123",
+          controlProjectPath: "reviewrouter/control",
+          controlProjectRef: "main",
+          reviewRouterApiBaseUrl: "https://reviewrouter.example.com",
+          idTokenAudience: "reviewrouter",
+          variableTarget: { kind: "project", id: "123" },
+          reviewToken: "review-token",
+        },
+        { installation, clock },
+      );
 
-    expect(result).toMatchObject({
-      mode: "skipped",
-      reason: "existing_ci_config_path_not_owned",
-    });
-    expect(installation.lintCalls).toBe(0);
-    expect(installation.updatedCiConfigPath).toBeNull();
-    expect(installation.setupMergeRequest).toBeNull();
-    expect(installation.variables).toHaveLength(0);
-  });
+      expect(result).toMatchObject({
+        mode: "skipped",
+        reason: "existing_ci_config_path_not_owned",
+      });
+      expect(installation.lintCalls).toBe(0);
+      expect(installation.updatedCiConfigPath).toBeNull();
+      expect(installation.setupMergeRequest).toBeNull();
+      expect(installation.variables).toHaveLength(0);
+    },
+  );
 
   it("reports an unresolvable control project instead of installing a broken include", async () => {
     const installation = new InMemoryInstallation();

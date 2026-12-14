@@ -28,15 +28,21 @@ export class PrismaGitLabInstallationInventory {
     readonly workspaceId: string;
     readonly sourceBaseUrl: string;
     readonly namespacePath: string;
-    readonly projects: readonly Pick<GitLabGroupProject, "projectId" | "fullName">[];
+    readonly projects: readonly Pick<
+      GitLabGroupProject,
+      "projectId" | "fullName"
+    >[];
   }): Promise<void> {
-    const projectIds = new Set(input.projects.map((project) => project.projectId));
+    const projectIds = new Set(
+      input.projects.map((project) => project.projectId),
+    );
     const projectIdsByName = new Map(
       input.projects.map((project) => [project.fullName, project.projectId]),
     );
     if (
       input.projects.some(
-        (project) => projectIdsByName.get(project.fullName) !== project.projectId,
+        (project) =>
+          projectIdsByName.get(project.fullName) !== project.projectId,
       )
     ) {
       throw new Error("gitlab_repository_full_name_conflict");

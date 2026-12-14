@@ -113,16 +113,14 @@ function input() {
 describe("PrismaGitLabInstallationInventory", () => {
   it("checks foreign ownership on the exact issuer and project list", async () => {
     const f = fakePrisma();
-    const findMany = vi
-      .fn()
-      .mockResolvedValue([
-        {
-          externalRepositoryId: "101",
-          fullName: "team/repository-101",
-          workspaceId: "other",
-          gitlabInstallation: { namespacePath: "team" },
-        },
-      ]);
+    const findMany = vi.fn().mockResolvedValue([
+      {
+        externalRepositoryId: "101",
+        fullName: "team/repository-101",
+        workspaceId: "other",
+        gitlabInstallation: { namespacePath: "team" },
+      },
+    ]);
     const inventory = new PrismaGitLabInstallationInventory({
       ...f.prisma,
       repositoryConnection: { findMany },

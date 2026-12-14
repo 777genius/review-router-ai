@@ -54,7 +54,9 @@ export function mergeReviewRouterInclude(
   }
   const current = root.get("include", true);
   if (!root.has("include") && effective?.include != null) {
-    throw unparseable("the file inherits a top-level include through a YAML merge");
+    throw unparseable(
+      "the file inherits a top-level include through a YAML merge",
+    );
   }
   const isEmptyInclude =
     current === undefined ||
@@ -84,7 +86,9 @@ export function mergeReviewRouterInclude(
         );
       })
     ) {
-      throw unparseable("the existing ReviewRouter include has a conflicting ref or options");
+      throw unparseable(
+        "the existing ReviewRouter include has a conflicting ref or options",
+      );
     }
     return { content: text, changed: false };
   }
