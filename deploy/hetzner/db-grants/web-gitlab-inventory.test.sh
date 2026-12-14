@@ -231,6 +231,8 @@ database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-grant.log
   fail "GitLab automation custody role matrix is invalid"
 [ "$(scalar "SELECT has_function_privilege('reviewrouter_worker','public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)','EXECUTE') AND NOT has_function_privilege('reviewrouter_api','public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)','EXECUTE') AND NOT has_column_privilege('reviewrouter_worker','public.\"GitLabProjectPublisherCredential\"','ciphertext','SELECT')")" = t ] ||
   fail "GitLab publication custody role matrix is invalid"
+[ "$(scalar "SELECT has_function_privilege('reviewrouter_worker','public.rr_gitlab_activation_publisher_ready(jsonb)','EXECUTE') AND NOT has_function_privilege('reviewrouter_api','public.rr_gitlab_activation_publisher_ready(jsonb)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_activation_publisher_ready(jsonb)','EXECUTE') AND NOT has_column_privilege('reviewrouter_worker','public.\"GitLabProjectPublisherCredential\"','ciphertext','SELECT')")" = t ] ||
+  fail "GitLab activation publisher readiness role matrix is invalid"
 database -c 'ALTER FUNCTION public.rr_gitlab_automation_transition(jsonb,text,jsonb) SET search_path = public' > /dev/null
 if database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-tamper.log" 2>&1; then
   fail "tampered GitLab automation custody was accepted"
@@ -572,7 +574,15 @@ UPDATE public."RepositoryConnection" SET "scmRepositoryIdentityId" = 'scope-iden
 COMMIT;
 INSERT INTO public."GitLabUserAuthorization" (id, "userId", "sourceBaseUrl", "clientId", "externalUserId", login, scope, revision, status, "encryptedAccessToken", "encryptedRefreshToken", "accessTokenExpiresAt", "createdAt", "updatedAt") VALUES ('scope-auth', 'scope-user', 'https://gitlab.com', 'client', '987654', 'scope-user', 'api', 1, 'active', 'fixture', 'fixture', now()+interval '1 hour', now(), now());
 INSERT INTO public."GitLabProjectProvisioning" (id, "userId", "workspaceId", "authorizationId", "authorizationRevision", "projectId", username, phase, "accountId", "tokenId", "updatedAt") VALUES ('147f7ae7-4166-4244-9dcc-3306d1e77f76', 'scope-user', 'scope-workspace', 'scope-auth', 1, '7654321', 'reviewrouter_147f7ae7416642449dcc3306d1e77f76', 'completed', '57', '88', now());
+INSERT INTO public."GitLabProjectPublisherCredential" ("provisioningId", "accountId", "tokenId", ciphertext, "expiresAt") VALUES ('147f7ae7-4166-4244-9dcc-3306d1e77f76', '57', '88', 'fixture', now()+interval '1 hour');
 SQL
+activation_scope='{"purpose":"inventory","projectId":"7654321","workspaceId":"scope-workspace","repositoryConnectionId":"scope-repository","scmRepositoryIdentityId":"scope-identity","authorizationId":"scope-auth","userId":"scope-user","externalUserId":"987654","clientId":"client","authorizationRevision":1,"bindingVersion":1}'
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_activation_publisher_ready('$activation_scope'::jsonb)")" = t ] ||
+  fail "worker could not verify the scoped publisher is present"
+database -c 'UPDATE public."GitLabProjectPublisherCredential" SET "expiresAt" = now()' > /dev/null
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_activation_publisher_ready('$activation_scope'::jsonb)")" = f ] ||
+  fail "expired publisher was accepted for GitLab activation"
+database -c 'UPDATE public."GitLabProjectPublisherCredential" SET "expiresAt" = now()+interval '\''1 hour'\''' > /dev/null
 [ "$(database -U reviewrouter_api -qAt -c "SELECT state || '|' || workspace_id || '|' || repository_id FROM public.rr_gitlab_webhook_scope('7654321')")" = 'active|scope-workspace|scope-repository' ] ||
   fail "restricted API could not lock an active GitLab webhook scope"
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT p.\"projectId\" || '|' || u.\"revision\"::text FROM public.\"GitLabProjectProvisioning\" p JOIN public.\"GitLabUserAuthorization\" u ON u.id = p.\"authorizationId\" AND u.\"userId\" = p.\"userId\" WHERE p.\"projectId\" = '7654321' AND p.phase = 'completed' AND u.status = 'active'")" = '7654321|1' ] ||

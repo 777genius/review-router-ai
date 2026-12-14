@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { PrismaClient } from "@reviewrouter/platform-db";
 import { GitLabInstallationGateway } from "@reviewrouter/features-gitlab-integration";
 import { canonicalJson } from "@reviewrouter/features-review-run-control";
 import type { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
@@ -10,6 +11,7 @@ import type {
 /** Evidence for direct V2 initialization, captured from the protected project. */
 export class GitLabProtectedActivationInventory {
   constructor(
+    private readonly prisma: Pick<PrismaClient, "$queryRaw">,
     private readonly scopes: Pick<GitLabReviewIngressScopes, "read">,
     private readonly leases: Pick<
       GitLabAutomationCredentialLeases,
@@ -74,6 +76,17 @@ export class GitLabProtectedActivationInventory {
       runtimeImage: this.runtimeImage,
     });
     if (setup.changed) throw new Error("gitlab_activation_setup_not_merged");
+    await assertCurrent();
+    const publisherScope = JSON.stringify({
+      ...current,
+      purpose: "inventory",
+      clientId: this.clientId,
+    });
+    const publisher = await this.prisma.$queryRaw<Array<{ ready: boolean }>>`
+      SELECT public.rr_gitlab_activation_publisher_ready(${publisherScope}::jsonb) AS ready
+    `;
+    if (publisher.length !== 1 || publisher[0]?.ready !== true)
+      throw new Error("gitlab_activation_publisher_unavailable");
     await assertCurrent();
     const inventory = {
       version: "gitlab-protected-activation-inventory-v1",

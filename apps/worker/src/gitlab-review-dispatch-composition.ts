@@ -89,6 +89,7 @@ export function createGitLabReviewComponents(input: {
       clientId,
     ),
     activationInventory: new GitLabProtectedActivationInventory(
+      input.prisma,
       ingressScopes,
       leases,
       clientId,

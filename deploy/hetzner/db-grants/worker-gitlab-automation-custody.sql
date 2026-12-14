@@ -18,7 +18,8 @@ BEGIN
     'public.rr_gitlab_automation_transition(jsonb,text,jsonb)', 'public.rr_gitlab_automation_fail(text,integer,text,uuid)',
     'public.rr_gitlab_inventory_rename(jsonb,timestamp without time zone,text,text,text,text)',
     'public.rr_gitlab_project_suspend(jsonb,timestamp without time zone)',
-    'public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)'] LOOP
+    'public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)',
+    'public.rr_gitlab_activation_publisher_ready(jsonb)'] LOOP
     target := pg_catalog.to_regprocedure(signature);
     IF target IS NULL THEN CONTINUE; END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_roles o ON o.oid = p.proowner
@@ -63,7 +64,8 @@ BEGIN
     ('public.rr_gitlab_automation_fail(text,integer,text,uuid)', 'b944e3cc55f0f2ecebd1b4ac745e382e21a4317b42eec7f144d8547c8382538c'),
     ('public.rr_gitlab_inventory_rename(jsonb,timestamp without time zone,text,text,text,text)', '0e0759a128159ba15d46c08c3d0b5d02b09fd9f6e52008a4ec8bd13e14e59085'),
     ('public.rr_gitlab_project_suspend(jsonb,timestamp without time zone)', '56c6d5bd39ca7f0c512aeb88e2ab89e8cce0129038ad1cf04c756724a9100995'),
-    ('public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)', 'fcdb8b7e72d25fc09ee89f80f331a9d41761e212b65d5ee9c0c790a09f0d36d2')
+    ('public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)', 'fcdb8b7e72d25fc09ee89f80f331a9d41761e212b65d5ee9c0c790a09f0d36d2'),
+    ('public.rr_gitlab_activation_publisher_ready(jsonb)', 'ce711b29dfe82d9f580309a963b498dfd6738cb6873aeb66095adefd31d73290')
   ) AS expected(signature, digest) LOOP
     target := pg_catalog.to_regprocedure(signature);
     IF target IS NULL OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p
@@ -77,7 +79,8 @@ BEGIN
           OR (signature LIKE '%_fail(%' AND NOT p.proretset AND p.prorettype = 'boolean'::regtype)
           OR (signature LIKE '%_rename(%' AND NOT p.proretset AND p.prorettype = 'boolean'::regtype)
           OR (signature LIKE '%_suspend(%' AND NOT p.proretset AND p.prorettype = 'boolean'::regtype)
-          OR (signature LIKE '%_publication_credential(%' AND p.proretset AND p.prorettype = 'record'::regtype))
+          OR (signature LIKE '%_publication_credential(%' AND p.proretset AND p.prorettype = 'record'::regtype)
+          OR (signature LIKE '%_publisher_ready(%' AND NOT p.proretset AND p.prorettype = 'boolean'::regtype))
     ) THEN RAISE EXCEPTION 'gitlab automation custody routine integrity failed'; END IF;
   END LOOP;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='reviewrouter' AND NOT rolsuper AND NOT rolbypassrls)
@@ -104,7 +107,7 @@ $verify$;
 GRANT SELECT, UPDATE ("status","revision","login","encryptedAccessToken","encryptedRefreshToken",
   "accessTokenExpiresAt","refreshAttemptId","refreshDeadline","updatedAt")
   ON public."GitLabUserAuthorization" TO reviewrouter;
-GRANT SELECT ("projectId","workspaceId","authorizationId","userId","phase","accountId"), UPDATE ("phase","updatedAt")
+GRANT SELECT ("id","projectId","workspaceId","authorizationId","userId","phase","accountId","tokenId"), UPDATE ("phase","updatedAt")
   ON public."GitLabProjectProvisioning" TO reviewrouter;
 GRANT SELECT ON public."GitLabProjectPublisherCredential" TO reviewrouter;
 GRANT UPDATE ("namespacePath", "updatedAt") ON public."GitLabInstallation" TO reviewrouter;
@@ -124,7 +127,8 @@ BEGIN
     'public.rr_gitlab_automation_transition(jsonb,text,jsonb)', 'public.rr_gitlab_automation_fail(text,integer,text,uuid)',
     'public.rr_gitlab_inventory_rename(jsonb,timestamp without time zone,text,text,text,text)',
     'public.rr_gitlab_project_suspend(jsonb,timestamp without time zone)',
-    'public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)'] LOOP
+    'public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)',
+    'public.rr_gitlab_activation_publisher_ready(jsonb)'] LOOP
     EXECUTE pg_catalog.format('ALTER FUNCTION %s OWNER TO reviewrouter', signature::regprocedure);
     EXECUTE pg_catalog.format('GRANT EXECUTE ON FUNCTION %s TO reviewrouter_worker', signature::regprocedure);
   END LOOP;
@@ -137,7 +141,8 @@ BEGIN
     'public.rr_gitlab_automation_transition(jsonb,text,jsonb)', 'public.rr_gitlab_automation_fail(text,integer,text,uuid)',
     'public.rr_gitlab_inventory_rename(jsonb,timestamp without time zone,text,text,text,text)',
     'public.rr_gitlab_project_suspend(jsonb,timestamp without time zone)',
-    'public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)'] LOOP
+    'public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)',
+    'public.rr_gitlab_activation_publisher_ready(jsonb)'] LOOP
     IF NOT pg_catalog.has_function_privilege('reviewrouter_worker',signature,'EXECUTE')
       OR pg_catalog.has_function_privilege('public',signature,'EXECUTE')
       OR EXISTS (SELECT 1 FROM pg_catalog.unnest(ARRAY['reviewrouter_api','reviewrouter_web',

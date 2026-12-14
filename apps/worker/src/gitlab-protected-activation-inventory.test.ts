@@ -40,13 +40,15 @@ function fixture() {
     accessToken: "server-only",
     assertCurrent,
   });
+  const queryRaw = vi.fn().mockResolvedValue([{ ready: true }]);
   const inventory = new GitLabProtectedActivationInventory(
+    { $queryRaw: queryRaw },
     { read },
     { acquireProject },
     "client",
     image,
   );
-  return { inventory, read, acquireProject, assertCurrent };
+  return { inventory, read, acquireProject, assertCurrent, queryRaw };
 }
 
 describe("GitLab protected activation inventory", () => {
@@ -104,5 +106,16 @@ describe("GitLab protected activation inventory", () => {
         scmRepositoryIdentityId: "identity",
       }),
     ).rejects.toThrow("gitlab_activation_scope_changed");
+  });
+
+  it("requires a current server-held project publisher", async () => {
+    const { inventory, queryRaw } = fixture();
+    queryRaw.mockResolvedValue([{ ready: false }]);
+    await expect(
+      inventory.inspect({
+        projectId: "123",
+        scmRepositoryIdentityId: "identity",
+      }),
+    ).rejects.toThrow("gitlab_activation_publisher_unavailable");
   });
 });
