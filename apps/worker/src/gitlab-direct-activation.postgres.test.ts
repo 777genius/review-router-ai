@@ -20,6 +20,7 @@ import {
 } from "@reviewrouter/features-review-run-control/composition";
 import { GitLabDirectActivation } from "./gitlab-direct-activation";
 import { GitLabDirectActivationFacts } from "./gitlab-direct-activation-facts";
+import { GitLabDirectActivationSweep } from "./gitlab-direct-activation-sweep";
 
 const databaseUrl = process.env.GITLAB_ACTIVATION_TEST_DATABASE_URL;
 if (databaseUrl) {
@@ -146,11 +147,24 @@ describe.skipIf(!databaseUrl)("GitLab activation on PostgreSQL", () => {
       clock,
       digest,
     });
-    const outcome = await activation.activate({
-      projectId: "7654321",
-      scmRepositoryIdentityId: "scope-identity",
-    });
-    if (outcome !== "created") {
+    let failure: unknown;
+    const sweep = new GitLabDirectActivationSweep(
+      prisma,
+      {
+        async activate(input) {
+          try {
+            return await activation.activate(input);
+          } catch (error) {
+            failure = error;
+            throw error;
+          }
+        },
+      },
+      clock.now,
+    );
+    const outcome = await sweep.run(10);
+    if (failure) throw failure;
+    if (outcome.created !== 1 || outcome.failed !== 0) {
       const target = {
         workspaceId: "scope-workspace",
         repositoryConnectionId: "scope-repository",
