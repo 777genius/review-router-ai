@@ -1,0 +1,20 @@
+/**
+ * A durable, admitted dispatch bound to the pipeline returned by GitLab.
+ * Implementations must return null for revoked, superseded or uncertain
+ * dispatches; a request ID supplied by CI is never authority by itself.
+ */
+export interface GitLabProtectedReviewDispatchPort {
+  findActive(input: { readonly requestId: string }): Promise<{
+    readonly requestId: string;
+    readonly workspaceId: string;
+    readonly repositoryId: string;
+    readonly projectId: string;
+    readonly pipelineId: string;
+    readonly mergeRequestIid: string;
+    readonly headSha: string;
+    readonly protectedBranch: string;
+    readonly configSha: string;
+    readonly configRefUri: string;
+    readonly expiresAt: Date;
+  } | null>;
+}

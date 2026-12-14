@@ -1,0 +1,179 @@
+import type { Clock } from "@reviewrouter/shared";
+import {
+  buildGitLabActionSessionClaims,
+  gitLabActionSessionTtlSeconds,
+  validateGitLabMergeRequestCurrent,
+  type GitLabCiIdTokenClaims,
+  type GitLabRepositoryContext,
+} from "../../domain/gitlab-ci-identity";
+import { normalizeGitLabSourceBaseUrl } from "../../domain/gitlab-source-url";
+import type { GitLabActionSessionTokenServicePort } from "../ports/gitlab-action-session-token-service-port";
+import type { GitLabCiIdTokenVerifierPort } from "../ports/gitlab-ci-id-token-verifier-port";
+import type { GitLabProtectedReviewDispatchPort } from "../ports/gitlab-protected-review-dispatch-port";
+import type {
+  GitLabMergeRequestPort,
+  GitLabRepositoryPort,
+} from "../ports/gitlab-repository-port";
+
+type Dispatch = NonNullable<
+  Awaited<ReturnType<GitLabProtectedReviewDispatchPort["findActive"]>>
+>;
+
+/**
+ * Admission for a previously dispatched protected-branch pipeline. This is
+ * intentionally separate from MR-pipeline admission: the latter's signed SHA
+ * is the MR head; here it is the trusted CI configuration revision.
+ * A production caller must supply a durable, revocation-aware dispatch store.
+ */
+export async function exchangeProtectedGitLabCiIdToken(
+  input: {
+    readonly idToken: string;
+    readonly jobToken: string;
+    readonly audience: string;
+    readonly requestId: string;
+    readonly mergeRequestIid: string;
+    readonly headSha: string;
+  },
+  dependencies: {
+    readonly verifier: GitLabCiIdTokenVerifierPort;
+    readonly repositories: GitLabRepositoryPort;
+    readonly mergeRequests: GitLabMergeRequestPort;
+    readonly dispatches: GitLabProtectedReviewDispatchPort;
+    readonly sessions: GitLabActionSessionTokenServicePort;
+    readonly clock: Clock;
+  },
+) {
+  if (
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u.test(
+      input.requestId,
+    ) ||
+    !/^[1-9][0-9]*$/u.test(input.mergeRequestIid) ||
+    !/^[a-f0-9]{40}$/u.test(input.headSha) ||
+    !input.jobToken.trim() ||
+    input.jobToken.length > 4096
+  )
+    throw new Error("gitlab_protected_review_input_invalid");
+
+  const claims = await dependencies.verifier.verify({
+    token: input.idToken,
+    audience: input.audience,
+  });
+  const identity = {
+    gitlabProjectId: claims.job_project_id ?? claims.project_id,
+    sourceBaseUrl: normalizeGitLabSourceBaseUrl(claims.iss),
+  };
+  const [repository, dispatch] = await Promise.all([
+    dependencies.repositories.findRepositoryByGitLabProjectIdentity(identity),
+    dependencies.dispatches.findActive({ requestId: input.requestId }),
+  ]);
+  assertAdmission({
+    input,
+    claims,
+    repository,
+    dispatch,
+    now: dependencies.clock.now(),
+  });
+  const selected = repository!;
+  const mergeRequest = await dependencies.mergeRequests.getMergeRequest({
+    projectId: selected.gitlabProjectId,
+    mergeRequestIid: input.mergeRequestIid,
+    jobToken: input.jobToken,
+    jobId: claims.job_id,
+  });
+  validateGitLabMergeRequestCurrent({
+    mergeRequest,
+    repository: selected,
+    mergeRequestIid: input.mergeRequestIid,
+    headSha: input.headSha,
+  });
+  const [current, currentDispatch] = await Promise.all([
+    dependencies.repositories.findRepositoryByGitLabProjectIdentity(identity),
+    dependencies.dispatches.findActive({ requestId: input.requestId }),
+  ]);
+  assertAdmission({
+    input,
+    claims,
+    repository: current,
+    dispatch: currentDispatch,
+    now: dependencies.clock.now(),
+  });
+  if (
+    current!.workspaceId !== selected.workspaceId ||
+    current!.repositoryId !== selected.repositoryId ||
+    current!.fullName !== selected.fullName ||
+    current!.owner !== selected.owner ||
+    current!.publisherAccountId !== selected.publisherAccountId ||
+    JSON.stringify(dispatch) !== JSON.stringify(currentDispatch)
+  )
+    throw new Error("gitlab_protected_review_changed");
+  validateGitLabMergeRequestCurrent({
+    mergeRequest,
+    repository: current!,
+    mergeRequestIid: input.mergeRequestIid,
+    headSha: input.headSha,
+  });
+  const session = await dependencies.sessions.sign({
+    claims: buildGitLabActionSessionClaims({
+      repository: current!,
+      claims,
+      mergeRequestIid: input.mergeRequestIid,
+      headSha: input.headSha,
+    }),
+    expiresInSeconds: gitLabActionSessionTtlSeconds,
+    issuedAt: dependencies.clock.now(),
+  });
+  return {
+    protocolVersion: 1 as const,
+    sessionToken: session.token,
+    expiresAt: session.expiresAt.toISOString(),
+    repository: current!.fullName,
+    publisherAccountId: current!.publisherAccountId!,
+  };
+}
+
+function assertAdmission(input: {
+  readonly input: {
+    readonly requestId: string;
+    readonly mergeRequestIid: string;
+    readonly headSha: string;
+  };
+  readonly claims: GitLabCiIdTokenClaims;
+  readonly repository: GitLabRepositoryContext | null;
+  readonly dispatch: Dispatch | null;
+  readonly now: Date;
+}): void {
+  const { claims, repository, dispatch, now } = input;
+  if (
+    !repository ||
+    !dispatch ||
+    !repository.requiresJobToken ||
+    !repository.publisherAccountId ||
+    repository.selected !== true ||
+    repository.installationStatus !== "active" ||
+    claims.pipeline_source !== "api" ||
+    claims.ref_type !== "branch" ||
+    (claims.ref_protected !== true && claims.ref_protected !== "true") ||
+    (claims.job_project_id ?? claims.project_id) !==
+      repository.gitlabProjectId ||
+    (claims.job_project_path ?? claims.project_path).toLowerCase() !==
+      repository.fullName.toLowerCase() ||
+    dispatch.requestId !== input.input.requestId ||
+    dispatch.workspaceId !== repository.workspaceId ||
+    dispatch.repositoryId !== repository.repositoryId ||
+    dispatch.projectId !== repository.gitlabProjectId ||
+    dispatch.pipelineId !== claims.pipeline_id ||
+    dispatch.mergeRequestIid !== input.input.mergeRequestIid ||
+    dispatch.headSha !== input.input.headSha ||
+    dispatch.protectedBranch !== claims.ref ||
+    !/^[a-f0-9]{40}$/u.test(dispatch.configSha) ||
+    claims.sha !== dispatch.configSha ||
+    claims.ci_config_sha !== dispatch.configSha ||
+    claims.ci_config_ref_uri !== dispatch.configRefUri ||
+    !dispatch.configRefUri ||
+    !(dispatch.expiresAt instanceof Date) ||
+    !Number.isFinite(now.getTime()) ||
+    !Number.isFinite(dispatch.expiresAt.getTime()) ||
+    dispatch.expiresAt <= now
+  )
+    throw new Error("gitlab_protected_review_not_authorized");
+}

@@ -715,6 +715,21 @@ passed 12 tests and typecheck, including an actual protected-branch pipeline
 started with a disposable project service account. Its temporary credentials
 were revoked and removed and project deletion was accepted.
 
+In the disposable test project, an API-triggered protected-branch job
+([18935612090](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18935612090))
+confirmed that the signed identity carries `pipeline_source=api`,
+`ref_protected=true`, the protected branch and the same commit SHA in both
+`sha` and `ci_config_sha` for a local root configuration. The scoped synthetic
+protected variable was available; the variable, branch protection and test
+branch were removed after the job. This does not establish trust in an
+arbitrary protected configuration or any included job.
+
+The protected-session admission use case checks these signed facts against a
+durable dispatch identity, revalidates the live job and current MR head, and
+rechecks the repository and dispatch before issuing a session. It is not wired
+to a production dispatch store or HTTP route and cannot by itself attest the
+producer or authorize a Gateway model. Those pieces remain release blockers.
+
 An oversized GitLab diff must fail before model invocation rather than be
 silently truncated. Full review of larger changes still needs a bounded,
 complete chunking strategy; a refused review is not a completed review.
