@@ -8,6 +8,9 @@ import { z } from "zod";
 import type { GitLabAccountProjectsPort } from "../../application/ports/gitlab-account-projects-port";
 import { mapGitLabAccountProjects } from "./gitlab-account-projects";
 import { mergeReviewRouterInclude } from "./gitlab-ci-include-merge";
+import { mergeGitLabProtectedReviewCi } from "./gitlab-protected-ci-merge";
+import { attestGitLabProtectedReviewJob } from "./gitlab-protected-ci-attestation";
+import { GitLabProtectedBranchPolicyGateway } from "./gitlab-protected-branch-policy-gateway";
 import { gitLabProtectedReviewEnvironment } from "../../domain/gitlab-protected-review-config";
 import type {
   GitLabInstallationPort,
@@ -91,6 +94,7 @@ type GitLabCiLintApiResponse = {
   readonly status?: string | undefined;
   readonly valid?: boolean | undefined;
   readonly errors?: readonly string[] | undefined;
+  readonly merged_yaml?: string | undefined;
 };
 
 type GitLabRepositoryFileApiResponse = {
@@ -186,6 +190,78 @@ export class GitLabInstallationGateway
       page: input.page,
       perPage: input.perPage,
     });
+  }
+
+  /** Build and attest the protected root CI change without mutating GitLab. */
+  async prepareProtectedReviewSetup(input: {
+    readonly projectId: string;
+    readonly fullName: string;
+    readonly runtimeImage: string;
+  }): Promise<{
+    readonly protectedBranch: string;
+    readonly configSha: string;
+    readonly configRefUri: string;
+    readonly changed: boolean;
+    readonly prepared: GitLabPreparedSetup;
+  }> {
+    this.assertProductOAuthProject(input.projectId);
+    const policy = new GitLabProtectedBranchPolicyGateway(
+      this.token,
+      this.fetchImpl,
+    );
+    await this.assertCurrent?.();
+    const before = await policy.inspect(input);
+    await this.assertCurrent?.();
+    const existing = await this.getRepositoryFile({
+      projectId: input.projectId,
+      path: ".gitlab-ci.yml",
+      ref: before.configSha,
+    });
+    const merged = mergeGitLabProtectedReviewCi({
+      existingContent: existing?.content ?? "",
+      runtimeImage: input.runtimeImage,
+    });
+    const lint = await this.requestJson<GitLabCiLintApiResponse>({
+      method: "POST",
+      path: `/projects/${input.projectId}/ci/lint?include_merged_yaml=true`,
+      body: {
+        content: merged.content,
+        include_merged_yaml: true,
+        ref: before.configSha,
+      },
+    });
+    if (lint.valid !== true || typeof lint.merged_yaml !== "string")
+      throw new Error("gitlab_protected_ci_lint_invalid");
+    attestGitLabProtectedReviewJob({
+      rootContent: merged.content,
+      mergedYaml: lint.merged_yaml,
+      runtimeImage: input.runtimeImage,
+    });
+    await this.assertCurrent?.();
+    const after = await policy.inspect(input);
+    await this.assertCurrent?.();
+    if (
+      before.protectedBranch !== after.protectedBranch ||
+      before.configSha !== after.configSha ||
+      before.configRefUri !== after.configRefUri
+    )
+      throw new Error("gitlab_protected_ci_changed");
+    return {
+      protectedBranch: before.protectedBranch,
+      configSha: before.configSha,
+      configRefUri: before.configRefUri,
+      changed: merged.changed,
+      prepared: {
+        baseSha: before.configSha,
+        files: [
+          {
+            path: ".gitlab-ci.yml",
+            action: existing ? "update" : "create",
+            content: merged.content,
+          },
+        ],
+      },
+    };
   }
 
   /** Resolve an explicitly selected ID again with current provider authority. */
@@ -1212,7 +1288,7 @@ export class GitLabInstallationGateway
       body: {
         branch: input.sourceBranch,
         start_sha: input.prepared.baseSha,
-        commit_message: "Install ReviewRouter GitLab CI include",
+        commit_message: "Configure ReviewRouter GitLab CI",
         actions,
       },
     });
