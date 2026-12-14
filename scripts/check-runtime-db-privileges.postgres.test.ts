@@ -424,7 +424,12 @@ describe.skipIf(!enabled)(
       }
     }, 65_000);
 
-    it.each(["reviewrouter_api", "reviewrouter_worker", "reviewrouter_web", "reviewrouter"])(
+    it.each([
+      "reviewrouter_api",
+      "reviewrouter_worker",
+      "reviewrouter_web",
+      "reviewrouter",
+    ])(
       "qualifies %s using its real login, including standalone ownership",
       async (role) => {
         const report = await run(role, role);
