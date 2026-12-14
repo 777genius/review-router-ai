@@ -521,6 +521,10 @@ restricted_grant activation-modern || fail "schema owner failed to activate web 
   fail "modern activation failed to establish a web-only grant"
 echo "ok - restricted activation verifies transferred ownership and grants on the modern topology"
 "${PSQL[@]}" -X -q -d postgres -c 'DROP DATABASE rr_activation_probe' > /dev/null
+# The release cycle above reapplied the canonical ACL; release.sh requalifies
+# the GitLab scope routine after that step as well.
+database < "$GITLAB_WEBHOOK_SCOPE_SQL" > "$WORK/gitlab-webhook-release-recovery.log" 2>&1 ||
+  fail "GitLab webhook scope grant did not recover after the canonical release cycle"
 # Exercise the real function owner and API LOGIN against an active tenant, not
 # only an absent project or a superuser-owned test function.
 database > "$WORK/gitlab-webhook-active-seed.log" 2>&1 <<'SQL' || fail "GitLab webhook active seed failed: $(tail -8 "$WORK/gitlab-webhook-active-seed.log")"
