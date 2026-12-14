@@ -1,5 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -18,10 +26,18 @@ describe.skipIf(!enabled)("protected GitLab managed process", () => {
     const engine = "/usr/local/lib/reviewrouter-gitlab-engine.cjs";
     if (await stat(engine).catch(() => null))
       throw new Error("gitlab_managed_review_test_engine_already_exists");
-    const root = await mkdtemp(join(tmpdir(), "TEST-gitlab-managed-"));
-    const builds = join(root, "builds");
-    const project = join(builds, "project");
-    const fileVariables = join(builds, "project.tmp");
+    const liveBuilds =
+      process.env.GITLAB_MANAGED_REVIEW_PROCESS_LIVE_BUILDS === "1"
+        ? process.env.CI_BUILDS_DIR
+        : undefined;
+    if (process.env.GITLAB_MANAGED_REVIEW_PROCESS_LIVE_BUILDS && !liveBuilds)
+      throw new Error("gitlab_managed_review_test_builds_missing");
+    const root = await mkdtemp(
+      join(liveBuilds ?? tmpdir(), "TEST-gitlab-managed-"),
+    );
+    const builds = liveBuilds ?? join(root, "builds");
+    const project = join(liveBuilds ? root : builds, "project");
+    const fileVariables = join(liveBuilds ? root : builds, "project.tmp");
     const git = (...args: string[]) =>
       execFileSync("/usr/bin/git", args, {
         cwd: project,
@@ -50,11 +66,16 @@ describe.skipIf(!enabled)("protected GitLab managed process", () => {
       await chmod(root, 0o755);
       await mkdir(project, { recursive: true, mode: 0o777 });
       await mkdir(fileVariables, { mode: 0o777 });
-      await chmod(builds, 0o777);
+      if (!liveBuilds) await chmod(builds, 0o777);
       await chmod(project, 0o777);
       await chmod(fileVariables, 0o777);
-      await writeFile(join(project, "runner-secret"), "synthetic", { mode: 0o666 });
-      await writeFile(join(fileVariables, "secret"), "synthetic", { mode: 0o666 });
+      const buildsMode = (await stat(builds)).mode & 0o7777;
+      await writeFile(join(project, "runner-secret"), "synthetic", {
+        mode: 0o666,
+      });
+      await writeFile(join(fileVariables, "secret"), "synthetic", {
+        mode: 0o666,
+      });
       git("init", "--quiet", "-b", "main");
       await writeFile(join(project, "file.txt"), "base");
       git("add", "file.txt");
@@ -134,7 +155,7 @@ describe.skipIf(!enabled)("protected GitLab managed process", () => {
       expect(result).toEqual({ outcome: "completed" });
       expect(renewalCalls).toBe(1);
       expect(await readFile(join(project, "file.txt"), "utf8")).toBe("head");
-      expect((await stat(builds)).mode & 0o777).toBe(0o777);
+      expect((await stat(builds)).mode & 0o7777).toBe(buildsMode);
     } finally {
       await rm(engine, { force: true });
       await rm(root, { recursive: true, force: true });
