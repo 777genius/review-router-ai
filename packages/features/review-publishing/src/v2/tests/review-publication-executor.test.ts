@@ -349,6 +349,43 @@ describe("protocol v2 publication executor", () => {
     },
   );
 
+  it.each([
+    ReviewPublicationKind.Summary,
+    ReviewPublicationKind.SubmittedReview,
+  ])(
+    "does not duplicate an ambiguous GitLab %s discussion when it is not visible yet",
+    async (publicationKind) => {
+      const fixture = await createFixture({
+        operations: [
+          {
+            ...operationPlan(),
+            publicationKind,
+            effectStrategy:
+              publicationKind === ReviewPublicationKind.Summary
+                ? ReviewPublicationEffectStrategy.MutableSingleton
+                : ReviewPublicationEffectStrategy.AppendOnlyCanonicalReceipt,
+          },
+        ],
+      });
+      const command = {
+        ...executionCommand(),
+        provider: ReviewV2ScmProvider.GitLab,
+      };
+      fixture.gateway.applyError = new ReviewV2ScmMutationError(
+        "scm_timeout",
+        ReviewV2ScmMutationFailureOutcome.EffectMayExist,
+        true,
+      );
+      await fixture.executor.execute(command);
+      fixture.gateway.applyError = null;
+      await expect(fixture.executor.execute(command)).resolves.toMatchObject({
+        status: ReviewV2PublicationExecutionStatus.Retryable,
+        safeReason: "gitlab_discussion_write_outcome_unknown",
+      });
+      expect(fixture.gateway.applyCalls).toBe(1);
+    },
+  );
+
   it("surfaces a PR body readback conflict for manual reconciliation", async () => {
     const fixture = await createFixture({
       operations: [

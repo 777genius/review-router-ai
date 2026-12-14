@@ -21,6 +21,7 @@ import {
 import {
   ReviewV2PublicationEffectGateDecision,
   ReviewV2ScmCredentialPurpose,
+  ReviewV2ScmProvider,
   type ReviewV2PublicationExecutionCommand,
   type ReviewV2PublicationExecutionResult,
   type ReviewV2PublicationExecutorDependencies,
@@ -436,20 +437,31 @@ export class ExecuteReviewV2PublicationOperation {
         potentialEffect &&
         (begun.operation.publicationKind ===
           ReviewPublicationKind.PrDescription ||
-          begun.operation.publicationKind === ReviewPublicationKind.ThreadReply)
+          begun.operation.publicationKind ===
+            ReviewPublicationKind.ThreadReply ||
+          (command.provider === ReviewV2ScmProvider.GitLab &&
+            (begun.operation.publicationKind ===
+              ReviewPublicationKind.Summary ||
+              begun.operation.publicationKind ===
+                ReviewPublicationKind.SubmittedReview)))
       ) {
+        const gitlabUnknown =
+          command.provider === ReviewV2ScmProvider.GitLab &&
+          begun.operation.publicationKind !== ReviewPublicationKind.ThreadReply;
         return this.settlement.terminalizeKnownAmbiguity({
           command,
           operation: begun.operation,
           claim,
-          finalReason:
-            begun.operation.publicationKind ===
-            ReviewPublicationKind.ThreadReply
+          finalReason: gitlabUnknown
+            ? "gitlab_discussion_prior_write_unreconciled"
+            : begun.operation.publicationKind ===
+                ReviewPublicationKind.ThreadReply
               ? "verified_reply_prior_write_unreconciled"
               : "pr_description_prior_write_unreconciled",
-          lastErrorCode:
-            begun.operation.publicationKind ===
-            ReviewPublicationKind.ThreadReply
+          lastErrorCode: gitlabUnknown
+            ? "gitlab_discussion_write_outcome_unknown"
+            : begun.operation.publicationKind ===
+                ReviewPublicationKind.ThreadReply
               ? "verified_reply_write_outcome_unknown"
               : "pr_description_write_outcome_unknown",
         });
