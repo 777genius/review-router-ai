@@ -6,6 +6,7 @@ import {
   ReviewV2PublicationPayloadKind,
   type ReviewPublicationOperation,
   type ReviewPublicationPermitIdentity,
+  type ReviewV2PublicationPayload,
 } from "../index";
 
 // Opt-in only: disposable project, bot and MR supplied by a remote test runner.
@@ -38,6 +39,7 @@ describe.skipIf(!ready)("GitLab V2 live publication", () => {
       body,
       comments: [{ path: "rr-diff-test.txt", line: 2, startLine: 1, body }],
     };
+    let currentPayload: ReviewV2PublicationPayload = payload;
     const permit = {
       reviewedHeadSha: head!,
       pullRequestNumber: Number(mrIid),
@@ -54,7 +56,7 @@ describe.skipIf(!ready)("GitLab V2 live publication", () => {
       permit,
       payloads: {
         async resolve() {
-          return payload;
+          return currentPayload;
         },
       },
       assertCurrent: async () => {},
@@ -72,6 +74,70 @@ describe.skipIf(!ready)("GitLab V2 live publication", () => {
       expect(objects).toHaveLength(1);
       expect(objects[0]?.externalObjectId).toBe(published.externalObjectId);
       expect(objects[0]?.bodyHash).toBe(payload.bodyHash);
+      const [, threadId, noteId] = published.externalObjectId.split(":");
+      if (!threadId || !noteId) throw new Error("live_discussion_id_invalid");
+      const targetId = `rrt_${hash(`${threadId}\n${noteId}\n${marker.slice("reviewrouter:finding:v2:".length)}`).slice(0, 16)}`;
+      const replyMarker = "<!-- reviewrouter:live-verified -->";
+      const replyBody = `Temporary verified reply\n\n${replyMarker}`;
+      currentPayload = {
+        kind: ReviewV2PublicationPayloadKind.ThreadReply,
+        marker: replyMarker,
+        markerHash: hash(replyMarker),
+        bodyHash: hash(replyBody),
+        bodyByteCount: Buffer.byteLength(replyBody),
+        body: replyBody,
+        threadId,
+        targetId,
+      };
+      const replyOperation = {
+        ...operation,
+        markerHash: currentPayload.markerHash,
+        bodyHash: currentPayload.bodyHash,
+      };
+      const reply = await client.applyOperation({
+        operation: replyOperation,
+        capability: {} as never,
+      });
+      expect(
+        (
+          await client.findAllByMarker({
+            operation: replyOperation,
+            cursor: null,
+          })
+        ).objects[0]?.externalObjectId,
+      ).toBe(reply.externalObjectId);
+      const stateMarker = `reviewrouter-lifecycle:${targetId}:resolved`;
+      const stateBody = canonicalReviewPublicationJson({
+        resolve: true,
+        threadId,
+      });
+      currentPayload = {
+        kind: ReviewV2PublicationPayloadKind.ThreadLifecycle,
+        marker: stateMarker,
+        markerHash: hash(stateMarker),
+        bodyHash: hash(stateBody),
+        bodyByteCount: Buffer.byteLength(stateBody),
+        threadId,
+        resolve: true,
+      };
+      const stateOperation = {
+        ...operation,
+        markerHash: currentPayload.markerHash,
+        bodyHash: currentPayload.bodyHash,
+      };
+      const resolved = await client.applyOperation({
+        operation: stateOperation,
+        capability: {} as never,
+      });
+      expect(resolved.bodyHash).toBe(currentPayload.bodyHash);
+      expect(
+        (
+          await client.findAllByMarker({
+            operation: stateOperation,
+            cursor: null,
+          })
+        ).objects,
+      ).toHaveLength(1);
     } finally {
       const root = `https://gitlab.com/api/v4/projects/${projectId}/merge_requests/${mrIid}/discussions`;
       const response = await fetch(`${root}?per_page=100`, {
@@ -80,14 +146,23 @@ describe.skipIf(!ready)("GitLab V2 live publication", () => {
       if (!response.ok) throw new Error("live_cleanup_inventory_failed");
       const threads = (await response.json()) as Array<{
         id: string;
-        notes: Array<{ id: number; body: string; author: { id: number } }>;
+        notes: Array<{
+          id: number;
+          body: string;
+          author: { id: number };
+          system?: boolean;
+        }>;
       }>;
       for (const thread of threads)
-        for (const note of thread.notes)
-          if (
-            String(note.author?.id) === botUserId &&
-            note.body.includes(marker)
-          ) {
+        if (
+          thread.notes.some(
+            (note) =>
+              String(note.author?.id) === botUserId &&
+              note.body.includes(marker),
+          )
+        )
+          for (const note of [...thread.notes].reverse()) {
+            if (note.system || String(note.author?.id) !== botUserId) continue;
             const removed = await fetch(
               `${root}/${thread.id}/notes/${note.id}`,
               { method: "DELETE", headers: { "PRIVATE-TOKEN": token! } },
