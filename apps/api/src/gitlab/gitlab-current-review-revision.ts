@@ -37,6 +37,24 @@ export class GitLabCurrentReviewRevision {
     return (await this.readBound(scope)) !== null;
   }
 
+  /** API-process-only credential for the publication lifecycle reader. */
+  async readLifecycleTarget(scope: ReviewExecutionScope) {
+    try {
+      const before = await this.readBound(scope);
+      if (!before) return null;
+      const token = await this.credentials.read(before.candidate);
+      const after = await this.readBound(scope);
+      if (!after || canonicalJson(before) !== canonicalJson(after)) return null;
+      return {
+        projectId: before.dispatch.projectId,
+        botUserId: before.candidate.accountId,
+        token,
+      };
+    } catch {
+      return null;
+    }
+  }
+
   /** Metadata is returned only while the exact protected dispatch remains live. */
   async readReviewMetadata(scope: ReviewExecutionScope) {
     try {

@@ -342,6 +342,11 @@ describe.skipIf(!databaseUrl)(
           fetchImpl,
         );
         await expect(current.hasCurrentLocalScope(scope)).resolves.toBe(true);
+        await expect(current.readLifecycleTarget(scope)).resolves.toEqual({
+          projectId: "123",
+          botUserId: "57",
+          token: input.token,
+        });
         await expect(current.resolve(scope)).resolves.toEqual({
           status: "found",
           revision: {
@@ -381,6 +386,7 @@ describe.skipIf(!databaseUrl)(
         `UPDATE "ReviewRunAuthorization" SET "state"='revoked'`,
       );
       await expect(current.hasCurrentLocalScope(scope)).resolves.toBe(false);
+      await expect(current.readLifecycleTarget(scope)).resolves.toBeNull();
       await expect(current.resolve(scope)).resolves.toEqual({
         status: "unavailable",
       });

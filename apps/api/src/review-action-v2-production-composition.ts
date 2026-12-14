@@ -25,6 +25,7 @@ import { attestCompiledReviewActionV2ProducerContract } from "./review-action-v2
 import {
   validateReviewPublicationLifecycleVerification,
   lifecycleVerificationReviewProjectionPolicyVersion,
+  LiveReviewPublicationLifecycleStatus,
 } from "@reviewrouter/features-review-publishing/v2";
 import {
   createReviewRunCompanionDispatchAdmission,
@@ -201,6 +202,7 @@ import {
 } from "@reviewrouter/features-review-progress/composition";
 import {
   GitHubReviewPublicationLifecycleAdapter,
+  GitLabReviewPublicationLifecycleAdapter,
   HmacReviewCommandLedgerVerifier,
   OctokitGitHubInstallationGraphqlClientFactory,
   resolveReviewCommandLedgerHmacSecret,
@@ -1036,6 +1038,55 @@ export function composeReviewActionV2ProductionRoutes(input: {
       >,
     ) => assertReviewModelDispatchEvidence({ ...facts, prisma }),
   } as const;
+  const githubLiveLifecycle = new GitHubReviewPublicationLifecycleAdapter(
+    {
+      async resolve(scope) {
+        const repository = await prisma.repositoryConnection.findFirst({
+          where: {
+            id: scope.repositoryConnectionId,
+            workspaceId: scope.workspaceId,
+            scmRepositoryIdentityId: scope.scmRepositoryIdentityId,
+            provider: "github",
+            selected: true,
+            archived: false,
+          },
+          include: { installation: true },
+        });
+        if (
+          !repository?.installation ||
+          repository.installation.status !== "active"
+        ) {
+          return null;
+        }
+        return {
+          githubInstallationId:
+            repository.installation.githubInstallationId.toString(),
+          githubRepositoryId: requiredGithubRepositoryId(repository),
+          repositoryFullName: repository.fullName,
+          owner: repository.owner,
+          repo: repository.name,
+        };
+      },
+    },
+    new OctokitGitHubInstallationGraphqlClientFactory({
+      appId: githubAppId,
+      privateKey: githubAppPrivateKey,
+    }),
+    commandLedgers,
+    trustedReviewCommandLedgerAuthorsFromEnv(input.env),
+  );
+  const gitlabLiveLifecycle = gitlabCurrentRevision
+    ? new GitLabReviewPublicationLifecycleAdapter({
+        resolveTarget: (scope) =>
+          gitlabCurrentRevision.readLifecycleTarget(scope),
+        async resolveCurrentHead(scope) {
+          const result = await gitlabCurrentRevision.resolve(scope);
+          return result.status === CurrentReviewRevisionStatus.Found
+            ? result.revision.headSha
+            : null;
+        },
+      })
+    : undefined;
   const snapshotPublication = composeReviewActionV2SnapshotPublicationRoutes({
     runtime: schemaBoundRuntime,
     prisma: input.prisma,
@@ -1048,43 +1099,23 @@ export function composeReviewActionV2ProductionRoutes(input: {
     executions: executionStore,
     capabilities,
     digest,
-    liveLifecycle: new GitHubReviewPublicationLifecycleAdapter(
-      {
-        async resolve(scope) {
-          const repository = await prisma.repositoryConnection.findFirst({
-            where: {
-              id: scope.repositoryConnectionId,
-              workspaceId: scope.workspaceId,
-              scmRepositoryIdentityId: scope.scmRepositoryIdentityId,
-              provider: "github",
-              selected: true,
-              archived: false,
-            },
-            include: { installation: true },
-          });
-          if (
-            !repository?.installation ||
-            repository.installation.status !== "active"
-          ) {
-            return null;
-          }
-          return {
-            githubInstallationId:
-              repository.installation.githubInstallationId.toString(),
-            githubRepositoryId: requiredGithubRepositoryId(repository),
-            repositoryFullName: repository.fullName,
-            owner: repository.owner,
-            repo: repository.name,
-          };
-        },
+    liveLifecycle: {
+      async resolve(scope) {
+        const repository = await prisma.repositoryConnection.findFirst({
+          where: {
+            id: scope.repositoryConnectionId,
+            workspaceId: scope.workspaceId,
+            scmRepositoryIdentityId: scope.scmRepositoryIdentityId,
+          },
+          select: { provider: true },
+        });
+        if (repository?.provider === "gitlab")
+          return gitlabLiveLifecycle
+            ? gitlabLiveLifecycle.resolve(scope)
+            : { status: LiveReviewPublicationLifecycleStatus.Unavailable };
+        return githubLiveLifecycle.resolve(scope);
       },
-      new OctokitGitHubInstallationGraphqlClientFactory({
-        appId: githubAppId,
-        privateKey: githubAppPrivateKey,
-      }),
-      commandLedgers,
-      trustedReviewCommandLedgerAuthorsFromEnv(input.env),
-    ),
+    },
     contextPolicy: contextReplay,
     now: () => clock.now(),
   });
