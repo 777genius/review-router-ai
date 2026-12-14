@@ -749,6 +749,13 @@ not evidence that the ReviewRouter runtime image or complete review works. The
 temporary branch and protection were removed. Installer merging, effective-job
 attestation, and an actual immutable release image remain required.
 
+The protected configuration merger preserves a project's existing root
+pipeline inputs and jobs, rejects conflicting inputs, a legacy ReviewRouter
+job/include, ambiguous YAML and GitLab's 20-input limit, and is idempotent.
+GitLab CI lint accepted a merged fixture with an existing pipeline input and
+job. This prepares the installer change but is not wired into provisioning;
+effective-job attestation and safe credential migration remain required.
+
 The protected-session admission use case checks these signed facts against a
 durable dispatch identity, revalidates the live job and current MR head, and
 rechecks the repository and dispatch before issuing a session. The HTTP route
