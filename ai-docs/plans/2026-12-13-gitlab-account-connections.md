@@ -922,8 +922,12 @@ composed but no background OAuth lease implementation or production router is
 connected yet. GitLab job
 [18939920221](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-job-qualification-1797236561226/-/jobs/18939920221)
 passed 76 tests (one skipped), including PostgreSQL scope fixtures and real
-GitLab job inspection, plus integration and worker typechecks. The live job
-used a disposable Maintainer service-account token, not a human OAuth grant.
+GitLab job inspection, plus integration and worker typechecks. Follow-up job
+[18940049456](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-job-qualification-1797236561226/-/jobs/18940049456)
+passed 93 tests (two skipped), including closed-MR and revoked-authority cases,
+and both typechecks. The live jobs used a disposable Maintainer service-account
+token, not a human OAuth grant. The test token was revoked, its variable
+removed and project deletion requested.
 
 GitLab can retain an MR diff version's original target SHA after the target
 branch advances. The candidate now separately uses the actual target head for
