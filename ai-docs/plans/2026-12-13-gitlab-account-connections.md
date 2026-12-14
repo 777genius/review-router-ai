@@ -1054,6 +1054,15 @@ the original name. The temporary OAuth application and test branch were
 removed. This validates synchronization against GitLab, but does not establish
 the deployed user interface or an end-to-end model review.
 
+The review-engine candidate at `17540e60` passed lint, typecheck and 19
+targeted gateway and lifecycle tests in GitLab CI
+[pipeline 3198418462](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3198418462).
+Separately, [pipeline 3198436463](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3198436463)
+typechecked the worker with the actual-host test construction materialized,
+including the previously missing worker port type. This addresses the observed
+typecheck failure in the stacked PRs; it does not replace a full actual-host
+qualification or a release build.
+
 The disposable GitLab project also accepted creation and idempotent update of
 an MR-only webhook with the fields expected by the installer; the hook was
 deleted and its absence verified. This API check used the browser session and
