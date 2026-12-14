@@ -67,7 +67,7 @@ describe("GitLabReviewPublisher", () => {
       [
         "Review",
         "\\/close",
-        " \\/label ~bug",
+        " /label ~bug",
         "```sh",
         "/close",
         "```",
@@ -80,6 +80,9 @@ describe("GitLabReviewPublisher", () => {
     );
     expect(escapeGitLabQuickActions("```invalid`\n/close\n```")).toBe(
       "```invalid`\n\\/close\n```",
+    );
+    expect(escapeGitLabQuickActions("    /usr/bin/env node")).toBe(
+      "    /usr/bin/env node",
     );
   });
 

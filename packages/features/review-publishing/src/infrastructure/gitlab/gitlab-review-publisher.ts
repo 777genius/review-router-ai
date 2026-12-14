@@ -428,7 +428,7 @@ export function escapeGitLabQuickActions(body: string): string {
         fence = { char: open[1]![0] as "`" | "~", length: open[1]!.length };
         return line;
       }
-      return line.replace(/^([ \t]*)\//u, "$1\\/");
+      return line.replace(/^\//u, "\\/");
     })
     .join("\n");
 }
