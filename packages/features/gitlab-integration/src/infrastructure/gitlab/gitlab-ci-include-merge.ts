@@ -68,7 +68,16 @@ export function mergeReviewRouterInclude(
     return appendBlock(text, includeContent);
   }
   if (documents.length > 1) {
-    throw unparseable("the file has several YAML documents and an include");
+    const header = documents[0]?.contents;
+    if (
+      documents.length !== 2 ||
+      !isMap(header) ||
+      header.items.length !== 1 ||
+      !keyIs(header.items[0]?.key, "spec") ||
+      !isMap(header.items[0]?.value)
+    ) {
+      throw unparseable("the file has an unsupported YAML header");
+    }
   }
 
   const included = effective?.include;
@@ -110,7 +119,10 @@ export function mergeReviewRouterInclude(
       document.createNode(isEmptyInclude ? [ours.raw] : [current, ours.raw]),
     );
   }
-  return { content: printDocument(document), changed: true };
+  return {
+    content: documents.map(printDocument).join(""),
+    changed: true,
+  };
 }
 
 function printDocument(document: Document.Parsed): string {
