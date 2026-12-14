@@ -168,6 +168,35 @@ describe("GitLab account discovery controls", () => {
     expect(screen.queryByText("team/private")).toBeNull();
   });
 
+  it("allows retrying a failed catalogue request", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({ error: { code: "unavailable" } }, { status: 503 }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          repositories: [repository],
+          page: 1,
+          perPage: 50,
+          nextPage: null,
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <GitLabAccountControls
+        connection={{ revision: 1, state: "connected", login: "test-user" }}
+        enabled
+      />,
+    );
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retry loading repositories" }),
+    );
+    expect(await screen.findByText("team/private")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("prevents new consent and catalogue access when mutations are disabled", () => {
     render(
       <GitLabAccountControls

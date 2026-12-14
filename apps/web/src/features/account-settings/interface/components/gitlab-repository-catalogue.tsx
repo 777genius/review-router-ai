@@ -152,9 +152,18 @@ export function GitLabRepositoryCatalogue({
       </form>
       {pending ? <p role="status">Loading GitLab repositories…</p> : null}
       {error ? (
-        <p role="alert" className="text-sm text-amber-100">
-          {error}
-        </p>
+        <div className="space-y-2">
+          <p role="alert" className="text-sm text-amber-100">
+            {error}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void load(1, search.trim())}
+          >
+            Retry loading repositories
+          </Button>
+        </div>
       ) : null}
       {result ? (
         <>

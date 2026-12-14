@@ -146,6 +146,14 @@ describe("GitLab personal catalogue HTTP boundary", () => {
       error: { code: "reconnect-required" },
     });
     mocks.withConnection.mockRejectedValueOnce(
+      new Error("gitlab_api_error_401"),
+    );
+    const revoked = await handleGitLabAccountProjectsGet(request("projects"));
+    expect(revoked.status).toBe(409);
+    expect(await revoked.json()).toEqual({
+      error: { code: "reconnect-required" },
+    });
+    mocks.withConnection.mockRejectedValueOnce(
       new Error("PRIVATE_PROVIDER_DETAIL"),
     );
     const failure = await handleGitLabAccountProjectsGet(request("projects"));
