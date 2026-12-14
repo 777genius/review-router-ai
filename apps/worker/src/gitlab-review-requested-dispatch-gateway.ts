@@ -58,7 +58,6 @@ export class GitLabReviewRequestedDispatchGateway implements ReviewRequestedDisp
     readonly signal?: AbortSignal | undefined;
   }): Promise<boolean> {
     const context = await this.open(input);
-    await context.assertCurrent();
     let current: Awaited<ReturnType<typeof context.revisions.readDraft>>;
     try {
       current = await context.revisions.readDraft({
