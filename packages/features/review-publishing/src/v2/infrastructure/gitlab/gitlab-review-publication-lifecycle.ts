@@ -48,7 +48,7 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
     try {
       const target = await this.input.resolveTarget(scope);
       if (!target)
-        return { status: LiveReviewPublicationLifecycleStatus.Missing };
+        return { status: LiveReviewPublicationLifecycleStatus.Unavailable };
       if (
         !positiveId(target.projectId) ||
         !positiveId(target.botUserId) ||

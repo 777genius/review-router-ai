@@ -59,6 +59,15 @@ function fixture(
 }
 
 describe("GitLab publication lifecycle inventory", () => {
+  it("treats inaccessible custody as unavailable rather than a missing MR", async () => {
+    const adapter = new GitLabReviewPublicationLifecycleAdapter({
+      resolveTarget: async () => null,
+      resolveCurrentHead: async () => head,
+    });
+    await expect(adapter.resolve(scope)).resolves.toEqual({
+      status: "unavailable",
+    });
+  });
   it("reads stable bot-owned threads and preserves a canonical witness", async () => {
     const result = await fixture().adapter.resolve(scope);
     expect(result.status).toBe("available");
