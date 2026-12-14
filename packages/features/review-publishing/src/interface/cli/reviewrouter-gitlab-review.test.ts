@@ -72,6 +72,9 @@ describe("reviewrouter-gitlab-review CLI", () => {
       }
       if (input.command === "codex") {
         expect(input.stdin).toContain("const added = true");
+        expect(input.env.CODEX_API_KEY).toBe("openai-test-api-key");
+        expect(input.env.CI_JOB_TOKEN).toBeUndefined();
+        expect(input.env.REVIEWROUTER_ID_TOKEN).toBeUndefined();
         const outputFile =
           input.args[input.args.indexOf("--output-last-message") + 1];
         if (!outputFile) {
@@ -183,6 +186,7 @@ describe("reviewrouter-gitlab-review CLI", () => {
           REVIEWROUTER_GITLAB_TOKEN: "glpat-test",
           REVIEWROUTER_GITLAB_API_BASE_URL: "https://gitlab.test/api/v4",
           CODEX_MODEL: "gpt-5.5",
+          OPENAI_API_KEY: "openai-test-api-key",
           CI_PROJECT_ID: "123",
           CI_PROJECT_PATH: "group/project",
           CI_MERGE_REQUEST_IID: "5",

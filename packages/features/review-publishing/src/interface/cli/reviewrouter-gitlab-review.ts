@@ -497,6 +497,9 @@ function buildCodexCommandEnvironment(input: {
     CI: "true",
     CODEX_HOME: input.codexHome,
     OPENAI_API_KEY: input.env.OPENAI_API_KEY,
+    CODEX_API_KEY: readOptionalEnv(input.env, "CODEX_AUTH_JSON")
+      ? undefined
+      : input.env.OPENAI_API_KEY,
   };
 }
 
