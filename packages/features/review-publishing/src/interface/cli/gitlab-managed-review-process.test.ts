@@ -38,6 +38,7 @@ describe.skipIf(!enabled)("protected GitLab managed process", () => {
     const builds = liveBuilds ?? join(root, "builds");
     const project = join(liveBuilds ? root : builds, "project");
     const fileVariables = join(liveBuilds ? root : builds, "project.tmp");
+    const diagnostic = join("/tmp", `${root.split("/").pop()}-diagnostic`);
     const git = (...args: string[]) =>
       execFileSync("/usr/bin/git", args, {
         cwd: project,
@@ -45,15 +46,17 @@ describe.skipIf(!enabled)("protected GitLab managed process", () => {
         stdio: ["ignore", "pipe", "pipe"],
       }).trim();
     const script = `
+      const fail = reason => { require('fs').writeFileSync(${JSON.stringify(diagnostic)}, reason); process.exit(2); };
       process.on('message', message => {
         if (message.type === 'start') {
           if (process.getuid() !== 65534 || process.getgid() !== 65534 ||
-              process.getgroups().some(group => group !== 65534) || process.env.CI_JOB_TOKEN ||
-              JSON.stringify(message).includes('synthetic-job-secret') || JSON.stringify(message).includes('synthetic-oidc-secret') ||
-              require('fs').readFileSync('file.txt', 'utf8') !== 'head') process.exit(2);
+              process.getgroups().some(group => group !== 65534)) fail('identity-or-groups');
+          if (process.env.CI_JOB_TOKEN || JSON.stringify(message).includes('synthetic-job-secret') ||
+              JSON.stringify(message).includes('synthetic-oidc-secret')) fail('secret-in-message');
+          if (require('fs').readFileSync('file.txt', 'utf8') !== 'head') fail('checkout');
           for (const secret of ${JSON.stringify([join(project, "runner-secret"), join(fileVariables, "secret")])}) {
-            try { require('fs').readFileSync(secret); process.exit(4); }
-            catch (error) { if (error.code !== 'EACCES') process.exit(5); }
+            try { require('fs').readFileSync(secret); fail('secret-readable'); }
+            catch (error) { if (error.code !== 'EACCES') fail('unexpected-read-error'); }
           }
           process.send({type:'renew',id:1,input:{authorizationId:'run',authorizationToken:'old-capability',mutationEpoch:'1',idempotencyKey:'idem',renewalRequestId:'renew',requestedTtlMs:30000}});
         } else if (message.type === 'renew-result') {
@@ -152,6 +155,11 @@ describe.skipIf(!enabled)("protected GitLab managed process", () => {
         } as never,
         runtimeConfig: { protocolVersion: 1, configVersion: 1, runtimeEnv: {} },
         fetchImpl,
+      }).catch(async (error: unknown) => {
+        const detail = await readFile(diagnostic, "utf8").catch(
+          () => "no-diagnostic",
+        );
+        throw new Error(`managed process failed: ${detail}`, { cause: error });
       });
       expect(result).toEqual({ outcome: "completed" });
       expect(renewalCalls).toBe(1);
@@ -159,6 +167,7 @@ describe.skipIf(!enabled)("protected GitLab managed process", () => {
       expect((await stat(builds)).mode & 0o7777).toBe(buildsMode);
     } finally {
       await rm(engine, { force: true });
+      await rm(diagnostic, { force: true });
       await rm(root, { recursive: true, force: true });
     }
   });

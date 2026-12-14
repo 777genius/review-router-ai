@@ -9,7 +9,6 @@ import {
   rm,
   stat,
 } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import {
@@ -81,7 +80,9 @@ export async function runGitLabManagedReviewProcess(input: {
   )
     throw new Error("gitlab_review_engine_isolation_unavailable");
   const buildsMode = buildsInfo.mode & 0o7777;
-  const root = await mkdtemp(join(tmpdir(), "reviewrouter-gitlab-engine-"));
+  // GitLab can put TMPDIR inside the builds directory we just fenced. Use
+  // the runtime image's separate system temporary directory for the engine.
+  const root = await mkdtemp(join("/tmp", "reviewrouter-gitlab-engine-"));
   const workspace = join(root, "workspace"),
     home = join(root, "home"),
     temp = join(root, "tmp");
