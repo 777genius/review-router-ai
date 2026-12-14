@@ -80,13 +80,15 @@ export async function handleGitLabAccountSelectedProjectGet(
         ? "sign-in"
         : message === "gitlab_connection_reconnect_required"
           ? "reconnect-required"
-          : message === "gitlab_project_permission_required" ||
-              message === "gitlab_api_error_403" ||
-              message === "gitlab_api_error_404"
-            ? "permission-required"
-            : message === "gitlab_setup_consent_required"
-              ? "consent-required"
-              : "unavailable";
+          : message === "gitlab_project_archived"
+            ? "archived"
+            : message === "gitlab_project_permission_required" ||
+                message === "gitlab_api_error_403" ||
+                message === "gitlab_api_error_404"
+              ? "permission-required"
+              : message === "gitlab_setup_consent_required"
+                ? "consent-required"
+                : "unavailable";
     return Response.json(
       { error: { code } },
       {
@@ -198,6 +200,7 @@ export async function handleGitLabAccountInstallPost(
       "gitlab_setup_consent_required",
       "gitlab_project_selection_unavailable",
       "gitlab_project_permission_required",
+      "gitlab_project_archived",
       "gitlab_project_variable_conflict",
       "gitlab_project_setup_existing_or_repair_required",
       "gitlab_project_setup_repair_required",

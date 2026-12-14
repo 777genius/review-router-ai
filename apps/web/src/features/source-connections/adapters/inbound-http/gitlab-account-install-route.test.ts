@@ -83,6 +83,16 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 describe("GitLab installation HTTP boundary", () => {
+  it("exposes an archived project as a distinct, actionable state", async () => {
+    mocks.selected.mockRejectedValueOnce(new Error("gitlab_project_archived"));
+    const response = await handleGitLabAccountSelectedProjectGet(
+      new NextRequest(
+        "https://rr.example/api/connections/gitlab/install?projectId=42",
+      ),
+    );
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: { code: "archived" } });
+  });
   it("resolves only the explicit selected project under the connected account", async () => {
     for (const query of [
       "projectId=42&projectId=43",

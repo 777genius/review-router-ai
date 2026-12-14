@@ -38,9 +38,9 @@ describe("selected GitLab project admission", () => {
     ]);
   });
   it.each([
-    { projectId: "42", project: { ...project, archived: true } },
     { projectId: "42", project: { ...project, default_branch: null } },
     { projectId: "42", project: { ...project, id: 43 } },
+    { projectId: "42", project: { ...project, id: 43, archived: true } },
     {
       projectId: "42",
       project: {
@@ -49,7 +49,7 @@ describe("selected GitLab project admission", () => {
       },
     },
   ])(
-    "rejects archived, empty, substituted or foreign projects before membership checks",
+    "rejects empty, substituted or foreign projects before membership checks",
     async ({ projectId, project: bad }) => {
       const fetchImpl = vi.fn().mockResolvedValue(Response.json(bad));
       const gateway = new GitLabInstallationGateway({
@@ -66,6 +66,23 @@ describe("selected GitLab project admission", () => {
       expect(fetchImpl).toHaveBeenCalledOnce();
     },
   );
+  it("distinguishes an archived selected project from an ambiguous provider response", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(Response.json({ ...project, archived: true }));
+    const gateway = new GitLabInstallationGateway({
+      token: "test",
+      tokenAuthMode: "bearer",
+      fetchImpl,
+    });
+    await expect(
+      gateway.resolveSelectedAccountProject({
+        projectId: "42",
+        externalUserId: "7",
+      }),
+    ).rejects.toThrow("gitlab_project_archived");
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
   it("applies the OAuth deadline and redirect policy to shared CI calls", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(Response.json({ valid: true }));
     const gateway = new GitLabInstallationGateway({

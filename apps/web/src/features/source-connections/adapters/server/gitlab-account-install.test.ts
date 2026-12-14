@@ -165,6 +165,23 @@ describe("automatic GitLab account project install", () => {
       expect(f.accounts.createAccount).not.toHaveBeenCalled();
     },
   );
+  it("suspends a managed project after GitLab confirms it is archived", async () => {
+    const f = fixture();
+    f.gateway.resolveSelectedAccountProject.mockRejectedValueOnce(
+      new Error("gitlab_project_archived"),
+    );
+    await expect(
+      installGitLabAccountProject(f.input, f.dependencies),
+    ).rejects.toThrow("gitlab_project_archived");
+    expect(f.journal.suspendForPermissionLoss).toHaveBeenCalledWith(
+      expect.objectContaining({
+        projectId: "42",
+        receipt: { id: "receipt", version: "123" },
+      }),
+    );
+    expect(f.inventory.record).not.toHaveBeenCalled();
+    expect(f.accounts.createAccount).not.toHaveBeenCalled();
+  });
   it.each(["gitlab_api_error_401", "gitlab_api_error_500", "network_timeout"])(
     "does not infer a permission loss from %s",
     async (code) => {

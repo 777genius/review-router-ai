@@ -59,6 +59,7 @@ export async function checkGitLabAccountProjectAccess(
       error instanceof Error &&
       [
         "gitlab_project_permission_required",
+        "gitlab_project_archived",
         "gitlab_api_error_403",
         "gitlab_api_error_404",
       ].includes(error.message)
@@ -68,7 +69,11 @@ export async function checkGitLabAccountProjectAccess(
         ...identity,
         receipt,
       });
-      throw new Error("gitlab_project_permission_required");
+      throw new Error(
+        error.message === "gitlab_project_archived"
+          ? "gitlab_project_archived"
+          : "gitlab_project_permission_required",
+      );
     }
     throw error;
   }

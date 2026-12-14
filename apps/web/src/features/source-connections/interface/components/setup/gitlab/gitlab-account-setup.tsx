@@ -10,12 +10,14 @@ type Outcome =
 
 type ProjectError =
   | "permission-required"
+  | "archived"
   | "reconnect-required"
   | "consent-required"
   | "sign-in"
   | "unavailable";
 
 const projectErrors: Record<ProjectError, string> = {
+  archived: "This GitLab project is archived and cannot run reviews.",
   "permission-required":
     "GitLab requires Maintainer or Owner access to set up this project.",
   "reconnect-required": "Reconnect your GitLab account to check this project.",
@@ -173,7 +175,7 @@ export function GitLabAccountSetup({
       pending ||
       checkingAccess ||
       project.kind !== "error" ||
-      project.code !== "permission-required"
+      !["permission-required", "archived"].includes(project.code)
     )
       return;
     setCheckingAccess(true);
@@ -200,7 +202,10 @@ export function GitLabAccountSetup({
           payload.error &&
           typeof payload.error === "object" &&
           "code" in payload.error &&
-          payload.error.code === "gitlab_project_permission_required";
+          [
+            "gitlab_project_permission_required",
+            "gitlab_project_archived",
+          ].includes(String(payload.error.code));
         setError({
           projectId,
           workspaceId,
@@ -256,6 +261,8 @@ export function GitLabAccountSetup({
             "Authorize GitLab setup on the repositories page first.",
           gitlab_project_permission_required:
             "GitLab requires Maintainer or Owner access to this project.",
+          gitlab_project_archived:
+            "This GitLab project is archived. Managed reviews have been paused.",
           gitlab_project_selection_unavailable:
             "This project is unavailable, archived, or empty.",
           gitlab_project_variable_conflict:
@@ -373,7 +380,8 @@ export function GitLabAccountSetup({
               ? "Check merge and finish setup"
               : "Set up reviews"}
         </Button>
-        {project.kind === "error" && project.code === "permission-required" ? (
+        {project.kind === "error" &&
+        ["permission-required", "archived"].includes(project.code) ? (
           <Button
             type="button"
             variant="outline"

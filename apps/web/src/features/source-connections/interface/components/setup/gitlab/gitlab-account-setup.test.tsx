@@ -254,6 +254,39 @@ describe("selected GitLab project setup", () => {
       }),
     );
   });
+  it("offers to pause reviews when the selected project was archived", async () => {
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === "POST"
+        ? Response.json(
+            { error: { code: "gitlab_project_archived" } },
+            { status: 409 },
+          )
+        : Response.json({ error: { code: "archived" } }, { status: 409 }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    render(<GitLabAccountSetup {...props} />);
+    expect(await screen.findByText(/project is archived/)).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
+      target: { value: "w2" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Recheck access and pause unavailable reviews",
+      }),
+    );
+    expect(await screen.findByText(/paused managed reviews/)).toBeTruthy();
+    expect(fetch).toHaveBeenLastCalledWith(
+      "/api/connections/gitlab/install",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          projectId: "42",
+          workspaceId: "w2",
+          operation: "check_access",
+        }),
+      }),
+    );
+  });
   it("returns to setup when a recheck finds that access was restored", async () => {
     let reads = 0;
     const fetch = vi.fn(async (_url: string, init?: RequestInit) => {

@@ -207,9 +207,19 @@ export class GitLabInstallationGateway
       signal: AbortSignal.timeout(10_000),
     });
     await ensureOk(projectResponse);
-    const project = selectedProjectSchema.safeParse(
-      await projectResponse.json(),
-    );
+    const projectPayload: unknown = await projectResponse.json();
+    const archivedProject = z
+      .object({
+        id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+        archived: z.literal(true),
+      })
+      .safeParse(projectPayload);
+    if (
+      archivedProject.success &&
+      String(archivedProject.data.id) === input.projectId
+    )
+      throw new Error("gitlab_project_archived");
+    const project = selectedProjectSchema.safeParse(projectPayload);
     if (
       !project.success ||
       String(project.data.id) !== input.projectId ||
