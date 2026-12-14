@@ -34,11 +34,8 @@ export class GitLabProtectedReviewRevisionGateway {
       ),
     );
     const commit = object(branch.commit);
-    if (
-      branch.name !== first.targetBranch ||
-      commit.id !== version.start_commit_sha
-    )
-      throw new Error("gitlab_review_revision_stale");
+    if (branch.name !== first.targetBranch || !sha(commit.id))
+      throw new Error("gitlab_review_revision_unavailable");
     const last = mergeRequest(await this.json(path), input);
     if (
       last.headSha !== first.headSha ||
@@ -48,7 +45,10 @@ export class GitLabProtectedReviewRevisionGateway {
     return {
       targetBranch: first.targetBranch,
       headSha: version.head_commit_sha,
-      targetSha: version.start_commit_sha,
+      // GitLab keeps the diff version's start SHA from when it was created;
+      // the actual target may have advanced since then. The protected fetch
+      // checks this current head and verifies the version's merge base.
+      targetSha: commit.id,
       mergeBaseSha: version.base_commit_sha,
     };
   }

@@ -122,15 +122,18 @@ describe("protected GitLab review revision", () => {
     );
   });
 
-  it("refuses a target that advanced after the diff version", async () => {
+  it("uses the current target when it advanced after the MR diff was created", async () => {
     const { gateway } = fixture([
       mr,
       [version],
       { name: "release/next", commit: { id: head } },
     ]);
-    await expect(gateway.read(input)).rejects.toThrow(
-      "gitlab_review_revision_stale",
-    );
+    await expect(gateway.read(input)).resolves.toEqual({
+      targetBranch: "release/next",
+      headSha: head,
+      targetSha: head,
+      mergeBaseSha: base,
+    });
   });
 
   it("refuses an MR changed while it reads provider facts", async () => {

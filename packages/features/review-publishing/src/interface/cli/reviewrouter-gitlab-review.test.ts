@@ -10,6 +10,106 @@ const baseSha = "b".repeat(40);
 const startSha = "c".repeat(40);
 
 describe("reviewrouter-gitlab-review CLI", () => {
+  it("publishes on GitLab's diff version when the target advanced after it was created", async () => {
+    const cwd = await mkdtemp(join(tmpdir(), "reviewrouter-advanced-target-"));
+    const posts: URLSearchParams[] = [];
+    try {
+      await writeFile(
+        join(cwd, "model.json"),
+        JSON.stringify({
+          protocolVersion: 1,
+          summaryMarkdown: "Review",
+          findings: [
+            {
+              severity: "major",
+              title: "Issue",
+              body: "Please fix this.",
+              path: "src/app.ts",
+              startLine: 2,
+              endLine: 2,
+            },
+          ],
+        }),
+      );
+      const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
+        const href = String(url);
+        if (href.endsWith("/session/exchange"))
+          return jsonResponse({
+            protocolVersion: 1,
+            sessionToken: "session",
+            expiresAt: "2027-01-01T00:00:00Z",
+            repository: "group/project",
+            publisherAccountId: "57",
+          });
+        if (href.endsWith("/publisher"))
+          return jsonResponse({ protocolVersion: 1, publisherToken: "bot" });
+        if (href.endsWith("/user")) return jsonResponse({ id: 57 });
+        if (href.endsWith("/merge_requests/5"))
+          return jsonResponse({
+            iid: 5,
+            project_id: 123,
+            source_project_id: 123,
+            target_project_id: 123,
+            state: "opened",
+            sha: headSha,
+          });
+        if (href.endsWith("/merge_requests/5/versions"))
+          return jsonResponse([
+            {
+              head_commit_sha: headSha,
+              base_commit_sha: baseSha,
+              start_commit_sha: startSha,
+            },
+          ]);
+        if (href.endsWith("/discussions?per_page=100&page=1"))
+          return jsonResponse([]);
+        if (href.endsWith("/diffs?per_page=100"))
+          return jsonResponse([
+            {
+              old_path: "src/app.ts",
+              new_path: "src/app.ts",
+              diff: "@@ -1,1 +1,2 @@\n const old = true;\n+const added = true;\n",
+            },
+          ]);
+        if (href.endsWith("/discussions") && init?.method === "POST") {
+          posts.push(new URLSearchParams(String(init.body)));
+          return jsonResponse({
+            id: `discussion-${posts.length}`,
+            notes: [{ id: posts.length }],
+          });
+        }
+        throw new Error(`unexpected_fetch:${href}`);
+      }) as unknown as typeof fetch;
+      await runGitLabReviewCli({
+        argv: ["--model-output", "model.json"],
+        cwd,
+        fetchImpl,
+        runCommand: vi.fn().mockResolvedValue({ stdout: "", stderr: "" }),
+        stdout: { write: () => undefined },
+        env: {
+          REVIEWROUTER_API_URL: "https://reviewrouter.test",
+          REVIEWROUTER_ID_TOKEN: "id",
+          CI_JOB_TOKEN: "job",
+          REVIEWROUTER_REQUEST_ID: `review-request-${"d".repeat(64)}`,
+          REVIEWROUTER_HEAD_SHA: headSha,
+          REVIEWROUTER_TARGET_BRANCH_B64:
+            Buffer.from("release").toString("base64url"),
+          REVIEWROUTER_TARGET_SHA: "e".repeat(40),
+          REVIEWROUTER_MERGE_BASE_SHA: baseSha,
+          REVIEWROUTER_CHANGE_REQUEST_EXTERNAL_ID: "5",
+          CI_PROJECT_ID: "123",
+          CI_PROJECT_PATH: "group/project",
+          REVIEWROUTER_GITLAB_API_BASE_URL: "https://gitlab.test/api/v4",
+        },
+      });
+      const inline = posts.find((body) => body.has("position[start_sha]"));
+      expect(inline?.get("position[start_sha]")).toBe(startSha);
+      expect(inline?.get("position[base_sha]")).toBe(baseSha);
+      expect(inline?.get("position[head_sha]")).toBe(headSha);
+    } finally {
+      await rm(cwd, { recursive: true, force: true });
+    }
+  });
   it("requests the protected bot credential only after model output and revalidation", async () => {
     const cwd = await mkdtemp(
       join(tmpdir(), "reviewrouter-protected-publisher-"),

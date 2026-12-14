@@ -799,7 +799,7 @@ function buildGitLabTargetFromEnv(
 ) {
   const protectedReview = !!readOptionalEnv(env, "REVIEWROUTER_REQUEST_ID");
   const startSha = protectedReview
-    ? readRequiredEnv(env, "REVIEWROUTER_TARGET_SHA")
+    ? undefined
     : (readOptionalEnv(env, "REVIEWROUTER_START_SHA") ??
       readOptionalEnv(env, "CI_MERGE_REQUEST_DIFF_START_SHA"));
   return {
