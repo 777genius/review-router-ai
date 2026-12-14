@@ -84,6 +84,45 @@ describe("selected GitLab project setup", () => {
     expect(screen.getByRole("status").textContent).toContain(
       "merge the setup merge request",
     );
+    expect(
+      screen.getByRole("button", { name: "Check merge and finish setup" }),
+    ).toBeTruthy();
+  });
+  it("finishes setup after the merge and does not show its result in another workspace", async () => {
+    let postCount = 0;
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "GET")
+        return Response.json({ projectId: "42", fullName: "team/project" });
+      postCount += 1;
+      return Response.json({
+        installationId: "install",
+        result:
+          postCount === 1
+            ? {
+                mode: "setup_merge_request",
+                mergeRequestUrl:
+                  "https://gitlab.com/team/project/-/merge_requests/7",
+              }
+            : { mode: "already_configured" },
+      });
+    });
+    vi.stubGlobal("fetch", fetch);
+    render(<GitLabAccountSetup {...props} />);
+    await chooseWorkspace();
+    fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Check merge and finish setup",
+      }),
+    );
+    expect((await screen.findByRole("status")).textContent).toContain(
+      "Project CI configuration is ready",
+    );
+    expect(postCount).toBe(2);
+    fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
+      target: { value: "w1" },
+    });
+    expect(screen.queryByRole("status")).toBeNull();
   });
   it.each([
     {

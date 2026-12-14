@@ -151,15 +151,22 @@ export function GitLabAccountSetup({
   const [checkingAccess, setCheckingAccess] = useState(false);
   const [error, setError] = useState<{
     projectId: string;
+    workspaceId: string;
     message: string;
   } | null>(null);
   const [outcome, setOutcome] = useState<{
     projectId: string;
+    workspaceId: string;
     value: Outcome;
   } | null>(null);
-  const currentError = error?.projectId === projectId ? error.message : null;
+  const currentError =
+    error?.projectId === projectId && error.workspaceId === workspaceId
+      ? error.message
+      : null;
   const currentOutcome =
-    outcome?.projectId === projectId ? outcome.value : null;
+    outcome?.projectId === projectId && outcome.workspaceId === workspaceId
+      ? outcome.value
+      : null;
   async function checkAccess(): Promise<void> {
     if (
       !workspaceId ||
@@ -196,6 +203,7 @@ export function GitLabAccountSetup({
           payload.error.code === "gitlab_project_permission_required";
         setError({
           projectId,
+          workspaceId,
           message: denied
             ? "Access is unavailable. ReviewRouter paused managed reviews for this project if this account set them up."
             : "Could not recheck access. Try again or reconnect GitLab.",
@@ -204,6 +212,7 @@ export function GitLabAccountSetup({
     } catch {
       setError({
         projectId,
+        workspaceId,
         message: "Could not recheck access. Try again or reconnect GitLab.",
       });
     } finally {
@@ -261,16 +270,22 @@ export function GitLabAccountSetup({
         };
         setError({
           projectId,
+          workspaceId,
           message:
             (Object.hasOwn(messages, code) ? messages[code] : undefined) ??
             "Could not set up this project. Check your workspace and GitLab permissions.",
         });
         return;
       }
-      setOutcome({ projectId, value: parseOutcome(payload, project.fullName) });
+      setOutcome({
+        projectId,
+        workspaceId,
+        value: parseOutcome(payload, project.fullName),
+      });
     } catch {
       setError({
         projectId,
+        workspaceId,
         message:
           "Could not set up this project. Check its status before retrying.",
       });
@@ -352,7 +367,11 @@ export function GitLabAccountSetup({
             project.projectId !== projectId
           }
         >
-          {pending ? "Setting up…" : "Set up reviews"}
+          {pending
+            ? "Checking setup…"
+            : currentOutcome?.mode === "setup_merge_request"
+              ? "Check merge and finish setup"
+              : "Set up reviews"}
         </Button>
         {project.kind === "error" && project.code === "permission-required" ? (
           <Button
@@ -388,7 +407,8 @@ export function GitLabAccountSetup({
       {currentOutcome?.mode === "setup_merge_request" ? (
         <>
           <p role="status">
-            Open and merge the setup merge request to enable the pipeline.
+            Open and merge the setup merge request, then return here and select
+            “Check merge and finish setup” to enable reviews.
           </p>
           <LinkButton href={currentOutcome.mergeRequestUrl}>
             Open setup merge request
