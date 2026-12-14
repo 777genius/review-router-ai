@@ -19,6 +19,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 GRANT_SQL="$ROOT/deploy/hetzner/db-grants/web-gitlab-inventory.sql"
 WORKER_GRANT_SQL="$ROOT/deploy/hetzner/db-grants/worker-repository-sync.sql"
 GITLAB_WEBHOOK_SCOPE_SQL="$ROOT/deploy/hetzner/db-grants/api-gitlab-webhook-scope.sql"
+GITLAB_AUTOMATION_CUSTODY_SQL="$ROOT/deploy/hetzner/db-grants/worker-gitlab-automation-custody.sql"
 MIGRATIONS="$ROOT/packages/platform/db/prisma/migrations"
 ROUTINE_MIGRATION=000175_gitlab_inventory_apply
 SIGNATURE='public.rr_gitlab_inventory_apply(text,text,text,timestamp without time zone,jsonb,jsonb)'
@@ -224,6 +225,10 @@ canonical_acl
 worker_grant
 database < "$GITLAB_WEBHOOK_SCOPE_SQL" > "$WORK/gitlab-webhook-scope-grant.log" 2>&1 ||
   fail "GitLab webhook scope grant failed: $(tail -8 "$WORK/gitlab-webhook-scope-grant.log")"
+database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-grant.log" 2>&1 ||
+  fail "GitLab automation custody grant failed: $(tail -8 "$WORK/gitlab-automation-grant.log")"
+[ "$(scalar "SELECT has_function_privilege('reviewrouter_worker','public.rr_gitlab_automation_lock(jsonb)','EXECUTE') AND NOT has_function_privilege('reviewrouter_api','public.rr_gitlab_automation_lock(jsonb)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_automation_lock(jsonb)','EXECUTE') AND NOT has_column_privilege('reviewrouter_worker','public.\"GitLabUserAuthorization\"','encryptedRefreshToken','SELECT')")" = t ] ||
+  fail "GitLab automation custody role matrix is invalid"
 [ "$(scalar "SELECT has_function_privilege('reviewrouter_api','public.rr_gitlab_webhook_scope(text)','EXECUTE') AND NOT has_function_privilege('reviewrouter_worker','public.rr_gitlab_webhook_scope(text)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_webhook_scope(text)','EXECUTE')")" = t ] ||
   fail "GitLab webhook scope routine granted to an unexpected role"
 [ "$(database -U reviewrouter_api -qAt -c "SELECT state FROM public.rr_gitlab_webhook_scope('123')")" = absent ] ||
@@ -525,6 +530,8 @@ echo "ok - restricted activation verifies transferred ownership and grants on th
 # the GitLab scope routine after that step as well.
 database < "$GITLAB_WEBHOOK_SCOPE_SQL" > "$WORK/gitlab-webhook-release-recovery.log" 2>&1 ||
   fail "GitLab webhook scope grant did not recover after the canonical release cycle"
+database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-release-recovery.log" 2>&1 ||
+  fail "GitLab automation custody grant did not recover after the canonical release cycle"
 # Exercise the real function owner and API LOGIN against an active tenant, not
 # only an absent project or a superuser-owned test function.
 database > "$WORK/gitlab-webhook-active-seed.log" 2>&1 <<'SQL' || fail "GitLab webhook active seed failed: $(tail -8 "$WORK/gitlab-webhook-active-seed.log")"
@@ -544,7 +551,11 @@ SQL
   fail "restricted API could not lock an active GitLab webhook scope"
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT p.\"projectId\" || '|' || u.\"revision\"::text FROM public.\"GitLabProjectProvisioning\" p JOIN public.\"GitLabUserAuthorization\" u ON u.id = p.\"authorizationId\" AND u.\"userId\" = p.\"userId\" WHERE p.\"projectId\" = '7654321' AND p.phase = 'completed' AND u.status = 'active'")" = '7654321|1' ] ||
   fail "worker cannot resolve non-secret GitLab authorization scope"
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT id FROM public.rr_gitlab_automation_lock('{\"purpose\":\"ingress\",\"projectId\":\"7654321\",\"workspaceId\":\"scope-workspace\",\"repositoryConnectionId\":\"scope-repository\",\"scmRepositoryIdentityId\":\"scope-identity\",\"authorizationId\":\"scope-auth\",\"userId\":\"scope-user\",\"externalUserId\":\"987654\",\"clientId\":\"client\"}'::jsonb)")" = 'scope-auth' ] ||
+  fail "worker cannot lease the exact scoped GitLab grant"
 database -c "UPDATE public.\"WorkspaceMember\" SET role = 'member' WHERE id = 'scope-member'" > /dev/null
 [ "$(database -U reviewrouter_api -qAt -c "SELECT state FROM public.rr_gitlab_webhook_scope('7654321')")" = inactive ] ||
   fail "GitLab webhook scope did not detect lost workspace authority"
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT count(*) FROM public.rr_gitlab_automation_lock('{\"purpose\":\"ingress\",\"projectId\":\"7654321\",\"workspaceId\":\"scope-workspace\",\"repositoryConnectionId\":\"scope-repository\",\"scmRepositoryIdentityId\":\"scope-identity\",\"authorizationId\":\"scope-auth\",\"userId\":\"scope-user\",\"externalUserId\":\"987654\",\"clientId\":\"client\"}'::jsonb)")" = 0 ] ||
+  fail "worker obtained GitLab grant after owner authority was revoked"
 echo "PASS - web GitLab inventory routine contract ($WORK)"

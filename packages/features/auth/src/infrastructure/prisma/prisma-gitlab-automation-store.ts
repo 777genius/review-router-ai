@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
-import type { Prisma, PrismaClient } from "@prisma/client";
+import type {
+  GitLabUserAuthorization,
+  Prisma,
+  PrismaClient,
+} from "@prisma/client";
 import { decryptServerToken, encryptServerToken } from "../github/token-crypto";
 import { lockExternalIdentityOwner } from "./external-identity-owner";
 import {
@@ -7,7 +11,6 @@ import {
   lockConnectionUser,
 } from "./github-connection-records";
 import { validateGitLabConfiguration } from "./gitlab-connection-records";
-import { PrismaGitLabConnectionStore } from "./prisma-gitlab-connection-store";
 import {
   validateGitLabDiscoveryGrant,
   type GitLabConnectionConfiguration,
@@ -69,18 +72,7 @@ export class PrismaGitLabAutomationStore {
         if (row.refreshDeadline && row.refreshDeadline > now)
           throw new Error("gitlab_connection_busy");
         // A rotating token may already have been consumed. Never replay it.
-        await tx.gitLabUserAuthorization.update({
-          where: { id: row.id },
-          data: {
-            status: "reconnect-required",
-            encryptedAccessToken: null,
-            encryptedRefreshToken: null,
-            refreshAttemptId: null,
-            refreshDeadline: null,
-            updatedAt: now,
-          },
-        });
-        await suspendProjects(tx, row.id);
+        await this.transition(tx, identity, configuration, "expire", {});
         return null;
       }
       if (
@@ -108,14 +100,9 @@ export class PrismaGitLabAutomationStore {
         this.env,
       );
       const attemptId = randomUUID();
-      await tx.gitLabUserAuthorization.update({
-        where: { id: row.id },
-        data: {
-          status: "refreshing",
-          refreshAttemptId: attemptId,
-          refreshDeadline: new Date(now.getTime() + 60_000),
-          updatedAt: now,
-        },
+      await this.transition(tx, identity, configuration, "begin", {
+        revision: row.revision,
+        attemptId,
       });
       return {
         kind: "refresh" as const,
@@ -166,19 +153,14 @@ export class PrismaGitLabAutomationStore {
       )
         throw new Error("gitlab_connection_changed");
       validateGitLabDiscoveryGrant(grant, configuration, now);
-      await tx.gitLabUserAuthorization.update({
-        where: { id: row.id },
-        data: {
-          status: "active",
-          revision: { increment: 1 },
-          login: grant.login,
-          encryptedAccessToken,
-          encryptedRefreshToken,
-          accessTokenExpiresAt: grant.accessTokenExpiresAt,
-          refreshAttemptId: null,
-          refreshDeadline: null,
-          updatedAt: now,
-        },
+      await this.transition(tx, identity, configuration, "commit", {
+        revision: claim.revision,
+        attemptId: claim.attemptId,
+        externalUserId: grant.externalUserId,
+        login: grant.login,
+        encryptedAccessToken,
+        encryptedRefreshToken,
+        expiresAt: grant.accessTokenExpiresAt.toISOString(),
       });
       if (grant.accessTokenExpiresAt <= (await connectionDatabaseTime(tx)))
         throw new Error("gitlab_connection_reconnect_required");
@@ -186,9 +168,8 @@ export class PrismaGitLabAutomationStore {
   }
 
   async failRefresh(claim: GitLabRefreshClaim): Promise<void> {
-    await new PrismaGitLabConnectionStore(this.prisma, this.env).failRefresh(
-      claim,
-    );
+    await this.prisma
+      .$queryRaw`SELECT public.rr_gitlab_automation_fail(${claim.authorizationId}, ${claim.revision}, ${claim.externalUserId}, ${claim.attemptId}::uuid)`;
   }
 
   async assertLease(
@@ -229,46 +210,13 @@ export class PrismaGitLabAutomationStore {
       throw new Error("gitlab_automation_scope_invalid");
     await lockExternalIdentityOwner(tx, "gitlab", identity.externalUserId);
     await lockConnectionUser(tx, identity.userId);
-    const intent = "requestId" in identity ? identity : null;
-    const rows = !intent
-      ? await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT u."id" FROM "RepositoryConnection" r
-      JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
-      JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId"
-      JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId" AND u."userId" = p."userId"
-      JOIN "WorkspaceMember" m ON m."workspaceId" = r."workspaceId" AND m."userId" = p."userId"
-      WHERE r."id" = ${identity.repositoryConnectionId} AND r."workspaceId" = ${identity.workspaceId}
-        AND r."scmRepositoryIdentityId" = ${identity.scmRepositoryIdentityId}
-        AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com' AND r."externalRepositoryId" = ${identity.projectId}
-        AND r."selected" AND (${identity.purpose} = 'inventory' OR NOT r."archived") AND g."status" = 'active'
-        AND p."phase" = 'completed' AND p."accountId" IS NOT NULL AND p."userId" = ${identity.userId} AND p."authorizationId" = ${identity.authorizationId}
-        AND u."sourceBaseUrl" = 'https://gitlab.com' AND u."clientId" = ${configuration.clientId} AND u."externalUserId" = ${identity.externalUserId}
-        AND m."role" IN ('owner', 'admin')
-      FOR SHARE OF r, g, p, m
-    `
-      : await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT u."id" FROM "ReviewRequestedIntent" i
-      JOIN "RepositoryConnection" r ON r."id" = i."repositoryConnectionId" AND r."workspaceId" = i."workspaceId" AND r."scmRepositoryIdentityId" = i."scmRepositoryIdentityId"
-      JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
-      JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId"
-      JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId" AND u."userId" = p."userId"
-      JOIN "WorkspaceMember" m ON m."workspaceId" = i."workspaceId" AND m."userId" = p."userId"
-      WHERE i."requestId" = ${intent.requestId} AND i."workspaceId" = ${identity.workspaceId}
-        AND i."repositoryConnectionId" = ${identity.repositoryConnectionId} AND i."scmRepositoryIdentityId" = ${identity.scmRepositoryIdentityId}
-        AND ((${identity.purpose} = 'active' AND i."state"::text IN ('dispatching', 'reconciling_dispatch', 'awaiting_authorization', 'dispatched') AND i."supersededByRequestId" IS NULL)
-          OR (${identity.purpose} = 'cleanup' AND i."state"::text = ${intent.intentState} AND i."version" = ${intent.intentVersion} AND i."state"::text IN ('superseded', 'terminal')))
-        AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com' AND r."externalRepositoryId" = ${identity.projectId}
-        AND r."selected" AND NOT r."archived" AND g."status" = 'active'
-        AND p."phase" = 'completed' AND p."accountId" IS NOT NULL AND p."userId" = ${identity.userId} AND p."authorizationId" = ${identity.authorizationId}
-        AND u."sourceBaseUrl" = 'https://gitlab.com' AND u."clientId" = ${configuration.clientId} AND u."externalUserId" = ${identity.externalUserId}
-        AND m."role" IN ('owner', 'admin')
-      FOR SHARE OF i, r, g, p, m
+    const scope = serializeScope(identity, configuration);
+    const rows = await tx.$queryRaw<GitLabUserAuthorization[]>`
+      SELECT * FROM public.rr_gitlab_automation_lock(${scope}::jsonb)
     `;
     if (rows.length !== 1)
       throw new Error("gitlab_automation_scope_unavailable");
-    const row = await tx.gitLabUserAuthorization.findUnique({
-      where: { id: identity.authorizationId },
-    });
+    const row = rows[0];
     if (
       !row ||
       row.userId !== identity.userId ||
@@ -299,21 +247,33 @@ export class PrismaGitLabAutomationStore {
       throw new Error("gitlab_connection_owner_conflict");
     return row;
   }
+
+  private async transition(
+    tx: Prisma.TransactionClient,
+    identity: AutomationScope,
+    configuration: GitLabConnectionConfiguration,
+    action: "expire" | "begin" | "commit",
+    data: object,
+  ) {
+    const scope = serializeScope(identity, configuration);
+    const payload = JSON.stringify(data);
+    const rows = await tx.$queryRaw<Array<{ changed: boolean }>>`
+      SELECT public.rr_gitlab_automation_transition(${scope}::jsonb, ${action}, ${payload}::jsonb) AS changed
+    `;
+    if (rows.length !== 1 || !rows[0]?.changed)
+      throw new Error("gitlab_connection_changed");
+  }
 }
 
-async function suspendProjects(
-  tx: Prisma.TransactionClient,
-  authorizationId: string,
-) {
-  await tx.gitLabProjectProvisioning.updateMany({
-    where: { authorizationId, phase: "completed" },
-    data: { phase: "suspended" },
-  });
-  await tx.gitLabProjectProvisioning.updateMany({
-    where: {
-      authorizationId,
-      phase: { notIn: ["suspended", "repair_required"] },
-    },
-    data: { phase: "repair_required" },
+function serializeScope(
+  identity: AutomationScope,
+  configuration: GitLabConnectionConfiguration,
+): string {
+  return JSON.stringify({
+    ...identity,
+    clientId: configuration.clientId,
+    ...("intentVersion" in identity
+      ? { intentVersion: identity.intentVersion.toString() }
+      : {}),
   });
 }

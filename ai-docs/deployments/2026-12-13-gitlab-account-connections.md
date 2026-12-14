@@ -36,15 +36,15 @@ was attempted. No release is authorized by this record alone.
   credential from other jobs. The model path also needs a trusted run boundary.
   A protected-branch pipeline with typed inputs has a draft implementation;
   production role and full end-to-end qualification remain open.
-- Reconcile the predecessor handoff and migrations `000175` through `000184`,
+- Reconcile the predecessor handoff and migrations `000175` through `000185`,
   their runtime grants, and the target database ownership before rollout.
   Migration `000179` adds an immutable, non-secret protected-CI receipt; the
   API read and worker capture grants and their ownership checks must be
   qualified against actual deployment roles before activation.
 - The canonical Hetzner ACL reserves OAuth ciphertext for Web. API and worker
   receive only the non-secret authorization and provisioning columns needed
-  to resolve a scope; the worker's scoped credential lease and refresh path
-  still require a separately qualified custody mechanism. The webhook inbox uses a
+  to resolve a scope; migration `000185` adds a project-scoped worker custody
+  and refresh path that must be qualified on the target before activation. The webhook inbox uses a
   narrow owner-controlled routine to take its row locks without direct API
   UPDATE access; qualify its post-ACL grant on the target. Consequently the superuser PostgreSQL fixtures do **not** establish
   that this path works under production roles. Implement and qualify narrowly

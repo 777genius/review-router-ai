@@ -131,6 +131,23 @@ describe.skipIf(!databaseUrl)(
       await prisma.$executeRawUnsafe(
         `REVOKE ALL ON FUNCTION public.rr_gitlab_webhook_scope(text) FROM PUBLIC`,
       );
+      const custodyMigration = readFileSync(
+        "packages/platform/db/prisma/migrations/000185_gitlab_automation_custody/migration.sql",
+        "utf8",
+      );
+      for (const name of ["lock", "transition", "fail"]) {
+        const pattern = new RegExp(
+          `CREATE FUNCTION public\\.rr_gitlab_automation_${name}\\([\\s\\S]*?\\$gitlab_automation_${name}\\$;`,
+          "u",
+        );
+        const definition = custodyMigration.match(pattern)?.[0];
+        if (!definition)
+          throw new Error("gitlab_automation_custody_migration_invalid");
+        await prisma.$executeRawUnsafe(definition);
+      }
+      await prisma.$executeRawUnsafe(
+        `REVOKE ALL ON FUNCTION public.rr_gitlab_automation_lock(jsonb), public.rr_gitlab_automation_transition(jsonb,text,jsonb), public.rr_gitlab_automation_fail(text,integer,text,uuid) FROM PUBLIC`,
+      );
       store = new GitLabProtectedReviewConfigStore(prisma);
       reader = new PrismaGitLabProtectedReviewDispatch(prisma);
     });
@@ -350,6 +367,83 @@ describe.skipIf(!databaseUrl)(
       await expect(renewed.assertCurrent()).rejects.toThrow(
         "gitlab_automation_scope_unavailable",
       );
+    });
+
+    it("leases and rotates a scoped grant under a worker without direct OAuth table access", async () => {
+      await prisma.$executeRawUnsafe(
+        `DO $$ BEGIN CREATE ROLE gitlab_custody_worker NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$`,
+      );
+      await prisma.$executeRawUnsafe(
+        `GRANT USAGE ON SCHEMA public TO gitlab_custody_worker`,
+      );
+      await prisma.$executeRawUnsafe(
+        `GRANT SELECT, UPDATE ON "User" TO gitlab_custody_worker`,
+      );
+      await prisma.$executeRawUnsafe(
+        `GRANT SELECT ON "UserExternalIdentity" TO gitlab_custody_worker`,
+      );
+      await prisma.$executeRawUnsafe(
+        `GRANT EXECUTE ON FUNCTION public.rr_gitlab_automation_lock(jsonb), public.rr_gitlab_automation_transition(jsonb,text,jsonb), public.rr_gitlab_automation_fail(text,integer,text,uuid) TO gitlab_custody_worker`,
+      );
+      const url = new URL(databaseUrl!);
+      url.searchParams.set("options", "-c role=gitlab_custody_worker");
+      const worker = createPrismaClient({
+        databaseUrl: url.toString(),
+        poolMax: 2,
+      });
+      const configuration = {
+        sourceBaseUrl: "https://gitlab.com" as const,
+        clientId: "client",
+        callbackUrl:
+          "https://reviewrouter.example/api/connections/gitlab/callback",
+      };
+      const identity = {
+        requestId,
+        workspaceId: "workspace",
+        repositoryConnectionId: "repository",
+        scmRepositoryIdentityId: "identity",
+        projectId: "123",
+        userId: "user",
+        authorizationId: "authorization",
+        externalUserId: "12",
+        purpose: "active" as const,
+        intentState: "dispatching",
+        intentVersion: 3n,
+      };
+      try {
+        const store = new PrismaGitLabAutomationStore(worker, {
+          REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
+        });
+        const rights = await worker.$queryRaw<
+          Array<{ credential: boolean }>
+        >`SELECT has_any_column_privilege(current_user, 'public."GitLabUserAuthorization"', 'SELECT') AS credential`;
+        expect(rights[0]?.credential).toBe(false);
+        const ready = await store.lease(identity, configuration);
+        expect(ready.kind).toBe("ready");
+        await expect(
+          store.lease({ ...identity, workspaceId: "other" }, configuration),
+        ).rejects.toThrow("gitlab_automation_scope_unavailable");
+        await prisma.$executeRaw`UPDATE "GitLabUserAuthorization" SET "accessTokenExpiresAt" = clock_timestamp()`;
+        const claim = await store.lease(identity, configuration);
+        if (claim.kind !== "refresh") throw new Error("refresh_claim_expected");
+        await store.commitRefresh(identity, configuration, claim, {
+          sourceBaseUrl: "https://gitlab.com",
+          externalUserId: "12",
+          login: "tester",
+          scope: "api",
+          accessToken: "synthetic-rotated-access",
+          refreshToken: "synthetic-rotated-refresh",
+          accessTokenExpiresAt: new Date(Date.now() + 3_600_000),
+        });
+        const refreshed = await store.lease(identity, configuration);
+        expect(refreshed).toMatchObject({
+          kind: "ready",
+          revision: 5,
+          accessToken: "synthetic-rotated-access",
+        });
+      } finally {
+        await worker.$disconnect();
+      }
     });
 
     it("serializes concurrent webhook provisioning per project", async () => {

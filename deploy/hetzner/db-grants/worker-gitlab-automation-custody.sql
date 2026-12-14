@@ -1,0 +1,131 @@
+\set ON_ERROR_STOP on
+\if :{?gitlab_automation_deny_only}
+\else
+  \set gitlab_automation_deny_only false
+\endif
+CREATE TEMP TABLE gitlab_automation_owner_violation (detected boolean) ON COMMIT PRESERVE ROWS;
+BEGIN;
+SET LOCAL search_path = pg_catalog, pg_temp;
+DO $deny$
+DECLARE signature text;
+DECLARE target oid;
+DECLARE recipient record;
+BEGIN
+  IF current_database() <> 'review_router_dimy' OR NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = session_user AND rolsuper
+  ) THEN RAISE EXCEPTION 'authorized GitLab custody grant session required'; END IF;
+  FOREACH signature IN ARRAY ARRAY['public.rr_gitlab_automation_lock(jsonb)',
+    'public.rr_gitlab_automation_transition(jsonb,text,jsonb)', 'public.rr_gitlab_automation_fail(text,integer,text,uuid)'] LOOP
+    target := pg_catalog.to_regprocedure(signature);
+    IF target IS NULL THEN CONTINUE; END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_roles o ON o.oid = p.proowner
+      WHERE p.oid = target AND o.rolname IN ('reviewrouter', 'reviewrouter_release_schema_owner', session_user)) THEN
+      EXECUTE pg_catalog.format('ALTER FUNCTION %s OWNER TO %I', target::regprocedure, session_user);
+      INSERT INTO pg_temp.gitlab_automation_owner_violation VALUES (true);
+    END IF;
+    FOR recipient IN SELECT DISTINCT acl.grantee, r.rolname FROM pg_catalog.pg_proc p
+      CROSS JOIN LATERAL pg_catalog.aclexplode(coalesce(p.proacl, pg_catalog.acldefault('f', p.proowner))) acl
+      LEFT JOIN pg_catalog.pg_roles r ON r.oid = acl.grantee WHERE p.oid = target AND acl.grantee <> p.proowner
+    LOOP
+      EXECUTE pg_catalog.format('REVOKE ALL ON FUNCTION %s FROM %s CASCADE', target::regprocedure,
+        CASE WHEN recipient.grantee = 0 THEN 'PUBLIC' ELSE pg_catalog.quote_ident(recipient.rolname) END);
+    END LOOP;
+  END LOOP;
+END
+$deny$;
+COMMIT;
+\if :gitlab_automation_deny_only
+DO $denied_owner$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_temp.gitlab_automation_owner_violation) THEN
+    RAISE EXCEPTION 'gitlab automation custody owner was untrusted';
+  END IF;
+END
+$denied_owner$;
+\else
+BEGIN;
+SET LOCAL search_path = pg_catalog, pg_temp;
+DO $verify$
+DECLARE signature text;
+DECLARE expected_hash text;
+DECLARE target oid;
+DECLARE relation_name text;
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_temp.gitlab_automation_owner_violation) THEN
+    RAISE EXCEPTION 'gitlab automation custody owner was untrusted';
+  END IF;
+  FOR signature, expected_hash IN SELECT * FROM (VALUES
+    ('public.rr_gitlab_automation_lock(jsonb)', 'e02b37fbcae97f082885627fbc985f49d1438324be6b2ea7df4014909e219502'),
+    ('public.rr_gitlab_automation_transition(jsonb,text,jsonb)', '358c8bb75009aafe88cf135b886649256c74f05faba824485dbcf35e68715570'),
+    ('public.rr_gitlab_automation_fail(text,integer,text,uuid)', 'b944e3cc55f0f2ecebd1b4ac745e382e21a4317b42eec7f144d8547c8382538c')
+  ) AS expected(signature, digest) LOOP
+    target := pg_catalog.to_regprocedure(signature);
+    IF target IS NULL OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p
+      JOIN pg_catalog.pg_roles owner ON owner.oid = p.proowner JOIN pg_catalog.pg_language lang ON lang.oid = p.prolang
+      WHERE p.oid = target AND p.prosecdef AND p.prokind = 'f' AND lang.lanname = 'plpgsql'
+        AND p.proconfig = ARRAY['search_path=pg_catalog, pg_temp']::text[]
+        AND owner.rolname IN ('reviewrouter_release_schema_owner','reviewrouter',session_user)
+        AND pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(p.prosrc, 'UTF8')), 'hex') = expected_hash
+        AND ((signature LIKE '%_lock(%' AND p.proretset AND p.prorettype = 'public."GitLabUserAuthorization"'::regtype)
+          OR (signature LIKE '%_transition(%' AND NOT p.proretset AND p.prorettype = 'boolean'::regtype)
+          OR (signature LIKE '%_fail(%' AND NOT p.proretset AND p.prorettype = 'boolean'::regtype))
+    ) THEN RAISE EXCEPTION 'gitlab automation custody routine integrity failed'; END IF;
+  END LOOP;
+  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='reviewrouter' AND NOT rolsuper AND NOT rolbypassrls)
+    OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='reviewrouter_worker' AND rolcanlogin AND NOT rolsuper AND NOT rolbypassrls)
+    OR EXISTS (SELECT 1 FROM pg_catalog.unnest(ARRAY['reviewrouter_api','reviewrouter_web','reviewrouter_worker',
+      'reviewrouter_codex_effect_authority','reviewrouter_comment_token_custody']) runtime(role_name)
+      WHERE pg_catalog.pg_has_role(runtime.role_name,'reviewrouter','MEMBER')) THEN
+    RAISE EXCEPTION 'gitlab automation custody role topology incompatible';
+  END IF;
+  FOREACH relation_name IN ARRAY ARRAY['User','UserExternalIdentity','ReviewRequestedIntent','RepositoryConnection',
+    'GitLabInstallation','GitLabProjectProvisioning','GitLabUserAuthorization','WorkspaceMember','ScmRepositoryIdentity'] LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_roles o ON o.oid=c.relowner
+      WHERE c.oid=pg_catalog.to_regclass(pg_catalog.format('public.%I',relation_name))
+        AND o.rolname IN ('reviewrouter','reviewrouter_release_schema_owner',session_user)) THEN
+      RAISE EXCEPTION 'gitlab automation custody table owner incompatible';
+    END IF;
+  END LOOP;
+END
+$verify$;
+-- Only the non-runtime owner sees ciphertext; the worker gets it through a
+-- selected-project scoped function, not through table or column privileges.
+GRANT SELECT, UPDATE ("status","revision","login","encryptedAccessToken","encryptedRefreshToken",
+  "accessTokenExpiresAt","refreshAttemptId","refreshDeadline","updatedAt")
+  ON public."GitLabUserAuthorization" TO reviewrouter;
+GRANT SELECT ("projectId","workspaceId","authorizationId","userId","phase","accountId"), UPDATE ("phase","updatedAt")
+  ON public."GitLabProjectProvisioning" TO reviewrouter;
+DO $handoff$
+DECLARE signature text;
+DECLARE relation_name text;
+BEGIN
+  FOREACH relation_name IN ARRAY ARRAY['User','ReviewRequestedIntent','RepositoryConnection','GitLabInstallation',
+    'GitLabProjectProvisioning','GitLabUserAuthorization','WorkspaceMember','ScmRepositoryIdentity'] LOOP
+    IF NOT pg_catalog.has_any_column_privilege('reviewrouter',pg_catalog.format('public.%I',relation_name),'UPDATE') THEN
+      RAISE EXCEPTION 'gitlab automation custody owner cannot lock relation';
+    END IF;
+  END LOOP;
+  FOREACH signature IN ARRAY ARRAY['public.rr_gitlab_automation_lock(jsonb)',
+    'public.rr_gitlab_automation_transition(jsonb,text,jsonb)', 'public.rr_gitlab_automation_fail(text,integer,text,uuid)'] LOOP
+    EXECUTE pg_catalog.format('ALTER FUNCTION %s OWNER TO reviewrouter', signature::regprocedure);
+    EXECUTE pg_catalog.format('GRANT EXECUTE ON FUNCTION %s TO reviewrouter_worker', signature::regprocedure);
+  END LOOP;
+END
+$handoff$;
+DO $check$
+DECLARE signature text;
+BEGIN
+  FOREACH signature IN ARRAY ARRAY['public.rr_gitlab_automation_lock(jsonb)',
+    'public.rr_gitlab_automation_transition(jsonb,text,jsonb)', 'public.rr_gitlab_automation_fail(text,integer,text,uuid)'] LOOP
+    IF NOT pg_catalog.has_function_privilege('reviewrouter_worker',signature,'EXECUTE')
+      OR pg_catalog.has_function_privilege('public',signature,'EXECUTE')
+      OR EXISTS (SELECT 1 FROM pg_catalog.unnest(ARRAY['reviewrouter_api','reviewrouter_web',
+        'reviewrouter_codex_effect_authority','reviewrouter_comment_token_custody']) runtime(role_name)
+        WHERE pg_catalog.has_function_privilege(runtime.role_name,signature,'EXECUTE')) THEN
+      RAISE EXCEPTION 'gitlab automation custody ACL incompatible';
+    END IF;
+  END LOOP;
+END
+$check$;
+COMMIT;
+\endif
