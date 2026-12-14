@@ -222,7 +222,7 @@ echo "ok - migration installs the routine for the schema owner, without runtime 
 canonical_acl
 worker_grant
 # Migration 180's custody ACL must survive the canonical blanket regrant.
-[ "$(scalar "SELECT has_table_privilege('reviewrouter_web','public.\"GitLabProjectPublisherCredential\"','SELECT,INSERT,DELETE') AND NOT has_table_privilege('reviewrouter_web','public.\"GitLabProjectPublisherCredential\"','UPDATE') AND has_table_privilege('reviewrouter_api','public.\"GitLabProjectPublisherCredential\"','SELECT') AND NOT has_table_privilege('reviewrouter_api','public.\"GitLabProjectPublisherCredential\"','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('reviewrouter_worker','public.\"GitLabProjectPublisherCredential\"','SELECT,INSERT,UPDATE,DELETE')")" = t ] ||
+[ "$(scalar "SELECT has_table_privilege('reviewrouter_web','public.\"GitLabProjectPublisherCredential\"','SELECT') AND has_table_privilege('reviewrouter_web','public.\"GitLabProjectPublisherCredential\"','INSERT') AND has_table_privilege('reviewrouter_web','public.\"GitLabProjectPublisherCredential\"','DELETE') AND NOT has_table_privilege('reviewrouter_web','public.\"GitLabProjectPublisherCredential\"','UPDATE') AND has_table_privilege('reviewrouter_api','public.\"GitLabProjectPublisherCredential\"','SELECT') AND NOT has_table_privilege('reviewrouter_api','public.\"GitLabProjectPublisherCredential\"','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('reviewrouter_worker','public.\"GitLabProjectPublisherCredential\"','SELECT,INSERT,UPDATE,DELETE')")" = t ] ||
   fail "canonical ACL widened encrypted GitLab publisher credential access"
 # This grant must never change the schema; the canonical ACL owns its USAGE.
 schema_before="$(schema_acl)"
