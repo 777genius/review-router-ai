@@ -509,6 +509,32 @@ describe.skipIf(!databaseUrl)(
         `;
         expect(rights[0]).toEqual({ oauth: false, write: false });
       });
+      let release!: () => void;
+      let entered!: () => void;
+      const locked = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const held = prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe(`SET LOCAL ROLE gitlab_scope_api`);
+        await tx.$queryRaw`SELECT * FROM public.rr_gitlab_webhook_scope('123')`;
+        entered();
+        await gate;
+      });
+      try {
+        await Promise.race([locked, held]);
+        await expect(
+          prisma.$transaction(async (tx) => {
+            await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = '200ms'`);
+            await tx.$executeRaw`UPDATE "WorkspaceMember" SET "role" = 'member'`;
+          }),
+        ).rejects.toThrow();
+      } finally {
+        release();
+        await held;
+      }
     });
 
     it("resolves event authority from a selected project and its current identity", async () => {
