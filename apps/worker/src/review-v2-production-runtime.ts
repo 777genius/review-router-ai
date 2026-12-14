@@ -184,6 +184,7 @@ import {
   createWorkspaceDraftDispatchGate,
 } from "./review-v2-draft-dispatch-gate";
 import { createGitLabReviewComponents } from "./gitlab-review-dispatch-composition";
+import { GitLabPublicationLiveRevision } from "./gitlab-publication-live-revision";
 import { ReviewRequestedProviderGateway } from "./review-requested-provider-gateway";
 import { GitLabRepositoryIdentitySynchronizer } from "./gitlab-repository-identity-synchronization";
 import { ManageScmRepositoryIdentities } from "@reviewrouter/features-review-run-control";
@@ -502,7 +503,16 @@ export function createProductionReviewV2WorkerRuntime(input: {
   );
   const freshness = new ProductionReviewV2Freshness(
     decisions,
-    [githubProvider],
+    [
+      githubProvider,
+      ...(gitlabComponents
+        ? [
+            new GitLabPublicationLiveRevision(
+              gitlabComponents.publicationLifecycle,
+            ),
+          ]
+        : []),
+    ],
     contextReusePublicationPolicy,
   );
   const ownerIdHash = createReviewV2WorkerOwnerId(

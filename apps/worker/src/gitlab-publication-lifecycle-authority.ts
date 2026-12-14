@@ -89,6 +89,15 @@ export class GitLabPublicationLifecycleAuthority {
       await lease.assertCurrent();
     };
     await assertCurrent();
+    const readCurrentRevision = async () => {
+      await assertCurrent();
+      const revision = await new GitLabProtectedReviewRevisionGateway(
+        lease.accessToken,
+        this.fetchImpl,
+      ).read({ projectId, mergeRequestIid: String(scope.pullRequestNumber) });
+      await assertCurrent();
+      return revision;
+    };
     return {
       projectId,
       botUserId,
@@ -96,15 +105,8 @@ export class GitLabPublicationLifecycleAuthority {
       credentialUserId: lease.externalUserId,
       credentialMode: "bearer" as const,
       assertCurrent,
-      readCurrentHead: async () => {
-        await assertCurrent();
-        const revision = await new GitLabProtectedReviewRevisionGateway(
-          lease.accessToken,
-          this.fetchImpl,
-        ).read({ projectId, mergeRequestIid: String(scope.pullRequestNumber) });
-        await assertCurrent();
-        return revision.headSha;
-      },
+      readCurrentRevision,
+      readCurrentHead: async () => (await readCurrentRevision()).headSha,
     };
   }
 }
