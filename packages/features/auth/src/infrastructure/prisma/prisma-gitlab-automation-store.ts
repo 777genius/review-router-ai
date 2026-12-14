@@ -41,7 +41,7 @@ export type GitLabAutomationProjectIdentity = Pick<
   | "userId"
   | "authorizationId"
   | "externalUserId"
-> & { readonly purpose: "ingress" };
+> & { readonly purpose: "ingress" | "inventory" };
 
 type AutomationScope =
   | GitLabAutomationIdentity
@@ -230,7 +230,7 @@ export class PrismaGitLabAutomationStore {
     await lockExternalIdentityOwner(tx, "gitlab", identity.externalUserId);
     await lockConnectionUser(tx, identity.userId);
     const rows =
-      identity.purpose === "ingress"
+      identity.purpose === "ingress" || identity.purpose === "inventory"
         ? await tx.$queryRaw<Array<{ id: string }>>`
       SELECT u."id" FROM "RepositoryConnection" r
       JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
@@ -240,7 +240,7 @@ export class PrismaGitLabAutomationStore {
       WHERE r."id" = ${identity.repositoryConnectionId} AND r."workspaceId" = ${identity.workspaceId}
         AND r."scmRepositoryIdentityId" = ${identity.scmRepositoryIdentityId}
         AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com' AND r."externalRepositoryId" = ${identity.projectId}
-        AND r."selected" AND NOT r."archived" AND g."status" = 'active'
+        AND r."selected" AND (${identity.purpose} = 'inventory' OR NOT r."archived") AND g."status" = 'active'
         AND p."phase" = 'completed' AND p."accountId" IS NOT NULL AND p."userId" = ${identity.userId} AND p."authorizationId" = ${identity.authorizationId}
         AND u."sourceBaseUrl" = 'https://gitlab.com' AND u."clientId" = ${configuration.clientId} AND u."externalUserId" = ${identity.externalUserId}
         AND m."role" IN ('owner', 'admin')

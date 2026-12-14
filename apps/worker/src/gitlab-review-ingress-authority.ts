@@ -84,6 +84,7 @@ function sameScope(
     a.repositoryConnectionId === b.repositoryConnectionId &&
     a.scmRepositoryIdentityId === b.scmRepositoryIdentityId &&
     a.fullName === b.fullName &&
+    a.archived === b.archived &&
     a.userId === b.userId &&
     a.authorizationId === b.authorizationId &&
     a.externalUserId === b.externalUserId &&

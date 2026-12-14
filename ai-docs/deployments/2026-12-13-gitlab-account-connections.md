@@ -41,6 +41,14 @@ was attempted. No release is authorized by this record alone.
   Migration `000179` adds an immutable, non-secret protected-CI receipt; the
   API read and worker capture grants and their ownership checks must be
   qualified against actual deployment roles before activation.
+- The current canonical Hetzner ACL explicitly reserves
+  `GitLabUserAuthorization` for Web and denies the worker access to both that
+  table and `GitLabProjectProvisioning`. The candidate API queries also read
+  authorization metadata and the webhook inbox takes row locks on restricted
+  tables. Consequently the superuser PostgreSQL fixtures do **not** establish
+  that this path works under production roles. Implement and qualify narrowly
+  scoped custody and locking for API and worker before enabling the setting;
+  do not resolve this by handing either role unrestricted OAuth credentials.
 - Migration `000183` fences an uncertain GitLab webhook creation. On an
   ambiguous result, list the exact project callback first; never blindly
   repeat a create while its pending marker remains set. The Web role needs its

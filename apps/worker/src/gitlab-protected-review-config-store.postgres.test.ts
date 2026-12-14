@@ -638,6 +638,70 @@ describe.skipIf(!databaseUrl)(
       expect(after[0]?.lastSyncedAt).toBeNull();
     });
 
+    it("pauses archived projects and resumes only after GitLab confirms access to an unarchived project", async () => {
+      const scopes = new GitLabReviewIngressScopes(prisma);
+      const leases = new GitLabAutomationCredentialLeases(
+        new PrismaGitLabAutomationStore(prisma, {
+          REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
+        }),
+        { refresh: vi.fn() },
+        {
+          sourceBaseUrl: "https://gitlab.com",
+          clientId: "client",
+          callbackUrl:
+            "https://reviewrouter.example/api/connections/gitlab/callback",
+        },
+      );
+      let archived = true;
+      let permission = true;
+      const fetchImpl: typeof fetch = async (url) => {
+        if (String(url).includes("/members/all/"))
+          return permission
+            ? Response.json({ id: 12, access_level: 40 })
+            : new Response(null, { status: 403 });
+        return Response.json({
+          id: 123,
+          path_with_namespace: "group/project",
+          name: "Project",
+          default_branch: "main",
+          visibility: "private",
+          archived,
+          web_url: "https://gitlab.com/group/project",
+        });
+      };
+      let time = Date.now();
+      const sync = new GitLabRepositoryMetadataSynchronizer(
+        prisma,
+        scopes,
+        leases,
+        "client",
+        () => new Date(time),
+        fetchImpl,
+      );
+      await expect(sync.synchronize(10)).resolves.toMatchObject({ updated: 1 });
+      await expect(scopes.read("123", "client")).rejects.toThrow(
+        "gitlab_review_ingress_scope_unavailable",
+      );
+      await expect(scopes.read("123", "client", true)).resolves.toMatchObject({
+        archived: true,
+      });
+      await prisma.$executeRaw`UPDATE "RepositoryConnection" SET "lastSyncedAt" = NULL`;
+      await sync.synchronize(10); // reset cursor
+      archived = false;
+      permission = false;
+      await expect(sync.synchronize(10)).resolves.toMatchObject({ failed: 1 });
+      await expect(scopes.read("123", "client", true)).resolves.toMatchObject({
+        archived: true,
+      });
+      await sync.synchronize(10); // reset cursor
+      time += 300_001;
+      permission = true;
+      await expect(sync.synchronize(10)).resolves.toMatchObject({ updated: 1 });
+      await expect(scopes.read("123", "client")).resolves.toMatchObject({
+        archived: false,
+      });
+    });
+
     it("never retries an uncertain rotating refresh and suspends its managed project", async () => {
       const env = {
         REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),

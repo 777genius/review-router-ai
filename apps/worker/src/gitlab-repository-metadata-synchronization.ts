@@ -35,7 +35,6 @@ export class GitLabRepositoryMetadataSynchronizer {
         provider: "gitlab",
         sourceBaseUrl: "https://gitlab.com",
         selected: true,
-        archived: false,
         scmRepositoryIdentityId: { not: null },
         gitlabInstallation: { status: "active", sourceKind: "project" },
         OR: [
@@ -60,11 +59,12 @@ export class GitLabRepositoryMetadataSynchronizer {
         const initial = await this.scopes.read(
           row.externalRepositoryId,
           this.clientId,
+          true,
         );
         if (initial.repositoryConnectionId !== row.id)
           throw new Error("gitlab_repository_metadata_scope_changed");
         const lease = await this.leases.acquireProject({
-          purpose: "ingress",
+          purpose: "inventory",
           projectId: initial.projectId,
           workspaceId: initial.workspaceId,
           repositoryConnectionId: initial.repositoryConnectionId,
@@ -76,6 +76,7 @@ export class GitLabRepositoryMetadataSynchronizer {
         const scope = await this.scopes.read(
           row.externalRepositoryId,
           this.clientId,
+          true,
         );
         if (
           scope.repositoryConnectionId !== row.id ||
@@ -83,6 +84,7 @@ export class GitLabRepositoryMetadataSynchronizer {
           scope.scmRepositoryIdentityId !== initial.scmRepositoryIdentityId ||
           scope.bindingVersion !== initial.bindingVersion ||
           scope.fullName !== initial.fullName ||
+          scope.archived !== initial.archived ||
           scope.userId !== lease.userId ||
           scope.authorizationId !== lease.authorizationId ||
           scope.externalUserId !== lease.externalUserId ||
@@ -95,24 +97,40 @@ export class GitLabRepositoryMetadataSynchronizer {
           assertCurrent: lease.assertCurrent,
           fetchImpl: this.fetchImpl,
         });
-        const project = await gateway.resolveSelectedAccountProject({
-          projectId: scope.projectId,
-          externalUserId: scope.externalUserId,
-        });
+        let archived = false;
+        let project:
+          | Awaited<ReturnType<typeof gateway.resolveSelectedAccountProject>>
+          | undefined;
+        try {
+          project = await gateway.resolveSelectedAccountProject({
+            projectId: scope.projectId,
+            externalUserId: scope.externalUserId,
+          });
+        } catch (error) {
+          if (
+            !(error instanceof Error) ||
+            error.message !== "gitlab_project_archived"
+          )
+            throw error;
+          archived = true;
+        }
         await lease.assertCurrent();
         // Renames require changing the installation anchor in the same transaction.
         // Leave them for the existing fenced setup repair until that is available.
-        if (project.fullName !== scope.fullName)
+        if (project && project.fullName !== scope.fullName)
           throw new Error("gitlab_repository_metadata_rename_required");
-        if (!project.defaultBranch || !project.visibility)
+        if (!archived && (!project?.defaultBranch || !project.visibility))
           throw new Error("gitlab_repository_metadata_invalid");
         const affected = await this.prisma.$executeRaw`
-          UPDATE "RepositoryConnection" r SET "name" = ${project.name}, "defaultBranch" = ${project.defaultBranch},
-            "visibility" = ${project.visibility}::"RepositoryVisibility", "lastSyncedAt" = clock_timestamp(), "updatedAt" = clock_timestamp()
+          UPDATE "RepositoryConnection" r SET
+            "name" = CASE WHEN ${archived} THEN r."name" ELSE ${project?.name ?? null} END,
+            "defaultBranch" = CASE WHEN ${archived} THEN r."defaultBranch" ELSE ${project?.defaultBranch ?? null} END,
+            "visibility" = CASE WHEN ${archived} THEN r."visibility" ELSE ${project?.visibility ?? null}::"RepositoryVisibility" END,
+            "archived" = ${archived}, "lastSyncedAt" = clock_timestamp(), "updatedAt" = clock_timestamp()
           WHERE r."id" = ${row.id} AND r."workspaceId" = ${scope.workspaceId}
             AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com'
             AND r."externalRepositoryId" = ${scope.projectId} AND r."scmRepositoryIdentityId" = ${scope.scmRepositoryIdentityId}
-            AND r."fullName" = ${scope.fullName} AND r."selected" AND NOT r."archived"
+            AND r."fullName" = ${scope.fullName} AND r."selected" AND r."archived" = ${scope.archived}
             AND r."lastSyncedAt" IS NOT DISTINCT FROM ${row.lastSyncedAt}
             AND EXISTS (SELECT 1 FROM "GitLabInstallation" g JOIN "GitLabProjectProvisioning" p
               ON p."workspaceId" = r."workspaceId" AND p."projectId" = r."externalRepositoryId"

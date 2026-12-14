@@ -6,6 +6,7 @@ export type GitLabReviewIngressScope = Readonly<{
   repositoryConnectionId: string;
   scmRepositoryIdentityId: string;
   fullName: string;
+  archived: boolean;
   userId: string;
   authorizationId: string;
   authorizationRevision: number;
@@ -20,6 +21,7 @@ export class GitLabReviewIngressScopes {
   async read(
     projectId: string,
     clientId: string,
+    allowArchived = false,
   ): Promise<GitLabReviewIngressScope> {
     if (
       !/^[1-9][0-9]{0,15}$/u.test(projectId) ||
@@ -29,7 +31,7 @@ export class GitLabReviewIngressScopes {
       throw new Error("gitlab_review_ingress_scope_invalid");
     const rows = await this.prisma.$queryRaw<GitLabReviewIngressScope[]>`
       SELECT r."externalRepositoryId" AS "projectId", r."workspaceId", r."id" AS "repositoryConnectionId",
-        r."scmRepositoryIdentityId", r."fullName", p."userId", u."id" AS "authorizationId",
+        r."scmRepositoryIdentityId", r."fullName", r."archived", p."userId", u."id" AS "authorizationId",
         u."revision" AS "authorizationRevision", u."externalUserId", s."version" AS "bindingVersion"
       FROM "RepositoryConnection" r
       JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
@@ -41,7 +43,7 @@ export class GitLabReviewIngressScopes {
         AND s."provider"::text = 'gitlab' AND s."normalizedSourceBaseUrl" = 'https://gitlab.com'
         AND s."externalRepositoryId" = r."externalRepositoryId" AND s."boundAt" IS NOT NULL AND s."unboundAt" IS NULL
       WHERE r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com' AND r."externalRepositoryId" = ${projectId}
-        AND r."selected" AND NOT r."archived" AND g."status"::text = 'active'
+        AND r."selected" AND (${allowArchived} OR NOT r."archived") AND g."status"::text = 'active'
         AND p."phase" = 'completed' AND p."accountId" IS NOT NULL
         AND u."sourceBaseUrl" = 'https://gitlab.com' AND u."clientId" = ${clientId}
         AND u."status" IN ('active', 'refreshing') AND u."scope" = 'api' AND m."role"::text IN ('owner', 'admin')
