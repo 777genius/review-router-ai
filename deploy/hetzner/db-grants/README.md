@@ -1,5 +1,11 @@
 # Hetzner database grants outside the canonical ACL
 
+The GitLab webhook ingress uses `api-gitlab-webhook-scope.sql` after the
+canonical ACL. It verifies migration 000184's exact routine body and trusted
+owner, revokes prior EXECUTE before qualification, and grants only the API role
+access to the non-secret locked scope. The worker still needs a separately
+qualified OAuth custody path before managed GitLab reviews can be enabled.
+
 ## Worker repository sync
 
 `worker-repository-sync.sql` gives `reviewrouter_worker` column-level INSERT and UPDATE

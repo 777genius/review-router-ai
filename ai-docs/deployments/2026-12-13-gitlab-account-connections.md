@@ -36,7 +36,7 @@ was attempted. No release is authorized by this record alone.
   credential from other jobs. The model path also needs a trusted run boundary.
   A protected-branch pipeline with typed inputs has a draft implementation;
   production role and full end-to-end qualification remain open.
-- Reconcile the predecessor handoff and migrations `000175` through `000183`,
+- Reconcile the predecessor handoff and migrations `000175` through `000184`,
   their runtime grants, and the target database ownership before rollout.
   Migration `000179` adds an immutable, non-secret protected-CI receipt; the
   API read and worker capture grants and their ownership checks must be
@@ -44,8 +44,9 @@ was attempted. No release is authorized by this record alone.
 - The canonical Hetzner ACL reserves OAuth ciphertext for Web and denies the
   worker access to both `GitLabUserAuthorization` and
   `GitLabProjectProvisioning`. The API receives only the six non-secret
-  authorization-state columns needed for admission. The webhook inbox still takes row locks on restricted
-  tables. Consequently the superuser PostgreSQL fixtures do **not** establish
+  authorization-state columns needed for admission. The webhook inbox uses a
+  narrow owner-controlled routine to take its row locks without direct API
+  UPDATE access; qualify its post-ACL grant on the target. Consequently the superuser PostgreSQL fixtures do **not** establish
   that this path works under production roles. Implement and qualify narrowly
   scoped custody and locking for API and worker before enabling the setting;
   do not resolve this by handing either role unrestricted OAuth credentials.

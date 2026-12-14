@@ -118,6 +118,19 @@ describe.skipIf(!databaseUrl)(
         .map((value) => value.trim())
         .filter(Boolean))
         await prisma.$executeRawUnsafe(statement);
+      const scopeMigration = readFileSync(
+        "packages/platform/db/prisma/migrations/000184_gitlab_webhook_scope/migration.sql",
+        "utf8",
+      );
+      const scopeFunction = scopeMigration.match(
+        /CREATE FUNCTION[\s\S]*?\$gitlab_webhook_scope\$;/u,
+      )?.[0];
+      if (!scopeFunction)
+        throw new Error("gitlab_webhook_scope_migration_invalid");
+      await prisma.$executeRawUnsafe(scopeFunction);
+      await prisma.$executeRawUnsafe(
+        `REVOKE ALL ON FUNCTION public.rr_gitlab_webhook_scope(text) FROM PUBLIC`,
+      );
       store = new GitLabProtectedReviewConfigStore(prisma);
       reader = new PrismaGitLabProtectedReviewDispatch(prisma);
     });
@@ -468,6 +481,34 @@ describe.skipIf(!databaseUrl)(
       await expect(inbox.enqueue(input)).rejects.toThrow(
         "gitlab_webhook_scope_unavailable",
       );
+    });
+
+    it("locks the webhook scope as API without direct OAuth or repository write access", async () => {
+      await prisma.$executeRawUnsafe(
+        `DO $$ BEGIN CREATE ROLE gitlab_scope_api NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$`,
+      );
+      await prisma.$executeRawUnsafe(
+        `GRANT USAGE ON SCHEMA public TO gitlab_scope_api`,
+      );
+      await prisma.$executeRawUnsafe(
+        `GRANT EXECUTE ON FUNCTION public.rr_gitlab_webhook_scope(text) TO gitlab_scope_api`,
+      );
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe(`SET LOCAL ROLE gitlab_scope_api`);
+        const rows = await tx.$queryRaw<
+          Array<{ state: string; workspace_id: string }>
+        >`SELECT * FROM public.rr_gitlab_webhook_scope('123')`;
+        expect(rows).toMatchObject([
+          { state: "active", workspace_id: "workspace" },
+        ]);
+        const rights = await tx.$queryRaw<
+          Array<{ oauth: boolean; write: boolean }>
+        >`
+          SELECT has_any_column_privilege(current_user, 'public."GitLabUserAuthorization"', 'SELECT') AS oauth,
+            has_any_column_privilege(current_user, 'public."RepositoryConnection"', 'UPDATE') AS write
+        `;
+        expect(rights[0]).toEqual({ oauth: false, write: false });
+      });
     });
 
     it("resolves event authority from a selected project and its current identity", async () => {

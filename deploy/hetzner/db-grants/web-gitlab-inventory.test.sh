@@ -18,6 +18,7 @@ fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 GRANT_SQL="$ROOT/deploy/hetzner/db-grants/web-gitlab-inventory.sql"
 WORKER_GRANT_SQL="$ROOT/deploy/hetzner/db-grants/worker-repository-sync.sql"
+GITLAB_WEBHOOK_SCOPE_SQL="$ROOT/deploy/hetzner/db-grants/api-gitlab-webhook-scope.sql"
 MIGRATIONS="$ROOT/packages/platform/db/prisma/migrations"
 ROUTINE_MIGRATION=000175_gitlab_inventory_apply
 SIGNATURE='public.rr_gitlab_inventory_apply(text,text,text,timestamp without time zone,jsonb,jsonb)'
@@ -221,6 +222,21 @@ echo "ok - migration installs the routine for the schema owner, without runtime 
   > "$WORK/canonical-runtime-acl.sql" || fail "canonical runtime ACL generation failed"
 canonical_acl
 worker_grant
+database < "$GITLAB_WEBHOOK_SCOPE_SQL" > "$WORK/gitlab-webhook-scope-grant.log" 2>&1 ||
+  fail "GitLab webhook scope grant failed: $(tail -8 "$WORK/gitlab-webhook-scope-grant.log")"
+[ "$(scalar "SELECT has_function_privilege('reviewrouter_api','public.rr_gitlab_webhook_scope(text)','EXECUTE') AND NOT has_function_privilege('reviewrouter_worker','public.rr_gitlab_webhook_scope(text)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_webhook_scope(text)','EXECUTE')")" = t ] ||
+  fail "GitLab webhook scope routine granted to an unexpected role"
+[ "$(database -U reviewrouter_api -qAt -c "SELECT state FROM public.rr_gitlab_webhook_scope('123')")" = absent ] ||
+  fail "API cannot read an absent GitLab webhook scope"
+database -c 'ALTER FUNCTION public.rr_gitlab_webhook_scope(text) SET search_path = public' > /dev/null
+if database < "$GITLAB_WEBHOOK_SCOPE_SQL" > "$WORK/gitlab-webhook-tamper.log" 2>&1; then
+  fail "tampered GitLab webhook scope was accepted"
+fi
+[ "$(scalar "SELECT has_function_privilege('reviewrouter_api','public.rr_gitlab_webhook_scope(text)','EXECUTE')")" = f ] ||
+  fail "API retained GitLab webhook scope access after integrity failure"
+database -c 'ALTER FUNCTION public.rr_gitlab_webhook_scope(text) SET search_path = pg_catalog, pg_temp' > /dev/null
+database < "$GITLAB_WEBHOOK_SCOPE_SQL" > "$WORK/gitlab-webhook-recovery.log" 2>&1 ||
+  fail "GitLab webhook scope grant did not recover after tamper repair"
 # API can check whether a grant is live without reading either OAuth token.
 [ "$(scalar "SELECT has_column_privilege('reviewrouter_api','public.\"GitLabUserAuthorization\"','status','SELECT') AND has_column_privilege('reviewrouter_api','public.\"GitLabUserAuthorization\"','accessTokenExpiresAt','SELECT') AND NOT has_column_privilege('reviewrouter_api','public.\"GitLabUserAuthorization\"','encryptedAccessToken','SELECT') AND NOT has_column_privilege('reviewrouter_api','public.\"GitLabUserAuthorization\"','encryptedRefreshToken','SELECT') AND NOT has_table_privilege('reviewrouter_api','public.\"GitLabUserAuthorization\"','SELECT,UPDATE') AND NOT has_any_column_privilege('reviewrouter_worker','public.\"GitLabUserAuthorization\"','SELECT')")" = t ] ||
   fail "GitLab API authorization-state grants are missing or expose credentials"

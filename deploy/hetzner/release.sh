@@ -116,6 +116,8 @@ psql_rr -c "SELECT 'worker can update fullName', has_column_privilege('reviewrou
 echo "== verify GitLab inventory routine and grant web access"
 psql_rr -f - < "$B/src/deploy/hetzner/db-grants/web-gitlab-inventory.sql" > "$C/web-gitlab-inventory-grant.log" 2>&1 || { tail -20 "$C/web-gitlab-inventory-grant.log"; exit 1; }
 psql_rr -c "SELECT 'web can apply gitlab inventory', has_function_privilege('reviewrouter_web','public.rr_gitlab_inventory_apply(text,text,text,timestamp without time zone,jsonb,jsonb)','EXECUTE')"
+echo "== verify GitLab webhook scope and grant API access"
+psql_rr -f - < "$B/src/deploy/hetzner/db-grants/api-gitlab-webhook-scope.sql" > "$C/api-gitlab-webhook-scope-grant.log" 2>&1 || { tail -20 "$C/api-gitlab-webhook-scope-grant.log"; exit 1; }
 REMOTE
 }
 
