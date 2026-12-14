@@ -136,7 +136,7 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
         ? externalId(prior.externalObjectId).thread
         : discussionId(result);
       const note = prior ? record(result) : firstNote(result);
-      return this.object(thread, note, payload);
+      return this.confirmObject(thread, note, payload);
     }
     const comment = payload.comments[0];
     if (
@@ -209,7 +209,7 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
         ...(position.lineRange ? { line_range: position.lineRange } : {}),
       },
     });
-    return this.object(discussionId(result), firstNote(result), payload);
+    return this.confirmObject(discussionId(result), firstNote(result), payload);
   }
 
   async markStaleOrDelete() {
@@ -293,6 +293,20 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
       ),
       observedAt: new Date(),
     };
+  }
+
+  private confirmObject(
+    thread: string,
+    note: Record<string, unknown>,
+    payload: DiscussionPayload,
+  ) {
+    try {
+      const object = this.object(thread, note, payload);
+      if (object.bodyHash !== payload.bodyHash) throw new Error();
+      return object;
+    } catch {
+      throw unknownEffect("gitlab_publication_write_unconfirmed");
+    }
   }
 
   private base() {

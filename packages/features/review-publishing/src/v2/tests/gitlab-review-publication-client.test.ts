@@ -188,4 +188,54 @@ describe("GitLab V2 discussion publication", () => {
       outcome: ReviewV2ScmMutationFailureOutcome.EffectMayExist,
     });
   });
+
+  it("treats a changed write response as an uncertain effect", async () => {
+    const summary = {
+      kind: ReviewV2PublicationPayloadKind.Summary as const,
+      marker: "summary",
+      markerHash: sha("summary"),
+      bodyHash: sha("summary"),
+      bodyByteCount: 7,
+      body: "summary",
+    };
+    const summaryOperation = {
+      ...operation,
+      markerHash: summary.markerHash,
+      bodyHash: summary.bodyHash,
+    };
+    const fetchImpl = vi.fn(
+      async (url: string | URL | Request, init?: RequestInit) => {
+        if (init?.method === "POST")
+          return response({
+            id: thread,
+            notes: [{ id: 11, author: { id: 42 }, body: "summary changed" }],
+          });
+        return String(url).endsWith("/user")
+          ? response({ id: 42 })
+          : response([]);
+      },
+    );
+    const client = new GitLabReviewV2PublicationClient({
+      projectId: "1",
+      botUserId: "42",
+      token: "bot-token",
+      permit,
+      payloads: {
+        async resolve() {
+          return summary;
+        },
+      },
+      assertCurrent: async () => {},
+      assertRevision: async () => {},
+      fetchImpl: fetchImpl as typeof fetch,
+    });
+    await expect(
+      client.applyOperation({
+        operation: summaryOperation,
+        capability: {} as never,
+      }),
+    ).rejects.toMatchObject({
+      outcome: ReviewV2ScmMutationFailureOutcome.EffectMayExist,
+    });
+  });
 });
