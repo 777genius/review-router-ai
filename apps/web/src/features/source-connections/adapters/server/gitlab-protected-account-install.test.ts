@@ -40,6 +40,7 @@ function fixture() {
     createToken: vi
       .fn()
       .mockResolvedValue({ tokenId: "88", token: "synthetic-bot-token" }),
+    revokeToken: vi.fn(),
   };
   const journal = {
     capturePermissionReceipt: vi.fn().mockResolvedValue(null),
@@ -53,11 +54,18 @@ function fixture() {
     requireRepair: vi.fn(),
     resume: vi.fn(),
     completeInstallation: vi.fn(),
+    beginRotation: vi
+      .fn()
+      .mockResolvedValue("147f7ae7-4166-4244-9dcc-3306d1e77f77"),
+    recordRotationToken: vi.fn(),
+    recordRotationFile: vi.fn(),
+    completeRotation: vi.fn(),
   };
   const credentials = {
     assertConfigured: vi.fn(),
     save: vi.fn(),
     readForSetup: vi.fn(),
+    replace: vi.fn(),
   };
   const inventory = {
     requestStartedAt: vi
@@ -198,5 +206,67 @@ describe("protected GitLab account installation", () => {
     expect(f.journal.requireRepair).toHaveBeenCalledOnce();
     expect(f.gateway.createProjectReviewVariable).not.toHaveBeenCalled();
     expect(f.inventory.record).not.toHaveBeenCalled();
+  });
+  it("renews a near-expiry protected publisher during a verified reconnect", async () => {
+    const f = fixture();
+    f.journal.findReusable.mockResolvedValue({
+      attemptId: "147f7ae7-4166-4244-9dcc-3306d1e77f76",
+      accountId: "57",
+      tokenId: "88",
+      installationId: "installation",
+      phase: "completed",
+    });
+    f.credentials.readForSetup.mockResolvedValue({
+      token: "old-bot-token",
+      expiresAt: new Date("2026-12-20T00:00:00Z"),
+    });
+    f.accounts.createToken.mockResolvedValue({
+      tokenId: "89",
+      token: "new-bot-token",
+    });
+    await expect(f.run()).resolves.toMatchObject({
+      result: { mode: "protected_setup_ready" },
+    });
+    expect(f.credentials.replace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        oldTokenId: "88",
+        tokenId: "89",
+        token: "new-bot-token",
+      }),
+    );
+    expect(f.accounts.revokeToken).toHaveBeenCalledWith({
+      projectId: "42",
+      accountId: "57",
+      tokenId: "88",
+    });
+    expect(f.journal.completeRotation).toHaveBeenCalledOnce();
+    expect(f.credentials.replace.mock.invocationCallOrder[0]).toBeLessThan(
+      f.accounts.revokeToken.mock.invocationCallOrder[0]!,
+    );
+  });
+  it("keeps publication paused when replacement custody fails", async () => {
+    const f = fixture();
+    f.journal.findReusable.mockResolvedValue({
+      attemptId: "147f7ae7-4166-4244-9dcc-3306d1e77f76",
+      accountId: "57",
+      tokenId: "88",
+      installationId: "installation",
+      phase: "completed",
+    });
+    f.credentials.readForSetup.mockResolvedValue({
+      token: "old-bot-token",
+      expiresAt: new Date("2026-12-20T00:00:00Z"),
+    });
+    f.accounts.createToken.mockResolvedValue({
+      tokenId: "89",
+      token: "new-bot-token",
+    });
+    f.credentials.replace.mockRejectedValue(new Error("secret failure"));
+    await expect(f.run()).rejects.toThrow(
+      "gitlab_project_setup_repair_required",
+    );
+    expect(f.journal.requireRepair).toHaveBeenCalledOnce();
+    expect(f.accounts.revokeToken).not.toHaveBeenCalled();
+    expect(f.journal.completeRotation).not.toHaveBeenCalled();
   });
 });

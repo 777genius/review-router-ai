@@ -4,6 +4,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createConnectionTestDatabase } from "../../../../../../../packages/features/auth/src/tests/github-connection-postgres-fixture";
 import { PrismaGitLabPublisherJournal } from "./gitlab-project-publisher-journal";
 import { PrismaGitLabInstallationInventory } from "./gitlab-installation-inventory";
+import { PrismaGitLabProtectedPublisherCredentialWriter } from "./gitlab-protected-publisher-credential";
+import { decryptGitLabPublisherCredential } from "@reviewrouter/features-auth";
 
 const adminUrl = process.env.AUTH_TEST_POSTGRES_ADMIN_URL;
 if (process.env.GITHUB_AUTH_REQUIRE_POSTGRES === "1" && !adminUrl)
@@ -38,6 +40,7 @@ describe.skipIf(!adminUrl)(
         "000176_gitlab_account_connection",
         "000177_gitlab_setup_consent",
         "000178_gitlab_publisher_rotation",
+        "000180_gitlab_publisher_custody",
       ]) {
         await database.sql.query(
           await readFile(
@@ -183,6 +186,81 @@ describe.skipIf(!adminUrl)(
       });
       return { ...input, fullName: "team/project" };
     }
+
+    it("atomically swaps only the journaled protected bot credential", async () => {
+      const identity = await suspendedFixture();
+      await database.prisma.gitLabProjectProvisioning.update({
+        where: { projectId: identity.projectId },
+        data: { phase: "completed" },
+      });
+      const receipt = await journal.findReusable(identity);
+      if (!receipt) throw new Error("receipt_missing");
+      const oldExpiry = new Date(Date.now() + 86400000);
+      await database.prisma.gitLabProjectPublisherCredential.create({
+        data: {
+          provisioningId: receipt.attemptId,
+          accountId: "57",
+          tokenId: "81",
+          ciphertext: "synthetic-old-ciphertext",
+          expiresAt: oldExpiry,
+        },
+      });
+      const rotation = { ...identity, ...receipt };
+      const rotationAttemptId = await journal.beginRotation(rotation);
+      const pending = {
+        ...rotation,
+        rotationAttemptId,
+        replacementTokenId: "82",
+      };
+      await journal.recordRotationToken(pending);
+      const env = {
+        REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY:
+          "synthetic-encryption-secret-at-least-32-bytes",
+      };
+      const writer = new PrismaGitLabProtectedPublisherCredentialWriter(
+        database.prisma,
+        env,
+      );
+      const replacement = {
+        ...input,
+        provisioningId: receipt.attemptId,
+        accountId: "57",
+        oldTokenId: "81",
+        tokenId: "82",
+        rotationAttemptId,
+        token: "new-synthetic-bot-token",
+        expiresAt: new Date(Date.now() + 20 * 86400000),
+      };
+      await expect(
+        writer.replace({ ...replacement, oldTokenId: "80" }),
+      ).rejects.toThrow("gitlab_publisher_credential_stale");
+      expect(
+        (
+          await database.prisma.gitLabProjectPublisherCredential.findUniqueOrThrow(
+            { where: { provisioningId: receipt.attemptId } },
+          )
+        ).tokenId,
+      ).toBe("81");
+      await writer.replace(replacement);
+      const stored =
+        await database.prisma.gitLabProjectPublisherCredential.findUniqueOrThrow(
+          { where: { provisioningId: receipt.attemptId } },
+        );
+      expect(stored.tokenId).toBe("82");
+      expect(stored.ciphertext).not.toContain(replacement.token);
+      expect(
+        decryptGitLabPublisherCredential(replacement, stored.ciphertext, env),
+      ).toBe(replacement.token);
+      await journal.recordRotationFile(pending);
+      await journal.completeRotation(pending);
+      expect(
+        (
+          await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
+            where: { projectId: input.projectId },
+          })
+        ).tokenId,
+      ).toBe("82");
+    });
 
     it("recognizes a renamed project only for its existing project-owned receipt", async () => {
       const identity = await suspendedFixture();

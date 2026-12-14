@@ -109,4 +109,60 @@ export class PrismaGitLabProtectedPublisherCredentialWriter {
       if (count !== 1) throw new Error("gitlab_publisher_credential_exists");
     });
   }
+
+  /** Swap one journaled replacement atomically while publication is paused. */
+  async replace(
+    input: GitLabPublisherCredentialIdentity & {
+      readonly workspaceId: string;
+      readonly userId: string;
+      readonly authorizationId: string;
+      readonly authorizationRevision: number;
+      readonly oldTokenId: string;
+      readonly rotationAttemptId: string;
+      readonly token: string;
+    },
+  ): Promise<void> {
+    if (input.oldTokenId === input.tokenId)
+      throw new Error("gitlab_publisher_credential_invalid");
+    const ciphertext = encryptGitLabPublisherCredential(
+      input,
+      input.token,
+      this.env,
+    );
+    await this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT p."id"::text AS id
+        FROM "GitLabProjectProvisioning" p
+        JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId" AND u."userId" = p."userId"
+        JOIN "RepositoryConnection" r ON r."workspaceId" = p."workspaceId" AND r."externalRepositoryId" = p."projectId"
+        JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
+        JOIN "WorkspaceMember" m ON m."workspaceId" = p."workspaceId" AND m."userId" = p."userId"
+        WHERE p."id" = ${input.provisioningId}::uuid AND p."projectId" = ${input.projectId}
+          AND p."workspaceId" = ${input.workspaceId} AND p."userId" = ${input.userId}
+          AND p."authorizationId" = ${input.authorizationId} AND p."authorizationRevision" = ${input.authorizationRevision}
+          AND p."accountId" = ${input.accountId} AND p."tokenId" = ${input.oldTokenId}
+          AND p."phase" = 'rotation_file_pending' AND p."rotationAttemptId" = ${input.rotationAttemptId}::uuid
+          AND p."replacementTokenId" = ${input.tokenId}
+          AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = 'https://gitlab.com'
+          AND u."revision" = ${input.authorizationRevision} AND u."accessTokenExpiresAt" > clock_timestamp()
+          AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com' AND r."selected" AND NOT r."archived"
+          AND g."status"::text = 'active' AND m."role"::text IN ('owner', 'admin')
+          AND ${input.expiresAt}::timestamptz > clock_timestamp()
+          AND ${input.expiresAt}::timestamptz <= clock_timestamp() + interval '31 days'
+        FOR UPDATE OF p, u
+      `;
+      if (locked.length !== 1)
+        throw new Error("gitlab_publisher_credential_stale");
+      const deleted = await tx.$executeRaw`
+        DELETE FROM "GitLabProjectPublisherCredential"
+        WHERE "provisioningId" = ${input.provisioningId}::uuid AND "accountId" = ${input.accountId}
+          AND "tokenId" = ${input.oldTokenId}
+      `;
+      if (deleted !== 1) throw new Error("gitlab_publisher_credential_stale");
+      await tx.$executeRaw`
+        INSERT INTO "GitLabProjectPublisherCredential" ("provisioningId", "accountId", "tokenId", "ciphertext", "expiresAt")
+        VALUES (${input.provisioningId}::uuid, ${input.accountId}, ${input.tokenId}, ${ciphertext}, ${input.expiresAt})
+      `;
+    });
+  }
 }

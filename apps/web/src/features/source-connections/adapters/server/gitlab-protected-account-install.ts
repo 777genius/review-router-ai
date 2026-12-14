@@ -9,9 +9,13 @@ import {
 import type { GitLabConnectionLease } from "@reviewrouter/features-auth/gitlab-connection";
 import { checkGitLabAccountProjectAccess } from "./gitlab-account-install";
 import type { PrismaGitLabInstallationInventory } from "./gitlab-installation-inventory";
-import type { GitLabPublisherResumeJournal } from "./gitlab-project-publisher-journal";
+import type {
+  GitLabPublisherResumeJournal,
+  PrismaGitLabPublisherJournal,
+} from "./gitlab-project-publisher-journal";
 import type { PrismaGitLabProtectedPublisherCredentialWriter } from "./gitlab-protected-publisher-credential";
 import type { PrismaGitLabProjectWebhookProvisioner } from "./gitlab-project-webhook-provisioner";
+import { rotateProtectedGitLabPublisher } from "./gitlab-protected-publisher-rotation";
 
 /** A protected root job and server-held project bot; never writes a token to CI. */
 export async function installProtectedGitLabAccountProject(
@@ -26,10 +30,18 @@ export async function installProtectedGitLabAccountProject(
   dependencies: {
     readonly gateway: GitLabInstallationGateway;
     readonly accounts: GitLabProjectServiceAccounts;
-    readonly journal: GitLabPublisherJournal & GitLabPublisherResumeJournal;
+    readonly journal: GitLabPublisherJournal &
+      GitLabPublisherResumeJournal &
+      Pick<
+        PrismaGitLabPublisherJournal,
+        | "beginRotation"
+        | "recordRotationToken"
+        | "recordRotationFile"
+        | "completeRotation"
+      >;
     readonly credentials: Pick<
       PrismaGitLabProtectedPublisherCredentialWriter,
-      "save" | "readForSetup" | "assertConfigured"
+      "save" | "readForSetup" | "assertConfigured" | "replace"
     >;
     readonly inventory: Pick<
       PrismaGitLabInstallationInventory,
@@ -173,6 +185,20 @@ export async function installProtectedGitLabAccountProject(
           }
         : undefined,
     );
+    if (
+      credential.expiresAt.getTime() - dependencies.now().getTime() <=
+      7 * 86_400_000
+    ) {
+      await rotateProtectedGitLabPublisher(
+        {
+          ...identity,
+          ...reusable,
+          apiBaseUrl: input.apiBaseUrl,
+          audience: input.audience,
+        },
+        dependencies,
+      );
+    }
     await dependencies.webhook.ensure({
       projectId: selected.projectId,
       apiBaseUrl: input.apiBaseUrl,
