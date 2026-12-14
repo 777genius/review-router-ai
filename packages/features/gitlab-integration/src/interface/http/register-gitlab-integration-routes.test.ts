@@ -217,6 +217,96 @@ class StaticInstallation implements GitLabInstallationPort {
 }
 
 describe("registerGitLabIntegrationRoutes", () => {
+  it("refuses protected requests without a durable dispatch store instead of falling back to MR admission", async () => {
+    const verify = vi.fn().mockResolvedValue(claims);
+    const app = await createApp({ verifier: { verify } });
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/gitlab/action/v1/session/exchange",
+      payload: {
+        idToken: "token",
+        jobToken: "job",
+        requestId: "147f7ae7-4166-4244-9dcc-3306d1e77f76",
+        mergeRequestIid: "5",
+        headSha,
+      },
+    });
+    expect(response.statusCode).toBe(503);
+    expect(response.json().error.code).toBe(
+      "gitlab_protected_review_unavailable",
+    );
+    expect(verify).not.toHaveBeenCalled();
+  });
+
+  it("admits a protected request only through its bound durable dispatch", async () => {
+    const configSha = "b".repeat(40);
+    const requestId = "147f7ae7-4166-4244-9dcc-3306d1e77f76";
+    const configRefUri =
+      "gitlab.com/group/project//.gitlab-ci.yml@refs/heads/main";
+    const app = await createApp({
+      verifier: {
+        verify: vi
+          .fn()
+          .mockResolvedValue({
+            ...claims,
+            pipeline_source: "api",
+            ref: "main",
+            ref_protected: "true",
+            sha: configSha,
+            ci_config_sha: configSha,
+            ci_config_ref_uri: configRefUri,
+          }),
+      },
+      protectedDispatches: {
+        findActive: vi
+          .fn()
+          .mockResolvedValue({
+            requestId,
+            workspaceId: "workspace_1",
+            repositoryId: "repo_1",
+            projectId: "123",
+            pipelineId: "1001",
+            mergeRequestIid: "5",
+            headSha,
+            protectedBranch: "main",
+            configSha,
+            configRefUri,
+            expiresAt: new Date("2026-05-30T12:30:00.000Z"),
+          }),
+      },
+      repositories: {
+        findRepositoryByGitLabProjectIdentity: vi
+          .fn()
+          .mockResolvedValue({
+            ...repository,
+            requiresJobToken: true,
+            publisherAccountId: "57",
+          }),
+      },
+    });
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/gitlab/action/v1/session/exchange",
+      payload: {
+        idToken: "token",
+        jobToken: "job",
+        requestId,
+        mergeRequestIid: "5",
+        headSha,
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      repository: "group/project",
+      publisherAccountId: "57",
+    });
+    const missing = await app.inject({
+      method: "POST",
+      url: "/api/gitlab/action/v1/session/exchange",
+      payload: { idToken: "token", requestId, mergeRequestIid: "5", headSha },
+    });
+    expect(missing.statusCode).toBe(403);
+  });
   it("reports temporary JWKS unavailability as retryable", async () => {
     const app = await createApp({
       verifier: {
@@ -598,6 +688,10 @@ async function createApp(
     readonly installation?: GitLabInstallationPort | undefined;
     readonly exchange?: boolean | undefined;
     readonly verifier?: GitLabCiIdTokenVerifierPort;
+    readonly repositories?: GitLabRepositoryPort;
+    readonly protectedDispatches?: Parameters<
+      typeof registerGitLabIntegrationRoutes
+    >[1]["protectedDispatches"];
     readonly defaultAudience?: string;
     readonly installerAdminToken?: string | undefined;
     readonly environmentStatus?:
@@ -614,13 +708,14 @@ async function createApp(
       ? {
           exchange: {
             verifier: input.verifier ?? new StaticVerifier(),
-            repositories: new StaticRepositories(),
+            repositories: input.repositories ?? new StaticRepositories(),
             mergeRequests: new StaticMergeRequests(),
             sessions: new StaticSessions(),
           },
         }
       : {}),
     defaultAudience: input.defaultAudience,
+    protectedDispatches: input.protectedDispatches,
     installation: input.installation,
     ...(input.environmentStatus
       ? { environmentStatus: input.environmentStatus }

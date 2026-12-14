@@ -2,6 +2,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Clock } from "@reviewrouter/shared";
 import { z } from "zod";
 import type { GitLabInstallationPort } from "../../application/ports/gitlab-installation-port";
+import type { GitLabProtectedReviewDispatchPort } from "../../application/ports/gitlab-protected-review-dispatch-port";
+import { exchangeProtectedGitLabCiIdToken } from "../../application/use-cases/exchange-protected-gitlab-ci-id-token";
 import {
   exchangeGitLabCiIdToken,
   type ExchangeGitLabCiIdTokenDependencies,
@@ -34,6 +36,8 @@ export type GitLabIntegrationEnvironmentStatus = {
 export type RegisterGitLabIntegrationRoutesDependencies = {
   readonly clock: Clock;
   readonly exchange?: GitLabExchangeRouteDependencies | undefined;
+  /** Disabled until a revocation-aware durable dispatch store is composed. */
+  readonly protectedDispatches?: GitLabProtectedReviewDispatchPort | undefined;
   readonly installation?: GitLabInstallationPort | undefined;
   readonly environmentStatus?: GitLabIntegrationEnvironmentStatus | undefined;
   readonly defaultAudience?: string | undefined;
@@ -49,6 +53,7 @@ const exchangeBodySchema = z
     audience: z.string().min(1).optional(),
     mergeRequestIid: z.string().regex(/^[1-9][0-9]*$/),
     headSha: z.string().regex(/^[a-fA-F0-9]{40}$/),
+    requestId: z.string().uuid().optional(),
   })
   .strict();
 
@@ -164,6 +169,34 @@ export async function registerGitLabIntegrationRoutes(
       }
       try {
         const body = exchangeBodySchema.parse(request.body);
+        if (body.requestId) {
+          if (!dependencies.protectedDispatches) {
+            return sendGitLabErrorCode(
+              reply,
+              "gitlab_protected_review_unavailable",
+              503,
+            );
+          }
+          if (!body.jobToken) {
+            return sendGitLabErrorCode(reply, "gitlab_job_token_required", 403);
+          }
+          const result = await exchangeProtectedGitLabCiIdToken(
+            {
+              idToken: body.idToken,
+              jobToken: body.jobToken,
+              audience: dependencies.defaultAudience ?? defaultGitLabAudience,
+              requestId: body.requestId,
+              mergeRequestIid: body.mergeRequestIid,
+              headSha: body.headSha,
+            },
+            {
+              ...dependencies.exchange,
+              dispatches: dependencies.protectedDispatches,
+              clock: dependencies.clock,
+            },
+          );
+          return reply.send(result);
+        }
         const result = await exchangeGitLabCiIdToken(
           {
             idToken: body.idToken,
@@ -431,6 +464,7 @@ function statusCodeForGitLabError(message: string): number {
   }
   if (
     message.includes("not_registered") ||
+    message.includes("not_authorized") ||
     message.includes("not_selected") ||
     message.includes("not_active") ||
     message.includes("mismatch") ||

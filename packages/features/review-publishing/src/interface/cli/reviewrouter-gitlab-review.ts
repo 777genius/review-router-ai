@@ -633,6 +633,7 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
   }
 
   const audience = readOptionalEnv(input.env, "REVIEWROUTER_ID_TOKEN_AUDIENCE");
+  const requestId = readOptionalEnv(input.env, "REVIEWROUTER_REQUEST_ID");
   const url = `${normalizeUrlBase(apiUrl, "gitlab_reviewrouter_api_url_invalid")}/api/gitlab/action/v1/session/exchange`;
   const request = () =>
     input.fetchImpl(url, {
@@ -649,8 +650,11 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
           ? { jobToken: readOptionalEnv(input.env, "CI_JOB_TOKEN") }
           : {}),
         ...(audience ? { audience } : {}),
+        ...(requestId ? { requestId } : {}),
         mergeRequestIid: readRequiredMergeRequestIid(input.env),
-        headSha: readRequiredEnv(input.env, "CI_COMMIT_SHA"),
+        headSha: requestId
+          ? readRequiredEnv(input.env, "REVIEWROUTER_HEAD_SHA")
+          : readRequiredEnv(input.env, "CI_COMMIT_SHA"),
       }),
     });
   let response = await request();

@@ -10,6 +10,35 @@ const baseSha = "b".repeat(40);
 const startSha = "c".repeat(40);
 
 describe("reviewrouter-gitlab-review CLI", () => {
+  it("sends the requested MR head and dispatch identity for a protected pipeline", async () => {
+    const requestId = "147f7ae7-4166-4244-9dcc-3306d1e77f76";
+    const fetchImpl = vi.fn(async (_url: string | URL, init?: RequestInit) => {
+      expect(JSON.parse(String(init?.body))).toMatchObject({
+        requestId,
+        headSha,
+        mergeRequestIid: "5",
+        jobToken: "job",
+      });
+      return new Response(null, { status: 403 });
+    }) as unknown as typeof fetch;
+    await expect(
+      runGitLabReviewCli({
+        argv: ["--model-output", "unused.json"],
+        env: {
+          REVIEWROUTER_API_URL: "https://reviewrouter.test",
+          REVIEWROUTER_ID_TOKEN: "id",
+          CI_JOB_TOKEN: "job",
+          REVIEWROUTER_REQUEST_ID: requestId,
+          REVIEWROUTER_HEAD_SHA: headSha,
+          REVIEWROUTER_CHANGE_REQUEST_EXTERNAL_ID: "5",
+          CI_COMMIT_SHA: "b".repeat(40),
+        },
+        fetchImpl,
+        stdout: { write: () => undefined },
+      }),
+    ).rejects.toThrow("gitlab_control_plane_session_exchange_failed:403");
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
   it.skipIf(process.env.RUN_GITLAB_REAL_DIFF_INTEGRATION !== "1")(
     "reads a real git diff before invoking the configured model command",
     async () => {

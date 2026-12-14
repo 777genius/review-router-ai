@@ -726,9 +726,10 @@ arbitrary protected configuration or any included job.
 
 The protected-session admission use case checks these signed facts against a
 durable dispatch identity, revalidates the live job and current MR head, and
-rechecks the repository and dispatch before issuing a session. It is not wired
-to a production dispatch store or HTTP route and cannot by itself attest the
-producer or authorize a Gateway model. Those pieces remain release blockers.
+rechecks the repository and dispatch before issuing a session. The HTTP route
+fails closed unless a durable dispatch store is supplied; no such production
+store is wired yet. This does not attest the producer or authorize a Gateway
+model. Those pieces remain release blockers.
 
 An oversized GitLab diff must fail before model invocation rather than be
 silently truncated. Full review of larger changes still needs a bounded,
