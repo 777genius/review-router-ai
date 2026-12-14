@@ -568,6 +568,17 @@ and did not publish a model review. Temporary tokens, variables, ciphertext,
 accounts and branches were removed; the test project was scheduled for
 deletion. This is an on-demand reconciliation, not a background sync.
 
+On explicit access recheck, a confirmed GitLab 403/404 or insufficient project
+membership now suspends only the matching owner's managed publisher receipt;
+the existing CI registry then denies new review sessions. A current-grant
+lock and PostgreSQL row-version comparison prevent a delayed denial from
+overwriting a newer setup or rotation. Transient provider errors do not
+suspend reviews. Restored access can be revalidated and setup resumed. This
+is an explicit check, not automatic detection of permission changes.
+[18933550704](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18933550704)
+passed 83 focused tests including PostgreSQL, HTTP and UI tests, plus web
+typecheck and architecture checks. This does not establish a deployed E2E.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
