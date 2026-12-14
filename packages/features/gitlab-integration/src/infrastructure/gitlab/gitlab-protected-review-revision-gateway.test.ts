@@ -111,11 +111,11 @@ describe("protected GitLab review revision", () => {
   });
 
   it.each([
-    [],
-    [{ ...version, state: "overflow" }],
-    [{ ...version, head_commit_sha: "d".repeat(40) }],
-    [{ ...version, base_commit_sha: null }],
-  ])("refuses an incomplete or outdated MR diff", async (versions) => {
+    { versions: [] },
+    { versions: [{ ...version, state: "overflow" }] },
+    { versions: [{ ...version, head_commit_sha: "d".repeat(40) }] },
+    { versions: [{ ...version, base_commit_sha: null }] },
+  ])("refuses an incomplete or outdated MR diff", async ({ versions }) => {
     const { gateway } = fixture([mr, versions]);
     await expect(gateway.read(input)).rejects.toThrow(
       "gitlab_review_revision_unavailable",
