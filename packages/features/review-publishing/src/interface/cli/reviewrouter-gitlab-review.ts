@@ -110,6 +110,17 @@ export async function runGitLabReviewCli(
         env,
         fetchImpl: input.fetchImpl ?? fetch,
       });
+  // The default Codex process uses an isolated home and receives only these
+  // model credentials. Fail before reading the diff or launching Codex when
+  // neither is available; a workspace provider is not wired into this path yet.
+  if (
+    !options.modelOutputFile &&
+    !readOptionalEnv(env, "REVIEWROUTER_CODEX_COMMAND") &&
+    !readOptionalEnv(env, "OPENAI_API_KEY") &&
+    !readOptionalEnv(env, "CODEX_AUTH_JSON")
+  ) {
+    throw new Error("gitlab_review_model_not_configured");
+  }
   const modelOutput = options.modelOutputFile
     ? JSON.parse(
         await fs.readFile(resolve(cwd, options.modelOutputFile), "utf8"),

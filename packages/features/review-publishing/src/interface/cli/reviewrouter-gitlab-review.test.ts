@@ -10,6 +10,19 @@ const baseSha = "b".repeat(40);
 const startSha = "c".repeat(40);
 
 describe("reviewrouter-gitlab-review CLI", () => {
+  it("reports missing model access before reading the diff or starting the default runner", async () => {
+    const runCommand = vi.fn();
+    await expect(
+      runGitLabReviewCli({
+        argv: ["--skip-publish"],
+        env: {},
+        runCommand,
+        stdout: { write: () => undefined },
+      }),
+    ).rejects.toThrow("gitlab_review_model_not_configured");
+    expect(runCommand).not.toHaveBeenCalled();
+  });
+
   it("does not forward GitLab job credentials through a redirect", async () => {
     let requests = 0;
     let redirectedRequests = 0;
