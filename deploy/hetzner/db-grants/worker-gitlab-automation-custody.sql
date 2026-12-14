@@ -70,7 +70,7 @@ BEGIN
     ('public.rr_gitlab_activation_publisher_ready(jsonb)', 'ce711b29dfe82d9f580309a963b498dfd6738cb6873aeb66095adefd31d73290'),
     ('public.rr_gitlab_rotation_candidates(text,integer)', 'ac390062cea3011a3f5e8e1978985e02d66d7ad79085ae7565eaab689cb916ab'),
     ('public.rr_gitlab_rotation_read(jsonb)', 'd4a1b9b1b3874f15c40906afcf2cccb27902a93b787a55eeaef806083f7c8def'),
-    ('public.rr_gitlab_rotation_change(jsonb,text,jsonb)', '29293cd862679615bdfcefece450fef8d1218b2d02d6269ac05c2ef60258cb96')
+    ('public.rr_gitlab_rotation_change(jsonb,text,jsonb)', '6336dbde8886abda98eeb7cb103d1cfb99c5af333d81f1e9f75237d0b6ae63f5')
   ) AS expected(signature, digest) LOOP
     target := pg_catalog.to_regprocedure(signature);
     IF target IS NULL OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p

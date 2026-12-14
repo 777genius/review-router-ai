@@ -69,7 +69,7 @@ $gitlab_rotation_read$;
 CREATE FUNCTION public.rr_gitlab_rotation_change(p jsonb, action text, d jsonb)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $gitlab_rotation_change$
-DECLARE provision public."GitLabProjectProvisioning"%ROWTYPE;
+DECLARE provision record;
 DECLARE affected integer;
 BEGIN
   IF jsonb_typeof(p) IS DISTINCT FROM 'object' OR jsonb_typeof(d) IS DISTINCT FROM 'object'
@@ -104,7 +104,8 @@ BEGIN
     'auth-external-identity-v1:["gitlab",' || pg_catalog.to_json(p ->> 'externalUserId')::text || ']', 0));
   PERFORM 1 FROM public."User" WHERE "id" = p ->> 'userId' FOR UPDATE;
   IF NOT FOUND THEN RETURN false; END IF;
-  SELECT pp.* INTO provision FROM public."GitLabProjectProvisioning" pp
+  SELECT pp."id", pp."phase", pp."accountId", pp."tokenId", pp."rotationAttemptId", pp."replacementTokenId"
+    INTO provision FROM public."GitLabProjectProvisioning" pp
     JOIN public."GitLabUserAuthorization" u ON u."id" = pp."authorizationId" AND u."userId" = pp."userId"
     JOIN public."RepositoryConnection" r ON r."workspaceId" = pp."workspaceId" AND r."externalRepositoryId" = pp."projectId"
     JOIN public."GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
