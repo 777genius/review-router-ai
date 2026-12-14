@@ -1045,6 +1045,15 @@ one-use response encrypted to the isolated job, and the temporary OAuth app and
 branch were removed. The signed-in session was a disposable database fixture;
 this was not the deployed browser onboarding or a complete model review.
 
+GitLab CI [pipeline 3198359395](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3198359395)
+extended that real consent test to the existing background repository metadata
+synchronizer, using the migrated PostgreSQL schema and restricted worker role.
+It changed the disposable project's display name through GitLab, verified that
+the worker synchronized it into the selected repository record, and restored
+the original name. The temporary OAuth application and test branch were
+removed. This validates synchronization against GitLab, but does not establish
+the deployed user interface or an end-to-end model review.
+
 The disposable GitLab project also accepted creation and idempotent update of
 an MR-only webhook with the fields expected by the installer; the hook was
 deleted and its absence verified. This API check used the browser session and
