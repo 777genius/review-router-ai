@@ -9,6 +9,7 @@ export {
   reviewActionV2WorkflowDispatchReadyEnv,
 } from "./review-v2-intent-rollout-configuration.js";
 import { createReviewRunGatewayTerminalRunReader } from "./review-run-gateway-terminal-run.js";
+import { GitLabCurrentReviewRevision } from "./gitlab/gitlab-current-review-revision.js";
 import type { HistoryCapture } from "@reviewrouter/features-review-history/composition";
 import type { Logger } from "@reviewrouter/platform-logger";
 import { attestCompiledReviewActionV2ProducerContract } from "./review-action-v2-producer-contract-attestation.js";
@@ -198,6 +199,7 @@ import {
   CanonicalReviewRevisionResolutionStatus,
   ProducerReleaseState,
   ProducerReleaseAttestationStatus,
+  ScmProvider,
   ReviewProviderKind,
   ReviewMutationLaneKind,
   ReviewMutationMode,
@@ -808,6 +810,9 @@ export function composeReviewActionV2ProductionRoutes(input: {
     identities: repositories.repositoryIdentities,
     actionRepositories,
     revisionResolver: prerequisites.revisionResolver,
+    ...(input.env.REVIEW_ROUTER_GITLAB_PROTECTED_REVIEW_ENABLED === "true"
+      ? { gitlab: new GitLabCurrentReviewRevision(input.prisma, input.env) }
+      : {}),
   });
   const executionAuthorizations =
     new ProductionReviewExecutionAuthorizationFactsAdapter(
@@ -2219,6 +2224,7 @@ class ProductionCurrentReviewRevisionAdapter implements CurrentReviewRevisionPor
       identities: ScmRepositoryIdentityQueryPort;
       actionRepositories: PrismaActionControlPlaneRepository;
       revisionResolver: CanonicalReviewRevisionResolverPort;
+      gitlab?: GitLabCurrentReviewRevision;
     }>,
   ) {}
 
@@ -2229,6 +2235,7 @@ class ProductionCurrentReviewRevisionAdapter implements CurrentReviewRevisionPor
       );
     if (
       !identity ||
+      identity.provider !== ScmProvider.GitHub ||
       identity.currentWorkspaceId !== scope.workspaceId ||
       identity.currentRepositoryConnectionId !== scope.repositoryConnectionId
     ) {
@@ -2262,10 +2269,27 @@ class ProductionCurrentReviewRevisionAdapter implements CurrentReviewRevisionPor
   }
 
   async hasCurrentLocalScope(scope: ReviewExecutionScope): Promise<boolean> {
+    const identity =
+      await this.dependencies.identities.findScmRepositoryIdentityById(
+        scope.scmRepositoryIdentityId,
+      );
+    if (identity?.provider === ScmProvider.GitLab)
+      return (
+        (await this.dependencies.gitlab?.hasCurrentLocalScope(scope)) ?? false
+      );
     return (await this.resolveLocalScope(scope)) !== null;
   }
 
   async resolve(scope: ReviewExecutionScope) {
+    const identity =
+      await this.dependencies.identities.findScmRepositoryIdentityById(
+        scope.scmRepositoryIdentityId,
+      );
+    if (identity?.provider === ScmProvider.GitLab)
+      return (
+        (await this.dependencies.gitlab?.resolve(scope)) ??
+        ({ status: CurrentReviewRevisionStatus.Unavailable } as const)
+      );
     const repository = await this.resolveLocalScope(scope);
     if (!repository)
       return { status: CurrentReviewRevisionStatus.Unavailable } as const;

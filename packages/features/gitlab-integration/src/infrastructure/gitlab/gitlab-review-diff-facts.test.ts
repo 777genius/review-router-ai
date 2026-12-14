@@ -79,6 +79,19 @@ function fixture(
 }
 
 describe("GitLab review diff facts", () => {
+  it("revalidates an admitted revision without downloading the diff", async () => {
+    const f = fixture();
+    await expect(f.gateway.verifyRevision(input)).resolves.toBeUndefined();
+    expect(f.fetchImpl).toHaveBeenCalledTimes(6);
+    expect(
+      f.fetchImpl.mock.calls.every(([url]) => !String(url).includes("/diffs?")),
+    ).toBe(true);
+    await expect(
+      fixture({
+        secondVersion: [{ ...version, id: 72 }],
+      }).gateway.verifyRevision(input),
+    ).rejects.toThrow("gitlab_diff_facts_changed");
+  });
   it("counts the complete current revision without confusing repeated signs with diff headers", async () => {
     const f = fixture();
     await expect(f.gateway.resolve(input)).resolves.toEqual({

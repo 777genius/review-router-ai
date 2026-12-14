@@ -1,3 +1,12 @@
+type GitLabRevision = {
+  readonly projectId: string;
+  readonly mergeRequestIid: string;
+  readonly headSha: string;
+  readonly targetBranch: string;
+  readonly targetSha: string;
+  readonly mergeBaseSha: string;
+};
+
 /** Read exact, complete GitLab MR diff facts for the existing review-size gate.
  * The caller owns admission, credential custody and revalidation. */
 export class GitLabReviewDiffFacts {
@@ -9,63 +18,21 @@ export class GitLabReviewDiffFacts {
       throw new Error("gitlab_diff_facts_unavailable");
   }
 
-  async resolve(input: {
-    readonly projectId: string;
-    readonly mergeRequestIid: string;
-    readonly headSha: string;
-    readonly targetBranch: string;
-    readonly targetSha: string;
-    readonly mergeBaseSha: string;
-  }): Promise<{ readonly additions: number; readonly deletions: number }> {
-    if (
-      ![input.projectId, input.mergeRequestIid].every(positiveId) ||
-      ![input.headSha, input.targetSha, input.mergeBaseSha].every((value) =>
-        /^[a-f0-9]{40}$/u.test(value),
-      ) ||
-      !input.targetBranch ||
-      input.targetBranch.length > 255 ||
-      /[\u0000-\u0020\u007f]/u.test(input.targetBranch)
-    )
-      throw new Error("gitlab_diff_facts_invalid");
+  /** Revalidate a previously admitted revision without downloading its diff. */
+  async verifyRevision(input: GitLabRevision): Promise<void> {
+    this.validate(input);
+    const before = await this.inspect(input);
+    const after = await this.inspect(input);
+    if (before.count !== after.count || before.versionId !== after.versionId)
+      throw new Error("gitlab_diff_facts_changed");
+  }
+
+  async resolve(
+    input: GitLabRevision,
+  ): Promise<{ readonly additions: number; readonly deletions: number }> {
+    this.validate(input);
     const root = `/projects/${input.projectId}/merge_requests/${input.mergeRequestIid}`;
-    const inspect = async () => {
-      const mr = object(await this.json(root));
-      const versions = await this.json(`${root}/versions?per_page=1`);
-      const branch = object(
-        await this.json(
-          `/projects/${input.projectId}/repository/branches/${encodeURIComponent(input.targetBranch)}`,
-        ),
-      );
-      const commit = object(branch.commit);
-      if (!Array.isArray(versions) || versions.length !== 1)
-        throw new Error("gitlab_diff_facts_unavailable");
-      const version = object(versions[0]);
-      const count =
-        typeof mr.changes_count === "string" &&
-        /^(0|[1-9][0-9]{0,3})$/u.test(mr.changes_count)
-          ? Number(mr.changes_count)
-          : NaN;
-      if (
-        String(mr.project_id) !== input.projectId ||
-        String(mr.iid) !== input.mergeRequestIid ||
-        String(mr.source_project_id) !== input.projectId ||
-        String(mr.target_project_id) !== input.projectId ||
-        mr.state !== "opened" ||
-        mr.sha !== input.headSha ||
-        mr.target_branch !== input.targetBranch ||
-        branch.name !== input.targetBranch ||
-        commit.id !== input.targetSha ||
-        !Number.isSafeInteger(count) ||
-        count > 1000 ||
-        version.state !== "collected" ||
-        version.head_commit_sha !== input.headSha ||
-        version.base_commit_sha !== input.mergeBaseSha ||
-        !positiveId(String(version.id))
-      )
-        throw new Error("gitlab_diff_facts_unavailable");
-      return { count, versionId: String(version.id) };
-    };
-    const initial = await inspect();
+    const initial = await this.inspect(input);
     let additions = 0;
     let deletions = 0;
     let files = 0;
@@ -111,13 +78,65 @@ export class GitLabReviewDiffFacts {
     }
     if (!complete || files !== initial.count)
       throw new Error("gitlab_diff_facts_unavailable");
-    const current = await inspect();
+    const current = await this.inspect(input);
     if (
       current.count !== initial.count ||
       current.versionId !== initial.versionId
     )
       throw new Error("gitlab_diff_facts_changed");
     return { additions, deletions };
+  }
+
+  private validate(input: GitLabRevision): void {
+    if (
+      ![input.projectId, input.mergeRequestIid].every(positiveId) ||
+      ![input.headSha, input.targetSha, input.mergeBaseSha].every((value) =>
+        /^[a-f0-9]{40}$/u.test(value),
+      ) ||
+      !input.targetBranch ||
+      input.targetBranch.length > 255 ||
+      /[\u0000-\u0020\u007f]/u.test(input.targetBranch)
+    )
+      throw new Error("gitlab_diff_facts_invalid");
+  }
+
+  private async inspect(input: GitLabRevision) {
+    const root = `/projects/${input.projectId}/merge_requests/${input.mergeRequestIid}`;
+    const mr = object(await this.json(root));
+    const versions = await this.json(`${root}/versions?per_page=1`);
+    const branch = object(
+      await this.json(
+        `/projects/${input.projectId}/repository/branches/${encodeURIComponent(input.targetBranch)}`,
+      ),
+    );
+    const commit = object(branch.commit);
+    if (!Array.isArray(versions) || versions.length !== 1)
+      throw new Error("gitlab_diff_facts_unavailable");
+    const version = object(versions[0]);
+    const count =
+      typeof mr.changes_count === "string" &&
+      /^(0|[1-9][0-9]{0,3})$/u.test(mr.changes_count)
+        ? Number(mr.changes_count)
+        : NaN;
+    if (
+      String(mr.project_id) !== input.projectId ||
+      String(mr.iid) !== input.mergeRequestIid ||
+      String(mr.source_project_id) !== input.projectId ||
+      String(mr.target_project_id) !== input.projectId ||
+      mr.state !== "opened" ||
+      mr.sha !== input.headSha ||
+      mr.target_branch !== input.targetBranch ||
+      branch.name !== input.targetBranch ||
+      commit.id !== input.targetSha ||
+      !Number.isSafeInteger(count) ||
+      count > 1000 ||
+      version.state !== "collected" ||
+      version.head_commit_sha !== input.headSha ||
+      version.base_commit_sha !== input.mergeBaseSha ||
+      !positiveId(String(version.id))
+    )
+      throw new Error("gitlab_diff_facts_unavailable");
+    return { count, versionId: String(version.id) };
   }
 
   private async request(path: string): Promise<Response> {

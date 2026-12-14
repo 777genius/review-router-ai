@@ -1,12 +1,23 @@
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { Client } from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { canonicalJson } from "@reviewrouter/features-review-run-control";
 import {
   createPrismaClient,
   type PrismaClient,
 } from "@reviewrouter/platform-db";
 import { PrismaGitLabProtectedPublisherCredentialWriter } from "../../../web/src/features/source-connections/adapters/server/gitlab-protected-publisher-credential";
 import { PrismaGitLabProtectedPublisherCredentialReader } from "./prisma-gitlab-protected-publisher-credential";
+import { GitLabCurrentReviewRevision } from "./gitlab-current-review-revision";
 
 const databaseUrl = process.env.GITLAB_PUBLISHER_CUSTODY_TEST_DATABASE_URL;
 if (
@@ -66,6 +77,9 @@ describe.skipIf(!databaseUrl)(
       CREATE TABLE "ReviewRequestedIntent" ("requestId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "headSha" text, "state" text, "sourceRunId" text, "sourceRunAttempt" text, "authorizationId" text, "resolutionDeadlineAt" timestamptz, "supersededByRequestId" text, "baseSha" text, "mergeBaseSha" text);
       CREATE TABLE "GitLabProtectedReviewConfig" ("requestId" text primary key, "protectedBranch" text, "configRefUri" text, "runtimeImage" text);
       CREATE TABLE "ReviewRunAuthorization" ("authorizationId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "headSha" text, "sourceRunId" text, "sourceRunAttempt" text, "state" text, "expiresAt" timestamptz, "baseSha" text, "mergeBaseSha" text);
+      ALTER TABLE "ReviewRequestedIntent" ADD COLUMN "admissionState" text, ADD COLUMN "reviewRevisionHash" text;
+      ALTER TABLE "GitLabProtectedReviewConfig" ADD COLUMN "targetBranch" text, ADD COLUMN "configSha" text;
+      ALTER TABLE "ReviewRunAuthorization" ADD COLUMN "reviewRevisionHash" text, ADD COLUMN "maxExpiresAt" timestamptz, ADD COLUMN "createdAt" timestamptz;
       DO $$ BEGIN CREATE ROLE reviewrouter_web NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
       DO $$ BEGIN CREATE ROLE reviewrouter_api NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
       DO $$ BEGIN CREATE ROLE reviewrouter_worker NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
@@ -227,6 +241,93 @@ describe.skipIf(!databaseUrl)(
       await expect(reader.read({ requestId, accountId: "57" })).resolves.toBe(
         input.token,
       );
+    });
+
+    it("revalidates a GitLab run against the live MR and current custody under the API role", async () => {
+      await writer.save(input);
+      const scope = {
+        workspaceId: "workspace",
+        repositoryConnectionId: "repository",
+        scmRepositoryIdentityId: "identity",
+        pullRequestNumber: 5,
+      };
+      const baseSha = "b".repeat(40),
+        mergeBaseSha = "c".repeat(40);
+      const revisionHash = createHash("sha256")
+        .update(canonicalJson({ ...scope, baseSha, mergeBaseSha, headSha }))
+        .digest("hex");
+      await client.query(
+        `UPDATE "GitLabProjectProvisioning" SET "phase"='completed'`,
+      );
+      await client.query(
+        `UPDATE "GitLabProtectedReviewConfig" SET "targetBranch"='main', "configSha"='${"e".repeat(40)}'`,
+      );
+      await client.query(
+        `UPDATE "ReviewRequestedIntent" SET "state"='dispatched', "authorizationId"='run', "admissionState"='admitted', "reviewRevisionHash"=$1`,
+        [revisionHash],
+      );
+      await client.query(
+        `INSERT INTO "ReviewRunAuthorization" ("authorizationId","workspaceId","repositoryConnectionId","scmRepositoryIdentityId","pullRequestNumber","headSha","sourceRunId","sourceRunAttempt","state","expiresAt","baseSha","mergeBaseSha","reviewRevisionHash","maxExpiresAt","createdAt") VALUES ('run','workspace','repository','identity',5,$1,'100','1','active',clock_timestamp()+interval '1 hour',$2,$3,$4,clock_timestamp()+interval '1 hour',clock_timestamp())`,
+        [headSha, baseSha, mergeBaseSha, revisionHash],
+      );
+      let currentHead = headSha;
+      const fetchImpl = vi.fn(
+        async (url: string | URL | Request, init?: RequestInit) => {
+          expect(init?.headers).toMatchObject({ "PRIVATE-TOKEN": input.token });
+          if (String(url).includes("/versions?"))
+            return Response.json([
+              {
+                id: 7,
+                state: "collected",
+                head_commit_sha: headSha,
+                base_commit_sha: mergeBaseSha,
+              },
+            ]);
+          if (String(url).includes("/repository/branches/"))
+            return Response.json({ name: "main", commit: { id: baseSha } });
+          return Response.json({
+            project_id: 123,
+            iid: 5,
+            source_project_id: 123,
+            target_project_id: 123,
+            state: "opened",
+            sha: currentHead,
+            target_branch: "main",
+            changes_count: "1",
+          });
+        },
+      ) as unknown as typeof fetch;
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe(`SET LOCAL ROLE reviewrouter_api`);
+        const current = new GitLabCurrentReviewRevision(
+          tx as unknown as PrismaClient,
+          env,
+          fetchImpl,
+        );
+        await expect(current.hasCurrentLocalScope(scope)).resolves.toBe(true);
+        await expect(current.resolve(scope)).resolves.toEqual({
+          status: "found",
+          revision: {
+            baseSha,
+            mergeBaseSha,
+            headSha,
+            reviewRevisionHash: revisionHash,
+          },
+        });
+      });
+      expect(fetchImpl).toHaveBeenCalledTimes(6);
+      currentHead = "f".repeat(40);
+      const current = new GitLabCurrentReviewRevision(prisma, env, fetchImpl);
+      await expect(current.resolve(scope)).resolves.toEqual({
+        status: "unavailable",
+      });
+      await client.query(
+        `UPDATE "ReviewRunAuthorization" SET "state"='revoked'`,
+      );
+      await expect(current.hasCurrentLocalScope(scope)).resolves.toBe(false);
+      await expect(current.resolve(scope)).resolves.toEqual({
+        status: "unavailable",
+      });
     });
 
     it("releases the exact publisher under the restricted API role without OAuth token access", async () => {
