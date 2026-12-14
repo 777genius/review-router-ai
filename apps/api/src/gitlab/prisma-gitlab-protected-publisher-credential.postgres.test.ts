@@ -11,6 +11,7 @@ import {
   vi,
 } from "vitest";
 import { canonicalJson } from "@reviewrouter/features-review-run-control";
+import { encryptGitLabPublisherCredential } from "@reviewrouter/features-auth";
 import {
   createPrismaClient,
   type PrismaClient,
@@ -205,6 +206,41 @@ describe.skipIf(!databaseUrl)(
         api_insert: false,
         worker_select: false,
       });
+    });
+
+    it("allows only the owning live grant to reconcile an expired publisher, while publication stays denied", async () => {
+      const expired = { ...input, expiresAt: new Date("2020-01-01T00:00:00Z") };
+      const ciphertext = encryptGitLabPublisherCredential(
+        expired,
+        expired.token,
+        env,
+      );
+      await client.query(
+        `UPDATE "GitLabProjectProvisioning" SET "phase"='completed'`,
+      );
+      await client.query(
+        `INSERT INTO "GitLabProjectPublisherCredential" ("provisioningId", "accountId", "tokenId", "ciphertext", "expiresAt") VALUES ($1, $2, $3, $4, $5)`,
+        [
+          expired.provisioningId,
+          expired.accountId,
+          expired.tokenId,
+          ciphertext,
+          expired.expiresAt,
+        ],
+      );
+      await expect(writer.readForSetup(expired)).resolves.toEqual({
+        token: expired.token,
+        expiresAt: expired.expiresAt,
+      });
+      await expect(
+        reader.read({ requestId, accountId: expired.accountId }),
+      ).rejects.toThrow("gitlab_publisher_credential_unavailable");
+      await client.query(
+        `UPDATE "GitLabUserAuthorization" SET "status"='revoked'`,
+      );
+      await expect(writer.readForSetup(expired)).rejects.toThrow(
+        "gitlab_project_setup_repair_required",
+      );
     });
 
     it("requires the recorded image and the exact authorized review revision", async () => {

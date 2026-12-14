@@ -28,7 +28,7 @@ repository. Treat this as one product goal with independently qualified slices.
 | Explicit selected projects, workspace admin checks, actual provider permissions                       | Org-wide implicit install, automatic onboarding of new projects                          |
 | Reuse existing safe installer/inventory and per-project outcome                                       | Rewrite GitHub installation, Prisma or the review runtime                                |
 | First same-project MR review and repeat without duplicates                                            | Forks, GitLab-specific new review features, enterprise SSO/SCIM                          |
-| Repository discovery, synchronization and accurate permission/installation status                    | A separate synchronization service or unnecessary infrastructure                        |
+| Repository discovery, synchronization and accurate permission/installation status                     | A separate synchronization service or unnecessary infrastructure                         |
 | Automatic MR review initiation using existing infrastructure                                          | A separate review-publishing service                                                     |
 | Existing browser and DB harnesses, one disposable real GitLab.com project/group                       | Unrelated E2E projects, paid-model calls not needed for proof, flags to bypass readiness |
 
@@ -1026,6 +1026,14 @@ exchange `api` consent, discover the selected private project, refresh the
 grant and discover it again. The temporary application and masked CI variable
 were removed after the test. This was not the deployed browser onboarding or
 an end-to-end model review.
+
+An additional disposable project-service-account check on GitLab.com created
+a token expiring on the current UTC date. GitLab returned it as inactive and
+not revoked, included its exact account, scope and expiry in the scoped
+inactive-token list, and returned 204 when the expired token was revoked. The
+test service account was deleted and its absence verified. This qualifies the
+provider observations used for expired-publisher reconciliation; it does not
+establish unattended rotation or a complete product recovery flow.
 
 ## 7. References
 
