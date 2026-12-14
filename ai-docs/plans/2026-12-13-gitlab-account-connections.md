@@ -737,6 +737,18 @@ in place, and rejected a stale SHA, unprotected ref and malformed IID. That MR
 and its temporary branches and branch protection were cleaned up. Its use in a
 managed pipeline remains to be wired and qualified.
 
+The protected job renderer requires a digest-pinned ReviewRouter runtime image,
+defines constrained pipeline inputs in the root header, and explicitly removes
+inherited default scripts. GitLab's CI lint accepted the rendered configuration.
+A disposable protected pipeline
+([18936088912](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18936088912))
+verified that a real review-request identity and MR revision reach the job as
+typed inputs; GitLab rejected a quote-injection input before starting a run.
+That experiment substituted a public Node image and a fixture script, so it is
+not evidence that the ReviewRouter runtime image or complete review works. The
+temporary branch and protection were removed. Installer merging, effective-job
+attestation, and an actual immutable release image remain required.
+
 The protected-session admission use case checks these signed facts against a
 durable dispatch identity, revalidates the live job and current MR head, and
 rechecks the repository and dispatch before issuing a session. The HTTP route
