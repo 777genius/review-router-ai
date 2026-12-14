@@ -15,6 +15,7 @@ export * from "./application/use-cases/discover-gitlab-source-projects";
 export * from "./application/use-cases/provision-gitlab-reviewrouter-project";
 export * from "./application/use-cases/provision-gitlab-reviewrouter-projects";
 export * from "./application/use-cases/prepare-gitlab-project-publisher";
+export * from "./application/use-cases/prepare-protected-gitlab-publisher";
 export * from "./infrastructure/gitlab/gitlab-installation-gateway";
 export * from "./infrastructure/gitlab/gitlab-project-service-accounts";
 export * from "./infrastructure/gitlab/gitlab-merge-request-gateway";

@@ -301,6 +301,87 @@ describe("registerGitLabIntegrationRoutes", () => {
     });
     expect(missing.statusCode).toBe(403);
   });
+  it("rechecks protected admission and custody before releasing a bot token", async () => {
+    const configSha = "b".repeat(40);
+    const requestId = `review-request-${"d".repeat(64)}`;
+    const configRefUri =
+      "gitlab.com/group/project//.gitlab-ci.yml@refs/heads/main";
+    const read = vi.fn().mockResolvedValue("synthetic-bot-token");
+    const dispatch = {
+      requestId,
+      workspaceId: "workspace_1",
+      repositoryId: "repo_1",
+      projectId: "123",
+      pipelineId: "1001",
+      mergeRequestIid: "5",
+      headSha,
+      protectedBranch: "main",
+      configSha,
+      configRefUri,
+      expiresAt: new Date("2026-05-30T12:30:00.000Z"),
+    };
+    const findActive = vi.fn().mockResolvedValue(dispatch);
+    const app = await createApp({
+      verifier: {
+        verify: vi
+          .fn()
+          .mockResolvedValue({
+            ...claims,
+            pipeline_source: "api",
+            ref: "main",
+            ref_protected: "true",
+            sha: configSha,
+            ci_config_sha: configSha,
+            ci_config_ref_uri: configRefUri,
+          }),
+      },
+      protectedDispatches: { findActive },
+      protectedPublisherCredentials: { read },
+      repositories: {
+        findRepositoryByGitLabProjectIdentity: vi
+          .fn()
+          .mockResolvedValue({
+            ...repository,
+            requiresJobToken: true,
+            publisherAccountId: "57",
+          }),
+      },
+    });
+    const payload = {
+      idToken: "token",
+      jobToken: "job",
+      requestId,
+      mergeRequestIid: "5",
+      headSha,
+    };
+    const send = () =>
+      app.inject({
+        method: "POST",
+        url: "/api/gitlab/action/v1/publisher",
+        payload,
+      });
+    const response = await send();
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.json()).toEqual({
+      protocolVersion: 1,
+      publisherToken: "synthetic-bot-token",
+    });
+    expect(read).toHaveBeenCalledTimes(2);
+    read
+      .mockReset()
+      .mockResolvedValueOnce("synthetic-bot-token")
+      .mockResolvedValueOnce("rotated-token");
+    const changed = await send();
+    expect(changed.statusCode).toBe(403);
+    expect(changed.body).not.toContain("synthetic-bot-token");
+    expect(changed.body).not.toContain("rotated-token");
+    findActive.mockResolvedValue(null);
+    read.mockClear();
+    const revoked = await send();
+    expect(revoked.statusCode).toBe(403);
+    expect(read).not.toHaveBeenCalled();
+  });
   it("reports temporary JWKS unavailability as retryable", async () => {
     const app = await createApp({
       verifier: {
@@ -686,6 +767,9 @@ async function createApp(
     readonly protectedDispatches?: Parameters<
       typeof registerGitLabIntegrationRoutes
     >[1]["protectedDispatches"];
+    readonly protectedPublisherCredentials?: Parameters<
+      typeof registerGitLabIntegrationRoutes
+    >[1]["protectedPublisherCredentials"];
     readonly defaultAudience?: string;
     readonly installerAdminToken?: string | undefined;
     readonly environmentStatus?:
@@ -710,6 +794,7 @@ async function createApp(
       : {}),
     defaultAudience: input.defaultAudience,
     protectedDispatches: input.protectedDispatches,
+    protectedPublisherCredentials: input.protectedPublisherCredentials,
     installation: input.installation,
     ...(input.environmentStatus
       ? { environmentStatus: input.environmentStatus }

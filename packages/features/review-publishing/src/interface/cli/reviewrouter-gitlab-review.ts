@@ -196,8 +196,12 @@ export async function runGitLabReviewCli(
 
   const target = buildGitLabTargetFromEnv(env);
   const encryptionKey = env.REVIEWROUTER_GITLAB_CREDENTIAL_KEY;
-  const publisherToken =
-    encryptionKey !== undefined
+  const publisherToken = readOptionalEnv(env, "REVIEWROUTER_REQUEST_ID")
+    ? await readProtectedGitLabPublisherCredential({
+        env,
+        fetchImpl: input.fetchImpl ?? fetch,
+      })
+    : encryptionKey !== undefined
       ? await readEncryptedGitLabPublisherCredential({
           projectId: target.repositoryExternalId,
           accountId: controlPlaneSession?.publisherAccountId ?? "",
@@ -252,6 +256,56 @@ export async function runGitLabReviewCli(
       2,
     )}\n`,
   );
+}
+
+/** Release the bot credential only after analysis and fresh protected admission. */
+async function readProtectedGitLabPublisherCredential(input: {
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly fetchImpl: FetchLike;
+}): Promise<string> {
+  const apiUrl = new URL(readRequiredEnv(input.env, "REVIEWROUTER_API_URL"));
+  const isLoopback =
+    apiUrl.protocol === "http:" &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(apiUrl.hostname);
+  if (
+    (apiUrl.protocol !== "https:" && !isLoopback) ||
+    apiUrl.username ||
+    apiUrl.password ||
+    apiUrl.search ||
+    apiUrl.hash
+  )
+    throw new Error("gitlab_reviewrouter_api_url_invalid");
+  const url = `${apiUrl.toString().replace(/\/+$/, "")}/api/gitlab/action/v1/publisher`;
+  const response = await input.fetchImpl(url, {
+    method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(10_000),
+    headers: { accept: "application/json", "content-type": "application/json" },
+    body: JSON.stringify({
+      idToken: readRequiredEnv(input.env, "REVIEWROUTER_ID_TOKEN"),
+      jobToken: readRequiredEnv(input.env, "CI_JOB_TOKEN"),
+      requestId: readRequiredEnv(input.env, "REVIEWROUTER_REQUEST_ID"),
+      mergeRequestIid: readRequiredMergeRequestIid(input.env),
+      headSha: readRequiredEnv(input.env, "REVIEWROUTER_HEAD_SHA"),
+    }),
+  });
+  if (!response.ok)
+    throw new Error(
+      `gitlab_protected_publisher_unavailable:${response.status}`,
+    );
+  const value: unknown = await response.json();
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error("gitlab_protected_publisher_invalid");
+  const record = value as Record<string, unknown>;
+  if (
+    record.protocolVersion !== 1 ||
+    typeof record.publisherToken !== "string" ||
+    !record.publisherToken ||
+    record.publisherToken !== record.publisherToken.trim() ||
+    record.publisherToken.length > 16_384
+  )
+    throw new Error("gitlab_protected_publisher_invalid");
+  return record.publisherToken;
 }
 
 function parseCliOptions(argv: readonly string[]): CliOptions {

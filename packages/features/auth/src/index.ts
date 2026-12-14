@@ -19,6 +19,7 @@ export {
 export * from "./infrastructure/prisma/prisma-workspace-membership-repository";
 export * from "./infrastructure/prisma/prisma-workspace-access-repository";
 export * from "./infrastructure/github/token-crypto";
+export * from "./infrastructure/gitlab/gitlab-publisher-credential-crypto";
 export * from "./infrastructure/github/github-user-authorization";
 export * from "./infrastructure/github/github-user-authorization-authority";
 export * from "./interface/next/github-profile";

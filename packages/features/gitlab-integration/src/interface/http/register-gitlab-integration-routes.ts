@@ -39,6 +39,15 @@ export type RegisterGitLabIntegrationRoutesDependencies = {
   readonly exchange?: GitLabExchangeRouteDependencies | undefined;
   /** Disabled until a revocation-aware durable dispatch store is composed. */
   readonly protectedDispatches?: GitLabProtectedReviewDispatchPort | undefined;
+  /** Disabled until protected dispatch, custody and runtime grants are composed. */
+  readonly protectedPublisherCredentials?:
+    | {
+        read(input: {
+          readonly requestId: string;
+          readonly accountId: string;
+        }): Promise<string>;
+      }
+    | undefined;
   readonly installation?: GitLabInstallationPort | undefined;
   readonly environmentStatus?: GitLabIntegrationEnvironmentStatus | undefined;
   readonly defaultAudience?: string | undefined;
@@ -121,6 +130,81 @@ export async function registerGitLabIntegrationRoutes(
   app: FastifyInstance,
   dependencies: RegisterGitLabIntegrationRoutesDependencies,
 ): Promise<void> {
+  app.post(
+    "/api/gitlab/action/v1/publisher",
+    { bodyLimit: 64 * 1024 },
+    async (request, reply) => {
+      reply.header("Cache-Control", "no-store").header("Pragma", "no-cache");
+      const { exchange, protectedDispatches, protectedPublisherCredentials } =
+        dependencies;
+      if (
+        dependencies.controlPlaneEnabled === false ||
+        !exchange ||
+        !protectedDispatches ||
+        !protectedPublisherCredentials
+      )
+        return sendGitLabErrorCode(
+          reply,
+          "gitlab_protected_publisher_unavailable",
+          503,
+        );
+      try {
+        const body = exchangeBodySchema.parse(request.body);
+        if (!body.requestId || !body.jobToken)
+          return sendGitLabErrorCode(
+            reply,
+            "gitlab_protected_review_not_authorized",
+            403,
+          );
+        const admit = () =>
+          exchangeProtectedGitLabCiIdToken(
+            {
+              idToken: body.idToken,
+              jobToken: body.jobToken!,
+              audience: dependencies.defaultAudience ?? defaultGitLabAudience,
+              requestId: body.requestId!,
+              mergeRequestIid: body.mergeRequestIid,
+              headSha: body.headSha,
+            },
+            {
+              ...exchange,
+              dispatches: protectedDispatches,
+              clock: dependencies.clock,
+            },
+          );
+        const before = await admit();
+        const identity = {
+          requestId: body.requestId,
+          accountId: before.publisherAccountId,
+        };
+        const token = await protectedPublisherCredentials.read(identity);
+        if (!token || token !== token.trim() || token.length > 16_384)
+          throw new Error("gitlab_publisher_credential_invalid");
+        const after = await admit();
+        if (
+          after.repository !== before.repository ||
+          after.publisherAccountId !== before.publisherAccountId ||
+          token !== (await protectedPublisherCredentials.read(identity))
+        )
+          throw new Error("gitlab_protected_review_changed");
+        return reply.send({ protocolVersion: 1, publisherToken: token });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "";
+        const denied =
+          message.includes("not_authorized") ||
+          message.includes("invalid") ||
+          message.includes("mismatch") ||
+          message.includes("changed");
+        return sendGitLabErrorCode(
+          reply,
+          denied
+            ? "gitlab_protected_review_not_authorized"
+            : "gitlab_protected_publisher_unavailable",
+          denied ? 403 : 503,
+        );
+      }
+    },
+  );
   app.get("/api/gitlab/install/v1/status", async (request, reply) => {
     if (dependencies.controlPlaneEnabled === false) {
       return sendGitLabErrorCode(reply, "gitlab_control_plane_disabled", 503);

@@ -1,0 +1,152 @@
+import { readFileSync } from "node:fs";
+import { Client } from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  createPrismaClient,
+  type PrismaClient,
+} from "@reviewrouter/platform-db";
+import { PrismaGitLabProtectedPublisherCredentialWriter } from "../../../web/src/features/source-connections/adapters/server/gitlab-protected-publisher-credential";
+import { PrismaGitLabProtectedPublisherCredentialReader } from "./prisma-gitlab-protected-publisher-credential";
+
+const databaseUrl = process.env.GITLAB_PUBLISHER_CUSTODY_TEST_DATABASE_URL;
+if (
+  process.env.GITLAB_PUBLISHER_CUSTODY_REQUIRE_POSTGRES === "1" &&
+  !databaseUrl
+)
+  throw new Error("gitlab_publisher_custody_test_database_required");
+const env = {
+  REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY:
+    "synthetic-test-encryption-secret-at-least-32",
+};
+const provisioningId = "147f7ae7-4166-4244-9dcc-3306d1e77f76";
+const requestId = `review-request-${"d".repeat(64)}`;
+const headSha = "a".repeat(40);
+
+describe.skipIf(!databaseUrl)(
+  "GitLab protected publisher custody on PostgreSQL",
+  () => {
+    let client: Client;
+    let prisma: PrismaClient;
+    let writer: PrismaGitLabProtectedPublisherCredentialWriter;
+    let reader: PrismaGitLabProtectedPublisherCredentialReader;
+    const input = {
+      provisioningId,
+      projectId: "123",
+      workspaceId: "workspace",
+      userId: "user",
+      authorizationId: "auth",
+      authorizationRevision: 3,
+      accountId: "57",
+      tokenId: "88",
+      token: "synthetic-bot-secret",
+      expiresAt: new Date(Date.now() + 2 * 86_400_000),
+    };
+    beforeAll(async () => {
+      const url = new URL(databaseUrl!);
+      if (
+        process.env.CI !== "true" ||
+        url.hostname !== "postgres" ||
+        url.pathname !== "/TEST_gitlab_publisher"
+      )
+        throw new Error("disposable_gitlab_publisher_database_required");
+      client = new Client({ connectionString: databaseUrl });
+      await client.connect();
+      const exists = await client.query(
+        `SELECT to_regclass('public."GitLabProjectProvisioning"') AS value`,
+      );
+      if (exists.rows[0].value !== null)
+        throw new Error("gitlab_publisher_test_database_not_empty");
+      await client.query(`
+      CREATE TABLE "GitLabUserAuthorization" ("id" text primary key, "userId" text, "status" text, "scope" text, "sourceBaseUrl" text, "revision" int, "accessTokenExpiresAt" timestamptz);
+      CREATE TABLE "GitLabProjectProvisioning" ("id" uuid primary key, "projectId" text, "workspaceId" text, "userId" text, "authorizationId" text, "authorizationRevision" int, "phase" text, "accountId" text, "tokenId" text);
+      CREATE TABLE "GitLabInstallation" ("id" text primary key, "workspaceId" text, "status" text);
+      CREATE TABLE "RepositoryConnection" ("id" text primary key, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "fullName" text, "defaultBranch" text, "provider" text, "sourceBaseUrl" text, "selected" boolean, "archived" boolean);
+      CREATE TABLE "ReviewRequestedIntent" ("requestId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "headSha" text, "state" text, "sourceRunId" text, "sourceRunAttempt" text, "authorizationId" text, "resolutionDeadlineAt" timestamptz, "supersededByRequestId" text);
+      CREATE TABLE "GitLabProtectedReviewConfig" ("requestId" text primary key, "protectedBranch" text, "configRefUri" text);
+      CREATE TABLE "ReviewRunAuthorization" ("authorizationId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "headSha" text, "sourceRunId" text, "sourceRunAttempt" text, "state" text, "expiresAt" timestamptz);
+      DO $$ BEGIN CREATE ROLE reviewrouter_web NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+      DO $$ BEGIN CREATE ROLE reviewrouter_api NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+      DO $$ BEGIN CREATE ROLE reviewrouter_worker NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO PUBLIC;
+    `);
+      await client.query(
+        readFileSync(
+          "packages/platform/db/prisma/migrations/000180_gitlab_publisher_custody/migration.sql",
+          "utf8",
+        ),
+      );
+      await client.query(
+        "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE SELECT ON TABLES FROM PUBLIC",
+      );
+      prisma = createPrismaClient({ databaseUrl: databaseUrl!, poolMax: 4 });
+      writer = new PrismaGitLabProtectedPublisherCredentialWriter(prisma, env);
+      reader = new PrismaGitLabProtectedPublisherCredentialReader(prisma, env);
+    }, 60_000);
+    beforeEach(async () => {
+      await client.query(
+        `TRUNCATE "GitLabProjectPublisherCredential", "ReviewRequestedIntent", "GitLabProtectedReviewConfig", "RepositoryConnection", "GitLabInstallation", "GitLabProjectProvisioning", "GitLabUserAuthorization", "ReviewRunAuthorization" CASCADE`,
+      );
+      await client.query(`
+      INSERT INTO "GitLabUserAuthorization" VALUES ('auth','user','active','api','https://gitlab.com',3,clock_timestamp()+interval '1 hour');
+      INSERT INTO "GitLabProjectProvisioning" VALUES ('${provisioningId}','123','workspace','user','auth',3,'installing','57','88');
+      INSERT INTO "GitLabInstallation" VALUES ('installation','workspace','active');
+      INSERT INTO "RepositoryConnection" VALUES ('repository','workspace','identity','installation','123','group/project','main','gitlab','https://gitlab.com',true,false);
+      INSERT INTO "ReviewRequestedIntent" VALUES ('${requestId}','workspace','repository','identity',5,'${headSha}','awaiting_authorization','100','1',NULL,clock_timestamp()+interval '1 hour',NULL);
+      INSERT INTO "GitLabProtectedReviewConfig" VALUES ('${requestId}','main','gitlab.com/group/project//.gitlab-ci.yml@refs/heads/main');
+    `);
+    });
+    afterAll(async () => {
+      await prisma?.$disconnect();
+      await client?.end();
+    });
+
+    it("stores only ciphertext, requires a completed live setup and fences revoked access", async () => {
+      await writer.save(input);
+      const stored = await client.query(
+        `SELECT "ciphertext" FROM "GitLabProjectPublisherCredential"`,
+      );
+      expect(stored.rows[0].ciphertext).not.toContain(input.token);
+      await expect(writer.save(input)).rejects.toThrow(
+        "gitlab_publisher_credential_exists",
+      );
+      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
+        "gitlab_publisher_credential_unavailable",
+      );
+      await client.query(
+        `UPDATE "GitLabProjectProvisioning" SET "phase"='completed'`,
+      );
+      await expect(reader.read({ requestId, accountId: "57" })).resolves.toBe(
+        input.token,
+      );
+      await client.query(
+        `UPDATE "GitLabUserAuthorization" SET "status"='revoked'`,
+      );
+      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
+        "gitlab_publisher_credential_unavailable",
+      );
+      await client.query(
+        `UPDATE "GitLabUserAuthorization" SET "status"='active'`,
+      );
+      await client.query(`UPDATE "RepositoryConnection" SET "selected"=false`);
+      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
+        "gitlab_publisher_credential_unavailable",
+      );
+    });
+    it("rejects stale setup attempts and enforces narrow credential table privileges", async () => {
+      await client.query(`UPDATE "GitLabUserAuthorization" SET "revision"=4`);
+      await expect(writer.save(input)).rejects.toThrow(
+        "gitlab_publisher_credential_stale",
+      );
+      const result = await client.query(
+        `SELECT has_table_privilege('reviewrouter_web', '"GitLabProjectPublisherCredential"', 'INSERT') AS web_insert, has_table_privilege('reviewrouter_web', '"GitLabProjectPublisherCredential"', 'UPDATE') AS web_update, has_table_privilege('reviewrouter_api', '"GitLabProjectPublisherCredential"', 'SELECT') AS api_select, has_table_privilege('reviewrouter_api', '"GitLabProjectPublisherCredential"', 'INSERT') AS api_insert, has_table_privilege('reviewrouter_worker', '"GitLabProjectPublisherCredential"', 'SELECT') AS worker_select`,
+      );
+      expect(result.rows[0]).toEqual({
+        web_insert: true,
+        web_update: false,
+        api_select: true,
+        api_insert: false,
+        worker_select: false,
+      });
+    });
+  },
+);

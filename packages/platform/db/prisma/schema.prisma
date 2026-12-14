@@ -457,8 +457,21 @@ model GitLabProjectProvisioning {
   user                  User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   workspace             Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   authorization         GitLabUserAuthorization @relation(fields: [authorizationId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
+  publisherCredential   GitLabProjectPublisherCredential?
 
   @@index([workspaceId, phase])
+}
+
+// Project bot credential encrypted with the existing server token key. The
+// human OAuth grant and the credential are distinct and never sent to a model.
+model GitLabProjectPublisherCredential {
+  provisioningId String   @id @db.Uuid
+  accountId      String   @db.VarChar(32)
+  tokenId        String   @db.VarChar(32)
+  ciphertext     String
+  expiresAt      DateTime @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  provisioning   GitLabProjectProvisioning @relation(fields: [provisioningId], references: [id], onDelete: Cascade, onUpdate: Restrict)
 }
 
 model GitLabConnectionIntent {

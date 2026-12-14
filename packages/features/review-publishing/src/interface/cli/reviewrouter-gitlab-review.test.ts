@@ -10,6 +10,78 @@ const baseSha = "b".repeat(40);
 const startSha = "c".repeat(40);
 
 describe("reviewrouter-gitlab-review CLI", () => {
+  it("requests the protected bot credential only after model output and revalidation", async () => {
+    const cwd = await mkdtemp(
+      join(tmpdir(), "reviewrouter-protected-publisher-"),
+    );
+    try {
+      await writeFile(
+        join(cwd, "model.json"),
+        JSON.stringify({
+          protocolVersion: 1,
+          summaryMarkdown: "Review",
+          findings: [],
+        }),
+      );
+      const paths: string[] = [];
+      const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
+        const href = String(url);
+        paths.push(href);
+        if (href.endsWith("/session/exchange"))
+          return jsonResponse({
+            protocolVersion: 1,
+            sessionToken: "session",
+            expiresAt: "2027-01-01T00:00:00Z",
+            repository: "group/project",
+            publisherAccountId: "57",
+          });
+        if (href.endsWith("/publisher")) {
+          expect(JSON.parse(String(init?.body))).toMatchObject({
+            idToken: "id",
+            jobToken: "job",
+            requestId: `review-request-${"d".repeat(64)}`,
+            mergeRequestIid: "5",
+            headSha,
+          });
+          return jsonResponse({
+            protocolVersion: 1,
+            publisherToken: "synthetic-bot-token",
+          });
+        }
+        expect(new Headers(init?.headers).get("private-token")).toBe(
+          "synthetic-bot-token",
+        );
+        return new Response(null, { status: 403 });
+      }) as unknown as typeof fetch;
+      await expect(
+        runGitLabReviewCli({
+          argv: ["--model-output", "model.json"],
+          cwd,
+          fetchImpl,
+          stdout: { write: () => undefined },
+          env: {
+            REVIEWROUTER_API_URL: "https://reviewrouter.test",
+            REVIEWROUTER_ID_TOKEN: "id",
+            CI_JOB_TOKEN: "job",
+            REVIEWROUTER_REQUEST_ID: `review-request-${"d".repeat(64)}`,
+            REVIEWROUTER_HEAD_SHA: headSha,
+            REVIEWROUTER_CHANGE_REQUEST_EXTERNAL_ID: "5",
+            CI_PROJECT_ID: "123",
+            CI_PROJECT_PATH: "group/project",
+            REVIEWROUTER_GITLAB_API_BASE_URL: "https://gitlab.test/api/v4",
+          },
+        }),
+      ).rejects.toThrow();
+      expect(paths.slice(0, 3)).toEqual([
+        "https://reviewrouter.test/api/gitlab/action/v1/session/exchange",
+        "https://reviewrouter.test/api/gitlab/action/v1/session/exchange",
+        "https://reviewrouter.test/api/gitlab/action/v1/publisher",
+      ]);
+      expect(paths[3]).toContain("gitlab.test/api/v4");
+    } finally {
+      await rm(cwd, { recursive: true, force: true });
+    }
+  });
   it.skipIf(process.env.RUN_GITLAB_ISOLATION_PROBE !== "1")(
     "blocks a synthetic model from host secrets and rejects a symlink output",
     async () => {
