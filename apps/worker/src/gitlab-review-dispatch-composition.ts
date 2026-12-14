@@ -15,6 +15,7 @@ import { GitLabReviewIngressAuthorityAdapter } from "./gitlab-review-ingress-aut
 import { GitLabReviewIngressScopes } from "./gitlab-review-ingress-scope";
 import { GitLabRepositoryMetadataSynchronizer } from "./gitlab-repository-metadata-synchronization";
 import { GitLabPublicationLifecycleAuthority } from "./gitlab-publication-lifecycle-authority";
+import { GitLabProtectedActivationInventory } from "./gitlab-protected-activation-inventory";
 
 /** Construct protected dispatch using the server-side account grant. */
 export function createGitLabReviewComponents(input: {
@@ -86,6 +87,12 @@ export function createGitLabReviewComponents(input: {
       ingressScopes,
       leases,
       clientId,
+    ),
+    activationInventory: new GitLabProtectedActivationInventory(
+      ingressScopes,
+      leases,
+      clientId,
+      runtimeImage,
     ),
     publicationLifecycle: new GitLabPublicationLifecycleAuthority(
       input.prisma,
