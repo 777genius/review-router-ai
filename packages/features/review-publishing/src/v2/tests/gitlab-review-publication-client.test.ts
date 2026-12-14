@@ -143,6 +143,52 @@ describe("GitLab V2 discussion publication", () => {
     ).toEqual([]);
   });
 
+  it("refuses a different publisher identity before any write", async () => {
+    const fetchImpl = vi.fn(async () => response({ id: 43 }));
+    const client = new GitLabReviewV2PublicationClient({
+      projectId: "1",
+      botUserId: "42",
+      token: "bot-token",
+      permit,
+      payloads: {
+        async resolve() {
+          return payload;
+        },
+      },
+      assertCurrent: async () => {},
+      assertRevision: async () => {},
+      fetchImpl: fetchImpl as typeof fetch,
+    });
+    await expect(
+      client.applyOperation({ operation, capability: {} as never }),
+    ).rejects.toThrow("gitlab_publisher_identity_changed");
+    expect(fetchImpl.mock.calls).toHaveLength(1);
+  });
+
+  it("refuses to publish after the scoped revision changes", async () => {
+    const fetchImpl = vi.fn(async () => response({ id: 42 }));
+    const client = new GitLabReviewV2PublicationClient({
+      projectId: "1",
+      botUserId: "42",
+      token: "bot-token",
+      permit,
+      payloads: {
+        async resolve() {
+          return payload;
+        },
+      },
+      assertCurrent: async () => {},
+      assertRevision: async () => {
+        throw new Error("revision_changed");
+      },
+      fetchImpl: fetchImpl as typeof fetch,
+    });
+    await expect(
+      client.applyOperation({ operation, capability: {} as never }),
+    ).rejects.toThrow("revision_changed");
+    expect(fetchImpl.mock.calls).toHaveLength(1);
+  });
+
   it("reports a lost write response as ambiguous", async () => {
     const summary = {
       kind: ReviewV2PublicationPayloadKind.Summary as const,
