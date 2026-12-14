@@ -1011,6 +1011,22 @@ An oversized GitLab diff must fail before model invocation rather than be
 silently truncated. Full review of larger changes still needs a bounded,
 complete chunking strategy; a refused review is not a completed review.
 
+The current activation path now checks the protected project configuration,
+server-held bot credential, immutable image binding, producer attestation,
+worker availability and the existing safety policy before initializing a
+fresh V2 authority. GitLab CI
+[pipeline 3197775910](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3197775910)
+passed the worker and web tests and exercised activation and status reads with
+their restricted PostgreSQL roles. Provider setup and release attestation in
+that activation test remain fixtures.
+
+GitLab CI [pipeline 3197815332](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3197815332)
+used a disposable GitLab.com OAuth application and the real OAuth adapter to
+exchange `api` consent, discover the selected private project, refresh the
+grant and discover it again. The temporary application and masked CI variable
+were removed after the test. This was not the deployed browser onboarding or
+an end-to-end model review.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
