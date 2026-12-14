@@ -1,0 +1,136 @@
+import { describe, expect, it, vi } from "vitest";
+import { GitLabReviewDiffFacts } from "./gitlab-review-diff-facts";
+
+const headSha = "a".repeat(40);
+const mergeBaseSha = "b".repeat(40);
+const targetSha = "c".repeat(40);
+const input = {
+  projectId: "123",
+  mergeRequestIid: "5",
+  headSha,
+  targetBranch: "main",
+  targetSha,
+  mergeBaseSha,
+};
+const mr = {
+  project_id: 123,
+  iid: 5,
+  source_project_id: 123,
+  target_project_id: 123,
+  target_branch: "main",
+  state: "opened",
+  sha: headSha,
+  changes_count: "1",
+};
+const version = {
+  id: 71,
+  state: "collected",
+  head_commit_sha: headSha,
+  base_commit_sha: mergeBaseSha,
+};
+const row = {
+  old_path: "source.txt",
+  new_path: "source.txt",
+  collapsed: false,
+  too_large: false,
+  diff: "@@ -1,3 +1,4 @@\n same\n---source\n+++source\n+added\n context\n",
+};
+
+function fixture(
+  options: {
+    mr?: unknown;
+    versions?: unknown;
+    rows?: unknown;
+    next?: string;
+    secondVersion?: unknown;
+  } = {},
+) {
+  let versionReads = 0;
+  const fetchImpl = vi.fn(
+    async (url: string | URL | Request, init?: RequestInit) => {
+      expect(init?.headers).toMatchObject({
+        "PRIVATE-TOKEN": "synthetic-bot-token",
+      });
+      const path = String(url);
+      if (path.includes("/repository/branches/"))
+        return Response.json({ name: "main", commit: { id: targetSha } });
+      if (path.includes("/versions?")) {
+        versionReads++;
+        return Response.json(
+          versionReads === 2 && options.secondVersion !== undefined
+            ? options.secondVersion
+            : (options.versions ?? [version]),
+        );
+      }
+      if (path.includes("/diffs?"))
+        return Response.json(options.rows ?? [row], {
+          headers: options.next ? { "x-next-page": options.next } : {},
+        });
+      return Response.json(options.mr ?? mr);
+    },
+  );
+  return {
+    gateway: new GitLabReviewDiffFacts(
+      "synthetic-bot-token",
+      fetchImpl as typeof fetch,
+    ),
+    fetchImpl,
+  };
+}
+
+describe("GitLab review diff facts", () => {
+  it("counts the complete current revision without confusing repeated signs with diff headers", async () => {
+    const f = fixture();
+    await expect(f.gateway.resolve(input)).resolves.toEqual({
+      additions: 2,
+      deletions: 1,
+    });
+    expect(f.fetchImpl).toHaveBeenCalledTimes(7);
+  });
+  it.each([
+    { rows: [{ ...row, collapsed: true }] },
+    { rows: [{ ...row, too_large: true }] },
+    { rows: [{ ...row, diff: "@@ -1,3 +1,4 @@\n same\n" }] },
+    { rows: [] },
+    { mr: { ...mr, changes_count: "1000+" } },
+    { mr: { ...mr, changes_count: null } },
+    { versions: [{ ...version, base_commit_sha: "c".repeat(40) }] },
+    { next: "3" },
+  ])(
+    "fails closed when GitLab does not provide a complete exact diff: %j",
+    async (options) => {
+      await expect(fixture(options).gateway.resolve(input)).rejects.toThrow(
+        "gitlab_diff_facts_unavailable",
+      );
+    },
+  );
+  it("rejects a version changed while pages were read", async () => {
+    await expect(
+      fixture({ secondVersion: [{ ...version, id: 72 }] }).gateway.resolve(
+        input,
+      ),
+    ).rejects.toThrow("gitlab_diff_facts_changed");
+  });
+  it("reads a full page and checks the following page even if GitLab omits pagination headers", async () => {
+    const rows = Array.from({ length: 100 }, (_, i) => ({
+      ...row,
+      old_path: `file-${i}`,
+      new_path: `file-${i}`,
+    }));
+    const fetchImpl = vi.fn(async (url: string | URL | Request) => {
+      const value = String(url);
+      if (value.includes("/repository/branches/"))
+        return Response.json({ name: "main", commit: { id: targetSha } });
+      if (value.includes("/versions?")) return Response.json([version]);
+      if (value.includes("/diffs?"))
+        return Response.json(value.includes("page=1") ? rows : []);
+      return Response.json({ ...mr, changes_count: "100" });
+    });
+    await expect(
+      new GitLabReviewDiffFacts("synthetic", fetchImpl as typeof fetch).resolve(
+        input,
+      ),
+    ).resolves.toEqual({ additions: 200, deletions: 100 });
+    expect(fetchImpl).toHaveBeenCalledTimes(8);
+  });
+});
