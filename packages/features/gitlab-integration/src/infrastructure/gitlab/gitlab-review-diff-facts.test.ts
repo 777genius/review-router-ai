@@ -123,7 +123,9 @@ describe("GitLab review diff facts", () => {
         return Response.json({ name: "main", commit: { id: targetSha } });
       if (value.includes("/versions?")) return Response.json([version]);
       if (value.includes("/diffs?"))
-        return Response.json(value.includes("page=1") ? rows : []);
+        return Response.json(
+          new URL(value).searchParams.get("page") === "1" ? rows : [],
+        );
       return Response.json({ ...mr, changes_count: "100" });
     });
     await expect(
