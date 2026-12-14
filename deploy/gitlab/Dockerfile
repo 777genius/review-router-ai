@@ -1,3 +1,15 @@
+FROM node:26.11.1-bookworm-slim AS review-engine
+
+WORKDIR /engine
+COPY .gitlab-review-engine/package.json .gitlab-review-engine/package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY .gitlab-review-engine/ ./
+RUN ./node_modules/.bin/esbuild src/gitlab-managed-entry.ts \
+    --bundle --platform=node --target=node26 --format=cjs \
+    --outfile=/out/reviewrouter-gitlab-engine.cjs \
+    --external:tree-sitter --external:tree-sitter-*
+RUN node /out/reviewrouter-gitlab-engine.cjs && npm run build:context-gateway
+
 FROM node:26.11.1-bookworm-slim AS builder
 
 WORKDIR /build
@@ -23,12 +35,14 @@ FROM node:26.11.1-bookworm-slim
 ARG IMAGE_SOURCE="https://github.com/777genius/review-router-ai"
 ARG IMAGE_REVISION="unknown"
 ARG IMAGE_VERSION="v1"
+ARG REVIEW_ENGINE_REVISION="unknown"
 
 LABEL org.opencontainers.image.title="ReviewRouter GitLab Runtime"
 LABEL org.opencontainers.image.description="ReviewRouter CI runtime for GitLab merge request reviews"
 LABEL org.opencontainers.image.source="${IMAGE_SOURCE}"
 LABEL org.opencontainers.image.revision="${IMAGE_REVISION}"
 LABEL org.opencontainers.image.version="${IMAGE_VERSION}"
+LABEL io.reviewrouter.gitlab.engine.revision="${REVIEW_ENGINE_REVISION}"
 
 WORKDIR /app
 
@@ -44,6 +58,9 @@ RUN set -eu; \
   chmod 0555 /usr/local/lib/reviewrouter-codex
 
 COPY --from=builder /build/reviewrouter-gitlab-review.mjs /usr/local/lib/reviewrouter-gitlab-review.mjs
+COPY --from=review-engine /out/reviewrouter-gitlab-engine.cjs /usr/local/lib/reviewrouter-gitlab-engine.cjs
+COPY --from=review-engine /engine/dist/context-gateway.js /usr/local/lib/context-gateway.js
+COPY --from=review-engine /engine/dist/context-gateway.release.json /usr/local/lib/context-gateway.release.json
 COPY deploy/gitlab/reviewrouter-gitlab-fetch-merge-request.sh /usr/local/bin/reviewrouter-gitlab-fetch-merge-request
 
 RUN printf '%s\n' '#!/bin/sh' 'exec node /usr/local/lib/reviewrouter-gitlab-review.mjs "$@"' > /usr/local/bin/reviewrouter-gitlab-review \

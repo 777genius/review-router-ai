@@ -601,4 +601,28 @@ describe("release workflow contract", () => {
       'm["containerimage.descriptor"]?.digest!==process.argv[2]',
     );
   });
+
+  it("builds the GitLab engine only from a pinned commit on its main branch", () => {
+    const revision = readFileSync(
+      "deploy/gitlab/review-engine.commit",
+      "utf8",
+    ).trim();
+    const dockerfile = readFileSync("deploy/gitlab/Dockerfile", "utf8");
+    expect(revision).toMatch(/^[a-f0-9]{40}$/u);
+    expect(gitlabImage).toContain("repository: 777genius/review-router");
+    expect(gitlabImage).toContain(
+      "ref: ${{ steps.review-engine.outputs.sha }}",
+    );
+    expect(gitlabImage).toContain(
+      'merge-base --is-ancestor "$ENGINE_SHA" refs/remotes/origin/main',
+    );
+    expect(gitlabImage.indexOf("Verify review engine source")).toBeLessThan(
+      gitlabImage.indexOf("Build and push"),
+    );
+    expect(dockerfile).toContain("src/gitlab-managed-entry.ts");
+    expect(dockerfile).toContain(
+      "/usr/local/lib/reviewrouter-gitlab-engine.cjs",
+    );
+    expect(dockerfile).toContain("/usr/local/lib/context-gateway.release.json");
+  });
 });

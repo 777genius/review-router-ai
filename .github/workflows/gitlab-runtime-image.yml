@@ -94,6 +94,33 @@ jobs:
           REVIEW_ROUTER_RELEASE_GATE_SHA: ${{ steps.target.outputs.sha }}
         run: node scripts/release-gate-evidence.mjs verify
 
+      - name: Read pinned review engine commit
+        id: review-engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          ENGINE_SHA="$(cat deploy/gitlab/review-engine.commit)"
+          [[ "$ENGINE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          echo "sha=$ENGINE_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout pinned review engine
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: 777genius/review-router
+          ref: ${{ steps.review-engine.outputs.sha }}
+          path: .gitlab-review-engine
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify review engine source
+        shell: bash
+        env:
+          ENGINE_SHA: ${{ steps.review-engine.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git -C .gitlab-review-engine rev-parse HEAD)" = "$ENGINE_SHA"
+          git -C .gitlab-review-engine merge-base --is-ancestor "$ENGINE_SHA" refs/remotes/origin/main
+
       - name: Set up QEMU
         uses: docker/setup-qemu-action@68827325e0b33c7199eb31dd4e31fbe9023e06e3
 
@@ -121,6 +148,7 @@ jobs:
             IMAGE_SOURCE=https://github.com/${{ github.repository }}
             IMAGE_REVISION=${{ steps.target.outputs.sha }}
             IMAGE_VERSION=${{ steps.target.outputs.tag }}
+            REVIEW_ENGINE_REVISION=${{ steps.review-engine.outputs.sha }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ steps.target.outputs.sha }}

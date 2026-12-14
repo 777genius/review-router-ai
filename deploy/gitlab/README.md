@@ -14,6 +14,8 @@ revision before claiming the integration is ready.
 Build locally:
 
 ```bash
+git clone https://github.com/777genius/review-router.git .gitlab-review-engine
+git -C .gitlab-review-engine checkout --detach "$(cat deploy/gitlab/review-engine.commit)"
 docker build -f deploy/gitlab/Dockerfile -t reviewrouter-gitlab-runtime:local .
 ```
 
@@ -27,6 +29,8 @@ The workflow publishes:
 
 The workflow signs the candidate image digest, verifies its GitHub provenance
 and source revision, and only then promotes the stable and commit tags. It
+checks out the engine commit pinned in `review-engine.commit` and requires it
+to be an ancestor of the engine repository's `main` before publishing. It
 uses the workflow `GITHUB_TOKEN` for packages and attestations; maintainer
 personal tokens are not needed. A delayed CI completion for an older commit
 does not publish an image under a newer workflow's source identity.
@@ -42,6 +46,6 @@ curl -H "Authorization: Bearer $REVIEW_ROUTER_GITLAB_INSTALLER_ADMIN_TOKEN" \
   "$REVIEW_ROUTER_API_URL/api/gitlab/install/v1/control-ci-config"
 ```
 
-The runtime keeps provider secrets in GitLab CI/CD variables and writes
-`reviewrouter-findings.json` inside the GitLab job before publishing MR
-discussions.
+Protected managed reviews obtain model access through the ReviewRouter account
+gateway and publish through the server-held project bot. The job identity stays
+in the trusted parent process; the review engine runs as an unprivileged user.
