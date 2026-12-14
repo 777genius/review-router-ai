@@ -1405,7 +1405,9 @@ function publicationRenderingInvariantIssue(error: unknown): string | null {
   return error.message === "publication_occurrence_counts_invalid" ||
     error.message === "publication_occurrence_counts_mismatch" ||
     error.message === "publication_occurrence_state_invalid" ||
-    error.message === "publication_pr_description_markdown_invalid"
+    error.message === "publication_pr_description_markdown_invalid" ||
+    error.message === "gitlab_publication_comments_mismatch" ||
+    error.message === "gitlab_publication_marker_invalid"
     ? error.message
     : null;
 }

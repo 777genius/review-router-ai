@@ -659,8 +659,10 @@ describe("Review Action v2 snapshot/publication production handlers", () => {
         {
           chunkIndex: 0,
           marker: "<!-- chunk -->",
+          bodyHash: hash("b"),
           comments: [
             {
+              lineageId: "lineage-1",
               marker: "<!-- finding -->",
               path: "src/example.ts",
               line: 5,
