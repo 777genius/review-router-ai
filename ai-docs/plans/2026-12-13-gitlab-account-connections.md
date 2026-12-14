@@ -902,9 +902,12 @@ The protected dispatch candidate now resolves the live MR revision and exact
 pipeline job, captures the revision under the existing fenced claim and
 rechecks the configuration and grant before its one permitted submission.
 Session admission requires the recorded GitLab job ID as well as pipeline ID.
-These components are not yet wired into the production dispatcher: durable
-pipeline/job reconciliation, the run-start race, a suitable preparation timeout,
-background OAuth authority and model access remain open.
+The candidate now records an acknowledged pipeline before job lookup and
+reconciles its unique job without repeating the POST. A bounded startup retry
+helps when the job starts before its durable dispatch is recorded. These
+components are not yet wired into the production dispatcher; unknown POST
+outcomes, preparation timeout, background OAuth authority and model access
+remain open.
 
 GitLab can retain an MR diff version's original target SHA after the target
 branch advances. The candidate now separately uses the actual target head for
@@ -955,13 +958,18 @@ currently a deliberate unsupported case, not evidence that such projects work.
 
 The protected-session admission use case checks these signed facts against a
 durable dispatch identity, revalidates the live job and current MR head, and
-rechecks the repository and dispatch before issuing a session. The HTTP route
-fails closed unless a durable dispatch store is supplied; no such production
-store is wired yet. An additive database receipt and adapters bind a protected
-configuration to the existing fenced review-request lifecycle; they remain
-uncomposed until runtime grants, producer attestation, and dispatch are
-qualified together. This does not authorize a Gateway model. Those pieces
-remain release blockers.
+rechecks the repository and dispatch before issuing a session. The API can compose the durable dispatch and encrypted publisher stores behind
+`REVIEW_ROUTER_GITLAB_PROTECTED_REVIEW_ENABLED=true`, with GitLab.com issuer,
+keys and API enforced and encryption configured. It remains disabled by
+default. This flag must not be enabled until runtime database grants, producer
+attestation, dispatch and the model path are qualified together.
+
+GitLab CI [job 18939513273](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18939513273)
+passed 68 tests (five skipped), including a PostgreSQL fixture connecting
+preparation, persisted pipeline identity, job lookup and admission; the
+provider, grant and CI configuration in that lifecycle test are fixtures.
+Worker and API typechecks also passed. Migration `000182` and its runtime
+privileges have not been deployed or qualified.
 
 At `9229f6018`, GitLab CI job
 [18936008177](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18936008177)
