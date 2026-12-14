@@ -821,6 +821,20 @@ isolation, network and file-descriptor boundaries, child cleanup, image
 provenance, and integration with the model gateway still need implementation
 and adversarial qualification before any secret may be released to the job.
 
+The protected review CLI now runs its pinned Codex executable as UID/GID
+65534 in a per-run minimal chroot, feeds it the diff rather than the checkout,
+and rejects a symlink or non-regular model output. The runtime image installs
+the pinned native executable at the required fixed path. At `7639a10ff`,
+[GitLab job 18937224271](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18937224271)
+passed 15 CLI tests with the actual Codex executable and a synthetic provider,
+a separate adversarial executable test for host-file and process-environment
+access, UID escalation and output symlinks, and the publishing typecheck. The
+temporary branch was removed. This test used a fixture provider and a Node
+image assembled in CI; it did not build or attest the release image, exercise
+the product model gateway, or prove confinement for all runners. Child-process
+cleanup and network boundaries still need qualification. The protected job and
+credential custody are not yet composed for release.
+
 An archived selected project is now distinguished from an ambiguous provider
 response. When its workspace administrator explicitly rechecks it, the existing
 fenced receipt is suspended and the setup UI explains the archived state; an
