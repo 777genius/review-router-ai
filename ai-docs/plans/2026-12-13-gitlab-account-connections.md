@@ -552,6 +552,22 @@ and web architecture in
 The `main` template and updated runtime image must be released before this
 default is usable in production; this is not a production E2E qualification.
 
+Selected account projects now reconcile a GitLab rename on explicit setup
+recheck. The receipt must belong to the same user, workspace, native project
+ID and project-scoped installation; the provider and publisher are checked
+before the inventory update. The existing installation ID and publisher are
+preserved. Old and new inventory names are locked in deterministic order,
+and the rename and current-grant receipt transition share one transaction.
+The PostgreSQL tests exercise stale grant rollback and conflicting snapshots.
+In [18933347416](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18933347416),
+the real GitLab project was renamed and the real installer, encrypted
+publisher reconciliation, inventory routine and PostgreSQL journal updated
+the existing selected row and receipt. The job used a disposable Maintainer
+service-account token and synthetic consent lease, not a human OAuth session,
+and did not publish a model review. Temporary tokens, variables, ciphertext,
+accounts and branches were removed; the test project was scheduled for
+deletion. This is an on-demand reconciliation, not a background sync.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
