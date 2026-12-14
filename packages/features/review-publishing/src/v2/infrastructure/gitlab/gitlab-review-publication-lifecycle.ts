@@ -13,6 +13,10 @@ type GitLabLifecycleTarget = Readonly<{
   projectId: string;
   botUserId: string;
   token: string;
+  /** A server worker may read with the owner's fenced OAuth grant. */
+  credentialUserId?: string;
+  credentialMode?: "bearer";
+  assertCurrent?: () => Promise<void>;
 }>;
 type GitLabNote = Readonly<{
   id: string;
@@ -52,6 +56,12 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
       if (
         !positiveId(target.projectId) ||
         !positiveId(target.botUserId) ||
+        (target.credentialUserId !== undefined &&
+          !positiveId(target.credentialUserId)) ||
+        (target.credentialMode === "bearer" &&
+          (!target.credentialUserId || !target.assertCurrent)) ||
+        (target.credentialMode !== "bearer" &&
+          target.credentialUserId !== undefined) ||
         !target.token ||
         target.token !== target.token.trim() ||
         /[\r\n]/u.test(target.token) ||
@@ -70,6 +80,8 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
         !current ||
         current.projectId !== target.projectId ||
         current.botUserId !== target.botUserId ||
+        current.credentialMode !== target.credentialMode ||
+        current.credentialUserId !== target.credentialUserId ||
         current.token !== target.token ||
         (await this.input.resolveCurrentHead(scope)) !== head
       )
@@ -149,7 +161,8 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
   private async assertBot(target: GitLabLifecycleTarget) {
     const response = await this.request(target, "/user");
     const user = object(await boundedJson(response));
-    if (String(user.id) !== target.botUserId) throw new Error();
+    if (String(user.id) !== (target.credentialUserId ?? target.botUserId))
+      throw new Error();
   }
 
   private async readThreads(
@@ -199,19 +212,26 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
     target: GitLabLifecycleTarget,
     path: string,
   ): Promise<Response> {
+    await target.assertCurrent?.();
     const response = await (this.input.fetchImpl ?? fetch)(
       `https://gitlab.com/api/v4${path}`,
       {
         method: "GET",
         redirect: "error",
         signal: AbortSignal.timeout(10_000),
-        headers: { accept: "application/json", "PRIVATE-TOKEN": target.token },
+        headers: {
+          accept: "application/json",
+          ...(target.credentialMode === "bearer"
+            ? { authorization: `Bearer ${target.token}` }
+            : { "PRIVATE-TOKEN": target.token }),
+        },
       },
     );
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
       throw new Error();
     }
+    await target.assertCurrent?.();
     return response;
   }
 }

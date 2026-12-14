@@ -14,6 +14,7 @@ import { GitLabReviewRequestedDispatchGateway } from "./gitlab-review-requested-
 import { GitLabReviewIngressAuthorityAdapter } from "./gitlab-review-ingress-authority";
 import { GitLabReviewIngressScopes } from "./gitlab-review-ingress-scope";
 import { GitLabRepositoryMetadataSynchronizer } from "./gitlab-repository-metadata-synchronization";
+import { GitLabPublicationLifecycleAuthority } from "./gitlab-publication-lifecycle-authority";
 
 /** Construct protected dispatch using the server-side account grant. */
 export function createGitLabReviewComponents(input: {
@@ -81,6 +82,12 @@ export function createGitLabReviewComponents(input: {
       clientId,
     ),
     metadataSync: new GitLabRepositoryMetadataSynchronizer(
+      input.prisma,
+      ingressScopes,
+      leases,
+      clientId,
+    ),
+    publicationLifecycle: new GitLabPublicationLifecycleAuthority(
       input.prisma,
       ingressScopes,
       leases,

@@ -25,6 +25,7 @@ import { reconcileGitLabProtectedReview } from "./gitlab-protected-review-reconc
 import { GitLabReviewDispatchScope } from "./gitlab-review-dispatch-scope";
 import { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
 import { GitLabReviewIngressScopes } from "./gitlab-review-ingress-scope";
+import { GitLabPublicationLifecycleAuthority } from "./gitlab-publication-lifecycle-authority";
 import { GitLabReviewIngressAuthorityAdapter } from "./gitlab-review-ingress-authority";
 import { GitLabRepositoryMetadataSynchronizer } from "./gitlab-repository-metadata-synchronization";
 import { PrismaGitLabWebhookInbox } from "../../api/src/gitlab/prisma-gitlab-webhook-inbox";
@@ -762,6 +763,36 @@ describe.skipIf(!databaseUrl)(
           projectId: "123",
           workspaceId: "workspace",
           authorizationRevision: 4,
+        });
+        const scope = await new GitLabReviewIngressScopes(tx).read(
+          "123",
+          "client",
+        );
+        const lifecycle = new GitLabPublicationLifecycleAuthority(
+          tx,
+          new GitLabReviewIngressScopes(tx),
+          {
+            acquireProject: async () => ({
+              userId: scope.userId,
+              authorizationId: scope.authorizationId,
+              revision: scope.authorizationRevision,
+              externalUserId: scope.externalUserId,
+              accessToken: "synthetic-server-oauth",
+              assertCurrent: async () => {},
+            }),
+          },
+          "client",
+        );
+        await expect(
+          lifecycle.open({
+            workspaceId: scope.workspaceId,
+            repositoryConnectionId: scope.repositoryConnectionId,
+            scmRepositoryIdentityId: scope.scmRepositoryIdentityId,
+            pullRequestNumber: 5,
+          }),
+        ).resolves.toMatchObject({
+          projectId: "123",
+          credentialMode: "bearer",
         });
         const rights = await tx.$queryRaw<
           Array<{ access: boolean; refresh: boolean; canUpdate: boolean }>

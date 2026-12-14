@@ -60,6 +60,7 @@ import {
   ReviewPublicationEffectStrategy,
   ReviewPublicationOperationPlanningService,
   ReviewPublicationRunControlStatus,
+  LiveReviewPublicationLifecycleStatus,
   ReviewPublicationTerminalOutcome,
   effectiveReviewPublicationOutcome,
   type LiveReviewPublicationLifecyclePort,
@@ -73,6 +74,7 @@ import {
 } from "@reviewrouter/features-review-publishing/v2";
 import {
   GitHubReviewPublicationLifecycleAdapter,
+  GitLabReviewPublicationLifecycleAdapter,
   HmacReviewCommandLedgerVerifier,
   OctokitGitHubInstallationGraphqlClientFactory,
   PrismaReviewPublicationRepository,
@@ -293,6 +295,37 @@ export function createProductionReviewV2WorkerRuntime(input: {
   const commandLedgers = new HmacReviewCommandLedgerVerifier(
     ledgerHmacSecret ? new HmacActionLedgerKey(ledgerHmacSecret) : null,
   );
+  const protectedGitLabEnabled =
+    input.env.REVIEW_ROUTER_GITLAB_PROTECTED_REVIEW_ENABLED;
+  if (
+    protectedGitLabEnabled !== undefined &&
+    protectedGitLabEnabled !== "false" &&
+    protectedGitLabEnabled !== "true"
+  )
+    throw new Error("gitlab_protected_review_config_invalid");
+  const gitlabComponents =
+    protectedGitLabEnabled === "true"
+      ? createGitLabReviewComponents({ prisma: input.prisma, env: input.env })
+      : undefined;
+  const githubLiveLifecycle = new GitHubReviewPublicationLifecycleAdapter(
+    githubRepositories,
+    new OctokitGitHubInstallationGraphqlClientFactory({
+      appId: input.githubAppId,
+      privateKey: input.githubPrivateKey,
+    }),
+    commandLedgers,
+    trustedReviewCommandLedgerAuthorsFromEnv(input.env),
+  );
+  const gitlabLiveLifecycle = gitlabComponents
+    ? new GitLabReviewPublicationLifecycleAdapter({
+        resolveTarget: (scope) =>
+          gitlabComponents.publicationLifecycle.open(scope),
+        resolveCurrentHead: async (scope) =>
+          (
+            await gitlabComponents.publicationLifecycle.open(scope)
+          ).readCurrentHead(),
+      })
+    : undefined;
   const decisions = createProductionPublicationDecisions({
     publications: attempts,
     resolutionHistory,
@@ -301,15 +334,23 @@ export function createProductionReviewV2WorkerRuntime(input: {
     authorizations,
     authorities,
     safetyResolver,
-    liveLifecycle: new GitHubReviewPublicationLifecycleAdapter(
-      githubRepositories,
-      new OctokitGitHubInstallationGraphqlClientFactory({
-        appId: input.githubAppId,
-        privateKey: input.githubPrivateKey,
-      }),
-      commandLedgers,
-      trustedReviewCommandLedgerAuthorsFromEnv(input.env),
-    ),
+    liveLifecycle: {
+      async resolve(scope) {
+        const repository = await input.prisma.repositoryConnection.findFirst({
+          where: {
+            id: scope.repositoryConnectionId,
+            workspaceId: scope.workspaceId,
+            scmRepositoryIdentityId: scope.scmRepositoryIdentityId,
+          },
+          select: { provider: true },
+        });
+        if (repository?.provider === "gitlab")
+          return gitlabLiveLifecycle
+            ? gitlabLiveLifecycle.resolve(scope)
+            : { status: LiveReviewPublicationLifecycleStatus.Unavailable };
+        return githubLiveLifecycle.resolve(scope);
+      },
+    },
   });
   const contextReusePublicationPolicy =
     new VerifyCurrentContextReusePublicationPolicy({
@@ -499,18 +540,6 @@ export function createProductionReviewV2WorkerRuntime(input: {
     input.env.REVIEW_ROUTER_REVIEW_V2_WORKFLOW_PATH?.trim() ||
       reviewRouterWorkflowPath,
   );
-  const protectedGitLabEnabled =
-    input.env.REVIEW_ROUTER_GITLAB_PROTECTED_REVIEW_ENABLED;
-  if (
-    protectedGitLabEnabled !== undefined &&
-    protectedGitLabEnabled !== "false" &&
-    protectedGitLabEnabled !== "true"
-  )
-    throw new Error("gitlab_protected_review_config_invalid");
-  const gitlabComponents =
-    protectedGitLabEnabled === "true"
-      ? createGitLabReviewComponents({ prisma: input.prisma, env: input.env })
-      : undefined;
   const gitlabIntentGateway = gitlabComponents?.dispatch;
   const providerIntentGateway = gitlabIntentGateway
     ? new ReviewRequestedProviderGateway(

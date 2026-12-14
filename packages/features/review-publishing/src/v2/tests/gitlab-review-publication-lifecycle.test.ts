@@ -59,6 +59,38 @@ function fixture(
 }
 
 describe("GitLab publication lifecycle inventory", () => {
+  it("uses a fenced owner grant for reads while still trusting only the bot's notes", async () => {
+    const assertCurrent = vi.fn().mockResolvedValue(undefined);
+    const fetchImpl = vi.fn(
+      async (url: string | URL | Request, init?: RequestInit) => {
+        expect(init?.headers).toMatchObject({
+          authorization: "Bearer owner-server-grant",
+        });
+        return String(url).endsWith("/user")
+          ? Response.json({ id: 88 })
+          : Response.json([discussion]);
+      },
+    );
+    const adapter = new GitLabReviewPublicationLifecycleAdapter({
+      resolveTarget: async () => ({
+        ...target,
+        token: "owner-server-grant",
+        credentialUserId: "88",
+        credentialMode: "bearer",
+        assertCurrent,
+      }),
+      resolveCurrentHead: async () => head,
+      fetchImpl: fetchImpl as typeof fetch,
+    });
+    const result = await adapter.resolve(scope);
+    expect(result.status).toBe("available");
+    if (result.status === "available") expect(result.targets).toHaveLength(1);
+    expect(assertCurrent).toHaveBeenCalled();
+    assertCurrent.mockRejectedValue(new Error("revoked"));
+    await expect(adapter.resolve(scope)).resolves.toEqual({
+      status: "unavailable",
+    });
+  });
   it("treats inaccessible custody as unavailable rather than a missing MR", async () => {
     const adapter = new GitLabReviewPublicationLifecycleAdapter({
       resolveTarget: async () => null,
