@@ -47,7 +47,8 @@ describe.skipIf(!enabled)("protected GitLab managed process", () => {
     const script = `
       process.on('message', message => {
         if (message.type === 'start') {
-          if (process.getuid() !== 65534 || process.getgid() !== 65534 || process.env.CI_JOB_TOKEN ||
+          if (process.getuid() !== 65534 || process.getgid() !== 65534 ||
+              process.getgroups().some(group => group !== 65534) || process.env.CI_JOB_TOKEN ||
               JSON.stringify(message).includes('synthetic-job-secret') || JSON.stringify(message).includes('synthetic-oidc-secret') ||
               require('fs').readFileSync('file.txt', 'utf8') !== 'head') process.exit(2);
           for (const secret of ${JSON.stringify([join(project, "runner-secret"), join(fileVariables, "secret")])}) {
