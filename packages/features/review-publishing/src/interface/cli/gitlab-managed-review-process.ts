@@ -1,7 +1,7 @@
 import { fork, execFile } from "node:child_process";
-import { chmod, chown, mkdir, mkdtemp, rm, stat } from "node:fs/promises";
+import { chmod, chown, lstat, mkdir, mkdtemp, realpath, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { isAbsolute, join } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import {
   renewGitLabReviewRun,
@@ -17,6 +17,7 @@ const maxRuntimeMs = 28 * 60_000;
 /** Run review in a separate unprivileged process with no GitLab job credentials. */
 export async function runGitLabManagedReviewProcess(input: {
   readonly cwd: string;
+  readonly buildsDirectory: string;
   readonly apiUrl: string;
   readonly audience: string;
   readonly repository: string;
@@ -38,6 +39,7 @@ export async function runGitLabManagedReviewProcess(input: {
     process.platform !== "linux" ||
     process.getuid?.() !== 0 ||
     !isAbsolute(input.cwd) ||
+    !isAbsolute(input.buildsDirectory) ||
     !/^[a-f0-9]{40}$/u.test(input.revision.headSha) ||
     !/^[a-f0-9]{40}$/u.test(input.revision.targetSha) ||
     !/^[a-f0-9]{40}$/u.test(input.revision.mergeBaseSha)
@@ -46,6 +48,30 @@ export async function runGitLabManagedReviewProcess(input: {
   const binary = await stat(enginePath).catch(() => null);
   if (!binary?.isFile() || binary.uid !== 0 || (binary.mode & 0o022) !== 0)
     throw new Error("gitlab_review_engine_unavailable");
+  // GitLab's checkout and its sibling file-variable directory can both be
+  // world-readable. Keep the whole runner builds directory private while
+  // the unprivileged engine runs, including before and during cleanup.
+  const builds = resolve(input.buildsDirectory);
+  const [buildsInfo, realBuilds, realProject] = await Promise.all([
+    lstat(builds),
+    realpath(builds),
+    realpath(input.cwd),
+  ]).catch(() => {
+    throw new Error("gitlab_review_engine_isolation_unavailable");
+  });
+  const projectRelative = relative(builds, realProject);
+  if (
+    builds === sep ||
+    builds !== realBuilds ||
+    !buildsInfo.isDirectory() ||
+    buildsInfo.uid !== 0 ||
+    !projectRelative ||
+    projectRelative === ".." ||
+    projectRelative.startsWith(`..${sep}`) ||
+    isAbsolute(projectRelative)
+  )
+    throw new Error("gitlab_review_engine_isolation_unavailable");
+  const buildsMode = buildsInfo.mode & 0o7777;
   const root = await mkdtemp(join(tmpdir(), "reviewrouter-gitlab-engine-"));
   const workspace = join(root, "workspace"),
     home = join(root, "home"),
@@ -57,7 +83,10 @@ export async function runGitLabManagedReviewProcess(input: {
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_TERMINAL_PROMPT: "0",
   };
+  let buildsRestricted = false;
   try {
+    await chmod(builds, buildsMode & ~0o077);
+    buildsRestricted = true;
     await chmod(root, 0o755);
     await Promise.all([
       mkdir(workspace, { mode: 0o755 }),
@@ -126,7 +155,11 @@ export async function runGitLabManagedReviewProcess(input: {
     }
     return await runChild(input, { workspace, home, temp });
   } finally {
-    await rm(root, { recursive: true, force: true });
+    try {
+      await rm(root, { recursive: true, force: true });
+    } finally {
+      if (buildsRestricted) await chmod(builds, buildsMode);
+    }
   }
 }
 
@@ -169,21 +202,16 @@ async function runChild(
       settled = true;
       clearTimeout(timer);
       if (child.connected) child.disconnect();
-      if (
-        error &&
-        child.pid &&
-        child.exitCode === null &&
-        child.signalCode === null
-      ) {
-        const grace = setTimeout(kill, 10_000);
-        child.once("exit", () => {
-          clearTimeout(grace);
-          reject(error);
-        });
-      } else {
-        if (!error) kill();
+      const complete = () => {
         if (error) reject(error);
         else resolve(result!);
+      };
+      if (child.pid && child.exitCode === null && child.signalCode === null) {
+        child.once("exit", complete);
+        kill();
+      } else {
+        if (child.pid) kill();
+        complete();
       }
     };
     child.on("error", () =>

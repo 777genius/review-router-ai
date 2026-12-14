@@ -23,6 +23,7 @@ const env = {
   REVIEWROUTER_MERGE_BASE_SHA: "c".repeat(40),
   CI_PIPELINE_ID: "100",
   CI_JOB_ID: "200",
+  CI_BUILDS_DIR: "/builds",
   CI_PROJECT_PATH: "group/project",
 };
 const session = () =>

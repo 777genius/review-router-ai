@@ -181,6 +181,7 @@ export async function runGitLabReviewCli(
     });
     const result = await (input.runManaged ?? runGitLabManagedReviewProcess)({
       cwd,
+      buildsDirectory: readRequiredEnv(env, "CI_BUILDS_DIR"),
       apiUrl,
       audience: readRequiredEnv(env, "REVIEWROUTER_ID_TOKEN_AUDIENCE"),
       repository: controlPlaneSession.repository,

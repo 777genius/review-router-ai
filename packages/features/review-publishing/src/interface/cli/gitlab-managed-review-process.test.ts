@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -19,9 +19,12 @@ describe.skipIf(!enabled)("protected GitLab managed process", () => {
     if (await stat(engine).catch(() => null))
       throw new Error("gitlab_managed_review_test_engine_already_exists");
     const root = await mkdtemp(join(tmpdir(), "TEST-gitlab-managed-"));
+    const builds = join(root, "builds");
+    const project = join(builds, "project");
+    const fileVariables = join(builds, "project.tmp");
     const git = (...args: string[]) =>
       execFileSync("/usr/bin/git", args, {
-        cwd: root,
+        cwd: project,
         encoding: "utf8",
         stdio: ["ignore", "pipe", "pipe"],
       }).trim();
@@ -31,6 +34,10 @@ describe.skipIf(!enabled)("protected GitLab managed process", () => {
           if (process.getuid() !== 65534 || process.getgid() !== 65534 || process.env.CI_JOB_TOKEN ||
               JSON.stringify(message).includes('synthetic-job-secret') || JSON.stringify(message).includes('synthetic-oidc-secret') ||
               require('fs').readFileSync('file.txt', 'utf8') !== 'head') process.exit(2);
+          for (const secret of ${JSON.stringify([join(project, "runner-secret"), join(fileVariables, "secret")])}) {
+            try { require('fs').readFileSync(secret); process.exit(4); }
+            catch (error) { if (error.code !== 'EACCES') process.exit(5); }
+          }
           process.send({type:'renew',id:1,input:{authorizationId:'run',authorizationToken:'old-capability',mutationEpoch:'1',idempotencyKey:'idem',renewalRequestId:'renew',requestedTtlMs:30000}});
         } else if (message.type === 'renew-result') {
           if (!message.ok || message.value.result.authorizationToken !== 'new-capability') process.exit(3);
@@ -40,8 +47,16 @@ describe.skipIf(!enabled)("protected GitLab managed process", () => {
     `;
     try {
       await writeFile(engine, script, { mode: 0o644, flag: "wx" });
+      await chmod(root, 0o755);
+      await mkdir(project, { recursive: true, mode: 0o777 });
+      await mkdir(fileVariables, { mode: 0o777 });
+      await chmod(builds, 0o777);
+      await chmod(project, 0o777);
+      await chmod(fileVariables, 0o777);
+      await writeFile(join(project, "runner-secret"), "synthetic", { mode: 0o666 });
+      await writeFile(join(fileVariables, "secret"), "synthetic", { mode: 0o666 });
       git("init", "--quiet", "-b", "main");
-      await writeFile(join(root, "file.txt"), "base");
+      await writeFile(join(project, "file.txt"), "base");
       git("add", "file.txt");
       git(
         "-c",
@@ -54,7 +69,7 @@ describe.skipIf(!enabled)("protected GitLab managed process", () => {
         "base",
       );
       const base = git("rev-parse", "HEAD");
-      await writeFile(join(root, "file.txt"), "head");
+      await writeFile(join(project, "file.txt"), "head");
       git("add", "file.txt");
       git(
         "-c",
@@ -92,7 +107,8 @@ describe.skipIf(!enabled)("protected GitLab managed process", () => {
         });
       };
       const result = await runGitLabManagedReviewProcess({
-        cwd: root,
+        cwd: project,
+        buildsDirectory: builds,
         apiUrl: "https://reviewrouter.example",
         audience: "reviewrouter",
         repository: "group/project",
@@ -117,7 +133,8 @@ describe.skipIf(!enabled)("protected GitLab managed process", () => {
       });
       expect(result).toEqual({ outcome: "completed" });
       expect(renewalCalls).toBe(1);
-      expect(await readFile(join(root, "file.txt"), "utf8")).toBe("head");
+      expect(await readFile(join(project, "file.txt"), "utf8")).toBe("head");
+      expect((await stat(builds)).mode & 0o777).toBe(0o777);
     } finally {
       await rm(engine, { force: true });
       await rm(root, { recursive: true, force: true });
