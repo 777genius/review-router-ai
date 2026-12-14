@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createConnectionTestDatabase } from "../../../../../../../packages/features/auth/src/tests/github-connection-postgres-fixture";
 import { PrismaGitLabPublisherJournal } from "./gitlab-project-publisher-journal";
+import { PrismaGitLabInstallationInventory } from "./gitlab-installation-inventory";
 
 const adminUrl = process.env.AUTH_TEST_POSTGRES_ADMIN_URL;
 if (process.env.GITHUB_AUTH_REQUIRE_POSTGRES === "1" && !adminUrl)
@@ -48,6 +49,19 @@ describe.skipIf(!adminUrl)(
           ),
         );
       }
+      const migration = await readFile(
+        new URL(
+          "../../../../../../../packages/platform/db/prisma/migrations/000175_gitlab_inventory_apply/migration.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      );
+      const routine =
+        /^CREATE FUNCTION public\.rr_gitlab_inventory_apply\([\s\S]+?^\$gitlab_inventory_apply_body\$;$/mu.exec(
+          migration,
+        )?.[0];
+      if (!routine) throw new Error("gitlab_inventory_routine_fixture_missing");
+      await database.sql.query(routine);
     });
     beforeEach(async () => {
       await database.reset();
@@ -187,6 +201,98 @@ describe.skipIf(!adminUrl)(
       await expect(journal.findReusable(renamed)).rejects.toThrow(
         "gitlab_project_setup_repair_required",
       );
+    });
+
+    it("commits renamed inventory and resumed receipt together under the current grant", async () => {
+      const old = await suspendedFixture();
+      const renamed = { ...old, fullName: "team/renamed" };
+      const receipt = await journal.findReusable(renamed);
+      if (!receipt) throw new Error("receipt_missing");
+      const inventory = new PrismaGitLabInstallationInventory(database.prisma);
+      const project = {
+        projectId: old.projectId,
+        fullName: renamed.fullName,
+        name: "renamed",
+        defaultBranch: "main",
+        webUrl: null,
+        visibility: "private" as const,
+        archived: false,
+      };
+      const args = {
+        workspaceId: old.workspaceId,
+        installedByUserId: old.userId,
+        sourceBaseUrl: "https://gitlab.com",
+        namespacePath: renamed.fullName,
+        sourceKind: "project" as const,
+        requestStartedAt: new Date(),
+        selectedProjects: [project],
+        renameInstallation: {
+          id: receipt.installationId,
+          oldNamespacePath: old.fullName,
+        },
+        provision: {
+          protocolVersion: 1 as const,
+          requested: 1,
+          succeeded: 1,
+          failed: 0,
+          sharedVariablesConfigured: 0,
+          results: [
+            {
+              projectId: old.projectId,
+              status: "fulfilled" as const,
+              result: {
+                mode: "already_configured" as const,
+                variablesConfigured: 3,
+              },
+            },
+          ],
+        },
+        finalize: (
+          tx: Parameters<PrismaGitLabPublisherJournal["resume"]>[1],
+          installationId: string,
+        ) => {
+          if (installationId !== receipt.installationId || !tx)
+            throw new Error("wrong_installation");
+          return journal.resume({ ...renamed, receipt }, tx);
+        },
+      };
+      await database.prisma.gitLabUserAuthorization.update({
+        where: { id: old.authorizationId },
+        data: { status: "revoked" },
+      });
+      await expect(inventory.record(args)).rejects.toThrow(
+        "gitlab_connection_changed",
+      );
+      expect(
+        await database.prisma.gitLabInstallation.findUniqueOrThrow({
+          where: { id: receipt.installationId },
+        }),
+      ).toMatchObject({ namespacePath: old.fullName });
+      expect(
+        await database.prisma.repositoryConnection.findFirstOrThrow({
+          where: { externalRepositoryId: old.projectId },
+        }),
+      ).toMatchObject({ fullName: old.fullName });
+      await database.prisma.gitLabUserAuthorization.update({
+        where: { id: old.authorizationId },
+        data: { status: "active" },
+      });
+      await inventory.record(args);
+      expect(
+        await database.prisma.gitLabInstallation.findUniqueOrThrow({
+          where: { id: receipt.installationId },
+        }),
+      ).toMatchObject({ namespacePath: renamed.fullName });
+      expect(
+        await database.prisma.repositoryConnection.findFirstOrThrow({
+          where: { externalRepositoryId: old.projectId },
+        }),
+      ).toMatchObject({ fullName: renamed.fullName, selected: true });
+      expect(
+        await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
+          where: { projectId: old.projectId },
+        }),
+      ).toMatchObject({ phase: "completed", accountId: "57", tokenId: "81" });
     });
 
     it("resumes one verified suspended setup and serializes competing resumes", async () => {
