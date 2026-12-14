@@ -2991,6 +2991,7 @@ BEGIN
          WHEN proname='rr_gitlab_automation_lock' THEN role_kind='worker' AND argument_types='jsonb'
          WHEN proname='rr_gitlab_automation_transition' THEN role_kind='worker' AND argument_types='jsonb, text, jsonb'
          WHEN proname='rr_gitlab_automation_fail' THEN role_kind='worker' AND argument_types='text, integer, text, uuid'
+         WHEN proname='rr_gitlab_inventory_rename' THEN role_kind='worker' AND argument_types='jsonb, timestamp without time zone, text, text, text, text'
          WHEN proname='rr_repository_webhook_apply' THEN role_kind='api' AND argument_types='text, text, text, bigint, text, text, text, text, text, timestamp without time zone, boolean, timestamp without time zone, jsonb'
          WHEN proname='rr_review_skills_repository_lock' THEN role_kind='web' AND argument_types='text, text[]'
          ELSE false END)

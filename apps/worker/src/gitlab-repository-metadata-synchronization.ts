@@ -11,7 +11,7 @@ export class GitLabRepositoryMetadataSynchronizer {
   constructor(
     private readonly prisma: Pick<
       PrismaClient,
-      "repositoryConnection" | "$executeRaw"
+      "repositoryConnection" | "$executeRaw" | "$queryRaw"
     >,
     private readonly scopes: Pick<GitLabReviewIngressScopes, "read">,
     private readonly leases: Pick<
@@ -115,12 +115,28 @@ export class GitLabRepositoryMetadataSynchronizer {
           archived = true;
         }
         await lease.assertCurrent();
-        // Renames require changing the installation anchor in the same transaction.
-        // Leave them for the existing fenced setup repair until that is available.
-        if (project && project.fullName !== scope.fullName)
-          throw new Error("gitlab_repository_metadata_rename_required");
         if (!archived && (!project?.defaultBranch || !project.visibility))
           throw new Error("gitlab_repository_metadata_invalid");
+        if (project && project.fullName !== scope.fullName) {
+          if (!project.defaultBranch || !project.visibility)
+            throw new Error("gitlab_repository_metadata_invalid");
+          const scopeJson = JSON.stringify({
+            ...scope,
+            purpose: "inventory",
+            clientId: this.clientId,
+          });
+          const renamed = await this.prisma.$queryRaw<
+            Array<{ changed: boolean }>
+          >`
+            SELECT public.rr_gitlab_inventory_rename(${scopeJson}::jsonb, ${row.lastSyncedAt}::timestamp,
+              ${project.fullName}, ${project.name}, ${project.defaultBranch}, ${project.visibility}) AS changed
+          `;
+          if (renamed.length !== 1 || !renamed[0]?.changed)
+            throw new Error("gitlab_repository_metadata_scope_changed");
+          this.retryAfter.delete(row.id);
+          updated++;
+          continue;
+        }
         const affected = await this.prisma.$executeRaw`
           UPDATE "RepositoryConnection" r SET
             "name" = CASE WHEN ${archived} THEN r."name" ELSE ${project?.name ?? null} END,

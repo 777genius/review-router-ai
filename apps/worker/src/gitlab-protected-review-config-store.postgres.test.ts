@@ -148,6 +148,19 @@ describe.skipIf(!databaseUrl)(
       await prisma.$executeRawUnsafe(
         `REVOKE ALL ON FUNCTION public.rr_gitlab_automation_lock(jsonb), public.rr_gitlab_automation_transition(jsonb,text,jsonb), public.rr_gitlab_automation_fail(text,integer,text,uuid) FROM PUBLIC`,
       );
+      const renameMigration = readFileSync(
+        "packages/platform/db/prisma/migrations/000186_gitlab_inventory_rename/migration.sql",
+        "utf8",
+      );
+      const renameFunction = renameMigration.match(
+        /CREATE FUNCTION[\s\S]*?\$gitlab_inventory_rename\$;/u,
+      )?.[0];
+      if (!renameFunction)
+        throw new Error("gitlab_inventory_rename_migration_invalid");
+      await prisma.$executeRawUnsafe(renameFunction);
+      await prisma.$executeRawUnsafe(
+        `REVOKE ALL ON FUNCTION public.rr_gitlab_inventory_rename(jsonb,timestamp without time zone,text,text,text,text) FROM PUBLIC`,
+      );
       store = new GitLabProtectedReviewConfigStore(prisma);
       reader = new PrismaGitLabProtectedReviewDispatch(prisma);
     });
@@ -903,6 +916,120 @@ describe.skipIf(!databaseUrl)(
       });
     });
 
+    it("synchronizes a project rename and its installation anchor atomically", async () => {
+      const scopes = new GitLabReviewIngressScopes(prisma);
+      const leases = new GitLabAutomationCredentialLeases(
+        new PrismaGitLabAutomationStore(prisma, {
+          REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
+        }),
+        { refresh: vi.fn() },
+        {
+          sourceBaseUrl: "https://gitlab.com",
+          clientId: "client",
+          callbackUrl:
+            "https://reviewrouter.example/api/connections/gitlab/callback",
+        },
+      );
+      const fetchImpl: typeof fetch = async (url) =>
+        String(url).includes("/members/all/")
+          ? Response.json({ id: 12, access_level: 40 })
+          : Response.json({
+              id: 123,
+              path_with_namespace: "new-group/sub/project-renamed",
+              name: "New Project",
+              default_branch: "release",
+              visibility: "internal",
+              archived: false,
+              web_url: "https://gitlab.com/new-group/sub/project-renamed",
+            });
+      const sync = new GitLabRepositoryMetadataSynchronizer(
+        prisma,
+        scopes,
+        leases,
+        "client",
+        () => new Date(),
+        fetchImpl,
+      );
+      await expect(sync.synchronize(10)).resolves.toEqual({
+        scanned: 1,
+        updated: 1,
+        failed: 0,
+      });
+      const rows = await prisma.$queryRaw<
+        Array<{
+          fullName: string;
+          owner: string;
+          name: string;
+          namespacePath: string;
+          scm: string;
+        }>
+      >`
+        SELECT r."fullName", r."owner", r."name", g."namespacePath", r."scmRepositoryIdentityId" AS scm
+        FROM "RepositoryConnection" r JOIN "GitLabInstallation" g ON g.id=r."gitlabInstallationId"
+      `;
+      expect(rows[0]).toEqual({
+        fullName: "new-group/sub/project-renamed",
+        owner: "new-group/sub",
+        name: "New Project",
+        namespacePath: "new-group/sub/project-renamed",
+        scm: "identity",
+      });
+      await expect(scopes.read("123", "client")).resolves.toMatchObject({
+        fullName: "new-group/sub/project-renamed",
+      });
+    });
+
+    it("does not partially rename when the destination installation is already owned", async () => {
+      await prisma.$executeRaw`INSERT INTO "GitLabInstallation" ("id","workspaceId","status","namespacePath") VALUES ('other','workspace','active','new-group/project')`;
+      const scopes = new GitLabReviewIngressScopes(prisma);
+      const leases = new GitLabAutomationCredentialLeases(
+        new PrismaGitLabAutomationStore(prisma, {
+          REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
+        }),
+        { refresh: vi.fn() },
+        {
+          sourceBaseUrl: "https://gitlab.com",
+          clientId: "client",
+          callbackUrl:
+            "https://reviewrouter.example/api/connections/gitlab/callback",
+        },
+      );
+      const fetchImpl: typeof fetch = async (url) =>
+        String(url).includes("/members/all/")
+          ? Response.json({ id: 12, access_level: 40 })
+          : Response.json({
+              id: 123,
+              path_with_namespace: "new-group/project",
+              name: "Project",
+              default_branch: "main",
+              visibility: "private",
+              archived: false,
+              web_url: "https://gitlab.com/new-group/project",
+            });
+      const sync = new GitLabRepositoryMetadataSynchronizer(
+        prisma,
+        scopes,
+        leases,
+        "client",
+        () => new Date(),
+        fetchImpl,
+      );
+      await expect(sync.synchronize(10)).resolves.toEqual({
+        scanned: 1,
+        updated: 0,
+        failed: 1,
+      });
+      const rows = await prisma.$queryRaw<
+        Array<{ fullName: string; namespacePath: string }>
+      >`
+        SELECT r."fullName", g."namespacePath" FROM "RepositoryConnection" r JOIN "GitLabInstallation" g ON g.id=r."gitlabInstallationId"
+      `;
+      expect(rows[0]).toEqual({
+        fullName: "group/project",
+        namespacePath: "group/project",
+      });
+    });
+
     it("never retries an uncertain rotating refresh and suspends its managed project", async () => {
       const env = {
         REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
@@ -1159,8 +1286,10 @@ const schema = [
   `CREATE TYPE "RepositoryVisibility" AS ENUM ('public', 'private', 'internal')`,
   `CREATE TYPE "OutboxEventStatus" AS ENUM ('pending','processing','retry_wait','processed','dead_letter')`,
   `CREATE TABLE "ReviewRequestedIntent" ("requestId" text primary key, "version" bigint, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" integer, "headSha" text, "state" text, "claimId" text, "claimOwnerIdHash" text, "claimFencingToken" bigint, "claimUntil" timestamp, "submissionStartedAt" timestamp, "sourceRunId" text, "resolutionDeadlineAt" timestamp, "supersededByRequestId" text, "authorizationId" text, "sourceRunAttempt" text, "baseSha" text, "mergeBaseSha" text)`,
-  `CREATE TABLE "RepositoryConnection" ("id" text primary key, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "fullName" text, "defaultBranch" text, "provider" "ScmProvider", "sourceBaseUrl" text, "selected" boolean, "archived" boolean, "name" text, "visibility" "RepositoryVisibility", "lastSyncedAt" timestamp, "updatedAt" timestamp)`,
-  `CREATE TABLE "GitLabInstallation" ("id" text primary key, "workspaceId" text, "status" "GitLabInstallationStatus", "sourceKind" text DEFAULT 'project')`,
+  `CREATE TABLE "RepositoryConnection" ("id" text primary key, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "fullName" text, "defaultBranch" text, "provider" "ScmProvider", "sourceBaseUrl" text, "selected" boolean, "archived" boolean, "name" text, "visibility" "RepositoryVisibility", "lastSyncedAt" timestamp, "updatedAt" timestamp, "owner" text DEFAULT 'group')`,
+  `CREATE TABLE "GitLabInstallation" ("id" text primary key, "workspaceId" text, "status" "GitLabInstallationStatus", "sourceKind" text DEFAULT 'project', "namespacePath" text DEFAULT 'group/project', "installedByUserId" text DEFAULT 'user', "sourceBaseUrl" text DEFAULT 'https://gitlab.com', "updatedAt" timestamp)`,
+  `CREATE UNIQUE INDEX "GitLabInstallation_unique_path" ON "GitLabInstallation" ("workspaceId", "sourceBaseUrl", "namespacePath")`,
+  `CREATE UNIQUE INDEX "RepositoryConnection_unique_path" ON "RepositoryConnection" ("workspaceId", "provider", "fullName", "sourceBaseUrl")`,
   `CREATE TABLE "GitLabProjectProvisioning" ("projectId" text primary key, "workspaceId" text, "authorizationId" text, "userId" text, "phase" text, "accountId" text, "updatedAt" timestamptz)`,
   `CREATE TABLE "GitLabUserAuthorization" ("id" text primary key, "userId" text, "status" text, "scope" text, "sourceBaseUrl" text, "clientId" text, "externalUserId" text, "revision" int, "login" text, "encryptedAccessToken" text, "encryptedRefreshToken" text, "accessTokenExpiresAt" timestamptz, "refreshAttemptId" uuid, "refreshDeadline" timestamptz, "createdAt" timestamptz, "updatedAt" timestamptz)`,
   `CREATE TABLE "User" ("id" text primary key)`,

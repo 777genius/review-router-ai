@@ -15,7 +15,8 @@ BEGIN
     SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = session_user AND rolsuper
   ) THEN RAISE EXCEPTION 'authorized GitLab custody grant session required'; END IF;
   FOREACH signature IN ARRAY ARRAY['public.rr_gitlab_automation_lock(jsonb)',
-    'public.rr_gitlab_automation_transition(jsonb,text,jsonb)', 'public.rr_gitlab_automation_fail(text,integer,text,uuid)'] LOOP
+    'public.rr_gitlab_automation_transition(jsonb,text,jsonb)', 'public.rr_gitlab_automation_fail(text,integer,text,uuid)',
+    'public.rr_gitlab_inventory_rename(jsonb,timestamp without time zone,text,text,text,text)'] LOOP
     target := pg_catalog.to_regprocedure(signature);
     IF target IS NULL THEN CONTINUE; END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_roles o ON o.oid = p.proowner
@@ -57,7 +58,8 @@ BEGIN
   FOR signature, expected_hash IN SELECT * FROM (VALUES
     ('public.rr_gitlab_automation_lock(jsonb)', 'df033b99e1121fde5ec5abe2e88a5209f580962fd2e6c97c0d74355b33223a1b'),
     ('public.rr_gitlab_automation_transition(jsonb,text,jsonb)', '358c8bb75009aafe88cf135b886649256c74f05faba824485dbcf35e68715570'),
-    ('public.rr_gitlab_automation_fail(text,integer,text,uuid)', 'b944e3cc55f0f2ecebd1b4ac745e382e21a4317b42eec7f144d8547c8382538c')
+    ('public.rr_gitlab_automation_fail(text,integer,text,uuid)', 'b944e3cc55f0f2ecebd1b4ac745e382e21a4317b42eec7f144d8547c8382538c'),
+    ('public.rr_gitlab_inventory_rename(jsonb,timestamp without time zone,text,text,text,text)', '0e0759a128159ba15d46c08c3d0b5d02b09fd9f6e52008a4ec8bd13e14e59085')
   ) AS expected(signature, digest) LOOP
     target := pg_catalog.to_regprocedure(signature);
     IF target IS NULL OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p
@@ -68,7 +70,8 @@ BEGIN
         AND pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(p.prosrc, 'UTF8')), 'hex') = expected_hash
         AND ((signature LIKE '%_lock(%' AND p.proretset AND p.prorettype = 'public."GitLabUserAuthorization"'::regtype)
           OR (signature LIKE '%_transition(%' AND NOT p.proretset AND p.prorettype = 'boolean'::regtype)
-          OR (signature LIKE '%_fail(%' AND NOT p.proretset AND p.prorettype = 'boolean'::regtype))
+          OR (signature LIKE '%_fail(%' AND NOT p.proretset AND p.prorettype = 'boolean'::regtype)
+          OR (signature LIKE '%_rename(%' AND NOT p.proretset AND p.prorettype = 'boolean'::regtype))
     ) THEN RAISE EXCEPTION 'gitlab automation custody routine integrity failed'; END IF;
   END LOOP;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='reviewrouter' AND NOT rolsuper AND NOT rolbypassrls)
@@ -95,6 +98,9 @@ GRANT SELECT, UPDATE ("status","revision","login","encryptedAccessToken","encryp
   ON public."GitLabUserAuthorization" TO reviewrouter;
 GRANT SELECT ("projectId","workspaceId","authorizationId","userId","phase","accountId"), UPDATE ("phase","updatedAt")
   ON public."GitLabProjectProvisioning" TO reviewrouter;
+GRANT UPDATE ("namespacePath", "updatedAt") ON public."GitLabInstallation" TO reviewrouter;
+GRANT UPDATE ("owner", "name", "fullName", "defaultBranch", "visibility", "archived", "lastSyncedAt", "updatedAt")
+  ON public."RepositoryConnection" TO reviewrouter;
 DO $handoff$
 DECLARE signature text;
 DECLARE relation_name text;
@@ -106,7 +112,8 @@ BEGIN
     END IF;
   END LOOP;
   FOREACH signature IN ARRAY ARRAY['public.rr_gitlab_automation_lock(jsonb)',
-    'public.rr_gitlab_automation_transition(jsonb,text,jsonb)', 'public.rr_gitlab_automation_fail(text,integer,text,uuid)'] LOOP
+    'public.rr_gitlab_automation_transition(jsonb,text,jsonb)', 'public.rr_gitlab_automation_fail(text,integer,text,uuid)',
+    'public.rr_gitlab_inventory_rename(jsonb,timestamp without time zone,text,text,text,text)'] LOOP
     EXECUTE pg_catalog.format('ALTER FUNCTION %s OWNER TO reviewrouter', signature::regprocedure);
     EXECUTE pg_catalog.format('GRANT EXECUTE ON FUNCTION %s TO reviewrouter_worker', signature::regprocedure);
   END LOOP;
@@ -116,7 +123,8 @@ DO $check$
 DECLARE signature text;
 BEGIN
   FOREACH signature IN ARRAY ARRAY['public.rr_gitlab_automation_lock(jsonb)',
-    'public.rr_gitlab_automation_transition(jsonb,text,jsonb)', 'public.rr_gitlab_automation_fail(text,integer,text,uuid)'] LOOP
+    'public.rr_gitlab_automation_transition(jsonb,text,jsonb)', 'public.rr_gitlab_automation_fail(text,integer,text,uuid)',
+    'public.rr_gitlab_inventory_rename(jsonb,timestamp without time zone,text,text,text,text)'] LOOP
     IF NOT pg_catalog.has_function_privilege('reviewrouter_worker',signature,'EXECUTE')
       OR pg_catalog.has_function_privilege('public',signature,'EXECUTE')
       OR EXISTS (SELECT 1 FROM pg_catalog.unnest(ARRAY['reviewrouter_api','reviewrouter_web',

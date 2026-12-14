@@ -227,7 +227,7 @@ database < "$GITLAB_WEBHOOK_SCOPE_SQL" > "$WORK/gitlab-webhook-scope-grant.log" 
   fail "GitLab webhook scope grant failed: $(tail -8 "$WORK/gitlab-webhook-scope-grant.log")"
 database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-grant.log" 2>&1 ||
   fail "GitLab automation custody grant failed: $(tail -8 "$WORK/gitlab-automation-grant.log")"
-[ "$(scalar "SELECT has_function_privilege('reviewrouter_worker','public.rr_gitlab_automation_lock(jsonb)','EXECUTE') AND NOT has_function_privilege('reviewrouter_api','public.rr_gitlab_automation_lock(jsonb)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_automation_lock(jsonb)','EXECUTE') AND NOT has_column_privilege('reviewrouter_worker','public.\"GitLabUserAuthorization\"','encryptedRefreshToken','SELECT')")" = t ] ||
+[ "$(scalar "SELECT has_function_privilege('reviewrouter_worker','public.rr_gitlab_automation_lock(jsonb)','EXECUTE') AND has_function_privilege('reviewrouter_worker','public.rr_gitlab_inventory_rename(jsonb,timestamp without time zone,text,text,text,text)','EXECUTE') AND NOT has_function_privilege('reviewrouter_api','public.rr_gitlab_automation_lock(jsonb)','EXECUTE') AND NOT has_function_privilege('reviewrouter_api','public.rr_gitlab_inventory_rename(jsonb,timestamp without time zone,text,text,text,text)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_automation_lock(jsonb)','EXECUTE') AND NOT has_column_privilege('reviewrouter_worker','public.\"GitLabUserAuthorization\"','encryptedRefreshToken','SELECT')")" = t ] ||
   fail "GitLab automation custody role matrix is invalid"
 database -c 'ALTER FUNCTION public.rr_gitlab_automation_transition(jsonb,text,jsonb) SET search_path = public' > /dev/null
 if database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-tamper.log" 2>&1; then
@@ -562,7 +562,7 @@ database > "$WORK/gitlab-webhook-active-seed.log" 2>&1 <<'SQL' || fail "GitLab w
 INSERT INTO public."User" (id, "updatedAt") VALUES ('scope-user', now());
 INSERT INTO public."Workspace" (id, slug, name, "updatedAt") VALUES ('scope-workspace', 'scope-workspace', 'Scope', now());
 INSERT INTO public."WorkspaceMember" (id, "workspaceId", "userId", role, "updatedAt") VALUES ('scope-member', 'scope-workspace', 'scope-user', 'admin', now());
-INSERT INTO public."GitLabInstallation" (id, "workspaceId", "sourceBaseUrl", "namespacePath", "sourceKind", status, "updatedAt") VALUES ('scope-installation', 'scope-workspace', 'https://gitlab.com', 'scope/project', 'project', 'active', now());
+INSERT INTO public."GitLabInstallation" (id, "workspaceId", "sourceBaseUrl", "namespacePath", "sourceKind", status, "installedByUserId", "updatedAt") VALUES ('scope-installation', 'scope-workspace', 'https://gitlab.com', 'scope/project', 'project', 'active', 'scope-user', now());
 INSERT INTO public."RepositoryConnection" (id, "workspaceId", provider, "sourceBaseUrl", "externalRepositoryId", "gitlabInstallationId", owner, name, "fullName", "defaultBranch", visibility, selected, archived, "updatedAt") VALUES ('scope-repository', 'scope-workspace', 'gitlab', 'https://gitlab.com', '7654321', 'scope-installation', 'scope', 'project', 'scope/project', 'main', 'private', true, false, now());
 BEGIN;
 INSERT INTO public."ScmRepositoryIdentity" ("scmRepositoryIdentityId", provider, "normalizedSourceBaseUrl", "externalRepositoryId", version, "currentWorkspaceId", "currentRepositoryConnectionId", "createdAt", "boundAt") VALUES ('scope-identity', 'gitlab', 'https://gitlab.com', '7654321', 1, 'scope-workspace', 'scope-repository', now(), now());
@@ -577,6 +577,10 @@ SQL
   fail "worker cannot resolve non-secret GitLab authorization scope"
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT id FROM public.rr_gitlab_automation_lock('{\"purpose\":\"ingress\",\"projectId\":\"7654321\",\"workspaceId\":\"scope-workspace\",\"repositoryConnectionId\":\"scope-repository\",\"scmRepositoryIdentityId\":\"scope-identity\",\"authorizationId\":\"scope-auth\",\"userId\":\"scope-user\",\"externalUserId\":\"987654\",\"clientId\":\"client\"}'::jsonb)")" = 'scope-auth' ] ||
   fail "worker cannot lease the exact scoped GitLab grant"
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_inventory_rename('{\"purpose\":\"inventory\",\"projectId\":\"7654321\",\"workspaceId\":\"scope-workspace\",\"repositoryConnectionId\":\"scope-repository\",\"scmRepositoryIdentityId\":\"scope-identity\",\"authorizationId\":\"scope-auth\",\"userId\":\"scope-user\",\"externalUserId\":\"987654\",\"clientId\":\"client\",\"fullName\":\"scope/project\",\"authorizationRevision\":1,\"bindingVersion\":1}'::jsonb,NULL,'renamed/sub/project','Project','main','private')")" = t ] ||
+  fail "worker could not synchronize a GitLab project rename"
+[ "$(scalar "SELECT r.\"fullName\" || '|' || g.\"namespacePath\" FROM public.\"RepositoryConnection\" r JOIN public.\"GitLabInstallation\" g ON g.id=r.\"gitlabInstallationId\" WHERE r.id='scope-repository'")" = 'renamed/sub/project|renamed/sub/project' ] ||
+  fail "GitLab project rename did not move both inventory anchors"
 automation_scope='{"purpose":"ingress","projectId":"7654321","workspaceId":"scope-workspace","repositoryConnectionId":"scope-repository","scmRepositoryIdentityId":"scope-identity","authorizationId":"scope-auth","userId":"scope-user","externalUserId":"987654","clientId":"client"}'
 database -c "UPDATE public.\"GitLabUserAuthorization\" SET \"accessTokenExpiresAt\"=clock_timestamp() WHERE id='scope-auth'" > /dev/null
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_automation_transition('$automation_scope'::jsonb,'begin','{\"revision\":1,\"attemptId\":\"11111111-1111-4111-8111-111111111111\"}'::jsonb)")" = t ] ||
