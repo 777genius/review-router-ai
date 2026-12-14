@@ -1,4 +1,7 @@
 import { readFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
+import Fastify from "fastify";
 import {
   afterAll,
   beforeAll,
@@ -29,6 +32,7 @@ import { GitLabPublicationLifecycleAuthority } from "./gitlab-publication-lifecy
 import { GitLabReviewIngressAuthorityAdapter } from "./gitlab-review-ingress-authority";
 import { GitLabRepositoryMetadataSynchronizer } from "./gitlab-repository-metadata-synchronization";
 import { PrismaGitLabWebhookInbox } from "../../api/src/gitlab/prisma-gitlab-webhook-inbox";
+import { registerGitLabWebhookRoute } from "../../api/src/gitlab/gitlab-webhook-route";
 import type { GitLabProjectReviewWebhook } from "@reviewrouter/features-gitlab-integration";
 import { PrismaGitLabProjectWebhookProvisioner } from "../../web/src/features/source-connections/adapters/server/gitlab-project-webhook-provisioner";
 import { PrismaGitLabAutomationStore } from "@reviewrouter/features-auth/gitlab-connection";
@@ -636,6 +640,135 @@ describe.skipIf(!databaseUrl)(
         "gitlab_webhook_scope_unavailable",
       );
     });
+
+    it.skipIf(process.env.GITLAB_WEBHOOK_POSTGRES_LIVE !== "1")(
+      "persists real GitLab webhook deliveries using a restricted API role",
+      async () => {
+        const projectId = process.env.GITLAB_WEBHOOK_NETWORK_PROJECT_ID;
+        const binary = process.env.GITLAB_WEBHOOK_TUNNEL_BINARY;
+        if (
+          process.env.CI_PROJECT_ID !== "90292267" ||
+          !process.env.CI_COMMIT_REF_NAME?.startsWith("gitlab-live-hook-db-") ||
+          !projectId ||
+          !/^[1-9][0-9]*$/.test(projectId) ||
+          !binary
+        )
+          throw new Error("disposable_gitlab_webhook_database_required");
+        await prisma.$executeRaw`UPDATE "GitLabProjectProvisioning" SET "projectId" = ${projectId}`;
+        await prisma.$executeRaw`UPDATE "RepositoryConnection" SET "externalRepositoryId" = ${projectId}`;
+        await prisma.$executeRaw`UPDATE "ScmRepositoryIdentity" SET "externalRepositoryId" = ${projectId}`;
+        await prisma.$executeRawUnsafe(
+          `CREATE ROLE gitlab_live_webhook_api LOGIN`,
+        );
+        await prisma.$executeRawUnsafe(
+          `GRANT USAGE ON SCHEMA public TO gitlab_live_webhook_api`,
+        );
+        await prisma.$executeRawUnsafe(
+          `GRANT SELECT, INSERT ON public."OutboxEvent" TO gitlab_live_webhook_api`,
+        );
+        await prisma.$executeRawUnsafe(
+          `GRANT EXECUTE ON FUNCTION public.rr_gitlab_webhook_scope(text) TO gitlab_live_webhook_api`,
+        );
+        const apiUrl = new URL(databaseUrl!);
+        apiUrl.username = "gitlab_live_webhook_api";
+        apiUrl.password = "";
+        const apiPrisma = createPrismaClient({
+          databaseUrl: apiUrl.toString(),
+          poolMax: 2,
+        });
+        const app = Fastify();
+        const secretEnv = {
+          REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "synthetic-webhook-key-".repeat(
+            3,
+          ),
+        };
+        await registerGitLabWebhookRoute(app, {
+          inbox: new PrismaGitLabWebhookInbox(apiPrisma),
+          env: secretEnv,
+          now: () => new Date(),
+        });
+        await app.listen({ host: "127.0.0.1", port: 0 });
+        const address = app.server.address();
+        if (!address || typeof address === "string")
+          throw new Error("webhook_listener_unavailable");
+        const tunnel = spawn(
+          binary,
+          ["tunnel", "--url", `http://127.0.0.1:${address.port}`],
+          { stdio: ["ignore", "ignore", "pipe"] },
+        );
+        let logs = "";
+        tunnel.stderr.on("data", (chunk: Buffer) => {
+          logs = (logs + chunk.toString("utf8")).slice(-20_000);
+        });
+        try {
+          const rights = await apiPrisma.$queryRaw<
+            Array<{ role: string; oauth: boolean; write: boolean }>
+          >`SELECT session_user AS role, has_any_column_privilege(current_user, 'public."GitLabUserAuthorization"', 'SELECT') AS oauth, has_any_column_privilege(current_user, 'public."RepositoryConnection"', 'UPDATE') AS write`;
+          expect(rights).toEqual([
+            { role: "gitlab_live_webhook_api", oauth: false, write: false },
+          ]);
+          const startup = Date.now() + 90_000;
+          let origin: string | undefined;
+          while (Date.now() < startup && !origin) {
+            if (tunnel.exitCode !== null)
+              throw new Error("webhook_tunnel_failed");
+            origin = logs.match(
+              /https:\/\/[a-z0-9-]+\.trycloudflare\.com/,
+            )?.[0];
+            if (!origin) await delay(500);
+          }
+          if (!origin) throw new Error("webhook_tunnel_timeout");
+          process.stdout.write(
+            `GITLAB_WEBHOOK_DATABASE_READY ${JSON.stringify({ origin, projectId })}\n`,
+          );
+          const deadline = Date.now() + 300_000;
+          let events = await prisma.outboxEvent.findMany();
+          while (Date.now() < deadline && events.length < 4) {
+            await delay(500);
+            events = await prisma.outboxEvent.findMany();
+          }
+          expect(events).toHaveLength(4);
+          expect(
+            events.map(
+              (event) =>
+                (
+                  event.payload as {
+                    hint: { command: string; trigger: string };
+                  }
+                ).hint,
+            ),
+          ).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({
+                command: "request",
+                trigger: "opened",
+              }),
+              expect.objectContaining({ command: "cancel", trigger: "draft" }),
+              expect.objectContaining({ command: "request", trigger: "ready" }),
+              expect.objectContaining({
+                command: "request",
+                trigger: "synchronize",
+              }),
+            ]),
+          );
+          expect(
+            events.every(
+              (event) =>
+                event.workspaceId === "workspace" &&
+                event.repositoryId === "repository",
+            ),
+          ).toBe(true);
+          expect(
+            new Set(events.map((event) => event.idempotencyKey)).size,
+          ).toBe(4);
+        } finally {
+          tunnel.kill("SIGTERM");
+          await app.close();
+          await apiPrisma.$disconnect();
+        }
+      },
+      420_000,
+    );
 
     it("locks the webhook scope as API without direct OAuth or repository write access", async () => {
       await prisma.$executeRawUnsafe(
