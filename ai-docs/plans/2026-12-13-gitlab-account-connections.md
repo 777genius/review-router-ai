@@ -851,6 +851,21 @@ does not qualify production grants, actual protected job issuance or a real
 review. Migration `000180`, installer integration, deployment role policies,
 release-image provenance and the workspace model gateway remain prerequisites.
 
+The protected setup preflight now reads the root CI file at the protected
+default-branch commit, prepares the merged job, checks GitLab's lint output
+against the pinned template, and rechecks the branch policy and commit. When a
+change is needed, it creates a reviewable setup MR before provisioning a bot;
+after the MR is merged it recognizes the prepared configuration as ready.
+At `7e26ddf77`, [GitLab job 18937628214](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18937628214)
+passed 41 tests and typecheck, created a setup MR in a disposable project and
+reused it on a repeated request. After the MR was merged,
+[job 18937660186](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18937660186)
+confirmed the preflight returned ready on the merged protected branch. These
+live calls used a disposable Maintainer service-account token, not a human OAuth
+session, and a synthetic image digest. The test token was revoked, the CI
+variable and branch removed, and project deletion requested. The preflight is
+not yet connected to the user-facing installer or review dispatch.
+
 An archived selected project is now distinguished from an ambiguous provider
 response. When its workspace administrator explicitly rechecks it, the existing
 fenced receipt is suspended and the setup UI explains the archived state; an
