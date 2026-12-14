@@ -229,6 +229,15 @@ database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-grant.log
   fail "GitLab automation custody grant failed: $(tail -8 "$WORK/gitlab-automation-grant.log")"
 [ "$(scalar "SELECT has_function_privilege('reviewrouter_worker','public.rr_gitlab_automation_lock(jsonb)','EXECUTE') AND NOT has_function_privilege('reviewrouter_api','public.rr_gitlab_automation_lock(jsonb)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_automation_lock(jsonb)','EXECUTE') AND NOT has_column_privilege('reviewrouter_worker','public.\"GitLabUserAuthorization\"','encryptedRefreshToken','SELECT')")" = t ] ||
   fail "GitLab automation custody role matrix is invalid"
+database -c 'ALTER FUNCTION public.rr_gitlab_automation_transition(jsonb,text,jsonb) SET search_path = public' > /dev/null
+if database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-tamper.log" 2>&1; then
+  fail "tampered GitLab automation custody was accepted"
+fi
+[ "$(scalar "SELECT NOT has_function_privilege('reviewrouter_worker','public.rr_gitlab_automation_lock(jsonb)','EXECUTE') AND NOT has_function_privilege('reviewrouter_worker','public.rr_gitlab_automation_transition(jsonb,text,jsonb)','EXECUTE') AND NOT has_function_privilege('reviewrouter_worker','public.rr_gitlab_automation_fail(text,integer,text,uuid)','EXECUTE')")" = t ] ||
+  fail "worker retained custody access after integrity failure"
+database -c 'ALTER FUNCTION public.rr_gitlab_automation_transition(jsonb,text,jsonb) SET search_path = pg_catalog, pg_temp' > /dev/null
+database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-recovery.log" 2>&1 ||
+  fail "GitLab automation custody grant did not recover after tamper repair"
 [ "$(scalar "SELECT has_function_privilege('reviewrouter_api','public.rr_gitlab_webhook_scope(text)','EXECUTE') AND NOT has_function_privilege('reviewrouter_worker','public.rr_gitlab_webhook_scope(text)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_webhook_scope(text)','EXECUTE')")" = t ] ||
   fail "GitLab webhook scope routine granted to an unexpected role"
 [ "$(database -U reviewrouter_api -qAt -c "SELECT state FROM public.rr_gitlab_webhook_scope('123')")" = absent ] ||
@@ -553,9 +562,22 @@ SQL
   fail "worker cannot resolve non-secret GitLab authorization scope"
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT id FROM public.rr_gitlab_automation_lock('{\"purpose\":\"ingress\",\"projectId\":\"7654321\",\"workspaceId\":\"scope-workspace\",\"repositoryConnectionId\":\"scope-repository\",\"scmRepositoryIdentityId\":\"scope-identity\",\"authorizationId\":\"scope-auth\",\"userId\":\"scope-user\",\"externalUserId\":\"987654\",\"clientId\":\"client\"}'::jsonb)")" = 'scope-auth' ] ||
   fail "worker cannot lease the exact scoped GitLab grant"
+automation_scope='{"purpose":"ingress","projectId":"7654321","workspaceId":"scope-workspace","repositoryConnectionId":"scope-repository","scmRepositoryIdentityId":"scope-identity","authorizationId":"scope-auth","userId":"scope-user","externalUserId":"987654","clientId":"client"}'
+database -c "UPDATE public.\"GitLabUserAuthorization\" SET \"accessTokenExpiresAt\"=clock_timestamp() WHERE id='scope-auth'" > /dev/null
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_automation_transition('$automation_scope'::jsonb,'begin','{\"revision\":1,\"attemptId\":\"11111111-1111-4111-8111-111111111111\"}'::jsonb)")" = t ] ||
+  fail "worker could not claim a scoped GitLab refresh"
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_automation_transition('$automation_scope'::jsonb,'commit','{\"revision\":1,\"attemptId\":\"11111111-1111-4111-8111-111111111111\",\"externalUserId\":\"987654\",\"login\":\"scope-user\",\"encryptedAccessToken\":\"synthetic-new-access\",\"encryptedRefreshToken\":\"synthetic-new-refresh\",\"expiresAt\":\"2099-01-01T00:00:00.000Z\"}'::jsonb)")" = t ] ||
+  fail "worker could not commit a scoped GitLab refresh"
+database -c "UPDATE public.\"GitLabUserAuthorization\" SET \"accessTokenExpiresAt\"=clock_timestamp() WHERE id='scope-auth'" > /dev/null
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_automation_transition('$automation_scope'::jsonb,'begin','{\"revision\":2,\"attemptId\":\"22222222-2222-4222-8222-222222222222\"}'::jsonb)")" = t ] ||
+  fail "worker could not claim the next scoped GitLab refresh"
 database -c "UPDATE public.\"WorkspaceMember\" SET role = 'member' WHERE id = 'scope-member'" > /dev/null
 [ "$(database -U reviewrouter_api -qAt -c "SELECT state FROM public.rr_gitlab_webhook_scope('7654321')")" = inactive ] ||
   fail "GitLab webhook scope did not detect lost workspace authority"
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT count(*) FROM public.rr_gitlab_automation_lock('{\"purpose\":\"ingress\",\"projectId\":\"7654321\",\"workspaceId\":\"scope-workspace\",\"repositoryConnectionId\":\"scope-repository\",\"scmRepositoryIdentityId\":\"scope-identity\",\"authorizationId\":\"scope-auth\",\"userId\":\"scope-user\",\"externalUserId\":\"987654\",\"clientId\":\"client\"}'::jsonb)")" = 0 ] ||
   fail "worker obtained GitLab grant after owner authority was revoked"
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_automation_fail('scope-auth',2,'987654','22222222-2222-4222-8222-222222222222'::uuid)")" = t ] ||
+  fail "worker could not invalidate an uncertain refresh after revocation"
+[ "$(scalar "SELECT u.status || '|' || p.phase FROM public.\"GitLabUserAuthorization\" u JOIN public.\"GitLabProjectProvisioning\" p ON p.\"authorizationId\"=u.id WHERE u.id='scope-auth'")" = 'reconnect-required|suspended' ] ||
+  fail "uncertain refresh did not suspend the managed GitLab project"
 echo "PASS - web GitLab inventory routine contract ($WORK)"
