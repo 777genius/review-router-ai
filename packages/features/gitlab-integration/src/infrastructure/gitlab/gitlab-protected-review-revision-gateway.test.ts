@@ -127,6 +127,7 @@ describe("protected GitLab review revision", () => {
       mr,
       [version],
       { name: "release/next", commit: { id: head } },
+      mr,
     ]);
     await expect(gateway.read(input)).resolves.toEqual({
       targetBranch: "release/next",
