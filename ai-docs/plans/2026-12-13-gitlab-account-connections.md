@@ -1035,6 +1035,22 @@ test service account was deleted and its absence verified. This qualifies the
 provider observations used for expired-publisher reconciliation; it does not
 establish unattended rotation or a complete product recovery flow.
 
+The existing worker now sweeps selected GitLab projects for project-bot tokens
+within seven days of expiry. It obtains the owner's current scoped OAuth lease,
+revalidates the project and bot, claims the existing rotation journal, stores
+the replacement encrypted credential, then revokes the old token. Interrupted
+or ambiguous mutations stay fenced for repair. No human OAuth grant is sent to
+the review job or model. A near-expiry OAuth grant is refreshed before starting
+a rotation rather than being relied on during several provider calls.
+
+GitLab CI [pipeline 3198054746](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3198054746)
+exercised the actual worker, OAuth adapter, full migrated PostgreSQL schema and
+restricted worker role against a disposable GitLab.com project. It created an
+already-expired real project-service-account token, rotated it with the real
+OAuth grant and GitLab API, verified the replacement was active and the old
+token revoked, and deleted the temporary account, variables and OAuth app. The
+full GitLab model-review and deployed browser onboarding remain unqualified.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
