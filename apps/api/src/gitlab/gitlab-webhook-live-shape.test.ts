@@ -35,11 +35,12 @@ describe.skipIf(!enabled)("real GitLab webhook shapes", () => {
           method: "POST",
           url: `/webhooks/gitlab/${event.projectId}`,
           headers: {
+            "content-type": "application/json",
             "x-gitlab-event": "Merge Request Hook",
             "x-gitlab-token": deriveGitLabWebhookSecret(event.projectId, env),
             "idempotency-key": event.deliveryId,
           },
-          payload: event.payload,
+          payload: JSON.stringify(event.payload),
         });
         expect(response.statusCode).toBe(202);
         expect(enqueue).toHaveBeenLastCalledWith(
