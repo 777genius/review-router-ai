@@ -13,6 +13,7 @@ export class PrismaGitLabProtectedReviewDispatch implements GitLabProtectedRevie
         repositoryId: string;
         projectId: string;
         pipelineId: string;
+        jobId: string;
         mergeRequestIid: string;
         headSha: string;
         targetBranch: string;
@@ -26,7 +27,7 @@ export class PrismaGitLabProtectedReviewDispatch implements GitLabProtectedRevie
     >`
       SELECT i."requestId", i."workspaceId",
         i."repositoryConnectionId" AS "repositoryId",
-        r."externalRepositoryId" AS "projectId", i."sourceRunId" AS "pipelineId",
+        r."externalRepositoryId" AS "projectId", i."sourceRunId" AS "pipelineId", i."sourceRunAttempt" AS "jobId",
         i."pullRequestNumber"::text AS "mergeRequestIid", i."headSha",
         c."protectedBranch", c."targetBranch", i."baseSha" AS "targetSha", i."mergeBaseSha", c."configSha", c."configRefUri",
         CASE WHEN i."state" = 'awaiting_authorization'
@@ -53,6 +54,7 @@ export class PrismaGitLabProtectedReviewDispatch implements GitLabProtectedRevie
       WHERE i."requestId" = ${input.requestId}
         AND i."supersededByRequestId" IS NULL
         AND i."sourceRunId" ~ '^[1-9][0-9]*$'
+        AND i."sourceRunAttempt" ~ '^[1-9][0-9]*$'
         AND i."headSha" ~ '^[a-f0-9]{40}$'
         AND i."baseSha" ~ '^[a-f0-9]{40}$' AND i."mergeBaseSha" ~ '^[a-f0-9]{40}$'
         AND c."targetBranch" IS NOT NULL

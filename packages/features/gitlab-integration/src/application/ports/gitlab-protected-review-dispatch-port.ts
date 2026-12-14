@@ -10,6 +10,7 @@ export interface GitLabProtectedReviewDispatchPort {
     readonly repositoryId: string;
     readonly projectId: string;
     readonly pipelineId: string;
+    readonly jobId: string;
     readonly mergeRequestIid: string;
     readonly headSha: string;
     readonly targetBranch: string;

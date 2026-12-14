@@ -179,6 +179,7 @@ function assertAdmission(input: {
     dispatch.repositoryId !== repository.repositoryId ||
     dispatch.projectId !== repository.gitlabProjectId ||
     dispatch.pipelineId !== claims.pipeline_id ||
+    dispatch.jobId !== claims.job_id ||
     dispatch.mergeRequestIid !== input.input.mergeRequestIid ||
     dispatch.headSha !== input.input.headSha ||
     dispatch.targetBranch !== input.input.targetBranch ||

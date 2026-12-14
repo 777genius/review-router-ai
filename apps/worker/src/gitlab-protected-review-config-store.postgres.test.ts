@@ -101,13 +101,14 @@ describe.skipIf(!databaseUrl)(
       await store.capture(capture);
       await store.capture(capture);
       await expect(reader.findActive({ requestId })).resolves.toBeNull();
-      await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'awaiting_authorization', "sourceRunId" = '100', "resolutionDeadlineAt" = clock_timestamp()+interval '1 hour' WHERE "requestId" = ${requestId}`;
+      await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'awaiting_authorization', "sourceRunId" = '100', "sourceRunAttempt" = '200', "resolutionDeadlineAt" = clock_timestamp()+interval '1 hour' WHERE "requestId" = ${requestId}`;
       await expect(reader.findActive({ requestId })).resolves.toMatchObject({
         requestId,
         workspaceId: "workspace",
         repositoryId: "repository",
         projectId: "123",
         pipelineId: "100",
+        jobId: "200",
         mergeRequestIid: "5",
         headSha,
         configSha,
@@ -134,7 +135,7 @@ describe.skipIf(!databaseUrl)(
     });
     it("denies superseded, expired and unbound requests", async () => {
       await store.capture(capture);
-      await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'awaiting_authorization', "sourceRunId" = '100', "resolutionDeadlineAt" = clock_timestamp()-interval '1 second' WHERE "requestId" = ${requestId}`;
+      await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'awaiting_authorization', "sourceRunId" = '100', "sourceRunAttempt" = '200', "resolutionDeadlineAt" = clock_timestamp()-interval '1 second' WHERE "requestId" = ${requestId}`;
       await expect(reader.findActive({ requestId })).resolves.toBeNull();
       await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "resolutionDeadlineAt" = clock_timestamp()+interval '1 hour', "supersededByRequestId" = 'new' WHERE "requestId" = ${requestId}`;
       await expect(reader.findActive({ requestId })).resolves.toBeNull();
