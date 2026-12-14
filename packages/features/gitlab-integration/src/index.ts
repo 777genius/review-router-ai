@@ -3,6 +3,7 @@ export * from "./domain/gitlab-installation";
 export * from "./domain/gitlab-protected-review-config";
 export * from "./domain/gitlab-review-request-ingress";
 export * from "./domain/gitlab-source-url";
+export * from "./domain/gitlab-runtime-release-bindings";
 export * from "./application/ports/gitlab-action-session-token-service-port";
 export * from "./application/ports/gitlab-ci-id-token-verifier-port";
 export * from "./application/ports/gitlab-installation-port";
