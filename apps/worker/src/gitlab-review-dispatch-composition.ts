@@ -12,8 +12,7 @@ import { GitLabReviewDispatchAuthorityAdapter } from "./gitlab-review-dispatch-a
 import { GitLabReviewDispatchScope } from "./gitlab-review-dispatch-scope";
 import { GitLabReviewRequestedDispatchGateway } from "./gitlab-review-requested-dispatch-gateway";
 
-/** Construction only. Production routing must remain off until ingress,
- * runtime credentials, database roles and model access are qualified. */
+/** Construct protected dispatch using the server-side account grant. */
 export function createGitLabReviewDispatch(input: {
   readonly prisma: PrismaClient;
   readonly env: Readonly<Record<string, string | undefined>>;

@@ -907,18 +907,20 @@ rechecks the configuration and grant before its one permitted submission.
 Session admission requires the recorded GitLab job ID as well as pipeline ID.
 The candidate now records an acknowledged pipeline before job lookup and
 reconciles its unique job without repeating the POST. A bounded startup retry
-helps when the job starts before its durable dispatch is recorded. These
-components are not yet wired into the production dispatcher; unknown POST
-outcomes, production integration and model access remain open.
+helps when the job starts before its durable dispatch is recorded. Unknown POST
+outcomes, event ingress, production model access and end-to-end qualification
+remain open.
 
 The worker candidate now implements the existing review-dispatch port for
 GitLab, including exact-job observation and job-only cancellation, and resolves
 project ownership against the selected repository, OAuth authorization and
 workspace admin membership. It rechecks that scope across dispatch state
 transitions. The GitLab adapter allows a bounded 30-second preparation window;
-other providers retain their existing default. A background OAuth lease now fences refresh and rechecks the existing grant and
-workspace authority. The provider router and composition are implemented but
-are not connected to the production worker. PostgreSQL fixtures and simulated
+other providers retain their existing default. A background OAuth lease fences
+refresh and rechecks the existing grant and workspace authority. The production
+worker composes the provider router when the existing protected-review setting
+is enabled, and checks GitLab draft state using the same scoped grant. This does
+not establish a complete production path. PostgreSQL fixtures and simulated
 OAuth refresh passed in [job 18940536159](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18940536159);
 this does not qualify a real human OAuth grant or production database roles. GitLab job
 [18939920221](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-job-qualification-1797236561226/-/jobs/18939920221)

@@ -177,7 +177,12 @@ import { GitHubActionsReviewRequestedDispatchGateway } from "./review-v2-intent-
 import { ReviewV2TerminalRunRecovery } from "./review-v2-terminal-run-recovery";
 import { GitHubReviewRequestEligibilityGateway } from "./review-v2-request-eligibility-gateway";
 import { createGitHubReviewRequestIngressHandler } from "./review-v2-github-request-ingress-handler";
-import { createWorkspaceDraftDispatchGate } from "./review-v2-draft-dispatch-gate";
+import {
+  createProviderDraftDispatchGate,
+  createWorkspaceDraftDispatchGate,
+} from "./review-v2-draft-dispatch-gate";
+import { createGitLabReviewDispatch } from "./gitlab-review-dispatch-composition";
+import { ReviewRequestedProviderGateway } from "./review-requested-provider-gateway";
 import {
   ReviewRequestIngressApplicationService,
   createReviewRequestIngressHandler,
@@ -484,16 +489,36 @@ export function createProductionReviewV2WorkerRuntime(input: {
   const ingressApplication = new ReviewRequestIngressApplicationService(
     ingressApplicationDependencies,
   );
-  const intentGateway = new GitHubActionsReviewRequestedDispatchGateway(
+  const githubIntentGateway = new GitHubActionsReviewRequestedDispatchGateway(
     input.prisma,
     { appId: input.githubAppId, privateKey: input.githubPrivateKey },
     input.env.REVIEW_ROUTER_REVIEW_V2_WORKFLOW_PATH?.trim() ||
       reviewRouterWorkflowPath,
   );
+  const protectedGitLabEnabled =
+    input.env.REVIEW_ROUTER_GITLAB_PROTECTED_REVIEW_ENABLED;
+  if (
+    protectedGitLabEnabled !== undefined &&
+    protectedGitLabEnabled !== "false" &&
+    protectedGitLabEnabled !== "true"
+  )
+    throw new Error("gitlab_protected_review_config_invalid");
+  const gitlabIntentGateway =
+    protectedGitLabEnabled === "true"
+      ? createGitLabReviewDispatch({ prisma: input.prisma, env: input.env })
+      : undefined;
+  const providerIntentGateway = gitlabIntentGateway
+    ? new ReviewRequestedProviderGateway(
+        input.prisma,
+        githubIntentGateway,
+        gitlabIntentGateway,
+      )
+    : undefined;
+  const intentGateway = providerIntentGateway ?? githubIntentGateway;
   const terminalRunRecovery = new ReviewV2TerminalRunRecovery(
     executions,
     requestedIntents,
-    intentGateway,
+    githubIntentGateway,
     input.clock,
   );
   const executionRecovery: ReviewV2ExecutionRecoveryRuntime = {
@@ -606,6 +631,40 @@ export function createProductionReviewV2WorkerRuntime(input: {
     retentionMs: intentRetentionMs,
     maxDispatchAttempts: intentMaxDispatchAttempts,
   };
+  const githubDraftDispatchGate = createWorkspaceDraftDispatchGate({
+    reviewDrafts: (workspaceId) =>
+      workspaceReviewSettings.reviewDrafts(workspaceId),
+    findGitHubRepository: async (repositoryConnectionId) => {
+      const repository = await input.prisma.repositoryConnection.findUnique({
+        where: { id: repositoryConnectionId },
+        select: {
+          workspaceId: true,
+          fullName: true,
+          installation: { select: { githubInstallationId: true } },
+        },
+      });
+      return repository?.installation
+        ? {
+            workspaceId: repository.workspaceId,
+            fullName: repository.fullName,
+            githubInstallationId: String(
+              repository.installation.githubInstallationId,
+            ),
+          }
+        : null;
+    },
+    eligibility: requestEligibility,
+  });
+  const draftDispatchGate =
+    providerIntentGateway && gitlabIntentGateway
+      ? createProviderDraftDispatchGate({
+          reviewDrafts: (workspaceId) =>
+            workspaceReviewSettings.reviewDrafts(workspaceId),
+          provider: (input) => providerIntentGateway.provider(input),
+          github: githubDraftDispatchGate,
+          gitlab: (input) => gitlabIntentGateway.canDispatchNonDraft(input),
+        })
+      : githubDraftDispatchGate;
   const intentDispatcher = new DispatchDueReviewRequestedIntents(
     requestedIntents,
     requestedIntents,
@@ -614,30 +673,7 @@ export function createProductionReviewV2WorkerRuntime(input: {
     intentIds,
     intentDigest,
     intentDispatchPolicy,
-    createWorkspaceDraftDispatchGate({
-      reviewDrafts: (workspaceId) =>
-        workspaceReviewSettings.reviewDrafts(workspaceId),
-      findGitHubRepository: async (repositoryConnectionId) => {
-        const repository = await input.prisma.repositoryConnection.findUnique({
-          where: { id: repositoryConnectionId },
-          select: {
-            workspaceId: true,
-            fullName: true,
-            installation: { select: { githubInstallationId: true } },
-          },
-        });
-        return repository?.installation
-          ? {
-              workspaceId: repository.workspaceId,
-              fullName: repository.fullName,
-              githubInstallationId: String(
-                repository.installation.githubInstallationId,
-              ),
-            }
-          : null;
-      },
-      eligibility: requestEligibility,
-    }),
+    draftDispatchGate,
   );
   const intentRecovery = new RecoverReviewRequestedDispatches(
     requestedIntents,
