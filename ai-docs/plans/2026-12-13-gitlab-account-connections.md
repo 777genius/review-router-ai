@@ -839,6 +839,16 @@ the product model gateway, or prove confinement for all runners. Child-process
 cleanup and network boundaries still need qualification. The protected job and
 credential custody are not yet composed for release.
 
+Managed review routing no longer falls back to the legacy local model path
+when a GitLab project already defines `OPENAI_API_KEY`, `CODEX_AUTH_JSON`,
+`CODEX_CONFIG_TOML`, or `REVIEWROUTER_CODEX_COMMAND`. The protected job still
+uses its admitted account-gateway runtime and does not pass those incidental
+project variables into the engine. A managed request without control-plane
+configuration now fails before starting a model. GitLab CI
+[pipeline 3198161540](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3198161540)
+passed the managed and legacy CLI tests and publishing typecheck; five
+environment-gated integration tests were skipped.
+
 The candidate protected publisher path can now encrypt the project bot token
 under the existing server key and bind it to the exact provisioning, project,
 account, token and expiry. Its candidate release endpoint rechecks signed job,
