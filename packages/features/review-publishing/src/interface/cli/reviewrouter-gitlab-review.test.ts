@@ -68,28 +68,71 @@ describe("reviewrouter-gitlab-review CLI", () => {
     "loads the explicit provider config in the real pinned Codex process",
     async () => {
       const cwd = await mkdtemp(join(tmpdir(), "reviewrouter-gitlab-review-"));
+      let requests = 0;
+      const server = createServer((_request, response) => {
+        requests += 1;
+        response.writeHead(400, { "content-type": "application/json" });
+        response.end('{"error":{"message":"fixture refusal"}}');
+      });
+      await new Promise<void>((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(0, "127.0.0.1", resolve);
+      });
       try {
+        const address = server.address();
+        if (!address || typeof address === "string") throw new Error("no_port");
         await writeFile(join(cwd, "diff.patch"), "+example\n");
         await expect(
           runGitLabReviewCli({
-            argv: ["--diff-file", "diff.patch", "--skip-publish"],
-            cwd,
+            argv: ["--diff-file", join(cwd, "diff.patch"), "--skip-publish"],
+            cwd: process.env.CI_PROJECT_DIR,
             env: {
               PATH: process.env.PATH,
-              CODEX_CONFIG_TOML: "model_provider = [",
-              CODEX_API_KEY: "fixture-only",
-              REVIEWROUTER_CODEX_TIMEOUT_MS: "10000",
+              CODEX_CONFIG_TOML: [
+                'model_provider = "fixture"',
+                "[model_providers.fixture]",
+                'name = "Fixture"',
+                `base_url = "http://127.0.0.1:${address.port}/v1"`,
+                'wire_api = "responses"',
+                "requires_openai_auth = false",
+              ].join("\n"),
+              CODEX_MODEL: "fixture-model",
+              REVIEWROUTER_CODEX_TIMEOUT_MS: "20000",
               CI_PROJECT_PATH: "group/project",
               CI_COMMIT_SHA: headSha,
             },
             stdout: { write: () => undefined },
           }),
-        ).rejects.toThrow(/TOML parse error|invalid.*config|failed to parse/i);
+        ).rejects.toThrow("gitlab_review_configured_model_failed");
+        expect(requests).toBeGreaterThan(0);
       } finally {
+        await new Promise<void>((resolve, reject) =>
+          server.close((error) => (error ? reject(error) : resolve())),
+        );
         await rm(cwd, { recursive: true, force: true });
       }
     },
   );
+
+  it("does not expose provider config fragments in model errors", async () => {
+    const cwd = await mkdtemp(join(tmpdir(), "reviewrouter-gitlab-review-"));
+    try {
+      await writeFile(join(cwd, "diff.patch"), "+example\n");
+      await expect(
+        runGitLabReviewCli({
+          argv: ["--diff-file", "diff.patch", "--skip-publish"],
+          cwd,
+          env: { CODEX_CONFIG_TOML: 'token = "sensitive-fragment"' },
+          runCommand: async () => {
+            throw new Error('parse error: token = "sensitive-fragment"');
+          },
+          stdout: { write: () => undefined },
+        }),
+      ).rejects.toThrow(/^gitlab_review_configured_model_failed$/);
+    } finally {
+      await rm(cwd, { recursive: true, force: true });
+    }
+  });
 
   it("does not forward GitLab job credentials through a redirect", async () => {
     let requests = 0;

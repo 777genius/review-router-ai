@@ -365,28 +365,37 @@ async function runCodexReview(input: {
       env: input.env,
       fs: input.fs,
     });
-    await input.runCommand({
-      command:
-        readOptionalEnv(input.env, "REVIEWROUTER_CODEX_COMMAND") ?? "codex",
-      args: buildCodexExecArgs({
-        model: readOptionalEnv(input.env, "CODEX_MODEL") ?? defaultCodexModel,
-        reasoningEffort: readOptionalEnv(input.env, "CODEX_REASONING_EFFORT"),
-        hasExplicitConfig: !!readOptionalEnv(input.env, "CODEX_CONFIG_TOML"),
-        schemaFile,
-        outputFile,
-        workspace: input.cwd,
-      }),
-      cwd: input.cwd,
-      env: buildCodexCommandEnvironment({ env: input.env, codexHome }),
-      stdin: buildGitLabReviewPrompt({ env: input.env, diff: input.diff }),
-      timeoutMs: readPositiveIntegerEnv(
-        input.env,
-        "REVIEWROUTER_CODEX_TIMEOUT_MS",
-        defaultTimeoutMs,
-      ),
-      maxStdoutBytes: 128_000,
-      maxStderrBytes: 128_000,
-    });
+    const hasExplicitConfig = !!readOptionalEnv(input.env, "CODEX_CONFIG_TOML");
+    try {
+      await input.runCommand({
+        command:
+          readOptionalEnv(input.env, "REVIEWROUTER_CODEX_COMMAND") ?? "codex",
+        args: buildCodexExecArgs({
+          model: readOptionalEnv(input.env, "CODEX_MODEL") ?? defaultCodexModel,
+          reasoningEffort: readOptionalEnv(input.env, "CODEX_REASONING_EFFORT"),
+          hasExplicitConfig,
+          schemaFile,
+          outputFile,
+          workspace: input.cwd,
+        }),
+        cwd: input.cwd,
+        env: buildCodexCommandEnvironment({ env: input.env, codexHome }),
+        stdin: buildGitLabReviewPrompt({ env: input.env, diff: input.diff }),
+        timeoutMs: readPositiveIntegerEnv(
+          input.env,
+          "REVIEWROUTER_CODEX_TIMEOUT_MS",
+          defaultTimeoutMs,
+        ),
+        maxStdoutBytes: 128_000,
+        maxStderrBytes: 128_000,
+      });
+    } catch (error) {
+      // Config parsing and provider diagnostics can quote individual secret
+      // values from TOML; matching only the whole config cannot redact them.
+      if (hasExplicitConfig)
+        throw new Error("gitlab_review_configured_model_failed");
+      throw error;
+    }
     return JSON.parse(await input.fs.readFile(outputFile, "utf8"));
   } finally {
     await input.fs.rm(tempDir, { recursive: true, force: true });
