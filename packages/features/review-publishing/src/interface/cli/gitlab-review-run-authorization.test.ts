@@ -23,12 +23,19 @@ const input = {
   revision,
   now: () => new Date("2026-12-14T00:00:00Z"),
 };
-const canonical = (value: Record<string, unknown>) =>
-  JSON.stringify(
-    Object.fromEntries(
-      Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-    ),
-  );
+const canonical = (value: unknown): string => {
+  const sort = (entry: unknown): unknown =>
+    Array.isArray(entry)
+      ? entry.map(sort)
+      : entry && typeof entry === "object"
+        ? Object.fromEntries(
+            Object.entries(entry)
+              .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+              .map(([key, item]) => [key, sort(item)]),
+          )
+        : entry;
+  return JSON.stringify(sort(value));
+};
 const facts = {
   workspaceId: "workspace",
   repositoryConnectionId: "repository",
@@ -41,6 +48,10 @@ const facts = {
   headSha: revision.headSha,
   reviewRevisionHash: "",
   trustDomain: "trusted_managed",
+  producerReleaseId: "release",
+  selectedProtocolVersion: "review_action_v2",
+  schemaDigest: reviewActionV2PublishedSchemaDigest,
+  workflowIdentityHash: "f".repeat(64),
   providerVoteLanes: [
     { providerKind: "codex", providerVoteIdentityHash: "e".repeat(64) },
   ],
@@ -86,7 +97,7 @@ function response() {
       operationalSloProfileId: "slo",
       mutationEpoch: "1",
       expiresAt: "2026-12-14T01:00:00.000Z",
-      facts,
+      authorizationFactsCanonicalJson: canonical(facts),
       protocolLimitsCanonicalJson: canonical(
         Object.fromEntries(limitKeys.map((key) => [key, 1])),
       ),
@@ -126,7 +137,10 @@ describe("protected GitLab review-run client", () => {
     { unexpectedSecret: "do-not-return" },
   ])("rejects a drifted or unrecognized authorization fact", async (change) => {
     const value = response();
-    value.result.facts = { ...facts, ...change };
+    value.result.authorizationFactsCanonicalJson = canonical({
+      ...facts,
+      ...change,
+    });
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockResolvedValue(Response.json(value));

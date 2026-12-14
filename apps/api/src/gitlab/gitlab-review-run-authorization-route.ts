@@ -1,6 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { canonicalReviewProtocolLimits } from "@reviewrouter/features-review-run-control";
+import {
+  canonicalJson,
+  canonicalReviewProtocolLimits,
+} from "@reviewrouter/features-review-run-control";
 import {
   reviewActionV2PublishedProtocolVersion,
   reviewActionV2PublishedSchemaDigest,
@@ -60,20 +63,24 @@ export async function registerGitLabReviewRunAuthorizationRoute(
             operationalSloProfileId: a.operationalSloProfileId,
             mutationEpoch: a.mutationEpoch.toString(10),
             expiresAt: a.expiresAt.toISOString(),
-            facts: {
+            authorizationFactsCanonicalJson: canonicalJson({
               workspaceId: a.workspaceId,
               repositoryConnectionId: a.repositoryConnectionId,
               scmRepositoryIdentityId: a.scmRepositoryIdentityId,
               pullRequestNumber: a.pullRequestNumber,
               sourceRunId: a.sourceRunId,
               sourceRunAttempt: a.sourceRunAttempt,
+              workflowIdentityHash: a.workflowIdentityHash,
               baseSha: a.baseSha,
               mergeBaseSha: a.mergeBaseSha,
               headSha: a.headSha,
               reviewRevisionHash: a.reviewRevisionHash,
               trustDomain: a.trustDomain,
+              producerReleaseId: a.producerReleaseId,
+              selectedProtocolVersion: a.selectedProtocolVersion,
+              schemaDigest: a.schemaDigest,
               providerVoteLanes: a.providerVoteLanes,
-            },
+            }),
             protocolLimitsCanonicalJson: canonicalReviewProtocolLimits(
               result.protocolLimits!,
             ),

@@ -21,6 +21,7 @@ export type GitLabReviewRunAuthorization = Readonly<{
   readonly mutationEpoch: string;
   readonly expiresAt: string;
   readonly facts: Readonly<Record<string, unknown>>;
+  readonly authorizationFactsCanonicalJson: string;
   readonly protocolLimitsCanonicalJson: string;
 }>;
 
@@ -101,7 +102,7 @@ export async function authorizeGitLabReviewRun(input: {
   const result = value.result;
   const now = (input.now ?? (() => new Date()))().getTime();
   if (
-    !isRecord(result.facts) ||
+    typeof result.authorizationFactsCanonicalJson !== "string" ||
     (result.status !== "authorized" && result.status !== "restored") ||
     !validSecret(result.authorizationToken, 16_384) ||
     !identifier(result.authorizationId) ||
@@ -118,8 +119,9 @@ export async function authorizeGitLabReviewRun(input: {
     !validLimits(result.protocolLimitsCanonicalJson)
   )
     throw new Error("gitlab_review_run_authorization_invalid");
-  const facts = result.facts;
+  const facts = parseCanonicalObject(result.authorizationFactsCanonicalJson);
   if (
+    !facts ||
     Object.keys(facts).sort().join(",") !==
       [
         "workspaceId",
@@ -134,6 +136,10 @@ export async function authorizeGitLabReviewRun(input: {
         "reviewRevisionHash",
         "trustDomain",
         "providerVoteLanes",
+        "producerReleaseId",
+        "selectedProtocolVersion",
+        "schemaDigest",
+        "workflowIdentityHash",
       ]
         .sort()
         .join(",") ||
@@ -147,6 +153,11 @@ export async function authorizeGitLabReviewRun(input: {
     facts.mergeBaseSha !== input.revision.mergeBaseSha ||
     facts.headSha !== input.revision.headSha ||
     facts.trustDomain !== "trusted_managed" ||
+    facts.producerReleaseId !== result.producerReleaseId ||
+    facts.selectedProtocolVersion !== "review_action_v2" ||
+    facts.schemaDigest !== reviewActionV2PublishedSchemaDigest ||
+    typeof facts.workflowIdentityHash !== "string" ||
+    !/^[a-f0-9]{64}$/u.test(facts.workflowIdentityHash) ||
     typeof facts.reviewRevisionHash !== "string" ||
     !/^[a-f0-9]{64}$/u.test(facts.reviewRevisionHash) ||
     !Array.isArray(facts.providerVoteLanes) ||
@@ -189,6 +200,7 @@ export async function authorizeGitLabReviewRun(input: {
     mutationEpoch: result.mutationEpoch,
     expiresAt: result.expiresAt,
     facts: Object.freeze({ ...facts }),
+    authorizationFactsCanonicalJson: result.authorizationFactsCanonicalJson,
     protocolLimitsCanonicalJson: result.protocolLimitsCanonicalJson,
   });
 }
@@ -270,12 +282,27 @@ function positiveId(value: string): boolean {
 function isSha(value: string): boolean {
   return /^[a-f0-9]{40}$/u.test(value);
 }
-function canonical(value: Record<string, unknown>): string {
-  return JSON.stringify(
-    Object.fromEntries(
-      Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-    ),
-  );
+function canonical(value: unknown): string {
+  const sort = (item: unknown): unknown =>
+    Array.isArray(item)
+      ? item.map(sort)
+      : isRecord(item)
+        ? Object.fromEntries(
+            Object.entries(item)
+              .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+              .map(([key, entry]) => [key, sort(entry)]),
+          )
+        : item;
+  return JSON.stringify(sort(value));
+}
+function parseCanonicalObject(raw: string): Record<string, unknown> | null {
+  try {
+    if (Buffer.byteLength(raw) > 32_768) return null;
+    const value: unknown = JSON.parse(raw);
+    return isRecord(value) && canonical(value) === raw ? value : null;
+  } catch {
+    return null;
+  }
 }
 async function boundedJson(response: Response): Promise<unknown> {
   try {
