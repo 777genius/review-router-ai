@@ -135,7 +135,7 @@ describe("canonical review v2 projection adapter", () => {
     ).rejects.toThrow("publication_verification_invalid");
   });
 
-  it("plans a report-only verified fix as an independent, canonical native reply payload", async () => {
+  it.each(["github", "gitlab"] as const)("plans a report-only verified fix as an independent %s reply", async (provider) => {
     const base = finalizedArtifact();
     const projection = JSON.parse(base.projectionEnvelopeJson);
     const targetId = "rrt_report_1";
@@ -167,15 +167,18 @@ describe("canonical review v2 projection adapter", () => {
       projectionHash,
       publicationPermit: { ...base.publicationPermit, projectionHash },
     };
-    const adapter = new CanonicalReviewV2ProjectionAdapter({
-      async findArtifact() {
-        return {
-          artifact,
-          protocolLimitsProfileId: "limits-1",
-          limitsDigest: hash("8"),
-        };
+    const adapter = new CanonicalReviewV2ProjectionAdapter(
+      {
+        async findArtifact() {
+          return {
+            artifact,
+            protocolLimitsProfileId: "limits-1",
+            limitsDigest: hash("8"),
+          };
+        },
       },
-    });
+      async () => provider,
+    );
     const envelope = await adapter.publicationEnvelope(artifact);
     expect(envelope?.lifecycle).toHaveLength(1);
     expect(envelope?.lifecycle[0]).toMatchObject({
@@ -236,6 +239,11 @@ describe("canonical review v2 projection adapter", () => {
       throw new Error("expected_native_thread_reply");
     expect(payload.body).toContain(
       "<!-- reviewrouter:fix-verified:v1:rrt_report_1 -->",
+    );
+    expect(payload.body).toContain(
+      provider === "gitlab"
+        ? "GitLab discussion resolution"
+        : "GitHub thread resolution",
     );
   });
 
