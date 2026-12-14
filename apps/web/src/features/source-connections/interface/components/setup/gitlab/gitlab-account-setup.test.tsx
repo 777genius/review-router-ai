@@ -179,6 +179,28 @@ describe("selected GitLab project setup", () => {
     ).toHaveProperty("disabled", true);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
+  it.each([
+    ["permission-required", "Maintainer or Owner", false],
+    ["reconnect-required", "Reconnect your GitLab account", true],
+    ["consent-required", "Authorize GitLab setup", true],
+  ])("explains a project check failure: %s", async (code, message, hasLink) => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(Response.json({ error: { code } }, { status: 409 })),
+    );
+    render(<GitLabAccountSetup {...props} />);
+    expect((await screen.findByRole("alert")).textContent).toContain(message);
+    expect(
+      Boolean(
+        screen.queryByRole("link", { name: "Open repository connections" }),
+      ),
+    ).toBe(hasLink);
+    expect(
+      screen.getByRole("button", { name: "Set up reviews" }),
+    ).toHaveProperty("disabled", true);
+  });
   it("reports skipped setup without displaying untrusted provider details", async () => {
     vi.stubGlobal(
       "fetch",

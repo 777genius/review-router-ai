@@ -108,4 +108,41 @@ describe("selected GitLab project admission", () => {
       ).rejects.toThrow("gitlab_project_permission_required");
     }
   });
+  it.each([403, 404])(
+    "reports inaccessible membership (%s) as insufficient permission",
+    async (status) => {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValueOnce(Response.json(project))
+        .mockResolvedValueOnce(new Response(null, { status }));
+      const gateway = new GitLabInstallationGateway({
+        token: "test",
+        tokenAuthMode: "bearer",
+        fetchImpl,
+      });
+      await expect(
+        gateway.resolveSelectedAccountProject({
+          projectId: "42",
+          externalUserId: "7",
+        }),
+      ).rejects.toThrow("gitlab_project_permission_required");
+    },
+  );
+  it("preserves a 401 so the account lease can be invalidated", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(project))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }));
+    const gateway = new GitLabInstallationGateway({
+      token: "test",
+      tokenAuthMode: "bearer",
+      fetchImpl,
+    });
+    await expect(
+      gateway.resolveSelectedAccountProject({
+        projectId: "42",
+        externalUserId: "7",
+      }),
+    ).rejects.toThrow("gitlab_api_error_401");
+  });
 });

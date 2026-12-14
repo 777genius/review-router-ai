@@ -226,6 +226,9 @@ export class GitLabInstallationGateway
       redirect: "error",
       signal: AbortSignal.timeout(10_000),
     });
+    if (memberResponse.status === 403 || memberResponse.status === 404) {
+      throw new Error("gitlab_project_permission_required");
+    }
     await ensureOk(memberResponse);
     const member = selectedMemberSchema.safeParse(await memberResponse.json());
     if (!member.success || String(member.data.id) !== input.externalUserId) {

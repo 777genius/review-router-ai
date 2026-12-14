@@ -8,6 +8,23 @@ type Outcome =
   | { readonly mode: "ci_config_path" | "already_configured" }
   | { readonly mode: "setup_merge_request"; readonly mergeRequestUrl: string };
 
+type ProjectError =
+  | "permission-required"
+  | "reconnect-required"
+  | "consent-required"
+  | "sign-in"
+  | "unavailable";
+
+const projectErrors: Record<ProjectError, string> = {
+  "permission-required":
+    "GitLab requires Maintainer or Owner access to set up this project.",
+  "reconnect-required": "Reconnect your GitLab account to check this project.",
+  "consent-required": "Authorize GitLab setup on the repositories page first.",
+  "sign-in": "Sign in again to check this project.",
+  unavailable:
+    "Could not confirm this GitLab project. Check your connection and project permissions.",
+};
+
 function parseOutcome(payload: unknown, fullName: string): Outcome {
   if (
     !payload ||
@@ -73,7 +90,7 @@ export function GitLabAccountSetup({
   const [project, setProject] = useState<
     | { kind: "loading" }
     | { kind: "ready"; projectId: string; fullName: string }
-    | { kind: "error" }
+    | { kind: "error"; code: ProjectError }
   >({ kind: "loading" });
   const [projectAttempt, setProjectAttempt] = useState(0);
   useEffect(() => {
@@ -91,7 +108,22 @@ export function GitLabAccountSetup({
             signal: controller.signal,
           },
         );
-        if (!response.ok) throw new Error("project_unavailable");
+        if (!response.ok) {
+          const payload: unknown = await response.json();
+          const code =
+            payload &&
+            typeof payload === "object" &&
+            "error" in payload &&
+            payload.error &&
+            typeof payload.error === "object" &&
+            "code" in payload.error &&
+            typeof payload.error.code === "string" &&
+            Object.hasOwn(projectErrors, payload.error.code)
+              ? (payload.error.code as ProjectError)
+              : "unavailable";
+          if (!controller.signal.aborted) setProject({ kind: "error", code });
+          return;
+        }
         const value: unknown = await response.json();
         if (
           !value ||
@@ -108,7 +140,8 @@ export function GitLabAccountSetup({
         if (!controller.signal.aborted)
           setProject({ kind: "ready", projectId, fullName: value.fullName });
       } catch {
-        if (!controller.signal.aborted) setProject({ kind: "error" });
+        if (!controller.signal.aborted)
+          setProject({ kind: "error", code: "unavailable" });
       }
     })();
     return () => controller.abort();
@@ -219,9 +252,14 @@ export function GitLabAccountSetup({
       {project.kind === "error" ? (
         <div className="space-y-2">
           <p role="alert" className="text-sm text-amber-100">
-            Could not confirm this GitLab project. Check your connection and
-            project permissions.
+            {projectErrors[project.code]}
           </p>
+          {project.code === "reconnect-required" ||
+          project.code === "consent-required" ? (
+            <LinkButton href="/account/repositories">
+              Open repository connections
+            </LinkButton>
+          ) : null}
           <Button
             type="button"
             variant="outline"
