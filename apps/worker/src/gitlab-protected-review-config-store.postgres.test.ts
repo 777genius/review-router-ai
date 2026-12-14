@@ -559,13 +559,14 @@ describe.skipIf(!databaseUrl)(
 );
 
 const schema = [
+  `CREATE TYPE "ScmProvider" AS ENUM ('github', 'gitlab')`,
   `CREATE TABLE "ReviewRequestedIntent" ("requestId" text primary key, "version" bigint, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" integer, "headSha" text, "state" text, "claimId" text, "claimOwnerIdHash" text, "claimFencingToken" bigint, "claimUntil" timestamp, "submissionStartedAt" timestamp, "sourceRunId" text, "resolutionDeadlineAt" timestamp, "supersededByRequestId" text, "authorizationId" text, "sourceRunAttempt" text, "baseSha" text, "mergeBaseSha" text)`,
   `CREATE TABLE "RepositoryConnection" ("id" text primary key, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "fullName" text, "defaultBranch" text, "provider" text, "sourceBaseUrl" text, "selected" boolean, "archived" boolean)`,
   `CREATE TABLE "GitLabInstallation" ("id" text primary key, "workspaceId" text, "status" text)`,
   `CREATE TABLE "GitLabProjectProvisioning" ("projectId" text primary key, "workspaceId" text, "authorizationId" text, "userId" text, "phase" text, "accountId" text, "updatedAt" timestamptz)`,
   `CREATE TABLE "GitLabUserAuthorization" ("id" text primary key, "userId" text, "status" text, "scope" text, "sourceBaseUrl" text, "clientId" text, "externalUserId" text, "revision" int, "login" text, "encryptedAccessToken" text, "encryptedRefreshToken" text, "accessTokenExpiresAt" timestamptz, "refreshAttemptId" uuid, "refreshDeadline" timestamptz, "createdAt" timestamptz, "updatedAt" timestamptz)`,
   `CREATE TABLE "User" ("id" text primary key)`,
-  `CREATE TABLE "UserExternalIdentity" ("id" text primary key, "userId" text, "provider" text, "externalUserId" text, UNIQUE ("provider", "externalUserId"), UNIQUE ("userId", "provider"))`,
+  `CREATE TABLE "UserExternalIdentity" ("id" text primary key, "userId" text, "provider" "ScmProvider", "externalUserId" text, UNIQUE ("provider", "externalUserId"), UNIQUE ("userId", "provider"))`,
   `CREATE TABLE "WorkspaceMember" ("workspaceId" text, "userId" text, "role" text)`,
   `CREATE TABLE "ReviewRunAuthorization" ("authorizationId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" integer, "sourceRunId" text, "sourceRunAttempt" text, "headSha" text, "state" text, "expiresAt" timestamp)`,
 ];

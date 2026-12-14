@@ -138,6 +138,7 @@ export class PrismaGitLabAutomationStore {
         row.status !== "refreshing" ||
         row.id !== claim.authorizationId ||
         row.revision !== claim.revision ||
+        row.revision > 2_147_483_645 ||
         row.externalUserId !== claim.externalUserId ||
         row.refreshAttemptId !== claim.attemptId ||
         !row.refreshDeadline ||
