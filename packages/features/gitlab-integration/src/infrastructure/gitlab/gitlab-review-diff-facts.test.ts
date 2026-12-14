@@ -79,6 +79,50 @@ function fixture(
 }
 
 describe("GitLab review diff facts", () => {
+  it("reads bounded MR metadata and rejects changes during the exact-revision read", async () => {
+    const metadata = {
+      ...mr,
+      title: "Review me",
+      description: null,
+      author: { username: "author" },
+      draft: false,
+      labels: ["bug"],
+    };
+    const f = fixture({ mr: metadata });
+    await expect(f.gateway.readReviewMetadata(input)).resolves.toEqual({
+      number: 5,
+      title: "Review me",
+      body: "",
+      author: "author",
+      draft: false,
+      labels: ["bug"],
+      baseSha: targetSha,
+      mergeBaseSha,
+      headSha,
+    });
+    let reads = 0;
+    const changed = vi.fn(async (url: string | URL | Request) => {
+      const path = String(url);
+      if (path.includes("/repository/branches/"))
+        return Response.json({ name: "main", commit: { id: targetSha } });
+      if (path.includes("/versions?")) return Response.json([version]);
+      return Response.json({
+        ...metadata,
+        title: ++reads === 1 ? "Review me" : "Changed",
+      });
+    });
+    await expect(
+      new GitLabReviewDiffFacts(
+        "synthetic",
+        changed as typeof fetch,
+      ).readReviewMetadata(input),
+    ).rejects.toThrow("gitlab_diff_facts_changed");
+    await expect(
+      fixture({
+        mr: { ...metadata, labels: ["x".repeat(256)] },
+      }).gateway.readReviewMetadata(input),
+    ).rejects.toThrow("gitlab_diff_facts_unavailable");
+  });
   it("revalidates an admitted revision without downloading the diff", async () => {
     const f = fixture();
     await expect(f.gateway.verifyRevision(input)).resolves.toBeUndefined();

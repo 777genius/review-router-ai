@@ -16,6 +16,7 @@ import {
 import { Buffer, isUtf8 } from "node:buffer";
 import { performance } from "node:perf_hooks";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { createGitLabReviewMetadataAccess } from "./gitlab/gitlab-review-metadata-access.js";
 import {
   mapConfigToRuntimeEnv,
   parseReviewConfigurationStrict,
@@ -870,7 +871,8 @@ export async function registerReviewRunCheckoutRoute(
   app: FastifyInstance,
   checkout:
     | ReviewRunGatewayCheckout
-    | ReturnType<typeof createGitLabReviewRunGatewayRuntimeConfig>,
+    | ReturnType<typeof createGitLabReviewRunGatewayRuntimeConfig>
+    | ReturnType<typeof createGitLabReviewMetadataAccess>,
 ) {
   const active = new Set<AbortController>();
   let stopping = false;
@@ -932,13 +934,15 @@ export async function registerReviewRunCheckoutRoute(
         .send({ error: { code: "invalid_request" } });
     });
     scope.post(
-      checkout.modelTransport === "gitlab_gateway"
-        ? "/api/gitlab/action/v1/review-run/runtime-config"
-        : checkout.modelTransport === "provider_api"
-          ? providerApiCheckoutCompanionContract.path
-          : checkout.modelTransport === "model_route"
-            ? "/api/action/v2/model-route/checkout"
-            : "/api/action/v2/account-gateway/checkout",
+      checkout.modelTransport === "gitlab_metadata"
+        ? "/api/gitlab/action/v1/review-run/metadata"
+        : checkout.modelTransport === "gitlab_gateway"
+          ? "/api/gitlab/action/v1/review-run/runtime-config"
+          : checkout.modelTransport === "provider_api"
+            ? providerApiCheckoutCompanionContract.path
+            : checkout.modelTransport === "model_route"
+              ? "/api/action/v2/model-route/checkout"
+              : "/api/action/v2/account-gateway/checkout",
       { bodyLimit: 512 },
       async (request, reply) => {
         const reservation = reservations.get(request);
@@ -951,7 +955,8 @@ export async function registerReviewRunCheckoutRoute(
             checkout.modelTransport,
           );
           const result =
-            checkout.modelTransport === "gitlab_gateway"
+            checkout.modelTransport === "gitlab_gateway" ||
+            checkout.modelTransport === "gitlab_metadata"
               ? await checkout.issue(token, reservation.controller.signal)
               : await checkout.issue(
                   token,
@@ -987,7 +992,8 @@ function parseRequest(
     | "account_gateway"
     | "provider_api"
     | "model_route"
-    | "gitlab_gateway",
+    | "gitlab_gateway"
+    | "gitlab_metadata",
 ): {
   token: string;
   selectors:
@@ -1029,7 +1035,10 @@ function parseRequest(
     !/^Bearer [A-Za-z0-9._~-]+$/.test(header)
   )
     throw new CheckoutFailure("authorization_denied", 401);
-  if (modelTransport === "gitlab_gateway") {
+  if (
+    modelTransport === "gitlab_gateway" ||
+    modelTransport === "gitlab_metadata"
+  ) {
     if (!/^\s*\{\s*\}\s*$/u.test(request.body.toString("utf8")))
       throw new CheckoutFailure("invalid_request", 400);
     return { token: header.slice(7), selectors: null };

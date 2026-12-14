@@ -37,6 +37,36 @@ export class GitLabCurrentReviewRevision {
     return (await this.readBound(scope)) !== null;
   }
 
+  /** Metadata is returned only while the exact protected dispatch remains live. */
+  async readReviewMetadata(scope: ReviewExecutionScope) {
+    try {
+      const before = await this.readBound(scope);
+      if (!before) return null;
+      const token = await this.credentials.read(before.candidate);
+      const metadata = await new GitLabReviewDiffFacts(
+        token,
+        this.fetchImpl,
+      ).readReviewMetadata({
+        projectId: before.dispatch.projectId,
+        mergeRequestIid: before.dispatch.mergeRequestIid,
+        headSha: before.dispatch.headSha,
+        targetBranch: before.dispatch.targetBranch,
+        targetSha: before.dispatch.targetSha,
+        mergeBaseSha: before.dispatch.mergeBaseSha,
+      });
+      const after = await this.readBound(scope);
+      if (
+        !after ||
+        canonicalJson(before) !== canonicalJson(after) ||
+        (await this.credentials.read(after.candidate)) !== token
+      )
+        return null;
+      return metadata;
+    } catch {
+      return null;
+    }
+  }
+
   async resolve(scope: ReviewExecutionScope) {
     try {
       const before = await this.readBound(scope);

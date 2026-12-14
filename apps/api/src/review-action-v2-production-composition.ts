@@ -1,4 +1,5 @@
 import { readGitLabRuntimeTarget } from "./gitlab/gitlab-runtime-config-target.js";
+import { createGitLabReviewMetadataAccess } from "./gitlab/gitlab-review-metadata-access.js";
 import {
   assertReviewIntentRolloutConfiguration,
   reviewActionV2IntentAdmissionRequiredEnv,
@@ -367,6 +368,7 @@ export type ReviewActionV2ProductionRoutes = Readonly<{
   gitlabGatewayRuntimeConfig?: ReturnType<
     typeof createGitLabReviewRunGatewayRuntimeConfig
   >;
+  gitlabReviewMetadata?: ReturnType<typeof createGitLabReviewMetadataAccess>;
   reviewSkills?: ReturnType<typeof createReviewRunSkillsReader>;
   providerUsage?: ProviderUsageApi;
   providerUsageActionSession?: ReturnType<
@@ -830,14 +832,16 @@ export function composeReviewActionV2ProductionRoutes(input: {
       : {}),
     ...(progressCapture ? { progressCapture } : {}),
   });
+  const gitlabCurrentRevision =
+    input.env.REVIEW_ROUTER_GITLAB_PROTECTED_REVIEW_ENABLED === "true"
+      ? new GitLabCurrentReviewRevision(input.prisma, input.env)
+      : undefined;
   const currentRevision = new ProductionCurrentReviewRevisionAdapter({
     prisma: input.prisma,
     identities: repositories.repositoryIdentities,
     actionRepositories,
     revisionResolver: prerequisites.revisionResolver,
-    ...(input.env.REVIEW_ROUTER_GITLAB_PROTECTED_REVIEW_ENABLED === "true"
-      ? { gitlab: new GitLabCurrentReviewRevision(input.prisma, input.env) }
-      : {}),
+    ...(gitlabCurrentRevision ? { gitlab: gitlabCurrentRevision } : {}),
   });
   const executionAuthorizations =
     new ProductionReviewExecutionAuthorizationFactsAdapter(
@@ -1882,9 +1886,34 @@ export function composeReviewActionV2ProductionRoutes(input: {
             ),
         })
       : undefined;
+  const gitlabReviewMetadata =
+    gitlabReviewAuthorization &&
+    gitlabCurrentRevision &&
+    accountGatewayRelayPolicy
+      ? createGitLabReviewMetadataAccess({
+          authorizations: runControl.authorizations,
+          readTarget: (authorization) =>
+            readGitLabRuntimeTarget(prisma, authorization),
+          confirmAuthority: (token, authorization, target) =>
+            confirmAccountGatewayAuthority(
+              token,
+              authorization,
+              undefined,
+              target,
+            ),
+          readMetadata: (scope) =>
+            gitlabCurrentRevision.readReviewMetadata(scope),
+          maxInFlight: Math.min(4, accountGatewayRelayPolicy.maxInFlight),
+          timeoutMs: Math.min(
+            30_000,
+            accountGatewayRelayPolicy.requestTimeoutMs,
+          ),
+        })
+      : undefined;
   return Object.freeze({
     ...(gitlabReviewAuthorization ? { gitlabReviewAuthorization } : {}),
     ...(gitlabGatewayRuntimeConfig ? { gitlabGatewayRuntimeConfig } : {}),
+    ...(gitlabReviewMetadata ? { gitlabReviewMetadata } : {}),
     providerUsage,
     providerUsageNative: createProviderUsageGatewayReconciliation(
       prisma,

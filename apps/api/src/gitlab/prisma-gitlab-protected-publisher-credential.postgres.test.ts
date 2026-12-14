@@ -326,6 +326,11 @@ describe.skipIf(!databaseUrl)(
             sha: currentHead,
             target_branch: "main",
             changes_count: "1",
+            title: "Review title",
+            description: "Review description",
+            author: { username: "author" },
+            draft: false,
+            labels: ["bug"],
           });
         },
       ) as unknown as typeof fetch;
@@ -346,8 +351,19 @@ describe.skipIf(!databaseUrl)(
             reviewRevisionHash: revisionHash,
           },
         });
+        await expect(current.readReviewMetadata(scope)).resolves.toEqual({
+          number: 5,
+          title: "Review title",
+          body: "Review description",
+          author: "author",
+          draft: false,
+          labels: ["bug"],
+          baseSha,
+          mergeBaseSha,
+          headSha,
+        });
       });
-      expect(fetchImpl).toHaveBeenCalledTimes(6);
+      expect(fetchImpl).toHaveBeenCalledTimes(12);
       await client.query(
         `UPDATE "ReviewRequestedIntent" SET "state"='dispatched', "authorizationId"='run', "executionId"='execution'`,
       );
@@ -360,6 +376,7 @@ describe.skipIf(!databaseUrl)(
       await expect(current.resolve(scope)).resolves.toEqual({
         status: "unavailable",
       });
+      await expect(current.readReviewMetadata(scope)).resolves.toBeNull();
       await client.query(
         `UPDATE "ReviewRunAuthorization" SET "state"='revoked'`,
       );

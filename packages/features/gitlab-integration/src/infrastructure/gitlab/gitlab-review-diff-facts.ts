@@ -27,6 +27,22 @@ export class GitLabReviewDiffFacts {
       throw new Error("gitlab_diff_facts_changed");
   }
 
+  /** Read prompt metadata only while the admitted MR revision stays stable. */
+  async readReviewMetadata(input: GitLabRevision) {
+    this.validate(input);
+    const before = await this.inspect(input);
+    const metadata = reviewMetadata(before.mr, input);
+    const after = await this.inspect(input);
+    if (
+      before.count !== after.count ||
+      before.versionId !== after.versionId ||
+      JSON.stringify(metadata) !==
+        JSON.stringify(reviewMetadata(after.mr, input))
+    )
+      throw new Error("gitlab_diff_facts_changed");
+    return Object.freeze(metadata);
+  }
+
   async resolve(
     input: GitLabRevision,
   ): Promise<{ readonly additions: number; readonly deletions: number }> {
@@ -136,7 +152,7 @@ export class GitLabReviewDiffFacts {
       !positiveId(String(version.id))
     )
       throw new Error("gitlab_diff_facts_unavailable");
-    return { count, versionId: String(version.id) };
+    return { count, versionId: String(version.id), mr };
   }
 
   private async request(path: string): Promise<Response> {
@@ -159,6 +175,35 @@ export class GitLabReviewDiffFacts {
   private async json(path: string): Promise<unknown> {
     return boundedJson(await this.request(path));
   }
+}
+
+function reviewMetadata(mr: Record<string, unknown>, revision: GitLabRevision) {
+  const author = object(mr.author);
+  if (
+    typeof mr.title !== "string" ||
+    mr.title.length > 1000 ||
+    (mr.description !== null && typeof mr.description !== "string") ||
+    (typeof mr.description === "string" && mr.description.length > 1_000_000) ||
+    typeof author.username !== "string" ||
+    !author.username ||
+    author.username.length > 255 ||
+    typeof mr.draft !== "boolean" ||
+    !Array.isArray(mr.labels) ||
+    mr.labels.length > 256 ||
+    mr.labels.some((label) => typeof label !== "string" || label.length > 255)
+  )
+    throw new Error("gitlab_diff_facts_unavailable");
+  return {
+    number: Number(revision.mergeRequestIid),
+    title: mr.title,
+    body: mr.description ?? "",
+    author: author.username,
+    draft: mr.draft,
+    labels: [...mr.labels] as string[],
+    baseSha: revision.targetSha,
+    mergeBaseSha: revision.mergeBaseSha,
+    headSha: revision.headSha,
+  };
 }
 
 function positiveId(value: string): boolean {
