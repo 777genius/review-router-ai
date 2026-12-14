@@ -909,17 +909,18 @@ The candidate now records an acknowledged pipeline before job lookup and
 reconciles its unique job without repeating the POST. A bounded startup retry
 helps when the job starts before its durable dispatch is recorded. These
 components are not yet wired into the production dispatcher; unknown POST
-outcomes, preparation timeout, background OAuth authority and model access
-remain open.
+outcomes, production integration and model access remain open.
 
 The worker candidate now implements the existing review-dispatch port for
 GitLab, including exact-job observation and job-only cancellation, and resolves
 project ownership against the selected repository, OAuth authorization and
 workspace admin membership. It rechecks that scope across dispatch state
 transitions. The GitLab adapter allows a bounded 30-second preparation window;
-other providers retain their existing default. A lease-provider interface is
-composed but no background OAuth lease implementation or production router is
-connected yet. GitLab job
+other providers retain their existing default. A background OAuth lease now fences refresh and rechecks the existing grant and
+workspace authority. The provider router and composition are implemented but
+are not connected to the production worker. PostgreSQL fixtures and simulated
+OAuth refresh passed in [job 18940536159](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18940536159);
+this does not qualify a real human OAuth grant or production database roles. GitLab job
 [18939920221](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-job-qualification-1797236561226/-/jobs/18939920221)
 passed 76 tests (one skipped), including PostgreSQL scope fixtures and real
 GitLab job inspection, plus integration and worker typechecks. Follow-up job

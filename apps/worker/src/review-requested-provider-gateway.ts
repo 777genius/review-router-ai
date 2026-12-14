@@ -15,38 +15,38 @@ export class ReviewRequestedProviderGateway implements ReviewRequestedDispatchGa
 
   async prepare(input: {
     readonly intent: ReviewRequestedIntent;
-    readonly signal?: AbortSignal | undefined;
+    readonly signal?: AbortSignal;
   }) {
     return (await this.resolve(input)).prepare(input);
   }
   async findByRequestIdentity(input: {
     readonly intent: ReviewRequestedIntent;
-    readonly signal?: AbortSignal | undefined;
+    readonly signal?: AbortSignal;
   }) {
     return (await this.resolve(input)).findByRequestIdentity(input);
   }
   async inspectKnownRun(input: {
     readonly intent: ReviewRequestedIntent;
-    readonly signal?: AbortSignal | undefined;
+    readonly signal?: AbortSignal;
   }) {
     return (await this.resolve(input)).inspectKnownRun(input);
   }
   async inspectRunnerWait(input: {
     readonly intent: ReviewRequestedIntent;
-    readonly signal?: AbortSignal | undefined;
+    readonly signal?: AbortSignal;
   }) {
     return (await this.resolve(input)).inspectRunnerWait(input);
   }
   async cancelKnownRun(input: {
     readonly intent: ReviewRequestedIntent;
-    readonly signal?: AbortSignal | undefined;
+    readonly signal?: AbortSignal;
   }) {
     return (await this.resolve(input)).cancelKnownRun(input);
   }
 
   private async resolve(input: {
     readonly intent: ReviewRequestedIntent;
-    readonly signal?: AbortSignal | undefined;
+    readonly signal?: AbortSignal;
   }) {
     input.signal?.throwIfAborted();
     const repository = await this.prisma.repositoryConnection.findUnique({
