@@ -1037,6 +1037,19 @@ grant and discover it again. The temporary application and masked CI variable
 were removed after the test. This was not the deployed browser onboarding or
 an end-to-end model review.
 
+GitLab CI [pipeline 3198281692](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3198281692)
+also exercised the actual durable consent intent, one-use callback claim,
+encrypted PostgreSQL grant, real GitLab OAuth exchange, private project search,
+selected-project access, refresh and disconnect. The browser delivered the
+one-use response encrypted to the isolated job, and the temporary OAuth app and
+branch were removed. The signed-in session was a disposable database fixture;
+this was not the deployed browser onboarding or a complete model review.
+
+The disposable GitLab project also accepted creation and idempotent update of
+an MR-only webhook with the fields expected by the installer; the hook was
+deleted and its absence verified. This API check used the browser session and
+did not verify webhook delivery to a running ReviewRouter deployment.
+
 An additional disposable project-service-account check on GitLab.com created
 a token expiring on the current UTC date. GitLab returned it as inactive and
 not revoked, included its exact account, scope and expiry in the scoped
