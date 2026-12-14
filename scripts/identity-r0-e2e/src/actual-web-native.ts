@@ -325,9 +325,9 @@ async function run(): Promise<void> {
           // RSC leaves the cookie intact: suspension and reactivation must both
           // deny the very same original opaque session.
           assert.equal(await token(contextOwner.context), cookie);
-          await page.goto(origin + "/connections");
+          await page.goto(origin + "/account/repositories");
           await page
-            .getByText("Sign in to manage your source connections.", {
+            .getByText("Sign in to manage your account.", {
               exact: true,
             })
             .waitFor();
