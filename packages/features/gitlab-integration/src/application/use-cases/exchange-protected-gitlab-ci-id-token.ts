@@ -27,27 +27,37 @@ type Dispatch = NonNullable<
  * is the MR head; here it is the trusted CI configuration revision.
  * A production caller must supply a durable, revocation-aware dispatch store.
  */
-export async function exchangeProtectedGitLabCiIdToken(
-  input: {
-    readonly idToken: string;
-    readonly jobToken: string;
-    readonly audience: string;
-    readonly requestId: string;
-    readonly mergeRequestIid: string;
-    readonly headSha: string;
-    readonly targetBranch: string;
-    readonly targetSha: string;
-    readonly mergeBaseSha: string;
-  },
-  dependencies: {
-    readonly verifier: GitLabCiIdTokenVerifierPort;
-    readonly repositories: GitLabRepositoryPort;
-    readonly mergeRequests: GitLabMergeRequestPort;
-    readonly dispatches: GitLabProtectedReviewDispatchPort;
-    readonly sessions: GitLabActionSessionTokenServicePort;
-    readonly clock: Clock;
-  },
-) {
+export type ProtectedGitLabReviewAdmissionInput = {
+  readonly idToken: string;
+  readonly jobToken: string;
+  readonly audience: string;
+  readonly requestId: string;
+  readonly mergeRequestIid: string;
+  readonly headSha: string;
+  readonly targetBranch: string;
+  readonly targetSha: string;
+  readonly mergeBaseSha: string;
+};
+export type ProtectedGitLabReviewAdmissionDependencies = {
+  readonly verifier: GitLabCiIdTokenVerifierPort;
+  readonly repositories: GitLabRepositoryPort;
+  readonly mergeRequests: GitLabMergeRequestPort;
+  readonly dispatches: GitLabProtectedReviewDispatchPort;
+  readonly clock: Clock;
+};
+
+/** Resolve server-owned admission facts for reuse by review-run control.
+ * Credentials are consumed here and never included in the result. This is
+ * admission only: callers must independently prove their producer release
+ * and obtain the normal mutation and model authorities before executing. */
+export async function resolveProtectedGitLabReviewAdmission(
+  input: ProtectedGitLabReviewAdmissionInput,
+  dependencies: ProtectedGitLabReviewAdmissionDependencies,
+): Promise<{
+  readonly repository: GitLabRepositoryContext;
+  readonly dispatch: Dispatch;
+  readonly claims: GitLabCiIdTokenClaims;
+}> {
   if (
     !gitLabReviewRequestIdPattern.test(input.requestId) ||
     !/^[1-9][0-9]*$/u.test(input.mergeRequestIid) ||
@@ -126,9 +136,55 @@ export async function exchangeProtectedGitLabCiIdToken(
     headSha: input.headSha,
     expectedTargetBranch: currentDispatch!.targetBranch,
   });
+  // The MR may change while the durable dispatch is being re-read. Verify the
+  // live job and MR a second time, then fence a concurrent revocation again.
+  const latestMergeRequest = await dependencies.mergeRequests.getMergeRequest({
+    projectId: current!.gitlabProjectId,
+    mergeRequestIid: input.mergeRequestIid,
+    jobToken: input.jobToken,
+    jobId: claims.job_id,
+    expectedJob: {
+      name: gitLabProtectedReviewJobName,
+      pipelineId: claims.pipeline_id,
+    },
+  });
+  validateGitLabMergeRequestCurrent({
+    mergeRequest: latestMergeRequest,
+    repository: current!,
+    mergeRequestIid: input.mergeRequestIid,
+    headSha: input.headSha,
+    expectedTargetBranch: currentDispatch!.targetBranch,
+  });
+  const [finalRepository, finalDispatch] = await Promise.all([
+    dependencies.repositories.findRepositoryByGitLabProjectIdentity(identity),
+    dependencies.dispatches.findActive({ requestId: input.requestId }),
+  ]);
+  assertAdmission({
+    input,
+    claims,
+    repository: finalRepository,
+    dispatch: finalDispatch,
+    now: dependencies.clock.now(),
+  });
+  if (
+    JSON.stringify(current) !== JSON.stringify(finalRepository) ||
+    JSON.stringify(currentDispatch) !== JSON.stringify(finalDispatch)
+  )
+    throw new Error("gitlab_protected_review_changed");
+  return { repository: finalRepository!, dispatch: finalDispatch!, claims };
+}
+
+export async function exchangeProtectedGitLabCiIdToken(
+  input: ProtectedGitLabReviewAdmissionInput,
+  dependencies: ProtectedGitLabReviewAdmissionDependencies & {
+    readonly sessions: GitLabActionSessionTokenServicePort;
+  },
+) {
+  const { repository: current, claims } =
+    await resolveProtectedGitLabReviewAdmission(input, dependencies);
   const session = await dependencies.sessions.sign({
     claims: buildGitLabActionSessionClaims({
-      repository: current!,
+      repository: current,
       claims,
       mergeRequestIid: input.mergeRequestIid,
       headSha: input.headSha,
@@ -140,8 +196,8 @@ export async function exchangeProtectedGitLabCiIdToken(
     protocolVersion: 1 as const,
     sessionToken: session.token,
     expiresAt: session.expiresAt.toISOString(),
-    repository: current!.fullName,
-    publisherAccountId: current!.publisherAccountId!,
+    repository: current.fullName,
+    publisherAccountId: current.publisherAccountId!,
   };
 }
 

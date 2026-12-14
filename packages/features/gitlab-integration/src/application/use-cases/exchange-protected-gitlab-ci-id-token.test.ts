@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { exchangeProtectedGitLabCiIdToken } from "./exchange-protected-gitlab-ci-id-token";
+import {
+  exchangeProtectedGitLabCiIdToken,
+  resolveProtectedGitLabReviewAdmission,
+} from "./exchange-protected-gitlab-ci-id-token";
 import type {
   GitLabCiIdTokenClaims,
   GitLabRepositoryContext,
@@ -103,6 +106,54 @@ function fixture() {
 }
 
 describe("protected GitLab review session admission", () => {
+  it("rejects an MR that changes during protected admission", async () => {
+    const f = fixture();
+    const current = await f.mergeRequests.getMergeRequest();
+    f.mergeRequests.getMergeRequest
+      .mockResolvedValueOnce(current)
+      .mockResolvedValueOnce({ ...current, headSha: "e".repeat(40) });
+    await expect(exchangeProtectedGitLabCiIdToken(input, f)).rejects.toThrow(
+      "gitlab_merge_request_head_sha_mismatch",
+    );
+    expect(f.sessions.sign).not.toHaveBeenCalled();
+  });
+  it("rejects a dispatch revoked during the final provider check", async () => {
+    const f = fixture();
+    f.dispatches.findActive
+      .mockResolvedValueOnce(dispatch)
+      .mockResolvedValueOnce(dispatch)
+      .mockResolvedValueOnce(null);
+    await expect(exchangeProtectedGitLabCiIdToken(input, f)).rejects.toThrow(
+      "gitlab_protected_review_not_authorized",
+    );
+    expect(f.sessions.sign).not.toHaveBeenCalled();
+  });
+  it("returns only revalidated provider facts to server-side review-run admission", async () => {
+    const f = fixture();
+    const secrets = {
+      ...input,
+      idToken: "synthetic-oidc-token",
+      jobToken: "synthetic-job-token",
+    };
+    const admitted = await resolveProtectedGitLabReviewAdmission(secrets, f);
+    expect(admitted).toMatchObject({
+      repository: { workspaceId: "workspace", repositoryId: "repository" },
+      dispatch: {
+        requestId,
+        pipelineId: "100",
+        jobId: "200",
+        headSha: head,
+        targetSha: input.targetSha,
+        mergeBaseSha: input.mergeBaseSha,
+        configSha,
+      },
+      claims: { pipeline_id: "100", job_id: "200", ci_config_sha: configSha },
+    });
+    expect(JSON.stringify(admitted)).not.toContain(secrets.idToken);
+    expect(JSON.stringify(admitted)).not.toContain(secrets.jobToken);
+    expect(f.dispatches.findActive).toHaveBeenCalledTimes(3);
+    expect(f.sessions.sign).not.toHaveBeenCalled();
+  });
   it.each(["other", undefined])(
     "rejects a target branch that does not match the admitted target branch",
     async (targetBranch) => {
@@ -153,7 +204,7 @@ describe("protected GitLab review session admission", () => {
       jobId: "200",
       expectedJob: { name: "reviewrouter:protected-review", pipelineId: "100" },
     });
-    expect(f.dispatches.findActive).toHaveBeenCalledTimes(2);
+    expect(f.dispatches.findActive).toHaveBeenCalledTimes(3);
     expect(f.sessions.sign).toHaveBeenCalledWith(
       expect.objectContaining({
         claims: expect.objectContaining({ headSha: head, eventName: "api" }),
