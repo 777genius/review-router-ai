@@ -1,0 +1,74 @@
+import type { PrismaClient } from "@reviewrouter/platform-db";
+import { getTokenEncryptionStatus } from "@reviewrouter/features-auth";
+import {
+  OpenIdGitLabConnectionOAuth,
+  PrismaGitLabAutomationStore,
+  type GitLabConnectionConfiguration,
+} from "@reviewrouter/features-auth/gitlab-connection";
+import { renderGitLabProtectedReviewCiConfig } from "@reviewrouter/features-gitlab-integration";
+import { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
+import { GitLabProtectedReviewConfigStore } from "./gitlab-protected-review-config-store";
+import { GitLabReviewDispatchAuthorityAdapter } from "./gitlab-review-dispatch-authority";
+import { GitLabReviewDispatchScope } from "./gitlab-review-dispatch-scope";
+import { GitLabReviewRequestedDispatchGateway } from "./gitlab-review-requested-dispatch-gateway";
+
+/** Construction only. Production routing must remain off until ingress,
+ * runtime credentials, database roles and model access are qualified. */
+export function createGitLabReviewDispatch(input: {
+  readonly prisma: PrismaClient;
+  readonly env: Readonly<Record<string, string | undefined>>;
+}) {
+  const { env } = input;
+  const clientId = env.GITLAB_CONNECTION_CLIENT_ID;
+  const clientSecret = env.GITLAB_CONNECTION_CLIENT_SECRET;
+  const webUrl = env.REVIEW_ROUTER_WEB_URL;
+  const runtimeImage = env.REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE;
+  if (
+    !clientId ||
+    !clientSecret ||
+    !webUrl ||
+    !runtimeImage ||
+    !getTokenEncryptionStatus(env).configured ||
+    (env.GITLAB_OAUTH_BASE_URL &&
+      env.GITLAB_OAUTH_BASE_URL.replace(/\/+$/u, "") !== "https://gitlab.com")
+  )
+    throw new Error("gitlab_review_dispatch_config_invalid");
+  let callbackUrl: string;
+  try {
+    const url = new URL(webUrl);
+    if (
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      (url.pathname !== "/" && url.pathname !== "")
+    )
+      throw new Error();
+    callbackUrl = new URL("/api/connections/gitlab/callback", url).toString();
+    renderGitLabProtectedReviewCiConfig({ runtimeImage });
+  } catch {
+    throw new Error("gitlab_review_dispatch_config_invalid");
+  }
+  const configuration: GitLabConnectionConfiguration = {
+    sourceBaseUrl: "https://gitlab.com",
+    clientId,
+    callbackUrl,
+  };
+  const oauth = new OpenIdGitLabConnectionOAuth(configuration, clientSecret);
+  const scopes = new GitLabReviewDispatchScope(input.prisma);
+  const leases = new GitLabAutomationCredentialLeases(
+    new PrismaGitLabAutomationStore(input.prisma, env),
+    oauth,
+    configuration,
+  );
+  const authority = new GitLabReviewDispatchAuthorityAdapter(
+    scopes,
+    leases,
+    clientId,
+  );
+  return new GitLabReviewRequestedDispatchGateway(
+    authority,
+    new GitLabProtectedReviewConfigStore(input.prisma),
+    runtimeImage,
+  );
+}
