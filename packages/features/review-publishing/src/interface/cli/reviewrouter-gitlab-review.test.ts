@@ -10,6 +10,96 @@ const baseSha = "b".repeat(40);
 const startSha = "c".repeat(40);
 
 describe("reviewrouter-gitlab-review CLI", () => {
+  it.skipIf(process.env.RUN_GITLAB_ADVANCED_TARGET_PUBLISH !== "1")(
+    "publishes a fixture summary and inline discussion to a real advanced-target MR",
+    async () => {
+      const env = process.env;
+      if (
+        !env.RR_REVISION_TEST_TOKEN ||
+        !env.CI_PROJECT_ID ||
+        !env.CI_PROJECT_PATH ||
+        !env.RR_TEST_MR_IID ||
+        !env.RR_TEST_HEAD_SHA ||
+        !env.RR_TEST_TARGET_SHA ||
+        !env.RR_TEST_BASE_SHA
+      )
+        throw new Error("gitlab_advanced_target_fixture_missing");
+      const cwd = await mkdtemp(
+        join(tmpdir(), "reviewrouter-live-advanced-target-"),
+      );
+      try {
+        await writeFile(
+          join(cwd, "model.json"),
+          JSON.stringify({
+            protocolVersion: 1,
+            summaryMarkdown: "Synthetic advanced target review.",
+            findings: [
+              {
+                severity: "major",
+                title: "Synthetic test finding",
+                body: "Synthetic fixture comment.",
+                path: "feature.txt",
+                startLine: 1,
+                endLine: 1,
+              },
+            ],
+          }),
+        );
+        const providerFetch: typeof fetch = (url, init) => {
+          if (String(url).endsWith("/session/exchange"))
+            return Promise.resolve(
+              jsonResponse({
+                protocolVersion: 1,
+                sessionToken: "fixture",
+                expiresAt: "2099-01-01T00:00:00Z",
+                repository: env.CI_PROJECT_PATH,
+                publisherAccountId: env.RR_TEST_BOT_ID,
+              }),
+            );
+          if (String(url).endsWith("/publisher"))
+            return Promise.resolve(
+              jsonResponse({
+                protocolVersion: 1,
+                publisherToken: env.RR_REVISION_TEST_TOKEN,
+              }),
+            );
+          return fetch(url, init);
+        };
+        let output = "";
+        await runGitLabReviewCli({
+          argv: ["--model-output", "model.json"],
+          cwd,
+          fetchImpl: providerFetch,
+          runCommand: vi.fn().mockResolvedValue({ stdout: "", stderr: "" }),
+          stdout: {
+            write: (chunk) => {
+              output += chunk;
+            },
+          },
+          env: {
+            REVIEWROUTER_API_URL: "https://fixture.invalid",
+            REVIEWROUTER_ID_TOKEN: "fixture-id",
+            CI_JOB_TOKEN: "fixture-job",
+            REVIEWROUTER_REQUEST_ID: `review-request-${"d".repeat(64)}`,
+            REVIEWROUTER_HEAD_SHA: env.RR_TEST_HEAD_SHA,
+            REVIEWROUTER_TARGET_BRANCH_B64:
+              Buffer.from("release/next").toString("base64url"),
+            REVIEWROUTER_TARGET_SHA: env.RR_TEST_TARGET_SHA,
+            REVIEWROUTER_MERGE_BASE_SHA: env.RR_TEST_BASE_SHA,
+            REVIEWROUTER_CHANGE_REQUEST_EXTERNAL_ID: env.RR_TEST_MR_IID,
+            CI_PROJECT_ID: env.CI_PROJECT_ID,
+            CI_PROJECT_PATH: env.CI_PROJECT_PATH,
+          },
+        });
+        expect(JSON.parse(output)).toMatchObject({
+          status: "published",
+          inlineCommentCount: 1,
+        });
+      } finally {
+        await rm(cwd, { recursive: true, force: true });
+      }
+    },
+  );
   it("publishes on GitLab's diff version when the target advanced after it was created", async () => {
     const cwd = await mkdtemp(join(tmpdir(), "reviewrouter-advanced-target-"));
     const posts: URLSearchParams[] = [];
