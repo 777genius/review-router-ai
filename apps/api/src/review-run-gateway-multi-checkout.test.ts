@@ -13,7 +13,10 @@ import {
 } from "@reviewrouter/features-review-run-control";
 import { parseReviewConfigurationStrict } from "@reviewrouter/features-review-config";
 import { workspacePolicyFixture } from "../../../packages/features/review-config/src/tests/current-policy-fixture";
-import { createReviewRunGatewayCheckout } from "./review-run-gateway-checkout";
+import {
+  createGitLabReviewRunGatewayRuntimeConfig,
+  createReviewRunGatewayCheckout,
+} from "./review-run-gateway-checkout";
 import type { ReadSelectedGatewayModelSettings } from "./review-run-gateway-model-settings";
 
 function fixture(
@@ -198,6 +201,31 @@ function fixture(
     maxInFlight: 4,
     timeoutMs: 30_000,
   });
+  const gitlabRepository = vi.fn(async () => ({
+    projectId: "456",
+    repositoryConnectionId: "repository-1",
+    scmRepositoryIdentityId: "scm-1",
+  }));
+  const gitlab = createGitLabReviewRunGatewayRuntimeConfig({
+    authorizations: {
+      resolveReviewRunAuthorizationToken: async () => ({
+        status: ReviewRunAuthorizationTokenResolutionStatus.Valid,
+        authorization,
+      }),
+    },
+    bindings: {
+      read: async ({ allocationId }) =>
+        deniedAllocations.has(allocationId!)
+          ? { status: "denied" }
+          : { status: "live", binding: null },
+      attach: async () => ({ status: "denied" }),
+    },
+    confirmAuthority: async () => parentLive,
+    resolveRepository: gitlabRepository,
+    readSelectedModelSettings: settings,
+    maxInFlight: 4,
+    timeoutMs: 30_000,
+  });
   return {
     snapshot,
     configuration,
@@ -206,6 +234,9 @@ function fixture(
     repository,
     settings,
     issuer,
+    gitlabRepository,
+    issueGitLab: () =>
+      gitlab.issue("verified-parent-token", new AbortController().signal),
     revokeParent: () => {
       parentLive = false;
     },
@@ -218,6 +249,39 @@ function fixture(
 }
 
 describe("multi-reviewer checkout projection", () => {
+  it("issues the same frozen reviewer configuration for GitLab without an SCM token or private gateway identity", async () => {
+    const f = fixture();
+    const result = await f.issueGitLab();
+    const github = await f.issue();
+    expect(result).toEqual(github.runtimeConfig);
+    expect(f.gitlabRepository).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(result)).not.toContain("private-account");
+    expect(JSON.stringify(result)).not.toContain("private-connection");
+    expect(JSON.stringify(result)).not.toContain("verified-parent-token");
+    expect(JSON.stringify(result)).not.toContain("t".repeat(100));
+  });
+
+  it("refuses GitLab configuration when repository identity changes during issuance", async () => {
+    const f = fixture();
+    f.gitlabRepository
+      .mockResolvedValueOnce({
+        projectId: "456",
+        repositoryConnectionId: "repository-1",
+        scmRepositoryIdentityId: "scm-1",
+      })
+      .mockResolvedValueOnce({
+        projectId: "457",
+        repositoryConnectionId: "repository-1",
+        scmRepositoryIdentityId: "scm-1",
+      });
+    await expect(f.issueGitLab()).rejects.toThrow("authorization_denied");
+  });
+
+  it("refuses GitLab configuration after authority is revoked", async () => {
+    const f = fixture();
+    f.revokeParent();
+    await expect(f.issueGitLab()).rejects.toThrow("authorization_denied");
+  });
   it("exports each authorized profile by exact reviewer despite later config and environment changes", async () => {
     const profiles = [
       "openrouter-openai-responses-apikey-v1",

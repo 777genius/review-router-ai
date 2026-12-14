@@ -66,6 +66,14 @@ export type ReviewRunGatewayCheckoutTarget = Readonly<{
   githubRepositoryId: string;
   repositoryFullName: string;
 }>;
+/** Server-verified GitLab identity; CI already checks out the exact MR revision. */
+export type GitLabRuntimeConfigTarget = Readonly<{
+  projectId: string;
+  repositoryConnectionId: string;
+  scmRepositoryIdentityId: string;
+}>;
+export type ReviewRunGatewayRuntimeConfig =
+  AccountGatewayCheckoutCapability["runtimeConfig"];
 type ReadIssuer = {
   issueContentsReadToken(input: ReviewRunGatewayCheckoutTarget): Promise<{
     readonly token: string;
@@ -121,22 +129,106 @@ type CheckoutDependencies = {
   readonly timeoutMs: number;
 };
 
+type GitLabRuntimeDependencies = Omit<
+  CheckoutDependencies,
+  | "resolveRepository"
+  | "confirmAuthority"
+  | "issuer"
+  | "lifecycleObservationAuthors"
+> & {
+  readonly resolveRepository: (
+    authorization: ReviewRunAuthorization,
+  ) => Promise<GitLabRuntimeConfigTarget | null>;
+  /** Must confirm the live GitLab revision, local authority and frozen snapshot. */
+  readonly confirmAuthority: (
+    token: string,
+    authorization: ReviewRunAuthorization,
+    target: GitLabRuntimeConfigTarget,
+  ) => Promise<boolean>;
+  readonly bindings: ReviewRunGatewayExecutionBindingPort;
+  readonly readSelectedModelSettings?: ReadSelectedGatewayModelSettings;
+};
+
+type CheckoutScm =
+  | { readonly kind: "github"; readonly dependencies: CheckoutDependencies }
+  | {
+      readonly kind: "gitlab";
+      readonly dependencies: GitLabRuntimeDependencies;
+    };
+type CheckoutTarget =
+  | { readonly kind: "github"; readonly value: ReviewRunGatewayCheckoutTarget }
+  | { readonly kind: "gitlab"; readonly value: GitLabRuntimeConfigTarget };
+
+function githubCheckoutResult(
+  checkout: ReturnType<typeof createReviewRunCheckout>,
+) {
+  return Object.freeze({
+    ...checkout,
+    async issue(
+      token: string,
+      signal: AbortSignal,
+      selectors:
+        | CheckoutSelectors
+        | ProviderApiCheckoutSelectors
+        | ReviewRunModelRouteCheckoutSelectors,
+    ): Promise<AccountGatewayCheckoutCapability> {
+      const result = await checkout.issue(token, signal, selectors);
+      if (!("token" in result))
+        throw new CheckoutFailure("checkout_unavailable", 503);
+      return result;
+    },
+  });
+}
+
 export function createReviewRunGatewayCheckout(
   input: CheckoutDependencies & {
     readonly bindings: ReviewRunGatewayExecutionBindingPort;
     readonly readSelectedModelSettings?: ReadSelectedGatewayModelSettings;
   },
 ) {
-  return createReviewRunCheckout({
+  return githubCheckoutResult(
+    createReviewRunCheckout({
+      ...input,
+      scm: { kind: "github", dependencies: input },
+      modelTransport: "account_gateway",
+    }),
+  );
+}
+
+/** Issue only the admitted configuration; no GitHub or GitLab credential crosses this seam. */
+export function createGitLabReviewRunGatewayRuntimeConfig(
+  input: GitLabRuntimeDependencies,
+) {
+  const checkout = createReviewRunCheckout({
     ...input,
+    scm: { kind: "gitlab", dependencies: input },
     modelTransport: "account_gateway",
+  });
+  return Object.freeze({
+    maxInFlight: checkout.maxInFlight,
+    timeoutMs: checkout.timeoutMs,
+    async issue(
+      token: string,
+      signal: AbortSignal,
+    ): Promise<ReviewRunGatewayRuntimeConfig> {
+      const result = await checkout.issue(token, signal, null);
+      if ("token" in result)
+        throw new CheckoutFailure("checkout_unavailable", 503);
+      return result;
+    },
   });
 }
 
 export function createReviewRunProviderApiCheckout(
   input: CheckoutDependencies,
 ) {
-  return createReviewRunCheckout({ ...input, modelTransport: "provider_api" });
+  return githubCheckoutResult(
+    createReviewRunCheckout({
+      ...input,
+      scm: { kind: "github", dependencies: input },
+      modelTransport: "provider_api",
+    }),
+  );
 }
 
 /** Uses the existing read-only SCM checkout and frozen runtime configuration.
@@ -148,12 +240,20 @@ export function createReviewRunModelRouteCheckout(
     ) => Promise<boolean>;
   },
 ) {
-  return createReviewRunCheckout({ ...input, modelTransport: "model_route" });
+  return githubCheckoutResult(
+    createReviewRunCheckout({
+      ...input,
+      scm: { kind: "github", dependencies: input },
+      modelTransport: "model_route",
+    }),
+  );
 }
 
 function createReviewRunCheckout(
-  input: CheckoutDependencies &
-    (
+  input: Omit<
+    CheckoutDependencies,
+    "resolveRepository" | "confirmAuthority" | "issuer"
+  > & { readonly scm: CheckoutScm } & (
       | {
           readonly modelTransport: "account_gateway";
           readonly bindings: ReviewRunGatewayExecutionBindingPort;
@@ -202,8 +302,11 @@ function createReviewRunCheckout(
       selectors:
         | CheckoutSelectors
         | ProviderApiCheckoutSelectors
-        | ReviewRunModelRouteCheckoutSelectors,
-    ): Promise<AccountGatewayCheckoutCapability> {
+        | ReviewRunModelRouteCheckoutSelectors
+        | null,
+    ): Promise<
+      AccountGatewayCheckoutCapability | ReviewRunGatewayRuntimeConfig
+    > {
       const deadline = performance.now() + input.timeoutMs;
       const checkTime = () => {
         if (signal.aborted || performance.now() >= deadline)
@@ -217,8 +320,11 @@ function createReviewRunCheckout(
         checkTime();
         return value;
       };
-      const issuer = input.issuer;
-      if (!issuer) throw new CheckoutFailure("checkout_unavailable", 503);
+      const scm = input.scm;
+      const issuer =
+        scm.kind === "github" ? scm.dependencies.issuer : undefined;
+      if (scm.kind === "github" && !issuer)
+        throw new CheckoutFailure("checkout_unavailable", 503);
       const resolve = () =>
         checked(() =>
           input.authorizations.resolveReviewRunAuthorizationToken({ token }),
@@ -436,39 +542,72 @@ function createReviewRunCheckout(
           }
         }
       };
-      const target = await checked(() => input.resolveRepository(auth));
+      const resolveTarget = async (
+        authorization: ReviewRunAuthorization,
+      ): Promise<CheckoutTarget | null> => {
+        if (scm.kind === "github") {
+          const value = await scm.dependencies.resolveRepository(authorization);
+          return value && { kind: "github", value };
+        }
+        const value = await scm.dependencies.resolveRepository(authorization);
+        return value && { kind: "gitlab", value };
+      };
+      const confirm = async (target: CheckoutTarget) =>
+        scm.kind === "github" && target.kind === "github"
+          ? scm.dependencies.confirmAuthority(token, auth, target.value)
+          : scm.kind === "gitlab" && target.kind === "gitlab"
+            ? scm.dependencies.confirmAuthority(token, auth, target.value)
+            : false;
+      const target = await checked(() => resolveTarget(auth));
+      if (!target || !/^[a-f0-9]{40}$/.test(auth.headSha))
+        throw new CheckoutFailure("authorization_denied", 401);
       if (
-        !target ||
-        target.repositoryFullName.length > 201 ||
-        !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(target.repositoryFullName) ||
-        !/^[a-f0-9]{40}$/.test(auth.headSha)
+        target.kind === "github" &&
+        (target.value.repositoryFullName.length > 201 ||
+          !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(
+            target.value.repositoryFullName,
+          ))
       )
         throw new CheckoutFailure("authorization_denied", 401);
-      const savedTarget = Object.freeze({ ...target });
       if (
-        input.modelTransport === "account_gateway"
-          ? !("providerInstanceId" in selectors) ||
-            selectors.providerInstanceId !==
-              canonicalCodexRotatingProviderId(
-                savedTarget.githubRepositoryId,
-              ) ||
-            selectors.workflowSchemaVersion !==
-              CodexRotatingT0WorkflowSchemaVersion.ClientTriggeredV2
-          : input.modelTransport === "provider_api"
-            ? !("providerApiAuthMode" in selectors) ||
-              selectors.providerApiAuthMode !== directMode ||
+        target.kind === "gitlab" &&
+        (!/^[1-9][0-9]{0,15}$/.test(target.value.projectId) ||
+          !Number.isSafeInteger(Number(target.value.projectId)) ||
+          target.value.repositoryConnectionId !== auth.repositoryConnectionId ||
+          target.value.scmRepositoryIdentityId !==
+            auth.scmRepositoryIdentityId ||
+          input.modelTransport !== "account_gateway" ||
+          selectors !== null)
+      )
+        throw new CheckoutFailure("authorization_denied", 401);
+      const savedTarget: CheckoutTarget = Object.freeze({
+        ...target,
+        value: Object.freeze({ ...target.value }),
+      }) as CheckoutTarget;
+      if (
+        savedTarget.kind === "github" &&
+        (!selectors ||
+          (input.modelTransport === "account_gateway"
+            ? !("providerInstanceId" in selectors) ||
+              selectors.providerInstanceId !==
+                canonicalCodexRotatingProviderId(
+                  savedTarget.value.githubRepositoryId,
+                ) ||
               selectors.workflowSchemaVersion !==
-                providerApiCheckoutCompanionContract.workflowSchemaVersion
-            : !("transport" in selectors) ||
-              selectors.transport !== modelRoute?.transport ||
-              selectors.providerIndex !== modelRoute?.providerIndex ||
-              selectors.workflowSchemaVersion !== 2
+                CodexRotatingT0WorkflowSchemaVersion.ClientTriggeredV2
+            : input.modelTransport === "provider_api"
+              ? !("providerApiAuthMode" in selectors) ||
+                selectors.providerApiAuthMode !== directMode ||
+                selectors.workflowSchemaVersion !==
+                  providerApiCheckoutCompanionContract.workflowSchemaVersion
+              : !("transport" in selectors) ||
+                selectors.transport !== modelRoute?.transport ||
+                selectors.providerIndex !== modelRoute?.providerIndex ||
+                selectors.workflowSchemaVersion !== 2))
       )
         throw new CheckoutFailure("authorization_denied", 401);
       await liveBinding();
-      if (
-        !(await checked(() => input.confirmAuthority(token, auth, savedTarget)))
-      )
+      if (!(await checked(() => confirm(savedTarget))))
         throw new CheckoutFailure("authorization_denied", 401);
       const readModelSettings =
         input.modelTransport === "account_gateway"
@@ -525,27 +664,29 @@ function createReviewRunCheckout(
           unavailable.set(reviewerId, "model_settings_unavailable");
         }
         await liveBinding();
-        if (
-          !(await checked(() =>
-            input.confirmAuthority(token, auth, savedTarget),
-          ))
-        )
+        if (!(await checked(() => confirm(savedTarget))))
           throw new CheckoutFailure("authorization_denied", 401);
       }
-      const capability = await checked(() =>
-        issuer.issueContentsReadToken(savedTarget),
-      );
+      const capability =
+        savedTarget.kind === "github" && issuer
+          ? await checked(() =>
+              issuer.issueContentsReadToken(savedTarget.value),
+            )
+          : undefined;
       // Copy only the issuer's actual SCM-read primitives, never manufacture expiry.
-      const readToken = capability.token;
-      const expiry = capability.expiresAt.getTime();
+      const readToken = capability?.token;
+      const expiry = capability?.expiresAt.getTime();
       if (
-        typeof readToken !== "string" ||
-        !/^[A-Za-z0-9._~-]{1,16384}$/.test(readToken) ||
-        !Number.isFinite(expiry) ||
-        capability.permissions.contents !== "read" ||
-        capability.permissions.pullRequests !== "read" ||
-        Object.keys(capability.permissions).sort().join(",") !==
-          "contents,pullRequests"
+        savedTarget.kind === "github" &&
+        (!capability ||
+          typeof readToken !== "string" ||
+          !/^[A-Za-z0-9._~-]{1,16384}$/.test(readToken) ||
+          expiry === undefined ||
+          !Number.isFinite(expiry) ||
+          capability.permissions.contents !== "read" ||
+          capability.permissions.pullRequests !== "read" ||
+          Object.keys(capability.permissions).sort().join(",") !==
+            "contents,pullRequests")
       )
         throw new CheckoutFailure("checkout_unavailable", 503);
       // All issuer/SCM awaits precede the final protected local confirmation.
@@ -560,16 +701,17 @@ function createReviewRunCheckout(
       )
         throw new CheckoutFailure("authorization_denied", 401);
       const currentTarget = await checked(() =>
-        input.resolveRepository(fresh.authorization),
+        resolveTarget(fresh.authorization),
       );
       if (canonicalJson(currentTarget) !== canonicalJson(savedTarget))
         throw new CheckoutFailure("authorization_denied", 401);
       await liveBinding();
-      if (
-        !(await checked(() => input.confirmAuthority(token, auth, savedTarget)))
-      )
+      if (!(await checked(() => confirm(savedTarget))))
         throw new CheckoutFailure("authorization_denied", 401);
-      if (expiry <= Date.now() + 30_000)
+      if (
+        savedTarget.kind === "github" &&
+        (expiry === undefined || expiry <= Date.now() + 30_000)
+      )
         throw new CheckoutFailure("checkout_unavailable", 503);
       // Export only the admitted safe settings after the final authority checks.
       // Never reread current configuration or expose the private gateway selection.
@@ -684,19 +826,31 @@ function createReviewRunCheckout(
       )
         throw new CheckoutFailure("checkout_unavailable", 403);
       checkTime();
-      const result = Object.freeze({
+      const runtimeConfig = Object.freeze({
         protocolVersion: 1 as const,
-        repository: savedTarget.repositoryFullName,
-        headSha: auth.headSha,
-        token: readToken,
-        expiresAt: new Date(expiry).toISOString(),
-        permissions: Object.freeze({ contents: "read", pullRequests: "read" }),
-        runtimeConfig: Object.freeze({
-          protocolVersion: 1 as const,
-          configVersion: snapshot.configurationVersion,
-          runtimeEnv: Object.freeze(runtimeEnv),
-        }),
+        configVersion: snapshot.configurationVersion,
+        runtimeEnv: Object.freeze(runtimeEnv),
       });
+      if (
+        savedTarget.kind === "github" &&
+        (readToken === undefined || expiry === undefined)
+      )
+        throw new CheckoutFailure("checkout_unavailable", 503);
+      const result =
+        savedTarget.kind === "gitlab"
+          ? runtimeConfig
+          : Object.freeze({
+              protocolVersion: 1 as const,
+              repository: savedTarget.value.repositoryFullName,
+              headSha: auth.headSha,
+              token: readToken!,
+              expiresAt: new Date(expiry!).toISOString(),
+              permissions: Object.freeze({
+                contents: "read",
+                pullRequests: "read",
+              }),
+              runtimeConfig,
+            });
       const maxResponseBytes =
         snapshot.snapshotVersion === 4 ? 131_072 : 65_536;
       if (Buffer.byteLength(JSON.stringify(result)) > maxResponseBytes)
