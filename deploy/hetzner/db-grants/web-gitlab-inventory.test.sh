@@ -244,6 +244,15 @@ fi
 database -c 'ALTER FUNCTION public.rr_gitlab_automation_transition(jsonb,text,jsonb) SET search_path = pg_catalog, pg_temp' > /dev/null
 database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-recovery.log" 2>&1 ||
   fail "GitLab automation custody grant did not recover after tamper repair"
+database -c 'ALTER FUNCTION public.rr_gitlab_rotation_change(jsonb,text,jsonb) SET search_path = public' > /dev/null
+if database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-rotation-tamper.log" 2>&1; then
+  fail "tampered GitLab rotation custody was accepted"
+fi
+[ "$(scalar "SELECT NOT has_function_privilege('reviewrouter_worker','public.rr_gitlab_rotation_change(jsonb,text,jsonb)','EXECUTE') AND NOT has_function_privilege('reviewrouter_worker','public.rr_gitlab_rotation_read(jsonb)','EXECUTE') AND NOT has_function_privilege('reviewrouter_worker','public.rr_gitlab_rotation_candidates(text,integer)','EXECUTE')")" = t ] ||
+  fail "worker retained rotation access after integrity failure"
+database -c 'ALTER FUNCTION public.rr_gitlab_rotation_change(jsonb,text,jsonb) SET search_path = pg_catalog, pg_temp' > /dev/null
+database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-rotation-recovery.log" 2>&1 ||
+  fail "GitLab rotation custody grant did not recover after tamper repair"
 database -c 'ALTER FUNCTION public.rr_gitlab_automation_lock(jsonb) OWNER TO reviewrouter_worker' > /dev/null
 if database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-owner-tamper.log" 2>&1; then
   fail "untrusted GitLab automation custody owner was accepted"
