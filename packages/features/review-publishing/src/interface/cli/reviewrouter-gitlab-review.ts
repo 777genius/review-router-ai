@@ -178,6 +178,17 @@ export async function runGitLabReviewCli(
 
   // Analysis may take several minutes. Recheck the job, selected repository
   // and current MR head immediately before handing findings to the publisher.
+  if (readOptionalEnv(env, "REVIEWROUTER_REQUEST_ID")) {
+    await (input.runCommand ?? nodeCommandRunner)({
+      command: "reviewrouter-gitlab-fetch-merge-request",
+      args: [],
+      cwd,
+      env,
+      timeoutMs: 60_000,
+      maxStdoutBytes: 4_096,
+      maxStderrBytes: 4_096,
+    });
+  }
   if (controlPlaneSession) {
     const currentSession = await maybeExchangeGitLabControlPlaneSession({
       env,
@@ -287,6 +298,7 @@ async function readProtectedGitLabPublisherCredential(input: {
       requestId: readRequiredEnv(input.env, "REVIEWROUTER_REQUEST_ID"),
       mergeRequestIid: readRequiredMergeRequestIid(input.env),
       headSha: readRequiredEnv(input.env, "REVIEWROUTER_HEAD_SHA"),
+      ...readProtectedTarget(input.env),
     }),
   });
   if (!response.ok)
@@ -375,15 +387,16 @@ async function readDiff(input: {
   const headSha =
     readOptionalEnv(input.env, "REVIEWROUTER_HEAD_SHA") ??
     readRequiredEnv(input.env, "CI_COMMIT_SHA");
-  const baseSha =
-    readOptionalEnv(input.env, "REVIEWROUTER_BASE_SHA") ??
-    readOptionalEnv(input.env, "CI_MERGE_REQUEST_DIFF_BASE_SHA") ??
-    (await resolveFallbackMergeRequestBaseSha({
-      cwd: input.cwd,
-      env: input.env,
-      headSha,
-      runCommand: input.runCommand,
-    }));
+  const baseSha = readOptionalEnv(input.env, "REVIEWROUTER_REQUEST_ID")
+    ? readRequiredEnv(input.env, "REVIEWROUTER_MERGE_BASE_SHA")
+    : (readOptionalEnv(input.env, "REVIEWROUTER_BASE_SHA") ??
+      readOptionalEnv(input.env, "CI_MERGE_REQUEST_DIFF_BASE_SHA") ??
+      (await resolveFallbackMergeRequestBaseSha({
+        cwd: input.cwd,
+        env: input.env,
+        headSha,
+        runCommand: input.runCommand,
+      })));
   if (
     !/^[a-fA-F0-9]{40}$/u.test(baseSha) ||
     !/^[a-fA-F0-9]{40}$/u.test(headSha)
@@ -784,9 +797,11 @@ function buildCodexCommandEnvironment(input: {
 function buildGitLabTargetFromEnv(
   env: Readonly<Record<string, string | undefined>>,
 ) {
-  const startSha =
-    readOptionalEnv(env, "REVIEWROUTER_START_SHA") ??
-    readOptionalEnv(env, "CI_MERGE_REQUEST_DIFF_START_SHA");
+  const protectedReview = !!readOptionalEnv(env, "REVIEWROUTER_REQUEST_ID");
+  const startSha = protectedReview
+    ? readRequiredEnv(env, "REVIEWROUTER_TARGET_SHA")
+    : (readOptionalEnv(env, "REVIEWROUTER_START_SHA") ??
+      readOptionalEnv(env, "CI_MERGE_REQUEST_DIFF_START_SHA"));
   return {
     provider: "gitlab" as const,
     repositoryExternalId:
@@ -799,9 +814,10 @@ function buildGitLabTargetFromEnv(
     headSha:
       readOptionalEnv(env, "REVIEWROUTER_HEAD_SHA") ??
       readRequiredEnv(env, "CI_COMMIT_SHA"),
-    baseSha:
-      readOptionalEnv(env, "REVIEWROUTER_BASE_SHA") ??
-      readOptionalEnv(env, "CI_MERGE_REQUEST_DIFF_BASE_SHA"),
+    baseSha: protectedReview
+      ? readRequiredEnv(env, "REVIEWROUTER_MERGE_BASE_SHA")
+      : (readOptionalEnv(env, "REVIEWROUTER_BASE_SHA") ??
+        readOptionalEnv(env, "CI_MERGE_REQUEST_DIFF_BASE_SHA")),
     ...(startSha ? { startSha } : {}),
   };
 }
@@ -868,6 +884,7 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
           : {}),
         ...(audience ? { audience } : {}),
         ...(requestId ? { requestId } : {}),
+        ...(requestId ? readProtectedTarget(input.env) : {}),
         mergeRequestIid: readRequiredMergeRequestIid(input.env),
         headSha: requestId
           ? readRequiredEnv(input.env, "REVIEWROUTER_HEAD_SHA")
@@ -897,6 +914,45 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
       ? { publisherAccountId: body.publisherAccountId }
       : {}),
   };
+}
+
+function readProtectedTarget(
+  env: Readonly<Record<string, string | undefined>>,
+): {
+  readonly targetBranch: string;
+  readonly targetSha: string;
+  readonly mergeBaseSha: string;
+} {
+  const encoded = readRequiredEnv(env, "REVIEWROUTER_TARGET_BRANCH_B64");
+  if (!/^[A-Za-z0-9_-]{1,1366}$/u.test(encoded))
+    throw new Error("gitlab_review_target_branch_invalid");
+  const bytes = Buffer.from(encoded, "base64url");
+  if (
+    bytes.toString("base64url") !== encoded ||
+    !bytes.length ||
+    bytes.length > 1024
+  )
+    throw new Error("gitlab_review_target_branch_invalid");
+  let targetBranch: string;
+  try {
+    targetBranch = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error("gitlab_review_target_branch_invalid");
+  }
+  if (
+    !targetBranch ||
+    targetBranch.length > 255 ||
+    /[\u0000-\u0020\u007f]/u.test(targetBranch)
+  )
+    throw new Error("gitlab_review_target_branch_invalid");
+  const targetSha = readRequiredEnv(env, "REVIEWROUTER_TARGET_SHA");
+  const mergeBaseSha = readRequiredEnv(env, "REVIEWROUTER_MERGE_BASE_SHA");
+  if (
+    !/^[a-f0-9]{40}$/u.test(targetSha) ||
+    !/^[a-f0-9]{40}$/u.test(mergeBaseSha)
+  )
+    throw new Error("gitlab_review_target_revision_invalid");
+  return { targetBranch, targetSha, mergeBaseSha };
 }
 
 function readMaxInlineCommentsFromEnv(

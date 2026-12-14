@@ -33,6 +33,9 @@ describe.skipIf(!databaseUrl)(
       fencingToken: 7n,
       projectId: "123",
       headSha,
+      targetBranch: "release",
+      targetSha: "c".repeat(40),
+      mergeBaseSha: "d".repeat(40),
       protectedBranch: "main",
       configSha,
       configRefUri,
@@ -62,6 +65,15 @@ describe.skipIf(!databaseUrl)(
         .map((value) => value.trim())
         .filter(Boolean))
         await prisma.$executeRawUnsafe(statement);
+      const targetMigration = readFileSync(
+        "packages/platform/db/prisma/migrations/000181_gitlab_review_target_branch/migration.sql",
+        "utf8",
+      );
+      for (const statement of targetMigration
+        .split(";")
+        .map((value) => value.trim())
+        .filter(Boolean))
+        await prisma.$executeRawUnsafe(statement);
       store = new GitLabProtectedReviewConfigStore(prisma);
       reader = new PrismaGitLabProtectedReviewDispatch(prisma);
     });
@@ -74,9 +86,12 @@ describe.skipIf(!databaseUrl)(
         `INSERT INTO "GitLabUserAuthorization" VALUES ('authorization','user','active','api')`,
         `INSERT INTO "GitLabProjectProvisioning" VALUES ('123','workspace','authorization','user','completed','57')`,
         `INSERT INTO "RepositoryConnection" VALUES ('repository','workspace','identity','installation','123','group/project','main','gitlab','https://gitlab.com',true,false)`,
-        `INSERT INTO "ReviewRequestedIntent" VALUES ('${requestId}',3,'workspace','repository','identity',5,'${headSha}','dispatching','claim','owner',7,clock_timestamp()+interval '1 hour',NULL,NULL,NULL,NULL,NULL,NULL)`,
+        `INSERT INTO "ReviewRequestedIntent" VALUES ('${requestId}',3,'workspace','repository','identity',5,'${headSha}','dispatching','claim','owner',7,clock_timestamp()+interval '1 hour',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL)`,
       ])
         await prisma.$executeRawUnsafe(sql);
+      await prisma.$executeRawUnsafe(
+        `UPDATE "ReviewRequestedIntent" SET "baseSha" = '${"c".repeat(40)}', "mergeBaseSha" = '${"d".repeat(40)}'`,
+      );
     });
     afterAll(async () => {
       await prisma?.$disconnect();
@@ -97,6 +112,9 @@ describe.skipIf(!databaseUrl)(
         headSha,
         configSha,
         configRefUri,
+        targetBranch: "release",
+        targetSha: "c".repeat(40),
+        mergeBaseSha: "d".repeat(40),
       });
       await prisma.$executeRaw`UPDATE "GitLabUserAuthorization" SET "status" = 'revoked'`;
       await expect(reader.findActive({ requestId })).resolves.toBeNull();
@@ -140,7 +158,7 @@ describe.skipIf(!databaseUrl)(
 );
 
 const schema = [
-  `CREATE TABLE "ReviewRequestedIntent" ("requestId" text primary key, "version" bigint, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" integer, "headSha" text, "state" text, "claimId" text, "claimOwnerIdHash" text, "claimFencingToken" bigint, "claimUntil" timestamp, "submissionStartedAt" timestamp, "sourceRunId" text, "resolutionDeadlineAt" timestamp, "supersededByRequestId" text, "authorizationId" text, "sourceRunAttempt" text)`,
+  `CREATE TABLE "ReviewRequestedIntent" ("requestId" text primary key, "version" bigint, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" integer, "headSha" text, "state" text, "claimId" text, "claimOwnerIdHash" text, "claimFencingToken" bigint, "claimUntil" timestamp, "submissionStartedAt" timestamp, "sourceRunId" text, "resolutionDeadlineAt" timestamp, "supersededByRequestId" text, "authorizationId" text, "sourceRunAttempt" text, "baseSha" text, "mergeBaseSha" text)`,
   `CREATE TABLE "RepositoryConnection" ("id" text primary key, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "fullName" text, "defaultBranch" text, "provider" text, "sourceBaseUrl" text, "selected" boolean, "archived" boolean)`,
   `CREATE TABLE "GitLabInstallation" ("id" text primary key, "workspaceId" text, "status" text)`,
   `CREATE TABLE "GitLabProjectProvisioning" ("projectId" text primary key, "workspaceId" text, "authorizationId" text, "userId" text, "phase" text, "accountId" text)`,

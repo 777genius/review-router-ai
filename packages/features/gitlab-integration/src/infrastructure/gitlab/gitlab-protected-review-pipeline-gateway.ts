@@ -22,6 +22,9 @@ export class GitLabProtectedReviewPipelineGateway implements GitLabProtectedRevi
       !isPositiveId(input.projectId) ||
       !isPositiveId(input.mergeRequestIid) ||
       !/^[a-f0-9]{40}$/u.test(input.headSha) ||
+      !/^[a-f0-9]{40}$/u.test(input.targetSha) ||
+      !/^[a-f0-9]{40}$/u.test(input.mergeBaseSha) ||
+      !isSafeBranch(input.targetBranch) ||
       !gitLabReviewRequestIdPattern.test(input.requestId) ||
       !isSafeBranch(input.protectedBranch)
     )
@@ -45,6 +48,12 @@ export class GitLabProtectedReviewPipelineGateway implements GitLabProtectedRevi
             inputs: {
               reviewrouter_mr_iid: input.mergeRequestIid,
               reviewrouter_head_sha: input.headSha,
+              reviewrouter_target_branch_b64: Buffer.from(
+                input.targetBranch,
+                "utf8",
+              ).toString("base64url"),
+              reviewrouter_target_sha: input.targetSha,
+              reviewrouter_merge_base_sha: input.mergeBaseSha,
               reviewrouter_request_id: input.requestId,
             },
           }),
@@ -92,9 +101,12 @@ function isPositiveId(value: string): boolean {
 }
 
 function isSafeBranch(value: string): boolean {
+  if (value.length > 255) return false;
   return (
     value.length > 0 &&
-    value.length <= 255 &&
+    Buffer.byteLength(value, "utf8") <= 1024 &&
+    Buffer.from(value, "utf8").toString("utf8") === value &&
+    value !== "HEAD" &&
     !/[\u0000-\u0020\u007f~^:?*\[\\]/u.test(value) &&
     !value.startsWith("-") &&
     !value.startsWith("/") &&

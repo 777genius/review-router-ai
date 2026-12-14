@@ -1839,6 +1839,7 @@ model ReviewRequestedIntent {
 model GitLabProtectedReviewConfig {
   requestId       String   @id
   protectedBranch String
+  targetBranch    String?
   configSha       String
   configRefUri    String
   capturedAt      DateTime @default(now())

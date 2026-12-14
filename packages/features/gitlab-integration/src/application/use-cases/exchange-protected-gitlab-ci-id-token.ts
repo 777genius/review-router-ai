@@ -35,6 +35,9 @@ export async function exchangeProtectedGitLabCiIdToken(
     readonly requestId: string;
     readonly mergeRequestIid: string;
     readonly headSha: string;
+    readonly targetBranch: string;
+    readonly targetSha: string;
+    readonly mergeBaseSha: string;
   },
   dependencies: {
     readonly verifier: GitLabCiIdTokenVerifierPort;
@@ -49,6 +52,11 @@ export async function exchangeProtectedGitLabCiIdToken(
     !gitLabReviewRequestIdPattern.test(input.requestId) ||
     !/^[1-9][0-9]*$/u.test(input.mergeRequestIid) ||
     !/^[a-f0-9]{40}$/u.test(input.headSha) ||
+    !/^[a-f0-9]{40}$/u.test(input.targetSha) ||
+    !/^[a-f0-9]{40}$/u.test(input.mergeBaseSha) ||
+    !input.targetBranch ||
+    input.targetBranch.length > 255 ||
+    /[\u0000-\u0020\u007f]/u.test(input.targetBranch) ||
     !input.jobToken.trim() ||
     input.jobToken.length > 4096
   )
@@ -89,7 +97,7 @@ export async function exchangeProtectedGitLabCiIdToken(
     repository: selected,
     mergeRequestIid: input.mergeRequestIid,
     headSha: input.headSha,
-    expectedTargetBranch: dispatch!.protectedBranch,
+    expectedTargetBranch: dispatch!.targetBranch,
   });
   const [current, currentDispatch] = await Promise.all([
     dependencies.repositories.findRepositoryByGitLabProjectIdentity(identity),
@@ -116,7 +124,7 @@ export async function exchangeProtectedGitLabCiIdToken(
     repository: current!,
     mergeRequestIid: input.mergeRequestIid,
     headSha: input.headSha,
-    expectedTargetBranch: currentDispatch!.protectedBranch,
+    expectedTargetBranch: currentDispatch!.targetBranch,
   });
   const session = await dependencies.sessions.sign({
     claims: buildGitLabActionSessionClaims({
@@ -142,6 +150,9 @@ function assertAdmission(input: {
     readonly requestId: string;
     readonly mergeRequestIid: string;
     readonly headSha: string;
+    readonly targetBranch: string;
+    readonly targetSha: string;
+    readonly mergeBaseSha: string;
   };
   readonly claims: GitLabCiIdTokenClaims;
   readonly repository: GitLabRepositoryContext | null;
@@ -170,6 +181,9 @@ function assertAdmission(input: {
     dispatch.pipelineId !== claims.pipeline_id ||
     dispatch.mergeRequestIid !== input.input.mergeRequestIid ||
     dispatch.headSha !== input.input.headSha ||
+    dispatch.targetBranch !== input.input.targetBranch ||
+    dispatch.targetSha !== input.input.targetSha ||
+    dispatch.mergeBaseSha !== input.input.mergeBaseSha ||
     dispatch.protectedBranch !== claims.ref ||
     !/^[a-f0-9]{40}$/u.test(dispatch.configSha) ||
     claims.sha !== dispatch.configSha ||

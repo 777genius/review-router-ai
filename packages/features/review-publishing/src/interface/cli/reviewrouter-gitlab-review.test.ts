@@ -58,6 +58,7 @@ describe("reviewrouter-gitlab-review CLI", () => {
           argv: ["--model-output", "model.json"],
           cwd,
           fetchImpl,
+          runCommand: vi.fn().mockResolvedValue({ stdout: "", stderr: "" }),
           stdout: { write: () => undefined },
           env: {
             REVIEWROUTER_API_URL: "https://reviewrouter.test",
@@ -65,6 +66,10 @@ describe("reviewrouter-gitlab-review CLI", () => {
             CI_JOB_TOKEN: "job",
             REVIEWROUTER_REQUEST_ID: `review-request-${"d".repeat(64)}`,
             REVIEWROUTER_HEAD_SHA: headSha,
+            REVIEWROUTER_TARGET_BRANCH_B64:
+              Buffer.from("release").toString("base64url"),
+            REVIEWROUTER_TARGET_SHA: startSha,
+            REVIEWROUTER_MERGE_BASE_SHA: baseSha,
             REVIEWROUTER_CHANGE_REQUEST_EXTERNAL_ID: "5",
             CI_PROJECT_ID: "123",
             CI_PROJECT_PATH: "group/project",
@@ -221,6 +226,9 @@ describe("reviewrouter-gitlab-review CLI", () => {
       expect(JSON.parse(String(init?.body))).toMatchObject({
         requestId,
         headSha,
+        targetBranch: "release",
+        targetSha: startSha,
+        mergeBaseSha: baseSha,
         mergeRequestIid: "5",
         jobToken: "job",
       });
@@ -235,6 +243,10 @@ describe("reviewrouter-gitlab-review CLI", () => {
           CI_JOB_TOKEN: "job",
           REVIEWROUTER_REQUEST_ID: requestId,
           REVIEWROUTER_HEAD_SHA: headSha,
+          REVIEWROUTER_TARGET_BRANCH_B64:
+            Buffer.from("release").toString("base64url"),
+          REVIEWROUTER_TARGET_SHA: startSha,
+          REVIEWROUTER_MERGE_BASE_SHA: baseSha,
           REVIEWROUTER_CHANGE_REQUEST_EXTERNAL_ID: "5",
           CI_COMMIT_SHA: "b".repeat(40),
         },

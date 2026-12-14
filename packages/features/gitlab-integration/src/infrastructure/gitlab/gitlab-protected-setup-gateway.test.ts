@@ -9,7 +9,7 @@ const body = "build:\n  script: echo build\n";
 const mergedYaml = renderGitLabProtectedReviewCiConfig({ runtimeImage: image })
   .split("\n---\n")[1]!
   .replace(
-    /\$\[\[ inputs\.(?:reviewrouter_mr_iid|reviewrouter_head_sha|reviewrouter_request_id) \]\]/gu,
+    /\$\[\[ inputs\.(?:reviewrouter_mr_iid|reviewrouter_head_sha|reviewrouter_target_branch_b64|reviewrouter_target_sha|reviewrouter_merge_base_sha|reviewrouter_request_id) \]\]/gu,
     "",
   );
 function fixture(

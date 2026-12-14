@@ -64,6 +64,15 @@ const exchangeBodySchema = z
     mergeRequestIid: z.string().regex(/^[1-9][0-9]*$/),
     headSha: z.string().regex(/^[a-fA-F0-9]{40}$/),
     requestId: z.string().regex(gitLabReviewRequestIdPattern).optional(),
+    targetBranch: z.string().min(1).max(255).optional(),
+    targetSha: z
+      .string()
+      .regex(/^[a-f0-9]{40}$/u)
+      .optional(),
+    mergeBaseSha: z
+      .string()
+      .regex(/^[a-f0-9]{40}$/u)
+      .optional(),
   })
   .strict();
 
@@ -150,7 +159,13 @@ export async function registerGitLabIntegrationRoutes(
         );
       try {
         const body = exchangeBodySchema.parse(request.body);
-        if (!body.requestId || !body.jobToken)
+        if (
+          !body.requestId ||
+          !body.jobToken ||
+          !body.targetBranch ||
+          !body.targetSha ||
+          !body.mergeBaseSha
+        )
           return sendGitLabErrorCode(
             reply,
             "gitlab_protected_review_not_authorized",
@@ -165,6 +180,9 @@ export async function registerGitLabIntegrationRoutes(
               requestId: body.requestId!,
               mergeRequestIid: body.mergeRequestIid,
               headSha: body.headSha,
+              targetBranch: body.targetBranch!,
+              targetSha: body.targetSha!,
+              mergeBaseSha: body.mergeBaseSha!,
             },
             {
               ...exchange,
@@ -262,7 +280,12 @@ export async function registerGitLabIntegrationRoutes(
               503,
             );
           }
-          if (!body.jobToken) {
+          if (
+            !body.jobToken ||
+            !body.targetBranch ||
+            !body.targetSha ||
+            !body.mergeBaseSha
+          ) {
             return sendGitLabErrorCode(reply, "gitlab_job_token_required", 403);
           }
           const result = await exchangeProtectedGitLabCiIdToken(
@@ -273,6 +296,9 @@ export async function registerGitLabIntegrationRoutes(
               requestId: body.requestId,
               mergeRequestIid: body.mergeRequestIid,
               headSha: body.headSha,
+              targetBranch: body.targetBranch,
+              targetSha: body.targetSha,
+              mergeBaseSha: body.mergeBaseSha,
             },
             {
               ...dependencies.exchange,

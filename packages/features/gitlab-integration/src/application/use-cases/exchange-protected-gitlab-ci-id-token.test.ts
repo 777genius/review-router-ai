@@ -17,6 +17,9 @@ const input = {
   requestId,
   mergeRequestIid: "5",
   headSha: head,
+  targetBranch: "release",
+  targetSha: "c".repeat(40),
+  mergeBaseSha: "d".repeat(40),
 };
 const claims: GitLabCiIdTokenClaims = {
   iss: "https://gitlab.com",
@@ -59,6 +62,9 @@ const dispatch = {
   pipelineId: "100",
   mergeRequestIid: "5",
   headSha: head,
+  targetBranch: "release",
+  targetSha: "c".repeat(40),
+  mergeBaseSha: "d".repeat(40),
   protectedBranch: "main",
   configSha,
   configRefUri,
@@ -80,7 +86,7 @@ function fixture() {
         headSha: head,
         sourceProjectId: "123",
         targetProjectId: "123",
-        targetBranch: "main",
+        targetBranch: "release",
         state: "opened",
       }),
     },
@@ -96,8 +102,8 @@ function fixture() {
 }
 
 describe("protected GitLab review session admission", () => {
-  it.each(["release", undefined])(
-    "rejects a target branch that does not match the fetched default branch",
+  it.each(["other", undefined])(
+    "rejects a target branch that does not match the admitted target branch",
     async (targetBranch) => {
       const f = fixture();
       f.mergeRequests.getMergeRequest.mockResolvedValue({
@@ -178,6 +184,9 @@ describe("protected GitLab review session admission", () => {
   });
 
   it.each([
+    { targetBranch: "other" },
+    { targetSha: "e".repeat(40) },
+    { mergeBaseSha: "e".repeat(40) },
     { pipelineId: "101" },
     { headSha: "c".repeat(40) },
     { workspaceId: "other" },
@@ -209,7 +218,7 @@ describe("protected GitLab review session admission", () => {
       headSha: "c".repeat(40),
       sourceProjectId: "123",
       targetProjectId: "123",
-      targetBranch: "main",
+      targetBranch: "release",
       state: "opened",
     });
     await expect(

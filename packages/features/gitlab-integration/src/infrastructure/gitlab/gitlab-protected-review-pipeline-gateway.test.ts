@@ -6,6 +6,9 @@ const input = {
   protectedBranch: "main",
   mergeRequestIid: "7",
   headSha: "a".repeat(40),
+  targetBranch: "release/ветка",
+  targetSha: "b".repeat(40),
+  mergeBaseSha: "c".repeat(40),
   requestId: "147f7ae7-4166-4244-9dcc-3306d1e77f76",
 };
 
@@ -16,17 +19,15 @@ describe("protected GitLab review pipeline dispatch", () => {
   ])(
     "accepts the existing review ingress and retry request identity: %s",
     async (requestId) => {
-      const fetchImpl = vi
-        .fn<typeof fetch>()
-        .mockResolvedValueOnce(
-          Response.json({
-            id: 100,
-            project_id: 42,
-            ref: "main",
-            sha: "b".repeat(40),
-            status: "pending",
-          }),
-        );
+      const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(
+        Response.json({
+          id: 100,
+          project_id: 42,
+          ref: "main",
+          sha: "b".repeat(40),
+          status: "pending",
+        }),
+      );
       await expect(
         new GitLabProtectedReviewPipelineGateway(
           "oauth-secret",
@@ -89,6 +90,11 @@ describe("protected GitLab review pipeline dispatch", () => {
       inputs: {
         reviewrouter_mr_iid: "7",
         reviewrouter_head_sha: "a".repeat(40),
+        reviewrouter_target_branch_b64: Buffer.from(
+          input.targetBranch,
+        ).toString("base64url"),
+        reviewrouter_target_sha: input.targetSha,
+        reviewrouter_merge_base_sha: input.mergeBaseSha,
         reviewrouter_request_id: input.requestId,
       },
     });
@@ -100,6 +106,9 @@ describe("protected GitLab review pipeline dispatch", () => {
     { protectedBranch: "main\nother" },
     { protectedBranch: "refs/../other" },
     { headSha: "wrong" },
+    { targetBranch: "../bad" },
+    { targetSha: "wrong" },
+    { mergeBaseSha: "wrong" },
     { requestId: "not-a-uuid" },
     { requestId: `review-request-${"d".repeat(63)}` },
   ])("rejects invalid dispatch facts before provider I/O", async (bad) => {

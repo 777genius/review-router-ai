@@ -5,6 +5,9 @@ export interface GitLabProtectedReviewPipelinePort {
     readonly protectedBranch: string;
     readonly mergeRequestIid: string;
     readonly headSha: string;
+    readonly targetBranch: string;
+    readonly targetSha: string;
+    readonly mergeBaseSha: string;
     readonly requestId: string;
   }): Promise<{
     readonly pipelineId: string;

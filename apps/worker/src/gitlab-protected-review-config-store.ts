@@ -16,6 +16,9 @@ export class GitLabProtectedReviewConfigStore {
     readonly fencingToken: bigint;
     readonly projectId: string;
     readonly headSha: string;
+    readonly targetBranch: string;
+    readonly targetSha: string;
+    readonly mergeBaseSha: string;
     readonly protectedBranch: string;
     readonly configSha: string;
     readonly configRefUri: string;
@@ -23,6 +26,9 @@ export class GitLabProtectedReviewConfigStore {
     if (
       !/^[1-9][0-9]{0,15}$/u.test(input.projectId) ||
       !/^[a-f0-9]{40}$/u.test(input.headSha) ||
+      !/^[a-f0-9]{40}$/u.test(input.targetSha) ||
+      !/^[a-f0-9]{40}$/u.test(input.mergeBaseSha) ||
+      !isSafeBranch(input.targetBranch) ||
       !/^[a-f0-9]{40}$/u.test(input.configSha) ||
       !isSafeBranch(input.protectedBranch)
     )
@@ -45,7 +51,8 @@ export class GitLabProtectedReviewConfigStore {
           AND i."state" = 'dispatching' AND i."submissionStartedAt" IS NULL
           AND i."claimId" = ${input.claimId} AND i."claimOwnerIdHash" = ${input.ownerIdHash}
           AND i."claimFencingToken" = ${input.fencingToken} AND i."claimUntil" > clock_timestamp()
-          AND i."headSha" = ${input.headSha} AND i."supersededByRequestId" IS NULL
+          AND i."headSha" = ${input.headSha} AND i."baseSha" = ${input.targetSha}
+          AND i."mergeBaseSha" = ${input.mergeBaseSha} AND i."supersededByRequestId" IS NULL
           AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com'
           AND r."externalRepositoryId" = ${input.projectId}
           AND r."defaultBranch" = ${input.protectedBranch}
@@ -62,23 +69,25 @@ export class GitLabProtectedReviewConfigStore {
       )
         throw new Error("gitlab_protected_config_claim_stale");
       await tx.$executeRaw`
-        INSERT INTO "GitLabProtectedReviewConfig" ("requestId", "protectedBranch", "configSha", "configRefUri")
-        VALUES (${input.requestId}, ${input.protectedBranch}, ${input.configSha}, ${input.configRefUri})
+        INSERT INTO "GitLabProtectedReviewConfig" ("requestId", "protectedBranch", "targetBranch", "configSha", "configRefUri")
+        VALUES (${input.requestId}, ${input.protectedBranch}, ${input.targetBranch}, ${input.configSha}, ${input.configRefUri})
         ON CONFLICT ("requestId") DO NOTHING
       `;
       const existing = await tx.$queryRaw<
         Array<{
           protectedBranch: string;
+          targetBranch: string;
           configSha: string;
           configRefUri: string;
         }>
       >`
-        SELECT "protectedBranch", "configSha", "configRefUri"
+        SELECT "protectedBranch", "targetBranch", "configSha", "configRefUri"
         FROM "GitLabProtectedReviewConfig" WHERE "requestId" = ${input.requestId}
       `;
       if (
         existing.length !== 1 ||
         existing[0]?.protectedBranch !== input.protectedBranch ||
+        existing[0]?.targetBranch !== input.targetBranch ||
         existing[0]?.configSha !== input.configSha ||
         existing[0]?.configRefUri !== input.configRefUri
       )

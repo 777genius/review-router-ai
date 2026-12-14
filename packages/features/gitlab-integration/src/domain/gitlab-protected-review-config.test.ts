@@ -15,6 +15,9 @@ describe("protected GitLab review CI", () => {
     expect(Object.keys(header.spec.inputs)).toEqual([
       "reviewrouter_mr_iid",
       "reviewrouter_head_sha",
+      "reviewrouter_target_branch_b64",
+      "reviewrouter_target_sha",
+      "reviewrouter_merge_base_sha",
       "reviewrouter_request_id",
     ]);
     expect(header.spec.inputs.reviewrouter_head_sha.regex).toBe(
@@ -34,6 +37,11 @@ describe("protected GitLab review CI", () => {
       variables: {
         GIT_SUBMODULE_STRATEGY: "none",
         REVIEWROUTER_HEAD_SHA: "$[[ inputs.reviewrouter_head_sha ]]",
+        REVIEWROUTER_TARGET_BRANCH_B64:
+          "$[[ inputs.reviewrouter_target_branch_b64 ]]",
+        REVIEWROUTER_TARGET_SHA: "$[[ inputs.reviewrouter_target_sha ]]",
+        REVIEWROUTER_MERGE_BASE_SHA:
+          "$[[ inputs.reviewrouter_merge_base_sha ]]",
         REVIEWROUTER_REQUEST_ID: "$[[ inputs.reviewrouter_request_id ]]",
       },
     });

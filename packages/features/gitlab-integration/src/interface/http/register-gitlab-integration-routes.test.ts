@@ -265,6 +265,9 @@ describe("registerGitLabIntegrationRoutes", () => {
           pipelineId: "1001",
           mergeRequestIid: "5",
           headSha,
+          targetBranch: "main",
+          targetSha: "c".repeat(40),
+          mergeBaseSha: "d".repeat(40),
           protectedBranch: "main",
           configSha,
           configRefUri,
@@ -288,6 +291,9 @@ describe("registerGitLabIntegrationRoutes", () => {
         requestId,
         mergeRequestIid: "5",
         headSha,
+        targetBranch: "main",
+        targetSha: "c".repeat(40),
+        mergeBaseSha: "d".repeat(40),
       },
     });
     expect(response.statusCode).toBe(200);
@@ -316,6 +322,9 @@ describe("registerGitLabIntegrationRoutes", () => {
       pipelineId: "1001",
       mergeRequestIid: "5",
       headSha,
+      targetBranch: "main",
+      targetSha: "c".repeat(40),
+      mergeBaseSha: "d".repeat(40),
       protectedBranch: "main",
       configSha,
       configRefUri,
@@ -350,6 +359,9 @@ describe("registerGitLabIntegrationRoutes", () => {
       requestId,
       mergeRequestIid: "5",
       headSha,
+      targetBranch: "main",
+      targetSha: "c".repeat(40),
+      mergeBaseSha: "d".repeat(40),
     };
     const send = () =>
       app.inject({
