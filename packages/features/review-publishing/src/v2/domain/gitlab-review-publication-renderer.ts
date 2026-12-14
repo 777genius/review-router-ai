@@ -29,12 +29,15 @@ export function renderCanonicalGitLabReviewPublication(
           throw new Error("gitlab_publication_marker_invalid");
         seenMarkers.add(marker);
         const body = escapeGitLabQuickActions(comment.body).trimEnd();
+        // A one-line span has no line_range in GitLab's returned position.
+        const startLine =
+          comment.startLine === comment.line ? null : comment.startLine;
         const canonicalBody = canonicalReviewPublicationJson({
           body,
           commitId: input.targetCommitId,
           line: comment.line,
           path: comment.path,
-          startLine: comment.startLine,
+          startLine,
         });
         return {
           chunkIndex: seenMarkers.size - 1,
@@ -47,7 +50,7 @@ export function renderCanonicalGitLabReviewPublication(
             text: body,
             path: comment.path,
             line: comment.line,
-            startLine: comment.startLine,
+            startLine,
           },
         };
       });

@@ -112,6 +112,27 @@ describe("canonical review publication renderer", () => {
     expect(result.inlineReviews[1]!.body.markerHash).not.toBe(
       firstBody.markerHash,
     );
+    const singleLine = {
+      ...input,
+      source: {
+        ...input.source,
+        inlineReviewChunks: [
+          {
+            ...input.source.inlineReviewChunks[0]!,
+            comments: [
+              {
+                ...input.source.inlineReviewChunks[0]!.comments[0]!,
+                startLine: 7,
+              },
+            ],
+          },
+        ],
+      },
+    };
+    expect(
+      renderCanonicalGitLabReviewPublication(singleLine, primitives)
+        .inlineReviews[0]?.body.startLine,
+    ).toBeNull();
     expect(renderCanonicalGitLabReviewPublication(input, primitives)).toEqual(
       result,
     );
