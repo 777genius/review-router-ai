@@ -10,6 +10,30 @@ const baseSha = "b".repeat(40);
 const startSha = "c".repeat(40);
 
 describe("reviewrouter-gitlab-review CLI", () => {
+  it("rejects an oversized diff before sending a partial review to the model", async () => {
+    const runCommand = vi.fn(async (input) => {
+      if (input.command !== "git") throw new Error("unexpected_model_call");
+      const output = input.args.find((arg: string) =>
+        arg.startsWith("--output="),
+      );
+      if (!output) throw new Error("missing_diff_output");
+      await writeFile(output.slice("--output=".length), "x".repeat(2_000_001));
+      return { stdout: "", stderr: "" };
+    });
+    await expect(
+      runGitLabReviewCli({
+        argv: ["--skip-publish"],
+        env: {
+          OPENAI_API_KEY: "fixture-only",
+          CI_COMMIT_SHA: headSha,
+          CI_MERGE_REQUEST_DIFF_BASE_SHA: baseSha,
+        },
+        runCommand,
+        stdout: { write: () => undefined },
+      }),
+    ).rejects.toThrow("gitlab_review_diff_too_large");
+    expect(runCommand).toHaveBeenCalledOnce();
+  });
   it("reports missing model access before reading the diff or starting the default runner", async () => {
     const runCommand = vi.fn();
     await expect(
@@ -181,16 +205,24 @@ describe("reviewrouter-gitlab-review CLI", () => {
     const postedBodies: string[] = [];
     const runCommand = vi.fn(async (input) => {
       if (input.command === "git") {
+        const output = input.args[3];
+        if (!output?.startsWith("--output="))
+          throw new Error("missing_diff_output");
         expect(input.args).toEqual([
           "diff",
           "--no-ext-diff",
           "--unified=80",
+          output,
           baseSha,
           headSha,
           "--",
         ]);
+        await writeFile(
+          output.slice("--output=".length),
+          "@@ -1,1 +1,2 @@\n const old = true;\n+const added = true;\n",
+        );
         return {
-          stdout: "@@ -1,1 +1,2 @@\n const old = true;\n+const added = true;\n",
+          stdout: "",
           stderr: "",
         };
       }

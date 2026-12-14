@@ -633,6 +633,10 @@ model review for a user who has configured their provider only in ReviewRouter.
 Integrating the existing provider authority safely, or explicitly qualifying
 another accepted model credential path, remains part of the end-to-end gate.
 
+An oversized GitLab diff must fail before model invocation rather than be
+silently truncated. Full review of larger changes still needs a bounded,
+complete chunking strategy; a refused review is not a completed review.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/

@@ -6,6 +6,7 @@ import {
   mkdtemp,
   readFile,
   rm,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -44,6 +45,7 @@ type FileSystem = {
   readonly mkdtemp: typeof mkdtemp;
   readonly rm: typeof rm;
   readonly chmod: typeof chmod;
+  readonly stat: typeof stat;
 };
 
 export type GitLabReviewCliInput = {
@@ -75,6 +77,7 @@ type GitLabControlPlaneSessionMetadata = {
 
 const defaultCodexModel = "gpt-5.5";
 const defaultTimeoutMs = 15 * 60 * 1000;
+const maxDiffBytes = 2_000_000;
 
 export async function runGitLabReviewCli(
   input: GitLabReviewCliInput = {},
@@ -91,6 +94,7 @@ export async function runGitLabReviewCli(
     mkdtemp: input.fs?.mkdtemp ?? mkdtemp,
     rm: input.fs?.rm ?? rm,
     chmod: input.fs?.chmod ?? chmod,
+    stat: input.fs?.stat ?? stat,
   };
 
   if (options.help) {
@@ -300,13 +304,13 @@ async function readDiff(input: {
   readonly cwd: string;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly options: CliOptions;
-  readonly fs: Pick<FileSystem, "readFile">;
+  readonly fs: Pick<FileSystem, "readFile" | "mkdtemp" | "rm" | "stat">;
   readonly runCommand: CommandRunner;
 }): Promise<string> {
   if (input.options.diffFile) {
-    return input.fs.readFile(
+    return readBoundedDiff(
       resolve(input.cwd, input.options.diffFile),
-      "utf8",
+      input.fs,
     );
   }
   const headSha =
@@ -321,22 +325,53 @@ async function readDiff(input: {
       headSha,
       runCommand: input.runCommand,
     }));
-  const diff = await input.runCommand({
-    command: "git",
-    args: ["diff", "--no-ext-diff", "--unified=80", baseSha, headSha, "--"],
-    cwd: input.cwd,
-    timeoutMs: readPositiveIntegerEnv(
-      input.env,
-      "REVIEWROUTER_GIT_DIFF_TIMEOUT_MS",
-      60_000,
-    ),
-    maxStdoutBytes: 2_000_000,
-    maxStderrBytes: 128_000,
-  });
-  if (!diff.stdout.trim()) {
-    throw new Error("gitlab_review_diff_empty");
+  if (
+    !/^[a-fA-F0-9]{40}$/u.test(baseSha) ||
+    !/^[a-fA-F0-9]{40}$/u.test(headSha)
+  )
+    throw new Error("gitlab_review_diff_revision_invalid");
+  const dir = await input.fs.mkdtemp(join(tmpdir(), "reviewrouter-diff-"));
+  try {
+    const path = join(dir, "review.diff");
+    await input.runCommand({
+      command: "git",
+      args: [
+        "diff",
+        "--no-ext-diff",
+        "--unified=80",
+        `--output=${path}`,
+        baseSha,
+        headSha,
+        "--",
+      ],
+      cwd: input.cwd,
+      timeoutMs: readPositiveIntegerEnv(
+        input.env,
+        "REVIEWROUTER_GIT_DIFF_TIMEOUT_MS",
+        60_000,
+      ),
+      maxStdoutBytes: 128_000,
+      maxStderrBytes: 128_000,
+    });
+    const diff = await readBoundedDiff(path, input.fs);
+    if (!diff.trim()) throw new Error("gitlab_review_diff_empty");
+    return diff;
+  } finally {
+    await input.fs.rm(dir, { recursive: true, force: true });
   }
-  return diff.stdout;
+}
+
+async function readBoundedDiff(
+  path: string,
+  fs: Pick<FileSystem, "readFile" | "stat">,
+): Promise<string> {
+  const metadata = await fs.stat(path);
+  if (!metadata.isFile() || metadata.size > maxDiffBytes)
+    throw new Error("gitlab_review_diff_too_large");
+  const diff = await fs.readFile(path, "utf8");
+  if (Buffer.byteLength(diff) > maxDiffBytes)
+    throw new Error("gitlab_review_diff_too_large");
+  return diff;
 }
 
 async function runCodexReview(input: {
