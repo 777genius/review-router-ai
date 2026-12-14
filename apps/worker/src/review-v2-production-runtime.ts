@@ -1036,6 +1036,15 @@ export function createProductionReviewV2WorkerRuntime(input: {
         }
         if (gitlabComponents) {
           try {
+            const rotation = await gitlabComponents.publisherRotation.run(1);
+            if (rotation.failed)
+              input.logger?.warn("GitLab publisher rotation failed", {
+                count: rotation.failed,
+              });
+          } catch {
+            input.logger?.warn("GitLab publisher rotation unavailable");
+          }
+          try {
             const sync = await gitlabComponents.metadataSync.synchronize(1);
             if (sync.failed)
               input.logger?.warn(

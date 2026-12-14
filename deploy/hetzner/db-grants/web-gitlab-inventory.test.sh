@@ -233,6 +233,8 @@ database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-grant.log
   fail "GitLab publication custody role matrix is invalid"
 [ "$(scalar "SELECT has_function_privilege('reviewrouter_worker','public.rr_gitlab_activation_publisher_ready(jsonb)','EXECUTE') AND NOT has_function_privilege('reviewrouter_api','public.rr_gitlab_activation_publisher_ready(jsonb)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_activation_publisher_ready(jsonb)','EXECUTE') AND NOT has_column_privilege('reviewrouter_worker','public.\"GitLabProjectPublisherCredential\"','ciphertext','SELECT')")" = t ] ||
   fail "GitLab activation publisher readiness role matrix is invalid"
+[ "$(scalar "SELECT has_function_privilege('reviewrouter_worker','public.rr_gitlab_rotation_change(jsonb,text,jsonb)','EXECUTE') AND has_function_privilege('reviewrouter_worker','public.rr_gitlab_rotation_read(jsonb)','EXECUTE') AND NOT has_function_privilege('reviewrouter_api','public.rr_gitlab_rotation_read(jsonb)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_rotation_change(jsonb,text,jsonb)','EXECUTE') AND NOT has_table_privilege('reviewrouter_worker','public.\"GitLabProjectPublisherCredential\"','SELECT,INSERT,UPDATE,DELETE')")" = t ] ||
+  fail "GitLab publisher rotation role matrix is invalid"
 database -c 'ALTER FUNCTION public.rr_gitlab_automation_transition(jsonb,text,jsonb) SET search_path = public' > /dev/null
 if database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-tamper.log" 2>&1; then
   fail "tampered GitLab automation custody was accepted"
@@ -577,6 +579,34 @@ INSERT INTO public."GitLabProjectProvisioning" (id, "userId", "workspaceId", "au
 INSERT INTO public."GitLabProjectPublisherCredential" ("provisioningId", "accountId", "tokenId", ciphertext, "expiresAt") VALUES ('147f7ae7-4166-4244-9dcc-3306d1e77f76', '57', '88', 'synthetic-fixture-ciphertext', now()+interval '1 hour');
 SQL
 activation_scope='{"purpose":"inventory","projectId":"7654321","workspaceId":"scope-workspace","repositoryConnectionId":"scope-repository","scmRepositoryIdentityId":"scope-identity","authorizationId":"scope-auth","userId":"scope-user","externalUserId":"987654","clientId":"client","authorizationRevision":1,"bindingVersion":1}'
+rotation_scope='{"purpose":"inventory","projectId":"7654321","workspaceId":"scope-workspace","repositoryConnectionId":"scope-repository","scmRepositoryIdentityId":"scope-identity","authorizationId":"scope-auth","userId":"scope-user","externalUserId":"987654","clientId":"client","authorizationRevision":1,"bindingVersion":1,"fullName":"scope/project","installationId":"scope-installation","attemptId":"147f7ae7-4166-4244-9dcc-3306d1e77f76","accountId":"57","tokenId":"88","credentialHash":"16815c9118e6841189afe673d152e57ca4f056f5afce45d04e7469ede937d33d"}'
+rotation_claim='{"rotationAttemptId":"147f7ae7-4166-4244-9dcc-3306d1e77f77"}'
+rotation_replacement='{"rotationAttemptId":"147f7ae7-4166-4244-9dcc-3306d1e77f77","replacementTokenId":"89"}'
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT id FROM public.rr_gitlab_rotation_candidates('',10)")" = 'scope-repository' ] ||
+  fail "worker did not find the due project publisher"
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT \"tokenId\" FROM public.rr_gitlab_rotation_read('$rotation_scope'::jsonb)")" = '88' ] ||
+  fail "worker could not read the exact due publisher"
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_rotation_change(jsonb_set('$rotation_scope'::jsonb,'{bindingVersion}','2'::jsonb),'claim','$rotation_claim'::jsonb)")" = f ] ||
+  fail "stale binding could claim publisher rotation"
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_rotation_change('$rotation_scope'::jsonb,'claim','$rotation_claim'::jsonb)")" = t ] ||
+  fail "worker could not claim publisher rotation"
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_rotation_change('$rotation_scope'::jsonb,'check','$rotation_claim'::jsonb)")" = t ] ||
+  fail "worker could not validate its rotation claim"
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_rotation_change('$rotation_scope'::jsonb,'token','$rotation_replacement'::jsonb)")" = t ] ||
+  fail "worker could not journal the replacement token"
+rotation_cipher='{"rotationAttemptId":"147f7ae7-4166-4244-9dcc-3306d1e77f77","replacementTokenId":"89","ciphertext":"synthetic-replacement-ciphertext","expiresAt":"2099-01-01T00:00:00Z"}'
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_rotation_change('$rotation_scope'::jsonb,'replace','$rotation_cipher'::jsonb)")" = f ] ||
+  fail "publisher rotation accepted an excessive token expiry"
+rotation_cipher=$(database -qAt -c "SELECT jsonb_build_object('rotationAttemptId','147f7ae7-4166-4244-9dcc-3306d1e77f77','replacementTokenId','89','ciphertext','synthetic-replacement-ciphertext','expiresAt',clock_timestamp()+interval '20 days')")
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_rotation_change('$rotation_scope'::jsonb,'replace','$rotation_cipher'::jsonb)")" = t ] ||
+  fail "worker could not persist the replacement publisher"
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_rotation_change('$rotation_scope'::jsonb,'stored','$rotation_replacement'::jsonb)")" = t ] ||
+  fail "worker could not advance publisher custody"
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_rotation_change('$rotation_scope'::jsonb,'complete','$rotation_replacement'::jsonb)")" = t ] ||
+  fail "worker could not complete publisher rotation"
+[ "$(scalar "SELECT p.phase || '|' || p.\"tokenId\" || '|' || c.\"tokenId\" FROM public.\"GitLabProjectProvisioning\" p JOIN public.\"GitLabProjectPublisherCredential\" c ON c.\"provisioningId\"=p.id WHERE p.\"projectId\"='7654321'")" = 'completed|89|89' ] ||
+  fail "publisher rotation did not commit the matching identity"
+database -c "UPDATE public.\"GitLabProjectProvisioning\" SET \"tokenId\"='88' WHERE \"projectId\"='7654321'; UPDATE public.\"GitLabProjectPublisherCredential\" SET \"tokenId\"='88', ciphertext='synthetic-fixture-ciphertext', \"expiresAt\"=now()+interval '1 hour'" > /dev/null
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_activation_publisher_ready('$activation_scope'::jsonb)")" = t ] ||
   fail "worker could not verify the scoped publisher is present"
 database -c 'UPDATE public."GitLabProjectPublisherCredential" SET "expiresAt" = now()' > /dev/null

@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@reviewrouter/platform-db";
+import { resolveReviewRouterPublicApiUrl } from "@reviewrouter/platform-config";
 import { getTokenEncryptionStatus } from "@reviewrouter/features-auth";
 import {
   OpenIdGitLabConnectionOAuth,
@@ -16,6 +17,8 @@ import { GitLabReviewIngressScopes } from "./gitlab-review-ingress-scope";
 import { GitLabRepositoryMetadataSynchronizer } from "./gitlab-repository-metadata-synchronization";
 import { GitLabPublicationLifecycleAuthority } from "./gitlab-publication-lifecycle-authority";
 import { GitLabProtectedActivationInventory } from "./gitlab-protected-activation-inventory";
+import { GitLabPublisherRotationSweep } from "./gitlab-publisher-rotation";
+import { PrismaGitLabPublisherRotationStore } from "./gitlab-publisher-rotation-store";
 
 /** Construct protected dispatch using the server-side account grant. */
 export function createGitLabReviewComponents(input: {
@@ -88,6 +91,20 @@ export function createGitLabReviewComponents(input: {
       leases,
       clientId,
     ),
+    publisherRotation: new GitLabPublisherRotationSweep({
+      store: new PrismaGitLabPublisherRotationStore(
+        input.prisma,
+        clientId,
+        env,
+      ),
+      scopes: ingressScopes,
+      leases,
+      clientId,
+      apiBaseUrl: resolveReviewRouterPublicApiUrl(env),
+      audience: env.REVIEW_ROUTER_GITLAB_OIDC_AUDIENCE ?? "reviewrouter",
+      env,
+      now: () => new Date(),
+    }),
     activationInventory: new GitLabProtectedActivationInventory(
       input.prisma,
       ingressScopes,
