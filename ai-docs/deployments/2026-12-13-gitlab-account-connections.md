@@ -3,7 +3,7 @@
 - Task ID: `2026-12-13-gitlab-account-connections`.
 - Goal: connect a GitLab.com account, select a project, and publish automated
   reviews and inline comments as its ReviewRouter project service account.
-- Affected targets: Web, API, database, GitLab OAuth registration, and the
+- Affected targets: Web, API, worker, database, GitLab OAuth registration, and the
   published GitLab CI runtime image and include.
 - Implementation: [PR #1110](https://github.com/777genius/review-router-ai/pull/1110),
   based on [#1109](https://github.com/777genius/review-router-ai/pull/1109)
@@ -34,19 +34,26 @@ was attempted. No release is authorized by this record alone.
   arbitrary project-defined jobs can receive an unprotected masked variable,
   so the existing encrypted publisher file and key do not isolate the bot
   credential from other jobs. The model path also needs a trusted run boundary.
-  A protected-branch pipeline with typed inputs is a qualified provider
-  capability, not yet an implemented or release-ready replacement.
-- Reconcile the predecessor handoff and migrations `000175` through `000180`,
+  A protected-branch pipeline with typed inputs has a draft implementation;
+  production role and full end-to-end qualification remain open.
+- Reconcile the predecessor handoff and migrations `000175` through `000182`,
   their runtime grants, and the target database ownership before rollout.
   Migration `000179` adds an immutable, non-secret protected-CI receipt; the
-  API read and worker capture grants and their ownership checks must be added
-  and qualified before either adapter can be composed in a deployed runtime.
+  API read and worker capture grants and their ownership checks must be
+  qualified against actual deployment roles before activation.
 - Migration `000180` introduces server-encrypted project bot credentials. Review
   its Web write and API read privileges against the actual deployment role
   bootstrap and renewal procedure before activation; the protected installer is
-  connected in the draft but release endpoint and unattended rotation are not
-  yet composed. The API and Web
+  connected in the draft but unattended rotation is not yet complete. The API and Web
   must use the same existing server token encryption key, without exposing it to CI.
+- The worker's protected dispatcher uses the existing protected-review setting,
+  GitLab OAuth client configuration and a pinned GitLab runtime image. Keep the
+  setting disabled until event ingress, model authority, database grants and a
+  real end-to-end review have been qualified together with the API.
+  [GitLab job 18941249296](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18941249296)
+  tested worker composition, provider routing, draft admission and PostgreSQL
+  fixtures on `630c3e6fe`: 112 tests passed, one live-provider test was skipped,
+  and worker and auth typechecks passed. This is not production E2E evidence.
 - Configure the GitLab.com product OAuth client separately from sign-in:
   `GITLAB_CONNECTION_CLIENT_ID`, `GITLAB_CONNECTION_CLIENT_SECRET`,
   `AUTH_SECRET`, and `REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY`. Register the exact
