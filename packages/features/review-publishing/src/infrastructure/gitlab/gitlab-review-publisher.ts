@@ -14,6 +14,8 @@ import {
 } from "../../domain/review-publication-markdown";
 import type { ReviewPublicationSkippedInlineFinding } from "../../application/ports/review-publisher-port";
 import type { ReviewPublisherPort } from "../../application/ports/review-publisher-port";
+import { escapeGitLabQuickActions } from "../../domain/gitlab-note-body";
+export { escapeGitLabQuickActions } from "../../domain/gitlab-note-body";
 
 type FetchLike = typeof fetch;
 
@@ -401,36 +403,6 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
     }
     return response;
   }
-}
-
-/** GitLab executes slash commands in saved notes. Escape model-generated
- * command lines while preserving code inside CommonMark fenced blocks. GitLab
- * removes CR before extracting commands, so normalize it before inspection. */
-export function escapeGitLabQuickActions(body: string): string {
-  let fence: { readonly char: "`" | "~"; readonly length: number } | null =
-    null;
-  return body
-    .replaceAll("\r", "")
-    .split("\n")
-    .map((line) => {
-      if (fence) {
-        const close = /^ {0,3}(`+|~+)[ \t]*$/u.exec(line);
-        if (
-          close &&
-          close[1]![0] === fence.char &&
-          close[1]!.length >= fence.length
-        )
-          fence = null;
-        return line;
-      }
-      const open = /^ {0,3}(`{3,}|~{3,})(.*)$/u.exec(line);
-      if (open && !(open[1]![0] === "`" && open[2]!.includes("`"))) {
-        fence = { char: open[1]![0] as "`" | "~", length: open[1]!.length };
-        return line;
-      }
-      return line.replace(/^\//u, "\\/");
-    })
-    .join("\n");
 }
 
 function assertMergeRequestMatchesTarget(input: {

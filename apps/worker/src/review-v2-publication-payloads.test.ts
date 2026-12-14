@@ -16,6 +16,65 @@ import { ReviewV2PublicationPayloadKind } from "@reviewrouter/features-review-pu
 import { CanonicalReviewV2ProjectionAdapter } from "./review-v2-publication-payloads";
 
 describe("canonical review v2 projection adapter", () => {
+  it("plans and restores an independent GitLab discussion for each finding", async () => {
+    const artifact = finalizedArtifact();
+    const adapter = new CanonicalReviewV2ProjectionAdapter(
+      {
+        async findArtifact() {
+          return {
+            artifact,
+            protocolLimitsProfileId: "limits-1",
+            limitsDigest: hash("8"),
+          };
+        },
+      },
+      async () => "gitlab",
+    );
+    const envelope = await adapter.publicationEnvelope(artifact);
+    expect(envelope?.managedCheck).toBeNull();
+    expect(envelope?.inlineReviews).toHaveLength(1);
+    expect(envelope?.inlineReviews[0]?.delivery).toBe("submitted");
+    const planner = new ReviewPublicationOperationPlanningService({
+      async findReleaseBoundLimits() {
+        return {
+          producerReleaseId: "release-1",
+          protocolLimitsProfileId: "limits-1",
+          limitsDigest: hash("8"),
+          maxPublicationOperations: 20,
+          maxPublicationChunks: 20,
+          maxPublicationBodyBytes: 1_000_000,
+          maxReconciliationDurationMs: 60_000,
+        };
+      },
+    });
+    const plans = await planner.plan({
+      identity: {
+        publicationAttemptId: "publication-1",
+        version: ReviewPublicationOperationIdentityVersion.AttemptScopedV2,
+      },
+      envelope: envelope!,
+    });
+    const inline = plans.find(
+      (plan) => plan.publicationKind === ReviewPublicationKind.SubmittedReview,
+    )!;
+    expect(inline.effectStrategy).toBe(
+      ReviewPublicationEffectStrategy.AppendOnlyCanonicalReceipt,
+    );
+    const payload = await adapter.resolve({
+      permit: artifact.publicationPermit,
+      operation: {
+        ...inline,
+        publicationAttemptId: "publication-1",
+        state: ReviewPublicationOperationState.Planned,
+      },
+    });
+    expect(payload).toMatchObject({
+      kind: ReviewV2PublicationPayloadKind.SubmittedReview,
+      markerHash: inline.markerHash,
+      bodyHash: inline.bodyHash,
+      comments: [expect.objectContaining({ line: 7 })],
+    });
+  });
   it("preserves the verification-time artifact and rejects malformed confirmation facts", async () => {
     const base = finalizedArtifact();
     const projection = JSON.parse(base.projectionEnvelopeJson);

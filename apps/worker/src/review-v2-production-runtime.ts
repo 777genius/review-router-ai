@@ -385,7 +385,25 @@ export function createProductionReviewV2WorkerRuntime(input: {
     executions,
     releases,
   );
-  const projections = new CanonicalReviewV2ProjectionAdapter(artifacts);
+  const projections = new CanonicalReviewV2ProjectionAdapter(
+    artifacts,
+    async (scope) => {
+      const repository = await input.prisma.repositoryConnection.findFirst({
+        where: {
+          id: scope.repositoryConnectionId,
+          workspaceId: scope.workspaceId,
+          scmRepositoryIdentityId: scope.scmRepositoryIdentityId,
+        },
+        select: { provider: true },
+      });
+      if (
+        !repository ||
+        (repository.provider !== "github" && repository.provider !== "gitlab")
+      )
+        throw new Error("review_publication_provider_unavailable");
+      return repository.provider;
+    },
+  );
   const publicationPlanner = new ReviewPublicationOperationPlanningService(
     new RunControlPublicationLimitsQuery(releases),
   );
