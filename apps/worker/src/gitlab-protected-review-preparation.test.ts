@@ -39,17 +39,18 @@ function fixture() {
       prepareProtectedReviewSetup: vi.fn().mockResolvedValue(setup),
     },
     revisions: { read: vi.fn().mockResolvedValue(revision) },
-    receipts: { capture: vi.fn().mockResolvedValue(undefined) },
+    receipts: {
+      capture: vi.fn().mockResolvedValue(undefined),
+      recordPipeline: vi.fn().mockResolvedValue(undefined),
+    },
     pipelines: {
-      start: vi
-        .fn()
-        .mockResolvedValue({
-          pipelineId: "100",
-          projectId: "42",
-          ref: "main",
-          sha: setup.configSha,
-          status: "pending",
-        }),
+      start: vi.fn().mockResolvedValue({
+        pipelineId: "100",
+        projectId: "42",
+        ref: "main",
+        sha: setup.configSha,
+        status: "pending",
+      }),
     },
     assertCurrent: vi.fn().mockResolvedValue(undefined),
   };
@@ -71,6 +72,13 @@ describe("protected GitLab review preparation", () => {
       }),
     );
     await expect(prepared.submit()).resolves.toMatchObject({
+      pipelineId: "100",
+    });
+    expect(f.receipts.recordPipeline).toHaveBeenCalledWith({
+      requestId: intent.requestId,
+      claimId: "claim",
+      ownerIdHash: "owner",
+      fencingToken: 3n,
       pipelineId: "100",
     });
     expect(f.pipelines.start).toHaveBeenCalledWith(
@@ -129,6 +137,19 @@ describe("protected GitLab review preparation", () => {
     await expect(prepared.submit()).rejects.toThrow(
       "gitlab_review_pipeline_outcome_unknown",
     );
+    await expect(prepared.submit()).rejects.toThrow(
+      "gitlab_review_dispatch_already_attempted",
+    );
+    expect(f.pipelines.start).toHaveBeenCalledOnce();
+  });
+
+  it("does not resubmit when persisting the returned pipeline fails", async () => {
+    const f = fixture();
+    f.receipts.recordPipeline.mockRejectedValueOnce(
+      new Error("database_unavailable"),
+    );
+    const prepared = await prepareGitLabProtectedReview(input, f);
+    await expect(prepared.submit()).rejects.toThrow("database_unavailable");
     await expect(prepared.submit()).rejects.toThrow(
       "gitlab_review_dispatch_already_attempted",
     );

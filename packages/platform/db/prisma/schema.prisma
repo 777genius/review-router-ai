@@ -1843,6 +1843,7 @@ model GitLabProtectedReviewConfig {
   configSha       String
   configRefUri    String
   capturedAt      DateTime @default(now())
+  submittedPipelineId String? @unique
 }
 
 model ReviewExecutionStreamV2 {

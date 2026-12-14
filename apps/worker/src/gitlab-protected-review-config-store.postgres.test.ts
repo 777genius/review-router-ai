@@ -74,6 +74,15 @@ describe.skipIf(!databaseUrl)(
         .map((value) => value.trim())
         .filter(Boolean))
         await prisma.$executeRawUnsafe(statement);
+      const submissionMigration = readFileSync(
+        "packages/platform/db/prisma/migrations/000182_gitlab_submission_receipt/migration.sql",
+        "utf8",
+      );
+      for (const statement of submissionMigration
+        .split(";")
+        .map((value) => value.trim())
+        .filter(Boolean))
+        await prisma.$executeRawUnsafe(statement);
       store = new GitLabProtectedReviewConfigStore(prisma);
       reader = new PrismaGitLabProtectedReviewDispatch(prisma);
     });
@@ -131,6 +140,35 @@ describe.skipIf(!databaseUrl)(
       await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "submissionStartedAt" = clock_timestamp() WHERE "requestId" = ${requestId}`;
       await expect(store.capture(capture)).rejects.toThrow(
         "gitlab_protected_config_claim_stale",
+      );
+    });
+    it("records a returned pipeline exactly once under the original durable submission", async () => {
+      await store.capture(capture);
+      const receipt = {
+        requestId,
+        claimId: "claim",
+        ownerIdHash: "owner",
+        fencingToken: 7n,
+        pipelineId: "100",
+      };
+      await expect(store.recordPipeline(receipt)).rejects.toThrow(
+        "gitlab_protected_submission_claim_stale",
+      );
+      await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'reconciling_dispatch', "submissionStartedAt" = clock_timestamp() WHERE "requestId" = ${requestId}`;
+      await expect(store.readPipeline({ requestId })).resolves.toBeNull();
+      await expect(
+        store.recordPipeline({ ...receipt, fencingToken: 8n }),
+      ).rejects.toThrow("gitlab_protected_submission_claim_stale");
+      await store.recordPipeline(receipt);
+      await store.recordPipeline(receipt);
+      await expect(store.readPipeline({ requestId })).resolves.toBe("100");
+      await expect(
+        store.recordPipeline({ ...receipt, pipelineId: "101" }),
+      ).rejects.toThrow("gitlab_protected_submission_conflict");
+      await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "supersededByRequestId" = 'new' WHERE "requestId" = ${requestId}`;
+      await expect(store.readPipeline({ requestId })).resolves.toBeNull();
+      await expect(store.recordPipeline(receipt)).rejects.toThrow(
+        "gitlab_protected_submission_claim_stale",
       );
     });
     it("denies superseded, expired and unbound requests", async () => {

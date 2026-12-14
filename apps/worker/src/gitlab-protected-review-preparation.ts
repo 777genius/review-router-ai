@@ -24,7 +24,10 @@ export async function prepareGitLabProtectedReview(
       "prepareProtectedReviewSetup"
     >;
     readonly revisions: Pick<GitLabProtectedReviewRevisionGateway, "read">;
-    readonly receipts: Pick<GitLabProtectedReviewConfigStore, "capture">;
+    readonly receipts: Pick<
+      GitLabProtectedReviewConfigStore,
+      "capture" | "recordPipeline"
+    >;
     readonly pipelines: GitLabProtectedReviewPipelinePort;
     readonly assertCurrent: () => Promise<void>;
   },
@@ -102,8 +105,19 @@ export async function prepareGitLabProtectedReview(
       });
       // Even a successful POST with a different SHA is an uncertain external
       // effect. Do not expose it as a safe retry or accept it as this receipt.
-      if (result.sha !== initial.setup.configSha)
+      if (
+        result.projectId !== input.projectId ||
+        result.ref !== initial.setup.protectedBranch ||
+        result.sha !== initial.setup.configSha
+      )
         throw new Error("gitlab_review_pipeline_outcome_unknown");
+      await dependencies.receipts.recordPipeline({
+        requestId: intent.requestId,
+        claimId: claim.claimId,
+        ownerIdHash: claim.ownerIdHash,
+        fencingToken: claim.fencingToken,
+        pipelineId: result.pipelineId,
+      });
       return result;
     },
   });

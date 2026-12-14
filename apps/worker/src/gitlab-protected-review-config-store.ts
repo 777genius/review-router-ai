@@ -8,6 +8,56 @@ import type { PrismaClient } from "@reviewrouter/platform-db";
 export class GitLabProtectedReviewConfigStore {
   constructor(private readonly prisma: PrismaClient) {}
 
+  /** Record a returned pipeline before any job lookup. Never use this as proof
+   * that an uncertain POST had no effect or may safely be repeated. */
+  async recordPipeline(input: {
+    readonly requestId: string;
+    readonly claimId: string;
+    readonly ownerIdHash: string;
+    readonly fencingToken: bigint;
+    readonly pipelineId: string;
+  }): Promise<void> {
+    if (!isPositiveId(input.pipelineId))
+      throw new Error("gitlab_protected_submission_invalid");
+    await this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<
+        Array<{ submittedPipelineId: string | null }>
+      >`
+        SELECT c."submittedPipelineId" FROM "ReviewRequestedIntent" i
+        JOIN "GitLabProtectedReviewConfig" c ON c."requestId" = i."requestId"
+        WHERE i."requestId" = ${input.requestId} AND i."state" = 'reconciling_dispatch'
+          AND i."submissionStartedAt" IS NOT NULL AND i."supersededByRequestId" IS NULL
+          AND i."claimId" = ${input.claimId} AND i."claimOwnerIdHash" = ${input.ownerIdHash}
+          AND i."claimFencingToken" = ${input.fencingToken}
+        FOR UPDATE OF i, c
+      `;
+      if (rows.length !== 1)
+        throw new Error("gitlab_protected_submission_claim_stale");
+      if (
+        rows[0]!.submittedPipelineId !== null &&
+        rows[0]!.submittedPipelineId !== input.pipelineId
+      )
+        throw new Error("gitlab_protected_submission_conflict");
+      if (rows[0]!.submittedPipelineId === null)
+        await tx.$executeRaw`UPDATE "GitLabProtectedReviewConfig" SET "submittedPipelineId" = ${input.pipelineId} WHERE "requestId" = ${input.requestId}`;
+    });
+  }
+
+  /** Inspect an acknowledged POST only while its existing intent can reconcile. */
+  async readPipeline(input: {
+    readonly requestId: string;
+  }): Promise<string | null> {
+    const rows = await this.prisma.$queryRaw<Array<{ pipelineId: string }>>`
+      SELECT c."submittedPipelineId" AS "pipelineId"
+      FROM "ReviewRequestedIntent" i
+      JOIN "GitLabProtectedReviewConfig" c ON c."requestId" = i."requestId"
+      WHERE i."requestId" = ${input.requestId} AND i."state" = 'reconciling_dispatch'
+        AND i."submissionStartedAt" IS NOT NULL AND i."supersededByRequestId" IS NULL
+        AND c."submittedPipelineId" IS NOT NULL
+    `;
+    return rows[0]?.pipelineId ?? null;
+  }
+
   async capture(input: {
     readonly requestId: string;
     readonly expectedVersion: bigint;
@@ -94,6 +144,12 @@ export class GitLabProtectedReviewConfigStore {
         throw new Error("gitlab_protected_config_conflict");
     });
   }
+}
+
+function isPositiveId(value: string): boolean {
+  return (
+    /^[1-9][0-9]{0,15}$/u.test(value) && Number.isSafeInteger(Number(value))
+  );
 }
 
 function isSafeBranch(value: string): boolean {
