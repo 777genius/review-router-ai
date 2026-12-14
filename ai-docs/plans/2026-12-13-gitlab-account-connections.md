@@ -353,6 +353,21 @@ test accounts and their active tokens, all five test variables, the encrypted
 file and the test branch were removed and their absence verified. A live
 model review, production admission and unattended renewal remain open.
 
+Candidate `8bf5c877` was also exercised on a real disposable GitLab MR using
+an image built from its actual Dockerfile. Job
+[18932083129](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18932083129)
+verified a GitLab-signed CI ID token and matching job token through the actual
+exchange use case, read the encrypted publisher credential and published a
+summary and inline discussion as the project bot. The GitLab MR page displayed
+both. Retrying as job
+[18932102960](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18932102960)
+preserved the same two note IDs without duplicates. This used an in-memory
+repository registry and local exchange handler, fixture model output, and a
+test credential prepared outside the installer; it does not qualify deployed
+services, real OAuth onboarding or a live model. The test notes, bot token,
+encrypted file, key variable, MR branch, image tag and artifacts were removed;
+the test MR was closed and account deletion was requested.
+
 On candidate `8966e20`, disposable GitLab job
 [18931682622](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18931682622)
 also exercised recovery with a genuinely expired token. The actual gateway

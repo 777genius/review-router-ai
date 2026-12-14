@@ -1,6 +1,12 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import type { ScmRepositoryCatalogPage } from "@reviewrouter/shared";
 import { Badge, Button, LinkButton } from "@reviewrouter/ui";
 
@@ -25,72 +31,99 @@ export function GitLabRepositoryCatalogue({
   } | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const inFlight = useRef(false);
+  const activeRequest = useRef<AbortController | null>(null);
 
-  async function load(page: number, query: string): Promise<void> {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setPending(true);
-    setError(null);
-    // Do not retain a private project list after an expired/revoked grant.
-    setResult(null);
-    try {
-      const params = new URLSearchParams({ page: String(page), perPage: "50" });
-      if (query) params.set("search", query);
-      const response = await fetch(
-        `/api/connections/gitlab/projects?${params}`,
-        {
-          method: "GET",
-          credentials: "same-origin",
-          cache: "no-store",
-        },
-      );
-      if (!response.ok) {
-        const payload: unknown = await response.json();
-        const code =
-          payload &&
-          typeof payload === "object" &&
-          "error" in payload &&
-          payload.error &&
-          typeof payload.error === "object" &&
-          "code" in payload.error &&
-          typeof payload.error.code === "string"
-            ? payload.error.code
-            : "";
-        setError(
-          (Object.hasOwn(errors, code) ? errors[code] : undefined) ??
-            "Could not load GitLab projects.",
+  const load = useCallback(
+    async (page: number, query: string): Promise<void> => {
+      activeRequest.current?.abort();
+      const controller = new AbortController();
+      activeRequest.current = controller;
+      setPending(true);
+      setError(null);
+      // Do not retain a private project list after an expired/revoked grant.
+      setResult(null);
+      try {
+        const params = new URLSearchParams({
+          page: String(page),
+          perPage: "50",
+        });
+        if (query) params.set("search", query);
+        const response = await fetch(
+          `/api/connections/gitlab/projects?${params}`,
+          {
+            method: "GET",
+            credentials: "same-origin",
+            cache: "no-store",
+            signal: controller.signal,
+          },
         );
-        return;
+        if (activeRequest.current !== controller || controller.signal.aborted)
+          return;
+        if (!response.ok) {
+          const payload: unknown = await response.json();
+          if (activeRequest.current !== controller || controller.signal.aborted)
+            return;
+          const code =
+            payload &&
+            typeof payload === "object" &&
+            "error" in payload &&
+            payload.error &&
+            typeof payload.error === "object" &&
+            "code" in payload.error &&
+            typeof payload.error.code === "string"
+              ? payload.error.code
+              : "";
+          setError(
+            (Object.hasOwn(errors, code) ? errors[code] : undefined) ??
+              "Could not load GitLab projects.",
+          );
+          return;
+        }
+        const data = (await response.json()) as ScmRepositoryCatalogPage;
+        if (activeRequest.current !== controller || controller.signal.aborted)
+          return;
+        if (
+          !data ||
+          data.page !== page ||
+          data.perPage !== 50 ||
+          !Array.isArray(data.repositories) ||
+          data.repositories.length > 50 ||
+          (data.nextPage !== null && data.nextPage !== page + 1) ||
+          data.repositories.some(
+            (repository) =>
+              !repository ||
+              repository.provider !== "gitlab" ||
+              repository.sourceBaseUrl !== "https://gitlab.com" ||
+              typeof repository.externalRepositoryId !== "string" ||
+              typeof repository.fullName !== "string" ||
+              !["public", "internal", "private"].includes(
+                repository.visibility,
+              ),
+          )
+        ) {
+          throw new Error("gitlab_catalogue_response_invalid");
+        }
+        setResult({ query, page: data });
+      } catch {
+        if (activeRequest.current === controller && !controller.signal.aborted)
+          setError("Could not load GitLab projects. Try again.");
+      } finally {
+        if (activeRequest.current === controller) {
+          activeRequest.current = null;
+          if (!controller.signal.aborted) setPending(false);
+        }
       }
-      const data = (await response.json()) as ScmRepositoryCatalogPage;
-      if (
-        !data ||
-        data.page !== page ||
-        data.perPage !== 50 ||
-        !Array.isArray(data.repositories) ||
-        data.repositories.length > 50 ||
-        (data.nextPage !== null && data.nextPage !== page + 1) ||
-        data.repositories.some(
-          (repository) =>
-            !repository ||
-            repository.provider !== "gitlab" ||
-            repository.sourceBaseUrl !== "https://gitlab.com" ||
-            typeof repository.externalRepositoryId !== "string" ||
-            typeof repository.fullName !== "string" ||
-            !["public", "internal", "private"].includes(repository.visibility),
-        )
-      ) {
-        throw new Error("gitlab_catalogue_response_invalid");
-      }
-      setResult({ query, page: data });
-    } catch {
-      setError("Could not load GitLab projects. Try again.");
-    } finally {
-      inFlight.current = false;
-      setPending(false);
-    }
-  }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    void load(1, "");
+    return () => {
+      activeRequest.current?.abort();
+      activeRequest.current = null;
+    };
+  }, [load]);
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -158,6 +191,14 @@ export function GitLabRepositoryCatalogue({
             </ul>
           )}
           <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={() => void load(result.page.page, result.query)}
+            >
+              Refresh repositories
+            </Button>
             <Button
               type="button"
               variant="outline"
