@@ -243,7 +243,7 @@ describe.skipIf(!databaseUrl)(
       );
     });
 
-    it("revalidates a GitLab run against the live MR and current custody under the API role", async () => {
+    it("revalidates a GitLab run against provider responses and current custody under the API role", async () => {
       await writer.save(input);
       const scope = {
         workspaceId: "workspace",
