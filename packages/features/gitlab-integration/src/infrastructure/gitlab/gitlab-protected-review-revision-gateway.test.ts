@@ -1,0 +1,159 @@
+import { describe, expect, it, vi } from "vitest";
+import { GitLabProtectedReviewRevisionGateway } from "./gitlab-protected-review-revision-gateway";
+
+const head = "a".repeat(40);
+const target = "b".repeat(40);
+const base = "c".repeat(40);
+const input = { projectId: "42", mergeRequestIid: "7" };
+const mr = {
+  project_id: 42,
+  iid: 7,
+  source_project_id: 42,
+  target_project_id: 42,
+  state: "opened",
+  sha: head,
+  target_branch: "release/next",
+};
+const version = {
+  state: "collected",
+  head_commit_sha: head,
+  start_commit_sha: target,
+  base_commit_sha: base,
+};
+function fixture(
+  replies: unknown[] = [
+    mr,
+    [version],
+    { name: "release/next", commit: { id: target } },
+    mr,
+  ],
+) {
+  const fetchImpl = vi.fn<typeof fetch>();
+  for (const reply of replies)
+    fetchImpl.mockResolvedValueOnce(Response.json(reply));
+  return {
+    fetchImpl,
+    gateway: new GitLabProtectedReviewRevisionGateway(
+      "synthetic-oauth",
+      fetchImpl,
+    ),
+  };
+}
+
+describe("protected GitLab review revision", () => {
+  it.skipIf(process.env.RUN_GITLAB_REVISION_INTEGRATION !== "1")(
+    "resolves a real GitLab merge request using a disposable credential",
+    async () => {
+      const {
+        RR_REVISION_TEST_TOKEN,
+        CI_PROJECT_ID,
+        RR_TEST_MR_IID,
+        RR_TEST_TARGET_SHA,
+        RR_TEST_BASE_SHA,
+        RR_TEST_HEAD_SHA,
+      } = process.env;
+      if (
+        !RR_REVISION_TEST_TOKEN ||
+        !CI_PROJECT_ID ||
+        !RR_TEST_MR_IID ||
+        !RR_TEST_TARGET_SHA ||
+        !RR_TEST_BASE_SHA ||
+        !RR_TEST_HEAD_SHA
+      )
+        throw new Error("gitlab_review_revision_fixture_missing");
+      await expect(
+        new GitLabProtectedReviewRevisionGateway(RR_REVISION_TEST_TOKEN).read({
+          projectId: CI_PROJECT_ID,
+          mergeRequestIid: RR_TEST_MR_IID,
+        }),
+      ).resolves.toEqual({
+        targetBranch: "release/next",
+        headSha: RR_TEST_HEAD_SHA,
+        targetSha: RR_TEST_TARGET_SHA,
+        mergeBaseSha: RR_TEST_BASE_SHA,
+      });
+    },
+  );
+  it("binds a same-project MR to its current non-default target and latest diff", async () => {
+    const { gateway, fetchImpl } = fixture();
+    await expect(gateway.read(input)).resolves.toEqual({
+      targetBranch: "release/next",
+      headSha: head,
+      targetSha: target,
+      mergeBaseSha: base,
+    });
+    expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([
+      "https://gitlab.com/api/v4/projects/42/merge_requests/7",
+      "https://gitlab.com/api/v4/projects/42/merge_requests/7/versions?per_page=1",
+      "https://gitlab.com/api/v4/projects/42/repository/branches/release%2Fnext",
+      "https://gitlab.com/api/v4/projects/42/merge_requests/7",
+    ]);
+    expect(
+      fetchImpl.mock.calls.every(
+        ([, init]) =>
+          new Headers(init?.headers).get("authorization") ===
+            "Bearer synthetic-oauth" && init?.redirect === "error",
+      ),
+    ).toBe(true);
+  });
+
+  it.each([
+    { ...mr, state: "closed" },
+    { ...mr, source_project_id: 99 },
+    { ...mr, target_project_id: 99 },
+    { ...mr, target_branch: "bad\nbranch" },
+    { ...mr, sha: "wrong" },
+  ])("rejects an untrusted merge request", async (bad) => {
+    const { gateway } = fixture([bad]);
+    await expect(gateway.read(input)).rejects.toThrow(
+      "gitlab_review_revision_unavailable",
+    );
+  });
+
+  it.each([
+    [],
+    [{ ...version, state: "overflow" }],
+    [{ ...version, head_commit_sha: "d".repeat(40) }],
+    [{ ...version, base_commit_sha: null }],
+  ])("refuses an incomplete or outdated MR diff", async (versions) => {
+    const { gateway } = fixture([mr, versions]);
+    await expect(gateway.read(input)).rejects.toThrow(
+      "gitlab_review_revision_unavailable",
+    );
+  });
+
+  it("refuses a target that advanced after the diff version", async () => {
+    const { gateway } = fixture([
+      mr,
+      [version],
+      { name: "release/next", commit: { id: head } },
+    ]);
+    await expect(gateway.read(input)).rejects.toThrow(
+      "gitlab_review_revision_stale",
+    );
+  });
+
+  it("refuses an MR changed while it reads provider facts", async () => {
+    const { gateway } = fixture([
+      mr,
+      [version],
+      { name: "release/next", commit: { id: target } },
+      { ...mr, target_branch: "main" },
+    ]);
+    await expect(gateway.read(input)).rejects.toThrow(
+      "gitlab_review_revision_stale",
+    );
+  });
+
+  it("does not expose provider diagnostics", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockRejectedValue(new Error("synthetic-oauth"));
+    await expect(
+      new GitLabProtectedReviewRevisionGateway(
+        "synthetic-oauth",
+        fetchImpl,
+      ).read(input),
+    ).rejects.toThrow(/^gitlab_review_revision_unavailable$/u);
+  });
+});

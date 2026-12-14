@@ -1,0 +1,116 @@
+/** Resolve the provider facts needed to bind a protected review dispatch. */
+export class GitLabProtectedReviewRevisionGateway {
+  constructor(
+    private readonly oauthToken: string,
+    private readonly fetchImpl: typeof fetch = fetch,
+  ) {
+    if (!oauthToken || oauthToken !== oauthToken.trim())
+      throw new Error("gitlab_review_revision_credential_invalid");
+  }
+
+  async read(input: {
+    readonly projectId: string;
+    readonly mergeRequestIid: string;
+  }) {
+    if (!positiveId(input.projectId) || !positiveId(input.mergeRequestIid))
+      throw new Error("gitlab_review_revision_input_invalid");
+    const path = `/projects/${input.projectId}/merge_requests/${input.mergeRequestIid}`;
+    const first = mergeRequest(await this.json(path), input);
+    const versions = await this.json(`${path}/versions?per_page=1`);
+    if (!Array.isArray(versions) || versions.length !== 1)
+      throw new Error("gitlab_review_revision_unavailable");
+    const version = object(versions[0]);
+    if (
+      version.state !== "collected" ||
+      !sha(version.head_commit_sha) ||
+      !sha(version.start_commit_sha) ||
+      !sha(version.base_commit_sha) ||
+      version.head_commit_sha !== first.headSha
+    )
+      throw new Error("gitlab_review_revision_unavailable");
+    const branch = object(
+      await this.json(
+        `/projects/${input.projectId}/repository/branches/${encodeURIComponent(first.targetBranch)}`,
+      ),
+    );
+    const commit = object(branch.commit);
+    if (
+      branch.name !== first.targetBranch ||
+      commit.id !== version.start_commit_sha
+    )
+      throw new Error("gitlab_review_revision_stale");
+    const last = mergeRequest(await this.json(path), input);
+    if (
+      last.headSha !== first.headSha ||
+      last.targetBranch !== first.targetBranch
+    )
+      throw new Error("gitlab_review_revision_stale");
+    return {
+      targetBranch: first.targetBranch,
+      headSha: version.head_commit_sha,
+      targetSha: version.start_commit_sha,
+      mergeBaseSha: version.base_commit_sha,
+    };
+  }
+
+  private async json(path: string): Promise<unknown> {
+    let response: Response;
+    try {
+      response = await this.fetchImpl(`https://gitlab.com/api/v4${path}`, {
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+        headers: {
+          Authorization: `Bearer ${this.oauthToken}`,
+          Accept: "application/json",
+        },
+      });
+    } catch {
+      throw new Error("gitlab_review_revision_unavailable");
+    }
+    if (!response.ok) throw new Error("gitlab_review_revision_unavailable");
+    try {
+      const text = await response.text();
+      if (!text || text.length > 1_000_000) throw new Error();
+      return JSON.parse(text) as unknown;
+    } catch {
+      throw new Error("gitlab_review_revision_unavailable");
+    }
+  }
+}
+
+function object(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error("gitlab_review_revision_unavailable");
+  return value as Record<string, unknown>;
+}
+
+function positiveId(value: string): boolean {
+  return (
+    /^[1-9][0-9]{0,15}$/u.test(value) && Number.isSafeInteger(Number(value))
+  );
+}
+
+function sha(value: unknown): value is string {
+  return typeof value === "string" && /^[a-f0-9]{40}$/u.test(value);
+}
+
+function mergeRequest(
+  value: unknown,
+  input: { projectId: string; mergeRequestIid: string },
+) {
+  const row = object(value);
+  if (
+    String(row.project_id) !== input.projectId ||
+    String(row.iid) !== input.mergeRequestIid ||
+    String(row.source_project_id) !== input.projectId ||
+    String(row.target_project_id) !== input.projectId ||
+    row.state !== "opened" ||
+    !sha(row.sha) ||
+    typeof row.target_branch !== "string" ||
+    !row.target_branch ||
+    row.target_branch.length > 255 ||
+    /[\u0000-\u0020\u007f]/u.test(row.target_branch)
+  )
+    throw new Error("gitlab_review_revision_unavailable");
+  return { headSha: row.sha, targetBranch: row.target_branch };
+}
