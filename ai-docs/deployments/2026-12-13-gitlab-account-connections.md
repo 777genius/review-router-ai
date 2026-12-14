@@ -72,8 +72,10 @@ was attempted. No release is authorized by this record alone.
   and worker and auth typechecks passed. This is not production E2E evidence.
 - The draft account-gateway authorization route additionally requires an
   operator-owned `REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON` array
-  binding the exact immutable `image`, `sourceCommitSha`, and registered
-  `producerReleaseId`. This mapping is trusted configuration, not a signature
+  binding the exact immutable `image`, `imageSourceCommitSha`,
+  `producerActionCommitSha`, `producerRuntimeCommitSha`, and registered
+  `producerReleaseId`. Image source and producer source are separate repositories
+  and must not be assumed to have the same commit. This mapping is trusted configuration, not a signature
   verifier: create it only from a successfully verified image provenance and a
   separately qualified GitLab producer implementing that exact protocol. The
   current GitLab runtime does not yet implement the V2 producer, so do not

@@ -14,7 +14,9 @@ export const gitLabRuntimeReleaseBindingsEnv =
 
 type Binding = Readonly<{
   image: string;
-  sourceCommitSha: string;
+  imageSourceCommitSha: string;
+  producerActionCommitSha: string;
+  producerRuntimeCommitSha: string;
   producerReleaseId: string;
 }>;
 
@@ -44,13 +46,17 @@ export class GitLabRuntimeReleaseResolver {
         typeof value !== "object" ||
         Array.isArray(value) ||
         Object.keys(value).sort().join(",") !==
-          "image,producerReleaseId,sourceCommitSha" ||
+          "image,imageSourceCommitSha,producerActionCommitSha,producerReleaseId,producerRuntimeCommitSha" ||
         typeof value.image !== "string" ||
         !/^ghcr\.io\/777genius\/review-router-gitlab-runtime@sha256:[a-f0-9]{64}$/u.test(
           value.image,
         ) ||
-        typeof value.sourceCommitSha !== "string" ||
-        !/^[a-f0-9]{40}$/u.test(value.sourceCommitSha) ||
+        typeof value.imageSourceCommitSha !== "string" ||
+        !/^[a-f0-9]{40}$/u.test(value.imageSourceCommitSha) ||
+        typeof value.producerActionCommitSha !== "string" ||
+        !/^[a-f0-9]{40}$/u.test(value.producerActionCommitSha) ||
+        typeof value.producerRuntimeCommitSha !== "string" ||
+        !/^[a-f0-9]{40}$/u.test(value.producerRuntimeCommitSha) ||
         typeof value.producerReleaseId !== "string" ||
         !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u.test(value.producerReleaseId) ||
         bindings.has(value.image)
@@ -60,7 +66,9 @@ export class GitLabRuntimeReleaseResolver {
         value.image,
         Object.freeze({
           image: value.image,
-          sourceCommitSha: value.sourceCommitSha,
+          imageSourceCommitSha: value.imageSourceCommitSha,
+          producerActionCommitSha: value.producerActionCommitSha,
+          producerRuntimeCommitSha: value.producerRuntimeCommitSha,
           producerReleaseId: value.producerReleaseId,
         }),
       );
@@ -74,14 +82,14 @@ export class GitLabRuntimeReleaseResolver {
     if (!binding) throw new Error("gitlab_runtime_release_unavailable");
     const attested = await attestCompiledReviewActionV2ProducerContract(
       this.attestations,
-      binding.sourceCommitSha,
+      binding.producerActionCommitSha,
       reviewActionV2PublishedSchemaDigest,
     );
     if (
       attested.status !== ProducerReleaseAttestationStatus.Attested ||
       attested.release.producerReleaseId !== binding.producerReleaseId ||
       attested.release.state !== ProducerReleaseState.Registered ||
-      attested.release.runtimeCommitSha !== binding.sourceCommitSha
+      attested.release.runtimeCommitSha !== binding.producerRuntimeCommitSha
     )
       throw new Error("gitlab_runtime_release_unavailable");
     await this.materializer.ensureRegistered(attested.release);

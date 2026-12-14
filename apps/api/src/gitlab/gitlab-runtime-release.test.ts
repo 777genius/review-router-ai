@@ -8,24 +8,30 @@ import { reviewActionV2PublishedSchemaDigest } from "@reviewrouter/protocol-revi
 import { GitLabRuntimeReleaseResolver } from "./gitlab-runtime-release";
 
 const image = `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`;
-const sourceCommitSha = "b".repeat(40);
-const binding = { image, sourceCommitSha, producerReleaseId: "gitlab-release" };
+const imageSourceCommitSha = "b".repeat(40);
+const producerActionCommitSha = "c".repeat(40);
+const producerRuntimeCommitSha = "d".repeat(40);
+const binding = {
+  image,
+  imageSourceCommitSha,
+  producerActionCommitSha,
+  producerRuntimeCommitSha,
+  producerReleaseId: "gitlab-release",
+};
 function fixture(overrides: Record<string, unknown> = {}) {
   const release = {
     producerReleaseId: "gitlab-release",
-    actionCommitSha: sourceCommitSha,
-    runtimeCommitSha: sourceCommitSha,
+    actionCommitSha: producerActionCommitSha,
+    runtimeCommitSha: producerRuntimeCommitSha,
     schemaDigest: reviewActionV2PublishedSchemaDigest,
     state: ProducerReleaseState.Registered,
     ...overrides,
   } as ProducerRelease;
   const attestations = {
-    attest: vi
-      .fn()
-      .mockResolvedValue({
-        status: ProducerReleaseAttestationStatus.Attested,
-        release,
-      }),
+    attest: vi.fn().mockResolvedValue({
+      status: ProducerReleaseAttestationStatus.Attested,
+      release,
+    }),
   };
   const materializer = {
     ensureRegistered: vi.fn().mockResolvedValue(undefined),
@@ -48,7 +54,7 @@ describe("GitLab runtime producer release binding", () => {
     await expect(f.resolver.resolve(image)).resolves.toBe(f.release);
     expect(f.attestations.attest).toHaveBeenCalledWith(
       expect.objectContaining({
-        actionCommitSha: sourceCommitSha,
+        actionCommitSha: producerActionCommitSha,
         expectedSchemaDigest: reviewActionV2PublishedSchemaDigest,
       }),
     );
@@ -60,8 +66,8 @@ describe("GitLab runtime producer release binding", () => {
   });
   it.each([
     { producerReleaseId: "other" },
-    { runtimeCommitSha: "c".repeat(40) },
-    { actionCommitSha: "c".repeat(40) },
+    { runtimeCommitSha: "e".repeat(40) },
+    { actionCommitSha: "e".repeat(40) },
     { schemaDigest: "c".repeat(64) },
     { state: ProducerReleaseState.Revoked },
   ])("refuses a mismatched or revoked producer: %j", async (override) => {
@@ -99,7 +105,9 @@ describe("GitLab runtime producer release binding", () => {
         image: "ghcr.io/777genius/review-router-gitlab-runtime:v1",
       },
     ]),
-    JSON.stringify([{ ...binding, sourceCommitSha: "B".repeat(40) }]),
+    JSON.stringify([{ ...binding, imageSourceCommitSha: "B".repeat(40) }]),
+    JSON.stringify([{ ...binding, producerActionCommitSha: "C".repeat(40) }]),
+    JSON.stringify([{ ...binding, producerRuntimeCommitSha: "D".repeat(40) }]),
     JSON.stringify([{ ...binding, unexpected: true }]),
     JSON.stringify([binding, binding]),
   ])("rejects malformed or ambiguous operator receipts", (raw) => {
