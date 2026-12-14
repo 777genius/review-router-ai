@@ -16,6 +16,7 @@ import {
   renderGitLabReviewRouterControlCiConfig,
 } from "../../domain/gitlab-installation";
 import { defaultGitLabAudience } from "../../domain/gitlab-ci-identity";
+import { gitLabReviewRequestIdPattern } from "../../domain/gitlab-review-request-id";
 
 type GitLabExchangeRouteDependencies = Omit<
   ExchangeGitLabCiIdTokenDependencies,
@@ -53,7 +54,7 @@ const exchangeBodySchema = z
     audience: z.string().min(1).optional(),
     mergeRequestIid: z.string().regex(/^[1-9][0-9]*$/),
     headSha: z.string().regex(/^[a-fA-F0-9]{40}$/),
-    requestId: z.string().uuid().optional(),
+    requestId: z.string().regex(gitLabReviewRequestIdPattern).optional(),
   })
   .strict();
 

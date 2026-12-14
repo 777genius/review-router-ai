@@ -74,24 +74,20 @@ function fixture() {
     },
     dispatches: { findActive: vi.fn().mockResolvedValue(dispatch) },
     mergeRequests: {
-      getMergeRequest: vi
-        .fn()
-        .mockResolvedValue({
-          projectId: "123",
-          mergeRequestIid: "5",
-          headSha: head,
-          sourceProjectId: "123",
-          targetProjectId: "123",
-          state: "opened",
-        }),
+      getMergeRequest: vi.fn().mockResolvedValue({
+        projectId: "123",
+        mergeRequestIid: "5",
+        headSha: head,
+        sourceProjectId: "123",
+        targetProjectId: "123",
+        state: "opened",
+      }),
     },
     sessions: {
-      sign: vi
-        .fn()
-        .mockResolvedValue({
-          token: "session",
-          expiresAt: new Date("2026-12-14T00:15:00.000Z"),
-        }),
+      sign: vi.fn().mockResolvedValue({
+        token: "session",
+        expiresAt: new Date("2026-12-14T00:15:00.000Z"),
+      }),
       verify: vi.fn(),
     },
     clock: { now: () => now },
@@ -99,6 +95,22 @@ function fixture() {
 }
 
 describe("protected GitLab review session admission", () => {
+  it.each([`review-request-${"d".repeat(64)}`, `review-request-${requestId}`])(
+    "accepts an existing ingress or retry identity bound to the dispatch: %s",
+    async (existingId) => {
+      const f = fixture();
+      f.dispatches.findActive.mockResolvedValue({
+        ...dispatch,
+        requestId: existingId,
+      });
+      await expect(
+        exchangeProtectedGitLabCiIdToken(
+          { ...input, requestId: existingId },
+          f,
+        ),
+      ).resolves.toMatchObject({ publisherAccountId: "57" });
+    },
+  );
   it("binds a protected CI configuration and live job to the admitted MR revision", async () => {
     const f = fixture();
     await expect(

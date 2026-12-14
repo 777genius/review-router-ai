@@ -10,6 +10,35 @@ const input = {
 };
 
 describe("protected GitLab review pipeline dispatch", () => {
+  it.each([
+    `review-request-${"d".repeat(64)}`,
+    `review-request-${input.requestId}`,
+  ])(
+    "accepts the existing review ingress and retry request identity: %s",
+    async (requestId) => {
+      const fetchImpl = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(
+          Response.json({
+            id: 100,
+            project_id: 42,
+            ref: "main",
+            sha: "b".repeat(40),
+            status: "pending",
+          }),
+        );
+      await expect(
+        new GitLabProtectedReviewPipelineGateway(
+          "oauth-secret",
+          fetchImpl,
+        ).start({ ...input, requestId }),
+      ).resolves.toMatchObject({ pipelineId: "100" });
+      expect(
+        JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body)).inputs
+          .reviewrouter_request_id,
+      ).toBe(requestId);
+    },
+  );
   it.skipIf(process.env.RUN_GITLAB_PROTECTED_DISPATCH_INTEGRATION !== "1")(
     "starts a real protected pipeline using a disposable project service account",
     async () => {
@@ -30,17 +59,15 @@ describe("protected GitLab review pipeline dispatch", () => {
     },
   );
   it("uses typed inputs and returns the provider's actual pipeline identity", async () => {
-    const fetchImpl = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(
-        Response.json({
-          id: 100,
-          project_id: 42,
-          ref: "main",
-          sha: "b".repeat(40),
-          status: "pending",
-        }),
-      );
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      Response.json({
+        id: 100,
+        project_id: 42,
+        ref: "main",
+        sha: "b".repeat(40),
+        status: "pending",
+      }),
+    );
     const gateway = new GitLabProtectedReviewPipelineGateway(
       "oauth-secret",
       fetchImpl,
@@ -74,6 +101,7 @@ describe("protected GitLab review pipeline dispatch", () => {
     { protectedBranch: "refs/../other" },
     { headSha: "wrong" },
     { requestId: "not-a-uuid" },
+    { requestId: `review-request-${"d".repeat(63)}` },
   ])("rejects invalid dispatch facts before provider I/O", async (bad) => {
     const fetchImpl = vi.fn<typeof fetch>();
     const gateway = new GitLabProtectedReviewPipelineGateway(

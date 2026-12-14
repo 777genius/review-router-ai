@@ -744,6 +744,11 @@ fails closed unless a durable dispatch store is supplied; no such production
 store is wired yet. This does not attest the producer or authorize a Gateway
 model. Those pieces remain release blockers.
 
+Protected dispatch and session admission accept the existing review-intent
+identities: `review-request-<delivery SHA-256>` for ingress and
+`review-request-<UUID>` for retries. Restricting the input to a bare UUID
+would make it incompatible with the existing review-request lifecycle.
+
 An oversized GitLab diff must fail before model invocation rather than be
 silently truncated. Full review of larger changes still needs a bounded,
 complete chunking strategy; a refused review is not a completed review.

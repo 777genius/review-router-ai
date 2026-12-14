@@ -240,48 +240,42 @@ describe("registerGitLabIntegrationRoutes", () => {
 
   it("admits a protected request only through its bound durable dispatch", async () => {
     const configSha = "b".repeat(40);
-    const requestId = "147f7ae7-4166-4244-9dcc-3306d1e77f76";
+    const requestId = `review-request-${"d".repeat(64)}`;
     const configRefUri =
       "gitlab.com/group/project//.gitlab-ci.yml@refs/heads/main";
     const app = await createApp({
       verifier: {
-        verify: vi
-          .fn()
-          .mockResolvedValue({
-            ...claims,
-            pipeline_source: "api",
-            ref: "main",
-            ref_protected: "true",
-            sha: configSha,
-            ci_config_sha: configSha,
-            ci_config_ref_uri: configRefUri,
-          }),
+        verify: vi.fn().mockResolvedValue({
+          ...claims,
+          pipeline_source: "api",
+          ref: "main",
+          ref_protected: "true",
+          sha: configSha,
+          ci_config_sha: configSha,
+          ci_config_ref_uri: configRefUri,
+        }),
       },
       protectedDispatches: {
-        findActive: vi
-          .fn()
-          .mockResolvedValue({
-            requestId,
-            workspaceId: "workspace_1",
-            repositoryId: "repo_1",
-            projectId: "123",
-            pipelineId: "1001",
-            mergeRequestIid: "5",
-            headSha,
-            protectedBranch: "main",
-            configSha,
-            configRefUri,
-            expiresAt: new Date("2026-05-30T12:30:00.000Z"),
-          }),
+        findActive: vi.fn().mockResolvedValue({
+          requestId,
+          workspaceId: "workspace_1",
+          repositoryId: "repo_1",
+          projectId: "123",
+          pipelineId: "1001",
+          mergeRequestIid: "5",
+          headSha,
+          protectedBranch: "main",
+          configSha,
+          configRefUri,
+          expiresAt: new Date("2026-05-30T12:30:00.000Z"),
+        }),
       },
       repositories: {
-        findRepositoryByGitLabProjectIdentity: vi
-          .fn()
-          .mockResolvedValue({
-            ...repository,
-            requiresJobToken: true,
-            publisherAccountId: "57",
-          }),
+        findRepositoryByGitLabProjectIdentity: vi.fn().mockResolvedValue({
+          ...repository,
+          requiresJobToken: true,
+          publisherAccountId: "57",
+        }),
       },
     });
     const response = await app.inject({

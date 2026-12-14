@@ -1,4 +1,5 @@
 import type { GitLabProtectedReviewPipelinePort } from "../../application/ports/gitlab-protected-review-pipeline-port";
+import { gitLabReviewRequestIdPattern } from "../../domain/gitlab-review-request-id";
 
 /**
  * This adapter does not establish branch trust or authorize a review. The
@@ -21,9 +22,7 @@ export class GitLabProtectedReviewPipelineGateway implements GitLabProtectedRevi
       !isPositiveId(input.projectId) ||
       !isPositiveId(input.mergeRequestIid) ||
       !/^[a-f0-9]{40}$/u.test(input.headSha) ||
-      !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u.test(
-        input.requestId,
-      ) ||
+      !gitLabReviewRequestIdPattern.test(input.requestId) ||
       !isSafeBranch(input.protectedBranch)
     )
       throw new Error("gitlab_review_pipeline_input_invalid");

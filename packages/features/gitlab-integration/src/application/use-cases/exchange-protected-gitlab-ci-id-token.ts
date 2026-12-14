@@ -7,6 +7,7 @@ import {
   type GitLabRepositoryContext,
 } from "../../domain/gitlab-ci-identity";
 import { normalizeGitLabSourceBaseUrl } from "../../domain/gitlab-source-url";
+import { gitLabReviewRequestIdPattern } from "../../domain/gitlab-review-request-id";
 import type { GitLabActionSessionTokenServicePort } from "../ports/gitlab-action-session-token-service-port";
 import type { GitLabCiIdTokenVerifierPort } from "../ports/gitlab-ci-id-token-verifier-port";
 import type { GitLabProtectedReviewDispatchPort } from "../ports/gitlab-protected-review-dispatch-port";
@@ -44,9 +45,7 @@ export async function exchangeProtectedGitLabCiIdToken(
   },
 ) {
   if (
-    !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u.test(
-      input.requestId,
-    ) ||
+    !gitLabReviewRequestIdPattern.test(input.requestId) ||
     !/^[1-9][0-9]*$/u.test(input.mergeRequestIid) ||
     !/^[a-f0-9]{40}$/u.test(input.headSha) ||
     !input.jobToken.trim() ||
