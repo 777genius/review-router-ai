@@ -59,12 +59,6 @@ export async function installGitLabAccountProject(
   // Use a project-specific installation key. The existing snapshot routine
   // therefore cannot deselect projects installed by another selection.
   const namespacePath = selected.fullName;
-  await dependencies.inventory.assertProjectsNotOwned({
-    workspaceId: input.workspaceId,
-    sourceBaseUrl: "https://gitlab.com",
-    namespacePath,
-    projects: [selected],
-  });
   const resumeIdentity = {
     projectId: selected.projectId,
     fullName: selected.fullName,
@@ -74,6 +68,15 @@ export async function installGitLabAccountProject(
     authorizationRevision: lease.revision,
   };
   const reusable = await dependencies.journal.findReusable(resumeIdentity);
+  await dependencies.inventory.assertProjectsNotOwned({
+    workspaceId: input.workspaceId,
+    sourceBaseUrl: "https://gitlab.com",
+    namespacePath,
+    projects: [selected],
+    ...(reusable?.recordedFullName
+      ? { expectedInstallationId: reusable.installationId }
+      : {}),
+  });
   if (reusable) {
     const validation: { publisher?: { expiresAt: Date; encrypted: boolean } } =
       {};
@@ -131,6 +134,14 @@ export async function installGitLabAccountProject(
       sourceBaseUrl: "https://gitlab.com",
       namespacePath,
       sourceKind: "project",
+      ...(reusable.recordedFullName
+        ? {
+            renameInstallation: {
+              id: reusable.installationId,
+              oldNamespacePath: reusable.recordedFullName,
+            },
+          }
+        : {}),
       requestStartedAt: requestedAt,
       selectedProjects: [selected],
       provision: {

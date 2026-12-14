@@ -29,6 +29,8 @@ export type GitLabReusablePublisher = Readonly<{
   tokenId: string;
   installationId: string;
   phase: "completed" | "suspended";
+  /** Present only when this same project was renamed on GitLab. */
+  recordedFullName?: string | undefined;
 }>;
 export type GitLabPublisherResumeIdentity = Readonly<{
   projectId: string;
@@ -150,13 +152,38 @@ export class PrismaGitLabPublisherJournal
       !row.tokenId
     )
       throw new Error("gitlab_project_setup_existing_or_repair_required");
-    const installationId = await assertSelectedInventory(this.prisma, input);
+    const stored = await this.prisma.repositoryConnection.findUnique({
+      where: {
+        provider_externalRepositoryId_sourceBaseUrl: {
+          provider: "gitlab",
+          externalRepositoryId: input.projectId,
+          sourceBaseUrl: "https://gitlab.com",
+        },
+      },
+      select: {
+        fullName: true,
+        gitlabInstallation: { select: { sourceKind: true } },
+      },
+    });
+    if (
+      !stored ||
+      (stored.fullName !== input.fullName &&
+        stored.gitlabInstallation?.sourceKind !== "project")
+    )
+      throw new Error("gitlab_project_setup_repair_required");
+    const installationId = await assertSelectedInventory(this.prisma, {
+      ...input,
+      fullName: stored.fullName,
+    });
     return {
       attemptId: row.id,
       accountId: row.accountId,
       tokenId: row.tokenId,
       installationId,
       phase: row.phase,
+      ...(stored.fullName !== input.fullName
+        ? { recordedFullName: stored.fullName }
+        : {}),
     };
   }
 

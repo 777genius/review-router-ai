@@ -76,6 +76,7 @@ function fixture() {
         tokenId: string;
         installationId: string;
         phase: "completed" | "suspended";
+        recordedFullName?: string | undefined;
       } | null> => null,
     ),
     resume: vi.fn(async () => {}),
@@ -133,6 +134,31 @@ function fixture() {
 }
 
 describe("automatic GitLab account project install", () => {
+  it("revalidates a renamed project and atomically requests inventory reconciliation", async () => {
+    const f = fixture();
+    f.journal.findReusable.mockResolvedValueOnce({
+      attemptId,
+      accountId: "57",
+      tokenId: "81",
+      installationId: "install_1",
+      phase: "completed",
+      recordedFullName: "old/project",
+    });
+    await installGitLabAccountProject(f.input, f.dependencies);
+    expect(f.inventory.assertProjectsNotOwned).toHaveBeenCalledWith(
+      expect.objectContaining({ expectedInstallationId: "install_1" }),
+    );
+    expect(f.inventory.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        renameInstallation: {
+          id: "install_1",
+          oldNamespacePath: "old/project",
+        },
+      }),
+    );
+    expect(f.journal.resume).toHaveBeenCalledOnce();
+    expect(f.accounts.createAccount).not.toHaveBeenCalled();
+  });
   it("revalidates an existing legacy control source without creating another bot", async () => {
     const f = fixture();
     f.journal.findReusable.mockResolvedValueOnce({

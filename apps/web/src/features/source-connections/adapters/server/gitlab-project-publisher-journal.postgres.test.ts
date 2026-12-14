@@ -170,6 +170,25 @@ describe.skipIf(!adminUrl)(
       return { ...input, fullName: "team/project" };
     }
 
+    it("recognizes a renamed project only for its existing project-owned receipt", async () => {
+      const identity = await suspendedFixture();
+      const renamed = { ...identity, fullName: "team/renamed" };
+      await expect(journal.findReusable(renamed)).resolves.toMatchObject({
+        recordedFullName: "team/project",
+        accountId: "57",
+      });
+      await expect(
+        journal.findReusable({ ...renamed, userId: "other" }),
+      ).rejects.toThrow("gitlab_project_setup_existing_or_repair_required");
+      await database.prisma.gitLabInstallation.updateMany({
+        where: { workspaceId: identity.workspaceId },
+        data: { sourceKind: "group" },
+      });
+      await expect(journal.findReusable(renamed)).rejects.toThrow(
+        "gitlab_project_setup_repair_required",
+      );
+    });
+
     it("resumes one verified suspended setup and serializes competing resumes", async () => {
       const identity = await suspendedFixture();
       const receipt = await journal.findReusable(identity);
