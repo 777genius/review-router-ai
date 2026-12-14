@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   buildGitLabCiConfigPath,
   renderGitLabReviewRouterControlCiConfig,
@@ -62,6 +63,13 @@ describe("GitLab installation domain helpers", () => {
 });
 
 describe("control CI config", () => {
+  it("keeps the repository-hosted template identical to the generated default", () => {
+    const template = readFileSync(
+      new URL("../../../../../deploy/gitlab/reviewrouter.yml", import.meta.url),
+      "utf8",
+    );
+    expect(template).toBe(renderGitLabReviewRouterControlCiConfig());
+  });
   it("declares no stages list, which would replace the default stages of every including project", () => {
     const config = renderGitLabReviewRouterControlCiConfig();
     expect(config).not.toMatch(/^stages:/m);
