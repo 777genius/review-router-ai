@@ -1235,6 +1235,14 @@ file access is restored. Production activation remains blocked until the
 launcher enforces descendant containment and an adversarial test, including a
 real supported engine run, verifies that boundary.
 
+A separate disposable, network-disabled Linux container tested one possible
+building block: an inherited libseccomp filter denied `setsid` and `setpgid`
+for an unprivileged process and its detached-child launch, while an ordinary
+subprocess still ran. This is only a feasibility check, not a containment fix:
+the real engine and its tool execution have not been qualified with that
+filter, and cleanup must also prove all descendants have stopped before
+restoring access to `/builds`.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
