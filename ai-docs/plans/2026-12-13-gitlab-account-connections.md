@@ -1081,6 +1081,17 @@ accepted, and project deletion was requested. The local principal and
 workspace were database fixtures, and the image digest and webhook endpoint
 were synthetic; this was not a deployed product or live-model review.
 
+GitLab CI [pipeline 3198682476](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3198682476)
+extended that real OAuth installation to create a separate synthetic MR and
+publish a summary and line-specific discussion using the actual V2 GitLab
+publication client and the newly provisioned bot credential read from
+encrypted custody. GitLab's own API confirmed both comments were authored by
+the project bot, with the inline discussion on the expected file and line.
+The publication permit and finding content were test fixtures; no model or
+deployed ReviewRouter service ran. The temporary bot token was revoked, its
+account deletion requested, hook and variables removed, OAuth application and
+CI branch removed, and project deletion requested.
+
 The review-engine candidate at `17540e60` passed lint, typecheck and 19
 targeted gateway and lifecycle tests in GitLab CI
 [pipeline 3198418462](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3198418462).
