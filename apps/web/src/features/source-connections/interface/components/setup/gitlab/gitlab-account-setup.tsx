@@ -466,7 +466,10 @@ export function GitLabAccountSetup({
             ? "Checking setup…"
             : currentOutcome?.mode === "setup_merge_request"
               ? "Check merge and finish setup"
-              : "Set up reviews"}
+              : currentOutcome?.mode === "protected_setup_ready" &&
+                  currentReviewStatus === "needs_attention"
+                ? "Recheck review setup"
+                : "Set up reviews"}
         </Button>
         {project.kind === "error" &&
         ["permission-required", "archived"].includes(project.code) ? (
@@ -508,7 +511,7 @@ export function GitLabAccountSetup({
               : currentReviewStatus === "paused"
                 ? "GitLab reviews are paused for this workspace or repository."
                 : currentReviewStatus === "needs_attention"
-                  ? "GitLab review setup needs attention. Reconnect the account or check project access."
+                  ? "GitLab review setup needs attention. Recheck review setup to refresh its connection, or check your GitLab project access."
                   : currentReviewStatus === "unavailable"
                     ? "Could not check GitLab review readiness."
                     : "Protected GitLab setup is connected. ReviewRouter enables automatic reviews when the review service is ready."}

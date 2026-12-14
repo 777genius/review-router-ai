@@ -142,6 +142,37 @@ describe("selected GitLab project setup", () => {
     });
     expect(screen.queryByText(message, { exact: false })).toBeNull();
   });
+  it("offers a scoped setup recheck when review readiness needs attention", async () => {
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "GET")
+        return Response.json({ projectId: "42", fullName: "team/project" });
+      if (
+        typeof init?.body === "string" &&
+        JSON.parse(init.body).operation === "check_status"
+      )
+        return Response.json({
+          result: { mode: "review_status", status: "needs_attention" },
+        });
+      return Response.json({
+        installationId: "install",
+        result: { mode: "protected_setup_ready" },
+      });
+    });
+    vi.stubGlobal("fetch", fetch);
+    render(<GitLabAccountSetup {...props} />);
+    await chooseWorkspace();
+    fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Recheck review setup" }),
+    );
+    expect(
+      fetch.mock.calls.filter(
+        ([, init]) =>
+          typeof init?.body === "string" &&
+          init.body === JSON.stringify({ projectId: "42", workspaceId: "w2" }),
+      ),
+    ).toHaveLength(2);
+  });
   it("finishes setup after the merge and does not show its result in another workspace", async () => {
     let postCount = 0;
     const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
