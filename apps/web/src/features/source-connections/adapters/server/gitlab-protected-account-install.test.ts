@@ -26,12 +26,10 @@ function fixture() {
   const gateway = {
     resolveSelectedAccountProject: vi.fn().mockResolvedValue(project),
     prepareProtectedReviewSetup: vi.fn().mockResolvedValue(candidate),
-    createSetupMergeRequest: vi
-      .fn()
-      .mockResolvedValue({
-        iid: "5",
-        webUrl: "https://gitlab.com/team/project/-/merge_requests/5",
-      }),
+    createSetupMergeRequest: vi.fn().mockResolvedValue({
+      iid: "5",
+      webUrl: "https://gitlab.com/team/project/-/merge_requests/5",
+    }),
     assertProjectReviewVariablesAbsent: vi.fn(),
     createProjectReviewVariable: vi.fn(),
     assertProtectedProjectPublisher: vi.fn(),
@@ -47,12 +45,10 @@ function fixture() {
     capturePermissionReceipt: vi.fn().mockResolvedValue(null),
     suspendForPermissionLoss: vi.fn(),
     findReusable: vi.fn().mockResolvedValue(null),
-    begin: vi
-      .fn()
-      .mockResolvedValue({
-        attemptId: "147f7ae7-4166-4244-9dcc-3306d1e77f76",
-        username: "reviewrouter_147f7ae7416642449dcc3306d1e77f76",
-      }),
+    begin: vi.fn().mockResolvedValue({
+      attemptId: "147f7ae7-4166-4244-9dcc-3306d1e77f76",
+      username: "reviewrouter_147f7ae7416642449dcc3306d1e77f76",
+    }),
     transition: vi.fn(),
     requireRepair: vi.fn(),
     resume: vi.fn(),
@@ -80,13 +76,14 @@ function fixture() {
     apiBaseUrl: "https://api.example",
     audience: "reviewrouter",
     lease: {
-      kind: "lease" as const,
+      kind: "ready" as const,
       userId: "user",
       authorizationId: "auth",
       revision: 3,
       externalUserId: "7",
       scope: "api" as const,
       accessToken: "user-oauth",
+      accessTokenExpiresAt: new Date("2026-12-14T13:00:00Z"),
     },
   };
   const dependencies = {

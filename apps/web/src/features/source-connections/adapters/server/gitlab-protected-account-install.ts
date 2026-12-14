@@ -104,9 +104,9 @@ export async function installProtectedGitLabAccountProject(
     variablesConfigured: 2,
   };
   const record = async (
-    finalize: Parameters<
-      PrismaGitLabInstallationInventory["record"]
-    >[0]["finalize"],
+    finalize: NonNullable<
+      Parameters<PrismaGitLabInstallationInventory["record"]>[0]["finalize"]
+    >,
     renameInstallation?: {
       readonly id: string;
       readonly oldNamespacePath: string;
