@@ -12,6 +12,7 @@ import { PrismaGitLabInstallationInventory } from "./gitlab-installation-invento
 import { PrismaGitLabPublisherJournal } from "./gitlab-project-publisher-journal";
 import { PrismaGitLabProtectedPublisherCredentialWriter } from "./gitlab-protected-publisher-credential";
 import { PrismaGitLabProjectWebhookProvisioner } from "./gitlab-project-webhook-provisioner";
+import { qualifyInstalledGitLabPublication } from "./gitlab-live-installed-publication.fixture";
 
 /** Exercise the actual protected installer on a newly created disposable project. */
 export async function qualifyLiveGitLabInstallation(input: {
@@ -206,6 +207,13 @@ export async function qualifyLiveGitLabInstallation(input: {
       saved.rows[0].ciphertext.includes(credential.token)
     )
       throw new Error("disposable_gitlab_setup_credential_invalid");
+    await qualifyInstalledGitLabPublication({
+      projectId,
+      botUserId: saved.rows[0].accountId,
+      botToken: credential.token,
+      oauthToken: lease.accessToken,
+      assertCurrent: input.assertCurrent,
+    });
     await input.assertCurrent();
   } finally {
     await prisma.$disconnect();
