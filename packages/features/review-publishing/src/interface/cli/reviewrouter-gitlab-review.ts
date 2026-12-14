@@ -63,6 +63,7 @@ export type GitLabReviewCliInput = {
   readonly stdout?: CliStream | undefined;
   readonly stderr?: CliStream | undefined;
   readonly now?: Date | undefined;
+  readonly retryDelay?: ((milliseconds: number) => Promise<void>) | undefined;
 };
 
 type CliOptions = {
@@ -118,6 +119,8 @@ export async function runGitLabReviewCli(
     : await maybeExchangeGitLabControlPlaneSession({
         env,
         fetchImpl: input.fetchImpl ?? fetch,
+        retryPendingDispatch: true,
+        retryDelay: input.retryDelay,
       });
   // The default Codex process uses an isolated home. Fail before reading the
   // diff when it has neither auth nor an explicit provider configuration; a
@@ -855,6 +858,8 @@ async function resolveFallbackMergeRequestBaseSha(input: {
 async function maybeExchangeGitLabControlPlaneSession(input: {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly fetchImpl: FetchLike;
+  readonly retryPendingDispatch?: boolean | undefined;
+  readonly retryDelay?: ((milliseconds: number) => Promise<void>) | undefined;
 }): Promise<GitLabControlPlaneSessionMetadata | null> {
   const apiUrl = readOptionalEnv(input.env, "REVIEWROUTER_API_URL");
   const idToken = readOptionalEnv(input.env, "REVIEWROUTER_ID_TOKEN");
@@ -893,9 +898,23 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
     });
   let response = await request();
   // Session exchange has no provider-side mutations. Retry a temporary server
-  // failure once; never retry an authorization denial or a redirect.
+  // failure once; redirects are never followed.
   if ([502, 503, 504].includes(response.status)) {
     response = await request();
+  }
+  // A protected job can start before the worker commits the pipeline/job
+  // identity. Exchange is read-only; retry only this exact admission denial,
+  // only during startup, and still require full admission on every attempt.
+  if (requestId && input.retryPendingDispatch) {
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      if (!(await isProtectedAdmissionPending(response))) break;
+      await (
+        input.retryDelay ??
+        ((milliseconds) =>
+          new Promise<void>((resolve) => setTimeout(resolve, milliseconds)))
+      )(500);
+      response = await request();
+    }
   }
   if (!response.ok) {
     throw new Error(
@@ -914,6 +933,26 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
       ? { publisherAccountId: body.publisherAccountId }
       : {}),
   };
+}
+
+async function isProtectedAdmissionPending(
+  response: Response,
+): Promise<boolean> {
+  if (response.status !== 403) return false;
+  try {
+    const value: unknown = await response.clone().json();
+    return (
+      !!value &&
+      typeof value === "object" &&
+      "error" in value &&
+      !!value.error &&
+      typeof value.error === "object" &&
+      "code" in value.error &&
+      value.error.code === "gitlab_protected_review_not_authorized"
+    );
+  } catch {
+    return false;
+  }
 }
 
 function readProtectedTarget(

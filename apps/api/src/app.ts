@@ -161,6 +161,7 @@ import { PrismaGitHubUserReviewThreadResolver } from "./github/prisma-github-use
 import { ReviewV2RequestIngressOutbox } from "./review-v2-request-ingress-outbox.js";
 import { FallbackGitLabRepositoryRegistry } from "./gitlab/fallback-gitlab-repository-registry.js";
 import { PrismaGitLabRepositoryRegistry } from "./gitlab/prisma-gitlab-repository-registry.js";
+import { createGitLabProtectedReviewStores } from "./gitlab/protected-review-composition.js";
 import { PrismaHealthDependency } from "./prisma-health-dependency.js";
 import {
   registerActionMemoryRoutes,
@@ -1488,6 +1489,11 @@ function createDefaultGitLabIntegrationDependencies(input: {
           ...(apiBaseUrl ? { apiBaseUrl } : {}),
         })
       : undefined;
+  const protectedStores = createGitLabProtectedReviewStores({
+    env: input.env,
+    prisma: input.prisma,
+    exchangeConfigured: !!exchange,
+  });
   if (!exchange && !installation && !installerAdminToken) {
     return undefined;
   }
@@ -1496,6 +1502,7 @@ function createDefaultGitLabIntegrationDependencies(input: {
     clock: input.clock,
     environmentStatus,
     ...(exchange ? { exchange } : {}),
+    ...(protectedStores ?? {}),
     ...(input.env.REVIEW_ROUTER_GITLAB_OIDC_AUDIENCE
       ? { defaultAudience: input.env.REVIEW_ROUTER_GITLAB_OIDC_AUDIENCE }
       : {}),
