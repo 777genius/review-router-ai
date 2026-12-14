@@ -147,6 +147,11 @@ export class GitLabPublisherRotationSweep {
       lease.revision !== current.authorizationRevision
     )
       throw new Error("gitlab_rotation_scope_changed");
+    // A rotation makes several bounded provider calls after its durable claim.
+    // Wait for the existing OAuth refresh path instead of starting on a grant
+    // that is about to expire and unnecessarily requiring manual repair.
+    if (lease.accessTokenExpiresAt.getTime() <= d.now().getTime() + 120_000)
+      return false;
     await lease.assertCurrent();
     const store = d.store.forScope(current);
     const credential = await store.readDue();
@@ -197,6 +202,8 @@ export class GitLabPublisherRotationSweep {
       apiBaseUrl: input.apiBaseUrl,
       audience: input.audience,
     });
+    if (lease.accessTokenExpiresAt.getTime() <= d.now().getTime() + 60_000)
+      return false;
     await rotateProtectedGitLabPublisher(input, {
       journal: {
         beginRotation: async (identity) => {

@@ -89,6 +89,7 @@ export class GitLabAutomationCredentialLeases implements GitLabDispatchCredentia
       revision: current.revision,
       externalUserId: current.externalUserId,
       accessToken: current.accessToken,
+      accessTokenExpiresAt: current.accessTokenExpiresAt,
       assertCurrent: async () => {
         signal?.throwIfAborted();
         await this.store.assertLease(identity, this.configuration, current);

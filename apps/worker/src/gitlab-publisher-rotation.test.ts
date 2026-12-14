@@ -81,6 +81,7 @@ function fixture() {
     externalUserId: "7",
     revision: 3,
     accessToken: "human-oauth",
+    accessTokenExpiresAt: new Date(now.getTime() + 3_600_000),
     assertCurrent: vi.fn(async () => {
       if (claimed) throw new Error("completed lease no longer valid");
     }),
@@ -187,6 +188,17 @@ describe("GitLab publisher rotation sweep", () => {
       scanned: 1,
       rotated: 0,
       failed: 1,
+    });
+    expect(f.scoped.beginRotation).not.toHaveBeenCalled();
+    expect(f.fetchImpl).not.toHaveBeenCalled();
+  });
+  it("waits for OAuth refresh before claiming a rotation on an expiring grant", async () => {
+    const f = fixture();
+    f.lease.accessTokenExpiresAt = new Date(Date.now() + 60_000);
+    await expect(f.sweep.run(1)).resolves.toEqual({
+      scanned: 1,
+      rotated: 0,
+      failed: 0,
     });
     expect(f.scoped.beginRotation).not.toHaveBeenCalled();
     expect(f.fetchImpl).not.toHaveBeenCalled();

@@ -778,6 +778,7 @@ describe.skipIf(!databaseUrl)(
               revision: scope.authorizationRevision,
               externalUserId: scope.externalUserId,
               accessToken: "synthetic-server-oauth",
+              accessTokenExpiresAt: new Date(Date.now() + 3_600_000),
               assertCurrent: async () => {},
             }),
           },
