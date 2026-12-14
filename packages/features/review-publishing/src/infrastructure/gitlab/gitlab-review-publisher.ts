@@ -243,13 +243,11 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
     target: ReviewPublicationTarget,
   ): Promise<readonly GitLabDiff[]> {
     const diffs: GitLabDiff[] = [];
-    const seenPages = new Set<string>();
     let nextPage = "1";
     for (let page = 0; page < maxDiffPages; page += 1) {
-      if (!/^[1-9][0-9]*$/u.test(nextPage) || seenPages.has(nextPage)) {
+      if (nextPage !== String(page + 1)) {
         throw new Error("gitlab_merge_request_diffs_pagination_invalid");
       }
-      seenPages.add(nextPage);
       const response = await this.request({
         method: "GET",
         path: `/projects/${encodeURIComponent(target.repositoryExternalId)}/merge_requests/${encodeURIComponent(target.changeRequestExternalId)}/diffs?per_page=100${nextPage === "1" ? "" : `&page=${nextPage}`}`,
