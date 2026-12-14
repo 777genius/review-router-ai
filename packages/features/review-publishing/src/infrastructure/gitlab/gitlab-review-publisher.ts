@@ -329,17 +329,18 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
     readonly body: string;
     readonly position?: GitLabDiffPosition | undefined;
   }): Promise<string> {
+    const safeBody = escapeGitLabQuickActions(input.body);
     if (input.existing) {
       await this.requestJson({
         method: "PUT",
         path: `/projects/${encodeURIComponent(input.target.repositoryExternalId)}/merge_requests/${encodeURIComponent(input.target.changeRequestExternalId)}/discussions/${encodeURIComponent(input.existing.discussionId)}/notes/${input.existing.noteId}`,
         label: "gitlab_merge_request_discussion_update",
-        body: new URLSearchParams({ body: input.body }),
+        body: new URLSearchParams({ body: safeBody }),
       });
       return `${input.existing.discussionId}:${input.existing.noteId}`;
     }
 
-    const body = new URLSearchParams({ body: input.body });
+    const body = new URLSearchParams({ body: safeBody });
     if (input.position) {
       body.set("position[position_type]", "text");
       body.set("position[base_sha]", requireSha(input.target.baseSha));
@@ -400,6 +401,36 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
     }
     return response;
   }
+}
+
+/** GitLab executes slash commands in saved notes. Escape model-generated
+ * command lines while preserving code inside CommonMark fenced blocks. GitLab
+ * removes CR before extracting commands, so normalize it before inspection. */
+export function escapeGitLabQuickActions(body: string): string {
+  let fence: { readonly char: "`" | "~"; readonly length: number } | null =
+    null;
+  return body
+    .replaceAll("\r", "")
+    .split("\n")
+    .map((line) => {
+      if (fence) {
+        const close = /^ {0,3}(`+|~+)[ \t]*$/u.exec(line);
+        if (
+          close &&
+          close[1]![0] === fence.char &&
+          close[1]!.length >= fence.length
+        )
+          fence = null;
+        return line;
+      }
+      const open = /^ {0,3}(`{3,}|~{3,})(.*)$/u.exec(line);
+      if (open && !(open[1]![0] === "`" && open[2]!.includes("`"))) {
+        fence = { char: open[1]![0] as "`" | "~", length: open[1]!.length };
+        return line;
+      }
+      return line.replace(/^([ \t]*)\//u, "$1\\/");
+    })
+    .join("\n");
 }
 
 function assertMergeRequestMatchesTarget(input: {

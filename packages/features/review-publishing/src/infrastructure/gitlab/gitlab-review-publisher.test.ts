@@ -1,7 +1,10 @@
 import { createServer } from "node:http";
 import { describe, expect, it, vi } from "vitest";
 import { createReviewPublicationPlan } from "../../domain/review-publication";
-import { GitLabReviewPublisher } from "./gitlab-review-publisher";
+import {
+  escapeGitLabQuickActions,
+  GitLabReviewPublisher,
+} from "./gitlab-review-publisher";
 
 const headSha = "a".repeat(40);
 const baseSha = "b".repeat(40);
@@ -46,6 +49,101 @@ function createPlan() {
 }
 
 describe("GitLabReviewPublisher", () => {
+  it("neutralizes slash commands after GitLab's CR normalization without changing fenced code", () => {
+    const body = [
+      "Review",
+      "\r/close",
+      " /label ~bug",
+      "```sh",
+      "/close",
+      "```",
+      "/merge",
+      "~~~~",
+      "/assign me",
+      "~~~~",
+      "/approve",
+    ].join("\n");
+    expect(escapeGitLabQuickActions(body)).toBe(
+      [
+        "Review",
+        "\\/close",
+        " \\/label ~bug",
+        "```sh",
+        "/close",
+        "```",
+        "\\/merge",
+        "~~~~",
+        "/assign me",
+        "~~~~",
+        "\\/approve",
+      ].join("\n"),
+    );
+    expect(escapeGitLabQuickActions("```invalid`\n/close\n```")).toBe(
+      "```invalid`\n\\/close\n```",
+    );
+  });
+
+  it("escapes model text before creating both summary and inline notes", async () => {
+    const bodies: string[] = [];
+    const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const href = String(url);
+      if (href.endsWith("/projects/123/merge_requests/7"))
+        return jsonResponse({
+          iid: 7,
+          project_id: 123,
+          source_project_id: 123,
+          target_project_id: 123,
+          state: "opened",
+          sha: headSha,
+        });
+      if (href.endsWith("/versions"))
+        return jsonResponse([
+          {
+            head_commit_sha: headSha,
+            base_commit_sha: baseSha,
+            start_commit_sha: startSha,
+          },
+        ]);
+      if (href.includes("/diffs?"))
+        return jsonResponse([
+          {
+            old_path: "src/app.ts",
+            new_path: "src/app.ts",
+            diff: "@@ -1 +1 @@\n-old\n+new\n",
+          },
+        ]);
+      if (href.includes("/discussions?")) return jsonResponse([]);
+      if (href.endsWith("/discussions")) {
+        bodies.push((init?.body as URLSearchParams).get("body")!);
+        return jsonResponse({
+          id: `discussion-${bodies.length}`,
+          notes: [{ id: bodies.length }],
+        });
+      }
+      throw new Error(`unexpected_fetch:${href}`);
+    }) as unknown as typeof fetch;
+    const original = createPlan();
+    const plan = createReviewPublicationPlan({
+      target: original.target,
+      marker: original.marker,
+      findings: [
+        {
+          ...original.findings[0]!,
+          body: "Explanation\r\n/close\n```sh\n/label ~example\n```",
+          location: { filePath: "src/app.ts", newLine: 1 },
+        },
+      ],
+    });
+    const result = await new GitLabReviewPublisher({
+      token: "glpat-token",
+      fetchImpl,
+    }).publishReview(plan);
+    expect(result.inlineCommentCount).toBe(1);
+    expect(bodies).toHaveLength(2);
+    expect(bodies[0]).toContain("\n\\/close\n");
+    expect(bodies[1]).toContain("\n\\/close\n```sh\n/label ~example\n```");
+    expect(bodies.every((body) => !body.includes("\r"))).toBe(true);
+  });
   it("finds the publisher's own summary after a full headerless page and ignores a forged marker", async () => {
     const writes: string[] = [];
     const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
