@@ -101,6 +101,20 @@ describe("protected GitLab job", () => {
     );
     expect(wrong).toHaveBeenCalledOnce();
   });
+  it("does not cancel after workspace authority was revoked during inspection", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(job));
+    await expect(
+      gateway(fetchImpl).cancel({
+        ...input,
+        assertCurrent: async () => {
+          throw new Error("revoked");
+        },
+      }),
+    ).rejects.toThrow("revoked");
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
   it("does not repeat an uncertain cancellation or disclose credentials", async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
