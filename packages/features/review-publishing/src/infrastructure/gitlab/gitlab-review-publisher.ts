@@ -479,7 +479,9 @@ function findLocationInUnifiedDiff(input: {
     if (!insideHunk || line.startsWith("\\ No newline")) {
       continue;
     }
-    if (line.startsWith("+") && !line.startsWith("+++")) {
+    // File headers precede hunks. Within a hunk, `+++value` is an
+    // added source line beginning with `++`, not a file header.
+    if (line.startsWith("+")) {
       if (
         input.location.newLine === newLine &&
         input.location.oldLine === undefined
@@ -489,7 +491,7 @@ function findLocationInUnifiedDiff(input: {
       newLine += 1;
       continue;
     }
-    if (line.startsWith("-") && !line.startsWith("---")) {
+    if (line.startsWith("-")) {
       if (
         input.location.oldLine === oldLine &&
         input.location.newLine === undefined
@@ -498,6 +500,10 @@ function findLocationInUnifiedDiff(input: {
       }
       oldLine += 1;
       continue;
+    }
+    if (!line.startsWith(" ")) {
+      // Do not invent a position from a trailing empty line or malformed diff.
+      return null;
     }
     if (
       contextLineMatchesLocation({ location: input.location, oldLine, newLine })

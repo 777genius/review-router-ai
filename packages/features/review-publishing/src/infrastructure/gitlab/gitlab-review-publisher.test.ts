@@ -46,6 +46,82 @@ function createPlan() {
 }
 
 describe("GitLabReviewPublisher", () => {
+  it("maps source lines beginning with repeated plus and minus signs", async () => {
+    const postedBodies: URLSearchParams[] = [];
+    const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const href = String(url);
+      if (href.endsWith("/projects/123/merge_requests/7"))
+        return jsonResponse({
+          iid: 7,
+          project_id: 123,
+          source_project_id: 123,
+          target_project_id: 123,
+          state: "opened",
+          sha: headSha,
+        });
+      if (href.endsWith("/projects/123/merge_requests/7/versions"))
+        return jsonResponse([
+          {
+            head_commit_sha: headSha,
+            base_commit_sha: baseSha,
+            start_commit_sha: startSha,
+          },
+        ]);
+      if (href.includes("/diffs?"))
+        return jsonResponse([
+          {
+            old_path: "src/app.ts",
+            new_path: "src/app.ts",
+            diff: "@@ -1,3 +1,3 @@\n before\n---old\n+++new\n after\n",
+          },
+        ]);
+      if (href.includes("/discussions?")) return jsonResponse([]);
+      if (href.endsWith("/discussions")) {
+        postedBodies.push(init?.body as URLSearchParams);
+        return jsonResponse({
+          id: `discussion-${postedBodies.length}`,
+          notes: [{ id: postedBodies.length }],
+        });
+      }
+      throw new Error(`unexpected_fetch:${href}`);
+    }) as unknown as typeof fetch;
+    const original = createPlan();
+    const plan = createReviewPublicationPlan({
+      target: original.target,
+      marker: original.marker,
+      findings: [
+        {
+          ...original.findings[0]!,
+          location: { filePath: "src/app.ts", newLine: 2 },
+        },
+        {
+          ...original.findings[1]!,
+          location: { filePath: "src/app.ts", oldLine: 2 },
+        },
+        {
+          ...original.findings[2]!,
+          location: { filePath: "src/app.ts", oldLine: 3, newLine: 3 },
+        },
+      ],
+    });
+    const result = await new GitLabReviewPublisher({
+      token: "glpat-token",
+      fetchImpl,
+    }).publishReview(plan);
+
+    expect(result.inlineCommentCount).toBe(3);
+    expect(result.skippedInlineFindings).toEqual([]);
+    const positions = postedBodies
+      .slice(1)
+      .map((body) => [
+        body.get("position[old_line]"),
+        body.get("position[new_line]"),
+      ]);
+    expect(positions).toContainEqual([null, "2"]);
+    expect(positions).toContainEqual(["2", null]);
+    expect(positions).toContainEqual(["3", "3"]);
+  });
+
   it("publishes inline findings whose files occur on later diff pages", async () => {
     const postedBodies: URLSearchParams[] = [];
     const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
