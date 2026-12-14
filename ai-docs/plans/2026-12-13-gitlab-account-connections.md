@@ -602,6 +602,16 @@ findings were also corrected. Its previous PG17 prerequisite failure was an
 external Microsoft apt repository 403; the actual-host failure was recorded
 as a native baseline failure and still needs its own successful CI run.
 
+The native baseline's browser fixture was still visiting the removed
+`/connections` page. Its account-connection journey and the related actual
+Identity browser scenarios now use `/account/repositories` and the current
+page copy. The real Next.js source-connection browser matrix, with synthetic
+login and provider-decline responses and real PostgreSQL, passed at predecessor
+`7e68601e` in
+[18934306802](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18934306802).
+This establishes the native UI baseline only; the complete actual-host Identity
+job and GitLab OAuth remain separate gates.
+
 The current GitLab review CLI invokes Codex using CI-provided `OPENAI_API_KEY`
 or `CODEX_AUTH_JSON`; the GitLab session exchange checks project admission but
 does not deliver the workspace's configured AI provider to the job. Therefore
