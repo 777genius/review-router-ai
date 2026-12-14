@@ -835,6 +835,22 @@ the product model gateway, or prove confinement for all runners. Child-process
 cleanup and network boundaries still need qualification. The protected job and
 credential custody are not yet composed for release.
 
+The candidate protected publisher path can now encrypt the project bot token
+under the existing server key and bind it to the exact provisioning, project,
+account, token and expiry. Its candidate release endpoint rechecks signed job,
+current MR and dispatch before and after custody lookup; the protected CLI
+requests the credential only after model analysis. It remains disabled unless
+the dispatch and credential stores are explicitly composed. An expired or
+revoked GitLab grant prevents release; unattended grant and bot-token renewal
+are still required. At `bc6307b57`,
+[GitLab job 18937479340](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18937479340)
+passed 33 tests (four unrelated integration cases skipped), including a
+disposable PostgreSQL 17 custody and role-privilege fixture, and five affected
+package/application typechecks. The fixture uses minimal database tables; it
+does not qualify production grants, actual protected job issuance or a real
+review. Migration `000180`, installer integration, deployment role policies,
+release-image provenance and the workspace model gateway remain prerequisites.
+
 An archived selected project is now distinguished from an ambiguous provider
 response. When its workspace administrator explicitly rechecks it, the existing
 fenced receipt is suspended and the setup UI explains the archived state; an

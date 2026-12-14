@@ -36,11 +36,16 @@ was attempted. No release is authorized by this record alone.
   credential from other jobs. The model path also needs a trusted run boundary.
   A protected-branch pipeline with typed inputs is a qualified provider
   capability, not yet an implemented or release-ready replacement.
-- Reconcile the predecessor handoff and migrations `000175` through `000179`,
+- Reconcile the predecessor handoff and migrations `000175` through `000180`,
   their runtime grants, and the target database ownership before rollout.
   Migration `000179` adds an immutable, non-secret protected-CI receipt; the
   API read and worker capture grants and their ownership checks must be added
   and qualified before either adapter can be composed in a deployed runtime.
+- Migration `000180` introduces server-encrypted project bot credentials. Review
+  its Web write and API read privileges against the actual deployment role
+  bootstrap and renewal procedure before activation; the protected installer,
+  release endpoint and unattended rotation are not yet composed. The API and Web
+  must use the same existing server token encryption key, without exposing it to CI.
 - Configure the GitLab.com product OAuth client separately from sign-in:
   `GITLAB_CONNECTION_CLIENT_ID`, `GITLAB_CONNECTION_CLIENT_SECRET`,
   `AUTH_SECRET`, and `REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY`. Register the exact
