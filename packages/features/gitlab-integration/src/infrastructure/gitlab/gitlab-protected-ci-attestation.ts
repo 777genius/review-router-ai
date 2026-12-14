@@ -1,6 +1,9 @@
 import { isDeepStrictEqual } from "node:util";
 import { parseAllDocuments, parseDocument } from "yaml";
-import { renderGitLabProtectedReviewCiConfig } from "../../domain/gitlab-protected-review-config";
+import {
+  gitLabProtectedReviewEnvironment,
+  renderGitLabProtectedReviewCiConfig,
+} from "../../domain/gitlab-protected-review-config";
 import { mergeGitLabProtectedReviewCi } from "./gitlab-protected-ci-merge";
 
 /**
@@ -44,6 +47,7 @@ export function attestGitLabProtectedReviewJob(input: {
       typeof actual !== "object" ||
       Array.isArray(actual) ||
       Object.hasOwn(actual, "reviewrouter:review") ||
+      hasAmbiguousCredentialEnvironment(actual) ||
       !isDeepStrictEqual(
         actual["reviewrouter:protected-review"],
         interpolateDefaultInputs(expected["reviewrouter:protected-review"]),
@@ -53,6 +57,39 @@ export function attestGitLabProtectedReviewJob(input: {
   } catch {
     throw new Error("gitlab_protected_ci_attestation_invalid");
   }
+}
+
+/** Every other effective environment must be a different literal name. */
+function hasAmbiguousCredentialEnvironment(
+  pipeline: Record<string, unknown>,
+): boolean {
+  return Object.entries(pipeline).some(([key, value]) => {
+    if (
+      key === "reviewrouter:protected-review" ||
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value)
+    )
+      return false;
+    const job = value as Record<string, unknown>;
+    if (!Object.hasOwn(job, "environment") || job.environment === null)
+      return false;
+    const environment = job.environment;
+    const name =
+      typeof environment === "string"
+        ? environment
+        : environment &&
+            typeof environment === "object" &&
+            !Array.isArray(environment)
+          ? (environment as Record<string, unknown>).name
+          : null;
+    return (
+      typeof name !== "string" ||
+      !name ||
+      name.includes("$") ||
+      name.toLowerCase() === gitLabProtectedReviewEnvironment.toLowerCase()
+    );
+  });
 }
 
 function interpolateDefaultInputs(value: unknown): unknown {

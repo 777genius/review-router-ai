@@ -774,11 +774,13 @@ create-only preflight rejects. Both variables were removed. This new
 specification is not yet wired to installation or migration of existing keys.
 
 An attestation helper checks the exact root job and GitLab CI lint's merged
-job against the digest-pinned template. The real GitLab lint output for a
-merged fixture was accepted. The helper does not establish branch protection,
-image provenance, pipeline-variable restrictions, credential scope, or safety
-of other jobs sharing that environment. Those checks and the trust binding to
-the dispatch remain required before it can authorize any production run.
+job against the digest-pinned template. It rejects another effective job or
+template using the same environment, or an environment whose value is dynamic
+or ambiguous. GitLab CI lint was also observed expanding an `extends` parent
+environment into its child job. The helper does not establish branch
+protection, image provenance, pipeline-variable restrictions, or the actual
+credential scope. Those checks and the trust binding to the dispatch remain
+required before it can authorize any production run.
 
 The protected-session admission use case checks these signed facts against a
 durable dispatch identity, revalidates the live job and current MR head, and

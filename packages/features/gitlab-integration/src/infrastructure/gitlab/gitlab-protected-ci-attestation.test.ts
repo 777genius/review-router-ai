@@ -21,6 +21,15 @@ describe("protected GitLab job attestation", () => {
       attestGitLabProtectedReviewJob({ rootContent, mergedYaml, runtimeImage }),
     ).not.toThrow();
   });
+  it("permits another job with a different literal environment", () => {
+    expect(() =>
+      attestGitLabProtectedReviewJob({
+        rootContent,
+        mergedYaml: `${mergedYaml}\nrelease:\n  script: echo ok\n  environment: staging\n`,
+        runtimeImage,
+      }),
+    ).not.toThrow();
+  });
   it.each([
     {
       rootContent: rootContent.replace(
@@ -47,6 +56,15 @@ describe("protected GitLab job attestation", () => {
       ),
     },
     { mergedYaml: `${mergedYaml}\nreviewrouter:review:\n  script: unsafe\n` },
+    {
+      mergedYaml: `${mergedYaml}\nother:\n  script: unsafe\n  environment: reviewrouter-protected\n`,
+    },
+    {
+      mergedYaml: `${mergedYaml}\nother:\n  script: unsafe\n  environment:\n    name: '$OTHER_ENVIRONMENT'\n`,
+    },
+    {
+      mergedYaml: `${mergedYaml}\n.hidden:\n  environment: reviewrouter-protected\n`,
+    },
     {
       mergedYaml: `${mergedYaml}\nreviewrouter:protected-review:\n  script: unsafe\n`,
     },
