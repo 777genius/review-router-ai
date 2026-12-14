@@ -55,7 +55,7 @@ describe.skipIf(!enabled)("real GitLab ingress through durable worker", () => {
       [adminUrl, "postgres"],
       [apiUrl, "reviewrouter_api"],
       [workerUrl, "reviewrouter_worker"],
-    ]) {
+    ] as const) {
       const parsed = new URL(url);
       if (
         parsed.hostname !== "postgres" ||
