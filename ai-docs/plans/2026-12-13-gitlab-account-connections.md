@@ -1243,6 +1243,12 @@ the real engine and its tool execution have not been qualified with that
 filter, and cleanup must also prove all descendants have stopped before
 restoring access to `/builds`.
 
+The pinned Codex `rust-v0.147.0` source shows that its shell tool calls
+`detach_from_tty`, which attempts `setsid` and falls back to `setpgid` on
+`EPERM`. Denying both calls would make that tool fail, so the simple filter is
+not an acceptable production solution. Containment must support the engine's
+own process groups while reliably terminating all of its descendants.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
