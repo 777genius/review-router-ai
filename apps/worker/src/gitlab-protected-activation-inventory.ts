@@ -30,6 +30,8 @@ export class GitLabProtectedActivationInventory {
     readonly workspaceId: string;
     readonly repositoryConnectionId: string;
     readonly scmRepositoryIdentityId: string;
+    readonly userId: string;
+    readonly assertCurrent: () => Promise<void>;
   }> {
     const first = await this.scopes.read(input.projectId, this.clientId);
     if (first.scmRepositoryIdentityId !== input.scmRepositoryIdentityId)
@@ -94,6 +96,7 @@ export class GitLabProtectedActivationInventory {
       workspaceId: current.workspaceId,
       repositoryConnectionId: current.repositoryConnectionId,
       scmRepositoryIdentityId: current.scmRepositoryIdentityId,
+      userId: current.userId,
       bindingVersion: current.bindingVersion,
       authorizationId: current.authorizationId,
       authorizationRevision: current.authorizationRevision,
@@ -110,6 +113,8 @@ export class GitLabProtectedActivationInventory {
       workspaceId: current.workspaceId,
       repositoryConnectionId: current.repositoryConnectionId,
       scmRepositoryIdentityId: current.scmRepositoryIdentityId,
+      userId: current.userId,
+      assertCurrent,
     };
   }
 }

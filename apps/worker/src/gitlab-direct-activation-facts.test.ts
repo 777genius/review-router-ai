@@ -33,25 +33,23 @@ function fixture() {
     reviewRunAuthorization: { count: vi.fn().mockResolvedValue(0) },
   };
   const inventory = {
-    inspect: vi
-      .fn()
-      .mockResolvedValue({
-        inventoryHash: "a".repeat(64),
-        workspaceId: "workspace",
-        repositoryConnectionId: "repository",
-        scmRepositoryIdentityId: "identity",
-      }),
+    inspect: vi.fn().mockResolvedValue({
+      inventoryHash: "a".repeat(64),
+      workspaceId: "workspace",
+      repositoryConnectionId: "repository",
+      scmRepositoryIdentityId: "identity",
+      userId: "user",
+      assertCurrent: vi.fn(),
+    }),
   };
   const release = {
     inspect: vi.fn().mockResolvedValue({ producerReleaseId: "release" }),
   };
   const safety = {
-    resolveReviewSafetyPolicy: vi
-      .fn()
-      .mockResolvedValue({
-        effectAllowed: true,
-        safetyDecisionHash: "b".repeat(64),
-      }),
+    resolveReviewSafetyPolicy: vi.fn().mockResolvedValue({
+      effectAllowed: true,
+      safetyDecisionHash: "b".repeat(64),
+    }),
   };
   const facts = new GitLabDirectActivationFacts({
     identities,

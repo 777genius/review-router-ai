@@ -87,8 +87,13 @@ import {
   type GitHubReviewLifecycleRepositoryQueryPort,
 } from "@reviewrouter/features-review-publishing/v2/composition";
 import {
+  ManageProducerReleases,
+  ManageReviewMutationAuthority,
+  ManageReviewSafetyControls,
   ProducerReleaseState,
   ResolveReviewSafetyPolicy,
+  ReviewMutationAuthorityInitializationMode,
+  ReviewMutationAuthorityProofCollector,
   ReviewMutationLaneKind,
   ReviewMutationMode,
   ReviewRunAuthorizationState,
@@ -102,7 +107,13 @@ import {
   PrismaReviewSafetyControlRepository,
   PrismaScmRepositoryIdentityRepository,
   composeProductionReviewRunAuthorizationPrerequisites,
+  createTrustedProducerReleaseMaterializer,
+  trustedProducerReleaseMaterializationLimits,
 } from "@reviewrouter/features-review-run-control/composition";
+import { GitLabActivationRelease } from "./gitlab-activation-release";
+import { GitLabDirectActivationFacts } from "./gitlab-direct-activation-facts";
+import { GitLabDirectActivation } from "./gitlab-direct-activation";
+import { GitLabDirectActivationSweep } from "./gitlab-direct-activation-sweep";
 import {
   SnapshotEffectivePublicationOutcome,
   SnapshotSourceCoverageState,
@@ -593,6 +604,99 @@ export function createProductionReviewV2WorkerRuntime(input: {
         }),
       )
     : undefined;
+  const gitlabActivationBindings =
+    input.env.REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON;
+  const gitlabActivationImage = input.env.REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE;
+  const gitlabActivation =
+    gitlabComponents &&
+    gitlabActivationBindings &&
+    gitlabActivationImage &&
+    input.env.REVIEW_ROUTER_REVIEW_V2_DIRECT_INITIALIZATION_ENABLED === "1" &&
+    input.env.REVIEW_ROUTER_ACCOUNT_GATEWAY_RELAY_ENABLED === "1"
+      ? (() => {
+          const digest = { digestUtf8: async (value: string) => sha256(value) };
+          const management = new ManageProducerReleases({
+            clock: input.clock,
+            digest,
+            protocolLimitsQueries: releases,
+            protocolLimitsCommands: releases,
+            operationalSloQueries: releases,
+            operationalSloCommands: releases,
+            releaseQueries: releases,
+            releaseCommands: releases,
+            absoluteProtocolMaxima: trustedProducerReleaseMaterializationLimits,
+          });
+          const materializer = createTrustedProducerReleaseMaterializer({
+            digest,
+            producerReleases: management,
+            releaseQueries: releases,
+            protocolLimitsQueries: releases,
+            operationalSloQueries: releases,
+          });
+          const release = new GitLabActivationRelease(
+            gitlabActivationBindings,
+            gitlabActivationImage,
+            intentPrerequisites.releaseAttestations,
+            materializer,
+          );
+          const facts = new GitLabDirectActivationFacts({
+            identities: scmIdentities,
+            authorities,
+            prisma: input.prisma,
+            inventory: gitlabComponents.activationInventory,
+            release,
+            safety: safetyResolver,
+            completionWorkerConfigured:
+              completion.schedulers.mode ===
+              ReviewCompletionSchedulerMode.Enabled,
+            directInitializationEnabled: true,
+          });
+          const unavailable = async (): Promise<never> => {
+            throw new Error("gitlab_activation_operation_unsupported");
+          };
+          const mutation = new ManageReviewMutationAuthority({
+            clock: input.clock,
+            queries: authorities,
+            commands: authorities,
+            proofs: new ReviewMutationAuthorityProofCollector({
+              digest,
+              facts: {
+                inspectDirectV2InitializationFacts: (query) =>
+                  facts.inspectDirectV2InitializationFacts(query),
+                inspectAbortDrainFacts: unavailable,
+                inspectActivationFacts: unavailable,
+                inspectResumeFacts: unavailable,
+              },
+            }),
+            initializationPolicy: {
+              selectInitializationMode: async () =>
+                ReviewMutationAuthorityInitializationMode.V1,
+            },
+          });
+          const safetyWriter = new ManageReviewSafetyControls({
+            clock: input.clock,
+            identifiers: { nextId: (prefix) => `${prefix}:${randomUUID()}` },
+            inspections: safetyControls,
+            policyCommands: safetyControls,
+            emergencyCommands: safetyControls,
+          });
+          return new GitLabDirectActivationSweep(
+            input.prisma,
+            new GitLabDirectActivation({
+              inventory: gitlabComponents.activationInventory,
+              release,
+              facts,
+              authorities,
+              mutation,
+              safetyQueries: safetyControls,
+              safetyControls: safetyWriter,
+              clock: input.clock,
+              digest,
+            }),
+            () => input.clock.now(),
+          );
+        })()
+      : undefined;
   const terminalRunRecovery = new ReviewV2TerminalRunRecovery(
     executions,
     requestedIntents,
@@ -917,6 +1021,17 @@ export function createProductionReviewV2WorkerRuntime(input: {
             input.logger?.warn(
               "GitLab repository identity synchronization unavailable",
             );
+          }
+        }
+        if (gitlabActivation) {
+          try {
+            const activation = await gitlabActivation.run(1);
+            if (activation.failed)
+              input.logger?.warn("GitLab review activation failed", {
+                count: activation.failed,
+              });
+          } catch {
+            input.logger?.warn("GitLab review activation unavailable");
           }
         }
         if (gitlabComponents) {
