@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   admin: vi.fn(),
@@ -19,6 +19,8 @@ vi.mock("@reviewrouter/features-auth/gitlab-connection", () => ({
   withGitLabConnection: mocks.connection,
 }));
 vi.mock("@reviewrouter/features-gitlab-integration", () => ({
+  defaultReviewRouterRemoteCiConfig:
+    "https://raw.githubusercontent.com/777genius/review-router-ai/main/deploy/gitlab/reviewrouter.yml",
   GitLabInstallationGateway: class {
     resolveSelectedAccountProject = mocks.selected;
   },
@@ -51,6 +53,9 @@ const request = (body: object, origin = "https://rr.example") =>
   });
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubEnv("REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_PATH", "");
+  vi.stubEnv("REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_CONFIG_PATH", "");
+  vi.stubEnv("REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_REF", "");
   mocks.admin.mockResolvedValue({ userId: "owner" });
   mocks.selected.mockResolvedValue({
     projectId: "42",
@@ -73,6 +78,7 @@ beforeEach(() => {
     result: { mode: "ci_config_path" },
   });
 });
+afterEach(() => vi.unstubAllEnvs());
 describe("GitLab installation HTTP boundary", () => {
   it("resolves only the explicit selected project under the connected account", async () => {
     for (const query of [
@@ -136,6 +142,30 @@ describe("GitLab installation HTTP boundary", () => {
     );
     expect(response.status).toBe(401);
     expect(mocks.install).not.toHaveBeenCalled();
+  });
+  it("uses the public repository template by default, with legacy revalidation", async () => {
+    const response = await handleGitLabAccountInstallPost(
+      request({ workspaceId: "w", projectId: "42" }),
+    );
+    expect(response.status).toBe(200);
+    expect(mocks.install).toHaveBeenCalledWith(
+      expect.objectContaining({
+        controlProjectPath:
+          "https://raw.githubusercontent.com/777genius/review-router-ai/main/deploy/gitlab/reviewrouter.yml",
+        legacyControlProjectPath: "777genius/review-router",
+      }),
+      expect.anything(),
+    );
+  });
+  it("keeps an explicitly configured control project", async () => {
+    vi.stubEnv("REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_PATH", "custom/control");
+    const response = await handleGitLabAccountInstallPost(
+      request({ workspaceId: "w", projectId: "42" }),
+    );
+    expect(response.status).toBe(200);
+    const input = mocks.install.mock.calls[0]?.[0];
+    expect(input).toMatchObject({ controlProjectPath: "custom/control" });
+    expect(input.legacyControlProjectPath).toBeUndefined();
   });
   it("does not disclose unexpected provider failures", async () => {
     mocks.install.mockRejectedValue(new Error("PRIVATE_TOKEN"));

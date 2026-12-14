@@ -4,6 +4,7 @@ import { withGitLabConnection } from "@reviewrouter/features-auth/gitlab-connect
 import {
   GitLabInstallationGateway,
   GitLabProjectServiceAccounts,
+  defaultReviewRouterRemoteCiConfig,
 } from "@reviewrouter/features-gitlab-integration";
 import { assertDashboardWorkspaceAdminMutationAllowed } from "../../../workspace-access/server";
 import {
@@ -135,17 +136,31 @@ export async function handleGitLabAccountInstallPost(
           tokenAuthMode: "bearer",
           assertCurrent,
         });
+        const controlProjectPath =
+          process.env.REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_PATH?.trim() ||
+          undefined;
+        const controlProjectConfigPath =
+          process.env.REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_CONFIG_PATH?.trim() ||
+          undefined;
+        const controlProjectRef =
+          process.env.REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_REF?.trim() ||
+          undefined;
+        const legacyConfigured =
+          controlProjectPath || controlProjectConfigPath || controlProjectRef;
         return installGitLabAccountProject(
           {
             ...body,
             lease,
             controlProjectPath:
-              process.env.REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_PATH ??
-              "777genius/review-router",
-            controlProjectConfigPath:
-              process.env.REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_CONFIG_PATH,
-            controlProjectRef:
-              process.env.REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_REF,
+              controlProjectPath ??
+              (legacyConfigured
+                ? "777genius/review-router"
+                : defaultReviewRouterRemoteCiConfig),
+            ...(!legacyConfigured
+              ? { legacyControlProjectPath: "777genius/review-router" }
+              : {}),
+            controlProjectConfigPath,
+            controlProjectRef,
             apiBaseUrl: resolveWorkflowPublicApiUrl(),
             audience:
               process.env.REVIEW_ROUTER_GITLAB_OIDC_AUDIENCE ?? "reviewrouter",

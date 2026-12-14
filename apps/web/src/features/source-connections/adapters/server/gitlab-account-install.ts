@@ -24,6 +24,7 @@ export async function installGitLabAccountProject(
     readonly projectId: string;
     readonly lease: GitLabConnectionLease;
     readonly controlProjectPath: string;
+    readonly legacyControlProjectPath?: string | undefined;
     readonly controlProjectConfigPath?: string | undefined;
     readonly controlProjectRef?: string | undefined;
     readonly apiBaseUrl: string;
@@ -76,20 +77,34 @@ export async function installGitLabAccountProject(
   if (reusable) {
     const validation: { publisher?: { expiresAt: Date; encrypted: boolean } } =
       {};
-    const pending = await dependencies.gateway.assertExistingProjectPublisher({
-      projectId: selected.projectId,
-      accountId: reusable.accountId,
-      tokenId: reusable.tokenId,
-      controlProjectPath: input.controlProjectPath,
-      controlProjectConfigPath: input.controlProjectConfigPath,
-      controlProjectRef: input.controlProjectRef,
-      apiBaseUrl: input.apiBaseUrl,
-      audience: input.audience,
-      now: dependencies.now(),
-      onPublisherValidated: (value) => {
-        validation.publisher = value;
-      },
-    });
+    const validatePublisher = (controlProjectPath: string) =>
+      dependencies.gateway.assertExistingProjectPublisher({
+        projectId: selected.projectId,
+        accountId: reusable.accountId,
+        tokenId: reusable.tokenId,
+        controlProjectPath,
+        controlProjectConfigPath: input.controlProjectConfigPath,
+        controlProjectRef: input.controlProjectRef,
+        apiBaseUrl: input.apiBaseUrl,
+        audience: input.audience,
+        now: dependencies.now(),
+        onPublisherValidated: (value) => {
+          validation.publisher = value;
+        },
+      });
+    let pending: Awaited<ReturnType<typeof validatePublisher>>;
+    try {
+      pending = await validatePublisher(input.controlProjectPath);
+    } catch (error) {
+      if (
+        !input.legacyControlProjectPath ||
+        !(error instanceof Error) ||
+        error.message !== "gitlab_project_setup_repair_required"
+      )
+        throw error;
+      await dependencies.assertCurrent();
+      pending = await validatePublisher(input.legacyControlProjectPath);
+    }
     await dependencies.assertCurrent();
     if (pending) {
       return {

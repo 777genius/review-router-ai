@@ -5,6 +5,38 @@ const INCLUDE =
   'include:\n  - project: "reviewrouter/control"\n    file: "/.gitlab/reviewrouter.yml"\n';
 
 describe("mergeReviewRouterInclude", () => {
+  it("adds the repository-hosted include without replacing other includes", () => {
+    const url =
+      "https://raw.githubusercontent.com/777genius/review-router-ai/main/deploy/gitlab/reviewrouter.yml";
+    const desired = `include:\n  - remote: "${url}"\n`;
+    const merged = mergeReviewRouterInclude(
+      "include:\n  - local: a.yml\njob:\n  script: [x]\n",
+      desired,
+    );
+    expect(merged.changed).toBe(true);
+    expect(merged.content).toContain("local: a.yml");
+    expect(mergeReviewRouterInclude(merged.content, desired).changed).toBe(
+      false,
+    );
+    expect(() =>
+      mergeReviewRouterInclude(
+        `include:\n  - remote: "${url.replace("/main/", "/old/")}"\n`,
+        desired,
+      ),
+    ).toThrow(/gitlab_ci_unparseable/);
+    expect(() =>
+      mergeReviewRouterInclude(
+        'include:\n  - project: "777genius/review-router"\n    file: "/.gitlab/reviewrouter.yml"\n',
+        desired,
+      ),
+    ).toThrow(/gitlab_ci_unparseable/);
+    expect(() =>
+      mergeReviewRouterInclude(
+        desired + "    rules: [{ when: never }]\n",
+        desired,
+      ),
+    ).toThrow(/gitlab_ci_unparseable/);
+  });
   it("never leaves two top-level include keys, whatever the project wrote", () => {
     for (const existing of [
       "\uFEFFinclude:\n  - local: a.yml\n",
@@ -61,7 +93,10 @@ describe("mergeReviewRouterInclude", () => {
       mergeReviewRouterInclude(INCLUDE + "    ref: old\n", desired),
     ).toThrow(/gitlab_ci_unparseable/);
     expect(() =>
-      mergeReviewRouterInclude(desired + "    rules: [{ when: never }]\n", desired),
+      mergeReviewRouterInclude(
+        desired + "    rules: [{ when: never }]\n",
+        desired,
+      ),
     ).toThrow(/gitlab_ci_unparseable/);
   });
 

@@ -133,6 +133,36 @@ function fixture() {
 }
 
 describe("automatic GitLab account project install", () => {
+  it("revalidates an existing legacy control source without creating another bot", async () => {
+    const f = fixture();
+    f.journal.findReusable.mockResolvedValueOnce({
+      attemptId,
+      accountId: "57",
+      tokenId: "81",
+      installationId: "install_1",
+      phase: "completed",
+    });
+    f.gateway.assertExistingProjectPublisher
+      .mockRejectedValueOnce(new Error("gitlab_project_setup_repair_required"))
+      .mockResolvedValueOnce(undefined);
+    await installGitLabAccountProject(
+      {
+        ...f.input,
+        controlProjectPath:
+          "https://raw.githubusercontent.com/777genius/review-router-ai/main/deploy/gitlab/reviewrouter.yml",
+        legacyControlProjectPath: "777genius/review-router",
+      },
+      f.dependencies,
+    );
+    expect(f.gateway.assertExistingProjectPublisher).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        controlProjectPath: "777genius/review-router",
+      }),
+    );
+    expect(f.accounts.createAccount).not.toHaveBeenCalled();
+    expect(f.journal.resume).toHaveBeenCalledOnce();
+  });
   it.each(["2026-12-17T00:00:00Z", "2026-12-12T00:00:00Z"])(
     "renews an encrypted publisher expiring %s when a verified project is reconnected",
     async (expiresAt) => {

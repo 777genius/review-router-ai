@@ -4,9 +4,29 @@ import {
   buildGitLabCiConfigPath,
   renderGitLabReviewRouterControlCiConfig,
   renderGitLabReviewRouterSetupInclude,
+  defaultReviewRouterRemoteCiConfig,
 } from "./gitlab-installation";
 
 describe("GitLab installation domain helpers", () => {
+  it("uses the repository-hosted template as a custom path and remote include", () => {
+    const input = { controlProjectPath: defaultReviewRouterRemoteCiConfig };
+    expect(buildGitLabCiConfigPath(input)).toBe(
+      defaultReviewRouterRemoteCiConfig,
+    );
+    expect(renderGitLabReviewRouterSetupInclude(input)).toBe(
+      `include:\n  - remote: "${defaultReviewRouterRemoteCiConfig}"\n`,
+    );
+  });
+  it.each([
+    "https://evil.example/deploy/gitlab/reviewrouter.yml",
+    "http://raw.githubusercontent.com/777genius/review-router-ai/main/deploy/gitlab/reviewrouter.yml",
+    "https://raw.githubusercontent.com/other/review-router-ai/main/deploy/gitlab/reviewrouter.yml",
+    defaultReviewRouterRemoteCiConfig + "?token=unsafe",
+  ])("rejects untrusted remote control URLs", (controlProjectPath) => {
+    expect(() => buildGitLabCiConfigPath({ controlProjectPath })).toThrow(
+      "gitlab_control_project_path_invalid",
+    );
+  });
   it("builds custom CI config paths for a control project", () => {
     expect(
       buildGitLabCiConfigPath({

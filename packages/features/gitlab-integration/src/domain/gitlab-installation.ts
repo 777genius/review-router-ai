@@ -4,6 +4,8 @@ export const defaultReviewRouterSetupBranchPrefix = "reviewrouter/setup";
 export const defaultReviewRouterSetupFilePath = ".gitlab-ci.yml";
 export const defaultGitLabReviewRuntimeImage =
   "ghcr.io/777genius/review-router-gitlab-runtime:v1";
+export const defaultReviewRouterRemoteCiConfig =
+  "https://raw.githubusercontent.com/777genius/review-router-ai/main/deploy/gitlab/reviewrouter.yml";
 
 export type GitLabProjectInstallationSettings = {
   readonly projectId: string;
@@ -107,6 +109,8 @@ export function buildGitLabCiConfigPath(input: {
   readonly configPath?: string | undefined;
   readonly ref?: string | undefined;
 }): string {
+  const remote = normalizeReviewRouterRemoteCiConfig(input);
+  if (remote) return remote;
   const configPath = normalizeRelativePath(
     input.configPath ?? defaultReviewRouterControlProjectConfigPath,
     "gitlab_control_project_config_path_invalid",
@@ -121,6 +125,8 @@ export function renderGitLabReviewRouterSetupInclude(input: {
   readonly configPath?: string | undefined;
   readonly ref?: string | undefined;
 }): string {
+  const remote = normalizeReviewRouterRemoteCiConfig(input);
+  if (remote) return `include:\n  - remote: ${yamlString(remote)}\n`;
   const configPath = normalizeRelativePath(
     input.configPath ?? defaultReviewRouterControlProjectConfigPath,
     "gitlab_control_project_config_path_invalid",
@@ -137,6 +143,39 @@ export function renderGitLabReviewRouterSetupInclude(input: {
     lines.push(`    ref: ${yamlString(normalizeRef(input.ref))}`);
   }
   return `${lines.join("\n")}\n`;
+}
+
+/** The installer accepts only the repository-owned public template as a URL. */
+function normalizeReviewRouterRemoteCiConfig(input: {
+  readonly controlProjectPath: string;
+  readonly configPath?: string | undefined;
+  readonly ref?: string | undefined;
+}): string | null {
+  const value = input.controlProjectPath.trim();
+  if (!value.includes("://")) return null;
+  if (input.configPath || input.ref)
+    throw new Error("gitlab_control_project_path_invalid");
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error("gitlab_control_project_path_invalid");
+  }
+  if (
+    url.protocol !== "https:" ||
+    url.hostname !== "raw.githubusercontent.com" ||
+    url.port ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    !/^\/777genius\/review-router-ai\/(?:main|[a-f0-9]{40})\/deploy\/gitlab\/reviewrouter\.yml$/u.test(
+      url.pathname,
+    )
+  ) {
+    throw new Error("gitlab_control_project_path_invalid");
+  }
+  return url.href;
 }
 
 export function renderGitLabReviewRouterControlCiConfig(
