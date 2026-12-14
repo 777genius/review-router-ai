@@ -32,6 +32,7 @@
     "@reviewrouter/platform-locks": "workspace:*",
     "@reviewrouter/platform-logger": "workspace:*",
     "@reviewrouter/platform-signed-capabilities": "workspace:*",
+    "@reviewrouter/protocol-review-action-v2": "workspace:*",
     "@reviewrouter/shared": "workspace:*",
     "@octokit/app": "^16.1.2",
     "@octokit/core": "7.0.6",
