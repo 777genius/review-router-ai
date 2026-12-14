@@ -237,6 +237,15 @@ fi
 database -c 'ALTER FUNCTION public.rr_gitlab_webhook_scope(text) SET search_path = pg_catalog, pg_temp' > /dev/null
 database < "$GITLAB_WEBHOOK_SCOPE_SQL" > "$WORK/gitlab-webhook-recovery.log" 2>&1 ||
   fail "GitLab webhook scope grant did not recover after tamper repair"
+database -c 'ALTER FUNCTION public.rr_gitlab_webhook_scope(text) OWNER TO reviewrouter_api' > /dev/null
+if database < "$GITLAB_WEBHOOK_SCOPE_SQL" > "$WORK/gitlab-webhook-owner-tamper.log" 2>&1; then
+  fail "untrusted GitLab webhook scope owner was accepted"
+fi
+[ "$(scalar "SELECT has_function_privilege('reviewrouter_api','public.rr_gitlab_webhook_scope(text)','EXECUTE')")" = f ] ||
+  fail "untrusted API owner retained access after denial"
+database -c 'ALTER FUNCTION public.rr_gitlab_webhook_scope(text) OWNER TO reviewrouter' > /dev/null
+database < "$GITLAB_WEBHOOK_SCOPE_SQL" > "$WORK/gitlab-webhook-owner-recovery.log" 2>&1 ||
+  fail "GitLab webhook scope grant did not recover after owner repair"
 # API can check whether a grant is live without reading either OAuth token.
 [ "$(scalar "SELECT has_column_privilege('reviewrouter_api','public.\"GitLabUserAuthorization\"','status','SELECT') AND has_column_privilege('reviewrouter_api','public.\"GitLabUserAuthorization\"','accessTokenExpiresAt','SELECT') AND NOT has_column_privilege('reviewrouter_api','public.\"GitLabUserAuthorization\"','encryptedAccessToken','SELECT') AND NOT has_column_privilege('reviewrouter_api','public.\"GitLabUserAuthorization\"','encryptedRefreshToken','SELECT') AND NOT has_table_privilege('reviewrouter_api','public.\"GitLabUserAuthorization\"','SELECT,UPDATE') AND NOT has_any_column_privilege('reviewrouter_worker','public.\"GitLabUserAuthorization\"','SELECT')")" = t ] ||
   fail "GitLab API authorization-state grants are missing or expose credentials"
