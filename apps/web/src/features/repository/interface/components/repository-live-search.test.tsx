@@ -46,6 +46,20 @@ afterEach(() => {
 });
 
 describe("RepositoryLiveSearch", () => {
+  it("shows the GitLab status on compact rows instead of a GitHub setup step", () => {
+    const gitlab = {
+      ...index[1]!,
+      provider: "gitlab" as const,
+      providerStatus: "CI setup recorded",
+      state: "unverified" as const,
+    };
+    renderFixture({ searchIndex: [index[0]!, gitlab], richIds: ["repo_1"] });
+    expect(
+      screen.getByRole("button", {
+        name: /Open setup\/settings for personal\/project-2/,
+      }).textContent,
+    ).toBe("CI setup recorded");
+  });
   it("renders repository #395 immediately as a real summary", () => {
     const deep = {
       ...index[0]!,

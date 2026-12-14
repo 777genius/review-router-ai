@@ -10,6 +10,7 @@ afterEach(cleanup);
 describe("GitLab repository details", () => {
   const repository = {
     externalRepositoryId: "42",
+    sourceBaseUrl: "https://gitlab.com",
     selected: true,
     archived: false,
     setupStatus: "configured" as const,
@@ -37,6 +38,14 @@ describe("GitLab repository details", () => {
     const view = render(
       <GitLabRepositoryDetails
         repository={{ ...repository, selected: false }}
+        workspaceId="w"
+        canManage
+      />,
+    );
+    expect(screen.queryByRole("link")).toBeNull();
+    view.rerender(
+      <GitLabRepositoryDetails
+        repository={{ ...repository, sourceBaseUrl: "https://gitlab.example" }}
         workspaceId="w"
         canManage
       />,

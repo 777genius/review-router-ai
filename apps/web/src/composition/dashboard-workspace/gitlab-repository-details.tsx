@@ -2,6 +2,7 @@ import { LinkButton } from "@reviewrouter/ui";
 
 type GitLabRepository = {
   readonly externalRepositoryId: string;
+  readonly sourceBaseUrl: string;
   readonly selected: boolean;
   readonly archived: boolean;
   readonly setupStatus:
@@ -36,6 +37,7 @@ export function GitLabRepositoryDetails({
 }): React.ReactElement {
   const canRecheck =
     canManage &&
+    repository.sourceBaseUrl === "https://gitlab.com" &&
     repository.selected &&
     !repository.archived &&
     /^[1-9][0-9]{0,15}$/u.test(repository.externalRepositoryId);
