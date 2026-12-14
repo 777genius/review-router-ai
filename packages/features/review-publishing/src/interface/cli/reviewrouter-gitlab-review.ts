@@ -122,6 +122,12 @@ export async function runGitLabReviewCli(
         retryPendingDispatch: true,
         retryDelay: input.retryDelay,
       });
+  if (controlPlaneSession && "skipped" in controlPlaneSession) {
+    stdout.write(
+      `${JSON.stringify({ protocolVersion: 1, status: "skipped", reason: controlPlaneSession.reason }, null, 2)}\n`,
+    );
+    return;
+  }
   // The default Codex process uses an isolated home. Fail before reading the
   // diff when it has neither auth nor an explicit provider configuration; a
   // workspace provider is not wired into this path yet.
@@ -199,6 +205,7 @@ export async function runGitLabReviewCli(
     });
     if (
       !currentSession ||
+      "skipped" in currentSession ||
       currentSession.repository !== controlPlaneSession.repository ||
       currentSession.publisherAccountId !==
         controlPlaneSession.publisherAccountId
@@ -860,7 +867,11 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
   readonly fetchImpl: FetchLike;
   readonly retryPendingDispatch?: boolean | undefined;
   readonly retryDelay?: ((milliseconds: number) => Promise<void>) | undefined;
-}): Promise<GitLabControlPlaneSessionMetadata | null> {
+}): Promise<
+  | GitLabControlPlaneSessionMetadata
+  | { readonly skipped: true; readonly reason: "max_changed_lines_exceeded" }
+  | null
+> {
   const apiUrl = readOptionalEnv(input.env, "REVIEWROUTER_API_URL");
   const idToken = readOptionalEnv(input.env, "REVIEWROUTER_ID_TOKEN");
   if (!apiUrl && !idToken) {
@@ -917,6 +928,22 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
     }
   }
   if (!response.ok) {
+    if (requestId && response.status === 422) {
+      const body: unknown = await response
+        .clone()
+        .json()
+        .catch(() => null);
+      if (
+        body &&
+        typeof body === "object" &&
+        "error" in body &&
+        body.error &&
+        typeof body.error === "object" &&
+        "code" in body.error &&
+        body.error.code === "gitlab_review_size_exceeded"
+      )
+        return { skipped: true, reason: "max_changed_lines_exceeded" };
+    }
     throw new Error(
       `gitlab_control_plane_session_exchange_failed:${response.status}`,
     );

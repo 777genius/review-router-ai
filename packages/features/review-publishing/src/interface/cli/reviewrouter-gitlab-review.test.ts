@@ -446,6 +446,66 @@ describe("reviewrouter-gitlab-review CLI", () => {
     ).rejects.toThrow("gitlab_control_plane_session_exchange_failed:403");
     expect(fetchImpl).toHaveBeenCalledOnce();
   });
+  it("finishes a size-limited protected review as skipped without invoking the model", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        Response.json(
+          { error: { code: "gitlab_review_size_exceeded" } },
+          { status: 422 },
+        ),
+      );
+    const runCommand = vi.fn();
+    const output = vi.fn<(chunk: string) => void>();
+    await runGitLabReviewCli({
+      env: {
+        REVIEWROUTER_API_URL: "https://reviewrouter.test",
+        REVIEWROUTER_ID_TOKEN: "id",
+        CI_JOB_TOKEN: "job",
+        REVIEWROUTER_REQUEST_ID: `review-request-${"d".repeat(64)}`,
+        REVIEWROUTER_HEAD_SHA: headSha,
+        REVIEWROUTER_TARGET_BRANCH_B64:
+          Buffer.from("release").toString("base64url"),
+        REVIEWROUTER_TARGET_SHA: startSha,
+        REVIEWROUTER_MERGE_BASE_SHA: baseSha,
+        REVIEWROUTER_CHANGE_REQUEST_EXTERNAL_ID: "5",
+      },
+      fetchImpl,
+      runCommand,
+      stdout: { write: output },
+    });
+    expect(JSON.parse(output.mock.calls[0]![0] as string)).toEqual({
+      protocolVersion: 1,
+      status: "skipped",
+      reason: "max_changed_lines_exceeded",
+    });
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(runCommand).not.toHaveBeenCalled();
+  });
+  it("does not treat unrelated 422 errors as a skipped review", async () => {
+    await expect(
+      runGitLabReviewCli({
+        env: {
+          REVIEWROUTER_API_URL: "https://reviewrouter.test",
+          REVIEWROUTER_ID_TOKEN: "id",
+          CI_JOB_TOKEN: "job",
+          REVIEWROUTER_REQUEST_ID: `review-request-${"d".repeat(64)}`,
+          REVIEWROUTER_HEAD_SHA: headSha,
+          REVIEWROUTER_TARGET_BRANCH_B64:
+            Buffer.from("release").toString("base64url"),
+          REVIEWROUTER_TARGET_SHA: startSha,
+          REVIEWROUTER_MERGE_BASE_SHA: baseSha,
+          REVIEWROUTER_CHANGE_REQUEST_EXTERNAL_ID: "5",
+        },
+        fetchImpl: vi
+          .fn<typeof fetch>()
+          .mockResolvedValue(
+            Response.json({ error: { code: "other" } }, { status: 422 }),
+          ),
+        stdout: { write: () => undefined },
+      }),
+    ).rejects.toThrow("gitlab_control_plane_session_exchange_failed:422");
+  });
   it("waits briefly for the durable protected dispatch before rejecting startup", async () => {
     const denial = () =>
       Response.json(
