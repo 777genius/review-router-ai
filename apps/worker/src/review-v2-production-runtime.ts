@@ -859,6 +859,20 @@ export function createProductionReviewV2WorkerRuntime(input: {
             );
           }
         }
+        if (gitlabComponents) {
+          try {
+            const sync = await gitlabComponents.metadataSync.synchronize(1);
+            if (sync.failed)
+              input.logger?.warn(
+                "GitLab repository metadata synchronization failed",
+                { count: sync.failed },
+              );
+          } catch {
+            input.logger?.warn(
+              "GitLab repository metadata synchronization unavailable",
+            );
+          }
+        }
         const recovery = await intentRecovery.execute({ limit, ...admission });
         const dispatch = await intentDispatcher.execute({
           ownerIdHash,

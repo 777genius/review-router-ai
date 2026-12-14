@@ -13,6 +13,7 @@ import { GitLabReviewDispatchScope } from "./gitlab-review-dispatch-scope";
 import { GitLabReviewRequestedDispatchGateway } from "./gitlab-review-requested-dispatch-gateway";
 import { GitLabReviewIngressAuthorityAdapter } from "./gitlab-review-ingress-authority";
 import { GitLabReviewIngressScopes } from "./gitlab-review-ingress-scope";
+import { GitLabRepositoryMetadataSynchronizer } from "./gitlab-repository-metadata-synchronization";
 
 /** Construct protected dispatch using the server-side account grant. */
 export function createGitLabReviewComponents(input: {
@@ -67,6 +68,7 @@ export function createGitLabReviewComponents(input: {
     leases,
     clientId,
   );
+  const ingressScopes = new GitLabReviewIngressScopes(input.prisma);
   return {
     dispatch: new GitLabReviewRequestedDispatchGateway(
       authority,
@@ -74,7 +76,13 @@ export function createGitLabReviewComponents(input: {
       runtimeImage,
     ),
     ingressAuthority: new GitLabReviewIngressAuthorityAdapter(
-      new GitLabReviewIngressScopes(input.prisma),
+      ingressScopes,
+      leases,
+      clientId,
+    ),
+    metadataSync: new GitLabRepositoryMetadataSynchronizer(
+      input.prisma,
+      ingressScopes,
       leases,
       clientId,
     ),

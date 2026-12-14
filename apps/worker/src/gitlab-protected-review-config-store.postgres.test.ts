@@ -26,6 +26,7 @@ import { GitLabReviewDispatchScope } from "./gitlab-review-dispatch-scope";
 import { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
 import { GitLabReviewIngressScopes } from "./gitlab-review-ingress-scope";
 import { GitLabReviewIngressAuthorityAdapter } from "./gitlab-review-ingress-authority";
+import { GitLabRepositoryMetadataSynchronizer } from "./gitlab-repository-metadata-synchronization";
 import { PrismaGitLabWebhookInbox } from "../../api/src/gitlab/prisma-gitlab-webhook-inbox";
 import type { GitLabProjectReviewWebhook } from "@reviewrouter/features-gitlab-integration";
 import { PrismaGitLabProjectWebhookProvisioner } from "../../web/src/features/source-connections/adapters/server/gitlab-project-webhook-provisioner";
@@ -125,12 +126,12 @@ describe.skipIf(!databaseUrl)(
         'TRUNCATE "ReviewRequestedIntent", "RepositoryConnection", "GitLabInstallation", "GitLabProjectProvisioning", "GitLabUserAuthorization", "ReviewRunAuthorization", "WorkspaceMember", "User", "UserExternalIdentity", "ScmRepositoryIdentity", "ReviewSchedulingPause", "ReviewMutationAuthority", "OutboxEvent" CASCADE',
       );
       for (const sql of [
-        `INSERT INTO "GitLabInstallation" VALUES ('installation','workspace','active')`,
+        `INSERT INTO "GitLabInstallation" ("id","workspaceId","status") VALUES ('installation','workspace','active')`,
         `INSERT INTO "User" VALUES ('user')`,
         `INSERT INTO "GitLabUserAuthorization" ("id","userId","status","scope","sourceBaseUrl","clientId","externalUserId","revision","login","accessTokenExpiresAt","createdAt","updatedAt") VALUES ('authorization','user','active','api','https://gitlab.com','client','12',4,'tester',clock_timestamp()+interval '1 hour',clock_timestamp(),clock_timestamp())`,
         `INSERT INTO "WorkspaceMember" VALUES ('workspace','user','admin')`,
         `INSERT INTO "GitLabProjectProvisioning" ("projectId","workspaceId","authorizationId","userId","phase","accountId","updatedAt") VALUES ('123','workspace','authorization','user','completed','57',clock_timestamp())`,
-        `INSERT INTO "RepositoryConnection" VALUES ('repository','workspace','identity','installation','123','group/project','main','gitlab','https://gitlab.com',true,false)`,
+        `INSERT INTO "RepositoryConnection" ("id","workspaceId","scmRepositoryIdentityId","gitlabInstallationId","externalRepositoryId","fullName","defaultBranch","provider","sourceBaseUrl","selected","archived") VALUES ('repository','workspace','identity','installation','123','group/project','main','gitlab','https://gitlab.com',true,false)`,
         `INSERT INTO "ScmRepositoryIdentity" VALUES ('identity','workspace','repository','gitlab','https://gitlab.com','123',2,clock_timestamp(),NULL)`,
         `INSERT INTO "ReviewSchedulingPause" VALUES ('workspace','workspace',NULL,false)`,
         `INSERT INTO "ReviewMutationAuthority" VALUES ('identity','hosted_reviewrouter_app','v2_active')`,
@@ -571,6 +572,72 @@ describe.skipIf(!databaseUrl)(
       );
     });
 
+    it("refreshes selected project metadata and refuses a stale owner", async () => {
+      const scopes = new GitLabReviewIngressScopes(prisma);
+      const leases = new GitLabAutomationCredentialLeases(
+        new PrismaGitLabAutomationStore(prisma, {
+          REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
+        }),
+        { refresh: vi.fn() },
+        {
+          sourceBaseUrl: "https://gitlab.com",
+          clientId: "client",
+          callbackUrl:
+            "https://reviewrouter.example/api/connections/gitlab/callback",
+        },
+      );
+      let revoke = false;
+      const fetchImpl: typeof fetch = async (url) => {
+        if (String(url).includes("/members/all/")) {
+          if (revoke)
+            await prisma.$executeRaw`UPDATE "WorkspaceMember" SET "role" = 'member'`;
+          return Response.json({ id: 12, access_level: 40 });
+        }
+        return Response.json({
+          id: 123,
+          path_with_namespace: "group/project",
+          name: "New name",
+          default_branch: "release",
+          visibility: "internal",
+          archived: false,
+          web_url: "https://gitlab.com/group/project",
+        });
+      };
+      const sync = new GitLabRepositoryMetadataSynchronizer(
+        prisma,
+        scopes,
+        leases,
+        "client",
+        () => new Date(),
+        fetchImpl,
+      );
+      await expect(sync.synchronize(10)).resolves.toEqual({
+        scanned: 1,
+        updated: 1,
+        failed: 0,
+      });
+      const rows = await prisma.$queryRaw<
+        Array<{ name: string; defaultBranch: string; visibility: string }>
+      >`SELECT "name", "defaultBranch", "visibility"::text FROM "RepositoryConnection"`;
+      expect(rows[0]).toEqual({
+        name: "New name",
+        defaultBranch: "release",
+        visibility: "internal",
+      });
+      await prisma.$executeRaw`UPDATE "RepositoryConnection" SET "lastSyncedAt" = NULL`;
+      await sync.synchronize(10); // reset the cursor
+      revoke = true;
+      await expect(sync.synchronize(10)).resolves.toEqual({
+        scanned: 1,
+        updated: 0,
+        failed: 1,
+      });
+      const after = await prisma.$queryRaw<
+        Array<{ lastSyncedAt: Date | null }>
+      >`SELECT "lastSyncedAt" FROM "RepositoryConnection"`;
+      expect(after[0]?.lastSyncedAt).toBeNull();
+    });
+
     it("never retries an uncertain rotating refresh and suspends its managed project", async () => {
       const env = {
         REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
@@ -823,10 +890,12 @@ describe.skipIf(!databaseUrl)(
 
 const schema = [
   `CREATE TYPE "ScmProvider" AS ENUM ('github', 'gitlab')`,
+  `CREATE TYPE "GitLabInstallationStatus" AS ENUM ('active')`,
+  `CREATE TYPE "RepositoryVisibility" AS ENUM ('public', 'private', 'internal')`,
   `CREATE TYPE "OutboxEventStatus" AS ENUM ('pending','processing','retry_wait','processed','dead_letter')`,
   `CREATE TABLE "ReviewRequestedIntent" ("requestId" text primary key, "version" bigint, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" integer, "headSha" text, "state" text, "claimId" text, "claimOwnerIdHash" text, "claimFencingToken" bigint, "claimUntil" timestamp, "submissionStartedAt" timestamp, "sourceRunId" text, "resolutionDeadlineAt" timestamp, "supersededByRequestId" text, "authorizationId" text, "sourceRunAttempt" text, "baseSha" text, "mergeBaseSha" text)`,
-  `CREATE TABLE "RepositoryConnection" ("id" text primary key, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "fullName" text, "defaultBranch" text, "provider" text, "sourceBaseUrl" text, "selected" boolean, "archived" boolean)`,
-  `CREATE TABLE "GitLabInstallation" ("id" text primary key, "workspaceId" text, "status" text)`,
+  `CREATE TABLE "RepositoryConnection" ("id" text primary key, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "fullName" text, "defaultBranch" text, "provider" "ScmProvider", "sourceBaseUrl" text, "selected" boolean, "archived" boolean, "name" text, "visibility" "RepositoryVisibility", "lastSyncedAt" timestamp, "updatedAt" timestamp)`,
+  `CREATE TABLE "GitLabInstallation" ("id" text primary key, "workspaceId" text, "status" "GitLabInstallationStatus", "sourceKind" text DEFAULT 'project')`,
   `CREATE TABLE "GitLabProjectProvisioning" ("projectId" text primary key, "workspaceId" text, "authorizationId" text, "userId" text, "phase" text, "accountId" text, "updatedAt" timestamptz)`,
   `CREATE TABLE "GitLabUserAuthorization" ("id" text primary key, "userId" text, "status" text, "scope" text, "sourceBaseUrl" text, "clientId" text, "externalUserId" text, "revision" int, "login" text, "encryptedAccessToken" text, "encryptedRefreshToken" text, "accessTokenExpiresAt" timestamptz, "refreshAttemptId" uuid, "refreshDeadline" timestamptz, "createdAt" timestamptz, "updatedAt" timestamptz)`,
   `CREATE TABLE "User" ("id" text primary key)`,
