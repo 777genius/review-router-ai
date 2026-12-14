@@ -1,9 +1,10 @@
 import { decryptGitLabPublisherCredential } from "@reviewrouter/features-auth";
 import {
   ReviewV2ScmProvider,
+  ReviewV2PublicationFreshnessReadStatus,
   type ReviewV2ProviderCredentialPort,
   type ReviewV2PublicationPayloadPort,
-  type ReviewV2ScmLiveRevisionPort,
+  type ReviewV2PublicationFreshnessPort,
 } from "@reviewrouter/features-review-publishing/v2";
 import { GitLabReviewV2PublicationClient } from "@reviewrouter/features-review-publishing/v2/composition";
 import type { PrismaClient } from "@reviewrouter/platform-db";
@@ -23,7 +24,7 @@ export class GitLabPublicationCredentialProvider implements ReviewV2ProviderCred
   constructor(
     private readonly prisma: Pick<PrismaClient, "$queryRaw">,
     private readonly payloads: ReviewV2PublicationPayloadPort,
-    private readonly revisions: ReviewV2ScmLiveRevisionPort,
+    private readonly freshness: ReviewV2PublicationFreshnessPort,
     private readonly env: Readonly<Record<string, string | undefined>>,
     private readonly fetchImpl: typeof fetch = fetch,
   ) {}
@@ -63,13 +64,28 @@ export class GitLabPublicationCredentialProvider implements ReviewV2ProviderCred
         throw new Error("gitlab_publication_credential_changed");
     };
     const assertRevision = async () => {
-      const current = await this.revisions.readLiveRevision(input.permit);
+      const current = await this.freshness.read(
+        ReviewV2ScmProvider.GitLab,
+        input.permit,
+      );
       if (
-        !current ||
-        current.headSha !== input.permit.reviewedHeadSha ||
-        current.reviewRevisionHash !== input.permit.reviewRevisionHash
+        current.status !== ReviewV2PublicationFreshnessReadStatus.Available ||
+        current.snapshot.reviewedHeadSha !== input.permit.reviewedHeadSha ||
+        current.snapshot.reviewRevisionHash !==
+          input.permit.reviewRevisionHash ||
+        current.snapshot.lifecycleStateHash !==
+          input.permit.lifecycleStateHash ||
+        current.snapshot.commandLedgerWatermark !==
+          input.permit.commandLedgerWatermark ||
+        current.snapshot.authorizationId !== input.permit.authorizationId ||
+        current.snapshot.producerReleaseId !== input.permit.producerReleaseId ||
+        current.snapshot.permitEpoch !== input.permit.permitEpoch ||
+        current.snapshot.publicationSafetyDecisionHash !==
+          input.permit.publicationSafetyDecisionHash ||
+        current.snapshot.publicationNotAfter.getTime() !==
+          input.permit.publicationNotAfter.getTime()
       )
-        throw new Error("gitlab_publication_revision_changed");
+        throw new Error("gitlab_publication_freshness_changed");
     };
     await assertCurrent();
     return {

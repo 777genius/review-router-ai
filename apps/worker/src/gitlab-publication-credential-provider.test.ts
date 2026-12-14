@@ -3,6 +3,8 @@ import { encryptGitLabPublisherCredential } from "@reviewrouter/features-auth";
 import {
   ReviewV2ScmCredentialPurpose,
   ReviewV2ScmProvider,
+  ReviewV2PublicationFreshnessReadStatus,
+  ReviewV2PublicationPayloadKind,
   type ReviewPublicationPermitIdentity,
   type ReviewPublicationOperationCapabilityFacts,
   type ReviewPublicationClaimTerm,
@@ -60,9 +62,11 @@ describe("GitLab publication credential provider", () => {
         },
       },
       {
-        provider: ReviewV2ScmProvider.GitLab,
-        async readLiveRevision() {
-          return null;
+        async read() {
+          return {
+            status: ReviewV2PublicationFreshnessReadStatus.Unavailable,
+            safeReason: "test",
+          } as const;
         },
       },
       env,
@@ -104,9 +108,11 @@ describe("GitLab publication credential provider", () => {
           },
         },
         {
-          provider: ReviewV2ScmProvider.GitLab,
-          async readLiveRevision() {
-            return null;
+          async read() {
+            return {
+              status: ReviewV2PublicationFreshnessReadStatus.Unavailable,
+              safeReason: "test",
+            } as const;
           },
         },
         env,
@@ -117,5 +123,55 @@ describe("GitLab publication credential provider", () => {
     await expect(make(missing).acquireClient(input)).rejects.toThrow(
       "gitlab_publication_credential_unavailable",
     );
+  });
+  it("blocks a write if fresh publication safety or lifecycle facts are unavailable", async () => {
+    const row = {
+      ...identity,
+      ciphertext: encryptGitLabPublisherCredential(
+        identity,
+        "synthetic-bot-token",
+        env,
+      ),
+    };
+    const query = vi.fn().mockResolvedValue([row]);
+    const fetchImpl = vi.fn().mockResolvedValue(Response.json({ id: 57 }));
+    const payload = {
+      kind: ReviewV2PublicationPayloadKind.Summary as const,
+      marker: "marker",
+      markerHash: "m",
+      bodyHash: "b",
+      bodyByteCount: 1,
+      body: "marker",
+    };
+    const provider = new GitLabPublicationCredentialProvider(
+      { $queryRaw: query } as never,
+      {
+        async resolve() {
+          return payload;
+        },
+      },
+      {
+        async read() {
+          return {
+            status: ReviewV2PublicationFreshnessReadStatus.Unavailable,
+            safeReason: "disabled",
+          } as const;
+        },
+      },
+      env,
+      fetchImpl as typeof fetch,
+    );
+    const session = await provider.acquireClient(input);
+    await expect(
+      session.client.applyOperation({
+        operation: {
+          markerHash: "m",
+          bodyHash: "b",
+          targetCommitId: permit.reviewedHeadSha,
+        } as never,
+        capability,
+      }),
+    ).rejects.toThrow("gitlab_publication_freshness_changed");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });

@@ -492,11 +492,16 @@ export function createProductionReviewV2WorkerRuntime(input: {
   const gitlabRevision = gitlabComponents
     ? new GitLabPublicationLiveRevision(gitlabComponents.publicationLifecycle)
     : undefined;
+  const freshness = new ProductionReviewV2Freshness(
+    decisions,
+    [githubProvider, ...(gitlabRevision ? [gitlabRevision] : [])],
+    contextReusePublicationPolicy,
+  );
   const gitlabProvider = gitlabRevision
     ? new GitLabPublicationCredentialProvider(
         input.prisma,
         projections,
-        gitlabRevision,
+        freshness,
         input.env,
       )
     : undefined;
@@ -512,11 +517,6 @@ export function createProductionReviewV2WorkerRuntime(input: {
       { verify: (request) => capabilityCodec.verify(request) },
       input.clock,
     ),
-  );
-  const freshness = new ProductionReviewV2Freshness(
-    decisions,
-    [githubProvider, ...(gitlabRevision ? [gitlabRevision] : [])],
-    contextReusePublicationPolicy,
   );
   const ownerIdHash = createReviewV2WorkerOwnerId(
     `${hostname()}:${process.pid}:${randomUUID()}`,
