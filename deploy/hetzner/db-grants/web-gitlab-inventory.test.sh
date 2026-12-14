@@ -615,6 +615,10 @@ if [ -n "${GITLAB_ROTATION_TEST_WORKER_URL:-}" ] || [ -n "${GITLAB_ROTATION_TEST
   (cd "$ROOT" && pnpm exec vitest run apps/worker/src/gitlab-publisher-rotation.postgres.test.ts) ||
     fail "automatic publisher rotation failed under the real worker role"
 fi
+if [ -n "${GITLAB_ROTATION_LIVE_OAUTH_BUNDLE:-}" ]; then
+  (cd "$ROOT" && pnpm exec vitest run apps/worker/src/gitlab-publisher-rotation.live.postgres.test.ts) ||
+    fail "live GitLab publisher rotation failed under the real worker role"
+fi
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_activation_publisher_ready('$activation_scope'::jsonb)")" = t ] ||
   fail "worker could not verify the scoped publisher is present"
 database -c 'UPDATE public."GitLabProjectPublisherCredential" SET "expiresAt" = now()' > /dev/null
