@@ -21,15 +21,15 @@ repository. Treat this as one product goal with independently qualified slices.
 
 ### In / out
 
-| In #1110 | Out of #1110 |
-| --- | --- |
-| One trusted GitLab.com registration, explicit consent, private member-project catalogue | Multiple GitLab instances, dynamic issuers, automatic identity linking |
-| One active connection per local user and registration; bounded expiry/rotation, re-consent and revoke | New Identity service, generic vault, provider framework or plugin registry |
-| Explicit selected projects, workspace admin checks, actual provider permissions | Org-wide implicit install, automatic onboarding of new projects |
-| Reuse existing safe installer/inventory and per-project outcome | Rewrite GitHub installation, Prisma or the review runtime |
-| First same-project MR review and repeat without duplicates | Forks, GitLab-specific new review features, enterprise SSO/SCIM |
-| On-demand refresh and accurate permission/installation status | New always-on sync worker, webhooks, event bus, polling fleet |
-| Existing browser and DB harnesses, one disposable real GitLab.com project/group | Unrelated E2E projects, paid-model calls not needed for proof, flags to bypass readiness |
+| In #1110                                                                                              | Out of #1110                                                                             |
+| ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| One trusted GitLab.com registration, explicit consent, private member-project catalogue               | Multiple GitLab instances, dynamic issuers, automatic identity linking                   |
+| One active connection per local user and registration; bounded expiry/rotation, re-consent and revoke | New Identity service, generic vault, provider framework or plugin registry               |
+| Explicit selected projects, workspace admin checks, actual provider permissions                       | Org-wide implicit install, automatic onboarding of new projects                          |
+| Reuse existing safe installer/inventory and per-project outcome                                       | Rewrite GitHub installation, Prisma or the review runtime                                |
+| First same-project MR review and repeat without duplicates                                            | Forks, GitLab-specific new review features, enterprise SSO/SCIM                          |
+| On-demand refresh and accurate permission/installation status                                         | New always-on sync worker, webhooks, event bus, polling fleet                            |
+| Existing browser and DB harnesses, one disposable real GitLab.com project/group                       | Unrelated E2E projects, paid-model calls not needed for proof, flags to bypass readiness |
 
 Advanced manual setup remains supported until the token-free path is actually
 qualified. No automatic background sync or webhook work is needed to satisfy
@@ -38,14 +38,14 @@ A selected catalogue row grants no workspace or repository authority by itself.
 
 ## 2. Concrete owners and constraints
 
-| Existing owner | Responsibility | What it must not do |
-| --- | --- | --- |
-| Identity / auth session | Human authentication and local User/session | Supply product OAuth or runtime permissions based on last sign-in method |
-| Auth feature | OAuth intent, verified native account, encrypted grant and lifecycle | Record inventory or install repositories |
-| GitLab integration | GitLab API calls, typed catalogue, CI plan and provider outcomes | Resolve workspace membership or store human credentials |
-| Source connections | Workspace admission, selected project IDs, setup orchestration and inventory | Exchange OAuth codes or issue review-job authority |
-| Review runtime/publishing | Verified job and MR identity, per-project publication and deduplication | Receive the human OAuth token in CI |
-| Web host | Existing feature composition and UI | Introduce a second repository/auth domain |
+| Existing owner            | Responsibility                                                               | What it must not do                                                      |
+| ------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Identity / auth session   | Human authentication and local User/session                                  | Supply product OAuth or runtime permissions based on last sign-in method |
+| Auth feature              | OAuth intent, verified native account, encrypted grant and lifecycle         | Record inventory or install repositories                                 |
+| GitLab integration        | GitLab API calls, typed catalogue, CI plan and provider outcomes             | Resolve workspace membership or store human credentials                  |
+| Source connections        | Workspace admission, selected project IDs, setup orchestration and inventory | Exchange OAuth codes or issue review-job authority                       |
+| Review runtime/publishing | Verified job and MR identity, per-project publication and deduplication      | Receive the human OAuth token in CI                                      |
+| Web host                  | Existing feature composition and UI                                          | Introduce a second repository/auth domain                                |
 
 Read [ADR-027](../decisions/027-provider-neutral-scm-gitlab.md),
 [Identity/SCM plan](./2026-11-26-unified-identity-and-scm-connections.md),
@@ -89,12 +89,12 @@ service-account API. The API examples use a personal token, so successful
 OAuth authorization for these operations, personal-namespace eligibility and
 the actual MR write role must be observed, not assumed.
 
-| Candidate | Decision |
-| --- | --- |
-| Project-owned service account + existing CI-local publisher | First qualification candidate; avoids a new finding relay or long-lived human write grant |
-| Ordinary project/group access token | Existing advanced/manual path; not a Free baseline |
-| CI_JOB_TOKEN alone | Not proven to support discussion writes; no speculative fallback |
-| Server-mediated findings publication | Deferred unless the project account path is insufficient and the owner explicitly accepts the ADR-027 privacy change |
+| Candidate                                                   | Decision                                                                                                             |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Project-owned service account + existing CI-local publisher | First qualification candidate; avoids a new finding relay or long-lived human write grant                            |
+| Ordinary project/group access token                         | Existing advanced/manual path; not a Free baseline                                                                   |
+| CI_JOB_TOKEN alone                                          | Not proven to support discussion writes; no speculative fallback                                                     |
+| Server-mediated findings publication                        | Deferred unless the project account path is insufficient and the owner explicitly accepts the ADR-027 privacy change |
 
 If qualified, implement only one automatic provisioning adapter in
 gitlab-integration. Use one project-owned identity, the minimum role and
@@ -133,13 +133,13 @@ project list after a rejected request.
 
 ## 4. Delivery slices (one draft, no speculative infrastructure)
 
-| Slice | Acceptance outcome | Changed LOC incl. tests | Complexity | Confidence |
-| --- | --- | ---: | ---: | ---: |
-| A | Actual OAuth transport and member-project catalogue | 350–750 | 4/10 | 8/10 |
-| B | Browser consent + durable encrypted read grant, reconnect/disconnect | 1,000–1,900 | 8/10 | 6/10 |
-| C | Explicit setup consent, selected projects and existing inventory | 650–1,200 | 7/10 | 7/10 |
-| D | Qualify and implement one token-free publication transport | 750–1,650 | 8/10 | 5/10 |
-| E | Product browser/real GitLab CI E2E and release evidence | 550–1,100 | 7/10 | 6/10 |
+| Slice | Acceptance outcome                                                   | Changed LOC incl. tests | Complexity | Confidence |
+| ----- | -------------------------------------------------------------------- | ----------------------: | ---------: | ---------: |
+| A     | Actual OAuth transport and member-project catalogue                  |                 350–750 |       4/10 |       8/10 |
+| B     | Browser consent + durable encrypted read grant, reconnect/disconnect |             1,000–1,900 |       8/10 |       6/10 |
+| C     | Explicit setup consent, selected projects and existing inventory     |               650–1,200 |       7/10 |       7/10 |
+| D     | Qualify and implement one token-free publication transport           |               750–1,650 |       8/10 |       5/10 |
+| E     | Product browser/real GitLab CI E2E and release evidence              |               550–1,100 |       7/10 |       6/10 |
 
 Ranges are planning estimates, not commitments. Reliability target 9/10 after
 qualification; current source alone is unqualified. Do not add abstraction or
@@ -216,17 +216,17 @@ compatible rollback. No deployment requested by this plan alone.
 
 ## 5. Critical acceptance matrix
 
-| Case | Minimum required evidence |
-| --- | --- |
-| Login independence | GitHub login + GitLab connection; GitLab login + existing GitHub connection |
-| OAuth intent | Wrong state/actor/session/scope/client, expiry, replay, cancel; no grant change |
-| Credential lifecycle | Two replicas, one refresh winner; revoke/logout during in-flight work, stale result denied |
-| Catalogue | Private and public projects, personal/group/subgroup, search/pagination, archived/empty project |
-| Ownership | Stable IDs, renamed repo, wrong workspace, duplicate/cross-namespace selection, changed membership |
-| Setup | Existing CI preserved, lint/permissions refusal, partial failure/retry, no unselected or group-wide mutation |
-| Publication | Current job/MR/head binding, duplicate suppression, stale head/revoke, no broad credential in CI |
-| UX | No pasted PAT/review token in supported path, explicit consent, accurate pending/error/ready states |
-| Release | Required CI, lint/type/architecture, PostgreSQL restricted-role/migration/rollback checks, real GitLab E2E |
+| Case                 | Minimum required evidence                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Login independence   | GitHub login + GitLab connection; GitLab login + existing GitHub connection                                  |
+| OAuth intent         | Wrong state/actor/session/scope/client, expiry, replay, cancel; no grant change                              |
+| Credential lifecycle | Two replicas, one refresh winner; revoke/logout during in-flight work, stale result denied                   |
+| Catalogue            | Private and public projects, personal/group/subgroup, search/pagination, archived/empty project              |
+| Ownership            | Stable IDs, renamed repo, wrong workspace, duplicate/cross-namespace selection, changed membership           |
+| Setup                | Existing CI preserved, lint/permissions refusal, partial failure/retry, no unselected or group-wide mutation |
+| Publication          | Current job/MR/head binding, duplicate suppression, stale head/revoke, no broad credential in CI             |
+| UX                   | No pasted PAT/review token in supported path, explicit consent, accurate pending/error/ready states          |
+| Release              | Required CI, lint/type/architecture, PostgreSQL restricted-role/migration/rollback checks, real GitLab E2E   |
 
 Review passes: (1) scope and ownership; (2) OAuth and permission lifecycle;
 (3) repository selection, installer and partial failures; (4) UI and
@@ -422,6 +422,7 @@ then, the schedule was manually played, so a real time-triggered run and its
 schedule-owner authorization remain unverified. These observations still do
 not resolve crash recovery, concurrent MRs, disconnect, ownership and cleanup
 or the architecture and deployment work described above.
+
 - CI job [18929292832](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18929292832)
   confirmed that `/job` identifies the calling CI job and the same job token
   can read an MR in that project.
@@ -880,16 +881,23 @@ journey, and the protected review dispatch and workspace model gateway remain
 unconnected. Projects with includes or unsupported branch policies still fail
 closed; unattended refresh, bot-token rotation and repair need completion.
 
-The protected review job currently fetches the default branch as its diff
-base. Session admission therefore now rejects a merge request targeting another
-branch (or one with an absent target) instead of reviewing the wrong diff.
-Supporting non-default targets remains required. At `98fdc735f`, disposable
-protected GitLab job [18938118176](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-target-check-mxmy019r/-/jobs/18938118176)
-used its real signed ID and job tokens to confirm admission for an MR targeting
-`main` and rejection for an MR targeting `release`. It also passed 44 tests
-(two unrelated integration cases skipped) and the integration typecheck. Its
-dispatch and repository stores were fixtures, and project deletion was requested.
+The protected review candidate now binds the MR target branch, target head and
+merge base to its durable dispatch. It fetches those exact GitLab refs as data,
+checks them again after analysis and fails closed when the target moves. A
+non-default target is no longer rejected solely for differing from the protected
+default branch. In disposable GitLab job
+[18938418152](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-target-qualification-1797233528598/-/jobs/18938418152),
+the fetch helper used a real job token to fetch a divergent `release` target
+and MR head and rejected incorrect target and merge-base hashes. GitLab's MR
+version API reported the same base, start and head commits. The job also passed
+111 tests (five skipped), including isolated PostgreSQL receipt tests, and
+integration, API and worker typechecks. This does not exercise the complete
+runtime dispatch or publish a model review. Project deletion was requested.
 
+Previously, [job 18938118176](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-target-check-mxmy019r/-/jobs/18938118176)
+qualified a signed session only for the default target at `98fdc735f` using
+fixture dispatch and repository stores; that older restriction has since been
+replaced by target-bound admission.
 An archived selected project is now distinguished from an ambiguous provider
 response. When its workspace administrator explicitly rechecks it, the existing
 fenced receipt is suspended and the setup UI explains the archived state; an
