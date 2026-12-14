@@ -18,6 +18,7 @@ import {
 import { PrismaGitLabProtectedPublisherCredentialWriter } from "../../../web/src/features/source-connections/adapters/server/gitlab-protected-publisher-credential";
 import { PrismaGitLabProtectedPublisherCredentialReader } from "./prisma-gitlab-protected-publisher-credential";
 import { GitLabCurrentReviewRevision } from "./gitlab-current-review-revision";
+import { readGitLabRuntimeTarget } from "./gitlab-runtime-config-target";
 
 const databaseUrl = process.env.GITLAB_PUBLISHER_CUSTODY_TEST_DATABASE_URL;
 if (
@@ -70,7 +71,7 @@ describe.skipIf(!databaseUrl)(
       await client.query(`
       CREATE TABLE "GitLabUserAuthorization" ("id" text primary key, "userId" text, "status" text, "scope" text, "sourceBaseUrl" text, "revision" int, "accessTokenExpiresAt" timestamptz);
       CREATE TABLE "GitLabProjectProvisioning" ("id" uuid primary key, "projectId" text, "workspaceId" text, "userId" text, "authorizationId" text, "authorizationRevision" int, "phase" text, "accountId" text, "tokenId" text);
-      CREATE TABLE "GitLabInstallation" ("id" text primary key, "workspaceId" text, "status" text);
+      CREATE TABLE "GitLabInstallation" ("id" text primary key, "workspaceId" text, "status" text, "sourceKind" text DEFAULT 'project');
       CREATE TABLE "WorkspaceMember" ("workspaceId" text, "userId" text, "role" text);
       CREATE TABLE "ScmRepositoryIdentity" ("scmRepositoryIdentityId" text primary key, "currentWorkspaceId" text, "currentRepositoryConnectionId" text, "provider" text, "normalizedSourceBaseUrl" text, "externalRepositoryId" text, "boundAt" timestamptz, "unboundAt" timestamptz);
       CREATE TABLE "RepositoryConnection" ("id" text primary key, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "fullName" text, "defaultBranch" text, "provider" text, "sourceBaseUrl" text, "selected" boolean, "archived" boolean);
@@ -113,7 +114,7 @@ describe.skipIf(!databaseUrl)(
       await client.query(`
       INSERT INTO "GitLabUserAuthorization" VALUES ('auth','user','active','api','https://gitlab.com',3,clock_timestamp()+interval '1 hour');
       INSERT INTO "GitLabProjectProvisioning" VALUES ('${provisioningId}','123','workspace','user','auth',3,'installing','57','88');
-      INSERT INTO "GitLabInstallation" VALUES ('installation','workspace','active');
+      INSERT INTO "GitLabInstallation" ("id", "workspaceId", "status") VALUES ('installation','workspace','active');
       INSERT INTO "WorkspaceMember" VALUES ('workspace','user','admin');
       INSERT INTO "ScmRepositoryIdentity" VALUES ('identity','workspace','repository','gitlab','https://gitlab.com','123',clock_timestamp(),NULL);
       INSERT INTO "RepositoryConnection" VALUES ('repository','workspace','identity','installation','123','group/project','main','gitlab','https://gitlab.com',true,false);
@@ -241,6 +242,37 @@ describe.skipIf(!databaseUrl)(
       await expect(reader.read({ requestId, accountId: "57" })).resolves.toBe(
         input.token,
       );
+    });
+
+    it("reads runtime configuration scope under the restricted API role and rejects revoked access", async () => {
+      await client.query(
+        `UPDATE "GitLabProjectProvisioning" SET "phase"='completed'`,
+      );
+      const identity = {
+        workspaceId: "workspace",
+        repositoryConnectionId: "repository",
+        scmRepositoryIdentityId: "identity",
+      };
+      const read = () =>
+        prisma.$transaction(async (tx) => {
+          await tx.$executeRawUnsafe(`SET LOCAL ROLE reviewrouter_api`);
+          return readGitLabRuntimeTarget(tx, identity);
+        });
+      await expect(read()).resolves.toEqual({
+        projectId: "123",
+        repositoryConnectionId: "repository",
+        scmRepositoryIdentityId: "identity",
+      });
+      await client.query(`UPDATE "WorkspaceMember" SET "role"='viewer'`);
+      await expect(read()).resolves.toBeNull();
+      await client.query(`UPDATE "WorkspaceMember" SET "role"='admin'`);
+      await client.query(`UPDATE "RepositoryConnection" SET "selected"=false`);
+      await expect(read()).resolves.toBeNull();
+      await client.query(`UPDATE "RepositoryConnection" SET "selected"=true`);
+      await client.query(
+        `UPDATE "GitLabUserAuthorization" SET "accessTokenExpiresAt"=clock_timestamp()-interval '1 second'`,
+      );
+      await expect(read()).resolves.toBeNull();
     });
 
     it("revalidates a GitLab run against provider responses and current custody under the API role", async () => {
