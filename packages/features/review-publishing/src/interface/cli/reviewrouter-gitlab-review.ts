@@ -35,7 +35,6 @@ type CommandRunner = (input: {
   readonly timeoutMs: number;
   readonly maxStdoutBytes: number;
   readonly maxStderrBytes: number;
-  readonly rejectStdoutOverflow?: boolean | undefined;
 }) => Promise<{ readonly stdout: string; readonly stderr: string }>;
 
 type FileSystem = {
@@ -76,7 +75,6 @@ type GitLabControlPlaneSessionMetadata = {
 
 const defaultCodexModel = "gpt-5.5";
 const defaultTimeoutMs = 15 * 60 * 1000;
-const maxDiffBytes = 2_000_000;
 
 export async function runGitLabReviewCli(
   input: GitLabReviewCliInput = {},
@@ -306,13 +304,10 @@ async function readDiff(input: {
   readonly runCommand: CommandRunner;
 }): Promise<string> {
   if (input.options.diffFile) {
-    const diff = await input.fs.readFile(
+    return input.fs.readFile(
       resolve(input.cwd, input.options.diffFile),
       "utf8",
     );
-    if (Buffer.byteLength(diff) > maxDiffBytes)
-      throw new Error("gitlab_review_diff_too_large");
-    return diff;
   }
   const headSha =
     readOptionalEnv(input.env, "REVIEWROUTER_HEAD_SHA") ??
@@ -335,9 +330,8 @@ async function readDiff(input: {
       "REVIEWROUTER_GIT_DIFF_TIMEOUT_MS",
       60_000,
     ),
-    maxStdoutBytes: maxDiffBytes,
+    maxStdoutBytes: 2_000_000,
     maxStderrBytes: 128_000,
-    rejectStdoutOverflow: true,
   });
   if (!diff.stdout.trim()) {
     throw new Error("gitlab_review_diff_empty");
@@ -806,8 +800,6 @@ async function nodeCommandRunner(
     let stdout = "";
     let stderr = "";
     let stdinClosedEarly = false;
-    let stdoutLimitExceeded = false;
-    let stdoutBytes = 0;
     const timer = setTimeout(() => {
       child.kill("SIGTERM");
       reject(new Error("gitlab_review_command_timeout"));
@@ -815,12 +807,6 @@ async function nodeCommandRunner(
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
     child.stdout.on("data", (chunk: string) => {
-      stdoutBytes += Buffer.byteLength(chunk);
-      if (input.rejectStdoutOverflow && stdoutBytes > input.maxStdoutBytes) {
-        stdoutLimitExceeded = true;
-        child.kill("SIGTERM");
-        return;
-      }
       stdout = appendBounded(stdout, chunk, input.maxStdoutBytes);
     });
     child.stderr.on("data", (chunk: string) => {
@@ -843,10 +829,6 @@ async function nodeCommandRunner(
     });
     child.on("close", (code) => {
       clearTimeout(timer);
-      if (stdoutLimitExceeded) {
-        reject(new Error("gitlab_review_diff_too_large"));
-        return;
-      }
       if (code !== 0) {
         reject(
           new Error(

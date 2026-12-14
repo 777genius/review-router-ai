@@ -10,34 +10,6 @@ const baseSha = "b".repeat(40);
 const startSha = "c".repeat(40);
 
 describe("reviewrouter-gitlab-review CLI", () => {
-  it("rejects an oversized real git diff instead of reviewing only its tail", async () => {
-    const cwd = await mkdtemp(join(tmpdir(), "reviewrouter-gitlab-review-"));
-    const gitPath = join(cwd, "git");
-    try {
-      await writeFile(
-        gitPath,
-        '#!/usr/bin/env node\nprocess.stdout.write("x".repeat(2_000_001));\n',
-      );
-      await chmod(gitPath, 0o700);
-      vi.stubEnv("PATH", `${cwd}:${process.env.PATH}`);
-      await expect(
-        runGitLabReviewCli({
-          argv: ["--skip-publish"],
-          cwd,
-          env: {
-            OPENAI_API_KEY: "fixture-only",
-            CI_COMMIT_SHA: headSha,
-            CI_MERGE_REQUEST_DIFF_BASE_SHA: baseSha,
-          },
-          stdout: { write: () => undefined },
-        }),
-      ).rejects.toThrow("gitlab_review_diff_too_large");
-    } finally {
-      vi.unstubAllEnvs();
-      await rm(cwd, { recursive: true, force: true });
-    }
-  });
-
   it("reports missing model access before reading the diff or starting the default runner", async () => {
     const runCommand = vi.fn();
     await expect(
