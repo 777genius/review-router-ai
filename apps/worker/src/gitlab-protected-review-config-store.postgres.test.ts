@@ -24,6 +24,8 @@ import { prepareGitLabProtectedReview } from "./gitlab-protected-review-preparat
 import { reconcileGitLabProtectedReview } from "./gitlab-protected-review-reconciliation";
 import { GitLabReviewDispatchScope } from "./gitlab-review-dispatch-scope";
 import { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
+import { GitLabReviewIngressScopes } from "./gitlab-review-ingress-scope";
+import { GitLabReviewIngressAuthorityAdapter } from "./gitlab-review-ingress-authority";
 import { PrismaGitLabAutomationStore } from "@reviewrouter/features-auth/gitlab-connection";
 import { encryptServerToken } from "@reviewrouter/features-auth";
 
@@ -108,7 +110,7 @@ describe.skipIf(!databaseUrl)(
     });
     beforeEach(async () => {
       await prisma.$executeRawUnsafe(
-        'TRUNCATE "ReviewRequestedIntent", "RepositoryConnection", "GitLabInstallation", "GitLabProjectProvisioning", "GitLabUserAuthorization", "ReviewRunAuthorization", "WorkspaceMember", "User", "UserExternalIdentity" CASCADE',
+        'TRUNCATE "ReviewRequestedIntent", "RepositoryConnection", "GitLabInstallation", "GitLabProjectProvisioning", "GitLabUserAuthorization", "ReviewRunAuthorization", "WorkspaceMember", "User", "UserExternalIdentity", "ScmRepositoryIdentity", "ReviewSchedulingPause", "ReviewMutationAuthority" CASCADE',
       );
       for (const sql of [
         `INSERT INTO "GitLabInstallation" VALUES ('installation','workspace','active')`,
@@ -117,6 +119,9 @@ describe.skipIf(!databaseUrl)(
         `INSERT INTO "WorkspaceMember" VALUES ('workspace','user','admin')`,
         `INSERT INTO "GitLabProjectProvisioning" ("projectId","workspaceId","authorizationId","userId","phase","accountId","updatedAt") VALUES ('123','workspace','authorization','user','completed','57',clock_timestamp())`,
         `INSERT INTO "RepositoryConnection" VALUES ('repository','workspace','identity','installation','123','group/project','main','gitlab','https://gitlab.com',true,false)`,
+        `INSERT INTO "ScmRepositoryIdentity" VALUES ('identity','workspace','repository','gitlab','https://gitlab.com','123',2,clock_timestamp(),NULL)`,
+        `INSERT INTO "ReviewSchedulingPause" VALUES ('workspace','workspace',NULL,false)`,
+        `INSERT INTO "ReviewMutationAuthority" VALUES ('identity','hosted_reviewrouter_app','v2_active')`,
         `INSERT INTO "ReviewRequestedIntent" VALUES ('${requestId}',3,'workspace','repository','identity',5,'${headSha}','dispatching','claim','owner',7,clock_timestamp()+interval '1 hour',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL)`,
       ])
         await prisma.$executeRawUnsafe(sql);
@@ -318,6 +323,49 @@ describe.skipIf(!databaseUrl)(
       await prisma.$executeRaw`UPDATE "WorkspaceMember" SET "role" = 'member'`;
       await expect(renewed.assertCurrent()).rejects.toThrow(
         "gitlab_automation_scope_unavailable",
+      );
+    });
+
+    it("resolves event authority from a selected project and its current identity", async () => {
+      const env = {
+        REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
+      };
+      const configuration = {
+        sourceBaseUrl: "https://gitlab.com" as const,
+        clientId: "client",
+        callbackUrl:
+          "https://reviewrouter.example/api/connections/gitlab/callback",
+      };
+      await prisma.$executeRaw`DELETE FROM "ReviewRequestedIntent"`;
+      const scopes = new GitLabReviewIngressScopes(prisma);
+      const leases = new GitLabAutomationCredentialLeases(
+        new PrismaGitLabAutomationStore(prisma, env),
+        { refresh: vi.fn() },
+        configuration,
+      );
+      const authority = new GitLabReviewIngressAuthorityAdapter(
+        scopes,
+        leases,
+        "client",
+      );
+      const context = await authority.open("123");
+      expect(context).toMatchObject({
+        projectId: "123",
+        workspaceId: "workspace",
+        repositoryConnectionId: "repository",
+        scmRepositoryIdentityId: "identity",
+      });
+      await expect(context.canRequest()).resolves.toBe(true);
+      await prisma.$executeRaw`UPDATE "ReviewSchedulingPause" SET "paused" = true`;
+      await expect(context.canRequest()).resolves.toBe(false);
+      await context.assertCurrent();
+      await prisma.$executeRaw`UPDATE "ScmRepositoryIdentity" SET "version" = 3`;
+      await expect(context.assertCurrent()).rejects.toThrow(
+        "gitlab_review_ingress_scope_changed",
+      );
+      await prisma.$executeRaw`UPDATE "RepositoryConnection" SET "selected" = false`;
+      await expect(authority.open("123")).rejects.toThrow(
+        "gitlab_review_ingress_scope_unavailable",
       );
     });
 
@@ -622,5 +670,8 @@ const schema = [
   `CREATE TABLE "User" ("id" text primary key)`,
   `CREATE TABLE "UserExternalIdentity" ("id" text primary key, "userId" text, "provider" "ScmProvider", "externalUserId" text, UNIQUE ("provider", "externalUserId"), UNIQUE ("userId", "provider"))`,
   `CREATE TABLE "WorkspaceMember" ("workspaceId" text, "userId" text, "role" text)`,
+  `CREATE TABLE "ScmRepositoryIdentity" ("scmRepositoryIdentityId" text primary key, "currentWorkspaceId" text, "currentRepositoryConnectionId" text, "provider" text, "normalizedSourceBaseUrl" text, "externalRepositoryId" text, "version" integer, "boundAt" timestamptz, "unboundAt" timestamptz)`,
+  `CREATE TABLE "ReviewSchedulingPause" ("workspaceId" text, "scopeKey" text, "repositoryConnectionId" text, "paused" boolean)`,
+  `CREATE TABLE "ReviewMutationAuthority" ("scmRepositoryIdentityId" text, "laneKind" text, "mode" text)`,
   `CREATE TABLE "ReviewRunAuthorization" ("authorizationId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" integer, "sourceRunId" text, "sourceRunAttempt" text, "headSha" text, "state" text, "expiresAt" timestamp)`,
 ];
