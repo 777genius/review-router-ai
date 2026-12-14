@@ -1,0 +1,290 @@
+import { fork, execFile } from "node:child_process";
+import { chmod, chown, mkdir, mkdtemp, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { isAbsolute, join } from "node:path";
+import { promisify } from "node:util";
+import {
+  renewGitLabReviewRun,
+  type GitLabReviewRunAuthorization,
+  type GitLabReviewRuntimeConfig,
+} from "./gitlab-review-run-authorization";
+
+const exec = promisify(execFile);
+const enginePath = "/usr/local/lib/reviewrouter-gitlab-engine.cjs";
+const engineUid = 65534;
+const maxRuntimeMs = 28 * 60_000;
+
+/** Run review in a separate unprivileged process with no GitLab job credentials. */
+export async function runGitLabManagedReviewProcess(input: {
+  readonly cwd: string;
+  readonly apiUrl: string;
+  readonly audience: string;
+  readonly repository: string;
+  readonly requestId: string;
+  readonly idToken: string;
+  readonly jobToken: string;
+  readonly revision: {
+    readonly mergeRequestIid: string;
+    readonly headSha: string;
+    readonly targetBranch: string;
+    readonly targetSha: string;
+    readonly mergeBaseSha: string;
+  };
+  readonly authorization: GitLabReviewRunAuthorization;
+  readonly runtimeConfig: GitLabReviewRuntimeConfig;
+  readonly fetchImpl?: typeof fetch;
+}): Promise<{ readonly outcome: string }> {
+  if (
+    process.platform !== "linux" ||
+    process.getuid?.() !== 0 ||
+    !isAbsolute(input.cwd) ||
+    !/^[a-f0-9]{40}$/u.test(input.revision.headSha) ||
+    !/^[a-f0-9]{40}$/u.test(input.revision.targetSha) ||
+    !/^[a-f0-9]{40}$/u.test(input.revision.mergeBaseSha)
+  )
+    throw new Error("gitlab_review_engine_isolation_unavailable");
+  const binary = await stat(enginePath).catch(() => null);
+  if (!binary?.isFile() || binary.uid !== 0 || (binary.mode & 0o022) !== 0)
+    throw new Error("gitlab_review_engine_unavailable");
+  const root = await mkdtemp(join(tmpdir(), "reviewrouter-gitlab-engine-"));
+  const workspace = join(root, "workspace"),
+    home = join(root, "home"),
+    temp = join(root, "tmp");
+  const gitEnv = {
+    PATH: "/usr/bin:/bin",
+    HOME: root,
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_TERMINAL_PROMPT: "0",
+  };
+  try {
+    await chmod(root, 0o755);
+    await Promise.all([
+      mkdir(workspace, { mode: 0o755 }),
+      mkdir(home, { mode: 0o700 }),
+      mkdir(temp, { mode: 0o700 }),
+    ]);
+    const git = async (args: string[]) => {
+      try {
+        return await exec(
+          "/usr/bin/git",
+          [
+            "-c",
+            "core.hooksPath=/dev/null",
+            "-c",
+            "protocol.file.allow=always",
+            ...args,
+          ],
+          { env: gitEnv, timeout: 120_000, maxBuffer: 16_384 },
+        );
+      } catch {
+        throw new Error("gitlab_review_engine_checkout_failed");
+      }
+    };
+    await git(["init", "--quiet", workspace]);
+    await git([
+      "-C",
+      workspace,
+      "fetch",
+      "--quiet",
+      "--no-tags",
+      "--no-recurse-submodules",
+      "--",
+      input.cwd,
+      "+refs/remotes/reviewrouter/mr-head:refs/reviewrouter/head",
+      "+refs/remotes/reviewrouter/target:refs/reviewrouter/target",
+    ]);
+    await git([
+      "-C",
+      workspace,
+      "checkout",
+      "--quiet",
+      "--detach",
+      input.revision.headSha,
+    ]);
+    for (const sha of [
+      input.revision.headSha,
+      input.revision.targetSha,
+      input.revision.mergeBaseSha,
+    ])
+      await git(["-C", workspace, "cat-file", "-e", `${sha}^{commit}`]);
+    if (
+      (await git(["-C", workspace, "rev-parse", "HEAD"])).stdout.trim() !==
+      input.revision.headSha
+    )
+      throw new Error("gitlab_review_engine_checkout_failed");
+    await chown(home, engineUid, engineUid);
+    await chown(temp, engineUid, engineUid);
+    try {
+      await exec(
+        "/usr/bin/chown",
+        ["-hR", `${engineUid}:${engineUid}`, "--", workspace],
+        { env: gitEnv, timeout: 120_000, maxBuffer: 4096 },
+      );
+    } catch {
+      throw new Error("gitlab_review_engine_isolation_unavailable");
+    }
+    return await runChild(input, { workspace, home, temp });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+async function runChild(
+  input: Parameters<typeof runGitLabManagedReviewProcess>[0],
+  paths: { workspace: string; home: string; temp: string },
+) {
+  const child = fork(enginePath, [], {
+    cwd: paths.workspace,
+    uid: engineUid,
+    gid: engineUid,
+    detached: true,
+    env: {
+      PATH: "/usr/local/bin:/usr/bin:/bin",
+      HOME: paths.home,
+      TMPDIR: paths.temp,
+      RUNNER_TEMP: paths.temp,
+      NODE_ENV: "production",
+    },
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
+  });
+  return await new Promise<{ outcome: string }>((resolve, reject) => {
+    let settled = false,
+      active = 0;
+    const ids = new Set<number>();
+    const timer = setTimeout(
+      () => finish(new Error("gitlab_review_engine_timeout")),
+      maxRuntimeMs,
+    );
+    const kill = () => {
+      try {
+        if (child.pid) process.kill(-child.pid, "SIGKILL");
+        else child.kill("SIGKILL");
+      } catch {
+        child.kill("SIGKILL");
+      }
+    };
+    const finish = (error?: Error, result?: { outcome: string }) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (child.connected) child.disconnect();
+      if (
+        error &&
+        child.pid &&
+        child.exitCode === null &&
+        child.signalCode === null
+      ) {
+        const grace = setTimeout(kill, 10_000);
+        child.once("exit", () => {
+          clearTimeout(grace);
+          reject(error);
+        });
+      } else {
+        if (!error) kill();
+        if (error) reject(error);
+        else resolve(result!);
+      }
+    };
+    child.on("error", () =>
+      finish(new Error("gitlab_review_engine_unavailable")),
+    );
+    child.on("exit", () => finish(new Error("gitlab_review_engine_failed")));
+    child.on("message", (raw: unknown) => {
+      if (settled || !isRecord(raw)) return;
+      if (Buffer.byteLength(JSON.stringify(raw), "utf8") > 65_536)
+        return finish(new Error("gitlab_review_engine_invalid"));
+      if (raw.type === "result") {
+        if (
+          !isRecord(raw.result) ||
+          typeof raw.result.outcome !== "string" ||
+          ![
+            "completed",
+            "partial_completed",
+            "superseded",
+            "cancelled",
+            "publication_not_applied",
+            "publication_stale",
+            "publication_unavailable",
+            "failed",
+          ].includes(raw.result.outcome)
+        )
+          return finish(new Error("gitlab_review_engine_invalid"));
+        return finish(undefined, { outcome: raw.result.outcome });
+      }
+      if (raw.type === "error")
+        return finish(new Error("gitlab_review_engine_failed"));
+      if (
+        raw.type !== "renew" ||
+        !Number.isSafeInteger(raw.id) ||
+        Number(raw.id) < 1 ||
+        !isRecord(raw.input) ||
+        active >= 16 ||
+        ids.size >= 128 ||
+        ids.has(Number(raw.id))
+      )
+        return finish(new Error("gitlab_review_engine_invalid"));
+      const id = Number(raw.id),
+        request = raw.input;
+      if (
+        request.authorizationId !== input.authorization.authorizationId ||
+        request.mutationEpoch !== input.authorization.mutationEpoch ||
+        typeof request.authorizationToken !== "string" ||
+        typeof request.idempotencyKey !== "string" ||
+        typeof request.renewalRequestId !== "string" ||
+        typeof request.requestedTtlMs !== "number"
+      )
+        return finish(new Error("gitlab_review_engine_invalid"));
+      ids.add(id);
+      active++;
+      void renewGitLabReviewRun({
+        apiUrl: input.apiUrl,
+        idToken: input.idToken,
+        jobToken: input.jobToken,
+        requestId: input.requestId,
+        revision: input.revision,
+        authorizationId: input.authorization.authorizationId,
+        authorizationToken: request.authorizationToken,
+        idempotencyKey: request.idempotencyKey,
+        renewalRequestId: request.renewalRequestId,
+        requestedTtlMs: request.requestedTtlMs,
+        mutationEpoch: input.authorization.mutationEpoch,
+        ...(input.fetchImpl ? { fetchImpl: input.fetchImpl } : {}),
+      })
+        .then(
+          (value) => {
+            if (!settled && child.connected)
+              child.send({ type: "renew-result", id, ok: true, value });
+          },
+          () => {
+            if (!settled && child.connected)
+              child.send({ type: "renew-result", id, ok: false });
+          },
+        )
+        .finally(() => {
+          active--;
+        });
+    });
+    child.send(
+      {
+        type: "start",
+        payload: {
+          apiUrl: input.apiUrl,
+          audience: input.audience,
+          repository: input.repository,
+          workspacePath: paths.workspace,
+          workflowSchemaVersion: 1,
+          receipt: input.authorization,
+          runtimeConfig: input.runtimeConfig,
+        },
+      },
+      (error) => {
+        if (error) finish(new Error("gitlab_review_engine_unavailable"));
+      },
+    );
+  });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}

@@ -1,0 +1,126 @@
+import { execFileSync } from "node:child_process";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  reviewActionV2PublishedProtocolVersion,
+  reviewActionV2PublishedSchemaDigest,
+} from "@reviewrouter/protocol-review-action-v2";
+import { runGitLabManagedReviewProcess } from "./gitlab-managed-review-process";
+
+const enabled = process.env.GITLAB_MANAGED_REVIEW_PROCESS_TEST === "1";
+if (enabled && (process.platform !== "linux" || process.getuid?.() !== 0))
+  throw new Error("gitlab_managed_review_process_test_requires_linux_root");
+
+describe.skipIf(!enabled)("protected GitLab managed process", () => {
+  it("clones exact revisions and relays renewal without exposing job secrets to the engine", async () => {
+    const engine = "/usr/local/lib/reviewrouter-gitlab-engine.cjs";
+    if (await stat(engine).catch(() => null))
+      throw new Error("gitlab_managed_review_test_engine_already_exists");
+    const root = await mkdtemp(join(tmpdir(), "TEST-gitlab-managed-"));
+    const git = (...args: string[]) =>
+      execFileSync("/usr/bin/git", args, {
+        cwd: root,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      }).trim();
+    const script = `
+      process.on('message', message => {
+        if (message.type === 'start') {
+          if (process.getuid() !== 65534 || process.getgid() !== 65534 || process.env.CI_JOB_TOKEN ||
+              JSON.stringify(message).includes('synthetic-job-secret') || JSON.stringify(message).includes('synthetic-oidc-secret') ||
+              require('fs').readFileSync('file.txt', 'utf8') !== 'head') process.exit(2);
+          process.send({type:'renew',id:1,input:{authorizationId:'run',authorizationToken:'old-capability',mutationEpoch:'1',idempotencyKey:'idem',renewalRequestId:'renew',requestedTtlMs:30000}});
+        } else if (message.type === 'renew-result') {
+          if (!message.ok || message.value.result.authorizationToken !== 'new-capability') process.exit(3);
+          process.send({type:'result',result:{outcome:'completed'}});
+        }
+      });
+    `;
+    try {
+      await writeFile(engine, script, { mode: 0o644, flag: "wx" });
+      git("init", "--quiet", "-b", "main");
+      await writeFile(join(root, "file.txt"), "base");
+      git("add", "file.txt");
+      git(
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "--quiet",
+        "-m",
+        "base",
+      );
+      const base = git("rev-parse", "HEAD");
+      await writeFile(join(root, "file.txt"), "head");
+      git("add", "file.txt");
+      git(
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "--quiet",
+        "-m",
+        "head",
+      );
+      const head = git("rev-parse", "HEAD");
+      git("update-ref", "refs/remotes/reviewrouter/target", base);
+      git("update-ref", "refs/remotes/reviewrouter/mr-head", head);
+      let renewalCalls = 0;
+      const fetchImpl: typeof fetch = async (_url, init) => {
+        renewalCalls++;
+        const body = JSON.parse(String(init?.body));
+        expect(body).toMatchObject({
+          idToken: "synthetic-oidc-secret",
+          jobToken: "synthetic-job-secret",
+          authorizationId: "run",
+        });
+        return Response.json({
+          protocolVersion: reviewActionV2PublishedProtocolVersion,
+          schemaDigest: reviewActionV2PublishedSchemaDigest,
+          serverTime: new Date().toISOString(),
+          result: {
+            status: "renewed",
+            authorizationId: "run",
+            authorizationToken: "new-capability",
+            mutationEpoch: "1",
+            expiresAt: new Date(Date.now() + 60_000).toISOString(),
+          },
+        });
+      };
+      const result = await runGitLabManagedReviewProcess({
+        cwd: root,
+        apiUrl: "https://reviewrouter.example",
+        audience: "reviewrouter",
+        repository: "group/project",
+        requestId: `review-request-${"d".repeat(64)}`,
+        idToken: "synthetic-oidc-secret",
+        jobToken: "synthetic-job-secret",
+        revision: {
+          mergeRequestIid: "5",
+          headSha: head,
+          targetBranch: "main",
+          targetSha: base,
+          mergeBaseSha: base,
+        },
+        authorization: {
+          status: "authorized",
+          authorizationId: "run",
+          authorizationToken: "old-capability",
+          mutationEpoch: "1",
+        } as never,
+        runtimeConfig: { protocolVersion: 1, configVersion: 1, runtimeEnv: {} },
+        fetchImpl,
+      });
+      expect(result).toEqual({ outcome: "completed" });
+      expect(renewalCalls).toBe(1);
+      expect(await readFile(join(root, "file.txt"), "utf8")).toBe("head");
+    } finally {
+      await rm(engine, { force: true });
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
