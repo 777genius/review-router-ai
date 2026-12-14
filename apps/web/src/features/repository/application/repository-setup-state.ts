@@ -20,11 +20,12 @@ export type RepositorySetupFilter =
   | "all"
   | "private"
   | "public"
-  | Exclude<RepositorySetupState, "unavailable" | "unverified">;
+  | Exclude<RepositorySetupState, "unavailable">;
 
 export const repositorySetupStateFilters = [
   "attention",
   "setting_up",
+  "unverified",
   "ready",
   "not_set_up",
 ] as const satisfies readonly RepositorySetupFilter[];

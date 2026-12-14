@@ -72,6 +72,7 @@ const repositoryFilterOptions = [
   { value: "public", label: "Public", icon: Globe2 },
   { value: "attention", label: "Needs attention", icon: CircleAlert },
   { value: "setting_up", label: "Setting up", icon: Wrench },
+  { value: "unverified", label: "Awaiting verification", icon: CircleAlert },
   { value: "ready", label: "Ready", icon: CheckCircle2 },
   { value: "not_set_up", label: "Not set up", icon: Circle },
 ] as const satisfies readonly {
@@ -268,7 +269,7 @@ export function RepositoryLiveSearch({
         </div>
 
         <div
-          className="grid items-stretch gap-1 rounded-xl border border-slate-700/70 bg-slate-950/55 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] grid-cols-2 sm:grid-cols-4 2xl:h-11 2xl:grid-cols-7"
+          className="grid items-stretch gap-1 rounded-xl border border-slate-700/70 bg-slate-950/55 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] grid-cols-2 sm:grid-cols-4 2xl:h-11 2xl:grid-cols-8"
           role="group"
           aria-label="Repository filters"
         >

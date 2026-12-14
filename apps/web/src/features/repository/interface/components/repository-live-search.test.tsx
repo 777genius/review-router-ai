@@ -46,6 +46,20 @@ afterEach(() => {
 });
 
 describe("RepositoryLiveSearch", () => {
+  it("filters GitLab repositories awaiting review verification", () => {
+    const gitlab = {
+      ...index[1]!,
+      provider: "gitlab" as const,
+      providerStatus: "CI setup recorded",
+      state: "unverified" as const,
+    };
+    renderFixture({ searchIndex: [index[0]!, gitlab], richIds: ["repo_1"] });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Awaiting verification" }),
+    );
+    expect(rowIds()).toEqual(["repo_2"]);
+    expect(window.location.search).toContain("setup=unverified");
+  });
   it("shows the GitLab status on compact rows instead of a GitHub setup step", () => {
     const gitlab = {
       ...index[1]!,

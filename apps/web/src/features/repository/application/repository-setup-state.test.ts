@@ -106,6 +106,7 @@ describe("repository setup filter", () => {
     ["public", "visibility=public"],
     ["attention", "setup=attention"],
     ["setting_up", "setup=setting_up"],
+    ["unverified", "setup=unverified"],
     ["ready", "setup=ready"],
     ["not_set_up", "setup=not_set_up"],
   ])("%s round-trips through the URL", (filter, query) => {
