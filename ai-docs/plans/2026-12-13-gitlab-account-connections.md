@@ -612,6 +612,19 @@ login and provider-decline responses and real PostgreSQL, passed at predecessor
 This establishes the native UI baseline only; the complete actual-host Identity
 job and GitLab OAuth remain separate gates.
 
+In disposable GitLab job
+[18934582767](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-full-fixture-mxmpp4rr/-/jobs/18934582767),
+the actual installer created the project configuration and setup merge request,
+the setup was merged and reconciled into PostgreSQL, and the real GitLab CI
+identity token was exchanged against the PostgreSQL repository registry. The
+review CLI then published a summary and a line-specific comment on a real merge
+request as the project publisher account. The job used a synthetic authorization
+lease for a disposable Maintainer account, a pre-created publisher account and
+token in place of the account-creation operations, and deterministic model
+output. It did not exercise a human OAuth session, a live model, or the deployed
+API. The disposable credentials and secure file were removed, their tokens
+revoked, and project deletion was requested after verification.
+
 The current GitLab review CLI invokes Codex using CI-provided `OPENAI_API_KEY`
 or `CODEX_AUTH_JSON`; the GitLab session exchange checks project admission but
 does not deliver the workspace's configured AI provider to the job. Therefore
