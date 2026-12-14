@@ -175,7 +175,10 @@ export class GitLabInstallationGateway
       page: String(input.page),
       per_page: String(input.perPage),
     });
-    if (input.search) params.set("search", input.search);
+    if (input.search) {
+      params.set("search", input.search);
+      params.set("search_namespaces", "true");
+    }
     const response = await this.request({
       method: "GET",
       path: `/projects?${params.toString()}`,

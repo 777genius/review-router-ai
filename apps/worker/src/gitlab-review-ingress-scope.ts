@@ -53,17 +53,20 @@ export class GitLabReviewIngressScopes {
 
   async canRequest(scope: GitLabReviewIngressScope): Promise<boolean> {
     const rows = await this.prisma.$queryRaw<
-      Array<{ sentinel: boolean; paused: boolean; active: boolean }>
+      Array<{ sentinel: boolean; paused: boolean; mode: string | null }>
     >`
       SELECT
         EXISTS (SELECT 1 FROM "ReviewSchedulingPause" p WHERE p."workspaceId" = ${scope.workspaceId} AND p."scopeKey" = 'workspace') AS sentinel,
         EXISTS (SELECT 1 FROM "ReviewSchedulingPause" p WHERE p."workspaceId" = ${scope.workspaceId}
           AND (p."scopeKey" = 'workspace' OR p."repositoryConnectionId" = ${scope.repositoryConnectionId}) AND p."paused") AS paused,
-        EXISTS (SELECT 1 FROM "ReviewMutationAuthority" a WHERE a."scmRepositoryIdentityId" = ${scope.scmRepositoryIdentityId}
-          AND a."laneKind"::text = 'hosted_reviewrouter_app' AND a."mode"::text = 'v2_active') AS active
+        (SELECT a."mode"::text FROM "ReviewMutationAuthority" a WHERE a."scmRepositoryIdentityId" = ${scope.scmRepositoryIdentityId}
+          AND a."laneKind"::text = 'hosted_reviewrouter_app') AS mode
     `;
     if (!rows[0]?.sentinel)
       throw new Error("review_scheduling_state_incomplete");
-    return !rows[0].paused && rows[0].active;
+    if (rows[0].paused || rows[0].mode === "paused") return false;
+    if (rows[0].mode !== "v2_active")
+      throw new Error("review_request_authority_unavailable");
+    return true;
   }
 }

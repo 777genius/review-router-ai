@@ -25,6 +25,7 @@ describe("GitLab account repository catalogue", () => {
           page: "2",
           per_page: "50",
           search: "private",
+          search_namespaces: "true",
         });
         expect(init?.method).toBe("GET");
         expect(init?.redirect).toBe("error");

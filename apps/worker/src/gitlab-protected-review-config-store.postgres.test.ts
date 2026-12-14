@@ -421,7 +421,7 @@ describe.skipIf(!databaseUrl)(
       expect(rows).toEqual([{ pending: false }]);
     });
 
-    it("persists scoped webhook delivery once and refuses mismatched retries or deselection", async () => {
+    it("deduplicates webhooks, acknowledges deselection and retries missing bindings", async () => {
       const inbox = new PrismaGitLabWebhookInbox(prisma);
       const input = {
         projectId: "123",
@@ -460,6 +460,10 @@ describe.skipIf(!databaseUrl)(
         }),
       ).rejects.toThrow("outbox_idempotency_conflict");
       await prisma.$executeRaw`UPDATE "RepositoryConnection" SET "selected" = false`;
+      await expect(inbox.enqueue(input)).resolves.toBeUndefined();
+      expect(await prisma.outboxEvent.count()).toBe(1);
+      await prisma.$executeRaw`UPDATE "RepositoryConnection" SET "selected" = true`;
+      await prisma.$executeRaw`UPDATE "ScmRepositoryIdentity" SET "boundAt" = NULL`;
       await expect(inbox.enqueue(input)).rejects.toThrow(
         "gitlab_webhook_scope_unavailable",
       );
@@ -498,6 +502,11 @@ describe.skipIf(!databaseUrl)(
       await prisma.$executeRaw`UPDATE "ReviewSchedulingPause" SET "paused" = true`;
       await expect(context.canRequest()).resolves.toBe(false);
       await context.assertCurrent();
+      await prisma.$executeRaw`UPDATE "ReviewSchedulingPause" SET "paused" = false`;
+      await prisma.$executeRaw`DELETE FROM "ReviewMutationAuthority"`;
+      await expect(context.canRequest()).rejects.toThrow(
+        "review_request_authority_unavailable",
+      );
       await prisma.$executeRaw`UPDATE "ScmRepositoryIdentity" SET "version" = 3`;
       await expect(context.assertCurrent()).rejects.toThrow(
         "gitlab_review_ingress_scope_changed",

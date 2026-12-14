@@ -63,4 +63,15 @@ describe("GitLab review ingress outbox handler", () => {
     );
     expect(execute).not.toHaveBeenCalled();
   });
+  it("retries missing review authority with a safe diagnostic", async () => {
+    const execute = vi
+      .fn()
+      .mockRejectedValue(new Error("review_request_authority_unavailable"));
+    await expect(
+      createGitLabReviewRequestIngressHandler({ execute }).handle(event),
+    ).rejects.toMatchObject({
+      code: "review_request_authority_unavailable",
+      retryable: true,
+    });
+  });
 });

@@ -161,6 +161,7 @@ const safeOutboxHandlerErrorCodes = new Set<string>([
   "permission_denied",
   "rate_limited",
   "review_request_eligibility_unavailable",
+  "review_request_authority_unavailable",
   "review_request_ingress_envelope_invalid",
   "review_request_identity_projection_unavailable",
   "review_request_ingress_idempotency_conflict",

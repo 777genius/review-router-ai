@@ -39,6 +39,32 @@ export class PrismaGitLabWebhookInbox implements GitLabWebhookInbox {
           AND m."role"::text IN ('owner','admin')
         FOR SHARE OF r, g, p, u, m, s
       `;
+      if (rows.length === 0) {
+        // A removed or deliberately paused connection should acknowledge old
+        // deliveries. Otherwise GitLab can disable the hook before a later
+        // reconnect. A selected active project missing its identity is instead
+        // a transient projection failure and must be retried.
+        const states = await tx.$queryRaw<Array<{ inactive: boolean }>>`
+          SELECT (NOT r."selected" OR r."archived" OR g."status"::text <> 'active'
+            OR p."phase" IN ('suspended','repair_required')
+            OR u."status" NOT IN ('active','refreshing')
+            OR NOT EXISTS (SELECT 1 FROM "WorkspaceMember" m WHERE m."workspaceId" = r."workspaceId"
+              AND m."userId" = p."userId" AND m."role"::text IN ('owner','admin'))) AS inactive
+          FROM "RepositoryConnection" r
+          JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
+          JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId"
+          JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId" AND u."userId" = p."userId"
+          WHERE r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com' AND r."externalRepositoryId" = ${input.projectId}
+        `;
+        if (states.length === 1 && states[0]?.inactive) return;
+        if (states.length === 0) {
+          const present = await tx.$queryRaw<Array<{ exists: boolean }>>`
+            SELECT EXISTS (SELECT 1 FROM "RepositoryConnection" r WHERE r."provider"::text = 'gitlab'
+              AND r."sourceBaseUrl" = 'https://gitlab.com' AND r."externalRepositoryId" = ${input.projectId}) AS "exists"
+          `;
+          if (present[0]?.exists === false) return;
+        }
+      }
       if (rows.length !== 1)
         throw new Error("gitlab_webhook_scope_unavailable");
       const scope = rows[0]!;

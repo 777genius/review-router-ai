@@ -32,16 +32,29 @@ export function createGitLabReviewRequestIngressHandler(
           "gitlab_review_ingress_envelope_invalid",
           false,
         );
-      await application.execute({
-        hint: payload.hint,
-        deliveryIdentityHash: payload.deliveryIdentityHash,
-        occurredAt: event.occurredAt,
-        expectedScope: {
-          workspaceId: event.workspaceId,
-          repositoryConnectionId: event.repositoryId,
-          scmRepositoryIdentityId: payload.scmRepositoryIdentityId,
-        },
-      });
+      try {
+        await application.execute({
+          hint: payload.hint,
+          deliveryIdentityHash: payload.deliveryIdentityHash,
+          occurredAt: event.occurredAt,
+          expectedScope: {
+            workspaceId: event.workspaceId,
+            repositoryConnectionId: event.repositoryId,
+            scmRepositoryIdentityId: payload.scmRepositoryIdentityId,
+          },
+        });
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          error.message === "review_request_authority_unavailable"
+        )
+          throw new OutboxHandlerError(
+            "Review authority is unavailable",
+            "review_request_authority_unavailable",
+            true,
+          );
+        throw error;
+      }
     },
   };
 }
