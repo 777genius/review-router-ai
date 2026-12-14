@@ -605,6 +605,10 @@ rotation_replacement='{"rotationAttemptId":"147f7ae7-4166-4244-9dcc-3306d1e77f77
   fail "worker could not claim publisher rotation"
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_rotation_change('$rotation_scope'::jsonb,'check','$rotation_claim'::jsonb)")" = t ] ||
   fail "worker could not validate its rotation claim"
+database -c "UPDATE public.\"WorkspaceMember\" SET role='member' WHERE id='scope-member'" > /dev/null
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_rotation_change('$rotation_scope'::jsonb,'check','$rotation_claim'::jsonb)")" = f ] ||
+  fail "rotation claim survived loss of workspace administration"
+database -c "UPDATE public.\"WorkspaceMember\" SET role='admin' WHERE id='scope-member'" > /dev/null
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_rotation_change('$rotation_scope'::jsonb,'token','$rotation_replacement'::jsonb)")" = t ] ||
   fail "worker could not journal the replacement token"
 rotation_cipher='{"rotationAttemptId":"147f7ae7-4166-4244-9dcc-3306d1e77f77","replacementTokenId":"89","ciphertext":"synthetic-replacement-ciphertext","expiresAt":"2099-01-01T00:00:00Z"}'
