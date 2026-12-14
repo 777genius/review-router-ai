@@ -37,9 +37,11 @@ RUN apt-get update \
 RUN npm install -g @openai/codex@0.135.0
 
 COPY --from=builder /build/reviewrouter-gitlab-review.mjs /usr/local/lib/reviewrouter-gitlab-review.mjs
+COPY deploy/gitlab/reviewrouter-gitlab-fetch-merge-request.sh /usr/local/bin/reviewrouter-gitlab-fetch-merge-request
 
 RUN printf '%s\n' '#!/bin/sh' 'exec node /usr/local/lib/reviewrouter-gitlab-review.mjs "$@"' > /usr/local/bin/reviewrouter-gitlab-review \
   && chmod +x /usr/local/bin/reviewrouter-gitlab-review
+RUN chmod +x /usr/local/bin/reviewrouter-gitlab-fetch-merge-request
 
 ENV NODE_ENV=production
 ENV PATH="/usr/local/bin:${PATH}"

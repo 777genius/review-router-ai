@@ -724,6 +724,15 @@ protected variable was available; the variable, branch protection and test
 branch were removed after the job. This does not establish trust in an
 arbitrary protected configuration or any included job.
 
+A separate protected-branch job
+([18935719925](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18935719925))
+used its job token to verify the live job and MR through GitLab's API, fetched
+the default branch and MR head without checking out MR files, and compared the
+fetched head to the expected revision. The temporary MR was closed and both
+branches and the temporary protection were removed. The runtime image now
+contains a fetch helper for this purpose; its use in a managed pipeline remains
+to be wired and qualified.
+
 The protected-session admission use case checks these signed facts against a
 durable dispatch identity, revalidates the live job and current MR head, and
 rechecks the repository and dispatch before issuing a session. The HTTP route
