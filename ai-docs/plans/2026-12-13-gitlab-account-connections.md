@@ -1211,6 +1211,18 @@ test rather than the scheduler, and no model or pipeline dispatch ran. The
 token was revoked, account deletion accepted, hook and CI branch removed, and
 project deletion requested.
 
+GitLab CI [pipeline 3199120324](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3199120324)
+extended the real webhook-to-intent path through the actual fenced dispatcher,
+protected CI attestation, GitLab pipeline creation and durable pipeline/job
+identity recording, using restricted API and worker database roles. GitLab
+created a protected job in the disposable project. The test intentionally used
+the currently published `v1` image and an invalid API endpoint: the job failed
+because that old image lacks `reviewrouter-gitlab-fetch-merge-request`. This
+confirms that image cannot run the new flow; it does not qualify a release
+image, model review, automatic worker scheduling or end-to-end publication.
+The temporary token was revoked, account deletion accepted, hook and variables
+removed, test CI branch removed, and project deletion requested.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
