@@ -942,6 +942,17 @@ export class GitLabInstallationGateway
       .safeParse(await memberResponse.json());
     if (!member.success || String(member.data.id) !== input.accountId)
       throw new Error("gitlab_project_setup_repair_required");
+    if (input.expiresAt.getTime() <= Date.now()) {
+      const expiresAt = await this.readExpiredProjectPublisher({
+        projectId: input.projectId,
+        accountId: input.accountId,
+        tokenId: input.tokenId,
+        now: new Date(),
+      });
+      if (expiresAt.getTime() !== input.expiresAt.getTime())
+        throw new Error("gitlab_project_setup_repair_required");
+      return;
+    }
     let response: Response;
     try {
       await this.assertCurrent?.();

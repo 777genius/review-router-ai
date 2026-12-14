@@ -45,7 +45,6 @@ export class PrismaGitLabProtectedPublisherCredentialWriter {
         AND p."tokenId" = ${input.tokenId} AND p."phase" IN ('completed', 'suspended')
         AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = 'https://gitlab.com'
         AND u."revision" = ${input.authorizationRevision} AND u."accessTokenExpiresAt" > clock_timestamp()
-        AND c."expiresAt" > clock_timestamp()
     `;
     if (rows.length !== 1)
       throw new Error("gitlab_project_setup_repair_required");
