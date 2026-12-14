@@ -1095,6 +1095,17 @@ an MR-only webhook with the fields expected by the installer; the hook was
 deleted and its absence verified. This API check used the browser session and
 did not verify webhook delivery to a running ReviewRouter deployment.
 
+On a disposable GitLab.com MR, real source-push, draft and ready events were
+recorded by GitLab's webhook log. The test hook used a reserved `.invalid`
+hostname, so no third-party endpoint received those events. GitLab CI
+[pipeline 3198600734](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3198600734)
+replayed the relevant recorded fields and delivery identifiers through the
+actual authenticated API route with a synthetic secret: all three were
+accepted and mapped to the expected request or cancellation. The API
+typecheck and 12 route/domain tests passed. The temporary hook, MR and
+branches were removed. This validates GitLab's emitted shapes and the route,
+not real network delivery to a deployed API or a complete review.
+
 An additional disposable project-service-account check on GitLab.com created
 a token expiring on the current UTC date. GitLab returned it as inactive and
 not revoked, included its exact account, scope and expiry in the scoped
