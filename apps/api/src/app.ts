@@ -1101,6 +1101,12 @@ export async function createApiApp(
       productionReviewActionV2Dependencies.gitlabReviewMetadata,
     );
   }
+  if (productionReviewActionV2Dependencies?.gitlabReviewLifecycle) {
+    await registerReviewRunCheckoutRoute(
+      app,
+      productionReviewActionV2Dependencies.gitlabReviewLifecycle,
+    );
+  }
   const standaloneUsagePrivateKey =
     !productionReviewActionV2Dependencies?.providerUsage &&
     prisma &&

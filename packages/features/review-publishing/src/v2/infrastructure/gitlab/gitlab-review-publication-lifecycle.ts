@@ -30,6 +30,12 @@ type GitLabNote = Readonly<{
   system: boolean;
   resolvable: boolean;
   resolved: boolean;
+  position: Readonly<{
+    oldPath: string;
+    newPath: string;
+    oldLine: number | null;
+    newLine: number | null;
+  }> | null;
 }>;
 type GitLabThread = Readonly<{ id: string; notes: readonly GitLabNote[] }>;
 
@@ -51,10 +57,19 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
   async resolve(
     scope: ReviewPublicationScope,
   ): Promise<LiveReviewPublicationLifecycleDecision> {
+    const result = await this.resolveForReview(scope);
+    if (result.status !== LiveReviewPublicationLifecycleStatus.Available)
+      return result;
+    const { observations: _observations, ...decision } = result;
+    return decision;
+  }
+
+  /** Same fenced snapshot, with the parent text and position needed by the reviewer. */
+  async resolveForReview(scope: ReviewPublicationScope) {
     try {
       const target = await this.input.resolveTarget(scope);
       if (!target)
-        return { status: LiveReviewPublicationLifecycleStatus.Unavailable };
+        return { status: LiveReviewPublicationLifecycleStatus.Unavailable as const };
       if (
         !positiveId(target.projectId) ||
         !positiveId(target.botUserId) ||
@@ -90,6 +105,14 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
         throw new Error();
       await this.assertBot(target);
       const targets: LiveReviewPublicationLifecycleTargetIdentity[] = [];
+      const observations: Array<{
+        targetId: string;
+        body: string;
+        parentUpdatedAt: string;
+        threadCommentCount: number;
+        hasHumanReply: boolean;
+        position: GitLabNote["position"];
+      }> = [];
       for (const thread of after) {
         for (const note of thread.notes) {
           // GitLab command-ledger support is not qualified yet. A trusted marker
@@ -167,6 +190,16 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
           parentBodyHash: sha256(parent.body),
           lastRelevantChangeAt,
         });
+        observations.push({
+          targetId,
+          body: parent.body,
+          parentUpdatedAt: parent.updatedAt,
+          threadCommentCount: thread.notes.length,
+          hasHumanReply: thread.notes.slice(1).some(
+            (note) => !note.system && note.authorId !== target.botUserId,
+          ),
+          position: parent.position,
+        });
       }
       targets.sort(
         (a, b) =>
@@ -179,13 +212,14 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
       )
         throw new Error();
       return {
-        status: LiveReviewPublicationLifecycleStatus.Available,
+        status: LiveReviewPublicationLifecycleStatus.Available as const,
         reviewedHeadSha: head,
         commandLedgerWatermark: 0n,
         targets: Object.freeze(targets),
+        observations: Object.freeze(observations.sort((a, b) => a.targetId.localeCompare(b.targetId))),
       };
     } catch {
-      return { status: LiveReviewPublicationLifecycleStatus.Unavailable };
+      return { status: LiveReviewPublicationLifecycleStatus.Unavailable as const };
     }
   }
 
@@ -300,7 +334,20 @@ function parseNote(value: unknown): GitLabNote {
     system: note.system,
     resolvable: note.resolvable === true,
     resolved: note.resolved === true,
+    position: parsePosition(note.position),
   };
+}
+function parsePosition(value: unknown): GitLabNote["position"] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const position = value as Record<string, unknown>;
+  const validPath = (path: unknown): path is string =>
+    typeof path === "string" && path.length > 0 && path.length <= 4096 && !/[\u0000-\u001f\u007f]/u.test(path);
+  const line = (number: unknown) =>
+    typeof number === "number" && Number.isSafeInteger(number) && number > 0 ? number : null;
+  if (!validPath(position.old_path) || !validPath(position.new_path)) return null;
+  const oldLine = line(position.old_line), newLine = line(position.new_line);
+  if (oldLine === null && newLine === null) return null;
+  return { oldPath: position.old_path, newPath: position.new_path, oldLine, newLine };
 }
 function positiveId(value: string): boolean {
   return (

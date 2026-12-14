@@ -17,6 +17,7 @@ import { Buffer, isUtf8 } from "node:buffer";
 import { performance } from "node:perf_hooks";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { createGitLabReviewMetadataAccess } from "./gitlab/gitlab-review-metadata-access.js";
+import type { createGitLabReviewLifecycleAccess } from "./gitlab/gitlab-review-lifecycle-access.js";
 import {
   mapConfigToRuntimeEnv,
   parseReviewConfigurationStrict,
@@ -872,7 +873,8 @@ export async function registerReviewRunCheckoutRoute(
   checkout:
     | ReviewRunGatewayCheckout
     | ReturnType<typeof createGitLabReviewRunGatewayRuntimeConfig>
-    | ReturnType<typeof createGitLabReviewMetadataAccess>,
+    | ReturnType<typeof createGitLabReviewMetadataAccess>
+    | ReturnType<typeof createGitLabReviewLifecycleAccess>,
 ) {
   const active = new Set<AbortController>();
   let stopping = false;
@@ -936,6 +938,8 @@ export async function registerReviewRunCheckoutRoute(
     scope.post(
       checkout.modelTransport === "gitlab_metadata"
         ? "/api/gitlab/action/v1/review-run/metadata"
+        : checkout.modelTransport === "gitlab_lifecycle"
+          ? "/api/gitlab/action/v1/review-run/lifecycle"
         : checkout.modelTransport === "gitlab_gateway"
           ? "/api/gitlab/action/v1/review-run/runtime-config"
           : checkout.modelTransport === "provider_api"
@@ -956,7 +960,8 @@ export async function registerReviewRunCheckoutRoute(
           );
           const result =
             checkout.modelTransport === "gitlab_gateway" ||
-            checkout.modelTransport === "gitlab_metadata"
+            checkout.modelTransport === "gitlab_metadata" ||
+            checkout.modelTransport === "gitlab_lifecycle"
               ? await checkout.issue(token, reservation.controller.signal)
               : await checkout.issue(
                   token,
@@ -993,7 +998,8 @@ function parseRequest(
     | "provider_api"
     | "model_route"
     | "gitlab_gateway"
-    | "gitlab_metadata",
+    | "gitlab_metadata"
+    | "gitlab_lifecycle",
 ): {
   token: string;
   selectors:
@@ -1037,7 +1043,8 @@ function parseRequest(
     throw new CheckoutFailure("authorization_denied", 401);
   if (
     modelTransport === "gitlab_gateway" ||
-    modelTransport === "gitlab_metadata"
+    modelTransport === "gitlab_metadata" ||
+    modelTransport === "gitlab_lifecycle"
   ) {
     if (!/^\s*\{\s*\}\s*$/u.test(request.body.toString("utf8")))
       throw new CheckoutFailure("invalid_request", 400);

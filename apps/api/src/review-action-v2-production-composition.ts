@@ -1,5 +1,6 @@
 import { readGitLabRuntimeTarget } from "./gitlab/gitlab-runtime-config-target.js";
 import { createGitLabReviewMetadataAccess } from "./gitlab/gitlab-review-metadata-access.js";
+import { createGitLabReviewLifecycleAccess } from "./gitlab/gitlab-review-lifecycle-access.js";
 import {
   assertReviewIntentRolloutConfiguration,
   reviewActionV2IntentAdmissionRequiredEnv,
@@ -371,6 +372,7 @@ export type ReviewActionV2ProductionRoutes = Readonly<{
     typeof createGitLabReviewRunGatewayRuntimeConfig
   >;
   gitlabReviewMetadata?: ReturnType<typeof createGitLabReviewMetadataAccess>;
+  gitlabReviewLifecycle?: ReturnType<typeof createGitLabReviewLifecycleAccess>;
   reviewSkills?: ReturnType<typeof createReviewRunSkillsReader>;
   providerUsage?: ProviderUsageApi;
   providerUsageActionSession?: ReturnType<
@@ -1941,10 +1943,23 @@ export function composeReviewActionV2ProductionRoutes(input: {
           ),
         })
       : undefined;
+  const gitlabReviewLifecycle =
+    gitlabReviewAuthorization && gitlabLiveLifecycle && accountGatewayRelayPolicy
+      ? createGitLabReviewLifecycleAccess({
+          authorizations: runControl.authorizations,
+          readTarget: (authorization) => readGitLabRuntimeTarget(prisma, authorization),
+          confirmAuthority: (token, authorization, target) =>
+            confirmAccountGatewayAuthority(token, authorization, undefined, target),
+          readInventory: (scope) => gitlabLiveLifecycle.resolveForReview(scope),
+          maxInFlight: Math.min(4, accountGatewayRelayPolicy.maxInFlight),
+          timeoutMs: Math.min(30_000, accountGatewayRelayPolicy.requestTimeoutMs),
+        })
+      : undefined;
   return Object.freeze({
     ...(gitlabReviewAuthorization ? { gitlabReviewAuthorization } : {}),
     ...(gitlabGatewayRuntimeConfig ? { gitlabGatewayRuntimeConfig } : {}),
     ...(gitlabReviewMetadata ? { gitlabReviewMetadata } : {}),
+    ...(gitlabReviewLifecycle ? { gitlabReviewLifecycle } : {}),
     providerUsage,
     providerUsageNative: createProviderUsageGatewayReconciliation(
       prisma,
