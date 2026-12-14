@@ -57,12 +57,9 @@ export class ProductionHostedReviewPreleaseGate implements HostedReviewPreleaseG
       throw new Error("hosted_review_max_changed_lines_invalid");
     }
     this.maxChangedLines = dependencies.maxChangedLines;
-    this.policySnapshotId = `hosted-review-size-v1:${digest(
-      JSON.stringify({
-        maxChangedLines: dependencies.maxChangedLines,
-        policyVersion: 1,
-      }),
-    )}`;
+    this.policySnapshotId = hostedReviewSizePolicySnapshotId(
+      dependencies.maxChangedLines,
+    );
     this.ensureRerunIntent = new EnsureReviewRequestedRerunIntent(
       dependencies.requestedIntentQueries,
       dependencies.requestedIntentCommands,
@@ -364,7 +361,7 @@ function decisionFromValidatedIntent(intent: ReviewRequestedIntent) {
   };
 }
 
-function admissionDecisionHash(input: {
+export function admissionDecisionHash(input: {
   readonly intent: ReviewRequestedIntent;
   readonly changedLines: number;
   readonly maxChangedLines: number;
@@ -389,7 +386,7 @@ function admissionDecisionHash(input: {
   );
 }
 
-function sumChangedLines(additions: number, deletions: number): number {
+export function sumChangedLines(additions: number, deletions: number): number {
   if (
     !Number.isSafeInteger(additions) ||
     additions < 0 ||
@@ -403,6 +400,14 @@ function sumChangedLines(additions: number, deletions: number): number {
     throw new Error("hosted_review_changed_lines_invalid");
   }
   return changedLines;
+}
+
+export function hostedReviewSizePolicySnapshotId(
+  maxChangedLines: number,
+): string {
+  if (!Number.isSafeInteger(maxChangedLines) || maxChangedLines < 1)
+    throw new Error("hosted_review_max_changed_lines_invalid");
+  return `hosted-review-size-v1:${digest(JSON.stringify({ maxChangedLines, policyVersion: 1 }))}`;
 }
 
 function safeNoticeFailure(error: unknown) {

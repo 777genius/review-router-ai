@@ -70,6 +70,11 @@ was attempted. No release is authorized by this record alone.
   tested worker composition, provider routing, draft admission and PostgreSQL
   fixtures on `630c3e6fe`: 112 tests passed, one live-provider test was skipped,
   and worker and auth typechecks passed. This is not production E2E evidence.
+- The GitLab diff-size reader was exercised against a disposable real merge
+  request and a temporary project service account in [job 18949742737](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/jobs/18949742737).
+  It reported the expected two additions and zero deletions. The temporary
+  account, token, variable and branches were removed. This checks provider
+  access and counting only; it is not a complete model review.
 - Configure the GitLab.com product OAuth client separately from sign-in:
   `GITLAB_CONNECTION_CLIENT_ID`, `GITLAB_CONNECTION_CLIENT_SECRET`,
   `AUTH_SECRET`, and `REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY`. Register the exact
