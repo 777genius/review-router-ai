@@ -223,6 +223,37 @@ describe.skipIf(!databaseUrl)(
       await expect(read()).rejects.toThrow("gitlab_review_scope_unavailable");
     });
 
+    it("rechecks ownership across the durable dispatch transition and fails on revocation", async () => {
+      const scope = new GitLabReviewDispatchScope(prisma);
+      const intent = {
+        requestId,
+        version: 3n,
+        state: ReviewRequestedIntentState.Dispatching,
+        workspaceId: "workspace",
+        repositoryConnectionId: "repository",
+        scmRepositoryIdentityId: "identity",
+        pullRequestNumber: 5,
+      } as ReviewRequestedIntent;
+      const expected = await scope.read({ intent, clientId: "client" });
+      await store.capture(capture);
+      await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'reconciling_dispatch', "version" = 4 WHERE "requestId" = ${requestId}`;
+      await expect(scope.read({ intent, clientId: "client" })).rejects.toThrow(
+        "gitlab_review_scope_unavailable",
+      );
+      await expect(
+        scope.assertCurrent({ intent, clientId: "client", expected }),
+      ).resolves.toBeUndefined();
+      await prisma.$executeRaw`UPDATE "GitLabUserAuthorization" SET "revision" = 5`;
+      await expect(
+        scope.assertCurrent({ intent, clientId: "client", expected }),
+      ).rejects.toThrow("gitlab_review_scope_changed");
+      await prisma.$executeRaw`UPDATE "GitLabUserAuthorization" SET "revision" = 4`;
+      await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "supersededByRequestId" = 'new' WHERE "requestId" = ${requestId}`;
+      await expect(
+        scope.assertCurrent({ intent, clientId: "client", expected }),
+      ).rejects.toThrow("gitlab_review_scope_unavailable");
+    });
+
     it("carries the real receipt through submission, job lookup and admission", async () => {
       const revision = {
         headSha,

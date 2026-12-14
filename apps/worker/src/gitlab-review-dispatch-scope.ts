@@ -1,6 +1,16 @@
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import type { ReviewRequestedIntent } from "@reviewrouter/features-review-executions";
 
+type DispatchScope = {
+  readonly projectId: string;
+  readonly fullName: string;
+  readonly userId: string;
+  readonly authorizationId: string;
+  readonly authorizationRevision: number;
+  readonly externalUserId: string;
+  readonly targetBranch: string | null;
+};
+
 /** Resolve durable ownership only. A separate fenced credential lease must
  * still authorize and recheck every provider call. Never return tokens here. */
 export class GitLabReviewDispatchScope {
@@ -10,20 +20,43 @@ export class GitLabReviewDispatchScope {
     readonly intent: ReviewRequestedIntent;
     readonly clientId: string;
   }) {
+    return this.query(input, false);
+  }
+
+  /** Recheck durable ownership after the dispatcher advances its own intent.
+   * This does not replace the independently fenced OAuth credential lease. */
+  async assertCurrent(input: {
+    readonly intent: ReviewRequestedIntent;
+    readonly clientId: string;
+    readonly expected: DispatchScope;
+    readonly purpose?: "active" | "cleanup" | undefined;
+  }): Promise<void> {
+    const current = await this.query(input, input.purpose !== "cleanup");
+    const expected = input.expected;
+    if (
+      current.projectId !== expected.projectId ||
+      current.fullName !== expected.fullName ||
+      current.userId !== expected.userId ||
+      current.authorizationId !== expected.authorizationId ||
+      current.authorizationRevision !== expected.authorizationRevision ||
+      current.externalUserId !== expected.externalUserId ||
+      (expected.targetBranch !== null &&
+        current.targetBranch !== expected.targetBranch)
+    )
+      throw new Error("gitlab_review_scope_changed");
+  }
+
+  private async query(
+    input: {
+      readonly intent: ReviewRequestedIntent;
+      readonly clientId: string;
+    },
+    allowTransition: boolean,
+  ): Promise<DispatchScope> {
     if (!/^[^\s]{1,256}$/u.test(input.clientId))
       throw new Error("gitlab_review_scope_invalid");
     const i = input.intent;
-    const rows = await this.prisma.$queryRaw<
-      Array<{
-        projectId: string;
-        fullName: string;
-        userId: string;
-        authorizationId: string;
-        authorizationRevision: number;
-        externalUserId: string;
-        targetBranch: string | null;
-      }>
-    >`
+    const rows = await this.prisma.$queryRaw<DispatchScope[]>`
       SELECT r."externalRepositoryId" AS "projectId", r."fullName", p."userId",
         u."id" AS "authorizationId", u."revision" AS "authorizationRevision",
         u."externalUserId", c."targetBranch"
@@ -35,7 +68,9 @@ export class GitLabReviewDispatchScope {
       JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId" AND u."userId" = p."userId"
       JOIN "WorkspaceMember" m ON m."workspaceId" = i."workspaceId" AND m."userId" = p."userId"
       LEFT JOIN "GitLabProtectedReviewConfig" c ON c."requestId" = i."requestId"
-      WHERE i."requestId" = ${i.requestId} AND i."version" = ${i.version} AND i."state"::text = ${i.state}
+      WHERE i."requestId" = ${i.requestId}
+        AND ((NOT ${allowTransition} AND i."version" = ${i.version} AND i."state"::text = ${i.state})
+          OR (${allowTransition} AND i."state"::text IN ('dispatching', 'reconciling_dispatch', 'awaiting_authorization', 'dispatched') AND i."supersededByRequestId" IS NULL))
         AND i."workspaceId" = ${i.workspaceId} AND i."repositoryConnectionId" = ${i.repositoryConnectionId}
         AND i."scmRepositoryIdentityId" = ${i.scmRepositoryIdentityId} AND i."pullRequestNumber" = ${i.pullRequestNumber}
         AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com'
