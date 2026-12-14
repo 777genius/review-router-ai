@@ -1,0 +1,444 @@
+import { createHash } from "node:crypto";
+import {
+  mapGitLabReviewCommentPosition,
+  type GitLabDiff,
+} from "../../../infrastructure/gitlab/gitlab-review-publisher";
+import { canonicalReviewPublicationJson } from "../../domain/canonical-review-publication-json";
+import {
+  ReviewPublicationExternalEffectKind,
+  ReviewPublicationReceiptStatus,
+  type ReviewPublicationOperation,
+  type ReviewPublicationPermitIdentity,
+} from "../../domain/review-publication-attempt";
+import {
+  ReviewV2PublicationPayloadKind,
+  type ReviewV2PublicationPayload,
+  type ReviewV2PublicationPayloadPort,
+} from "../../application/ports/review-publication-payload-port";
+import {
+  ReviewV2ScmMutationError,
+  ReviewV2ScmMutationFailureOutcome,
+} from "../../application/ports/review-publication-execution-ports";
+import type { ReviewV2ProviderPublicationClientPort } from "../../application/ports/review-publication-provider-ports";
+
+type DiscussionPayload = ReviewV2PublicationPayload & {
+  readonly kind:
+    | ReviewV2PublicationPayloadKind.Summary
+    | ReviewV2PublicationPayloadKind.SubmittedReview;
+};
+
+/** Server-side client. The token belongs to the provisioned project bot, never the model. */
+export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicationClientPort {
+  constructor(
+    private readonly input: {
+      readonly projectId: string;
+      readonly botUserId: string;
+      readonly token: string;
+      readonly permit: ReviewPublicationPermitIdentity;
+      readonly payloads: ReviewV2PublicationPayloadPort;
+      readonly assertCurrent: () => Promise<void>;
+      readonly assertRevision: () => Promise<void>;
+      readonly fetchImpl?: typeof fetch;
+    },
+  ) {
+    if (
+      !positiveId(input.projectId) ||
+      !positiveId(input.botUserId) ||
+      !input.token ||
+      input.token !== input.token.trim() ||
+      /[\r\n]/u.test(input.token) ||
+      !Number.isSafeInteger(input.permit.pullRequestNumber) ||
+      input.permit.pullRequestNumber < 1
+    )
+      throw new Error("gitlab_publication_client_invalid");
+  }
+
+  async findAllByMarker(input: {
+    readonly operation: ReviewPublicationOperation;
+    readonly cursor: string | null;
+  }) {
+    const payload = await this.payload(input.operation);
+    const page = parsePage(input.cursor);
+    await this.assertBot();
+    const response = await this.read(
+      `${this.base()}/discussions?per_page=100&page=${page}`,
+    );
+    const rows = await json(response);
+    if (!Array.isArray(rows) || rows.length > 100)
+      throw new Error("gitlab_discussions_invalid");
+    const objects = rows.flatMap((value) => {
+      const thread = record(value),
+        notes = thread.notes;
+      if (
+        typeof thread.id !== "string" ||
+        !/^[a-f0-9]{40}$/u.test(thread.id) ||
+        !Array.isArray(notes) ||
+        notes.length < 1
+      )
+        throw new Error("gitlab_discussion_invalid");
+      const note = record(notes[0]),
+        author = note.author === null ? null : record(note.author);
+      if (
+        !positiveId(String(note.id)) ||
+        typeof note.body !== "string" ||
+        note.body.length > 1_000_000
+      )
+        throw new Error("gitlab_discussion_note_invalid");
+      if (
+        !author ||
+        String(author.id) !== this.input.botUserId ||
+        !note.body.includes(payload.marker)
+      )
+        return [];
+      return [this.object(thread.id, note, payload)];
+    });
+    const next = response.headers.get("x-next-page")?.trim() ?? "";
+    if (next && next !== String(page + 1))
+      throw new Error("gitlab_discussions_pagination_invalid");
+    if ((next || rows.length === 100) && page >= 100)
+      throw new Error("gitlab_discussions_limit_exceeded");
+    return {
+      objects,
+      nextCursor: next || (rows.length === 100 ? String(page + 1) : null),
+    };
+  }
+
+  async applyOperation(
+    input: Parameters<
+      ReviewV2ProviderPublicationClientPort["applyOperation"]
+    >[0],
+  ) {
+    const payload = await this.payload(input.operation);
+    await this.assertBot();
+    await this.input.assertRevision();
+    if (payload.kind === ReviewV2PublicationPayloadKind.Summary) {
+      const found = [];
+      let cursor: string | null = null;
+      do {
+        const page = await this.findAllByMarker({
+          operation: input.operation,
+          cursor,
+        });
+        found.push(...page.objects);
+        cursor = page.nextCursor;
+      } while (cursor);
+      if (found.length > 1) throw noEffect("gitlab_summary_multiple_notes");
+      const prior = found[0];
+      if (prior?.bodyHash === payload.bodyHash) return prior;
+      await this.input.assertRevision();
+      const path = prior
+        ? `${this.base()}/discussions/${externalId(prior.externalObjectId).thread}/notes/${externalId(prior.externalObjectId).note}`
+        : `${this.base()}/discussions`;
+      const result = await this.write(prior ? "PUT" : "POST", path, {
+        body: payload.body,
+      });
+      const thread = prior
+        ? externalId(prior.externalObjectId).thread
+        : discussionId(result);
+      const note = prior ? record(result) : firstNote(result);
+      return this.object(thread, note, payload);
+    }
+    const comment = payload.comments[0];
+    if (
+      payload.comments.length !== 1 ||
+      !comment ||
+      comment.body !== payload.body
+    )
+      throw noEffect("gitlab_inline_payload_invalid");
+    const versions = await json(
+      await this.read(`${this.base()}/versions?per_page=1`),
+    );
+    if (!Array.isArray(versions) || !versions[0])
+      throw noEffect("gitlab_diff_version_unavailable");
+    const version = record(versions[0]);
+    if (
+      version.head_commit_sha !== input.operation.targetCommitId ||
+      !commit(version.base_commit_sha) ||
+      !commit(version.start_commit_sha)
+    )
+      throw noEffect("gitlab_diff_version_changed");
+    const diffs: GitLabDiff[] = [];
+    for (let page = 1; page <= 100; page++) {
+      const response = await this.read(
+        `${this.base()}/diffs?per_page=100&page=${page}`,
+      );
+      const rows = await json(response);
+      if (!Array.isArray(rows) || rows.length > 100)
+        throw noEffect("gitlab_diffs_invalid");
+      for (const value of rows) {
+        const row = record(value);
+        if (
+          typeof row.old_path !== "string" ||
+          typeof row.new_path !== "string" ||
+          (row.diff !== undefined && typeof row.diff !== "string") ||
+          (row.collapsed !== undefined && typeof row.collapsed !== "boolean") ||
+          (row.too_large !== undefined && typeof row.too_large !== "boolean")
+        )
+          throw noEffect("gitlab_diff_invalid");
+        diffs.push(row as GitLabDiff);
+      }
+      const next = response.headers.get("x-next-page")?.trim() ?? "";
+      if (next && next !== String(page + 1))
+        throw noEffect("gitlab_diffs_pagination_invalid");
+      if (!next && rows.length < 100) break;
+      if (page === 100) throw noEffect("gitlab_diffs_limit_exceeded");
+    }
+    const position = mapGitLabReviewCommentPosition({
+      path: comment.path,
+      line: comment.line,
+      startLine: comment.startLine,
+      diffs,
+    });
+    if (!position) throw noEffect("gitlab_inline_position_unavailable");
+    await this.input.assertRevision();
+    const result = await this.write("POST", `${this.base()}/discussions`, {
+      body: payload.body,
+      position: {
+        position_type: "text",
+        base_sha: version.base_commit_sha,
+        start_sha: version.start_commit_sha,
+        head_sha: input.operation.targetCommitId,
+        old_path: position.oldPath,
+        new_path: position.newPath,
+        ...(position.oldLine === undefined
+          ? {}
+          : { old_line: position.oldLine }),
+        ...(position.newLine === undefined
+          ? {}
+          : { new_line: position.newLine }),
+        ...(position.lineRange ? { line_range: position.lineRange } : {}),
+      },
+    });
+    return this.object(discussionId(result), firstNote(result), payload);
+  }
+
+  async markStaleOrDelete() {
+    return ReviewPublicationReceiptStatus.StaleVisible;
+  }
+
+  private async payload(
+    operation: ReviewPublicationOperation,
+  ): Promise<DiscussionPayload> {
+    const payload = await this.input.payloads.resolve({
+      permit: this.input.permit,
+      operation,
+    });
+    if (
+      !payload ||
+      (payload.kind !== ReviewV2PublicationPayloadKind.Summary &&
+        payload.kind !== ReviewV2PublicationPayloadKind.SubmittedReview) ||
+      payload.markerHash !== operation.markerHash ||
+      payload.bodyHash !== operation.bodyHash ||
+      operation.targetCommitId !== this.input.permit.reviewedHeadSha
+    )
+      throw new Error("gitlab_publication_payload_unavailable");
+    return payload;
+  }
+
+  private object(
+    thread: string,
+    note: Record<string, unknown>,
+    payload: DiscussionPayload,
+  ) {
+    if (
+      !/^[a-f0-9]{40}$/u.test(thread) ||
+      !positiveId(String(note.id)) ||
+      typeof note.body !== "string"
+    )
+      throw new Error("gitlab_discussion_note_invalid");
+    const author = record(note.author);
+    if (
+      String(author.id) !== this.input.botUserId ||
+      !note.body.includes(payload.marker)
+    )
+      throw new Error("gitlab_discussion_author_invalid");
+    let bodyHash: string;
+    if (payload.kind === ReviewV2PublicationPayloadKind.Summary)
+      bodyHash = digest(note.body);
+    else {
+      const position =
+        note.position && typeof note.position === "object"
+          ? record(note.position)
+          : {};
+      const range =
+        position.line_range && typeof position.line_range === "object"
+          ? record(position.line_range)
+          : null;
+      const start =
+        range?.start && typeof range.start === "object"
+          ? record(range.start)
+          : null;
+      bodyHash = digest(
+        canonicalReviewPublicationJson({
+          body: note.body,
+          commitId: position.head_sha ?? null,
+          line: position.new_line ?? null,
+          path: position.new_path ?? null,
+          startLine: start?.new_line ?? null,
+        }),
+      );
+    }
+    const externalObjectId = `gitlab-discussion:${thread}:${note.id}`;
+    return {
+      externalObjectId,
+      effectKind: ReviewPublicationExternalEffectKind.MutationAcknowledged,
+      markerHash: payload.markerHash,
+      bodyHash,
+      observedObjectHash: digest(
+        canonicalReviewPublicationJson({
+          externalObjectId,
+          markerHash: payload.markerHash,
+          bodyHash,
+        }),
+      ),
+      observedAt: new Date(),
+    };
+  }
+
+  private base() {
+    return `/projects/${this.input.projectId}/merge_requests/${this.input.permit.pullRequestNumber}`;
+  }
+  private async assertBot() {
+    const user = record(await json(await this.read("/user")));
+    if (String(user.id) !== this.input.botUserId)
+      throw new Error("gitlab_publisher_identity_changed");
+  }
+  private async read(path: string): Promise<Response> {
+    await this.input.assertCurrent();
+    const response = await (this.input.fetchImpl ?? fetch)(
+      `https://gitlab.com/api/v4${path}`,
+      {
+        method: "GET",
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+        headers: {
+          accept: "application/json",
+          "PRIVATE-TOKEN": this.input.token,
+        },
+      },
+    );
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
+      throw new Error("gitlab_publication_read_unavailable");
+    }
+    await this.input.assertCurrent();
+    return response;
+  }
+  private async write(
+    method: "POST" | "PUT",
+    path: string,
+    body: unknown,
+  ): Promise<unknown> {
+    await this.input.assertCurrent();
+    let response: Response;
+    try {
+      response = await (this.input.fetchImpl ?? fetch)(
+        `https://gitlab.com/api/v4${path}`,
+        {
+          method,
+          redirect: "error",
+          signal: AbortSignal.timeout(10_000),
+          headers: {
+            accept: "application/json",
+            "content-type": "application/json",
+            "PRIVATE-TOKEN": this.input.token,
+          },
+          body: JSON.stringify(body),
+        },
+      );
+    } catch {
+      throw unknownEffect("gitlab_publication_write_unavailable");
+    }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
+      throw [400, 401, 403, 404, 422].includes(response.status)
+        ? noEffect("gitlab_publication_write_rejected")
+        : unknownEffect("gitlab_publication_write_unavailable");
+    }
+    try {
+      const value = await json(response);
+      await this.input.assertCurrent();
+      return value;
+    } catch {
+      throw unknownEffect("gitlab_publication_write_unconfirmed");
+    }
+  }
+}
+
+function noEffect(code: string) {
+  return new ReviewV2ScmMutationError(
+    code,
+    ReviewV2ScmMutationFailureOutcome.DefinitelyNoEffect,
+    false,
+  );
+}
+function unknownEffect(code: string) {
+  return new ReviewV2ScmMutationError(
+    code,
+    ReviewV2ScmMutationFailureOutcome.EffectMayExist,
+    true,
+  );
+}
+function digest(value: string) {
+  return createHash("sha256").update(value, "utf8").digest("hex");
+}
+function positiveId(value: string) {
+  return (
+    /^[1-9][0-9]{0,15}$/u.test(value) && Number.isSafeInteger(Number(value))
+  );
+}
+function commit(value: unknown) {
+  return typeof value === "string" && /^[a-f0-9]{40}$/u.test(value);
+}
+function record(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error("gitlab_publication_response_invalid");
+  return value as Record<string, unknown>;
+}
+function discussionId(value: unknown): string {
+  const id = record(value).id;
+  if (typeof id !== "string" || !/^[a-f0-9]{40}$/u.test(id))
+    throw unknownEffect("gitlab_publication_write_unconfirmed");
+  return id;
+}
+function firstNote(value: unknown): Record<string, unknown> {
+  const notes = record(value).notes;
+  if (!Array.isArray(notes) || notes.length !== 1)
+    throw unknownEffect("gitlab_publication_write_unconfirmed");
+  return record(notes[0]);
+}
+function externalId(value: string) {
+  const match = /^gitlab-discussion:([a-f0-9]{40}):([1-9][0-9]{0,15})$/u.exec(
+    value,
+  );
+  if (!match || !positiveId(match[2]!))
+    throw new Error("gitlab_discussion_id_invalid");
+  return { thread: match[1]!, note: match[2]! };
+}
+function parsePage(cursor: string | null) {
+  if (cursor === null) return 1;
+  if (!/^[1-9][0-9]{0,2}$/u.test(cursor) || Number(cursor) > 100)
+    throw new Error("gitlab_discussions_cursor_invalid");
+  return Number(cursor);
+}
+async function json(response: Response): Promise<unknown> {
+  if (!response.body) throw new Error("gitlab_publication_response_invalid");
+  const reader = response.body.getReader(),
+    decoder = new TextDecoder("utf-8", { fatal: true });
+  let text = "",
+    size = 0;
+  try {
+    for (;;) {
+      const part = await reader.read();
+      if (part.done) break;
+      size += part.value.byteLength;
+      if (size > 4_000_000)
+        throw new Error("gitlab_publication_response_too_large");
+      text += decoder.decode(part.value, { stream: true });
+    }
+    text += decoder.decode();
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+  return JSON.parse(text) as unknown;
+}
