@@ -175,10 +175,23 @@ async function revisionCurrent(
 ) {
   if (!context.expectedTargetBranch)
     throw new Error("gitlab_review_target_receipt_missing");
-  const current = await context.revisions.read({
-    projectId: context.projectId,
-    mergeRequestIid: String(input.intent.pullRequestNumber),
-  });
+  let current: Awaited<ReturnType<typeof context.revisions.read>>;
+  try {
+    current = await context.revisions.read({
+      projectId: context.projectId,
+      mergeRequestIid: String(input.intent.pullRequestNumber),
+    });
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message === "gitlab_review_revision_stale"
+    ) {
+      await context.assertCurrent();
+      input.signal?.throwIfAborted();
+      return false;
+    }
+    throw error;
+  }
   await context.assertCurrent();
   input.signal?.throwIfAborted();
   return (

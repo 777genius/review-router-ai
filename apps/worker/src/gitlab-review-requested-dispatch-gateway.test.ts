@@ -37,13 +37,11 @@ function fixture() {
       findReviewJob: vi.fn().mockResolvedValue("200"),
     },
     jobs: {
-      inspect: vi
-        .fn()
-        .mockResolvedValue({
-          status: "pending",
-          terminal: false,
-          neverStarted: true,
-        }),
+      inspect: vi.fn().mockResolvedValue({
+        status: "pending",
+        terminal: false,
+        neverStarted: true,
+      }),
       cancel: vi.fn().mockResolvedValue(undefined),
     },
     assertCurrent: vi.fn().mockResolvedValue(undefined),
@@ -128,6 +126,26 @@ describe("GitLab review dispatch adapter", () => {
     f.context.expectedTargetBranch = "";
     await expect(f.gateway.inspectRunnerWait({ intent })).rejects.toThrow(
       "gitlab_review_target_receipt_missing",
+    );
+  });
+  it("treats a closed MR as stale but never guesses on provider failure", async () => {
+    const f = fixture();
+    f.context.jobs.inspect.mockResolvedValue({
+      status: "failed",
+      terminal: true,
+      neverStarted: false,
+    });
+    f.context.revisions.read.mockRejectedValueOnce(
+      new Error("gitlab_review_revision_stale"),
+    );
+    await expect(f.gateway.inspectKnownRun({ intent })).resolves.toEqual({
+      status: ReviewRequestedDispatchRunStatus.TerminalStaleRevision,
+    });
+    f.context.revisions.read.mockRejectedValueOnce(
+      new Error("gitlab_review_revision_unavailable"),
+    );
+    await expect(f.gateway.inspectKnownRun({ intent })).rejects.toThrow(
+      "gitlab_review_revision_unavailable",
     );
   });
   it("cancels only the recorded job and supplies a fresh authority check", async () => {

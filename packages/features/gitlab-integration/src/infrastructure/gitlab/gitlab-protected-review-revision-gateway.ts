@@ -100,6 +100,12 @@ function mergeRequest(
 ) {
   const row = object(value);
   if (
+    String(row.project_id) === input.projectId &&
+    String(row.iid) === input.mergeRequestIid &&
+    (row.state === "closed" || row.state === "merged")
+  )
+    throw new Error("gitlab_review_revision_stale");
+  if (
     String(row.project_id) !== input.projectId ||
     String(row.iid) !== input.mergeRequestIid ||
     String(row.source_project_id) !== input.projectId ||

@@ -114,6 +114,18 @@ describe("protected GitLab review preparation", () => {
     expect(f.receipts.capture).not.toHaveBeenCalled();
   });
 
+  it("marks a closed merge request stale without dispatching", async () => {
+    const f = fixture();
+    f.revisions.read.mockRejectedValueOnce(
+      new Error("gitlab_review_revision_stale"),
+    );
+    await expect(prepareGitLabProtectedReview(input, f)).rejects.toThrow(
+      "review_requested_dispatch_revision_changed",
+    );
+    expect(f.receipts.capture).not.toHaveBeenCalled();
+    expect(f.pipelines.start).not.toHaveBeenCalled();
+  });
+
   it("refuses unmerged setup and changed configuration before POST", async () => {
     const f = fixture();
     f.installation.prepareProtectedReviewSetup.mockResolvedValueOnce({

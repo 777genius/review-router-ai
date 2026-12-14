@@ -98,7 +98,6 @@ describe("protected GitLab review revision", () => {
   });
 
   it.each([
-    { ...mr, state: "closed" },
     { ...mr, source_project_id: 99 },
     { ...mr, target_project_id: 99 },
     { ...mr, target_branch: "bad\nbranch" },
@@ -109,6 +108,15 @@ describe("protected GitLab review revision", () => {
       "gitlab_review_revision_unavailable",
     );
   });
+  it.each(["closed", "merged"])(
+    "recognizes an MR that is %s",
+    async (state) => {
+      const { gateway } = fixture([{ ...mr, state }]);
+      await expect(gateway.read(input)).rejects.toThrow(
+        "gitlab_review_revision_stale",
+      );
+    },
+  );
 
   it.each([
     { versions: [] },

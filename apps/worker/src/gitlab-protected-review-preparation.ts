@@ -57,7 +57,17 @@ export async function prepareGitLabProtectedReview(
   };
   const inspect = async (signal?: AbortSignal) => {
     await assertLive(signal);
-    const revision = await dependencies.revisions.read(mr);
+    let revision: Awaited<ReturnType<typeof dependencies.revisions.read>>;
+    try {
+      revision = await dependencies.revisions.read(mr);
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message === "gitlab_review_revision_stale"
+      )
+        throw new ReviewRequestedStaleRevisionError();
+      throw error;
+    }
     await assertLive(signal);
     if (
       revision.headSha !== intent.revision.headSha ||
