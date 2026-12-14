@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { generateSealedSecretKey, sealSecret } from "@reviewrouter/shared";
 import { GitLabInstallationGateway } from "./gitlab-installation-gateway";
 
 const project = {
@@ -85,7 +86,124 @@ function fixture(
   });
   return { gateway, fetchImpl, assertCurrent };
 }
+async function expiredFixture(
+  change: Partial<{
+    id: number;
+    user_id: number;
+    active: boolean;
+    revoked: boolean;
+    scopes: string[];
+    expires_at: string;
+  }> = {},
+  responseHeaders: Record<string, string> = {},
+) {
+  const key = generateSealedSecretKey();
+  const sealed = await sealSecret({
+    key,
+    plaintext: "expired-bot-secret",
+    associatedData: "reviewrouter.gitlab.publisher.v1\n42\n57\n81",
+  });
+  const fetchImpl = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      variable("REVIEWROUTER_API_URL", "https://api.example.test"),
+    )
+    .mockResolvedValueOnce(
+      variable("REVIEWROUTER_ID_TOKEN_AUDIENCE", "reviewrouter"),
+    )
+    .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(
+      variable("REVIEWROUTER_GITLAB_CREDENTIAL_KEY", key, true),
+    )
+    .mockResolvedValueOnce(
+      Response.json([
+        { id: 901, name: "reviewrouter-publisher-42-57-81.json" },
+      ]),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        version: 1,
+        projectId: "42",
+        accountId: "57",
+        tokenId: "81",
+        ...sealed,
+      }),
+    )
+    .mockResolvedValueOnce(Response.json({ id: 57, access_level: 30 }))
+    .mockResolvedValueOnce(new Response(null, { status: 401 }))
+    .mockResolvedValueOnce(
+      Response.json(
+        [
+          {
+            id: 81,
+            user_id: 57,
+            active: false,
+            revoked: false,
+            scopes: ["api"],
+            expires_at: "2029-12-31",
+            ...change,
+          },
+        ],
+        { headers: responseHeaders },
+      ),
+    );
+  const gateway = new GitLabInstallationGateway({
+    token: "human_secret",
+    tokenAuthMode: "bearer",
+    fetchImpl,
+  });
+  vi.spyOn(gateway, "getProjectSettings").mockResolvedValue(project);
+  vi.spyOn(gateway, "lintCiConfig").mockResolvedValue({
+    valid: true,
+    errors: [],
+  });
+  return { gateway, fetchImpl };
+}
 describe("revalidating an existing GitLab project publisher", () => {
+  it("identifies an expired encrypted publisher by its exact inactive OAuth receipt", async () => {
+    const f = await expiredFixture();
+    const onPublisherValidated = vi.fn();
+    await expect(
+      f.gateway.assertExistingProjectPublisher({
+        ...input,
+        onPublisherValidated,
+      }),
+    ).resolves.toBeUndefined();
+    expect(onPublisherValidated).toHaveBeenCalledWith({
+      encrypted: true,
+      expiresAt: new Date("2029-12-31T00:00:00Z"),
+    });
+    expect(f.fetchImpl.mock.calls.at(-1)?.[0]).toBe(
+      "https://gitlab.com/api/v4/projects/42/service_accounts/57/personal_access_tokens?state=inactive&per_page=100&page=1",
+    );
+  });
+  it.each([
+    { revoked: true },
+    { user_id: 58 },
+    { id: 82 },
+    { active: true },
+    { expires_at: "2030-02-01" },
+    { scopes: ["read_api"] },
+  ])("refuses unverified inactive token metadata: %j", async (change) => {
+    const f = await expiredFixture(change);
+    const onPublisherValidated = vi.fn();
+    await expect(
+      f.gateway.assertExistingProjectPublisher({
+        ...input,
+        onPublisherValidated,
+      }),
+    ).rejects.toThrow("gitlab_project_setup_repair_required");
+    expect(onPublisherValidated).not.toHaveBeenCalled();
+  });
+  it("refuses an incomplete inactive-token list", async () => {
+    const f = await expiredFixture({}, { "x-next-page": "2" });
+    await expect(
+      f.gateway.assertExistingProjectPublisher({
+        ...input,
+        onPublisherValidated: vi.fn(),
+      }),
+    ).rejects.toThrow("gitlab_project_setup_repair_required");
+  });
   it("checks CI, variable properties, project membership and the exact token without exposing it", async () => {
     const f = fixture();
     await expect(

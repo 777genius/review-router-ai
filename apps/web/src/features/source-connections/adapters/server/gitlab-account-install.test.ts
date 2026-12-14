@@ -133,44 +133,47 @@ function fixture() {
 }
 
 describe("automatic GitLab account project install", () => {
-  it("renews a nearly expired encrypted publisher when a verified project is reconnected", async () => {
-    const f = fixture();
-    const receipt = {
-      attemptId,
-      accountId: "57",
-      tokenId: "81",
-      installationId: "install_1",
-      phase: "suspended" as const,
-    };
-    f.journal.findReusable.mockResolvedValueOnce(receipt);
-    f.gateway.assertExistingProjectPublisher.mockImplementationOnce(
-      async (value) => {
-        value.onPublisherValidated?.({
-          encrypted: true,
-          expiresAt: new Date("2026-12-17T00:00:00Z"),
-        });
-        return undefined;
-      },
-    );
-    f.accounts.createToken.mockResolvedValueOnce({
-      tokenId: "82",
-      token: "replacement_secret",
-    });
-    await installGitLabAccountProject(f.input, f.dependencies);
-    expect(f.journal.resume).toHaveBeenCalledOnce();
-    expect(f.journal.beginRotation).toHaveBeenCalledWith(
-      expect.objectContaining({ attemptId, tokenId: "81" }),
-    );
-    expect(f.gateway.replaceEncryptedProjectPublisher).toHaveBeenCalledWith(
-      expect.objectContaining({ oldTokenId: "81", newTokenId: "82" }),
-    );
-    expect(f.accounts.revokeToken).toHaveBeenCalledWith({
-      projectId: "42",
-      accountId: "57",
-      tokenId: "81",
-    });
-    expect(f.journal.completeRotation).toHaveBeenCalledOnce();
-  });
+  it.each(["2026-12-17T00:00:00Z", "2026-12-12T00:00:00Z"])(
+    "renews an encrypted publisher expiring %s when a verified project is reconnected",
+    async (expiresAt) => {
+      const f = fixture();
+      const receipt = {
+        attemptId,
+        accountId: "57",
+        tokenId: "81",
+        installationId: "install_1",
+        phase: "suspended" as const,
+      };
+      f.journal.findReusable.mockResolvedValueOnce(receipt);
+      f.gateway.assertExistingProjectPublisher.mockImplementationOnce(
+        async (value) => {
+          value.onPublisherValidated?.({
+            encrypted: true,
+            expiresAt: new Date(expiresAt),
+          });
+          return undefined;
+        },
+      );
+      f.accounts.createToken.mockResolvedValueOnce({
+        tokenId: "82",
+        token: "replacement_secret",
+      });
+      await installGitLabAccountProject(f.input, f.dependencies);
+      expect(f.journal.resume).toHaveBeenCalledOnce();
+      expect(f.journal.beginRotation).toHaveBeenCalledWith(
+        expect.objectContaining({ attemptId, tokenId: "81" }),
+      );
+      expect(f.gateway.replaceEncryptedProjectPublisher).toHaveBeenCalledWith(
+        expect.objectContaining({ oldTokenId: "81", newTokenId: "82" }),
+      );
+      expect(f.accounts.revokeToken).toHaveBeenCalledWith({
+        projectId: "42",
+        accountId: "57",
+        tokenId: "81",
+      });
+      expect(f.journal.completeRotation).toHaveBeenCalledOnce();
+    },
+  );
   it("does not rotate a legacy manual-token installation", async () => {
     const f = fixture();
     f.journal.findReusable.mockResolvedValueOnce({

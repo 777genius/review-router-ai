@@ -963,6 +963,20 @@ export class GitLabInstallationGateway
       throw new Error("gitlab_project_setup_repair_required");
     }
     await this.assertCurrent?.();
+    if (
+      tokenResponse.status === 401 &&
+      encryptionKey &&
+      input.onPublisherValidated
+    ) {
+      const expiresAt = await this.readExpiredProjectPublisher({
+        projectId: input.projectId,
+        accountId: input.accountId,
+        tokenId: input.tokenId,
+        now: input.now,
+      });
+      input.onPublisherValidated({ expiresAt, encrypted: true });
+      return pending;
+    }
     if (!tokenResponse.ok)
       throw new Error("gitlab_project_setup_repair_required");
     const token = z
@@ -996,6 +1010,61 @@ export class GitLabInstallationGateway
       encrypted: Boolean(encryptionKey),
     });
     return pending;
+  }
+
+  /** An expired token cannot authenticate itself; use the scoped OAuth list. */
+  private async readExpiredProjectPublisher(input: {
+    readonly projectId: string;
+    readonly accountId: string;
+    readonly tokenId: string;
+    readonly now: Date;
+  }): Promise<Date> {
+    const response = await this.request({
+      method: "GET",
+      path: `/projects/${input.projectId}/service_accounts/${input.accountId}/personal_access_tokens?state=inactive&per_page=100&page=1`,
+    });
+    if (!response.ok || response.headers.get("x-next-page")?.trim())
+      throw new Error("gitlab_project_setup_repair_required");
+    const rows = z
+      .array(
+        z
+          .object({
+            id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+          })
+          .passthrough(),
+      )
+      .max(100)
+      .safeParse(await response.json());
+    if (!rows.success) throw new Error("gitlab_project_setup_repair_required");
+    const matching = rows.data.filter(
+      (row) => String(row.id) === input.tokenId,
+    );
+    const parsed = z
+      .object({
+        user_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+        active: z.literal(false),
+        revoked: z.literal(false),
+        scopes: z.array(z.string()),
+        expires_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+      })
+      .safeParse(matching[0]);
+    if (
+      matching.length !== 1 ||
+      !parsed.success ||
+      String(parsed.data.user_id) !== input.accountId ||
+      parsed.data.scopes.length !== 1 ||
+      parsed.data.scopes[0] !== "api"
+    )
+      throw new Error("gitlab_project_setup_repair_required");
+    const token = parsed.data;
+    const expiresAt = new Date(`${token.expires_at}T00:00:00.000Z`);
+    if (
+      !Number.isFinite(expiresAt.getTime()) ||
+      expiresAt.toISOString().slice(0, 10) !== token.expires_at ||
+      expiresAt.getTime() > input.now.getTime()
+    )
+      throw new Error("gitlab_project_setup_repair_required");
+    return expiresAt;
   }
 
   private async readPublisherSecretVariable(
