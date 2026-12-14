@@ -57,6 +57,15 @@ RUN set -eu; \
   cp "$binary" /usr/local/lib/reviewrouter-codex; \
   chmod 0555 /usr/local/lib/reviewrouter-codex
 
+# Managed reviews verify this binary against the captured agent profile before use.
+# Keep the legacy executable above for existing manual-token jobs.
+RUN npm install -g @openai/codex@0.147.0
+RUN set -eu; \
+  binary="$(find /usr/local/lib/node_modules/@openai/codex/node_modules -path '*/bin/codex' -type f)"; \
+  test -n "$binary"; \
+  cp "$binary" /usr/local/lib/reviewrouter-managed-codex; \
+  chmod 0555 /usr/local/lib/reviewrouter-managed-codex
+
 COPY --from=builder /build/reviewrouter-gitlab-review.mjs /usr/local/lib/reviewrouter-gitlab-review.mjs
 COPY --from=review-engine /out/reviewrouter-gitlab-engine.cjs /usr/local/lib/reviewrouter-gitlab-engine.cjs
 COPY --from=review-engine /engine/dist/context-gateway.js /usr/local/lib/context-gateway.js
