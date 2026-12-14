@@ -165,6 +165,210 @@ describe("GitLab V2 discussion publication", () => {
     expect(fetchImpl.mock.calls).toHaveLength(1);
   });
 
+  it("resolves only a bot-owned finding thread and confirms its observed state", async () => {
+    let resolved = false;
+    const fingerprint = "e".repeat(32);
+    const parent = () => ({
+      id: 11,
+      author: { id: 42 },
+      body: `<!-- reviewrouter:finding:v2:${fingerprint} -->`,
+      system: false,
+      resolvable: true,
+      resolved,
+    });
+    const lifecycleMarker = "reviewrouter-lifecycle:test:resolved";
+    const bodyHash = sha(
+      canonicalReviewPublicationJson({ resolve: true, threadId: thread }),
+    );
+    const lifecycle = {
+      kind: ReviewV2PublicationPayloadKind.ThreadLifecycle as const,
+      marker: lifecycleMarker,
+      markerHash: sha(lifecycleMarker),
+      bodyHash,
+      bodyByteCount: 1,
+      threadId: thread,
+      resolve: true,
+    };
+    const op = { ...operation, markerHash: lifecycle.markerHash, bodyHash };
+    const fetchImpl = vi.fn(
+      async (url: string | URL | Request, init?: RequestInit) => {
+        if (String(url).endsWith("/user")) return response({ id: 42 });
+        if (init?.method === "PUT") resolved = true;
+        return response({ id: thread, notes: [parent()] });
+      },
+    );
+    const client = new GitLabReviewV2PublicationClient({
+      projectId: "1",
+      botUserId: "42",
+      token: "bot-token",
+      permit,
+      payloads: {
+        async resolve() {
+          return lifecycle;
+        },
+      },
+      assertCurrent: async () => {},
+      assertRevision: async () => {},
+      fetchImpl: fetchImpl as typeof fetch,
+    });
+    expect(
+      (await client.findAllByMarker({ operation: op, cursor: null })).objects,
+    ).toEqual([]);
+    const result = await client.applyOperation({
+      operation: op,
+      capability: {} as never,
+    });
+    expect(result).toMatchObject({
+      externalObjectId: `gitlab-thread:${thread}`,
+      bodyHash,
+    });
+    expect(
+      (await client.findAllByMarker({ operation: op, cursor: null })).objects,
+    ).toHaveLength(1);
+  });
+
+  it("rejects lifecycle operations against a human-owned thread", async () => {
+    const lifecycleMarker = "reviewrouter-lifecycle:test:resolved";
+    const lifecycle = {
+      kind: ReviewV2PublicationPayloadKind.ThreadLifecycle as const,
+      marker: lifecycleMarker,
+      markerHash: sha(lifecycleMarker),
+      bodyHash: sha("state"),
+      bodyByteCount: 1,
+      threadId: thread,
+      resolve: true,
+    };
+    const op = {
+      ...operation,
+      markerHash: lifecycle.markerHash,
+      bodyHash: lifecycle.bodyHash,
+    };
+    const fetchImpl = vi.fn(async (url: string | URL | Request) =>
+      String(url).endsWith("/user")
+        ? response({ id: 42 })
+        : response({
+            id: thread,
+            notes: [
+              {
+                id: 11,
+                author: { id: 43 },
+                body: `<!-- ${marker} -->`,
+                system: false,
+                resolvable: true,
+                resolved: false,
+              },
+            ],
+          }),
+    );
+    const client = new GitLabReviewV2PublicationClient({
+      projectId: "1",
+      botUserId: "42",
+      token: "bot-token",
+      permit,
+      payloads: {
+        async resolve() {
+          return lifecycle;
+        },
+      },
+      assertCurrent: async () => {},
+      assertRevision: async () => {},
+      fetchImpl: fetchImpl as typeof fetch,
+    });
+    await expect(
+      client.applyOperation({ operation: op, capability: {} as never }),
+    ).rejects.toThrow("gitlab_thread_parent_invalid");
+  });
+
+  it("reconciles a bot reply only on the matching original finding", async () => {
+    const fingerprint = "e".repeat(32),
+      parent = {
+        id: 11,
+        author: { id: 42 },
+        body: `<!-- reviewrouter:finding:v2:${fingerprint} -->`,
+        system: false,
+        resolvable: true,
+        resolved: false,
+      };
+    const targetId = `rrt_${sha(`${thread}\n11\n${fingerprint}`).slice(0, 16)}`;
+    const replyBody = "Verified fix\n\n<!-- verified-reply -->",
+      replyMarker = "<!-- verified-reply -->";
+    const reply = {
+      kind: ReviewV2PublicationPayloadKind.ThreadReply as const,
+      marker: replyMarker,
+      markerHash: sha(replyMarker),
+      bodyHash: sha(replyBody),
+      bodyByteCount: Buffer.byteLength(replyBody),
+      body: replyBody,
+      threadId: thread,
+      targetId,
+    };
+    const op = {
+      ...operation,
+      markerHash: reply.markerHash,
+      bodyHash: reply.bodyHash,
+    };
+    let replyNote: Record<string, unknown> | null = null;
+    const fetchImpl = vi.fn(
+      async (url: string | URL | Request, init?: RequestInit) => {
+        if (String(url).endsWith("/user")) return response({ id: 42 });
+        if (init?.method === "POST") {
+          replyNote = { id: 12, author: { id: 42 }, body: replyBody };
+          return response(replyNote);
+        }
+        return response({
+          id: thread,
+          notes: [parent, ...(replyNote ? [replyNote] : [])],
+        });
+      },
+    );
+    const client = new GitLabReviewV2PublicationClient({
+      projectId: "1",
+      botUserId: "42",
+      token: "bot-token",
+      permit,
+      payloads: {
+        async resolve() {
+          return reply;
+        },
+      },
+      assertCurrent: async () => {},
+      assertRevision: async () => {},
+      fetchImpl: fetchImpl as typeof fetch,
+    });
+    const written = await client.applyOperation({
+      operation: op,
+      capability: {} as never,
+    });
+    expect(written).toMatchObject({
+      externalObjectId: `gitlab-discussion:${thread}:12`,
+      bodyHash: reply.bodyHash,
+    });
+    expect(
+      (await client.findAllByMarker({ operation: op, cursor: null })).objects,
+    ).toHaveLength(1);
+    await client.applyOperation({ operation: op, capability: {} as never });
+    expect(
+      fetchImpl.mock.calls.filter(([, init]) => init?.method === "POST"),
+    ).toHaveLength(1);
+    const wrong = new GitLabReviewV2PublicationClient({
+      projectId: "1",
+      botUserId: "42",
+      token: "bot-token",
+      permit,
+      payloads: {
+        async resolve() {
+          return { ...reply, targetId: "rrt_incorrect" };
+        },
+      },
+      assertCurrent: async () => {},
+      assertRevision: async () => {},
+      fetchImpl: fetchImpl as typeof fetch,
+    });
+    await expect(
+      wrong.findAllByMarker({ operation: op, cursor: null }),
+    ).rejects.toThrow("gitlab_thread_target_mismatch");
+  });
+
   it("refuses to publish after the scoped revision changes", async () => {
     const fetchImpl = vi.fn(async () => response({ id: 42 }));
     const client = new GitLabReviewV2PublicationClient({

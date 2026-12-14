@@ -4,6 +4,7 @@ import {
   type GitLabDiff,
 } from "../../../infrastructure/gitlab/gitlab-review-publisher";
 import { canonicalReviewPublicationJson } from "../../domain/canonical-review-publication-json";
+import { extractUniqueReviewFindingFingerprint } from "../../domain/review-finding-marker";
 import {
   ReviewPublicationExternalEffectKind,
   ReviewPublicationReceiptStatus,
@@ -26,6 +27,12 @@ type DiscussionPayload = ReviewV2PublicationPayload & {
     | ReviewV2PublicationPayloadKind.Summary
     | ReviewV2PublicationPayloadKind.SubmittedReview;
 };
+type LifecyclePayload = ReviewV2PublicationPayload & {
+  readonly kind:
+    | ReviewV2PublicationPayloadKind.ThreadLifecycle
+    | ReviewV2PublicationPayloadKind.ThreadReply;
+};
+type SupportedPayload = DiscussionPayload | LifecyclePayload;
 
 /** Server-side client. The token belongs to the provisioned project bot, never the model. */
 export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicationClientPort {
@@ -58,8 +65,41 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
     readonly cursor: string | null;
   }) {
     const payload = await this.payload(input.operation);
-    const page = parsePage(input.cursor);
     await this.assertBot();
+    if (
+      payload.kind === ReviewV2PublicationPayloadKind.ThreadLifecycle ||
+      payload.kind === ReviewV2PublicationPayloadKind.ThreadReply
+    ) {
+      if (input.cursor !== null)
+        throw new Error("gitlab_discussions_cursor_invalid");
+      const thread = await this.provenThread(payload);
+      if (payload.kind === ReviewV2PublicationPayloadKind.ThreadLifecycle) {
+        return {
+          objects:
+            thread.parent.resolved === payload.resolve
+              ? [this.lifecycleObject(payload, thread.parent)]
+              : [],
+          nextCursor: null,
+        };
+      }
+      return {
+        objects: thread.notes.slice(1).flatMap((note) => {
+          const author = note.author === null ? null : record(note.author);
+          if (
+            !author ||
+            String(author.id) !== this.input.botUserId ||
+            typeof note.body !== "string" ||
+            !note.body.includes(payload.marker)
+          )
+            return [];
+          if (note.body !== payload.body)
+            throw new Error("gitlab_verified_reply_body_conflict");
+          return [this.object(payload.threadId, note, payload)];
+        }),
+        nextCursor: null,
+      };
+    }
+    const page = parsePage(input.cursor);
     const response = await this.read(
       `${this.base()}/discussions?per_page=100&page=${page}`,
     );
@@ -111,6 +151,43 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
     const payload = await this.payload(input.operation);
     await this.assertBot();
     await this.input.assertRevision();
+    if (payload.kind === ReviewV2PublicationPayloadKind.ThreadLifecycle) {
+      const thread = await this.provenThread(payload);
+      if (thread.parent.resolved === payload.resolve)
+        return this.lifecycleObject(payload, thread.parent);
+      await this.input.assertRevision();
+      const result = await this.write(
+        "PUT",
+        `${this.base()}/discussions/${payload.threadId}`,
+        { resolved: payload.resolve },
+      );
+      try {
+        const updated = this.validateThread(result, payload);
+        if (updated.parent.resolved !== payload.resolve) throw new Error();
+        return this.lifecycleObject(payload, updated.parent);
+      } catch {
+        throw unknownEffect("gitlab_lifecycle_write_unconfirmed");
+      }
+    }
+    if (payload.kind === ReviewV2PublicationPayloadKind.ThreadReply) {
+      await this.provenThread(payload);
+      const existing = await this.findAllByMarker({
+        operation: input.operation,
+        cursor: null,
+      });
+      if (existing.objects.length > 1)
+        throw noEffect("gitlab_verified_reply_multiple_notes");
+      if (existing.objects[0]) return existing.objects[0];
+      await this.input.assertRevision();
+      const note = record(
+        await this.write(
+          "POST",
+          `${this.base()}/discussions/${payload.threadId}/notes`,
+          { body: payload.body },
+        ),
+      );
+      return this.confirmObject(payload.threadId, note, payload);
+    }
     if (payload.kind === ReviewV2PublicationPayloadKind.Summary) {
       const found = [];
       let cursor: string | null = null;
@@ -218,7 +295,7 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
 
   private async payload(
     operation: ReviewPublicationOperation,
-  ): Promise<DiscussionPayload> {
+  ): Promise<SupportedPayload> {
     const payload = await this.input.payloads.resolve({
       permit: this.input.permit,
       operation,
@@ -226,19 +303,99 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
     if (
       !payload ||
       (payload.kind !== ReviewV2PublicationPayloadKind.Summary &&
-        payload.kind !== ReviewV2PublicationPayloadKind.SubmittedReview) ||
+        payload.kind !== ReviewV2PublicationPayloadKind.SubmittedReview &&
+        payload.kind !== ReviewV2PublicationPayloadKind.ThreadLifecycle &&
+        payload.kind !== ReviewV2PublicationPayloadKind.ThreadReply) ||
       payload.markerHash !== operation.markerHash ||
       payload.bodyHash !== operation.bodyHash ||
       operation.targetCommitId !== this.input.permit.reviewedHeadSha
     )
       throw new Error("gitlab_publication_payload_unavailable");
-    return payload as DiscussionPayload;
+    return payload as SupportedPayload;
+  }
+
+  private async provenThread(payload: LifecyclePayload) {
+    if (!/^[a-f0-9]{40}$/u.test(payload.threadId))
+      throw new Error("gitlab_thread_invalid");
+    return this.validateThread(
+      await json(
+        await this.read(`${this.base()}/discussions/${payload.threadId}`),
+      ),
+      payload,
+    );
+  }
+
+  private validateThread(value: unknown, payload: LifecyclePayload) {
+    const thread = record(value);
+    if (
+      thread.id !== payload.threadId ||
+      !Array.isArray(thread.notes) ||
+      thread.notes.length < 1 ||
+      thread.notes.length >= 1000
+    )
+      throw new Error("gitlab_thread_invalid");
+    const notes = thread.notes.map(record),
+      parent = notes[0]!,
+      author = record(parent.author);
+    if (
+      !positiveId(String(parent.id)) ||
+      String(author.id) !== this.input.botUserId ||
+      parent.system !== false ||
+      parent.resolvable !== true ||
+      typeof parent.resolved !== "boolean" ||
+      typeof parent.body !== "string"
+    )
+      throw new Error("gitlab_thread_parent_invalid");
+    const fingerprint = extractUniqueReviewFindingFingerprint(parent.body);
+    if (!fingerprint) throw new Error("gitlab_thread_parent_invalid");
+    if (
+      payload.kind === ReviewV2PublicationPayloadKind.ThreadReply &&
+      payload.targetId !==
+        `rrt_${digest(`${payload.threadId}\n${parent.id}\n${fingerprint}`).slice(0, 16)}`
+    )
+      throw new Error("gitlab_thread_target_mismatch");
+    return { parent, notes };
+  }
+
+  private lifecycleObject(
+    payload: LifecyclePayload & {
+      readonly kind: ReviewV2PublicationPayloadKind.ThreadLifecycle;
+    },
+    parent: Record<string, unknown>,
+  ) {
+    const externalObjectId = `gitlab-thread:${payload.threadId}`;
+    const bodyHash = digest(
+      canonicalReviewPublicationJson({
+        resolve: payload.resolve,
+        threadId: payload.threadId,
+      }),
+    );
+    return {
+      externalObjectId,
+      effectKind: ReviewPublicationExternalEffectKind.MutationAcknowledged,
+      markerHash: payload.markerHash,
+      bodyHash,
+      observedObjectHash: digest(
+        canonicalReviewPublicationJson({
+          externalObjectId,
+          parentId: parent.id,
+          body: parent.body,
+          resolved: parent.resolved,
+          updatedAt: parent.updated_at ?? null,
+        }),
+      ),
+      observedAt: new Date(),
+    };
   }
 
   private object(
     thread: string,
     note: Record<string, unknown>,
-    payload: DiscussionPayload,
+    payload:
+      | DiscussionPayload
+      | (LifecyclePayload & {
+          readonly kind: ReviewV2PublicationPayloadKind.ThreadReply;
+        }),
   ) {
     if (
       !/^[a-f0-9]{40}$/u.test(thread) ||
@@ -253,7 +410,10 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
     )
       throw new Error("gitlab_discussion_author_invalid");
     let bodyHash: string;
-    if (payload.kind === ReviewV2PublicationPayloadKind.Summary)
+    if (
+      payload.kind === ReviewV2PublicationPayloadKind.Summary ||
+      payload.kind === ReviewV2PublicationPayloadKind.ThreadReply
+    )
       bodyHash = digest(note.body);
     else {
       const position =
@@ -298,7 +458,11 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
   private confirmObject(
     thread: string,
     note: Record<string, unknown>,
-    payload: DiscussionPayload,
+    payload:
+      | DiscussionPayload
+      | (LifecyclePayload & {
+          readonly kind: ReviewV2PublicationPayloadKind.ThreadReply;
+        }),
   ) {
     try {
       const object = this.object(thread, note, payload);
