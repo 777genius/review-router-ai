@@ -77,7 +77,7 @@ export class GitLabReviewDispatchScope {
         AND r."selected" AND NOT r."archived" AND g."status" = 'active'
         AND p."phase" = 'completed' AND p."accountId" IS NOT NULL
         AND u."sourceBaseUrl" = 'https://gitlab.com' AND u."clientId" = ${input.clientId}
-        AND u."status" = 'active' AND u."scope" = 'api' AND m."role" IN ('owner', 'admin')
+        AND u."status" IN ('active', 'refreshing') AND u."scope" = 'api' AND m."role" IN ('owner', 'admin')
     `;
     if (rows.length !== 1) throw new Error("gitlab_review_scope_unavailable");
     return rows[0]!;

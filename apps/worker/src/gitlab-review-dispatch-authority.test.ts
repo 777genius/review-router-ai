@@ -88,6 +88,22 @@ describe("GitLab dispatch authority composition", () => {
       expect.objectContaining({ purpose: "cleanup" }),
     );
   });
+  it("accepts a rotated grant only after re-reading its new durable revision", async () => {
+    const f = fixture();
+    f.scopes.read
+      .mockResolvedValueOnce(scope)
+      .mockResolvedValueOnce({ ...scope, authorizationRevision: 5 });
+    f.leases.acquire.mockResolvedValue({ ...f.lease, revision: 5 });
+    await expect(f.authority.open(intent)).resolves.toMatchObject({
+      projectId: "42",
+    });
+    expect(f.scopes.read).toHaveBeenCalledTimes(2);
+    expect(f.scopes.assertCurrent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        expected: expect.objectContaining({ authorizationRevision: 5 }),
+      }),
+    );
+  });
   it("fails before provider use when a grant or workspace authority is revoked", async () => {
     const f = fixture();
     f.scopes.assertCurrent.mockRejectedValue(new Error("revoked"));

@@ -43,9 +43,13 @@ export class GitLabReviewDispatchAuthorityAdapter implements GitLabReviewDispatc
 
   async open(intent: ReviewRequestedIntent, signal?: AbortSignal) {
     signal?.throwIfAborted();
-    const scope = await this.scopes.read({ intent, clientId: this.clientId });
+    let scope = await this.scopes.read({ intent, clientId: this.clientId });
     signal?.throwIfAborted();
     const lease = await this.leases.acquire({ intent, scope, signal });
+    // A successful rotating refresh advances the authorization revision.
+    // Re-read durable ownership before accepting the newly issued lease.
+    if (lease.revision !== scope.authorizationRevision)
+      scope = await this.scopes.read({ intent, clientId: this.clientId });
     if (
       lease.userId !== scope.userId ||
       lease.authorizationId !== scope.authorizationId ||

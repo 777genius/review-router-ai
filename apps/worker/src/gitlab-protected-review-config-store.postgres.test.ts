@@ -23,6 +23,9 @@ import { GitLabProtectedReviewConfigStore } from "./gitlab-protected-review-conf
 import { prepareGitLabProtectedReview } from "./gitlab-protected-review-preparation";
 import { reconcileGitLabProtectedReview } from "./gitlab-protected-review-reconciliation";
 import { GitLabReviewDispatchScope } from "./gitlab-review-dispatch-scope";
+import { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
+import { PrismaGitLabAutomationStore } from "@reviewrouter/features-auth/gitlab-connection";
+import { encryptServerToken } from "@reviewrouter/features-auth";
 
 const databaseUrl = process.env.GITLAB_PROTECTED_REVIEW_TEST_DATABASE_URL;
 if (
@@ -105,13 +108,14 @@ describe.skipIf(!databaseUrl)(
     });
     beforeEach(async () => {
       await prisma.$executeRawUnsafe(
-        'TRUNCATE "ReviewRequestedIntent", "RepositoryConnection", "GitLabInstallation", "GitLabProjectProvisioning", "GitLabUserAuthorization", "ReviewRunAuthorization", "WorkspaceMember" CASCADE',
+        'TRUNCATE "ReviewRequestedIntent", "RepositoryConnection", "GitLabInstallation", "GitLabProjectProvisioning", "GitLabUserAuthorization", "ReviewRunAuthorization", "WorkspaceMember", "User", "UserExternalIdentity" CASCADE',
       );
       for (const sql of [
         `INSERT INTO "GitLabInstallation" VALUES ('installation','workspace','active')`,
-        `INSERT INTO "GitLabUserAuthorization" VALUES ('authorization','user','active','api','https://gitlab.com','client','12',4)`,
+        `INSERT INTO "User" VALUES ('user')`,
+        `INSERT INTO "GitLabUserAuthorization" ("id","userId","status","scope","sourceBaseUrl","clientId","externalUserId","revision","login","accessTokenExpiresAt","createdAt","updatedAt") VALUES ('authorization','user','active','api','https://gitlab.com','client','12',4,'tester',clock_timestamp()+interval '1 hour',clock_timestamp(),clock_timestamp())`,
         `INSERT INTO "WorkspaceMember" VALUES ('workspace','user','admin')`,
-        `INSERT INTO "GitLabProjectProvisioning" VALUES ('123','workspace','authorization','user','completed','57')`,
+        `INSERT INTO "GitLabProjectProvisioning" ("projectId","workspaceId","authorizationId","userId","phase","accountId","updatedAt") VALUES ('123','workspace','authorization','user','completed','57',clock_timestamp())`,
         `INSERT INTO "RepositoryConnection" VALUES ('repository','workspace','identity','installation','123','group/project','main','gitlab','https://gitlab.com',true,false)`,
         `INSERT INTO "ReviewRequestedIntent" VALUES ('${requestId}',3,'workspace','repository','identity',5,'${headSha}','dispatching','claim','owner',7,clock_timestamp()+interval '1 hour',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL)`,
       ])
@@ -119,6 +123,12 @@ describe.skipIf(!databaseUrl)(
       await prisma.$executeRawUnsafe(
         `UPDATE "ReviewRequestedIntent" SET "baseSha" = '${"c".repeat(40)}', "mergeBaseSha" = '${"d".repeat(40)}'`,
       );
+      const env = {
+        REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
+      };
+      const access = encryptServerToken("synthetic-access", env);
+      const refresh = encryptServerToken("synthetic-refresh", env);
+      await prisma.$executeRaw`UPDATE "GitLabUserAuthorization" SET "encryptedAccessToken" = ${access}, "encryptedRefreshToken" = ${refresh}`;
     });
     afterAll(async () => {
       await prisma?.$disconnect();
@@ -254,6 +264,151 @@ describe.skipIf(!databaseUrl)(
       ).rejects.toThrow("gitlab_review_scope_unavailable");
     });
 
+    it("leases and refreshes a workspace-owned OAuth grant without a browser session", async () => {
+      const env = {
+        REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
+      };
+      const configuration = {
+        sourceBaseUrl: "https://gitlab.com" as const,
+        clientId: "client",
+        callbackUrl:
+          "https://reviewrouter.example/api/connections/gitlab/callback",
+      };
+      const intent = {
+        requestId,
+        version: 3n,
+        state: ReviewRequestedIntentState.Dispatching,
+        workspaceId: "workspace",
+        repositoryConnectionId: "repository",
+        scmRepositoryIdentityId: "identity",
+        pullRequestNumber: 5,
+      } as ReviewRequestedIntent;
+      const scopeReader = new GitLabReviewDispatchScope(prisma);
+      const store = new PrismaGitLabAutomationStore(prisma, env);
+      const refresh = vi
+        .fn()
+        .mockResolvedValue({
+          sourceBaseUrl: "https://gitlab.com",
+          externalUserId: "12",
+          login: "tester",
+          scope: "api",
+          accessToken: "synthetic-new-access",
+          refreshToken: "synthetic-new-refresh",
+          accessTokenExpiresAt: new Date(Date.now() + 3_600_000),
+        });
+      const leases = new GitLabAutomationCredentialLeases(
+        store,
+        { refresh },
+        configuration,
+      );
+      const initialScope = await scopeReader.read({
+        intent,
+        clientId: "client",
+      });
+      const current = await leases.acquire({ intent, scope: initialScope });
+      expect(current.accessToken).toBe("synthetic-access");
+      await expect(current.assertCurrent()).resolves.toBeUndefined();
+      await prisma.$executeRaw`UPDATE "GitLabUserAuthorization" SET "accessTokenExpiresAt" = clock_timestamp() WHERE "id" = 'authorization'`;
+      await expect(current.assertCurrent()).rejects.toThrow(
+        "gitlab_connection_changed",
+      );
+      const renewed = await leases.acquire({ intent, scope: initialScope });
+      expect(renewed.accessToken).toBe("synthetic-new-access");
+      expect(renewed.revision).toBe(5);
+      expect(refresh).toHaveBeenCalledOnce();
+      await expect(renewed.assertCurrent()).resolves.toBeUndefined();
+      await prisma.$executeRaw`UPDATE "WorkspaceMember" SET "role" = 'member'`;
+      await expect(renewed.assertCurrent()).rejects.toThrow(
+        "gitlab_automation_scope_unavailable",
+      );
+    });
+
+    it("never retries an uncertain rotating refresh and suspends its managed project", async () => {
+      const env = {
+        REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
+      };
+      const configuration = {
+        sourceBaseUrl: "https://gitlab.com" as const,
+        clientId: "client",
+        callbackUrl:
+          "https://reviewrouter.example/api/connections/gitlab/callback",
+      };
+      const intent = {
+        requestId,
+        version: 3n,
+        state: ReviewRequestedIntentState.Dispatching,
+        workspaceId: "workspace",
+        repositoryConnectionId: "repository",
+        scmRepositoryIdentityId: "identity",
+        pullRequestNumber: 5,
+      } as ReviewRequestedIntent;
+      await prisma.$executeRaw`UPDATE "GitLabUserAuthorization" SET "accessTokenExpiresAt" = clock_timestamp() WHERE "id" = 'authorization'`;
+      const scope = await new GitLabReviewDispatchScope(prisma).read({
+        intent,
+        clientId: "client",
+      });
+      const refresh = vi
+        .fn()
+        .mockRejectedValue(new Error("provider_unavailable"));
+      const leases = new GitLabAutomationCredentialLeases(
+        new PrismaGitLabAutomationStore(prisma, env),
+        { refresh },
+        configuration,
+      );
+      await expect(leases.acquire({ intent, scope })).rejects.toThrow(
+        "provider_unavailable",
+      );
+      expect(refresh).toHaveBeenCalledOnce();
+      const rows = await prisma.$queryRaw<
+        Array<{ status: string; phase: string; token: string | null }>
+      >`SELECT u."status", p."phase", u."encryptedRefreshToken" AS "token" FROM "GitLabUserAuthorization" u JOIN "GitLabProjectProvisioning" p ON p."authorizationId" = u."id"`;
+      expect(rows).toEqual([
+        { status: "reconnect-required", phase: "suspended", token: null },
+      ]);
+      await expect(leases.acquire({ intent, scope })).rejects.toThrow();
+      expect(refresh).toHaveBeenCalledOnce();
+    });
+
+    it("allows only one worker to claim a rotating GitLab refresh", async () => {
+      const env = {
+        REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
+      };
+      const configuration = {
+        sourceBaseUrl: "https://gitlab.com" as const,
+        clientId: "client",
+        callbackUrl:
+          "https://reviewrouter.example/api/connections/gitlab/callback",
+      };
+      const identity = {
+        requestId,
+        workspaceId: "workspace",
+        repositoryConnectionId: "repository",
+        scmRepositoryIdentityId: "identity",
+        projectId: "123",
+        userId: "user",
+        authorizationId: "authorization",
+        externalUserId: "12",
+        purpose: "active" as const,
+        intentState: "dispatching",
+        intentVersion: 3n,
+      };
+      await prisma.$executeRaw`UPDATE "GitLabUserAuthorization" SET "accessTokenExpiresAt" = clock_timestamp() WHERE "id" = 'authorization'`;
+      const store = new PrismaGitLabAutomationStore(prisma, env);
+      const results = await Promise.allSettled([
+        store.lease(identity, configuration),
+        store.lease(identity, configuration),
+      ]);
+      const fulfilled = results.filter(
+        (result) => result.status === "fulfilled",
+      );
+      const rejected = results.filter((result) => result.status === "rejected");
+      expect(fulfilled).toHaveLength(1);
+      expect(rejected).toHaveLength(1);
+      const claim = fulfilled[0]!.value;
+      if (claim.kind !== "refresh") throw new Error("refresh_claim_expected");
+      await store.failRefresh(claim);
+    });
+
     it("carries the real receipt through submission, job lookup and admission", async () => {
       const revision = {
         headSha,
@@ -360,8 +515,10 @@ const schema = [
   `CREATE TABLE "ReviewRequestedIntent" ("requestId" text primary key, "version" bigint, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" integer, "headSha" text, "state" text, "claimId" text, "claimOwnerIdHash" text, "claimFencingToken" bigint, "claimUntil" timestamp, "submissionStartedAt" timestamp, "sourceRunId" text, "resolutionDeadlineAt" timestamp, "supersededByRequestId" text, "authorizationId" text, "sourceRunAttempt" text, "baseSha" text, "mergeBaseSha" text)`,
   `CREATE TABLE "RepositoryConnection" ("id" text primary key, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "fullName" text, "defaultBranch" text, "provider" text, "sourceBaseUrl" text, "selected" boolean, "archived" boolean)`,
   `CREATE TABLE "GitLabInstallation" ("id" text primary key, "workspaceId" text, "status" text)`,
-  `CREATE TABLE "GitLabProjectProvisioning" ("projectId" text primary key, "workspaceId" text, "authorizationId" text, "userId" text, "phase" text, "accountId" text)`,
-  `CREATE TABLE "GitLabUserAuthorization" ("id" text primary key, "userId" text, "status" text, "scope" text, "sourceBaseUrl" text, "clientId" text, "externalUserId" text, "revision" int)`,
+  `CREATE TABLE "GitLabProjectProvisioning" ("projectId" text primary key, "workspaceId" text, "authorizationId" text, "userId" text, "phase" text, "accountId" text, "updatedAt" timestamptz)`,
+  `CREATE TABLE "GitLabUserAuthorization" ("id" text primary key, "userId" text, "status" text, "scope" text, "sourceBaseUrl" text, "clientId" text, "externalUserId" text, "revision" int, "login" text, "encryptedAccessToken" text, "encryptedRefreshToken" text, "accessTokenExpiresAt" timestamptz, "refreshAttemptId" uuid, "refreshDeadline" timestamptz, "createdAt" timestamptz, "updatedAt" timestamptz)`,
+  `CREATE TABLE "User" ("id" text primary key)`,
+  `CREATE TABLE "UserExternalIdentity" ("userId" text, "provider" text, "externalUserId" text, UNIQUE ("provider", "externalUserId"), UNIQUE ("userId", "provider"))`,
   `CREATE TABLE "WorkspaceMember" ("workspaceId" text, "userId" text, "role" text)`,
   `CREATE TABLE "ReviewRunAuthorization" ("authorizationId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" integer, "sourceRunId" text, "sourceRunAttempt" text, "headSha" text, "state" text, "expiresAt" timestamp)`,
 ];

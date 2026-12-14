@@ -10,3 +10,7 @@ export {
   withGitLabConnection,
 } from "./application/use-cases/gitlab-connection-consent";
 export { PrismaGitLabConnectionStore } from "./infrastructure/prisma/prisma-gitlab-connection-store";
+export {
+  PrismaGitLabAutomationStore,
+  type GitLabAutomationIdentity,
+} from "./infrastructure/prisma/prisma-gitlab-automation-store";
