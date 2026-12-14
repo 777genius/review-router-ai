@@ -46,8 +46,11 @@ export class GitLabDirectActivationSweep {
           scmRepositoryIdentityId: row.scmRepositoryIdentityId,
         });
         if (result === "created") created++;
-        if (result === "blocked") this.retryAfter.set(row.id, now + 300_000);
-        else this.retryAfter.delete(row.id);
+        if (result === "blocked") {
+          if (this.retryAfter.size >= 1000)
+            this.retryAfter.delete(this.retryAfter.keys().next().value!);
+          this.retryAfter.set(row.id, now + 300_000);
+        } else this.retryAfter.delete(row.id);
       } catch {
         if (this.retryAfter.size >= 1000)
           this.retryAfter.delete(this.retryAfter.keys().next().value!);

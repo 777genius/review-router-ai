@@ -2,15 +2,22 @@ import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import {
   ReviewMutationAuthorityPreflightStatus,
+  ManageReviewMutationAuthority,
+  ReviewMutationAuthorityInitializationMode,
+  ReviewMutationAuthorityProofCollector,
   ReviewMutationAuthorityProofKind,
   ReviewMutationAuthorityProofVersion,
   ReviewMutationAuthorityWriteStatus,
   ReviewMutationExecutionAuthorityMode,
   ReviewMutationLaneKind,
   ReviewSafetyControlWriteStatus,
+  ReviewMutationMode,
+  ScmProvider,
   sealReviewMutationAuthorityProof,
 } from "@reviewrouter/features-review-run-control";
 import { GitLabDirectActivation } from "./gitlab-direct-activation";
+import { GitLabDirectActivationFacts } from "./gitlab-direct-activation-facts";
+import { createReviewRunControlTestKit } from "@reviewrouter/features-review-run-control/testing";
 
 const facts = {
   freshV2OnlyProvisioningProven: true,
@@ -39,16 +46,14 @@ const proof = sealReviewMutationAuthorityProof(
 );
 function fixture() {
   const inventory = {
-    inspect: vi
-      .fn()
-      .mockResolvedValue({
-        inventoryHash: "a".repeat(64),
-        workspaceId: "workspace",
-        repositoryConnectionId: "repository",
-        scmRepositoryIdentityId: "identity",
-        userId: "user",
-        assertCurrent: vi.fn(),
-      }),
+    inspect: vi.fn().mockResolvedValue({
+      inventoryHash: "a".repeat(64),
+      workspaceId: "workspace",
+      repositoryConnectionId: "repository",
+      scmRepositoryIdentityId: "identity",
+      userId: "user",
+      assertCurrent: vi.fn(),
+    }),
   };
   const release = { inspect: vi.fn().mockResolvedValue({}) };
   const authorities = {
@@ -58,17 +63,13 @@ function fixture() {
     inspectDirectV2InitializationFacts: vi.fn().mockResolvedValue({ facts }),
   };
   const mutation = {
-    preflight: vi
-      .fn()
-      .mockResolvedValue({
-        status: ReviewMutationAuthorityPreflightStatus.Ready,
-        proof,
-      }),
-    initializeDirectV2: vi
-      .fn()
-      .mockResolvedValue({
-        status: ReviewMutationAuthorityWriteStatus.Created,
-      }),
+    preflight: vi.fn().mockResolvedValue({
+      status: ReviewMutationAuthorityPreflightStatus.Ready,
+      proof,
+    }),
+    initializeDirectV2: vi.fn().mockResolvedValue({
+      status: ReviewMutationAuthorityWriteStatus.Created,
+    }),
   };
   const safetyQueries = {
     findApplicableReviewSafetyPolicies: vi.fn().mockResolvedValue([]),
@@ -108,6 +109,96 @@ function fixture() {
 }
 const target = { projectId: "123", scmRepositoryIdentityId: "identity" };
 describe("GitLab direct activation", () => {
+  it("initializes the actual mutation authority after the real proof is recollected", async () => {
+    const kit = createReviewRunControlTestKit();
+    const registered =
+      await kit.control.repositoryIdentities.resolveOrRegisterScmRepositoryIdentity(
+        {
+          provider: ScmProvider.GitLab,
+          sourceBaseUrl: "https://gitlab.com",
+          externalRepositoryId: "123",
+        },
+      );
+    const id = registered.identity.scmRepositoryIdentityId;
+    await kit.control.repositoryIdentities.bindScmRepositoryIdentity({
+      scmRepositoryIdentityId: id,
+      expectedVersion: registered.identity.version,
+      workspaceId: "workspace",
+      repositoryConnectionId: "repository",
+    });
+    const inventory = {
+      inspect: vi
+        .fn()
+        .mockResolvedValue({
+          inventoryHash: "a".repeat(64),
+          workspaceId: "workspace",
+          repositoryConnectionId: "repository",
+          scmRepositoryIdentityId: id,
+          userId: "user",
+          assertCurrent: vi.fn(),
+        }),
+    };
+    const release = {
+      inspect: vi.fn().mockResolvedValue({ producerReleaseId: "release" }),
+    };
+    const actualFacts = new GitLabDirectActivationFacts({
+      identities: kit.store,
+      authorities: kit.store,
+      prisma: {
+        reviewRunAuthorization: { count: vi.fn().mockResolvedValue(0) },
+      } as never,
+      inventory,
+      release: release as never,
+      safety: kit.control.safetyResolver,
+      completionWorkerConfigured: true,
+      directInitializationEnabled: true,
+    });
+    const unavailable = async (): Promise<never> => {
+      throw new Error("unsupported");
+    };
+    const mutation = new ManageReviewMutationAuthority({
+      clock: kit.clock,
+      queries: kit.store,
+      commands: kit.store,
+      proofs: new ReviewMutationAuthorityProofCollector({
+        digest: kit.digest,
+        facts: {
+          inspectDirectV2InitializationFacts: (query) =>
+            actualFacts.inspectDirectV2InitializationFacts(query),
+          inspectAbortDrainFacts: unavailable,
+          inspectActivationFacts: unavailable,
+          inspectResumeFacts: unavailable,
+        },
+      }),
+      initializationPolicy: {
+        selectInitializationMode: async () =>
+          ReviewMutationAuthorityInitializationMode.V1,
+      },
+    });
+    const activation = new GitLabDirectActivation({
+      inventory,
+      release: release as never,
+      authorities: kit.store,
+      facts: actualFacts,
+      mutation,
+      safetyQueries: kit.store,
+      safetyControls: kit.control.safetyControls,
+      clock: kit.clock,
+      digest: kit.digest,
+    });
+    await expect(
+      activation.activate({ projectId: "123", scmRepositoryIdentityId: id }),
+    ).resolves.toBe("created");
+    const authority = await kit.store.findReviewMutationAuthority({
+      scmRepositoryIdentityId: id,
+      laneKind: ReviewMutationLaneKind.HostedReviewRouterApp,
+    });
+    expect(authority).toMatchObject({
+      mode: ReviewMutationMode.V2Active,
+      managedWorkflowInventoryHash: "a".repeat(64),
+    });
+    expect(inventory.inspect.mock.calls.length).toBeGreaterThanOrEqual(3);
+  });
   it("enrolls missing safety capabilities and initializes only with a ready proof", async () => {
     const f = fixture();
     await expect(f.activation.activate(target)).resolves.toBe("created");
