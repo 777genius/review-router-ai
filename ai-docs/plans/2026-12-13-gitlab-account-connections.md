@@ -1063,6 +1063,12 @@ including the previously missing worker port type. This addresses the observed
 typecheck failure in the stacked PRs; it does not replace a full actual-host
 qualification or a release build.
 
+After regenerating the committed engine bundles, GitLab CI
+[pipeline 3198467390](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3198467390)
+verified engine commit `c20a4860`: the build reproduced the committed files,
+lint and both TypeScript versions passed, and the 19 targeted tests passed.
+This is a source-build check, not producer attestation or a released image.
+
 The disposable GitLab project also accepted creation and idempotent update of
 an MR-only webhook with the fields expected by the installer; the hook was
 deleted and its absence verified. This API check used the browser session and
