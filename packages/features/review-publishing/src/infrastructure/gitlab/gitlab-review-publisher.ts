@@ -60,6 +60,7 @@ type GitLabDiscussion = {
 
 type GitLabDiscussionNote = {
   readonly id: number;
+  readonly author?: { readonly id?: number | undefined } | null | undefined;
   readonly body?: string | null | undefined;
   readonly position?:
     | {
@@ -139,10 +140,15 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
       findings: plan.findings,
       ...(plan.outputLanguage ? { outputLanguage: plan.outputLanguage } : {}),
     });
-    const [existingDiscussions, diffs] = await Promise.all([
+    const [discussions, diffs] = await Promise.all([
       this.listMergeRequestDiscussions(plan.target),
       this.listMergeRequestDiffs(plan.target),
     ]);
+    // A marker is public text and can be copied by any MR participant. Only
+    // reuse notes authored by the identity behind this publisher credential.
+    const existingDiscussions = discussions.length
+      ? await this.retainPublisherNotes(discussions)
+      : discussions;
 
     const externalIds: string[] = [];
     const skippedInlineFindings: ReviewPublicationSkippedInlineFinding[] = [];
@@ -288,7 +294,10 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
         throw new Error("gitlab_merge_request_discussions_invalid");
       }
       discussions.push(...(body as GitLabDiscussion[]));
-      nextPage = response.headers.get("x-next-page")?.trim() ?? "";
+      const header = response.headers.get("x-next-page")?.trim() ?? "";
+      // GitLab.com can omit pagination headers, including for discussions.
+      // A full page cannot prove that a matching note is not on the next page.
+      nextPage = header || (body.length === 100 ? String(page + 2) : "");
       if (!nextPage) {
         return discussions;
       }
@@ -296,6 +305,22 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
     // An incomplete list cannot establish whether our existing note is on a
     // later page. Refuse to write instead of creating a duplicate.
     throw new Error("gitlab_merge_request_discussions_limit_exceeded");
+  }
+
+  private async retainPublisherNotes(
+    discussions: readonly GitLabDiscussion[],
+  ): Promise<readonly GitLabDiscussion[]> {
+    const user = await this.requestJson<{ readonly id?: unknown }>({
+      method: "GET",
+      path: "/user",
+      label: "gitlab_review_publisher_identity_fetch",
+    });
+    if (!Number.isSafeInteger(user?.id) || Number(user.id) <= 0)
+      throw new Error("gitlab_review_publisher_identity_invalid");
+    return discussions.map((discussion) => ({
+      ...discussion,
+      notes: discussion.notes?.filter((note) => note.author?.id === user.id),
+    }));
   }
 
   private async upsertDiscussionNote(input: {

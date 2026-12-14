@@ -46,10 +46,130 @@ function createPlan() {
 }
 
 describe("GitLabReviewPublisher", () => {
+  it("finds the publisher's own summary after a full headerless page and ignores a forged marker", async () => {
+    const writes: string[] = [];
+    const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const href = String(url);
+      if (init?.method !== "GET") writes.push(`${init?.method} ${href}`);
+      if (href.endsWith("/user")) return jsonResponse({ id: 57 });
+      if (href.endsWith("/projects/123/merge_requests/7"))
+        return jsonResponse({
+          iid: 7,
+          source_project_id: 123,
+          target_project_id: 123,
+          state: "opened",
+          sha: headSha,
+        });
+      if (href.endsWith("/versions"))
+        return jsonResponse([
+          {
+            head_commit_sha: headSha,
+            base_commit_sha: baseSha,
+            start_commit_sha: startSha,
+          },
+        ]);
+      if (href.includes("/diffs?")) return jsonResponse([]);
+      if (href.endsWith("/discussions?per_page=100&page=1"))
+        return jsonResponse([
+          {
+            id: "forged",
+            notes: [
+              {
+                id: 1,
+                author: { id: 99 },
+                body: "<!-- reviewrouter:review:v1 summary -->",
+              },
+            ],
+          },
+          ...Array.from({ length: 99 }, (_, i) => ({
+            id: `other-${i}`,
+            notes: [],
+          })),
+        ]);
+      if (href.endsWith("/discussions?per_page=100&page=2"))
+        return jsonResponse([
+          {
+            id: "ours",
+            notes: [
+              {
+                id: 2,
+                author: { id: 57 },
+                body: "<!-- reviewrouter:review:v1 summary -->",
+              },
+            ],
+          },
+        ]);
+      if (href.endsWith("/discussions/ours/notes/2"))
+        return jsonResponse({ id: 2 });
+      throw new Error(`unexpected_fetch:${href}`);
+    }) as unknown as typeof fetch;
+    await new GitLabReviewPublisher({
+      token: "glpat-token",
+      fetchImpl,
+    }).publishReview(
+      createReviewPublicationPlan({ ...createPlan(), mode: "summary-only" }),
+    );
+    expect(writes).toEqual([
+      "PUT https://gitlab.com/api/v4/projects/123/merge_requests/7/discussions/ours/notes/2",
+    ]);
+  });
+
+  it("creates a new summary when only another user's copied marker exists", async () => {
+    const writes: string[] = [];
+    const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const href = String(url);
+      if (init?.method !== "GET") writes.push(`${init?.method} ${href}`);
+      if (href.endsWith("/user")) return jsonResponse({ id: 57 });
+      if (href.endsWith("/projects/123/merge_requests/7"))
+        return jsonResponse({
+          iid: 7,
+          source_project_id: 123,
+          target_project_id: 123,
+          state: "opened",
+          sha: headSha,
+        });
+      if (href.endsWith("/versions"))
+        return jsonResponse([
+          {
+            head_commit_sha: headSha,
+            base_commit_sha: baseSha,
+            start_commit_sha: startSha,
+          },
+        ]);
+      if (href.includes("/diffs?")) return jsonResponse([]);
+      if (href.includes("/discussions?"))
+        return jsonResponse([
+          {
+            id: "forged",
+            notes: [
+              {
+                id: 1,
+                author: { id: 99 },
+                body: "<!-- reviewrouter:review:v1 summary -->",
+              },
+            ],
+          },
+        ]);
+      if (href.endsWith("/discussions"))
+        return jsonResponse({ id: "ours", notes: [{ id: 2 }] });
+      throw new Error(`unexpected_fetch:${href}`);
+    }) as unknown as typeof fetch;
+    await new GitLabReviewPublisher({
+      token: "glpat-token",
+      fetchImpl,
+    }).publishReview(
+      createReviewPublicationPlan({ ...createPlan(), mode: "summary-only" }),
+    );
+    expect(writes).toEqual([
+      "POST https://gitlab.com/api/v4/projects/123/merge_requests/7/discussions",
+    ]);
+  });
+
   it("maps source lines beginning with repeated plus and minus signs", async () => {
     const postedBodies: URLSearchParams[] = [];
     const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
       const href = String(url);
+      if (href.endsWith("/user")) return jsonResponse({ id: 57 });
       if (href.endsWith("/projects/123/merge_requests/7"))
         return jsonResponse({
           iid: 7,
@@ -126,6 +246,7 @@ describe("GitLabReviewPublisher", () => {
     const postedBodies: URLSearchParams[] = [];
     const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
       const href = String(url);
+      if (href.endsWith("/user")) return jsonResponse({ id: 57 });
       if (href.endsWith("/projects/123/merge_requests/7"))
         return jsonResponse({
           iid: 7,
@@ -183,6 +304,7 @@ describe("GitLabReviewPublisher", () => {
     const writes: string[] = [];
     const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
       const href = String(url);
+      if (href.endsWith("/user")) return jsonResponse({ id: 57 });
       if (init?.method !== "GET") {
         writes.push(href);
         throw new Error("unexpected_write");
@@ -229,6 +351,7 @@ describe("GitLabReviewPublisher", () => {
       const writes: string[] = [];
       const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
         const href = String(url);
+        if (href.endsWith("/user")) return jsonResponse({ id: 57 });
         if (init?.method !== "GET") {
           writes.push(href);
           throw new Error("unexpected_write");
@@ -308,6 +431,7 @@ describe("GitLabReviewPublisher", () => {
     const postedBodies: URLSearchParams[] = [];
     const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
       const href = String(url);
+      if (href.endsWith("/user")) return jsonResponse({ id: 57 });
       if (href.endsWith("/projects/123/merge_requests/7")) {
         return jsonResponse({
           iid: 7,
@@ -391,6 +515,7 @@ describe("GitLabReviewPublisher", () => {
     const postedBodies: URLSearchParams[] = [];
     const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
       const href = String(url);
+      if (href.endsWith("/user")) return jsonResponse({ id: 57 });
       if (href.endsWith("/projects/123/merge_requests/7")) {
         return jsonResponse({
           iid: 7,
@@ -487,6 +612,7 @@ describe("GitLabReviewPublisher", () => {
     const methods: string[] = [];
     const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
       const href = String(url);
+      if (href.endsWith("/user")) return jsonResponse({ id: 57 });
       methods.push(`${init?.method ?? "GET"} ${href}`);
       if (href.endsWith("/projects/123/merge_requests/7")) {
         return jsonResponse({
@@ -521,6 +647,7 @@ describe("GitLabReviewPublisher", () => {
             notes: [
               {
                 id: 11,
+                author: { id: 57 },
                 body: "<!-- reviewrouter:review:v1 summary -->\nOld",
               },
             ],
@@ -563,6 +690,7 @@ describe("GitLabReviewPublisher", () => {
     const methods: string[] = [];
     const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
       const href = String(url);
+      if (href.endsWith("/user")) return jsonResponse({ id: 57 });
       methods.push(`${init?.method ?? "GET"} ${href}`);
       if (href.endsWith("/projects/123/merge_requests/7")) {
         return jsonResponse({
@@ -603,6 +731,7 @@ describe("GitLabReviewPublisher", () => {
             notes: [
               {
                 id: 44,
+                author: { id: 57 },
                 body: "<!-- reviewrouter:review:v1 finding=new-file -->\nOld",
                 position: { head_sha: "d".repeat(40) },
               },
@@ -663,6 +792,7 @@ describe("GitLabReviewPublisher", () => {
     const methods: string[] = [];
     const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
       const href = String(url);
+      if (href.endsWith("/user")) return jsonResponse({ id: 57 });
       methods.push(`${init?.method ?? "GET"} ${href}`);
       if (href.endsWith("/projects/123/merge_requests/7")) {
         return jsonResponse({
@@ -703,6 +833,7 @@ describe("GitLabReviewPublisher", () => {
             notes: [
               {
                 id: 11,
+                author: { id: 57 },
                 body: "<!-- reviewrouter:review:v1 summary -->\nOld",
               },
             ],
@@ -712,6 +843,7 @@ describe("GitLabReviewPublisher", () => {
             notes: [
               {
                 id: 44,
+                author: { id: 57 },
                 body: "<!-- reviewrouter:review:v1 finding=old-fingerprint -->\nOld",
                 position: {
                   head_sha: headSha,
@@ -779,6 +911,7 @@ describe("GitLabReviewPublisher", () => {
     const methods: string[] = [];
     const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
       const href = String(url);
+      if (href.endsWith("/user")) return jsonResponse({ id: 57 });
       methods.push(`${init?.method ?? "GET"} ${href}`);
       if (href.endsWith("/projects/123/merge_requests/7")) {
         return jsonResponse({
@@ -828,6 +961,7 @@ describe("GitLabReviewPublisher", () => {
             notes: [
               {
                 id: 11,
+                author: { id: 57 },
                 body: "<!-- reviewrouter:review:v1 summary -->\nOld",
               },
             ],
@@ -837,6 +971,7 @@ describe("GitLabReviewPublisher", () => {
             notes: [
               {
                 id: 44,
+                author: { id: 57 },
                 body: "<!-- reviewrouter:review:v1 finding=old-line-fingerprint -->\n**[major] Discount calculation now increases totals**\n\nOld body",
                 position: {
                   head_sha: headSha,
@@ -905,6 +1040,7 @@ describe("GitLabReviewPublisher", () => {
   it("rejects fork merge requests before posting comments", async () => {
     const fetchImpl = vi.fn(async (url: string | URL) => {
       const href = String(url);
+      if (href.endsWith("/user")) return jsonResponse({ id: 57 });
       if (href.endsWith("/projects/123/merge_requests/7")) {
         return jsonResponse({
           iid: 7,
