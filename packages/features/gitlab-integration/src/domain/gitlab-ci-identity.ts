@@ -101,6 +101,7 @@ export type GitLabMergeRequestIdentity = {
   readonly sourceProjectId: string;
   readonly targetProjectId: string;
   readonly sourceBranch?: string | undefined;
+  readonly targetBranch?: string | undefined;
   readonly headPipelineId?: string | undefined;
   readonly state: "opened" | "closed" | "merged" | string;
 };
@@ -173,6 +174,7 @@ export function validateGitLabMergeRequestCurrent(input: {
   readonly repository: GitLabRepositoryContext;
   readonly mergeRequestIid: string;
   readonly headSha: string;
+  readonly expectedTargetBranch?: string | undefined;
 }): void {
   if (input.mergeRequest.projectId !== input.repository.gitlabProjectId) {
     throw new Error("gitlab_merge_request_project_mismatch");
@@ -190,6 +192,12 @@ export function validateGitLabMergeRequestCurrent(input: {
   }
   if (input.mergeRequest.state !== "opened") {
     throw new Error("gitlab_merge_request_not_opened");
+  }
+  if (
+    input.expectedTargetBranch !== undefined &&
+    input.mergeRequest.targetBranch !== input.expectedTargetBranch
+  ) {
+    throw new Error("gitlab_merge_request_target_branch_mismatch");
   }
   if (
     input.mergeRequest.headSha.toLowerCase() !== input.headSha.toLowerCase()

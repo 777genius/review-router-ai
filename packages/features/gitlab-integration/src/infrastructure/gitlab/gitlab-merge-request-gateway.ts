@@ -11,6 +11,7 @@ type GitLabMergeRequestApiResponse = {
   readonly source_project_id: number;
   readonly target_project_id: number;
   readonly source_branch?: string | undefined;
+  readonly target_branch?: string | undefined;
   readonly head_pipeline?:
     | { readonly id?: number | undefined }
     | null
@@ -90,6 +91,9 @@ export class GitLabMergeRequestGateway implements GitLabMergeRequestPort {
       targetProjectId: String(mergeRequest.target_project_id),
       ...(typeof mergeRequest.source_branch === "string"
         ? { sourceBranch: mergeRequest.source_branch }
+        : {}),
+      ...(typeof mergeRequest.target_branch === "string"
+        ? { targetBranch: mergeRequest.target_branch }
         : {}),
       ...(Number.isSafeInteger(mergeRequest.head_pipeline?.id) &&
       (mergeRequest.head_pipeline?.id ?? 0) > 0

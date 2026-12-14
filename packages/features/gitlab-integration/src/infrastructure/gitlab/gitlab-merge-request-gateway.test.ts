@@ -75,17 +75,15 @@ describe("GitLab CI job identity for MR access", () => {
   ])(
     "refuses a different, stopped or malformed protected job: %j",
     async (change) => {
-      const fetchImpl = vi
-        .fn<typeof fetch>()
-        .mockResolvedValue(
-          Response.json({
-            id: 2002,
-            name: "reviewrouter:protected-review",
-            status: "running",
-            pipeline: { id: 1001 },
-            ...change,
-          }),
-        );
+      const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
+        Response.json({
+          id: 2002,
+          name: "reviewrouter:protected-review",
+          status: "running",
+          pipeline: { id: 1001 },
+          ...change,
+        }),
+      );
       await expect(
         new GitLabMergeRequestGateway({ fetchImpl }).getMergeRequest({
           projectId: "42",
@@ -138,6 +136,7 @@ describe("GitLab CI job identity for MR access", () => {
           source_project_id: 42,
           target_project_id: 42,
           source_branch: "feature",
+          target_branch: "main",
           head_pipeline: { id: 1001 },
           state: "opened",
         }),
@@ -153,6 +152,7 @@ describe("GitLab CI job identity for MR access", () => {
       projectId: "42",
       mergeRequestIid: "5",
       sourceBranch: "feature",
+      targetBranch: "main",
       headPipelineId: "1001",
     });
     expect(fetchImpl).toHaveBeenCalledTimes(2);

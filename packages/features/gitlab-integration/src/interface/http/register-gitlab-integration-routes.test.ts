@@ -65,6 +65,7 @@ const mergeRequest: GitLabMergeRequestIdentity = {
   headSha,
   sourceProjectId: "123",
   targetProjectId: "123",
+  targetBranch: "main",
   state: "opened",
 };
 
@@ -323,28 +324,24 @@ describe("registerGitLabIntegrationRoutes", () => {
     const findActive = vi.fn().mockResolvedValue(dispatch);
     const app = await createApp({
       verifier: {
-        verify: vi
-          .fn()
-          .mockResolvedValue({
-            ...claims,
-            pipeline_source: "api",
-            ref: "main",
-            ref_protected: "true",
-            sha: configSha,
-            ci_config_sha: configSha,
-            ci_config_ref_uri: configRefUri,
-          }),
+        verify: vi.fn().mockResolvedValue({
+          ...claims,
+          pipeline_source: "api",
+          ref: "main",
+          ref_protected: "true",
+          sha: configSha,
+          ci_config_sha: configSha,
+          ci_config_ref_uri: configRefUri,
+        }),
       },
       protectedDispatches: { findActive },
       protectedPublisherCredentials: { read },
       repositories: {
-        findRepositoryByGitLabProjectIdentity: vi
-          .fn()
-          .mockResolvedValue({
-            ...repository,
-            requiresJobToken: true,
-            publisherAccountId: "57",
-          }),
+        findRepositoryByGitLabProjectIdentity: vi.fn().mockResolvedValue({
+          ...repository,
+          requiresJobToken: true,
+          publisherAccountId: "57",
+        }),
       },
     });
     const payload = {

@@ -80,6 +80,7 @@ function fixture() {
         headSha: head,
         sourceProjectId: "123",
         targetProjectId: "123",
+        targetBranch: "main",
         state: "opened",
       }),
     },
@@ -95,6 +96,25 @@ function fixture() {
 }
 
 describe("protected GitLab review session admission", () => {
+  it.each(["release", undefined])(
+    "rejects a target branch that does not match the fetched default branch",
+    async (targetBranch) => {
+      const f = fixture();
+      f.mergeRequests.getMergeRequest.mockResolvedValue({
+        projectId: "123",
+        mergeRequestIid: "5",
+        headSha: head,
+        sourceProjectId: "123",
+        targetProjectId: "123",
+        targetBranch,
+        state: "opened",
+      });
+      await expect(exchangeProtectedGitLabCiIdToken(input, f)).rejects.toThrow(
+        "gitlab_merge_request_target_branch_mismatch",
+      );
+      expect(f.sessions.sign).not.toHaveBeenCalled();
+    },
+  );
   it.each([`review-request-${"d".repeat(64)}`, `review-request-${requestId}`])(
     "accepts an existing ingress or retry identity bound to the dispatch: %s",
     async (existingId) => {
@@ -189,6 +209,7 @@ describe("protected GitLab review session admission", () => {
       headSha: "c".repeat(40),
       sourceProjectId: "123",
       targetProjectId: "123",
+      targetBranch: "main",
       state: "opened",
     });
     await expect(

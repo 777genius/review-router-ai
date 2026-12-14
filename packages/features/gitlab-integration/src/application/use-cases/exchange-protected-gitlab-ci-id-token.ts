@@ -89,6 +89,7 @@ export async function exchangeProtectedGitLabCiIdToken(
     repository: selected,
     mergeRequestIid: input.mergeRequestIid,
     headSha: input.headSha,
+    expectedTargetBranch: dispatch!.protectedBranch,
   });
   const [current, currentDispatch] = await Promise.all([
     dependencies.repositories.findRepositoryByGitLabProjectIdentity(identity),
@@ -115,6 +116,7 @@ export async function exchangeProtectedGitLabCiIdToken(
     repository: current!,
     mergeRequestIid: input.mergeRequestIid,
     headSha: input.headSha,
+    expectedTargetBranch: currentDispatch!.protectedBranch,
   });
   const session = await dependencies.sessions.sign({
     claims: buildGitLabActionSessionClaims({
