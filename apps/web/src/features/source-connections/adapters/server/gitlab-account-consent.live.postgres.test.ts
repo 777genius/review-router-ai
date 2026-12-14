@@ -64,6 +64,12 @@ describe.skipIf(!enabled)(
             ),
           );
         const actor = await database.owner();
+        // The ordinary unit fixture uses a 30-second session. This live
+        // browser round trip needs a longer, still finite disposable session.
+        await database.prisma.authSession.update({
+          where: { id: actor.sessionId },
+          data: { expiresAt: new Date(Date.now() + 10 * 60_000) },
+        });
         const principals = { read: async () => actor };
         const initial = {
           configuration,
