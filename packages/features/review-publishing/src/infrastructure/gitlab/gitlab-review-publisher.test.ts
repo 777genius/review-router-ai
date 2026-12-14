@@ -4,6 +4,7 @@ import { createReviewPublicationPlan } from "../../domain/review-publication";
 import {
   escapeGitLabQuickActions,
   GitLabReviewPublisher,
+  mapGitLabReviewCommentPosition,
 } from "./gitlab-review-publisher";
 
 const headSha = "a".repeat(40);
@@ -49,6 +50,71 @@ function createPlan() {
 }
 
 describe("GitLabReviewPublisher", () => {
+  it("maps a multiline new-side comment to a verifiable GitLab diff position", () => {
+    const diff = {
+      old_path: "rr-diff-test.txt",
+      new_path: "rr-diff-test.txt",
+      diff: "@@ -0,0 +1,2 @@\n+one\n+two\n",
+    };
+    expect(
+      mapGitLabReviewCommentPosition({
+        path: diff.new_path,
+        line: 2,
+        startLine: 1,
+        diffs: [diff],
+      }),
+    ).toEqual({
+      oldPath: diff.old_path,
+      newPath: diff.new_path,
+      newLine: 2,
+      lineRange: {
+        start: {
+          line_code: "53704e274bc353659b65d98434e8cfdcfbb18dbe_0_1",
+          type: "new",
+          new_line: 1,
+        },
+        end: {
+          line_code: "53704e274bc353659b65d98434e8cfdcfbb18dbe_0_2",
+          type: "new",
+          new_line: 2,
+        },
+      },
+    });
+    expect(
+      mapGitLabReviewCommentPosition({
+        path: diff.new_path,
+        line: 2,
+        startLine: 1,
+        diffs: [{ ...diff, old_path: "old-name.txt" }],
+      }),
+    ).toBeNull();
+    expect(
+      mapGitLabReviewCommentPosition({
+        path: diff.new_path,
+        line: 2,
+        startLine: 1,
+        diffs: [
+          { ...diff, diff: "@@ -0,0 +1 @@\n+one\n@@ -0,0 +2 @@\n+two\n" },
+        ],
+      }),
+    ).toBeNull();
+    expect(
+      mapGitLabReviewCommentPosition({
+        path: diff.new_path,
+        line: 3,
+        startLine: null,
+        diffs: [diff],
+      }),
+    ).toBeNull();
+    expect(
+      mapGitLabReviewCommentPosition({
+        path: diff.new_path,
+        line: 2,
+        startLine: null,
+        diffs: [diff, diff],
+      }),
+    ).toBeNull();
+  });
   it("neutralizes slash commands after GitLab's CR normalization without changing fenced code", () => {
     const body = [
       "Review",
