@@ -23,6 +23,43 @@ describe("reviewrouter-gitlab-review CLI", () => {
     expect(runCommand).not.toHaveBeenCalled();
   });
 
+  it("allows an explicitly configured Codex provider without an API key", async () => {
+    const cwd = await mkdtemp(join(tmpdir(), "reviewrouter-gitlab-review-"));
+    try {
+      await writeFile(join(cwd, "diff.patch"), "+example\n");
+      const runCommand = vi.fn(async (input) => {
+        const output =
+          input.args[input.args.indexOf("--output-last-message") + 1];
+        if (!output) throw new Error("missing_output");
+        await writeFile(
+          output,
+          JSON.stringify({
+            protocolVersion: 1,
+            summaryMarkdown: "Review completed.",
+            findings: [],
+          }),
+        );
+        return { stdout: "", stderr: "" };
+      });
+      await expect(
+        runGitLabReviewCli({
+          argv: ["--diff-file", "diff.patch", "--skip-publish"],
+          cwd,
+          env: {
+            CODEX_CONFIG_TOML: "model_provider = 'custom'",
+            CI_PROJECT_PATH: "group/project",
+            CI_COMMIT_SHA: headSha,
+          },
+          runCommand,
+          stdout: { write: () => undefined },
+        }),
+      ).resolves.toBeUndefined();
+      expect(runCommand).toHaveBeenCalledOnce();
+    } finally {
+      await rm(cwd, { recursive: true, force: true });
+    }
+  });
+
   it("does not forward GitLab job credentials through a redirect", async () => {
     let requests = 0;
     let redirectedRequests = 0;
