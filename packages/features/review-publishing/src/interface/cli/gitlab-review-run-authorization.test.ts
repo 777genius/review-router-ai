@@ -112,6 +112,7 @@ describe("protected GitLab review-run client", () => {
       .mockResolvedValue(Response.json(response(), { status: 201 }));
     const result = await authorizeGitLabReviewRun({ ...input, fetchImpl });
     expect(result).toMatchObject({
+      status: "authorized",
       authorizationId: "run",
       authorizationToken: "run-capability",
     });
@@ -129,6 +130,35 @@ describe("protected GitLab review-run client", () => {
     expect(JSON.stringify(result)).not.toContain(input.idToken);
     expect(JSON.stringify(result)).not.toContain(input.jobToken);
   });
+  it("preserves restored runs so execution can resume without repeating effects", async () => {
+    const value = response();
+    value.result.status = "restored";
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(Response.json(value));
+    await expect(
+      authorizeGitLabReviewRun({ ...input, fetchImpl }),
+    ).resolves.toMatchObject({
+      status: "restored",
+      authorizationId: "run",
+    });
+  });
+  it.each([
+    ["authorized", 200],
+    ["restored", 201],
+  ] as const)(
+    "rejects mismatched authorization status and HTTP receipt",
+    async (status, httpStatus) => {
+      const value = response();
+      value.result.status = status;
+      const fetchImpl = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(Response.json(value, { status: httpStatus }));
+      await expect(
+        authorizeGitLabReviewRun({ ...input, fetchImpl }),
+      ).rejects.toThrow("gitlab_review_run_authorization_invalid");
+    },
+  );
   it.each([
     { sourceRunAttempt: "201" },
     { headSha: "f".repeat(40) },

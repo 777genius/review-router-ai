@@ -13,6 +13,8 @@ type Revision = Readonly<{
 }>;
 
 export type GitLabReviewRunAuthorization = Readonly<{
+  /** A restored run must resume its persisted execution, never start a fresh one. */
+  readonly status: "authorized" | "restored";
   readonly authorizationId: string;
   readonly authorizationToken: string;
   readonly producerReleaseId: string;
@@ -104,6 +106,9 @@ export async function authorizeGitLabReviewRun(input: {
   if (
     typeof result.authorizationFactsCanonicalJson !== "string" ||
     (result.status !== "authorized" && result.status !== "restored") ||
+    (result.status === "authorized"
+      ? response.status !== 201
+      : response.status !== 200) ||
     !validSecret(result.authorizationToken, 16_384) ||
     !identifier(result.authorizationId) ||
     !identifier(result.producerReleaseId) ||
@@ -192,6 +197,7 @@ export async function authorizeGitLabReviewRun(input: {
   if (revisionHash !== facts.reviewRevisionHash)
     throw new Error("gitlab_review_run_authorization_invalid");
   return Object.freeze({
+    status: result.status,
     authorizationId: result.authorizationId,
     authorizationToken: result.authorizationToken,
     producerReleaseId: result.producerReleaseId,
