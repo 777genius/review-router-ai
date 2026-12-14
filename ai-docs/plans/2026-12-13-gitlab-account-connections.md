@@ -506,6 +506,31 @@ produced a findings artifact from fixed fixture output in
 This did not call a model or publish a review and is not the released `v1`
 image. The temporary image tag, source artifacts and test branch were deleted.
 
+On 2026-12-14 the real account catalogue gateway was exercised against a
+disposable GitLab project with a project service-account token. It returned
+the project while the account was a member in
+[18932203404](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18932203404)
+and an empty catalogue after membership removal in
+[18932228409](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18932228409).
+This qualifies fresh provider reads, not a human OAuth browser flow or
+automatic reconciliation of selected inventory. The account catalogue now
+loads on opening and offers an explicit refresh.
+
+The runtime built from `7a9fe9ef` ran a real model review on disposable
+GitLab MR !20 in
+[18932588977](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18932588977).
+The model identified an intentionally unsafe `eval`; the project service
+account published both a summary and an inline discussion on the changed
+line. The real GitLab ID token and matching job token were validated by the
+actual exchange code, with an in-memory repository registry in a temporary
+local handler. A preceding attempt returned an exchange error and the retry
+succeeded; the first error was not diagnosed. The fixture is not the
+deployed API or a production OAuth installation. The temporary API key was
+limited to $1 and one day, used $0.06, and revoked; GitLab variables,
+ciphertext, bot token, comments, test branches and image tags were removed.
+The focused CLI tests and publishing typecheck passed in
+[18932515297](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18932515297).
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
