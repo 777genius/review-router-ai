@@ -32,6 +32,12 @@ export class PrismaGitLabProtectedPublisherCredentialReader {
       JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
       JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId"
       JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId" AND u."userId" = p."userId"
+      JOIN "WorkspaceMember" m ON m."workspaceId" = r."workspaceId" AND m."userId" = p."userId"
+        AND m."role"::text IN ('owner', 'admin')
+      JOIN "ScmRepositoryIdentity" s ON s."scmRepositoryIdentityId" = r."scmRepositoryIdentityId"
+        AND s."currentWorkspaceId" = r."workspaceId" AND s."currentRepositoryConnectionId" = r."id"
+        AND s."provider"::text = 'gitlab' AND s."normalizedSourceBaseUrl" = 'https://gitlab.com'
+        AND s."externalRepositoryId" = r."externalRepositoryId" AND s."boundAt" IS NOT NULL AND s."unboundAt" IS NULL
       JOIN "GitLabProjectPublisherCredential" c ON c."provisioningId" = p."id"
         AND c."accountId" = p."accountId" AND c."tokenId" = p."tokenId"
       LEFT JOIN "ReviewRunAuthorization" a ON a."authorizationId" = i."authorizationId"

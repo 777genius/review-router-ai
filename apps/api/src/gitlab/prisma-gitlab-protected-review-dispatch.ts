@@ -43,6 +43,12 @@ export class PrismaGitLabProtectedReviewDispatch implements GitLabProtectedRevie
         AND p."workspaceId" = r."workspaceId"
       JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId"
         AND u."userId" = p."userId"
+      JOIN "WorkspaceMember" m ON m."workspaceId" = r."workspaceId" AND m."userId" = p."userId"
+        AND m."role"::text IN ('owner', 'admin')
+      JOIN "ScmRepositoryIdentity" s ON s."scmRepositoryIdentityId" = r."scmRepositoryIdentityId"
+        AND s."currentWorkspaceId" = r."workspaceId" AND s."currentRepositoryConnectionId" = r."id"
+        AND s."provider"::text = 'gitlab' AND s."normalizedSourceBaseUrl" = 'https://gitlab.com'
+        AND s."externalRepositoryId" = r."externalRepositoryId" AND s."boundAt" IS NOT NULL AND s."unboundAt" IS NULL
       LEFT JOIN "ReviewRunAuthorization" a ON a."authorizationId" = i."authorizationId"
         AND a."workspaceId" = i."workspaceId"
         AND a."repositoryConnectionId" = i."repositoryConnectionId"
@@ -62,7 +68,7 @@ export class PrismaGitLabProtectedReviewDispatch implements GitLabProtectedRevie
         AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com'
         AND r."selected" AND NOT r."archived" AND g."status" = 'active'
         AND p."phase" = 'completed' AND p."accountId" IS NOT NULL
-        AND u."status" = 'active' AND u."scope" = 'api'
+        AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = 'https://gitlab.com'
         AND r."defaultBranch" = c."protectedBranch"
         AND c."configRefUri" = 'gitlab.com/' || r."fullName" || '//.gitlab-ci.yml@refs/heads/' || c."protectedBranch"
         AND (

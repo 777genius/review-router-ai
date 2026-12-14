@@ -60,6 +60,8 @@ describe.skipIf(!databaseUrl)(
       CREATE TABLE "GitLabUserAuthorization" ("id" text primary key, "userId" text, "status" text, "scope" text, "sourceBaseUrl" text, "revision" int, "accessTokenExpiresAt" timestamptz);
       CREATE TABLE "GitLabProjectProvisioning" ("id" uuid primary key, "projectId" text, "workspaceId" text, "userId" text, "authorizationId" text, "authorizationRevision" int, "phase" text, "accountId" text, "tokenId" text);
       CREATE TABLE "GitLabInstallation" ("id" text primary key, "workspaceId" text, "status" text);
+      CREATE TABLE "WorkspaceMember" ("workspaceId" text, "userId" text, "role" text);
+      CREATE TABLE "ScmRepositoryIdentity" ("scmRepositoryIdentityId" text primary key, "currentWorkspaceId" text, "currentRepositoryConnectionId" text, "provider" text, "normalizedSourceBaseUrl" text, "externalRepositoryId" text, "boundAt" timestamptz, "unboundAt" timestamptz);
       CREATE TABLE "RepositoryConnection" ("id" text primary key, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "fullName" text, "defaultBranch" text, "provider" text, "sourceBaseUrl" text, "selected" boolean, "archived" boolean);
       CREATE TABLE "ReviewRequestedIntent" ("requestId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "headSha" text, "state" text, "sourceRunId" text, "sourceRunAttempt" text, "authorizationId" text, "resolutionDeadlineAt" timestamptz, "supersededByRequestId" text);
       CREATE TABLE "GitLabProtectedReviewConfig" ("requestId" text primary key, "protectedBranch" text, "configRefUri" text);
@@ -84,12 +86,14 @@ describe.skipIf(!databaseUrl)(
     }, 60_000);
     beforeEach(async () => {
       await client.query(
-        `TRUNCATE "GitLabProjectPublisherCredential", "ReviewRequestedIntent", "GitLabProtectedReviewConfig", "RepositoryConnection", "GitLabInstallation", "GitLabProjectProvisioning", "GitLabUserAuthorization", "ReviewRunAuthorization" CASCADE`,
+        `TRUNCATE "GitLabProjectPublisherCredential", "ReviewRequestedIntent", "GitLabProtectedReviewConfig", "RepositoryConnection", "GitLabInstallation", "GitLabProjectProvisioning", "GitLabUserAuthorization", "ReviewRunAuthorization", "WorkspaceMember", "ScmRepositoryIdentity" CASCADE`,
       );
       await client.query(`
       INSERT INTO "GitLabUserAuthorization" VALUES ('auth','user','active','api','https://gitlab.com',3,clock_timestamp()+interval '1 hour');
       INSERT INTO "GitLabProjectProvisioning" VALUES ('${provisioningId}','123','workspace','user','auth',3,'installing','57','88');
       INSERT INTO "GitLabInstallation" VALUES ('installation','workspace','active');
+      INSERT INTO "WorkspaceMember" VALUES ('workspace','user','admin');
+      INSERT INTO "ScmRepositoryIdentity" VALUES ('identity','workspace','repository','gitlab','https://gitlab.com','123',clock_timestamp(),NULL);
       INSERT INTO "RepositoryConnection" VALUES ('repository','workspace','identity','installation','123','group/project','main','gitlab','https://gitlab.com',true,false);
       INSERT INTO "ReviewRequestedIntent" VALUES ('${requestId}','workspace','repository','identity',5,'${headSha}','awaiting_authorization','100','1',NULL,clock_timestamp()+interval '1 hour',NULL);
       INSERT INTO "GitLabProtectedReviewConfig" VALUES ('${requestId}','main','gitlab.com/group/project//.gitlab-ci.yml@refs/heads/main');
@@ -122,6 +126,21 @@ describe.skipIf(!databaseUrl)(
       await expect(
         writer.readForSetup({ ...input, userId: "another" }),
       ).rejects.toThrow("gitlab_project_setup_repair_required");
+      await expect(reader.read({ requestId, accountId: "57" })).resolves.toBe(
+        input.token,
+      );
+      await client.query(`UPDATE "WorkspaceMember" SET "role"='member'`);
+      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
+        "gitlab_publisher_credential_unavailable",
+      );
+      await client.query(`UPDATE "WorkspaceMember" SET "role"='admin'`);
+      await client.query(
+        `UPDATE "ScmRepositoryIdentity" SET "unboundAt"=clock_timestamp()`,
+      );
+      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
+        "gitlab_publisher_credential_unavailable",
+      );
+      await client.query(`UPDATE "ScmRepositoryIdentity" SET "unboundAt"=NULL`);
       await expect(reader.read({ requestId, accountId: "57" })).resolves.toBe(
         input.token,
       );

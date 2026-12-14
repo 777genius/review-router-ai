@@ -793,6 +793,19 @@ describe.skipIf(!databaseUrl)(
       await expect(reader.findActive({ requestId })).resolves.toBeNull();
     });
 
+    it("denies a live job after its owner loses admin rights or its SCM binding", async () => {
+      await store.capture(capture);
+      await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'awaiting_authorization', "sourceRunId" = '100', "sourceRunAttempt" = '200', "resolutionDeadlineAt" = clock_timestamp()+interval '1 hour' WHERE "requestId" = ${requestId}`;
+      await expect(reader.findActive({ requestId })).resolves.not.toBeNull();
+      await prisma.$executeRaw`UPDATE "WorkspaceMember" SET "role" = 'member'`;
+      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+      await prisma.$executeRaw`UPDATE "WorkspaceMember" SET "role" = 'admin'`;
+      await prisma.$executeRaw`UPDATE "ScmRepositoryIdentity" SET "unboundAt" = clock_timestamp()`;
+      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+      await prisma.$executeRaw`UPDATE "ScmRepositoryIdentity" SET "unboundAt" = NULL`;
+      await expect(reader.findActive({ requestId })).resolves.not.toBeNull();
+    });
+
     it("requires an active authorization for the exact dispatched attempt", async () => {
       await store.capture(capture);
       await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'dispatched', "sourceRunId" = '100', "sourceRunAttempt" = '200', "authorizationId" = 'auth' WHERE "requestId" = ${requestId}`;
