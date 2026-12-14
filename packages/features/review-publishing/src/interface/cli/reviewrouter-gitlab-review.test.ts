@@ -516,6 +516,41 @@ describe("reviewrouter-gitlab-review CLI", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(46);
     expect(retryDelay).toHaveBeenCalledTimes(45);
   });
+  it("waits for GitLab to collect diff facts before giving up", async () => {
+    const pending = () =>
+      Response.json(
+        { error: { code: "gitlab_diff_facts_unavailable" } },
+        { status: 503 },
+      );
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(pending())
+      .mockResolvedValueOnce(pending())
+      .mockResolvedValueOnce(new Response(null, { status: 401 }));
+    const retryDelay = vi.fn().mockResolvedValue(undefined);
+    await expect(
+      runGitLabReviewCli({
+        argv: ["--model-output", "unused.json"],
+        fetchImpl,
+        retryDelay,
+        env: {
+          REVIEWROUTER_API_URL: "https://reviewrouter.test",
+          REVIEWROUTER_ID_TOKEN: "id",
+          CI_JOB_TOKEN: "job",
+          REVIEWROUTER_REQUEST_ID: `review-request-${"d".repeat(64)}`,
+          REVIEWROUTER_HEAD_SHA: headSha,
+          REVIEWROUTER_TARGET_BRANCH_B64:
+            Buffer.from("release").toString("base64url"),
+          REVIEWROUTER_TARGET_SHA: startSha,
+          REVIEWROUTER_MERGE_BASE_SHA: baseSha,
+          REVIEWROUTER_CHANGE_REQUEST_EXTERNAL_ID: "5",
+        },
+        stdout: { write: () => undefined },
+      }),
+    ).rejects.toThrow("gitlab_control_plane_session_exchange_failed:401");
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    expect(retryDelay).toHaveBeenCalledTimes(1);
+  });
   it.skipIf(process.env.RUN_GITLAB_REAL_DIFF_INTEGRATION !== "1")(
     "reads a real git diff before invoking the configured model command",
     async () => {

@@ -204,4 +204,28 @@ describe("GitLab review size admission", () => {
     );
     expect(f.dependencies.credentials.read).not.toHaveBeenCalled();
   });
+  it("restores an admitted dispatched run without repeating the provider diff", async () => {
+    const f = fixture();
+    f.dependencies.intents.findByRepositorySourceRunIdentity.mockResolvedValue({
+      ...f.intent,
+      state: ReviewRequestedIntentState.Dispatched,
+      authorizationId: "run",
+      admission: {
+        state: ReviewRequestAdmissionState.Admitted,
+        changedLines: 3,
+        maxChangedLines: 10,
+        policySnapshotId: "policy",
+        decisionHash: "e".repeat(64),
+        checkedAt: new Date(),
+      },
+    });
+    await expect(f.gate.evaluate(input)).resolves.toEqual({
+      status: "admitted",
+      decisionHash: "e".repeat(64),
+    });
+    expect(f.dependencies.credentials.read).not.toHaveBeenCalled();
+    expect(
+      f.dependencies.commands.recordAdmissionDecision,
+    ).not.toHaveBeenCalled();
+  });
 });

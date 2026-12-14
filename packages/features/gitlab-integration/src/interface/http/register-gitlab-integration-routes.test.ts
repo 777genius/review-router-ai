@@ -310,12 +310,55 @@ describe("registerGitLabIntegrationRoutes", () => {
     });
     expect(missing.statusCode).toBe(403);
   });
+  it("does not issue a protected session when size admission is unavailable or refuses the run", async () => {
+    const dispatches = { findActive: vi.fn() };
+    const payload = {
+      idToken: "token",
+      jobToken: "job",
+      requestId: `review-request-${"d".repeat(64)}`,
+      mergeRequestIid: "5",
+      headSha,
+      targetBranch: "main",
+      targetSha: "c".repeat(40),
+      mergeBaseSha: "d".repeat(40),
+    };
+    const unavailable = await createApp({
+      protectedDispatches: dispatches,
+      omitProtectedReviewAdmission: true,
+    });
+    const missing = await unavailable.inject({
+      method: "POST",
+      url: "/api/gitlab/action/v1/session/exchange",
+      payload,
+    });
+    expect(missing.statusCode).toBe(503);
+    expect(missing.json().error.code).toBe(
+      "gitlab_review_admission_unavailable",
+    );
+    const refused = await createApp({
+      protectedDispatches: dispatches,
+      protectedReviewAdmission: {
+        evaluate: vi.fn().mockResolvedValue({ status: "skipped" }),
+      },
+    });
+    const response = await refused.inject({
+      method: "POST",
+      url: "/api/gitlab/action/v1/session/exchange",
+      payload,
+    });
+    expect(response.statusCode).toBe(422);
+    expect(response.json().error.code).toBe("gitlab_review_size_exceeded");
+    expect(response.json()).not.toHaveProperty("sessionToken");
+  });
   it("rechecks protected admission and custody before releasing a bot token", async () => {
     const configSha = "b".repeat(40);
     const requestId = `review-request-${"d".repeat(64)}`;
     const configRefUri =
       "gitlab.com/group/project//.gitlab-ci.yml@refs/heads/main";
     const read = vi.fn().mockResolvedValue("synthetic-bot-token");
+    const admission = {
+      evaluate: vi.fn().mockResolvedValue({ status: "admitted" }),
+    };
     const dispatch = {
       requestId,
       workspaceId: "workspace_1",
@@ -349,6 +392,7 @@ describe("registerGitLabIntegrationRoutes", () => {
       },
       protectedDispatches: { findActive },
       protectedPublisherCredentials: { read },
+      protectedReviewAdmission: admission,
       repositories: {
         findRepositoryByGitLabProjectIdentity: vi.fn().mockResolvedValue({
           ...repository,
@@ -381,6 +425,12 @@ describe("registerGitLabIntegrationRoutes", () => {
       publisherToken: "synthetic-bot-token",
     });
     expect(read).toHaveBeenCalledTimes(2);
+    read.mockClear();
+    admission.evaluate.mockResolvedValueOnce({ status: "skipped" });
+    const oversized = await send();
+    expect(oversized.statusCode).toBe(422);
+    expect(oversized.json().error.code).toBe("gitlab_review_size_exceeded");
+    expect(read).not.toHaveBeenCalled();
     read
       .mockReset()
       .mockResolvedValueOnce("synthetic-bot-token")
@@ -783,6 +833,10 @@ async function createApp(
     readonly protectedPublisherCredentials?: Parameters<
       typeof registerGitLabIntegrationRoutes
     >[1]["protectedPublisherCredentials"];
+    readonly protectedReviewAdmission?: Parameters<
+      typeof registerGitLabIntegrationRoutes
+    >[1]["protectedReviewAdmission"];
+    readonly omitProtectedReviewAdmission?: boolean;
     readonly defaultAudience?: string;
     readonly installerAdminToken?: string | undefined;
     readonly environmentStatus?:
@@ -807,6 +861,12 @@ async function createApp(
       : {}),
     defaultAudience: input.defaultAudience,
     protectedDispatches: input.protectedDispatches,
+    protectedReviewAdmission: input.omitProtectedReviewAdmission
+      ? undefined
+      : (input.protectedReviewAdmission ??
+        (input.protectedDispatches
+          ? { evaluate: vi.fn().mockResolvedValue({ status: "admitted" }) }
+          : undefined)),
     protectedPublisherCredentials: input.protectedPublisherCredentials,
     installation: input.installation,
     ...(input.environmentStatus

@@ -3,7 +3,10 @@ import type { Clock } from "@reviewrouter/shared";
 import { z } from "zod";
 import type { GitLabInstallationPort } from "../../application/ports/gitlab-installation-port";
 import type { GitLabProtectedReviewDispatchPort } from "../../application/ports/gitlab-protected-review-dispatch-port";
-import { exchangeProtectedGitLabCiIdToken } from "../../application/use-cases/exchange-protected-gitlab-ci-id-token";
+import {
+  exchangeProtectedGitLabCiIdToken,
+  type ProtectedGitLabReviewAdmissionInput,
+} from "../../application/use-cases/exchange-protected-gitlab-ci-id-token";
 import {
   exchangeGitLabCiIdToken,
   type ExchangeGitLabCiIdTokenDependencies,
@@ -39,6 +42,15 @@ export type RegisterGitLabIntegrationRoutesDependencies = {
   readonly exchange?: GitLabExchangeRouteDependencies | undefined;
   /** Disabled until a revocation-aware durable dispatch store is composed. */
   readonly protectedDispatches?: GitLabProtectedReviewDispatchPort | undefined;
+  readonly protectedReviewAdmission?:
+    | {
+        evaluate(
+          input: ProtectedGitLabReviewAdmissionInput,
+        ): Promise<
+          { readonly status: "admitted" } | { readonly status: "skipped" }
+        >;
+      }
+    | undefined;
   /** Disabled until protected dispatch, custody and runtime grants are composed. */
   readonly protectedPublisherCredentials?:
     | {
@@ -150,6 +162,7 @@ export async function registerGitLabIntegrationRoutes(
         dependencies.controlPlaneEnabled === false ||
         !exchange ||
         !protectedDispatches ||
+        !dependencies.protectedReviewAdmission ||
         !protectedPublisherCredentials
       )
         return sendGitLabErrorCode(
@@ -171,25 +184,27 @@ export async function registerGitLabIntegrationRoutes(
             "gitlab_protected_review_not_authorized",
             403,
           );
+        const admissionInput: ProtectedGitLabReviewAdmissionInput = {
+          idToken: body.idToken,
+          jobToken: body.jobToken!,
+          audience: dependencies.defaultAudience ?? defaultGitLabAudience,
+          requestId: body.requestId!,
+          mergeRequestIid: body.mergeRequestIid,
+          headSha: body.headSha,
+          targetBranch: body.targetBranch!,
+          targetSha: body.targetSha!,
+          mergeBaseSha: body.mergeBaseSha!,
+        };
+        const admission =
+          await dependencies.protectedReviewAdmission.evaluate(admissionInput);
+        if (admission.status !== "admitted")
+          return sendGitLabErrorCode(reply, "gitlab_review_size_exceeded", 422);
         const admit = () =>
-          exchangeProtectedGitLabCiIdToken(
-            {
-              idToken: body.idToken,
-              jobToken: body.jobToken!,
-              audience: dependencies.defaultAudience ?? defaultGitLabAudience,
-              requestId: body.requestId!,
-              mergeRequestIid: body.mergeRequestIid,
-              headSha: body.headSha,
-              targetBranch: body.targetBranch!,
-              targetSha: body.targetSha!,
-              mergeBaseSha: body.mergeBaseSha!,
-            },
-            {
-              ...exchange,
-              dispatches: protectedDispatches,
-              clock: dependencies.clock,
-            },
-          );
+          exchangeProtectedGitLabCiIdToken(admissionInput, {
+            ...exchange,
+            dispatches: protectedDispatches,
+            clock: dependencies.clock,
+          });
         const before = await admit();
         const identity = {
           requestId: body.requestId,
@@ -280,6 +295,13 @@ export async function registerGitLabIntegrationRoutes(
               503,
             );
           }
+          if (!dependencies.protectedReviewAdmission) {
+            return sendGitLabErrorCode(
+              reply,
+              "gitlab_review_admission_unavailable",
+              503,
+            );
+          }
           if (
             !body.jobToken ||
             !body.targetBranch ||
@@ -288,18 +310,29 @@ export async function registerGitLabIntegrationRoutes(
           ) {
             return sendGitLabErrorCode(reply, "gitlab_job_token_required", 403);
           }
+          const admissionInput: ProtectedGitLabReviewAdmissionInput = {
+            idToken: body.idToken,
+            jobToken: body.jobToken,
+            audience: dependencies.defaultAudience ?? defaultGitLabAudience,
+            requestId: body.requestId,
+            mergeRequestIid: body.mergeRequestIid,
+            headSha: body.headSha,
+            targetBranch: body.targetBranch,
+            targetSha: body.targetSha,
+            mergeBaseSha: body.mergeBaseSha,
+          };
+          const admission =
+            await dependencies.protectedReviewAdmission.evaluate(
+              admissionInput,
+            );
+          if (admission.status !== "admitted")
+            return sendGitLabErrorCode(
+              reply,
+              "gitlab_review_size_exceeded",
+              422,
+            );
           const result = await exchangeProtectedGitLabCiIdToken(
-            {
-              idToken: body.idToken,
-              jobToken: body.jobToken,
-              audience: dependencies.defaultAudience ?? defaultGitLabAudience,
-              requestId: body.requestId,
-              mergeRequestIid: body.mergeRequestIid,
-              headSha: body.headSha,
-              targetBranch: body.targetBranch,
-              targetSha: body.targetSha,
-              mergeBaseSha: body.mergeBaseSha,
-            },
+            admissionInput,
             {
               ...dependencies.exchange,
               dispatches: dependencies.protectedDispatches,

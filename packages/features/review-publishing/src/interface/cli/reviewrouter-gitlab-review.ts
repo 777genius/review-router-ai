@@ -897,14 +897,14 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
       }),
     });
   let response = await request();
-  // Session exchange has no provider-side mutations. Retry a temporary server
-  // failure once; redirects are never followed.
+  // The protected admission decision is durable and idempotent. Retry a
+  // temporary server failure once; redirects are never followed.
   if ([502, 503, 504].includes(response.status)) {
     response = await request();
   }
   // A protected job can start before the worker commits the pipeline/job
-  // identity. Exchange is read-only; retry only this exact admission denial,
-  // only during startup, and still require full admission on every attempt.
+  // identity, and GitLab may not have collected the diff yet. Retry only the
+  // explicit transient admission responses during startup.
   if (requestId && input.retryPendingDispatch) {
     for (let attempt = 0; attempt < 45; attempt += 1) {
       if (!(await isProtectedAdmissionPending(response))) break;
@@ -938,7 +938,7 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
 async function isProtectedAdmissionPending(
   response: Response,
 ): Promise<boolean> {
-  if (response.status !== 403) return false;
+  if (response.status !== 403 && response.status !== 503) return false;
   try {
     const value: unknown = await response.clone().json();
     return (
@@ -948,7 +948,13 @@ async function isProtectedAdmissionPending(
       !!value.error &&
       typeof value.error === "object" &&
       "code" in value.error &&
-      value.error.code === "gitlab_protected_review_not_authorized"
+      ((response.status === 403 &&
+        value.error.code === "gitlab_protected_review_not_authorized") ||
+        (response.status === 503 &&
+          [
+            "gitlab_diff_facts_unavailable",
+            "gitlab_review_admission_unavailable",
+          ].includes(String(value.error.code))))
     );
   } catch {
     return false;

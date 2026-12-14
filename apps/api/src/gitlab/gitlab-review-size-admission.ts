@@ -59,6 +59,17 @@ export class GitLabReviewSizeAdmission {
     };
     const intent = await d.intents.findByRepositorySourceRunIdentity(identity);
     assertMatchingIntent(intent, facts);
+    if (intent.state === ReviewRequestedIntentState.Dispatched) {
+      if (
+        intent.admission.state !== ReviewRequestAdmissionState.Admitted ||
+        !intent.authorizationId
+      )
+        throw new Error("gitlab_review_admission_unavailable");
+      return {
+        status: "admitted" as const,
+        decisionHash: intent.admission.decisionHash,
+      };
+    }
     if (intent.admission.state !== ReviewRequestAdmissionState.NotEvaluated) {
       if (intent.admission.state !== ReviewRequestAdmissionState.Admitted)
         throw new Error("gitlab_review_admission_unavailable");
@@ -157,9 +168,10 @@ function assertMatchingIntent(
 ): asserts intent is ReviewRequestedIntent {
   if (
     !intent ||
-    intent.state !== ReviewRequestedIntentState.AwaitingAuthorization ||
-    intent.authorizationId !== null ||
-    intent.executionId !== null ||
+    (intent.state !== ReviewRequestedIntentState.AwaitingAuthorization &&
+      intent.state !== ReviewRequestedIntentState.Dispatched) ||
+    (intent.state === ReviewRequestedIntentState.AwaitingAuthorization &&
+      (intent.authorizationId !== null || intent.executionId !== null)) ||
     intent.supersededByRequestId !== null ||
     intent.requestId !== facts.requestId ||
     intent.workspaceId !== facts.workspaceId ||
