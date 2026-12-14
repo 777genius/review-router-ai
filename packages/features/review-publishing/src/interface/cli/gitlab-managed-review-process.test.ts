@@ -34,7 +34,7 @@ describe.skipIf(!enabled)("protected GitLab managed process", () => {
           process.send({type:'renew',id:1,input:{authorizationId:'run',authorizationToken:'old-capability',mutationEpoch:'1',idempotencyKey:'idem',renewalRequestId:'renew',requestedTtlMs:30000}});
         } else if (message.type === 'renew-result') {
           if (!message.ok || message.value.result.authorizationToken !== 'new-capability') process.exit(3);
-          process.send({type:'result',result:{outcome:'completed'}});
+          process.send({type:'result',result:{outcome:'completed',publicationReceipt:{publicationAttemptId:'attempt',canonicalReceiptSetHash:'a'.repeat(64)}}});
         }
       });
     `;

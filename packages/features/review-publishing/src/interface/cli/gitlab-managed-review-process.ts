@@ -196,6 +196,7 @@ async function runChild(
         return finish(new Error("gitlab_review_engine_invalid"));
       if (raw.type === "result") {
         if (
+          active !== 0 ||
           !isRecord(raw.result) ||
           typeof raw.result.outcome !== "string" ||
           ![
@@ -210,6 +211,19 @@ async function runChild(
           ].includes(raw.result.outcome)
         )
           return finish(new Error("gitlab_review_engine_invalid"));
+        if (raw.result.outcome === "completed") {
+          const receipt = raw.result.publicationReceipt;
+          if (
+            !isRecord(receipt) ||
+            typeof receipt.publicationAttemptId !== "string" ||
+            !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u.test(
+              receipt.publicationAttemptId,
+            ) ||
+            typeof receipt.canonicalReceiptSetHash !== "string" ||
+            !/^[a-f0-9]{64}$/u.test(receipt.canonicalReceiptSetHash)
+          )
+            return finish(new Error("gitlab_review_engine_receipt_missing"));
+        }
         return finish(undefined, { outcome: raw.result.outcome });
       }
       if (raw.type === "error")
