@@ -25,6 +25,11 @@ import { createReviewFindingsArtifactFromModelOutput } from "../../domain/review
 import { publishReviewFindingsArtifact } from "../../application/use-cases/publish-review-findings-artifact";
 import { GitLabReviewPublisher } from "../../infrastructure/gitlab/gitlab-review-publisher";
 import { readEncryptedGitLabPublisherCredential } from "../../infrastructure/gitlab/gitlab-encrypted-publisher-credential";
+import {
+  authorizeGitLabReviewRun,
+  fetchGitLabReviewRuntimeConfig,
+} from "./gitlab-review-run-authorization";
+import { runGitLabManagedReviewProcess } from "./gitlab-managed-review-process";
 
 type FetchLike = typeof fetch;
 
@@ -64,6 +69,7 @@ export type GitLabReviewCliInput = {
   readonly stderr?: CliStream | undefined;
   readonly now?: Date | undefined;
   readonly retryDelay?: ((milliseconds: number) => Promise<void>) | undefined;
+  readonly runManaged?: typeof runGitLabManagedReviewProcess | undefined;
 };
 
 type CliOptions = {
@@ -125,6 +131,69 @@ export async function runGitLabReviewCli(
   if (controlPlaneSession && "skipped" in controlPlaneSession) {
     stdout.write(
       `${JSON.stringify({ protocolVersion: 1, status: "skipped", reason: controlPlaneSession.reason }, null, 2)}\n`,
+    );
+    return;
+  }
+  if (
+    controlPlaneSession &&
+    readOptionalEnv(env, "REVIEWROUTER_REQUEST_ID") &&
+    !options.modelOutputFile &&
+    !readOptionalEnv(env, "REVIEWROUTER_CODEX_COMMAND") &&
+    !readOptionalEnv(env, "OPENAI_API_KEY") &&
+    !readOptionalEnv(env, "CODEX_AUTH_JSON") &&
+    !readOptionalEnv(env, "CODEX_CONFIG_TOML")
+  ) {
+    if (options.diffFile)
+      throw new Error("gitlab_review_managed_diff_override_invalid");
+    const apiUrl = readRequiredEnv(env, "REVIEWROUTER_API_URL");
+    const idToken = readRequiredEnv(env, "REVIEWROUTER_ID_TOKEN");
+    const jobToken = readRequiredEnv(env, "CI_JOB_TOKEN");
+    const requestId = readRequiredEnv(env, "REVIEWROUTER_REQUEST_ID");
+    const revision = {
+      mergeRequestIid: readRequiredMergeRequestIid(env),
+      headSha: readRequiredEnv(env, "REVIEWROUTER_HEAD_SHA"),
+      ...readProtectedTarget(env),
+    };
+    const fetchImpl = input.fetchImpl ?? fetch;
+    const authorization = await authorizeGitLabReviewRun({
+      apiUrl,
+      idToken,
+      jobToken,
+      requestId,
+      pipelineId: readRequiredEnv(env, "CI_PIPELINE_ID"),
+      jobId: readRequiredEnv(env, "CI_JOB_ID"),
+      revision,
+      fetchImpl,
+      ...(input.now ? { now: () => input.now! } : {}),
+    });
+    if ("skipped" in authorization) {
+      stdout.write(
+        `${JSON.stringify({ protocolVersion: 1, status: "skipped", reason: "max_changed_lines_exceeded" }, null, 2)}\n`,
+      );
+      return;
+    }
+    const runtimeConfig = await fetchGitLabReviewRuntimeConfig({
+      apiUrl,
+      authorizationToken: authorization.authorizationToken,
+      fetchImpl,
+    });
+    const result = await (input.runManaged ?? runGitLabManagedReviewProcess)({
+      cwd,
+      apiUrl,
+      audience: readRequiredEnv(env, "REVIEWROUTER_ID_TOKEN_AUDIENCE"),
+      repository: controlPlaneSession.repository,
+      requestId,
+      idToken,
+      jobToken,
+      revision,
+      authorization,
+      runtimeConfig,
+      fetchImpl,
+    });
+    if (result.outcome !== "completed")
+      throw new Error(`gitlab_review_managed_${result.outcome}`);
+    stdout.write(
+      `${JSON.stringify({ protocolVersion: 1, status: "completed", provider: "gitlab" }, null, 2)}\n`,
     );
     return;
   }
