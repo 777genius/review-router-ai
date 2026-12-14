@@ -80,6 +80,14 @@ describe.skipIf(!databaseUrl)(
       await client.query(
         "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE SELECT ON TABLES FROM PUBLIC",
       );
+      await client.query(`
+        GRANT USAGE ON SCHEMA public TO reviewrouter_api;
+        GRANT SELECT ON "ReviewRequestedIntent", "GitLabProtectedReviewConfig", "RepositoryConnection",
+          "GitLabInstallation", "GitLabProjectProvisioning", "WorkspaceMember", "ScmRepositoryIdentity",
+          "ReviewRunAuthorization" TO reviewrouter_api;
+        GRANT SELECT ("id", "userId", "status", "scope", "sourceBaseUrl", "accessTokenExpiresAt")
+          ON "GitLabUserAuthorization" TO reviewrouter_api;
+      `);
       prisma = createPrismaClient({ databaseUrl: databaseUrl!, poolMax: 4 });
       writer = new PrismaGitLabProtectedPublisherCredentialWriter(prisma, env);
       reader = new PrismaGitLabProtectedPublisherCredentialReader(prisma, env);
@@ -181,6 +189,31 @@ describe.skipIf(!databaseUrl)(
         api_select: true,
         api_insert: false,
         worker_select: false,
+      });
+    });
+
+    it("releases the exact publisher under the restricted API role without OAuth token access", async () => {
+      await writer.save(input);
+      await client.query(
+        `UPDATE "GitLabProjectProvisioning" SET "phase"='completed'`,
+      );
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe(`SET LOCAL ROLE reviewrouter_api`);
+        const restrictedReader =
+          new PrismaGitLabProtectedPublisherCredentialReader(
+            tx as unknown as PrismaClient,
+            env,
+          );
+        await expect(
+          restrictedReader.read({ requestId, accountId: "57" }),
+        ).resolves.toBe(input.token);
+        const rights = await tx.$queryRaw<
+          Array<{ oauth: boolean; publisher: boolean }>
+        >`
+          SELECT has_column_privilege(current_user, 'public."GitLabUserAuthorization"', 'status', 'SELECT') AS oauth,
+                 has_table_privilege(current_user, 'public."GitLabProjectPublisherCredential"', 'SELECT') AS publisher
+        `;
+        expect(rights[0]).toEqual({ oauth: true, publisher: true });
       });
     });
   },

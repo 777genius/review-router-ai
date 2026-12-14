@@ -221,6 +221,9 @@ echo "ok - migration installs the routine for the schema owner, without runtime 
   > "$WORK/canonical-runtime-acl.sql" || fail "canonical runtime ACL generation failed"
 canonical_acl
 worker_grant
+# API can check whether a grant is live without reading either OAuth token.
+[ "$(scalar "SELECT has_column_privilege('reviewrouter_api','public.\"GitLabUserAuthorization\"','status','SELECT') AND has_column_privilege('reviewrouter_api','public.\"GitLabUserAuthorization\"','accessTokenExpiresAt','SELECT') AND NOT has_column_privilege('reviewrouter_api','public.\"GitLabUserAuthorization\"','encryptedAccessToken','SELECT') AND NOT has_column_privilege('reviewrouter_api','public.\"GitLabUserAuthorization\"','encryptedRefreshToken','SELECT') AND NOT has_table_privilege('reviewrouter_api','public.\"GitLabUserAuthorization\"','SELECT,UPDATE') AND NOT has_any_column_privilege('reviewrouter_worker','public.\"GitLabUserAuthorization\"','SELECT')")" = t ] ||
+  fail "GitLab API authorization-state grants are missing or expose credentials"
 # Migration 180's custody ACL must survive the canonical blanket regrant.
 [ "$(scalar "SELECT has_table_privilege('reviewrouter_web','public.\"GitLabProjectPublisherCredential\"','SELECT') AND has_table_privilege('reviewrouter_web','public.\"GitLabProjectPublisherCredential\"','INSERT') AND has_table_privilege('reviewrouter_web','public.\"GitLabProjectPublisherCredential\"','DELETE') AND NOT has_table_privilege('reviewrouter_web','public.\"GitLabProjectPublisherCredential\"','UPDATE') AND has_table_privilege('reviewrouter_api','public.\"GitLabProjectPublisherCredential\"','SELECT') AND NOT has_table_privilege('reviewrouter_api','public.\"GitLabProjectPublisherCredential\"','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('reviewrouter_worker','public.\"GitLabProjectPublisherCredential\"','SELECT,INSERT,UPDATE,DELETE')")" = t ] ||
   fail "canonical ACL widened encrypted GitLab publisher credential access"
