@@ -7,6 +7,7 @@ import {
 } from "../../application/ports/review-publication-ports";
 import type { ReviewPublicationScope } from "../../domain/review-publication-attempt";
 import { extractUniqueReviewFindingFingerprint } from "../../domain/review-finding-marker";
+import { verifiedFixThreadReply } from "../../domain/canonical-review-publication-renderer";
 import { reviewLifecycleThreadStateHash } from "../review-lifecycle-thread-state-witness";
 
 type GitLabLifecycleTarget = Readonly<{
@@ -111,20 +112,48 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
         }
         const threadId = thread.id;
         const parentCommentId = parent.id;
+        const targetId = `rrt_${sha256(`${threadId}\n${parentCommentId}\n${fingerprint}`).slice(0, 16)}`;
+        const comments = thread.notes.map((note) => ({
+          id: note.id,
+          authorLogin: note.authorLogin,
+          body: note.body,
+          createdAt: note.createdAt,
+          updatedAt: note.updatedAt,
+        }));
+        const verifiedReplyPrefixHashes: string[] = [];
+        // A previously confirmed bot acknowledgement is an expected effect.
+        // Only exact trailing replies from this project's bot can be ignored;
+        // a human or altered reply still changes the lifecycle witness.
+        for (
+          let end = thread.notes.length - 1;
+          end > 0 && verifiedReplyPrefixHashes.length < 32;
+          end -= 1
+        ) {
+          const reply = thread.notes[end]!;
+          if (
+            reply.system ||
+            reply.authorId !== target.botUserId ||
+            reply.body !== verifiedFixThreadReply(targetId).body
+          )
+            break;
+          verifiedReplyPrefixHashes.push(
+            reviewLifecycleThreadStateHash({
+              threadId,
+              comments: comments.slice(0, end),
+            }),
+          );
+        }
         targets.push({
-          targetId: `rrt_${sha256(`${threadId}\n${parentCommentId}\n${fingerprint}`).slice(0, 16)}`,
+          targetId,
           threadId,
           markerFingerprint: fingerprint,
           threadStateHash: reviewLifecycleThreadStateHash({
             threadId,
-            comments: thread.notes.map((note) => ({
-              id: note.id,
-              authorLogin: note.authorLogin,
-              body: note.body,
-              createdAt: note.createdAt,
-              updatedAt: note.updatedAt,
-            })),
+            comments,
           }),
+          ...(verifiedReplyPrefixHashes.length
+            ? { verifiedReplyPrefixHashes }
+            : {}),
           isResolved: parent.resolvable && parent.resolved,
           parentOwnedByIntegration: true,
           hasRelevantInteractionAfterParent:

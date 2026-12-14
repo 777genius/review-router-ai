@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { GitLabReviewPublicationLifecycleAdapter } from "../infrastructure/gitlab/gitlab-review-publication-lifecycle";
 import { reviewLifecycleThreadStateHash } from "../infrastructure/review-lifecycle-thread-state-witness";
+import { verifiedFixThreadReply } from "../domain/canonical-review-publication-renderer";
 
 const scope = {
   workspaceId: "workspace",
@@ -145,6 +146,34 @@ describe("GitLab publication lifecycle inventory", () => {
       expect(result.targets).toMatchObject([
         { threadId, hasRelevantInteractionAfterParent: true },
       ]);
+  });
+  it("recognizes only exact trailing bot acknowledgements as its own effects", async () => {
+    const initial = await fixture().adapter.resolve(scope);
+    if (initial.status !== "available") throw new Error();
+    const original = initial.targets[0]!;
+    const acknowledgement = {
+      ...note,
+      id: 102,
+      resolvable: false,
+      body: verifiedFixThreadReply(original.targetId).body,
+    };
+    const read = async (reply: typeof acknowledgement) =>
+      fixture({ first: [{ ...discussion, notes: [note, reply] }] }).adapter.resolve(scope);
+    const confirmed = await read(acknowledgement);
+    if (confirmed.status !== "available") throw new Error();
+    expect(confirmed.targets[0]?.verifiedReplyPrefixHashes).toEqual([
+      original.threadStateHash,
+    ]);
+    for (const reply of [
+      { ...acknowledgement, author: { id: 88, username: "human" } },
+      { ...acknowledgement, body: `${acknowledgement.body} changed` },
+      { ...acknowledgement, system: true },
+    ]) {
+      const changed = await read(reply);
+      if (changed.status !== "available") throw new Error();
+      expect(changed.targets[0]?.verifiedReplyPrefixHashes).toBeUndefined();
+      expect(changed.targets[0]?.threadStateHash).not.toBe(original.threadStateHash);
+    }
   });
   it.each([
     { userId: 88 },
