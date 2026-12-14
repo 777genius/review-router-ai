@@ -11,6 +11,8 @@ import { mergeGitLabProtectedReviewCi } from "./gitlab-protected-ci-merge";
  * template. The caller must separately prove the protected ref, immutable
  * revision, pipeline variable policy, image provenance and credential scope.
  * `mergedYaml` must come from GitLab CI lint for `rootContent` at that ref.
+ * Includes are not admitted: the root commit does not bind the contents of
+ * remote, project, component or nested includes resolved when a pipeline runs.
  */
 export function attestGitLabProtectedReviewJob(input: {
   readonly rootContent: string;
@@ -28,6 +30,19 @@ export function attestGitLabProtectedReviewJob(input: {
       runtimeImage: input.runtimeImage,
     });
     if (mergedRoot.changed) throw new Error();
+    const rootDocuments = parseAllDocuments(input.rootContent, {
+      version: "1.1",
+      uniqueKeys: true,
+    });
+    const root = rootDocuments.at(-1)?.toJS({ maxAliasCount: 100 });
+    if (
+      rootDocuments.some((document) => document.errors.length) ||
+      !root ||
+      typeof root !== "object" ||
+      Array.isArray(root) ||
+      Object.hasOwn(root, "include")
+    )
+      throw new Error();
     const actualDocument = parseDocument(input.mergedYaml, {
       version: "1.1",
       uniqueKeys: true,

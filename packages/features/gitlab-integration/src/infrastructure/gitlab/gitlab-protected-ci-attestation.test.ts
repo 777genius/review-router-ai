@@ -31,6 +31,27 @@ describe("protected GitLab job attestation", () => {
     ).not.toThrow();
   });
   it.each([
+    "include: https://example.test/ci.yml\n",
+    "include:\n  - project: group/templates\n    ref: main\n    file: /ci.yml\n",
+    "include:\n  - local: /ci.yml\n",
+    "include:\n  - component: gitlab.com/group/project/component@main\n",
+  ])(
+    "rejects an include whose transitive contents are not bound to the root SHA",
+    (include) => {
+      const includedRoot = mergeGitLabProtectedReviewCi({
+        runtimeImage,
+        existingContent: `${include}\nbuild:\n  script: echo build\n`,
+      }).content;
+      expect(() =>
+        attestGitLabProtectedReviewJob({
+          rootContent: includedRoot,
+          mergedYaml,
+          runtimeImage,
+        }),
+      ).toThrow("gitlab_protected_ci_attestation_invalid");
+    },
+  );
+  it.each([
     {
       rootContent: rootContent.replace(
         "reviewrouter_head_sha:",
