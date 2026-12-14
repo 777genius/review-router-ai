@@ -104,9 +104,10 @@ describe("selected GitLab project admission", () => {
   });
 
   it("rejects a Developer and never accepts another user's membership", async () => {
-    for (const member of [
-      { id: 7, access_level: 30 },
-      { id: 8, access_level: 50 },
+    for (const [member, expected] of [
+      [{ id: 7, access_level: 30 }, "gitlab_project_permission_required"],
+      [{ id: 8, access_level: 50 }, "gitlab_project_selection_unavailable"],
+      [{ id: 7 }, "gitlab_project_selection_unavailable"],
     ]) {
       const fetchImpl = vi
         .fn()
@@ -122,7 +123,7 @@ describe("selected GitLab project admission", () => {
           projectId: "42",
           externalUserId: "7",
         }),
-      ).rejects.toThrow("gitlab_project_permission_required");
+      ).rejects.toThrow(expected as string);
     }
   });
   it.each([403, 404])(

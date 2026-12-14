@@ -36,7 +36,7 @@ was attempted. No release is authorized by this record alone.
   credential from other jobs. The model path also needs a trusted run boundary.
   A protected-branch pipeline with typed inputs has a draft implementation;
   production role and full end-to-end qualification remain open.
-- Reconcile the predecessor handoff and migrations `000175` through `000186`,
+- Reconcile the predecessor handoff and migrations `000175` through `000187`,
   their runtime grants, and the target database ownership before rollout.
   Migration `000179` adds an immutable, non-secret protected-CI receipt; the
   API read and worker capture grants and their ownership checks must be

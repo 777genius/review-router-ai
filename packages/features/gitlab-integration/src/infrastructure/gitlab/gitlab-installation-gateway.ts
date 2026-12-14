@@ -54,7 +54,7 @@ const selectedProjectSchema = z.object({
 });
 const selectedMemberSchema = z.object({
   id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-  access_level: z.number().int().min(40).max(50),
+  access_level: z.number().int().min(0).max(50),
 });
 
 type GitLabTokenAuthMode = "private-token" | "bearer";
@@ -322,6 +322,9 @@ export class GitLabInstallationGateway
     await ensureOk(memberResponse);
     const member = selectedMemberSchema.safeParse(await memberResponse.json());
     if (!member.success || String(member.data.id) !== input.externalUserId) {
+      throw new Error("gitlab_project_selection_unavailable");
+    }
+    if (member.data.access_level < 40) {
       throw new Error("gitlab_project_permission_required");
     }
     return {

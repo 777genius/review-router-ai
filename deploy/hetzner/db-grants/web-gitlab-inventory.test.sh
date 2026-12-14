@@ -599,4 +599,15 @@ database -c "UPDATE public.\"WorkspaceMember\" SET role = 'member' WHERE id = 's
   fail "worker could not invalidate an uncertain refresh after revocation"
 [ "$(scalar "SELECT u.status || '|' || p.phase FROM public.\"GitLabUserAuthorization\" u JOIN public.\"GitLabProjectProvisioning\" p ON p.\"authorizationId\"=u.id WHERE u.id='scope-auth'")" = 'reconnect-required|suspended' ] ||
   fail "uncertain refresh did not suspend the managed GitLab project"
+database > /dev/null <<'SQL'
+UPDATE public."WorkspaceMember" SET role='admin' WHERE id='scope-member';
+UPDATE public."GitLabUserAuthorization" SET status='active', "encryptedAccessToken"='fixture', "encryptedRefreshToken"='fixture',
+  "accessTokenExpiresAt"=clock_timestamp()+interval '1 hour' WHERE id='scope-auth';
+UPDATE public."GitLabProjectProvisioning" SET phase='completed' WHERE "authorizationId"='scope-auth';
+UPDATE public."RepositoryConnection" SET "lastSyncedAt"=NULL WHERE id='scope-repository';
+SQL
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_project_suspend('{\"purpose\":\"inventory\",\"projectId\":\"7654321\",\"workspaceId\":\"scope-workspace\",\"repositoryConnectionId\":\"scope-repository\",\"scmRepositoryIdentityId\":\"scope-identity\",\"authorizationId\":\"scope-auth\",\"userId\":\"scope-user\",\"externalUserId\":\"987654\",\"clientId\":\"client\",\"authorizationRevision\":2,\"bindingVersion\":1}'::jsonb,NULL)")" = t ] ||
+  fail "worker could not suspend a selected GitLab project after permission loss"
+[ "$(scalar "SELECT p.phase || '|' || r.\"setupStatus\"::text FROM public.\"GitLabProjectProvisioning\" p JOIN public.\"RepositoryConnection\" r ON r.\"externalRepositoryId\"=p.\"projectId\" WHERE p.\"authorizationId\"='scope-auth'")" = 'suspended|needs_attention' ] ||
+  fail "GitLab permission loss did not update the project state"
 echo "PASS - web GitLab inventory routine contract ($WORK)"

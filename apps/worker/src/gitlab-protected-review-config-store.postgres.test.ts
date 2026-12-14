@@ -161,6 +161,19 @@ describe.skipIf(!databaseUrl)(
       await prisma.$executeRawUnsafe(
         `REVOKE ALL ON FUNCTION public.rr_gitlab_inventory_rename(jsonb,timestamp without time zone,text,text,text,text) FROM PUBLIC`,
       );
+      const suspendMigration = readFileSync(
+        "packages/platform/db/prisma/migrations/000187_gitlab_permission_suspension/migration.sql",
+        "utf8",
+      );
+      const suspendFunction = suspendMigration.match(
+        /CREATE FUNCTION[\s\S]*?\$gitlab_project_suspend\$;/u,
+      )?.[0];
+      if (!suspendFunction)
+        throw new Error("gitlab_project_suspend_migration_invalid");
+      await prisma.$executeRawUnsafe(suspendFunction);
+      await prisma.$executeRawUnsafe(
+        `REVOKE ALL ON FUNCTION public.rr_gitlab_project_suspend(jsonb,timestamp without time zone) FROM PUBLIC`,
+      );
       store = new GitLabProtectedReviewConfigStore(prisma);
       reader = new PrismaGitLabProtectedReviewDispatch(prisma);
     });
@@ -872,7 +885,7 @@ describe.skipIf(!databaseUrl)(
         if (String(url).includes("/members/all/"))
           return permission
             ? Response.json({ id: 12, access_level: 40 })
-            : new Response(null, { status: 403 });
+            : new Response(null, { status: 500 });
         return Response.json({
           id: 123,
           path_with_namespace: "group/project",
@@ -914,6 +927,57 @@ describe.skipIf(!databaseUrl)(
       await expect(scopes.read("123", "client")).resolves.toMatchObject({
         archived: false,
       });
+    });
+
+    it("pauses only the selected project when the grant owner loses GitLab permission", async () => {
+      const scopes = new GitLabReviewIngressScopes(prisma);
+      const leases = new GitLabAutomationCredentialLeases(
+        new PrismaGitLabAutomationStore(prisma, {
+          REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
+        }),
+        { refresh: vi.fn() },
+        {
+          sourceBaseUrl: "https://gitlab.com",
+          clientId: "client",
+          callbackUrl:
+            "https://reviewrouter.example/api/connections/gitlab/callback",
+        },
+      );
+      const fetchImpl: typeof fetch = async (url) =>
+        String(url).includes("/members/all/")
+          ? new Response(null, { status: 403 })
+          : Response.json({
+              id: 123,
+              path_with_namespace: "group/project",
+              name: "Project",
+              default_branch: "main",
+              visibility: "private",
+              archived: false,
+              web_url: "https://gitlab.com/group/project",
+            });
+      const sync = new GitLabRepositoryMetadataSynchronizer(
+        prisma,
+        scopes,
+        leases,
+        "client",
+        () => new Date(),
+        fetchImpl,
+      );
+      await expect(sync.synchronize(10)).resolves.toEqual({
+        scanned: 1,
+        updated: 1,
+        failed: 0,
+      });
+      const rows = await prisma.$queryRaw<
+        Array<{ phase: string; setup: string }>
+      >`
+        SELECT p.phase, r."setupStatus"::text AS setup FROM "GitLabProjectProvisioning" p
+          JOIN "RepositoryConnection" r ON r."externalRepositoryId" = p."projectId"
+      `;
+      expect(rows[0]).toEqual({ phase: "suspended", setup: "needs_attention" });
+      await expect(scopes.read("123", "client")).rejects.toThrow(
+        "gitlab_review_ingress_scope_unavailable",
+      );
     });
 
     it("synchronizes a project rename and its installation anchor atomically", async () => {
@@ -1284,9 +1348,10 @@ const schema = [
   `CREATE TYPE "ScmProvider" AS ENUM ('github', 'gitlab')`,
   `CREATE TYPE "GitLabInstallationStatus" AS ENUM ('active')`,
   `CREATE TYPE "RepositoryVisibility" AS ENUM ('public', 'private', 'internal')`,
+  `CREATE TYPE "RepositorySetupStatus" AS ENUM ('configured', 'needs_attention')`,
   `CREATE TYPE "OutboxEventStatus" AS ENUM ('pending','processing','retry_wait','processed','dead_letter')`,
   `CREATE TABLE "ReviewRequestedIntent" ("requestId" text primary key, "version" bigint, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" integer, "headSha" text, "state" text, "claimId" text, "claimOwnerIdHash" text, "claimFencingToken" bigint, "claimUntil" timestamp, "submissionStartedAt" timestamp, "sourceRunId" text, "resolutionDeadlineAt" timestamp, "supersededByRequestId" text, "authorizationId" text, "sourceRunAttempt" text, "baseSha" text, "mergeBaseSha" text)`,
-  `CREATE TABLE "RepositoryConnection" ("id" text primary key, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "fullName" text, "defaultBranch" text, "provider" "ScmProvider", "sourceBaseUrl" text, "selected" boolean, "archived" boolean, "name" text, "visibility" "RepositoryVisibility", "lastSyncedAt" timestamp, "updatedAt" timestamp, "owner" text DEFAULT 'group')`,
+  `CREATE TABLE "RepositoryConnection" ("id" text primary key, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "fullName" text, "defaultBranch" text, "provider" "ScmProvider", "sourceBaseUrl" text, "selected" boolean, "archived" boolean, "name" text, "visibility" "RepositoryVisibility", "lastSyncedAt" timestamp, "updatedAt" timestamp, "owner" text DEFAULT 'group', "setupStatus" "RepositorySetupStatus" DEFAULT 'configured')`,
   `CREATE TABLE "GitLabInstallation" ("id" text primary key, "workspaceId" text, "status" "GitLabInstallationStatus", "sourceKind" text DEFAULT 'project', "namespacePath" text DEFAULT 'group/project', "installedByUserId" text DEFAULT 'user', "sourceBaseUrl" text DEFAULT 'https://gitlab.com', "updatedAt" timestamp)`,
   `CREATE UNIQUE INDEX "GitLabInstallation_unique_path" ON "GitLabInstallation" ("workspaceId", "sourceBaseUrl", "namespacePath")`,
   `CREATE UNIQUE INDEX "RepositoryConnection_unique_path" ON "RepositoryConnection" ("workspaceId", "provider", "fullName", "sourceBaseUrl")`,

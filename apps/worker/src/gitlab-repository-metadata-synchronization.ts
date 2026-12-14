@@ -107,12 +107,35 @@ export class GitLabRepositoryMetadataSynchronizer {
             externalUserId: scope.externalUserId,
           });
         } catch (error) {
-          if (
-            !(error instanceof Error) ||
-            error.message !== "gitlab_project_archived"
-          )
+          if (!(error instanceof Error)) throw error;
+          if (error.message === "gitlab_project_archived") {
+            archived = true;
+          } else if (
+            [
+              "gitlab_project_permission_required",
+              "gitlab_api_error_403",
+              "gitlab_api_error_404",
+            ].includes(error.message)
+          ) {
+            await lease.assertCurrent();
+            const scopeJson = JSON.stringify({
+              ...scope,
+              purpose: "inventory",
+              clientId: this.clientId,
+            });
+            const result = await this.prisma.$queryRaw<
+              Array<{ changed: boolean }>
+            >`
+              SELECT public.rr_gitlab_project_suspend(${scopeJson}::jsonb, ${row.lastSyncedAt}::timestamp) AS changed
+            `;
+            if (result.length !== 1 || !result[0]?.changed)
+              throw new Error("gitlab_repository_metadata_scope_changed");
+            this.retryAfter.delete(row.id);
+            updated++;
+            continue;
+          } else {
             throw error;
-          archived = true;
+          }
         }
         await lease.assertCurrent();
         if (!archived && (!project?.defaultBranch || !project.visibility))
