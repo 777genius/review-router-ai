@@ -583,6 +583,10 @@ database -c 'UPDATE public."GitLabProjectPublisherCredential" SET "expiresAt" = 
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_activation_publisher_ready('$activation_scope'::jsonb)")" = f ] ||
   fail "expired publisher was accepted for GitLab activation"
 database -c 'UPDATE public."GitLabProjectPublisherCredential" SET "expiresAt" = now()+interval '\''1 hour'\''' > /dev/null
+if [ -n "${GITLAB_ACTIVATION_TEST_DATABASE_URL:-}" ]; then
+  (cd "$ROOT" && pnpm exec vitest run apps/worker/src/gitlab-direct-activation.postgres.test.ts) ||
+    fail "GitLab direct activation failed under the real worker role"
+fi
 [ "$(database -U reviewrouter_api -qAt -c "SELECT state || '|' || workspace_id || '|' || repository_id FROM public.rr_gitlab_webhook_scope('7654321')")" = 'active|scope-workspace|scope-repository' ] ||
   fail "restricted API could not lock an active GitLab webhook scope"
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT p.\"projectId\" || '|' || u.\"revision\"::text FROM public.\"GitLabProjectProvisioning\" p JOIN public.\"GitLabUserAuthorization\" u ON u.id = p.\"authorizationId\" AND u.\"userId\" = p.\"userId\" WHERE p.\"projectId\" = '7654321' AND p.phase = 'completed' AND u.status = 'active'")" = '7654321|1' ] ||
