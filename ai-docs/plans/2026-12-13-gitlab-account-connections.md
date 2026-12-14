@@ -1173,6 +1173,15 @@ now permits that case instead of refusing the finding. This check used the
 signed-in user's API session; it did not exercise bot custody, the model, or a
 deployed review run.
 
+GitLab CI [pipeline 3198892371](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3198892371)
+then exercised the actual V2 publication client with a real disposable project
+service-account token against a real renamed-file MR. It created the range,
+reconciled its marker and body hash, verified the bot author and both line
+endpoints through GitLab, and removed the discussion. The token was revoked,
+service-account deletion returned 204, the project was marked for deletion,
+and the temporary CI branch was removed. The publication permit and authority
+checks were fixtures; this was not a model review or deployed product E2E.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
