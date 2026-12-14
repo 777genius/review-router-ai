@@ -35,6 +35,7 @@ type GitLabNote = Readonly<{
     newPath: string;
     oldLine: number | null;
     newLine: number | null;
+    headSha: string | null;
   }> | null;
 }>;
 type GitLabThread = Readonly<{ id: string; notes: readonly GitLabNote[] }>;
@@ -349,7 +350,9 @@ function parsePosition(value: unknown): GitLabNote["position"] {
   if (!validPath(position.old_path) || !validPath(position.new_path)) return null;
   const oldLine = line(position.old_line), newLine = line(position.new_line);
   if (oldLine === null && newLine === null) return null;
-  return { oldPath: position.old_path, newPath: position.new_path, oldLine, newLine };
+  const headSha = typeof position.head_sha === "string" && /^[a-f0-9]{40}$/u.test(position.head_sha)
+    ? position.head_sha : null;
+  return { oldPath: position.old_path, newPath: position.new_path, oldLine, newLine, headSha };
 }
 function positiveId(value: string): boolean {
   return (

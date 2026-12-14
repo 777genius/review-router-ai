@@ -133,7 +133,7 @@ describe("GitLab publication lifecycle inventory", () => {
     expect(JSON.stringify(result.targets)).not.toContain(target.token);
   });
   it("provides only bot-owned parent text and a verified position to the review run", async () => {
-    const parent = { ...note, position: { old_path: "old.ts", new_path: "new.ts", old_line: null, new_line: 12 } };
+    const parent = { ...note, position: { old_path: "old.ts", new_path: "new.ts", old_line: null, new_line: 12, head_sha: head } };
     const human = { ...note, id: 102, author: { id: 88, username: "human" }, body: "private reply" };
     const spoof = { id: "d".repeat(40), notes: [{ ...human, id: 103, body: note.body }] };
     const result = await fixture({ first: [{ ...discussion, notes: [parent, human] }, spoof] }).adapter.resolveForReview(scope);
@@ -144,7 +144,7 @@ describe("GitLab publication lifecycle inventory", () => {
       body: note.body,
       hasHumanReply: true,
       threadCommentCount: 2,
-      position: { oldPath: "old.ts", newPath: "new.ts", oldLine: null, newLine: 12 },
+      position: { oldPath: "old.ts", newPath: "new.ts", oldLine: null, newLine: 12, headSha: head },
     })]);
     expect(JSON.stringify(result.observations)).not.toContain("private reply");
     expect(JSON.stringify(result.observations)).not.toContain(target.token);

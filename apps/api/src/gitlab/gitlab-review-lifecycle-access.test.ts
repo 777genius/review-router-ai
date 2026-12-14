@@ -68,7 +68,7 @@ describe("GitLab protected review lifecycle access", () => {
       body: `Finding\n<!-- review-router-finding:${"f".repeat(64)} -->`,
       created_at: "2026-12-14T00:00:00.000Z", updated_at: "2026-12-14T00:00:00.000Z",
       system: false, resolvable: true, resolved: false,
-      position: { old_path: "old.ts", new_path: "new.ts", old_line: null, new_line: 7 } };
+      position: { old_path: "old.ts", new_path: "new.ts", old_line: null, new_line: 7, head_sha: auth.headSha } };
     const adapter = new GitLabReviewPublicationLifecycleAdapter({
       resolveTarget: async () => ({ projectId: "123", botUserId: "57", token: "bot-secret" }),
       resolveCurrentHead: async () => auth.headSha,
@@ -87,7 +87,7 @@ describe("GitLab protected review lifecycle access", () => {
         headers: { authorization: "Bearer run-token", "content-type": "application/json" }, payload: "{}" });
       expect(response.statusCode).toBe(200);
       expect(response.json().targets).toMatchObject([{ body: note.body, parentCommentId: "101", resolvable: true,
-        position: { oldPath: "old.ts", newPath: "new.ts", oldLine: null, newLine: 7 } }]);
+        position: { oldPath: "old.ts", newPath: "new.ts", oldLine: null, newLine: 7, headSha: auth.headSha } }]);
       expect(response.body).not.toContain("bot-secret");
     } finally { await app.close(); }
   });
