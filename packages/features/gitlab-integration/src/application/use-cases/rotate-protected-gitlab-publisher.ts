@@ -1,40 +1,75 @@
-import type {
-  GitLabInstallationGateway,
-  GitLabProjectServiceAccounts,
-} from "@reviewrouter/features-gitlab-integration";
-import type {
-  GitLabPublisherRotationIdentity,
-  PrismaGitLabPublisherJournal,
-} from "./gitlab-project-publisher-journal";
-import type { PrismaGitLabProtectedPublisherCredentialWriter } from "./gitlab-protected-publisher-credential";
+export type ProtectedGitLabPublisherRotation = Readonly<{
+  projectId: string;
+  fullName: string;
+  workspaceId: string;
+  userId: string;
+  authorizationId: string;
+  authorizationRevision: number;
+  attemptId: string;
+  accountId: string;
+  tokenId: string;
+  installationId: string;
+  apiBaseUrl: string;
+  audience: string;
+}>;
+type RotationReceipt = ProtectedGitLabPublisherRotation &
+  Readonly<{
+    rotationAttemptId: string;
+    replacementTokenId: string;
+  }>;
 
 /** Rotate a server-held bot credential using the existing durable mutation journal. */
 export async function rotateProtectedGitLabPublisher(
-  input: GitLabPublisherRotationIdentity & {
-    readonly apiBaseUrl: string;
-    readonly audience: string;
-  },
+  input: ProtectedGitLabPublisherRotation,
   dependencies: {
-    readonly journal: Pick<
-      PrismaGitLabPublisherJournal,
-      | "beginRotation"
-      | "recordRotationToken"
-      | "recordRotationFile"
-      | "completeRotation"
-      | "requireRepair"
-    >;
-    readonly credentials: Pick<
-      PrismaGitLabProtectedPublisherCredentialWriter,
-      "replace"
-    >;
-    readonly accounts: Pick<
-      GitLabProjectServiceAccounts,
-      "createToken" | "revokeToken"
-    >;
-    readonly gateway: Pick<
-      GitLabInstallationGateway,
-      "assertProtectedProjectPublisher"
-    >;
+    readonly journal: {
+      beginRotation(input: ProtectedGitLabPublisherRotation): Promise<string>;
+      recordRotationToken(input: RotationReceipt): Promise<void>;
+      recordRotationFile(input: RotationReceipt): Promise<void>;
+      completeRotation(input: RotationReceipt): Promise<void>;
+      requireRepair(attemptId: string): Promise<void>;
+    };
+    readonly credentials: {
+      replace(input: {
+        provisioningId: string;
+        projectId: string;
+        workspaceId: string;
+        userId: string;
+        authorizationId: string;
+        authorizationRevision: number;
+        accountId: string;
+        oldTokenId: string;
+        tokenId: string;
+        rotationAttemptId: string;
+        token: string;
+        expiresAt: Date;
+      }): Promise<void>;
+    };
+    readonly accounts: {
+      createToken(input: {
+        projectId: string;
+        accountId: string;
+        name: string;
+        expiresAt: string;
+        now: Date;
+      }): Promise<{ tokenId: string; token: string }>;
+      revokeToken(input: {
+        projectId: string;
+        accountId: string;
+        tokenId: string;
+      }): Promise<void>;
+    };
+    readonly gateway: {
+      assertProtectedProjectPublisher(input: {
+        projectId: string;
+        accountId: string;
+        tokenId: string;
+        token: string;
+        expiresAt: Date;
+        apiBaseUrl: string;
+        audience: string;
+      }): Promise<void>;
+    };
     readonly assertCurrent: () => Promise<void>;
     readonly now: () => Date;
   },

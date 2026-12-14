@@ -6879,12 +6879,6 @@
       "kind": "module",
       "target": "src/features/source-connections/adapters/server/gitlab-protected-publisher-credential.ts"
     },
-    "src/features/source-connections/adapters/server/gitlab-protected-publisher-rotation.ts": {
-      "feature": "source-connections",
-      "sub": null,
-      "kind": "module",
-      "target": "src/features/source-connections/adapters/server/gitlab-protected-publisher-rotation.ts"
-    },
     "src/features/source-connections/adapters/server/gitlab-project-publisher-journal.postgres.test.ts": {
       "feature": "source-connections",
       "sub": null,

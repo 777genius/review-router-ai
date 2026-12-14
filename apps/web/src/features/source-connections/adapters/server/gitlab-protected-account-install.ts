@@ -2,6 +2,7 @@ import {
   buildGitLabReviewRouterVariables,
   prepareProtectedGitLabPublisher,
   prepareProtectedGitLabReviewSetup,
+  rotateProtectedGitLabPublisher,
   type GitLabInstallationGateway,
   type GitLabProjectServiceAccounts,
   type GitLabPublisherJournal,
@@ -15,7 +16,6 @@ import type {
 } from "./gitlab-project-publisher-journal";
 import type { PrismaGitLabProtectedPublisherCredentialWriter } from "./gitlab-protected-publisher-credential";
 import type { PrismaGitLabProjectWebhookProvisioner } from "./gitlab-project-webhook-provisioner";
-import { rotateProtectedGitLabPublisher } from "./gitlab-protected-publisher-rotation";
 
 /** A protected root job and server-held project bot; never writes a token to CI. */
 export async function installProtectedGitLabAccountProject(
