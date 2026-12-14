@@ -434,7 +434,10 @@ describe("GitLabInstallationGateway", () => {
           targetBranch: "main",
           files: [{ path: ".gitlab-ci.yml", content: INCLUDE }],
         }),
-      ).resolves.toMatchObject({ status: "invalid", reason: "ci_lint_invalid" });
+      ).resolves.toMatchObject({
+        status: "invalid",
+        reason: "ci_lint_invalid",
+      });
     }
   });
 

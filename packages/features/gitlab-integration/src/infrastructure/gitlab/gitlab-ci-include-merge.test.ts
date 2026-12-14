@@ -61,7 +61,10 @@ describe("mergeReviewRouterInclude", () => {
       mergeReviewRouterInclude(INCLUDE + "    ref: old\n", desired),
     ).toThrow(/gitlab_ci_unparseable/);
     expect(() =>
-      mergeReviewRouterInclude(desired + "    rules: [{ when: never }]\n", desired),
+      mergeReviewRouterInclude(
+        desired + "    rules: [{ when: never }]\n",
+        desired,
+      ),
     ).toThrow(/gitlab_ci_unparseable/);
   });
 
