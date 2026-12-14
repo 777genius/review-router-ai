@@ -1082,6 +1082,14 @@ verified engine commit `c20a4860`: the build reproduced the committed files,
 lint and both TypeScript versions passed, and the 19 targeted tests passed.
 This is a source-build check, not producer attestation or a released image.
 
+GitLab CI [pipeline 3198562036](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3198562036)
+built the full unpushed runtime image from SaaS commit `e7bd96d0` and engine
+commit `c20a4860`, then ran the image's review CLI help command and checked
+its engine, context-gateway metadata and unprivileged `setpriv` execution.
+This proves the candidate Dockerfile and included runtime start in the build
+environment; the image was not published, attested, deployed or used for a
+live model review.
+
 The disposable GitLab project also accepted creation and idempotent update of
 an MR-only webhook with the fields expected by the installer; the hook was
 deleted and its absence verified. This API check used the browser session and
