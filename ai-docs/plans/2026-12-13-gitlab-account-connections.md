@@ -1190,6 +1190,15 @@ the API typecheck passed. The temporary hook and CI branch were removed and
 project deletion was requested. The route used a synthetic secret and in-memory
 inbox, not the deployed API, production database or complete review pipeline.
 
+GitLab CI [pipeline 3198990086](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3198990086)
+extended that live network check through the actual Prisma webhook inbox into
+PostgreSQL. Four real lifecycle deliveries produced four scoped, distinct
+outbox events using a restricted API login without OAuth-column read or direct
+repository-update permission. The test used a minimal migrated database
+fixture and a synthetic secret; the production grants, worker dispatch and
+deployed review were not exercised. The temporary hook and CI branch were
+removed and project deletion was requested.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
